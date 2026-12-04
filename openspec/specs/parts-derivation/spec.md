@@ -1,0 +1,79 @@
+# parts-derivation Specification
+
+## Purpose
+Turns a furniture description into the exact parts and hardware a given workshop must produce, applying that workshop's construction standards.
+
+## Requirements
+
+### Requirement: Deterministic parts list
+Given the same design and the same profile, the engine SHALL always produce the same parts list and hardware list, in the same order, with the same identifiers.
+
+#### Scenario: Repeat derivation
+- **WHEN** the same design and profile are derived twice
+- **THEN** both results are deeply equal
+
+### Requirement: Part attributes
+Each part SHALL state:
+- identifier, cabinet, name and role (side, top, bottom, upright, fixed shelf, adjustable shelf, back, plinth, door, drawer front, drawer side, drawer front/back, drawer bottom);
+- board, length, width and thickness in mm, and quantity;
+- grain direction (along the length, or none);
+- edge band per side (two long sides, two short sides, or none);
+- counts of machining operations: holes, hinge cup holes, grooves.
+
+Identical parts within a cabinet SHALL be merged into one line with a quantity.
+
+#### Scenario: Identical shelves merged
+- **WHEN** a column contains 4 identical adjustable shelves
+- **THEN** the parts list contains one adjustable-shelf line with quantity 4
+
+### Requirement: Carcass construction
+The carcass SHALL be built with:
+- full-height sides;
+- top and bottom between the sides;
+- full-height uprights between columns, standing between top and bottom;
+- fixed shelves between sections, spanning the column.
+
+The carcass height SHALL equal the overall height minus the base height. The back SHALL follow the profile's back type:
+- inset backs sit in grooves and enlarge by the groove depth on every side, and inner parts are shortened in depth to stay in front of the back;
+- overlay backs cover the full rear and reduce side depth by the back thickness;
+- `none` gives no back.
+
+#### Scenario: Simple carcass with plinth
+- **WHEN** a single-column cabinet 600×800×560 mm is derived with 19 mm carcass board, plinth base 80 mm and no back
+- **THEN** the parts include 2 sides 720×560×19, a top and a bottom 562×560×19, and front and rear plinth boards
+
+### Requirement: Fronts
+Doors and drawer fronts SHALL be full overlay and sized from the section opening plus half of each surrounding board, minus the profile door gap.
+- A double door SHALL be split into two leaves separated by the door gap.
+- Stacked drawer fronts SHALL share the section height equally, with the door gap between them.
+- Fronts SHALL be banded on all four sides with the front edge band. Carcass parts SHALL be banded on their visible front edge with the carcass edge band.
+
+#### Scenario: Single door size
+- **WHEN** a door section has a clear opening of 562 mm wide and 682 mm high in 19 mm carcass board, with a 3 mm door gap
+- **THEN** the door is 578 mm wide and 698 mm high
+
+### Requirement: Drawer boxes and hardware
+Each drawer SHALL produce:
+- a front;
+- two box sides, box front and back from the drawer box board;
+- a bottom from the drawer bottom board;
+- one slide pair: the longest slide from the profile that fits in the inner depth minus the rear clearance.
+
+Box width SHALL be the opening width minus the profile width deduction. Box height SHALL be the front height minus the profile height deduction.
+
+#### Scenario: Slide selection
+- **WHEN** the inner depth is 540 mm, the rear clearance 10 mm, and slides of 450, 500 and 550 mm exist
+- **THEN** the 500 mm slide is selected
+
+### Requirement: Hardware list
+The engine SHALL derive hardware with quantities:
+- hinges per door leaf from the profile hinge table by door height;
+- 4 shelf pins per adjustable shelf;
+- connectors per carcass joint as set in the profile;
+- feet (when the base type is feet) or none;
+- one handle per front when a handle is configured;
+- slides per drawer.
+
+#### Scenario: Hinges by height
+- **WHEN** a door leaf is 1700 mm high and the hinge table is ≤900:2, ≤1600:3, ≤2000:4
+- **THEN** 4 hinges are listed for that leaf
