@@ -7,6 +7,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n";
 import { useNav } from "../../lib/nav";
+import { isSampleProfile } from "../../lib/profile-context";
+import type { ProfileVersionSummary } from "../../lib/profiles";
 import { useProjects } from "../../lib/projects-context";
 import type { SectionId } from "../../sections";
 import { BrandMark } from "../Chip";
@@ -17,7 +19,7 @@ const ICONS: Record<SectionId, typeof Bot> = { projects: FolderClosed, profile: 
  * The left sidebar panel: brand, sections with the stored projects nested under Projects, Settings and the profile in
  * use at the bottom. Collapses to icons (DESIGN.md: Sidebar).
  */
-export function AppSidebar({ profile }: { profile: { name: string; version: number | string } }) {
+export function AppSidebar({ profile }: { profile: ProfileVersionSummary | undefined }) {
   const { t } = useI18n();
   const nav = useNav();
   const { projects } = useProjects();
@@ -106,12 +108,14 @@ export function AppSidebar({ profile }: { profile: { name: string; version: numb
         <SidebarMenu>
           <SidebarMenuItem>{item("settings")}</SidebarMenuItem>
         </SidebarMenu>
-        {!collapsed && (
-          <p className="border-t px-2 pt-2.5 text-2xs leading-4 text-muted-foreground">
-            {profile.name.replace(/\s*\(.*\)$/, "")} · {t.rail.profileVersion(profile.version)}
-            <br />
-            {t.rail.sampleData}
-          </p>
+        {!collapsed && profile && (
+          <div className="border-t pt-1">
+            <button type="button" onClick={() => nav.go("profile")} title={profile.name}
+              className="grid w-full rounded-md px-2 py-1 text-left text-2xs leading-4 text-muted-foreground outline-hidden hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring">
+              <span className="truncate">{profile.name.replace(/\s*\(.*\)$/, "")} · {t.rail.profileVersion(profile.version)}</span>
+              {isSampleProfile(profile.profileId) && <span>{t.rail.sampleData}</span>}
+            </button>
+          </div>
         )}
       </SidebarFooter>
     </Sidebar>

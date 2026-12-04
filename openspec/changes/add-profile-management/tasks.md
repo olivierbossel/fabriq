@@ -15,9 +15,9 @@
 
 ## 3. Published profile in use
 
-- [ ] 3.1 `ProfileProvider`: seed the sample once, load the published version; replace the `sampleSwissWorkshop` import in the interface
-- [ ] 3.2 Sidebar footer with name, version and the sample flag; stored quotes use the profile version they were priced with for names and colours
-- [ ] 3.3 Commit: `feat(desktop): use the published company profile across the app`
+- [x] 3.1 `ProfileProvider`: seed the sample once, load the published version; replace the `sampleSwissWorkshop` import in the interface
+- [x] 3.2 Sidebar footer with name, version and the sample flag; stored quotes use the profile version they were priced with for names and colours
+- [x] 3.3 Commit: `feat(desktop): use the published company profile across the app`
 
 ## 4. Profile editor
 

@@ -1,4 +1,4 @@
-import type { CompanyProfileInput } from "@timbr/engine";
+import { parseProfile, type CompanyProfile } from "@timbr/engine";
 import { Copy, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -38,10 +38,10 @@ function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
   return { data, error, setError, reload };
 }
 
-export function ProjectsSection({ view, onView, profileInput, onOpenModels }: {
+export function ProjectsSection({ view, onView, profile, onOpenModels }: {
   view: ProjectsView;
   onView: (view: ProjectsView) => void;
-  profileInput: CompanyProfileInput;
+  profile: CompanyProfile;
   /** Switches to the AI models section (drawing intake without a usable model). */
   onOpenModels: () => void;
 }) {
@@ -49,11 +49,11 @@ export function ProjectsSection({ view, onView, profileInput, onOpenModels }: {
     case "list":
       return <ProjectList onOpen={(id) => onView({ kind: "project", id })} />;
     case "project":
-      return <OpenProject key={view.id} id={view.id} tab={view.tab} onView={onView} profileInput={profileInput} />;
+      return <OpenProject key={view.id} id={view.id} tab={view.tab} onView={onView} profile={profile} />;
     case "quote":
-      return <OpenQuote key={view.quoteId} view={view} onView={onView} profileInput={profileInput} />;
+      return <OpenQuote key={view.quoteId} view={view} onView={onView} profile={profile} />;
     case "intake":
-      return <Intake key={view.id} id={view.id} onView={onView} profileInput={profileInput} onOpenModels={onOpenModels} />;
+      return <Intake key={view.id} id={view.id} onView={onView} profile={profile} onOpenModels={onOpenModels} />;
   }
 }
 
@@ -207,7 +207,7 @@ function ProjectRow({ project: p, onOpen, onSave, onDuplicate, onDelete }: {
 
 /* One project ----------------------------------------------------------------------------------- */
 
-function OpenProject({ id, tab, onView, profileInput }: { id: string; tab: InspectorTab | undefined; onView: (v: ProjectsView) => void; profileInput: CompanyProfileInput }) {
+function OpenProject({ id, tab, onView, profile }: { id: string; tab: InspectorTab | undefined; onView: (v: ProjectsView) => void; profile: CompanyProfile }) {
   const { t } = useI18n();
   const projects = useProjects();
   const { data, error, reload } = useLoad(async () => {
@@ -221,7 +221,7 @@ function OpenProject({ id, tab, onView, profileInput }: { id: string; tab: Inspe
   if (error || !data) return <Pending error={error} />;
   if (!data.project) return <ProjectGone onBack={() => onView({ kind: "list" })} />;
   return (
-    <ProjectScreen project={data.project} profileInput={profileInput}
+    <ProjectScreen project={data.project} profile={profile}
       crumbs={[{ label: t.projects.title, onClick: () => onView({ kind: "list" }) }]}
       quotes={data.quotes} initialTab={tab}
       onOpenQuote={(q) => onView({ kind: "quote", id, quoteId: q.id })}
@@ -236,10 +236,10 @@ function OpenProject({ id, tab, onView, profileInput }: { id: string; tab: Inspe
 }
 
 /** Drawing intake for a project: nothing is stored until the proposal is applied or saved as a new project. */
-function Intake({ id, onView, profileInput, onOpenModels }: {
+function Intake({ id, onView, profile, onOpenModels }: {
   id: string;
   onView: (v: ProjectsView) => void;
-  profileInput: CompanyProfileInput;
+  profile: CompanyProfile;
   onOpenModels: () => void;
 }) {
   const { reload: reloadList } = useProjects();
@@ -250,7 +250,7 @@ function Intake({ id, onView, profileInput, onOpenModels }: {
   if (error || !data) return <Pending error={error} />;
   if (!data.project) return <ProjectGone onBack={() => onView({ kind: "list" })} />;
   return (
-    <IntakeScreen project={data.project} quoteCount={data.count} profileInput={profileInput}
+    <IntakeScreen project={data.project} quoteCount={data.count} profile={profile}
       onBack={() => onView({ kind: "project", id })}
       onOpenModels={onOpenModels}
       onApply={async (design) => {
@@ -273,24 +273,38 @@ function ProjectGone({ onBack }: { onBack: () => void }) {
 
 /* One stored quote ------------------------------------------------------------------------------ */
 
-function OpenQuote({ view, onView, profileInput }: {
+function OpenQuote({ view, onView, profile }: {
   view: { id: string; quoteId: string };
   onView: (v: ProjectsView) => void;
-  profileInput: CompanyProfileInput;
+  profile: CompanyProfile;
 }) {
   const { t } = useI18n();
-  const { data, error } = useLoad(async (): Promise<{ project: Project | null; quote: StoredQuote | null }> => {
+  const { data, error } = useLoad(async (): Promise<{ project: Project | null; quote: StoredQuote | null; priced: CompanyProfile | null }> => {
     const [project, quote] = await Promise.all([platform.projects.get(view.id), platform.projects.getQuote(view.quoteId)]);
-    return { project, quote };
+    return { project, quote, priced: quote ? await pricedWith(quote, profile) : null };
   }, [view.id, view.quoteId]);
 
   if (error || !data) return <Pending error={error} />;
   if (!data.project || !data.quote) return <ProjectGone onBack={() => onView({ kind: "list" })} />;
   return (
-    <ProjectScreen project={data.project} profileInput={profileInput} stored={data.quote}
+    <ProjectScreen project={data.project} profile={data.priced ?? profile} stored={data.quote}
       onBack={() => onView({ kind: "project", id: view.id, tab: "quotes" })}
       crumbs={[{ label: t.projects.title, onClick: () => onView({ kind: "list" }) }]} />
   );
+}
+
+/**
+ * The profile version a stored quote was priced with, for its board names and colours (its amounts come from the
+ * snapshot). Falls back to the profile in use when that version is not stored or no longer parses.
+ */
+async function pricedWith(quote: StoredQuote, current: CompanyProfile): Promise<CompanyProfile | null> {
+  if (quote.profileVersion === current.version && quote.profileId === current.id) return current;
+  try {
+    const v = await platform.profiles.getVersion(quote.profileVersion);
+    return v && v.profileId === quote.profileId ? parseProfile(v.profile) : null;
+  } catch {
+    return null;
+  }
 }
 
 export type { QuoteSummary };

@@ -324,6 +324,10 @@ export const it: Messages = {
     no_back_stability: "schienale",
   },
 
+  profileEditor: {
+    seedNote: "Profilo di esempio, non calibrato",
+    loadError: (e: string) => `Non è stato possibile caricare il profilo aziendale: ${e}`,
+  },
   profile: {
     title: "Profilo aziendale",
     boards: "Pannelli",

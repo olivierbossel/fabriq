@@ -1,4 +1,3 @@
-import { sampleSwissWorkshop } from "@timbr/engine";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { Toaster } from "@/components/ui/sonner";
@@ -9,6 +8,7 @@ import { CommandPalette } from "./components/shell/CommandPalette";
 import { useI18n } from "./i18n";
 import { NavContext, type Nav, type ProjectsView } from "./lib/nav";
 import { platform } from "./lib/platform";
+import { ProfileProvider, useProfile } from "./lib/profile-context";
 import { ProjectsProvider, useProjects } from "./lib/projects-context";
 import { sampleProject } from "./sample-project";
 import { AiModelsScreen } from "./screens/AiModelsScreen";
@@ -16,8 +16,6 @@ import { ProfileScreen } from "./screens/ProfileScreen";
 import { ProjectsSection } from "./screens/ProjectsSection";
 import { SettingsScreen } from "./screens/SettingsScreen";
 import type { SectionId } from "./sections";
-
-const profile = sampleSwissWorkshop;
 
 /** Below this width the sidebar starts collapsed to icons (DESIGN.md: Layout). */
 const WIDE = 1200;
@@ -42,9 +40,11 @@ function useSidebarOpen() {
 export default function App() {
   return (
     <TooltipProvider delayDuration={400}>
-      <ProjectsProvider>
-        <Shell />
-      </ProjectsProvider>
+      <ProfileProvider>
+        <ProjectsProvider>
+          <Shell />
+        </ProjectsProvider>
+      </ProfileProvider>
     </TooltipProvider>
   );
 }
@@ -52,6 +52,7 @@ export default function App() {
 function Shell() {
   const { t } = useI18n();
   const projects = useProjects();
+  const { profile, published, error: profileError } = useProfile();
   const [section, setSection] = useState<SectionId>("projects");
   const [projectsView, setProjectsView] = useState<ProjectsView>({ kind: "list" });
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -87,12 +88,18 @@ function Shell() {
   return (
     <NavContext.Provider value={nav}>
       <SidebarProvider open={sidebarOpen} onOpenChange={setSidebarOpen} className="h-svh min-h-0 overflow-hidden">
-        <AppSidebar profile={profile} />
+        <AppSidebar profile={published} />
         <div className="flex min-h-0 min-w-0 flex-1 flex-col p-3">
-          {section === "projects" && (
-            <ProjectsSection view={projectsView} onView={setProjectsView} profileInput={profile} onOpenModels={() => setSection("models")} />
+          {profileError && section !== "settings" && section !== "models" ? (
+            <p className="panel px-5 py-4 font-medium" role="alert">{t.profileEditor.loadError(profileError)}</p>
+          ) : !profile ? null : (
+            <>
+              {section === "projects" && (
+                <ProjectsSection view={projectsView} onView={setProjectsView} profile={profile} onOpenModels={() => setSection("models")} />
+              )}
+              {section === "profile" && <ProfileScreen />}
+            </>
           )}
-          {section === "profile" && <ProfileScreen profile={profile} />}
           {section === "models" && <AiModelsScreen />}
           {section === "settings" && <SettingsScreen />}
         </div>

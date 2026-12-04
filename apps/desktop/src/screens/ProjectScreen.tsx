@@ -1,4 +1,4 @@
-import { createQuote, layoutParts, parseProfile, type CompanyProfileInput, type DesignInput, type EngineMessage, type InputIssue, type Quote } from "@timbr/engine";
+import { createQuote, layoutParts, type CompanyProfile, type DesignInput, type EngineMessage, type InputIssue, type Quote } from "@timbr/engine";
 import { FileScan, Lock, PencilRuler } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -99,16 +99,15 @@ function useAutosave(design: DesignInput, valid: boolean, save: ((d: DesignInput
  * The project screen (DESIGN.md: Project screen): a top bar, the drawing canvas with floating controls, and the
  * inspector with the project summary, tabs (Parts, Design, Checks, Quotes) and the cost summary with Create quote.
  */
-export function ProjectScreen({ project, profileInput, crumbs, ...mode }: {
+export function ProjectScreen({ project, profile, crumbs, ...mode }: {
   project: ProjectInput;
-  profileInput: CompanyProfileInput;
+  profile: CompanyProfile;
   /** Breadcrumb before the project's own name. */
   crumbs: Crumb[];
 } & (Live | Stored)) {
   const { t, intl } = useI18n();
   const stored = mode.stored;
   const live = stored ? null : (mode as Live);
-  const profile = useMemo(() => parseProfile(profileInput), [profileInput]);
   const [market, setMarket] = useState(profile.pricing.markets[0]!.code);
   const channels = Object.keys(profile.pricing.channels);
   const [channel, setChannel] = useState(() => defaultChannel(profile));

@@ -324,6 +324,10 @@ export const de: Messages = {
     no_back_stability: "Rückwand",
   },
 
+  profileEditor: {
+    seedNote: "Beispielprofil, nicht kalibriert",
+    loadError: (e: string) => `Das Firmenprofil konnte nicht geladen werden: ${e}`,
+  },
   profile: {
     title: "Firmenprofil",
     boards: "Platten",

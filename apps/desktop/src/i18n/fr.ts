@@ -325,6 +325,10 @@ export const fr: Messages = {
     no_back_stability: "dos",
   },
 
+  profileEditor: {
+    seedNote: "Profil d’exemple, non calibré",
+    loadError: (e: string) => `Le profil de l’entreprise n’a pas pu être chargé : ${e}`,
+  },
   profile: {
     title: "Profil de l’entreprise",
     boards: "Panneaux",

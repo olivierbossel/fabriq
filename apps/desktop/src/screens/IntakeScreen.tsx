@@ -1,5 +1,5 @@
 import { pathExists, resolveRoute, runIntake, type IntakeProblem, type IntakeProgress, type IntakeResult, type ProviderConfig } from "@timbr/ai";
-import { parseProfile, type CompanyProfileInput, type DesignInput } from "@timbr/engine";
+import { parseProfile, type CompanyProfile, type DesignInput } from "@timbr/engine";
 import { FileUp } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
@@ -34,7 +34,7 @@ const side = "panel flex min-h-0 w-[clamp(320px,30vw,440px)] shrink-0 flex-col o
 interface Props {
   project: Project;
   quoteCount: number;
-  profileInput: CompanyProfileInput;
+  profile: CompanyProfile;
   onBack: () => void;
   onOpenModels: () => void;
   /** Replaces the project's design; quotes are untouched. */
@@ -55,11 +55,10 @@ interface Proposal {
   model: string;
 }
 
-export function IntakeScreen({ project, quoteCount, profileInput, onBack, onOpenModels, onApply, onCreate }: Props) {
+export function IntakeScreen({ project, quoteCount, profile, onBack, onOpenModels, onApply, onCreate }: Props) {
   const { t } = useI18n();
   const nav = useNav();
   const ai = useAiSettings();
-  const profile = useMemo(() => parseProfile(profileInput), [profileInput]);
   const route = resolveRoute(ai.settings, "drawing_intake", (id) => !!ai.keys[id]);
 
   const [opened, setOpened] = useState<OpenedDrawing | null>(null);

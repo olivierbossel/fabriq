@@ -1,14 +1,15 @@
-import type { CompanyProfileInput } from "@timbr/engine";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Chip } from "../components/Chip";
 import { Page, Screen, TopBar } from "../components/shell/TopBar";
 import { useI18n } from "../i18n";
+import { useProfile } from "../lib/profile-context";
 import { Facts } from "./Facts";
 
 /** The company profile in use (read-only until profile editing lands): overview and boards, as tabs over cards. */
-export function ProfileScreen({ profile }: { profile: CompanyProfileInput }) {
+export function ProfileScreen() {
   const { t } = useI18n();
+  const profile = useProfile().profile!;
   return (
     <Screen top={<TopBar crumbs={[{ label: t.profile.title }]} />}>
       <Page>

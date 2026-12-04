@@ -332,6 +332,10 @@ export const en = {
     no_back_stability: "back",
   } satisfies Record<Code, string> as Record<Code, string>,
 
+  profileEditor: {
+    seedNote: "Sample profile, uncalibrated",
+    loadError: (e: string) => `The company profile could not be loaded: ${e}`,
+  },
   profile: {
     title: "Company profile",
     boards: "Boards",
