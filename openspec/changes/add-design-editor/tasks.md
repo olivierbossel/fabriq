@@ -9,10 +9,10 @@
 
 ## 2. Design editing functions and undo history
 
-- [ ] 2.1 `lib/design-edit.ts`: add, duplicate, remove, move and update cabinets, columns and sections; kind changes; next free reference; design path parsing; issue lookup by field path; number parsing with dot or comma
-- [ ] 2.2 `lib/history.ts`: undo/redo history with merged consecutive typing
-- [ ] 2.3 Vitest for both (immutability, last element kept, moves at the edges, kind change defaults, merge window)
-- [ ] 2.4 Commit: `feat(desktop): design editing functions and undo history`
+- [x] 2.1 `lib/design-edit.ts`: add, duplicate, remove, move and update cabinets, columns and sections; kind changes; next free reference; design path parsing; issue lookup by field path; number parsing with dot or comma
+- [x] 2.2 `lib/history.ts`: undo/redo history with merged consecutive typing
+- [x] 2.3 Vitest for both (immutability, last element kept, moves at the edges, kind change defaults, merge window)
+- [x] 2.4 Commit: `feat(desktop): design editing functions and undo history`
 
 ## 3. Design editor on the project screen
 
