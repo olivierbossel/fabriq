@@ -15,12 +15,12 @@
 
 ## 3. Intake and review screens
 
-- [ ] 3.1 Read drawing button live in the project top bar; intake view in the Projects section; route check with translated reason and Open AI models
-- [ ] 3.2 Pick (file input, drop, PDF page choice), reading progress with attempt and cancel, failure state
-- [ ] 3.3 Review screen: scan viewer with zoom and pan, design editor on the proposal with guess marks, notes, engine elevation, parts/checks/price strip; Apply (confirmation when quotes exist), Create new project, Discard
-- [ ] 3.4 Translations in en, fr, de, it; DESIGN.md (guess mark, scan viewer, intake screen, Read drawing button)
-- [ ] 3.5 Verify in the browser preview with local `gemma3:12b` on a synthetic drawing: route reason, pick, progress, review, edit, apply with quotes, new project, discard; console clean; 849 and 960px
-- [ ] 3.6 Commit: `feat(desktop): read a drawing into a project with a review screen`
+- [x] 3.1 Read drawing button live in the project top bar; intake view in the Projects section; route check with translated reason and Open AI models
+- [x] 3.2 Pick (file input, drop, PDF page choice), reading progress with attempt and cancel, failure state
+- [x] 3.3 Review screen: scan viewer with zoom and pan, design editor on the proposal with guess marks, notes, engine elevation, parts/checks/price strip; Apply (confirmation when quotes exist), Create new project, Discard
+- [x] 3.4 Translations in en, fr, de, it; DESIGN.md (guess mark, scan viewer, intake screen, Read drawing button)
+- [x] 3.5 Verify in the browser preview with local `gemma3:12b` on a synthetic drawing: route reason, pick, progress, review, edit, apply with quotes, new project, discard; console clean; 849 and 960px
+- [x] 3.6 Commit: `feat(desktop): read a drawing into a project with a review screen`
 
 ## 4. Benchmark
 

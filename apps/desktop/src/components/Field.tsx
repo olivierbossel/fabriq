@@ -5,14 +5,37 @@ import { parseNumber } from "../lib/design-edit";
 export const fieldClass =
   "w-full min-w-0 rounded-md border border-line bg-sheet px-2 py-1 text-sm text-ink hover:border-ink-faint aria-invalid:border-ink";
 
-/** Label above a control, with the error under it. */
-function Labelled({ label, error, errorId, className = "", children }: { label: string; error?: string | undefined; errorId: string; className?: string; children: ReactNode }) {
+/** Dashed border of a field whose value the AI guessed (DESIGN.md: guess mark). */
+const guessedClass = "border-dashed border-ink-faint";
+
+/** A field's guess mark: the tag shown after its label (with its own confirm control), and the dashed border. */
+export interface Guess {
+  tag: ReactNode;
+}
+
+/** Label above a control, with the error under it; a guess tag after the label. */
+function Labelled({ label, inputId, error, errorId, guess, className = "", children }: {
+  label: string;
+  inputId: string;
+  error?: string | undefined;
+  errorId: string;
+  guess?: Guess | undefined;
+  className?: string | undefined;
+  children: ReactNode;
+}) {
   return (
-    <label className={`grid min-w-0 content-start gap-1 text-xs text-ink-muted ${className}`}>
-      {label}
+    <div className={`grid min-w-0 content-start gap-1 text-xs text-ink-muted ${className}`}>
+      {guess ? (
+        <span className="flex min-w-0 items-center gap-1">
+          <label htmlFor={inputId} className="min-w-0 truncate" title={label}>{label}</label>
+          {guess.tag}
+        </span>
+      ) : (
+        <label htmlFor={inputId}>{label}</label>
+      )}
       {children}
       {error && <span id={errorId} className="font-medium text-ink" role="alert">{error}</span>}
-    </label>
+    </div>
   );
 }
 
@@ -21,8 +44,9 @@ function Labelled({ label, error, errorId, className = "", children }: { label: 
  * Keeps what the user typed while it means the same number, so "12," is not rewritten under the cursor.
  * Empty gives undefined; text that is not a number gives NaN (the schema rejects it).
  */
-export function NumberField({ label, value, onChange, placeholder, error, unit, integer = false, className }: {
+export function NumberField({ label, value, onChange, placeholder, error, unit, integer = false, className, guess }: {
   label: string;
+  guess?: Guess | undefined;
   value: number | undefined;
   onChange: (value: number | undefined) => void;
   placeholder?: string | undefined;
@@ -33,6 +57,7 @@ export function NumberField({ label, value, onChange, placeholder, error, unit, 
 }) {
   const { intl } = useI18n();
   const errorId = useId();
+  const inputId = useId();
   const format = (v: number | undefined) =>
     v === undefined || Number.isNaN(v) ? "" : new Intl.NumberFormat(intl, { maximumFractionDigits: integer ? 0 : 1, useGrouping: false }).format(v);
   const [text, setText] = useState(() => format(value));
@@ -42,10 +67,10 @@ export function NumberField({ label, value, onChange, placeholder, error, unit, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
   return (
-    <Labelled label={label} error={error} errorId={errorId} className={className}>
+    <Labelled label={label} inputId={inputId} error={error} errorId={errorId} guess={guess} className={className}>
       <span className="relative">
-        <input type="text" inputMode={integer ? "numeric" : "decimal"} autoComplete="off" spellCheck={false}
-          className={`${fieldClass} text-right tabular-nums ${unit ? "pr-8" : ""}`}
+        <input id={inputId} type="text" inputMode={integer ? "numeric" : "decimal"} autoComplete="off" spellCheck={false}
+          className={`${fieldClass} text-right tabular-nums ${unit ? "pr-8" : ""} ${guess ? guessedClass : ""}`}
           value={text} placeholder={placeholder}
           aria-invalid={error ? true : undefined} aria-describedby={error ? errorId : undefined}
           onChange={(e) => {
@@ -62,8 +87,9 @@ export function NumberField({ label, value, onChange, placeholder, error, unit, 
   );
 }
 
-export function TextField({ label, value, onChange, error, title, className }: {
+export function TextField({ label, value, onChange, error, title, className, guess }: {
   label: string;
+  guess?: Guess | undefined;
   value: string;
   onChange: (value: string) => void;
   error?: string | undefined;
@@ -71,17 +97,19 @@ export function TextField({ label, value, onChange, error, title, className }: {
   className?: string;
 }) {
   const errorId = useId();
+  const inputId = useId();
   return (
-    <Labelled label={label} error={error} errorId={errorId} className={className}>
-      <input type="text" className={fieldClass} value={value} title={title} spellCheck={false}
+    <Labelled label={label} inputId={inputId} error={error} errorId={errorId} guess={guess} className={className}>
+      <input id={inputId} type="text" className={`${fieldClass} ${guess ? guessedClass : ""}`} value={value} title={title} spellCheck={false}
         aria-invalid={error ? true : undefined} aria-describedby={error ? errorId : undefined}
         onChange={(e) => onChange(e.target.value)} />
     </Labelled>
   );
 }
 
-export function SelectField({ label, value, onChange, error, before, className, children }: {
+export function SelectField({ label, value, onChange, error, before, className, guess, children }: {
   label: string;
+  guess?: Guess | undefined;
   value: string;
   onChange: (value: string) => void;
   error?: string | undefined;
@@ -91,11 +119,12 @@ export function SelectField({ label, value, onChange, error, before, className, 
   children: ReactNode;
 }) {
   const errorId = useId();
+  const inputId = useId();
   return (
-    <Labelled label={label} error={error} errorId={errorId} className={className}>
+    <Labelled label={label} inputId={inputId} error={error} errorId={errorId} guess={guess} className={className}>
       <span className="flex min-w-0 items-center gap-2">
         {before}
-        <select className={`${fieldClass} pr-6`} value={value} onChange={(e) => onChange(e.target.value)}
+        <select id={inputId} className={`${fieldClass} pr-6 ${guess ? guessedClass : ""}`} value={value} onChange={(e) => onChange(e.target.value)}
           aria-invalid={error ? true : undefined} aria-describedby={error ? errorId : undefined}>
           {children}
         </select>

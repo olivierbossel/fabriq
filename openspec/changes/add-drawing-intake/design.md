@@ -48,6 +48,8 @@ Attempts:
 
 Each repair sends the image again: the model is stateless across calls and some issues (a missing drawer count) can only be fixed by looking again.
 
+The repair text lists the problems first, each with a short **fix hint** for the codes models get wrong most (`dimensions_overflow`: "clear sizes, remove them unless stated"; a missing `sections` or `columns` list; numbers as strings; unknown board; not JSON), then the previous answer. Repairs run at temperature **0.3** (the first reading at 0). Both came from the first run against `gemma3:12b`: with the bare issue list at temperature 0 it repeated the rejected answer word for word three times on all three synthetic drawings (0/3 accepted); with hints and 0.3, all three were accepted after one repair.
+
 Outcomes (`IntakeResult`):
 - `ok`: design (parsed), notes, uncertain paths (only paths that exist in the design are kept), attempts.
 - `invalid`: still rejected after the last attempt; the last issues and attempts are returned and the screen lists them.
@@ -67,7 +69,7 @@ Each attempt records its raw text, duration and issues (for the benchmark report
 - The pure size rule (`fitWithin`) is unit-tested; decoding and rendering need a browser and are verified in the preview.
 
 ## Starting intake
-**Read drawing** in the project top bar is a secondary button, always enabled, visible at every width (short label below 1240px is not needed: the label is short in every language; the top bar was checked at 960px). It opens the intake screen of that project. If `resolveRoute(settings, "drawing_intake", hasKey)` is not ok, the screen says why in the interface language (the same reason texts as the AI models screen) and offers **Open AI models**, which switches the main section. A disabled button with a tooltip was rejected: a tooltip cannot hold a link and is not discoverable.
+**Read drawing** in the project top bar is a secondary button, always enabled, visible at every width. Below 1240px it uses a short label (Drawing, Plan, Zeichnung, Disegno) with the full purpose in its title: with the full label, Create quote was pushed out of a 960px top bar. It opens the intake screen of that project. If `resolveRoute(settings, "drawing_intake", hasKey)` is not ok, the screen says why in the interface language (the same reason texts as the AI models screen) and offers **Open AI models**, which switches the main section. A disabled button with a tooltip was rejected: a tooltip cannot hold a link and is not discoverable.
 
 ## Intake screen
 One screen, four states, in the Projects section (`{ kind: "intake", id }`), with the project's frame (back link to the project, title):
@@ -80,14 +82,16 @@ Leaving the screen discards the proposal; nothing is stored before Apply or Crea
 
 ## Review screen
 Layout follows the project screen: top bar, work area, bottom strip.
-- **Top bar:** back to the project, title "Confirm these values", the count of values still to check, then Discard (quiet), Create new project (secondary), Apply to this project (primary: the one primary button of this screen).
+- **Top bar:** "‹ Discard" as the back link (back to the project, nothing stored; a separate Discard button duplicated it and did not fit 960px), title "Confirm these values", the count of values still to check ("3 to check"), then New project (secondary) and Apply to project (primary: the one primary button of this screen).
 - **Work area**, two sheets from 960px: the **scan** (left, zoom and pan) and the **values** (right: the design editor on the proposal). From 1400px a third sheet shows the **engine's elevation** of the proposal; below 1400px the right sheet has a Values | Elevation switch (same pattern as Design | Parts list). The model's notes sit at the top of the values sheet.
 - **Bottom strip:** the engine's result for the proposal: number of parts, checks (the status pill: amber or brick by engine level, as on the project screen), production cost and total including VAT for the first market and the pro channel (the project screen's defaults). When the edited proposal is invalid, one ink line replaces the amounts and Apply/Create are disabled.
 
 ### Guess mark
 Uncertain values must stand out without borrowing the engine's alarm colours (amber, brick) or the forest accent (selection, go). The **guess mark**: the field's border turns **dashed Faint Ink**, and its label carries a small "guess" tag (11px, muted ink, 1px dashed border, 4px corners). Column toggles and section cards containing a guessed value show the same dashed border. Editing a field, or pressing **Confirm** on its tag, removes its mark. The top bar counts the marks left ("3 values to check"; "All values checked"). Apply is not blocked by remaining marks: the person decides; the count makes the state explicit.
 
-Paths that name a whole column or section (`cabinets.0.columns.1`) mark the toggle or card; field paths mark the field.
+Paths that name a whole column or section (`cabinets.0.columns.1`) mark the toggle or card; field paths mark the field. Marks are index paths: after a structural edit (add, remove, move), marks whose path no longer exists are dropped; a move can leave a mark on the element now at that index, which is accepted for this first version.
+
+The tag's confirm control is a ✓ button (title and accessible name say "Confirm the guessed value: Depth"), so the tag fits beside a label in a 7rem field without wrapping; the label truncates when space is short.
 
 ### Actions
 - **Apply to this project:** replaces the project's design with the proposal. When the project has quotes, an inline confirmation says that its N quotes keep their own design and prices, and asks to replace. Quotes are never changed (they are snapshots). Then the project opens with the new design.

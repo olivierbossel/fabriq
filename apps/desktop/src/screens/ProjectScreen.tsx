@@ -1,6 +1,4 @@
-import {
-  createQuote, EngineInputError, parseProfile, type CompanyProfile, type CompanyProfileInput, type DesignInput, type InputIssue, type Quote,
-} from "@timbr/engine";
+import { createQuote, parseProfile, type CompanyProfileInput, type DesignInput, type InputIssue, type Quote } from "@timbr/engine";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BoardLegend } from "../components/BoardLegend";
 import { Chip } from "../components/Chip";
@@ -9,6 +7,7 @@ import { Elevation } from "../components/Elevation";
 import { Switch } from "../components/Field";
 import { PartsList } from "../components/PartsList";
 import { selectionOfPath, type Selection } from "../lib/design-edit";
+import { defaultChannel, evaluate } from "../lib/evaluate";
 import { costMoney, money, percent } from "../lib/format";
 import { canRedo, canUndo, initHistory, record, redo, undo, type History } from "../lib/history";
 import { useI18n } from "../i18n";
@@ -26,20 +25,12 @@ interface Live {
   onOpenQuotes: () => void;
   /** Stores the design of the project (autosave of the editor). */
   onSaveDesign: (design: DesignInput) => Promise<unknown>;
+  /** Opens drawing intake for this project. */
+  onReadDrawing: () => void;
 }
 /** Stored: a quote snapshot shown as stored, read-only and never recomputed. */
 interface Stored {
   stored: StoredQuote;
-}
-
-/** The engine's quote for a design, or the validation issues that stop it. */
-function evaluate(design: DesignInput, profile: CompanyProfile, market: string, channel: string): { quote: Quote; issues: InputIssue[] } | { quote: null; issues: InputIssue[] } {
-  try {
-    return { quote: createQuote(design, profile, { market, channel, now: new Date() }), issues: [] };
-  } catch (e) {
-    if (e instanceof EngineInputError) return { quote: null, issues: e.issues.length ? e.issues : [{ path: "", message: e.message }] };
-    return { quote: null, issues: [{ path: "", message: e instanceof Error ? e.message : String(e) }] };
-  }
 }
 
 const SAVE_DELAY_MS = 700;
@@ -100,7 +91,7 @@ export function ProjectScreen({ project, profileInput, back, ...mode }: {
   const profile = useMemo(() => parseProfile(profileInput), [profileInput]);
   const [market, setMarket] = useState(profile.pricing.markets[0]!.code);
   const channels = Object.keys(profile.pricing.channels);
-  const [channel, setChannel] = useState(channels.includes("pro") ? "pro" : channels[0]!);
+  const [channel, setChannel] = useState(() => defaultChannel(profile));
   const [board, setBoard] = useState<string | null>(null);
   const [flaggedOnly, setFlaggedOnly] = useState(false);
   const [hoveredPart, setHoveredPart] = useState<string | null>(null);
@@ -234,9 +225,11 @@ export function ProjectScreen({ project, profileInput, back, ...mode }: {
                 : saved ? <>{t.quotes.saved(saved.number)}<span className="hidden xl:inline"> · {new Date(saved.createdAt).toLocaleTimeString(intl, { hour: "2-digit", minute: "2-digit" })}</span></>
                 : null}
             </span>
-            <button type="button" disabled title={t.project.readDrawingHint}
-              className="hidden shrink-0 rounded-md border border-line bg-sheet px-3 py-1.5 font-medium text-ink-faint min-[1240px]:block">
-              {t.project.readDrawing}
+            <button type="button" title={t.project.readDrawingHint}
+              onClick={async () => { await autosave.flush(); live!.onReadDrawing(); }}
+              className="shrink-0 rounded-md border border-line bg-sheet px-3 py-1.5 font-medium text-ink hover:border-ink-faint">
+              <span className="min-[1240px]:hidden">{t.project.readDrawingShort}</span>
+              <span className="hidden min-[1240px]:inline">{t.project.readDrawing}</span>
             </button>
             <button type="button" onClick={live!.onOpenQuotes}
               className="shrink-0 rounded-md border border-line bg-sheet px-3 py-1.5 font-medium text-ink hover:border-ink-faint">

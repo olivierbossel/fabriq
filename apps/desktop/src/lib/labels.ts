@@ -1,3 +1,4 @@
+import type { IntakeProblem } from "@timbr/ai";
 import type { EngineMessage, InputIssue } from "@timbr/engine";
 import type { Messages } from "../i18n";
 
@@ -31,4 +32,35 @@ export function issueText(t: Messages, i: InputIssue): string {
     default:
       return e.other;
   }
+}
+
+/** "Cabinet 1 › Column 2 › Section 1 · Door": where a problem is, in the interface language. */
+export function pathText(t: Messages, path: string): string {
+  const parts = path.split(".");
+  const out: string[] = [];
+  const fields: Record<string, string> = {
+    width: t.editor.width, height: t.editor.height, depth: t.editor.depth, door: t.editor.door, drawers: t.editor.drawers,
+    shelves: t.editor.shelves, kind: t.editor.kind, id: t.editor.reference, name: t.editor.name,
+    carcassBoardId: t.editor.carcassBoard, frontBoardId: t.editor.frontBoard, columns: t.editor.columns,
+  };
+  for (let i = 0; i < parts.length; i++) {
+    const key = parts[i]!;
+    const n = Number(parts[i + 1]);
+    if (key === "cabinets" && Number.isInteger(n)) { out.push(`${t.editor.cabinet} ${n + 1}`); i++; }
+    else if (key === "columns" && Number.isInteger(n)) { out.push(t.editor.column(n + 1)); i++; }
+    else if (key === "sections" && Number.isInteger(n)) { out.push(t.intake.sectionN(n + 1)); i++; }
+    else if (key === "sections") out.push(t.intake.sectionsWord);
+    else if (fields[key]) out.push(fields[key]);
+  }
+  return out.join(" › ");
+}
+
+/** A rejected answer's problem in the interface language. */
+export function problemText(t: Messages, p: IntakeProblem): string {
+  const where = pathText(t, p.path);
+  const what = p.code === "not_json" ? t.intake.problem.not_json
+    : p.code === "missing" ? t.intake.problem.missing
+    : p.code === "dimensions_overflow" ? t.intake.problem.overflow(p.params?.axis === "width", Number(p.params?.available))
+    : issueText(t, { path: p.path, message: p.message, code: p.code, ...(p.params ? { params: p.params } : {}) });
+  return where ? `${where} · ${what}` : what;
 }

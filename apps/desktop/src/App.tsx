@@ -52,7 +52,7 @@ export default function App() {
         </p>
       </aside>
 
-      {section === "projects" && <ProjectsSection view={projectsView} onView={setProjectsView} profileInput={profile} />}
+      {section === "projects" && <ProjectsSection view={projectsView} onView={setProjectsView} profileInput={profile} onOpenModels={() => setSection("models")} />}
 
       {section === "profile" && (
         <Placeholder

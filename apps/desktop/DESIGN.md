@@ -244,6 +244,8 @@ A warm neutral workshop palette with one forest accent and two alarm tones; all 
 
 **The Two Alarms Rule.** Amber and brick appear only when the engine issues a warning or a blocking message. Info-level messages use line-soft and muted ink.
 
+**The Guess Is Not An Alarm Rule.** A value an AI model guessed is marked by line style and text, never by colour: a dashed Faint Ink border and a "guess" tag (see Guess mark). Amber and brick stay with the engine; forest stays with selection and go.
+
 ## Typography
 
 **Display Font:** none; the system has no display face.
@@ -305,10 +307,10 @@ Borders are 1px throughout. Selected states add a 1px accent ring to the 1px acc
 ### Buttons
 Quiet, rectangular, compact.
 - **Shape:** gently rounded (6px).
-- **Primary:** forest fill with white 13px medium text, 6px by 14px. One per screen: Create quote on a project, Create project on the project list. A stored quote is read-only and has none.
+- **Primary:** forest fill with white 13px medium text, 6px by 14px. One per screen: Create quote on a project, Create project on the project list, Read drawing on the intake screen (Open AI models when no model is usable), Apply to project on the review screen. A stored quote is read-only and has none.
 - **Hover / Focus:** hover darkens to Forest Hover; focus shows a 2px forest outline at 2px offset (in the rail, the outline is Rail Ink).
 - **Disabled:** primary turns to Warm Line fill with Muted Ink text and a not-allowed cursor; the reason sits in the title.
-- **Secondary:** sheet fill, warm-line border, ink text, 6px by 12px. Quotes (with the count) opens the quote history. Read drawing ships disabled, shown in Faint Ink, from 1240px.
+- **Secondary:** sheet fill, warm-line border, ink text, 6px by 12px. Quotes (with the count) opens the quote history. Read drawing opens drawing intake; below 1240px it uses its short label (Drawing, Plan, Zeichnung, Disegno) so the top bar fits 960px.
 
 ### Chips
 - **Decor chip:** one 3:2 form at four sizes: row (15×10), legend (30×20), header (45×30) and sample (60×40). Fill is the board's colour; border `rgb(0 0 0 / 0.15)`; printed bottom edge. Decorative and `aria-hidden`; the board code always sits next to it as text.
@@ -324,12 +326,19 @@ Quiet, rectangular, compact.
 
 - **Number field:** a text input (`inputMode="decimal"`) styled like the select, right-aligned tabular figures, the unit in 11px Faint Ink inside the right edge. It accepts a dot or a comma and shows the number in the interface language's style. An automatic size leaves it empty with the resolved value as placeholder ("auto · 581.0").
 - **Field label and error:** 11.5px muted label above the control; a schema error sits under it in 11.5px medium ink, the control's border turns ink and it carries `aria-invalid`. Input errors never use amber or brick: those stay for engine messages.
+- **Guess mark:** a value the AI model guessed. The field's border turns dashed Faint Ink, and its label is followed by a tag: 11px muted "guess" text and a ✓ confirm button inside a 1px dashed Faint Ink box with 4px corners. The label truncates rather than wrapping, so marked and unmarked fields stay aligned. Column toggles and section cards containing a guess take the dashed border too; a guess on a whole column or section puts the tag next to its actions or kind switch. Editing the value or pressing ✓ removes the mark. No colour is involved (see The Guess Is Not An Alarm Rule).
 - **Switch:** a small radio group of 2 or 3 options in one warm-line box (2px inner padding); the checked option takes Forest Wash with Deep Forest Ink text. Used for a section's kind and for the Design | Parts list switch.
 
 ### Design Sheet
 The editor of the project's design, a sheet like the others. A toolbar row (switch on narrow windows, Undo and Redo as small secondary buttons, the save status in muted 11.5px, in ink when the design is not saved), then three sections divided by soft lines: Cabinet (fields, board selects with their legend chip), Columns (one toggle per column, flex-grown by its resolved width so the row reads as a plan; selected = forest border and ring) and the selected column's Sections, listed top to bottom as drawn, each a card with the kind switch, its fields and up/down/remove icon buttons; the selected card takes the forest border and ring. Secondary actions (Add, Duplicate, Remove, Move) are quiet text links. Engine messages about an element are listed under it in amber, brick or muted text by level. In the drawing, the selected opening is outlined in a 2px dashed forest line; clicking a piece selects its column and section.
 
 While the design is invalid, the drawing and parts list show the last valid result at half opacity with a caption saying so, the status pill becomes a neutral "Design incomplete" and the cost strip shows one ink line instead of amounts.
+
+### Drawing intake
+Two screens in the Projects section with the project screen's frame.
+- **Intake screen:** top bar with the back link to the project, the title, the model in use (from 1100px) and the primary Read drawing (Read again after a failure). Work area: the scan sheet (a dashed 2px Warm Line drop zone with "Drop a drawing here" until a file is chosen, then the scan viewer) and a 16–22rem side sheet: intro, file facts (name, pixel size sent), a page select for multi-page PDFs, Choose another file; while reading, the attempt line ("Reading the drawing · attempt 1 of 3", then "Correcting the reading · attempt 2 of 3"), elapsed seconds, a 4px Scale Tan progress bar by attempt, the problems being corrected and Cancel; after a failure, the outcome and the remaining problems in ink. Dropping a file anywhere on the work area tints it Forest Wash. Without a usable model the work area is one sheet explaining why, with Open AI models as the primary button.
+- **Review screen ("Confirm these values"):** top bar with "‹ Discard" (back to the project, nothing stored), the title, an outlined pill counting the guesses left ("3 to check", dashed while any remain), then New project (secondary) and Apply to project (primary). Apply on a project with quotes opens a confirmation row under the top bar (ink text, Replace design and Cancel as secondary buttons). Work area: scan sheet, values sheet (the design sheet with the model's notes at the top, status "Proposal · not stored yet") and, from 1400px, an elevation sheet of the proposal; below 1400px a Values | Elevation switch chooses the right sheet. The bottom strip shows parts count, the engine's status pill (amber or brick only for engine messages), production cost and the total for the first market and the pro channel, and the line "The model proposes; the engine computes parts and price" from 1100px.
+- **Scan viewer:** the image fitted with a 12px margin; wheel zooms around the pointer, drag pans, double-click fits; bottom-right zoom percentage in caption muted ink and three small 24px tool buttons (−, Fit, +) in sheet fill with a Warm Line border. No shadow.
 
 ### Navigation
 - **Rail:** anthracite, 208px, 20px by 14px padding. Brand mark and 15px bold wordmark, then a vertical list of 13px items with 8px by 10px padding and 6px corners. Idle in Rail Text; hover lifts to Rail Hover with Rail Ink text; the current item uses Rail Raised, semibold Rail Ink and `aria-current="page"`. The footer pins the active profile and version in 11px Rail Muted.

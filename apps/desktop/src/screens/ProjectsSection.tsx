@@ -5,6 +5,7 @@ import { money } from "../lib/format";
 import { platform } from "../lib/platform";
 import type { Project, ProjectSummary, QuoteSummary, StoredQuote } from "../lib/projects";
 import { sampleProject } from "../sample-project";
+import { IntakeScreen } from "./IntakeScreen";
 import { ProjectScreen } from "./ProjectScreen";
 
 /** Where the Projects section is: the list, one project, its quote history, or one stored quote. */
@@ -12,7 +13,8 @@ export type ProjectsView =
   | { kind: "list" }
   | { kind: "project"; id: string }
   | { kind: "quotes"; id: string }
-  | { kind: "quote"; id: string; quoteId: string };
+  | { kind: "quote"; id: string; quoteId: string }
+  | { kind: "intake"; id: string };
 
 const field = "rounded-md border border-line bg-sheet px-2 py-1 text-sm text-ink hover:border-ink-faint";
 const secondary = "shrink-0 rounded-md border border-line bg-sheet px-3 py-1 text-sm font-medium text-ink hover:border-ink-faint disabled:text-ink-faint disabled:hover:border-line";
@@ -52,10 +54,12 @@ function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
   return { data, error, setError, reload };
 }
 
-export function ProjectsSection({ view, onView, profileInput }: {
+export function ProjectsSection({ view, onView, profileInput, onOpenModels }: {
   view: ProjectsView;
   onView: (view: ProjectsView) => void;
   profileInput: CompanyProfileInput;
+  /** Switches to the AI models section (drawing intake without a usable model). */
+  onOpenModels: () => void;
 }) {
   switch (view.kind) {
     case "list":
@@ -66,6 +70,8 @@ export function ProjectsSection({ view, onView, profileInput }: {
       return <QuoteHistory key={view.id} id={view.id} onView={onView} />;
     case "quote":
       return <OpenQuote key={view.quoteId} view={view} onView={onView} profileInput={profileInput} />;
+    case "intake":
+      return <Intake key={view.id} id={view.id} onView={onView} profileInput={profileInput} onOpenModels={onOpenModels} />;
   }
 }
 
@@ -298,10 +304,40 @@ function OpenProject({ id, onView, profileInput }: { id: string; onView: (v: Pro
       quoteCount={data.count + created}
       onOpenQuotes={() => onView({ kind: "quotes", id })}
       onSaveDesign={(design) => platform.projects.update(id, { design })}
+      onReadDrawing={() => onView({ kind: "intake", id })}
       onCreateQuote={async (quote) => {
         const saved = await platform.projects.createQuote(id, quote);
         setCreated((n) => n + 1);
         return saved;
+      }} />
+  );
+}
+
+/** Drawing intake for a project: nothing is stored until the proposal is applied or saved as a new project. */
+function Intake({ id, onView, profileInput, onOpenModels }: {
+  id: string;
+  onView: (v: ProjectsView) => void;
+  profileInput: CompanyProfileInput;
+  onOpenModels: () => void;
+}) {
+  const { data, error } = useLoad(async () => {
+    const [project, quotes] = await Promise.all([platform.projects.get(id), platform.projects.listQuotes(id)]);
+    return { project, count: quotes.length };
+  }, [id]);
+  if (error) return <Page><ErrorLine error={error} /></Page>;
+  if (!data) return <Page>{null}</Page>;
+  if (!data.project) return <ProjectGone onBack={() => onView({ kind: "list" })} />;
+  return (
+    <IntakeScreen project={data.project} quoteCount={data.count} profileInput={profileInput}
+      onBack={() => onView({ kind: "project", id })}
+      onOpenModels={onOpenModels}
+      onApply={async (design) => {
+        await platform.projects.update(id, { design });
+        onView({ kind: "project", id });
+      }}
+      onCreate={async (input) => {
+        const p = await platform.projects.create(input);
+        onView({ kind: "project", id: p.id });
       }} />
   );
 }
