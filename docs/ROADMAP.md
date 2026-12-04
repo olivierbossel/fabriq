@@ -8,18 +8,19 @@ The work is planned as OpenSpec changes (`openspec/changes/`). Only the next cha
 | 2 | `add-engine-core` | **Done** | Furniture description and company profile schemas → **parts list** + hardware + manufacturing rules (Loic's core need) |
 | 3 | `add-quote-costing` | **Done** | Traceable cost lines, market pricing (CHF/EUR, VAT, rounding), immutable quote snapshot, coherence property tests |
 | 4 | `add-ai-providers` | **Done** | Settings for cloud models (Anthropic, OpenAI, Mistral, Google) and local ones (Ollama, LM Studio, llama.cpp); per-task routing; capability checks; keys in the OS keychain |
-| 5 | `add-drawing-intake` | To propose | Scanned drawing → vision model → description (validated against the engine schema) → repair loop → "confirm these values" review screen; benchmark on reference drawings |
-| 6 | `add-3d-preview` | To propose | Part layout (positions) + react-three-fiber viewer generated from the parts list |
-| 7 | `add-project-storage` | **Done** | Local projects, designs and quotes (SQLite); quote history |
-| 8 | `add-profile-management` | To propose | UI for machines, boards, edge bands, hardware, construction standards, pricing, markets; profile versioning |
-| 9 | `add-cutlist-export` | To propose | Cut list CSV/Excel, quote PDF with Swiss QR-bill |
-| 10 | `add-knowledge-base` | To propose | Document ingestion merged with retrieval: drop past quotes, drawings, price lists and 3D models → AI extraction → review → a local library of past jobs (design + parts + cost + actual price). Hybrid search (structured similarity on dimensions/structure/boards + vector search with sqlite-vec and local or cloud embeddings). Used for few-shot examples in drawing intake, "similar past jobs" shown beside a quote, price sanity checks, and the calibration set. Retrieval informs the AI and the user; it never sets a price |
-| 11 | `add-cad-export` | To propose | STEP (OpenCascade), DXF per panel, glTF |
-| 12 | `add-nesting` | To propose | Real sheet optimisation (PackingSolver), exact material cost |
-| 13 | `add-calibration` | To propose | Re-price historical jobs from the knowledge base, compare with actual costs, track the gap |
-| 14 | `add-machine-exporters` | To propose | Homag MPR, Biesse CIX… validated on a partner's machines |
+| 5 | `add-design-editor` | In progress | Design editor on the project screen: cabinets, columns and sections with every schema field, board choices from the profile, live parts/checks/price, field-level validation, selection from the drawing, autosave and undo |
+| 6 | `add-drawing-intake` | To propose | Scanned drawing → vision model → description (validated against the engine schema) → repair loop → "confirm these values" review screen; benchmark on reference drawings |
+| 7 | `add-3d-preview` | To propose | Part layout (positions) + react-three-fiber viewer generated from the parts list |
+| 8 | `add-project-storage` | **Done** | Local projects, designs and quotes (SQLite); quote history |
+| 9 | `add-profile-management` | To propose | UI for machines, boards, edge bands, hardware, construction standards, pricing, markets; profile versioning |
+| 10 | `add-cutlist-export` | To propose | Cut list CSV/Excel, quote PDF with Swiss QR-bill |
+| 11 | `add-knowledge-base` | To propose | Document ingestion merged with retrieval: drop past quotes, drawings, price lists and 3D models → AI extraction → review → a local library of past jobs (design + parts + cost + actual price). Hybrid search (structured similarity on dimensions/structure/boards + vector search with sqlite-vec and local or cloud embeddings). Used for few-shot examples in drawing intake, "similar past jobs" shown beside a quote, price sanity checks, and the calibration set. Retrieval informs the AI and the user; it never sets a price |
+| 12 | `add-cad-export` | To propose | STEP (OpenCascade), DXF per panel, glTF |
+| 13 | `add-nesting` | To propose | Real sheet optimisation (PackingSolver), exact material cost |
+| 14 | `add-calibration` | To propose | Re-price historical jobs from the knowledge base, compare with actual costs, track the gap |
+| 15 | `add-machine-exporters` | To propose | Homag MPR, Biesse CIX… validated on a partner's machines |
 
-## Inputs needed from Loic (before change 5 and calibration)
+## Inputs needed from Loic (before drawing intake and calibration)
 - 10–20 scanned drawings, each with the parts list actually produced from it.
 - Construction standards: board thicknesses, joints, back type, door gaps, plinth, hardware brands.
 - How quotes are calculated today (sheet, software, rates), plus a few past quotes with their actual cost if available.

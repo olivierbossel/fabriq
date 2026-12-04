@@ -85,14 +85,16 @@ export function parseProfile(input: CompanyProfileInput): CompanyProfile {
 export function parseDesign(input: unknown): Design {
   const version = (input as { schemaVersion?: unknown } | null)?.schemaVersion;
   if (version !== SUPPORTED_SCHEMA_VERSION) {
-    throw new EngineInputError(`unsupported schema version ${String(version)} (supported: ${SUPPORTED_SCHEMA_VERSION})`);
+    throw new EngineInputError(`unsupported schema version ${String(version)} (supported: ${SUPPORTED_SCHEMA_VERSION})`, [
+      { path: "schemaVersion", message: "unsupported schema version", code: "unsupported_version", params: { version: String(version), supported: SUPPORTED_SCHEMA_VERSION } },
+    ]);
   }
   const parsed = DesignSchema.safeParse(input);
   if (!parsed.success) throw new EngineInputError("invalid design", issuesFromZod(parsed.error));
   const ids = new Set<string>();
   const issues: InputIssue[] = [];
   parsed.data.cabinets.forEach((c, i) => {
-    if (ids.has(c.id)) issues.push({ path: `cabinets.${i}.id`, message: `duplicate cabinet id ${c.id}` });
+    if (ids.has(c.id)) issues.push({ path: `cabinets.${i}.id`, message: `duplicate cabinet id ${c.id}`, code: "duplicate_id", params: { id: c.id } });
     ids.add(c.id);
   });
   if (issues.length) throw new EngineInputError("invalid design", issues);
@@ -125,15 +127,16 @@ function share(given: Array<number | undefined>, available: number): { sizes: nu
   return { sizes, overflow: rest <= 0 || each <= 0 };
 }
 
-export function resolveCabinet(cab: Cabinet, profile: CompanyProfile, messages: EngineMessage[]): ResolvedCabinet {
+/** `index` is the cabinet's position in the design, used in the path of input issues. */
+export function resolveCabinet(cab: Cabinet, profile: CompanyProfile, messages: EngineMessage[], index = 0): ResolvedCabinet {
   const c = profile.construction;
   const carcassBoardId = cab.carcassBoardId ?? c.carcassBoardId;
   const frontBoardId = cab.frontBoardId ?? c.frontBoardId;
   const board = profile.boards.find((b) => b.id === carcassBoardId) as Board | undefined;
-  if (!board) throw new EngineInputError("invalid design", [{ path: `cabinet ${cab.id}.carcassBoardId`, message: `unknown board ${carcassBoardId}` }]);
-  if (!profile.boards.some((b) => b.id === frontBoardId)) {
-    throw new EngineInputError("invalid design", [{ path: `cabinet ${cab.id}.frontBoardId`, message: `unknown board ${frontBoardId}` }]);
-  }
+  const unknown = (key: "carcassBoardId" | "frontBoardId", boardId: string) =>
+    new EngineInputError("invalid design", [{ path: `cabinets.${index}.${key}`, message: `unknown board ${boardId}`, code: "unknown_board", params: { boardId } }]);
+  if (!board) throw unknown("carcassBoardId", carcassBoardId);
+  if (!profile.boards.some((b) => b.id === frontBoardId)) throw unknown("frontBoardId", frontBoardId);
   const t = board.thickness;
   const baseHeight = c.base.type === "none" ? 0 : c.base.height;
   const carcassHeight = round1(cab.height - baseHeight);

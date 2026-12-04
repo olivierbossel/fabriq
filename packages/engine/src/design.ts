@@ -22,10 +22,10 @@ export const SectionSchema = z
   })
   .superRefine((s, ctx) => {
     if (s.kind === "door" && !s.door) {
-      ctx.addIssue({ code: "custom", message: "a door section needs a door type (left, right or double)", path: ["door"] });
+      ctx.addIssue({ code: "custom", message: "a door section needs a door type (left, right or double)", path: ["door"], params: { code: "door_required" } });
     }
     if (s.kind === "drawers" && !s.drawers) {
-      ctx.addIssue({ code: "custom", message: "a drawers section needs a drawer count", path: ["drawers"] });
+      ctx.addIssue({ code: "custom", message: "a drawers section needs a drawer count", path: ["drawers"], params: { code: "drawers_required" } });
     }
   });
 export type Section = z.infer<typeof SectionSchema>;

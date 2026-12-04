@@ -16,7 +16,7 @@ profile ──parseProfile──────────┘
 3. **merge**: identical parts in a cabinet become one line with a quantity and the list of design paths they come from. Lines are numbered `P01`, `P02`... in a stable order.
 4. **rules**: coded, levelled messages (`info`, `warning`, `blocking`). `manufacturable` is false when any message is blocking. Messages carry codes and parameters only; the UI translates them.
 
-Invalid input (schema or reference errors) throws `EngineInputError` with `issues: {path, message}[]`. A valid but non-manufacturable design returns messages instead.
+Invalid input (schema or reference errors) throws `EngineInputError` with `issues: {path, message, code, params}[]`: `path` is the schema path of the faulty value (`cabinets.0.columns.1.width`), `code` is the zod issue code or a design check (`door_required`, `drawers_required`, `duplicate_id`, `unknown_board`, `unsupported_version`), so interfaces translate it; `message` is English, for logs and AI repair prompts. A valid but non-manufacturable design returns messages instead.
 
 ## Quick start
 

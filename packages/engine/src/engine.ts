@@ -29,7 +29,7 @@ export function deriveParts(design: DesignInput | unknown, profileInput: Company
   const profile = parseProfile(profileInput as CompanyProfileInput);
   const d = parseDesign(design);
   const messages: EngineMessage[] = [];
-  const cabinets = d.cabinets.map((cab) => resolveCabinet(cab, profile, messages));
+  const cabinets = d.cabinets.map((cab, i) => resolveCabinet(cab, profile, messages, i));
   const raw: RawPart[] = [];
   const rawHw: DerivedCabinet["hardware"] = [];
   for (const cab of cabinets) {
