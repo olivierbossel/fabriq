@@ -9,10 +9,10 @@
 
 ## 2. Keychain and transport in the desktop shell
 
-- [ ] 2.1 Add Rust commands `secret_set`, `secret_delete`, `secret_status` (keyring) and `settings_read`/`settings_write` (app config dir)
-- [ ] 2.2 Add `ai_http` that injects the provider key by auth scheme and performs the request (reqwest, rustls); verify with `cargo test` on header injection
-- [ ] 2.3 Add the desktop platform layer (Tauri or browser preview) for settings, secrets and transport
-- [ ] 2.4 Commit: `feat(desktop): OS keychain secrets and provider transport in the Rust shell`
+- [x] 2.1 Add Rust commands `secret_set`, `secret_delete`, `secret_status` (keyring) and `settings_read`/`settings_write` (app config dir)
+- [x] 2.2 Add `ai_http` that injects the provider key by auth scheme and performs the request (reqwest, rustls); verify with `cargo test` on header injection
+- [x] 2.3 Add the desktop platform layer (Tauri or browser preview) for settings, secrets and transport
+- [x] 2.4 Commit: `feat(desktop): OS keychain secrets and provider transport in the Rust shell`
 
 ## 3. AI models screen
 

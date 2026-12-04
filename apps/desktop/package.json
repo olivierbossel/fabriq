@@ -11,10 +11,11 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@timbr/engine": "workspace:*",
     "@fontsource-variable/public-sans": "^5.3.0",
     "@tauri-apps/api": "^2",
     "@tauri-apps/plugin-opener": "^2",
+    "@timbr/ai": "workspace:*",
+    "@timbr/engine": "workspace:*",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },
