@@ -112,7 +112,7 @@ export function LongText({ path, value, onChange, label, hideLabel, rows = 4 }: 
   return (
     <div className="grid min-w-0 content-start gap-1">
       <Label htmlFor={id} className={cn("truncate", hideLabel && "sr-only")}>{label}</Label>
-      <Textarea id={id} rows={rows} value={value ?? ""} readOnly={readOnly} className="field-sizing-fixed min-h-24 resize-y text-[13px] leading-5 md:text-[13px]"
+      <Textarea id={id} rows={rows} value={value ?? ""} readOnly={readOnly} className="field-sizing-fixed min-h-24 resize-y"
         aria-invalid={err ? true : undefined} aria-describedby={err ? errorId : undefined} onChange={(e) => onChange(e.target.value)} />
       {err && <span id={errorId} className="text-xs font-medium text-foreground" role="alert">{err}</span>}
     </div>
@@ -181,6 +181,6 @@ export function Group({ title, hint, children, className }: { title?: string; hi
 }
 
 /** Fields side by side, as many as fit (at least 9.5rem each). */
-export function FieldGrid({ children, min = "9.5rem", className }: { children: ReactNode; min?: string; className?: string }) {
-  return <div className={cn("grid gap-x-3 gap-y-2.5", className)} style={{ gridTemplateColumns: `repeat(auto-fill, minmax(min(${min}, 100%), 1fr))` }}>{children}</div>;
+export function FieldGrid({ children, min = "10.5rem", className }: { children: ReactNode; min?: string; className?: string }) {
+  return <div className={cn("grid gap-x-4 gap-y-4", className)} style={{ gridTemplateColumns: `repeat(auto-fill, minmax(min(${min}, 100%), 1fr))` }}>{children}</div>;
 }

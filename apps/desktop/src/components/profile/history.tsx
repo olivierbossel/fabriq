@@ -22,10 +22,10 @@ export function ChangesView({ before, after, title, empty }: { before: Profile |
         <div className="overflow-hidden rounded-lg border">
           <table className="w-full border-collapse">
             <thead>
-              <tr className="text-left text-2xs text-muted-foreground">
-                <th scope="col" className="py-1.5 pr-2 pl-3 font-semibold">{pe.changes.headWhat}</th>
-                <th scope="col" className="px-2 py-1.5 text-right font-semibold">{pe.changes.headBefore}</th>
-                <th scope="col" className="py-1.5 pr-3 pl-2 text-right font-semibold">{pe.changes.headAfter}</th>
+              <tr className="text-left text-xs text-muted-foreground">
+                <th scope="col" className="py-1.5 pr-2 pl-3 font-medium">{pe.changes.headWhat}</th>
+                <th scope="col" className="px-2 py-1.5 text-right font-medium">{pe.changes.headBefore}</th>
+                <th scope="col" className="py-1.5 pr-3 pl-2 text-right font-medium">{pe.changes.headAfter}</th>
               </tr>
             </thead>
             <tbody>
@@ -61,11 +61,11 @@ export function VersionsView({ versions, current, opened, onOpen }: {
     <div className="@container/versions overflow-hidden rounded-lg border">
       <table className="w-full border-collapse">
         <thead>
-          <tr className="text-left text-2xs text-muted-foreground">
-            <th scope="col" className="py-1.5 pr-2 pl-3 font-semibold">{pe.versions.head.version}</th>
-            <th scope="col" className="px-2 py-1.5 font-semibold">{pe.versions.head.date}</th>
-            <th scope="col" className="px-2 py-1.5 font-semibold">{pe.versions.head.note}</th>
-            <th scope="col" className="hidden py-1.5 pr-3 pl-2 font-semibold @[36rem]/versions:table-cell">{pe.versions.head.name}</th>
+          <tr className="text-left text-xs text-muted-foreground">
+            <th scope="col" className="py-1.5 pr-2 pl-3 font-medium">{pe.versions.head.version}</th>
+            <th scope="col" className="px-2 py-1.5 font-medium">{pe.versions.head.date}</th>
+            <th scope="col" className="px-2 py-1.5 font-medium">{pe.versions.head.note}</th>
+            <th scope="col" className="hidden py-1.5 pr-3 pl-2 font-medium @[36rem]/versions:table-cell">{pe.versions.head.name}</th>
           </tr>
         </thead>
         <tbody>

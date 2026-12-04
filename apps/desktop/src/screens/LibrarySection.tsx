@@ -147,21 +147,21 @@ function LibraryList({ onView }: { onView: (v: LibraryView) => void }) {
       </TopBar>
     }>
       <FileDrop onFiles={(f) => void add(f)} disabled={busy !== null} label={t.library.drop} className="flex min-h-0 flex-1 flex-col">
-        <Page className="grid content-start gap-3">
-          {(error || addError) && <p className="panel px-5 py-3 font-medium text-foreground" role="alert">{error ?? addError}</p>}
+        <Page className="grid content-start gap-4">
+          {(error || addError) && <p className="panel px-6 py-3 font-medium text-foreground" role="alert">{error ?? addError}</p>}
           {(busy !== null || notes.length > 0) && (
-            <div className="panel grid gap-0.5 px-5 py-3 text-xs" role="status">
+            <div className="panel grid gap-0.5 px-6 py-3 text-xs" role="status">
               {busy !== null && <p className="font-medium">{t.library.adding(busy)}</p>}
               {notes.map((n, i) => <p key={i} className="text-foreground">{n}</p>)}
             </div>
           )}
           <section className="panel @container overflow-hidden" aria-labelledby="library-h">
-            <div className="flex flex-wrap items-center gap-2 border-b px-5 py-3">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-6 pt-6 pb-4 xl:px-8">
               <h2 id="library-h" className="sr-only">{t.library.title}</h2>
               <div className="relative min-w-48 flex-1">
-                <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.library.searchPlaceholder}
-                  aria-label={t.library.search} className="pl-8" />
+                  aria-label={t.library.search} className="pl-9" />
               </div>
               <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t.library.filters}>
                 <Select value={status} onValueChange={(v) => setStatus(v as JobFilter["status"])}>
@@ -184,27 +184,27 @@ function LibraryList({ onView }: { onView: (v: LibraryView) => void }) {
                   </SelectContent>
                 </Select>
               </div>
-              <p className="w-full truncate text-2xs text-muted-foreground" role="status" title={modeLine}>{modeLine}</p>
+              <p className="w-full truncate text-xs text-muted-foreground" role="status" title={modeLine}>{modeLine}</p>
             </div>
 
             {jobs === undefined ? null : jobs.length === 0 ? (
-              <div className="grid max-w-3xl gap-2 px-5 py-5">
+              <div className="grid max-w-3xl gap-2 px-6 py-5">
                 <p className="font-semibold">{t.library.empty}</p>
                 <p className="leading-relaxed text-muted-foreground">{t.library.emptyHint}</p>
                 <p className="text-xs text-faint">{t.library.accepted}</p>
               </div>
             ) : shown.length === 0 ? (
-              <p className="px-5 py-4 text-muted-foreground">{t.library.noMatch}</p>
+              <p className="px-6 py-4 text-muted-foreground">{t.library.noMatch}</p>
             ) : (
               <table className="w-full table-fixed border-collapse">
                 <thead>
-                  <tr className="text-left text-2xs text-muted-foreground">
-                    <th scope="col" className="py-2 pr-3 pl-5 font-semibold">{t.library.columns.title}</th>
-                    <th scope="col" className="hidden w-[18%] px-3 py-2 font-semibold @[640px]:table-cell">{t.library.columns.customer}</th>
-                    <th scope="col" className="w-28 px-3 py-2 font-semibold">{t.library.columns.date}</th>
-                    <th scope="col" className="hidden w-40 px-3 py-2 font-semibold @[900px]:table-cell">{t.library.columns.size}</th>
-                    <th scope="col" className="w-32 px-3 py-2 text-right font-semibold">{t.library.columns.price}</th>
-                    <th scope="col" className="w-28 py-2 pr-5 pl-3 font-semibold">{t.library.columns.status}</th>
+                  <tr className="border-b border-border-soft text-left text-xs text-muted-foreground">
+                    <th scope="col" className="py-2.5 pr-3 pl-6 font-medium xl:pl-8">{t.library.columns.title}</th>
+                    <th scope="col" className="hidden w-[18%] px-3 py-2.5 font-medium @[640px]:table-cell">{t.library.columns.customer}</th>
+                    <th scope="col" className="w-28 px-3 py-2.5 font-medium">{t.library.columns.date}</th>
+                    <th scope="col" className="hidden w-40 px-3 py-2.5 font-medium @[900px]:table-cell">{t.library.columns.size}</th>
+                    <th scope="col" className="w-32 px-3 py-2.5 text-right font-medium">{t.library.columns.price}</th>
+                    <th scope="col" className="w-28 py-2.5 pr-6 pl-3 font-medium xl:pr-8">{t.library.columns.status}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -212,26 +212,26 @@ function LibraryList({ onView }: { onView: (v: LibraryView) => void }) {
                     const c = job.design?.cabinets[0];
                     return (
                       <tr key={job.id} className="cursor-pointer border-t border-border-soft transition-colors hover:bg-accent" onClick={() => onView({ kind: "job", id: job.id })}>
-                        <td className="py-2.5 pr-3 pl-5">
+                        <td className="py-3 pr-3 pl-6 xl:pl-8">
                           <button type="button" className="block max-w-full truncate text-left font-semibold" title={job.title} aria-label={t.library.openJob(job.title)}
                             onClick={(e) => { e.stopPropagation(); onView({ kind: "job", id: job.id }); }}>{job.title}</button>
                           {job.tags.length > 0 && (
-                            <span className="mt-0.5 flex flex-wrap gap-1">
+                            <span className="mt-1 flex flex-wrap gap-1">
                               {job.tags.slice(0, 4).map((x) => <Badge key={x} variant="count" className="px-1.5">{x}</Badge>)}
                             </span>
                           )}
                         </td>
-                        <td className="hidden truncate px-3 py-2.5 text-muted-foreground @[640px]:table-cell" title={job.customer}>{job.customer}</td>
-                        <td className="px-3 py-2.5 whitespace-nowrap text-muted-foreground">
+                        <td className="hidden truncate px-3 py-3 text-muted-foreground @[640px]:table-cell" title={job.customer}>{job.customer}</td>
+                        <td className="px-3 py-3 whitespace-nowrap text-muted-foreground">
                           {job.date ? new Date(`${job.date}T12:00:00`).toLocaleDateString(intl, { dateStyle: "medium" }) : t.library.noDate}
                         </td>
-                        <td className="hidden truncate px-3 py-2.5 text-muted-foreground @[900px]:table-cell">
+                        <td className="hidden truncate px-3 py-3 text-muted-foreground @[900px]:table-cell">
                           {c ? `${c.width} × ${c.height} × ${c.depth}${(job.design?.cabinets.length ?? 0) > 1 ? ` +${job.design!.cabinets.length - 1}` : ""}` : "—"}
                         </td>
-                        <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                        <td className="px-3 py-3 text-right whitespace-nowrap">
                           {job.actualPrice !== null && job.currency ? money(job.actualPrice, { code: marketOf(job.currency), currency: job.currency }) : <span className="text-faint">—</span>}
                         </td>
-                        <td className="py-2.5 pr-5 pl-3">
+                        <td className="py-3 pr-6 pl-3 xl:pr-8">
                           <Badge variant="outline" className={cn(job.status === "draft" ? "border-dashed text-muted-foreground" : "text-foreground")}>{t.library.job.status[job.status]}</Badge>
                         </td>
                       </tr>

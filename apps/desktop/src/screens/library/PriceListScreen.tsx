@@ -124,7 +124,7 @@ export function PriceListScreen({ profile: _published, onView, onOpenModels }: {
     }>
       <FileDrop onFiles={(f) => void open(f)} disabled={!route.ok || reading} label={t.library.priceList.drop} className="flex min-h-0 flex-1 flex-col">
         <Page className="grid content-start gap-3">
-          <section className="panel grid max-w-4xl gap-2 px-5 py-4">
+          <section className="panel grid max-w-4xl gap-2 px-6 py-4">
             <p className="leading-relaxed text-muted-foreground">{t.library.priceList.intro}</p>
             {!ai.loaded ? null : !route.ok ? (
               <div className="grid gap-2" role="status">
@@ -201,24 +201,24 @@ function Diff({ stage, selected, setSelected }: {
   return (
     <>
       <section className="panel @container overflow-hidden" aria-labelledby="pl-changes-h">
-        <div className="flex items-center gap-3 border-b px-5 py-3">
+        <div className="flex items-center gap-3 border-b px-6 py-3">
           <h2 id="pl-changes-h" className="font-semibold">{t.library.priceList.changes(diff.changes.length)}</h2>
         </div>
         {diff.changes.length === 0 ? (
-          <p className="px-5 py-4 text-muted-foreground">{t.library.priceList.noChanges}</p>
+          <p className="px-6 py-4 text-muted-foreground">{t.library.priceList.noChanges}</p>
         ) : (
           <table className="w-full table-fixed border-collapse">
             <thead>
-              <tr className="text-left text-2xs text-muted-foreground">
-                <th scope="col" className="w-12 py-2 pl-5">
+              <tr className="text-left text-xs text-muted-foreground">
+                <th scope="col" className="w-12 py-2.5 pl-6">
                   <Checkbox checked={all} aria-label={t.library.priceList.selectAll}
                     onCheckedChange={(v) => setSelected(v ? new Set(diff.changes.map((c) => c.key)) : new Set())} />
                 </th>
-                <th scope="col" className="px-3 py-2 font-semibold">{t.library.priceList.item}</th>
-                <th scope="col" className="hidden w-[28%] px-3 py-2 font-semibold @[760px]:table-cell">{t.library.priceList.from}</th>
-                <th scope="col" className="w-28 px-3 py-2 text-right font-semibold">{t.library.priceList.current}</th>
-                <th scope="col" className="w-28 px-3 py-2 text-right font-semibold">{t.library.priceList.proposed}</th>
-                <th scope="col" className="w-20 py-2 pr-5 pl-3 text-right font-semibold">{t.library.priceList.change}</th>
+                <th scope="col" className="px-3 py-2.5 font-medium">{t.library.priceList.item}</th>
+                <th scope="col" className="hidden w-[28%] px-3 py-2.5 font-medium @[760px]:table-cell">{t.library.priceList.from}</th>
+                <th scope="col" className="w-28 px-3 py-2.5 text-right font-medium">{t.library.priceList.current}</th>
+                <th scope="col" className="w-28 px-3 py-2.5 text-right font-medium">{t.library.priceList.proposed}</th>
+                <th scope="col" className="w-20 py-2.5 pr-6 pl-3 text-right font-medium">{t.library.priceList.change}</th>
               </tr>
             </thead>
             <tbody>
@@ -227,20 +227,20 @@ function Diff({ stage, selected, setSelected }: {
                 const what = `${t.library.priceList.kinds[c.kind]} ${c.name}`;
                 return (
                   <tr key={c.key} className={cn("border-t border-border-soft", !on && "text-muted-foreground")}>
-                    <td className="py-2.5 pl-5"><Checkbox checked={on} onCheckedChange={(v) => toggle(c.key, v === true)} aria-label={t.library.priceList.select(what)} /></td>
-                    <td className="px-3 py-2.5">
+                    <td className="py-3 pl-6"><Checkbox checked={on} onCheckedChange={(v) => toggle(c.key, v === true)} aria-label={t.library.priceList.select(what)} /></td>
+                    <td className="px-3 py-3">
                       <span className="block truncate font-semibold" title={c.name}>{c.name}</span>
                       <span className="block truncate text-2xs text-muted-foreground">
                         {t.library.priceList.kinds[c.kind]} · {c.id} · {t.library.priceList.fieldNames[c.field]} · {t.library.priceList.matchedBy[c.matchedBy]}
                       </span>
                     </td>
-                    <td className="hidden px-3 py-2.5 text-xs text-muted-foreground @[760px]:table-cell">
+                    <td className="hidden px-3 py-3 text-xs text-muted-foreground @[760px]:table-cell">
                       <span className="block truncate" title={c.source.name}>{[c.source.ref, c.source.name].filter(Boolean).join(" · ")}</span>
                       <span className="block truncate text-2xs">{`${c.source.price} / ${t.library.priceList.units[c.source.unit]}${c.source.packSize ? ` (${c.source.packSize})` : ""}`}</span>
                     </td>
-                    <td className="px-3 py-2.5 text-right whitespace-nowrap tabular-nums line-through decoration-faint">{costMoney(c.before, cur)}</td>
-                    <td className="px-3 py-2.5 text-right font-medium whitespace-nowrap tabular-nums">{costMoney(c.after, cur)}</td>
-                    <td className="py-2.5 pr-5 pl-3 text-right text-xs whitespace-nowrap tabular-nums">{c.before > 0 ? pct(c.after / c.before - 1, intl, { decimals: 1, sign: true }) : "—"}</td>
+                    <td className="px-3 py-3 text-right whitespace-nowrap tabular-nums line-through decoration-faint">{costMoney(c.before, cur)}</td>
+                    <td className="px-3 py-3 text-right font-medium whitespace-nowrap tabular-nums">{costMoney(c.after, cur)}</td>
+                    <td className="py-3 pr-6 pl-3 text-right text-xs whitespace-nowrap tabular-nums">{c.before > 0 ? pct(c.after / c.before - 1, intl, { decimals: 1, sign: true }) : "—"}</td>
                   </tr>
                 );
               })}
@@ -250,7 +250,7 @@ function Diff({ stage, selected, setSelected }: {
       </section>
 
       {(diff.skipped.length > 0 || diff.unmatched.length > 0) && (
-        <section className="panel grid gap-3 px-5 py-4 text-xs @container">
+        <section className="panel grid gap-3 px-6 py-4 text-xs @container">
           {diff.skipped.length > 0 && (
             <div className="grid gap-1">
               <h2 className={heading}>{t.library.priceList.skipped(diff.skipped.length)}</h2>

@@ -389,8 +389,8 @@ export function ProjectScreen({ project, projectId, profile, crumbs, ...mode }: 
         </section>
 
         {/* Inspector ---------------------------------------------------------------------------------------- */}
-        <aside aria-label={t.inspector.label} className="panel @container flex min-h-0 w-[clamp(350px,34vw,540px)] shrink-0 flex-col overflow-hidden">
-          <div className="flex items-start gap-3 px-5 pt-4 pb-3 short:pt-3 short:pb-2">
+        <aside aria-label={t.inspector.label} className="panel @container flex min-h-0 w-[clamp(380px,36vw,560px)] shrink-0 flex-col overflow-hidden">
+          <div className="flex items-start gap-4 px-6 pt-5 pb-4 short:pt-3 short:pb-2">
             <div className="min-w-0 flex-1">
               <h2 className="truncate text-xl leading-tight font-semibold short:text-lg" title={project.name}>{project.name}</h2>
               <p className="mt-1 truncate text-xs text-muted-foreground">
@@ -404,7 +404,7 @@ export function ProjectScreen({ project, projectId, profile, crumbs, ...mode }: 
           </div>
 
           <Tabs value={tab} onValueChange={(v) => setTab(v as InspectorTab)} className="min-h-0 flex-1 gap-0">
-            <TabsList variant="line" className="h-10! w-full shrink-0 justify-start gap-0 border-b px-2 py-0 @[400px]:gap-0.5 @[400px]:px-2.5 @[500px]:px-3.5">
+            <TabsList variant="line" className="h-11! w-full shrink-0 justify-start gap-0 border-b px-2 py-0 short:h-10! @[440px]:gap-1 @[440px]:px-4">
               <TabTrigger value="parts" label={t.inspector.tabs.parts} count={quote.parts.length} />
               {live && <TabTrigger value="design" label={t.inspector.tabs.design} />}
               <TabTrigger value="checks" label={t.inspector.tabs.checks} count={messages.length}
@@ -436,9 +436,9 @@ export function ProjectScreen({ project, projectId, profile, crumbs, ...mode }: 
 
             <TabsContent value="checks" className="min-h-0 overflow-auto">
               {!current ? (
-                <p className="px-5 py-4 text-xs font-medium text-foreground">{t.editor.incompleteHint}</p>
+                <p className="px-6 py-4 text-xs font-medium text-foreground">{t.editor.incompleteHint}</p>
               ) : messages.length === 0 ? (
-                <p className="px-5 py-4 text-xs text-muted-foreground">{t.inspector.noChecks}</p>
+                <p className="px-6 py-4 text-xs text-muted-foreground">{t.inspector.noChecks}</p>
               ) : (
                 <MessageList t={t} messages={messages} parts={quote.parts} onHover={setHoveredPart} />
               )}
@@ -450,7 +450,7 @@ export function ProjectScreen({ project, projectId, profile, crumbs, ...mode }: 
               </TabsContent>
             )}
 
-            <TabsContent value="similar" className="min-h-0 overflow-auto px-5 py-4">
+            <TabsContent value="similar" className="min-h-0 overflow-auto px-6 py-4">
               <SimilarList ranked={similar.ranked} loading={similar.loading} model={similar.model} design={current ? design : null}
                 net={current ? (quote.price?.net ?? null) : null} currency={quote.market.currency} />
             </TabsContent>
@@ -484,12 +484,12 @@ function TabTrigger({ value, label, count, tone, icon }: {
   icon?: ReactNode;
 }) {
   return (
-    <TabsTrigger value={value} title={icon ? label : undefined} className="h-full min-w-0 flex-[0_1_auto] px-1 text-xs after:bottom-[-1px]! @[500px]:px-1.5">
+    <TabsTrigger value={value} title={icon ? label : undefined} className="h-full min-w-0 flex-[0_1_auto] gap-1 px-1 text-xs after:bottom-[-1px]! @[440px]:gap-1.5 @[440px]:px-1.5 @[500px]:px-2">
       {icon && <span aria-hidden="true" className="@[500px]:hidden">{icon}</span>}
       {/* Shrinks with an ellipsis rather than pushing the last tab out of a narrow inspector with long labels. */}
       <span className={cn("min-w-0 truncate", icon && "sr-only @[500px]:not-sr-only")}>{label}</span>
       {count !== undefined && count > 0 && (
-        <Badge variant={tone ?? "count"} className={cn("px-1.5 text-2xs leading-4 tabular-nums", tone && "py-0", icon && "hidden @[500px]:inline-flex")}>{count}</Badge>
+        <Badge variant={tone ?? "count"} className={cn("min-w-5 px-1.5 text-2xs leading-5 tabular-nums", tone && "py-0", icon && "hidden @[500px]:inline-flex")}>{count}</Badge>
       )}
     </TabsTrigger>
   );
@@ -506,7 +506,7 @@ function MessageList({ t, messages, parts, onHover, compact = false }: {
   const rank = { blocking: 0, warning: 1, info: 2 } as const;
   const sorted = [...messages].sort((a, b) => rank[a.level] - rank[b.level]);
   return (
-    <ul className={cn("grid", compact ? "gap-0.5 border-b border-border-soft px-5 py-2 text-xs" : "gap-1 px-3 py-2")} aria-label={t.project.checks}>
+    <ul className={cn("grid", compact ? "gap-1 border-b border-border-soft px-6 py-3 text-xs" : "gap-1 px-4 py-3")} aria-label={t.project.checks}>
       {sorted.map((m, i) => {
         const part = m.partId ? parts.find((p) => p.id === m.partId) : undefined;
         const tone = m.level === "blocking" ? "text-block-foreground" : m.level === "warning" ? "text-warn-foreground" : "text-muted-foreground";
@@ -521,14 +521,14 @@ function MessageList({ t, messages, parts, onHover, compact = false }: {
           <li key={i} tabIndex={part ? 0 : undefined}
             onMouseEnter={() => part && onHover(part.id)} onMouseLeave={() => onHover(null)}
             onFocus={() => part && onHover(part.id)} onBlur={() => onHover(null)}
-            className="grid gap-0.5 rounded-lg px-2 py-2 outline-offset-[-2px] hover:bg-accent">
+            className="grid gap-1 rounded-lg px-2 py-2.5 outline-offset-[-2px] hover:bg-accent">
             <span className="flex items-center gap-2">
-              <Badge variant={m.level === "blocking" ? "block" : m.level === "warning" ? "warn" : "count"} className="px-1.5 py-0 text-2xs">
+              <Badge variant={m.level === "blocking" ? "block" : m.level === "warning" ? "warn" : "count"} className="px-2 py-0 text-2xs leading-5">
                 {m.level === "info" ? t.inspector.info : t.flag[m.code]}
               </Badge>
-              <span className="truncate text-xs font-semibold">{part ? `${part.id} ${t.role[part.role]}` : m.cabinetId}</span>
+              <span className="truncate text-sm font-semibold">{part ? `${part.id} ${t.role[part.role]}` : m.cabinetId}</span>
             </span>
-            <span className={cn("text-xs", m.level === "info" ? "text-muted-foreground" : "text-foreground")}>{messageText(t, m)}</span>
+            <span className={cn("text-sm", m.level === "info" ? "text-muted-foreground" : "text-foreground")}>{messageText(t, m)}</span>
           </li>
         );
       })}
@@ -544,15 +544,15 @@ function QuoteList({ quotes, onOpen, onPdf, onLibrary }: {
 }) {
   const { t, intl } = useI18n();
   if (!quotes) return null;
-  if (quotes.length === 0) return <p className="px-5 py-4 text-xs leading-relaxed text-muted-foreground">{t.quotes.none}</p>;
+  if (quotes.length === 0) return <p className="px-6 py-4 text-xs leading-relaxed text-muted-foreground">{t.quotes.none}</p>;
   return (
-    <div className="grid gap-1 px-3 py-2">
-      <p className="px-2 pb-1 text-xs leading-relaxed text-muted-foreground">{t.quotes.intro}</p>
+    <div className="grid gap-1 px-4 py-3">
+      <p className="px-2 pb-2 text-xs leading-relaxed text-muted-foreground">{t.quotes.intro}</p>
       <ul className="grid gap-0.5" aria-label={t.quotes.title}>
         {quotes.map((q) => (
           <li key={q.id} className="group flex items-center gap-1 rounded-lg transition-colors hover:bg-accent">
             <button type="button" onClick={() => onOpen(q)} aria-label={t.quotes.open(q.number)}
-              className="grid min-w-0 flex-1 gap-0.5 rounded-lg px-2 py-2 text-left">
+              className="grid min-w-0 flex-1 gap-0.5 rounded-lg px-2 py-2.5 text-left">
               <span className="flex items-baseline gap-2">
                 <span className="font-semibold">{t.quotes.number(q.number)}</span>
                 <span className="flex-1" />
@@ -614,7 +614,7 @@ function CostSummary({ quote, current, stored, editing, sanity, onSimilar, marke
   const compact = editing || !details;
   const detailsId = useId();
   return (
-    <section aria-label={t.inspector.price} className="grid gap-2.5 border-t px-5 pt-3 pb-4 short:gap-2 short:pb-3">
+    <section aria-label={t.inspector.price} className="grid gap-3 border-t px-6 pt-4 pb-5 short:gap-1.5 short:pt-2.5 short:pb-3.5">
       <div className="flex min-w-0 items-center gap-1.5">
         <h3 className="mr-auto text-xs font-semibold text-muted-foreground">{t.inspector.price}</h3>
         {!editing && current && (
@@ -658,11 +658,11 @@ function CostSummary({ quote, current, stored, editing, sanity, onSimilar, marke
         quote.price ? (
           <dl className={cn("flex items-baseline justify-between gap-4 transition-opacity", settling && "opacity-50")}>
             <dt className="truncate font-medium">{t.project.totalInclVat}</dt>
-            <dd className="text-lg leading-tight font-semibold text-primary-ink">{money(quote.price.gross, quote.market)}</dd>
+            <dd className="text-xl font-semibold text-primary-ink">{money(quote.price.gross, quote.market)}</dd>
           </dl>
         ) : <p className="font-medium text-block-foreground">{t.project.noPrice}</p>
       ) : (
-        <dl id={detailsId} className={cn("grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 transition-opacity", settling && "opacity-50")} aria-busy={settling || undefined}>
+        <dl id={detailsId} className={cn("grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 transition-opacity", settling && "opacity-50")} aria-busy={settling || undefined}>
           <dt className="truncate text-muted-foreground">{t.project.productionCost}</dt>
           <dd className="text-right">{costMoney(quote.totalCost, quote.costCurrency)}</dd>
           {quote.price ? (
@@ -673,7 +673,7 @@ function CostSummary({ quote, current, stored, editing, sanity, onSimilar, marke
               <dd className="text-right">{money(quote.price.vat, quote.market)}</dd>
               <div className="col-span-2 mt-1.5 flex items-baseline justify-between gap-4 border-t pt-2">
                 <dt className="truncate font-medium">{t.project.totalInclVat}</dt>
-                <dd className="text-[22px] leading-tight font-semibold text-primary-ink">{money(quote.price.gross, quote.market)}</dd>
+                <dd className="text-2xl font-semibold text-primary-ink">{money(quote.price.gross, quote.market)}</dd>
               </div>
             </>
           ) : (
@@ -697,7 +697,7 @@ function SanityNote({ sanity, market, onSimilar }: { sanity: PriceSanity; market
   const text = sanity.deviation > 0 ? t.library.similar.sanityAbove(share, sanity.jobs) : t.library.similar.sanityBelow(share, sanity.jobs);
   return (
     <button type="button" onClick={onSimilar} title={t.library.similar.sanityHint(money(sanity.expected, market))}
-      className="flex min-w-0 items-start gap-1.5 rounded-md border border-border-soft px-2 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
+      className="flex min-w-0 items-start gap-1.5 rounded-md bg-muted px-3 py-2 text-left text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
       <Info aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
       <span className="min-w-0">{text}<span className="sr-only">. {t.library.similar.sanityHint(money(sanity.expected, market))}</span></span>
     </button>
@@ -709,7 +709,7 @@ function CreateQuote({ priced, saving, reason, onCreate }: { priced: boolean; sa
   const { t } = useI18n();
   const reasonId = useId();
   const button = (
-    <Button size="lg" className="w-full aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+    <Button size="lg" className="w-full short:h-10 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
       aria-disabled={!priced || saving || undefined} aria-describedby={reason ? reasonId : undefined}
       onClick={() => priced && !saving && onCreate()}>
       {saving ? t.quotes.saving : t.project.createQuote}
@@ -732,7 +732,7 @@ function InvalidDesign({ crumbs, name, issues }: { crumbs: Crumb[]; name: string
   const { t } = useI18n();
   return (
     <Screen top={<TopBar crumbs={[...crumbs, { label: name }]} />}>
-      <section className="panel max-w-3xl px-5 py-4">
+      <section className="panel max-w-3xl px-6 py-5">
         <p className="leading-relaxed text-foreground" role="alert">{t.editor.noDesign}</p>
         <ul className="mt-2 grid gap-0.5 text-xs text-muted-foreground">
           {issues.map((i, k) => <li key={k}>{i.path} · {issueText(t, i)}</li>)}

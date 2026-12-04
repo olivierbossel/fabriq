@@ -271,13 +271,13 @@ export function CalibrationScreen({ onView }: { onView: (v: LibraryView) => void
     </div>
   );
 
-  if (runs === undefined) return <Screen top={top}><Page>{error && <p className="panel px-5 py-3 font-medium" role="alert">{error}</p>}</Page></Screen>;
+  if (runs === undefined) return <Screen top={top}><Page>{error && <p className="panel px-6 py-3 font-medium" role="alert">{error}</p>}</Page></Screen>;
   if (!run) {
     return (
       <Screen top={top}>
         <Page className="grid auto-rows-max content-start gap-3">
-          {error && <p className="panel px-5 py-3 font-medium" role="alert">{error}</p>}
-          <section className="panel grid gap-3 px-5 py-4">
+          {error && <p className="panel px-6 py-3 font-medium" role="alert">{error}</p>}
+          <section className="panel grid gap-3 px-6 py-4">
             {intro}
             <div className="grid max-w-3xl gap-1 border-t border-border-soft pt-3">
               <p className="font-semibold">{c.empty.title}</p>
@@ -294,22 +294,22 @@ export function CalibrationScreen({ onView }: { onView: (v: LibraryView) => void
   const priceJobs = base.priceJobs;
   const optimised = (run.profile.nesting?.mode ?? "area") === "optimised";
   const cols: Array<{ key: SortKey; label: string; className: string }> = [
-    { key: "title", label: c.table.job, className: "pl-5 pr-3 text-left" },
+    { key: "title", label: c.table.job, className: "pl-6 pr-3 text-left" },
     { key: "date", label: c.table.date, className: "hidden w-28 px-3 text-left @[720px]:table-cell" },
     { key: "type", label: c.table.type, className: "hidden w-36 px-3 text-left @[1000px]:table-cell" },
     { key: "computed", label: c.table.computed, className: "w-32 px-3 text-right" },
     { key: "actual", label: c.table.actual, className: "w-32 px-3 text-right" },
     { key: "gap", label: c.table.gap, className: "w-32 px-3 text-right" },
-    { key: "pct", label: c.table.gapPct, className: "w-24 pr-5 pl-3 text-right" },
+    { key: "pct", label: c.table.gapPct, className: "w-24 pr-6 pl-3 text-right" },
   ];
 
   return (
     <Screen top={top}>
       <Page className="grid auto-rows-max content-start gap-3">
-        {error && <p className="panel px-5 py-3 font-medium" role="alert">{error}</p>}
+        {error && <p className="panel px-6 py-3 font-medium" role="alert">{error}</p>}
 
         {/* Run, measure and filters. */}
-        <section className="panel @container grid gap-3 px-5 py-4" aria-label={c.runs}>
+        <section className="panel @container grid gap-3 px-6 py-4" aria-label={c.runs}>
           <div className="flex flex-wrap items-center gap-2">
             <Select value={run.id} onValueChange={setRunId}>
               <SelectTrigger aria-label={c.runs} className="min-w-0 flex-1 basis-72"><SelectValue /></SelectTrigger>
@@ -355,7 +355,7 @@ export function CalibrationScreen({ onView }: { onView: (v: LibraryView) => void
         {/* Charts. */}
         <div className="@container">
           <div className="grid gap-3 @[1000px]:grid-cols-2">
-            <section className="panel grid content-start gap-2 px-5 py-4" aria-labelledby="cal-scatter-h">
+            <section className="panel grid content-start gap-2 px-6 py-4" aria-labelledby="cal-scatter-h">
               <div>
                 <h2 id="cal-scatter-h" className="font-semibold">{c.scatter.title}</h2>
                 <p className="text-xs text-muted-foreground">{c.scatter.caption[measure]}</p>
@@ -381,7 +381,7 @@ export function CalibrationScreen({ onView }: { onView: (v: LibraryView) => void
                 <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2.5 w-4 rounded-[2px] bg-foreground/10" />{c.scatter.band}</span>
               </div>
             </section>
-            <section className="panel grid content-start gap-2 px-5 py-4" aria-labelledby="cal-trend-h">
+            <section className="panel grid content-start gap-2 px-6 py-4" aria-labelledby="cal-trend-h">
               <div>
                 <h2 id="cal-trend-h" className="font-semibold">{c.trend.title}</h2>
                 <p className="text-xs text-muted-foreground">{c.trend.caption}</p>
@@ -410,7 +410,7 @@ export function CalibrationScreen({ onView }: { onView: (v: LibraryView) => void
 
         {/* Jobs. */}
         <section className="panel @container overflow-hidden" aria-labelledby="cal-jobs-h">
-          <h2 id="cal-jobs-h" className="px-5 pt-4 pb-2 font-semibold">{c.table.title}</h2>
+          <h2 id="cal-jobs-h" className="px-6 pt-4 pb-2 font-semibold">{c.table.title}</h2>
           {rows.length > 0 && (
             <table className="w-full table-fixed border-collapse">
               <thead>
@@ -418,7 +418,7 @@ export function CalibrationScreen({ onView }: { onView: (v: LibraryView) => void
                   {cols.map((col) => {
                     const active = sort.key === col.key;
                     return (
-                      <th key={col.key} scope="col" className={cn("py-1.5 font-semibold", col.className)} aria-sort={active ? (sort.desc ? "descending" : "ascending") : "none"}>
+                      <th key={col.key} scope="col" className={cn("py-1.5 font-medium", col.className)} aria-sort={active ? (sort.desc ? "descending" : "ascending") : "none"}>
                         <button type="button" aria-label={c.table.sort(col.label)}
                           className={cn("inline-flex items-center gap-1 rounded-sm hover:text-foreground", col.className.includes("text-right") && "flex-row-reverse", active && "text-foreground")}
                           onClick={() => setSort((s) => ({ key: col.key, desc: s.key === col.key ? !s.desc : col.key !== "title" && col.key !== "type" }))}>
@@ -433,7 +433,7 @@ export function CalibrationScreen({ onView }: { onView: (v: LibraryView) => void
               <tbody>
                 {sorted.map((r) => (
                   <tr key={r.result.jobId} className="cursor-pointer border-t border-border-soft transition-colors hover:bg-primary-soft" onClick={() => nav.openLibrary({ kind: "job", id: r.result.jobId })}>
-                    <td className="py-2 pr-3 pl-5">
+                    <td className="py-2 pr-3 pl-6">
                       <span className="flex min-w-0 items-center gap-2">
                         <button type="button" className="min-w-0 truncate text-left font-medium" title={r.result.title} aria-label={c.table.open(r.result.title)}
                           onClick={(e) => { e.stopPropagation(); nav.openLibrary({ kind: "job", id: r.result.jobId }); }}>{r.result.title}</button>
@@ -452,24 +452,24 @@ export function CalibrationScreen({ onView }: { onView: (v: LibraryView) => void
                     <td className="px-3 py-2 text-right whitespace-nowrap">{fmtMoney(r.computed)}</td>
                     <td className="px-3 py-2 text-right whitespace-nowrap">{fmtMoney(r.actual)}</td>
                     <td className="px-3 py-2 text-right whitespace-nowrap">{signedMoney(r.gap)}</td>
-                    <td className="py-2 pr-5 pl-3 text-right font-medium whitespace-nowrap">{pctS(r.pct)}</td>
+                    <td className="py-2 pr-6 pl-3 text-right font-medium whitespace-nowrap">{pctS(r.pct)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           )}
           {excluded.length > 0 && (
-            <div className="grid gap-0.5 border-t border-border-soft px-5 py-3 text-xs">
+            <div className="grid gap-0.5 border-t border-border-soft px-6 py-3 text-xs">
               <p className={heading}>{c.table.excluded}</p>
               {excluded.map((r) => <p key={r.jobId} className="text-muted-foreground"><span className="text-foreground">{r.title}</span> · {reasonOf(r)}</p>)}
             </div>
           )}
-          {rows.length === 0 && excluded.length === 0 && <p className="px-5 pb-4 text-muted-foreground">{c.noneCompared[measure]}</p>}
+          {rows.length === 0 && excluded.length === 0 && <p className="px-6 pb-4 text-muted-foreground">{c.noneCompared[measure]}</p>}
           <div className="pb-2" />
         </section>
 
         {/* Suggestions. */}
-        <section className="panel @container grid gap-4 px-5 py-4" aria-labelledby="cal-suggest-h">
+        <section className="panel @container grid gap-4 px-6 py-4" aria-labelledby="cal-suggest-h">
           <div className="grid max-w-4xl gap-1">
             <h2 id="cal-suggest-h" className="font-semibold">{c.suggest.title}</h2>
             <p className="leading-relaxed text-muted-foreground">{c.suggest.intro}</p>
@@ -587,7 +587,7 @@ function Stats({ m, excluded, fmt }: { m: GapMetrics; excluded: number; fmt: { s
     <section className="panel @container overflow-hidden" aria-label={s.label}>
       <dl className="grid grid-cols-2 gap-px bg-border-soft @[560px]:grid-cols-3 @[1080px]:grid-cols-6">
         {tiles.map(([label, value, hint]) => (
-          <div key={label} className="grid content-start gap-0.5 bg-card px-5 py-3">
+          <div key={label} className="grid content-start gap-0.5 bg-card px-6 py-3">
             <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
             <dd className="text-xl font-semibold [font-variant-numeric:normal]">{value}</dd>
             <dd className="text-2xs leading-snug text-faint">{hint}</dd>
@@ -632,10 +632,10 @@ function EffectTable({ effect, measuring, pctS, pctU }: { effect: Effect | null;
     <div className={cn("overflow-hidden rounded-lg border transition-opacity", measuring && "opacity-60")} aria-busy={measuring}>
       <table className="w-full border-collapse">
         <thead>
-          <tr className="text-left text-2xs text-muted-foreground">
-            <th scope="col" className="py-1.5 pr-2 pl-3 font-semibold">{e.metric}</th>
-            <th scope="col" className="px-2 py-1.5 text-right font-semibold">{e.now}</th>
-            <th scope="col" className="py-1.5 pr-3 pl-2 text-right font-semibold">{e.after}</th>
+          <tr className="text-left text-xs text-muted-foreground">
+            <th scope="col" className="py-1.5 pr-2 pl-3 font-medium">{e.metric}</th>
+            <th scope="col" className="px-2 py-1.5 text-right font-medium">{e.now}</th>
+            <th scope="col" className="py-1.5 pr-3 pl-2 text-right font-medium">{e.after}</th>
           </tr>
         </thead>
         <tbody>

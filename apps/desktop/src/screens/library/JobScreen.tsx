@@ -75,7 +75,7 @@ export function JobScreen({ id, profile, onView, onOpenModels }: {
   if (job === null) {
     return (
       <Screen top={<TopBar crumbs={crumbs} />}>
-        <p className="panel px-5 py-4 text-muted-foreground">{t.library.noMatch}</p>
+        <p className="panel px-6 py-4 text-muted-foreground">{t.library.noMatch}</p>
       </Screen>
     );
   }
@@ -387,7 +387,7 @@ function JobEditor({ initial, profile, onView, onOpenModels }: {
                 className="absolute inset-3 grid place-items-center rounded-lg border-2 border-dashed border-input text-center transition-colors hover:border-faint hover:bg-card/50">
                 <span className="grid max-w-md justify-items-center gap-1.5 px-6">
                   <FilePlus2 aria-hidden="true" className="mb-1 size-6 text-muted-foreground" />
-                  <span className="text-[15px] font-semibold text-foreground">{t.library.job.addDocuments}</span>
+                  <span className="text-base font-semibold text-foreground">{t.library.job.addDocuments}</span>
                   <span className="text-muted-foreground">{t.library.job.noDocuments}</span>
                   <span className="text-xs text-faint">{t.library.accepted}</span>
                 </span>
@@ -408,7 +408,7 @@ function JobEditor({ initial, profile, onView, onOpenModels }: {
               ))}
             </TabsList>
 
-            <TabsContent value="details" className="grid min-h-0 content-start gap-4 overflow-auto px-5 py-4">
+            <TabsContent value="details" className="grid min-h-0 content-start gap-4 overflow-auto px-6 py-4">
               <ReadStatus reading={reading} job={input} onCancel={cancel} onOpenModels={onOpenModels} />
               {blocked && <p className="font-medium text-foreground" role="alert">{blocked}</p>}
               <div className="grid gap-3 @[380px]:grid-cols-2">
@@ -469,7 +469,7 @@ function JobEditor({ initial, profile, onView, onOpenModels }: {
                   undo={{ canUndo: canUndo(history), canRedo: canRedo(history), onUndo: () => moveHistory(undo(history)), onRedo: () => moveHistory(redo(history)) }}
                   guesses={{ paths: new Set(guesses.design), onConfirm: confirmDesign }} />
               ) : (
-                <div className="grid content-start gap-2 px-5 py-4">
+                <div className="grid content-start gap-2 px-6 py-4">
                   <p className="font-semibold">{t.library.job.noDesign}</p>
                   <p className="text-xs leading-relaxed text-muted-foreground">{t.library.job.noDesignHint}</p>
                   <div><Button variant="outline" onClick={startDesign}>{t.library.job.startDesign}</Button></div>
@@ -477,7 +477,7 @@ function JobEditor({ initial, profile, onView, onOpenModels }: {
               )}
             </TabsContent>
 
-            <TabsContent value="similar" className="min-h-0 overflow-auto px-5 py-4">
+            <TabsContent value="similar" className="min-h-0 overflow-auto px-6 py-4">
               <SimilarList ranked={similar.ranked} loading={similar.loading} model={similar.model} design={quote ? input.design : null} />
             </TabsContent>
           </Tabs>
@@ -540,7 +540,7 @@ function ReadStatus({ reading, job, onCancel, onOpenModels }: { reading: Reading
   }
   if (!ex || ex.status !== "ok" || !ex.model) return null;
   return (
-    <section aria-labelledby="job-notes-h" className="-mx-5 -mt-4 grid gap-1 border-b border-border-soft bg-muted/50 px-5 py-3">
+    <section aria-labelledby="job-notes-h" className="-mx-5 -mt-4 grid gap-1 border-b border-border-soft bg-muted/50 px-6 py-3">
       <h2 id="job-notes-h" className={heading}>{t.library.job.notes}</h2>
       {ex.notes.length > 0 && <ul className="grid list-disc gap-0.5 pl-4 text-xs text-foreground">{ex.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>}
       {ex.designProblems.length > 0 && (
@@ -564,7 +564,7 @@ function EngineFooter({ input, quote, hasDesign, pending }: { input: JobInput; q
   const diff = net !== null && input.actualPrice !== null && cur === input.currency ? input.actualPrice / net - 1 : null;
   const stored = input.status === "reviewed" ? input.engine : null;
   return (
-    <section aria-label={t.library.job.engine} className="grid gap-1.5 border-t px-5 pt-3 pb-4">
+    <section aria-label={t.library.job.engine} className="grid gap-1.5 border-t px-6 pt-3 pb-4">
       <div className="flex items-center gap-2">
         <span className="mr-auto text-xs font-semibold text-muted-foreground" title={t.library.job.engineHint}>{t.library.job.engine}</span>
         {quote && <span className="text-2xs text-muted-foreground">{t.library.job.parts(parts)}</span>}

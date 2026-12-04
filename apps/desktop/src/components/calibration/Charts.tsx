@@ -102,16 +102,16 @@ export function ScatterChart({ points, label, axis, tick, xLabel, yLabel, height
             <g key={v}>
               <line x1={M.left} x2={M.left + w} y1={sy(v)} y2={sy(v)} className="stroke-border-soft" strokeWidth={1} />
               <line x1={sx(v)} x2={sx(v)} y1={M.top} y2={M.top + h} className="stroke-border-soft" strokeWidth={1} />
-              <text x={M.left - 6} y={sy(v)} dy="0.32em" textAnchor="end" className="fill-muted-foreground text-[10px] tabular-nums">{tick(v)}</text>
-              <text x={sx(v)} y={M.top + h + 14} textAnchor="middle" className="fill-muted-foreground text-[10px] tabular-nums">{tick(v)}</text>
+              <text x={M.left - 6} y={sy(v)} dy="0.32em" textAnchor="end" className="fill-muted-foreground text-2xs tabular-nums">{tick(v)}</text>
+              <text x={sx(v)} y={M.top + h + 14} textAnchor="middle" className="fill-muted-foreground text-2xs tabular-nums">{tick(v)}</text>
             </g>
           ))}
           {/* ±10 % band and the y = x line. */}
           <polygon points={`${sx(0)},${sy(0)} ${sx(top)},${sy(top * 0.9)} ${sx(top)},${sy(top)} ${sx(top / 1.1)},${sy(top)}`} className="fill-foreground/[0.05]" />
           <line x1={sx(0)} y1={sy(0)} x2={sx(top)} y2={sy(top)} className="stroke-dimension" strokeWidth={1} />
           <line x1={M.left} x2={M.left + w} y1={M.top + h} y2={M.top + h} className="stroke-border" strokeWidth={1} />
-          <text x={M.left + w / 2} y={height - 4} textAnchor="middle" className="fill-muted-foreground text-[10px]">{xLabel} ({axis})</text>
-          <text transform={`translate(11 ${M.top + h / 2}) rotate(-90)`} textAnchor="middle" className="fill-muted-foreground text-[10px]">{yLabel} ({axis})</text>
+          <text x={M.left + w / 2} y={height - 4} textAnchor="middle" className="fill-muted-foreground text-2xs">{xLabel} ({axis})</text>
+          <text transform={`translate(11 ${M.top + h / 2}) rotate(-90)`} textAnchor="middle" className="fill-muted-foreground text-2xs">{yLabel} ({axis})</text>
           {points.map((p, i) => (
             <circle key={p.id} cx={sx(p.actual)} cy={sy(p.computed)} r={p.outlier ? 4.5 : 4}
               className={cn(
@@ -206,11 +206,11 @@ export function TrendChart({ runs, label, pct, mapeLabel, biasLabel, height = 28
           {ticks.map((v) => (
             <g key={v}>
               <line x1={m.left} x2={m.left + w} y1={sy(v)} y2={sy(v)} className={v === 0 ? "stroke-dimension" : "stroke-border-soft"} strokeWidth={1} />
-              <text x={m.left - 6} y={sy(v)} dy="0.32em" textAnchor="end" className="fill-muted-foreground text-[10px] tabular-nums">{pct(v, decimals)}</text>
+              <text x={m.left - 6} y={sy(v)} dy="0.32em" textAnchor="end" className="fill-muted-foreground text-2xs tabular-nums">{pct(v, decimals)}</text>
             </g>
           ))}
           {runs.map((r, i) => (i % every === 0 || i === n - 1) && (
-            <text key={r.id} x={sx(i)} y={m.top + h + 14} textAnchor="middle" className="fill-muted-foreground text-[10px] tabular-nums">{r.tick}</text>
+            <text key={r.id} x={sx(i)} y={m.top + h + 14} textAnchor="middle" className="fill-muted-foreground text-2xs tabular-nums">{r.tick}</text>
           ))}
           {hover !== null && <line x1={sx(hover)} x2={sx(hover)} y1={m.top} y2={m.top + h} className="stroke-dimension" strokeWidth={1} />}
           <path d={path("bias")} fill="none" className="stroke-muted-foreground" strokeWidth={2} strokeDasharray="4 3" strokeLinejoin="round" strokeLinecap="round" />
@@ -222,10 +222,10 @@ export function TrendChart({ runs, label, pct, mapeLabel, biasLabel, height = 28
             </g>
           ))}
           {last && last.mape !== null && (
-            <text x={sx(lastIndex) + 8} y={sy(last.mape)} dy="0.32em" className="fill-foreground text-[10px] font-semibold tabular-nums">{pct(last.mape, 1)}</text>
+            <text x={sx(lastIndex) + 8} y={sy(last.mape)} dy="0.32em" className="fill-foreground text-2xs font-semibold tabular-nums">{pct(last.mape, 1)}</text>
           )}
           {last && last.bias !== null && Math.abs(sy(last.bias) - sy(last.mape ?? 0)) > 11 && (
-            <text x={sx(lastIndex) + 8} y={sy(last.bias)} dy="0.32em" className="fill-muted-foreground text-[10px] tabular-nums">{pct(last.bias, 1)}</text>
+            <text x={sx(lastIndex) + 8} y={sy(last.bias)} dy="0.32em" className="fill-muted-foreground text-2xs tabular-nums">{pct(last.bias, 1)}</text>
           )}
         </svg>
       )}

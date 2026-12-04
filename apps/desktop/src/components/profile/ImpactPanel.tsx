@@ -85,10 +85,10 @@ export function ImpactPanel({ published, draft, draftValid, compact = false }: {
 
   return (
     <Shell compact={compact} title={im.title}>
-      <div className={cn("grid gap-2", !compact && "grid-cols-2")}>
+      <div className={cn("grid gap-3", !compact && "grid-cols-2")}>
         <SelectField className={cn(!compact && "col-span-2")} label={im.project} value={chosen ?? ""} onChange={setProjectId}
           choices={(projects ?? []).map((p) => ({ value: p.id, label: p.name }))} />
-        <div className={cn("contents", compact && "grid grid-cols-2 gap-2")}>
+        <div className={cn("contents", compact && "grid grid-cols-2 gap-3")}>
           <SelectField label={im.market} value={market} onChange={setMarket}
             choices={published.pricing.markets.map((m) => ({ value: m.code, label: compact ? m.code : `${m.code} · ${m.currency}` }))} />
           <SelectField label={im.channel} value={channel} onChange={setChannel}
@@ -138,7 +138,7 @@ export function ImpactPanel({ published, draft, draftValid, compact = false }: {
 
 function Shell({ children, compact, title }: { children: React.ReactNode; compact: boolean; title: string }) {
   return (
-    <section aria-labelledby="impact-h" className={cn("grid content-start gap-3", compact ? "border-t px-3 py-3" : "panel overflow-auto px-4 py-4")}>
+    <section aria-labelledby="impact-h" className={cn("grid content-start gap-3", compact ? "border-t px-4 py-5" : "panel overflow-auto px-6 py-6")}>
       <h2 id="impact-h" className="font-semibold">{title}</h2>
       {children}
     </section>

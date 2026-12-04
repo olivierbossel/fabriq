@@ -28,7 +28,7 @@ function Labelled({ label, inputId, error, errorId, guess, className, hideLabel 
   children: ReactNode;
 }) {
   return (
-    <div className={cn("grid min-w-0 content-start gap-1", className)}>
+    <div className={cn("grid min-w-0 content-start gap-1.5", className)}>
       {guess ? (
         <span className="flex min-w-0 items-center gap-1">
           <Label htmlFor={inputId} className="min-w-0 truncate" title={label}>{label}</Label>
@@ -77,9 +77,9 @@ export function NumberField({ label, value, onChange, placeholder, error, unit, 
     <Labelled label={label} inputId={inputId} error={error} errorId={errorId} guess={guess} className={className} hideLabel={hideLabel}>
       <span className="relative">
         <Input id={inputId} type="text" inputMode={integer ? "numeric" : "decimal"} autoComplete="off" spellCheck={false}
-          className={cn("text-right tabular-nums", unit && "pr-8", guess && guessedClass)}
+          className={cn("text-right tabular-nums", unit && "pr-10", guess && guessedClass)}
           // Longer units (CHF/sheet) need more room than mm.
-          style={unit && unit.length > 2 ? { paddingRight: `${unit.length * 0.4 + 0.9}rem` } : undefined}
+          style={unit && unit.length > 2 ? { paddingRight: `${unit.length * 0.5 + 1.1}rem` } : undefined}
           value={text} placeholder={placeholder}
           aria-invalid={error ? true : undefined} aria-describedby={error ? errorId : undefined}
           onChange={(e) => {
@@ -90,7 +90,7 @@ export function NumberField({ label, value, onChange, placeholder, error, unit, 
             const v = parseNumber(text);
             if (v !== undefined && !Number.isNaN(v)) setText(format(v));
           }} />
-        {unit && <span aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-2xs text-faint">{unit}</span>}
+        {unit && <span aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-faint">{unit}</span>}
       </span>
     </Labelled>
   );
@@ -181,7 +181,7 @@ export function Segmented<T extends string>({ label, value, options, onChange, c
       className={cn("shrink-0 gap-0.5 rounded-lg border bg-muted p-0.5", className)}>
       {options.map((o) => (
         <ToggleGroupItem key={o.value} value={o.value} title={o.title}
-          className="rounded-md! px-2.5 text-xs text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs dark:data-[state=on]:bg-accent">
+          className="rounded-md! px-3 text-xs text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs dark:data-[state=on]:bg-accent">
           {o.label}
         </ToggleGroupItem>
       ))}

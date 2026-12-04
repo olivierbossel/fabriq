@@ -84,8 +84,8 @@ export function QuotePdfDialog({ target, onClose, onOpenProfile }: { target: Pdf
     <Dialog open={target !== null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent closeLabel={p.cancel}
         className="flex h-[min(52rem,calc(100vh-3rem))] w-[min(68rem,calc(100vw-3rem))] max-w-none! flex-col gap-0 overflow-hidden p-0 sm:max-w-none">
-        <DialogHeader className="border-b px-5 pt-4 pb-3 pr-12">
-          <DialogTitle className="text-[15px]">{target ? p.title(target.stored.number) : ""}</DialogTitle>
+        <DialogHeader className="border-b px-6 pt-4 pb-3 pr-12">
+          <DialogTitle>{target ? p.title(target.stored.number) : ""}</DialogTitle>
           <DialogDescription className="text-xs">{p.description}</DialogDescription>
         </DialogHeader>
 
@@ -100,7 +100,7 @@ export function QuotePdfDialog({ target, onClose, onOpenProfile }: { target: Pdf
             )}
           </section>
 
-          <aside className="flex w-72 shrink-0 flex-col gap-5 overflow-auto border-l px-5 py-4">
+          <aside className="flex w-72 shrink-0 flex-col gap-5 overflow-auto border-l px-6 py-4">
             <div className="grid gap-1">
               <Label htmlFor={langId}>{p.language}</Label>
               <Select value={language} onValueChange={(v) => setLanguage(v as Locale)}>
@@ -135,7 +135,7 @@ export function QuotePdfDialog({ target, onClose, onOpenProfile }: { target: Pdf
           </aside>
         </div>
 
-        <DialogFooter className="border-t px-5 py-3">
+        <DialogFooter className="border-t px-6 py-3">
           <Button variant="ghost" onClick={onClose}>{p.cancel}</Button>
           <Button onClick={() => void save()} aria-disabled={!doc || saving || undefined}
             className={cn("aria-disabled:cursor-not-allowed aria-disabled:opacity-50")}>

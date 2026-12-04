@@ -62,7 +62,7 @@ export function ProjectsSection({ view, onView, profile, onOpenModels }: {
 
 function ErrorLine({ error }: { error: string | null }) {
   const { t } = useI18n();
-  return error ? <p className="panel px-5 py-4 font-medium text-foreground" role="alert">{t.projects.error(error)}</p> : null;
+  return error ? <p className="panel px-6 py-5 font-medium text-foreground" role="alert">{t.projects.error(error)}</p> : null;
 }
 
 /** A screen still loading or failed: the top bar and, when there is one, the error. */
@@ -100,27 +100,27 @@ function ProjectList({ onOpen }: { onOpen: (id: string) => void }) {
         <Button onClick={nav.openNewProject} className="shrink-0"><Plus />{t.projects.new}</Button>
       </TopBar>
     }>
-      <Page className="grid content-start gap-3">
+      <Page className="grid content-start gap-4">
         <ErrorLine error={error ?? loadError} />
         <section className="panel overflow-hidden" aria-labelledby="projects-h">
-          <div className="flex items-baseline gap-3 border-b px-5 py-3.5">
-            <h2 id="projects-h" className="font-semibold">{t.projects.title}</h2>
+          <div className="flex items-baseline gap-3 px-6 pt-6 pb-4 xl:px-8">
+            <h2 id="projects-h" className="text-base font-semibold">{t.projects.title}</h2>
             {projects && <Badge variant="count">{projects.length}</Badge>}
             <p className="ml-auto hidden truncate text-xs text-muted-foreground lg:block">
               {t.projects.intro} {platform.kind === "desktop" ? t.projects.storedDesktop : t.projects.storedBrowser}
             </p>
           </div>
           {projects === undefined ? null : projects.length === 0 ? (
-            <p className="px-5 py-4 leading-relaxed text-muted-foreground">{t.projects.empty}</p>
+            <p className="px-6 pb-6 leading-relaxed text-muted-foreground xl:px-8">{t.projects.empty}</p>
           ) : (
             <table className="w-full border-collapse">
               <thead>
-                <tr className="text-left text-2xs text-muted-foreground">
-                  <th scope="col" className="py-2 pr-3 pl-5 font-semibold">{t.projects.head.name}</th>
-                  <th scope="col" className="px-3 py-2 font-semibold">{t.projects.head.customer}</th>
-                  <th scope="col" className="px-3 py-2 text-right font-semibold">{t.projects.head.quotes}</th>
-                  <th scope="col" className="hidden px-3 py-2 font-semibold min-[1100px]:table-cell">{t.projects.head.changed}</th>
-                  <th scope="col" className="w-12 py-2 pr-3 pl-1"><span className="sr-only">{t.projects.actions}</span></th>
+                <tr className="border-b border-border-soft text-left text-xs text-muted-foreground">
+                  <th scope="col" className="py-2.5 pr-4 pl-6 font-medium xl:pl-8">{t.projects.head.name}</th>
+                  <th scope="col" className="px-4 py-2.5 font-medium">{t.projects.head.customer}</th>
+                  <th scope="col" className="px-4 py-2.5 text-right font-medium">{t.projects.head.quotes}</th>
+                  <th scope="col" className="hidden px-4 py-2.5 font-medium min-[1100px]:table-cell">{t.projects.head.changed}</th>
+                  <th scope="col" className="w-14 py-2.5 pr-4 pl-1 xl:pr-6"><span className="sr-only">{t.projects.actions}</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -160,18 +160,18 @@ function ProjectRow({ project: p, onOpen, onSave, onDuplicate, onDelete }: {
 
   return (
     <tr className="group cursor-pointer border-t border-border-soft transition-colors hover:bg-accent" onClick={onOpen}>
-      <td className="min-w-40 py-2.5 pr-3 pl-5">
+      <td className="min-w-40 py-3 pr-4 pl-6 xl:pl-8">
         <button type="button" className="text-left font-semibold" aria-label={t.projects.open(p.name)}
           onClick={(e) => { e.stopPropagation(); onOpen(); }}>{p.name}</button>
       </td>
-      <td className="px-3 py-2.5 text-muted-foreground">{p.customer}</td>
-      <td className="px-3 py-2.5 text-right">
+      <td className="px-4 py-3 text-muted-foreground">{p.customer}</td>
+      <td className="px-4 py-3 text-right">
         {p.quoteCount > 0 ? <Badge variant="count">{p.quoteCount}</Badge> : <span className="text-faint">0</span>}
       </td>
-      <td className="hidden px-3 py-2.5 whitespace-nowrap text-muted-foreground min-[1100px]:table-cell">
+      <td className="hidden px-4 py-3 whitespace-nowrap text-muted-foreground min-[1100px]:table-cell">
         {new Date(p.updatedAt).toLocaleString(intl, { dateStyle: "medium", timeStyle: "short" })}
       </td>
-      <td className="py-1.5 pr-3 pl-1 text-right" onClick={(e) => e.stopPropagation()}>
+      <td className="py-1.5 pr-4 pl-1 text-right xl:pr-6" onClick={(e) => e.stopPropagation()}>
         {/* Not modal: a dialog opened from an item must not inherit the menu's pointer lock. */}
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>

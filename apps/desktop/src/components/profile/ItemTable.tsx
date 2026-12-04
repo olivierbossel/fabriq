@@ -58,10 +58,10 @@ export function ItemTable<T>({ label, rows, columns, selected, onSelect, codeOf,
   const { readOnly } = useEditing();
   const pe = t.profileEditor;
   return (
-    <div className="@container/items grid gap-3">
-      <div className="overflow-hidden rounded-lg border">
+    <div className="@container/items grid gap-5">
+      <div className="-mx-3 overflow-hidden">
         {!readOnly && (
-          <div className="flex items-center gap-1 border-b border-border-soft px-2 py-1">
+          <div className="flex items-center gap-1 px-1 pb-1.5">
             <ListAction icon={<Plus />} label={pe.add} onClick={onAdd} />
             {rows.length > 0 && <ListAction icon={<Copy />} label={pe.duplicate} onClick={onDuplicate} />}
             {rows.length > 0 && <ListAction icon={<Trash2 />} label={pe.remove} onClick={onRemove} disabledReason={removeBlocked} />}
@@ -69,13 +69,13 @@ export function ItemTable<T>({ label, rows, columns, selected, onSelect, codeOf,
           </div>
         )}
         {rows.length === 0 ? (
-          <p className="px-3 py-3 text-muted-foreground">{pe.noItems}</p>
+          <p className="px-3 py-2 text-muted-foreground">{pe.noItems}</p>
         ) : (
           <table className="w-full border-collapse" aria-label={label}>
             <thead>
-              <tr className="text-left text-2xs text-muted-foreground">
+              <tr className="border-b border-border-soft text-left text-xs text-muted-foreground">
                 {columns.map((c, k) => (
-                  <th key={k} scope="col" className={cn("px-2 py-1.5 font-semibold first:pl-3 last:pr-3", c.numeric && "text-right", c.wide && "hidden @[34rem]/items:table-cell", c.className)}>{c.head}</th>
+                  <th key={k} scope="col" className={cn("px-2.5 py-2 font-medium first:pl-3 last:pr-3", c.numeric && "text-right", c.wide && "hidden @[34rem]/items:table-cell", c.className)}>{c.head}</th>
                 ))}
               </tr>
             </thead>
@@ -94,11 +94,11 @@ export function ItemTable<T>({ label, rows, columns, selected, onSelect, codeOf,
                     className={cn("cursor-pointer border-t border-border-soft outline-hidden transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
                       on ? "bg-primary-soft" : "hover:bg-accent")}>
                     {columns.map((c, k) => (
-                      <td key={k} className={cn("px-2 py-1.5 first:pl-3 last:pr-3", c.numeric && "text-right tabular-nums", c.wide && "hidden @[34rem]/items:table-cell", c.className)}>
+                      <td key={k} className={cn("px-2.5 py-2.5 first:pl-3 last:pr-3", c.numeric && "text-right tabular-nums", c.wide && "hidden @[34rem]/items:table-cell", c.className)}>
                         {k === 0 ? (
                           <span className="flex min-w-0 items-center gap-1.5">
                             {c.cell(row, i)}
-                            {problems > 0 && <span className="shrink-0 rounded-full border border-foreground/40 px-1.5 text-2xs leading-4 font-semibold" title={pe.problemsTitle(problems)}>{problems}</span>}
+                            {problems > 0 && <span className="shrink-0 rounded-full border border-foreground/40 px-1.5 text-2xs leading-5 font-semibold" title={pe.problemsTitle(problems)}>{problems}</span>}
                           </span>
                         ) : c.cell(row, i)}
                       </td>

@@ -29,7 +29,7 @@ export function BoardLegend({ boards, material, selected, onSelect }: Props) {
     return [{ b, net, sheets, fill, estimated: line.details?.estimated === 1 }];
   });
   return (
-    <ul className="grid gap-0.5 border-b border-border-soft px-3 py-2" aria-label={t.boards.inUse}>
+    <ul className="grid gap-0.5 border-b border-border-soft px-4 py-3 short:py-1" aria-label={t.boards.inUse}>
       {rows.map(({ b, net, sheets, fill, estimated }) => {
         const on = selected === b.id;
         const pct = Math.round(fill * 100);
@@ -37,14 +37,14 @@ export function BoardLegend({ boards, material, selected, onSelect }: Props) {
           <li key={b.id}>
             <button type="button" aria-pressed={on} onClick={() => onSelect(on ? null : b.id)}
               title={`${b.name} · ${t.boards.sheetsUsed(pct)}${estimated ? ` · ${t.sheets.estimate}` : ""}`}
-              className={cn("flex w-full items-center gap-2 rounded-md border border-transparent px-2 py-1 text-left text-xs whitespace-nowrap transition-colors",
+              className={cn("flex w-full items-center gap-2 rounded-md border border-transparent px-2 py-1.5 text-left text-xs whitespace-nowrap transition-colors short:py-0.5",
                 on ? "border-highlight bg-primary-soft ring-1 ring-highlight" : "hover:bg-accent")}>
               <Chip color={b.color} size="legend" className="h-3.5 w-[21px]" />
               <span className="font-semibold">{b.supplierRef ?? b.id} · {b.thickness}</span>
-              <span className="hidden min-w-0 truncate text-muted-foreground @[440px]:inline">{b.name}</span>
+              <span className="hidden min-w-0 truncate text-muted-foreground @[520px]:inline">{b.name}</span>
               <span className="flex-1" />
               <span className="text-muted-foreground">{area(net, intl)}</span>
-              <span className="hidden h-1 w-10 overflow-hidden rounded-full bg-border-soft @[380px]:block" aria-hidden="true">
+              <span className="hidden h-1 w-10 overflow-hidden rounded-full bg-border-soft @[500px]:block" aria-hidden="true">
                 <span className="block h-full rounded-full bg-primary" style={{ width: `${fill * 100}%` }} />
               </span>
               <span className="shrink-0 text-right text-muted-foreground">{estimated && "≈ "}{t.boards.sheets(sheets)} · {pct}{"\u00a0"}%</span>

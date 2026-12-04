@@ -77,9 +77,9 @@ function Messages({ list }: { list: EngineMessage[] }) {
 export function GuessTag({ what, onConfirm }: { what: string; onConfirm: () => void }) {
   const { t } = useI18n();
   return (
-    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-sm border border-dashed border-faint pl-1 text-2xs leading-4 font-normal text-muted-foreground">
+    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-sm border border-dashed border-faint pl-1.5 text-2xs leading-5 font-normal text-muted-foreground">
       {t.editor.guess}
-      <button type="button" className="grid size-4 place-items-center rounded-r-sm text-foreground hover:bg-accent" aria-label={t.editor.confirmGuess(what)} title={t.editor.confirm}
+      <button type="button" className="grid size-5 place-items-center rounded-r-sm text-foreground hover:bg-accent" aria-label={t.editor.confirmGuess(what)} title={t.editor.confirm}
         onClick={(e) => { e.stopPropagation(); onConfirm(); }}><Check aria-hidden="true" className="size-3" /></button>
     </span>
   );
@@ -162,7 +162,7 @@ export function DesignEditor({ design, resolved, messages, issues, boards, defau
 
   return (
     <>
-      <div className="flex min-w-0 items-center gap-1 border-b border-border-soft px-3 py-1.5">
+      <div className="flex min-w-0 items-center gap-1 border-b border-border-soft px-4 py-2">
         {lead}
         <IconButton label={t.editor.undo} size="icon-sm" onClick={undo.onUndo} disabled={!undo.canUndo} aria-keyshortcuts="Control+Z Meta+Z"><Undo2 /></IconButton>
         <IconButton label={t.editor.redo} size="icon-sm" onClick={undo.onRedo} disabled={!undo.canRedo} aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z"><Redo2 /></IconButton>
@@ -174,7 +174,7 @@ export function DesignEditor({ design, resolved, messages, issues, boards, defau
       <div className="min-h-0 flex-1 overflow-auto">
         {intro}
         {general.length > 0 && (
-          <div className="border-b border-border-soft px-5 py-2.5" role="alert">
+          <div className="border-b border-border-soft px-6 py-3" role="alert">
             <p className={heading}>{t.editor.toFix}</p>
             <ul className="mt-1 grid gap-0.5 text-xs font-medium text-foreground">
               {general.map((i, k) => <li key={k}>{issueText(t, i)}</li>)}
@@ -183,7 +183,7 @@ export function DesignEditor({ design, resolved, messages, issues, boards, defau
         )}
 
         {/* Cabinet ------------------------------------------------------------------------------ */}
-        <section aria-labelledby="ed-cabinet-h" className="grid gap-2.5 border-b border-border-soft px-5 py-3.5">
+        <section aria-labelledby="ed-cabinet-h" className="grid gap-3.5 border-b border-border-soft px-6 py-5">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <h2 id="ed-cabinet-h" className={heading}>{t.editor.cabinet}</h2>
             {tag(fieldPath(ci), t.editor.cabinet)}
@@ -213,20 +213,20 @@ export function DesignEditor({ design, resolved, messages, issues, boards, defau
               }}>{t.editor.remove}</Quiet>
             </span>
           </div>
-          <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-2">
+          <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-3">
             <TextField label={t.editor.name} value={cab.name ?? ""} error={err(`${fieldPath(ci)}.name`)} guess={guess(`${fieldPath(ci)}.name`, t.editor.name)}
               onChange={(v) => cabinetPatch("name", { name: v === "" ? undefined : v })} />
             <TextField label={t.editor.reference} title={t.editor.referenceHint} value={cab.id} error={err(`${fieldPath(ci)}.id`)} guess={guess(`${fieldPath(ci)}.id`, t.editor.reference)}
               onChange={(v) => cabinetPatch("id", { id: v })} />
           </div>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-3 gap-3">
             {(["width", "height", "depth"] as const).map((k) => (
               <NumberField key={k} label={t.editor[k]} unit={t.editor.mm} value={cab[k] as number | undefined} error={err(`${fieldPath(ci)}.${k}`)}
                 guess={guess(`${fieldPath(ci)}.${k}`, t.editor[k])}
                 onChange={(v) => cabinetPatch(k, { [k]: v } as Partial<CabinetInput>)} />
             ))}
           </div>
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-2">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-3">
             {boardField("carcassBoardId", t.editor.carcassBoard)}
             {boardField("frontBoardId", t.editor.frontBoard)}
           </div>
@@ -234,7 +234,7 @@ export function DesignEditor({ design, resolved, messages, issues, boards, defau
         </section>
 
         {/* Columns ------------------------------------------------------------------------------ */}
-        <section aria-labelledby="ed-columns-h" className="grid gap-2.5 border-b border-border-soft px-5 py-3.5">
+        <section aria-labelledby="ed-columns-h" className="grid gap-3.5 border-b border-border-soft px-6 py-5">
           <div className="flex items-center gap-3">
             <h2 id="ed-columns-h" className={heading} title={t.editor.columnsHint}>{t.editor.columns}</h2>
             {tag(`${fieldPath(ci)}.columns`, t.editor.columns)}
@@ -247,14 +247,14 @@ export function DesignEditor({ design, resolved, messages, issues, boards, defau
               }}>{t.editor.addColumn}</Quiet>
             </span>
           </div>
-          <div className="flex gap-1" role="group" aria-label={t.editor.columns}>
+          <div className="flex gap-1.5" role="group" aria-label={t.editor.columns}>
             {cab.columns.map((c, k) => {
               const w = rCab?.columns[k]?.width;
               return (
                 <button key={k} type="button" aria-pressed={k === col} onClick={() => select({ column: k, section: null })}
                   aria-label={t.editor.column(k + 1)}
                   style={{ flexGrow: w && w > 0 ? w : 1, flexBasis: 0 }}
-                  className={cn("flex min-w-10 flex-col items-center rounded-md border px-1 py-1 text-xs transition-colors", k === col ? "border-highlight bg-primary-soft ring-1 ring-highlight" : "hover:border-input hover:bg-accent", markedUnder(fieldPath(ci, k)) && "border-dashed", markedUnder(fieldPath(ci, k)) && k !== col && "border-faint")}>
+                  className={cn("flex min-w-10 flex-col items-center rounded-md border px-1 py-1.5 text-sm transition-colors", k === col ? "border-highlight bg-primary-soft ring-1 ring-highlight" : "hover:border-input hover:bg-accent", markedUnder(fieldPath(ci, k)) && "border-dashed", markedUnder(fieldPath(ci, k)) && k !== col && "border-faint")}>
                   <span className="font-semibold">{k + 1}</span>
                   <span className={cn("max-w-full truncate text-2xs", c.width === undefined ? "text-faint" : "text-muted-foreground")}>{w !== undefined ? mm(w, intl) : "—"}</span>
                 </button>
@@ -292,7 +292,7 @@ export function DesignEditor({ design, resolved, messages, issues, boards, defau
         </section>
 
         {/* Sections ----------------------------------------------------------------------------- */}
-        <section aria-labelledby="ed-sections-h" className="grid gap-2 px-5 py-3.5">
+        <section aria-labelledby="ed-sections-h" className="grid gap-3 px-6 py-5">
           <div className="flex items-center gap-3">
             <h2 id="ed-sections-h" className={heading}>{t.editor.sections(col + 1)}</h2>
             {tag(`${fieldPath(ci, col)}.sections`, t.editor.sections(col + 1))}
@@ -319,7 +319,7 @@ export function DesignEditor({ design, resolved, messages, issues, boards, defau
             return (
               <div key={k} ref={on ? selectedCard : undefined} role="group" aria-label={t.editor.section(k + 1, column.sections.length)}
                 onFocusCapture={() => !on && select({ section: k })} onClick={() => !on && select({ section: k })}
-                className={cn("grid gap-2 rounded-lg border px-3 py-2.5 transition-colors", on ? "border-highlight ring-1 ring-highlight" : "hover:border-input", markedUnder(path) && "border-dashed", markedUnder(path) && !on && "border-faint")}>
+                className={cn("grid gap-3 rounded-lg border px-4 py-3.5 transition-colors", on ? "border-highlight ring-1 ring-highlight" : "hover:border-input", markedUnder(path) && "border-dashed", markedUnder(path) && !on && "border-faint")}>
                 <div className="flex flex-wrap items-center gap-2">
                   <Segmented<SectionKind> label={t.editor.kind} value={s.kind}
                     options={(["open", "door", "drawers"] as const).map((v) => ({ value: v, label: t.editor.kinds[v] }))}
@@ -336,7 +336,7 @@ export function DesignEditor({ design, resolved, messages, issues, boards, defau
                       onClick={(e) => { e.stopPropagation(); onChange(removeSection(design, ci, col, k), null); select({ section: null }); }}><X /></IconButton>
                   </span>
                 </div>
-                <div className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-2">
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-3">
                   <NumberField label={t.editor.clearHeight} unit={t.editor.mm} value={s.height}
                     placeholder={rs ? t.editor.auto(mm(rs.height, intl)) : t.editor.autoUnknown} error={err(`${path}.height`)}
                     guess={guess(`${path}.height`, t.editor.clearHeight)}

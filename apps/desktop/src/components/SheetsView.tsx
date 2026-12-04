@@ -138,7 +138,7 @@ function BoardSheets({ nb, board, parts, kerf, activePart, onHoverPart, cuts }: 
               activePart={activePart} onHoverPart={onHoverPart} cuts={cuts} />
             <p className="flex items-baseline gap-1.5 text-xs">
               <span className="font-semibold">{g.count > 1 ? t.sheets.sheetRange(g.first, g.first + g.count - 1) : t.sheets.sheet(g.first)}</span>
-              {g.count > 1 && <span className="rounded-full bg-muted px-1.5 text-2xs leading-4 text-muted-foreground">× {g.count}</span>}
+              {g.count > 1 && <span className="rounded-full bg-muted px-1.5 text-2xs leading-5 text-muted-foreground">× {g.count}</span>}
               <span className="text-muted-foreground">· {pct(g.sheet.usage, intl)} · {t.sheets.pieces(g.sheet.placements.length)}</span>
             </p>
           </li>

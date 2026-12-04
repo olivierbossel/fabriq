@@ -233,7 +233,7 @@ export function ProfileScreen() {
       {saving === "saving" && <span className="sr-only"> · {pe.status.saving}</span>}
     </Badge>
   ) : (
-    <Badge variant="count" className="shrink-0 px-2 py-0.5 text-xs">{pe.status.published(pub.version)}</Badge>
+    <Badge variant="count" className="shrink-0 px-2.5 py-0.5 text-xs">{pe.status.published(pub.version)}</Badge>
   );
 
   const top = (
@@ -272,7 +272,7 @@ export function ProfileScreen() {
 
   const dateTime = (iso: string) => new Date(iso).toLocaleString(intl, { dateStyle: "medium", timeStyle: "short" });
   const workshopInfo = (
-    <div className="grid gap-1.5 rounded-lg border bg-muted/40 px-3.5 py-3 text-xs text-muted-foreground">
+    <div className="grid gap-1.5 rounded-xl bg-muted/60 px-5 py-4 text-xs text-muted-foreground">
       <p>
         <span className="font-semibold text-foreground">v{viewing?.version.version ?? pub.version}</span>
         {" · "}{pe.publishedOn(dateTime(viewing?.version.publishedAt ?? pub.publishedAt))}
@@ -309,20 +309,20 @@ export function ProfileScreen() {
   return (
     <Screen top={top}>
       <div className="flex min-h-0 flex-1 gap-3">
-        <aside className="panel flex w-56 shrink-0 flex-col overflow-auto" aria-label={pe.sections}>
-          <nav className="grid gap-0.5 p-2">
+        <aside className="panel flex w-60 shrink-0 flex-col overflow-auto" aria-label={pe.sections}>
+          <nav className="grid gap-0.5 p-3">
             {SECTIONS.map(({ key, icon: Icon }) => {
               const problems = key === "changes" || key === "versions" ? 0 : counts[key] ?? 0;
               const badge = key === "changes" ? (viewing ? undefined : changes.length || undefined) : sizes[key];
               const active = section === key;
               return (
                 <button key={key} type="button" onClick={() => setSection(key)} aria-current={active ? "page" : undefined}
-                  className={cn("flex h-8 items-center gap-2 rounded-md px-2 text-left outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                  className={cn("flex h-10 items-center gap-2.5 rounded-md px-3 text-left outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring",
                     active ? "bg-accent font-medium text-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground")}>
                   <Icon className="size-4 shrink-0" />
                   <span className="min-w-0 flex-1 truncate">{pe.section[key]}</span>
                   {problems > 0 ? (
-                    <span className="shrink-0 rounded-full border border-foreground/40 px-1.5 text-2xs leading-4 font-semibold text-foreground" title={pe.problemsTitle(problems)}>
+                    <span className="shrink-0 rounded-full border border-foreground/40 px-1.5 text-2xs leading-5 font-semibold text-foreground" title={pe.problemsTitle(problems)}>
                       {problems}<span className="sr-only"> · {pe.problemsTitle(problems)}</span>
                     </span>
                   ) : badge !== undefined ? <Badge variant="count">{badge}</Badge> : null}
@@ -334,12 +334,12 @@ export function ProfileScreen() {
         </aside>
 
         <section className="panel @container/section flex min-w-0 flex-1 flex-col overflow-hidden" aria-labelledby="profile-section-h">
-          <header className="grid gap-0.5 border-b px-5 py-3.5">
-            <h2 id="profile-section-h" className="font-semibold">{pe.section[section]}</h2>
+          <header className="grid gap-1 border-b border-border-soft px-6 pt-6 pb-5 xl:px-8">
+            <h2 id="profile-section-h" className="text-base font-semibold">{pe.section[section]}</h2>
             <p className="text-xs text-muted-foreground">{pe.intro[section]}</p>
           </header>
           {viewing && (
-            <div className="flex items-center gap-2 border-b bg-muted/50 px-5 py-2 text-xs" role="status">
+            <div className="flex items-center gap-2 border-b border-border-soft bg-muted/50 px-6 py-2.5 text-xs xl:px-8" role="status">
               <Lock className="size-3.5 shrink-0 text-muted-foreground" />
               <span className="min-w-0 flex-1 truncate">
                 {pe.versions.viewing(viewing.version.version, dateTime(viewing.version.publishedAt))}{viewing.version.note && ` · ${viewing.version.note}`}
@@ -347,7 +347,7 @@ export function ProfileScreen() {
             </div>
           )}
           {importState?.problems && (
-            <div className="grid gap-1 border-b px-5 py-3" role="alert">
+            <div className="grid gap-1 border-b px-6 py-4 xl:px-8" role="alert">
               <div className="flex items-center gap-2">
                 <p className="flex-1 font-semibold">{pe.importRefused(importState.name)}</p>
                 <Button variant="ghost" size="xs" onClick={() => setImportState(null)}>{pe.dismiss}</Button>
@@ -357,7 +357,7 @@ export function ProfileScreen() {
               </ul>
             </div>
           )}
-          <div className="min-h-0 flex-1 overflow-auto px-5 py-4">
+          <div className="min-h-0 flex-1 overflow-auto px-6 py-6 xl:px-8">
             <EditingContext.Provider value={editing}>
               <fieldset disabled={readOnly} className="min-w-0">
                 <legend className="sr-only">{pe.section[section]}</legend>

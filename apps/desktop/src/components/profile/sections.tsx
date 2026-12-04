@@ -61,18 +61,18 @@ export function WorkshopSection({ info }: { info: ReactNode }) {
   const accountHint = !iban ? pe.paymentHint.none : !isValidIban(iban) ? null : isQrIban(iban) ? pe.paymentHint.qrIban
     : /^(CH|LI)/.test(iban) ? pe.paymentHint.iban : pe.paymentHint.foreign;
   return (
-    <div className="grid gap-6">
+    <div className="grid gap-8">
       <FieldGrid min="14rem">
         <Text path="id" value={profile.id} onChange={(v) => edit((p) => ({ ...p, id: v ?? "" }))} />
         <Text path="name" label={pe.field.workshopName} value={profile.name} onChange={(v) => edit((p) => ({ ...p, name: v ?? "" }))} />
       </FieldGrid>
 
       <Group title={pe.groups.contact} hint={pe.workshopHint}>
-        <div className="grid gap-x-3 gap-y-2.5 @[34rem]:grid-cols-[minmax(0,3fr)_minmax(0,1fr)]">
+        <div className="grid gap-x-4 gap-y-4 @[34rem]:grid-cols-[minmax(0,3fr)_minmax(0,1fr)]">
           {c("street")}
           {c("buildingNumber")}
         </div>
-        <div className="grid gap-x-3 gap-y-2.5 @[34rem]:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="grid gap-x-4 gap-y-4 @[34rem]:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)]">
           {c("postalCode")}
           {c("town")}
           <Text path="contact.country" optional placeholder="CH" value={contact.country}
@@ -146,7 +146,7 @@ export function MachinesSection() {
         { head: pe.unit.perHour(currency), cell: (r) => num(r.hourlyRate), numeric: true },
       ]}
       detail={m && (
-        <div className="grid gap-4 rounded-lg border p-3.5">
+        <div className="grid gap-5 rounded-xl bg-muted/60 p-5">
           <FieldGrid>
             <Text path={`${at}.id`} value={m.id} onChange={(v) => up({ id: v ?? "" })} />
             <Text path={`${at}.name`} value={m.name} onChange={(v) => up({ name: v ?? "" })} />
@@ -238,7 +238,7 @@ export function BoardsSection() {
           { head: pe.field.wasteFactor, cell: (r) => (typeof r.wasteFactor === "number" ? `${num(r.wasteFactor * 100, 1)}\u00a0%` : "—"), numeric: true },
         ]}
         detail={b && (
-          <div className="grid gap-4 rounded-lg border p-3.5">
+          <div className="grid gap-5 rounded-xl bg-muted/60 p-5">
             <FieldGrid>
               <Text path={`${at}.id`} value={b.id} onChange={(v) => up({ id: v ?? "" })} />
               <Text path={`${at}.name`} value={b.name} onChange={(v) => up({ name: v ?? "" })} />
@@ -294,18 +294,18 @@ function InlineTable({ label, heads, children, onAdd, addLabel, footer }: {
   const { t } = useI18n();
   const { readOnly } = useEditing();
   return (
-    <div className="overflow-x-auto rounded-lg border">
+    <div className="-mx-3 overflow-x-auto">
       {!readOnly && onAdd && (
-        <div className="flex items-center gap-1 border-b border-border-soft px-2 py-1">
+        <div className="flex items-center gap-1 px-1 pb-1.5">
           <ListAction icon={<Plus />} label={addLabel ?? t.profileEditor.add} onClick={onAdd} />
           {footer}
         </div>
       )}
       <table className="w-full border-collapse" aria-label={label}>
         <thead>
-          <tr className="text-left text-2xs text-muted-foreground">
+          <tr className="border-b border-border-soft text-left text-xs text-muted-foreground">
             {heads.map((h, k) => (
-              <th key={k} scope="col" className={cn("px-1.5 pt-1.5 pb-1 font-semibold first:pl-3 last:pr-2", h.numeric && "text-right", h.className)}>{h.text}</th>
+              <th key={k} scope="col" className={cn("px-1.5 py-2 font-medium first:pl-3 last:pr-3", h.numeric && "text-right", h.className)}>{h.text}</th>
             ))}
             {!readOnly && <th scope="col" className="w-16"><span className="sr-only">{t.projects.actions}</span></th>}
           </tr>
@@ -316,7 +316,7 @@ function InlineTable({ label, heads, children, onAdd, addLabel, footer }: {
   );
 }
 
-const cell = "px-1.5 py-1 align-top first:pl-3 last:pr-2";
+const cell = "px-1.5 py-1.5 align-top first:pl-3 last:pr-3";
 
 export function EdgeBandsSection() {
   const { t } = useI18n();
@@ -377,7 +377,7 @@ export function HardwareSection() {
         { head: pe.unit.min, cell: (r) => num(r.mountMin ?? 0), numeric: true },
       ]}
       detail={h && (
-        <div className="grid gap-4 rounded-lg border p-3.5">
+        <div className="grid gap-5 rounded-xl bg-muted/60 p-5">
           <FieldGrid>
             <Text path={`${at}.id`} value={h.id} onChange={(v) => up({ id: v ?? "" })} />
             <Text path={`${at}.name`} value={h.name} onChange={(v) => up({ name: v ?? "" })} />
@@ -446,7 +446,7 @@ export function ConstructionSection() {
   const back = c.back;
   const base = c.base;
   return (
-    <div className="grid gap-6">
+    <div className="grid gap-8">
       <Group title={pe.groups.materials}>
         <FieldGrid min="13rem">
           {ref("carcassBoardId")}
@@ -553,7 +553,7 @@ export function PricingSection() {
   const { profile, edit } = useEditing();
   const pr = profile.pricing;
   return (
-    <div className="grid gap-6">
+    <div className="grid gap-8">
       <FieldGrid min="12rem">
         <Text path="pricing.costCurrency" value={pr.costCurrency} onChange={(v) => edit((p) => updatePricing(p, { costCurrency: (v ?? "").toUpperCase() }))} />
         <Num path="pricing.perOrderFixed" value={pr.perOrderFixed ?? 0} onChange={(v) => edit((p) => updatePricing(p, { perOrderFixed: v as number }))} />
@@ -684,7 +684,7 @@ export function MachiningSection() {
     <Text key={k} path={`machining.dxfLayers.${k}`} value={val("dxfLayers", k)} onChange={(v) => edit((p) => updateMachining(p, "dxfLayers", { [k]: v ?? "" }))} />
   );
   return (
-    <div className="grid gap-6">
+    <div className="grid gap-8">
       <p className="rounded-lg bg-warn-soft px-3 py-2 text-xs text-warn-foreground">{t.machining.preview.note}</p>
       <div className="grid gap-6 @[40rem]/section:grid-cols-2">
         <Group title={mt.groups.shelfPins}>

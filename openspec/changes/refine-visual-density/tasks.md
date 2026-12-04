@@ -10,11 +10,11 @@
 
 ## 2. Screens on the new scale
 
-- [ ] 2.1 Every ad-hoc text size (`text-[10px]`, `text-[13px]`, `text-[15px]`, `text-[22px]`) on the scale
-- [ ] 2.2 Project screen: inspector header, tabs, legend, parts table, design editor, checks, quotes, cost summary roomier; 960 × 600 and 1280 × 720 still fit
-- [ ] 2.3 Projects list, Library (list, job, price list, calibration), Company profile (sections, tables, impact), drawing intake, dialogs: padding, row heights, fewer nested boxes
-- [ ] 2.4 Screenshots light and dark, EN and FR, 960 and 1280 (and 1600); no overflow
-- [ ] 2.5 Commit: `feat(desktop): roomier, cleaner screens on the new type scale`
+- [x] 2.1 Every ad-hoc text size (`text-[10px]`, `text-[13px]`, `text-[15px]`, `text-[22px]`) on the scale
+- [x] 2.2 Project screen: inspector header, tabs, legend, parts table, design editor, checks, quotes, cost summary roomier; 960 × 600 and 1280 × 720 still fit
+- [x] 2.3 Projects list, Library (list, job, price list, calibration), Company profile (sections, tables, impact), drawing intake, dialogs: padding, row heights, fewer nested boxes
+- [x] 2.4 Screenshots light and dark, EN and FR, 960 and 1280 (and 1600); no overflow
+- [x] 2.5 Commit: `feat(desktop): roomier, cleaner screens on the new type scale`
 
 ## 3. Design system
 

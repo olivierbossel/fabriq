@@ -187,7 +187,7 @@ export function IntakeScreen({ project, quoteCount, profile, onBack, onOpenModel
                     className="absolute inset-3 grid place-items-center rounded-lg border-2 border-dashed border-input text-center transition-colors hover:border-faint hover:bg-card/50">
                     <span className="grid justify-items-center gap-1.5 px-6">
                       <FileUp aria-hidden="true" className="mb-1 size-6 text-muted-foreground" />
-                      <span className="text-[15px] font-semibold text-foreground">{loading ? t.intake.opening : t.intake.drop}</span>
+                      <span className="text-base font-semibold text-foreground">{loading ? t.intake.opening : t.intake.drop}</span>
                       <span className="text-muted-foreground">{t.intake.orChoose}</span>
                       <span className="text-xs text-faint">{t.intake.accepted}</span>
                     </span>
@@ -195,7 +195,7 @@ export function IntakeScreen({ project, quoteCount, profile, onBack, onOpenModel
                 )}
               </section>
 
-              <aside className={cn(side, "grid content-start gap-3.5 overflow-auto px-5 py-4")}>
+              <aside className={cn(side, "grid content-start gap-3.5 overflow-auto px-6 py-4")}>
                 {stage.kind === "pick" && (
                   <>
                     <p className="leading-relaxed text-muted-foreground">{t.intake.intro}</p>
@@ -294,7 +294,7 @@ function NoModel({ reason, provider, onOpenModels }: {
     ? t.ai.reason.capability_failed((reason.missing ?? []).map((c) => t.ai.capability[c]).join(", "))
     : reason.route && !reason.route.model ? t.ai.reason.no_model : t.ai.reason[reason.reason];
   return (
-    <section className="panel grid max-w-2xl content-start gap-3 px-5 py-4" role="status">
+    <section className="panel grid max-w-2xl content-start gap-3 px-6 py-4" role="status">
       <h2 className="font-semibold">{t.intake.noModel}</h2>
       <p className="leading-relaxed text-muted-foreground">{t.intake.noModelHint}</p>
       <p className="font-medium text-foreground">
@@ -508,7 +508,7 @@ function Review({ project, quoteCount, profile, drawing, proposal, history, setH
             <TabsContent value="elevation" className="min-h-0 p-3 min-[1400px]:hidden">{elevation}</TabsContent>
           </Tabs>
 
-          <section aria-label={t.inspector.price} className="grid gap-2 border-t px-5 pt-3 pb-4">
+          <section aria-label={t.inspector.price} className="grid gap-2 border-t px-6 pt-3 pb-4">
             {error ? (
               <p className="font-medium text-foreground" role="alert">{t.projects.error(error)}</p>
             ) : !current || !quote ? (
@@ -530,7 +530,7 @@ function Review({ project, quoteCount, profile, drawing, proposal, history, setH
                     <>
                       <div className="col-span-2 mt-1.5 flex items-baseline justify-between gap-4 border-t pt-2">
                         <dt className="min-w-0 font-medium">{t.intake.total(quote.market.code, quote.channel)}</dt>
-                        <dd className="text-[22px] leading-tight font-semibold text-primary-ink">{money((settled.shown ?? quote).price!.gross, quote.market)}</dd>
+                        <dd className="text-2xl font-semibold text-primary-ink">{money((settled.shown ?? quote).price!.gross, quote.market)}</dd>
                       </div>
                     </>
                   ) : (
@@ -550,7 +550,7 @@ function Review({ project, quoteCount, profile, drawing, proposal, history, setH
 function Notes({ proposal }: { proposal: Proposal }) {
   const { t } = useI18n();
   return (
-    <section aria-labelledby="intake-notes-h" className="grid gap-1 border-b border-border-soft bg-muted/50 px-5 py-3">
+    <section aria-labelledby="intake-notes-h" className="grid gap-1 border-b border-border-soft bg-muted/50 px-6 py-3">
       <h2 id="intake-notes-h" className={heading}>{t.intake.notes}</h2>
       {proposal.notes.length > 0 ? (
         <ul className="grid list-disc gap-0.5 pl-4 text-xs text-foreground">{proposal.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>

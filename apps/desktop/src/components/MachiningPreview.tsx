@@ -16,11 +16,11 @@ export function MachiningPreview({ partLabel, programs, onClose }: { partLabel: 
     <Dialog open={partLabel !== null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent closeLabel={p.close}
         className="flex max-h-[calc(100vh-3rem)] w-[min(60rem,calc(100vw-3rem))] max-w-none! flex-col gap-0 overflow-hidden p-0 sm:max-w-none">
-        <DialogHeader className="border-b px-5 pt-4 pb-3 pr-12">
-          <DialogTitle className="text-[15px]">{partLabel ? p.title(partLabel) : ""}</DialogTitle>
+        <DialogHeader className="border-b px-6 pt-4 pb-3 pr-12">
+          <DialogTitle>{partLabel ? p.title(partLabel) : ""}</DialogTitle>
           <DialogDescription className="text-xs">{p.frame}. {p.edges}.</DialogDescription>
         </DialogHeader>
-        <div className="min-h-0 flex-1 overflow-auto bg-canvas px-5 py-4">
+        <div className="min-h-0 flex-1 overflow-auto bg-canvas px-6 py-4">
           {machined.length === 0 ? (
             <p className="text-sm text-muted-foreground">{p.none}</p>
           ) : machined.map((g) => {
@@ -36,7 +36,7 @@ export function MachiningPreview({ partLabel, programs, onClose }: { partLabel: 
             );
           })}
         </div>
-        <div className="flex flex-col gap-2 border-t px-5 py-3">
+        <div className="flex flex-col gap-2 border-t px-6 py-3">
           <Legend t={t} />
           <p className="rounded-md bg-warn-soft px-2.5 py-1.5 text-xs text-warn-foreground">{p.note}</p>
         </div>

@@ -9,7 +9,7 @@ import { Chip } from "./Chip";
 import { MachiningPreview } from "./MachiningPreview";
 
 /** Table cell; the scroller adds 12px so the text lines up with the inspector's 20px padding. */
-const cell = "border-b border-border-soft px-1.5 py-1.5 short:py-1";
+const cell = "border-b border-border-soft px-1 py-2 short:py-1 @[420px]:px-1.5 @[480px]:px-2";
 
 interface Props {
   bandThickness: (edgeBandId: string) => number | undefined;
@@ -96,18 +96,18 @@ export function PartsList({ parts, total, boards, messages, hovered, onHover, ba
       <div ref={scroller} onScroll={measure} className="relative min-h-0 flex-1 overflow-auto">
         {before}
         {/* Guide words, then the table head: both stick to the top once the legend has scrolled away. */}
-        <div className="sticky top-0 z-20 flex h-8 items-center justify-between gap-4 border-b border-border-soft bg-card px-5 text-xs text-muted-foreground" aria-live="polite">
+        <div className="sticky top-0 z-20 flex h-9 items-center justify-between gap-4 border-b border-border-soft bg-card px-6 text-xs short:h-8 text-muted-foreground" aria-live="polite">
           <span className="truncate">{parts.length > 0 ? `${label(parts[range[0]])} — ${label(parts[range[1]])}` : t.parts.none}</span>
           <span className="shrink-0">
             {parts.length === total ? t.parts.lines(total) : t.parts.linesOf(parts.length, total)} · {t.parts.parts(shown)}
           </span>
         </div>
-        <table className="mx-3.5 w-[calc(100%-1.75rem)] border-collapse">
-          <thead className="sticky top-8 z-10 bg-card">
-            <tr className="text-left text-2xs font-semibold text-muted-foreground">
+        <table className="mx-4 w-[calc(100%-2rem)] border-collapse">
+          <thead className="sticky top-9 z-10 bg-card short:top-8">
+            <tr className="text-left text-xs font-medium text-muted-foreground">
               {[t.parts.head.part, t.parts.head.board, t.parts.head.length, t.parts.head.width, t.parts.head.qty, t.parts.head.scale, t.parts.head.edges].map((h, i) => (
                 <th key={h} scope="col"
-                  className={cn(cell, "border-border-soft py-1.5 font-semibold whitespace-nowrap", i >= 2 && i <= 4 && "text-right", i === 5 && "hidden @[520px]:table-cell", i === 6 && "hidden @[420px]:table-cell")}>
+                  className={cn(cell, "border-border-soft py-2 font-medium whitespace-nowrap short:py-1.5", i >= 2 && i <= 4 && "text-right", i === 5 && "hidden @[560px]:table-cell", i === 6 && "hidden @[470px]:table-cell")}>
                   {h}
                 </th>
               ))}
@@ -147,17 +147,17 @@ export function PartsList({ parts, total, boards, messages, hovered, onHover, ba
                   <td className={cell}>
                     <span className="inline-flex items-center gap-1.5" title={b?.name}>
                       <Chip color={b?.color} />
-                      <span className="hidden @[520px]:inline">{(b?.supplierRef ?? p.boardId).split(" ")[0]} · </span>
+                      <span className="hidden @[560px]:inline">{(b?.supplierRef ?? p.boardId).split(" ")[0]} · </span>
                       {p.thickness}
                     </span>
                   </td>
                   <td className={cn(cell, "text-right")}>{mm(p.length, intl)}</td>
                   <td className={cn(cell, "text-right")}>{mm(p.width, intl)}</td>
                   <td className={cn(cell, "text-right font-semibold")}>{p.quantity}</td>
-                  <td className={cn(cell, "hidden w-[72px] @[520px]:table-cell")}>
+                  <td className={cn(cell, "hidden w-[72px] @[560px]:table-cell")}>
                     <span className="block h-1.5 rounded-[1px] bg-scale" style={{ width: `${Math.max(1, Math.min(100, (p.length / usable) * 100))}%` }} />
                   </td>
-                  <td className={cn(cell, "hidden @[420px]:table-cell")}>{edgeSummary(t, intl, p, bandThickness)}</td>
+                  <td className={cn(cell, "hidden @[470px]:table-cell")}>{edgeSummary(t, intl, p, bandThickness)}</td>
                 </tr>
               );
             })}
@@ -165,7 +165,7 @@ export function PartsList({ parts, total, boards, messages, hovered, onHover, ba
         </table>
       </div>
       {machining && parts.length > 0 && (
-        <p className="hidden items-center gap-1.5 border-t border-border-soft px-5 py-2 text-2xs text-muted-foreground [@media(min-height:820px)]:flex"><Drill className="size-3.5 shrink-0" /><span className="truncate">{t.machining.preview.choose}</span></p>
+        <p className="hidden items-center gap-1.5 border-t border-border-soft px-6 py-2.5 text-xs text-muted-foreground [@media(min-height:820px)]:flex"><Drill className="size-3.5 shrink-0" /><span className="truncate">{t.machining.preview.choose}</span></p>
       )}
       <MachiningPreview partLabel={selectedPart ? label(selectedPart) : null} programs={programs ?? []} onClose={() => setSelected(null)} />
     </>
