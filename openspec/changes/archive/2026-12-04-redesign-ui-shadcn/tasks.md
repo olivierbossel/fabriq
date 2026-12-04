@@ -44,5 +44,5 @@
 
 ## 6. Archive
 
-- [ ] 6.1 Production build; mark the `redesign-ui-shadcn` row Done in docs/ROADMAP.md; archive the change
-- [ ] 6.2 Commit: `chore(openspec): archive redesign-ui-shadcn`
+- [x] 6.1 Production build; mark the `redesign-ui-shadcn` row Done in docs/ROADMAP.md; archive the change
+- [x] 6.2 Commit: `chore(openspec): archive redesign-ui-shadcn`

@@ -20,7 +20,7 @@ The application SHALL start and display its shell without any network connection
 - **THEN** the shell and all navigation sections are displayed without error
 
 ### Requirement: Main navigation
-The shell SHALL provide a persistent navigation with the sections Projects, Company profile, AI models and Settings. Selecting a section SHALL show that section in the content area. Sections without features yet SHALL show an explanatory empty state. The AI models section SHALL show the provider configuration, model checks and task routing.
+The shell SHALL provide a persistent sidebar with the sections Projects, Company profile, AI models and Settings, each with an icon and a label. The stored projects SHALL be nested under Projects, most recently changed first, each with its number of quotes, followed by a "New project" item. Selecting a section or a project SHALL show it in the content area and mark it as active. The sidebar SHALL collapse to icons on request and SHALL start collapsed when the window is narrower than 1200 px. Sections without features yet SHALL show an explanatory empty state. The AI models section SHALL show the provider configuration, model checks and task routing.
 
 #### Scenario: Switching sections
 - **WHEN** the user selects "Company profile" in the navigation
@@ -34,6 +34,14 @@ The shell SHALL provide a persistent navigation with the sections Projects, Comp
 - **WHEN** the user opens AI models with no provider configured
 - **THEN** the section explains what models are used for and offers to add a cloud or local provider
 
+#### Scenario: Project from the sidebar
+- **WHEN** the user selects the sample project under Projects in the sidebar
+- **THEN** the project screen of the sample project opens and its sidebar item is marked as active
+
+#### Scenario: Collapsed sidebar
+- **WHEN** the user collapses the sidebar
+- **THEN** only the section icons remain, each named by a tooltip and an accessible label
+
 ### Requirement: Engine version visibility
 The Settings section SHALL display the version of the calculation engine in use, so that results can be related to an engine version.
 
@@ -42,10 +50,10 @@ The Settings section SHALL display the version of the calculation engine in use,
 - **THEN** the engine version string (for example "engine 0.1.0") is displayed
 
 ### Requirement: Project preview
-The Projects section SHALL list the stored projects. An opened project SHALL show the engine's live result for its design:
-- a drawing sheet with a 2D | 3D switch: in 2D, a front elevation drawn from the resolved design, one cabinet at a time, with a choice of cabinet when the design has several; in 3D, every cabinet of the design from the engine's part layout;
-- the boards in use and the parts list, with checks flagged on the affected parts;
-- production cost, net price, VAT and total for a selectable market and sales channel.
+The Projects section SHALL list the stored projects. An opened project SHALL show the engine's live result for its design as a canvas and an inspector:
+- the canvas shows a 2D | 3D switch: in 2D, a front elevation drawn from the resolved design, one cabinet at a time, with a choice of cabinet when the design has several; in 3D, every cabinet of the design from the engine's part layout;
+- the inspector shows the project's name, customer and dimensions, then tabs with counts: Parts (the boards in use and the parts list, with checks flagged on the affected parts), Design (the design editor), Checks (the engine's messages) and Quotes (the quote history);
+- at the foot of the inspector, production cost, net price, VAT and total for a selectable market and sales channel, and Create quote as the screen's only primary action.
 
 Pointing at a part line SHALL highlight the pieces it comes from in the elevation or the 3D view. A design the engine rejects SHALL NOT break the screen.
 
@@ -58,12 +66,16 @@ Pointing at a part line SHALL highlight the pieces it comes from in the elevatio
 - **THEN** the drawer fronts are highlighted in the elevation
 
 #### Scenario: Several cabinets
-- **WHEN** a design has two cabinets and the user chooses the second in the drawing sheet
+- **WHEN** a design has two cabinets and the user chooses the second on the canvas
 - **THEN** the elevation draws the second cabinet, and the parts list still lists the parts of both
 
 #### Scenario: Switching to 3D
-- **WHEN** the user chooses 3D on the drawing sheet
-- **THEN** the sheet shows the 3D view of every cabinet, and choosing 2D brings back the elevation
+- **WHEN** the user chooses 3D on the canvas
+- **THEN** the canvas shows the 3D view of every cabinet, and choosing 2D brings back the elevation
+
+#### Scenario: Checks tab
+- **WHEN** the design has two warnings
+- **THEN** the Checks tab shows the count 2 and lists both messages with the part they concern
 
 ### Requirement: Interface language
 The interface SHALL be available in English, French, German and Italian. Settings SHALL offer a language picker that applies the choice immediately and keeps it across restarts. When no choice was saved, the first supported system language SHALL be used, otherwise English. Every piece of interface text, including engine messages, part roles and check flags, SHALL come from the chosen language's dictionary; data (project, customer, profile and decor names, market and channel codes) SHALL be shown as stored.
@@ -94,3 +106,36 @@ Lengths, areas, percentages and times SHALL use the number style of the interfac
 #### Scenario: Price unchanged by language
 - **WHEN** the interface is in French and the market is CH
 - **THEN** prices are shown in Swiss style, for example "CHF 1’812.30"
+
+### Requirement: Colour theme
+Settings SHALL offer the theme choices Light, Dark and System. The choice SHALL apply immediately, SHALL be kept across restarts and SHALL be applied before the interface is first painted, so that a dark theme never flashes light. System SHALL follow the operating system's setting, including when it changes while the application runs; System SHALL be the default. Every screen SHALL be legible in both themes: text, the elevation's lines and dimensions, the 3D view, bars, focus rings and the warning and blocking colours, which SHALL keep a contrast of at least 4.5:1 for text. Board and decor colours SHALL be the company profile's colours in both themes.
+
+#### Scenario: Choosing dark
+- **WHEN** the user chooses Dark in Settings
+- **THEN** the whole interface switches to the dark theme without restarting
+
+#### Scenario: Choice kept
+- **WHEN** the user chose Dark and restarts the application
+- **THEN** the first frame is already dark
+
+#### Scenario: Following the system
+- **WHEN** the theme is System and the operating system switches to dark mode
+- **THEN** the interface switches to the dark theme
+
+#### Scenario: Board colours unchanged
+- **WHEN** the theme is dark
+- **THEN** a board's decor chip and the fronts drawn in its decor have the same colour as in the light theme
+
+### Requirement: Command palette
+The shell SHALL offer a command palette, opened with ⌘K on macOS or Ctrl+K elsewhere and from a search button in the top bar, that finds and runs: opening a stored project, going to a section, creating a project and choosing the theme. It SHALL be fully usable with the keyboard.
+
+#### Scenario: Opening a project by name
+- **WHEN** the user presses Ctrl+K, types "sample" and presses Enter on the sample project
+- **THEN** the sample project's screen opens
+
+### Requirement: Window widths
+Every screen SHALL fit windows from 960 px to 1920 px wide in every interface language without horizontal overflow of the shell, its top bars or its panels. Narrow windows SHALL keep every action reachable, using short labels, icon buttons with tooltips or a collapsed sidebar.
+
+#### Scenario: Project screen at 960 px in French
+- **WHEN** the window is 960 px wide, the interface is in French and a project is open
+- **THEN** the top bar, canvas and inspector fit the window and every action is reachable

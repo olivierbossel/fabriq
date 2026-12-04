@@ -6,7 +6,7 @@ Lets a workshop describe any cabinet the engine supports by editing a project's 
 ## Requirements
 
 ### Requirement: Design editing on the project screen
-A stored project's screen SHALL offer an Edit design mode that edits every field of the design schema:
+A stored project's screen SHALL offer design editing in the Design tab of its inspector, which edits every field of the design schema:
 - cabinets: add, duplicate, remove (at least one remains); reference, name, width, height, depth, carcass board and front board;
 - columns of a cabinet: add, duplicate, remove (at least one remains), move left or right; clear width given or automatic;
 - sections of a column: add, remove (at least one remains), move up or down; kind open, door or drawers; clear height given or automatic; adjustable shelves; door type left, right or double; drawer count.
@@ -23,7 +23,7 @@ Board choices SHALL be the workshop default and the boards of the company profil
 
 #### Scenario: Front board from the profile
 - **WHEN** the user opens the front board choice
-- **THEN** it lists the workshop default and every board of the company profile, and choosing one changes the front colour in the drawing
+- **THEN** it lists the workshop default and every board of the company profile, each with its decor chip, and choosing one changes the front colour in the drawing
 
 #### Scenario: Last element kept
 - **WHEN** a column has a single section
@@ -31,7 +31,7 @@ Board choices SHALL be the workshop default and the boards of the company profil
 
 #### Scenario: Stored quote is read-only
 - **WHEN** the user opens a stored quote
-- **THEN** there is no Edit design button
+- **THEN** there is no Design tab and no Edit design button
 
 ### Requirement: Live result while editing
 Every change SHALL be computed by the engine at once: the elevation, parts list, checks and price SHALL follow the edited design. Engine messages SHALL keep showing in the status pill, part flags and checks list, and SHALL also be shown next to the cabinet, column or section their design path names.
