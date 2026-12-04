@@ -81,10 +81,10 @@ export function Elevation({ cabinet: c, doorGap, boards, highlight, onHoverSourc
           const handleX = freeX + (leaf.hinge === "left" ? -40 : 40);
           fronts.push(
             <g key={src} {...hov(src)}>
-              <rect x={X(leaf.x)} y={Y(fz + fh)} width={leaf.w * s} height={fh * s} fill={front} fillOpacity={on(src) ? 0.15 : 0.3}
-                className={on(src) ? "stroke-accent" : "stroke-drawing"} strokeWidth={on(src) ? 2.2 : 1.2} />
+              <rect x={X(leaf.x)} y={Y(fz + fh)} width={leaf.w * s} height={fh * s} fill={front}
+                className={on(src) ? "stroke-accent" : "stroke-drawing"} strokeWidth={on(src) ? 3.5 : 1.2} />
               <polyline points={`${X(freeX)},${Y(fz + fh)} ${X(hingeX)},${Y(fz + fh / 2)} ${X(freeX)},${Y(fz)}`} fill="none"
-                className="stroke-dimension" strokeWidth={0.9} strokeDasharray="6 4" />
+                className="stroke-drawing/60" strokeWidth={0.9} strokeDasharray="6 4" />
               <line x1={X(handleX)} x2={X(handleX)} y1={Y(fz + fh / 2 + 80)} y2={Y(fz + fh / 2 - 80)} className="stroke-drawing" strokeWidth={2.4} strokeLinecap="round" />
             </g>,
           );
@@ -98,8 +98,8 @@ export function Elevation({ cabinet: c, doorGap, boards, highlight, onHoverSourc
           const z = fz + k * (fh + doorGap);
           fronts.push(
             <g key={src} {...hov(src)}>
-              <rect x={X(fx)} y={Y(z + fh)} width={fw * s} height={fh * s} fill={front} fillOpacity={on(src) ? 0.15 : 0.3}
-                className={on(src) ? "stroke-accent" : "stroke-drawing"} strokeWidth={on(src) ? 2.2 : 1.2} />
+              <rect x={X(fx)} y={Y(z + fh)} width={fw * s} height={fh * s} fill={front}
+                className={on(src) ? "stroke-accent" : "stroke-drawing"} strokeWidth={on(src) ? 3.5 : 1.2} />
               <line x1={X(fx + fw / 2 - 80)} x2={X(fx + fw / 2 + 80)} y1={Y(z + fh - 45)} y2={Y(z + fh - 45)} className="stroke-drawing" strokeWidth={2.4} strokeLinecap="round" />
             </g>,
           );

@@ -1,10 +1,11 @@
 import { createQuote, parseProfile, type CompanyProfileInput, type Quote } from "@craft/engine";
 import { useMemo, useState } from "react";
 import { BoardLegend } from "../components/BoardLegend";
+import { Chip } from "../components/Chip";
 import { Elevation } from "../components/Elevation";
 import { PartsList } from "../components/PartsList";
 import { costMoney, money, percent } from "../lib/format";
-import { messageText } from "../lib/labels";
+import { messageText, ROLE_LABEL } from "../lib/labels";
 import type { sampleProject } from "../sample-project";
 
 type Project = typeof sampleProject;
@@ -47,8 +48,9 @@ export function ProjectScreen({ project, profileInput }: { project: Project; pro
   return (
     <main className="grid min-h-0 min-w-0 grid-rows-[58px_minmax(0,1fr)_64px]">
       <header className="flex min-w-0 items-center gap-3.5 border-b border-line px-5">
+        <Chip color={profile.boards.find((b) => b.id === cab.frontBoardId)?.color} size="header" />
         <h1 className="truncate text-[17px] leading-tight font-semibold">{project.name}</h1>
-        <span className="hidden truncate text-ink-muted lg:inline">
+        <span className="hidden min-w-0 truncate text-ink-muted lg:inline">
           {project.customer} · {cab.width} × {cab.height} × {cab.depth} mm · {columns} {columns === 1 ? "column" : "columns"}
         </span>
         {attention.length > 0 ? (
@@ -69,8 +71,8 @@ export function ProjectScreen({ project, profileInput }: { project: Project; pro
         )}
         <span className="flex-1" />
         {last && (
-          <span className="hidden text-xs text-ink-muted xl:inline" role="status">
-            Quote {created.length} saved {new Date(last.createdAt).toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" })}
+          <span className="shrink-0 text-xs text-ink-muted" role="status">
+            Quote {created.length} created {new Date(last.createdAt).toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" })} · not stored yet
           </span>
         )}
         <button type="button" disabled title="Comes with drawing intake (AI models)"
@@ -84,7 +86,7 @@ export function ProjectScreen({ project, profileInput }: { project: Project; pro
         </button>
       </header>
 
-      <div className="grid min-h-0 grid-cols-[minmax(220px,30%)_minmax(0,1fr)] xl:grid-cols-[minmax(280px,38%)_minmax(0,1fr)] gap-3.5 px-5 py-3.5">
+      <div className="grid min-h-0 grid-cols-[minmax(220px,36%)_minmax(0,1fr)] min-[1100px]:grid-cols-[minmax(260px,33%)_minmax(0,1fr)] min-[1400px]:grid-cols-[minmax(280px,38%)_minmax(0,1fr)] gap-3.5 px-5 py-3.5">
         <section aria-label="Drawing" className="relative min-h-0 overflow-hidden rounded-lg border border-line bg-sheet">
           <p className="absolute top-3 left-3.5 text-2xs text-ink-muted">Front elevation · from the design · mm</p>
           <div className="absolute inset-x-2 top-8 bottom-2">
@@ -94,9 +96,17 @@ export function ProjectScreen({ project, profileInput }: { project: Project; pro
 
         <section aria-label="Parts list" className="flex min-h-0 min-w-0 flex-col rounded-lg border border-line bg-sheet">
           <BoardLegend boards={profile.boards} material={material} selected={board} onSelect={setBoard} />
-          {cabinetNotes.length > 0 && (
-            <ul className="border-b border-line-soft px-3.5 py-1.5 text-xs text-ink-muted">
-              {cabinetNotes.map((m, i) => <li key={i}>{messageText(m)}</li>)}
+          {(cabinetNotes.length > 0 || flaggedOnly) && (
+            <ul className="border-b border-line-soft px-3.5 py-2 text-xs" aria-label="Checks">
+              {cabinetNotes.map((m, i) => <li key={`c${i}`} className="text-ink-muted">{messageText(m)}</li>)}
+              {flaggedOnly && attention.filter((m) => m.partId).map((m, i) => {
+                const part = quote.parts.find((p) => p.id === m.partId);
+                return (
+                  <li key={`p${i}`} className={m.level === "blocking" ? "text-block-ink" : "text-warn-ink"}>
+                    <span className="font-semibold">{m.partId} {part ? ROLE_LABEL[part.role] : ""}</span> · {messageText(m)}
+                  </li>
+                );
+              })}
             </ul>
           )}
           <PartsList parts={parts} total={quote.parts.length} boards={profile.boards} messages={quote.messages}

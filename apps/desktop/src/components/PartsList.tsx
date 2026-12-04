@@ -78,7 +78,7 @@ export function PartsList({ parts, total, boards, messages, hovered, onHover, ba
             <tr className="text-left text-2xs font-semibold text-ink-muted">
               {["Part", "Board", "Length", "Width", "Qty", "Length to scale", "Edges"].map((h, i) => (
                 <th key={h} scope="col"
-                  className={`border-b border-line-soft px-2.5 py-1.5 font-semibold ${i >= 2 && i <= 4 ? "text-right" : ""} ${i === 5 ? "hidden min-[1360px]:table-cell" : ""}`}>
+                  className={`border-b border-line-soft px-2 py-1.5 font-semibold whitespace-nowrap min-[1100px]:px-2.5 ${i >= 2 && i <= 4 ? "text-right" : ""} ${i === 5 ? "hidden min-[1240px]:table-cell" : ""} ${i === 6 ? "hidden min-[1100px]:table-cell" : ""}`}>
                   {h}
                 </th>
               ))}
@@ -103,29 +103,28 @@ export function PartsList({ parts, total, boards, messages, hovered, onHover, ba
                   className={`whitespace-nowrap outline-offset-[-2px] ${tone}`}
                   title={msgs.map(messageText).join("\n") || undefined}
                 >
-                  <td className="border-b border-line-row px-2.5 py-1.5">
-                    <span className="text-ink-muted">{p.id}</span> {ROLE_LABEL[p.role]}
-                  </td>
-                  <td className="border-b border-line-row px-2.5 py-1.5">
-                    <span className="inline-flex items-center gap-1.5">
-                      <Chip color={b?.color} />
-                      {(b?.supplierRef ?? p.boardId).split(" ")[0]} · {p.thickness}
-                    </span>
-                  </td>
-                  <td className="border-b border-line-row px-2.5 py-1.5 text-right">{mm(p.length)}</td>
-                  <td className="border-b border-line-row px-2.5 py-1.5 text-right">{mm(p.width)}</td>
-                  <td className="border-b border-line-row px-2.5 py-1.5 text-right font-semibold">{p.quantity}</td>
-                  <td className="hidden w-[150px] border-b border-line-row px-2.5 py-1.5 min-[1360px]:table-cell">
-                    <span className="block h-1.5 rounded-[1px] bg-scale" style={{ width: `${Math.max(1, Math.min(100, (p.length / usable) * 100))}%` }} />
-                  </td>
-                  <td className="border-b border-line-row px-2.5 py-1.5">
-                    {edgeSummary(p, bandThickness)}
+                  <td className="border-b border-line-row px-2 py-1.5 whitespace-normal min-[1100px]:px-2.5">
+                    <span className="whitespace-nowrap"><span className="text-ink-muted">{p.id}</span> {ROLE_LABEL[p.role]}</span>
                     {msgs.map((m) => (
-                      <span key={m.code} className={`font-semibold ${m.level === "blocking" ? "text-block-ink" : m.level === "warning" ? "text-warn-ink" : "text-ink-muted"}`}>
-                        {" "}· {MESSAGE_FLAG[m.code]}
+                      <span key={m.code} className={`ml-1.5 inline-block rounded-sm px-1 whitespace-nowrap text-2xs font-semibold ${m.level === "blocking" ? "bg-block-bg text-block-ink" : m.level === "warning" ? "bg-warn-bg text-warn-ink" : "bg-line-soft text-ink-muted"}`}>
+                        {MESSAGE_FLAG[m.code]}
                       </span>
                     ))}
                   </td>
+                  <td className="border-b border-line-row px-2 py-1.5 min-[1100px]:px-2.5">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Chip color={b?.color} />
+                      <span className="hidden min-[1100px]:inline">{(b?.supplierRef ?? p.boardId).split(" ")[0]} · </span>
+                      {p.thickness}
+                    </span>
+                  </td>
+                  <td className="border-b border-line-row px-2 py-1.5 min-[1100px]:px-2.5 text-right">{mm(p.length)}</td>
+                  <td className="border-b border-line-row px-2 py-1.5 min-[1100px]:px-2.5 text-right">{mm(p.width)}</td>
+                  <td className="border-b border-line-row px-2 py-1.5 min-[1100px]:px-2.5 text-right font-semibold">{p.quantity}</td>
+                  <td className="hidden w-[72px] border-b min-[1400px]:w-[96px] border-line-row px-2 py-1.5 min-[1100px]:px-2.5 min-[1240px]:table-cell">
+                    <span className="block h-1.5 rounded-[1px] bg-scale" style={{ width: `${Math.max(1, Math.min(100, (p.length / usable) * 100))}%` }} />
+                  </td>
+                  <td className="hidden border-b border-line-row px-2 py-1.5 min-[1100px]:px-2.5 min-[1100px]:table-cell">{edgeSummary(p, bandThickness)}</td>
                 </tr>
               );
             })}

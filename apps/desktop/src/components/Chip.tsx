@@ -3,6 +3,7 @@ const SIZE = {
   row: "h-2.5 w-[15px]",
   legend: "h-5 w-[30px]",
   header: "h-[30px] w-[45px]",
+  sample: "h-10 w-[60px]",
 } as const;
 
 export function Chip({ color, size = "row", className = "" }: { color: string | undefined; size?: keyof typeof SIZE; className?: string }) {

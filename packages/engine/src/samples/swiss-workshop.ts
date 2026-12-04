@@ -24,10 +24,10 @@ export const sampleSwissWorkshop: CompanyProfileInput = {
     { id: "assembly", name: "Bench assembly and packing", kind: "assembly", hourlyRate: 85, perPartMin: 1.5, perMeterMin: 0, perOperationMin: 0 },
   ],
   boards: [
-    { id: "W1000-19", name: "W1000 ST9 Premium white 19", kind: "chipboard", supplierRef: "W1000 ST9", color: "#f3f1ea", thickness: 19, sheetLength: 2800, sheetWidth: 2070, sheetPrice: 78, wasteFactor: 0.15, grain: false, densityKgM3: 650 },
-    { id: "H1145-19", name: "H1145 ST10 Bardolino oak 19", kind: "chipboard", supplierRef: "H1145 ST10", color: "#b8895a", thickness: 19, sheetLength: 2800, sheetWidth: 2070, sheetPrice: 96, wasteFactor: 0.2, grain: true, densityKgM3: 650 },
-    { id: "W1000-16", name: "W1000 ST9 Premium white 16 (drawer boxes)", kind: "chipboard", supplierRef: "W1000 ST9", color: "#f3f1ea", thickness: 16, sheetLength: 2800, sheetWidth: 2070, sheetPrice: 66, wasteFactor: 0.15, grain: false, densityKgM3: 650 },
-    { id: "HDF-3", name: "HDF 3 raw (backs, drawer bottoms)", kind: "hdf", supplierRef: "HDF raw", color: "#8a6a4c", thickness: 3, sheetLength: 2800, sheetWidth: 2070, sheetPrice: 22, wasteFactor: 0.1, grain: false, densityKgM3: 850 },
+    { id: "W1000-19", name: "Premium white", kind: "chipboard", supplierRef: "W1000 ST9", color: "#f3f1ea", thickness: 19, sheetLength: 2800, sheetWidth: 2070, sheetPrice: 78, wasteFactor: 0.15, grain: false, densityKgM3: 650 },
+    { id: "H1145-19", name: "Bardolino oak", kind: "chipboard", supplierRef: "H1145 ST10", color: "#b8895a", thickness: 19, sheetLength: 2800, sheetWidth: 2070, sheetPrice: 96, wasteFactor: 0.2, grain: true, densityKgM3: 650 },
+    { id: "W1000-16", name: "Premium white, drawer boxes", kind: "chipboard", supplierRef: "W1000 ST9", color: "#f3f1ea", thickness: 16, sheetLength: 2800, sheetWidth: 2070, sheetPrice: 66, wasteFactor: 0.15, grain: false, densityKgM3: 650 },
+    { id: "HDF-3", name: "Raw hardboard, backs", kind: "hdf", supplierRef: "HDF raw", color: "#8a6a4c", thickness: 3, sheetLength: 2800, sheetWidth: 2070, sheetPrice: 22, wasteFactor: 0.1, grain: false, densityKgM3: 850 },
   ],
   edgeBands: [
     { id: "ABS-W1000-1", name: "ABS 1 mm W1000", thickness: 1, pricePerMeter: 0.55 },

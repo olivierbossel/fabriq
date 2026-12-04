@@ -9,10 +9,10 @@ interface Props {
   onSelect: (boardId: string | null) => void;
 }
 
-/** The boards in use, each with its chip, net area and how full its sheets are. Selecting one filters the list. */
+/** The boards in use, each with its chip, decor, net area and how full its sheets are. Selecting one filters the list. */
 export function BoardLegend({ boards, material, selected, onSelect }: Props) {
   return (
-    <div className="flex gap-2.5 overflow-x-auto border-b border-line-soft px-3.5 py-3" role="group" aria-label="Boards in use">
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(132px,1fr))] gap-2 border-b border-line-soft px-3.5 py-3" role="group" aria-label="Boards in use">
       {material.map((line) => {
         const b = boards.find((x) => x.id === line.key);
         if (!b) return null;
@@ -26,20 +26,23 @@ export function BoardLegend({ boards, material, selected, onSelect }: Props) {
             key={b.id}
             type="button"
             aria-pressed={on}
-            title={b.name}
+            title={`${b.name} · sheets ${Math.round(fill * 100)} % used`}
             onClick={() => onSelect(on ? null : b.id)}
-            className={`grid min-w-[132px] flex-1 grid-cols-[30px_1fr] gap-x-2.5 gap-y-0.5 rounded-md border px-2.5 py-2 text-left transition-colors ${
+            className={`flex min-w-0 flex-col gap-0.5 rounded-md border px-2.5 py-2 text-left transition-colors ${
               on ? "border-accent bg-sheet ring-1 ring-accent" : "border-line-soft hover:border-line"
             }`}
           >
-            <Chip color={b.color} size="legend" className="row-span-2 mt-0.5" />
-            <span className="truncate font-semibold">{b.supplierRef ?? b.id}</span>
-            <span className="truncate text-xs text-ink-muted">{b.thickness} mm · {area(net)}</span>
-            <span className="col-span-2 mt-1.5 flex items-center gap-2 text-2xs text-ink-muted">
-              <span className="h-1 flex-1 overflow-hidden rounded-sm bg-line-soft">
+            <span className="mb-1 flex items-start justify-between gap-2">
+              <Chip color={b.color} size="legend" />
+              <span className="text-xs whitespace-nowrap text-ink-muted">{area(net)}</span>
+            </span>
+            <span className="font-semibold whitespace-nowrap">{b.supplierRef ?? b.id} · {b.thickness}</span>
+            <span className="hidden truncate text-xs text-ink-muted min-[1100px]:block">{b.name}</span>
+            <span className="mt-1 flex items-center gap-2 text-2xs whitespace-nowrap text-ink-muted">
+              <span className="h-1 min-w-6 flex-1 overflow-hidden rounded-sm bg-line-soft">
                 <span className="block h-full bg-accent" style={{ width: `${fill * 100}%` }} />
               </span>
-              <span className="shrink-0">{sheets} {sheets === 1 ? "sheet" : "sheets"} · {Math.round(fill * 100)} %</span>
+              {sheets} {sheets === 1 ? "sheet" : "sheets"}
             </span>
           </button>
         );

@@ -51,6 +51,21 @@ export default function App() {
         <Placeholder
           title="Company profile"
           aside={
+            <div className="grid gap-5">
+            <section className="rounded-lg border border-line bg-sheet px-5 py-4">
+              <h2 className="text-xs font-semibold text-ink-muted">Boards</h2>
+              <ul className="mt-3 grid gap-2.5">
+                {profile.boards.map((b) => (
+                  <li key={b.id} className="flex items-center gap-3">
+                    <Chip color={b.color} size="sample" />
+                    <span className="min-w-0">
+                      <span className="block font-semibold">{b.supplierRef ?? b.id} · {b.thickness} mm</span>
+                      <span className="block truncate text-xs text-ink-muted">{b.name}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
             <Facts title="Profile in use" rows={[
               ["Workshop", profile.name],
               ["Version", `v${profile.version}`],
@@ -59,6 +74,7 @@ export default function App() {
               ["Hardware items", profile.hardware.length],
               ["Markets", profile.pricing.markets.map((m) => m.code).join(", ")],
             ]} />
+            </div>
           }
         >
           <p>Your machines and hourly rates, boards and sheet prices, edge bands, hardware, construction standards and sales coefficients will be edited here. Every quote records the profile version it was priced with.</p>
