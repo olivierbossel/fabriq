@@ -17,6 +17,7 @@
     "@tauri-apps/plugin-opener": "^2",
     "@timbr/ai": "workspace:*",
     "@timbr/engine": "workspace:*",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },

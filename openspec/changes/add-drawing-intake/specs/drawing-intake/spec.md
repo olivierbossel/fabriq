@@ -41,7 +41,7 @@ The application SHALL accept PNG, JPEG and WebP images and PDF files, picked wit
 
 #### Scenario: Large scan
 - **WHEN** the user picks a 4960 × 3508 px JPEG scan
-- **THEN** the image sent to the model is 2000 × 1414 px
+- **THEN** the image sent to the model is 2000 × 1415 px
 
 #### Scenario: PDF page
 - **WHEN** the user drops a PDF with 3 pages and chooses page 2

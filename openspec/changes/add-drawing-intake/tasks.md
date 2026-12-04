@@ -9,9 +9,9 @@
 
 ## 2. Drawing files
 
-- [ ] 2.1 `pdfjs-dist` in the desktop app, loaded on demand; `lib/drawing-file.ts`: accepted types, image decode and downscale to 2000 px, PDF page count and page rendering
-- [ ] 2.2 Vitest for the size rule and file type detection
-- [ ] 2.3 Commit: `feat(desktop): load drawings from images and PDF pages`
+- [x] 2.1 `pdfjs-dist` in the desktop app, loaded on demand; `lib/drawing-file.ts`: accepted types, image decode and downscale to 2000 px, PDF page count and page rendering
+- [x] 2.2 Vitest for the size rule and file type detection
+- [x] 2.3 Commit: `feat(desktop): load drawings from images and PDF pages`
 
 ## 3. Intake and review screens
 
