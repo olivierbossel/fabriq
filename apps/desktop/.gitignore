@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# llama-server sidecar, built by scripts/fetch-llama-server.mjs
+src-tauri/binaries/

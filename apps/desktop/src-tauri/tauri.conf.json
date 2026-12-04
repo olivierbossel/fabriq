@@ -4,9 +4,9 @@
   "version": "0.1.0",
   "identifier": "ch.timbr.desktop",
   "build": {
-    "beforeDevCommand": "pnpm dev",
+    "beforeDevCommand": "node scripts/fetch-llama-server.mjs && pnpm dev",
     "devUrl": "http://localhost:1520",
-    "beforeBuildCommand": "pnpm build",
+    "beforeBuildCommand": "node scripts/fetch-llama-server.mjs && pnpm build",
     "frontendDist": "../dist"
   },
   "app": {
@@ -33,6 +33,9 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
+    ],
+    "externalBin": [
+      "binaries/llama-server"
     ]
   }
 }

@@ -30,6 +30,8 @@ tauri-plugin-window-state = "2"
 # Library: SHA-256 of stored documents; sqlite-vec compiled in for vector search (see src/library.rs).
 sha2 = "0.10"
 sqlite-vec = { version = "0.1.9", optional = true }
+# Local models: async file writes for downloads, per-slot locks and timers for the llama-server sidecar.
+tokio = { version = "1", features = ["fs", "io-util", "sync", "time"] }
 
 [features]
 default = ["vec"]
@@ -40,6 +42,9 @@ vec = ["dep:sqlite-vec"]
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
 core-foundation = "0.10"
+
+# Free disk space (statvfs), memory size and stopping leftover llama-server processes.
+[target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
 

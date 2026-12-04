@@ -3,6 +3,7 @@ mod appearance;
 mod calibration;
 mod export;
 mod library;
+mod local_models;
 mod secrets;
 mod settings;
 pub mod spaces;
@@ -25,6 +26,7 @@ pub fn run() {
         .manage(storage::Storage::default())
         .setup(|app| {
             window_session::open_main_window(app);
+            local_models::setup(app.handle())?;
             Ok(())
         })
         .on_window_event(window_session::on_window_event)
@@ -78,6 +80,7 @@ pub fn run() {
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
                 window_session::on_exit(app);
+                local_models::on_exit(app);
             }
         });
 }
