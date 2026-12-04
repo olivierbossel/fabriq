@@ -1,7 +1,7 @@
 # quote-document Specification
 
 ## Purpose
-TBD - created by archiving change add-cutlist-export. Update Purpose after archive.
+Produces the customer quote as a PDF from a stored quote, with the workshop's letterhead, conditions and, for Swiss markets, a Swiss QR-bill.
 
 ## Requirements
 

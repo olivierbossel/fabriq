@@ -1,7 +1,7 @@
 # knowledge-base Specification
 
 ## Purpose
-TBD - created by archiving change add-knowledge-base. Update Purpose after archive.
+Keeps a local library of the workshop's past jobs, ingested from documents with AI and reviewed by the user, and searches it by structure and meaning to inform drawing intake and quotes, without ever setting a price.
 
 ## Requirements
 

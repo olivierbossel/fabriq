@@ -1,7 +1,7 @@
 # cutlist-export Specification
 
 ## Purpose
-TBD - created by archiving change add-cutlist-export. Update Purpose after archive.
+Exports a project's or a stored quote's cut list as CSV and Excel, with edge banding, board and hardware summaries, so the workshop can cut and order without retyping.
 
 ## Requirements
 

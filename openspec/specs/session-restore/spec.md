@@ -1,7 +1,7 @@
 # session-restore Specification
 
 ## Purpose
-TBD - created by archiving change restore-session. Update Purpose after archive.
+Reopens the application where the user left it: same window size and place, same macOS desktop (Space), and the same section, project, quote and view.
 
 ## Requirements
 
