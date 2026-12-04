@@ -1,5 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { PROPERTY_TIMEOUT, runs } from "./property.ts";
 import {
   deriveParts, machineParts, operationCounts, parseProfile, sampleSwissWorkshop, sideDirection, toCabinet,
   type Bore, type CompanyProfileInput, type DesignInput, type MachiningResult, type PieceMachining,
@@ -282,6 +283,6 @@ describe("machining", () => {
       const r = run(design, profile);
       fc.pre(r.result.manufacturable);
       check(r);
-    }), { numRuns: 80 });
-  }, 60_000);
+    }), runs(80));
+  }, PROPERTY_TIMEOUT);
 });

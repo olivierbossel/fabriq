@@ -1,5 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { PROPERTY_TIMEOUT, runs } from "./property.ts";
 import { nestingKey, nestParts, NESTING_ALGORITHM, type NestingInput, type NestingResult, type Placement } from "../src/index.ts";
 import { NESTING_JOBS } from "./nesting-jobs.ts";
 
@@ -193,14 +194,14 @@ describe("sheet optimisation: properties", () => {
   }));
 
   it("every plan is valid: inside the usable area, kerf apart, grain kept, guillotine, every piece once", () => {
-    fc.assert(fc.property(input, (i) => expectValid(i, nestParts(i))), { numRuns: 150 });
-  });
+    fc.assert(fc.property(input, (i) => expectValid(i, nestParts(i))), runs(150));
+  }, PROPERTY_TIMEOUT);
 
   it("is deterministic", () => {
     fc.assert(fc.property(input, (i) => {
       expect(nestParts(structuredClone(i))).toEqual(nestParts(i));
-    }), { numRuns: 40 });
-  });
+    }), runs(40));
+  }, PROPERTY_TIMEOUT);
 
   it("the key changes with any input that changes the layout", () => {
     fc.assert(fc.property(input, fc.integer({ min: 1, max: 50 }), (i, d) => {
@@ -208,8 +209,8 @@ describe("sheet optimisation: properties", () => {
       changed.boards[0]!.parts[0]!.length += d / 10;
       expect(nestingKey(changed)).not.toBe(nestingKey(i));
       expect(nestingKey({ ...i, kerf: i.kerf + d / 10 })).not.toBe(nestingKey(i));
-    }), { numRuns: 50 });
-  });
+    }), runs(50));
+  }, PROPERTY_TIMEOUT);
 });
 
 /**

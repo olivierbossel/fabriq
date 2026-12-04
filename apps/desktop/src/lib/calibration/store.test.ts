@@ -1,4 +1,4 @@
-import { sampleSwissWorkshop } from "@timbr/engine";
+import { ENGINE_VERSION, sampleSwissWorkshop } from "@timbr/engine";
 import { describe, expect, it } from "vitest";
 import { localCalibrationStore, type CalibrationRunInput } from "./store";
 
@@ -7,7 +7,7 @@ function memory() {
   return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
 }
 const input = (version: number): CalibrationRunInput => ({
-  profileSource: "published", profileVersion: version, engineVersion: "0.2.0", profileId: sampleSwissWorkshop.id, profileName: sampleSwissWorkshop.name,
+  profileSource: "published", profileVersion: version, engineVersion: ENGINE_VERSION, profileId: sampleSwissWorkshop.id, profileName: sampleSwissWorkshop.name,
   profile: sampleSwissWorkshop, jobs: [], results: [],
 });
 

@@ -1,5 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { PROPERTY_TIMEOUT, runs } from "./property.ts";
 import {
   applyAdjustments, cabinetType, calibrateJobs, calibrationMarket, COST_CATEGORIES, createQuote, fitCategoryFactors, fitScale, gapMetrics, gapPairs,
   outlierFlags, parseProfile, sampleSwissWorkshop, suggestCalibration, type Adjustment, type CalibrationJob, type CategoryCosts, type CompanyProfileInput,
@@ -74,7 +75,7 @@ describe("gap metrics", () => {
       expect(m.minPct).toBeLessThanOrEqual(m.medianPct + 1e-12);
       expect(m.maxPct).toBeGreaterThanOrEqual(m.medianPct - 1e-12);
     }));
-  });
+  }, PROPERTY_TIMEOUT);
 
   it("flags jobs outside Tukey's fences, none below five jobs", () => {
     const p = (pct: number) => ({ computed: 100 * (1 + pct), actual: 100 });
@@ -90,7 +91,7 @@ describe("fits", () => {
       expect(fitScale(xs.map((x) => ({ computed: x, actual: k * x })))).toBeCloseTo(k, 9);
     }));
     expect(fitScale([])).toBeNull();
-  });
+  }, PROPERTY_TIMEOUT);
 
   it("category factors recover known factors from exact data", () => {
     const factor = fc.double({ min: 0.5, max: 2, noNaN: true });
@@ -99,8 +100,8 @@ describe("fits", () => {
       const truth = Object.fromEntries(COST_CATEGORIES.map((c, i) => [c, ks[i]!])) as CategoryCosts;
       const fit = fitCategoryFactors(rows.map((costs) => ({ costs, actual: COST_CATEGORIES.reduce((s, c) => s + truth[c] * costs[c], 0) })), { ridge: 0, minShare: 0 })!;
       for (const c of COST_CATEGORIES) expect(fit.factors[c]).toBeCloseTo(truth[c], 4);
-    }), { numRuns: 60 });
-  });
+    }), runs(60));
+  }, PROPERTY_TIMEOUT);
 
   it("needs three jobs; small categories keep factor 1; the ridge pulls weak factors towards 1", () => {
     const rows = [costsOf({ material: 100, machine: 100, edging: 0.5 }), costsOf({ material: 200, machine: 50, edging: 0.5 }), costsOf({ material: 50, machine: 300, edging: 0.5 })];
@@ -182,8 +183,8 @@ describe("adjustments", () => {
         // Rounding of the adjusted values (0.001 min, 0.01 CHF) and of each line to the cent.
         expect(Math.abs(after - before * k)).toBeLessThanOrEqual(0.01 * before * k + 0.5);
       }
-    }), { numRuns: 25 });
-  });
+    }), runs(25));
+  }, PROPERTY_TIMEOUT);
 
   it("material changes waste factors in area mode and sheet prices otherwise", () => {
     const area = profileWith((p) => (p.nesting = { mode: "area" }));

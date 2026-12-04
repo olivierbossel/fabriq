@@ -1,5 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { PROPERTY_TIMEOUT, runs, SEED } from "./property.ts";
 import { createQuote, parseProfile, sampleSwissWorkshop, type DesignInput, type Quote } from "../src/index.ts";
 
 /** Board material from the area estimate: monotone by construction. */
@@ -22,14 +23,13 @@ const cabinet = fc.record({
 type Cab = typeof cabinet extends fc.Arbitrary<infer T> ? T : never;
 const design = (c: Cab): DesignInput => ({ schemaVersion: 1, cabinets: [{ id: "c1", ...c }] });
 const quote = (d: DesignInput) => createQuote(d, profile, opts);
-const runs = { numRuns: 150 };
 
 describe("price coherence (material from the area estimate)", () => {
   it("is deterministic", () => {
     fc.assert(fc.property(cabinet, (c) => {
       expect(quote(design(c))).toEqual(quote(design(c)));
-    }), { numRuns: 50 });
-  });
+    }), runs(50));
+  }, PROPERTY_TIMEOUT);
 
   for (const dim of ["width", "height", "depth"] as const) {
     it(`a larger ${dim} is never cheaper`, () => {
@@ -38,8 +38,8 @@ describe("price coherence (material from the area estimate)", () => {
         const b = quote(design({ ...c, [dim]: c[dim] + grow }));
         fc.pre(a.manufacturable && b.manufacturable);
         expect(b.price!.net).toBeGreaterThanOrEqual(a.price!.net);
-      }), runs);
-    });
+      }), runs(150));
+    }, PROPERTY_TIMEOUT);
   }
 
   it("adding a shelf, door, drawer or column is never cheaper", () => {
@@ -68,8 +68,8 @@ describe("price coherence (material from the area estimate)", () => {
       const b = quote(design(bigger));
       fc.pre(a.manufacturable && b.manufacturable);
       expect(b.price!.net).toBeGreaterThanOrEqual(a.price!.net);
-    }), runs);
-  });
+    }), runs(150));
+  }, PROPERTY_TIMEOUT);
 });
 
 /**
@@ -82,7 +82,8 @@ describe("price coherence (material from the area estimate)", () => {
  */
 describe("price coherence (material from the optimised cutting plan)", () => {
   const q = (d: DesignInput) => createQuote(d, optimised, opts);
-  const seeded = { numRuns: 150, seed: 20261204 };
+  // Seeded in both modes: the sheet-count bound is measured on this sample, not proven for every input.
+  const seeded = { numRuns: 150, seed: SEED };
   const others = (x: Quote) => x.costLines.filter((l) => l.category !== "material").reduce((s, l) => s + l.total, 0);
   const sheets = (x: Quote) => new Map(x.nesting!.boards.map((b) => [b.boardId, b.sheets.length]));
   const allowance = optimised.boards.reduce((s, b) => s + optimised.nesting.offcutCredit * b.sheetPrice, 0) * optimised.pricing.channels.b2c!;
@@ -92,8 +93,8 @@ describe("price coherence (material from the optimised cutting plan)", () => {
       const a = q(design(c));
       expect(a.nesting).not.toBeNull();
       expect(q(design(c))).toEqual(a);
-    }), { numRuns: 30 });
-  });
+    }), runs(30));
+  }, PROPERTY_TIMEOUT);
 
   it("never charges less material than the parts' own area, nor fewer sheets than that area needs", () => {
     fc.assert(fc.property(cabinet, (c) => {
@@ -105,8 +106,8 @@ describe("price coherence (material from the optimised cutting plan)", () => {
         const perM2 = b.sheetPrice / ((b.sheetLength * b.sheetWidth) / 1e6);
         expect(l.total).toBeGreaterThanOrEqual(Math.floor(l.details!.netM2! * perM2 * 100) / 100 - 0.01);
       }
-    }), runs);
-  });
+    }), runs(150));
+  }, PROPERTY_TIMEOUT);
 
   for (const dim of ["width", "height", "depth"] as const) {
     it(`a larger ${dim}: other lines never cheaper, no fewer sheets, net within the offcut allowance`, () => {
@@ -119,6 +120,6 @@ describe("price coherence (material from the optimised cutting plan)", () => {
         for (const [board, n] of sheets(a)) expect(sb.get(board) ?? 0).toBeGreaterThanOrEqual(n);
         expect(b.price!.net).toBeGreaterThanOrEqual(a.price!.net - allowance);
       }), seeded);
-    });
+    }, PROPERTY_TIMEOUT);
   }
 });

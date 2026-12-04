@@ -10,6 +10,7 @@
   },
   "scripts": {
     "test": "vitest run",
+    "test:thorough": "TIMBR_THOROUGH=1 vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json"
   },
   "dependencies": {

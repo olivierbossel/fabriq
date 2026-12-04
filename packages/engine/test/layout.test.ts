@@ -1,5 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { PROPERTY_TIMEOUT, runs } from "./property.ts";
 import { deriveParts, layoutParts, parseProfile, sampleSwissWorkshop, type CompanyProfileInput, type DesignInput, type PartLayout, type PlacedPart } from "../src/index.ts";
 import { profileWith } from "./helpers.ts";
 
@@ -214,7 +215,7 @@ describe("part layout", () => {
         const r = run(design, profile);
         fc.pre(r.result.manufacturable);
         check(r);
-      }), { numRuns: 150 });
-    });
+      }), runs(150));
+    }, PROPERTY_TIMEOUT);
   });
 });
