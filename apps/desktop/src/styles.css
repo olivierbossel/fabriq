@@ -1,0 +1,91 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens. Product context: PRODUCT.md; design system: DESIGN.md (both in apps/desktop).
+ * Board colours are data (each board's `color` in the company profile), never tokens.
+ */
+@theme {
+  --font-sans: "Public Sans Variable", "Public Sans", ui-sans-serif, system-ui, sans-serif;
+
+  --color-rail: #33373a;
+  --color-rail-raised: #454a4e;
+  --color-rail-hover: #3d4245;
+  --color-rail-ink: #f2f3f1;
+  --color-rail-text: #c9cdca;
+  --color-rail-muted: #a3a8a5;
+
+  --color-ground: #e7e4dd;
+  --color-sheet: #fbfaf7;
+  --color-strip: #efece6;
+  --color-line: #d3cfc6;
+  --color-line-soft: #e3dfd6;
+  --color-line-row: #efece5;
+
+  --color-ink: #24272a;
+  --color-ink-muted: #5c605e;
+  --color-ink-faint: #8b8f8c;
+
+  --color-accent: #2f6b4f;
+  --color-accent-hover: #285c44;
+  --color-accent-ink: #1f4a37;
+  --color-accent-soft: #e6efe9;
+
+  --color-warn-bg: #f4e6c9;
+  --color-warn-row: #fbf3e2;
+  --color-warn-line: #e3c88f;
+  --color-warn-ink: #7a4e0b;
+  --color-block-bg: #f6dcd8;
+  --color-block-row: #fbeeee;
+  --color-block-line: #e7b4ad;
+  --color-block-ink: #9b2c22;
+
+  --color-scale: #c9c3b6;
+  --color-drawing: #45484a;
+  --color-dimension: #7d8183;
+
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+  --text-xs: 0.71875rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.25rem;
+
+  --radius-chip: 3px;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-ground font-sans text-sm text-ink antialiased;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--color-accent) 22%, transparent);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  .rail :focus-visible {
+    outline-color: var(--color-rail-ink);
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-scale) transparent;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+}

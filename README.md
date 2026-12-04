@@ -1,0 +1,60 @@
+# Craft
+
+Desktop app for panel-furniture workshops: from a furniture description (later read from a scanned drawing by an AI model) to a checked parts list, a production cost and a market price. Company-agnostic: everything specific to a workshop lives in its company profile. Runs on Windows, macOS and Linux (Tauri 2 + React + Tailwind).
+
+**Principle:** the AI proposes, the engine decides. Every part, cost and price comes from the deterministic engine in `packages/engine`.
+
+## Prerequisites
+
+- Node.js 22+ and pnpm 12 (`corepack enable`)
+- Rust (stable) and the [Tauri 2 system prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS (only for the desktop window; the web preview needs Node only)
+
+## Commands
+
+Run from the repository root.
+
+| Command | What it does |
+|---|---|
+| `pnpm install` | Install all workspace packages |
+| `pnpm dev` | Start the desktop app (Tauri window, Vite on port 1420) |
+| `pnpm dev:web` | Start only the UI in a browser at http://localhost:1420 |
+| `pnpm test` | Run all tests (engine: unit, golden files, property tests) |
+| `pnpm typecheck` | Type-check every package |
+| `pnpm build` | Production build of the UI (`apps/desktop/dist`) |
+| `pnpm --filter @craft/desktop tauri build` | Build installers for the current OS |
+
+Port 1420 is fixed for Tauri. If it is taken, stop the other server, or run the UI on another port and point Tauri at it:
+`pnpm --filter @craft/desktop exec vite --port 1430` then
+`pnpm --filter @craft/desktop tauri dev --config '{"build":{"devUrl":"http://localhost:1430","beforeDevCommand":""}}'`.
+
+## Repository layout
+
+```
+apps/desktop/        Tauri 2 app: React 19 UI (src/), Rust shell (src-tauri/)
+  PRODUCT.md         Product and design context
+  DESIGN.md          Design system (tokens, components) of the UI
+packages/engine/     Furniture engine: design schema, company profile, parts, rules, cost, price, quote
+packages/ai/         AI model adapters (cloud and local), to come
+openspec/            Specifications and planned changes (OpenSpec)
+docs/ROADMAP.md      Planned changes, in order
+audit/               Research on existing quote tools (internal)
+```
+
+The engine is consumed as TypeScript source by the app: a change in `packages/engine/src` shows up in the running app immediately. See [packages/engine/README.md](packages/engine/README.md) for its API and cost model.
+
+## How work is planned: OpenSpec
+
+Each feature is an OpenSpec change in `openspec/changes/<name>/`: `proposal.md` (why, what, non-goals), `specs/` (requirements with scenarios), `design.md` (decisions), `tasks.md` (task groups, each ending with a commit).
+
+```
+openspec list                         # active changes
+openspec show <change>                # read a change
+openspec validate --all --strict      # check every change and spec
+openspec archive <change>             # after implementation: merge its specs into openspec/specs/
+```
+
+With Claude Code: `/opsx:propose` to plan a change, `/opsx:apply <change>` to implement it, `/opsx:archive <change>` when done.
+
+## Sample data
+
+The app ships with a sample Swiss workshop profile and a sample project. Every number in the profile is a placeholder. Calibrate it against a real workshop's past jobs before quoting customers.

@@ -28,6 +28,8 @@ export const BoardSchema = z.object({
   name: z.string(),
   kind: z.enum(["chipboard", "mdf", "plywood", "hdf", "solid", "other"]),
   supplierRef: z.string().optional(),
+  /** Decor colour (#rrggbb) shown on the board's chip in the UI. */
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   thickness: z.number().positive(),
   sheetLength: z.number().positive(),
   sheetWidth: z.number().positive(),

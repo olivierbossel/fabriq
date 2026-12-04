@@ -7,3 +7,7 @@ target/
 
 # Third-party text kept for internal research only (not ours to distribute)
 audit/reference/dtm-ui-strings-fr.txt
+
+# Impeccable working material (mocks, scratch)
+apps/desktop/.impeccable/mocks/
+apps/desktop/.impeccable/tmp/
