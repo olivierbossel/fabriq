@@ -1,4 +1,4 @@
-# Craft
+# timbr
 
 Desktop app for panel-furniture workshops: from a furniture description (later read from a scanned drawing by an AI model) to a checked parts list, a production cost and a market price. Company-agnostic: everything specific to a workshop lives in its company profile. Runs on Windows, macOS and Linux (Tauri 2 + React + Tailwind).
 
@@ -21,11 +21,11 @@ Run from the repository root.
 | `pnpm test` | Run all tests (engine: unit, golden files, property tests) |
 | `pnpm typecheck` | Type-check every package |
 | `pnpm build` | Production build of the UI (`apps/desktop/dist`) |
-| `pnpm --filter @craft/desktop tauri build` | Build installers for the current OS |
+| `pnpm --filter @timbr/desktop tauri build` | Build installers for the current OS |
 
 Port 1420 is fixed for Tauri. If it is taken, stop the other server, or run the UI on another port and point Tauri at it:
-`pnpm --filter @craft/desktop exec vite --port 1430` then
-`pnpm --filter @craft/desktop tauri dev --config '{"build":{"devUrl":"http://localhost:1430","beforeDevCommand":""}}'`.
+`pnpm --filter @timbr/desktop exec vite --port 1430` then
+`pnpm --filter @timbr/desktop tauri dev --config '{"build":{"devUrl":"http://localhost:1430","beforeDevCommand":""}}'`.
 
 ## Repository layout
 

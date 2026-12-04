@@ -1,4 +1,4 @@
-# @craft/engine
+# @timbr/engine
 
 Deterministic furniture engine: turns a furniture **design** into the parts list, hardware list and manufacturing messages of one **workshop** (its company profile). Pure TypeScript, synchronous, `zod` as its only runtime dependency. The same code runs in the desktop UI, a future server and AI tool loops.
 
@@ -21,7 +21,7 @@ Invalid input (schema or reference errors) throws `EngineInputError` with `issue
 ## Quick start
 
 ```ts
-import { deriveParts, sampleSwissWorkshop } from "@craft/engine";
+import { deriveParts, sampleSwissWorkshop } from "@timbr/engine";
 
 const result = deriveParts(
   {
@@ -53,7 +53,7 @@ console.log(result.manufacturable ? "manufacturable" : result.messages.filter((m
 `createQuote(design, profile, { market, channel, now })` runs the whole chain and returns a frozen `Quote` snapshot: input design, resolved cabinets, parts, hardware, messages, cost lines, weight, price, market, channel, profile id and version, engine version, and `createdAt` (from `now`, so the function stays pure). Re-quoting the same design with the same profile version, market and channel gives identical amounts.
 
 ```ts
-import { createQuote, sampleSwissWorkshop } from "@craft/engine";
+import { createQuote, sampleSwissWorkshop } from "@timbr/engine";
 
 const quote = createQuote(
   {

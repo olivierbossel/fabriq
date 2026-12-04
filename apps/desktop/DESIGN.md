@@ -1,5 +1,5 @@
 ---
-name: Craft
+name: timbr
 description: Desktop workbench that turns a scanned joinery drawing into a checked parts list and a reproducible quote.
 colors:
   rail: "#33373a"
@@ -191,13 +191,13 @@ components:
     padding: "0 20px"
 ---
 
-# Design System: Craft
+# Design System: timbr
 
 ## Overview
 
 **Creative North Star: "The Decor Sample Fan"**
 
-Craft looks like the workshop's own materials laid on a bench: an anthracite rail like the printed backing of a decor sample card, a warm stone ground, and off-white sheets of paper on which the real work happens. The system's colour does not come from the interface. It comes from the boards: every board in the company profile carries its real decor colour, and that colour travels as one small chip with every part, cost line and drawing face that uses it. The interface around those chips stays neutral and warm so that the materials are what the eye reads.
+timbr looks like the workshop's own materials laid on a bench: an anthracite rail like the printed backing of a decor sample card, a warm stone ground, and off-white sheets of paper on which the real work happens. The system's colour does not come from the interface. It comes from the boards: every board in the company profile carries its real decor colour, and that colour travels as one small chip with every part, cost line and drawing face that uses it. The interface around those chips stays neutral and warm so that the materials are what the eye reads.
 
 Density is high and deliberate. Staff compare a drawing with a parts list for long sessions, so the shell uses a 13px body, one grotesk family, tabular figures everywhere and hairline warm rules instead of boxes inside boxes. One forest green marks selection, the hover link between a drawn part and its list row, sheet fill, the primary action and the final total. Amber and red appear only when the engine says something is a warning or blocking.
 

@@ -168,9 +168,6 @@ importers:
 
   apps/desktop:
     dependencies:
-      '@craft/engine':
-        specifier: workspace:*
-        version: link:../../packages/engine
       '@fontsource-variable/public-sans':
         specifier: ^5.3.0
         version: 5.3.0
@@ -180,6 +177,9 @@ importers:
       '@tauri-apps/plugin-opener':
         specifier: ^2
         version: 2.7.3
+      '@timbr/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
       react:
         specifier: ^19.1.0
         version: 19.3.1

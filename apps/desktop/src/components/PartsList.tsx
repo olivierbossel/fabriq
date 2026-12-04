@@ -1,4 +1,4 @@
-import type { Board, EngineMessage, PartLine } from "@craft/engine";
+import type { Board, EngineMessage, PartLine } from "@timbr/engine";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { mm } from "../lib/format";
 import { MESSAGE_FLAG, messageText, ROLE_LABEL } from "../lib/labels";

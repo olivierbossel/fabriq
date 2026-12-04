@@ -1,4 +1,4 @@
-import type { Market } from "@craft/engine";
+import type { Market } from "@timbr/engine";
 
 const LOCALE_BY_MARKET: Record<string, string> = { CH: "de-CH", FR: "fr-FR", DE: "de-DE" };
 

@@ -43,11 +43,11 @@ Two promises, equally important:
 - Engine messages are coded and levelled (info, warning, blocking). A blocking message means the design cannot be manufactured, and then no automatic price is given.
 - Quotes are immutable snapshots (design, profile version, engine version).
 - Must work offline, apart from cloud AI calls when a cloud model is configured.
-- Undecided: product name ("Craft" is a working title), multi-user sync, client-facing views.
+- Undecided: multi-user sync, client-facing views.
 
 ## Brand Commitments
 
-None yet. "Craft" is a working title and not binding.
+"timbr" (lowercase) is the product name.
 
 ## Evidence on Hand
 

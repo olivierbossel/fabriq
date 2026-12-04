@@ -1,4 +1,4 @@
-import type { Board, ResolvedCabinet } from "@craft/engine";
+import type { Board, ResolvedCabinet } from "@timbr/engine";
 import { useLayoutEffect, useRef, useState } from "react";
 
 interface Props {

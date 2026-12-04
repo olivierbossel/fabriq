@@ -7,7 +7,7 @@ related_targets: []
 
 # App shell (desktop)
 
-Scope: the application shell of Craft (rail navigation, top bar, work areas) and the Projects working screen it frames. Mode: Operate.
+Scope: the application shell of timbr (rail navigation, top bar, work areas) and the Projects working screen it frames. Mode: Operate.
 
 Audience and job: workshop staff at a desk compare a scanned drawing with the derived parts list and the quote; long sessions of dense numeric work. Constraints: offline, desktop window 960 to 1920 px wide, FR/DE/IT/EN later, WCAG 2.2 AA.
 

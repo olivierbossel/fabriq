@@ -10,7 +10,7 @@ The application SHALL run as a native desktop application on Windows 10+, macOS 
 
 #### Scenario: Application starts on a supported OS
 - **WHEN** a user launches the application on Windows, macOS or Linux
-- **THEN** a window titled "Craft" opens showing the application shell
+- **THEN** a window titled "timbr" opens showing the application shell
 
 ### Requirement: Offline start
 The application SHALL start and display its shell without any network connection.

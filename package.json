@@ -1,10 +1,10 @@
 {
-  "name": "craft",
+  "name": "timbr",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "pnpm --filter @craft/desktop tauri dev",
-    "dev:web": "pnpm --filter @craft/desktop dev",
+    "dev": "pnpm --filter @timbr/desktop tauri dev",
+    "dev:web": "pnpm --filter @timbr/desktop dev",
     "build": "pnpm -r build",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck"

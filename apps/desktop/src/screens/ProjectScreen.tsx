@@ -1,4 +1,4 @@
-import { createQuote, parseProfile, type CompanyProfileInput, type Quote } from "@craft/engine";
+import { createQuote, parseProfile, type CompanyProfileInput, type Quote } from "@timbr/engine";
 import { useMemo, useState } from "react";
 import { BoardLegend } from "../components/BoardLegend";
 import { Chip } from "../components/Chip";

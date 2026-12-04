@@ -1,4 +1,4 @@
-import type { DesignInput } from "@craft/engine";
+import type { DesignInput } from "@timbr/engine";
 
 /** Demonstration project shipped with the app. Synthetic: no real customer. */
 export const sampleProject: { name: string; customer: string; design: DesignInput } = {

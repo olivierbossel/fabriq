@@ -1,4 +1,4 @@
-import { deriveParts, sampleSwissWorkshop } from "@craft/engine";
+import { deriveParts, sampleSwissWorkshop } from "@timbr/engine";
 
 const result = deriveParts(
   {

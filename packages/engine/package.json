@@ -1,5 +1,5 @@
 {
-  "name": "@craft/engine",
+  "name": "@timbr/engine",
   "version": "0.1.0",
   "private": true,
   "type": "module",

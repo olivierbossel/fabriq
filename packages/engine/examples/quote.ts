@@ -1,4 +1,4 @@
-import { createQuote, sampleSwissWorkshop } from "@craft/engine";
+import { createQuote, sampleSwissWorkshop } from "@timbr/engine";
 
 const quote = createQuote(
   {

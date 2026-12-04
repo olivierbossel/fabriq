@@ -1,4 +1,4 @@
-import { ENGINE_VERSION, sampleSwissWorkshop } from "@craft/engine";
+import { ENGINE_VERSION, sampleSwissWorkshop } from "@timbr/engine";
 import { useState } from "react";
 import { Chip } from "./components/Chip";
 import { sampleProject } from "./sample-project";
@@ -21,7 +21,7 @@ export default function App() {
             <Chip color="#b8895a" className="rounded-none border-x-0" />
             <Chip color="#8a6a4c" className="rounded-l-none border-l-0" />
           </span>
-          Craft
+          timbr
         </div>
         <nav aria-label="Main" className="flex flex-col gap-1">
           {SECTIONS.map((s) => (
@@ -95,7 +95,7 @@ export default function App() {
       {section === "settings" && (
         <Placeholder
           title="Settings"
-          aside={<Facts title="About" rows={[["Application", `Craft ${APP_VERSION}`], ["Calculation engine", `engine ${ENGINE_VERSION}`]]} />}
+          aside={<Facts title="About" rows={[["Application", `timbr ${APP_VERSION}`], ["Calculation engine", `engine ${ENGINE_VERSION}`]]} />}
         >
           <p>Language, units and data location will be set here.</p>
           <p className="text-ink-muted">Every quote stores the engine version that computed it, so a result can always be traced back to <span className="font-medium text-ink">engine {ENGINE_VERSION}</span>.</p>

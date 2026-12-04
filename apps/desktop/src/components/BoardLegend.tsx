@@ -1,4 +1,4 @@
-import type { Board, CostLine } from "@craft/engine";
+import type { Board, CostLine } from "@timbr/engine";
 import { area } from "../lib/format";
 import { Chip } from "./Chip";
 

@@ -1,4 +1,4 @@
-import type { EngineMessage, PartRole } from "@craft/engine";
+import type { EngineMessage, PartRole } from "@timbr/engine";
 
 /** UI text for engine codes. The engine returns codes and parameters only; text lives here (i18n later). */
 export const ROLE_LABEL: Record<PartRole, string> = {
