@@ -97,6 +97,7 @@ function RestoredShell({ restored }: { restored: Restored }) {
   const [libraryView, setLibraryView] = useState<LibraryView>({ kind: "list" });
 
   useEffect(() => saver.update({ section, projects: sessionProjects(projectsView) }), [saver, section, projectsView]);
+  const onCanvas = section === "projects" && (projectsView.kind === "project" || projectsView.kind === "quote");
   // Quitting or reloading must not lose the last change still waiting to be written.
   useEffect(() => {
     const flush = () => saver.flush();
@@ -177,8 +178,9 @@ function RestoredShell({ restored }: { restored: Restored }) {
           await projects.reload();
           openProjects({ kind: "project", id: p.id });
         }} />
-      {/* Bottom left over the canvas, above its floating 3D toolbar: never over the inspector's controls (960 px). */}
-      <Toaster position="bottom-left" offset={{ left: sidebarOpen ? 265 : 87, bottom: 68 }} />
+      {/* On the project screen toasts sit bottom left over the canvas, above its floating 3D toolbar, never over the
+          inspector's controls (960 px); elsewhere bottom centre. */}
+      <Toaster position={onCanvas ? "bottom-left" : "bottom-center"} offset={onCanvas ? { left: sidebarOpen ? 265 : 87, bottom: 68 } : undefined} />
     </NavContext.Provider>
     </SessionContext.Provider>
   );

@@ -379,7 +379,7 @@ All interactive components are shadcn/ui on Radix, so they are keyboard-operable
 - **AlertDialog**: delete project, remove provider, replace a design that has quotes.
 - **DropdownMenu**: the row actions of the projects list (Edit, Duplicate, Delete).
 - **Tooltip**: icon buttons, the collapsed sidebar, disabled reasons, truncated labels. 400 ms delay.
-- **Toast** (Sonner, bottom left over the canvas, past the sidebar and above the 3D toolbar, so it never covers the inspector at 960 px): "Quote 2 saved" with an Open action. Errors stay inline where they happened.
+- **Toast** (Sonner): on the project screen bottom left over the canvas, past the sidebar and above the 3D toolbar, so it never covers the inspector at 960 px; elsewhere bottom centre. "Quote 2 saved" with an Open action. Errors stay inline where they happened.
 - **Command palette** (cmdk, Ctrl/⌘ K): projects, Go to (sections), Actions (new project), Theme.
 
 ### Board legend

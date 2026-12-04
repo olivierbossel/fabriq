@@ -43,7 +43,7 @@
 
 ## 7. End-to-end pass
 
-- [ ] 7.1 French, light and dark, 1280: sample project, add a column, 3D, sheets, create quote, PDF preview, cut list XLSX, STEP, MPR, quote to library, calibration run, profile price change and publish, AI models; console errors, untranslated text, layout
-- [ ] 7.2 Fix what the pass finds
-- [ ] 7.3 `pnpm --filter @timbr/desktop build`
-- [ ] 7.4 Commit: `fix(desktop): end-to-end pass fixes`
+- [x] 7.1 French, light and dark, 1280: sample project, add a column, 3D, sheets, create quote, PDF preview, cut list XLSX, STEP, MPR, quote to library, calibration run, profile price change and publish, AI models; console errors, untranslated text (every English dictionary string that differs in French, searched in the rendered text and labels), layout
+- [x] 7.2 Fix what the pass finds: toasts over the canvas only on the project and stored-quote screens (bottom centre elsewhere: bottom left covered the Company profile's impact panel)
+- [x] 7.3 `pnpm --filter @timbr/desktop build`
+- [x] 7.4 Commit: `fix(desktop): toasts over the canvas only on the project screen`
