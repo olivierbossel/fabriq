@@ -1,0 +1,555 @@
+{
+  "engineVersion": "0.1.0",
+  "profileId": "atelier-demo",
+  "profileVersion": 1,
+  "cabinets": [
+    {
+      "id": "wardrobe",
+      "width": 2000,
+      "height": 2300,
+      "depth": 600,
+      "baseHeight": 80,
+      "carcassHeight": 2220,
+      "thickness": 19,
+      "carcassBoardId": "W1000-19",
+      "frontBoardId": "W1000-19",
+      "columns": [
+        {
+          "index": 0,
+          "width": 971.5,
+          "x": 19,
+          "sections": [
+            {
+              "index": 0,
+              "path": "wardrobe/col0/sec0",
+              "kind": "door",
+              "height": 2182,
+              "z": 99,
+              "shelves": 3,
+              "door": "double"
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "width": 971.5,
+          "x": 1009.5,
+          "sections": [
+            {
+              "index": 0,
+              "path": "wardrobe/col1/sec0",
+              "kind": "drawers",
+              "height": 400,
+              "z": 99,
+              "shelves": 0,
+              "drawers": 2
+            },
+            {
+              "index": 1,
+              "path": "wardrobe/col1/sec1",
+              "kind": "door",
+              "height": 1763,
+              "z": 518,
+              "shelves": 2,
+              "door": "double"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "parts": [
+    {
+      "cabinetId": "wardrobe",
+      "role": "side",
+      "boardId": "W1000-19",
+      "length": 2220,
+      "width": 600,
+      "thickness": 19,
+      "grain": "none",
+      "edges": {
+        "length1": "ABS-W1000-1",
+        "length2": null,
+        "width1": null,
+        "width2": null
+      },
+      "operations": {
+        "holes": 20,
+        "hingeCups": 0,
+        "grooves": 1
+      },
+      "id": "P01",
+      "quantity": 1,
+      "sources": [
+        "wardrobe/sideL"
+      ]
+    },
+    {
+      "cabinetId": "wardrobe",
+      "role": "side",
+      "boardId": "W1000-19",
+      "length": 2220,
+      "width": 600,
+      "thickness": 19,
+      "grain": "none",
+      "edges": {
+        "length1": "ABS-W1000-1",
+        "length2": null,
+        "width1": null,
+        "width2": null
+      },
+      "operations": {
+        "holes": 24,
+        "hingeCups": 0,
+        "grooves": 1
+      },
+      "id": "P02",
+      "quantity": 1,
+      "sources": [
+        "wardrobe/sideR"
+      ]
+    },
+    {
+      "cabinetId": "wardrobe",
+      "role": "top",
+      "boardId": "W1000-19",
+      "length": 1962,
+      "width": 600,
+      "thickness": 19,
+      "grain": "none",
+      "edges": {
+        "length1": "ABS-W1000-1",
+        "length2": null,
+        "width1": null,
+        "width2": null
+      },
+      "operations": {
+        "holes": 8,
+        "hingeCups": 0,
+        "grooves": 1
+      },
+      "id": "P03",
+      "quantity": 1,
+      "sources": [
+        "wardrobe/top"
+      ]
+    },
+    {
+      "cabinetId": "wardrobe",
+      "role": "bottom",
+      "boardId": "W1000-19",
+      "length": 1962,
+      "width": 600,
+      "thickness": 19,
+      "grain": "none",
+      "edges": {
+        "length1": "ABS-W1000-1",
+        "length2": null,
+        "width1": null,
+        "width2": null
+      },
+      "operations": {
+        "holes": 8,
+        "hingeCups": 0,
+        "grooves": 1
+      },
+      "id": "P04",
+      "quantity": 1,
+      "sources": [
+        "wardrobe/bottom"
+      ]
+    },
+    {
+      "cabinetId": "wardrobe",
+      "role": "upright",
+      "boardId": "W1000-19",
+      "length": 2182,
+      "width": 587,
+      "thickness": 19,
+      "grain": "none",
+      "edges": {
+        "length1": "ABS-W1000-1",
+        "length2": null,
+        "width1": null,
+        "width2": null
+      },
+      "operations": {
+        "holes": 40,
+        "hingeCups": 0,
+        "grooves": 0
+      },
+      "id": "P05",
+      "quantity": 1,
+      "sources": [
+        "wardrobe/upright1"
+      ]
+    },
+    {
+      "cabinetId": "wardrobe",
+      "role": "fixed_shelf",
+      "boardId": "W1000-19",
+      "length": 971.5,
+      "width": 587,
+      "thickness": 19,
+      "grain": "none",
+      "edges": {
+        "length1": "ABS-W1000-1",
+        "length2": null,
+        "width1": null,
+        "width2": null
+      },
+      "operations": {
+        "holes": 4,
+        "hingeCups": 0,
+        "grooves": 0
+      },
+      "id": "P06",
+      "quantity": 1,
+      "sources": [
+        "wardrobe/col1/sec0/top"
+      ]
+    },
+    {
+      "cabinetId": "wardrobe",
+      "role": "adjustable_shelf",
+      "boardId": "W1000-19",
+      "length": 969.5,
+      "width": 567,
+      "thickness": 19,
+      "grain": "none",
+      "edges": {
+        "length1": "ABS-W1000-1",
+        "length2": null,
+        "width1": null,
+        "width2": null
+      },
+      "operations": {
+        "holes": 0,
+        "hingeCups": 0,
+        "grooves": 0
+      },
+      "id": "P07",
+      "quantity": 5,
+      "sources": [
+        "wardrobe/col0/sec0/shelf0",
+        "wardrobe/col0/sec0/shelf1",
+        "wardrobe/col0/sec0/shelf2",
+        "wardrobe/col1/sec1/shelf0",
+        "wardrobe/col1/sec1/shelf1"
+      ]
+    },
+    {
+      "cabinetId": "wardrobe",
+      "role": "back",
+      "boardId": "HDF-3",
+      "length": 1978,
+      "width": 2198,
+      "thickness": 3,
+      "grain": "none",
+      "edges": {
+        "length1": null,
+        "length2": null,
+        "width1": null,
+        "width2": null
+      },
+      "operations": {
+        "holes": 0,
+        "hingeCups": 0,
+        "grooves": 0
+      },
+      "id": "P08",
+      "quantity": 1,
+      "sources": [
+        "wardrobe/back"
+      ]
+    },
+    {
+      "cabinetId": "wardrobe",
+      "role": "plinth",
+      "boardId": "W1000-19",
+      "length": 2000,
+      "width": 80,
+      "thickness": 19,
+      "grain": "none",
+      "edges": {
+        "length1": "ABS-W1000-1",
+        "length2": null,
+        "width1": null,
+        "width2": null
+      },
+      "operations": {
+        "holes": 4,
+        "hingeCups": 0,
+        "grooves": 0
+      },
+      "id": "P09",
+      "quantity": 1,
+      "sources": [
+        "wardrobe/plinthFront"
+      ]
+    },
+    {
+      "cabinetId": "wardrobe",
+      "role": "plinth",
+      "boardId": "W1000-19",
+      "length": 2000,
+      "width": 80,
+      "thickness": 19,
+      "grain": "none",
+      "edges": {
+        "length1": null,
+        "length2": null,
+        "width1": null,
+        "width2": null
+      },
+      "operations": {
+        "holes": 4,
+        "hingeCups": 0,
+        "grooves": 0
+      },
+      "id": "P10",
+      "quantity": 1,
+      "sources": [
+        "wardrobe/plinthRear"
+      ]
+    },
+    {
+      "cabinetId": "wardrobe",
+      "role": "door",
+      "boardId": "W1000-19",
+      "length": 2198,
+      "width": 492.3,
+      "thickness": 19,
+      "grain": "none",
+      "edges": {
+        "length1": "ABS-W1000-2",
+        "length2": "ABS-W1000-2",
+        "width1": "ABS-W1000-2",
+        "width2": "ABS-W1000-2"
+      },
+      "operations": {
+        "holes": 2,
+        "hingeCups": 5,
+        "grooves": 0
+      },
+      "id": "P11",
+      "quantity": 2,
+      "sources": [
+        "wardrobe/col0/sec0/doorL",
+        "wardrobe/col0/sec0/doorR"
+      ]
+    },
+    {
+      "cabinetId": "wardrobe",
+      "role": "door",
+      "boardId": "W1000-19",
+      "length": 1779,
+      "width": 492.3,
+      "thickness": 19,
+      "grain": "none",
+      "edges": {
+        "length1": "ABS-W1000-2",
+        "length2": "ABS-W1000-2",
+        "width1": "ABS-W1000-2",
+        "width2": "ABS-W1000-2"
+      },
+      "operations": {
+        "holes": 2,
+        "hingeCups": 4,
+        "grooves": 0
+      },
+      "id": "P12",
+      "quantity": 2,
+      "sources": [
+        "wardrobe/col1/sec1/doorL",
+        "wardrobe/col1/sec1/doorR"
+      ]
+    },
+    {
+      "cabinetId": "wardrobe",
+      "role": "drawer_front",
+      "boardId": "W1000-19",
+      "length": 987.5,
+      "width": 206.5,
+      "thickness": 19,
+      "grain": "none",
+      "edges": {
+        "length1": "ABS-W1000-2",
+        "length2": "ABS-W1000-2",
+        "width1": "ABS-W1000-2",
+        "width2": "ABS-W1000-2"
+      },
+      "operations": {
+        "holes": 6,
+        "hingeCups": 0,
+        "grooves": 0
+      },
+      "id": "P13",
+      "quantity": 2,
+      "sources": [
+        "wardrobe/col1/sec0/drawer0",
+        "wardrobe/col1/sec0/drawer1"
+      ]
+    },
+    {
+      "cabinetId": "wardrobe",
+      "role": "drawer_side",
+      "boardId": "W1000-16",
+      "length": 550,
+      "width": 166.5,
+      "thickness": 16,
+      "grain": "none",
+      "edges": {
+        "length1": "ABS-W1000-1",
+        "length2": null,
+        "width1": null,
+        "width2": null
+      },
+      "operations": {
+        "holes": 4,
+        "hingeCups": 0,
+        "grooves": 1
+      },
+      "id": "P14",
+      "quantity": 4,
+      "sources": [
+        "wardrobe/col1/sec0/drawer0",
+        "wardrobe/col1/sec0/drawer0",
+        "wardrobe/col1/sec0/drawer1",
+        "wardrobe/col1/sec0/drawer1"
+      ]
+    },
+    {
+      "cabinetId": "wardrobe",
+      "role": "drawer_box_end",
+      "boardId": "W1000-16",
+      "length": 897.5,
+      "width": 166.5,
+      "thickness": 16,
+      "grain": "none",
+      "edges": {
+        "length1": "ABS-W1000-1",
+        "length2": null,
+        "width1": null,
+        "width2": null
+      },
+      "operations": {
+        "holes": 0,
+        "hingeCups": 0,
+        "grooves": 1
+      },
+      "id": "P15",
+      "quantity": 4,
+      "sources": [
+        "wardrobe/col1/sec0/drawer0",
+        "wardrobe/col1/sec0/drawer0",
+        "wardrobe/col1/sec0/drawer1",
+        "wardrobe/col1/sec0/drawer1"
+      ]
+    },
+    {
+      "cabinetId": "wardrobe",
+      "role": "drawer_bottom",
+      "boardId": "HDF-3",
+      "length": 913.5,
+      "width": 534,
+      "thickness": 3,
+      "grain": "none",
+      "edges": {
+        "length1": null,
+        "length2": null,
+        "width1": null,
+        "width2": null
+      },
+      "operations": {
+        "holes": 0,
+        "hingeCups": 0,
+        "grooves": 0
+      },
+      "id": "P16",
+      "quantity": 2,
+      "sources": [
+        "wardrobe/col1/sec0/drawer0",
+        "wardrobe/col1/sec0/drawer1"
+      ]
+    }
+  ],
+  "hardware": [
+    {
+      "cabinetId": "wardrobe",
+      "hardwareId": "hinge-110",
+      "kind": "hinge",
+      "quantity": 18,
+      "sources": [
+        "wardrobe/col0/sec0",
+        "wardrobe/col1/sec1"
+      ]
+    },
+    {
+      "cabinetId": "wardrobe",
+      "hardwareId": "slide-550",
+      "kind": "slide",
+      "quantity": 2,
+      "sources": [
+        "wardrobe/col1/sec0/drawer0",
+        "wardrobe/col1/sec0/drawer1"
+      ]
+    },
+    {
+      "cabinetId": "wardrobe",
+      "hardwareId": "pin-5",
+      "kind": "shelf_pin",
+      "quantity": 20,
+      "sources": [
+        "wardrobe/col0/sec0",
+        "wardrobe/col1/sec1"
+      ]
+    },
+    {
+      "cabinetId": "wardrobe",
+      "hardwareId": "cam-dowel",
+      "kind": "connector",
+      "quantity": 32,
+      "sources": [
+        "wardrobe",
+        "wardrobe/col1/sec0/drawer0",
+        "wardrobe/col1/sec0/drawer1"
+      ]
+    },
+    {
+      "cabinetId": "wardrobe",
+      "hardwareId": "handle-160",
+      "kind": "handle",
+      "quantity": 6,
+      "sources": [
+        "wardrobe/col0/sec0",
+        "wardrobe/col1/sec0/drawer0",
+        "wardrobe/col1/sec0/drawer1",
+        "wardrobe/col1/sec1"
+      ]
+    }
+  ],
+  "messages": [
+    {
+      "code": "shelf_span_exceeded",
+      "level": "warning",
+      "params": {
+        "span": 971.5,
+        "max": 800
+      },
+      "cabinetId": "wardrobe",
+      "partId": "P06"
+    },
+    {
+      "code": "shelf_span_exceeded",
+      "level": "warning",
+      "params": {
+        "span": 969.5,
+        "max": 800
+      },
+      "cabinetId": "wardrobe",
+      "partId": "P07"
+    }
+  ],
+  "manufacturable": true
+}

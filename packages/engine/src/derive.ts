@@ -151,6 +151,7 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
       for (let s = 0; s < 2; s++) part("drawer_box_end", boxBoard, boxWidth - 2 * bt, boxHeight, { ...noEdges(), length1: ce }, ops({ grooves: 1 }), path);
       part("drawer_bottom", bottomBoard, boxWidth - 2 * bt + 2 * gd, len - 2 * bt + 2 * gd, noEdges(), ops(), path);
       hw(slide.id, 1, path);
+      hw(c.connectorId, 4 * cpj, path);
       vHoles[left]! += HOLES_PER_SLIDE_RAIL;
       vHoles[right]! += HOLES_PER_SLIDE_RAIL;
     }

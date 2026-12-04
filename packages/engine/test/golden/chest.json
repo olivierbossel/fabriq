@@ -1,0 +1,350 @@
+{
+  "engineVersion": "0.1.0",
+  "profileId": "atelier-demo",
+  "profileVersion": 1,
+  "cabinets": [
+    {
+      "id": "chest",
+      "width": 900,
+      "height": 900,
+      "depth": 500,
+      "baseHeight": 80,
+      "carcassHeight": 820,
+      "thickness": 19,
+      "carcassBoardId": "W1000-19",
+      "frontBoardId": "W1000-19",
+      "columns": [
+        {
+          "index": 0,
+          "width": 862,
+          "x": 19,
+          "sections": [
+            {
+              "index": 0,
+              "path": "chest/col0/sec0",
+              "kind": "drawers",
+              "height": 782,
+              "z": 99,
+              "shelves": 0,
+              "drawers": 4
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "parts": [
+    {
+      "cabinetId": "chest",
+      "role": "side",
+      "boardId": "W1000-19",
+      "length": 820,
+      "width": 500,
+      "thickness": 19,
+      "grain": "none",
+      "edges": {
+        "length1": "ABS-W1000-1",
+        "length2": null,
+        "width1": null,
+        "width2": null
+      },
+      "operations": {
+        "holes": 16,
+        "hingeCups": 0,
+        "grooves": 1
+      },
+      "id": "P01",
+      "quantity": 2,
+      "sources": [
+        "chest/sideL",
+        "chest/sideR"
+      ]
+    },
+    {
+      "cabinetId": "chest",
+      "role": "top",
+      "boardId": "W1000-19",
+      "length": 862,
+      "width": 500,
+      "thickness": 19,
+      "grain": "none",
+      "edges": {
+        "length1": "ABS-W1000-1",
+        "length2": null,
+        "width1": null,
+        "width2": null
+      },
+      "operations": {
+        "holes": 4,
+        "hingeCups": 0,
+        "grooves": 1
+      },
+      "id": "P02",
+      "quantity": 1,
+      "sources": [
+        "chest/top"
+      ]
+    },
+    {
+      "cabinetId": "chest",
+      "role": "bottom",
+      "boardId": "W1000-19",
+      "length": 862,
+      "width": 500,
+      "thickness": 19,
+      "grain": "none",
+      "edges": {
+        "length1": "ABS-W1000-1",
+        "length2": null,
+        "width1": null,
+        "width2": null
+      },
+      "operations": {
+        "holes": 4,
+        "hingeCups": 0,
+        "grooves": 1
+      },
+      "id": "P03",
+      "quantity": 1,
+      "sources": [
+        "chest/bottom"
+      ]
+    },
+    {
+      "cabinetId": "chest",
+      "role": "back",
+      "boardId": "HDF-3",
+      "length": 878,
+      "width": 798,
+      "thickness": 3,
+      "grain": "none",
+      "edges": {
+        "length1": null,
+        "length2": null,
+        "width1": null,
+        "width2": null
+      },
+      "operations": {
+        "holes": 0,
+        "hingeCups": 0,
+        "grooves": 0
+      },
+      "id": "P04",
+      "quantity": 1,
+      "sources": [
+        "chest/back"
+      ]
+    },
+    {
+      "cabinetId": "chest",
+      "role": "plinth",
+      "boardId": "W1000-19",
+      "length": 900,
+      "width": 80,
+      "thickness": 19,
+      "grain": "none",
+      "edges": {
+        "length1": "ABS-W1000-1",
+        "length2": null,
+        "width1": null,
+        "width2": null
+      },
+      "operations": {
+        "holes": 4,
+        "hingeCups": 0,
+        "grooves": 0
+      },
+      "id": "P05",
+      "quantity": 1,
+      "sources": [
+        "chest/plinthFront"
+      ]
+    },
+    {
+      "cabinetId": "chest",
+      "role": "plinth",
+      "boardId": "W1000-19",
+      "length": 900,
+      "width": 80,
+      "thickness": 19,
+      "grain": "none",
+      "edges": {
+        "length1": null,
+        "length2": null,
+        "width1": null,
+        "width2": null
+      },
+      "operations": {
+        "holes": 4,
+        "hingeCups": 0,
+        "grooves": 0
+      },
+      "id": "P06",
+      "quantity": 1,
+      "sources": [
+        "chest/plinthRear"
+      ]
+    },
+    {
+      "cabinetId": "chest",
+      "role": "drawer_front",
+      "boardId": "W1000-19",
+      "length": 878,
+      "width": 197.3,
+      "thickness": 19,
+      "grain": "none",
+      "edges": {
+        "length1": "ABS-W1000-2",
+        "length2": "ABS-W1000-2",
+        "width1": "ABS-W1000-2",
+        "width2": "ABS-W1000-2"
+      },
+      "operations": {
+        "holes": 6,
+        "hingeCups": 0,
+        "grooves": 0
+      },
+      "id": "P07",
+      "quantity": 4,
+      "sources": [
+        "chest/col0/sec0/drawer0",
+        "chest/col0/sec0/drawer1",
+        "chest/col0/sec0/drawer2",
+        "chest/col0/sec0/drawer3"
+      ]
+    },
+    {
+      "cabinetId": "chest",
+      "role": "drawer_side",
+      "boardId": "W1000-16",
+      "length": 450,
+      "width": 157.3,
+      "thickness": 16,
+      "grain": "none",
+      "edges": {
+        "length1": "ABS-W1000-1",
+        "length2": null,
+        "width1": null,
+        "width2": null
+      },
+      "operations": {
+        "holes": 4,
+        "hingeCups": 0,
+        "grooves": 1
+      },
+      "id": "P08",
+      "quantity": 8,
+      "sources": [
+        "chest/col0/sec0/drawer0",
+        "chest/col0/sec0/drawer0",
+        "chest/col0/sec0/drawer1",
+        "chest/col0/sec0/drawer1",
+        "chest/col0/sec0/drawer2",
+        "chest/col0/sec0/drawer2",
+        "chest/col0/sec0/drawer3",
+        "chest/col0/sec0/drawer3"
+      ]
+    },
+    {
+      "cabinetId": "chest",
+      "role": "drawer_box_end",
+      "boardId": "W1000-16",
+      "length": 788,
+      "width": 157.3,
+      "thickness": 16,
+      "grain": "none",
+      "edges": {
+        "length1": "ABS-W1000-1",
+        "length2": null,
+        "width1": null,
+        "width2": null
+      },
+      "operations": {
+        "holes": 0,
+        "hingeCups": 0,
+        "grooves": 1
+      },
+      "id": "P09",
+      "quantity": 8,
+      "sources": [
+        "chest/col0/sec0/drawer0",
+        "chest/col0/sec0/drawer0",
+        "chest/col0/sec0/drawer1",
+        "chest/col0/sec0/drawer1",
+        "chest/col0/sec0/drawer2",
+        "chest/col0/sec0/drawer2",
+        "chest/col0/sec0/drawer3",
+        "chest/col0/sec0/drawer3"
+      ]
+    },
+    {
+      "cabinetId": "chest",
+      "role": "drawer_bottom",
+      "boardId": "HDF-3",
+      "length": 804,
+      "width": 434,
+      "thickness": 3,
+      "grain": "none",
+      "edges": {
+        "length1": null,
+        "length2": null,
+        "width1": null,
+        "width2": null
+      },
+      "operations": {
+        "holes": 0,
+        "hingeCups": 0,
+        "grooves": 0
+      },
+      "id": "P10",
+      "quantity": 4,
+      "sources": [
+        "chest/col0/sec0/drawer0",
+        "chest/col0/sec0/drawer1",
+        "chest/col0/sec0/drawer2",
+        "chest/col0/sec0/drawer3"
+      ]
+    }
+  ],
+  "hardware": [
+    {
+      "cabinetId": "chest",
+      "hardwareId": "slide-450",
+      "kind": "slide",
+      "quantity": 4,
+      "sources": [
+        "chest/col0/sec0/drawer0",
+        "chest/col0/sec0/drawer1",
+        "chest/col0/sec0/drawer2",
+        "chest/col0/sec0/drawer3"
+      ]
+    },
+    {
+      "cabinetId": "chest",
+      "hardwareId": "cam-dowel",
+      "kind": "connector",
+      "quantity": 40,
+      "sources": [
+        "chest",
+        "chest/col0/sec0/drawer0",
+        "chest/col0/sec0/drawer1",
+        "chest/col0/sec0/drawer2",
+        "chest/col0/sec0/drawer3"
+      ]
+    },
+    {
+      "cabinetId": "chest",
+      "hardwareId": "handle-160",
+      "kind": "handle",
+      "quantity": 4,
+      "sources": [
+        "chest/col0/sec0/drawer0",
+        "chest/col0/sec0/drawer1",
+        "chest/col0/sec0/drawer2",
+        "chest/col0/sec0/drawer3"
+      ]
+    }
+  ],
+  "messages": [],
+  "manufacturable": true
+}

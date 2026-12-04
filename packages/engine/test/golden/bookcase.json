@@ -1,0 +1,283 @@
+{
+  "engineVersion": "0.1.0",
+  "profileId": "atelier-demo",
+  "profileVersion": 1,
+  "cabinets": [
+    {
+      "id": "bookcase",
+      "width": 1600,
+      "height": 2000,
+      "depth": 400,
+      "baseHeight": 80,
+      "carcassHeight": 1920,
+      "thickness": 19,
+      "carcassBoardId": "W1000-19",
+      "frontBoardId": "W1000-19",
+      "columns": [
+        {
+          "index": 0,
+          "width": 771.5,
+          "x": 19,
+          "sections": [
+            {
+              "index": 0,
+              "path": "bookcase/col0/sec0",
+              "kind": "open",
+              "height": 1882,
+              "z": 99,
+              "shelves": 4
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "width": 771.5,
+          "x": 809.5,
+          "sections": [
+            {
+              "index": 0,
+              "path": "bookcase/col1/sec0",
+              "kind": "open",
+              "height": 1882,
+              "z": 99,
+              "shelves": 4
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "parts": [
+    {
+      "cabinetId": "bookcase",
+      "role": "side",
+      "boardId": "W1000-19",
+      "length": 1920,
+      "width": 400,
+      "thickness": 19,
+      "grain": "none",
+      "edges": {
+        "length1": "ABS-W1000-1",
+        "length2": null,
+        "width1": null,
+        "width2": null
+      },
+      "operations": {
+        "holes": 12,
+        "hingeCups": 0,
+        "grooves": 1
+      },
+      "id": "P01",
+      "quantity": 2,
+      "sources": [
+        "bookcase/sideL",
+        "bookcase/sideR"
+      ]
+    },
+    {
+      "cabinetId": "bookcase",
+      "role": "top",
+      "boardId": "W1000-19",
+      "length": 1562,
+      "width": 400,
+      "thickness": 19,
+      "grain": "none",
+      "edges": {
+        "length1": "ABS-W1000-1",
+        "length2": null,
+        "width1": null,
+        "width2": null
+      },
+      "operations": {
+        "holes": 8,
+        "hingeCups": 0,
+        "grooves": 1
+      },
+      "id": "P02",
+      "quantity": 1,
+      "sources": [
+        "bookcase/top"
+      ]
+    },
+    {
+      "cabinetId": "bookcase",
+      "role": "bottom",
+      "boardId": "W1000-19",
+      "length": 1562,
+      "width": 400,
+      "thickness": 19,
+      "grain": "none",
+      "edges": {
+        "length1": "ABS-W1000-1",
+        "length2": null,
+        "width1": null,
+        "width2": null
+      },
+      "operations": {
+        "holes": 8,
+        "hingeCups": 0,
+        "grooves": 1
+      },
+      "id": "P03",
+      "quantity": 1,
+      "sources": [
+        "bookcase/bottom"
+      ]
+    },
+    {
+      "cabinetId": "bookcase",
+      "role": "upright",
+      "boardId": "W1000-19",
+      "length": 1882,
+      "width": 387,
+      "thickness": 19,
+      "grain": "none",
+      "edges": {
+        "length1": "ABS-W1000-1",
+        "length2": null,
+        "width1": null,
+        "width2": null
+      },
+      "operations": {
+        "holes": 20,
+        "hingeCups": 0,
+        "grooves": 0
+      },
+      "id": "P04",
+      "quantity": 1,
+      "sources": [
+        "bookcase/upright1"
+      ]
+    },
+    {
+      "cabinetId": "bookcase",
+      "role": "adjustable_shelf",
+      "boardId": "W1000-19",
+      "length": 769.5,
+      "width": 367,
+      "thickness": 19,
+      "grain": "none",
+      "edges": {
+        "length1": "ABS-W1000-1",
+        "length2": null,
+        "width1": null,
+        "width2": null
+      },
+      "operations": {
+        "holes": 0,
+        "hingeCups": 0,
+        "grooves": 0
+      },
+      "id": "P05",
+      "quantity": 8,
+      "sources": [
+        "bookcase/col0/sec0/shelf0",
+        "bookcase/col0/sec0/shelf1",
+        "bookcase/col0/sec0/shelf2",
+        "bookcase/col0/sec0/shelf3",
+        "bookcase/col1/sec0/shelf0",
+        "bookcase/col1/sec0/shelf1",
+        "bookcase/col1/sec0/shelf2",
+        "bookcase/col1/sec0/shelf3"
+      ]
+    },
+    {
+      "cabinetId": "bookcase",
+      "role": "back",
+      "boardId": "HDF-3",
+      "length": 1578,
+      "width": 1898,
+      "thickness": 3,
+      "grain": "none",
+      "edges": {
+        "length1": null,
+        "length2": null,
+        "width1": null,
+        "width2": null
+      },
+      "operations": {
+        "holes": 0,
+        "hingeCups": 0,
+        "grooves": 0
+      },
+      "id": "P06",
+      "quantity": 1,
+      "sources": [
+        "bookcase/back"
+      ]
+    },
+    {
+      "cabinetId": "bookcase",
+      "role": "plinth",
+      "boardId": "W1000-19",
+      "length": 1600,
+      "width": 80,
+      "thickness": 19,
+      "grain": "none",
+      "edges": {
+        "length1": "ABS-W1000-1",
+        "length2": null,
+        "width1": null,
+        "width2": null
+      },
+      "operations": {
+        "holes": 4,
+        "hingeCups": 0,
+        "grooves": 0
+      },
+      "id": "P07",
+      "quantity": 1,
+      "sources": [
+        "bookcase/plinthFront"
+      ]
+    },
+    {
+      "cabinetId": "bookcase",
+      "role": "plinth",
+      "boardId": "W1000-19",
+      "length": 1600,
+      "width": 80,
+      "thickness": 19,
+      "grain": "none",
+      "edges": {
+        "length1": null,
+        "length2": null,
+        "width1": null,
+        "width2": null
+      },
+      "operations": {
+        "holes": 4,
+        "hingeCups": 0,
+        "grooves": 0
+      },
+      "id": "P08",
+      "quantity": 1,
+      "sources": [
+        "bookcase/plinthRear"
+      ]
+    }
+  ],
+  "hardware": [
+    {
+      "cabinetId": "bookcase",
+      "hardwareId": "pin-5",
+      "kind": "shelf_pin",
+      "quantity": 32,
+      "sources": [
+        "bookcase/col0/sec0",
+        "bookcase/col1/sec0"
+      ]
+    },
+    {
+      "cabinetId": "bookcase",
+      "hardwareId": "cam-dowel",
+      "kind": "connector",
+      "quantity": 12,
+      "sources": [
+        "bookcase"
+      ]
+    }
+  ],
+  "messages": [],
+  "manufacturable": true
+}

@@ -19,8 +19,8 @@
 
 ## 3. Manufacturing rules
 
-- [ ] 3.1 Implement message model (code union, level, params, cabinet/part refs) and the `manufacturable` flag; verify with a unit test
-- [ ] 3.2 Implement limit rules (`part_exceeds_sheet` with grain-aware rotation, `part_exceeds_machine`, `part_too_small`, `invalid_dimension`); verify with the 2900 mm side scenario and a negative-width scenario
-- [ ] 3.3 Implement construction rules (`shelf_span_exceeded`, `door_too_wide`, `door_too_tall`, `drawer_front_too_small`, `no_slide_fits`, `no_back_stability`); verify each with a dedicated scenario test
-- [ ] 3.4 Add golden-file tests for 3 reference cabinets (bookcase, wardrobe with doors, chest of drawers) against the sample profile; verify `pnpm --filter @craft/engine test` passes
+- [x] 3.1 Implement message model (code union, level, params, cabinet/part refs) and the `manufacturable` flag; verify with a unit test
+- [x] 3.2 Implement limit rules (`part_exceeds_sheet` with grain-aware rotation, `part_exceeds_machine`, `part_too_small`, `invalid_dimension`); verify with the 2900 mm side scenario and a negative-width scenario
+- [x] 3.3 Implement construction rules (`shelf_span_exceeded`, `door_too_wide`, `door_too_tall`, `drawer_front_too_small`, `no_slide_fits`, `no_back_stability`); verify each with a dedicated scenario test
+- [x] 3.4 Add golden-file tests for 3 reference cabinets (bookcase, wardrobe with doors, chest of drawers) against the sample profile; verify `pnpm --filter @craft/engine test` passes
 - [ ] 3.5 Commit: `feat(engine): manufacturing rules with levelled coded messages`
