@@ -1,4 +1,5 @@
 mod ai;
+mod export;
 mod secrets;
 mod settings;
 mod storage;
@@ -25,6 +26,15 @@ pub fn run() {
             storage::quote_list,
             storage::quote_get,
             storage::quote_create,
+            storage::profile_seed,
+            storage::profile_current,
+            storage::profile_versions,
+            storage::profile_version_get,
+            storage::profile_draft_get,
+            storage::profile_draft_save,
+            storage::profile_draft_discard,
+            storage::profile_publish,
+            export::export_text,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

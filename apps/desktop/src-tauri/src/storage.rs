@@ -40,6 +40,25 @@ const MIGRATIONS: &[&str] = &[
      CREATE INDEX quotes_project ON quotes(project_id);
      CREATE TRIGGER quotes_immutable BEFORE UPDATE ON quotes
      BEGIN SELECT RAISE(ABORT, 'stored quotes cannot be changed'); END;",
+    // 2: versioned company profile (immutable versions, one draft)
+    "CREATE TABLE profile_versions (
+       version INTEGER PRIMARY KEY,
+       profile_id TEXT NOT NULL,
+       name TEXT NOT NULL,
+       published_at TEXT NOT NULL,
+       note TEXT NOT NULL DEFAULT '',
+       profile TEXT NOT NULL
+     );
+     CREATE TRIGGER profile_versions_immutable BEFORE UPDATE ON profile_versions
+     BEGIN SELECT RAISE(ABORT, 'published profile versions cannot be changed'); END;
+     CREATE TRIGGER profile_versions_kept BEFORE DELETE ON profile_versions
+     BEGIN SELECT RAISE(ABORT, 'published profile versions cannot be deleted'); END;
+     CREATE TABLE profile_draft (
+       id INTEGER PRIMARY KEY CHECK (id = 1),
+       based_on INTEGER NOT NULL,
+       updated_at TEXT NOT NULL,
+       profile TEXT NOT NULL
+     );",
 ];
 
 const NOW: &str = "strftime('%Y-%m-%dT%H:%M:%fZ','now')";
@@ -415,6 +434,143 @@ impl Store {
     }
 }
 
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ProfileVersionSummary {
+    pub version: i64,
+    pub profile_id: String,
+    pub name: String,
+    pub published_at: String,
+    pub note: String,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ProfileVersion {
+    #[serde(flatten)]
+    pub summary: ProfileVersionSummary,
+    pub profile_json: String,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ProfileDraft {
+    pub based_on: i64,
+    pub updated_at: String,
+    pub profile_json: String,
+}
+
+/// The profile's id and name; the rest of the schema is the engine's to check.
+fn profile_identity(json: &str) -> Result<(Value, String, String), String> {
+    let v = check_json(json, "profile")?;
+    if !v.is_object() {
+        return Err("profile is not an object".into());
+    }
+    let s = |k: &str| v.get(k).and_then(Value::as_str).map(str::to_string).ok_or_else(|| format!("not a profile: missing /{k}"));
+    let (id, name) = (s("id")?, s("name")?);
+    Ok((v, id, name))
+}
+
+const VERSION_COLS: &str = "version, profile_id, name, published_at, note";
+
+fn version_summary(r: &rusqlite::Row) -> rusqlite::Result<ProfileVersionSummary> {
+    Ok(ProfileVersionSummary { version: r.get(0)?, profile_id: r.get(1)?, name: r.get(2)?, published_at: r.get(3)?, note: r.get(4)? })
+}
+
+impl Store {
+    fn insert_version(tx: &rusqlite::Transaction, json: &str, note: &str) -> Result<i64, String> {
+        let (mut v, id, name) = profile_identity(json)?;
+        let version: i64 = tx
+            .query_row("SELECT COALESCE(MAX(version), 0) + 1 FROM profile_versions", [], |r| r.get(0))
+            .map_err(err)?;
+        // The stored profile carries its own number, so the quotes priced with it state the same version.
+        v["version"] = Value::from(version);
+        tx.execute(
+            &format!("INSERT INTO profile_versions (version, profile_id, name, published_at, note, profile) VALUES (?1, ?2, ?3, {NOW}, ?4, ?5)"),
+            params![version, id, name, note.trim(), v.to_string()],
+        )
+        .map_err(err)?;
+        Ok(version)
+    }
+
+    /// Stores the profile as version 1 when no version exists yet.
+    pub fn seed_profile(&mut self, json: &str, note: &str) -> Result<Option<ProfileVersion>, String> {
+        let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate).map_err(err)?;
+        let count: i64 = tx.query_row("SELECT COUNT(*) FROM profile_versions", [], |r| r.get(0)).map_err(err)?;
+        if count > 0 {
+            return Ok(None);
+        }
+        let version = Store::insert_version(&tx, json, note)?;
+        tx.commit().map_err(err)?;
+        self.get_profile_version(version)
+    }
+
+    /// The latest published version.
+    pub fn current_profile(&self) -> Result<Option<ProfileVersion>, String> {
+        let latest: Option<i64> = self.conn.query_row("SELECT MAX(version) FROM profile_versions", [], |r| r.get(0)).map_err(err)?;
+        match latest {
+            Some(v) => self.get_profile_version(v),
+            None => Ok(None),
+        }
+    }
+
+    /// Published versions, newest first.
+    pub fn list_profile_versions(&self) -> Result<Vec<ProfileVersionSummary>, String> {
+        let mut st = self.conn.prepare(&format!("SELECT {VERSION_COLS} FROM profile_versions ORDER BY version DESC")).map_err(err)?;
+        let rows = st.query_map([], version_summary).map_err(err)?;
+        rows.collect::<Result<_, _>>().map_err(err)
+    }
+
+    pub fn get_profile_version(&self, version: i64) -> Result<Option<ProfileVersion>, String> {
+        self.conn
+            .query_row(&format!("SELECT {VERSION_COLS}, profile FROM profile_versions WHERE version = ?1"), [version], |r| {
+                Ok(ProfileVersion { summary: version_summary(r)?, profile_json: r.get(5)? })
+            })
+            .optional()
+            .map_err(err)
+    }
+
+    pub fn get_profile_draft(&self) -> Result<Option<ProfileDraft>, String> {
+        self.conn
+            .query_row("SELECT based_on, updated_at, profile FROM profile_draft WHERE id = 1", [], |r| {
+                Ok(ProfileDraft { based_on: r.get(0)?, updated_at: r.get(1)?, profile_json: r.get(2)? })
+            })
+            .optional()
+            .map_err(err)
+    }
+
+    /// Creates or replaces the draft. It may be invalid for the engine; it must be a JSON object.
+    pub fn save_profile_draft(&mut self, json: &str, based_on: i64) -> Result<ProfileDraft, String> {
+        let v = check_json(json, "profile")?;
+        if !v.is_object() {
+            return Err("profile is not an object".into());
+        }
+        self.conn
+            .execute(
+                &format!(
+                    "INSERT INTO profile_draft (id, based_on, updated_at, profile) VALUES (1, ?1, {NOW}, ?2)
+                     ON CONFLICT(id) DO UPDATE SET based_on = excluded.based_on, updated_at = excluded.updated_at, profile = excluded.profile"
+                ),
+                params![based_on, json],
+            )
+            .map_err(err)?;
+        self.get_profile_draft()?.ok_or_else(|| "draft not stored".into())
+    }
+
+    pub fn discard_profile_draft(&mut self) -> Result<(), String> {
+        self.conn.execute("DELETE FROM profile_draft", []).map_err(err).map(|_| ())
+    }
+
+    /// Stores the profile as the next version and removes the draft, in one transaction.
+    pub fn publish_profile(&mut self, json: &str, note: &str) -> Result<ProfileVersion, String> {
+        let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate).map_err(err)?;
+        let version = Store::insert_version(&tx, json, note)?;
+        tx.execute("DELETE FROM profile_draft", []).map_err(err)?;
+        tx.commit().map_err(err)?;
+        self.get_profile_version(version)?.ok_or_else(|| "version not stored".into())
+    }
+}
+
 /// The store, opened on first use so that an error reaches the interface instead of stopping the app.
 #[derive(Default)]
 pub struct Storage(Mutex<Option<Store>>);
@@ -477,6 +633,46 @@ pub fn quote_get(app: AppHandle, state: State<'_, Storage>, id: String) -> Resul
 #[tauri::command(async)]
 pub fn quote_create(app: AppHandle, state: State<'_, Storage>, project_id: String, quote_json: String) -> Result<QuoteSummary, String> {
     with(&app, &state, |s| s.create_quote(&project_id, &quote_json))
+}
+
+#[tauri::command(async)]
+pub fn profile_seed(app: AppHandle, state: State<'_, Storage>, profile_json: String, note: String) -> Result<Option<ProfileVersion>, String> {
+    with(&app, &state, |s| s.seed_profile(&profile_json, &note))
+}
+
+#[tauri::command(async)]
+pub fn profile_current(app: AppHandle, state: State<'_, Storage>) -> Result<Option<ProfileVersion>, String> {
+    with(&app, &state, |s| s.current_profile())
+}
+
+#[tauri::command(async)]
+pub fn profile_versions(app: AppHandle, state: State<'_, Storage>) -> Result<Vec<ProfileVersionSummary>, String> {
+    with(&app, &state, |s| s.list_profile_versions())
+}
+
+#[tauri::command(async)]
+pub fn profile_version_get(app: AppHandle, state: State<'_, Storage>, version: i64) -> Result<Option<ProfileVersion>, String> {
+    with(&app, &state, |s| s.get_profile_version(version))
+}
+
+#[tauri::command(async)]
+pub fn profile_draft_get(app: AppHandle, state: State<'_, Storage>) -> Result<Option<ProfileDraft>, String> {
+    with(&app, &state, |s| s.get_profile_draft())
+}
+
+#[tauri::command(async)]
+pub fn profile_draft_save(app: AppHandle, state: State<'_, Storage>, profile_json: String, based_on: i64) -> Result<ProfileDraft, String> {
+    with(&app, &state, |s| s.save_profile_draft(&profile_json, based_on))
+}
+
+#[tauri::command(async)]
+pub fn profile_draft_discard(app: AppHandle, state: State<'_, Storage>) -> Result<(), String> {
+    with(&app, &state, |s| s.discard_profile_draft())
+}
+
+#[tauri::command(async)]
+pub fn profile_publish(app: AppHandle, state: State<'_, Storage>, profile_json: String, note: String) -> Result<ProfileVersion, String> {
+    with(&app, &state, |s| s.publish_profile(&profile_json, &note))
 }
 
 #[cfg(test)]
@@ -643,5 +839,82 @@ mod tests {
         s.delete_project(&p.id).unwrap();
         assert!(s.seed(&input("Sample")).unwrap().is_none(), "an emptied store is not seeded again");
         assert!(s.list_projects().unwrap().is_empty());
+    }
+
+    const PROFILE: &str = r#"{"id":"atelier-demo","name":"Atelier Demo","version":1,"boards":[{"id":"W1000-19","sheetPrice":78}]}"#;
+
+    #[test]
+    fn profile_seeded_once_as_version_1() {
+        let mut s = Store::open_in_memory().unwrap();
+        assert!(s.current_profile().unwrap().is_none());
+        let v1 = s.seed_profile(PROFILE, "Sample").unwrap().unwrap();
+        assert_eq!((v1.summary.version, v1.summary.profile_id.as_str(), v1.summary.name.as_str(), v1.summary.note.as_str()), (1, "atelier-demo", "Atelier Demo", "Sample"));
+        assert!(v1.summary.published_at.ends_with('Z'));
+        assert!(s.seed_profile(PROFILE, "Sample").unwrap().is_none());
+        assert_eq!(s.list_profile_versions().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn publishing_numbers_versions_and_removes_the_draft() {
+        let mut s = Store::open_in_memory().unwrap();
+        s.seed_profile(PROFILE, "").unwrap();
+        let edited = PROFILE.replace("78", "82");
+        let d = s.save_profile_draft(&edited, 1).unwrap();
+        assert_eq!((d.based_on, d.profile_json.as_str()), (1, edited.as_str()));
+        let again = s.save_profile_draft(&edited.replace("82", "83"), 1).unwrap();
+        assert!(again.profile_json.contains("83"), "the draft is replaced");
+        let v2 = s.publish_profile(&again.profile_json, "  New sheet prices ").unwrap();
+        assert_eq!((v2.summary.version, v2.summary.note.as_str()), (2, "New sheet prices"));
+        let stored: Value = serde_json::from_str(&v2.profile_json).unwrap();
+        assert_eq!(stored["version"], 2, "the stored profile carries its version");
+        assert_eq!(stored["boards"][0]["sheetPrice"], 83);
+        assert!(s.get_profile_draft().unwrap().is_none());
+        assert_eq!(s.current_profile().unwrap().unwrap().summary.version, 2);
+        assert_eq!(s.list_profile_versions().unwrap().iter().map(|v| v.version).collect::<Vec<_>>(), [2, 1]);
+        let v1: Value = serde_json::from_str(&s.get_profile_version(1).unwrap().unwrap().profile_json).unwrap();
+        assert_eq!(v1["boards"][0]["sheetPrice"], 78, "version 1 is unchanged");
+    }
+
+    #[test]
+    fn profile_versions_cannot_be_changed_or_deleted() {
+        let mut s = Store::open_in_memory().unwrap();
+        s.seed_profile(PROFILE, "").unwrap();
+        assert!(s.conn.execute("UPDATE profile_versions SET note = 'x'", []).unwrap_err().to_string().contains("cannot be changed"));
+        assert!(s.conn.execute("DELETE FROM profile_versions", []).unwrap_err().to_string().contains("cannot be deleted"));
+        assert_eq!(s.current_profile().unwrap().unwrap().summary.note, "");
+    }
+
+    #[test]
+    fn profile_input_is_checked() {
+        let mut s = Store::open_in_memory().unwrap();
+        assert!(s.seed_profile("[]", "").is_err());
+        assert!(s.seed_profile(r#"{"id":"a"}"#, "").unwrap_err().contains("/name"));
+        assert!(s.save_profile_draft("not json", 1).is_err());
+        assert!(s.publish_profile(r#"{"name":"x"}"#, "").unwrap_err().contains("/id"));
+        assert!(s.list_profile_versions().unwrap().is_empty());
+        // A draft may be invalid for the engine; it only has to be an object.
+        assert!(s.save_profile_draft(r#"{"id":"a","boards":[{"sheetPrice":null}]}"#, 0).is_ok());
+        s.discard_profile_draft().unwrap();
+        assert!(s.get_profile_draft().unwrap().is_none());
+    }
+
+    #[test]
+    fn version_1_database_gets_the_profile_tables() {
+        let path = std::env::temp_dir().join(format!("timbr-test-v1-{}.db", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        {
+            let conn = Connection::open(&path).unwrap();
+            conn.execute_batch("CREATE TABLE schema_version (version INTEGER NOT NULL); INSERT INTO schema_version VALUES (1);").unwrap();
+            conn.execute_batch(MIGRATIONS[0]).unwrap();
+            conn.execute("INSERT INTO projects VALUES ('p', 'Kept', '', '', '{}', 't', 't')", []).unwrap();
+        }
+        let mut s = Store::open(&path).unwrap();
+        assert_eq!(s.schema_version().unwrap(), 2);
+        assert_eq!(s.list_projects().unwrap()[0].name, "Kept");
+        assert!(s.seed_profile(PROFILE, "").unwrap().is_some());
+        drop(s);
+        for ext in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{ext}", path.display()));
+        }
     }
 }

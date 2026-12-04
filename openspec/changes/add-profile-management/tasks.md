@@ -9,9 +9,9 @@
 
 ## 2. Versioned profile storage
 
-- [ ] 2.1 Migration 2 (`profile_versions` with immutability triggers, `profile_draft`), seed, current, versions, version, draft save/get/discard, publish; `export_text` into Downloads; Tauri commands; cargo tests
-- [ ] 2.2 `ProfileStore` in the platform layer (Tauri commands, localStorage document) with vitest; export helper for the browser
-- [ ] 2.3 Commit: `feat(desktop): versioned company profile storage`
+- [x] 2.1 Migration 2 (`profile_versions` with immutability triggers, `profile_draft`), seed, current, versions, version, draft save/get/discard, publish; `export_text` into Downloads; Tauri commands; cargo tests
+- [x] 2.2 `ProfileStore` in the platform layer (Tauri commands, localStorage document) with vitest; export helper for the browser
+- [x] 2.3 Commit: `feat(desktop): versioned company profile storage`
 
 ## 3. Published profile in use
 

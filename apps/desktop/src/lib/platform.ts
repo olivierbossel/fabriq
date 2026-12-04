@@ -1,11 +1,13 @@
 import type { HttpRequest, HttpResponse, Transport } from "@timbr/ai";
 import type { DesignInput, Quote } from "@timbr/engine";
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import { revealItemInDir } from "@tauri-apps/plugin-opener";
+import { localProfileStore, type ProfileDraft, type ProfileStore, type ProfileVersion, type ProfileVersionSummary } from "./profiles";
 import { localProjectStore, type Project, type ProjectStore, type QuoteSummary } from "./projects";
 
 /**
  * What the interface needs from the machine: settings files, the OS credential store, a way to reach model providers
- * and the project store.
+ * the project store and the company profile store.
  * In the desktop app all of it goes through the Rust shell, which keeps API keys out of the interface and keeps
  * projects and quotes in SQLite.
  * In the browser preview (`pnpm dev:web`) settings and projects use localStorage, keys stay in memory for the session,
@@ -20,6 +22,14 @@ export interface Platform {
   secretStatus(providerIds: string[]): Promise<Record<string, boolean>>;
   transport: Transport;
   projects: ProjectStore;
+  profiles: ProfileStore;
+  /**
+   * Saves a text file for the user: into the Downloads folder on the desktop (returns its path), as a browser download
+   * in the preview (returns null).
+   */
+  saveFile(name: string, contents: string, type: string): Promise<string | null>;
+  /** Shows a saved file in the system file manager (desktop only). */
+  revealFile(path: string): Promise<void>;
 }
 
 /** A project as the Rust store returns it: the design travels as JSON text. */
@@ -49,6 +59,31 @@ const sqliteProjects: ProjectStore = {
   createQuote: (projectId, quote) => invoke("quote_create", { projectId, quoteJson: JSON.stringify(quote) }),
 };
 
+/** Profile versions and the draft as the Rust store returns them: the profile travels as JSON text. */
+type VersionRow = ProfileVersionSummary & { profileJson: string };
+type DraftRow = Omit<ProfileDraft, "profile"> & { profileJson: string };
+const fromVersion = (row: VersionRow | null): ProfileVersion | null => {
+  if (!row) return null;
+  const { profileJson, ...s } = row;
+  return { ...s, profile: JSON.parse(profileJson) };
+};
+const fromDraft = (row: DraftRow | null): ProfileDraft | null => {
+  if (!row) return null;
+  const { profileJson, ...s } = row;
+  return { ...s, profile: JSON.parse(profileJson) };
+};
+
+const sqliteProfiles: ProfileStore = {
+  seed: async (profile, note) => fromVersion(await invoke("profile_seed", { profileJson: JSON.stringify(profile), note })),
+  current: async () => fromVersion(await invoke("profile_current")),
+  versions: () => invoke("profile_versions"),
+  getVersion: async (version) => fromVersion(await invoke("profile_version_get", { version })),
+  getDraft: async () => fromDraft(await invoke("profile_draft_get")),
+  saveDraft: async (profile, basedOn) => fromDraft(await invoke("profile_draft_save", { profileJson: JSON.stringify(profile), basedOn }))!,
+  discardDraft: () => invoke("profile_draft_discard"),
+  publish: async (profile, note) => fromVersion(await invoke("profile_publish", { profileJson: JSON.stringify(profile), note }))!,
+};
+
 const desktop: Platform = {
   kind: "desktop",
   async readSettings(name) {
@@ -61,6 +96,9 @@ const desktop: Platform = {
   secretStatus: (providerIds) => invoke("secret_status", { providerIds }),
   transport: (req) => invoke<HttpResponse>("ai_http", { req }),
   projects: sqliteProjects,
+  profiles: sqliteProfiles,
+  saveFile: (name, contents) => invoke<string>("export_text", { name, contents }),
+  revealFile: (path) => revealItemInDir(path),
 };
 
 const memoryKeys = new Map<string, string>();
@@ -99,6 +137,17 @@ const browser: Platform = {
     return { status: res.status, body: await res.text() };
   },
   projects: localProjectStore(localStorage),
+  profiles: localProfileStore(localStorage),
+  async saveFile(name, contents, type) {
+    const url = URL.createObjectURL(new Blob([contents], { type }));
+    const a = Object.assign(document.createElement("a"), { href: url, download: name });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return null;
+  },
+  async revealFile() {},
 };
 
 export const platform: Platform = isTauri() ? desktop : browser;
