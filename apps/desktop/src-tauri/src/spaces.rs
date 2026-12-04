@@ -79,16 +79,16 @@ pub fn choose(recorded: &Recorded, spaces: &[Space], boot_time: Option<i64>) -> 
         return None;
     }
     let user = || spaces.iter().filter(|s| s.index.is_some());
-    if !recorded.space_uuid.is_empty() {
-        if let Some(s) = user().find(|s| s.uuid == recorded.space_uuid) {
-            return Some(s.id);
-        }
+    if !recorded.space_uuid.is_empty()
+        && let Some(s) = user().find(|s| s.uuid == recorded.space_uuid)
+    {
+        return Some(s.id);
     }
     let same_boot = matches!((recorded.boot_time, boot_time), (Some(a), Some(b)) if a == b);
-    if same_boot {
-        if let Some(s) = user().find(|s| s.id == recorded.space_id && s.display == recorded.display) {
-            return Some(s.id);
-        }
+    if same_boot
+        && let Some(s) = user().find(|s| s.id == recorded.space_id && s.display == recorded.display)
+    {
+        return Some(s.id);
     }
     user().find(|s| s.display == recorded.display && s.index == Some(recorded.index)).map(|s| s.id)
 }
@@ -163,7 +163,7 @@ mod mac {
 
     fn field(dict: &CFDictionary, key: &'static str) -> Option<CFType> {
         let k = CFString::from_static_string(key);
-        let v = dict.find(k.as_CFTypeRef() as *const c_void)?;
+        let v = dict.find(k.as_CFTypeRef())?;
         // SAFETY: dictionary values are CF objects; get rule retains.
         (!v.is_null()).then(|| unsafe { CFType::wrap_under_get_rule(*v as CFTypeRef) })
     }
@@ -247,7 +247,7 @@ mod mac {
         let mut size = std::mem::size_of::<libc::timeval>();
         // SAFETY: kern.boottime is a struct timeval; the size is checked by the kernel.
         let r = unsafe { libc::sysctlbyname(c"kern.boottime".as_ptr(), &mut tv as *mut _ as *mut c_void, &mut size, std::ptr::null_mut(), 0) };
-        (r == 0 && tv.tv_sec > 0).then_some(tv.tv_sec as i64)
+        (r == 0 && tv.tv_sec > 0).then_some(tv.tv_sec)
     }
 }
 

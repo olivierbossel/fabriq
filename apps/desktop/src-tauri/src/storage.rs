@@ -205,7 +205,10 @@ pub(crate) fn check_json(json: &str, what: &str) -> Result<Value, String> {
 }
 
 /// The summary columns a quote must carry, read from its JSON.
-fn quote_columns(q: &Value) -> Result<(String, String, String, String, Option<f64>, String, String, i64), String> {
+/// created_at, market, currency, channel, gross, engine_version, profile_id, profile_version.
+type QuoteColumns = (String, String, String, String, Option<f64>, String, String, i64);
+
+fn quote_columns(q: &Value) -> Result<QuoteColumns, String> {
     let s = |ptr: &str| {
         q.pointer(ptr)
             .and_then(Value::as_str)
@@ -736,6 +739,11 @@ pub fn profile_publish(app: AppHandle, state: State<'_, Storage>, profile_json: 
     with(&app, &state, |s| s.publish_profile(&profile_json, &note))
 }
 
+/// Engine version written into test fixtures. The store keeps the version as an opaque label and never interprets
+/// it, so fixtures use a fixed label that does not follow (and never needs bumping with) the engine's real version.
+#[cfg(test)]
+pub(crate) const FIXTURE_ENGINE_VERSION: &str = "fixture-engine";
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -753,7 +761,7 @@ mod tests {
             None => "null".into(),
         };
         format!(
-            r#"{{"createdAt":"{created}","engineVersion":"0.1.0","profileId":"sample-ch","profileVersion":3,"market":{{"code":"CH","currency":"CHF","vatRate":0.081}},"channel":"pro","coefficient":1.8,"design":{DESIGN},"parts":[{{"id":"P01","length":1812.5}}],"price":{price},"requiresReview":{}}}"#,
+            r#"{{"createdAt":"{created}","engineVersion":"{FIXTURE_ENGINE_VERSION}","profileId":"sample-ch","profileVersion":3,"market":{{"code":"CH","currency":"CHF","vatRate":0.081}},"channel":"pro","coefficient":1.8,"design":{DESIGN},"parts":[{{"id":"P01","length":1812.5}}],"price":{price},"requiresReview":{}}}"#,
             gross.is_none()
         )
     }
@@ -828,7 +836,7 @@ mod tests {
         assert_eq!(q2.gross, Some(1100.0));
         assert_eq!(qb.gross, None);
         assert_eq!((q1.market.as_str(), q1.currency.as_str(), q1.channel.as_str()), ("CH", "CHF", "pro"));
-        assert_eq!((q1.engine_version.as_str(), q1.profile_id.as_str(), q1.profile_version), ("0.1.0", "sample-ch", 3));
+        assert_eq!((q1.engine_version.as_str(), q1.profile_id.as_str(), q1.profile_version), (FIXTURE_ENGINE_VERSION, "sample-ch", 3));
         assert_eq!(q1.created_at, "2026-12-04T10:00:00.000Z");
         let list = s.list_quotes(&a.id).unwrap();
         assert_eq!(list.iter().map(|q| q.number).collect::<Vec<_>>(), [2, 1]);

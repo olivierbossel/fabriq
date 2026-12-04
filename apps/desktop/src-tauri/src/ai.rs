@@ -62,12 +62,11 @@ pub async fn ai_http(req: HttpRequest) -> Result<HttpResponse, String> {
         }
     }
     // A key is optional for custom compatible endpoints: send it only if one is stored.
-    if req.auth != "none" {
-        if let Some(key) = crate::secrets::read(&req.provider_id)? {
-            if let Some((name, value)) = auth_header(&req.auth, &key)? {
-                builder = builder.header(name, value);
-            }
-        }
+    if req.auth != "none"
+        && let Some(key) = crate::secrets::read(&req.provider_id)?
+        && let Some((name, value)) = auth_header(&req.auth, &key)?
+    {
+        builder = builder.header(name, value);
     }
     if let Some(body) = req.body {
         builder = builder.body(body);

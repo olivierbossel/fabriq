@@ -31,5 +31,9 @@ pub fn settings_write(app: AppHandle, name: String, json: String) -> Result<(), 
     }
     let tmp = p.with_extension("json.tmp");
     fs::write(&tmp, json).map_err(|e| e.to_string())?;
-    fs::rename(&tmp, &p).map_err(|e| e.to_string())
+    fs::rename(&tmp, &p).map_err(|e| e.to_string())?;
+    if name == crate::appearance::SETTINGS {
+        crate::appearance::refresh(&app);
+    }
+    Ok(())
 }

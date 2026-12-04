@@ -72,8 +72,12 @@ fn keep_visible<R: Runtime>(window: &WebviewWindow<R>) -> tauri::Result<()> {
 }
 
 /// Restores the main window and shows it. Every step is best effort: the window is shown whatever fails.
+///
+/// Debug builds show the window without focusing it, so the app is not activated: a `tauri dev` relaunch leaves the
+/// developer on the desktop they are on. Release builds focus the window as usual.
 pub fn open_main_window(app: &App) {
     let Some(window) = app.get_webview_window(MAIN) else { return };
+    crate::appearance::apply(&window);
     let _ = window.restore_state(StateFlags::SIZE | StateFlags::POSITION);
     let _ = keep_visible(&window);
     #[cfg(target_os = "macos")]
@@ -81,7 +85,11 @@ pub fn open_main_window(app: &App) {
     let _ = window.show();
     // Maximised and fullscreen are applied to the visible window (a fullscreen window gets a Space of its own).
     let _ = window.restore_state(StateFlags::MAXIMIZED | StateFlags::FULLSCREEN);
-    let _ = window.set_focus();
+    if cfg!(debug_assertions) {
+        eprintln!("[window-session] debug build: window shown without focus (the app is not activated)");
+    } else {
+        let _ = window.set_focus();
+    }
     watch(app.handle().clone());
 }
 
@@ -91,7 +99,9 @@ pub fn open_main_window(app: &App) {
 const POLL: std::time::Duration = std::time::Duration::from_secs(3);
 
 /// Geometry as last saved, to write the window-state file only when it changed.
-static LAST_GEOMETRY: std::sync::Mutex<Option<(i32, i32, u32, u32, bool, bool)>> = std::sync::Mutex::new(None);
+/// x, y, width, height, maximised, fullscreen.
+type Geometry = (i32, i32, u32, u32, bool, bool);
+static LAST_GEOMETRY: std::sync::Mutex<Option<Geometry>> = std::sync::Mutex::new(None);
 
 fn checkpoint<R: Runtime>(app: &AppHandle<R>) {
     use tauri_plugin_window_state::AppHandleExt;
@@ -101,10 +111,11 @@ fn checkpoint<R: Runtime>(app: &AppHandle<R>) {
             Some((p.x, p.y, s.width, s.height, w.is_maximized().ok()?, w.is_fullscreen().ok()?))
         })();
         let visible = w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(true);
-        if let (Some(g), true, Ok(mut last)) = (geometry, visible, LAST_GEOMETRY.lock()) {
-            if *last != Some(g) && app.save_window_state(SAVED).is_ok() {
-                *last = Some(g);
-            }
+        if let (Some(g), true, Ok(mut last)) = (geometry, visible, LAST_GEOMETRY.lock())
+            && *last != Some(g)
+            && app.save_window_state(SAVED).is_ok()
+        {
+            *last = Some(g);
         }
     }
     #[cfg(target_os = "macos")]
@@ -122,8 +133,11 @@ fn watch<R: Runtime>(app: AppHandle<R>) {
     });
 }
 
-/// Window and app events worth recording the desktop for.
+/// Window and app events worth recording the desktop for; a system appearance change re-themes the background.
 pub fn on_window_event<R: Runtime>(window: &tauri::Window<R>, event: &tauri::WindowEvent) {
+    if window.label() == MAIN && matches!(event, tauri::WindowEvent::ThemeChanged(_)) {
+        crate::appearance::refresh(window.app_handle());
+    }
     #[cfg(target_os = "macos")]
     if window.label() == MAIN {
         use tauri::WindowEvent::*;

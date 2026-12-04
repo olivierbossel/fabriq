@@ -1,4 +1,5 @@
 mod ai;
+mod appearance;
 mod calibration;
 mod export;
 mod library;
@@ -10,7 +11,12 @@ mod window_session;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // A debug build relaunched by `tauri dev` (after a Rust change) must not take the focus: activating the app would
+    // make macOS switch to the app's desktop while the developer works on another one. Release builds activate.
+    #[cfg(target_os = "macos")]
+    let builder = builder.activate_ignoring_other_apps(!cfg!(debug_assertions));
+    builder
         .plugin(tauri_plugin_opener::init())
         // Used from Rust only (export_save): the webview has no dialog permission.
         .plugin(tauri_plugin_dialog::init())

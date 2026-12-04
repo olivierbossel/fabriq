@@ -117,7 +117,7 @@ mod tests {
         CalibrationRunInput {
             profile_source: "published".into(),
             profile_version: version,
-            engine_version: "0.2.0".into(),
+            engine_version: crate::storage::FIXTURE_ENGINE_VERSION.into(),
             run_json: r#"{"profile":{"id":"p"},"jobs":[],"results":[{"jobId":"a"},{"jobId":"b"}]}"#.into(),
         }
     }

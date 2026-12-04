@@ -54,7 +54,7 @@ mod tests {
         let id = "test-roundtrip";
         secret_set(id.into(), " sk-test ".into()).unwrap();
         assert_eq!(read(id).unwrap().as_deref(), Some("sk-test"));
-        assert_eq!(secret_status(vec![id.into()]).unwrap()[id], true);
+        assert!(secret_status(vec![id.into()]).unwrap()[id]);
         secret_delete(id.into()).unwrap();
         assert_eq!(read(id).unwrap(), None);
         secret_delete(id.into()).unwrap();
