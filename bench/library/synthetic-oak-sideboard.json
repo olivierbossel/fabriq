@@ -1,0 +1,55 @@
+{
+  "title": "Synthetic – oak sideboard, three doors",
+  "customer": "Synthetic customer A",
+  "date": "2025-03-14",
+  "currency": "CHF",
+  "actualPrice": 760,
+  "tags": [
+    "sideboard",
+    "oak",
+    "synthetic"
+  ],
+  "notes": "Synthetic past job for demonstration and the bench; not a real order.",
+  "design": {
+    "schemaVersion": 1,
+    "cabinets": [
+      {
+        "id": "c1",
+        "name": "Sideboard",
+        "width": 1600,
+        "height": 800,
+        "depth": 450,
+        "frontBoardId": "H1145-19",
+        "columns": [
+          {
+            "sections": [
+              {
+                "kind": "door",
+                "door": "left",
+                "shelves": 1
+              }
+            ]
+          },
+          {
+            "sections": [
+              {
+                "kind": "door",
+                "door": "left",
+                "shelves": 1
+              }
+            ]
+          },
+          {
+            "sections": [
+              {
+                "kind": "door",
+                "door": "right",
+                "shelves": 1
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

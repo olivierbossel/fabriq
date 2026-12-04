@@ -35,5 +35,5 @@
 
 ## 6. Benchmark with and without examples
 
-- [ ] 6.1 `--examples` and `--embed-model` options, synthetic library in `bench/library/`, runs with and without examples, honest reading in `bench/README.md`
-- [ ] 6.2 Commit: `feat(bench): drawing intake with examples from past jobs`
+- [x] 6.1 `--examples` and `--embed-model` options, synthetic library in `bench/library/`, runs with and without examples, honest reading in `bench/README.md`
+- [x] 6.2 Commit: `feat(bench): drawing intake with examples from past jobs`

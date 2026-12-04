@@ -1,0 +1,44 @@
+{
+  "title": "Synthetic – open bookcase",
+  "customer": "Synthetic customer A",
+  "date": "2026-02-10",
+  "currency": "CHF",
+  "actualPrice": 540,
+  "tags": [
+    "bookcase",
+    "oak",
+    "synthetic"
+  ],
+  "notes": "Synthetic past job for demonstration and the bench; not a real order.",
+  "design": {
+    "schemaVersion": 1,
+    "cabinets": [
+      {
+        "id": "c1",
+        "name": "Bookcase",
+        "width": 900,
+        "height": 2000,
+        "depth": 350,
+        "frontBoardId": "H1145-19",
+        "columns": [
+          {
+            "sections": [
+              {
+                "kind": "open",
+                "shelves": 4
+              }
+            ]
+          },
+          {
+            "sections": [
+              {
+                "kind": "open",
+                "shelves": 4
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

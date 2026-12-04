@@ -2,17 +2,22 @@
  * Drawing intake benchmark.
  *
  *   pnpm bench:intake --provider ollama --model gemma3:12b [--base-url URL] [--only NAME] [--out DIR] [--repairs N]
+ *                     [--examples DIR [--embed-model ID]]
  *
  * Or with env vars: BENCH_PROVIDER, BENCH_MODEL, BENCH_BASE_URL, BENCH_API_KEY (cloud providers).
  * Runs the intake pipeline on every bench/drawings/<name>.(png|jpg|jpeg|webp|pdf) that has a <name>.expected.json,
  * scores each proposal, and writes <out>/<provider>-<model>.md and .json.
+ * With --examples, up to two past jobs from DIR (JSON files, see bench/library/) are shown to the model as examples,
+ * picked for each drawing by meaning with --embed-model (same provider) or else by shared words; the report names end
+ * in `-examples`.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { KINDS, PROVIDER_KINDS, runIntake, type HttpRequest, type IntakeResult, type ProviderConfig, type ProviderKind, type Transport } from "@timbr/ai";
+import { embed, KINDS, PROVIDER_KINDS, runIntake, type HttpRequest, type IntakeResult, type ProviderConfig, type ProviderKind, type Transport } from "@timbr/ai";
 import { ENGINE_VERSION, sampleSwissWorkshop, type DesignInput } from "@timbr/engine";
+import { exampleOf, jobText, loadLibrary, pickExamples, queryOf, similarities, type LibraryJob } from "./examples.ts";
 import { DRAWING_EXT, loadDrawing } from "./load.ts";
 import { score, type Score } from "./score.ts";
 
@@ -26,6 +31,8 @@ const { values } = parseArgs({
     only: { type: "string" },
     out: { type: "string" },
     repairs: { type: "string" },
+    examples: { type: "string" },
+    "embed-model": { type: "string" },
   },
 });
 
@@ -47,6 +54,19 @@ const transport: Transport = async (req: HttpRequest) => {
   return { status: res.status, body: await res.text() };
 };
 
+const library: LibraryJob[] | null = values.examples ? loadLibrary(resolve(process.env.INIT_CWD ?? process.cwd(), values.examples)) : null;
+const embedModel = values["embed-model"] ?? "";
+/** Job vectors, computed once when an embedding model is given. */
+const jobVectors = library && embedModel ? await embed(transport, provider, embedModel, library.map(jobText)) : null;
+
+async function examplesFor(name: string): Promise<LibraryJob[]> {
+  if (!library) return [];
+  const query = queryOf(name);
+  if (!jobVectors) return pickExamples(query, library);
+  const [q] = await embed(transport, provider, embedModel, [query]);
+  return pickExamples(query, library, similarities([q!, ...jobVectors]));
+}
+
 interface Row {
   name: string;
   file: string;
@@ -60,6 +80,7 @@ interface Row {
   score: Score;
   proposal: DesignInput | null;
   answers: string[];
+  examples?: string[];
 }
 
 const dir = join(root, "drawings");
@@ -79,9 +100,12 @@ for (const c of cases) {
   const expected = JSON.parse(readFileSync(join(dir, `${c.name}.expected.json`), "utf8")) as DesignInput;
   const { image, width, height } = await loadDrawing(join(dir, c.file));
   process.stdout.write(`${c.name} (${width}×${height}) … `);
+  const picked = await examplesFor(c.name);
+  if (library) process.stdout.write(`examples: ${picked.map((j) => j.title).join(", ") || "none"} … `);
   const started = Date.now();
   const r = await runIntake({
     transport, provider, model, image, profile,
+    ...(picked.length ? { examples: picked.map(exampleOf) } : {}),
     ...(values.repairs !== undefined ? { maxRepairs: Number(values.repairs) } : {}),
     onProgress: (p) => p.attempt > 1 && process.stdout.write(`repair ${p.attempt - 1} … `),
   });
@@ -90,6 +114,7 @@ for (const c of cases) {
   const row: Row = {
     name: c.name, file: c.file, status: r.status, attempts: r.attempts.length, seconds: Math.round((Date.now() - started) / 100) / 10,
     score: s, proposal, answers: r.attempts.map((a) => a.text),
+    ...(library ? { examples: picked.map((j) => j.title) } : {}),
   };
   if (r.status === "ok") Object.assign(row, { notes: r.notes, uncertain: r.uncertain });
   if (r.status === "invalid") row.problems = r.problems.map((p) => `${p.path} · ${p.code} · ${p.message}`);
@@ -109,6 +134,7 @@ const md = [
   `# Drawing intake benchmark: ${KINDS[kind].name} · \`${model}\``,
   "",
   `Run ${date} · engine ${ENGINE_VERSION} · profile ${profile.id} v${profile.version} · ${rows.length} drawings · tolerance max(5 mm, 1 %)`,
+  ...(library ? [`Examples: up to 2 of ${library.length} past jobs from \`${values.examples}\`, picked ${embedModel ? `by meaning with \`${embedModel}\`` : "by shared words"} from the drawing's name.`, ""] : []),
   "",
   "| Drawing | Result | Attempts | Time | Fields | Dimensions | Structure | Parts list |",
   "|---|---|---:|---:|---:|---:|---:|---|",
@@ -118,6 +144,7 @@ const md = [
   ...rows.flatMap((r) => [
     `## ${r.name}`,
     "",
+    r.examples ? `Examples shown: ${r.examples.join(", ") || "none"}` : "",
     r.error ? `Provider error: ${r.error}` : "",
     r.problems?.length ? `Still rejected after ${r.attempts} attempts:\n${r.problems.map((p) => `- ${p}`).join("\n")}` : "",
     r.notes?.length ? `Model notes:\n${r.notes.map((n) => `- ${n}`).join("\n")}` : "",
@@ -133,7 +160,7 @@ const md = [
 
 const outDir = resolve(values.out ?? join(root, "results"));
 mkdirSync(outDir, { recursive: true });
-const base = join(outDir, `${kind}-${model.replace(/[^a-z0-9.-]+/gi, "_")}`);
+const base = join(outDir, `${kind}-${model.replace(/[^a-z0-9.-]+/gi, "_")}${library ? "-examples" : ""}`);
 writeFileSync(`${base}.md`, md + "\n");
-writeFileSync(`${base}.json`, JSON.stringify({ date, provider: kind, model, baseUrl, engineVersion: ENGINE_VERSION, profile: `${profile.id} v${profile.version}`, summary: { fields: total, dimensions: dims, structure: struct, partsEqual: rows.filter((r) => r.score.partsEqual).length, drawings: rows.length }, rows }, null, 2) + "\n");
+writeFileSync(`${base}.json`, JSON.stringify({ date, provider: kind, model, baseUrl, engineVersion: ENGINE_VERSION, profile: `${profile.id} v${profile.version}`, examples: library ? { dir: values.examples, jobs: library.length, embedModel: embedModel || null } : null, summary: { fields: total, dimensions: dims, structure: struct, partsEqual: rows.filter((r) => r.score.partsEqual).length, drawings: rows.length }, rows }, null, 2) + "\n");
 console.log(`\nFields ${total.correct}/${total.total} (${pct(total.correct, total.total)}) · report ${base}.md`);

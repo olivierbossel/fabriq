@@ -1,0 +1,54 @@
+{
+  "title": "Synthetic – white sideboard with drawers",
+  "customer": "Synthetic customer B",
+  "date": "2025-09-02",
+  "currency": "CHF",
+  "actualPrice": 1450,
+  "tags": [
+    "sideboard",
+    "white",
+    "synthetic"
+  ],
+  "notes": "Synthetic past job for demonstration and the bench; not a real order.",
+  "design": {
+    "schemaVersion": 1,
+    "cabinets": [
+      {
+        "id": "c1",
+        "name": "Sideboard",
+        "width": 2000,
+        "height": 780,
+        "depth": 480,
+        "columns": [
+          {
+            "sections": [
+              {
+                "kind": "door",
+                "door": "double",
+                "shelves": 1
+              }
+            ]
+          },
+          {
+            "width": 600,
+            "sections": [
+              {
+                "kind": "drawers",
+                "drawers": 3
+              }
+            ]
+          },
+          {
+            "sections": [
+              {
+                "kind": "door",
+                "door": "double",
+                "shelves": 1
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "title": "Synthetic – TV lowboard",
+  "customer": "Synthetic customer D",
+  "date": "2026-06-18",
+  "currency": "CHF",
+  "actualPrice": 880,
+  "tags": [
+    "lowboard",
+    "white",
+    "synthetic"
+  ],
+  "notes": "Synthetic past job for demonstration and the bench; not a real order.",
+  "design": {
+    "schemaVersion": 1,
+    "cabinets": [
+      {
+        "id": "c1",
+        "name": "Lowboard",
+        "width": 2200,
+        "height": 500,
+        "depth": 450,
+        "columns": [
+          {
+            "sections": [
+              {
+                "kind": "open",
+                "shelves": 0
+              }
+            ]
+          },
+          {
+            "width": 800,
+            "sections": [
+              {
+                "kind": "drawers",
+                "drawers": 2
+              }
+            ]
+          },
+          {
+            "sections": [
+              {
+                "kind": "open",
+                "shelves": 0
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

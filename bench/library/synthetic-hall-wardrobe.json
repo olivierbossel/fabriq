@@ -1,0 +1,51 @@
+{
+  "title": "Synthetic – hall wardrobe",
+  "customer": "Synthetic customer C",
+  "date": "2024-11-20",
+  "currency": "CHF",
+  "actualPrice": 1590,
+  "tags": [
+    "wardrobe",
+    "white",
+    "synthetic"
+  ],
+  "notes": "Synthetic past job for demonstration and the bench; not a real order.",
+  "design": {
+    "schemaVersion": 1,
+    "cabinets": [
+      {
+        "id": "c1",
+        "name": "Wardrobe",
+        "width": 1200,
+        "height": 2200,
+        "depth": 600,
+        "columns": [
+          {
+            "sections": [
+              {
+                "kind": "door",
+                "door": "double",
+                "shelves": 4
+              }
+            ]
+          },
+          {
+            "width": 400,
+            "sections": [
+              {
+                "kind": "drawers",
+                "drawers": 2,
+                "height": 500
+              },
+              {
+                "kind": "door",
+                "door": "right",
+                "shelves": 3
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

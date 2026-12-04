@@ -10,9 +10,21 @@ pnpm bench:intake --provider anthropic --model <id>        # key in BENCH_API_KE
 pnpm bench:intake --provider lmstudio --model <id> --base-url http://10.0.0.5:1234/v1 --only synthetic-wardrobe
 ```
 
+With examples from past jobs (as the app does when "Use similar past jobs as examples" is on):
+
+```
+pnpm bench:intake --provider ollama --model gemma3:12b --examples bench/library --embed-model bge-m3:latest
+```
+
 Options: `--provider` (one of the app's provider kinds), `--model`, `--base-url` (default: the kind's default), `--only <name>`, `--out <dir>` (default `bench/results`), `--repairs <n>` (default 2). The same values can come from `BENCH_PROVIDER`, `BENCH_MODEL`, `BENCH_BASE_URL`; cloud keys only from `BENCH_API_KEY`. The workshop profile is the sample Swiss workshop.
 
-The report goes to `bench/results/<provider>-<model>.md` and `.json` (the JSON keeps every raw answer).
+`--examples <dir>` shows the model up to two past jobs from `<dir>` (one JSON file per job: title, customer, tags, notes, design) before each drawing, picked from the drawing's name without `synthetic-` ("wall unit"), by meaning with `--embed-model <id>` (same provider; similarity ≥ 0.55) or else by shared words; nothing matches → no examples.
+
+The report goes to `bench/results/<provider>-<model>.md` and `.json` (the JSON keeps every raw answer); with `--examples` the names end in `-examples`.
+
+## Synthetic past jobs
+
+**The five `bench/library/synthetic-*.json` jobs are invented, not real orders** (titles start with "Synthetic", tag `synthetic`, customers "Synthetic customer A…D"). They are deliberately different from the bench drawings (other sizes and layouts: a 1600 mm three-door sideboard, a 2000 mm sideboard with three drawers, a 1200 mm hall wardrobe, a bookcase, a TV lowboard), so an example can teach the answer format and typical structure but never gives the drawing's answer away. The app's browser preview was checked with the same five jobs.
 
 ## Adding drawings
 
@@ -60,3 +72,25 @@ Honest reading:
 - About 40–50 s per drawing on this machine.
 
 A 12B local model is not good enough to trust without review; the review screen is where these errors get caught. Larger local or cloud vision models should be run through this harness once the real drawings are in.
+
+### With and without examples (2026-12-04)
+
+Same model (`gemma3:12b`, Ollama), same three synthetic drawings, run once each way; examples picked by meaning with `bge-m3`:
+
+| Run | Accepted | Attempts | Time | Fields right | Dimensions | Structure | Parts lists equal |
+|---|---|---:|---:|---:|---:|---:|---|
+| Without examples | 2/3 | 7 | 154 s | 12/73 (16 %) | 31 % | 7 % | 0/3 |
+| With examples | 3/3 | 5 | 125 s | 24/73 (33 %) | 52 % | 20 % | 0/3 |
+
+| Drawing | Examples shown | Without | With |
+|---|---|---:|---:|
+| synthetic-sideboard | white sideboard with drawers, oak sideboard | 8/22 | 16/22 |
+| synthetic-wall-unit | none (no job scored ≥ 0.55 for "wall unit") | 4/31 | 4/31 |
+| synthetic-wardrobe | hall wardrobe | rejected (0/20) | 4/20 |
+
+Honest reading:
+- One run each way, three synthetic drawings, temperature 0.3 on repairs: the spread between runs of the same setting is large (the sideboard alone scored 15/22 and 8/22 without examples in two runs). This is a hint, not a measurement.
+- Where examples were shown, the answers were better formed: the wardrobe was accepted at the first attempt instead of failing three times, and the sideboard kept its outside dimensions. The structure is still mostly wrong (no parts list equal).
+- The wall unit got no example and the same score, as expected.
+- Examples cost prompt length (two design JSONs) but saved repairs here, so the run was faster overall.
+- Real drawings and real past jobs are needed before turning the setting on by default; it stays off.

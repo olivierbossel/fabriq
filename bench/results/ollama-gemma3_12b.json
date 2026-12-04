@@ -1,21 +1,22 @@
 {
-  "date": "2026-12-04T15:56:46.147Z",
+  "date": "2026-12-04T18:51:44.432Z",
   "provider": "ollama",
   "model": "gemma3:12b",
   "baseUrl": "http://localhost:11434/v1",
   "engineVersion": "0.1.0",
   "profile": "atelier-demo v1",
+  "examples": null,
   "summary": {
     "fields": {
-      "correct": 19,
+      "correct": 12,
       "total": 73
     },
     "dimensions": {
-      "correct": 12,
+      "correct": 9,
       "total": 29
     },
     "structure": {
-      "correct": 7,
+      "correct": 3,
       "total": 44
     },
     "partsEqual": 0,
@@ -27,7 +28,7 @@
       "file": "synthetic-sideboard.png",
       "status": "ok",
       "attempts": 2,
-      "seconds": 37.1,
+      "seconds": 42.6,
       "score": {
         "fields": [
           {
@@ -76,21 +77,21 @@
             "path": "cabinets.0.columns.0.sections.length",
             "group": "structure",
             "expected": 1,
-            "got": 1,
-            "ok": true
+            "got": 2,
+            "ok": false
           },
           {
             "path": "cabinets.0.columns.0.sections.0.height",
             "group": "dimension",
             "expected": 732,
-            "got": 732,
-            "ok": true
+            "got": null,
+            "ok": false
           },
           {
             "path": "cabinets.0.columns.0.sections.0.kind",
             "group": "structure",
             "expected": "door",
-            "got": "drawers",
+            "got": null,
             "ok": false
           },
           {
@@ -104,7 +105,7 @@
             "path": "cabinets.0.columns.0.sections.0.shelves",
             "group": "structure",
             "expected": 1,
-            "got": 0,
+            "got": null,
             "ok": false
           },
           {
@@ -118,28 +119,28 @@
             "path": "cabinets.0.columns.1.sections.length",
             "group": "structure",
             "expected": 1,
-            "got": 1,
-            "ok": true
+            "got": 2,
+            "ok": false
           },
           {
             "path": "cabinets.0.columns.1.sections.0.height",
             "group": "dimension",
             "expected": 732,
-            "got": 732,
-            "ok": true
+            "got": null,
+            "ok": false
           },
           {
             "path": "cabinets.0.columns.1.sections.0.kind",
             "group": "structure",
             "expected": "drawers",
-            "got": "drawers",
-            "ok": true
+            "got": null,
+            "ok": false
           },
           {
             "path": "cabinets.0.columns.1.sections.0.drawers",
             "group": "structure",
             "expected": 4,
-            "got": 2,
+            "got": null,
             "ok": false
           },
           {
@@ -153,21 +154,21 @@
             "path": "cabinets.0.columns.2.sections.length",
             "group": "structure",
             "expected": 1,
-            "got": 1,
-            "ok": true
+            "got": 2,
+            "ok": false
           },
           {
             "path": "cabinets.0.columns.2.sections.0.height",
             "group": "dimension",
             "expected": 732,
-            "got": 732,
-            "ok": true
+            "got": null,
+            "ok": false
           },
           {
             "path": "cabinets.0.columns.2.sections.0.kind",
             "group": "structure",
             "expected": "door",
-            "got": "drawers",
+            "got": null,
             "ok": false
           },
           {
@@ -181,25 +182,25 @@
             "path": "cabinets.0.columns.2.sections.0.shelves",
             "group": "structure",
             "expected": 1,
-            "got": 0,
+            "got": null,
             "ok": false
           }
         ],
-        "correct": 15,
+        "correct": 8,
         "total": 22,
         "dimensions": {
-          "correct": 9,
+          "correct": 6,
           "total": 9
         },
         "structure": {
-          "correct": 6,
+          "correct": 2,
           "total": 13
         },
         "partsEqual": false,
         "partLines": {
           "matched": 7,
           "expected": 13,
-          "proposed": 14
+          "proposed": 16
         }
       },
       "proposal": {
@@ -219,6 +220,10 @@
                     "kind": "drawers",
                     "shelves": 0,
                     "drawers": 2
+                  },
+                  {
+                    "kind": "open",
+                    "shelves": 0
                   }
                 ]
               },
@@ -229,6 +234,10 @@
                     "kind": "drawers",
                     "shelves": 0,
                     "drawers": 2
+                  },
+                  {
+                    "kind": "open",
+                    "shelves": 0
                   }
                 ]
               },
@@ -239,6 +248,10 @@
                     "kind": "drawers",
                     "shelves": 0,
                     "drawers": 2
+                  },
+                  {
+                    "kind": "open",
+                    "shelves": 0
                   }
                 ]
               }
@@ -248,12 +261,13 @@
       },
       "answers": [
         "{\n  \"design\": {\n    \"schemaVersion\": 1,\n    \"cabinets\": [\n      {\n        \"id\": \"c1\",\n        \"name\": \"Sideboard\",\n        \"width\": 1800,\n        \"height\": 850,\n        \"depth\": 450,\n        \"columns\": [\n          {\n            \"width\": 600\n          },\n          {\n            \"width\": 524\n          },\n          {\n            \"width\": 600\n          }\n        ]\n      }\n    ]\n  },\n  \"notes\": [\n    \"Height includes the plinth.\",\n    \"The drawing shows a side view with the depth.\",\n    \"The 'clear widths between boards' are used for the column widths.\"\n  ],\n  \"uncertain\": []\n}",
-        "{\n  \"design\": {\n    \"schemaVersion\": 1,\n    \"cabinets\": [\n      {\n        \"id\": \"c1\",\n        \"name\": \"Sideboard\",\n        \"width\": 1800,\n        \"height\": 850,\n        \"depth\": 450,\n        \"columns\": [\n          {\n            \"width\": 600,\n            \"sections\": [\n              {\n                \"kind\": \"drawers\",\n                \"drawers\": 2\n              }\n            ]\n          },\n          {\n            \"width\": 524,\n            \"sections\": [\n              {\n                \"kind\": \"drawers\",\n                \"drawers\": 2\n              }\n            ]\n          },\n          {\n            \"width\": 600,\n            \"sections\": [\n              {\n                \"kind\": \"drawers\",\n                \"drawers\": 2\n              }\n            ]\n          }\n        ]\n      }\n    ]\n  },\n  \"notes\": [\n    \"Height includes the plinth.\",\n    \"The drawing shows a side view with the depth.\",\n    \"The 'clear widths between boards' are used for the column widths.\"\n  ],\n  \"uncertain\": []\n}"
+        "{\n  \"design\": {\n    \"schemaVersion\": 1,\n    \"cabinets\": [\n      {\n        \"id\": \"c1\",\n        \"name\": \"Sideboard\",\n        \"width\": 1800,\n        \"height\": 850,\n        \"depth\": 450,\n        \"columns\": [\n          {\n            \"width\": 600,\n            \"sections\": [\n              {\n                \"kind\": \"drawers\",\n                \"drawers\": 2\n              },\n              {\n                \"kind\": \"open\"\n              }\n            ]\n          },\n          {\n            \"width\": 524,\n            \"sections\": [\n              {\n                \"kind\": \"drawers\",\n                \"drawers\": 2\n              },\n              {\n                \"kind\": \"open\"\n              }\n            ]\n          },\n          {\n            \"width\": 600,\n            \"sections\": [\n              {\n                \"kind\": \"drawers\",\n                \"drawers\": 2\n              },\n              {\n                \"kind\": \"open\"\n              }\n            ]\n          }\n        ]\n      }\n    ]\n  },\n  \"notes\": [\n    \"Height includes the plinth.\",\n    \"The drawing shows a side view with the depth.\",\n    \"The 'clear widths between boards' are used for the column widths.\",\n    \"Assumed two drawers per column.\"\n  ],\n  \"uncertain\": []\n}"
       ],
       "notes": [
         "Height includes the plinth.",
         "The drawing shows a side view with the depth.",
-        "The 'clear widths between boards' are used for the column widths."
+        "The 'clear widths between boards' are used for the column widths.",
+        "Assumed two drawers per column."
       ],
       "uncertain": []
     },
@@ -262,7 +276,7 @@
       "file": "synthetic-wall-unit.pdf",
       "status": "ok",
       "attempts": 2,
-      "seconds": 49.8,
+      "seconds": 52.1,
       "score": {
         "fields": [
           {
@@ -566,7 +580,7 @@
       "file": "synthetic-wardrobe.png",
       "status": "invalid",
       "attempts": 3,
-      "seconds": 49.4,
+      "seconds": 58.8,
       "score": {
         "fields": [
           {
@@ -731,7 +745,7 @@
       "answers": [
         "{\n  \"design\": {\n    \"schemaVersion\": 1,\n    \"cabinets\": [\n      {\n        \"id\": \"c1\",\n        \"name\": \"Wardrobe\",\n        \"width\": 1000,\n        \"height\": 2200,\n        \"depth\": 600,\n        \"columns\": [\n          {\n            \"width\": 1000,\n            \"sections\": [\n              {\n                \"kind\": \"drawers\",\n                \"height\": 690,\n                \"drawers\": 3\n              },\n              {\n                \"kind\": \"door\",\n                \"height\": 1510,\n                \"shelves\": 1,\n                \"door\": \"double\"\n              }\n            ]\n          }\n        ]\n      }\n    ]\n  },\n  \"notes\": [\n    \"The 'clear height' of 690mm is the height of the drawer section.\",\n    \"The height of the door section is calculated as the total height minus the drawer height.\",\n    \"The drawing does not specify the board IDs, so they are omitted.\"\n  ],\n  \"uncertain\": []\n}",
         "{\n  \"design\": {\n    \"schemaVersion\": 1,\n    \"cabinets\": [\n      {\n        \"id\": \"c1\",\n        \"name\": \"Wardrobe\",\n        \"width\": 1000,\n        \"height\": 2200,\n        \"depth\": 600\n      }\n    ]\n  },\n  \"notes\": [\n    \"The drawing does not specify the board IDs, so they are omitted.\"\n  ],\n  \"uncertain\": []\n}",
-        "{\n  \"design\": {\n    \"schemaVersion\": 1,\n    \"cabinets\": [\n      {\n        \"id\": \"c1\",\n        \"name\": \"Wardrobe\",\n        \"width\": 1000,\n        \"height\": 2200,\n        \"depth\": 600,\n        \"columns\": [\n          {\n            \"width\": 1000,\n            \"sections\": [\n              {\n                \"kind\": \"drawers\",\n                \"drawers\": 3\n              },\n              {\n                \"kind\": \"door\",\n                \"height\": 690,\n                \"door\": \"double\"\n              }\n            ]\n          }\n        ]\n      }\n    ]\n  },\n  \"notes\": [\n    \"The drawing does not specify the board IDs, so they are omitted.\",\n    \"Assumed 3 drawers based on visual representation.\",\n    \"Clear height of the door section is 690mm, calculated from total height and drawer height.\"\n  ],\n  \"uncertain\": []\n}"
+        "{\n  \"design\": {\n    \"schemaVersion\": 1,\n    \"cabinets\": [\n      {\n        \"id\": \"c1\",\n        \"name\": \"Wardrobe\",\n        \"width\": 1000,\n        \"height\": 2200,\n        \"depth\": 600,\n        \"columns\": [\n          {\n            \"width\": 1000,\n            \"sections\": [\n              {\n                \"kind\": \"drawers\",\n                \"drawers\": 3\n              },\n              {\n                \"kind\": \"door\",\n                \"height\": 1600,\n                \"shelves\": 1,\n                \"door\": \"double\"\n              }\n            ]\n          }\n        ]\n      }\n    ]\n  },\n  \"notes\": [\n    \"The drawing does not specify the board IDs, so they are omitted.\",\n    \"The height of the door section was calculated as the total height minus the height of the drawer section (2200 - 600).\"\n  ],\n  \"uncertain\": []\n}"
       ],
       "problems": [
         "cabinets.0.columns · dimensions_overflow · the given widths do not fit: only 962 mm are available inside (boards subtracted); omit or reduce sizes"
