@@ -9,8 +9,8 @@
 
 ## 2. Engine: structural similarity
 
-- [ ] 2.1 `designFeatures` and `designSimilarity` (dimensions, structure, boards, weighted score); tests
-- [ ] 2.2 Commit: `feat(engine): structural similarity of designs`
+- [x] 2.1 `designFeatures` and `designSimilarity` (dimensions, structure, boards, weighted score); tests
+- [x] 2.2 Commit: `feat(engine): structural similarity of designs`
 
 ## 3. Library storage
 

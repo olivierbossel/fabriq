@@ -19,3 +19,4 @@ export { validateProfile, diffProfiles, profileReferences, PROFILE_REFERENCE_KEY
 export {
   normalizeIban, isValidIban, formatIban, isQrIban, mod10Recursive, qrReference, isValidQrReference, creditorReference, isValidCreditorReference,
 } from "./iban.ts";
+export { designFeatures, designSimilarity, SIMILARITY_WEIGHTS, type DesignFeatures, type DesignSimilarity } from "./similarity.ts";
