@@ -1,7 +1,8 @@
-import { parseProfile, sampleSwissWorkshop, type CompanyProfile } from "@timbr/engine";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { parseProfile, sampleSwissWorkshop } from "@timbr/engine";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useI18n } from "../i18n";
 import { platform } from "./platform";
+import { ProfileContext } from "./profile-context";
 import type { ProfileVersion } from "./profiles";
 
 /** The bundled sample is stored as version 1 on the first start, once. */
@@ -13,21 +14,6 @@ function ensureSeeded(note: string) {
   });
   return seeding;
 }
-
-/** True while the profile in use is the bundled sample (or a version of it that kept its code). */
-export const isSampleProfile = (profileId: string | undefined) => profileId === sampleSwissWorkshop.id;
-
-interface ProfileState {
-  /** The latest published version; undefined until loaded. */
-  published: ProfileVersion | undefined;
-  /** The same, parsed by the engine (defaults filled in): what projects, quotes and intake use. */
-  profile: CompanyProfile | undefined;
-  error: string | null;
-  /** Reads the published version again (after publishing). */
-  reload: () => Promise<void>;
-}
-
-const ProfileContext = createContext<ProfileState | null>(null);
 
 /** The published company profile, for every screen. */
 export function ProfileProvider({ children }: { children: ReactNode }) {
@@ -62,10 +48,4 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   const parseError = published && !profile ? "the published profile is not valid for this engine" : null;
   const value = useMemo(() => ({ published, profile, error: error ?? parseError, reload }), [published, profile, error, parseError, reload]);
   return <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>;
-}
-
-export function useProfile(): ProfileState {
-  const ctx = useContext(ProfileContext);
-  if (!ctx) throw new Error("useProfile must be used inside <ProfileProvider>");
-  return ctx;
 }

@@ -12,7 +12,7 @@ export interface Crumb {
 }
 
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
-export const PALETTE_KEY = isMac ? "⌘K" : "Ctrl K";
+const PALETTE_KEY = isMac ? "⌘K" : "Ctrl K";
 
 /**
  * The top bar panel of a screen: breadcrumb (the last crumb is the screen's heading), an optional status, the screen's

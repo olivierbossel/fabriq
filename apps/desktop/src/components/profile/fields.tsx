@@ -1,37 +1,19 @@
-import type { Board, InputIssue } from "@timbr/engine";
 import { X } from "lucide-react";
-import { createContext, useContext, useId, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n";
-import { issueAt, type Profile } from "../../lib/profile-edit";
+import { issueAt } from "../../lib/profile-edit";
+import { useEditing } from "./editing";
 import { fieldUnit, PERCENT_FIELDS, profileIssueText } from "../../lib/profile-labels";
 import { Chip } from "../Chip";
 import { NumberField, SelectField, TextField, type Choice } from "../Field";
 
-/** What every field of the profile editor needs: the profile shown, its problems and how to change it. */
-export interface ProfileEditing {
-  profile: Profile;
-  issues: InputIssue[];
-  /** Applies a pure edit to the draft (creating it on the first edit). Never called while read-only. */
-  edit: (f: (p: Profile) => Profile) => void;
-  readOnly: boolean;
-  currency: string;
-}
-
-export const EditingContext = createContext<ProfileEditing | null>(null);
-
-export function useEditing(): ProfileEditing {
-  const ctx = useContext(EditingContext);
-  if (!ctx) throw new Error("useEditing outside the profile editor");
-  return ctx;
-}
-
 /** The problem at a path, in the interface language. */
-export function useError() {
+function useError() {
   const { t } = useI18n();
   const { issues } = useEditing();
   return (path: string) => {
@@ -186,14 +168,6 @@ export function ColorField({ path, value, onChange }: { path: string; value: str
     </div>
   );
 }
-
-/** Choices of a kind enum from its translated names. */
-export const kindChoices = (names: Record<string, string>, values: readonly string[]): Choice[] =>
-  values.map((v) => ({ value: v, label: names[v] ?? v }));
-
-/** Board choices with their decor chip. */
-export const boardChoices = (boards: ReadonlyArray<Pick<Board, "id" | "name" | "thickness" | "color">>): Choice[] =>
-  boards.map((b) => ({ value: b.id, label: `${b.id} · ${b.name}`, before: <Chip color={b.color} /> }));
 
 /** A titled group of fields inside a section. */
 export function Group({ title, hint, children, className }: { title?: string; hint?: ReactNode; children: ReactNode; className?: string }) {

@@ -1,6 +1,6 @@
 import { type CompanyProfile } from "@timbr/engine";
 import { Copy, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { lazy, useCallback, useEffect, useState } from "react";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
@@ -14,9 +14,11 @@ import { useNav, type InspectorTab, type ProjectsView } from "../lib/nav";
 import { platform } from "../lib/platform";
 import { useProjects } from "../lib/projects-context";
 import type { Project, ProjectSummary, QuoteSummary, StoredQuote } from "../lib/projects";
-import { IntakeScreen } from "./IntakeScreen";
 import { pricedWith } from "../lib/priced-with";
 import { ProjectScreen } from "./ProjectScreen";
+
+// Drawing intake loads on first use (with the AI extraction code).
+const IntakeScreen = lazy(() => import("./IntakeScreen").then((m) => ({ default: m.IntakeScreen })));
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 

@@ -14,7 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { EditingContext, type ProfileEditing } from "../components/profile/fields";
+import { EditingContext, type ProfileEditing } from "../components/profile/editing";
 import { ChangesView, VersionsView } from "../components/profile/history";
 import { ImpactPanel } from "../components/profile/ImpactPanel";
 import {

@@ -14,7 +14,7 @@ const FALLBACK = "#d6d2c9";
 const ALL = "__all";
 
 /** Dark or light ink on a decor colour (board colours are data and the same in both themes). */
-export function inkOn(hex: string): string {
+function inkOn(hex: string): string {
   const n = parseInt(hex.slice(1), 16);
   const lin = (c: number) => {
     const v = c / 255;

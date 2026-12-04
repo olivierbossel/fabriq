@@ -23,7 +23,7 @@ function useWidth<T extends HTMLElement>() {
 }
 
 /** Round tick values covering [lo, hi] (the first at or below lo, the last at or above hi), about `count` of them. */
-export function niceTicks(lo: number, hi: number, count = 5): number[] {
+function niceTicks(lo: number, hi: number, count = 5): number[] {
   if (!(hi > lo)) return [lo];
   const raw = (hi - lo) / count;
   const mag = 10 ** Math.floor(Math.log10(raw));

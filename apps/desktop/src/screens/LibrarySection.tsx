@@ -1,23 +1,27 @@
 import type { CompanyProfile } from "@timbr/engine";
 import { FilePlus2, FileSpreadsheet, Search, Target } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { FileDrop } from "../components/FileDrop";
 import { Page, Screen, TopBar } from "../components/shell/TopBar";
+import { useFilePicker } from "../hooks/use-file-picker";
 import { useI18n } from "../i18n";
 import { useAiSettings } from "../lib/ai-settings";
 import { marketOf, money } from "../lib/format";
+import { addMessages } from "../lib/library/add-messages";
 import { LIBRARY_ACCEPT } from "../lib/library/documents";
 import { allTags, filterJobs, searchJobs, type JobFilter } from "../lib/library/rank";
-import { addDocuments, embeddingRoute, indexJobs, useLibraryJobs, vectorSimilarities, type AddResult } from "../lib/library/service";
+import { addDocuments, embeddingRoute, indexJobs, useLibraryJobs, vectorSimilarities } from "../lib/library/service";
 import type { Job } from "../lib/library/store";
 import { useNav, type LibraryView } from "../lib/nav";
-import { JobScreen } from "./library/JobScreen";
-import { CalibrationScreen } from "./library/CalibrationScreen";
-import { PriceListScreen } from "./library/PriceListScreen";
+
+const JobScreen = lazy(() => import("./library/JobScreen").then((m) => ({ default: m.JobScreen })));
+const CalibrationScreen = lazy(() => import("./library/CalibrationScreen").then((m) => ({ default: m.CalibrationScreen })));
+const PriceListScreen = lazy(() => import("./library/PriceListScreen").then((m) => ({ default: m.PriceListScreen })));
 
 export function LibrarySection({ view, onView, profile, onOpenModels }: {
   view: LibraryView;
@@ -37,55 +41,6 @@ export function LibrarySection({ view, onView, profile, onOpenModels }: {
   }
 }
 
-/** Accepts dropped files over its whole area and shows a drop outline (DESIGN.md: drawing intake drop area). */
-export function FileDrop({ disabled, onFiles, label, children, className }: {
-  disabled?: boolean;
-  onFiles: (files: File[]) => void;
-  label: string;
-  children: ReactNode;
-  className?: string;
-}) {
-  const [over, setOver] = useState(false);
-  return (
-    <div className={cn("relative min-h-0 rounded-xl transition-colors", over && "bg-primary-soft ring-2 ring-highlight ring-offset-4 ring-offset-background", className)}
-      onDragOver={(e) => { if (disabled || !e.dataTransfer.types.includes("Files")) return; e.preventDefault(); e.dataTransfer.dropEffect = "copy"; setOver(true); }}
-      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); }}
-      onDrop={(e) => {
-        e.preventDefault();
-        setOver(false);
-        const files = [...e.dataTransfer.files];
-        if (files.length && !disabled) onFiles(files);
-      }}>
-      {children}
-      {over && (
-        <p className="pointer-events-none absolute inset-x-0 bottom-4 mx-auto w-fit rounded-lg bg-card px-3 py-1.5 text-xs font-medium shadow-sm" role="status">{label}</p>
-      )}
-    </div>
-  );
-}
-
-/** A hidden file input; `open` shows the chooser. */
-export function useFilePicker(accept: string, multiple: boolean, onFiles: (files: File[]) => void) {
-  const ref = useRef<HTMLInputElement>(null);
-  const input = (
-    <input ref={ref} type="file" accept={accept} multiple={multiple} className="sr-only" tabIndex={-1} aria-hidden="true"
-      onChange={(e) => {
-        const files = [...(e.target.files ?? [])];
-        e.target.value = "";
-        if (files.length) onFiles(files);
-      }} />
-  );
-  return { input, open: () => ref.current?.click() };
-}
-
-/** Messages after adding files: duplicates and refused files. */
-export function addMessages(t: ReturnType<typeof useI18n>["t"], r: Pick<AddResult, "duplicates" | "refused">): string[] {
-  return [
-    ...r.duplicates.map((d) => t.library.duplicate(d.name, d.jobTitle)),
-    ...(r.refused.length ? [t.library.refused(r.refused.join(", "))] : []),
-  ];
-}
-
 type Since = "any" | "year" | "three";
 const sinceDate = (s: Since) => {
   if (s === "any") return null;
@@ -98,7 +53,7 @@ const sinceDate = (s: Since) => {
 type VectorState = { kind: "off" } | { kind: "indexing"; done: number; total: number } | { kind: "ready"; model: string; indexed: number } | { kind: "error"; message: string };
 
 /** Indexes the jobs for the routed embedding model and gives vector similarities for a query. */
-export function useVectorSearch(jobs: Job[] | undefined) {
+function useVectorSearch(jobs: Job[] | undefined) {
   const ai = useAiSettings();
   const route = useMemo(() => (ai.loaded ? embeddingRoute(ai.settings, (id) => !!ai.keys[id]) : null), [ai.loaded, ai.settings, ai.keys]);
   const [state, setState] = useState<VectorState>({ kind: "off" });

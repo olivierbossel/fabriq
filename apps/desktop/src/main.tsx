@@ -3,15 +3,19 @@ import "./styles.css";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
-import { I18nProvider } from "./i18n";
+import { I18nProvider, initialLocale, loadMessages } from "./i18n";
 import { ThemeProvider } from "./theme";
 
-ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
-  <React.StrictMode>
-    <ThemeProvider>
-      <I18nProvider>
-        <App />
-      </I18nProvider>
-    </ThemeProvider>
-  </React.StrictMode>,
-);
+// The interface language's dictionary is loaded before the first render (the others load when chosen).
+const locale = initialLocale();
+void loadMessages(locale).then(() => {
+  ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
+    <React.StrictMode>
+      <ThemeProvider>
+        <I18nProvider initial={locale}>
+          <App />
+        </I18nProvider>
+      </ThemeProvider>
+    </React.StrictMode>,
+  );
+});

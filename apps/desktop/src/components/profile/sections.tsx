@@ -17,7 +17,8 @@ import {
 import { changePathText } from "../../lib/profile-labels";
 import { Chip } from "../Chip";
 import { Segmented, type Choice } from "../Field";
-import { ColorField, FieldGrid, Flag, Group, kindChoices, LongText, Num, Pick, Text, boardChoices, useEditing } from "./fields";
+import { boardChoices, kindChoices, useEditing } from "./editing";
+import { ColorField, FieldGrid, Flag, Group, LongText, Num, Pick, Text } from "./fields";
 import { TextField } from "../Field";
 import { ItemTable, ListAction, RowActions } from "./ItemTable";
 

@@ -11,6 +11,12 @@ export type Theme = "light" | "dark";
 export const THEME_STORAGE_KEY = "timbr.theme";
 export const DARK_QUERY = "(prefers-color-scheme: dark)";
 
+/**
+ * The preference mirrored for the Rust shell (`appearance.json` in the app config directory), which reads it at launch
+ * to give the native window the theme's background before the webview paints (src-tauri/src/appearance.rs).
+ */
+export const APPEARANCE_SETTINGS = "appearance";
+
 export function isThemePreference(v: unknown): v is ThemePreference {
   return THEME_PREFERENCES.includes(v as ThemePreference);
 }

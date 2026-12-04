@@ -1,25 +1,30 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ProjectDialog } from "./components/ProjectDialog";
+import { ScreenLoading } from "./components/ScreenLoading";
 import { AppSidebar } from "./components/shell/AppSidebar";
 import { CommandPalette } from "./components/shell/CommandPalette";
 import { useI18n } from "./i18n";
 import { NavContext, type LibraryView, type Nav, type ProjectsView } from "./lib/nav";
 import { platform } from "./lib/platform";
-import { ProfileProvider, useProfile } from "./lib/profile-context";
-import { ProjectsProvider, useProjects } from "./lib/projects-context";
+import { useProfile } from "./lib/profile-context";
+import { ProfileProvider } from "./lib/ProfileProvider";
+import { useProjects } from "./lib/projects-context";
+import { ProjectsProvider } from "./lib/ProjectsProvider";
 import {
   DEFAULT_SESSION, parseSession, restoreProjectsView, SESSION_SETTINGS, SessionContext, sessionProjects, sessionSaver, type Session,
 } from "./lib/session";
 import { sampleProject } from "./sample-project";
-import { AiModelsScreen } from "./screens/AiModelsScreen";
-import { LibrarySection } from "./screens/LibrarySection";
-import { ProfileScreen } from "./screens/ProfileScreen";
 import { ProjectsSection } from "./screens/ProjectsSection";
-import { SettingsScreen } from "./screens/SettingsScreen";
 import type { SectionId } from "./sections";
+
+// Sections other than Projects load on first use, each in a chunk of its own (start-up bundle).
+const LibrarySection = lazy(() => import("./screens/LibrarySection").then((m) => ({ default: m.LibrarySection })));
+const ProfileScreen = lazy(() => import("./screens/ProfileScreen").then((m) => ({ default: m.ProfileScreen })));
+const AiModelsScreen = lazy(() => import("./screens/AiModelsScreen").then((m) => ({ default: m.AiModelsScreen })));
+const SettingsScreen = lazy(() => import("./screens/SettingsScreen").then((m) => ({ default: m.SettingsScreen })));
 
 /** Below this width the sidebar starts collapsed to icons (DESIGN.md: Layout). */
 const WIDE = 1200;
@@ -145,6 +150,7 @@ function RestoredShell({ restored }: { restored: Restored }) {
       <SidebarProvider open={sidebarOpen} onOpenChange={setSidebarOpen} className="h-svh min-h-0 overflow-hidden">
         <AppSidebar profile={published} />
         <div className="flex min-h-0 min-w-0 flex-1 flex-col p-3">
+          <Suspense fallback={<ScreenLoading />}>
           {profileError && section !== "settings" && section !== "models" ? (
             <p className="panel px-5 py-4 font-medium" role="alert">{t.profileEditor.loadError(profileError)}</p>
           ) : !profile ? null : (
@@ -158,6 +164,7 @@ function RestoredShell({ restored }: { restored: Restored }) {
           )}
           {section === "models" && <AiModelsScreen />}
           {section === "settings" && <SettingsScreen />}
+          </Suspense>
         </div>
       </SidebarProvider>
 

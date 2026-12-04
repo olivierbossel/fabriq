@@ -1,51 +1,8 @@
-import type { CompanyProfile, DesignInput } from "@timbr/engine";
-import { useEffect, useMemo, useState } from "react";
+import type { DesignInput } from "@timbr/engine";
 import { useI18n } from "../i18n";
-import { useAiSettings } from "../lib/ai-settings";
 import { marketOf, money, pct } from "../lib/format";
-import { similarJobs, type Ranked } from "../lib/library/rank";
-import { embeddingRoute, useLibraryJobs, vectorSimilarities } from "../lib/library/service";
+import type { Ranked } from "../lib/library/rank";
 import { useNav } from "../lib/nav";
-
-/**
- * Reviewed past jobs similar to a design, by structure and, when an embedding model is routed, by meaning of `text`.
- * Informational only: nothing here feeds the engine.
- */
-export function useSimilarJobs(o: { design: DesignInput | null; text: string; profile: CompanyProfile; exclude?: string }) {
-  const { jobs } = useLibraryJobs();
-  const ai = useAiSettings();
-  const route = useMemo(() => (ai.loaded ? embeddingRoute(ai.settings, (id) => !!ai.keys[id]) : null), [ai.loaded, ai.settings, ai.keys]);
-  const [vectors, setVectors] = useState<Map<string, number> | undefined>(undefined);
-  const [vectorError, setVectorError] = useState(false);
-  const hasReviewed = !!jobs?.some((j) => j.status === "reviewed");
-
-  useEffect(() => {
-    setVectors(undefined);
-    setVectorError(false);
-    if (!route || !o.text.trim() || !hasReviewed) return;
-    let live = true;
-    const timer = setTimeout(async () => {
-      try {
-        const v = await vectorSimilarities(route, o.text);
-        if (live) setVectors(v);
-      } catch {
-        if (live) setVectorError(true);
-      }
-    }, 600);
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-  }, [route, o.text, hasReviewed]);
-
-  const ranked = useMemo(() => {
-    if (!jobs) return undefined;
-    return similarJobs({ jobs, design: o.design, vectors, profile: o.profile, exclude: o.exclude ? new Set([o.exclude]) : undefined });
-  }, [jobs, o.design, vectors, o.profile, o.exclude]);
-  const loading = jobs === undefined || (!!route && !vectors && !vectorError && !!o.text.trim() && hasReviewed);
-  return { ranked, loading, model: route && vectors ? route.model : null };
-}
-
 
 /** The list of similar jobs with their score and actual price; `net` compares each with the current quote. */
 export function SimilarList({ ranked, loading, model, design, net, currency }: {

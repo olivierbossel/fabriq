@@ -18,7 +18,8 @@ import { DesignEditor, GuessTag } from "../../components/DesignEditor";
 import { Elevation } from "../../components/Elevation";
 import { NumberField, SelectField, TextField, type Guess } from "../../components/Field";
 import { ScanViewer } from "../../components/ScanViewer";
-import { SimilarList, useSimilarJobs } from "../../components/SimilarJobs";
+import { SimilarList } from "../../components/SimilarJobs";
+import { useSimilarJobs } from "../../lib/library/use-similar-jobs";
 import { IconButton, Screen, TopBar } from "../../components/shell/TopBar";
 import { useI18n } from "../../i18n";
 import { sampleProject } from "../../sample-project";
@@ -36,7 +37,9 @@ import { addDocuments, extractJob, libraryChanged, markReviewed } from "../../li
 import { cleanTags, jobInput, type Job, type JobInput, type LibraryFile } from "../../lib/library/store";
 import type { LibraryView } from "../../lib/nav";
 import { platform } from "../../lib/platform";
-import { addMessages, FileDrop, useFilePicker } from "../LibrarySection";
+import { FileDrop } from "../../components/FileDrop";
+import { useFilePicker } from "../../hooks/use-file-picker";
+import { addMessages } from "../../lib/library/add-messages";
 
 const heading = "text-xs font-semibold text-muted-foreground";
 /** The side panel (DESIGN.md: Inspector), as on the intake review. */

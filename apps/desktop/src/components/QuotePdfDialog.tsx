@@ -7,13 +7,13 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { LOCALES, useI18n, type Locale } from "../i18n";
+import { intlOf, LOCALES, loadMessages, useI18n, type Locale } from "../i18n";
 import { BundledFontData, pdfjs } from "../lib/drawing-file";
 import { useProfile } from "../lib/profile-context";
 import type { StoredQuote } from "../lib/projects";
 import type { QrBillResult } from "../lib/qrbill";
 import { documentNumber, quotePdf } from "../lib/quote-pdf";
-import { exportName, saveDocument } from "./ExportMenu";
+import { exportName, saveDocument } from "../lib/export-file";
 
 /** What the dialog needs: the stored quote, its project and the profile version it was priced with. */
 export interface PdfTarget {
@@ -53,14 +53,14 @@ export function QuotePdfDialog({ target, onClose, onOpenProfile }: { target: Pdf
       return;
     }
     let live = true;
-    const entry = LOCALES.find((l) => l.code === language)!;
     setError(null);
-    quotePdf({
+    // The document's language may differ from the interface's: its dictionary is loaded on demand.
+    loadMessages(language).then((docT) => quotePdf({
       quote: target.stored.quote, quoteId: target.stored.id, number: target.stored.number, projectId: target.project.id,
       project: { name: target.project.name, customer: target.project.customer },
       workshop: current ?? target.priced, priced: target.priced,
-      language, t: entry.messages, intl: entry.intl, qrBill: qrWanted,
-    }).then((r) => live && setDoc(r), (e: unknown) => live && setError(e instanceof Error ? e.message : String(e)));
+      language, t: docT, intl: intlOf(language), qrBill: qrWanted,
+    })).then((r) => live && setDoc(r), (e: unknown) => live && setError(e instanceof Error ? e.message : String(e)));
     return () => {
       live = false;
     };
@@ -69,7 +69,7 @@ export function QuotePdfDialog({ target, onClose, onOpenProfile }: { target: Pdf
   const save = async () => {
     if (!target || !doc || saving) return;
     setSaving(true);
-    const docT = LOCALES.find((l) => l.code === language)!.messages;
+    const docT = await loadMessages(language);
     const name = exportName(docT, target.project.name, target.stored.number, "", "pdf");
     const saved = await saveDocument(t, { name, type: "application/pdf", filter: { name: "PDF", extension: "pdf" }, bytes: doc.bytes });
     setSaving(false);

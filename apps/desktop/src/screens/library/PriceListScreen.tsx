@@ -13,7 +13,8 @@ import { documentFormat, PRICE_LIST_ACCEPT, readDocument } from "../../lib/libra
 import { applyPriceChanges, priceListChanges, relevantLines, type PriceListDiff } from "../../lib/library/price-list";
 import { useNav, type LibraryView } from "../../lib/nav";
 import { platform } from "../../lib/platform";
-import { FileDrop, useFilePicker } from "../LibrarySection";
+import { FileDrop } from "../../components/FileDrop";
+import { useFilePicker } from "../../hooks/use-file-picker";
 
 const heading = "text-xs font-semibold text-muted-foreground";
 

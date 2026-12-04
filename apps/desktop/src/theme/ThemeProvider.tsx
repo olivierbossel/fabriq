@@ -1,15 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { applyTheme, DARK_QUERY, readThemePreference, resolveTheme, writeThemePreference, type Theme, type ThemePreference } from "../lib/theme";
-
-interface ThemeState {
-  /** What the user chose. */
-  preference: ThemePreference;
-  /** What is shown. */
-  theme: Theme;
-  setPreference: (p: ThemePreference) => void;
-}
-
-const ThemeContext = createContext<ThemeState | null>(null);
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { platform } from "../lib/platform";
+import { APPEARANCE_SETTINGS, applyTheme, DARK_QUERY, readThemePreference, resolveTheme, writeThemePreference, type ThemePreference } from "../lib/theme";
+import { ThemeContext } from "./context";
 
 const storage = () => {
   try {
@@ -35,6 +27,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const theme = resolveTheme(preference, dark);
   useEffect(() => applyTheme(document.documentElement, theme), [theme]);
+  // Mirrored for the native window background at the next launch (and now: the shell re-themes the window on save).
+  useEffect(() => {
+    platform.writeSettings(APPEARANCE_SETTINGS, { theme: preference }).catch(() => {
+      /* best effort: the window keeps its background */
+    });
+  }, [preference]);
 
   const setPreference = useCallback((p: ThemePreference) => {
     setPref(p);
@@ -43,10 +41,4 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(() => ({ preference, theme, setPreference }), [preference, theme, setPreference]);
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
-}
-
-export function useTheme(): ThemeState {
-  const ctx = useContext(ThemeContext);
-  if (!ctx) throw new Error("useTheme must be used inside <ThemeProvider>");
-  return ctx;
 }
