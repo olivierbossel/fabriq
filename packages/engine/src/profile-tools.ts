@@ -1,7 +1,8 @@
 import { EngineInputError, type InputIssue } from "./errors.ts";
 import { parseProfile } from "./normalize.ts";
 import {
-  BoardSchema, CompanyProfileSchema, ConstructionSchema, EdgeBandSchema, HardwareSchema, MachineSchema, MarketSchema, PricingSchema,
+  BoardSchema, CompanyProfileSchema, ConstructionSchema, ContactSchema, DocumentsSchema, EdgeBandSchema, HardwareSchema, MachineSchema, MarketSchema, PaymentSchema,
+  PricingSchema,
   type CompanyProfileInput,
 } from "./profile.ts";
 
@@ -73,6 +74,9 @@ function normalised(p: unknown): unknown {
   out.edgeBands = list(p.edgeBands, EdgeBandSchema as unknown as Schema);
   out.hardware = list(p.hardware, HardwareSchema as unknown as Schema);
   out.construction = lenient(ConstructionSchema as unknown as Schema, p.construction);
+  out.contact = lenient(ContactSchema as unknown as Schema, p.contact ?? {});
+  out.payment = lenient(PaymentSchema as unknown as Schema, p.payment ?? {});
+  out.documents = lenient(DocumentsSchema as unknown as Schema, p.documents ?? {});
   if (isObject(p.pricing)) {
     const pricing = { ...p.pricing, markets: list(p.pricing.markets, MarketSchema as unknown as Schema) };
     out.pricing = lenient(PricingSchema as unknown as Schema, pricing);

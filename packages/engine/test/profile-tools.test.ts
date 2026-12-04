@@ -101,3 +101,41 @@ describe("profileReferences", () => {
     expect(profileReferences(sampleSwissWorkshop, "hardware", "slide-300")).toEqual([]);
   });
 });
+
+describe("workshop contact, payment and documents", () => {
+  const old = () => {
+    const p = JSON.parse(JSON.stringify(sampleSwissWorkshop)) as Record<string, unknown>;
+    delete p.contact;
+    delete p.payment;
+    delete p.documents;
+    return p;
+  };
+
+  it("keeps a profile from before these settings valid, with defaults", () => {
+    expect(validateProfile(old())).toEqual([]);
+    const p = parseProfile(old() as never);
+    expect(p.documents.quoteValidityDays).toBe(30);
+    expect(p.documents.qrBill).toBe(true);
+    expect(p.payment.reference).toBe("creditor");
+    expect(p.contact).toEqual({});
+  });
+
+  it("reports an IBAN with a wrong check digit", () => {
+    const p = old();
+    p.payment = { iban: "CH93 0076 2011 6238 5295 8" };
+    expect(validateProfile(p)).toEqual([expect.objectContaining({ path: "payment.iban", code: "invalid_iban" })]);
+  });
+
+  it("reports a country that is not a two-letter code", () => {
+    const p = old();
+    p.contact = { country: "Suisse" };
+    expect(validateProfile(p)).toEqual([expect.objectContaining({ path: "contact.country", code: "invalid_format" })]);
+  });
+
+  it("does not list filled-in defaults as changes, and lists a changed town", () => {
+    expect(diffProfiles(old(), { ...old(), documents: { quoteValidityDays: 30 } })).toEqual([]);
+    const b = JSON.parse(JSON.stringify(sampleSwissWorkshop));
+    b.contact.town = "Renens";
+    expect(diffProfiles(sampleSwissWorkshop, b)).toEqual([{ path: ["contact", "town"], kind: "changed", before: "Lausanne", after: "Renens" }]);
+  });
+});

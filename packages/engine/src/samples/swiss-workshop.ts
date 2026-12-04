@@ -84,4 +84,20 @@ export const sampleSwissWorkshop: CompanyProfileInput = {
       { code: "DE", name: "Germany", currency: "EUR", fxFromCost: 1.06, vatRate: 0.19, rounding: 0.01 },
     ],
   },
+  // Fictional address and the example QR-IBAN of the Swiss Payment Standards: replace them with the workshop's own.
+  contact: {
+    street: "Rue de l'Atelier", buildingNumber: "12", postalCode: "1003", town: "Lausanne", country: "CH",
+    phone: "+41 21 555 01 23", email: "devis@atelier-demo.example", website: "atelier-demo.example", vatNumber: "CHE-123.456.789 TVA",
+  },
+  payment: { iban: "CH44 3199 9123 0008 8901 2", reference: "creditor" },
+  documents: {
+    quoteValidityDays: 30,
+    conditions: {
+      en: "Prices in the currency shown, VAT included. Delivery and installation are not included unless stated. Payment within 30 days of delivery, net. This quote is based on the dimensions given; final dimensions are confirmed on site.",
+      fr: "Prix dans la monnaie indiquée, TVA comprise. Livraison et pose non comprises sauf mention contraire. Paiement à 30 jours net dès la livraison. Ce devis repose sur les dimensions communiquées\u00a0; les dimensions définitives sont confirmées sur place.",
+      de: "Preise in der angegebenen Währung, inkl. MWST. Lieferung und Montage nicht inbegriffen, sofern nicht anders vermerkt. Zahlung innert 30 Tagen nach Lieferung, netto. Diese Offerte beruht auf den angegebenen Massen; die definitiven Masse werden vor Ort bestätigt.",
+      it: "Prezzi nella valuta indicata, IVA inclusa. Consegna e montaggio non inclusi salvo indicazione contraria. Pagamento a 30 giorni netto dalla consegna. La presente offerta si basa sulle misure indicate; le misure definitive sono confermate sul posto.",
+    },
+    qrBill: true,
+  },
 };

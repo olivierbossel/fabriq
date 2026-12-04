@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isValidIban } from "./iban.ts";
 
 /**
  * Company profile: everything that is specific to one workshop.
@@ -139,6 +140,46 @@ export const PricingSchema = z.object({
 });
 export type Pricing = z.infer<typeof PricingSchema>;
 
+/** How the workshop is reached; printed on quote documents and, for the address, on the QR-bill. All optional. */
+export const ContactSchema = z.object({
+  street: z.string().optional(),
+  buildingNumber: z.string().optional(),
+  postalCode: z.string().optional(),
+  town: z.string().optional(),
+  /** ISO 3166-1 alpha-2 code, for example "CH". */
+  country: z.string().regex(/^[A-Z]{2}$/).optional(),
+  phone: z.string().optional(),
+  email: z.string().optional(),
+  website: z.string().optional(),
+  /** As printed on documents, for example "CHE-123.456.789 MWST". */
+  vatNumber: z.string().optional(),
+});
+export type Contact = z.infer<typeof ContactSchema>;
+
+export const PaymentSchema = z.object({
+  /** IBAN or QR-IBAN of the account customers pay into; spaces allowed. */
+  iban: z
+    .string()
+    .refine((v) => isValidIban(v), { message: "not a valid IBAN", params: { code: "invalid_iban" } })
+    .optional(),
+  /** Reference on a QR-bill paid to an ordinary IBAN (a QR-IBAN always uses a QR reference). */
+  reference: z.enum(["creditor", "none"]).default("creditor"),
+});
+export type Payment = z.infer<typeof PaymentSchema>;
+
+export const DOCUMENT_LANGUAGES = ["en", "fr", "de", "it"] as const;
+export type DocumentLanguage = (typeof DOCUMENT_LANGUAGES)[number];
+
+export const DocumentsSchema = z.object({
+  /** A quote is valid this many days from its date. */
+  quoteValidityDays: z.number().int().positive().default(30),
+  /** Conditions printed on quotes, per document language. */
+  conditions: z.object({ en: z.string().optional(), fr: z.string().optional(), de: z.string().optional(), it: z.string().optional() }).default({}),
+  /** Print a Swiss QR-bill on quotes when the payment details allow it. */
+  qrBill: z.boolean().default(true),
+});
+export type Documents = z.infer<typeof DocumentsSchema>;
+
 export const CompanyProfileSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -150,6 +191,9 @@ export const CompanyProfileSchema = z.object({
   hardware: z.array(HardwareSchema),
   construction: ConstructionSchema,
   pricing: PricingSchema,
+  contact: ContactSchema.default({}),
+  payment: PaymentSchema.prefault({}),
+  documents: DocumentsSchema.prefault({}),
 });
 export type CompanyProfile = z.infer<typeof CompanyProfileSchema>;
 export type CompanyProfileInput = z.input<typeof CompanyProfileSchema>;

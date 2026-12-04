@@ -118,6 +118,9 @@ Property tests (`test/coherence.test.ts`, fast-check) check over random cabinets
 | `sampleSwissWorkshop` | Sample profile. Every value is a placeholder to calibrate with a real workshop. |
 | `layoutParts({ cabinets, parts }, profile)` | Part layout: every piece of the parts list as an axis-aligned box in mm (x width from the left outer face, y depth from the carcass front, fronts at negative y, z height from the floor), with its line id, role, board, source path and the axes of its length, width and thickness. Cabinets stand side by side in design order. Takes a `DeriveResult` or a quote. |
 | `hingeCount(profile, height)`, `selectSlide(profile, depth)` | Construction helpers used by the derivation. |
+| `isValidIban`, `isQrIban`, `formatIban`, `qrReference`, `mod10Recursive`, `creditorReference` (and their `isValid…` checks) | Payment details for Swiss QR-bills: IBAN modulo 97 (ISO 13616), QR-IBAN detection (institution id 30000–31999), QR reference with its modulo 10 recursive check digit, ISO 11649 creditor reference (`RF..`). The profile's optional `payment.iban` is checked with `isValidIban` (issue code `invalid_iban`). |
+
+The profile also holds the workshop's optional `contact` (address, phone, e-mail, website, VAT number), `payment` (IBAN, reference with an ordinary IBAN) and `documents` (quote validity in days, conditions text per language, QR-bill flag). The engine only validates them; quote documents use them.
 
 Units: lengths in mm, money in the profile's cost currency, times in minutes.
 
