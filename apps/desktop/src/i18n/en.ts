@@ -413,6 +413,29 @@ export const en = {
     aria: (n: number) => `Cutting plan, ${plural(n, "sheet", "sheets")}`,
   },
 
+  cutPlan: {
+    menu: "Cutting plan · PDF",
+    file: "cutting-plan",
+    title: "Cutting plan",
+    quote: (n: number) => `Quote ${n}`,
+    live: "Current design (not a stored quote)",
+    settings: (kerf: string, l: string, w: string) => `Saw kerf ${kerf} mm · offcuts kept from ${l} × ${w} mm`,
+    summary: "Boards",
+    col: {
+      board: "Board", name: "Name", sheet: "Sheet (mm)", trim: "Trim (mm)", sheets: "Sheets", pieces: "Pieces", used: "Used", offcuts: "Offcuts (m²)",
+      part: "Part", role: "Role", size: "L × W (mm)", qty: "Qty", no: "No.", stage: "Stage", cut: "Cut", at: "At (mm)", length: "Length (mm)",
+    },
+    along: "along",
+    across: "across",
+    times: (n: number) => `cut ${n} times`,
+    pieces: "Pieces",
+    cuts: "Cuts in cutting order",
+    turned: "* turned: the part's length runs across the sheet",
+    positions: "Cut positions in mm from the top-left corner of the drawing, before the kerf. Stage 1 cuts through the whole sheet.",
+    continued: "continued",
+    page: (n: number, total: number) => `Page ${n} of ${total}`,
+  },
+
   parts: {
     none: "No parts",
     lines: (n: number) => `${n} lines`,

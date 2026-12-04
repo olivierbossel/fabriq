@@ -408,6 +408,29 @@ export const fr: Messages = {
     aria: (n) => `Plan de débit, ${plural(n, "panneau", "panneaux")}`,
   },
 
+  cutPlan: {
+    menu: "Plan de débit · PDF",
+    file: "plan-de-debit",
+    title: "Plan de débit",
+    quote: (n) => `Devis ${n}`,
+    live: "Projet en cours (pas un devis enregistré)",
+    settings: (kerf, l, w) => `Trait de scie ${kerf}${_}mm · chutes gardées dès ${l} × ${w}${_}mm`,
+    summary: "Panneaux",
+    col: {
+      board: "Panneau", name: "Nom", sheet: "Format (mm)", trim: "Délignage (mm)", sheets: "Panneaux", pieces: "Pièces", used: "Utilisation", offcuts: "Chutes (m²)",
+      part: "Pièce", role: "Rôle", size: "L × l (mm)", qty: "Qté", no: "N°", stage: "Passe", cut: "Coupe", at: "À (mm)", length: "Longueur (mm)",
+    },
+    along: "en long",
+    across: "en travers",
+    times: (n) => `à débiter ${n} fois`,
+    pieces: "Pièces",
+    cuts: "Coupes dans l’ordre",
+    turned: `* tournée${_}: la longueur de la pièce suit la largeur du panneau`,
+    positions: "Positions des coupes en mm depuis le coin supérieur gauche du dessin, avant le trait de scie. La passe 1 traverse tout le panneau.",
+    continued: "suite",
+    page: (n, total) => `Page ${n} sur ${total}`,
+  },
+
   parts: {
     none: "Aucune pièce",
     lines: (n) => plural(n, "ligne", "lignes"),

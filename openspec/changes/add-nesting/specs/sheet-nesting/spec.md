@@ -54,8 +54,8 @@ The project canvas SHALL offer a Sheets mode beside 2D and 3D, for the live proj
 - **THEN** every sheet shows its cuts numbered in cutting order
 
 ### Requirement: Cutting plan PDF
-The Export menu SHALL offer the cutting plan as a PDF for the live project, when its plan is computed, and for a stored quote with a plan: a first page with the job (project, quote number or current design, date, kerf and trim) and per board its sheets, usage, offcut area and pieces; then one page per sheet (consecutive identical sheets once, with their count) with the sheet drawn to scale, the pieces in their decor colour with ids, sizes and cut numbers, the list of its pieces (part, role, length, width, turned) and its cuts in order (number, stage, direction, position). Texts SHALL be in the interface language. The same plan SHALL give the same file apart from its creation date, which is the quote's.
+The Export menu SHALL offer the cutting plan as a PDF for the live project, when its plan is computed, and for a stored quote with a plan: a first page with the job (project, quote number or current design, date, kerf and trim) and per board its sheets, usage, offcut area and pieces; then one page per sheet (consecutive identical sheets once, with their count) with the sheet drawn to scale, the pieces in their decor colour with ids, sizes and cut numbers, the list of its pieces (part, role, length, width, turned) and its cuts in order (number, stage, direction, position, length); tables too long for the page SHALL continue on the next pages. Texts SHALL be in the interface language. The date printed SHALL be the quote's creation date, and the same plan and date SHALL give the same bytes.
 
 #### Scenario: Stored quote
 - **WHEN** the user exports the cutting plan of stored quote 2 whose plan has 5 sheets of which 3 identical
-- **THEN** the PDF has a summary page and 3 sheet pages, the identical sheets once marked × 3
+- **THEN** the PDF has a summary page and 3 sheet pages, the identical sheets once, marked as cut 3 times

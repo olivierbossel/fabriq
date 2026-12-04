@@ -49,7 +49,7 @@ const TOP = 15 * MM;
 const BILL_H = 105 * MM;
 
 /** Characters the standard fonts (WinAnsi) cannot show, mapped to ones they can; the rest is dropped. */
-const REPLACE: Record<string, string> = { " ": " ", " ": " ", "−": "-", "≤": "<=", "≥": ">=", "→": "->", "­": "" };
+export const REPLACE: Record<string, string> = { " ": " ", " ": " ", "−": "-", "≤": "<=", "≥": ">=", "→": "->", "­": "" };
 
 /**
  * Writes the document. Returns the PDF bytes and the QR-bill decision (printed or the reasons it is not).

@@ -22,7 +22,7 @@
 
 ## 3. Cutting plan PDF
 
-- [ ] 3.1 `lib/cutting-plan-pdf.ts`: summary page, one page per distinct sheet with drawing, pieces and cuts; tests (pages, texts, determinism)
-- [ ] 3.2 Export menu entry for the live project and stored quotes; translations
-- [ ] 3.3 Verify the PDF rendered (light check of every page) and the menu in the app
-- [ ] 3.4 Commit: `feat(desktop): cutting plan PDF export`
+- [x] 3.1 `lib/cutting-plan-pdf.ts`: summary page, one page per distinct sheet with drawing, pieces and cuts; tests (pages, texts, determinism)
+- [x] 3.2 Export menu entry for the live project and stored quotes; translations
+- [x] 3.3 Verify the PDF rendered (light check of every page) and the menu in the app
+- [x] 3.4 Commit: `feat(desktop): cutting plan PDF export`

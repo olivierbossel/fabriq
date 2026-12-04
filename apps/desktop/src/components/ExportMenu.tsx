@@ -1,11 +1,11 @@
-import type { CompanyProfile } from "@timbr/engine";
-import { Box, Download, FileSpreadsheet, FileText, Layers, Shapes } from "lucide-react";
+import type { CompanyProfile, NestingResult } from "@timbr/engine";
+import { Box, Download, FileSpreadsheet, FileText, LayoutPanelLeft, Layers, Shapes } from "lucide-react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { useI18n, type Messages } from "../i18n";
+import { useI18n, type Locale, type Messages } from "../i18n";
 import type { CadFormat } from "../lib/cad/export";
 import { cutListSheets, loadCsvFormat, slug, toCsv, toXlsx, type CutListQuote } from "../lib/cutlist";
 import { platform, type ExportFile } from "../lib/platform";
@@ -31,10 +31,10 @@ export function exportName(t: Messages, project: string, quoteNumber: number | n
 
 /**
  * The Export menu of the project screen's top bar: the cut list as CSV or Excel and the furniture as STEP, DXF per
- * panel or glTF, from the quote shown (the live engine result or a stored snapshot), and the screen's PDF entry given
- * as `pdf`.
+ * panel or glTF, from the quote shown (the live engine result or a stored snapshot), its cutting plan as PDF, and the
+ * screen's PDF entry given as `pdf`.
  */
-export function ExportMenu({ project, quote, quoteNumber, profiles, layoutProfile, pdf, disabled }: {
+export function ExportMenu({ project, quote, quoteNumber, profiles, layoutProfile, pdf, disabled, cuttingPlan, cuttingPlanReason }: {
   project: string;
   quote: CutListQuote;
   /** The stored quote's number; null for the live project. */
@@ -46,8 +46,12 @@ export function ExportMenu({ project, quote, quoteNumber, profiles, layoutProfil
   pdf?: ReactNode;
   /** Why the cut list cannot be exported now (an invalid design shows the last valid result). */
   disabled?: string | null;
+  /** The quote's cutting plan and the date to print (a stored quote: its creation); null while there is none. */
+  cuttingPlan?: { nesting: NestingResult; date: string } | null;
+  /** Why there is no cutting plan to export now (being computed, stored before optimisation). */
+  cuttingPlanReason?: string | null;
 }) {
-  const { t } = useI18n();
+  const { t, locale, intl } = useI18n();
   const e = t.exports;
 
   const csv = async () => {
@@ -76,6 +80,20 @@ export function ExportMenu({ project, quote, quoteNumber, profiles, layoutProfil
     }
   };
 
+  const planPdf = async () => {
+    if (!cuttingPlan) return;
+    try {
+      const { cuttingPlanPdf } = await import("../lib/cutting-plan-pdf");
+      const bytes = await cuttingPlanPdf({
+        nesting: cuttingPlan.nesting, parts: quote.parts, boards: layoutProfile.boards, project, quoteNumber,
+        workshop: layoutProfile.name, date: cuttingPlan.date, language: locale as Locale, t, intl,
+      });
+      await saveDocument(t, { name: exportName(t, project, quoteNumber, t.cutPlan.file, "pdf"), type: "application/pdf", filter: { name: "PDF", extension: "pdf" }, bytes });
+    } catch (err) {
+      toast.error(e.error(err instanceof Error ? err.message : String(err)));
+    }
+  };
+
   return (
     <DropdownMenu modal={false}>
       <Tooltip>
@@ -96,6 +114,9 @@ export function ExportMenu({ project, quote, quoteNumber, profiles, layoutProfil
         <DropdownMenuItem disabled={!!disabled} onSelect={() => void cad("dxf")}><Layers />{e.panelsDxf}</DropdownMenuItem>
         <DropdownMenuItem disabled={!!disabled} onSelect={() => void cad("glb")}><Shapes />{e.modelGltf}</DropdownMenuItem>
         <p className="max-w-64 px-2 py-1 text-2xs text-muted-foreground">{disabled ?? e.cadHint}</p>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem disabled={!!disabled || !cuttingPlan} onSelect={() => void planPdf()}><LayoutPanelLeft />{t.cutPlan.menu}</DropdownMenuItem>
+        {!disabled && !cuttingPlan && cuttingPlanReason && <p className="max-w-64 px-2 py-1 text-2xs text-muted-foreground">{cuttingPlanReason}</p>}
         {pdf && (
           <>
             <DropdownMenuSeparator />

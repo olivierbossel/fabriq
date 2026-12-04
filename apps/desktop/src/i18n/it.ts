@@ -407,6 +407,29 @@ export const it: Messages = {
     aria: (n) => `Piano di taglio, ${plural(n, "lastra", "lastre")}`,
   },
 
+  cutPlan: {
+    menu: "Piano di taglio · PDF",
+    file: "piano-di-taglio",
+    title: "Piano di taglio",
+    quote: (n) => `Offerta ${n}`,
+    live: "Progetto attuale (non un’offerta salvata)",
+    settings: (kerf, l, w) => `Spessore lama ${kerf}${_}mm · ritagli conservati da ${l} × ${w}${_}mm`,
+    summary: "Pannelli",
+    col: {
+      board: "Pannello", name: "Nome", sheet: "Formato (mm)", trim: "Rifilo (mm)", sheets: "Lastre", pieces: "Pezzi", used: "Utilizzo", offcuts: "Ritagli (m²)",
+      part: "Pezzo", role: "Ruolo", size: "L × l (mm)", qty: "Qtà", no: "N.", stage: "Fase", cut: "Taglio", at: "A (mm)", length: "Lunghezza (mm)",
+    },
+    along: "lungo",
+    across: "trasversale",
+    times: (n) => `da tagliare ${n} volte`,
+    pieces: "Pezzi",
+    cuts: "Tagli in ordine",
+    turned: "* ruotato: la lunghezza del pezzo segue la larghezza della lastra",
+    positions: "Posizioni dei tagli in mm dall’angolo superiore sinistro del disegno, prima del taglio della lama. La fase 1 attraversa tutta la lastra.",
+    continued: "seguito",
+    page: (n, total) => `Pagina ${n} di ${total}`,
+  },
+
   parts: {
     none: "Nessun pezzo",
     lines: (n) => plural(n, "riga", "righe"),

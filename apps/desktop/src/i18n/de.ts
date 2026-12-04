@@ -407,6 +407,29 @@ export const de: Messages = {
     aria: (n) => `Zuschnittplan, ${plural(n, "Platte", "Platten")}`,
   },
 
+  cutPlan: {
+    menu: "Zuschnittplan · PDF",
+    file: "zuschnittplan",
+    title: "Zuschnittplan",
+    quote: (n) => `Offerte ${n}`,
+    live: "Aktueller Entwurf (keine gespeicherte Offerte)",
+    settings: (kerf, l, w) => `Schnittbreite ${kerf}${_}mm · Reststücke ab ${l} × ${w}${_}mm`,
+    summary: "Platten",
+    col: {
+      board: "Platte", name: "Name", sheet: "Format (mm)", trim: "Besäumung (mm)", sheets: "Platten", pieces: "Teile", used: "Ausnutzung", offcuts: "Reststücke (m²)",
+      part: "Teil", role: "Funktion", size: "L × B (mm)", qty: "Anz.", no: "Nr.", stage: "Stufe", cut: "Schnitt", at: "Bei (mm)", length: "Länge (mm)",
+    },
+    along: "längs",
+    across: "quer",
+    times: (n) => `${n}-mal zuschneiden`,
+    pieces: "Teile",
+    cuts: "Schnitte in Reihenfolge",
+    turned: "* gedreht: die Länge des Teils liegt quer zur Platte",
+    positions: "Schnittpositionen in mm ab der oberen linken Ecke der Zeichnung, vor der Schnittfuge. Stufe 1 trennt die ganze Platte.",
+    continued: "Fortsetzung",
+    page: (n, total) => `Seite ${n} von ${total}`,
+  },
+
   parts: {
     none: "Keine Teile",
     lines: (n) => plural(n, "Zeile", "Zeilen"),

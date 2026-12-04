@@ -297,6 +297,8 @@ export function ProjectScreen({ project, projectId, profile, crumbs, ...mode }: 
   const exportMenu = (
     <ExportMenu project={project.name} quote={quote} quoteNumber={stored ? stored.number : null} profiles={[profile]} layoutProfile={profile}
       disabled={current ? null : t.editor.incompleteHint}
+      cuttingPlan={quote.nesting ? { nesting: quote.nesting, date: quote.createdAt } : null}
+      cuttingPlanReason={stored ? t.sheets.storedWithoutPlan : t.sheets.optimising}
       pdf={<>{pdfItem}{pdfReason && current && <p className="px-2 py-1 text-2xs text-muted-foreground">{pdfReason}</p>}</>} />
   );
 
