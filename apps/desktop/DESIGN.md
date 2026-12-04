@@ -2,52 +2,87 @@
 name: timbr
 description: Desktop workbench that turns a scanned joinery drawing into a checked parts list and a reproducible quote.
 colors:
-  rail: "#33373a"
-  rail-raised: "#454a4e"
-  rail-hover: "#3d4245"
-  rail-ink: "#f2f3f1"
-  rail-text: "#c9cdca"
-  rail-muted: "#a3a8a5"
-  ground: "#e7e4dd"
-  sheet: "#fbfaf7"
-  strip: "#efece6"
-  line: "#d3cfc6"
-  line-soft: "#e3dfd6"
-  line-row: "#efece5"
-  ink: "#24272a"
-  ink-muted: "#5c605e"
-  ink-faint: "#8b8f8c"
-  accent: "#2f6b4f"
-  accent-hover: "#285c44"
-  accent-ink: "#1f4a37"
-  accent-soft: "#e6efe9"
-  warn-bg: "#f4e6c9"
-  warn-row: "#fbf3e2"
-  warn-line: "#e3c88f"
-  warn-ink: "#7a4e0b"
-  block-bg: "#f6dcd8"
-  block-row: "#fbeeee"
-  block-line: "#e7b4ad"
-  block-ink: "#9b2c22"
-  scale: "#c9c3b6"
-  drawing: "#45484a"
-  dimension: "#7d8183"
+  forest: "#2f6b4f"
+  background: "#f0f0ee"
+  foreground: "#1f2322"
+  card: "#ffffff"
+  popover: "#ffffff"
+  canvas: "#f7f7f5"
+  grid: "rgb(31 35 34 / 0.055)"
+  primary: "#2f6b4f"
+  primary-foreground: "#ffffff"
+  primary-soft: "#e7eeea"
+  primary-ink: "#204e38"
+  highlight: "#2f6b4f"
+  ring: "#638e78"
+  secondary: "#f3f3f1"
+  muted: "#f4f4f2"
+  muted-foreground: "#5b605d"
+  faint: "#6c716e"
+  accent: "#efefec"
+  border: "#e2e2de"
+  border-soft: "#ededea"
+  input: "#d9d9d4"
+  warn-soft: "#f7ecd4"
+  warn-row: "#fcf6e9"
+  warn-border: "#e6cd94"
+  warn-foreground: "#7a4e0b"
+  block-soft: "#f8e0dc"
+  block-row: "#fdf1ef"
+  block-border: "#ebb8b0"
+  block-foreground: "#9b2c22"
+  destructive: "#b3362a"
+  drawing: "#3f4442"
+  dimension: "#6c716e"
+  scale: "#cfcdc6"
+  chip-border: "rgb(0 0 0 / 0.16)"
+  dark-background: "#0f1211"
+  dark-foreground: "#e5e8e6"
+  dark-card: "#191c1b"
+  dark-popover: "#1e2220"
+  dark-canvas: "#141716"
+  dark-grid: "rgb(255 255 255 / 0.045)"
+  dark-primary-soft: "#22342b"
+  dark-primary-ink: "#9ab6a6"
+  dark-highlight: "#8cab9a"
+  dark-ring: "#82a491"
+  dark-secondary: "#232726"
+  dark-muted: "#1f2322"
+  dark-muted-foreground: "#a2a9a5"
+  dark-faint: "#858b88"
+  dark-accent: "#262b29"
+  dark-border: "#2b302e"
+  dark-border-soft: "#232726"
+  dark-input: "#363c39"
+  dark-warn-soft: "#3a2f17"
+  dark-warn-row: "#261f12"
+  dark-warn-border: "#6d5527"
+  dark-warn-foreground: "#f1c76e"
+  dark-block-soft: "#3e1f1b"
+  dark-block-row: "#2a1916"
+  dark-block-border: "#74392f"
+  dark-block-foreground: "#f4a497"
+  dark-destructive: "#d9584b"
+  dark-drawing: "#c8cecb"
+  dark-dimension: "#8b928e"
+  dark-scale: "#4b514e"
+  dark-chip-border: "rgb(255 255 255 / 0.3)"
 typography:
-  title:
+  heading:
     fontFamily: "Public Sans Variable, Public Sans, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "17px"
+    fontSize: "15px"
     fontWeight: 600
     lineHeight: 1.25
     fontFeature: "\"tnum\" 1"
-  total:
+  title:
     fontFamily: "Public Sans Variable, Public Sans, ui-sans-serif, system-ui, sans-serif"
     fontSize: "1.25rem"
     fontWeight: 600
     lineHeight: 1.25
     fontFeature: "\"tnum\" 1"
-  amount:
+  total:
     fontFamily: "Public Sans Variable, Public Sans, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "15px"
+    fontSize: "22px"
     fontWeight: 600
     lineHeight: 1.25
     fontFeature: "\"tnum\" 1"
@@ -60,7 +95,7 @@ typography:
   label:
     fontFamily: "Public Sans Variable, Public Sans, ui-sans-serif, system-ui, sans-serif"
     fontSize: "0.71875rem"
-    fontWeight: 400
+    fontWeight: 500
     lineHeight: "1rem"
     fontFeature: "\"tnum\" 1"
   caption:
@@ -70,317 +105,312 @@ typography:
     lineHeight: "1rem"
     fontFeature: "\"tnum\" 1"
 rounded:
-  scale-bar: "1px"
   chip: "3px"
-  flag: "4px"
-  control: "6px"
-  sheet: "8px"
+  sm: "6px"
+  control: "8px"
+  lg: "10px"
+  panel: "14px"
   pill: "9999px"
 spacing:
-  cell-x: "8px"
+  gutter: "12px"
+  panel-x: "20px"
+  panel-y: "16px"
+  inspector-x: "20px"
+  cell-x: "6px"
   cell-y: "6px"
-  cell-x-wide: "10px"
-  panel-x: "14px"
-  panel-y: "12px"
-  gutter: "14px"
-  shell-x: "20px"
-  page-x: "32px"
+  topbar-height: "56px"
+  sidebar-width: "240px"
 components:
+  panel:
+    backgroundColor: "{colors.card}"
+    rounded: "{rounded.panel}"
+  floating-control:
+    backgroundColor: "{colors.card}"
+    rounded: "{rounded.lg}"
+    padding: "4px"
   button-primary:
-    backgroundColor: "{colors.accent}"
-    textColor: "#ffffff"
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.primary-foreground}"
     typography: "{typography.body}"
     rounded: "{rounded.control}"
+    height: "32px"
     padding: "6px 14px"
-  button-primary-hover:
-    backgroundColor: "{colors.accent-hover}"
-  button-primary-disabled:
-    backgroundColor: "{colors.line}"
-    textColor: "{colors.ink-muted}"
-  button-secondary:
-    backgroundColor: "{colors.sheet}"
-    textColor: "{colors.ink}"
+  button-outline:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.foreground}"
     typography: "{typography.body}"
     rounded: "{rounded.control}"
-    padding: "6px 12px"
-  button-secondary-disabled:
-    backgroundColor: "{colors.sheet}"
-    textColor: "{colors.ink-faint}"
-  nav-item:
-    textColor: "{colors.rail-text}"
+    height: "32px"
+    padding: "6px 14px"
+  button-ghost:
+    textColor: "{colors.foreground}"
     typography: "{typography.body}"
     rounded: "{rounded.control}"
-    padding: "8px 10px"
-  nav-item-hover:
-    backgroundColor: "{colors.rail-hover}"
-    textColor: "{colors.rail-ink}"
-  nav-item-active:
-    backgroundColor: "{colors.rail-raised}"
-    textColor: "{colors.rail-ink}"
-  status-pill-warn:
-    backgroundColor: "{colors.warn-bg}"
-    textColor: "{colors.warn-ink}"
+    height: "32px"
+  button-ghost-hover:
+    backgroundColor: "{colors.accent}"
+  icon-button:
+    textColor: "{colors.muted-foreground}"
+    rounded: "{rounded.control}"
+    width: "32px"
+    height: "32px"
+  input:
+    backgroundColor: "transparent"
+    textColor: "{colors.foreground}"
+    typography: "{typography.body}"
+    rounded: "{rounded.control}"
+    height: "32px"
+  segmented:
+    backgroundColor: "{colors.muted}"
+    textColor: "{colors.muted-foreground}"
     typography: "{typography.label}"
-    rounded: "{rounded.pill}"
-    padding: "2px 10px"
-  status-pill-block:
-    backgroundColor: "{colors.block-bg}"
-    textColor: "{colors.block-ink}"
+    rounded: "{rounded.control}"
+    height: "28px"
+  segmented-selected:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.foreground}"
+  tab-line:
+    textColor: "{colors.muted-foreground}"
     typography: "{typography.label}"
-    rounded: "{rounded.pill}"
-    padding: "2px 10px"
-  status-pill-clear:
-    textColor: "{colors.ink-muted}"
-    typography: "{typography.label}"
-    rounded: "{rounded.pill}"
-    padding: "2px 10px"
-  message-flag-warn:
-    backgroundColor: "{colors.warn-bg}"
-    textColor: "{colors.warn-ink}"
+    height: "40px"
+  tab-line-active:
+    textColor: "{colors.foreground}"
+  badge-count:
+    backgroundColor: "{colors.muted}"
+    textColor: "{colors.muted-foreground}"
     typography: "{typography.caption}"
-    rounded: "{rounded.flag}"
-    padding: "0 4px"
-  message-flag-block:
-    backgroundColor: "{colors.block-bg}"
-    textColor: "{colors.block-ink}"
-    typography: "{typography.caption}"
-    rounded: "{rounded.flag}"
-    padding: "0 4px"
-  sheet:
-    backgroundColor: "{colors.sheet}"
-    rounded: "{rounded.sheet}"
-    padding: "16px 20px"
-  board-card:
-    textColor: "{colors.ink}"
-    typography: "{typography.body}"
-    rounded: "{rounded.control}"
-    padding: "8px 10px"
-  board-card-selected:
-    backgroundColor: "{colors.sheet}"
-  select:
-    backgroundColor: "{colors.sheet}"
-    textColor: "{colors.ink}"
-    typography: "{typography.body}"
-    rounded: "{rounded.control}"
-    padding: "4px 24px 4px 8px"
+    rounded: "{rounded.pill}"
+    padding: "0 6px"
+  badge-warn:
+    backgroundColor: "{colors.warn-soft}"
+    textColor: "{colors.warn-foreground}"
+    typography: "{typography.label}"
+    rounded: "{rounded.pill}"
+  badge-block:
+    backgroundColor: "{colors.block-soft}"
+    textColor: "{colors.block-foreground}"
+    typography: "{typography.label}"
+    rounded: "{rounded.pill}"
   table-row-hover:
-    backgroundColor: "{colors.accent-soft}"
+    backgroundColor: "{colors.primary-soft}"
   table-row-warn:
     backgroundColor: "{colors.warn-row}"
   table-row-block:
     backgroundColor: "{colors.block-row}"
+  sidebar-item-active:
+    backgroundColor: "{colors.accent}"
+    textColor: "{colors.foreground}"
+    rounded: "{rounded.control}"
   chip-row:
     rounded: "{rounded.chip}"
     width: "15px"
     height: "10px"
   chip-legend:
     rounded: "{rounded.chip}"
-    width: "30px"
-    height: "20px"
+    width: "22px"
+    height: "14px"
   chip-header:
     rounded: "{rounded.chip}"
     width: "45px"
     height: "30px"
-  chip-sample:
-    rounded: "{rounded.chip}"
-    width: "60px"
-    height: "40px"
-  cost-strip:
-    backgroundColor: "{colors.strip}"
-    height: "64px"
-    padding: "0 20px"
 ---
 
 # Design System: timbr
 
 ## Overview
 
-**Creative North Star: "The Decor Sample Fan"**
+**Creative North Star: "The Drafting Table"**
 
-timbr looks like the workshop's own materials laid on a bench: an anthracite rail like the printed backing of a decor sample card, a warm stone ground, and off-white sheets of paper on which the real work happens. The system's colour does not come from the interface. It comes from the boards: every board in the company profile carries its real decor colour, and that colour travels as one small chip with every part, cost line and drawing face that uses it. The interface around those chips stays neutral and warm so that the materials are what the eye reads.
+timbr is a drafting table under good light. A light grey ground carries a few white panels with soft 14 px corners, set apart by 12 px gutters: a sidebar with the projects, a top bar with the breadcrumb, a canvas on a faint 24 px grid where the cabinet is drawn in line technique, and an inspector beside it with the parts, the design, the checks and the quotes. The canvas is the work; everything else is a tool laid next to it.
 
-Density is high and deliberate. Staff compare a drawing with a parts list for long sessions, so the shell uses a 13px body, one grotesk family, tabular figures everywhere and hairline warm rules instead of boxes inside boxes. One forest green marks selection, the hover link between a drawn part and its list row, sheet fill, the primary action and the final total. Amber and red appear only when the engine says something is a warning or blocking.
+The interface carries almost no colour of its own. The colour comes from the boards: every board in the company profile has its real decor colour, and that colour travels as a small chip with every part, cost line, drawn front and 3D face that uses it. One forest green marks what is selected, linked or ready to go (the hovered part, the selected column, the primary action, the total). Amber and brick appear only when the engine issues a warning or a blocking message.
 
-The build is code-led: no raster imagery. The drawing itself is rendered as line work in the technique of a joinery elevation, with fronts filled in the front board's decor colour.
+Density is high and deliberate: staff compare a drawing with a parts list for long sessions, so the body is 13 px Public Sans with tabular figures everywhere, controls are 32 px, and secondary columns appear only when their panel is wide enough.
 
-**Key Characteristics:**
-- Anthracite rail, stone ground, off-white work sheets, warm strip for money.
-- Decor chips in real board colours, one 3:2 form at four sizes.
-- One typeface (Public Sans) with tabular figures on every surface.
-- One forest accent; amber and red reserved for engine messages.
-- Flat: depth by tone and 1px warm lines, never by drop shadow.
-- Precision over polish: lengths always carry one decimal, money uses the market's own number style.
+The components are shadcn/ui (Radix primitives, copied into `src/components/ui/` and stepped down to desktop density), with lucide icons. A light and a dark theme share every token name.
+
+**Key characteristics:**
+- Floating white panels (dark: raised graphite) on a grey ground, 14 px corners, 12 px gutters.
+- A canvas on a grid with controls floating over it; an inspector with tabs and count badges.
+- Decor chips in real board colours; the interface stays neutral around them.
+- One accent, forest, written once (`--forest`); every other green is derived from it.
+- Amber and brick only for engine messages, with their own dark values.
+- One typeface (Public Sans), tabular figures on every surface.
 
 ## Colors
 
-A warm neutral workshop palette with one forest accent and two alarm tones; all other colour is board data.
+Tokens use shadcn's variable scheme (`background`, `card`, `primary`, `muted`, `accent`, `border`, `ring`…) plus timbr extensions. Light values are on `:root`, dark values on `.dark`; components use the token names only (`bg-card`, `text-muted-foreground`, `stroke-drawing`) and never branch on the theme.
 
-### Primary
-- **Forest Selection** (accent): selected board card ring and border, sheet-fill bars in the board legend, highlighted part strokes in the drawing, the Create quote button, focus outlines. Text on it is white.
-- **Forest Hover** (accent-hover): hover state of the primary button only.
-- **Deep Forest Ink** (accent-ink): the total including VAT in the cost strip; the one figure that reads in colour.
-- **Forest Wash** (accent-soft): fill of the hovered part row and of the highlighted panel in the drawing, so the row and the drawn piece light up together.
+### Accent
+- **Forest** (`--forest`, #2f6b4f): the one place the green is written. Changing the accent is one line.
+- **Primary** (= forest in both themes): fill of the primary button; white text on it is 6.3:1.
+- **Primary Soft** (forest 11 % into white; dark: 32 % into the panel): the wash on the hovered part row, the selected column and section, the highlighted piece in the drawing, the selected board in the legend.
+- **Primary Ink** (forest 80 % with black; dark: 48 % with white): forest as text: the total, link buttons. Forest itself is too dark as text on the dark panel.
+- **Highlight** (forest; dark: 55 % with white): forest as a line on the canvas and as the selection ring.
+- **Ring** (forest 75 % with white; dark: 60 %): focus rings.
 
-### Secondary
-- **Amber Warning** (warn-bg / warn-row / warn-line / warn-ink): engine warnings only. Pill and flag fill, the wash on a flagged part row, pill border, and text.
-- **Brick Blocking** (block-bg / block-row / block-line / block-ink): engine blocking messages only, plus the "No price" line that replaces the totals when a design cannot be manufactured.
+### Neutrals
+- **Background** (#f0f0ee / dark #0f1211): the ground between panels, with a hint of warmth so the decor chips' warm whites do not look dirty.
+- **Card** (#ffffff / #191c1b): every panel; **Popover** (#ffffff / #1e2220): menus, selects, dialogs.
+- **Canvas** (#f7f7f5 / #141716) with **Grid** (5.5 % ink / 4.5 % white) lines every 24 px.
+- **Foreground** (#1f2322 / #e5e8e6), **Muted Foreground** (#5b605d / #a2a9a5), **Faint** (#6c716e / #858b88): text in three steps; all three pass 4.5:1 on their panel.
+- **Muted** and **Secondary**: tracks of segmented controls, count badges, the model-notes block. **Accent** (#efefec / #262b29): shadcn's neutral hover fill in menus, ghost buttons and the sidebar. It is not the brand colour.
+- **Border** (#e2e2de / #2b302e), **Border Soft** (#ededea / #232726), **Input** (#d9d9d4 / #363c39): panel edges; dividers and row rules inside a panel; field borders.
 
-### Neutral
-- **Anthracite Rail** (rail): the left navigation rail, like a sample card's printed backing.
-- **Rail Raised** (rail-raised) and **Rail Hover** (rail-hover): active and hovered navigation items.
-- **Rail Ink / Rail Text / Rail Muted** (rail-ink, rail-text, rail-muted): brand and active item, idle items, footer note.
-- **Stone Ground** (ground): the app background between sheets.
-- **Off-white Sheet** (sheet): every work area, card, table head, select and secondary button.
-- **Bench Strip** (strip): the cost strip at the bottom of the project screen.
-- **Warm Line / Soft Line / Row Line** (line, line-soft, line-row): sheet borders and top-bar rule; dividers inside a sheet; table row rules. Three steps, each lighter as it goes deeper into the content.
-- **Graphite Ink / Muted Ink / Faint Ink** (ink, ink-muted, ink-faint): body text; labels, part numbers, secondary facts; disabled text and the select hover border.
-- **Scale Tan** (scale): the to-scale length bars and scrollbar thumbs.
-- **Drawing Graphite** (drawing) and **Dimension Grey** (dimension): carcass strokes, door swings and handles; dimension lines and dashed shelves in the elevation.
+### Engine messages
+- **Amber warning** (`warn-soft`, `warn-row`, `warn-border`, `warn-foreground`): pill and flag fill, the wash on a flagged row, borders, text. Dark: text #f1c76e on #3a2f17 (8.2:1).
+- **Brick blocking** (`block-*`): the same four roles; also the "No price" line. Dark: #f4a497 on #3e1f1b (7.5:1). The dark row washes (#261f12, #2a1916) keep body text above 13:1.
+- **Destructive** (#b3362a / #d9584b): the confirm button of a delete or remove alert dialog only.
+
+### Drawing
+- **Drawing** (#3f4442 / #c8cecb): carcass, handles, door swings in the elevation. **Dimension** (#6c716e / #8b928e): dimension lines, figures and dashed shelves. **Scale** (#cfcdc6 / #4b514e): to-scale bars, scrollbar thumbs.
+- **Chip Border** (16 % black / 30 % white): the edge of every decor chip, so a white or a walnut chip keeps an outline on either panel.
 
 ### Named Rules
-**The Board Is Data Rule.** Board colours are never tokens. A chip, a drawn front or any material swatch takes its colour from the board's `color` field in the company profile. When a board has no colour, the neutral fallback (#d6d2c9) shows that the data is missing.
+**The Board Is Data Rule.** Board colours are never tokens and never change with the theme. A chip, a drawn front or a 3D face takes its colour from the board's `color` in the company profile. A board without colour shows the neutral fallback #d6d2c9.
 
-**The One Forest Rule.** Green means "selected, linked or go". It marks the selected board, the hovered part, sheet fill, the primary action and the final total. It is never decoration and never a second status colour.
+**The One Forest Rule.** Green means "selected, linked or go": the hovered part and its pieces, the selected column, section and board, the single primary button, the total. Never decoration, never a status.
 
-**The Two Alarms Rule.** Amber and brick appear only when the engine issues a warning or a blocking message. Info-level messages use line-soft and muted ink.
+**The Two Alarms Rule.** Amber and brick are the engine's. Input errors, guesses and info messages stay neutral.
 
-**The Guess Is Not An Alarm Rule.** A value an AI model guessed is marked by line style and text, never by colour: a dashed Faint Ink border and a "guess" tag (see Guess mark). Amber and brick stay with the engine; forest stays with selection and go.
+**The Guess Is Not An Alarm Rule.** A value the AI model guessed has a dashed Faint border and a "guess" tag with a ✓ confirm button. No colour.
+
+## Theme
+
+- Preference Light, Dark or System (default System), chosen in Settings › General and in the command palette, saved in `localStorage` as `timbr.theme` next to the language.
+- An inline script in `index.html` applies `class="dark"` and `color-scheme` on `<html>` before the first paint. `ThemeProvider` (`src/theme`) follows the operating system while the preference is System.
+- three.js cannot read CSS variables: `lib/css-color.ts` resolves a token (computed style, then a 1×1 canvas for `color-mix`) and the 3D view re-reads its edge and highlight colours on a theme change.
 
 ## Typography
 
-**Display Font:** none; the system has no display face.
-**Body Font:** Public Sans (Variable), with ui-sans-serif and system-ui fallback.
+**Family:** Public Sans Variable (OFL), ui-sans-serif fallback. No display face.
 
-**Character:** A workhorse grotesk that stays legible at 11px. One family, ranked by size and weight only, with tabular figures switched on globally so every column of numbers aligns.
+Tabular figures are on for the whole body (`tabular-nums`, `"tnum" 1`). Numeric columns are right-aligned; lengths carry one decimal (1920.0); money uses the market's number style.
 
 ### Hierarchy
-- **Title** (600, 17px, 1.25): the screen heading in the top bar (project name) and on placeholder screens.
-- **Total** (600, 20px, 1.25): the total including VAT, in Deep Forest Ink.
-- **Amount** (600, 15px, 1.25): other money figures in the cost strip. The brand wordmark in the rail uses the same size at 700.
-- **Body** (400, 13px, 20px line): table cells, navigation, buttons, prose in sheets. Part and board identifiers in rows sit at 600; quantity at 600.
-- **Label** (400 to 600, 11.5px, 16px line): pills, guide-word line, sheet sub-headings, board names, market and channel labels.
-- **Caption** (400 to 600, 11px, 16px line): table column heads, message flags, amount labels, the drawing caption, dimension figures and the rail footer.
+- **Heading** (600, 15 px): the last breadcrumb crumb, which is the screen's `h1`.
+- **Title** (600, 20 px): the project name in the inspector.
+- **Total** (600, 22 px, Primary Ink): the total including VAT. 18 px in the compact summary while editing.
+- **Body** (400, 13 px / 20 px): table cells, fields, buttons, navigation, prose.
+- **Label** (500, 11.5 px / 16 px): field labels, tab labels, segmented options, section headings in the inspector, pills.
+- **Caption** (400–600, 11 px / 16 px): column heads, count badges, flags, canvas captions, footer notes.
 
-### Named Rules
-**The Tabular Everywhere Rule.** `font-variant-numeric: tabular-nums` and `"tnum" 1` are set on the body and never switched off. Numeric columns are right-aligned. Lengths always show one decimal (1920.0), because the engine rounds to 0.1 mm.
-
-**The One Voice Rule.** One family carries the whole interface. Hierarchy comes from size and weight steps of 11 to 20px, never from a second face or from uppercase tracking.
+**The One Voice Rule.** One family; hierarchy by size and weight only; no uppercase tracking.
 
 ## Layout
 
-A fixed desktop shell for windows 960 to 1920px wide. The root is a two-column grid: a 208px rail and a flexible work column.
+A desktop window from 960 to 1920 px. The shell is a shadcn `Sidebar` (floating variant) and a content column, both on the ground with 12 px gutters.
 
-The project screen is a three-row grid: a 58px top bar, the work area, and a 64px cost strip. The work area holds two sheets side by side with a 14px gutter and 20px shell padding: the drawing on the left at full height, the parts list on the right. The drawing column takes 36% (min 220px) below 1100px, 33% (min 260px) from 1100px, and 38% (min 280px) from 1400px.
+- **Sidebar** (240 px, collapsible to a 48 px icon rail): brand mark and wordmark with the collapse chevron; Projects with the stored projects nested on a tree line, each with its quote count, and + New project; Company profile; AI models; Settings at the bottom; the profile in use and "sample data, uncalibrated" in the footer. It starts collapsed below 1200 px and follows the window across that width; Ctrl/⌘ B or the chevron toggles it at any width. Collapsed items keep their names in tooltips.
+- **Top bar** (56 px panel): breadcrumb (parents as quiet links, the last crumb as the heading), a status pill, then the screen's actions and the search button (Ctrl/⌘ K). Below a 960 px top bar only the parent and the current crumb stay.
+- **Work area**: the screen's panels with 12 px gaps. Only one region scrolls at a time.
 
-Density steps up with width instead of the layout reflowing:
-- **1024px:** the project size summary appears in the top bar; market and channel labels become visible; cost strip gaps widen from 16 to 28px.
-- **1100px:** board names appear in legend cards and part rows; the Edges column appears; cell padding widens from 8 to 10px.
-- **1240px:** the Length to scale column appears.
-- **1400px:** length bars widen from 72 to 96px; weight and engine version appear in the cost strip.
+### Project screen
+- **Canvas** (flexible): the elevation (2D) or the 3D model on the grid. Floating top left: the 2D | 3D segmented control and, in 2D with several cabinets, the cabinet select. 3D adds zoom − / + top right and a toolbar at the bottom left (Hide fronts, Exploded, Reset view). The view caption sits at the bottom left in 11 px muted text.
+- **Inspector** (`clamp(350px, 34vw, 540px)`): project name, customer and dimensions with the front board's header chip; line tabs with count badges (Parts, Design, Checks, Quotes); the tab's content scrolls; the cost summary and the full-width Create quote stay at the bottom.
+- The inspector is a size container: the board legend shows the board name from 440 px and the fill bar from 380 px; the parts table shows Edges from 420 px and the board code and the to-scale length from 520 px; the weight and engine line shows from 400 px.
+- **Edit mode is the Design tab**: while it is open, clicking a piece in the drawing selects its column and section, undo and redo shortcuts are live, and the cost summary shrinks to the total.
+- **Stored quote**: the same layout, read-only: a Read-only badge in the top bar, no Design or Quotes tabs, the price as text instead of selects, no Create quote. Its breadcrumb leads back to the project's Quotes tab.
 
-Inside a sheet, sections are divided by soft lines with 14px horizontal and 8 to 12px vertical padding. Table cells use 8px by 6px padding. Placeholder screens use 32px by 28px page padding and a two-column grid (content, 22rem aside) capped at 56rem.
+### Drawing intake
+- **Pick and read**: the scan on the canvas with the zoom pill (−, %, +, Fit) top right; a side panel (`clamp(320px, 30vw, 440px)`) with the intro, the file facts, the PDF page select, the reading progress and the outcome. The top bar holds the model in use (from 1100 px) and the primary Read drawing.
+- **Review**: top bar with the to-check pill, Discard (ghost), New project (outline) and Apply to project (primary). Scan canvas; from 1400 px an elevation canvas of the proposal; a values panel with the design editor (Values | Elevation tabs below 1400 px) and a footer with parts, status, production cost and total.
 
-Only one area scrolls at a time: the parts table scrolls under a sticky head; the shell, top bar and cost strip never move.
-
-**Edit design mode** keeps the frame. From 1536px the work area has three columns: drawing (30 %, min 280px), design sheet (23rem) and parts sheet. Below 1536px the design sheet and the parts sheet share the right column and a Design | Parts list switch at the top of that column chooses one; the drawing, the status pill and the cost strip stay in view. Below 1100px the edit toggle uses its short label and the quote-saved confirmation is announced only, so the top bar fits 960px.
+### Other screens
+Projects list, Company profile, AI models and Settings use the top bar and panels (Cards) in the work area. Company profile and Settings put their content under default tabs (Overview | Boards; General | About).
 
 ## Elevation & Depth
 
-The system is flat. Depth is expressed by tone (anthracite rail, stone ground, off-white sheet, bench strip) and by 1px warm lines. There are no drop shadows on sheets, buttons, cards or menus.
-
-### Shadow Vocabulary
-- **Printed edge** (`box-shadow: inset 0 -1px 0 rgb(0 0 0 / 0.08)`): on decor chips only, with a 1px `rgb(0 0 0 / 0.15)` border, to read as the cut edge of a printed sample.
-
-### Named Rules
-**The Flat Sheet Rule.** Sheets lie on the ground; they do not float. Separation is a tone step plus a line, and the selected state is a ring, not a lift.
+- **Panel** (`.panel`): 1 px Border, 14 px corners, and in light a two-layer shadow at 4–5 % (`0 1px 2px`, `0 2px 8px -2px`). In dark, border only: shadows do not read on a dark ground.
+- **Floating control** (`.floating`): 10 px corners and a slightly stronger shadow (`0 6px 16px -6px` at 12 %; dark 60 % black) so it lifts off the drawing.
+- Menus, selects, popovers and dialogs are shadcn overlays on Popover with their own shadow; dialogs dim the window with a 50 % scrim.
+- Selected states are a 1 px Highlight border plus a 1 px ring (2 px of green), never a lift.
 
 ## Shapes
 
-Corners are small and functional, scaled to the size of the object: 1px on length bars, 3px on decor chips, 4px on message flags, 6px on buttons, selects, navigation items and board cards, 8px on sheets. Status pills in the top bar are the one fully round form, so the warning count reads as a status and not as a button group.
+Radius base 10 px: `sm` 6 px, `md` 8 px (buttons, inputs, selects, toggles, menu items), `lg` 10 px (floating controls, segmented tracks), `xl` 14 px (panels, dialogs, the sidebar panel). Decor chips keep 3 px. Badges are fully round.
 
-The decor chip is the system's signature form: a 3:2 rectangle at fixed sizes, nearly square-cornered, with a thin dark border and a printed bottom edge. The brand mark in the rail is three chips joined edge to edge (white, oak, walnut).
-
-Borders are 1px throughout. Selected states add a 1px accent ring to the 1px accent border (2px of green total), never a heavier stroke.
+The **decor chip** is the system's signature form: a 3:2 rectangle with a 1 px Chip Border, at row (15×10), legend (22×14) and header (45×30) sizes. The brand mark is three chips side by side (white, oak, walnut).
 
 ## Components
 
+All interactive components are shadcn/ui on Radix, so they are keyboard-operable and labelled. Focus shows a 3 px Ring at 50 % (2 px on tabs); elements outside shadcn (table rows, SVG pieces) keep a 2 px Ring outline.
+
 ### Buttons
-Quiet, rectangular, compact.
-- **Shape:** gently rounded (6px).
-- **Primary:** forest fill with white 13px medium text, 6px by 14px. One per screen: Create quote on a project, Create project on the project list, Read drawing on the intake screen (Open AI models when no model is usable), Apply to project on the review screen. A stored quote is read-only and has none.
-- **Hover / Focus:** hover darkens to Forest Hover; focus shows a 2px forest outline at 2px offset (in the rail, the outline is Rail Ink).
-- **Disabled:** primary turns to Warm Line fill with Muted Ink text and a not-allowed cursor; the reason sits in the title.
-- **Secondary:** sheet fill, warm-line border, ink text, 6px by 12px. Quotes (with the count) opens the quote history. Read drawing opens drawing intake; below 1240px it uses its short label (Drawing, Plan, Zeichnung, Disegno) so the top bar fits 960px.
+- **Primary** (forest, white text, 32 px): one per screen. Create quote (inspector, full width, 36 px), New project (projects list), Read drawing (intake), Apply to project (review), Add provider (AI models). Disabled primary keeps its look with `aria-disabled` and gives the reason in a tooltip.
+- **Outline** (card fill, border): secondary actions next to a primary (New project on the review, Choose another file).
+- **Ghost**: tertiary actions (Discard, Cancel in menus); the "quiet" 24 px ghost buttons in the design editor (Add cabinet, Duplicate, Remove).
+- **Icon button** (32 px ghost, muted icon): top bar actions (Read drawing, Edit design, Search), with the name in a tooltip and as `aria-label`. Toggles set `aria-pressed`.
+- **Destructive**: only the confirm button of an alert dialog.
 
-### Chips
-- **Decor chip:** one 3:2 form at four sizes: row (15×10), legend (30×20), header (45×30) and sample (60×40). Fill is the board's colour; border `rgb(0 0 0 / 0.15)`; printed bottom edge. Decorative and `aria-hidden`; the board code always sits next to it as text.
-- **Status pill:** round, 11.5px medium. Amber or brick by worst level, with the count ("2 warnings", "1 blocking"). It is a toggle: pressed, it filters the list to flagged parts, adds a 2px ring in the current colour at 40%, and appends "showing". With no messages it becomes a neutral outlined "No warnings".
-- **Message flag:** a short inline tag after the part name ("may sag"), 11px semibold, 4px corners, amber, brick or line-soft by level. The full message text is in the row title.
+### Inputs
+- **Input / Textarea** (32 px, 8 px corners, Input border): number fields right-align tabular figures with the unit inside the right edge; automatic values are placeholders ("auto · 581.0").
+- **Label**: 11.5 px medium muted, above the control, truncated with a title so marked and unmarked fields align.
+- **Error**: neutral. The border turns Foreground and the message sits under the field in 11.5 px medium ink; `aria-invalid` is set. Never amber or brick.
+- **Select** (shadcn Select): market, channel, cabinet, boards (with the decor chip before each option), door type, language, provider type (grouped), task provider and model, PDF page. Radix reserves the empty value, so "workshop default" and "none" use a sentinel. No native selects.
+- **Segmented** (ToggleGroup, single, cannot be emptied): a Muted track, the chosen option on a Card pill with a light shadow. 2D | 3D, a section's kind, Light | Dark | System. Neutral by design: forest is for data.
 
-### Cards / Containers
-- **Sheet:** off-white, 1px Warm Line border, 8px corners, no shadow. Placeholder and fact sheets use 20px by 16px padding; work sheets are padded by their sections.
-- **Facts list:** a two-column definition grid inside a sheet: muted keys, medium-weight values, 24px column gap.
+### Tabs
+- **Line tabs** (inspector, review panel): 40 px, 11.5 px labels, a 2 px Foreground underline on the active tab, count badges after the label (warn badge when the checks hold warnings).
+- **Default tabs** (Settings, Company profile): a Muted track with the active tab on a Card pill.
 
-### Inputs / Fields
-- **Select:** sheet fill, warm-line border, 6px corners, 13px medium ink, 4px top and bottom padding. Hover darkens the border to Faint Ink. Labels sit inline to the left in 11.5px muted text and become screen-reader only below 1024px.
+### Badges and pills
+- **Count** (Muted, 11 px, round): quote count in the sidebar and lists, tab counts.
+- **Status pill** in the top bar: amber or brick by worst level with the count; it is a toggle that filters the parts list to flagged parts and opens the Parts tab. "Design incomplete" is neutral. The review's to-check pill is dashed while guesses remain.
+- **Message flag**: a short tag after a part name ("may sag"), warn or block.
+- **Read-only**: outline badge with a lock icon on stored quotes.
 
-- **Number field:** a text input (`inputMode="decimal"`) styled like the select, right-aligned tabular figures, the unit in 11px Faint Ink inside the right edge. It accepts a dot or a comma and shows the number in the interface language's style. An automatic size leaves it empty with the resolved value as placeholder ("auto · 581.0").
-- **Field label and error:** 11.5px muted label above the control; a schema error sits under it in 11.5px medium ink, the control's border turns ink and it carries `aria-invalid`. Input errors never use amber or brick: those stay for engine messages.
-- **Guess mark:** a value the AI model guessed. The field's border turns dashed Faint Ink, and its label is followed by a tag: 11px muted "guess" text and a ✓ confirm button inside a 1px dashed Faint Ink box with 4px corners. The label truncates rather than wrapping, so marked and unmarked fields stay aligned. Column toggles and section cards containing a guess take the dashed border too; a guess on a whole column or section puts the tag next to its actions or kind switch. Editing the value or pressing ✓ removes the mark. No colour is involved (see The Guess Is Not An Alarm Rule).
-- **Switch:** a small radio group of 2 or 3 options in one warm-line box (2px inner padding); the checked option takes Forest Wash with Deep Forest Ink text. Used for a section's kind, for the Design | Parts list switch and for the 2D | 3D switch of the drawing sheet.
+### Panels and cards
+- **Panel**: the floating container (`.panel`). Inspector sections are divided by Border Soft lines with 20 px horizontal padding.
+- **Card** (shadcn): settings, profile, AI model providers and task routes: header (title, description) over a content area, 16 px vertical and 20 px horizontal padding.
 
-### Design Sheet
-The editor of the project's design, a sheet like the others. A toolbar row (switch on narrow windows, Undo and Redo as small secondary buttons, the save status in muted 11.5px, in ink when the design is not saved), then three sections divided by soft lines: Cabinet (fields, board selects with their legend chip), Columns (one toggle per column, flex-grown by its resolved width so the row reads as a plan; selected = forest border and ring) and the selected column's Sections, listed top to bottom as drawn, each a card with the kind switch, its fields and up/down/remove icon buttons; the selected card takes the forest border and ring. Secondary actions (Add, Duplicate, Remove, Move) are quiet text links. Engine messages about an element are listed under it in amber, brick or muted text by level. In the drawing, the selected opening is outlined in a 2px dashed forest line; clicking a piece selects its column and section.
+### Overlays
+- **Dialog**: New project and Edit project (name, customer, notes).
+- **AlertDialog**: delete project, remove provider, replace a design that has quotes.
+- **DropdownMenu**: the row actions of the projects list (Edit, Duplicate, Delete).
+- **Tooltip**: icon buttons, the collapsed sidebar, disabled reasons, truncated labels. 400 ms delay.
+- **Toast** (Sonner, bottom centre): "Quote 2 saved" with an Open action. Errors stay inline where they happened.
+- **Command palette** (cmdk, Ctrl/⌘ K): projects, Go to (sections), Actions (new project), Theme.
 
-While the design is invalid, the drawing and parts list show the last valid result at half opacity with a caption saying so, the status pill becomes a neutral "Design incomplete" and the cost strip shows one ink line instead of amounts.
+### Board legend
+One compact row per board in use: the legend chip, the board code and thickness, the name (wide inspector), the net area, a 4 px forest fill bar and the sheet count. Rows are toggle buttons: pressed, they filter the parts table and take the Highlight border, ring and Primary Soft wash.
 
-### Drawing intake
-Two screens in the Projects section with the project screen's frame.
-- **Intake screen:** top bar with the back link to the project, the title, the model in use (from 1100px) and the primary Read drawing (Read again after a failure). Work area: the scan sheet (a dashed 2px Warm Line drop zone with "Drop a drawing here" until a file is chosen, then the scan viewer) and a 16–22rem side sheet: intro, file facts (name, pixel size sent), a page select for multi-page PDFs, Choose another file; while reading, the attempt line ("Reading the drawing · attempt 1 of 3", then "Correcting the reading · attempt 2 of 3"), elapsed seconds, a 4px Scale Tan progress bar by attempt, the problems being corrected and Cancel; after a failure, the outcome and the remaining problems in ink. Dropping a file anywhere on the work area tints it Forest Wash. Without a usable model the work area is one sheet explaining why, with Open AI models as the primary button.
-- **Review screen ("Confirm these values"):** top bar with "‹ Discard" (back to the project, nothing stored), the title, an outlined pill counting the guesses left ("3 to check", dashed while any remain), then New project (secondary) and Apply to project (primary). Apply on a project with quotes opens a confirmation row under the top bar (ink text, Replace design and Cancel as secondary buttons). Work area: scan sheet, values sheet (the design sheet with the model's notes at the top, status "Proposal · not stored yet") and, from 1400px, an elevation sheet of the proposal; below 1400px a Values | Elevation switch chooses the right sheet. The bottom strip shows parts count, the engine's status pill (amber or brick only for engine messages), production cost and the total for the first market and the pro channel, and the line "The model proposes; the engine computes parts and price" from 1100px.
-- **Scan viewer:** the image fitted with a 12px margin; wheel zooms around the pointer, drag pans, double-click fits; bottom-right zoom percentage in caption muted ink and three small 24px tool buttons (−, Fit, +) in sheet fill with a Warm Line border. No shadow.
+### Parts table
+Guide words above ("P01 Side — P13 Drawer front", line and part counts), a sticky head in 11 px muted semibold, 13 px rows on Border Soft rules. Each row: number and role (the role may wrap), row chip with thickness (and board code when wide), length, width, quantity, a to-scale bar and the edges (when wide). Flagged rows take the warn or block row wash with a flag; the hovered or focused row takes Primary Soft and lights its pieces in the drawing and the 3D view, and the reverse. Rows are focusable.
 
-### Navigation
-- **Rail:** anthracite, 208px, 20px by 14px padding. Brand mark and 15px bold wordmark, then a vertical list of 13px items with 8px by 10px padding and 6px corners. Idle in Rail Text; hover lifts to Rail Hover with Rail Ink text; the current item uses Rail Raised, semibold Rail Ink and `aria-current="page"`. The footer pins the active profile and version in 11px Rail Muted.
+### Design editor (Design tab)
+A toolbar (Undo and Redo icon buttons, save status), then Cabinet (fields, board selects with chips), Columns (one toggle per column, flex-grown by its width; selected = Highlight border, ring and Primary Soft) and the selected column's Sections (cards with the kind segmented control, fields and move/remove icon buttons). Engine messages about an element are listed under it. In the drawing, the selected opening has a 2 px dashed Highlight outline.
 
-### Board Legend
-The parts sheet opens with one card per board in use, auto-fit at 132px minimum. Each card shows the legend chip, net area, board code and thickness, board name (from 1100px), and a 4px sheet-fill bar in forest with the sheet count. Cards are toggle buttons: pressed, they filter the list to that board and take the forest border and ring.
+### Elevation (2D)
+The front elevation in the line technique of a joinery drawing on the canvas: carcass in Drawing at 1.2 px, shelves and door swings dashed in Dimension, handles 2.4 px with round caps, fronts filled with the front board's colour. Dimension lines with ticks and 11 px figures outside the carcass. Highlighted pieces take a Highlight stroke and Primary Soft fill.
 
-### Parts Table
-- **Guide words:** above the table, a muted 11.5px line names the first and last part in view ("P01 Side — P13 Drawer front") and the line and part counts, updated on scroll and announced politely.
-- **Head:** sticky, sheet fill, 11px semibold muted, soft-line rule.
-- **Rows:** 13px, row-line rule, numbers right-aligned, quantity semibold. Each row carries the row chip with the board code, length, width, quantity, a to-scale length bar and an edge summary ("L1 · 1.0", "all · 2.0").
-- **Length to scale:** a 6px Scale Tan bar whose width is the part length over the usable sheet length.
-- **States:** flagged rows take a warn or block wash; the hovered or focused row takes Forest Wash, and its pieces light up in the drawing. Hovering a piece in the drawing lights its row. Rows are focusable.
+### 3D view
+Each part is a box in its board's decor colour, with an ambient and two directional lights that are the same in both themes (the decor colours are data). Edge lines are dark graphite at 55 % (dark theme 60 % of a deeper graphite) because they draw on the boards. The canvas is transparent over the grid. The highlight mixes the decor with the Highlight colour; fronts turn translucent when a lit part sits behind them. Drag turns, the wheel and the zoom buttons dolly, right-drag pans; Exploded animates over 250 ms (a jump with reduced motion).
 
-### Drawing Sheet
-The front elevation is drawn from the resolved design at the largest scale that fits, centred, in the line technique of a joinery drawing: carcass in Drawing Graphite at 1.2px, shelves dashed in Dimension Grey, door swings dashed, handles at 2.4px with round caps, fronts filled with the front board's decor colour. Dimension lines with ticks and 11px figures sit outside the carcass. Highlighted pieces switch to forest at 2.2 to 3.5px with Forest Wash fill. A caption in the top left corner names the view and the unit.
+### Scan viewer
+The image fitted with a 12 px margin; wheel zooms around the pointer, drag pans, double-click fits; the floating zoom pill top right.
 
-### 3D View
-The drawing sheet's 2D | 3D switch (right of its caption) swaps the elevation for a 3D model of every cabinet of the design, built from the engine's part layout; the cabinet choice belongs to 2D and hides in 3D. The view is a joinery model, not a rendering:
-- **Boards:** each part is a box in its board's decor colour, lit by an ambient light and two soft directional lights so that faces differ by tone, (Board Is Data; missing colour shows the #d6d2c9 fallback), with Drawing Graphite edge lines at about 55 % opacity so that panels read separately. No textures, no cast shadows, no environment; the canvas is transparent on the sheet.
-- **Camera:** perspective, from front-right and slightly above, fitted to the design (refitted when the exploded view is turned on or off). Drag turns, the wheel zooms, right-drag pans. It never turns by itself.
-- **Highlight:** the hovered or focused part line lights all its pieces: decor mixed 60 % with forest, forest edges. When the lit pieces sit behind the fronts (shelves, drawer boxes), the fronts turn translucent so they show. Pointing at a piece lights its row; in edit mode a click selects its cabinet, column and section.
-- **Tools:** a row of small secondary buttons at the bottom left of the sheet, 11.5px medium: Hide fronts and Exploded (toggles: pressed = forest border and ring, `aria-pressed`) and Reset view. Exploded moves sides apart, the top up, the base down, the back away and shelves, drawer boxes and fronts forward over 250 ms; with reduced motion it jumps.
-- **Loading:** three.js is fetched the first time 3D is chosen; meanwhile the sheet shows "Loading the 3D view…" in muted caption text. Without WebGL the sheet shows one ink line saying so and pointing back to 2D.
+## Motion
 
-### Cost Strip
-A 64px bench-strip band: amount stacks (11px muted label over a 15px semibold figure) from production cost to net and VAT, ending with the total in 20px Deep Forest Ink. Market and channel selects sit at the right. When the design is blocked, the price stacks are replaced by one brick line.
+Short and functional. Colour changes on hover and selection (150 ms). Overlays use tw-animate-css fades and a 95 % zoom (about 150–200 ms). The sidebar collapses in 200 ms. The exploded 3D view moves over 250 ms. Nothing moves by itself; `prefers-reduced-motion` turns the 3D animation into a jump.
 
 ## Do's and Don'ts
 
-### Do:
-- **Do** take every material colour from the board data and show it through the decor chip at one of its four sizes.
-- **Do** keep tabular figures on and right-align numeric columns; show lengths with one decimal and money in the market's number style.
-- **Do** separate surfaces by tone and 1px warm lines (line, line-soft, line-row) in that order of depth.
-- **Do** reserve forest for selection, the part-to-drawing link, sheet fill, the single primary action and the total.
-- **Do** link the drawing and the list both ways on hover and focus with Forest Wash.
-- **Do** reveal columns and secondary facts as the window widens (1100, 1240, 1400px) rather than reflowing the layout.
+### Do
+- **Do** put the work on the canvas and the tools in panels beside it; let controls float over the canvas.
+- **Do** take every material colour from the board data and show it through the decor chip.
+- **Do** use tokens only (`bg-card`, `text-muted-foreground`, `stroke-drawing`), so both themes work without branches.
+- **Do** keep forest for selection, the part-to-drawing link, the single primary action and the total.
+- **Do** reveal secondary columns by the width of their panel (container queries), not by the window.
+- **Do** give every icon button a name (tooltip and `aria-label`) and every confirmation an AlertDialog.
+- **Do** keep every new string in English, French, German and Italian.
 
-### Don't:
-- **Don't** add board or decor colours to the token set, or use a decor colour for interface chrome.
-- **Don't** use amber or brick for anything other than engine warnings and blocking messages.
-- **Don't** add drop shadows to sheets, cards, buttons or menus; the inset printed edge belongs to the decor chip alone.
-- **Don't** introduce a second typeface, a display face or uppercase tracked labels.
-- **Don't** add a second green or a second primary button to a screen.
-- **Don't** show a price when the engine has blocked the design; replace it with the brick "No price" line.
+### Don't
+- **Don't** make board colours tokens or change them with the theme.
+- **Don't** use amber or brick for anything but engine messages; input errors stay ink.
+- **Don't** use shadcn's `accent` as the brand colour: it is a neutral hover fill. Forest is `primary`.
+- **Don't** write a green other than through `--forest`.
+- **Don't** put two primary buttons on a screen, or a primary inside a menu.
+- **Don't** add shadows in dark; separate by border and tone.
+- **Don't** add a second typeface or uppercase tracked labels.
+- **Don't** show a price when the engine blocked the design.

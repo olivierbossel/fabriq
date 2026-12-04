@@ -38,7 +38,7 @@
   --secondary-foreground: var(--foreground);
   --muted: #f4f4f2;
   --muted-foreground: #5b605d;
-  --faint: #858a87;
+  --faint: #6c716e;
   --accent: #efefec;
   --accent-foreground: var(--foreground);
   --border: #e2e2de;
@@ -58,7 +58,7 @@
 
   /* Drawing */
   --drawing: #3f4442;
-  --dimension: #7b807d;
+  --dimension: #6c716e;
   --scale: #cfcdc6;
   --chip-border: rgb(0 0 0 / 0.16);
   --panel-shadow: 0 1px 2px rgb(20 28 24 / 0.04), 0 2px 8px -2px rgb(20 28 24 / 0.05);
@@ -96,7 +96,7 @@
   --secondary-foreground: var(--foreground);
   --muted: #1f2322;
   --muted-foreground: #a2a9a5;
-  --faint: #7d8380;
+  --faint: #858b88;
   --accent: #262b29;
   --accent-foreground: var(--foreground);
   --border: #2b302e;

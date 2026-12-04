@@ -37,6 +37,7 @@ What timbr does not take: the references' blue (forest stays the accent), avatar
 - shadcn's variable scheme (`background`, `card`, `popover`, `primary`, `secondary`, `muted`, `accent`, `border`, `input`, `ring`, `destructive`, `sidebar-*`) with timbr extensions: `faint`, `border-soft`, `primary-soft` (forest wash), `primary-ink` (forest as text), `highlight` (forest as a line on the canvas), `canvas`, `grid`, `drawing`, `dimension`, `scale`, `chip-border`, `warn-*`, `block-*`.
 - **One accent token:** `--forest` is the only place the green is written. `primary`, `primary-soft`, `primary-ink`, `highlight`, `ring` and the selection colour are `color-mix()` of it, per theme. Changing the accent is one line.
 - shadcn's `accent` keeps shadcn's meaning (a neutral hover fill in menus and lists). timbr's former `accent` (forest) is now `primary`. Old names were aliased during the migration and removed at the end.
+- Text in three steps (foreground, muted, faint) all pass 4.5:1 on their panel in both themes; faint and the dimension grey were darkened (light `#6c716e`) after measuring, since dimension figures and captions are text.
 - Ground `#f0f0ee` (a light grey with a hint of warmth, so the decor chips' warm whites do not look dirty), panels white, canvas `#f7f7f5` with a 24 px grid at 5.5 % ink.
 - Dark: ground `#0f1211`, panels `#191c1b`, canvas `#141716`, drawing lines `#c8cecb`, dimensions `#8b928e`. Forest stays the fill of the primary button (white text 6.3:1); as text it becomes `primary-ink` (forest 48 % to white) and as a line `highlight` (55 %).
 - Warning and blocking have their own dark values: amber text `#f1c76e` on `#3a2f17`, brick text `#f4a497` on `#3e1f1b` (both above 7:1); row washes `#261f12` and `#2a1916` keep body text above 10:1.
@@ -64,13 +65,26 @@ What timbr does not take: the references' blue (forest stays the accent), avatar
 
 ### Layout
 - Shell: shadcn `Sidebar` (floating, collapsible to icons) 240 px, then a column with 12 px gutters. The sidebar starts collapsed below 1200 px and follows the window across that width; the user can toggle it at any width (Ctrl/⌘ B or the chevron).
-- Project screen: top bar; then canvas (flexible) and inspector (`clamp(340px, 34vw, 520px)`). The inspector is a container: the parts table shows Edges from 420 px, the board code from 480 px and the length bar from 500 px of inspector width, instead of window breakpoints. At 960 px the sidebar is icons, the canvas keeps ~520 px.
+- Project screen: top bar; then canvas (flexible) and inspector (`clamp(350px, 34vw, 540px)`). The inspector is a container: the parts table shows Edges from 420 px and the board code and length bar from 520 px of inspector width, instead of window breakpoints; role names may wrap so the table never scrolls sideways. At 960 px the sidebar is icons, the canvas keeps ~520 px.
 - **Edit mode is the Design tab.** Choosing the Design tab (or the Edit design icon button) makes the canvas selectable (click a piece to select its column and section, outline of the selection) and turns on undo shortcuts; leaving the tab ends editing. One concept instead of a toggle plus a tab.
 - **Quote history moved into the Quotes tab.** The separate history page is gone; a stored quote's breadcrumb leads back to the project with its Quotes tab open.
 - The flagged-parts filter stays on the status pill in the top bar; pressing it also shows the Parts tab.
-- "Quote 2 saved" is a Sonner toast with an Open action (and a polite live region); errors stay inline in the inspector.
+- "Quote 2 saved" is a Sonner toast with an Open action (and a polite live region), at the bottom centre so it does not cover Create quote; errors stay inline in the inspector.
+- While the Design tab is open the cost summary shrinks to the total line, so the editor keeps its height at 800 px windows.
+- In a narrow top bar (container below 960 px) the breadcrumb keeps only the parent and the current crumb; the sidebar leads to the rest. This is what keeps the French and German review top bars on one line at 960.
 - Confirmations (delete project, remove provider, replace a design that has quotes) are AlertDialogs.
 - Drawing intake: same frame; the scan is a canvas with the zoom pill top right; the side panel and the review's values panel are inspector-like panels.
 
 ### Typography
 Public Sans stays: it is legible at 11 px, has tabular figures and covers the four languages; the references' grotesks would bring nothing it lacks. Screen headings are the last breadcrumb crumb (15 px semibold); the inspector title is 20 px semibold, the total 22 px.
+
+### Focus
+- shadcn's tab trigger draws a border, a 3 px ring and an outline on focus; Chrome reports `:focus-visible` on a mouse click after the previously focused element was removed (opening a project from the list), which showed a heavy frame on the first tab click. Tabs now use a single 2 px ring.
+
+## Implementation order (commits)
+The screens depend on the shared components, so the work landed in five commits, each passing typecheck and tests on its own:
+1. Foundation: shadcn components, tokens (light and dark), theme with the pre-paint script and its tests, the CSS colour resolver.
+2. Shared components (fields, design editor, parts list, legend, elevation, 3D, scan viewer, top bar) and translations. A `Switch` alias and the old token names kept the unmigrated screens compiling.
+3. Shell, project screen, projects list, profile and settings.
+4. AI models and drawing intake; the aliases removed.
+5. DESIGN.md and its sidecar.

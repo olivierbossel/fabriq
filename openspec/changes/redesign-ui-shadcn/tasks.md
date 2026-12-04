@@ -38,9 +38,9 @@
 
 ## 5. Design system documentation
 
-- [ ] 5.1 Rewrite `apps/desktop/DESIGN.md`: tokens (light and dark), layout regions, component per pattern, do's and don'ts
-- [ ] 5.2 Regenerate `.impeccable/design.json` from the new tokens
-- [ ] 5.3 Commit: `docs(desktop): design system for the shadcn redesign`
+- [x] 5.1 Rewrite `apps/desktop/DESIGN.md`: tokens (light and dark), layout regions, component per pattern, do's and don'ts
+- [x] 5.2 Regenerate `.impeccable/design.json` from the new tokens
+- [x] 5.3 Commit: `docs(desktop): design system for the shadcn redesign`
 
 ## 6. Archive
 

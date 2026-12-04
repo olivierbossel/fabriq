@@ -1,651 +1,1291 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-04T14:35:16+00:00",
+  "generatedAt": "2026-12-04T16:48:14+00:00",
   "title": "Design System: timbr",
   "extensions": {
     "colorMeta": {
-      "rail": {
-        "role": "neutral",
-        "displayName": "Anthracite Rail",
-        "canonical": "oklch(33.4% 0.008 240)",
-        "tonalRamp": [
-          "#0a0b0d",
-          "#232527",
-          "#3f4245",
-          "#5e6265",
-          "#7f8386",
-          "#a2a6a8",
-          "#c6cacc",
-          "#eceff1"
-        ]
-      },
-      "rail-raised": {
-        "role": "neutral",
-        "displayName": "Rail Raised",
-        "canonical": "oklch(40.6% 0.009 242)",
-        "tonalRamp": [
-          "#090b0d",
-          "#232528",
-          "#3f4346",
-          "#5d6266",
-          "#7e8387",
-          "#a1a6a9",
-          "#c6cacd",
-          "#eceff1"
-        ]
-      },
-      "rail-hover": {
-        "role": "neutral",
-        "displayName": "Rail Hover",
-        "canonical": "oklch(37.6% 0.008 234)",
-        "tonalRamp": [
-          "#090b0d",
-          "#232627",
-          "#3f4345",
-          "#5d6265",
-          "#7e8386",
-          "#a1a6a8",
-          "#c6cacc",
-          "#eceff1"
-        ]
-      },
-      "rail-ink": {
-        "role": "neutral",
-        "displayName": "Rail Ink",
-        "canonical": "oklch(96.3% 0.003 128)",
-        "tonalRamp": [
-          "#0b0b0b",
-          "#252524",
-          "#424241",
-          "#616160",
-          "#828381",
-          "#a4a5a4",
-          "#c9c9c8",
-          "#eeefee"
-        ]
-      },
-      "rail-text": {
-        "role": "neutral",
-        "displayName": "Rail Text",
-        "canonical": "oklch(84.4% 0.006 154)",
-        "tonalRamp": [
-          "#0a0b0b",
-          "#242624",
-          "#404341",
-          "#5f6260",
-          "#808381",
-          "#a3a6a4",
-          "#c7cac8",
-          "#edefed"
-        ]
-      },
-      "rail-muted": {
-        "role": "neutral",
-        "displayName": "Rail Muted",
-        "canonical": "oklch(72.7% 0.007 160)",
-        "tonalRamp": [
-          "#0a0c0b",
-          "#232624",
-          "#404341",
-          "#5e6260",
-          "#7f8481",
-          "#a2a6a4",
-          "#c7cac8",
-          "#ecefee"
-        ]
-      },
-      "ground": {
-        "role": "neutral",
-        "displayName": "Stone Ground",
-        "canonical": "oklch(91.9% 0.010 87)",
-        "tonalRamp": [
-          "#0c0b09",
-          "#262522",
-          "#44423d",
-          "#63615b",
-          "#85827c",
-          "#a7a5a0",
-          "#cbc9c5",
-          "#f0eeeb"
-        ]
-      },
-      "sheet": {
-        "role": "neutral",
-        "displayName": "Off-white Sheet",
-        "canonical": "oklch(98.5% 0.004 91)",
-        "tonalRamp": [
-          "#0b0b0a",
-          "#252524",
-          "#424240",
-          "#62615f",
-          "#838280",
-          "#a6a5a3",
-          "#cac9c7",
-          "#efeeed"
-        ]
-      },
-      "strip": {
-        "role": "neutral",
-        "displayName": "Bench Strip",
-        "canonical": "oklch(94.4% 0.009 85)",
-        "tonalRamp": [
-          "#0c0b09",
-          "#262522",
-          "#44423e",
-          "#63615c",
-          "#84827d",
-          "#a7a5a0",
-          "#cbc9c5",
-          "#f0eeeb"
-        ]
-      },
-      "line": {
-        "role": "neutral",
-        "displayName": "Warm Line",
-        "canonical": "oklch(85.5% 0.013 87)",
-        "tonalRamp": [
-          "#0c0b08",
-          "#272521",
-          "#44423c",
-          "#64615a",
-          "#85827a",
-          "#a8a59e",
-          "#cbc9c3",
-          "#f0eeea"
-        ]
-      },
-      "line-soft": {
-        "role": "neutral",
-        "displayName": "Soft Line",
-        "canonical": "oklch(90.4% 0.013 87)",
-        "tonalRamp": [
-          "#0c0b08",
-          "#272521",
-          "#44423c",
-          "#64615a",
-          "#85827a",
-          "#a8a59e",
-          "#cbc9c3",
-          "#f0eeea"
-        ]
-      },
-      "line-row": {
-        "role": "neutral",
-        "displayName": "Row Line",
-        "canonical": "oklch(94.3% 0.010 87)",
-        "tonalRamp": [
-          "#0c0b09",
-          "#262522",
-          "#44423d",
-          "#63615b",
-          "#85827c",
-          "#a7a5a0",
-          "#cbc9c5",
-          "#f0eeeb"
-        ]
-      },
-      "ink": {
-        "role": "neutral",
-        "displayName": "Graphite Ink",
-        "canonical": "oklch(27.1% 0.007 248)",
-        "tonalRamp": [
-          "#0a0b0d",
-          "#232527",
-          "#404245",
-          "#5e6265",
-          "#7f8386",
-          "#a2a5a8",
-          "#c7c9cc",
-          "#edeff1"
-        ]
-      },
-      "ink-muted": {
-        "role": "neutral",
-        "displayName": "Muted Ink",
-        "canonical": "oklch(48.5% 0.006 165)",
-        "tonalRamp": [
-          "#0a0c0b",
-          "#232625",
-          "#404341",
-          "#5e6260",
-          "#7f8381",
-          "#a2a6a4",
-          "#c7cac8",
-          "#edefee"
-        ]
-      },
-      "ink-faint": {
-        "role": "neutral",
-        "displayName": "Faint Ink",
-        "canonical": "oklch(64.6% 0.006 154)",
-        "tonalRamp": [
-          "#0a0c0b",
-          "#242624",
-          "#404341",
-          "#5f6260",
-          "#808381",
-          "#a3a6a3",
-          "#c7cac8",
-          "#edefed"
-        ]
-      },
-      "accent": {
+      "forest": {
         "role": "primary",
-        "displayName": "Forest Selection",
+        "displayName": "Forest",
         "canonical": "oklch(47.9% 0.078 161)",
         "tonalRamp": [
-          "#001006",
-          "#092c1d",
-          "#204c37",
-          "#386e54",
-          "#599074",
-          "#83b199",
-          "#aed4bf",
-          "#d9f7e6"
-        ]
+          "#000a02",
+          "#002716",
+          "#174732",
+          "#336a50",
+          "#568e72",
+          "#80b297",
+          "#aad7bf",
+          "#d2fae4"
+        ],
+        "purpose": "The one accent, written once as --forest; every other green derives from it."
       },
-      "accent-hover": {
-        "role": "primary",
-        "displayName": "Forest Hover",
-        "canonical": "oklch(43.2% 0.069 161)",
+      "background": {
+        "role": "neutral",
+        "displayName": "Ground",
+        "canonical": "oklch(95.5% 0.003 106)",
         "tonalRamp": [
-          "#000f07",
-          "#0e2c1e",
-          "#254b39",
-          "#3e6d56",
-          "#5f8f76",
-          "#87b09a",
-          "#b1d3c0",
-          "#dcf6e7"
-        ]
+          "#060605",
+          "#1f1f1e",
+          "#3d3d3c",
+          "#5e5e5c",
+          "#80807e",
+          "#a5a5a3",
+          "#cacac9",
+          "#eeeeec"
+        ],
+        "purpose": "The grey ground between floating panels."
       },
-      "accent-ink": {
-        "role": "primary",
-        "displayName": "Deep Forest Ink",
-        "canonical": "oklch(37.2% 0.059 163)",
+      "foreground": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "oklch(25.2% 0.006 179)",
         "tonalRamp": [
-          "#010f08",
-          "#122b20",
-          "#2a4a3b",
-          "#446b58",
-          "#648d79",
-          "#8cae9d",
-          "#b4d1c2",
-          "#def5e9"
-        ]
+          "#040606",
+          "#1c201f",
+          "#3a3e3d",
+          "#5a5f5e",
+          "#7c8180",
+          "#a1a6a4",
+          "#c6ccca",
+          "#eaf0ee"
+        ],
+        "purpose": "Body text."
       },
-      "accent-soft": {
+      "card": {
+        "role": "neutral",
+        "displayName": "Panel",
+        "canonical": "oklch(100.0% 0.000 90)",
+        "tonalRamp": [
+          "#060606",
+          "#1f1f1f",
+          "#3d3d3d",
+          "#5d5d5d",
+          "#808080",
+          "#a4a4a4",
+          "#cacaca",
+          "#eeeeee"
+        ],
+        "purpose": "Every floating panel."
+      },
+      "popover": {
+        "role": "neutral",
+        "displayName": "Overlay",
+        "canonical": "oklch(100.0% 0.000 90)",
+        "tonalRamp": [
+          "#060606",
+          "#1f1f1f",
+          "#3d3d3d",
+          "#5d5d5d",
+          "#808080",
+          "#a4a4a4",
+          "#cacaca",
+          "#eeeeee"
+        ],
+        "purpose": "Menus, selects, dialogs."
+      },
+      "canvas": {
+        "role": "neutral",
+        "displayName": "Canvas",
+        "canonical": "oklch(97.6% 0.003 106)",
+        "tonalRamp": [
+          "#060605",
+          "#1f1f1e",
+          "#3d3d3c",
+          "#5e5e5c",
+          "#80807e",
+          "#a5a5a3",
+          "#cacac9",
+          "#eeeeec"
+        ],
+        "purpose": "The drawing canvas under the grid."
+      },
+      "grid": {
+        "role": "neutral",
+        "displayName": "Grid Line",
+        "canonical": "oklch(96.4% 0.000 90)",
+        "tonalRamp": [
+          "#060606",
+          "#1f1f1f",
+          "#3d3d3d",
+          "#5d5d5d",
+          "#808080",
+          "#a4a4a4",
+          "#cacaca",
+          "#eeeeee"
+        ],
+        "purpose": "24 px canvas grid."
+      },
+      "primary": {
+        "role": "primary",
+        "displayName": "Forest Primary",
+        "canonical": "oklch(47.9% 0.078 161)",
+        "tonalRamp": [
+          "#000a02",
+          "#002716",
+          "#174732",
+          "#336a50",
+          "#568e72",
+          "#80b297",
+          "#aad7bf",
+          "#d2fae4"
+        ],
+        "purpose": "Fill of the single primary button; white text 6.3:1."
+      },
+      "primary-foreground": {
+        "role": "neutral",
+        "displayName": "On Forest",
+        "canonical": "oklch(100.0% 0.000 90)",
+        "tonalRamp": [
+          "#060606",
+          "#1f1f1f",
+          "#3d3d3d",
+          "#5d5d5d",
+          "#808080",
+          "#a4a4a4",
+          "#cacaca",
+          "#eeeeee"
+        ],
+        "purpose": "Text on the primary button."
+      },
+      "primary-soft": {
         "role": "primary",
         "displayName": "Forest Wash",
-        "canonical": "oklch(94.4% 0.012 157)",
+        "canonical": "oklch(94.3% 0.009 161)",
         "tonalRamp": [
-          "#090c0a",
-          "#222623",
-          "#3e4440",
-          "#5c635f",
-          "#7d8480",
-          "#a0a7a3",
-          "#c5cbc7",
-          "#ebf0ed"
-        ]
+          "#040705",
+          "#1c211e",
+          "#393f3c",
+          "#595f5c",
+          "#7c827e",
+          "#a0a6a3",
+          "#c6ccc9",
+          "#e9f0ec"
+        ],
+        "purpose": "Hovered part row, selected column, section and board, highlighted piece."
       },
-      "warn-bg": {
-        "role": "secondary",
-        "displayName": "Amber Warning Fill",
-        "canonical": "oklch(92.9% 0.041 85)",
+      "primary-ink": {
+        "role": "primary",
+        "displayName": "Forest Ink",
+        "canonical": "oklch(38.5% 0.064 160)",
         "tonalRamp": [
-          "#0f0a03",
-          "#2b2416",
-          "#4a412e",
-          "#6b6048",
-          "#8d8169",
-          "#aea48f",
-          "#d1c8b6",
-          "#f5eee0"
-        ]
+          "#000902",
+          "#072618",
+          "#224634",
+          "#3e6852",
+          "#608c74",
+          "#88af99",
+          "#b1d5c0",
+          "#d8f7e5"
+        ],
+        "purpose": "Forest as text: the total, link buttons."
+      },
+      "highlight": {
+        "role": "primary",
+        "displayName": "Forest Line",
+        "canonical": "oklch(47.9% 0.078 161)",
+        "tonalRamp": [
+          "#000a02",
+          "#002716",
+          "#174732",
+          "#336a50",
+          "#568e72",
+          "#80b297",
+          "#aad7bf",
+          "#d2fae4"
+        ],
+        "purpose": "Forest as a line on the canvas and the selection ring."
+      },
+      "ring": {
+        "role": "primary",
+        "displayName": "Focus Ring",
+        "canonical": "oklch(60.9% 0.058 162)",
+        "tonalRamp": [
+          "#000903",
+          "#092519",
+          "#244535",
+          "#416754",
+          "#628b76",
+          "#8aaf9b",
+          "#b3d4c2",
+          "#daf7e7"
+        ],
+        "purpose": "Focus rings."
+      },
+      "secondary": {
+        "role": "neutral",
+        "displayName": "Secondary",
+        "canonical": "oklch(96.4% 0.003 106)",
+        "tonalRamp": [
+          "#060605",
+          "#1f1f1e",
+          "#3d3d3c",
+          "#5e5e5c",
+          "#80807e",
+          "#a5a5a3",
+          "#cacac9",
+          "#eeeeec"
+        ],
+        "purpose": "Secondary button fill."
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted",
+        "canonical": "oklch(96.7% 0.003 106)",
+        "tonalRamp": [
+          "#060605",
+          "#1f1f1e",
+          "#3d3d3c",
+          "#5e5e5c",
+          "#80807e",
+          "#a5a5a3",
+          "#cacac9",
+          "#eeeeec"
+        ],
+        "purpose": "Segmented tracks, count badges, notes."
+      },
+      "muted-foreground": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "canonical": "oklch(48.4% 0.008 160)",
+        "tonalRamp": [
+          "#040605",
+          "#1c201e",
+          "#3a3e3c",
+          "#5a5f5c",
+          "#7c827e",
+          "#a1a6a3",
+          "#c6ccc9",
+          "#eaf0ed"
+        ],
+        "purpose": "Labels, secondary facts."
+      },
+      "faint": {
+        "role": "neutral",
+        "displayName": "Faint Ink",
+        "canonical": "oklch(54.3% 0.008 160)",
+        "tonalRamp": [
+          "#040605",
+          "#1c201e",
+          "#3a3e3c",
+          "#5a5f5c",
+          "#7c827f",
+          "#a1a6a3",
+          "#c6ccc9",
+          "#eaf0ed"
+        ],
+        "purpose": "Captions, footers, guess borders."
+      },
+      "accent": {
+        "role": "neutral",
+        "displayName": "Hover Fill",
+        "canonical": "oklch(95.1% 0.004 106)",
+        "tonalRamp": [
+          "#060605",
+          "#1f1f1d",
+          "#3d3d3b",
+          "#5e5e5b",
+          "#80807e",
+          "#a5a5a2",
+          "#cbcbc8",
+          "#efefec"
+        ],
+        "purpose": "shadcn accent: neutral hover fill in menus, ghost buttons, the sidebar. Not the brand colour."
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Border",
+        "canonical": "oklch(91.2% 0.005 107)",
+        "tonalRamp": [
+          "#060604",
+          "#1f1f1d",
+          "#3d3d3a",
+          "#5e5e5a",
+          "#80807d",
+          "#a5a5a1",
+          "#cbcbc7",
+          "#efefeb"
+        ],
+        "purpose": "Panel edges."
+      },
+      "border-soft": {
+        "role": "neutral",
+        "displayName": "Soft Border",
+        "canonical": "oklch(94.5% 0.004 106)",
+        "tonalRamp": [
+          "#060605",
+          "#1f1f1d",
+          "#3d3d3b",
+          "#5e5e5b",
+          "#80807e",
+          "#a5a5a2",
+          "#cbcbc8",
+          "#efefec"
+        ],
+        "purpose": "Dividers and row rules inside a panel."
+      },
+      "input": {
+        "role": "neutral",
+        "displayName": "Field Border",
+        "canonical": "oklch(88.4% 0.007 107)",
+        "tonalRamp": [
+          "#060604",
+          "#201f1c",
+          "#3d3d39",
+          "#5e5e5a",
+          "#80807c",
+          "#a5a5a0",
+          "#cbcbc6",
+          "#efefea"
+        ],
+        "purpose": "Input and select borders."
+      },
+      "warn-soft": {
+        "role": "tertiary",
+        "displayName": "Amber Fill",
+        "canonical": "oklch(94.5% 0.034 86)",
+        "tonalRamp": [
+          "#090501",
+          "#241f12",
+          "#443c2c",
+          "#665d49",
+          "#897f6b",
+          "#aca491",
+          "#d2cab9",
+          "#f5eedf"
+        ],
+        "purpose": "Warning pills and flags."
       },
       "warn-row": {
-        "role": "secondary",
-        "displayName": "Amber Row Wash",
-        "canonical": "oklch(96.6% 0.024 86)",
+        "role": "tertiary",
+        "displayName": "Amber Row",
+        "canonical": "oklch(97.4% 0.018 86)",
         "tonalRamp": [
-          "#0d0b06",
-          "#28251d",
-          "#464137",
-          "#676153",
-          "#888274",
+          "#080501",
+          "#231f15",
+          "#413d32",
+          "#625d52",
+          "#858074",
           "#aaa498",
-          "#cec9be",
-          "#f2eee6"
-        ]
+          "#d0cabd",
+          "#f4eee1"
+        ],
+        "purpose": "Wash on a row with a warning."
       },
-      "warn-line": {
-        "role": "secondary",
+      "warn-border": {
+        "role": "tertiary",
         "displayName": "Amber Line",
-        "canonical": "oklch(84.2% 0.080 85)",
+        "canonical": "oklch(85.6% 0.079 87)",
         "tonalRamp": [
-          "#130900",
-          "#302303",
-          "#513f16",
-          "#745e2c",
-          "#977f4d",
-          "#b7a378",
-          "#d8c7a4",
-          "#fbedd1"
-        ]
+          "#0d0400",
+          "#2b1d00",
+          "#4c3a0d",
+          "#705b28",
+          "#947d4a",
+          "#b7a274",
+          "#dbc9a0",
+          "#fdedc9"
+        ],
+        "purpose": "Warning borders."
       },
-      "warn-ink": {
-        "role": "secondary",
+      "warn-foreground": {
+        "role": "tertiary",
         "displayName": "Amber Ink",
         "canonical": "oklch(46.3% 0.095 70)",
         "tonalRamp": [
-          "#170700",
-          "#371f00",
-          "#5b3a0b",
-          "#815821",
-          "#a47944",
-          "#c39d71",
-          "#e3c39f",
-          "#ffeacd"
-        ]
+          "#120100",
+          "#331700",
+          "#573400",
+          "#7d541c",
+          "#a3763f",
+          "#c59c6c",
+          "#e9c399",
+          "#ffe8c3"
+        ],
+        "purpose": "Warning text."
       },
-      "block-bg": {
-        "role": "secondary",
-        "displayName": "Brick Blocking Fill",
-        "canonical": "oklch(91.5% 0.029 28)",
+      "block-soft": {
+        "role": "tertiary",
+        "displayName": "Brick Fill",
+        "canonical": "oklch(92.5% 0.027 29)",
         "tonalRamp": [
-          "#110908",
-          "#2e2220",
-          "#4e3e3b",
-          "#705c59",
-          "#927d79",
-          "#b3a09d",
-          "#d5c5c2",
-          "#f8ebe9"
-        ]
+          "#0b0403",
+          "#281c1a",
+          "#483936",
+          "#6b5955",
+          "#8f7b77",
+          "#b3a09c",
+          "#d7c6c3",
+          "#faeae8"
+        ],
+        "purpose": "Blocking pills and flags."
       },
       "block-row": {
-        "role": "secondary",
-        "displayName": "Brick Row Wash",
-        "canonical": "oklch(95.9% 0.014 17)",
+        "role": "tertiary",
+        "displayName": "Brick Row",
+        "canonical": "oklch(96.7% 0.013 29)",
         "tonalRamp": [
-          "#0e0a0a",
-          "#292323",
-          "#484040",
-          "#685e5e",
-          "#8a7f7f",
-          "#aca2a2",
-          "#cfc7c7",
-          "#f3eded"
-        ]
+          "#0a0404",
+          "#251d1c",
+          "#443b39",
+          "#655b59",
+          "#887d7c",
+          "#ada2a0",
+          "#d3c7c6",
+          "#f7ebe9"
+        ],
+        "purpose": "Wash on a row with a blocking message."
       },
-      "block-line": {
-        "role": "secondary",
+      "block-border": {
+        "role": "tertiary",
         "displayName": "Brick Line",
-        "canonical": "oklch(81.4% 0.061 27)",
+        "canonical": "oklch(82.6% 0.061 29)",
         "tonalRamp": [
-          "#160605",
-          "#361e1b",
-          "#593834",
-          "#7e5550",
-          "#a17670",
-          "#c19a95",
-          "#e1c0bc",
-          "#ffe8e4"
-        ]
+          "#110201",
+          "#311713",
+          "#55332e",
+          "#7b514b",
+          "#a0736d",
+          "#c39992",
+          "#e6c0ba",
+          "#ffe5e0"
+        ],
+        "purpose": "Blocking borders."
       },
-      "block-ink": {
-        "role": "secondary",
+      "block-foreground": {
+        "role": "tertiary",
         "displayName": "Brick Ink",
         "canonical": "oklch(46.4% 0.149 29)",
         "tonalRamp": [
-          "#220000",
-          "#490906",
-          "#73221a",
-          "#a13b30",
-          "#c75e50",
-          "#e5887a",
-          "#ffb2a6",
-          "#ffddd3"
-        ]
+          "#1e0000",
+          "#450000",
+          "#701811",
+          "#9d362b",
+          "#c75a4c",
+          "#e98476",
+          "#ffafa1",
+          "#ffd7ca"
+        ],
+        "purpose": "Blocking text, No price line."
       },
-      "scale": {
-        "role": "neutral",
-        "displayName": "Scale Tan",
-        "canonical": "oklch(81.8% 0.019 86)",
+      "destructive": {
+        "role": "tertiary",
+        "displayName": "Destructive",
+        "canonical": "oklch(51.8% 0.163 29)",
         "tonalRamp": [
-          "#0d0b07",
-          "#28251e",
-          "#454239",
-          "#666156",
-          "#878277",
-          "#a9a59b",
-          "#cdc9c0",
-          "#f1eee8"
-        ]
+          "#200000",
+          "#480000",
+          "#740f09",
+          "#a22f24",
+          "#cd5446",
+          "#ef8071",
+          "#ffac9c",
+          "#ffd4c6"
+        ],
+        "purpose": "Confirm button of delete and remove alert dialogs only."
       },
       "drawing": {
-        "role": "neutral",
+        "role": "secondary",
         "displayName": "Drawing Graphite",
-        "canonical": "oklch(40.0% 0.005 237)",
+        "canonical": "oklch(38.1% 0.007 170)",
         "tonalRamp": [
-          "#0a0b0c",
-          "#242526",
-          "#404244",
-          "#5f6264",
-          "#808385",
-          "#a3a5a7",
-          "#c7c9cb",
-          "#edeff0"
-        ]
+          "#040605",
+          "#1c201f",
+          "#393e3c",
+          "#5a5f5d",
+          "#7c827f",
+          "#a0a6a4",
+          "#c6ccca",
+          "#eaf0ee"
+        ],
+        "purpose": "Carcass, handles and door swings in the elevation."
       },
       "dimension": {
-        "role": "neutral",
+        "role": "secondary",
         "displayName": "Dimension Grey",
-        "canonical": "oklch(60.1% 0.006 229)",
+        "canonical": "oklch(54.3% 0.008 160)",
         "tonalRamp": [
-          "#0a0b0c",
-          "#232526",
-          "#404244",
-          "#5e6264",
-          "#7f8385",
-          "#a2a6a7",
-          "#c7cacb",
-          "#edeff0"
-        ]
+          "#040605",
+          "#1c201e",
+          "#3a3e3c",
+          "#5a5f5c",
+          "#7c827f",
+          "#a1a6a3",
+          "#c6ccc9",
+          "#eaf0ed"
+        ],
+        "purpose": "Dimension lines and figures, dashed shelves."
+      },
+      "scale": {
+        "role": "secondary",
+        "displayName": "Scale Tan",
+        "canonical": "oklch(84.8% 0.010 94)",
+        "tonalRamp": [
+          "#070603",
+          "#211f1a",
+          "#3f3d37",
+          "#5f5e57",
+          "#82807a",
+          "#a6a59e",
+          "#cccac3",
+          "#f0eee7"
+        ],
+        "purpose": "To-scale bars, scrollbar thumbs."
+      },
+      "chip-border": {
+        "role": "neutral",
+        "displayName": "Chip Edge",
+        "canonical": "oklch(87.6% 0.000 90)",
+        "tonalRamp": [
+          "#060606",
+          "#1f1f1f",
+          "#3d3d3d",
+          "#5d5d5d",
+          "#808080",
+          "#a4a4a4",
+          "#cacaca",
+          "#eeeeee"
+        ],
+        "purpose": "Edge of every decor chip."
+      },
+      "dark-background": {
+        "role": "neutral",
+        "displayName": "Dark Ground",
+        "canonical": "oklch(17.8% 0.005 174)",
+        "tonalRamp": [
+          "#040606",
+          "#1d201f",
+          "#3a3e3d",
+          "#5b5f5d",
+          "#7d8180",
+          "#a1a6a4",
+          "#c7ccca",
+          "#ebf0ee"
+        ],
+        "purpose": "The grey ground between floating panels, dark theme."
+      },
+      "dark-foreground": {
+        "role": "neutral",
+        "displayName": "Dark Ink",
+        "canonical": "oklch(92.8% 0.004 157)",
+        "tonalRamp": [
+          "#050605",
+          "#1e201e",
+          "#3b3e3c",
+          "#5c5e5d",
+          "#7e817f",
+          "#a2a5a3",
+          "#c8cbc9",
+          "#ecefed"
+        ],
+        "purpose": "Body text, dark theme."
+      },
+      "dark-card": {
+        "role": "neutral",
+        "displayName": "Dark Panel",
+        "canonical": "oklch(22.3% 0.005 174)",
+        "tonalRamp": [
+          "#040606",
+          "#1d201f",
+          "#3b3e3d",
+          "#5b5e5d",
+          "#7d8180",
+          "#a2a6a4",
+          "#c7cbca",
+          "#ebf0ee"
+        ],
+        "purpose": "Every floating panel, dark theme."
+      },
+      "dark-popover": {
+        "role": "neutral",
+        "displayName": "Dark Overlay",
+        "canonical": "oklch(24.7% 0.007 164)",
+        "tonalRamp": [
+          "#040605",
+          "#1c201e",
+          "#3a3e3c",
+          "#5a5f5c",
+          "#7d827f",
+          "#a1a6a3",
+          "#c7ccc9",
+          "#eaf0ed"
+        ],
+        "purpose": "Menus, selects, dialogs, dark theme."
+      },
+      "dark-canvas": {
+        "role": "neutral",
+        "displayName": "Dark Canvas",
+        "canonical": "oklch(20.1% 0.005 174)",
+        "tonalRamp": [
+          "#040606",
+          "#1d201f",
+          "#3b3e3d",
+          "#5b5e5d",
+          "#7d8180",
+          "#a1a6a4",
+          "#c7ccca",
+          "#ebf0ee"
+        ],
+        "purpose": "The drawing canvas under the grid, dark theme."
+      },
+      "dark-grid": {
+        "role": "neutral",
+        "displayName": "Dark Grid Line",
+        "canonical": "oklch(26.5% 0.005 174)",
+        "tonalRamp": [
+          "#040606",
+          "#1d201f",
+          "#3b3e3d",
+          "#5b5e5d",
+          "#7d8180",
+          "#a2a5a4",
+          "#c7cbca",
+          "#ebefee"
+        ],
+        "purpose": "24 px canvas grid, dark theme."
+      },
+      "dark-primary-soft": {
+        "role": "primary",
+        "displayName": "Dark Forest Wash",
+        "canonical": "oklch(30.6% 0.029 162)",
+        "tonalRamp": [
+          "#020704",
+          "#16221c",
+          "#324139",
+          "#506359",
+          "#72867b",
+          "#98aaa0",
+          "#bfcfc6",
+          "#e4f3eb"
+        ],
+        "purpose": "Hovered part row, selected column, section and board, highlighted piece, dark theme."
+      },
+      "dark-primary-ink": {
+        "role": "primary",
+        "displayName": "Dark Forest Ink",
+        "canonical": "oklch(75.1% 0.038 160)",
+        "tonalRamp": [
+          "#010804",
+          "#13231b",
+          "#2e4237",
+          "#4c6457",
+          "#6e8779",
+          "#94ab9e",
+          "#bcd1c4",
+          "#e1f4e9"
+        ],
+        "purpose": "Forest as text: the total, link buttons, dark theme."
+      },
+      "dark-highlight": {
+        "role": "primary",
+        "displayName": "Dark Forest Line",
+        "canonical": "oklch(71.3% 0.042 161)",
+        "tonalRamp": [
+          "#000804",
+          "#11241b",
+          "#2c4337",
+          "#4a6556",
+          "#6b8879",
+          "#92ac9d",
+          "#bad1c4",
+          "#e0f4e9"
+        ],
+        "purpose": "Forest as a line on the canvas and the selection ring, dark theme."
+      },
+      "dark-ring": {
+        "role": "primary",
+        "displayName": "Dark Focus Ring",
+        "canonical": "oklch(68.8% 0.047 160)",
+        "tonalRamp": [
+          "#000803",
+          "#10241a",
+          "#2b4436",
+          "#486655",
+          "#698977",
+          "#90ad9c",
+          "#b8d2c3",
+          "#def5e8"
+        ],
+        "purpose": "Focus rings, dark theme."
+      },
+      "dark-secondary": {
+        "role": "neutral",
+        "displayName": "Dark Secondary",
+        "canonical": "oklch(26.8% 0.006 179)",
+        "tonalRamp": [
+          "#040606",
+          "#1c201f",
+          "#3a3e3d",
+          "#5a5f5e",
+          "#7d8180",
+          "#a1a6a4",
+          "#c7ccca",
+          "#eaf0ee"
+        ],
+        "purpose": "Secondary button fill, dark theme."
+      },
+      "dark-muted": {
+        "role": "neutral",
+        "displayName": "Dark Muted",
+        "canonical": "oklch(25.2% 0.006 179)",
+        "tonalRamp": [
+          "#040606",
+          "#1c201f",
+          "#3a3e3d",
+          "#5a5f5e",
+          "#7c8180",
+          "#a1a6a4",
+          "#c6ccca",
+          "#eaf0ee"
+        ],
+        "purpose": "Segmented tracks, count badges, notes, dark theme."
+      },
+      "dark-muted-foreground": {
+        "role": "neutral",
+        "displayName": "Dark Muted Ink",
+        "canonical": "oklch(72.8% 0.010 161)",
+        "tonalRamp": [
+          "#040705",
+          "#1b211e",
+          "#393f3b",
+          "#595f5c",
+          "#7b827e",
+          "#a0a7a3",
+          "#c5cdc8",
+          "#e9f1ec"
+        ],
+        "purpose": "Labels, secondary facts, dark theme."
+      },
+      "dark-faint": {
+        "role": "neutral",
+        "displayName": "Dark Faint Ink",
+        "canonical": "oklch(63.1% 0.008 165)",
+        "tonalRamp": [
+          "#040705",
+          "#1c211e",
+          "#393f3c",
+          "#595f5c",
+          "#7c827f",
+          "#a0a6a3",
+          "#c6ccc9",
+          "#eaf0ed"
+        ],
+        "purpose": "Captions, footers, guess borders, dark theme."
+      },
+      "dark-accent": {
+        "role": "neutral",
+        "displayName": "Dark Hover Fill",
+        "canonical": "oklch(28.3% 0.008 170)",
+        "tonalRamp": [
+          "#040705",
+          "#1c211f",
+          "#393e3c",
+          "#595f5d",
+          "#7c827f",
+          "#a0a6a4",
+          "#c6ccca",
+          "#eaf0ed"
+        ],
+        "purpose": "shadcn accent: neutral hover fill in menus, ghost buttons, the sidebar. Not the brand colour, dark theme."
+      },
+      "dark-border": {
+        "role": "neutral",
+        "displayName": "Dark Border",
+        "canonical": "oklch(30.4% 0.008 170)",
+        "tonalRamp": [
+          "#040705",
+          "#1c201f",
+          "#393e3c",
+          "#595f5d",
+          "#7c827f",
+          "#a0a6a4",
+          "#c6ccca",
+          "#eaf0ee"
+        ],
+        "purpose": "Panel edges, dark theme."
+      },
+      "dark-border-soft": {
+        "role": "neutral",
+        "displayName": "Dark Soft Border",
+        "canonical": "oklch(26.8% 0.006 179)",
+        "tonalRamp": [
+          "#040606",
+          "#1c201f",
+          "#3a3e3d",
+          "#5a5f5e",
+          "#7d8180",
+          "#a1a6a4",
+          "#c7ccca",
+          "#eaf0ee"
+        ],
+        "purpose": "Dividers and row rules inside a panel, dark theme."
+      },
+      "dark-input": {
+        "role": "neutral",
+        "displayName": "Dark Field Border",
+        "canonical": "oklch(34.9% 0.010 164)",
+        "tonalRamp": [
+          "#030705",
+          "#1b211e",
+          "#393f3c",
+          "#595f5c",
+          "#7b827f",
+          "#9fa7a3",
+          "#c5cdc9",
+          "#e9f1ed"
+        ],
+        "purpose": "Input and select borders, dark theme."
+      },
+      "dark-warn-soft": {
+        "role": "tertiary",
+        "displayName": "Dark Amber Fill",
+        "canonical": "oklch(31.1% 0.041 85)",
+        "tonalRamp": [
+          "#0a0500",
+          "#261e0e",
+          "#453c28",
+          "#685c45",
+          "#8b7f66",
+          "#afa38c",
+          "#d4cab5",
+          "#f7eedb"
+        ],
+        "purpose": "Warning pills and flags, dark theme."
+      },
+      "dark-warn-row": {
+        "role": "tertiary",
+        "displayName": "Dark Amber Row",
+        "canonical": "oklch(24.3% 0.025 82)",
+        "tonalRamp": [
+          "#080502",
+          "#241f15",
+          "#433c31",
+          "#645d4f",
+          "#877f70",
+          "#aba496",
+          "#d1cabd",
+          "#f4eee3"
+        ],
+        "purpose": "Wash on a row with a warning, dark theme."
+      },
+      "dark-warn-border": {
+        "role": "tertiary",
+        "displayName": "Dark Amber Line",
+        "canonical": "oklch(46.4% 0.071 82)",
+        "tonalRamp": [
+          "#0d0400",
+          "#2b1c00",
+          "#4c3a15",
+          "#705a30",
+          "#957c51",
+          "#b8a17a",
+          "#dcc8a5",
+          "#feeccd"
+        ],
+        "purpose": "Warning borders, dark theme."
+      },
+      "dark-warn-foreground": {
+        "role": "tertiary",
+        "displayName": "Dark Amber Ink",
+        "canonical": "oklch(84.8% 0.118 85)",
+        "tonalRamp": [
+          "#110200",
+          "#311900",
+          "#543700",
+          "#7a5700",
+          "#9f7a1f",
+          "#c2a057",
+          "#e5c788",
+          "#ffebb5"
+        ],
+        "purpose": "Warning text, dark theme."
+      },
+      "dark-block-soft": {
+        "role": "tertiary",
+        "displayName": "Dark Brick Fill",
+        "canonical": "oklch(28.1% 0.049 28)",
+        "tonalRamp": [
+          "#0f0202",
+          "#2e1916",
+          "#513531",
+          "#76544f",
+          "#9a7671",
+          "#bd9b96",
+          "#e1c2bd",
+          "#ffe7e3"
+        ],
+        "purpose": "Blocking pills and flags, dark theme."
+      },
+      "dark-block-row": {
+        "role": "tertiary",
+        "displayName": "Dark Brick Row",
+        "canonical": "oklch(23.5% 0.028 30)",
+        "tonalRamp": [
+          "#0b0403",
+          "#281c19",
+          "#493936",
+          "#6c5855",
+          "#907b77",
+          "#b39f9c",
+          "#d8c6c2",
+          "#faeae7"
+        ],
+        "purpose": "Wash on a row with a blocking message, dark theme."
+      },
+      "dark-block-border": {
+        "role": "tertiary",
+        "displayName": "Dark Brick Line",
+        "canonical": "oklch(41.9% 0.085 31)",
+        "tonalRamp": [
+          "#150000",
+          "#37120c",
+          "#5d2e26",
+          "#854c41",
+          "#ab6e62",
+          "#ce9489",
+          "#f1bcb2",
+          "#ffe2d9"
+        ],
+        "purpose": "Blocking borders, dark theme."
+      },
+      "dark-block-foreground": {
+        "role": "tertiary",
+        "displayName": "Dark Brick Ink",
+        "canonical": "oklch(79.4% 0.098 30)",
+        "tonalRamp": [
+          "#170000",
+          "#3a0e09",
+          "#612a23",
+          "#8a483e",
+          "#b16a5f",
+          "#d39186",
+          "#f6baaf",
+          "#ffe0d6"
+        ],
+        "purpose": "Blocking text, No price line, dark theme."
+      },
+      "dark-destructive": {
+        "role": "tertiary",
+        "displayName": "Dark Destructive",
+        "canonical": "oklch(62.5% 0.165 28)",
+        "tonalRamp": [
+          "#200000",
+          "#490000",
+          "#750d0a",
+          "#a32e25",
+          "#cd5347",
+          "#ef8072",
+          "#ffab9d",
+          "#ffd4c7"
+        ],
+        "purpose": "Confirm button of delete and remove alert dialogs only, dark theme."
+      },
+      "dark-drawing": {
+        "role": "secondary",
+        "displayName": "Dark Drawing Graphite",
+        "canonical": "oklch(84.6% 0.008 165)",
+        "tonalRamp": [
+          "#040605",
+          "#1c201e",
+          "#3a3e3c",
+          "#5a5f5c",
+          "#7c827f",
+          "#a0a6a3",
+          "#c6ccc9",
+          "#eaf0ed"
+        ],
+        "purpose": "Carcass, handles and door swings in the elevation, dark theme."
+      },
+      "dark-dimension": {
+        "role": "secondary",
+        "displayName": "Dark Dimension Grey",
+        "canonical": "oklch(65.3% 0.010 161)",
+        "tonalRamp": [
+          "#030705",
+          "#1b211e",
+          "#393f3b",
+          "#595f5c",
+          "#7b827e",
+          "#9fa7a2",
+          "#c5cdc8",
+          "#e9f1ec"
+        ],
+        "purpose": "Dimension lines and figures, dashed shelves, dark theme."
+      },
+      "dark-scale": {
+        "role": "secondary",
+        "displayName": "Dark Scale Tan",
+        "canonical": "oklch(42.8% 0.009 165)",
+        "tonalRamp": [
+          "#040705",
+          "#1b211e",
+          "#393f3c",
+          "#595f5c",
+          "#7b827f",
+          "#a0a6a3",
+          "#c5ccc9",
+          "#e9f0ed"
+        ],
+        "purpose": "To-scale bars, scrollbar thumbs, dark theme."
+      },
+      "dark-chip-border": {
+        "role": "neutral",
+        "displayName": "Dark Chip Edge",
+        "canonical": "oklch(48.7% 0.003 165)",
+        "tonalRamp": [
+          "#050605",
+          "#1e201f",
+          "#3c3e3d",
+          "#5c5e5d",
+          "#7f8180",
+          "#a3a5a4",
+          "#c9cbca",
+          "#edefee"
+        ],
+        "purpose": "Edge of every decor chip, dark theme."
       }
     },
     "typographyMeta": {
+      "heading": {
+        "displayName": "Heading",
+        "purpose": "Last breadcrumb crumb, the screen's h1, in the top bar."
+      },
       "title": {
         "displayName": "Title",
-        "purpose": "Screen heading: project name in the top bar, placeholder titles."
+        "purpose": "Project name in the inspector."
       },
       "total": {
         "displayName": "Total",
-        "purpose": "Total including VAT, in Deep Forest Ink."
-      },
-      "amount": {
-        "displayName": "Amount",
-        "purpose": "Money figures in the cost strip; brand wordmark at 700."
+        "purpose": "Total including VAT in Forest Ink."
       },
       "body": {
         "displayName": "Body",
-        "purpose": "Table cells, navigation, buttons, prose in sheets."
+        "purpose": "Table cells, fields, buttons, navigation, prose."
       },
       "label": {
         "displayName": "Label",
-        "purpose": "Pills, guide words, sheet sub-headings, board names, select labels."
+        "purpose": "Field and tab labels, segmented options, inspector section headings, pills."
       },
       "caption": {
         "displayName": "Caption",
-        "purpose": "Column heads, message flags, amount labels, drawing caption, dimension figures, rail footer."
+        "purpose": "Column heads, count badges, flags, canvas captions, footer notes."
       }
     },
     "shadows": [
       {
-        "name": "chip-printed-edge",
-        "value": "inset 0 -1px 0 rgb(0 0 0 / 0.08)",
-        "purpose": "Decor chips only, with a 1px rgb(0 0 0 / 0.15) border: the cut edge of a printed sample."
+        "name": "panel",
+        "value": "0 1px 2px rgb(20 28 24 / 0.04), 0 2px 8px -2px rgb(20 28 24 / 0.05)",
+        "purpose": "Floating panels in light; none in dark (border only)."
+      },
+      {
+        "name": "float",
+        "value": "0 1px 2px rgb(20 28 24 / 0.06), 0 6px 16px -6px rgb(20 28 24 / 0.12)",
+        "purpose": "Controls floating over the canvas; dark: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 20px -8px rgb(0 0 0 / 0.6)."
       }
     ],
     "motion": [
       {
         "name": "state-colour",
         "value": "color, background-color, border-color 150ms cubic-bezier(0.4, 0, 0.2, 1)",
-        "purpose": "Hover and selection colour changes on navigation items, board cards and buttons. No other motion."
+        "purpose": "Hover and selection colour changes."
+      },
+      {
+        "name": "overlay",
+        "value": "fade + zoom-in 95%, 150-200ms (tw-animate-css)",
+        "purpose": "Dialogs, menus, selects, popovers, tooltips."
+      },
+      {
+        "name": "sidebar",
+        "value": "width 200ms linear",
+        "purpose": "Sidebar collapse to icons."
+      },
+      {
+        "name": "exploded",
+        "value": "250ms ease-in-out; jump with prefers-reduced-motion",
+        "purpose": "3D exploded view."
       }
     ],
     "breakpoints": [
       {
-        "name": "lg",
-        "value": "1024px"
+        "name": "min-window",
+        "value": "960px"
       },
       {
-        "name": "density-1",
+        "name": "sidebar-open",
+        "value": "1200px"
+      },
+      {
+        "name": "intake-model-label",
         "value": "1100px"
       },
       {
-        "name": "density-2",
-        "value": "1240px"
+        "name": "review-elevation-column",
+        "value": "1400px"
       },
       {
-        "name": "density-3",
-        "value": "1400px"
+        "name": "topbar-full-breadcrumb (container)",
+        "value": "960px"
+      },
+      {
+        "name": "inspector-legend-fill (container)",
+        "value": "380px"
+      },
+      {
+        "name": "inspector-weight-line (container)",
+        "value": "400px"
+      },
+      {
+        "name": "inspector-edges (container)",
+        "value": "420px"
+      },
+      {
+        "name": "inspector-legend-name (container)",
+        "value": "440px"
+      },
+      {
+        "name": "inspector-board-code-and-scale (container)",
+        "value": "520px"
       }
     ]
   },
   "components": [
     {
+      "name": "Panel",
+      "kind": "container",
+      "refersTo": "panel",
+      "description": "A floating white panel on the grey ground: 14px corners, 1px border, soft two-layer shadow (border only in dark).",
+      "html": "<div class=\"ds-ground\"><div class=\"ds-panel\"><div class=\"ds-panel-title\">Living-room wall unit</div><div class=\"ds-muted\">Sample project · 2400 × 2000 × 420 mm</div></div></div>",
+      "css": ".ds-ground { background: var(--color-background); padding: 12px; } .ds-panel { font-family: var(--font-sans); font-variant-numeric: tabular-nums; background: var(--color-card); color: var(--color-foreground); border: 1px solid var(--color-border); border-radius: 14px; box-shadow: 0 1px 2px rgb(20 28 24 / .04), 0 2px 8px -2px rgb(20 28 24 / .05); padding: 16px 20px; font-size: 13px; line-height: 20px; } .ds-panel-title { font-size: 20px; line-height: 1.25; font-weight: 600; } .ds-muted { color: var(--color-muted-foreground); font-size: 11.5px; }"
+    },
+    {
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "The single primary action on a screen (Create quote).",
-      "html": "<button class=\"ds-btn-primary\">Create quote</button> <button class=\"ds-btn-primary\" disabled>Create quote</button>",
-      "css": ".ds-btn-primary { font-family: var(--font-sans); font-variant-numeric: tabular-nums; font-size: 13px; line-height: 20px; font-weight: 500; color: #fff; background: var(--color-accent); border: 1px solid var(--color-accent); border-radius: 6px; padding: 6px 14px; cursor: pointer; transition: background-color .15s, border-color .15s; } .ds-btn-primary:hover:not(:disabled) { background: var(--color-accent-hover); } .ds-btn-primary:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; } .ds-btn-primary:disabled { background: var(--color-line); border-color: var(--color-line); color: var(--color-ink-muted); cursor: not-allowed; }"
+      "description": "The single primary action of a screen (Create quote, full width in the inspector).",
+      "html": "<button class=\"ds-btn ds-btn-primary\">Create quote</button> <button class=\"ds-btn ds-btn-primary\" aria-disabled=\"true\">Create quote</button>",
+      "css": ".ds-btn { font-family: var(--font-sans); font-variant-numeric: tabular-nums; font-size: 13px; line-height: 20px; font-weight: 500; height: 32px; padding: 6px 14px; border-radius: 8px; border: 1px solid transparent; cursor: pointer; transition: background-color .15s; } .ds-btn-primary { background: var(--color-primary); color: var(--color-primary-foreground); } .ds-btn-primary:hover { background: color-mix(in oklab, var(--color-primary) 90%, transparent); } .ds-btn-primary[aria-disabled=true] { opacity: .5; cursor: not-allowed; } .ds-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-ring) 50%, transparent); }"
     },
     {
-      "name": "Secondary Button",
+      "name": "Outline and Ghost Buttons",
       "kind": "button",
-      "refersTo": "button-secondary",
-      "description": "Quiet sheet-coloured action beside the primary; Read drawing ships disabled.",
-      "html": "<button class=\"ds-btn-secondary\">Read drawing</button> <button class=\"ds-btn-secondary\" disabled>Read drawing</button>",
-      "css": ".ds-btn-secondary { font-family: var(--font-sans); font-variant-numeric: tabular-nums; font-size: 13px; line-height: 20px; font-weight: 500; color: var(--color-ink); background: var(--color-sheet); border: 1px solid var(--color-line); border-radius: 6px; padding: 6px 12px; cursor: pointer; transition: border-color .15s; } .ds-btn-secondary:hover:not(:disabled) { border-color: var(--color-ink-faint); } .ds-btn-secondary:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; } .ds-btn-secondary:disabled { color: var(--color-ink-faint); cursor: not-allowed; }"
+      "refersTo": "button-outline",
+      "description": "Secondary (outline, card fill) and tertiary (ghost, neutral hover) actions; icon buttons are 32px ghost squares with a tooltip.",
+      "html": "<button class=\"ds-btn2 ds-outline\">New project</button> <button class=\"ds-btn2 ds-ghost\">Discard</button> <button class=\"ds-btn2 ds-ghost ds-icon\" aria-label=\"Search\">⌕</button>",
+      "css": ".ds-btn2 { font-family: var(--font-sans); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 500; height: 32px; padding: 6px 14px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--color-foreground); cursor: pointer; } .ds-outline { background: var(--color-card); border-color: var(--color-border); box-shadow: 0 1px 2px rgb(0 0 0 / .05); } .ds-outline:hover, .ds-ghost:hover { background: var(--color-accent); } .ds-icon { width: 32px; padding: 0; color: var(--color-muted-foreground); }"
     },
     {
-      "name": "Rail Navigation",
-      "kind": "nav",
-      "refersTo": "nav-item",
-      "description": "Anthracite rail with brand chips, section items and the profile footer.",
-      "html": "<aside class=\"ds-rail\"><div class=\"ds-rail-brand\"><span class=\"ds-rail-mark\"><i style=\"background:#f3f1ea\"></i><i style=\"background:#b8895a\"></i><i style=\"background:#8a6a4c\"></i></span>timbr</div><nav><a class=\"ds-rail-item\" aria-current=\"page\" href=\"#\">Projects</a><a class=\"ds-rail-item\" href=\"#\">Company profile</a><a class=\"ds-rail-item\" href=\"#\">AI models</a><a class=\"ds-rail-item\" href=\"#\">Settings</a></nav><p class=\"ds-rail-foot\">Atelier · profile v1</p></aside>",
-      "css": ".ds-rail { font-family: var(--font-sans); font-variant-numeric: tabular-nums; width: 208px; box-sizing: border-box; background: var(--color-rail); color: var(--color-rail-text); padding: 20px 14px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 20px; } .ds-rail nav { display: flex; flex-direction: column; gap: 4px; } .ds-rail-brand { display: flex; align-items: center; gap: 10px; margin: 0 8px 20px; font-size: 15px; font-weight: 700; color: var(--color-rail-ink); } .ds-rail-mark { display: flex; } .ds-rail-mark i { display: block; width: 15px; height: 10px; border-top: 1px solid rgb(0 0 0 / .15); border-bottom: 1px solid rgb(0 0 0 / .15); box-shadow: inset 0 -1px 0 rgb(0 0 0 / .08); } .ds-rail-mark i:first-child { border-left: 1px solid rgb(0 0 0 / .15); border-radius: 3px 0 0 3px; } .ds-rail-mark i:last-child { border-right: 1px solid rgb(0 0 0 / .15); border-radius: 0 3px 3px 0; } .ds-rail-item { display: block; padding: 8px 10px; border-radius: 6px; color: inherit; text-decoration: none; transition: background-color .15s, color .15s; } .ds-rail-item:hover { background: var(--color-rail-hover); color: var(--color-rail-ink); } .ds-rail-item[aria-current=page] { background: var(--color-rail-raised); color: var(--color-rail-ink); font-weight: 600; } .ds-rail-item:focus-visible { outline: 2px solid var(--color-rail-ink); outline-offset: 2px; } .ds-rail-foot { margin: 24px 0 0; padding: 0 10px; font-size: 11px; line-height: 16px; color: var(--color-rail-muted); }"
+      "name": "Segmented Control",
+      "kind": "toggle",
+      "refersTo": "segmented",
+      "description": "Single-choice toggle group (2D | 3D, a section's kind, Light | Dark | System): muted track, the chosen option on a card pill. Neutral, not forest.",
+      "html": "<div class=\"ds-seg\" role=\"radiogroup\"><button role=\"radio\" aria-checked=\"true\">2D</button><button role=\"radio\" aria-checked=\"false\">3D</button></div>",
+      "css": ".ds-seg { font-family: var(--font-sans); font-variant-numeric: tabular-nums; display: inline-flex; gap: 2px; padding: 2px; background: var(--color-muted); border-radius: 10px; } .ds-seg button { font: inherit; font-size: 11.5px; font-weight: 500; height: 24px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--color-muted-foreground); cursor: pointer; } .ds-seg button[aria-checked=true] { background: var(--color-card); color: var(--color-foreground); box-shadow: 0 1px 2px rgb(0 0 0 / .08); }"
+    },
+    {
+      "name": "Inspector Tabs",
+      "kind": "tabs",
+      "refersTo": "tab-line",
+      "description": "Line tabs with count badges (Parts, Design, Checks, Quotes); Checks takes the amber badge when it holds warnings.",
+      "html": "<div class=\"ds-tabs\" role=\"tablist\"><button role=\"tab\" aria-selected=\"true\">Parts <span class=\"ds-count\">16</span></button><button role=\"tab\">Design</button><button role=\"tab\">Checks <span class=\"ds-count ds-count-warn\">2</span></button><button role=\"tab\">Quotes <span class=\"ds-count\">1</span></button></div>",
+      "css": ".ds-tabs { font-family: var(--font-sans); font-variant-numeric: tabular-nums; display: flex; gap: 2px; height: 40px; padding: 0 14px; border-bottom: 1px solid var(--color-border); background: var(--color-card); } .ds-tabs button { font: inherit; font-size: 11.5px; font-weight: 500; padding: 0 6px; border: 0; background: none; color: var(--color-muted-foreground); display: inline-flex; align-items: center; gap: 6px; border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; } .ds-tabs button[aria-selected=true] { color: var(--color-foreground); border-bottom-color: var(--color-foreground); } .ds-count { min-width: 20px; padding: 0 6px; border-radius: 9999px; background: var(--color-muted); color: var(--color-muted-foreground); font-size: 11px; line-height: 16px; text-align: center; } .ds-count-warn { background: var(--color-warn-soft); color: var(--color-warn-foreground); border: 1px solid var(--color-warn-border); }"
     },
     {
       "name": "Decor Chip",
       "kind": "chip",
       "refersTo": "chip-legend",
-      "description": "One 3:2 form at four sizes; fill is the board's colour from profile data.",
-      "html": "<div class=\"ds-chips\"><span class=\"ds-chip ds-chip-row\" style=\"background:#b8895a\"></span><span class=\"ds-chip ds-chip-legend\" style=\"background:#b8895a\"></span><span class=\"ds-chip ds-chip-header\" style=\"background:#b8895a\"></span><span class=\"ds-chip ds-chip-sample\" style=\"background:#b8895a\"></span><span class=\"ds-chip ds-chip-sample\" style=\"background:#f3f1ea\"></span><span class=\"ds-chip ds-chip-sample\" style=\"background:#d6d2c9\"></span></div>",
-      "css": ".ds-chips { display: flex; align-items: flex-end; gap: 12px; padding: 12px; background: var(--color-sheet); } .ds-chip { display: inline-block; border: 1px solid rgb(0 0 0 / .15); border-radius: 3px; box-shadow: inset 0 -1px 0 rgb(0 0 0 / .08); } .ds-chip-row { width: 15px; height: 10px; } .ds-chip-legend { width: 30px; height: 20px; } .ds-chip-header { width: 45px; height: 30px; } .ds-chip-sample { width: 60px; height: 40px; }"
+      "description": "3:2 swatch filled with the board's colour from profile data, with a chip-border edge that reads on light and dark panels.",
+      "html": "<div class=\"ds-chips\"><span class=\"ds-chip ds-chip-row\" style=\"background:#b8895a\"></span><span class=\"ds-chip ds-chip-legend\" style=\"background:#b8895a\"></span><span class=\"ds-chip ds-chip-header\" style=\"background:#b8895a\"></span><span class=\"ds-chip ds-chip-header\" style=\"background:#f3f1ea\"></span><span class=\"ds-chip ds-chip-header\" style=\"background:#6f5641\"></span></div>",
+      "css": ".ds-chips { display: flex; align-items: flex-end; gap: 12px; padding: 12px; background: var(--color-card); } .ds-chip { display: inline-block; border: 1px solid var(--color-chip-border); border-radius: 3px; } .ds-chip-row { width: 15px; height: 10px; } .ds-chip-legend { width: 22px; height: 14px; } .ds-chip-header { width: 45px; height: 30px; }"
     },
     {
       "name": "Status Pill",
-      "kind": "chip",
-      "refersTo": "status-pill-warn",
-      "description": "Top-bar message count; a toggle that filters to flagged parts.",
-      "html": "<button class=\"ds-pill ds-pill-warn\" aria-pressed=\"false\">2 warnings</button> <button class=\"ds-pill ds-pill-warn\" aria-pressed=\"true\">2 warnings · showing</button> <button class=\"ds-pill ds-pill-block\" aria-pressed=\"false\">1 blocking</button> <span class=\"ds-pill\">No warnings</span>",
-      "css": ".ds-pill { font-family: var(--font-sans); font-variant-numeric: tabular-nums; display: inline-block; font-size: 11.5px; line-height: 16px; font-weight: 500; padding: 2px 10px; border-radius: 9999px; border: 1px solid var(--color-line); background: transparent; color: var(--color-ink-muted); cursor: default; } button.ds-pill { cursor: pointer; } .ds-pill-warn { background: var(--color-warn-bg); border-color: var(--color-warn-line); color: var(--color-warn-ink); } .ds-pill-block { background: var(--color-block-bg); border-color: var(--color-block-line); color: var(--color-block-ink); } .ds-pill[aria-pressed=true] { box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 40%, transparent); } .ds-pill:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }"
-    },
-    {
-      "name": "Board Legend Card",
-      "kind": "card",
-      "refersTo": "board-card",
-      "description": "One card per board in use: chip, area, code, name and sheet fill. Toggles the board filter.",
-      "html": "<div class=\"ds-legend\"><button class=\"ds-board\" aria-pressed=\"true\"><span class=\"ds-board-top\"><span class=\"ds-chip-l\" style=\"background:#f3f1ea\"></span><span class=\"ds-board-meta\">8.9 m²</span></span><b>W1000 ST9 · 19</b><span class=\"ds-board-meta\">Premium white</span><span class=\"ds-board-fill\"><span class=\"ds-bar\"><span style=\"width:86%\"></span></span>2 sheets</span></button><button class=\"ds-board\" aria-pressed=\"false\"><span class=\"ds-board-top\"><span class=\"ds-chip-l\" style=\"background:#b8895a\"></span><span class=\"ds-board-meta\">1.7 m²</span></span><b>H1145 ST10 · 19</b><span class=\"ds-board-meta\">Bardolino oak</span><span class=\"ds-board-fill\"><span class=\"ds-bar\"><span style=\"width:38%\"></span></span>1 sheet</span></button></div>",
-      "css": ".ds-legend { font-family: var(--font-sans); font-variant-numeric: tabular-nums; display: grid; grid-template-columns: repeat(2, 160px); gap: 8px; padding: 12px 14px; background: var(--color-sheet); color: var(--color-ink); font-size: 13px; line-height: 20px; } .ds-board { font: inherit; color: inherit; text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid var(--color-line-soft); border-radius: 6px; background: transparent; cursor: pointer; transition: border-color .15s; } .ds-board:hover { border-color: var(--color-line); } .ds-board[aria-pressed=true] { border-color: var(--color-accent); box-shadow: 0 0 0 1px var(--color-accent); background: var(--color-sheet); } .ds-board:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; } .ds-board b { font-weight: 600; } .ds-board-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 4px; } .ds-board-meta { font-size: 11.5px; line-height: 16px; color: var(--color-ink-muted); } .ds-chip-l { width: 30px; height: 20px; border: 1px solid rgb(0 0 0 / .15); border-radius: 3px; box-shadow: inset 0 -1px 0 rgb(0 0 0 / .08); } .ds-board-fill { margin-top: 4px; display: flex; align-items: center; gap: 8px; font-size: 11px; line-height: 16px; color: var(--color-ink-muted); } .ds-bar { flex: 1; height: 4px; border-radius: 4px; overflow: hidden; background: var(--color-line-soft); } .ds-bar span { display: block; height: 100%; background: var(--color-accent); }"
+      "kind": "badge",
+      "refersTo": "badge-warn",
+      "description": "Engine status in the top bar: amber or brick by worst level with the count; a toggle that filters flagged parts.",
+      "html": "<button class=\"ds-pill ds-pill-warn\" aria-pressed=\"false\">2 warnings</button> <button class=\"ds-pill ds-pill-block\" aria-pressed=\"false\">1 blocking</button>",
+      "css": ".ds-pill { font-family: var(--font-sans); font-variant-numeric: tabular-nums; font-size: 11.5px; line-height: 16px; font-weight: 500; padding: 2px 8px; border-radius: 9999px; border: 1px solid; cursor: pointer; } .ds-pill-warn { background: var(--color-warn-soft); color: var(--color-warn-foreground); border-color: var(--color-warn-border); } .ds-pill-block { background: var(--color-block-soft); color: var(--color-block-foreground); border-color: var(--color-block-border); }"
     },
     {
       "name": "Parts Table",
-      "kind": "custom",
+      "kind": "table",
       "refersTo": "table-row-hover",
-      "description": "Guide words, sticky head, chip rows, right-aligned figures, message flags and to-scale bars.",
-      "html": "<div class=\"ds-parts\"><div class=\"ds-guide\"><span>P01 Side — P05 Shelf, fixed</span><span>16 lines · 42 parts</span></div><table><thead><tr><th>Part</th><th>Board</th><th class=\"n\">Length</th><th class=\"n\">Width</th><th class=\"n\">Qty</th><th>Length to scale</th></tr></thead><tbody><tr><td><span class=\"m\">P01</span> Side</td><td><span class=\"ds-cr\" style=\"background:#f3f1ea\"></span>W1000 · 19</td><td class=\"n\">1920.0</td><td class=\"n\">420.0</td><td class=\"n q\">2</td><td><span class=\"ds-sb\" style=\"width:68%\"></span></td></tr><tr class=\"hov\"><td><span class=\"m\">P02</span> Top</td><td><span class=\"ds-cr\" style=\"background:#f3f1ea\"></span>W1000 · 19</td><td class=\"n\">2362.0</td><td class=\"n\">420.0</td><td class=\"n q\">1</td><td><span class=\"ds-sb\" style=\"width:84%\"></span></td></tr><tr class=\"warn\"><td><span class=\"m\">P05</span> Shelf, fixed <span class=\"ds-flag\">may sag</span></td><td><span class=\"ds-cr\" style=\"background:#f3f1ea\"></span>W1000 · 19</td><td class=\"n\">862.0</td><td class=\"n\">407.0</td><td class=\"n q\">2</td><td><span class=\"ds-sb\" style=\"width:31%\"></span></td></tr></tbody></table></div>",
-      "css": ".ds-parts { font-family: var(--font-sans); font-variant-numeric: tabular-nums; background: var(--color-sheet); color: var(--color-ink); font-size: 13px; line-height: 20px; width: 560px; } .ds-guide { display: flex; justify-content: space-between; padding: 8px 14px; border-bottom: 1px solid var(--color-line-soft); font-size: 11.5px; line-height: 16px; color: var(--color-ink-muted); } .ds-parts table { width: 100%; border-collapse: collapse; } .ds-parts th { text-align: left; font-size: 11px; line-height: 16px; font-weight: 600; color: var(--color-ink-muted); padding: 6px 10px; border-bottom: 1px solid var(--color-line-soft); white-space: nowrap; } .ds-parts td { padding: 6px 10px; border-bottom: 1px solid var(--color-line-row); white-space: nowrap; } .ds-parts .n { text-align: right; } .ds-parts .q { font-weight: 600; } .ds-parts .m { color: var(--color-ink-muted); } .ds-parts tr.hov, .ds-parts tbody tr:hover { background: var(--color-accent-soft); } .ds-parts tr.warn { background: var(--color-warn-row); } .ds-cr { display: inline-block; vertical-align: -1px; width: 15px; height: 10px; margin-right: 6px; border: 1px solid rgb(0 0 0 / .15); border-radius: 3px; box-shadow: inset 0 -1px 0 rgb(0 0 0 / .08); } .ds-sb { display: block; height: 6px; border-radius: 1px; background: var(--color-scale); max-width: 72px; } .ds-flag { margin-left: 6px; padding: 0 4px; border-radius: 4px; font-size: 11px; line-height: 16px; font-weight: 600; background: var(--color-warn-bg); color: var(--color-warn-ink); }"
+      "description": "Dense parts rows with chip, tabular figures, warn/block washes and the forest wash on the row linked to the drawing.",
+      "html": "<table class=\"ds-table\"><thead><tr><th>Part</th><th>Board</th><th>Length</th><th>Qty</th></tr></thead><tbody><tr><td>P01 Side</td><td><span class=\"ds-chip ds-chip-row\" style=\"background:#f3f1ea\"></span> 19</td><td>1920.0</td><td>2</td></tr><tr class=\"is-hover\"><td>P02 Top</td><td><span class=\"ds-chip ds-chip-row\" style=\"background:#f3f1ea\"></span> 19</td><td>2362.0</td><td>1</td></tr><tr class=\"is-warn\"><td>P05 Shelf <span class=\"ds-flag\">may sag</span></td><td><span class=\"ds-chip ds-chip-row\" style=\"background:#f3f1ea\"></span> 19</td><td>862.0</td><td>2</td></tr></tbody></table>",
+      "css": ".ds-table { font-family: var(--font-sans); font-variant-numeric: tabular-nums; border-collapse: collapse; font-size: 13px; background: var(--color-card); color: var(--color-foreground); } .ds-table th { font-size: 11px; font-weight: 600; color: var(--color-muted-foreground); text-align: left; padding: 6px; border-bottom: 1px solid var(--color-border-soft); } .ds-table td { padding: 6px; border-bottom: 1px solid var(--color-border-soft); } .ds-table td:nth-child(n+3) { text-align: right; } .ds-table tr.is-hover td { background: var(--color-primary-soft); } .ds-table tr.is-warn td { background: var(--color-warn-row); } .ds-flag { font-size: 11px; font-weight: 600; padding: 0 4px; border-radius: 4px; background: var(--color-warn-soft); color: var(--color-warn-foreground); } .ds-chip { display: inline-block; border: 1px solid var(--color-chip-border); border-radius: 3px; } .ds-chip-row { width: 15px; height: 10px; }"
     },
     {
-      "name": "Select",
-      "kind": "input",
-      "refersTo": "select",
-      "description": "Market and channel pickers in the cost strip, with inline muted label.",
-      "html": "<label class=\"ds-sel-l\">Market <select class=\"ds-select\"><option>CH · CHF</option><option>FR · EUR</option></select></label>",
-      "css": ".ds-sel-l { font-family: var(--font-sans); font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; line-height: 16px; color: var(--color-ink-muted); } .ds-select { font: inherit; font-size: 13px; line-height: 20px; font-weight: 500; color: var(--color-ink); background: var(--color-sheet); border: 1px solid var(--color-line); border-radius: 6px; padding: 4px 24px 4px 8px; } .ds-select:hover { border-color: var(--color-ink-faint); } .ds-select:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }"
+      "name": "Floating Canvas Control",
+      "kind": "toolbar",
+      "refersTo": "floating-control",
+      "description": "Controls floating over the gridded canvas: zoom pill top right, 3D toolbar bottom left.",
+      "html": "<div class=\"ds-canvas\"><div class=\"ds-float\"><button>−</button><span>100 %</span><button>+</button></div></div>",
+      "css": ".ds-canvas { font-family: var(--font-sans); font-variant-numeric: tabular-nums; position: relative; height: 120px; border-radius: 14px; border: 1px solid var(--color-border); background-color: var(--color-canvas); background-image: linear-gradient(to right, var(--color-grid) 1px, transparent 1px), linear-gradient(to bottom, var(--color-grid) 1px, transparent 1px); background-size: 24px 24px; } .ds-float { position: absolute; top: 12px; right: 12px; display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 10px; border: 1px solid var(--color-border); background: var(--color-card); box-shadow: 0 1px 2px rgb(20 28 24 / .06), 0 6px 16px -6px rgb(20 28 24 / .12); font-size: 11.5px; } .ds-float button { width: 24px; height: 24px; border: 0; border-radius: 6px; background: none; color: var(--color-foreground); cursor: pointer; } .ds-float button:hover { background: var(--color-accent); }"
     },
     {
-      "name": "Cost Strip",
-      "kind": "custom",
-      "refersTo": "cost-strip",
-      "description": "Bench-strip band of amount stacks ending in the forest total.",
-      "html": "<footer class=\"ds-cost\"><div><span>Production cost</span><b>CHF 899.36</b></div><div><span>Net (pro × 1.8)</span><b>CHF 1’618.85</b></div><div><span>VAT 8.1 %</span><b>CHF 131.15</b></div><div><span>Total incl. VAT</span><b class=\"t\">CHF 1’750.00</b></div></footer>",
-      "css": ".ds-cost { font-family: var(--font-sans); font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 28px; height: 64px; padding: 0 20px; background: var(--color-strip); border-top: 1px solid var(--color-line); color: var(--color-ink); } .ds-cost div { display: flex; flex-direction: column; } .ds-cost span { font-size: 11px; line-height: 16px; color: var(--color-ink-muted); } .ds-cost b { font-size: 15px; line-height: 1.25; font-weight: 600; } .ds-cost b.t { font-size: 20px; color: var(--color-accent-ink); }"
+      "name": "Cost Summary",
+      "kind": "summary",
+      "refersTo": "panel",
+      "description": "Bottom of the inspector: price lines in muted labels, the total in 22px Forest Ink, then the full-width Create quote.",
+      "html": "<div class=\"ds-cost\"><div class=\"ds-row\"><span>Production cost</span><span>CHF 899.36</span></div><div class=\"ds-row\"><span>VAT 8.1 %</span><span>CHF 131.15</span></div><div class=\"ds-total\"><span>Total incl. VAT</span><strong>CHF 1'750.00</strong></div></div>",
+      "css": ".ds-cost { font-family: var(--font-sans); font-variant-numeric: tabular-nums; width: 320px; padding: 12px 20px; background: var(--color-card); color: var(--color-foreground); font-size: 13px; } .ds-row { display: flex; justify-content: space-between; } .ds-row span:first-child { color: var(--color-muted-foreground); } .ds-total { display: flex; justify-content: space-between; align-items: baseline; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--color-border); font-weight: 500; } .ds-total strong { font-size: 22px; font-weight: 600; color: var(--color-primary-ink); }"
     }
   ],
   "narrative": {
-    "northStar": "The Decor Sample Fan",
-    "overview": "timbr looks like the workshop's own materials laid on a bench: an anthracite rail like the printed backing of a decor sample card, a warm stone ground, and off-white sheets of paper on which the real work happens. The system's colour does not come from the interface. It comes from the boards: every board in the company profile carries its real decor colour, and that colour travels as one small chip with every part, cost line and drawing face that uses it. The interface around those chips stays neutral and warm so that the materials are what the eye reads.\n\nDensity is high and deliberate. Staff compare a drawing with a parts list for long sessions, so the shell uses a 13px body, one grotesk family, tabular figures everywhere and hairline warm rules instead of boxes inside boxes. One forest green marks selection, the hover link between a drawn part and its list row, sheet fill, the primary action and the final total. Amber and red appear only when the engine says something is a warning or blocking.\n\nThe build is code-led: no raster imagery. The drawing itself is rendered as line work in the technique of a joinery elevation, with fronts filled in the front board's decor colour.",
+    "northStar": "The Drafting Table",
+    "overview": "timbr is a drafting table under good light. A light grey ground carries a few white panels with soft 14 px corners, set apart by 12 px gutters: a sidebar with the projects, a top bar with the breadcrumb, a canvas on a faint 24 px grid where the cabinet is drawn in line technique, and an inspector beside it with the parts, the design, the checks and the quotes. The canvas is the work; everything else is a tool laid next to it.\n\nThe interface carries almost no colour of its own. The colour comes from the boards: every board in the company profile has its real decor colour, and that colour travels as a small chip with every part, cost line, drawn front and 3D face that uses it. One forest green marks what is selected, linked or ready to go (the hovered part, the selected column, the primary action, the total). Amber and brick appear only when the engine issues a warning or a blocking message.\n\nDensity is high and deliberate: staff compare a drawing with a parts list for long sessions, so the body is 13 px Public Sans with tabular figures everywhere, controls are 32 px, and secondary columns appear only when their panel is wide enough.\n\nThe components are shadcn/ui (Radix primitives, copied into `src/components/ui/` and stepped down to desktop density), with lucide icons. A light and a dark theme share every token name.",
     "keyCharacteristics": [
-      "Anthracite rail, stone ground, off-white work sheets, warm strip for money.",
-      "Decor chips in real board colours, one 3:2 form at four sizes.",
-      "One typeface (Public Sans) with tabular figures on every surface.",
-      "One forest accent; amber and red reserved for engine messages.",
-      "Flat: depth by tone and 1px warm lines, never by drop shadow.",
-      "Precision over polish: lengths always carry one decimal, money uses the market's own number style."
+      "Floating white panels (dark: raised graphite) on a grey ground, 14 px corners, 12 px gutters.",
+      "A canvas on a grid with controls floating over it; an inspector with tabs and count badges.",
+      "Decor chips in real board colours; the interface stays neutral around them.",
+      "One accent, forest, written once (`--forest`); every other green is derived from it.",
+      "Amber and brick only for engine messages, with their own dark values.",
+      "One typeface (Public Sans), tabular figures on every surface."
     ],
     "rules": [
       {
         "name": "The Board Is Data Rule",
-        "body": "Board colours are never tokens. A chip, a drawn front or any material swatch takes its colour from the board's `color` field in the company profile. When a board has no colour, the neutral fallback (#d6d2c9) shows that the data is missing.",
+        "body": "Board colours are never tokens and never change with the theme. A chip, a drawn front or a 3D face takes its colour from the board's `color` in the company profile. A board without colour shows the neutral fallback #d6d2c9.",
         "section": "colors"
       },
       {
         "name": "The One Forest Rule",
-        "body": "Green means \"selected, linked or go\". It marks the selected board, the hovered part, sheet fill, the primary action and the final total. It is never decoration and never a second status colour.",
+        "body": "Green means \"selected, linked or go\": the hovered part and its pieces, the selected column, section and board, the single primary button, the total. Never decoration, never a status.",
         "section": "colors"
       },
       {
         "name": "The Two Alarms Rule",
-        "body": "Amber and brick appear only when the engine issues a warning or a blocking message. Info-level messages use line-soft and muted ink.",
+        "body": "Amber and brick are the engine's. Input errors, guesses and info messages stay neutral.",
         "section": "colors"
       },
       {
-        "name": "The Tabular Everywhere Rule",
-        "body": "`font-variant-numeric: tabular-nums` and `\"tnum\" 1` are set on the body and never switched off. Numeric columns are right-aligned. Lengths always show one decimal (1920.0), because the engine rounds to 0.1 mm.",
-        "section": "typography"
+        "name": "The Guess Is Not An Alarm Rule",
+        "body": "A value the AI model guessed has a dashed Faint border and a \"guess\" tag with a ✓ confirm button. No colour.",
+        "section": "colors"
       },
       {
         "name": "The One Voice Rule",
-        "body": "One family carries the whole interface. Hierarchy comes from size and weight steps of 11 to 20px, never from a second face or from uppercase tracking.",
+        "body": "One family; hierarchy by size and weight only; no uppercase tracking.",
         "section": "typography"
-      },
-      {
-        "name": "The Flat Sheet Rule",
-        "body": "Sheets lie on the ground; they do not float. Separation is a tone step plus a line, and the selected state is a ring, not a lift.",
-        "section": "elevation"
       }
     ],
     "dos": [
-      "**Do** take every material colour from the board data and show it through the decor chip at one of its four sizes.",
-      "**Do** keep tabular figures on and right-align numeric columns; show lengths with one decimal and money in the market's number style.",
-      "**Do** separate surfaces by tone and 1px warm lines (line, line-soft, line-row) in that order of depth.",
-      "**Do** reserve forest for selection, the part-to-drawing link, sheet fill, the single primary action and the total.",
-      "**Do** link the drawing and the list both ways on hover and focus with Forest Wash.",
-      "**Do** reveal columns and secondary facts as the window widens (1100, 1240, 1400px) rather than reflowing the layout."
+      "**Do** put the work on the canvas and the tools in panels beside it; let controls float over the canvas.",
+      "**Do** take every material colour from the board data and show it through the decor chip.",
+      "**Do** use tokens only (`bg-card`, `text-muted-foreground`, `stroke-drawing`), so both themes work without branches.",
+      "**Do** keep forest for selection, the part-to-drawing link, the single primary action and the total.",
+      "**Do** reveal secondary columns by the width of their panel (container queries), not by the window.",
+      "**Do** give every icon button a name (tooltip and `aria-label`) and every confirmation an AlertDialog.",
+      "**Do** keep every new string in English, French, German and Italian."
     ],
     "donts": [
-      "**Don't** add board or decor colours to the token set, or use a decor colour for interface chrome.",
-      "**Don't** use amber or brick for anything other than engine warnings and blocking messages.",
-      "**Don't** add drop shadows to sheets, cards, buttons or menus; the inset printed edge belongs to the decor chip alone.",
-      "**Don't** introduce a second typeface, a display face or uppercase tracked labels.",
-      "**Don't** add a second green or a second primary button to a screen.",
-      "**Don't** show a price when the engine has blocked the design; replace it with the brick \"No price\" line."
+      "**Don't** make board colours tokens or change them with the theme.",
+      "**Don't** use amber or brick for anything but engine messages; input errors stay ink.",
+      "**Don't** use shadcn's `accent` as the brand colour: it is a neutral hover fill. Forest is `primary`.",
+      "**Don't** write a green other than through `--forest`.",
+      "**Don't** put two primary buttons on a screen, or a primary inside a menu.",
+      "**Don't** add shadows in dark; separate by border and tone.",
+      "**Don't** add a second typeface or uppercase tracked labels.",
+      "**Don't** show a price when the engine blocked the design."
     ]
   }
 }

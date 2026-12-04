@@ -7,6 +7,8 @@ related_targets: []
 
 # App shell (desktop)
 
+> Superseded in part by the `redesign-ui-shadcn` change (floating panels on a grey ground, sidebar, canvas and inspector, light and dark themes). DESIGN.md is the current reference; the contract below records the first direction.
+
 Scope: the application shell of timbr (rail navigation, top bar, work areas) and the Projects working screen it frames. Mode: Operate.
 
 Audience and job: workshop staff at a desk compare a scanned drawing with the derived parts list and the quote; long sessions of dense numeric work. Constraints: offline, desktop window 960 to 1920 px wide, FR/DE/IT/EN later, WCAG 2.2 AA.
