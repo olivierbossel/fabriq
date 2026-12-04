@@ -10,11 +10,11 @@
 
 ## 2. Model store and downloads
 
-- [ ] 2.1 `ModelSpec` validation, URL pinned to huggingface.co, redirect allow-list, `installed.json` store
-- [ ] 2.2 Download with progress channel, `.part` file, Range resume, sha256 check, free-disk check, cancel, one download per model
-- [ ] 2.3 Commands `local_models_installed`, `local_model_download`, `local_model_cancel`, `local_model_delete`, `local_system_info`
-- [ ] 2.4 Tests with a local HTTP server: full download, resume offset, server ignoring Range, sha mismatch, cancel; URL and redirect validation
-- [ ] 2.5 Commit: `feat(desktop): download, verify and store local models`
+- [x] 2.1 `ModelSpec` validation, URL pinned to huggingface.co, redirect allow-list, `installed.json` store
+- [x] 2.2 Download with progress channel, `.part` file, Range resume, sha256 check, free-disk check, cancel, one download per model
+- [x] 2.3 Commands `local_models_installed`, `local_model_download`, `local_model_cancel`, `local_model_delete`, `local_system_info`
+- [x] 2.4 Tests with a local HTTP server: full download, resume offset, server ignoring Range, sha mismatch, cancel; URL and redirect validation
+- [x] 2.5 Commit: `feat(desktop): download, verify and store local models`
 
 ## 3. Built-in provider proxy and server lifecycle
 

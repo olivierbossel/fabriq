@@ -74,6 +74,11 @@ pub fn run() {
             calibration::calibration_run_delete,
             export::export_text,
             export::export_save,
+            local_models::local_models_installed,
+            local_models::local_model_download,
+            local_models::local_model_cancel,
+            local_models::local_model_delete,
+            local_models::local_system_info,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
