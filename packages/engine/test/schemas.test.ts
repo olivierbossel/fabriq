@@ -45,6 +45,16 @@ describe("company profile", () => {
     expect(p.id).toBe("atelier-demo");
   });
 
+  it("accepts a profile from before sheet optimisation, with area mode and no kerf", () => {
+    const old = profileWith((p) => {
+      delete (p as { nesting?: unknown }).nesting;
+      delete p.machines[0]!.kerf;
+    });
+    const parsed = parseProfile(old);
+    expect(parsed.nesting).toEqual({ mode: "area", minOffcutLength: 600, minOffcutWidth: 300, offcutCredit: 0 });
+    expect(parsed.machines[0]!.kerf).toBeUndefined();
+  });
+
   it("names an unknown board reference", () => {
     const p = profileWith((x) => { x.construction.carcassBoardId = "B-404"; });
     expect(() => parseProfile(p)).toThrow(/B-404/);

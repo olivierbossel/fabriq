@@ -1,8 +1,11 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { createQuote, parseProfile, sampleSwissWorkshop, type DesignInput } from "../src/index.ts";
+import { createQuote, parseProfile, sampleSwissWorkshop, type DesignInput, type Quote } from "../src/index.ts";
 
-const profile = parseProfile(sampleSwissWorkshop);
+/** Board material from the area estimate: monotone by construction. */
+const profile = parseProfile({ ...sampleSwissWorkshop, nesting: { mode: "area" } });
+/** Board material from the optimised cutting plan (the sample's own setting). */
+const optimised = parseProfile(sampleSwissWorkshop);
 const opts = { market: "CH", channel: "b2c", now: "2026-12-04T00:00:00Z" };
 
 const section = fc.oneof(
@@ -21,7 +24,7 @@ const design = (c: Cab): DesignInput => ({ schemaVersion: 1, cabinets: [{ id: "c
 const quote = (d: DesignInput) => createQuote(d, profile, opts);
 const runs = { numRuns: 150 };
 
-describe("price coherence", () => {
+describe("price coherence (material from the area estimate)", () => {
   it("is deterministic", () => {
     fc.assert(fc.property(cabinet, (c) => {
       expect(quote(design(c))).toEqual(quote(design(c)));
@@ -67,4 +70,55 @@ describe("price coherence", () => {
       expect(b.price!.net).toBeGreaterThanOrEqual(a.price!.net);
     }), runs);
   });
+});
+
+/**
+ * With optimised sheets the quote prices the plan that will be cut, and a heuristic plan is not monotone in the part
+ * sizes: a slightly larger part can leave a reusable offcut that a smaller one did not (credited on boards charged by
+ * area), or in principle fall into a layout with fewer sheets. The engine accepts this and keeps these guarantees:
+ * every other cost line stays monotone; the material never costs less than the parts' own area; and, measured on a
+ * fixed sample (seeded, so the test is reproducible), sheet counts never drop when a cabinet grows and the net price
+ * never drops by more than the channel coefficient × the offcut credit of one sheet per board.
+ */
+describe("price coherence (material from the optimised cutting plan)", () => {
+  const q = (d: DesignInput) => createQuote(d, optimised, opts);
+  const seeded = { numRuns: 150, seed: 20261204 };
+  const others = (x: Quote) => x.costLines.filter((l) => l.category !== "material").reduce((s, l) => s + l.total, 0);
+  const sheets = (x: Quote) => new Map(x.nesting!.boards.map((b) => [b.boardId, b.sheets.length]));
+  const allowance = optimised.boards.reduce((s, b) => s + optimised.nesting.offcutCredit * b.sheetPrice, 0) * optimised.pricing.channels.b2c!;
+
+  it("is deterministic, cutting plan included", () => {
+    fc.assert(fc.property(cabinet, (c) => {
+      const a = q(design(c));
+      expect(a.nesting).not.toBeNull();
+      expect(q(design(c))).toEqual(a);
+    }), { numRuns: 30 });
+  });
+
+  it("never charges less material than the parts' own area, nor fewer sheets than that area needs", () => {
+    fc.assert(fc.property(cabinet, (c) => {
+      const x = q(design(c));
+      for (const l of x.costLines.filter((k) => k.category === "material")) {
+        const b = optimised.boards.find((k) => k.id === l.key)!;
+        const nb = x.nesting!.boards.find((k) => k.boardId === l.key)!;
+        expect(nb.sheets.length).toBeGreaterThanOrEqual(nb.lowerBound);
+        const perM2 = b.sheetPrice / ((b.sheetLength * b.sheetWidth) / 1e6);
+        expect(l.total).toBeGreaterThanOrEqual(Math.floor(l.details!.netM2! * perM2 * 100) / 100 - 0.01);
+      }
+    }), runs);
+  });
+
+  for (const dim of ["width", "height", "depth"] as const) {
+    it(`a larger ${dim}: other lines never cheaper, no fewer sheets, net within the offcut allowance`, () => {
+      fc.assert(fc.property(cabinet, fc.integer({ min: 1, max: 300 }), (c, grow) => {
+        const a = q(design(c));
+        const b = q(design({ ...c, [dim]: c[dim] + grow }));
+        fc.pre(a.manufacturable && b.manufacturable);
+        expect(others(b)).toBeGreaterThanOrEqual(others(a) - 1e-9);
+        const sb = sheets(b);
+        for (const [board, n] of sheets(a)) expect(sb.get(board) ?? 0).toBeGreaterThanOrEqual(n);
+        expect(b.price!.net).toBeGreaterThanOrEqual(a.price!.net - allowance);
+      }), seeded);
+    });
+  }
 });

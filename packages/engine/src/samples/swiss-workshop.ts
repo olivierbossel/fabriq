@@ -13,7 +13,7 @@ export const sampleSwissWorkshop: CompanyProfileInput = {
     {
       id: "saw", name: "Panel saw", kind: "panel_saw", hourlyRate: 95,
       maxPartLength: 3100, maxPartWidth: 2100, minPartLength: 60, minPartWidth: 30,
-      perPartMin: 0.5, perMeterMin: 0.2, perOperationMin: 0,
+      perPartMin: 0.5, perMeterMin: 0.2, perOperationMin: 0, kerf: 4.4,
     },
     {
       id: "bander", name: "Edge bander", kind: "edge_bander", hourlyRate: 110,
@@ -84,6 +84,8 @@ export const sampleSwissWorkshop: CompanyProfileInput = {
       { code: "DE", name: "Germany", currency: "EUR", fxFromCost: 1.06, vatRate: 0.19, rounding: 0.01 },
     ],
   },
+  // Material from the optimised cutting plan; offcuts of at least 600 × 300 mm go back to stock at half their value.
+  nesting: { mode: "optimised", minOffcutLength: 600, minOffcutWidth: 300, offcutCredit: 0.5 },
   // Fictional address and the example QR-IBAN of the Swiss Payment Standards: replace them with the workshop's own.
   contact: {
     street: "Rue de l'Atelier", buildingNumber: "12", postalCode: "1003", town: "Lausanne", country: "CH",

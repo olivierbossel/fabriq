@@ -1,0 +1,61 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: Cutting plan
+The engine SHALL compute a cutting plan per board used by the parts list: every piece (each part line counted by its quantity) placed on sheets of the board so that:
+- pieces lie inside the sheet less its trim on every edge;
+- any two pieces on a sheet are apart by at least the saw kerf, the kerf being that of the profile's first panel saw that states one (0 without one);
+- every sheet can be cut into its pieces by guillotine cuts (each cut straight across the whole piece being cut);
+- a piece turns 90° only when neither its board nor the part has a grain; otherwise its length runs along the sheet length;
+- every piece that fits the usable sheet area in an allowed orientation is placed exactly once; any other piece is reported as not placed.
+
+The plan SHALL use as few sheets as the method finds, then leave the largest leftover on the last sheet. For each sheet it SHALL give the placed pieces (part id, piece number, position, size along the sheet length and width, turned or not), the cuts in cutting order with their stage, the reusable offcuts (leftovers whose long side is at least the profile's minimum offcut length and short side at least its minimum offcut width), the part and offcut areas and the usage (part area ÷ sheet area); per board also the area lower bound (part area ÷ usable sheet area, rounded up).
+
+#### Scenario: Kerf decides the sheet count
+- **WHEN** four 1388 × 1023 mm pieces are planned on a 2800 × 2070 mm sheet with a 10 mm trim and a 4 mm kerf
+- **THEN** they fit on one sheet, and pieces of 1389 × 1023 mm need two sheets
+
+#### Scenario: Grain is never turned
+- **WHEN** two 2000 × 1300 mm pieces of a board with grain are planned on a 2800 × 2070 mm sheet
+- **THEN** they are placed on two sheets without turning, while the same pieces without grain fit one sheet turned
+
+#### Scenario: Piece larger than the sheet
+- **WHEN** a piece is longer than the usable sheet length in every allowed orientation
+- **THEN** it is reported as not placed and the other pieces are planned
+
+### Requirement: Reproducible cutting plan
+The same input SHALL give the same plan. The input SHALL be exactly what the plan depends on (kerf, minimum offcut size, and per board the sheet size, trim and pieces with their sizes, quantities and rotation), and every plan SHALL carry the method's identifier and a key computed from the method and the input. A plan SHALL only be used for an input with the same key.
+
+#### Scenario: Same parts, same plan
+- **WHEN** the same parts list is planned twice with the same profile
+- **THEN** both plans are identical, key included
+
+#### Scenario: Stale plan
+- **WHEN** a plan computed before a part's length changed is offered for the new parts list
+- **THEN** it is not used
+
+### Requirement: Plan quality and speed
+On reference jobs (a 10-cabinet kitchen, two wardrobes, generated cut lists of 60 to 300 pieces with and without grain) the plan SHALL use at most one sheet more per board than PackingSolver's result recorded for that job, and SHALL be computed in under 3 seconds per job. In the app the plan SHALL be computed outside the interface thread.
+
+#### Scenario: Kitchen
+- **WHEN** the reference kitchen is planned
+- **THEN** every board uses as many sheets as PackingSolver and as its area lower bound
+
+### Requirement: Sheets view
+The project canvas SHALL offer a Sheets mode beside 2D and 3D, for the live project and for a stored quote, showing the cutting plan per board: a heading with the board's chip, code, thickness, name, sheet count, average usage and offcut area; each sheet drawn to scale with its pieces in the board's decor colour and their part ids and sizes, its reusable offcuts with their sizes, and its usage and number of pieces; consecutive identical sheets drawn once with their count. A board choice SHALL limit the view to one board when several are in use, and a Cut order switch SHALL draw the cuts with their numbers. Pointing at a piece SHALL highlight its part line in the parts list and all pieces of that line on the sheets, and pointing at a part line SHALL highlight its pieces. While the plan of the current design is being computed, the previous plan SHALL stay visible, dimmed, with a note. A stored quote without a plan SHALL say that it was stored before sheet optimisation.
+
+#### Scenario: Piece linked with the parts list
+- **WHEN** the user points at a shelf on sheet 2
+- **THEN** the shelf's part line is highlighted in the parts list and every shelf of that line is highlighted on the sheets
+
+#### Scenario: Cut order
+- **WHEN** the user switches Cut order on
+- **THEN** every sheet shows its cuts numbered in cutting order
+
+### Requirement: Cutting plan PDF
+The Export menu SHALL offer the cutting plan as a PDF for the live project, when its plan is computed, and for a stored quote with a plan: a first page with the job (project, quote number or current design, date, kerf and trim) and per board its sheets, usage, offcut area and pieces; then one page per sheet (consecutive identical sheets once, with their count) with the sheet drawn to scale, the pieces in their decor colour with ids, sizes and cut numbers, the list of its pieces (part, role, length, width, turned) and its cuts in order (number, stage, direction, position). Texts SHALL be in the interface language. The same plan SHALL give the same file apart from its creation date, which is the quote's.
+
+#### Scenario: Stored quote
+- **WHEN** the user exports the cutting plan of stored quote 2 whose plan has 5 sheets of which 3 identical
+- **THEN** the PDF has a summary page and 3 sheet pages, the identical sheets once marked × 3

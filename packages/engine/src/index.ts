@@ -12,6 +12,11 @@ export { deriveParts, type DeriveResult } from "./engine.ts";
 export * from "./money.ts";
 export { computeCost, type CostLine, type CostResult, type CostCategory, type CostUnit } from "./cost.ts";
 export { computePrice, findMarket, findChannel, type Price } from "./price.ts";
+export {
+  nestParts, nestingInput, nestingKey, profileKerf, NESTING_ALGORITHM,
+  type NestingInput, type NestingBoardInput, type NestingPart, type NestingResult, type NestingResolver, type BoardNesting, type NestedSheet,
+  type Placement, type Cut, type SheetRect,
+} from "./nesting.ts";
 export { createQuote, type Quote, type QuoteOptions } from "./quote.ts";
 export { layoutParts, type Axis, type PlacedPart, type PartLayout, type CabinetPlacement } from "./layout.ts";
 export { profileReferenceIssues } from "./normalize.ts";

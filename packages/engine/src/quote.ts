@@ -4,6 +4,7 @@ import { deriveParts } from "./engine.ts";
 import type { EngineMessage } from "./messages.ts";
 import type { ResolvedCabinet } from "./normalize.ts";
 import { parseProfile } from "./normalize.ts";
+import { nestingInput, nestingKey, nestParts, type NestingResolver, type NestingResult } from "./nesting.ts";
 import type { HardwareLine, PartLine } from "./parts.ts";
 import { computePrice, findChannel, findMarket, type Price } from "./price.ts";
 import type { CompanyProfile, CompanyProfileInput, Market } from "./profile.ts";
@@ -13,6 +14,12 @@ export interface QuoteOptions {
   channel: string;
   /** Creation time, supplied by the caller so that `createQuote` stays pure. */
   now: Date | string;
+  /**
+   * Where the cutting plan comes from. Default: computed here (synchronously). The app passes the results it computed
+   * off the main thread; a resolver returning null means "not computed yet": the quote then has no cutting plan and
+   * optimised material falls back to the area estimate. A result is only used for the exact input it was computed from.
+   */
+  nesting?: NestingResolver;
 }
 
 /** Immutable, reproducible record of one quote. */
@@ -34,6 +41,11 @@ export interface Quote {
   costLines: CostLine[];
   totalCost: number;
   weightKg: number;
+  /**
+   * The cutting plan of the parts (sheets with the placed pieces, cuts and offcuts). Null while it is not computed;
+   * absent in quotes stored before sheet optimisation existed.
+   */
+  nesting?: NestingResult | null;
   /** Null when the design is not manufacturable. */
   price: Price | null;
   /** True when a person must review the design before it can be priced. */
@@ -54,7 +66,11 @@ export function createQuote(design: DesignInput | unknown, profileInput: Company
   const market = findMarket(profile, opts.market);
   const coefficient = findChannel(profile, opts.channel);
   const d = deriveParts(design, profile);
-  const cost = computeCost(d, profile);
+  const input = nestingInput(d.parts, profile);
+  const key = nestingKey(input);
+  const found = opts.nesting ? opts.nesting(input, key) : nestParts(input);
+  const nesting = found && found.key === key ? found : null;
+  const cost = computeCost(d, profile, nesting);
   const price = d.manufacturable ? computePrice(cost.total, coefficient, market) : null;
   return deepFreeze({
     createdAt: new Date(opts.now).toISOString(),
@@ -74,6 +90,7 @@ export function createQuote(design: DesignInput | unknown, profileInput: Company
     costLines: cost.lines,
     totalCost: cost.total,
     weightKg: cost.weightKg,
+    nesting,
     price,
     requiresReview: !d.manufacturable,
   });

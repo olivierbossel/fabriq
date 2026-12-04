@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeCost, deriveParts, parseProfile, type HardwareLine, type PartLine } from "../src/index.ts";
+import { computeCost, deriveParts, nestingInput, nestParts, parseProfile, type HardwareLine, type PartLine } from "../src/index.ts";
 import { profileWith } from "./helpers.ts";
 
 const edges = { length1: null, length2: null, width1: null, width2: null };
@@ -16,6 +16,7 @@ const scenarioProfile = (mutate?: (p: ReturnType<typeof profileWith>) => void) =
   p.machines = [];
   p.pricing.perOrderFixed = 0;
   p.pricing.perCabinetFixed = 0;
+  p.nesting = { mode: "area" };
   mutate?.(p);
 }));
 const cabinets = [{ id: "c1" }] as never;
@@ -85,5 +86,59 @@ describe("hardware, fixed costs, totals and weight", () => {
     const sumMinor = r.lines.reduce((s, l) => s + Math.round(l.total * 100), 0);
     expect(Math.round(r.total * 100)).toBe(sumMinor);
     expect(new Set(r.lines.map((l) => l.category))).toEqual(new Set(["material", "edging", "machine", "hardware", "fixed"]));
+  });
+});
+
+describe("board material from the cutting plan (optimised mode)", () => {
+  const optimised = (mutate?: (p: ReturnType<typeof profileWith>) => void) => scenarioProfile((x) => {
+    x.nesting = { mode: "optimised", minOffcutLength: 600, minOffcutWidth: 300, offcutCredit: 0.5 };
+    x.machines = [{ id: "saw", name: "Saw", kind: "panel_saw", hourlyRate: 0, kerf: 4 }];
+    mutate?.(x);
+  });
+  // Four 1388 × 1023 pieces fill one 2800 × 2070 sheet exactly (trim 10, kerf 4); a fifth needs a second sheet.
+  const quarter = (quantity: number) => part("P01", { length: 1388, width: 1023, quantity });
+  const nestedCost = (p: ReturnType<typeof scenarioProfile>, parts: PartLine[]) =>
+    computeCost({ parts, hardware: [], cabinets }, p, nestParts(nestingInput(parts, p)));
+
+  it("charges the plan's sheets on a board charged by whole sheets", () => {
+    const p = optimised((x) => { x.boards.at(-1)!.chargeFullSheets = true; });
+    const l = nestedCost(p, [quarter(5)]).lines.find((x) => x.category === "material")!;
+    expect(l).toMatchObject({ unit: "sheet", quantity: 2, total: 150 });
+    expect(l.details).toMatchObject({ sheets: 2, nested: 1 });
+  });
+
+  it("charges whole sheets less half the value of the reusable offcuts on a board charged by area", () => {
+    const p = optimised();
+    const parts = [quarter(5)];
+    const nesting = nestParts(nestingInput(parts, p));
+    const offcut = nesting.boards[0]!.offcutArea;
+    expect(offcut).toBeGreaterThan(0);
+    const l = computeCost({ parts, hardware: [], cabinets }, p, nesting).lines.find((x) => x.category === "material")!;
+    const sheetM2 = 2.8 * 2.07;
+    expect(l.unit).toBe("m2");
+    expect(l.quantity).toBeCloseTo(2 * sheetM2 - 0.5 * offcut, 3);
+    expect(l.total).toBe(Math.round(((2 * sheetM2 - 0.5 * offcut) * 75) / sheetM2 * 100) / 100);
+    expect(l.details).toMatchObject({ sheets: 2, offcutCredit: 0.5, nested: 1 });
+  });
+
+  it("falls back to the area estimate, marked as estimated, while the plan is not computed", () => {
+    const l = computeCost({ parts: [quarter(5)], hardware: [], cabinets }, optimised(), null).lines.find((x) => x.category === "material")!;
+    expect(l.details).toMatchObject({ estimated: 1, wasteFactor: 0.15 });
+    expect(l.details?.nested).toBeUndefined();
+  });
+
+  it("ignores a plan in area mode", () => {
+    const p = scenarioProfile();
+    const parts = [quarter(5)];
+    const withPlan = computeCost({ parts, hardware: [], cabinets }, p, nestParts(nestingInput(parts, p)));
+    expect(withPlan).toEqual(computeCost({ parts, hardware: [], cabinets }, p));
+  });
+
+  it("takes the kerf from the panel saw", () => {
+    // With a 5 mm kerf the four quarters no longer fit one sheet.
+    const p = optimised((x) => { x.machines[0]!.kerf = 5; x.boards.at(-1)!.chargeFullSheets = true; });
+    expect(nestedCost(p, [quarter(4)]).lines.find((x) => x.category === "material")!.quantity).toBe(2);
+    const q = optimised((x) => { x.boards.at(-1)!.chargeFullSheets = true; });
+    expect(nestedCost(q, [quarter(4)]).lines.find((x) => x.category === "material")!.quantity).toBe(1);
   });
 });

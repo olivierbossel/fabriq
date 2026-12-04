@@ -21,6 +21,8 @@ export const MachineSchema = z.object({
   perPartMin: z.number().nonnegative().default(0),
   perMeterMin: z.number().nonnegative().default(0),
   perOperationMin: z.number().nonnegative().default(0),
+  /** Panel saws: width of the cut (blade kerf, mm), kept between pieces by sheet optimisation. */
+  kerf: z.number().nonnegative().optional(),
 });
 export type Machine = z.infer<typeof MachineSchema>;
 
@@ -180,6 +182,22 @@ export const DocumentsSchema = z.object({
 });
 export type Documents = z.infer<typeof DocumentsSchema>;
 
+/** How board material is costed, and the settings of sheet optimisation (nesting). */
+export const NestingSchema = z.object({
+  /**
+   * "area": net part area plus the board's waste factor (sheet count estimated from the area);
+   * "optimised": the sheets of the optimised cutting plan.
+   */
+  mode: z.enum(["area", "optimised"]).default("area"),
+  /** A leftover is kept as reusable stock when its long side is at least this (mm)... */
+  minOffcutLength: z.number().nonnegative().default(600),
+  /** ...and its short side at least this (mm). */
+  minOffcutWidth: z.number().nonnegative().default(300),
+  /** Share of the value of reusable offcuts credited back on boards charged by area (0 to 1). */
+  offcutCredit: z.number().min(0).max(1).default(0),
+});
+export type Nesting = z.infer<typeof NestingSchema>;
+
 export const CompanyProfileSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -194,6 +212,7 @@ export const CompanyProfileSchema = z.object({
   contact: ContactSchema.default({}),
   payment: PaymentSchema.prefault({}),
   documents: DocumentsSchema.prefault({}),
+  nesting: NestingSchema.prefault({}),
 });
 export type CompanyProfile = z.infer<typeof CompanyProfileSchema>;
 export type CompanyProfileInput = z.input<typeof CompanyProfileSchema>;

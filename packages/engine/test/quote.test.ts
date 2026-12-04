@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computePrice, createQuote, EngineInputError, sampleSwissWorkshop, type DesignInput } from "../src/index.ts";
+import { computePrice, createQuote, EngineInputError, nestingInput, nestingKey, nestParts, parseProfile, sampleSwissWorkshop, type DesignInput } from "../src/index.ts";
 
 const ch = { code: "CH", name: "Switzerland", currency: "CHF", fxFromCost: 1, vatRate: 0.081, rounding: 0.05 };
 const design: DesignInput = { schemaVersion: 1, cabinets: [{ id: "c1", width: 1200, height: 900, depth: 450, columns: [
@@ -47,5 +47,34 @@ describe("quote snapshot", () => {
     expect(q.parts.length).toBeGreaterThan(0);
     expect(q.costLines.length).toBeGreaterThan(0);
     expect(q.messages.some((m) => m.code === "part_exceeds_sheet")).toBe(true);
+  });
+});
+
+describe("cutting plan in the snapshot", () => {
+  it("stores the plan with the key of its input, and the material comes from it", () => {
+    const q = createQuote(design, sampleSwissWorkshop, opts);
+    expect(q.nesting).not.toBeNull();
+    expect(q.nesting!.key).toBe(nestingKey(nestingInput(q.parts, parseProfile(sampleSwissWorkshop))));
+    for (const l of q.costLines.filter((x) => x.category === "material")) {
+      const b = q.nesting!.boards.find((x) => x.boardId === l.key)!;
+      expect(l.details?.sheets).toBe(b.sheets.length);
+      expect(l.details?.nested).toBe(1);
+    }
+  });
+
+  it("uses a plan supplied by the caller, and only for the input it was computed from", () => {
+    const own = createQuote(design, sampleSwissWorkshop, opts);
+    let asked = 0;
+    const supplied = createQuote(design, sampleSwissWorkshop, { ...opts, nesting: (input) => { asked++; return nestParts(input); } });
+    expect(asked).toBe(1);
+    expect(supplied).toEqual(own);
+    const stale = createQuote(design, sampleSwissWorkshop, { ...opts, nesting: () => ({ ...own.nesting!, key: "0" }) });
+    expect(stale.nesting).toBeNull();
+  });
+
+  it("has no plan while it is pending, and prices material from the area estimate meanwhile", () => {
+    const q = createQuote(design, sampleSwissWorkshop, { ...opts, nesting: () => null });
+    expect(q.nesting).toBeNull();
+    expect(q.costLines.filter((x) => x.category === "material").every((l) => l.details?.estimated === 1)).toBe(true);
   });
 });

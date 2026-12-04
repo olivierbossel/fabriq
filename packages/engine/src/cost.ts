@@ -1,5 +1,6 @@
 import type { DeriveResult } from "./engine.ts";
 import { fromMinor, toMinor } from "./money.ts";
+import type { NestingResult } from "./nesting.ts";
 import type { PartLine } from "./parts.ts";
 import type { CompanyProfile } from "./profile.ts";
 
@@ -39,27 +40,52 @@ function line(l: Omit<CostLine, "total"> & { totalMinor: number }): CostLine & {
   return { ...l, total: fromMinor(l.totalMinor) };
 }
 
-/** Production cost of a derivation for one workshop, line by line. */
-export function computeCost(d: Pick<DeriveResult, "parts" | "hardware" | "cabinets">, profile: CompanyProfile): CostResult {
+/**
+ * Production cost of a derivation for one workshop, line by line. With the profile's material mode "optimised", board
+ * material comes from `nesting` (the cutting plan of these parts); without it (not computed yet) it falls back to the
+ * area estimate and the line says so (`details.estimated`).
+ */
+export function computeCost(d: Pick<DeriveResult, "parts" | "hardware" | "cabinets">, profile: CompanyProfile, nesting?: NestingResult | null): CostResult {
   const parts = d.parts.filter(valid);
   const out: Array<CostLine & { totalMinor: number }> = [];
+  const optimised = profile.nesting.mode === "optimised";
 
   // Board material.
   for (const b of profile.boards) {
     const used = parts.filter((p) => p.boardId === b.id);
     if (used.length === 0) continue;
     const net = used.reduce((s, p) => s + areaM2(p), 0);
+    const refs = used.map((p) => p.id);
+    const sheetM2 = (b.sheetLength * b.sheetWidth) / 1e6;
+    const perM2 = b.sheetPrice / sheetM2;
+    const nested = optimised ? nesting?.boards.find((x) => x.boardId === b.id) : undefined;
+    if (nested) {
+      // The cutting plan: whole sheets, less the reusable offcuts credited back on boards charged by area.
+      const sheets = nested.sheets.length + nested.unplaced.length;
+      const usage = sheets > 0 ? round3(nested.partArea / (sheets * sheetM2)) : 0;
+      const offcutM2 = round3(nested.offcutArea);
+      if (b.chargeFullSheets) {
+        out.push(line({ category: "material", key: b.id, label: b.name, quantity: sheets, unit: "sheet", unitCost: b.sheetPrice,
+          totalMinor: toMinor(sheets * b.sheetPrice), refs, details: { netM2: round3(net), sheets, usage, offcutM2, nested: 1 } }));
+      } else {
+        const credit = profile.nesting.offcutCredit;
+        const charged = sheets * sheetM2 - nested.offcutArea * credit;
+        out.push(line({ category: "material", key: b.id, label: b.name, quantity: round3(charged), unit: "m2", unitCost: Math.round(perM2 * 100) / 100,
+          totalMinor: toMinor(charged * perM2), refs, details: { netM2: round3(net), sheets, usage, offcutM2, offcutCredit: credit, nested: 1 } }));
+      }
+      continue;
+    }
     const withWaste = net * (1 + b.wasteFactor);
     const usable = ((b.sheetLength - 2 * b.sheetTrim) * (b.sheetWidth - 2 * b.sheetTrim)) / 1e6;
     const sheets = Math.ceil(withWaste / usable - 1e-9);
-    const refs = used.map((p) => p.id);
+    const usage = round3(Math.min(1, withWaste / (sheets * usable)));
+    const estimated: Record<string, number> = optimised ? { estimated: 1 } : {};
     if (b.chargeFullSheets) {
       out.push(line({ category: "material", key: b.id, label: b.name, quantity: sheets, unit: "sheet", unitCost: b.sheetPrice,
-        totalMinor: toMinor(sheets * b.sheetPrice), refs, details: { netM2: round3(net), withWasteM2: round3(withWaste), sheets } }));
+        totalMinor: toMinor(sheets * b.sheetPrice), refs, details: { netM2: round3(net), withWasteM2: round3(withWaste), sheets, usage, ...estimated } }));
     } else {
-      const perM2 = b.sheetPrice / ((b.sheetLength * b.sheetWidth) / 1e6);
       out.push(line({ category: "material", key: b.id, label: b.name, quantity: round3(withWaste), unit: "m2", unitCost: Math.round(perM2 * 100) / 100,
-        totalMinor: toMinor(withWaste * perM2), refs, details: { netM2: round3(net), wasteFactor: b.wasteFactor, sheets } }));
+        totalMinor: toMinor(withWaste * perM2), refs, details: { netM2: round3(net), wasteFactor: b.wasteFactor, sheets, usage, ...estimated } }));
     }
   }
 

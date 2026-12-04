@@ -82,13 +82,23 @@ Every cost line has a category, label, quantity, unit, unit cost, total and `ref
 
 | Category | Formula |
 |---|---|
-| `material` | Per board: net area × (1 + waste factor) × sheet price ÷ sheet area. Boards with `chargeFullSheets`: estimated sheets × sheet price. Sheets = area with waste ÷ usable sheet area (after trim), rounded up; shown in `details.sheets` either way. |
+| `material` | Per board, by the profile's `nesting.mode`. **`area`** (default): net area × (1 + waste factor) × sheet price ÷ sheet area; boards with `chargeFullSheets`: estimated sheets × sheet price, sheets = area with waste ÷ usable sheet area (after trim), rounded up. **`optimised`**: from the cutting plan (below): boards with `chargeFullSheets` pay the plan's sheets × sheet price; other boards (sheets × sheet area − reusable offcut area × `nesting.offcutCredit`) × price per m². Without a plan (see `createQuote`'s resolver) the line is the area estimate with `details.estimated = 1`. `details` give `netM2`, `sheets`, `usage` and, from a plan, `offcutM2` and `nested = 1`. |
 | `edging` | Per band: banded metres × price per metre. `details.edges` counts banded edges. |
-| `machine` | Minutes ÷ 60 × hourly rate. Panel saw: per piece + per metre of length + width (a proxy for shared cuts until nesting exists). Edge bander: per banded piece + per banded edge (`perOperationMin`) + per metre. CNC/drill: per machined piece + per operation (holes, hinge cups, grooves). Assembly: per piece + the hardware's mounting time. |
+| `machine` | Minutes ÷ 60 × hourly rate. Panel saw: per piece + per metre of length + width (a proxy for shared cuts). Edge bander: per banded piece + per banded edge (`perOperationMin`) + per metre. CNC/drill: per machined piece + per operation (holes, hinge cups, grooves). Assembly: per piece + the hardware's mounting time. |
 | `hardware` | Unit price × quantity, all cabinets together. |
 | `fixed` | Per order once, per cabinet once per cabinet. |
 
 Weight: Σ area × thickness × board density, rounded to 0.1 kg.
+
+### Sheet optimisation (nesting)
+
+`nestParts(nestingInput(parts, profile))` plans every board's pieces on its sheets for a panel saw: guillotine cuts only (edge to edge), the kerf of the profile's first panel saw (`machines[].kerf`) between pieces, the board's `sheetTrim` on every edge, no 90° turn for boards or parts with grain, reusable offcuts from `nesting.minOffcutLength` × `nesting.minOffcutWidth`. It minimises sheets, then leaves the largest leftover on the last sheet. Per sheet: placements (x along the sheet length, y along its width, in mm from the raw sheet's corner), cuts in cutting order with their stage, offcuts, part and offcut areas, usage; per board also pieces that fit no sheet and the area lower bound.
+
+The method is a deterministic greedy search (192 guillotine free-rectangle strategies × 4 weightings, sheet by sheet, then gap filling); the same input gives the same plan, and `nestingKey(input)` (stored as `result.key` with the method id `NESTING_ALGORITHM`) ties a plan to its input. On the reference jobs of `test/nesting-jobs.ts` it matches PackingSolver's sheet count on real furniture and stays within one sheet on generated 60–300-piece cut lists, in under 0.4 s.
+
+`createQuote` computes the plan itself unless `opts.nesting` (a resolver `(input, key) => result | null`) supplies it, as the app does from a Web Worker; `null` means "not computed yet" (the quote then has `nesting: null`). A supplied plan with another key is ignored. The quote snapshot stores the plan.
+
+**Coherence.** In area mode the price is monotone in the cabinet's size. In optimised mode the quote prices the plan that will be cut, which is not monotone (a slightly larger part can leave a creditable offcut): the other cost lines stay monotone, material never costs less than the net area at the m² price, and `test/coherence.test.ts` checks on a seeded sample that sheet counts never drop and the net price drops by at most coefficient × credit × one sheet price per board.
 
 ### Price
 
@@ -114,7 +124,8 @@ Property tests (`test/coherence.test.ts`, fast-check) check over random cabinets
 | `designJsonSchema()` | JSON Schema of the design, to constrain AI models and other producers. |
 | `DesignSchema`, `CompanyProfileSchema` | zod schemas. |
 | `createQuote(design, profile, opts)` | Parts, cost, price and snapshot in one call. Throws on an unknown market or channel. |
-| `computeCost(derived, profile)`, `computePrice(cost, coefficient, market)` | The costing and pricing steps on their own. |
+| `computeCost(derived, profile, nesting?)`, `computePrice(cost, coefficient, market)` | The costing and pricing steps on their own. |
+| `nestParts(input)`, `nestingInput(parts, profile)`, `nestingKey(input)`, `profileKerf(profile)` | Sheet optimisation: the cutting plan of every board, its input and key. |
 | `sampleSwissWorkshop` | Sample profile. Every value is a placeholder to calibrate with a real workshop. |
 | `layoutParts({ cabinets, parts }, profile)` | Part layout: every piece of the parts list as an axis-aligned box in mm (x width from the left outer face, y depth from the carcass front, fronts at negative y, z height from the floor), with its line id, role, board, source path and the axes of its length, width and thickness. Cabinets stand side by side in design order. Takes a `DeriveResult` or a quote. |
 | `hingeCount(profile, height)`, `selectSlide(profile, depth)` | Construction helpers used by the derivation. |
