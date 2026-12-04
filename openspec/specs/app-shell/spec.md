@@ -55,11 +55,11 @@ The Settings section SHALL display the version of the calculation engine in use,
 
 ### Requirement: Project preview
 The Projects section SHALL list the stored projects. An opened project SHALL show the engine's live result for its design as a canvas and an inspector:
-- the canvas shows a 2D | 3D switch: in 2D, a front elevation drawn from the resolved design, one cabinet at a time, with a choice of cabinet when the design has several; in 3D, every cabinet of the design from the engine's part layout;
+- the canvas shows a 2D | 3D | Sheets switch: in 2D, a front elevation drawn from the resolved design, one cabinet at a time, with a choice of cabinet when the design has several; in 3D, every cabinet of the design from the engine's part layout; in Sheets, the cutting plan of every board;
 - the inspector shows the project's name, customer and dimensions, then tabs with counts: Parts (the boards in use and the parts list, with checks flagged on the affected parts), Design (the design editor), Checks (the engine's messages) and Quotes (the quote history);
 - at the foot of the inspector, production cost, net price, VAT and total for a selectable market and sales channel, and Create quote as the screen's only primary action.
 
-Pointing at a part line SHALL highlight the pieces it comes from in the elevation or the 3D view. A design the engine rejects SHALL NOT break the screen.
+Pointing at a part line SHALL highlight the pieces it comes from in the elevation, the 3D view or the sheets. A design the engine rejects SHALL NOT break the screen.
 
 #### Scenario: Sample project on start
 - **WHEN** the application starts for the first time
@@ -80,6 +80,10 @@ Pointing at a part line SHALL highlight the pieces it comes from in the elevatio
 #### Scenario: Checks tab
 - **WHEN** the design has two warnings
 - **THEN** the Checks tab shows the count 2 and lists both messages with the part they concern
+
+#### Scenario: Switching to Sheets
+- **WHEN** the user chooses Sheets on the canvas
+- **THEN** the canvas shows the cutting plan of every board, and the choice is kept the next time a project opens
 
 ### Requirement: Interface language
 The interface SHALL be available in English, French, German and Italian. Settings SHALL offer a language picker that applies the choice immediately and keeps it across restarts. When no choice was saved, the first supported system language SHALL be used, otherwise English. Every piece of interface text, including engine messages, part roles and check flags, SHALL come from the chosen language's dictionary; data (project, customer, profile and decor names, market and channel codes) SHALL be shown as stored.
