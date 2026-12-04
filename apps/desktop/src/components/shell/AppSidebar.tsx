@@ -53,10 +53,10 @@ export function AppSidebar({ profile }: { profile: ProfileVersionSummary | undef
 
   return (
     <Sidebar variant="floating" collapsible="icon" role="navigation" aria-label={t.nav.label}>
-      <SidebarHeader className={cn("gap-2 px-3 pt-3.5 pb-2", collapsed && "items-center px-2")}>
+      <SidebarHeader className={cn("gap-2 pt-4 pr-3 pb-3 pl-[18px]", collapsed && "items-center px-2")}>
         <div className={cn("flex h-8 items-center gap-2.5", collapsed && "justify-center")}>
           <BrandMark stacked={collapsed} />
-          {!collapsed && <span className="text-[15px] font-bold tracking-tight">timbr</span>}
+          {!collapsed && <span className="text-base font-bold tracking-tight">timbr</span>}
           {!collapsed && <span className="flex-1" />}
           {!collapsed && toggle}
         </div>

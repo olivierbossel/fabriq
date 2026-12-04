@@ -192,12 +192,24 @@
   --shadow-float: var(--float-shadow);
 
 
-  --text-2xs: 0.6875rem;
+  /*
+   * Type scale (DESIGN.md: Typography). The names are roles: 2xs caption/badge (the 12 px floor), xs label/meta,
+   * sm body, base panel title, lg screen title, xl project title, 2xl total.
+   */
+  --text-2xs: 0.75rem;
   --text-2xs--line-height: 1rem;
-  --text-xs: 0.71875rem;
-  --text-xs--line-height: 1rem;
-  --text-sm: 0.8125rem;
-  --text-sm--line-height: 1.25rem;
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.125rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.375rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.625rem;
+  --text-xl: 1.375rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 1.875rem;
 }
 
 @layer base {

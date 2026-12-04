@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils"
 import { Slot } from "radix-ui"
 
 const badgeVariants = cva(
-  "inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-full border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-foreground [&>svg]:pointer-events-none [&>svg]:size-3",
+  "inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-full border border-transparent px-2.5 py-0.5 text-xs font-medium whitespace-nowrap transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-foreground [&>svg]:pointer-events-none [&>svg]:size-3",
   {
     variants: {
       variant: {
@@ -18,7 +18,7 @@ const badgeVariants = cva(
         ghost: "[a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
         link: "text-primary-ink underline-offset-4 [a&]:hover:underline",
         /* timbr: counts in tabs and trees */
-        count: "min-w-5 bg-muted px-1.5 text-2xs leading-4 text-muted-foreground tabular-nums",
+        count: "min-w-6 bg-muted px-2 py-0 text-2xs leading-5 text-muted-foreground tabular-nums",
         /* timbr: engine messages only */
         warn: "border-warn-border bg-warn-soft text-warn-foreground",
         block: "border-block-border bg-block-soft text-block-foreground",

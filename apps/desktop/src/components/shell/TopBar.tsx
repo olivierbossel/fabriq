@@ -23,16 +23,16 @@ export function TopBar({ crumbs, status, children }: { crumbs: Crumb[]; status?:
   const nav = useNav();
   const last = crumbs.length - 1;
   return (
-    <header className="panel @container/top flex h-14 min-w-0 shrink-0 items-center gap-2 pr-2.5 pl-4">
+    <header className="panel @container/top flex h-16 min-w-0 shrink-0 items-center gap-2.5 pr-3 pl-6 short:h-14">
       <nav aria-label={t.shell.breadcrumb} className="flex min-w-0 shrink items-center">
-        <ol className="flex min-w-0 items-center gap-1">
+        <ol className="flex min-w-0 items-center gap-1.5">
           {crumbs.map((c, i) => (
             <Fragment key={i}>
               {/* In a narrow top bar only the parent and the current crumb stay; the rest is reachable from the sidebar. */}
-              {i > 0 && <ChevronRight aria-hidden="true" className={cn("size-3.5 shrink-0 text-faint", i < last && "hidden @[60rem]/top:block")} />}
+              {i > 0 && <ChevronRight aria-hidden="true" className={cn("size-4 shrink-0 text-faint", i < last && "hidden @[60rem]/top:block")} />}
               <li className={cn("min-w-0", i < last ? "max-w-48 shrink-[2]" : "shrink", i < last - 1 && "hidden @[60rem]/top:list-item")}>
                 {i === last ? (
-                  <h1 className="truncate text-[15px] leading-tight font-semibold" aria-current="page" title={c.label}>{c.label}</h1>
+                  <h1 className="truncate text-lg font-semibold" aria-current="page" title={c.label}>{c.label}</h1>
                 ) : (
                   <button type="button" onClick={c.onClick} title={c.label}
                     className="block max-w-full truncate rounded-sm text-muted-foreground transition-colors hover:text-foreground">
