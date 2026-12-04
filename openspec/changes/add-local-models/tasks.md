@@ -25,11 +25,11 @@
 
 ## 4. Catalogue and built-in provider kind
 
-- [ ] 4.1 `builtin` provider kind (On this computer, local, OpenAI wire, no key, `http://timbr.local/v1`)
-- [ ] 4.2 `catalogue.ts` with verified repos, revisions, sizes and sha256; `recommend()`; `autoRoutes()`
-- [ ] 4.3 Tests: catalogue shape, recommend by memory, auto routes never replace a working route
-- [ ] 4.4 Platform layer: local-model wrappers on the desktop, stubs in the browser preview
-- [ ] 4.5 Commit: `feat(ai): built-in provider kind, local model catalogue and automatic routes`
+- [x] 4.1 `builtin` provider kind (On this computer, local, OpenAI wire, no key, `http://timbr.local/v1`)
+- [x] 4.2 `catalogue.ts` with verified repos, revisions, sizes and sha256; `recommend()`; `autoRoutes()`
+- [x] 4.3 Tests: catalogue shape, recommend by memory, auto routes never replace a working route
+- [x] 4.4 Platform layer: local-model wrappers on the desktop, stubs in the browser preview
+- [x] 4.5 Commit: `feat(ai): built-in provider kind, local model catalogue and automatic routes`
 
 ## 5. Settings sub-navigation
 

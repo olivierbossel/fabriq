@@ -51,7 +51,8 @@ pub fn server_args(store: &Store, model: &InstalledModel, port: u16) -> Vec<Stri
     args.extend(["--ctx-size".into(), ctx.clone(), "--parallel".into(), "1".into(), "--n-gpu-layers".into(), "999".into()]);
     args.extend(["--alias".into(), spec.id.clone(), "--no-webui".into()]);
     match spec.kind {
-        ModelKind::Chat => args.push("--jinja".into()),
+        // No thinking phase (Qwen3): answers come at once and within the token budget of the checks and tasks.
+        ModelKind::Chat => args.extend(["--jinja".into(), "--reasoning-budget".into(), "0".into()]),
         // An embedding model must see a whole text in one batch.
         ModelKind::Embedding => args.extend(["--embeddings".into(), "--batch-size".into(), ctx.clone(), "--ubatch-size".into(), ctx]),
     }

@@ -14,3 +14,7 @@ export {
   type JobDocumentKind, type JobField, type JobProposal, type JobExtractionResult, type JobExtractionOptions,
   type PriceCategory, type PriceUnit, type PriceItem, type PriceListProposal, type PriceListResult, type PriceListOptions,
 } from "./extraction.ts";
+export {
+  CATALOGUE, catalogueModel, downloadSize, modelSpec, tooLarge, recommend, checksFor, ensureBuiltin, builtinProvider, autoRoutes, forgetModel, BUILTIN_ID,
+  type CatalogueModel, type CatalogueFile, type ModelSpec,
+} from "./catalogue.ts";

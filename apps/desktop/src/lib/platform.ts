@@ -1,6 +1,6 @@
-import type { HttpRequest, HttpResponse, Transport } from "@timbr/ai";
+import type { HttpRequest, HttpResponse, ModelSpec, Transport } from "@timbr/ai";
 import type { DesignInput, Quote } from "@timbr/engine";
-import { invoke, isTauri } from "@tauri-apps/api/core";
+import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { localCalibrationStore, runBody, type CalibrationRun, type CalibrationStore } from "./calibration/store";
 import { indexedDbBlobStore, localLibraryStore, type FileAdded, type Job, type JobInput, type LibraryStore } from "./library/store";
@@ -39,7 +39,71 @@ export interface Platform {
   saveAs(file: ExportFile): Promise<string | null>;
   /** Shows a saved file in the system file manager (desktop only). */
   revealFile(path: string): Promise<void>;
+  /** Catalogue models downloaded and run by the desktop app (not available in the browser preview). */
+  localModels: LocalModelsApi;
 }
+
+/** A model downloaded from the catalogue, as the Rust shell records it. */
+export interface InstalledModel {
+  spec: ModelSpec;
+  installedAt: string;
+}
+
+/** Download progress from the Rust shell. */
+export type DownloadEvent =
+  | { event: "progress"; downloaded: number; total: number; bytesPerSecond: number }
+  | { event: "verifying"; file: string }
+  | { event: "done" };
+
+export interface LocalSystemInfo {
+  totalMemory: number | null;
+  freeDisk: number | null;
+  appleSilicon: boolean;
+  /** Whether the bundled llama-server is there. */
+  runtime: boolean;
+  /** Models with a server running now. */
+  running: string[];
+  /** Bytes already on disk per model id, partial downloads included. */
+  partial: Record<string, number>;
+}
+
+export interface LocalModelsApi {
+  available: boolean;
+  installed(): Promise<InstalledModel[]>;
+  /**
+   * Downloads (or resumes) a model; rejects with a coded message: `busy`, `cancelled`, `disk_full:<needed>:<free>`,
+   * `sha_mismatch:<file>`, `http:<status>`, `network: …`.
+   */
+  download(spec: ModelSpec, onEvent: (e: DownloadEvent) => void): Promise<InstalledModel>;
+  cancel(id: string): Promise<boolean>;
+  remove(id: string): Promise<void>;
+  systemInfo(specs: ModelSpec[]): Promise<LocalSystemInfo>;
+}
+
+const tauriLocalModels: LocalModelsApi = {
+  available: true,
+  installed: () => invoke("local_models_installed"),
+  download: (spec, onEvent) => {
+    const channel = new Channel<DownloadEvent>();
+    channel.onmessage = onEvent;
+    return invoke("local_model_download", { spec, channel });
+  },
+  cancel: (id) => invoke("local_model_cancel", { id }),
+  remove: (id) => invoke("local_model_delete", { id }),
+  systemInfo: (specs) => invoke("local_system_info", { specs }),
+};
+
+/** The browser preview cannot download or run models. */
+const noLocalModels: LocalModelsApi = {
+  available: false,
+  installed: async () => [],
+  download: async () => {
+    throw new Error("desktop_only");
+  },
+  cancel: async () => false,
+  remove: async () => {},
+  systemInfo: async () => ({ totalMemory: null, freeDisk: null, appleSilicon: false, runtime: false, running: [], partial: {} }),
+};
 
 /** A document to save: suggested name, MIME type, the file type for the save dialog, and the bytes. */
 export interface ExportFile {
@@ -169,6 +233,7 @@ const desktop: Platform = {
     headers: { "x-file-name": encodeURIComponent(file.name), "x-filter-name": encodeURIComponent(file.filter.name), "x-filter-ext": encodeURIComponent(file.filter.extension) },
   }),
   revealFile: (path) => revealItemInDir(path),
+  localModels: tauriLocalModels,
 };
 
 const memoryKeys = new Map<string, string>();
@@ -228,6 +293,7 @@ const browser: Platform = {
     return "downloaded";
   },
   async revealFile() {},
+  localModels: noLocalModels,
 };
 
 export const platform: Platform = isTauri() ? desktop : browser;
