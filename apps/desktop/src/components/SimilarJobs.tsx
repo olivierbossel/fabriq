@@ -2,7 +2,7 @@ import type { CompanyProfile, DesignInput } from "@timbr/engine";
 import { useEffect, useMemo, useState } from "react";
 import { useI18n } from "../i18n";
 import { useAiSettings } from "../lib/ai-settings";
-import { marketOf, money } from "../lib/format";
+import { marketOf, money, pct } from "../lib/format";
 import { similarJobs, type Ranked } from "../lib/library/rank";
 import { embeddingRoute, useLibraryJobs, vectorSimilarities } from "../lib/library/service";
 import { useNav } from "../lib/nav";
@@ -46,7 +46,6 @@ export function useSimilarJobs(o: { design: DesignInput | null; text: string; pr
   return { ranked, loading, model: route && vectors ? route.model : null };
 }
 
-const pct = (x: number, intl: string) => new Intl.NumberFormat(intl, { style: "percent", maximumFractionDigits: 0 }).format(x);
 
 /** The list of similar jobs with their score and actual price; `net` compares each with the current quote. */
 export function SimilarList({ ranked, loading, model, design, net, currency }: {
@@ -96,7 +95,7 @@ export function SimilarList({ ranked, loading, model, design, net, currency }: {
                       {t.library.similar.scoreParts(r.structure === null ? null : pct(r.structure, intl), r.vector === null ? null : pct(r.vector, intl))}
                     </span>
                     {diff !== null ? (
-                      <span className="shrink-0 tabular-nums">{`${diff >= 0 ? "+" : "−"}${pct(Math.abs(diff), intl)} ${t.library.similar.vsQuote}`}</span>
+                      <span className="shrink-0 tabular-nums">{`${pct(diff, intl, { sign: true })} ${t.library.similar.vsQuote}`}</span>
                     ) : currency !== undefined && j.actualPrice !== null && !same ? (
                       <span className="shrink-0">{t.library.similar.otherCurrency}</span>
                     ) : null}

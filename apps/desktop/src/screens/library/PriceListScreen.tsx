@@ -1,14 +1,14 @@
 import { resolveRoute, runPriceListExtraction, type IntakeProgress, type PriceListResult } from "@timbr/ai";
 import type { CompanyProfile, CompanyProfileInput } from "@timbr/engine";
 import { FileUp } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 import { Page, Screen, TopBar } from "../../components/shell/TopBar";
 import { useI18n } from "../../i18n";
 import { useAiSettings } from "../../lib/ai-settings";
-import { costMoney } from "../../lib/format";
+import { costMoney, pct } from "../../lib/format";
 import { documentFormat, PRICE_LIST_ACCEPT, readDocument } from "../../lib/library/documents";
 import { applyPriceChanges, priceListChanges, relevantLines, type PriceListDiff } from "../../lib/library/price-list";
 import { useNav, type LibraryView } from "../../lib/nav";
@@ -197,7 +197,6 @@ function Diff({ stage, selected, setSelected }: {
     else next.delete(key);
     setSelected(next);
   };
-  const pct = useMemo(() => new Intl.NumberFormat(intl, { style: "percent", maximumFractionDigits: 1, signDisplay: "exceptZero" }), [intl]);
   return (
     <>
       <section className="panel @container overflow-hidden" aria-labelledby="pl-changes-h">
@@ -240,7 +239,7 @@ function Diff({ stage, selected, setSelected }: {
                     </td>
                     <td className="px-3 py-2.5 text-right whitespace-nowrap tabular-nums line-through decoration-faint">{costMoney(c.before, cur)}</td>
                     <td className="px-3 py-2.5 text-right font-medium whitespace-nowrap tabular-nums">{costMoney(c.after, cur)}</td>
-                    <td className="py-2.5 pr-5 pl-3 text-right text-xs whitespace-nowrap tabular-nums">{c.before > 0 ? pct.format(c.after / c.before - 1) : "—"}</td>
+                    <td className="py-2.5 pr-5 pl-3 text-right text-xs whitespace-nowrap tabular-nums">{c.before > 0 ? pct(c.after / c.before - 1, intl, { decimals: 1, sign: true }) : "—"}</td>
                   </tr>
                 );
               })}

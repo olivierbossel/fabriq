@@ -25,7 +25,7 @@ import { defaultChannel, evaluate } from "../lib/evaluate";
 import { jobText } from "../lib/library/job-text";
 import { priceSanity, type PriceSanity } from "../lib/library/rank";
 import { addProjectToLibrary, addQuoteToLibrary } from "../lib/library/service";
-import { costMoney, money, percent } from "../lib/format";
+import { costMoney, money, pct, percent } from "../lib/format";
 import { canRedo, canUndo, initHistory, record, redo, undo, type History } from "../lib/history";
 import { useI18n, type Messages } from "../i18n";
 import { issueText, messageText } from "../lib/labels";
@@ -642,8 +642,8 @@ function CostSummary({ quote, current, stored, compact, sanity, onSimilar, marke
 /** How far the net is from similar past jobs: a neutral note that opens the Similar tab. */
 function SanityNote({ sanity, market, onSimilar }: { sanity: PriceSanity; market: Quote["market"]; onSimilar: () => void }) {
   const { t, intl } = useI18n();
-  const pct = new Intl.NumberFormat(intl, { style: "percent", maximumFractionDigits: 0 }).format(Math.abs(sanity.deviation));
-  const text = sanity.deviation > 0 ? t.library.similar.sanityAbove(pct, sanity.jobs) : t.library.similar.sanityBelow(pct, sanity.jobs);
+  const share = pct(Math.abs(sanity.deviation), intl);
+  const text = sanity.deviation > 0 ? t.library.similar.sanityAbove(share, sanity.jobs) : t.library.similar.sanityBelow(share, sanity.jobs);
   return (
     <button type="button" onClick={onSimilar} title={t.library.similar.sanityHint(money(sanity.expected, market))}
       className="flex min-w-0 items-start gap-1.5 rounded-md border border-border-soft px-2 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">

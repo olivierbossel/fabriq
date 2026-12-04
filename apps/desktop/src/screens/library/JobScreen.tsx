@@ -26,7 +26,7 @@ import { useAiSettings } from "../../lib/ai-settings";
 import { selectionOfPath, type Selection } from "../../lib/design-edit";
 import { openDrawing, type OpenedDrawing, type PreparedDrawing } from "../../lib/drawing-file";
 import { defaultChannel, evaluate } from "../../lib/evaluate";
-import { costMoney, marketOf, money } from "../../lib/format";
+import { costMoney, marketOf, money, pct } from "../../lib/format";
 import { canRedo, canUndo, initHistory, record, redo, undo, type History } from "../../lib/history";
 import { problemText } from "../../lib/labels";
 import { documentFormat, LIBRARY_ACCEPT } from "../../lib/library/documents";
@@ -578,7 +578,7 @@ function EngineFooter({ input, quote, hasDesign }: { input: JobInput; quote: Ret
             <>
               <dt className="truncate text-muted-foreground">{t.library.job.difference}</dt>
               <dd className="text-right text-muted-foreground tabular-nums">
-                {`${diff >= 0 ? "+" : "−"}${new Intl.NumberFormat(intl, { style: "percent", maximumFractionDigits: 0 }).format(Math.abs(diff))}`}
+                {pct(diff, intl, { sign: true })}
               </dd>
             </>
           )}

@@ -26,3 +26,10 @@ export const area = (m2: number, locale: string) => `${mm(m2, locale)} m²`;
 
 /** A market code whose number style suits a currency (CHF → CH, EUR → FR), for amounts outside a quote. */
 export const marketOf = (currency: string) => (currency === "CHF" ? "CH" : currency === "EUR" ? "FR" : "");
+
+/** A share as a whole or one-decimal percentage with the space the app uses before "%" ("31 %", "+4,5 %", "−12 %"). */
+export const pct = (rate: number, locale: string, o: { decimals?: number; sign?: boolean } = {}) => {
+  const n = new Intl.NumberFormat(locale, { maximumFractionDigits: o.decimals ?? 0 }).format(Math.abs(rate * 100));
+  const sign = o.sign && rate !== 0 ? (rate > 0 ? "+" : "−") : rate < 0 ? "−" : "";
+  return `${sign}${n} %`;
+};
