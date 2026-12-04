@@ -1,0 +1,174 @@
+import { describe, expect, it } from "vitest";
+import {
+  checkModel, complete, completionRequest, emptySettings, KINDS, listModels, parseJsonAnswer, parseSettings, resolveRoute,
+  type AiSettings, type HttpRequest, type HttpResponse, type ProviderConfig, type ProviderKind,
+} from "../src/index.ts";
+
+const provider = (kind: ProviderKind, o: Partial<ProviderConfig> = {}): ProviderConfig => ({
+  id: `p-${kind}`, kind, name: KINDS[kind].name, baseUrl: KINDS[kind].defaultBaseUrl, checks: {}, ...o,
+});
+
+/** Fake transport: records requests and answers with the given handler. */
+function fake(handler: (req: HttpRequest) => HttpResponse | Promise<HttpResponse>) {
+  const calls: HttpRequest[] = [];
+  return { calls, transport: async (req: HttpRequest) => { calls.push(req); return handler(req); } };
+}
+const ok = (body: unknown): HttpResponse => ({ status: 200, body: JSON.stringify(body) });
+const openaiAnswer = (text: string) => ok({ choices: [{ message: { role: "assistant", content: text } }] });
+
+const image = { type: "image" as const, mediaType: "image/png" as const, base64: "AAAA" };
+
+describe("completion requests", () => {
+  it("Anthropic: messages endpoint, version header, base64 image block, JSON by instruction", () => {
+    const req = completionRequest(provider("anthropic"), { model: "claude-x", json: true, content: [image, { type: "text", text: "hi" }] });
+    expect(req.url).toBe("https://api.anthropic.com/v1/messages");
+    expect(req.auth).toBe("x-api-key");
+    expect(req.headers["anthropic-version"]).toBe("2023-06-01");
+    const body = JSON.parse(req.body!);
+    expect(body.messages[0].content[0]).toEqual({ type: "image", source: { type: "base64", media_type: "image/png", data: "AAAA" } });
+    expect(body.system).toMatch(/JSON object/);
+  });
+
+  it("OpenAI-compatible: chat completions, data URL image, json_object format, no key for Ollama", () => {
+    const req = completionRequest(provider("ollama"), { model: "gemma3:12b", json: true, content: [image] });
+    expect(req.url).toBe("http://localhost:11434/v1/chat/completions");
+    expect(req.auth).toBe("none");
+    const body = JSON.parse(req.body!);
+    expect(body.response_format).toEqual({ type: "json_object" });
+    expect(body.messages.at(-1).content[0]).toEqual({ type: "image_url", image_url: { url: "data:image/png;base64,AAAA" } });
+  });
+
+  it("Google: generateContent with inline data and JSON mime type", () => {
+    const req = completionRequest(provider("google"), { model: "gemini-x", json: true, content: [image] });
+    expect(req.url).toBe("https://generativelanguage.googleapis.com/v1beta/models/gemini-x:generateContent");
+    expect(req.auth).toBe("x-goog-api-key");
+    const body = JSON.parse(req.body!);
+    expect(body.contents[0].parts[0]).toEqual({ inline_data: { mime_type: "image/png", data: "AAAA" } });
+    expect(body.generationConfig.responseMimeType).toBe("application/json");
+  });
+
+  it("uses the edited base URL without a trailing slash", () => {
+    const req = completionRequest(provider("lmstudio", { baseUrl: "http://10.0.0.5:1234/v1/" }), { model: "m", content: [] });
+    expect(req.url).toBe("http://10.0.0.5:1234/v1/chat/completions");
+  });
+});
+
+describe("responses", () => {
+  it("parses text per wire format", async () => {
+    const cases: Array<[ProviderKind, unknown]> = [
+      ["anthropic", { content: [{ type: "text", text: "ready" }] }],
+      ["openai", { choices: [{ message: { content: "ready" } }] }],
+      ["google", { candidates: [{ content: { parts: [{ text: "ready" }] } }] }],
+    ];
+    for (const [kind, body] of cases) {
+      const { transport } = fake(() => ok(body));
+      expect((await complete(transport, provider(kind), { model: "m", content: [] })).text).toBe("ready");
+    }
+  });
+
+  it("strips reasoning and code fences from JSON answers", () => {
+    expect(parseJsonAnswer('<think>2+3=5</think>\n```json\n{"sum": 5}\n```')).toEqual({ sum: 5 });
+    expect(parseJsonAnswer('Here it is: {"sum": 5} done')).toEqual({ sum: 5 });
+  });
+
+  it("reports HTTP status and the provider's error message", async () => {
+    const { transport } = fake(() => ({ status: 401, body: JSON.stringify({ error: { message: "invalid x-api-key" } }) }));
+    await expect(complete(transport, provider("anthropic"), { model: "m", content: [] })).rejects.toMatchObject({ status: 401, message: "HTTP 401: invalid x-api-key" });
+  });
+
+  it("reports an unreachable provider", async () => {
+    const { transport } = fake(() => { throw new Error("connection refused"); });
+    await expect(listModels(transport, provider("ollama"))).rejects.toThrow("connection refused");
+  });
+});
+
+describe("model listing", () => {
+  it("lists OpenAI-compatible models sorted and unique", async () => {
+    const { transport, calls } = fake(() => ok({ data: [{ id: "qwen3:8b" }, { id: "gemma3:12b" }, { id: "qwen3:8b" }] }));
+    expect(await listModels(transport, provider("ollama"))).toEqual(["gemma3:12b", "qwen3:8b"]);
+    expect(calls[0]!.url).toBe("http://localhost:11434/v1/models");
+  });
+
+  it("lists Google models that can generate content, without the models/ prefix", async () => {
+    const { transport } = fake(() => ok({ models: [
+      { name: "models/gemini-a", supportedGenerationMethods: ["generateContent"] },
+      { name: "models/embed-b", supportedGenerationMethods: ["embedContent"] },
+    ] }));
+    expect(await listModels(transport, provider("google"))).toEqual(["gemini-a"]);
+  });
+});
+
+describe("capability checks", () => {
+  const now = new Date("2026-12-04T10:00:00Z");
+
+  it("records a vision-capable model as passing every check", async () => {
+    const { transport } = fake((req) => {
+      const body = JSON.parse(req.body!);
+      const user = JSON.stringify(body.messages.at(-1).content);
+      if (user.includes("image_url")) return openaiAnswer("Red");
+      if (body.response_format) return openaiAnswer('{"sum": 5}');
+      return openaiAnswer("ready");
+    });
+    const check = await checkModel(transport, provider("ollama"), "gemma3:12b", now);
+    expect(check).toEqual({ checkedAt: "2026-12-04T10:00:00.000Z", results: { text: { ok: true }, json: { ok: true }, vision: { ok: true } } });
+  });
+
+  it("records a text-only model as failing vision with the error, passing text and JSON", async () => {
+    const { transport } = fake((req) => {
+      const body = JSON.parse(req.body!);
+      if (JSON.stringify(body).includes("image_url")) return { status: 400, body: JSON.stringify({ error: { message: "model does not support images" } }) };
+      if (body.response_format) return openaiAnswer('{"sum": 5}');
+      return openaiAnswer("ready");
+    });
+    const check = await checkModel(transport, provider("ollama"), "qwen3:8b", now);
+    expect(check.results.text).toEqual({ ok: true });
+    expect(check.results.json).toEqual({ ok: true });
+    expect(check.results.vision).toEqual({ ok: false, error: "HTTP 400: model does not support images" });
+  });
+});
+
+describe("routing", () => {
+  const passed = { checkedAt: "2026-12-04T10:00:00.000Z", results: { text: { ok: true }, json: { ok: true }, vision: { ok: true } } };
+  const settings = (p: ProviderConfig, model = "m"): AiSettings => ({ ...emptySettings(), providers: [p], routes: { drawing_intake: { providerId: p.id, model } } });
+  const keys = (...ids: string[]) => (id: string) => ids.includes(id);
+
+  it("usable when the model passed vision and JSON", () => {
+    const p = provider("ollama", { checks: { m: passed } });
+    expect(resolveRoute(settings(p), "drawing_intake", keys()).ok).toBe(true);
+  });
+
+  it("not_checked when the model was never checked", () => {
+    expect(resolveRoute(settings(provider("ollama")), "drawing_intake", keys())).toMatchObject({ ok: false, reason: "not_checked" });
+  });
+
+  it("capability_failed with the missing checks", () => {
+    const p = provider("ollama", { checks: { m: { ...passed, results: { ...passed.results, vision: { ok: false, error: "no" } } } } });
+    expect(resolveRoute(settings(p), "drawing_intake", keys())).toMatchObject({ ok: false, reason: "capability_failed", missing: ["vision"] });
+  });
+
+  it("extraction does not need vision", () => {
+    const p = provider("ollama", { checks: { m: { ...passed, results: { text: { ok: true }, json: { ok: true } } } } });
+    const s = { ...settings(p), routes: { extraction: { providerId: p.id, model: "m" } } };
+    expect(resolveRoute(s, "extraction", keys()).ok).toBe(true);
+  });
+
+  it("missing_key for a cloud provider without a key, usable once the key is set", () => {
+    const p = provider("openai", { checks: { m: passed } });
+    expect(resolveRoute(settings(p), "drawing_intake", keys())).toMatchObject({ ok: false, reason: "missing_key" });
+    expect(resolveRoute(settings(p), "drawing_intake", keys(p.id)).ok).toBe(true);
+  });
+
+  it("no_route and provider_missing", () => {
+    expect(resolveRoute(emptySettings(), "drawing_intake", keys())).toMatchObject({ ok: false, reason: "no_route" });
+    const s = { ...emptySettings(), routes: { drawing_intake: { providerId: "gone", model: "m" } } };
+    expect(resolveRoute(s, "drawing_intake", keys())).toMatchObject({ ok: false, reason: "provider_missing" });
+  });
+});
+
+describe("settings", () => {
+  it("never contains a key field and falls back to empty settings when unreadable", () => {
+    expect(parseSettings({ nonsense: true })).toEqual(emptySettings());
+    const s = parseSettings({ version: 1, providers: [{ id: "a", kind: "openai", name: "OpenAI", baseUrl: "", apiKey: "sk-should-be-dropped" }] });
+    expect(JSON.stringify(s)).not.toContain("sk-");
+  });
+});

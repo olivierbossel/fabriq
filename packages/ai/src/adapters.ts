@@ -1,0 +1,146 @@
+import { KINDS, ProviderError, type CompleteRequest, type CompleteResult, type HttpRequest, type ProviderConfig, type Transport } from "./types.ts";
+
+const trim = (url: string) => url.replace(/\/+$/, "");
+
+function request(p: ProviderConfig, method: HttpRequest["method"], path: string, body?: unknown, headers: Record<string, string> = {}): HttpRequest {
+  return {
+    providerId: p.id,
+    auth: KINDS[p.kind].auth,
+    method,
+    url: `${trim(p.baseUrl || KINDS[p.kind].defaultBaseUrl)}${path}`,
+    headers: { ...(body === undefined ? {} : { "content-type": "application/json" }), ...headers },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  };
+}
+
+const ANTHROPIC_HEADERS = { "anthropic-version": "2023-06-01" };
+
+/** Short readable text from a provider's error body. */
+function errorText(status: number, body: string): string {
+  try {
+    const j = JSON.parse(body) as { error?: { message?: string } | string; message?: string };
+    const msg = typeof j.error === "string" ? j.error : (j.error?.message ?? j.message);
+    if (msg) return `HTTP ${status}: ${msg}`;
+  } catch {
+    /* not JSON */
+  }
+  return `HTTP ${status}${body ? `: ${body.slice(0, 200)}` : ""}`;
+}
+
+async function send(transport: Transport, req: HttpRequest): Promise<unknown> {
+  let res;
+  try {
+    res = await transport(req);
+  } catch (e) {
+    throw new ProviderError(e instanceof Error ? e.message : String(e));
+  }
+  if (res.status < 200 || res.status >= 300) throw new ProviderError(errorText(res.status, res.body), res.status);
+  try {
+    return JSON.parse(res.body);
+  } catch {
+    throw new ProviderError(`HTTP ${res.status}: response is not JSON`, res.status);
+  }
+}
+
+/** Build the request for a completion, per wire format. Exported for tests. */
+export function completionRequest(p: ProviderConfig, r: CompleteRequest): HttpRequest {
+  const maxTokens = r.maxTokens ?? 1024;
+  const jsonHint = "Answer with one JSON object only, no prose, no code fences.";
+  switch (KINDS[p.kind].wire) {
+    case "anthropic":
+      return request(p, "POST", "/v1/messages", {
+        model: r.model,
+        max_tokens: maxTokens,
+        ...(r.temperature === undefined ? {} : { temperature: r.temperature }),
+        ...(r.system || r.json ? { system: [r.system, r.json ? jsonHint : ""].filter(Boolean).join("\n\n") } : {}),
+        messages: [{
+          role: "user",
+          content: r.content.map((c) => c.type === "text"
+            ? { type: "text", text: c.text }
+            : { type: "image", source: { type: "base64", media_type: c.mediaType, data: c.base64 } }),
+        }],
+      }, ANTHROPIC_HEADERS);
+    case "openai":
+      return request(p, "POST", "/chat/completions", {
+        model: r.model,
+        max_tokens: maxTokens,
+        ...(r.temperature === undefined ? {} : { temperature: r.temperature }),
+        ...(r.json ? { response_format: { type: "json_object" } } : {}),
+        messages: [
+          ...(r.system || r.json ? [{ role: "system", content: [r.system, r.json ? jsonHint : ""].filter(Boolean).join("\n\n") }] : []),
+          {
+            role: "user",
+            content: r.content.map((c) => c.type === "text"
+              ? { type: "text", text: c.text }
+              : { type: "image_url", image_url: { url: `data:${c.mediaType};base64,${c.base64}` } }),
+          },
+        ],
+      });
+    case "google":
+      return request(p, "POST", `/models/${encodeURIComponent(r.model)}:generateContent`, {
+        ...(r.system ? { systemInstruction: { parts: [{ text: r.system }] } } : {}),
+        contents: [{
+          role: "user",
+          parts: r.content.map((c) => c.type === "text" ? { text: c.text } : { inline_data: { mime_type: c.mediaType, data: c.base64 } }),
+        }],
+        generationConfig: {
+          maxOutputTokens: maxTokens,
+          ...(r.temperature === undefined ? {} : { temperature: r.temperature }),
+          ...(r.json ? { responseMimeType: "application/json" } : {}),
+        },
+      });
+  }
+}
+
+/** Text of a completion response, per wire format. Exported for tests. */
+export function completionText(p: ProviderConfig, body: unknown): string {
+  const b = body as Record<string, any>;
+  switch (KINDS[p.kind].wire) {
+    case "anthropic":
+      return (b.content ?? []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("");
+    case "openai": {
+      const content = b.choices?.[0]?.message?.content;
+      return typeof content === "string" ? content : Array.isArray(content) ? content.map((c: any) => c.text ?? "").join("") : "";
+    }
+    case "google":
+      return (b.candidates?.[0]?.content?.parts ?? []).map((x: any) => x.text ?? "").join("");
+  }
+}
+
+/** Reasoning models (deepseek-r1, qwen3) may wrap thoughts in <think>; strip them, then strip code fences. */
+export function cleanAnswer(text: string): string {
+  return text.replace(/<think>[\s\S]*?<\/think>/g, "").replace(/^\s*```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "").trim();
+}
+
+/** Parses the JSON object in an answer, tolerating surrounding prose. */
+export function parseJsonAnswer(text: string): unknown {
+  const clean = cleanAnswer(text);
+  try {
+    return JSON.parse(clean);
+  } catch {
+    const start = clean.indexOf("{");
+    const end = clean.lastIndexOf("}");
+    if (start >= 0 && end > start) return JSON.parse(clean.slice(start, end + 1));
+    throw new ProviderError("The answer is not JSON");
+  }
+}
+
+export async function complete(transport: Transport, p: ProviderConfig, r: CompleteRequest): Promise<CompleteResult> {
+  const body = await send(transport, completionRequest(p, r));
+  const text = cleanAnswer(completionText(p, body));
+  if (!r.json) return { text };
+  return { text, data: parseJsonAnswer(text) };
+}
+
+/** Model ids the provider reports, sorted. */
+export async function listModels(transport: Transport, p: ProviderConfig): Promise<string[]> {
+  const wire = KINDS[p.kind].wire;
+  const path = wire === "anthropic" ? "/v1/models?limit=1000" : wire === "google" ? "/models?pageSize=1000" : "/models";
+  const body = (await send(transport, request(p, "GET", path, undefined, wire === "anthropic" ? ANTHROPIC_HEADERS : {}))) as Record<string, any>;
+  const ids: string[] = wire === "google"
+    ? (body.models ?? [])
+        .filter((m: any) => !m.supportedGenerationMethods || m.supportedGenerationMethods.includes("generateContent"))
+        .map((m: any) => String(m.name).replace(/^models\//, ""))
+    : (body.data ?? []).map((m: any) => String(m.id));
+  return [...new Set(ids)].sort((a, b) => a.localeCompare(b));
+}
