@@ -15,7 +15,7 @@
 - [x] 2.3 Derive the hardware list (hinge table, shelf pins, connectors, feet, handles, slides); verify with the 1700 mm door → 4 hinges scenario
 - [x] 2.4 Merge identical parts with stable ordering and ids, keeping source paths; verify the 4-shelves → qty 4 scenario and a determinism test (derive twice, deep-equal)
 - [x] 2.5 Expose `deriveParts(design, profile)` returning resolved design, parts, hardware, profile id/version, engine version; document the API in `packages/engine/README.md`; verify the README example runs as a test
-- [ ] 2.6 Commit: `feat(engine): derive parts and hardware lists from design and construction standards`
+- [x] 2.6 Commit: `feat(engine): derive parts and hardware lists from design and construction standards`
 
 ## 3. Manufacturing rules
 
@@ -23,4 +23,4 @@
 - [x] 3.2 Implement limit rules (`part_exceeds_sheet` with grain-aware rotation, `part_exceeds_machine`, `part_too_small`, `invalid_dimension`); verify with the 2900 mm side scenario and a negative-width scenario
 - [x] 3.3 Implement construction rules (`shelf_span_exceeded`, `door_too_wide`, `door_too_tall`, `drawer_front_too_small`, `no_slide_fits`, `no_back_stability`); verify each with a dedicated scenario test
 - [x] 3.4 Add golden-file tests for 3 reference cabinets (bookcase, wardrobe with doors, chest of drawers) against the sample profile; verify `pnpm --filter @craft/engine test` passes
-- [ ] 3.5 Commit: `feat(engine): manufacturing rules with levelled coded messages`
+- [x] 3.5 Commit: `feat(engine): manufacturing rules with levelled coded messages`
