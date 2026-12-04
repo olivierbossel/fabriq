@@ -6,3 +6,6 @@ export * from "./messages.ts";
 export { parseDesign, parseProfile, resolveCabinet } from "./normalize.ts";
 export type { ResolvedCabinet, ResolvedColumn, ResolvedSection } from "./normalize.ts";
 export { sampleSwissWorkshop } from "./samples/swiss-workshop.ts";
+export * from "./parts.ts";
+export { hingeCount, selectSlide } from "./derive.ts";
+export { deriveParts, type DeriveResult } from "./engine.ts";

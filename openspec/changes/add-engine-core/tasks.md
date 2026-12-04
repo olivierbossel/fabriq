@@ -10,11 +10,11 @@
 
 ## 2. Parts derivation
 
-- [ ] 2.1 Derive carcass parts (sides, top, bottom, uprights, fixed shelves, back per back type, plinth/feet) with edge banding and operation counts; verify with the 600×800×560 plinth scenario and one test per back type
-- [ ] 2.2 Derive adjustable shelves, doors (single/double), drawer fronts and boxes with slide selection; verify with the door-size scenario (578×698) and the slide-selection scenario (500 mm)
-- [ ] 2.3 Derive the hardware list (hinge table, shelf pins, connectors, feet, handles, slides); verify with the 1700 mm door → 4 hinges scenario
-- [ ] 2.4 Merge identical parts with stable ordering and ids, keeping source paths; verify the 4-shelves → qty 4 scenario and a determinism test (derive twice, deep-equal)
-- [ ] 2.5 Expose `deriveParts(design, profile)` returning resolved design, parts, hardware, profile id/version, engine version; document the API in `packages/engine/README.md`; verify the README example runs as a test
+- [x] 2.1 Derive carcass parts (sides, top, bottom, uprights, fixed shelves, back per back type, plinth/feet) with edge banding and operation counts; verify with the 600×800×560 plinth scenario and one test per back type
+- [x] 2.2 Derive adjustable shelves, doors (single/double), drawer fronts and boxes with slide selection; verify with the door-size scenario (578×698) and the slide-selection scenario (500 mm)
+- [x] 2.3 Derive the hardware list (hinge table, shelf pins, connectors, feet, handles, slides); verify with the 1700 mm door → 4 hinges scenario
+- [x] 2.4 Merge identical parts with stable ordering and ids, keeping source paths; verify the 4-shelves → qty 4 scenario and a determinism test (derive twice, deep-equal)
+- [x] 2.5 Expose `deriveParts(design, profile)` returning resolved design, parts, hardware, profile id/version, engine version; document the API in `packages/engine/README.md`; verify the README example runs as a test
 - [ ] 2.6 Commit: `feat(engine): derive parts and hardware lists from design and construction standards`
 
 ## 3. Manufacturing rules
