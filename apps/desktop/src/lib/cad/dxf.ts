@@ -1,6 +1,7 @@
 import { zipSync } from "fflate";
 import type { Board, PartLine } from "@timbr/engine";
 import { slug } from "../cutlist";
+import type { Machining, Operation } from "@timbr/engine";
 import { cadModel, type CadSource } from "./model";
 
 /**
@@ -136,14 +137,14 @@ export function panelDxf(line: PartLine, info: { name: string; board: Board | un
   return [...header(L, W), ...tables(), "0", "SECTION", "2", "BLOCKS", "0", "ENDSEC", "0", "SECTION", "2", "ENTITIES", ...e, "0", "ENDSEC", "0", "EOF", ""].join("\r\n");
 }
 
-function header(L: number, W: number): string[] {
+function header(L: number, W: number, yMin = 0): string[] {
   const v = (name: string, ...groups: Array<[number, string | number]>) => ["9", name, ...groups.flatMap(([c, x]) => [String(c), typeof x === "number" ? fmt(x) : x])];
   return [
     "0", "SECTION", "2", "HEADER",
     ...v("$ACADVER", [1, "AC1009"]),
     ...v("$DWGCODEPAGE", [3, "ANSI_1252"]),
     ...v("$INSBASE", [10, 0], [20, 0], [30, 0]),
-    ...v("$EXTMIN", [10, 0], [20, 0], [30, 0]),
+    ...v("$EXTMIN", [10, 0], [20, yMin], [30, 0]),
     ...v("$EXTMAX", [10, L], [20, W], [30, 0]),
     ...v("$LIMMIN", [10, 0], [20, 0]),
     ...v("$LIMMAX", [10, L], [20, W]),
@@ -154,13 +155,13 @@ function header(L: number, W: number): string[] {
   ];
 }
 
-function tables(): string[] {
+function tables(layers: ReadonlyArray<{ name: string; color: number }> = LAYERS): string[] {
   const out = ["0", "SECTION", "2", "TABLES"];
   out.push("0", "TABLE", "2", "LTYPE", "70", "1");
   out.push("0", "LTYPE", "2", "CONTINUOUS", "70", "0", "3", "Solid line", "72", "65", "73", "0", "40", "0.0");
   out.push("0", "ENDTAB");
-  out.push("0", "TABLE", "2", "LAYER", "70", String(LAYERS.length + 1));
-  for (const { name, color } of [{ name: "0", color: 7 }, ...LAYERS]) out.push("0", "LAYER", "2", name, "70", "0", "62", String(color), "6", "CONTINUOUS");
+  out.push("0", "TABLE", "2", "LAYER", "70", String(layers.length + 1));
+  for (const { name, color } of [{ name: "0", color: 7 }, ...layers]) out.push("0", "LAYER", "2", name, "70", "0", "62", String(color), "6", "CONTINUOUS");
   out.push("0", "ENDTAB");
   out.push("0", "TABLE", "2", "STYLE", "70", "1");
   out.push("0", "STYLE", "2", "STANDARD", "70", "0", "40", "0.0", "41", "1.0", "50", "0.0", "71", "0", "42", "2.5", "3", "txt", "4", "");
@@ -204,4 +205,74 @@ export function cp1252(text: string): Uint8Array {
   const out = new Uint8Array(text.length);
   for (let i = 0; i < text.length; i++) out[i] = cp1252Byte(text.charCodeAt(i)) ?? 0x3f;
   return out;
+}
+
+/* Machining layers ----------------------------------------------------------------------------------------------- */
+
+/** A number in a layer name: at most 2 decimals, the decimal point as "p" (R12 layer names: letters, digits, _ - $). */
+const layerNum = (n: number) => fmt(Math.round(n * 100) / 100).replace(".", "p");
+
+/** A layer name from the profile's convention: {d} diameter, {t} depth, {w} width, {edge} X0, XL, Y0 or YW. */
+export function layerName(template: string, v: { d?: number; t?: number; w?: number; edge?: string }): string {
+  const name = template
+    .replace(/\{d\}/g, v.d === undefined ? "" : layerNum(v.d))
+    .replace(/\{t\}/g, v.t === undefined ? "" : layerNum(v.t))
+    .replace(/\{w\}/g, v.w === undefined ? "" : layerNum(v.w))
+    .replace(/\{edge\}/g, v.edge ?? "");
+  return name.toUpperCase().replace(/[^A-Z0-9_$-]/g, "_") || "MACHINING";
+}
+
+/** The layer of one operation under the profile's convention. */
+export function operationLayer(o: Operation, layers: Machining["dxfLayers"]): string {
+  if (o.kind === "groove") return layerName(o.side === "top" ? layers.groove : layers.grooveBack, { w: o.width, t: o.depth });
+  if (o.side === "top") return layerName(layers.bore, { d: o.diameter, t: o.depth });
+  if (o.side === "bottom") return layerName(layers.boreBack, { d: o.diameter, t: o.depth });
+  return layerName(layers.edgeBore, { d: o.diameter, t: o.depth, edge: o.side.toUpperCase() });
+}
+
+/**
+ * One panel with its machining for CAM software that reads DXF by layer: the outline on the outline layer, every
+ * vertical bore as a CIRCLE at its centre (true diameter) on a layer naming its diameter and depth, the bores of the
+ * other face (seen through the panel, same X and Y) on their own layers, every horizontal bore as a LINE from its
+ * entry point along its axis for its depth, every groove as a LINE on its centre line on a layer naming its width
+ * and depth, and the part's description on layer TEXT. Same format as `panelDxf` (R12, Windows-1252, millimetres).
+ */
+export function machiningDxf(file: { length: number; width: number; operations: Operation[]; texts: string[] }, layers: Machining["dxfLayers"]): string {
+  const L = file.length;
+  const W = file.width;
+  const e: string[] = [];
+  const g = (code: number, value: string | number) => e.push(String(code), typeof value === "number" ? fmt(value) : value);
+  const used = new Map<string, number>();
+  const outline = layerName(layers.outline, {});
+  used.set(outline, 7);
+  const colour = (o: Operation) => (o.kind === "groove" ? 4 : o.side === "top" ? 1 : o.side === "bottom" ? 6 : 3);
+
+  g(0, "POLYLINE"); g(8, outline); g(66, 1); g(10, 0); g(20, 0); g(30, 0); g(70, 1);
+  for (const [x, y] of [[0, 0], [L, 0], [L, W], [0, W]] as const) {
+    g(0, "VERTEX"); g(8, outline); g(10, x); g(20, y); g(30, 0);
+  }
+  g(0, "SEQEND"); g(8, outline);
+
+  for (const o of file.operations) {
+    const layer = operationLayer(o, layers);
+    if (!used.has(layer)) used.set(layer, colour(o));
+    if (o.kind === "groove") {
+      g(0, "LINE"); g(8, layer); g(10, o.x1); g(20, o.y1); g(30, 0); g(11, o.x2); g(21, o.y2); g(31, 0);
+    } else if (o.side === "top" || o.side === "bottom") {
+      g(0, "CIRCLE"); g(8, layer); g(10, o.x); g(20, o.y); g(30, 0); g(40, o.diameter / 2);
+    } else {
+      const [dx, dy] = { x0: [1, 0], xL: [-1, 0], y0: [0, 1], yW: [0, -1] }[o.side];
+      g(0, "LINE"); g(8, layer); g(10, o.x); g(20, o.y); g(30, 0); g(11, o.x + dx * o.depth); g(21, o.y + dy * o.depth); g(31, 0);
+    }
+  }
+
+  const h = clamp(Math.min(L, W) / 25, 1.5, 12);
+  if (!used.has("TEXT")) used.set("TEXT", 5);
+  file.texts.forEach((txt, i) => {
+    g(0, "TEXT"); g(8, "TEXT"); g(10, 0); g(20, -(i + 1) * 1.6 * h); g(30, 0); g(40, h); g(1, escape(txt));
+  });
+
+  const layerList = [...used.entries()].map(([name, color]) => ({ name, color }));
+  const yMin = -(file.texts.length + 0.5) * 1.6 * h;
+  return [...header(L, W, yMin), ...tables(layerList), "0", "SECTION", "2", "BLOCKS", "0", "ENDSEC", "0", "SECTION", "2", "ENTITIES", ...e, "0", "ENDSEC", "0", "EOF", ""].join("\r\n");
 }
