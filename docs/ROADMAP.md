@@ -17,7 +17,7 @@ The work is planned as OpenSpec changes (`openspec/changes/`). Only the next cha
 | 11 | `add-cutlist-export` | **Done** | Cut list CSV/Excel, quote PDF with Swiss QR-bill |
 | 11b | `restore-session` | **Done** | The app reopens where it was left: section, project or quote, inspector tab, 2D/3D; window size, place and maximised/fullscreen; on macOS the same desktop (Space, private window-server functions, guarded) |
 | 12 | `add-knowledge-base` | **Done** | Document ingestion merged with retrieval: drop past quotes, drawings, price lists and 3D models → AI extraction → review → a local library of past jobs (design + parts + cost + actual price). Hybrid search (structured similarity on dimensions/structure/boards + vector search with sqlite-vec and local or cloud embeddings). Used for few-shot examples in drawing intake, "similar past jobs" shown beside a quote, price sanity checks, and the calibration set. Retrieval informs the AI and the user; it never sets a price |
-| 13 | `add-cad-export` | To propose | STEP (OpenCascade), DXF per panel, glTF |
+| 13 | `add-cad-export` | **Done** | STEP (AP214 assembly written in TypeScript, checked with OpenCascade), DXF R12 per panel (zip), glTF; panels as boxes, no holes or grooves yet |
 | 14 | `add-nesting` | To propose | Real sheet optimisation (PackingSolver), exact material cost |
 | 15 | `add-calibration` | To propose | Re-price historical jobs from the knowledge base, compare with actual costs, track the gap |
 | 16 | `add-machine-exporters` | To propose | Homag MPR, Biesse CIX… validated on a partner's machines |
