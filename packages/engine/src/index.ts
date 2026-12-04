@@ -25,3 +25,10 @@ export {
   normalizeIban, isValidIban, formatIban, isQrIban, mod10Recursive, qrReference, isValidQrReference, creditorReference, isValidCreditorReference,
 } from "./iban.ts";
 export { designFeatures, designSimilarity, SIMILARITY_WEIGHTS, type DesignFeatures, type DesignSimilarity } from "./similarity.ts";
+export {
+  COST_CATEGORIES, RELIABLE_JOBS, MIN_FIT_JOBS, cabinetType, calibrationMarket, calibrateJobs, gapPairs, gapMetrics, pctGap, outlierFlags,
+  fitCategoryFactors, fitScale, suggestCalibration, applyAdjustments,
+  type CategoryCosts, type CabinetType, type CalibrationJob, type CalibrationStatus, type CalibrationResult, type Measure, type GapPair, type GapMetrics,
+  type CategoryFitRow, type CategoryFitOptions, type CategoryFit, type CostSuggestion, type ChannelSuggestion, type CalibrationSuggestions,
+  type SuggestOptions, type Adjustment,
+} from "./calibration.ts";

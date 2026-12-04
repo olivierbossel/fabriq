@@ -115,6 +115,19 @@ Property tests (`test/coherence.test.ts`, fast-check) check over random cabinets
 
 > **Calibration.** `sampleSwissWorkshop` is uncalibrated: every number is a placeholder. Prices are only as good as the profile. Calibrate the machine time factors, waste factors and coefficients against a workshop's real past jobs before quoting customers.
 
+### Calibration against past jobs
+
+`src/calibration.ts` re-prices past jobs and measures the gap with what they really cost and sold for. It never changes a profile by itself.
+
+- `calibrateJobs(jobs, profile, { now, defaultChannel })`: per job, the production cost by category (material, edging, machine, hardware, fixed) and in total, and the net price, in the job's currency (cost × the market's explicit rate). The market is the job's own when the profile still has it in the job's currency, else the first market in that currency; the channel the job's own when it still exists, else `defaultChannel`. A job that cannot be priced says why (`invalid_design`, `not_manufacturable`, `no_market`).
+- `gapMetrics(pairs)`: gap = computed − actual (positive: the engine is above reality). Mean and median gap in money, bias (mean % gap), median % gap, mean absolute % error, spread (sample standard deviation of the % gap), range. `outlierFlags(pairs)`: % gaps outside Tukey's fences (Q1 − 1.5 IQR, Q3 + 1.5 IQR), only from four jobs.
+- `fitCategoryFactors(rows)`: one factor per cost category so that Σ factor × computed category cost ≈ actual cost, least squares on the relative residuals (each job weighs by its % error), with a light ridge (0.0005) towards 1. Categories under 5 % of the computed cost keep 1 (their effect on the total is lost in the noise). At least three jobs.
+- `fitScale(pairs)`: one factor on price, k = Σ(c/a) ÷ Σ(c/a)², minimising the squared % error.
+- `suggestCalibration(results)`: cost factors that differ from 1 by at least 2 %, then one coefficient per channel (three jobs or more) fitted on the net the engine would give with the cost factors applied.
+- `applyAdjustments(profile, adjustments)`: a new profile. Material: waste factors in area mode ((1 + waste) × k; sheet prices for boards charged by the sheet or when the waste would go negative), sheet prices in optimised mode. Edging: prices per metre. Machine: every machine's time factors and the hardware mounting times (`time`), or hourly rates (`rate`). Hardware: unit prices. Fixed: per-order and per-cabinet costs. Channel: its coefficient. Values are rounded (0.01 money, 0.001 min, 0.1 % waste).
+
+`test/calibration.test.ts` generates jobs from a "true workshop" (machines × 1.25, material × 1.10, hardware × 0.92, pro coefficient 1.7, exact amounts) and checks the suggestions recover it within 1 % and close the gap.
+
 ## API
 
 | Export | Purpose |
@@ -126,6 +139,7 @@ Property tests (`test/coherence.test.ts`, fast-check) check over random cabinets
 | `createQuote(design, profile, opts)` | Parts, cost, price and snapshot in one call. Throws on an unknown market or channel. |
 | `computeCost(derived, profile, nesting?)`, `computePrice(cost, coefficient, market)` | The costing and pricing steps on their own. |
 | `nestParts(input)`, `nestingInput(parts, profile)`, `nestingKey(input)`, `profileKerf(profile)` | Sheet optimisation: the cutting plan of every board, its input and key. |
+| `calibrateJobs`, `gapMetrics`, `outlierFlags`, `fitCategoryFactors`, `fitScale`, `suggestCalibration`, `applyAdjustments`, `cabinetType` | Calibration against past jobs (see above). |
 | `sampleSwissWorkshop` | Sample profile. Every value is a placeholder to calibrate with a real workshop. |
 | `layoutParts({ cabinets, parts }, profile)` | Part layout: every piece of the parts list as an axis-aligned box in mm (x width from the left outer face, y depth from the carcass front, fronts at negative y, z height from the floor), with its line id, role, board, source path and the axes of its length, width and thickness. Cabinets stand side by side in design order. Takes a `DeriveResult` or a quote. |
 | `hingeCount(profile, height)`, `selectSlide(profile, depth)` | Construction helpers used by the derivation. |
