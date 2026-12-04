@@ -13,3 +13,4 @@ export * from "./money.ts";
 export { computeCost, type CostLine, type CostResult, type CostCategory, type CostUnit } from "./cost.ts";
 export { computePrice, findMarket, findChannel, type Price } from "./price.ts";
 export { createQuote, type Quote, type QuoteOptions } from "./quote.ts";
+export { layoutParts, type Axis, type PlacedPart, type PartLayout, type CabinetPlacement } from "./layout.ts";

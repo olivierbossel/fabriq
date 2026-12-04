@@ -99,6 +99,8 @@ Weight: Σ area × thickness × board density, rounded to 0.1 kg.
 
 A design with any blocking message gets no price (`price: null`) and `requiresReview: true`. Parts, messages and cost lines are still returned.
 
+Property tests (`test/layout.test.ts`, fast-check) also check that the part layout places every piece of any manufacturable cabinet, with the line's sizes, without overlapping carcass panels and within the cabinet's envelope (fronts in front of it).
+
 Property tests (`test/coherence.test.ts`, fast-check) check over random cabinets that quoting is deterministic, that a larger width, height or depth never lowers the net price, and that adding a shelf, door, drawer or column never lowers it either.
 
 > **Calibration.** `sampleSwissWorkshop` is uncalibrated: every number is a placeholder. Prices are only as good as the profile. Calibrate the machine time factors, waste factors and coefficients against a workshop's real past jobs before quoting customers.
@@ -114,6 +116,7 @@ Property tests (`test/coherence.test.ts`, fast-check) check over random cabinets
 | `createQuote(design, profile, opts)` | Parts, cost, price and snapshot in one call. Throws on an unknown market or channel. |
 | `computeCost(derived, profile)`, `computePrice(cost, coefficient, market)` | The costing and pricing steps on their own. |
 | `sampleSwissWorkshop` | Sample profile. Every value is a placeholder to calibrate with a real workshop. |
+| `layoutParts({ cabinets, parts }, profile)` | Part layout: every piece of the parts list as an axis-aligned box in mm (x width from the left outer face, y depth from the carcass front, fronts at negative y, z height from the floor), with its line id, role, board, source path and the axes of its length, width and thickness. Cabinets stand side by side in design order. Takes a `DeriveResult` or a quote. |
 | `hingeCount(profile, height)`, `selectSlide(profile, depth)` | Construction helpers used by the derivation. |
 
 Units: lengths in mm, money in the profile's cost currency, times in minutes.
