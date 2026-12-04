@@ -28,7 +28,7 @@ The STEP export SHALL be an ISO 10303-21 file of schema AP214 (AUTOMOTIVE_DESIGN
 - **THEN** the file has one product "P07 Shelf, adjustable" used by six assembly occurrences in its cabinet
 
 ### Requirement: DXF per panel
-The DXF export SHALL be a zip with one DXF R12 (AC1009) ASCII drawing per parts-list line, named with the line id and role. Each drawing SHALL show the panel at true size in millimetres with X along the length: a closed outline from (0, 0) to (length, width) on layer OUTLINE; a mark along every edge-banded side with the band code on layer EDGES (L1 at y = 0, L2 at y = width, W1 at x = 0, W2 at x = length); a grain arrow along X on layer GRAIN when the board has a grain and the part follows it; and on layer TEXT the part id and role, board code and name, length, width, thickness, quantity, cabinet, and the counts of holes, hinge cups and grooves. Hole and groove geometry SHALL NOT be drawn. Text SHALL be in Windows-1252 as declared in the header, with other characters escaped.
+The DXF export SHALL be a zip with one DXF R12 (AC1009) ASCII drawing per parts-list line, named with the line id and role. Each drawing SHALL show the panel at true size in millimetres with X along the length: a closed outline from (0, 0) to (length, width) on layer OUTLINE; a mark along every edge-banded side with the band code on layer EDGES, preceded by the side's name as the interface writes it in the parts list and the cut list (English L1 at y = 0, L2 at y = width, W1 at x = 0, W2 at x = length; French l1/l2, German B1/B2 and Italian La1/La2 for the width sides); a grain arrow along X on layer GRAIN when the board has a grain and the part follows it; and on layer TEXT the part id and role, board code and name, length, width, thickness, quantity, cabinet, and the counts of holes, hinge cups and grooves. Hole and groove geometry SHALL NOT be drawn. Text SHALL be in Windows-1252 as declared in the header, with other characters escaped.
 
 #### Scenario: Banded door with grain
 - **WHEN** a door of an oak board with grain is banded on all four sides
@@ -37,6 +37,10 @@ The DXF export SHALL be a zip with one DXF R12 (AC1009) ASCII drawing per parts-
 #### Scenario: Parsed back
 - **WHEN** every drawing of the sample project is read back by a DXF reader
 - **THEN** each one is version AC1009, has the four layers and one closed outline whose corners are the part's length and width
+
+#### Scenario: Edge names in French
+- **WHEN** the interface is in French and a part is banded on a width side
+- **THEN** its DXF names that side l1 or l2, as the parts list does
 
 ### Requirement: glTF model
 The glTF export SHALL be a glTF 2.0 binary (.glb) that passes the Khronos glTF validator without errors or warnings, in metres with Y up, with a root node named after the project, a node per cabinet, and a node per piece named after its part line (with its position among the line's pieces when the quantity is above one) and carrying the part id, role, cabinet, board and sizes as extras. Each piece SHALL be placed where the 3D preview draws it, with a material per board in its decor colour.
