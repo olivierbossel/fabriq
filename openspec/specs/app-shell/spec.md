@@ -41,8 +41,8 @@ The Settings section SHALL display the version of the calculation engine in use,
 - **WHEN** the user opens Settings
 - **THEN** the engine version string (for example "engine 0.1.0") is displayed
 
-### Requirement: Sample project preview
-The Projects section SHALL open a bundled sample project and show the engine's live result for it:
+### Requirement: Project preview
+The Projects section SHALL list the stored projects. An opened project SHALL show the engine's live result for its design:
 - a front elevation drawn from the resolved design;
 - the boards in use and the parts list, with checks flagged on the affected parts;
 - production cost, net price, VAT and total for a selectable market and sales channel.
@@ -50,8 +50,8 @@ The Projects section SHALL open a bundled sample project and show the engine's l
 Pointing at a part line SHALL highlight the pieces it comes from in the elevation.
 
 #### Scenario: Sample project on start
-- **WHEN** the application starts
-- **THEN** the Projects section shows the sample project with its parts list and a price computed by the engine
+- **WHEN** the application starts for the first time
+- **THEN** the Projects section lists the sample project, and opening it shows its parts list and a price computed by the engine
 
 #### Scenario: Part highlighted in the drawing
 - **WHEN** the user points at or focuses the drawer-front line
