@@ -193,6 +193,8 @@ export function ProjectScreen({ project, projectId, profile, crumbs, ...mode }: 
   const similarText = useMemo(() => jobText({ title: project.name, customer: project.customer, tags: [], notes: project.notes, design }), [project.name, project.customer, project.notes, design]);
   const similar = useSimilarJobs({ design: current ? design : null, text: similarText, profile });
 
+  // The parts list's machining preview: the parts shown and the profile they were derived with.
+  const machiningSource = useMemo(() => (quote && result.quote ? { quote, profile } : null), [quote, result.quote, profile]);
   if (!quote) return <InvalidDesign crumbs={crumbs} name={project.name} issues={result.issues} />;
 
   const cabIndex = Math.min(selection.cabinet, quote.cabinets.length - 1);
@@ -414,7 +416,7 @@ export function ProjectScreen({ project, projectId, profile, crumbs, ...mode }: 
                 <BoardLegend boards={profile.boards} material={material} selected={board} onSelect={setBoard} />
                 {flaggedOnly && <MessageList t={t} messages={attention} parts={quote.parts} onHover={setHoveredPart} compact />}
                 <PartsList parts={parts} total={quote.parts.length} boards={profile.boards} messages={messages}
-                  hovered={activePart} onHover={setHoveredPart} bandThickness={bandThickness} />
+                  hovered={activePart} onHover={setHoveredPart} bandThickness={bandThickness} machining={machiningSource} />
               </div>
             </TabsContent>
 

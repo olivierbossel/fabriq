@@ -14,7 +14,6 @@ export const machiningIt: typeof machiningEn = {
   format: { mpr: "Homag woodWOP (MPR)", cix: "Biesse bSolid (CIX)", dxf: "DXF con layer di lavorazione" },
   file: { mpr: "lavorazione-mpr", cix: "lavorazione-cix", dxf: "lavorazione-dxf" },
   preview: {
-    open: "Lavorazione",
     openHint: "Mostra fori e scanalature di questo pezzo",
     title: (part) => `Lavorazione di ${part}`,
     close: "Chiudi la lavorazione",
@@ -22,11 +21,11 @@ export const machiningIt: typeof machiningEn = {
     hand: (v, qty) => `Programma ${v} · ${plural(qty, "pezzo", "pezzi")}`,
     face: { top: "Faccia interna", bottom: "Altra faccia" },
     counts: (holes, cups, grooves) => `${plural(holes, "foro", "fori")} · ${plural(cups, "foro per cerniera", "fori per cerniera")} · ${plural(grooves, "scanalatura", "scanalature")}`,
-    frame: "X lungo la lunghezza, Y dal bordo anteriore (L1), visto dalla faccia interna",
+    frame: "X lungo la lunghezza, Y dal bordo L1, visto dalla faccia interna",
     edges: "Fori sul bordo disegnati dal loro bordo",
     note: "Validate sulla vostra macchina prima della produzione: nessuna macchina né programma CAM ha ancora controllato queste posizioni.",
     legend: { bore: "Foro in faccia", other: "Altra faccia", edge: "Foro sul bordo", groove: "Scanalatura" },
-    choose: "Scegliete un pezzo forato nella distinta per vederne la lavorazione.",
+    choose: "Fate clic su un pezzo per vederne fori e scanalature.",
   },
   purpose: {
     shelf_pin: "Reggiripiano", hinge_cup: "Foro per cerniera", hinge_plate: "Basetta della cerniera", cam: "Eccentrico", bolt: "Perno dell’eccentrico",

@@ -1,10 +1,12 @@
-import type { Board, EngineMessage, PartLine } from "@timbr/engine";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { machineParts, type Board, type CompanyProfile, type EngineMessage, type PartLine, type ResolvedCabinet } from "@timbr/engine";
+import { Drill } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n, type Messages } from "../i18n";
 import { mm } from "../lib/format";
 import { messageText } from "../lib/labels";
 import { cn } from "@/lib/utils";
 import { Chip } from "./Chip";
+import { MachiningPreview } from "./MachiningPreview";
 
 /** Table cell; the scroller adds 12px so the text lines up with the inspector's 20px padding. */
 const cell = "border-b border-border-soft px-1.5 py-1.5";
@@ -17,6 +19,8 @@ interface Props {
   messages: EngineMessage[];
   hovered: string | null;
   onHover: (partId: string | null) => void;
+  /** The quote's cabinets and parts and the profile they were derived with: a selected line shows its machining. */
+  machining?: { quote: { cabinets: ResolvedCabinet[]; parts: PartLine[] }; profile: CompanyProfile } | null;
 }
 
 const SIDES = ["length1", "length2", "width1", "width2"] as const;
@@ -31,10 +35,22 @@ function edgeSummary(t: Messages, intl: string, p: PartLine, bandThickness: (id:
 }
 
 /** Parts list with guide words (first and last part in view) and lengths drawn to scale against the sheet. */
-export function PartsList({ parts, total, boards, messages, hovered, onHover, bandThickness }: Props) {
+export function PartsList({ parts, total, boards, messages, hovered, onHover, bandThickness, machining }: Props) {
   const { t, intl } = useI18n();
   const scroller = useRef<HTMLDivElement>(null);
   const [range, setRange] = useState<[number, number]>([0, 0]);
+  const [selected, setSelected] = useState<string | null>(null);
+  // Computed only while a line is selected; a line that left the list closes the preview.
+  const programs = useMemo(() => {
+    if (!machining || selected === null || !machining.quote.parts.some((p) => p.id === selected)) return null;
+    try {
+      return machineParts(machining.quote, machining.profile).programs.filter((g) => g.partId === selected);
+    } catch {
+      return null;
+    }
+  }, [machining, selected]);
+  const selectedPart = programs ? parts.find((p) => p.id === selected) : undefined;
+  const open = (id: string) => machining && setSelected(id);
 
   const measure = useCallback(() => {
     const el = scroller.current;
@@ -96,7 +112,7 @@ export function PartsList({ parts, total, boards, messages, hovered, onHover, ba
               const msgs = byPart.get(p.id) ?? [];
               const blocking = msgs.some((m) => m.level === "blocking");
               const warning = msgs.some((m) => m.level === "warning");
-              const tone = hovered === p.id ? "bg-primary-soft" : blocking ? "bg-block-row" : warning ? "bg-warn-row" : "";
+              const tone = selected === p.id && selectedPart ? "bg-primary-soft shadow-[inset_2px_0_0_var(--color-primary)]" : hovered === p.id ? "bg-primary-soft" : blocking ? "bg-block-row" : warning ? "bg-warn-row" : "";
               const usable = b ? b.sheetLength - 2 * b.sheetTrim : p.length;
               return (
                 <tr
@@ -106,8 +122,11 @@ export function PartsList({ parts, total, boards, messages, hovered, onHover, ba
                   onMouseLeave={() => onHover(null)}
                   onFocus={() => onHover(p.id)}
                   onBlur={() => onHover(null)}
-                  className={cn("whitespace-nowrap outline-offset-[-2px]", tone)}
-                  title={msgs.map((m) => messageText(t, m)).join("\n") || undefined}
+                  onClick={() => open(p.id)}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(p.id); } }}
+                  aria-haspopup={machining ? "dialog" : undefined}
+                  className={cn("whitespace-nowrap outline-offset-[-2px]", machining && "cursor-pointer", tone)}
+                  title={msgs.map((m) => messageText(t, m)).join("\n") || (machining ? t.machining.preview.openHint : undefined)}
                 >
                   <td className={cn(cell, "whitespace-normal")}>
                     <span className="whitespace-nowrap text-muted-foreground">{p.id}</span> {t.role[p.role]}
@@ -137,6 +156,10 @@ export function PartsList({ parts, total, boards, messages, hovered, onHover, ba
           </tbody>
         </table>
       </div>
+      {machining && parts.length > 0 && (
+        <p className="hidden items-center gap-1.5 border-t border-border-soft px-5 py-2 text-2xs text-muted-foreground [@media(min-height:820px)]:flex"><Drill className="size-3.5 shrink-0" /><span className="truncate">{t.machining.preview.choose}</span></p>
+      )}
+      <MachiningPreview partLabel={selectedPart ? label(selectedPart) : null} programs={programs ?? []} onClose={() => setSelected(null)} />
     </>
   );
 }

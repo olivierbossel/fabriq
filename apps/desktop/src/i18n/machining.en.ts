@@ -15,7 +15,6 @@ export const machiningEn = {
   format: { mpr: "Homag woodWOP (MPR)", cix: "Biesse bSolid (CIX)", dxf: "DXF with machining layers" } as Record<string, string>,
   file: { mpr: "machining-mpr", cix: "machining-cix", dxf: "machining-dxf" },
   preview: {
-    open: "Machining",
     openHint: "Show the holes and grooves of this part",
     title: (part: string) => `Machining of ${part}`,
     close: "Close machining",
@@ -23,11 +22,11 @@ export const machiningEn = {
     hand: (v: string, qty: number) => `Program ${v} · ${plural(qty, "piece", "pieces")}`,
     face: { top: "Inner face", bottom: "Other face" } as Record<string, string>,
     counts: (holes: number, cups: number, grooves: number) => `${plural(holes, "hole", "holes")} · ${plural(cups, "hinge cup", "hinge cups")} · ${plural(grooves, "groove", "grooves")}`,
-    frame: "X along the length, Y from the front edge (L1), seen from the inner face",
+    frame: "X along the length, Y across from edge L1, seen from the inner face",
     edges: "Edge bores drawn from their edge",
     note: "Validate on your machine before production: no machine or CAM program has checked these positions yet.",
     legend: { bore: "Face bore", other: "Other face", edge: "Edge bore", groove: "Groove" },
-    choose: "Choose a part with holes in the parts list to see its machining.",
+    choose: "Click a part to see its holes and grooves.",
   },
   purpose: {
     shelf_pin: "Shelf pin", hinge_cup: "Hinge cup", hinge_plate: "Hinge plate", cam: "Cam housing", bolt: "Connector bolt",

@@ -1,5 +1,5 @@
 import type { CompanyProfile, NestingResult } from "@timbr/engine";
-import { Box, Download, FileSpreadsheet, FileText, LayoutPanelLeft, Layers, Shapes } from "lucide-react";
+import { Box, Download, Drill, FileSpreadsheet, FileText, LayoutPanelLeft, Layers, Shapes } from "lucide-react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useI18n, type Locale, type Messages } from "../i18n";
 import type { CadFormat } from "../lib/cad/export";
+import { MACHINE_FORMATS, type MachineFormat, type MachiningSource } from "../lib/machining/programs";
 import { cutListSheets, loadCsvFormat, slug, toCsv, toXlsx, type CutListQuote } from "../lib/cutlist";
 import { platform, type ExportFile } from "../lib/platform";
 
@@ -31,7 +32,7 @@ export function exportName(t: Messages, project: string, quoteNumber: number | n
 
 /**
  * The Export menu of the project screen's top bar: the cut list as CSV or Excel and the furniture as STEP, DXF per
- * panel or glTF, from the quote shown (the live engine result or a stored snapshot), its cutting plan as PDF, and the
+ * panel or glTF, the machining programs (woodWOP MPR, bSolid CIX, DXF layers), from the quote shown (the live engine result or a stored snapshot), its cutting plan as PDF, and the
  * screen's PDF entry given as `pdf`.
  */
 export function ExportMenu({ project, quote, quoteNumber, profiles, layoutProfile, pdf, disabled, cuttingPlan, cuttingPlanReason }: {
@@ -80,6 +81,19 @@ export function ExportMenu({ project, quote, quoteNumber, profiles, layoutProfil
     }
   };
 
+  const machining = async (format: MachineFormat) => {
+    try {
+      const { machiningFile } = await import("../lib/machining");
+      const fileName = (extension: string) => exportName(t, project, quoteNumber, t.machining.file[format], extension);
+      const src: MachiningSource = { project, quote, profile: layoutProfile, roleName: (r) => t.role[r] };
+      await saveDocument(t, await machiningFile(format, { t, src, fileName }));
+    } catch (err) {
+      toast.error(e.error(err instanceof Error ? err.message : String(err)));
+    }
+  };
+  /** The profile's machines that take each format, named beside it. */
+  const machinesFor = (format: MachineFormat) => layoutProfile.machines.filter((m) => m.exportFormat === format).map((m) => m.name);
+
   const planPdf = async () => {
     if (!cuttingPlan) return;
     try {
@@ -114,6 +128,20 @@ export function ExportMenu({ project, quote, quoteNumber, profiles, layoutProfil
         <DropdownMenuItem disabled={!!disabled} onSelect={() => void cad("dxf")}><Layers />{e.panelsDxf}</DropdownMenuItem>
         <DropdownMenuItem disabled={!!disabled} onSelect={() => void cad("glb")}><Shapes />{e.modelGltf}</DropdownMenuItem>
         <p className="max-w-64 px-2 py-1 text-2xs text-muted-foreground">{disabled ?? e.cadHint}</p>
+        <DropdownMenuSeparator />
+        {MACHINE_FORMATS.map((format) => {
+          const names = machinesFor(format);
+          return (
+            <DropdownMenuItem key={format} disabled={!!disabled} onSelect={() => void machining(format)}>
+              <Drill />
+              <span className="flex min-w-0 flex-col">
+                <span>{t.machining.menu[format]}</span>
+                {names.length > 0 && <span className="truncate text-2xs text-muted-foreground">{t.machining.menu.usedBy(names.join(", "))}</span>}
+              </span>
+            </DropdownMenuItem>
+          );
+        })}
+        <p className="max-w-64 px-2 py-1 text-2xs text-muted-foreground">{disabled ?? t.machining.menu.note}</p>
         <DropdownMenuSeparator />
         <DropdownMenuItem disabled={!!disabled || !cuttingPlan} onSelect={() => void planPdf()}><LayoutPanelLeft />{t.cutPlan.menu}</DropdownMenuItem>
         {!disabled && !cuttingPlan && cuttingPlanReason && <p className="max-w-64 px-2 py-1 text-2xs text-muted-foreground">{cuttingPlanReason}</p>}

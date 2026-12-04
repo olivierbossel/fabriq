@@ -27,7 +27,7 @@
 
 ## 4. Export menu and machining preview
 
-- [ ] 4.1 Export menu: Machining · woodWOP MPR, bSolid CIX, DXF layers (zip) for live project and stored quote, machine names beside the formats, note "Validate on your machine before production"
-- [ ] 4.2 Parts list: machining preview of the selected part (operations drawn on the outline, one view per hand and face, legend, the note)
-- [ ] 4.3 Verify in the app: light/dark, en/fr, 960/1280/1600; exported files re-checked
-- [ ] 4.4 Commit: `feat(desktop): machine program exports and machining preview`
+- [x] 4.1 Export menu: Machining · woodWOP MPR, bSolid CIX, DXF layers (zip) for live project and stored quote, machine names beside the formats, note "Validate on your machine before production"
+- [x] 4.2 Parts list: clicking a line opens its machining preview (operations drawn on the outline seen from the inner face, the other face dashed, one drawing per hand, legend, the note)
+- [x] 4.3 Verify in the app: light/dark, en/fr, 960/1280/1600; exported files re-checked
+- [x] 4.4 Commit: `feat(desktop): machine program exports and machining preview`

@@ -16,7 +16,6 @@ export const machiningFr: typeof machiningEn = {
   format: { mpr: "Homag woodWOP (MPR)", cix: "Biesse bSolid (CIX)", dxf: "DXF avec calques d’usinage" },
   file: { mpr: "usinage-mpr", cix: "usinage-cix", dxf: "usinage-dxf" },
   preview: {
-    open: "Usinage",
     openHint: "Afficher les perçages et les rainures de ce panneau",
     title: (part) => `Usinage de ${part}`,
     close: "Fermer l’usinage",
@@ -24,11 +23,11 @@ export const machiningFr: typeof machiningEn = {
     hand: (v, qty) => `Programme ${v} · ${plural(qty, "pièce", "pièces")}`,
     face: { top: "Face intérieure", bottom: "Autre face" },
     counts: (holes, cups, grooves) => `${plural(holes, "perçage", "perçages")} · ${plural(cups, "boîtier de charnière", "boîtiers de charnière")} · ${plural(grooves, "rainure", "rainures")}`,
-    frame: "X sur la longueur, Y depuis le chant avant (L1), vu depuis la face intérieure",
+    frame: "X sur la longueur, Y depuis le chant L1, vu depuis la face intérieure",
     edges: "Perçages de chant dessinés depuis leur chant",
     note: `Validez sur votre machine avant la production${_}: aucune machine ni aucun logiciel de FAO n’a encore contrôlé ces positions.`,
     legend: { bore: "Perçage de face", other: "Autre face", edge: "Perçage de chant", groove: "Rainure" },
-    choose: "Choisissez un panneau percé dans la liste des pièces pour voir son usinage.",
+    choose: "Cliquez sur une pièce pour voir ses perçages et ses rainures.",
   },
   purpose: {
     shelf_pin: "Taquet", hinge_cup: "Boîtier de charnière", hinge_plate: "Embase de charnière", cam: "Boîtier d’excentrique", bolt: "Tige d’excentrique",

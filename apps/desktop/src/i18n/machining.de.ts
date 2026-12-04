@@ -14,7 +14,6 @@ export const machiningDe: typeof machiningEn = {
   format: { mpr: "Homag woodWOP (MPR)", cix: "Biesse bSolid (CIX)", dxf: "DXF mit Bearbeitungs-Layern" },
   file: { mpr: "bearbeitung-mpr", cix: "bearbeitung-cix", dxf: "bearbeitung-dxf" },
   preview: {
-    open: "Bearbeitung",
     openHint: "Bohrungen und Nuten dieses Teils anzeigen",
     title: (part) => `Bearbeitung von ${part}`,
     close: "Bearbeitung schliessen",
@@ -22,11 +21,11 @@ export const machiningDe: typeof machiningEn = {
     hand: (v, qty) => `Programm ${v} · ${plural(qty, "Stück", "Stück")}`,
     face: { top: "Innenseite", bottom: "Andere Seite" },
     counts: (holes, cups, grooves) => `${plural(holes, "Bohrung", "Bohrungen")} · ${plural(cups, "Topfbohrung", "Topfbohrungen")} · ${plural(grooves, "Nut", "Nuten")}`,
-    frame: "X entlang der Länge, Y ab der Vorderkante (L1), von der Innenseite gesehen",
+    frame: "X entlang der Länge, Y ab der Kante L1, von der Innenseite gesehen",
     edges: "Kantenbohrungen ab ihrer Kante gezeichnet",
     note: "Vor der Produktion auf Ihrer Maschine prüfen: Noch keine Maschine und kein CAM-Programm hat diese Positionen kontrolliert.",
     legend: { bore: "Flächenbohrung", other: "Andere Seite", edge: "Kantenbohrung", groove: "Nut" },
-    choose: "Wählen Sie in der Teileliste ein gebohrtes Teil, um seine Bearbeitung zu sehen.",
+    choose: "Klicken Sie auf ein Teil, um seine Bohrungen und Nuten zu sehen.",
   },
   purpose: {
     shelf_pin: "Bodenträger", hinge_cup: "Topfbohrung", hinge_plate: "Montageplatte", cam: "Exzenter", bolt: "Verbindungsbolzen",
