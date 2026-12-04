@@ -3,7 +3,14 @@ export * from "./types.ts";
 export { complete, listModels, completionRequest, completionText, cleanAnswer, parseJsonAnswer } from "./adapters.ts";
 export { checkModel, resolveRoute, RED_PNG_BASE64, type RouteProblem, type RouteStatus } from "./probes.ts";
 export {
-  runIntake, validateProposal, extractAnswer, normalisePath, pathExists, intakeSystemPrompt, repairText,
-  DESIGN_DESCRIPTION, INTAKE_INSTRUCTION, DEFAULT_MAX_REPAIRS,
-  type DrawingImage, type IntakeAttempt, type IntakeOptions, type IntakeProblem, type IntakeProgress, type IntakeResult,
+  runIntake, validateProposal, extractAnswer, normalisePath, pathExists, intakeSystemPrompt, repairText, examplesText,
+  DESIGN_DESCRIPTION, INTAKE_INSTRUCTION, DEFAULT_MAX_REPAIRS, EXAMPLES_HEADING, MAX_EXAMPLES,
+  type DrawingImage, type IntakeAttempt, type IntakeExample, type IntakeOptions, type IntakeProblem, type IntakeProgress, type IntakeResult,
 } from "./intake.ts";
+export { embed, embeddingRequest, embeddingVectors, probeEmbedding, hasEmbeddings, cosineSimilarity } from "./embeddings.ts";
+export {
+  runJobExtraction, runPriceListExtraction, jobSystemPrompt, jobUserText, priceListSystemPrompt, priceItem, parseAmount, parseDate,
+  JOB_DOCUMENT_KINDS, JOB_FIELDS, PRICE_CATEGORIES, PRICE_UNITS, MAX_TEXT,
+  type JobDocumentKind, type JobField, type JobProposal, type JobExtractionResult, type JobExtractionOptions,
+  type PriceCategory, type PriceUnit, type PriceItem, type PriceListProposal, type PriceListResult, type PriceListOptions,
+} from "./extraction.ts";

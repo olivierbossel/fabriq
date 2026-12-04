@@ -2,7 +2,7 @@ import { KINDS, ProviderError, type CompleteRequest, type CompleteResult, type H
 
 const trim = (url: string) => url.replace(/\/+$/, "");
 
-function request(p: ProviderConfig, method: HttpRequest["method"], path: string, body?: unknown, headers: Record<string, string> = {}): HttpRequest {
+export function request(p: ProviderConfig, method: HttpRequest["method"], path: string, body?: unknown, headers: Record<string, string> = {}): HttpRequest {
   return {
     providerId: p.id,
     auth: KINDS[p.kind].auth,
@@ -13,7 +13,7 @@ function request(p: ProviderConfig, method: HttpRequest["method"], path: string,
   };
 }
 
-const ANTHROPIC_HEADERS = { "anthropic-version": "2023-06-01" };
+export const ANTHROPIC_HEADERS = { "anthropic-version": "2023-06-01" };
 
 /** Short readable text from a provider's error body. */
 function errorText(status: number, body: string): string {
@@ -27,7 +27,7 @@ function errorText(status: number, body: string): string {
   return `HTTP ${status}${body ? `: ${body.slice(0, 200)}` : ""}`;
 }
 
-async function send(transport: Transport, req: HttpRequest): Promise<unknown> {
+export async function send(transport: Transport, req: HttpRequest): Promise<unknown> {
   let res;
   try {
     res = await transport(req);
@@ -150,7 +150,7 @@ export async function listModels(transport: Transport, p: ProviderConfig): Promi
   const body = (await send(transport, request(p, "GET", path, undefined, wire === "anthropic" ? ANTHROPIC_HEADERS : {}))) as Record<string, any>;
   const ids: string[] = wire === "google"
     ? (body.models ?? [])
-        .filter((m: any) => !m.supportedGenerationMethods || m.supportedGenerationMethods.includes("generateContent"))
+        .filter((m: any) => !m.supportedGenerationMethods || ["generateContent", "embedContent", "batchEmbedContents"].some((x) => m.supportedGenerationMethods.includes(x)))
         .map((m: any) => String(m.name).replace(/^models\//, ""))
     : (body.data ?? []).map((m: any) => String(m.id));
   return [...new Set(ids)].sort((a, b) => a.localeCompare(b));

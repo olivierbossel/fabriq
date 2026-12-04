@@ -778,11 +778,12 @@ export const en = {
     checkedOn: (date: string) => `Checked ${date}`,
     passed: "passed",
     failed: "failed",
-    capability: { text: "text", json: "JSON", vision: "image" } as Record<"text" | "json" | "vision", string>,
+    capability: { text: "text", json: "JSON", vision: "image", embedding: "embedding" } as Record<"text" | "json" | "vision" | "embedding", string>,
     tasks: "Tasks",
     task: {
       drawing_intake: { name: "Drawing intake", purpose: "Reads a scanned drawing into a cabinet design." },
       extraction: { name: "Document extraction", purpose: "Reads price lists and past quotes into data." },
+      embedding: { name: "Embeddings", purpose: "Turns past jobs into vectors so the library finds jobs close in meaning. Optional: without it the library compares structure and words." },
     },
     needs: (caps: string) => `Needs: ${caps}.`,
     provider: "Provider",

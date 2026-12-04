@@ -768,11 +768,12 @@ export const de: Messages = {
     checkedOn: (date) => `Geprüft am ${date}`,
     passed: "bestanden",
     failed: "nicht bestanden",
-    capability: { text: "Text", json: "JSON", vision: "Bild" },
+    capability: { text: "Text", json: "JSON", vision: "Bild", embedding: "Vektoren" },
     tasks: "Aufgaben",
     task: {
       drawing_intake: { name: "Zeichnungen einlesen", purpose: "Liest eine gescannte Zeichnung als Möbelkonstruktion ein." },
       extraction: { name: "Dokumente auslesen", purpose: "Liest Preislisten und alte Offerten als Daten ein." },
+      embedding: { name: "Vektoren (Embeddings)", purpose: "Macht aus vergangenen Aufträgen Vektoren, damit die Bibliothek inhaltlich ähnliche Aufträge findet. Optional: ohne sie vergleicht die Bibliothek Aufbau und Wörter." },
     },
     needs: (caps) => `Benötigt: ${caps}.`,
     provider: "Anbieter",

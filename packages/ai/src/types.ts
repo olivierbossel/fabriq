@@ -28,13 +28,14 @@ export const KINDS: Record<ProviderKind, KindInfo> = {
   openai_compatible: { wire: "openai", location: "custom", defaultBaseUrl: "", auth: "bearer", name: "OpenAI-compatible" },
 };
 
-export const CAPABILITIES = ["text", "json", "vision"] as const;
+export const CAPABILITIES = ["text", "json", "vision", "embedding"] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 
 /** AI tasks and the checks a model must pass to serve them. */
 export const TASKS = {
   drawing_intake: ["text", "json", "vision"],
   extraction: ["text", "json"],
+  embedding: ["embedding"],
 } as const satisfies Record<string, readonly Capability[]>;
 export type Task = keyof typeof TASKS;
 
@@ -64,10 +65,12 @@ export const AiSettings = z.object({
   version: z.literal(1),
   providers: z.array(ProviderConfig).default([]),
   routes: z.partialRecord(z.enum(Object.keys(TASKS) as [Task, ...Task[]]), Route).default({}),
+  /** Drawing intake: show the model up to two similar reviewed past jobs from the library as examples. */
+  intakeExamples: z.boolean().default(false),
 });
 export type AiSettings = z.infer<typeof AiSettings>;
 
-export const emptySettings = (): AiSettings => ({ version: 1, providers: [], routes: {} });
+export const emptySettings = (): AiSettings => ({ version: 1, providers: [], routes: {}, intakeExamples: false });
 
 /** Reads stored settings; anything unreadable gives empty settings rather than blocking the app. */
 export function parseSettings(raw: unknown): AiSettings {
@@ -118,6 +121,8 @@ export interface CompleteResult {
 /** Error from a provider, with the HTTP status when there was one. */
 export class ProviderError extends Error {
   readonly status: number | undefined;
+  /** A known reason the interface can translate, for example `no_embeddings`. */
+  code: string | undefined;
   /** The answer's text, when the provider answered but the answer could not be used (for example not JSON). */
   answer: string | undefined;
   constructor(message: string, status?: number) {

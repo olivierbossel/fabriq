@@ -768,11 +768,12 @@ export const fr: Messages = {
     checkedOn: (date) => `Contrôlé le ${date}`,
     passed: "réussi",
     failed: "échoué",
-    capability: { text: "texte", json: "JSON", vision: "image" },
+    capability: { text: "texte", json: "JSON", vision: "image", embedding: "vecteurs" },
     tasks: "Tâches",
     task: {
       drawing_intake: { name: "Lecture de plans", purpose: "Lit un plan scanné et en fait une conception de meuble." },
       extraction: { name: "Extraction de documents", purpose: "Lit des listes de prix et d’anciens devis et en fait des données." },
+      embedding: { name: "Vecteurs (embeddings)", purpose: "Transforme les travaux passés en vecteurs pour que la bibliothèque trouve ceux qui ont un sens proche. Facultatif : sans cela, la bibliothèque compare la structure et les mots." },
     },
     needs: (caps) => `Nécessite : ${caps}.`,
     provider: "Fournisseur",

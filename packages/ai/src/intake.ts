@@ -1,6 +1,6 @@
 import {
   deriveParts, EngineInputError, parseDesign, parseProfile, SUPPORTED_SCHEMA_VERSION,
-  type CompanyProfile, type CompanyProfileInput, type Design, type InputIssue,
+  type CompanyProfile, type CompanyProfileInput, type Design, type DesignInput, type InputIssue,
 } from "@timbr/engine";
 import { complete } from "./adapters.ts";
 import { ProviderError, type ContentPart, type ProviderConfig, type Transport } from "./types.ts";
@@ -56,7 +56,18 @@ export interface IntakeOptions {
   onProgress?: (p: IntakeProgress) => void;
   /** Clock for attempt durations (tests). */
   now?: () => number;
+  /** Reviewed past jobs shown to the model as examples (at most two are used). */
+  examples?: readonly IntakeExample[];
 }
+
+/** A past job of the workshop, read and checked by a person: a short description and its design. */
+export interface IntakeExample {
+  description: string;
+  design: DesignInput;
+}
+
+/** At most this many examples go into the prompt: more cost tokens and pull the model towards copying. */
+export const MAX_EXAMPLES = 2;
 
 export const DEFAULT_MAX_REPAIRS = 2;
 const MAX_TOKENS = 4096;
@@ -100,7 +111,7 @@ export const DESIGN_DESCRIPTION = `The design object (JSON):
   ]
 }`;
 
-const RULES = `Rules:
+export const RULES = `Rules:
 - All lengths are numbers in millimetres (convert cm or m). Write numbers, not strings.
 - Sections are listed from the BOTTOM of the column to the TOP. Example: a column with drawers at the bottom and an open shelf space above is [{"kind":"drawers",…},{"kind":"open",…}].
 - Columns are listed from LEFT to RIGHT as seen from the front.
@@ -119,22 +130,35 @@ const ANSWER = `Answer with ONE JSON object and nothing else:
 }
 Paths use dots and zero-based indexes: cabinets.<i>.columns.<j>.sections.<k>.<field>. Values not listed in "uncertain" are taken as read from the drawing.`;
 
-function boardsText(profile: CompanyProfile): string {
+export function boardsText(profile: CompanyProfile): string {
   const lines = profile.boards.map((b) => `- "${b.id}": ${b.name}${b.supplierRef ? ` (${b.supplierRef})` : ""}, ${b.thickness} mm`);
   return `Boards of this workshop (use an id only if the drawing names that board or decor; otherwise omit carcassBoardId and frontBoardId):
 ${lines.join("\n")}`;
 }
 
-/** The system prompt for a profile. */
-export function intakeSystemPrompt(profileInput: CompanyProfileInput | CompanyProfile): string {
+export const EXAMPLES_HEADING = "Examples of furniture this workshop has built (read and checked by a person).";
+
+/** The examples block of the prompt, or an empty string without examples. */
+export function examplesText(examples: readonly IntakeExample[] = []): string {
+  const used = examples.slice(0, MAX_EXAMPLES);
+  if (!used.length) return "";
+  return [
+    `${EXAMPLES_HEADING} They show how this workshop's furniture is usually built and described. Their drawings are not shown. Read every dimension and the structure from THE DRAWING YOU ARE GIVEN; never copy an example's values.`,
+    ...used.map((e, i) => `Example ${i + 1}: ${e.description.replace(/\s+/g, " ").trim()}\n${JSON.stringify(e.design)}`),
+  ].join("\n\n");
+}
+
+/** The system prompt for a profile, with optional examples from past jobs. */
+export function intakeSystemPrompt(profileInput: CompanyProfileInput | CompanyProfile, examples: readonly IntakeExample[] = []): string {
   const profile = parseProfile(profileInput as CompanyProfileInput);
   return [
     "You read technical drawings and sketches of panel furniture (cabinets, wardrobes, sideboards, shelving) for a joinery workshop, and describe the furniture as a structured design. The workshop's software computes the parts and the price from your description; you never do.",
     DESIGN_DESCRIPTION,
     RULES,
     boardsText(profile),
+    examplesText(examples),
     ANSWER,
-  ].join("\n\n");
+  ].filter(Boolean).join("\n\n");
 }
 
 export const INTAKE_INSTRUCTION = "Read this drawing and describe the furniture as the design object. Answer with the JSON object only.";
@@ -152,7 +176,7 @@ function hint(p: IntakeProblem): string {
   return "";
 }
 
-function problemLines(problems: readonly IntakeProblem[]): string {
+export function problemLines(problems: readonly IntakeProblem[]): string {
   return problems.map((p) => {
     const h = hint(p);
     return `- ${p.path || "(answer)"} · ${p.code} · ${p.message}${h ? `\n  Fix: ${h}` : ""}`;
@@ -248,10 +272,10 @@ export function validateProposal(design: unknown, profileInput: CompanyProfileIn
 
 /* ---------- loop ---------- */
 
-class Cancelled extends Error {}
+export class Cancelled extends Error {}
 
 /** Waits for a promise unless the signal fires first; the request itself cannot be aborted, its answer is ignored. */
-function abortable<T>(p: Promise<T>, signal?: AbortSignal): Promise<T> {
+export function abortable<T>(p: Promise<T>, signal?: AbortSignal): Promise<T> {
   if (!signal) return p;
   if (signal.aborted) return Promise.reject(new Cancelled());
   return new Promise<T>((resolve, reject) => {
@@ -269,7 +293,7 @@ const NOT_JSON: IntakeProblem = { path: "", code: "not_json", message: "the answ
 /** Reads a drawing into a validated design proposal, repairing rejected answers up to `maxRepairs` times. */
 export async function runIntake(o: IntakeOptions): Promise<IntakeResult> {
   const profile = parseProfile(o.profile as CompanyProfileInput);
-  const system = intakeSystemPrompt(profile);
+  const system = intakeSystemPrompt(profile, o.examples);
   const maxAttempts = 1 + Math.max(0, o.maxRepairs ?? DEFAULT_MAX_REPAIRS);
   const now = o.now ?? (() => Date.now());
   const attempts: IntakeAttempt[] = [];

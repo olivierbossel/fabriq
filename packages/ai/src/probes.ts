@@ -1,5 +1,6 @@
 import { complete } from "./adapters.ts";
-import { KINDS, TASKS, type AiSettings, type Capability, type ModelCheck, type ProbeResult, type ProviderConfig, type Route, type Task, type Transport } from "./types.ts";
+import { probeEmbedding } from "./embeddings.ts";
+import { CAPABILITIES, KINDS, TASKS, type AiSettings, type Capability, type ModelCheck, type ProbeResult, type ProviderConfig, type Route, type Task, type Transport } from "./types.ts";
 
 /** 64×64 PNG filled with red (#e01010), the image for the vision probe. */
 export const RED_PNG_BASE64 =
@@ -33,10 +34,11 @@ const PROBES: Record<Capability, Probe> = {
     });
     return /\bred\b/i.test(r.text) ? { ok: true } : { ok: false, error: `Unexpected answer: ${r.text.slice(0, 80)}` };
   },
+  embedding: probeEmbedding,
 };
 
 /** Runs the probes for a model. A failed request counts as a failed probe and keeps its error text. */
-export async function checkModel(transport: Transport, p: ProviderConfig, model: string, now: Date, capabilities: readonly Capability[] = ["text", "json", "vision"]): Promise<ModelCheck> {
+export async function checkModel(transport: Transport, p: ProviderConfig, model: string, now: Date, capabilities: readonly Capability[] = CAPABILITIES): Promise<ModelCheck> {
   const results: ModelCheck["results"] = {};
   for (const cap of capabilities) {
     try {

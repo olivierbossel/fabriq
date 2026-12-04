@@ -89,12 +89,13 @@ describe("model listing", () => {
     expect(calls[0]!.url).toBe("http://localhost:11434/v1/models");
   });
 
-  it("lists Google models that can generate content, without the models/ prefix", async () => {
+  it("lists Google models that can generate content or embed, without the models/ prefix", async () => {
     const { transport } = fake(() => ok({ models: [
       { name: "models/gemini-a", supportedGenerationMethods: ["generateContent"] },
       { name: "models/embed-b", supportedGenerationMethods: ["embedContent"] },
+      { name: "models/tuning-c", supportedGenerationMethods: ["createTunedModel"] },
     ] }));
-    expect(await listModels(transport, provider("google"))).toEqual(["gemini-a"]);
+    expect(await listModels(transport, provider("google"))).toEqual(["embed-b", "gemini-a"]);
   });
 });
 
@@ -103,6 +104,7 @@ describe("capability checks", () => {
 
   it("records a vision-capable model as passing every check", async () => {
     const { transport } = fake((req) => {
+      if (req.url.endsWith("/embeddings")) return { status: 400, body: JSON.stringify({ error: { message: "this model does not support embeddings" } }) };
       const body = JSON.parse(req.body!);
       const user = JSON.stringify(body.messages.at(-1).content);
       if (user.includes("image_url")) return openaiAnswer("Red");
@@ -110,12 +112,15 @@ describe("capability checks", () => {
       return openaiAnswer("ready");
     });
     const check = await checkModel(transport, provider("ollama"), "gemma3:12b", now);
-    expect(check).toEqual({ checkedAt: "2026-12-04T10:00:00.000Z", results: { text: { ok: true }, json: { ok: true }, vision: { ok: true } } });
+    expect(check).toEqual({ checkedAt: "2026-12-04T10:00:00.000Z", results: {
+      text: { ok: true }, json: { ok: true }, vision: { ok: true }, embedding: { ok: false, error: "HTTP 400: this model does not support embeddings" },
+    } });
   });
 
   it("records a text-only model as failing vision with the error, passing text and JSON", async () => {
     const { transport } = fake((req) => {
       const body = JSON.parse(req.body!);
+      if (req.url.endsWith("/embeddings")) return { status: 404, body: "" };
       if (JSON.stringify(body).includes("image_url")) return { status: 400, body: JSON.stringify({ error: { message: "model does not support images" } }) };
       if (body.response_format) return openaiAnswer('{"sum": 5}');
       return openaiAnswer("ready");
@@ -152,6 +157,13 @@ describe("routing", () => {
     expect(resolveRoute(s, "extraction", keys()).ok).toBe(true);
   });
 
+  it("embedding needs only the embedding check", () => {
+    const p = provider("ollama", { checks: { e: { checkedAt: passed.checkedAt, results: { text: { ok: false, error: "no chat" }, embedding: { ok: true } } } } });
+    const s = { ...emptySettings(), providers: [p], routes: { embedding: { providerId: p.id, model: "e" } } };
+    expect(resolveRoute(s, "embedding", keys()).ok).toBe(true);
+    expect(resolveRoute({ ...s, routes: { embedding: { providerId: p.id, model: "m" } } }, "embedding", keys())).toMatchObject({ ok: false, reason: "not_checked" });
+  });
+
   it("missing_key for a cloud provider without a key, usable once the key is set", () => {
     const p = provider("openai", { checks: { m: passed } });
     expect(resolveRoute(settings(p), "drawing_intake", keys())).toMatchObject({ ok: false, reason: "missing_key" });
@@ -170,5 +182,10 @@ describe("settings", () => {
     expect(parseSettings({ nonsense: true })).toEqual(emptySettings());
     const s = parseSettings({ version: 1, providers: [{ id: "a", kind: "openai", name: "OpenAI", baseUrl: "", apiKey: "sk-should-be-dropped" }] });
     expect(JSON.stringify(s)).not.toContain("sk-");
+  });
+
+  it("intake examples are off by default and kept when set", () => {
+    expect(parseSettings({ version: 1 }).intakeExamples).toBe(false);
+    expect(parseSettings({ version: 1, intakeExamples: true }).intakeExamples).toBe(true);
   });
 });
