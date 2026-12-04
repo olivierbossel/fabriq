@@ -2,7 +2,7 @@ import { createContext, useContext } from "react";
 import type { SectionId } from "../sections";
 
 /** Tabs of the project inspector. */
-export type InspectorTab = "parts" | "design" | "checks" | "quotes";
+export type InspectorTab = "parts" | "design" | "checks" | "quotes" | "similar";
 
 /** Where the Projects section is: the list, one project (and its inspector tab), one stored quote, or drawing intake. */
 export type ProjectsView =
@@ -11,12 +11,17 @@ export type ProjectsView =
   | { kind: "quote"; id: string; quoteId: string }
   | { kind: "intake"; id: string };
 
+/** Where the Library section is: the list of past jobs, one job, or a price list being imported. */
+export type LibraryView = { kind: "list" } | { kind: "job"; id: string } | { kind: "priceList" };
+
 /** Navigation shared by the sidebar, the top bars and the command palette. */
 export interface Nav {
   section: SectionId;
   projectsView: ProjectsView;
+  libraryView: LibraryView;
   go: (section: SectionId) => void;
   openProjects: (view: ProjectsView) => void;
+  openLibrary: (view: LibraryView) => void;
   openPalette: () => void;
   openNewProject: () => void;
 }

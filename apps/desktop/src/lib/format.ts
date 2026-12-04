@@ -23,3 +23,6 @@ export const percent = (rate: number, locale: string) =>
   `${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(rate * 100)} %`;
 
 export const area = (m2: number, locale: string) => `${mm(m2, locale)} m²`;
+
+/** A market code whose number style suits a currency (CHF → CH, EUR → FR), for amounts outside a quote. */
+export const marketOf = (currency: string) => (currency === "CHF" ? "CH" : currency === "EUR" ? "FR" : "");

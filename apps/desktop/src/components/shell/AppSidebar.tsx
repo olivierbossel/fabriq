@@ -1,4 +1,4 @@
-import { Bot, Building2, ChevronsLeft, ChevronsRight, FolderClosed, Plus, Settings } from "lucide-react";
+import { Bot, Building2, ChevronsLeft, ChevronsRight, FolderClosed, Library, Plus, Settings } from "lucide-react";
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem,
   SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem, useSidebar,
@@ -13,7 +13,7 @@ import { useProjects } from "../../lib/projects-context";
 import type { SectionId } from "../../sections";
 import { BrandMark } from "../Chip";
 
-const ICONS: Record<SectionId, typeof Bot> = { projects: FolderClosed, profile: Building2, models: Bot, settings: Settings };
+const ICONS: Record<SectionId, typeof Bot> = { projects: FolderClosed, library: Library, profile: Building2, models: Bot, settings: Settings };
 
 /**
  * The left sidebar panel: brand, sections with the stored projects nested under Projects, Settings and the profile in
@@ -98,6 +98,7 @@ export function AppSidebar({ profile }: { profile: ProfileVersionSummary | undef
                   </SidebarMenuSubItem>
                 </SidebarMenuSub>
               </SidebarMenuItem>
+              <SidebarMenuItem>{item("library", () => nav.openLibrary({ kind: "list" }))}</SidebarMenuItem>
               <SidebarMenuItem>{item("profile")}</SidebarMenuItem>
               <SidebarMenuItem>{item("models")}</SidebarMenuItem>
           </SidebarMenu>

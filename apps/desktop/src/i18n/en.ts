@@ -1,4 +1,5 @@
 import type { EngineMessage, PartRole } from "@timbr/engine";
+import { libraryEn } from "./library.en";
 
 type Params = EngineMessage["params"];
 type Code = EngineMessage["code"];
@@ -13,10 +14,12 @@ export const en = {
   nav: {
     label: "Main",
     projects: "Projects",
+    library: "Library",
     profile: "Company profile",
     models: "AI models",
     settings: "Settings",
   },
+  library: libraryEn,
   rail: {
     profileVersion: (v: string | number) => `profile v${v}`,
     sampleData: "sample data, uncalibrated",
@@ -847,7 +850,7 @@ export const en = {
 
   inspector: {
     label: "Project details",
-    tabs: { parts: "Parts", design: "Design", checks: "Checks", quotes: "Quotes" },
+    tabs: { parts: "Parts", design: "Design", checks: "Checks", quotes: "Quotes", similar: "Similar" },
     noChecks: "The engine has nothing to report for this design.",
     info: "Note",
     price: "Price",

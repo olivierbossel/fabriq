@@ -1,4 +1,5 @@
 import type { Messages } from "./en";
+import { libraryDe } from "./library.de";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const _ = " ";
@@ -8,10 +9,13 @@ export const de: Messages = {
   nav: {
     label: "Hauptnavigation",
     projects: "Projekte",
+    library: "Bibliothek",
     profile: "Firmenprofil",
     models: "KI-Modelle",
     settings: "Einstellungen",
   },
+
+  library: libraryDe,
   rail: {
     profileVersion: (v) => `Profil v${v}`,
     sampleData: "Beispieldaten, nicht kalibriert",
@@ -837,7 +841,7 @@ export const de: Messages = {
 
   inspector: {
     label: "Projektdetails",
-    tabs: { parts: "Teile", design: "Konstruktion", checks: "Prüfungen", quotes: "Offerten" },
+    tabs: { parts: "Teile", design: "Konstruktion", checks: "Prüfungen", quotes: "Offerten", similar: "Ähnliche" },
     noChecks: "Die Engine hat zu dieser Konstruktion nichts zu melden.",
     info: "Hinweis",
     price: "Preis",

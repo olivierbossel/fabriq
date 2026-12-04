@@ -216,6 +216,9 @@ importers:
       react-dom:
         specifier: ^19.1.0
         version: 19.3.1(react@19.3.1)
+      read-excel-file:
+        specifier: ^9.3.20
+        version: 9.3.20
       sonner:
         specifier: ^2.0.8
         version: 2.0.8(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -250,9 +253,6 @@ importers:
       '@vitejs/plugin-react':
         specifier: ^6.0.2
         version: 6.3.1(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
-      read-excel-file:
-        specifier: ^9.3.20
-        version: 9.3.20
       tailwindcss:
         specifier: ^4.3.5
         version: 4.3.5

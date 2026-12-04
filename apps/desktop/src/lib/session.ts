@@ -10,8 +10,8 @@ import type { ProjectStore } from "./projects";
 export const SESSION_SETTINGS = "session";
 export const SESSION_VERSION = 1;
 
-const SECTIONS = ["projects", "profile", "models", "settings"] as const;
-const TABS = ["parts", "design", "checks", "quotes"] as const;
+const SECTIONS = ["projects", "library", "profile", "models", "settings"] as const;
+const TABS = ["parts", "design", "checks", "quotes", "similar"] as const;
 export const PROFILE_SECTIONS = [
   "workshop", "machines", "boards", "edgeBands", "hardware", "construction", "pricing", "markets", "changes", "versions",
 ] as const;

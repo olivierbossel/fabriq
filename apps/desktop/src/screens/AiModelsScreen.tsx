@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
@@ -91,6 +92,7 @@ export function AiModelsScreen() {
           </section>
 
           <TaskRoutes settings={ai.settings} keys={ai.keys} listings={listings}
+            onExamples={(on) => ai.update((s) => ({ ...s, intakeExamples: on }))}
             onRoute={(task, route) => ai.update((s) => {
               const routes = { ...s.routes };
               if (route) routes[task] = route;
@@ -245,7 +247,8 @@ function CheckSummary({ check }: { check: ModelCheck | undefined }) {
   );
 }
 
-function TaskRoutes({ settings, keys, listings, onRoute }: {
+function TaskRoutes({ settings, keys, listings, onRoute, onExamples }: {
+  onExamples: (on: boolean) => void;
   settings: AiSettings;
   keys: Record<string, boolean>;
   listings: Record<string, Listing | "loading">;
@@ -302,6 +305,18 @@ function TaskRoutes({ settings, keys, listings, onRoute }: {
                 </p>
               )}
               {status.ok && <p className="sr-only" role="status">{t.ai.ready}</p>}
+              {task === "embedding" && provider?.kind === "anthropic" && (
+                <p className="text-xs font-medium text-foreground" role="note">{t.library.embedding.anthropic}</p>
+              )}
+              {task === "drawing_intake" && (
+                <div className="flex items-start gap-2 border-t border-border-soft pt-2.5">
+                  <Checkbox id="intake-examples" className="mt-0.5" checked={settings.intakeExamples} onCheckedChange={(v) => onExamples(v === true)} />
+                  <div className="grid gap-0.5">
+                    <Label htmlFor="intake-examples">{t.library.examples.setting}</Label>
+                    <p className="text-xs text-muted-foreground">{t.library.examples.settingHint}</p>
+                  </div>
+                </div>
+              )}
             </CardContent>
           </Card>
         );

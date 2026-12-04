@@ -20,18 +20,18 @@
 
 ## 4. Library section: ingestion, review and search
 
-- [ ] 4.1 Document reading (pdf.js text and scanned-page detection, CSV, xlsx, 3D attachments), job text and hash, engine result of a job, hybrid ranking and search, indexing; vitest (ranking deterministic)
-- [ ] 4.2 Library list (search, filters, drop area), job screen (documents preview, details with guesses, design editor, Mark as reviewed / Back to draft, delete), extraction flow with progress and failures; sidebar item and palette entry
-- [ ] 4.3 Embedding route and few-shot setting in AI models (Anthropic note); translations en, fr, de, it
-- [ ] 4.4 Commit: `feat(desktop): library of past jobs with ingestion, review and hybrid search`
+- [x] 4.1 Document reading (pdf.js text and scanned-page detection, CSV, xlsx, 3D attachments), job text and hash, engine result of a job, hybrid ranking and search, indexing; vitest (ranking deterministic)
+- [x] 4.2 Library list (search, filters, drop area), job screen (documents preview, details with guesses, design editor, Mark as reviewed / Back to draft, delete), extraction flow with progress and failures; sidebar item and palette entry; price list import screen (reading, extraction, matching and unit conversion, line-by-line accept into the profile draft; vitest for matching and the draft diff)
+- [x] 4.3 Embedding route and few-shot setting in AI models (Anthropic note); translations en, fr, de, it
+- [x] 4.4 Commit: `feat(desktop): library of past jobs with ingestion, review, hybrid search and price lists`
 
 ## 5. Uses: similar jobs, sanity note, intake examples, add to library, price lists
 
 - [ ] 5.1 Similar tab in the project inspector and the neutral price sanity note; vitest for the sanity check
 - [ ] 5.2 Add to library from a stored quote and from the project; intake examples picked from the library when the setting is on
-- [ ] 5.3 Price list import: reading, extraction, matching and unit conversion, line-by-line accept into the profile draft; vitest for matching and the draft diff
+- [x] 5.3 Price list import: done with group 4 (the Library section's top bar opens it)
 - [ ] 5.4 Translations; verify in the browser preview with Ollama (`gemma3:12b`, `bge-m3`) and synthetic jobs: light/dark, en/fr, 960/1280/1600
-- [ ] 5.5 Commit: `feat(desktop): similar past jobs, price sanity note, intake examples and price list import`
+- [ ] 5.5 Commit: `feat(desktop): similar past jobs, price sanity note and intake examples`
 
 ## 6. Benchmark with and without examples
 

@@ -1,4 +1,5 @@
 import type { Messages } from "./en";
+import { libraryIt } from "./library.it";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const _ = " ";
@@ -8,10 +9,13 @@ export const it: Messages = {
   nav: {
     label: "Navigazione principale",
     projects: "Progetti",
+    library: "Biblioteca",
     profile: "Profilo aziendale",
     models: "Modelli IA",
     settings: "Impostazioni",
   },
+
+  library: libraryIt,
   rail: {
     profileVersion: (v) => `profilo v${v}`,
     sampleData: "dati di esempio, non calibrati",
@@ -837,7 +841,7 @@ export const it: Messages = {
 
   inspector: {
     label: "Dettagli del progetto",
-    tabs: { parts: "Pezzi", design: "Configurazione", checks: "Controlli", quotes: "Offerte" },
+    tabs: { parts: "Pezzi", design: "Configurazione", checks: "Controlli", quotes: "Offerte", similar: "Simili" },
     noChecks: "Il motore non ha nulla da segnalare per questa configurazione.",
     info: "Nota",
     price: "Prezzo",

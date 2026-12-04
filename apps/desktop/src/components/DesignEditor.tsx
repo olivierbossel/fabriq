@@ -74,7 +74,7 @@ function Messages({ list }: { list: EngineMessage[] }) {
 }
 
 /** The guess mark's tag: "guess" and a Confirm control (DESIGN.md: guess mark). */
-function GuessTag({ what, onConfirm }: { what: string; onConfirm: () => void }) {
+export function GuessTag({ what, onConfirm }: { what: string; onConfirm: () => void }) {
   const { t } = useI18n();
   return (
     <span className="inline-flex shrink-0 items-center gap-0.5 rounded-sm border border-dashed border-faint pl-1 text-2xs leading-4 font-normal text-muted-foreground">

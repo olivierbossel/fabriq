@@ -1,4 +1,5 @@
 import type { Messages } from "./en";
+import { libraryFr } from "./library.fr";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n < 2 ? one : many}`;
 /** Non-breaking space, before ":" and units as French typography wants. */
@@ -9,10 +10,13 @@ export const fr: Messages = {
   nav: {
     label: "Principal",
     projects: "Projets",
+    library: "Bibliothèque",
     profile: "Profil de l’entreprise",
     models: "Modèles d’IA",
     settings: "Réglages",
   },
+
+  library: libraryFr,
   rail: {
     profileVersion: (v) => `profil v${v}`,
     sampleData: "données d’exemple, non calibrées",
@@ -837,7 +841,7 @@ export const fr: Messages = {
 
   inspector: {
     label: "Détails du projet",
-    tabs: { parts: "Pièces", design: "Conception", checks: "Contrôles", quotes: "Devis" },
+    tabs: { parts: "Pièces", design: "Conception", checks: "Contrôles", quotes: "Devis", similar: "Similaires" },
     noChecks: "Le moteur n’a rien à signaler pour cette conception.",
     info: "Note",
     price: "Prix",

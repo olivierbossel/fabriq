@@ -6,7 +6,7 @@ import { ProjectDialog } from "./components/ProjectDialog";
 import { AppSidebar } from "./components/shell/AppSidebar";
 import { CommandPalette } from "./components/shell/CommandPalette";
 import { useI18n } from "./i18n";
-import { NavContext, type Nav, type ProjectsView } from "./lib/nav";
+import { NavContext, type LibraryView, type Nav, type ProjectsView } from "./lib/nav";
 import { platform } from "./lib/platform";
 import { ProfileProvider, useProfile } from "./lib/profile-context";
 import { ProjectsProvider, useProjects } from "./lib/projects-context";
@@ -15,6 +15,7 @@ import {
 } from "./lib/session";
 import { sampleProject } from "./sample-project";
 import { AiModelsScreen } from "./screens/AiModelsScreen";
+import { LibrarySection } from "./screens/LibrarySection";
 import { ProfileScreen } from "./screens/ProfileScreen";
 import { ProjectsSection } from "./screens/ProjectsSection";
 import { SettingsScreen } from "./screens/SettingsScreen";
@@ -88,6 +89,7 @@ function RestoredShell({ restored }: { restored: Restored }) {
   const { saver } = restored;
   const [section, setSection] = useState<SectionId>(restored.section);
   const [projectsView, setProjectsView] = useState<ProjectsView>(restored.view);
+  const [libraryView, setLibraryView] = useState<LibraryView>({ kind: "list" });
 
   useEffect(() => saver.update({ section, projects: sessionProjects(projectsView) }), [saver, section, projectsView]);
   // Quitting or reloading must not lose the last change still waiting to be written.
@@ -109,14 +111,21 @@ function RestoredShell({ restored }: { restored: Restored }) {
     setProjectsView(view);
   }, []);
 
+  const openLibrary = useCallback((view: LibraryView) => {
+    setSection("library");
+    setLibraryView(view);
+  }, []);
+
   const nav = useMemo<Nav>(() => ({
     section,
     projectsView,
+    libraryView,
     go: setSection,
     openProjects,
+    openLibrary,
     openPalette: () => setPaletteOpen(true),
     openNewProject: () => setNewProjectOpen(true),
-  }), [section, projectsView, openProjects]);
+  }), [section, projectsView, libraryView, openProjects, openLibrary]);
 
   // ⌘K / Ctrl+K opens the command palette from anywhere.
   useEffect(() => {
@@ -143,6 +152,7 @@ function RestoredShell({ restored }: { restored: Restored }) {
               {section === "projects" && (
                 <ProjectsSection view={projectsView} onView={setProjectsView} profile={profile} onOpenModels={() => setSection("models")} />
               )}
+              {section === "library" && <LibrarySection view={libraryView} onView={setLibraryView} profile={profile} onOpenModels={() => setSection("models")} />}
               {section === "profile" && <ProfileScreen />}
             </>
           )}
