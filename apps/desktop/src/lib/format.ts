@@ -2,7 +2,10 @@ import type { Market } from "@timbr/engine";
 
 const LOCALE_BY_MARKET: Record<string, string> = { CH: "de-CH", FR: "fr-FR", DE: "de-DE" };
 
-/** Money in the market's currency and the market's own number style (CHF 1’812.30, 1 812,30 €). */
+/**
+ * Money in the market's currency and the market's own number style (CHF 1’812.30, 1 812,30 €),
+ * whatever the interface language: a price reads as the customer will see it.
+ */
 export function money(amount: number, market: Pick<Market, "code" | "currency">): string {
   return new Intl.NumberFormat(LOCALE_BY_MARKET[market.code] ?? "en", { style: "currency", currency: market.currency }).format(amount);
 }
@@ -12,9 +15,11 @@ export function costMoney(amount: number, currency: string): string {
   return new Intl.NumberFormat("de-CH", { style: "currency", currency }).format(amount);
 }
 
-/** Lengths always carry one decimal: the engine rounds to 0.1 mm. */
-export const mm = (v: number) => v.toFixed(1);
+/** Lengths always carry one decimal: the engine rounds to 0.1 mm. Decimal mark follows the interface language. */
+export const mm = (v: number, locale: string) =>
+  new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }).format(v);
 
-export const percent = (rate: number) => `${new Intl.NumberFormat("en", { maximumFractionDigits: 2 }).format(rate * 100)} %`;
+export const percent = (rate: number, locale: string) =>
+  `${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(rate * 100)} %`;
 
-export const area = (m2: number) => `${m2.toFixed(1)} m²`;
+export const area = (m2: number, locale: string) => `${mm(m2, locale)} m²`;

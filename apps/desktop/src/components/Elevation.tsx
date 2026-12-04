@@ -1,5 +1,6 @@
 import type { Board, ResolvedCabinet } from "@timbr/engine";
 import { useLayoutEffect, useRef, useState } from "react";
+import { useI18n } from "../i18n";
 
 interface Props {
   cabinet: ResolvedCabinet;
@@ -14,6 +15,7 @@ const M = { left: 52, right: 18, top: 40, bottom: 46 };
 
 /** Front elevation drawn from the resolved cabinet, in the line technique of a joinery drawing. */
 export function Elevation({ cabinet: c, doorGap, boards, highlight, onHoverSource }: Props) {
+  const { t: tr } = useI18n();
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   useLayoutEffect(() => {
@@ -115,7 +117,7 @@ export function Elevation({ cabinet: c, doorGap, boards, highlight, onHoverSourc
   return (
     <div ref={box} className="absolute inset-0">
       {s > 0 && (
-        <svg width={size.w} height={size.h} role="img" aria-label={`Front elevation, ${c.width} by ${c.height} millimetres, ${c.columns.length} columns`}
+        <svg width={size.w} height={size.h} role="img" aria-label={tr.elevation.aria(c.width, c.height, c.columns.length)}
           className="text-2xs" strokeLinejoin="round">
           {carcass}
           {inner}

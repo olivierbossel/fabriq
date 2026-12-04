@@ -1,5 +1,6 @@
 import { ENGINE_VERSION, sampleSwissWorkshop } from "@timbr/engine";
 import { useState } from "react";
+import { LOCALES, useI18n, type Locale } from "./i18n";
 import { Chip } from "./components/Chip";
 import { sampleProject } from "./sample-project";
 import { Facts, Placeholder } from "./screens/Placeholder";
@@ -11,6 +12,7 @@ const APP_VERSION = "0.1.0";
 
 export default function App() {
   const [section, setSection] = useState<SectionId>("projects");
+  const { t, locale, setLocale } = useI18n();
 
   return (
     <div className="grid h-full min-h-0 grid-cols-[208px_minmax(0,1fr)]">
@@ -23,7 +25,7 @@ export default function App() {
           </span>
           timbr
         </div>
-        <nav aria-label="Main" className="flex flex-col gap-1">
+        <nav aria-label={t.nav.label} className="flex flex-col gap-1">
           {SECTIONS.map((s) => (
             <button
               key={s.id}
@@ -34,14 +36,14 @@ export default function App() {
                 section === s.id ? "bg-rail-raised font-semibold text-rail-ink" : "hover:bg-rail-hover hover:text-rail-ink"
               }`}
             >
-              {s.label}
+              {t.nav[s.id]}
             </button>
           ))}
         </nav>
         <p className="mt-auto px-2.5 text-2xs text-rail-muted">
-          {profile.name.replace(/\s*\(.*\)$/, "")} · profile v{profile.version}
+          {profile.name.replace(/\s*\(.*\)$/, "")} · {t.rail.profileVersion(profile.version)}
           <br />
-          sample data, uncalibrated
+          {t.rail.sampleData}
         </p>
       </aside>
 
@@ -49,11 +51,11 @@ export default function App() {
 
       {section === "profile" && (
         <Placeholder
-          title="Company profile"
+          title={t.profile.title}
           aside={
             <div className="grid gap-5">
             <section className="rounded-lg border border-line bg-sheet px-5 py-4">
-              <h2 className="text-xs font-semibold text-ink-muted">Boards</h2>
+              <h2 className="text-xs font-semibold text-ink-muted">{t.profile.boards}</h2>
               <ul className="mt-3 grid gap-2.5">
                 {profile.boards.map((b) => (
                   <li key={b.id} className="flex items-center gap-3">
@@ -66,39 +68,51 @@ export default function App() {
                 ))}
               </ul>
             </section>
-            <Facts title="Profile in use" rows={[
-              ["Workshop", profile.name],
-              ["Version", `v${profile.version}`],
-              ["Machines", profile.machines.length],
-              ["Boards", profile.boards.length],
-              ["Hardware items", profile.hardware.length],
-              ["Markets", profile.pricing.markets.map((m) => m.code).join(", ")],
+            <Facts title={t.profile.inUse} rows={[
+              [t.profile.workshop, profile.name],
+              [t.profile.version, `v${profile.version}`],
+              [t.profile.machines, profile.machines.length],
+              [t.profile.boards, profile.boards.length],
+              [t.profile.hardware, profile.hardware.length],
+              [t.profile.markets, profile.pricing.markets.map((m) => m.code).join(", ")],
             ]} />
             </div>
           }
         >
-          <p>Your machines and hourly rates, boards and sheet prices, edge bands, hardware, construction standards and sales coefficients will be edited here. Every quote records the profile version it was priced with.</p>
-          <p className="text-ink-muted">Until then, quotes use the sample Swiss workshop profile. Its numbers are placeholders, not prices to send to a customer.</p>
+          <p>{t.profile.intro}</p>
+          <p className="text-ink-muted">{t.profile.meanwhile}</p>
         </Placeholder>
       )}
 
       {section === "models" && (
         <Placeholder
-          title="AI models"
-          aside={<Facts title="Status" rows={[["Configured models", "None"], ["Drawing intake", "Not available yet"]]} />}
+          title={t.models.title}
+          aside={<Facts title={t.models.status} rows={[[t.models.configured, t.models.none], [t.models.intake, t.models.notYet]]} />}
         >
-          <p>Reading a scanned drawing into a cabinet design will use an AI model that you choose here: a cloud service with your own key, or a model running locally on this computer.</p>
-          <p className="text-ink-muted">The model only proposes a design. The engine checks it and computes every part and price.</p>
+          <p>{t.models.intro}</p>
+          <p className="text-ink-muted">{t.models.engineChecks}</p>
         </Placeholder>
       )}
 
       {section === "settings" && (
         <Placeholder
-          title="Settings"
-          aside={<Facts title="About" rows={[["Application", `timbr ${APP_VERSION}`], ["Calculation engine", `engine ${ENGINE_VERSION}`]]} />}
+          title={t.settings.title}
+          aside={
+            <div className="grid gap-5">
+              <section className="rounded-lg border border-line bg-sheet px-5 py-4">
+                <label htmlFor="ui-language" className="text-xs font-semibold text-ink-muted">{t.settings.language}</label>
+                <select id="ui-language" value={locale} onChange={(e) => setLocale(e.target.value as Locale)}
+                  className="mt-2 block rounded-md border border-line bg-sheet py-1 pr-6 pl-2 text-sm font-medium text-ink hover:border-ink-faint">
+                  {LOCALES.map((l) => <option key={l.code} value={l.code} lang={l.code}>{l.name}</option>)}
+                </select>
+                <p className="mt-2 text-xs text-ink-muted">{t.settings.languageHint}</p>
+              </section>
+              <Facts title={t.settings.about} rows={[[t.settings.application, `timbr ${APP_VERSION}`], [t.settings.engine, t.project.engine(ENGINE_VERSION)]]} />
+            </div>
+          }
         >
-          <p>Language, units and data location will be set here.</p>
-          <p className="text-ink-muted">Every quote stores the engine version that computed it, so a result can always be traced back to <span className="font-medium text-ink">engine {ENGINE_VERSION}</span>.</p>
+          <p>{t.settings.intro}</p>
+          <p className="text-ink-muted">{t.settings.traceBefore}<span className="font-medium text-ink">{t.project.engine(ENGINE_VERSION)}</span>{t.settings.traceAfter}</p>
         </Placeholder>
       )}
     </div>

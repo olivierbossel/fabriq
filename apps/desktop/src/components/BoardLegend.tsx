@@ -1,4 +1,5 @@
 import type { Board, CostLine } from "@timbr/engine";
+import { useI18n } from "../i18n";
 import { area } from "../lib/format";
 import { Chip } from "./Chip";
 
@@ -11,6 +12,7 @@ interface Props {
 
 /** The boards in use, each with its chip, decor, net area and how full its sheets are. Selecting one filters the list. */
 export function BoardLegend({ boards, material, selected, onSelect }: Props) {
+  const { t, intl } = useI18n();
   const rows = material.flatMap((line) => {
     const b = boards.find((x) => x.id === line.key);
     if (!b) return [];
@@ -22,7 +24,7 @@ export function BoardLegend({ boards, material, selected, onSelect }: Props) {
   return (
     <>
     {/* Narrow windows: one line per board, so the parts list keeps its rows. */}
-    <ul className="grid gap-0.5 border-b border-line-soft px-2 py-1.5 min-[1100px]:hidden" aria-label="Boards in use">
+    <ul className="grid gap-0.5 border-b border-line-soft px-2 py-1.5 min-[1100px]:hidden" aria-label={t.boards.inUse}>
       {rows.map(({ b, net, sheets, fill }) => {
         const on = selected === b.id;
         return (
@@ -32,13 +34,13 @@ export function BoardLegend({ boards, material, selected, onSelect }: Props) {
               <Chip color={b.color} />
               <span className="font-semibold">{b.supplierRef ?? b.id} · {b.thickness}</span>
               <span className="flex-1" />
-              <span className="text-ink-muted">{area(net)} · {sheets} {sheets === 1 ? "sheet" : "sheets"} · {Math.round(fill * 100)} %</span>
+              <span className="text-ink-muted">{area(net, intl)} · {t.boards.sheets(sheets)} · {Math.round(fill * 100)} %</span>
             </button>
           </li>
         );
       })}
     </ul>
-    <div className="hidden grid-cols-[repeat(auto-fit,minmax(132px,1fr))] gap-2 border-b border-line-soft px-3.5 py-3 min-[1100px]:grid" role="group" aria-label="Boards in use">
+    <div className="hidden grid-cols-[repeat(auto-fit,minmax(132px,1fr))] gap-2 border-b border-line-soft px-3.5 py-3 min-[1100px]:grid" role="group" aria-label={t.boards.inUse}>
       {material.map((line) => {
         const b = boards.find((x) => x.id === line.key);
         if (!b) return null;
@@ -52,7 +54,7 @@ export function BoardLegend({ boards, material, selected, onSelect }: Props) {
             key={b.id}
             type="button"
             aria-pressed={on}
-            title={`${b.name} · sheets ${Math.round(fill * 100)} % used`}
+            title={`${b.name} · ${t.boards.sheetsUsed(Math.round(fill * 100))}`}
             onClick={() => onSelect(on ? null : b.id)}
             className={`flex min-w-0 flex-col gap-0.5 rounded-md border px-2.5 py-2 text-left transition-colors ${
               on ? "border-accent bg-sheet ring-1 ring-accent" : "border-line-soft hover:border-line"
@@ -60,7 +62,7 @@ export function BoardLegend({ boards, material, selected, onSelect }: Props) {
           >
             <span className="mb-1 flex items-start justify-between gap-2">
               <Chip color={b.color} size="legend" />
-              <span className="text-xs whitespace-nowrap text-ink-muted">{area(net)}</span>
+              <span className="text-xs whitespace-nowrap text-ink-muted">{area(net, intl)}</span>
             </span>
             <span className="font-semibold whitespace-nowrap">{b.supplierRef ?? b.id} · {b.thickness}</span>
             <span className="truncate text-xs text-ink-muted">{b.name}</span>
@@ -68,7 +70,7 @@ export function BoardLegend({ boards, material, selected, onSelect }: Props) {
               <span className="h-1 min-w-6 flex-1 overflow-hidden rounded-sm bg-line-soft">
                 <span className="block h-full bg-accent" style={{ width: `${fill * 100}%` }} />
               </span>
-              {sheets} {sheets === 1 ? "sheet" : "sheets"} · {Math.round(fill * 100)} %
+              {t.boards.sheets(sheets)} · {Math.round(fill * 100)} %
             </span>
           </button>
         );

@@ -16,16 +16,16 @@ Run from the repository root.
 | Command | What it does |
 |---|---|
 | `pnpm install` | Install all workspace packages |
-| `pnpm dev` | Start the desktop app (Tauri window, Vite on port 1420) |
-| `pnpm dev:web` | Start only the UI in a browser at http://localhost:1420 |
+| `pnpm dev` | Start the desktop app (Tauri window, Vite on port 1520) |
+| `pnpm dev:web` | Start only the UI in a browser at http://localhost:1520 |
 | `pnpm test` | Run all tests (engine: unit, golden files, property tests) |
 | `pnpm typecheck` | Type-check every package |
 | `pnpm build` | Production build of the UI (`apps/desktop/dist`) |
 | `pnpm --filter @timbr/desktop tauri build` | Build installers for the current OS |
 
-Port 1420 is fixed for Tauri. If it is taken, stop the other server, or run the UI on another port and point Tauri at it:
-`pnpm --filter @timbr/desktop exec vite --port 1430` then
-`pnpm --filter @timbr/desktop tauri dev --config '{"build":{"devUrl":"http://localhost:1430","beforeDevCommand":""}}'`.
+Port 1520 (HMR 1521) is fixed for Tauri. It avoids 1420, the port other Tauri projects use by default. If 1520 is taken, stop the other server, or run the UI on another port and point Tauri at it:
+`pnpm --filter @timbr/desktop exec vite --port 1530` then
+`pnpm --filter @timbr/desktop tauri dev --config '{"build":{"devUrl":"http://localhost:1530","beforeDevCommand":""}}'`.
 
 ## Repository layout
 
