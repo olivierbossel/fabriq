@@ -1,4 +1,5 @@
 import type { EngineMessage, PartRole } from "@timbr/engine";
+import { calibrationEn } from "./calibration.en";
 import { libraryEn } from "./library.en";
 
 type Params = EngineMessage["params"];
@@ -20,6 +21,7 @@ export const en = {
     settings: "Settings",
   },
   library: libraryEn,
+  calibration: calibrationEn,
   rail: {
     profileVersion: (v: string | number) => `profile v${v}`,
     sampleData: "sample data, uncalibrated",

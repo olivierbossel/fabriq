@@ -1,4 +1,5 @@
 import type { Messages } from "./en";
+import { calibrationFr } from "./calibration.fr";
 import { libraryFr } from "./library.fr";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n < 2 ? one : many}`;
@@ -17,6 +18,7 @@ export const fr: Messages = {
   },
 
   library: libraryFr,
+  calibration: calibrationFr,
   rail: {
     profileVersion: (v) => `profil v${v}`,
     sampleData: "données d’exemple, non calibrées",

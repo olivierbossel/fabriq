@@ -14,7 +14,7 @@ The engine SHALL re-price a set of past jobs under a company profile, determinis
 - **THEN** the job is reported as "no market" and counts in no metric
 
 ### Requirement: Gap metrics and outliers
-For computed and actual amounts of one measure (cost or price), the engine SHALL compute the number of jobs, the mean and median gap in money (gap = computed − actual), the bias (mean % gap), the median % gap, the mean absolute % error, the spread (sample standard deviation of the % gap) and the range. Jobs whose % gap lies outside Tukey's fences (1.5 interquartile ranges beyond the quartiles) SHALL be flagged as outliers when there are at least four jobs.
+For computed and actual amounts of one measure (cost or price), the engine SHALL compute the number of jobs, the mean and median gap in money (gap = computed − actual), the bias (mean % gap), the median % gap, the mean absolute % error, the spread (sample standard deviation of the % gap) and the range. Jobs whose % gap lies outside Tukey's fences (1.5 interquartile ranges beyond the quartiles) SHALL be flagged as outliers when there are at least five jobs (fences at least 2 points from the quartiles).
 
 #### Scenario: Known gaps
 - **WHEN** four jobs with an actual cost of 100 are computed at 110, 90, 100 and 130

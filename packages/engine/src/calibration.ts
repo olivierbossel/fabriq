@@ -205,18 +205,19 @@ function quantile(sorted: readonly number[], q: number): number {
 }
 
 /**
- * Jobs whose % gap lies outside Tukey's fences (below Q1 − 1.5 IQR or above Q3 + 1.5 IQR); none with fewer than four
- * jobs. Robust: one wild job does not move the fences much, unlike a mean ± 2 SD rule.
+ * Jobs whose % gap lies outside Tukey's fences (below Q1 − 1.5 IQR or above Q3 + 1.5 IQR); none with fewer than
+ * RELIABLE_JOBS jobs, where quartiles mean little. Robust: one wild job does not move the fences much, unlike a
+ * mean ± 2 SD rule.
  */
 export function outlierFlags(pairs: readonly GapPair[]): boolean[] {
-  if (pairs.length < 4) return pairs.map(() => false);
+  if (pairs.length < RELIABLE_JOBS) return pairs.map(() => false);
   const pcts = pairs.map(pctGap);
   const sorted = [...pcts].sort((a, b) => a - b);
   const q1 = quantile(sorted, 0.25);
   const q3 = quantile(sorted, 0.75);
   const iqr = q3 - q1;
-  // A floor of 1 % keeps near-identical gaps from flagging tiny differences.
-  const fence = Math.max(1.5 * iqr, 0.01);
+  // A floor of 2 points keeps near-identical gaps from flagging small differences.
+  const fence = Math.max(1.5 * iqr, 0.02);
   return pcts.map((p) => p < q1 - fence || p > q3 + fence);
 }
 

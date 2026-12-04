@@ -1,5 +1,5 @@
 import type { CompanyProfile } from "@timbr/engine";
-import { FilePlus2, FileSpreadsheet, Search } from "lucide-react";
+import { FilePlus2, FileSpreadsheet, Search, Target } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import { addDocuments, embeddingRoute, indexJobs, useLibraryJobs, vectorSimilari
 import type { Job } from "../lib/library/store";
 import { useNav, type LibraryView } from "../lib/nav";
 import { JobScreen } from "./library/JobScreen";
+import { CalibrationScreen } from "./library/CalibrationScreen";
 import { PriceListScreen } from "./library/PriceListScreen";
 
 export function LibrarySection({ view, onView, profile, onOpenModels }: {
@@ -31,6 +32,8 @@ export function LibrarySection({ view, onView, profile, onOpenModels }: {
       return <JobScreen key={view.id} id={view.id} profile={profile} onView={onView} onOpenModels={onOpenModels} />;
     case "priceList":
       return <PriceListScreen profile={profile} onView={onView} onOpenModels={onOpenModels} />;
+    case "calibration":
+      return <CalibrationScreen onView={onView} />;
   }
 }
 
@@ -182,6 +185,7 @@ function LibraryList({ onView }: { onView: (v: LibraryView) => void }) {
   return (
     <Screen top={
       <TopBar crumbs={[{ label: t.library.title }]}>
+        <Button variant="outline" className="shrink-0" title={t.calibration.openHint} onClick={() => onView({ kind: "calibration" })}><Target />{t.calibration.open}</Button>
         <Button variant="outline" className="shrink-0" onClick={() => onView({ kind: "priceList" })}><FileSpreadsheet />{t.library.importPriceList}</Button>
         <Button className="shrink-0" disabled={busy !== null} title={t.library.addJobHint} onClick={picker.open}><FilePlus2 />{t.library.addJob}</Button>
         {picker.input}

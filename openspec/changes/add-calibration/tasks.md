@@ -21,8 +21,8 @@
 
 ## 4. Calibration view
 
-- [ ] 4.1 Run service: calibration set → engine inputs, run under a published version or the draft, store; filters, measure, metrics, suggestions with the effect re-run, adding to the draft; vitest
-- [ ] 4.2 `CalibrationScreen` in the Library: profile select and Run, run select and delete, measure and filters, statistics, scatter with y = x, trend across runs, sortable job table with outliers, reliability notes, suggestions with parameter changes, before/after and Add to profile draft; Library top bar and command palette entries
-- [ ] 4.3 Translations en, fr, de, it
-- [ ] 4.4 Verify in the browser preview with the synthetic jobs: light/dark, en/fr, 960/1280/1600; run, suggestions into the draft, publish, second run lowers the error
-- [ ] 4.5 Commit: `feat(desktop): calibration view with gaps, trend and suggestions for the profile draft`
+- [x] 4.1 Run service: calibration set → engine inputs, run under a published version or the draft, store; filters, measure, metrics, suggestions with the effect re-run, adding to the draft; vitest
+- [x] 4.2 `CalibrationScreen` in the Library: profile select and Run, run select and delete, measure and filters, statistics, scatter with y = x, trend across runs, sortable job table with outliers, reliability notes, suggestions with parameter changes, before/after and Add to profile draft; Library top bar and command palette entries
+- [x] 4.3 Translations en, fr, de, it
+- [x] 4.4 Verify in the browser preview with the synthetic jobs: light/dark, en/fr, 960/1280/1600; run, suggestions into the draft, publish, second run lowers the error
+- [x] 4.5 Commit: `feat(desktop): calibration view with gaps, trend and suggestions for the profile draft`

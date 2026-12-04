@@ -76,11 +76,11 @@ describe("gap metrics", () => {
     }));
   });
 
-  it("flags jobs outside Tukey's fences, none below four jobs", () => {
+  it("flags jobs outside Tukey's fences, none below five jobs", () => {
     const p = (pct: number) => ({ computed: 100 * (1 + pct), actual: 100 });
     expect(outlierFlags([p(0), p(0.01), p(-0.01), p(0.02), p(0.5)])).toEqual([false, false, false, false, true]);
-    expect(outlierFlags([p(0), p(0.5), p(-0.4)])).toEqual([false, false, false]);
-    expect(outlierFlags([p(0.1), p(0.1), p(0.1), p(0.105)])).toEqual([false, false, false, false]);
+    expect(outlierFlags([p(0), p(0.01), p(0.02), p(0.6)])).toEqual([false, false, false, false]);
+    expect(outlierFlags([p(0.1), p(0.1), p(0.1), p(0.1), p(0.115)])).toEqual([false, false, false, false, false]);
   });
 });
 

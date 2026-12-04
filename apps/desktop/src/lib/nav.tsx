@@ -11,8 +11,8 @@ export type ProjectsView =
   | { kind: "quote"; id: string; quoteId: string }
   | { kind: "intake"; id: string };
 
-/** Where the Library section is: the list of past jobs, one job, or a price list being imported. */
-export type LibraryView = { kind: "list" } | { kind: "job"; id: string } | { kind: "priceList" };
+/** Where the Library section is: the list of past jobs, one job, a price list being imported, or calibration. */
+export type LibraryView = { kind: "list" } | { kind: "job"; id: string } | { kind: "priceList" } | { kind: "calibration" };
 
 /** Navigation shared by the sidebar, the top bars and the command palette. */
 export interface Nav {

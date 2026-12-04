@@ -1,4 +1,4 @@
-import { Bot, Building2, FolderClosed, FolderOpen, Library, Monitor, Moon, Plus, Settings, Sun } from "lucide-react";
+import { Bot, Building2, FolderClosed, FolderOpen, Library, Monitor, Moon, Plus, Settings, Sun, Target } from "lucide-react";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from "@/components/ui/command";
 import { useI18n } from "../../i18n";
 import { useNav } from "../../lib/nav";
@@ -53,6 +53,10 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
           <CommandItem value={`action ${t.palette.newProject}`} onSelect={run(nav.openNewProject)}>
             <Plus />
             {t.palette.newProject}
+          </CommandItem>
+          <CommandItem value={`action ${t.nav.library} ${t.calibration.title}`} onSelect={run(() => nav.openLibrary({ kind: "calibration" }))}>
+            <Target />
+            {t.nav.library} › {t.calibration.title}
           </CommandItem>
         </CommandGroup>
         <CommandGroup heading={t.palette.theme}>
