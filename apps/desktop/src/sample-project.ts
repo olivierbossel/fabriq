@@ -1,9 +1,13 @@
-import type { DesignInput } from "@timbr/engine";
+import type { ProjectInput } from "./lib/projects";
 
-/** Demonstration project shipped with the app. Synthetic: no real customer. */
-export const sampleProject: { name: string; customer: string; design: DesignInput } = {
+/**
+ * Demonstration project shipped with the app and added to the store on first start. Synthetic: no real customer.
+ * Its design is also the starting design of new projects until designs can be edited.
+ */
+export const sampleProject: ProjectInput = {
   name: "Living-room wall unit",
   customer: "Sample project",
+  notes: "",
   design: {
     schemaVersion: 1,
     cabinets: [

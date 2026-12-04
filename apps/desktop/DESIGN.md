@@ -303,10 +303,10 @@ Borders are 1px throughout. Selected states add a 1px accent ring to the 1px acc
 ### Buttons
 Quiet, rectangular, compact.
 - **Shape:** gently rounded (6px).
-- **Primary:** forest fill with white 13px medium text, 6px by 14px. One per screen: Create quote.
+- **Primary:** forest fill with white 13px medium text, 6px by 14px. One per screen: Create quote on a project, Create project on the project list. A stored quote is read-only and has none.
 - **Hover / Focus:** hover darkens to Forest Hover; focus shows a 2px forest outline at 2px offset (in the rail, the outline is Rail Ink).
 - **Disabled:** primary turns to Warm Line fill with Muted Ink text and a not-allowed cursor; the reason sits in the title.
-- **Secondary:** sheet fill, warm-line border, ink text, 6px by 12px. Read drawing ships disabled, shown in Faint Ink.
+- **Secondary:** sheet fill, warm-line border, ink text, 6px by 12px. Quotes (with the count) opens the quote history. Read drawing ships disabled, shown in Faint Ink, from 1240px.
 
 ### Chips
 - **Decor chip:** one 3:2 form at four sizes: row (15×10), legend (30×20), header (45×30) and sample (60×40). Fill is the board's colour; border `rgb(0 0 0 / 0.15)`; printed bottom edge. Decorative and `aria-hidden`; the board code always sits next to it as text.

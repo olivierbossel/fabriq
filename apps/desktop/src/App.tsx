@@ -2,10 +2,9 @@ import { ENGINE_VERSION, sampleSwissWorkshop } from "@timbr/engine";
 import { useState } from "react";
 import { LOCALES, useI18n, type Locale } from "./i18n";
 import { Chip } from "./components/Chip";
-import { sampleProject } from "./sample-project";
 import { Facts, Placeholder } from "./screens/Placeholder";
 import { AiModelsScreen } from "./screens/AiModelsScreen";
-import { ProjectScreen } from "./screens/ProjectScreen";
+import { ProjectsSection, type ProjectsView } from "./screens/ProjectsSection";
 import { SECTIONS, type SectionId } from "./sections";
 
 const profile = sampleSwissWorkshop;
@@ -13,6 +12,7 @@ const APP_VERSION = "0.1.0";
 
 export default function App() {
   const [section, setSection] = useState<SectionId>("projects");
+  const [projectsView, setProjectsView] = useState<ProjectsView>({ kind: "list" });
   const { t, locale, setLocale } = useI18n();
 
   return (
@@ -32,7 +32,11 @@ export default function App() {
               key={s.id}
               type="button"
               aria-current={section === s.id ? "page" : undefined}
-              onClick={() => setSection(s.id)}
+              onClick={() => {
+                // Choosing Projects again from inside a project goes back to the list.
+                if (s.id === "projects" && section === "projects") setProjectsView({ kind: "list" });
+                setSection(s.id);
+              }}
               className={`rounded-md px-2.5 py-2 text-left transition-colors ${
                 section === s.id ? "bg-rail-raised font-semibold text-rail-ink" : "hover:bg-rail-hover hover:text-rail-ink"
               }`}
@@ -48,7 +52,7 @@ export default function App() {
         </p>
       </aside>
 
-      {section === "projects" && <ProjectScreen project={sampleProject} profileInput={profile} />}
+      {section === "projects" && <ProjectsSection view={projectsView} onView={setProjectsView} profileInput={profile} />}
 
       {section === "profile" && (
         <Placeholder

@@ -15,8 +15,8 @@
 
 ## 3. Projects section
 
-- [ ] 3.1 Project list: open, create, edit name/customer/notes, duplicate, delete with confirmation; sample project seeded on first start
-- [ ] 3.2 Project screen for a stored project: back link, Create quote stores the quote, quotes count
-- [ ] 3.3 Quote history and read-only stored quote rendered from the snapshot; translate all text in en, fr, de, it
-- [ ] 3.4 Verify in the browser preview (create, rename, duplicate, delete, quote, history, stored quote, French) and check the console
-- [ ] 3.5 Commit: `feat(desktop): project list, stored quotes and quote history`
+- [x] 3.1 Project list: open, create, edit name/customer/notes, duplicate, delete with confirmation; sample project seeded on first start
+- [x] 3.2 Project screen for a stored project: back link, Create quote stores the quote, quotes count
+- [x] 3.3 Quote history and read-only stored quote rendered from the snapshot; translate all text in en, fr, de, it
+- [x] 3.4 Verify in the browser preview (create, rename, duplicate, delete, quote, history, stored quote, French) and check the console
+- [x] 3.5 Commit: `feat(desktop): project list, stored quotes and quote history`
