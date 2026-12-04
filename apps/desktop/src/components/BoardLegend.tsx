@@ -47,7 +47,7 @@ export function BoardLegend({ boards, material, selected, onSelect }: Props) {
               <span className="hidden h-1 w-10 overflow-hidden rounded-full bg-border-soft @[380px]:block" aria-hidden="true">
                 <span className="block h-full rounded-full bg-primary" style={{ width: `${fill * 100}%` }} />
               </span>
-              <span className="shrink-0 text-right text-muted-foreground">{estimated && "≈ "}{t.boards.sheets(sheets)} · {pct} %</span>
+              <span className="shrink-0 text-right text-muted-foreground">{estimated && "≈ "}{t.boards.sheets(sheets)} · {pct}{"\u00a0"}%</span>
             </button>
           </li>
         );

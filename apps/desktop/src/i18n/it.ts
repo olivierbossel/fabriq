@@ -386,7 +386,7 @@ export const it: Messages = {
   boards: {
     inUse: "Pannelli utilizzati",
     sheets: (n) => plural(n, "lastra", "lastre"),
-    sheetsUsed: (pct) => `lastre usate al ${pct}${_}%`,
+    sheetsUsed: (pct) => `lastre usate al ${pct}\u00a0%`,
   },
 
   sheets: {

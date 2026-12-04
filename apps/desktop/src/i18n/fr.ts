@@ -387,7 +387,7 @@ export const fr: Messages = {
   boards: {
     inUse: "Panneaux utilisés",
     sheets: (n) => plural(n, "panneau brut", "panneaux bruts"),
-    sheetsUsed: (pct) => `panneaux utilisés à ${pct}${_}%`,
+    sheetsUsed: (pct) => `panneaux utilisés à ${pct}\u00a0%`,
   },
 
   sheets: {

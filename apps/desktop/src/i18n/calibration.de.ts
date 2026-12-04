@@ -1,8 +1,6 @@
 import type { calibrationEn } from "./calibration.en";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-/** Non-breaking space before "%". */
-const _ = " ";
 
 /** Kalibrierung des Firmenprofils an vergangenen Aufträgen (Deutsch, Schweizer Schreinervokabular, ohne ß). */
 export const calibrationDe: typeof calibrationEn = {
@@ -50,11 +48,11 @@ export const calibrationDe: typeof calibrationEn = {
     medianGap: "Median der Abweichung",
     medianGapHint: "Die Hälfte der Aufträge darüber, die Hälfte darunter",
     mape: "Mittlerer absoluter Fehler",
-    mapeHint: `Typische Grösse der Abweichung in${_}%, in beide Richtungen`,
+    mapeHint: `Typische Grösse der Abweichung in\u00a0%, in beide Richtungen`,
     bias: "Verzerrung",
     biasHint: (sign) => (sign > 0 ? "Im Mittel liegt die Engine über der Wirklichkeit" : sign < 0 ? "Im Mittel liegt die Engine unter der Wirklichkeit" : "Im Mittel trifft die Engine die Wirklichkeit"),
     spread: "Streuung",
-    spreadHint: `Wie stark die Abweichung in${_}% zwischen Aufträgen schwankt`,
+    spreadHint: `Wie stark die Abweichung in\u00a0% zwischen Aufträgen schwankt`,
   },
   scatter: {
     title: "Berechnet gegenüber tatsächlich",
@@ -62,7 +60,7 @@ export const calibrationDe: typeof calibrationEn = {
     x: "Tatsächlich",
     y: "Berechnet",
     line: "Berechnet = tatsächlich",
-    band: `± 10${_}%`,
+    band: `± 10\u00a0%`,
     outlier: "Ausreisser",
     aria: (n, mape) => `Streudiagramm von ${plural(n, "Auftrag", "Aufträgen")}, berechnet gegenüber tatsächlich; mittlerer absoluter Fehler ${mape}. Die Auftragstabelle unten enthält dieselben Werte.`,
   },
@@ -83,7 +81,7 @@ export const calibrationDe: typeof calibrationEn = {
     computed: "Berechnet",
     actual: "Tatsächlich",
     gap: "Abweichung",
-    gapPct: `Abw.${_}%`,
+    gapPct: `Abw.\u00a0%`,
     sort: (col) => `Nach ${col} sortieren`,
     outlier: "Ausreisser",
     outlierHint: "Seine Abweichung liegt weit von jener der anderen Aufträge (mehr als 1,5 Interquartilsabstände). Prüfen Sie seine tatsächlichen Beträge und seine Konstruktion, bevor Sie ihm trauen.",
@@ -100,10 +98,10 @@ export const calibrationDe: typeof calibrationEn = {
   suggest: {
     title: "Vorgeschlagene Anpassungen",
     intro: "Nichts wird von selbst angewendet. Wählen Sie Vorschläge, prüfen Sie ihre gemessene Wirkung, übernehmen Sie sie dann in den Profilentwurf und veröffentlichen Sie ihn im Firmenprofil.",
-    method: (cost, price) => `Methode: ein Faktor pro Kostenkategorie, nach der Methode der kleinsten Quadrate auf die Abweichung in${_}% von ${plural(cost, "Auftrag", "Aufträgen")} mit tatsächlichen Kosten angepasst (Kategorien unter 5${_}% der Kosten behalten ihre Werte); dann ein Faktor pro Verkaufskanal auf seinen Koeffizienten aus ${plural(price, "Auftrag", "Aufträgen")} mit tatsächlichem Preis, unter Annahme der gewählten Kostenfaktoren.`,
+    method: (cost, price) => `Methode: ein Faktor pro Kostenkategorie, nach der Methode der kleinsten Quadrate auf die Abweichung in\u00a0% von ${plural(cost, "Auftrag", "Aufträgen")} mit tatsächlichen Kosten angepasst (Kategorien unter 5\u00a0% der Kosten behalten ihre Werte); dann ein Faktor pro Verkaufskanal auf seinen Koeffizienten aus ${plural(price, "Auftrag", "Aufträgen")} mit tatsächlichem Preis, unter Annahme der gewählten Kostenfaktoren.`,
     tooFew: (n) => `Zu wenige Aufträge für einen Vorschlag: Es braucht mindestens 3 mit tatsächlichen Beträgen (diese Auswahl hat ${n}).`,
     tradeOff: (n, p) => `${plural(n, "Auftrag", "Aufträge")} für ${plural(p, "Faktor", "Faktoren")}: Die Faktoren können sich gegenseitig ausgleichen (Schubladen etwa bringen Beschläge und Maschinenzeit zugleich). Etwa ${2 * p} Aufträge machen sie verlässlich.`,
-    none: `Das Profil trifft diese Aufträge in jeder Kategorie schon auf 2${_}% genau: nichts vorzuschlagen.`,
+    none: `Das Profil trifft diese Aufträge in jeder Kategorie schon auf 2\u00a0% genau: nichts vorzuschlagen.`,
     factor: (f, pct) => `× ${f} (${pct})`,
     share: (pct) => `${pct} der berechneten Kosten`,
     channel: (c) => `Koeffizient des Kanals ${c}`,

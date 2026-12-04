@@ -19,17 +19,20 @@ export function costMoney(amount: number, currency: string): string {
 export const mm = (v: number, locale: string) =>
   new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false }).format(v);
 
+/** The space before "%" in every percentage the app writes (screens, PDFs, exports): non-breaking, so "8.1 %" never wraps. */
+export const PERCENT_SPACE = "\u00a0";
+
 export const percent = (rate: number, locale: string) =>
-  `${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(rate * 100)} %`;
+  `${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(rate * 100)}${PERCENT_SPACE}%`;
 
 export const area = (m2: number, locale: string) => `${mm(m2, locale)} m²`;
 
 /** A market code whose number style suits a currency (CHF → CH, EUR → FR), for amounts outside a quote. */
 export const marketOf = (currency: string) => (currency === "CHF" ? "CH" : currency === "EUR" ? "FR" : "");
 
-/** A share as a whole or one-decimal percentage with the space the app uses before "%" ("31 %", "+4,5 %", "−12 %"). */
+/** A share as a whole or one-decimal percentage with the non-breaking space the app uses before "%" ("31 %", "+4,5 %", "−12 %"). */
 export const pct = (rate: number, locale: string, o: { decimals?: number; sign?: boolean } = {}) => {
   const n = new Intl.NumberFormat(locale, { maximumFractionDigits: o.decimals ?? 0 }).format(Math.abs(rate * 100));
   const sign = o.sign && rate !== 0 ? (rate > 0 ? "+" : "−") : rate < 0 ? "−" : "";
-  return `${sign}${n} %`;
+  return `${sign}${n}${PERCENT_SPACE}%`;
 };

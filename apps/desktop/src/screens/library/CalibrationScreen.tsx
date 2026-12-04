@@ -23,7 +23,7 @@ import {
   type Effect, type GapRow, type MachineTarget, type RunFilter, type SuggestionKey,
 } from "../../lib/calibration/service";
 import type { CalibrationRun } from "../../lib/calibration/store";
-import { marketOf, money } from "../../lib/format";
+import { marketOf, money, PERCENT_SPACE } from "../../lib/format";
 import { useNav, type LibraryView } from "../../lib/nav";
 import { platform } from "../../lib/platform";
 import type { ProfileDraft, ProfileVersionSummary } from "../../lib/profiles";
@@ -137,12 +137,11 @@ export function CalibrationScreen({ onView }: { onView: (v: LibraryView) => void
   /* ---------- formatting ---------- */
   const fmtMoney = (v: number) => money(v, { code: marketOf(currency), currency });
   const signedMoney = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${fmtMoney(Math.abs(v))}`;
-  const nb = (x: string) => x.replace(" %", "\u00a0%");
   // Fixed decimals, rounded first so a −0.01 % shows as "0.0 %", not "−0.0 %"; a non-breaking space before "%".
   const pctFmt = (v: number, decimals: number, sign: boolean) => {
     const x = Math.round(v * 10 ** (decimals + 2)) / 10 ** (decimals + 2) || 0;
     const n = new Intl.NumberFormat(intl, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(Math.abs(x * 100));
-    return `${x > 0 && sign ? "+" : x < 0 ? "−" : ""}${n}\u00a0%`;
+    return `${x > 0 && sign ? "+" : x < 0 ? "−" : ""}${n}${PERCENT_SPACE}%`;
   };
   const pctS = (v: number, decimals = 1) => pctFmt(v, decimals, true);
   const pctU = (v: number, decimals = 1) => pctFmt(v, decimals, false);
@@ -379,7 +378,7 @@ export function CalibrationScreen({ onView }: { onView: (v: LibraryView) => void
                 <span className="inline-flex items-center gap-1.5"><svg width="10" height="10"><circle cx="5" cy="5" r="4" className="fill-foreground" /></svg>{c.table.job}</span>
                 <span className="inline-flex items-center gap-1.5"><svg width="12" height="12"><circle cx="6" cy="6" r="4.5" className="fill-card stroke-foreground" strokeWidth={2} /></svg>{c.scatter.outlier}</span>
                 <span className="inline-flex items-center gap-1.5"><svg width="18" height="10"><line x1="1" y1="9" x2="17" y2="1" className="stroke-dimension" /></svg>{c.scatter.line}</span>
-                <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2.5 w-4 rounded-[2px] bg-foreground/10" />{nb(c.scatter.band)}</span>
+                <span className="inline-flex items-center gap-1.5"><span className="inline-block h-2.5 w-4 rounded-[2px] bg-foreground/10" />{c.scatter.band}</span>
               </div>
             </section>
             <section className="panel grid content-start gap-2 px-5 py-4" aria-labelledby="cal-trend-h">

@@ -1,8 +1,6 @@
 import type { calibrationEn } from "./calibration.en";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-/** Non-breaking space before "%". */
-const _ = " ";
 
 /** Calibrazione del profilo aziendale sui lavori passati (italiano). */
 export const calibrationIt: typeof calibrationEn = {
@@ -50,11 +48,11 @@ export const calibrationIt: typeof calibrationEn = {
     medianGap: "Scarto mediano",
     medianGapHint: "Metà dei lavori sopra, metà sotto",
     mape: "Errore assoluto medio",
-    mapeHint: `Ampiezza tipica dello scarto in${_}%, in un senso o nell’altro`,
+    mapeHint: `Ampiezza tipica dello scarto in\u00a0%, in un senso o nell’altro`,
     bias: "Distorsione",
     biasHint: (sign) => (sign > 0 ? "In media il motore è sopra la realtà" : sign < 0 ? "In media il motore è sotto la realtà" : "In media il motore corrisponde alla realtà"),
     spread: "Dispersione",
-    spreadHint: `Quanto varia lo scarto in${_}% tra un lavoro e l’altro`,
+    spreadHint: `Quanto varia lo scarto in\u00a0% tra un lavoro e l’altro`,
   },
   scatter: {
     title: "Calcolato rispetto al reale",
@@ -62,7 +60,7 @@ export const calibrationIt: typeof calibrationEn = {
     x: "Reale",
     y: "Calcolato",
     line: "Calcolato = reale",
-    band: `± 10${_}%`,
+    band: `± 10\u00a0%`,
     outlier: "Anomalo",
     aria: (n, mape) => `Grafico a dispersione di ${plural(n, "lavoro", "lavori")}, calcolato rispetto al reale; errore assoluto medio ${mape}. La tabella dei lavori qui sotto riporta gli stessi valori.`,
   },
@@ -83,7 +81,7 @@ export const calibrationIt: typeof calibrationEn = {
     computed: "Calcolato",
     actual: "Reale",
     gap: "Scarto",
-    gapPct: `Scarto${_}%`,
+    gapPct: `Scarto\u00a0%`,
     sort: (col) => `Ordina per ${col}`,
     outlier: "anomalo",
     outlierHint: "Il suo scarto è lontano da quello degli altri lavori (oltre 1,5 scarti interquartili). Controllate i suoi importi reali e il progetto prima di fidarvi.",
@@ -100,10 +98,10 @@ export const calibrationIt: typeof calibrationEn = {
   suggest: {
     title: "Adeguamenti proposti",
     intro: "Nulla viene applicato da solo. Scegliete le proposte, controllate il loro effetto misurato, poi aggiungetele alla bozza del profilo e pubblicatela nel Profilo aziendale.",
-    method: (cost, price) => `Metodo: un fattore per categoria di costo, stimato con i minimi quadrati sullo scarto in${_}% di ${plural(cost, "lavoro", "lavori")} con costo reale (le categorie sotto il 5${_}% del costo mantengono i loro valori); poi un fattore per canale di vendita sul suo coefficiente da ${plural(price, "lavoro", "lavori")} con prezzo reale, tenendo conto dei fattori di costo scelti.`,
+    method: (cost, price) => `Metodo: un fattore per categoria di costo, stimato con i minimi quadrati sullo scarto in\u00a0% di ${plural(cost, "lavoro", "lavori")} con costo reale (le categorie sotto il 5\u00a0% del costo mantengono i loro valori); poi un fattore per canale di vendita sul suo coefficiente da ${plural(price, "lavoro", "lavori")} con prezzo reale, tenendo conto dei fattori di costo scelti.`,
     tooFew: (n) => `Troppo pochi lavori per proporre qualcosa: ne servono almeno 3 con importi reali (questa selezione ne ha ${n}).`,
     tradeOff: (n, p) => `${plural(n, "lavoro", "lavori")} per ${plural(p, "fattore", "fattori")}: i fattori possono compensarsi a vicenda (i cassetti, per esempio, portano sia ferramenta sia tempo macchina). Circa ${2 * p} lavori li rendono affidabili.`,
-    none: `Il profilo corrisponde già a questi lavori entro il 2${_}% in ogni categoria: niente da proporre.`,
+    none: `Il profilo corrisponde già a questi lavori entro il 2\u00a0% in ogni categoria: niente da proporre.`,
     factor: (f, pct) => `× ${f} (${pct})`,
     share: (pct) => `${pct} del costo calcolato`,
     channel: (c) => `Coefficiente del canale ${c}`,

@@ -392,7 +392,7 @@ export const en = {
   boards: {
     inUse: "Boards in use",
     sheets: (n: number) => plural(n, "sheet", "sheets"),
-    sheetsUsed: (pct: number) => `sheets ${pct} % used`,
+    sheetsUsed: (pct: number) => `sheets ${pct}\u00a0% used`,
   },
 
   sheets: {

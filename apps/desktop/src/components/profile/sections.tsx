@@ -235,7 +235,7 @@ export function BoardsSection() {
           { head: pe.field.thickness, cell: (r) => num(r.thickness, 1), numeric: true },
           { head: pe.field.sheetLength, cell: (r) => `${num(r.sheetLength, 0)} × ${num(r.sheetWidth, 0)}`, numeric: true, wide: true },
           { head: pe.unit.perSheet(currency), cell: (r) => num(r.sheetPrice), numeric: true },
-          { head: pe.field.wasteFactor, cell: (r) => (typeof r.wasteFactor === "number" ? `${num(r.wasteFactor * 100, 1)} %` : "—"), numeric: true },
+          { head: pe.field.wasteFactor, cell: (r) => (typeof r.wasteFactor === "number" ? `${num(r.wasteFactor * 100, 1)}\u00a0%` : "—"), numeric: true },
         ]}
         detail={b && (
           <div className="grid gap-4 rounded-lg border p-3.5">
