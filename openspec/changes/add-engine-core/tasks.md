@@ -2,11 +2,11 @@
 
 ## 1. Schemas and normalisation
 
-- [ ] 1.1 Finalise `design.ts` (schema version literal, door type required for door sections via refinement, drawer count required for drawer sections) and `profile.ts`; add JSON Schema export of the design; verify with unit tests for valid/invalid designs including the error path of a door section without door type
-- [ ] 1.2 Implement profile reference checks throwing `EngineInputError` naming the missing id; verify with a test using unknown board `B-404`
-- [ ] 1.3 Add the sample Swiss workshop profile with placeholder values; verify it validates in a test
-- [ ] 1.4 Implement `normalize` (equal sharing of omitted widths/heights, 0.1 mm rounding, remainder on the last element, `dimensions_overflow`); verify with the 1000 mm / 3 columns / 19 mm scenario and an overflow test
-- [ ] 1.5 Commit: `feat(engine): furniture design and company profile schemas with normalisation`
+- [x] 1.1 Finalise `design.ts` (schema version literal, door type required for door sections via refinement, drawer count required for drawer sections) and `profile.ts`; add JSON Schema export of the design; verify with unit tests for valid/invalid designs including the error path of a door section without door type
+- [x] 1.2 Implement profile reference checks throwing `EngineInputError` naming the missing id; verify with a test using unknown board `B-404`
+- [x] 1.3 Add the sample Swiss workshop profile with placeholder values; verify it validates in a test
+- [x] 1.4 Implement `normalize` (equal sharing of omitted widths/heights, 0.1 mm rounding, remainder on the last element, `dimensions_overflow`); verify with the 1000 mm / 3 columns / 19 mm scenario and an overflow test
+- [x] 1.5 Commit: `feat(engine): furniture design and company profile schemas with normalisation`
 
 ## 2. Parts derivation
 
