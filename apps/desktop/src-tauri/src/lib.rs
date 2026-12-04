@@ -1,11 +1,13 @@
 mod ai;
 mod secrets;
 mod settings;
+mod storage;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .manage(storage::Storage::default())
         .invoke_handler(tauri::generate_handler![
             secrets::secret_set,
             secrets::secret_delete,
@@ -13,6 +15,16 @@ pub fn run() {
             settings::settings_read,
             settings::settings_write,
             ai::ai_http,
+            storage::project_list,
+            storage::project_get,
+            storage::project_create,
+            storage::project_update,
+            storage::project_delete,
+            storage::project_duplicate,
+            storage::project_seed,
+            storage::quote_list,
+            storage::quote_get,
+            storage::quote_create,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
