@@ -1,41 +1,86 @@
 import { ENGINE_VERSION } from "@timbr/engine";
-import { Monitor, Moon, Sun } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { Bot, Info, Monitor, Moon, SlidersHorizontal, Sun } from "lucide-react";
+import { lazy, Suspense, useEffect, useId, useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn } from "@/lib/utils";
 import { Segmented } from "../components/Field";
 import { Page, Screen, TopBar } from "../components/shell/TopBar";
 import { LOCALES, useI18n, type Locale } from "../i18n";
 import { csvNumber, loadCsvFormat, saveCsvFormat, type CsvFormat } from "../lib/cutlist";
 import { platform } from "../lib/platform";
-import { useSession, type SettingsTab } from "../lib/session";
+import { useNav } from "../lib/nav";
+import type { SettingsTab } from "../lib/session";
+import { ScreenLoading } from "../components/ScreenLoading";
 import type { ThemePreference } from "../lib/theme";
 import { isMac, parseWindowSettings, WINDOW_SETTINGS, type WindowSettings } from "../lib/window-settings";
 import { useTheme } from "../theme";
 import { Facts } from "./Facts";
 
+// The AI models page loads on first use (its chunk carries the catalogue and the provider cards).
+const AiModelsPage = lazy(() => import("./settings/AiModelsPage").then((m) => ({ default: m.AiModelsPage })));
+
 const APP_VERSION = "0.1.0";
 const THEME_ICONS: Record<ThemePreference, typeof Sun> = { light: Sun, dark: Moon, system: Monitor };
 
-/** Settings as tabs over cards (DESIGN.md: Settings page): language and theme, then versions. */
+const PAGES: { key: SettingsTab; icon: typeof Sun }[] = [
+  { key: "general", icon: SlidersHorizontal },
+  { key: "models", icon: Bot },
+  { key: "about", icon: Info },
+];
+
+/**
+ * Settings: a list of pages beside the page (DESIGN.md: Settings), like the Company profile's sections. General
+ * (language, theme, exports, window), AI models (local models, cloud services, task routes) and About.
+ */
 export function SettingsScreen() {
+  const { t } = useI18n();
+  const nav = useNav();
+  const tab = nav.settingsTab;
+  return (
+    <Screen top={<TopBar crumbs={[{ label: t.settings.title, onClick: () => nav.openSettings("general") }, { label: t.settings.page[tab] }]} />}>
+      <div className="flex min-h-0 flex-1 gap-3">
+        <aside className="panel flex w-56 shrink-0 flex-col overflow-auto" aria-label={t.settings.pages}>
+          <nav className="grid gap-0.5 p-2">
+            {PAGES.map(({ key, icon: Icon }) => {
+              const active = tab === key;
+              return (
+                <button key={key} type="button" onClick={() => nav.openSettings(key)} aria-current={active ? "page" : undefined}
+                  className={cn("flex h-9 items-center gap-2 rounded-md px-2.5 text-left outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                    active ? "bg-accent font-medium text-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground")}>
+                  <Icon className="size-4 shrink-0" />
+                  <span className="min-w-0 flex-1 truncate">{t.settings.page[key]}</span>
+                </button>
+              );
+            })}
+          </nav>
+        </aside>
+        <Page className="min-w-0">
+          {tab === "general" && <GeneralPage />}
+          {tab === "models" && (
+            <Suspense fallback={<ScreenLoading />}>
+              <AiModelsPage />
+            </Suspense>
+          )}
+          {tab === "about" && (
+            <div className="grid max-w-5xl items-start gap-3 lg:grid-cols-2">
+              <Facts title={t.settings.about} rows={[[t.settings.application, `timbr ${APP_VERSION}`], [t.settings.engine, t.project.engine(ENGINE_VERSION)]]} />
+            </div>
+          )}
+        </Page>
+      </div>
+    </Screen>
+  );
+}
+
+/** Language, theme, CSV dialect, window and the engine note. */
+function GeneralPage() {
   const { t, locale, setLocale } = useI18n();
   const theme = useTheme();
-  const session = useSession();
-  const [tab, setTab] = useState<SettingsTab>(() => session.current().settingsTab);
-  useEffect(() => session.update({ settingsTab: tab }), [session, tab]);
   return (
-    <Screen top={<TopBar crumbs={[{ label: t.settings.title }]} />}>
-      <Page>
-        <Tabs value={tab} onValueChange={(v) => setTab(v as SettingsTab)} className="max-w-5xl gap-3">
-          <TabsList>
-            <TabsTrigger value="general">{t.tabs.general}</TabsTrigger>
-            <TabsTrigger value="about">{t.tabs.about}</TabsTrigger>
-          </TabsList>
-          <TabsContent value="general" className="grid items-start gap-3 lg:grid-cols-2">
+    <div className="grid max-w-5xl items-start gap-3 lg:grid-cols-2">
             <Card>
               <CardHeader className="border-b">
                 <CardTitle>{t.settings.language}</CardTitle>
@@ -74,13 +119,7 @@ export function SettingsScreen() {
                 </p>
               </CardContent>
             </Card>
-          </TabsContent>
-          <TabsContent value="about" className="grid items-start gap-3 lg:grid-cols-2">
-            <Facts title={t.settings.about} rows={[[t.settings.application, `timbr ${APP_VERSION}`], [t.settings.engine, t.project.engine(ENGINE_VERSION)]]} />
-          </TabsContent>
-        </Tabs>
-      </Page>
-    </Screen>
+    </div>
   );
 }
 

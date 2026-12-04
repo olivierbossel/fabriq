@@ -37,6 +37,11 @@ describe("session document", () => {
     expect(parseSession({ version: 1, settingsTab: "about" })).toEqual({ ...DEFAULT_SESSION, settingsTab: "about" });
   });
 
+  it("opens the former AI models section as Settings › AI models", () => {
+    expect(parseSession({ ...saved, section: "models", settingsTab: "general" })).toEqual({ ...saved, section: "settings", settingsTab: "models" });
+    expect(parseSession({ ...saved, section: "settings", settingsTab: "models" }).settingsTab).toBe("models");
+  });
+
   it("saves drawing intake as its project", () => {
     expect(sessionProjects({ kind: "intake", id: "p" })).toEqual({ kind: "project", id: "p" });
     expect(sessionProjects({ kind: "project", id: "p", tab: "checks" })).toEqual({ kind: "project", id: "p" });

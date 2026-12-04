@@ -3,7 +3,6 @@ export const SECTIONS = [
   { id: "projects" },
   { id: "library" },
   { id: "profile" },
-  { id: "models" },
   { id: "settings" },
 ] as const;
 

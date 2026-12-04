@@ -14,7 +14,6 @@ export const fr: Messages = {
     projects: "Projets",
     library: "Bibliothèque",
     profile: "Profil de l’entreprise",
-    models: "Modèles d’IA",
     settings: "Réglages",
   },
 
@@ -864,6 +863,8 @@ export const fr: Messages = {
 
   settings: {
     title: "Réglages",
+    pages: "Pages des réglages",
+    page: { general: "Général", models: "Modèles d’IA", about: "À propos" },
     language: "Langue",
     languageHint: "La langue de l’interface. Les devis et les pièces gardent leurs chiffres, seuls les mots changent.",
     about: "À propos",

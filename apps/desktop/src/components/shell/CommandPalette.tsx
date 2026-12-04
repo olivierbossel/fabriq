@@ -7,7 +7,7 @@ import type { ThemePreference } from "../../lib/theme";
 import { SECTIONS, type SectionId } from "../../sections";
 import { useTheme } from "../../theme";
 
-const SECTION_ICONS: Record<SectionId, typeof Bot> = { projects: FolderClosed, library: Library, profile: Building2, models: Bot, settings: Settings };
+const SECTION_ICONS: Record<SectionId, typeof Bot> = { projects: FolderClosed, library: Library, profile: Building2, settings: Settings };
 const THEME_ICONS: Record<ThemePreference, typeof Sun> = { light: Sun, dark: Moon, system: Monitor };
 
 /** ⌘K / Ctrl+K: open a project, go to a section, create a project, change the theme. */
@@ -53,6 +53,10 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
           <CommandItem value={`action ${t.palette.newProject}`} onSelect={run(nav.openNewProject)}>
             <Plus />
             {t.palette.newProject}
+          </CommandItem>
+          <CommandItem value={`action ${t.settings.title} ${t.settings.page.models}`} onSelect={run(() => nav.openSettings("models"))}>
+            <Bot />
+            {t.settings.title} › {t.settings.page.models}
           </CommandItem>
           <CommandItem value={`action ${t.nav.library} ${t.calibration.title}`} onSelect={run(() => nav.openLibrary({ kind: "calibration" }))}>
             <Target />

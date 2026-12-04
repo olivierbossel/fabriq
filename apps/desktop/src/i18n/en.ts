@@ -18,7 +18,6 @@ export const en = {
     projects: "Projects",
     library: "Library",
     profile: "Company profile",
-    models: "AI models",
     settings: "Settings",
   },
   library: libraryEn,
@@ -873,6 +872,8 @@ export const en = {
 
   settings: {
     title: "Settings",
+    pages: "Settings pages",
+    page: { general: "General", models: "AI models", about: "About" },
     language: "Language",
     languageHint: "The language of the interface. Quotes and parts keep their numbers; only the words change.",
     about: "About",

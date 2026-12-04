@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 import type { SectionId } from "../sections";
+import type { SettingsTab } from "./session";
 
 /** Tabs of the project inspector. */
 export type InspectorTab = "parts" | "design" | "checks" | "quotes" | "similar";
@@ -19,9 +20,12 @@ export interface Nav {
   section: SectionId;
   projectsView: ProjectsView;
   libraryView: LibraryView;
+  /** The Settings page: General, AI models or About. */
+  settingsTab: SettingsTab;
   go: (section: SectionId) => void;
   openProjects: (view: ProjectsView) => void;
   openLibrary: (view: LibraryView) => void;
+  openSettings: (tab: SettingsTab) => void;
   openPalette: () => void;
   openNewProject: () => void;
 }

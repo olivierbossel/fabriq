@@ -7,6 +7,7 @@ import { ScreenLoading } from "./components/ScreenLoading";
 import { AppSidebar } from "./components/shell/AppSidebar";
 import { CommandPalette } from "./components/shell/CommandPalette";
 import { useI18n } from "./i18n";
+import { AiSettingsProvider } from "./lib/AiSettingsProvider";
 import { NavContext, type LibraryView, type Nav, type ProjectsView } from "./lib/nav";
 import { platform } from "./lib/platform";
 import { useProfile } from "./lib/profile-context";
@@ -14,7 +15,7 @@ import { ProfileProvider } from "./lib/ProfileProvider";
 import { useProjects } from "./lib/projects-context";
 import { ProjectsProvider } from "./lib/ProjectsProvider";
 import {
-  DEFAULT_SESSION, parseSession, restoreProjectsView, SESSION_SETTINGS, SessionContext, sessionProjects, sessionSaver, type Session,
+  DEFAULT_SESSION, parseSession, restoreProjectsView, SESSION_SETTINGS, SessionContext, sessionProjects, sessionSaver, type Session, type SettingsTab,
 } from "./lib/session";
 import { sampleProject } from "./sample-project";
 import { ProjectsSection } from "./screens/ProjectsSection";
@@ -23,7 +24,6 @@ import type { SectionId } from "./sections";
 // Sections other than Projects load on first use, each in a chunk of its own (start-up bundle).
 const LibrarySection = lazy(() => import("./screens/LibrarySection").then((m) => ({ default: m.LibrarySection })));
 const ProfileScreen = lazy(() => import("./screens/ProfileScreen").then((m) => ({ default: m.ProfileScreen })));
-const AiModelsScreen = lazy(() => import("./screens/AiModelsScreen").then((m) => ({ default: m.AiModelsScreen })));
 const SettingsScreen = lazy(() => import("./screens/SettingsScreen").then((m) => ({ default: m.SettingsScreen })));
 
 /** Below this width the sidebar starts collapsed to icons (DESIGN.md: Layout). */
@@ -51,7 +51,9 @@ export default function App() {
     <TooltipProvider delayDuration={400}>
       <ProfileProvider>
         <ProjectsProvider>
-          <Shell />
+          <AiSettingsProvider>
+            <Shell />
+          </AiSettingsProvider>
         </ProjectsProvider>
       </ProfileProvider>
     </TooltipProvider>
@@ -63,6 +65,7 @@ interface Restored {
   saver: ReturnType<typeof sessionSaver>;
   section: SectionId;
   view: ProjectsView;
+  settingsTab: SettingsTab;
 }
 
 function Shell() {
@@ -78,7 +81,7 @@ function Shell() {
       }
       const view = await restoreProjectsView(session, platform.projects);
       const saver = sessionSaver((s) => platform.writeSettings(SESSION_SETTINGS, s), session);
-      if (live) setRestored({ saver, section: session.section, view });
+      if (live) setRestored({ saver, section: session.section, view, settingsTab: session.settingsTab });
     })();
     return () => {
       live = false;
@@ -95,8 +98,9 @@ function RestoredShell({ restored }: { restored: Restored }) {
   const [section, setSection] = useState<SectionId>(restored.section);
   const [projectsView, setProjectsView] = useState<ProjectsView>(restored.view);
   const [libraryView, setLibraryView] = useState<LibraryView>({ kind: "list" });
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>(restored.settingsTab);
 
-  useEffect(() => saver.update({ section, projects: sessionProjects(projectsView) }), [saver, section, projectsView]);
+  useEffect(() => saver.update({ section, projects: sessionProjects(projectsView), settingsTab }), [saver, section, projectsView, settingsTab]);
   const onCanvas = section === "projects" && (projectsView.kind === "project" || projectsView.kind === "quote");
   // Quitting or reloading must not lose the last change still waiting to be written.
   useEffect(() => {
@@ -122,16 +126,24 @@ function RestoredShell({ restored }: { restored: Restored }) {
     setLibraryView(view);
   }, []);
 
+  const openSettings = useCallback((tab: SettingsTab) => {
+    setSection("settings");
+    setSettingsTab(tab);
+  }, []);
+  const openModels = useCallback(() => openSettings("models"), [openSettings]);
+
   const nav = useMemo<Nav>(() => ({
     section,
     projectsView,
     libraryView,
+    settingsTab,
     go: setSection,
     openProjects,
     openLibrary,
+    openSettings,
     openPalette: () => setPaletteOpen(true),
     openNewProject: () => setNewProjectOpen(true),
-  }), [section, projectsView, libraryView, openProjects, openLibrary]);
+  }), [section, projectsView, libraryView, settingsTab, openProjects, openLibrary, openSettings]);
 
   // ⌘K / Ctrl+K opens the command palette from anywhere.
   useEffect(() => {
@@ -152,18 +164,17 @@ function RestoredShell({ restored }: { restored: Restored }) {
         <AppSidebar profile={published} />
         <div className="flex min-h-0 min-w-0 flex-1 flex-col p-3">
           <Suspense fallback={<ScreenLoading />}>
-          {profileError && section !== "settings" && section !== "models" ? (
+          {profileError && section !== "settings" ? (
             <p className="panel px-5 py-4 font-medium" role="alert">{t.profileEditor.loadError(profileError)}</p>
           ) : !profile ? null : (
             <>
               {section === "projects" && (
-                <ProjectsSection view={projectsView} onView={setProjectsView} profile={profile} onOpenModels={() => setSection("models")} />
+                <ProjectsSection view={projectsView} onView={setProjectsView} profile={profile} onOpenModels={openModels} />
               )}
-              {section === "library" && <LibrarySection view={libraryView} onView={setLibraryView} profile={profile} onOpenModels={() => setSection("models")} />}
+              {section === "library" && <LibrarySection view={libraryView} onView={setLibraryView} profile={profile} onOpenModels={openModels} />}
               {section === "profile" && <ProfileScreen />}
             </>
           )}
-          {section === "models" && <AiModelsScreen />}
           {section === "settings" && <SettingsScreen />}
           </Suspense>
         </div>

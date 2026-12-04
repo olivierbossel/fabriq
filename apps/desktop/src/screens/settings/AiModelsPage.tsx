@@ -15,10 +15,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { Page, Screen, TopBar } from "../components/shell/TopBar";
-import { useI18n } from "../i18n";
-import { newId, useAiSettings } from "../lib/ai-settings";
-import { platform } from "../lib/platform";
+import { useI18n } from "../../i18n";
+import { newId, useAiSettings } from "../../lib/ai-settings";
+import { platform } from "../../lib/platform";
 
 /** Radix Select reserves the empty value: "no provider" and "no model" use this. */
 const NONE = "__none__";
@@ -26,7 +25,7 @@ const NONE = "__none__";
 /** Models listed by the last connection test, per provider (not saved: the provider is the source). */
 type Listing = { models: string[] } | { error: string };
 
-export function AiModelsScreen() {
+export function AiModelsPage() {
   const { t } = useI18n();
   const ai = useAiSettings();
   const [listings, setListings] = useState<Record<string, Listing | "loading">>({});
@@ -48,12 +47,10 @@ export function AiModelsScreen() {
     }
   };
 
-  const top = <TopBar crumbs={[{ label: t.models.title }]} />;
-  if (!ai.loaded) return <Screen top={top}>{null}</Screen>;
+  if (!ai.loaded) return null;
 
   return (
-    <Screen top={top}>
-      <Page className="grid content-start gap-3">
+      <div className="grid content-start gap-3">
         <p className="max-w-3xl px-1 leading-relaxed text-muted-foreground">{t.models.intro} {t.models.engineChecks}</p>
         {ai.error && <p className="panel px-5 py-3 font-medium text-foreground" role="alert">{t.ai.saveError(ai.error)}</p>}
 
@@ -100,8 +97,7 @@ export function AiModelsScreen() {
               return { ...s, routes };
             })} />
         </div>
-      </Page>
-    </Screen>
+      </div>
   );
 }
 

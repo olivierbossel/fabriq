@@ -5,17 +5,18 @@ import type { ProjectStore } from "./projects";
 
 /**
  * Where the user was, saved as it changes and restored at launch: section, open project or stored quote, inspector
- * tab, 2D/3D, Company profile section, Settings tab. One small versioned document through the platform layer.
+ * tab, 2D/3D, Company profile section, Settings page. One small versioned document through the platform layer.
  */
 export const SESSION_SETTINGS = "session";
 export const SESSION_VERSION = 1;
 
-const SECTIONS = ["projects", "library", "profile", "models", "settings"] as const;
+const SECTIONS = ["projects", "library", "profile", "settings"] as const;
 const TABS = ["parts", "design", "checks", "quotes", "similar"] as const;
 export const PROFILE_SECTIONS = [
   "workshop", "machines", "boards", "edgeBands", "hardware", "construction", "machining", "pricing", "markets", "changes", "versions",
 ] as const;
-const SETTINGS_TABS = ["general", "about"] as const;
+/** Settings pages; AI models moved here from a section of its own. */
+const SETTINGS_TABS = ["general", "models", "about"] as const;
 
 const id = z.string().min(1).max(200);
 const projectsSchema = z.discriminatedUnion("kind", [
@@ -53,7 +54,9 @@ export const DEFAULT_SESSION: Session = {
 /** The saved document, or the defaults when it is missing, not an object or of another version. */
 export function parseSession(raw: unknown): Session {
   if (typeof raw !== "object" || raw === null || (raw as { version?: unknown }).version !== SESSION_VERSION) return DEFAULT_SESSION;
-  const r = sessionSchema.safeParse({ ...DEFAULT_SESSION, ...raw });
+  // AI models used to be a section of its own: it is now Settings › AI models.
+  const moved = (raw as { section?: unknown }).section === "models" ? { section: "settings", settingsTab: "models" } : {};
+  const r = sessionSchema.safeParse({ ...DEFAULT_SESSION, ...raw, ...moved });
   return r.success ? r.data : DEFAULT_SESSION;
 }
 

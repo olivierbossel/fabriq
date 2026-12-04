@@ -13,7 +13,6 @@ export const de: Messages = {
     projects: "Projekte",
     library: "Bibliothek",
     profile: "Firmenprofil",
-    models: "KI-Modelle",
     settings: "Einstellungen",
   },
 
@@ -864,6 +863,8 @@ export const de: Messages = {
 
   settings: {
     title: "Einstellungen",
+    pages: "Einstellungsseiten",
+    page: { general: "Allgemein", models: "KI-Modelle", about: "Über" },
     language: "Sprache",
     languageHint: "Die Sprache der Oberfläche. Offerten und Teile behalten ihre Zahlen, nur die Wörter ändern sich.",
     about: "Über",

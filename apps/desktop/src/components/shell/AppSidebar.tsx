@@ -13,7 +13,7 @@ import { useProjects } from "../../lib/projects-context";
 import type { SectionId } from "../../sections";
 import { BrandMark } from "../Chip";
 
-const ICONS: Record<SectionId, typeof Bot> = { projects: FolderClosed, library: Library, profile: Building2, models: Bot, settings: Settings };
+const ICONS: Record<SectionId, typeof Bot> = { projects: FolderClosed, library: Library, profile: Building2, settings: Settings };
 
 /**
  * The left sidebar panel: brand, sections with the stored projects nested under Projects, Settings and the profile in
@@ -100,7 +100,6 @@ export function AppSidebar({ profile }: { profile: ProfileVersionSummary | undef
               </SidebarMenuItem>
               <SidebarMenuItem>{item("library", () => nav.openLibrary({ kind: "list" }))}</SidebarMenuItem>
               <SidebarMenuItem>{item("profile")}</SidebarMenuItem>
-              <SidebarMenuItem>{item("models")}</SidebarMenuItem>
           </SidebarMenu>
         </SidebarGroup>
       </SidebarContent>

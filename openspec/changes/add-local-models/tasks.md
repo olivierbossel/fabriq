@@ -33,10 +33,10 @@
 
 ## 5. Settings sub-navigation
 
-- [ ] 5.1 Settings section list (General, AI models, About); remove the AI models sidebar section; map `models` in sessions and links to Settings › AI models
-- [ ] 5.2 `useAiSettings` as a context provider shared by every screen
-- [ ] 5.3 Session tests for the mapping; i18n in en, fr, de, it
-- [ ] 5.4 Commit: `feat(desktop): AI models under Settings with a sub-navigation`
+- [x] 5.1 Settings section list (General, AI models, About); remove the AI models sidebar section; map `models` in sessions and links to Settings › AI models
+- [x] 5.2 `useAiSettings` as a context provider shared by every screen
+- [x] 5.3 Session tests for the mapping; i18n in en, fr, de, it
+- [x] 5.4 Commit: `feat(desktop): AI models under Settings with a sub-navigation`
 
 ## 6. AI models page
 
