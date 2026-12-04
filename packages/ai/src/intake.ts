@@ -60,6 +60,8 @@ export interface IntakeOptions {
 
 export const DEFAULT_MAX_REPAIRS = 2;
 const MAX_TOKENS = 4096;
+/** Repairs run slightly warmer than the first reading, so that a model does not repeat a rejected answer word for word. */
+const REPAIR_TEMPERATURE = 0.3;
 
 /* ---------- prompt ---------- */
 
@@ -103,7 +105,8 @@ const RULES = `Rules:
 - Sections are listed from the BOTTOM of the column to the TOP. Example: a column with drawers at the bottom and an open shelf space above is [{"kind":"drawers",…},{"kind":"open",…}].
 - Columns are listed from LEFT to RIGHT as seen from the front.
 - A horizontal board that divides a column into separate fronts or openings is a fixed shelf between two sections. Adjustable shelves inside one opening are counted in "shelves".
-- Give a column width or a section height only when the drawing states it (or it can be computed exactly from stated sizes). Otherwise omit it.
+- Column "width" and section "height" are CLEAR sizes between boards, always smaller than the outside sizes. Give one only when the drawing states that clear size (for example a dimension chain between the boards). When in doubt, OMIT it: the software then shares the space equally, which is usually right.
+- Never put the cabinet's outside width into a column width.
 - If the drawing shows several separate cabinets, describe each one as its own cabinet.
 - Do not compute parts, materials, hardware or prices. Only describe the furniture.
 - If a value is not readable, give your best guess and list its path in "uncertain".`;
@@ -136,20 +139,35 @@ export function intakeSystemPrompt(profileInput: CompanyProfileInput | CompanyPr
 
 export const INTAKE_INSTRUCTION = "Read this drawing and describe the furniture as the design object. Answer with the JSON object only.";
 
-function problemLines(problems: readonly IntakeProblem[]): string {
-  return problems.map((p) => `- ${p.path || "(answer)"} · ${p.code} · ${p.message}`).join("\n");
+/** A hint on how to fix a problem, for the codes models most often get wrong. */
+function hint(p: IntakeProblem): string {
+  if (p.code === "dimensions_overflow") {
+    return `The ${p.params?.axis === "width" ? "column widths" : "section heights"} you gave are larger than the space inside the cabinet. They are CLEAR sizes between boards, not outside sizes. Remove them (the software then shares the space equally) unless the drawing states them.`;
+  }
+  if (p.code === "invalid_type" && p.params?.expected === "array" && /sections$/.test(p.path)) return "Every column needs \"sections\": a list of at least one section (bottom to top).";
+  if (p.code === "invalid_type" && p.params?.expected === "array" && /columns$/.test(p.path)) return "Every cabinet needs \"columns\": a list of at least one column (left to right).";
+  if (p.code === "invalid_type" && p.params?.expected === "number") return "Write the value as a number in mm.";
+  if (p.code === "unknown_board") return "Omit this board id: the workshop default is used.";
+  if (p.code === "not_json") return "Answer with the JSON object only.";
+  return "";
 }
 
-/** User-turn text of a repair request. */
+function problemLines(problems: readonly IntakeProblem[]): string {
+  return problems.map((p) => {
+    const h = hint(p);
+    return `- ${p.path || "(answer)"} · ${p.code} · ${p.message}${h ? `\n  Fix: ${h}` : ""}`;
+  }).join("\n");
+}
+
+/** User-turn text of a repair request: the problems first, then the previous answer. */
 export function repairText(previous: string, problems: readonly IntakeProblem[]): string {
   const notJson = problems.some((p) => p.code === "not_json");
   return [
-    INTAKE_INSTRUCTION,
+    `Your previous answer was rejected by the software. Problems (path · code · message):\n${problemLines(problems)}`,
     notJson
-      ? `Your previous answer was not a JSON object:\n${previous.slice(0, 4000)}`
+      ? `Your previous answer (not a JSON object):\n${previous.slice(0, 4000)}`
       : `Your previous answer:\n${previous.slice(0, 8000)}`,
-    `The software rejected it. Problems (path · code · message):\n${problemLines(problems)}`,
-    "Look at the drawing again and return the complete corrected JSON object (design, notes, uncertain).",
+    "Look at the drawing again, fix every problem listed, and return the complete corrected JSON object (design, notes, uncertain). Do not repeat the same values that were rejected.",
   ].join("\n\n");
 }
 
@@ -266,7 +284,7 @@ export async function runIntake(o: IntakeOptions): Promise<IntakeResult> {
     let answer: { text: string; data?: unknown };
     try {
       answer = await abortable(
-        complete(o.transport, o.provider, { model: o.model, system, json: true, maxTokens: MAX_TOKENS, temperature: 0, content: [o.image, { type: "text", text }] }),
+        complete(o.transport, o.provider, { model: o.model, system, json: true, maxTokens: MAX_TOKENS, temperature: n === 1 ? 0 : REPAIR_TEMPERATURE, content: [o.image, { type: "text", text }] }),
         o.signal,
       );
     } catch (e) {
