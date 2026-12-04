@@ -18,10 +18,10 @@
 
 ## 3. Built-in provider proxy and server lifecycle
 
-- [ ] 3.1 `ai_http` routes `http://timbr.local/v1`: `GET /models` from the store, `POST` starts the body's model and forwards
-- [ ] 3.2 Chat and embedding slots, idle shutdown after 10 minutes, stop on delete and on exit
-- [ ] 3.3 Tests for the proxy's URL rewrite and unknown model; ignored live test through `ai_http`
-- [ ] 3.4 Commit: `feat(desktop): serve installed models at timbr.local through ai_http`
+- [x] 3.1 `ai_http` routes `http://timbr.local/v1`: `GET /models` from the store, `POST` starts the body's model and forwards
+- [x] 3.2 Chat and embedding slots, idle shutdown after 10 minutes, stop on delete and on exit
+- [x] 3.3 Tests for the proxy's URL rewrite and unknown model; ignored live test through `ai_http`
+- [x] 3.4 Commit: `feat(desktop): serve installed models at timbr.local through ai_http`
 
 ## 4. Catalogue and built-in provider kind
 

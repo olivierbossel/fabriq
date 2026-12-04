@@ -1,8 +1,7 @@
 //! Models that run on this computer: the catalogue models the user downloaded (see `store`, `download`) and the
 //! bundled llama.cpp `llama-server` that runs them (see `runner`).
-// Parts used only by the proxy of the next task group.
-#![allow(dead_code)]
 pub mod download;
+pub mod proxy;
 pub mod runner;
 pub mod store;
 
@@ -37,6 +36,14 @@ pub fn setup(app: &AppHandle) -> Result<(), String> {
     let state = LocalModels::new(data.join("models"), logs.join("llama-server.log"));
     state.runner.pids.stop_leftovers();
     app.manage(state);
+    // Stops servers without a request for 10 minutes.
+    let handle = app.clone();
+    tauri::async_runtime::spawn(async move {
+        loop {
+            tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+            handle.state::<LocalModels>().runner.stop_idle(runner::IDLE).await;
+        }
+    });
     Ok(())
 }
 

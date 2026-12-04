@@ -2,6 +2,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::time::Duration;
+use crate::local_models::{proxy, LocalModels};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -38,10 +39,29 @@ fn forbidden(name: &str) -> bool {
 }
 
 #[tauri::command]
-pub async fn ai_http(req: HttpRequest) -> Result<HttpResponse, String> {
-    let url = reqwest::Url::parse(&req.url).map_err(|e| format!("invalid URL: {e}"))?;
+pub async fn ai_http(app: tauri::AppHandle, req: HttpRequest) -> Result<HttpResponse, String> {
+    use tauri::Manager;
+    send(req, app.try_state::<LocalModels>().as_deref()).await
+}
+
+/// Sends a request. `http://timbr.local/v1/…` goes to the built-in runtime (see `local_models::proxy`).
+pub async fn send(mut req: HttpRequest, local: Option<&LocalModels>) -> Result<HttpResponse, String> {
+    let mut url = reqwest::Url::parse(&req.url).map_err(|e| format!("invalid URL: {e}"))?;
     if url.scheme() != "http" && url.scheme() != "https" {
         return Err("only http and https URLs are allowed".into());
+    }
+    // Held until the answer is read, so the model's server is not stopped as idle meanwhile.
+    let mut _lease = None;
+    if proxy::is_local(&url) {
+        let local = local.ok_or("local models are not available")?;
+        match proxy::route(local, &req.method, &url, req.body.as_deref()).await? {
+            proxy::Routed::Answer { status, body } => return Ok(HttpResponse { status, body }),
+            proxy::Routed::Forward { url: to, lease } => {
+                url = to;
+                _lease = Some(lease);
+                req.auth = "none".into();
+            }
+        }
     }
     let method = match req.method.as_str() {
         "GET" => reqwest::Method::GET,
@@ -123,9 +143,35 @@ mod live {
             headers: HashMap::new(),
             body: None,
         };
-        let res = tauri::async_runtime::block_on(ai_http(req)).unwrap();
+        let res = tauri::async_runtime::block_on(send(req, None)).unwrap();
         assert_eq!(res.status, 200);
         assert!(res.body.contains("\"data\""));
+    }
+
+    /// Embeddings from the installed nomic-embed-text through `http://timbr.local/v1` (starts the bundled server):
+    /// `TIMBR_MODELS_DIR=<app data>/models cargo test -- --ignored embeds_through_timbr_local`.
+    #[test]
+    #[ignore]
+    fn embeds_through_timbr_local() {
+        let root = std::path::PathBuf::from(std::env::var("TIMBR_MODELS_DIR").expect("TIMBR_MODELS_DIR"));
+        let local = LocalModels::new(root.clone(), root.join("llama-server-test.log"));
+        let req = |method: &str, path: &str, body: Option<String>| HttpRequest {
+            provider_id: "builtin".into(), auth: "none".into(), method: method.into(),
+            url: format!("http://timbr.local/v1{path}"), headers: HashMap::from([("content-type".into(), "application/json".into())]), body,
+        };
+        tauri::async_runtime::block_on(async {
+            let list = send(req("GET", "/models", None), Some(&local)).await.unwrap();
+            assert!(list.body.contains("nomic-embed-text-v1.5"), "{}", list.body);
+            assert!(local.runner.running().await.is_empty());
+            let body = r#"{"model":"nomic-embed-text-v1.5","input":["Korpus Eiche 1920 mm","armoire chêne"]}"#.to_string();
+            let res = send(req("POST", "/embeddings", Some(body)), Some(&local)).await.unwrap();
+            assert_eq!(res.status, 200, "{}", res.body);
+            let v: serde_json::Value = serde_json::from_str(&res.body).unwrap();
+            assert_eq!(v["data"].as_array().unwrap().len(), 2);
+            assert_eq!(v["data"][0]["embedding"].as_array().unwrap().len(), 768);
+            assert_eq!(local.runner.running().await, vec!["nomic-embed-text-v1.5".to_string()]);
+        });
+        local.runner.stop_all();
     }
 
     #[test]
@@ -134,6 +180,6 @@ mod live {
             provider_id: "x".into(), auth: "none".into(), method: "GET".into(),
             url: "file:///etc/passwd".into(), headers: HashMap::new(), body: None,
         };
-        assert!(tauri::async_runtime::block_on(ai_http(req)).is_err());
+        assert!(tauri::async_runtime::block_on(send(req, None)).is_err());
     }
 }
