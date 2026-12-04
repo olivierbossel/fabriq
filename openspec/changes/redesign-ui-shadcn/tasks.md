@@ -30,11 +30,11 @@
 
 ## 4. AI models and drawing intake
 
-- [ ] 4.1 AI models (provider cards, task routes, remove alert dialog)
-- [ ] 4.2 Drawing intake and review (scan canvas with floating zoom, side panel, values and elevation tabs, replace confirmation in an alert dialog)
-- [ ] 4.3 Remove the migration aliases (old token names, `Switch`)
-- [ ] 4.4 Verify every screen at 960, 1280, 1600, light and dark, en and fr (de spot checks); console clean
-- [ ] 4.5 Commit: `feat(desktop): AI models and drawing intake on the new design`
+- [x] 4.1 AI models (provider cards, task routes, remove alert dialog)
+- [x] 4.2 Drawing intake and review (scan canvas with floating zoom, side panel, values and elevation tabs, replace confirmation in an alert dialog)
+- [x] 4.3 Remove the migration aliases (old token names, `Switch`)
+- [x] 4.4 Verify every screen at 960, 1280, 1600, light and dark, en and fr (de spot checks); console clean
+- [x] 4.5 Commit: `feat(desktop): AI models and drawing intake on the new design`
 
 ## 5. Design system documentation
 

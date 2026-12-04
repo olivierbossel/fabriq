@@ -178,6 +178,3 @@ export function Segmented<T extends string>({ label, value, options, onChange, c
     </ToggleGroup>
   );
 }
-
-/** Temporary alias while the screens move to the new names (removed with the last screen). */
-export const Switch = Segmented;
