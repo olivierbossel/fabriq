@@ -1,5 +1,5 @@
 {
-  "engineVersion": "0.2.0",
+  "engineVersion": "0.3.0",
   "profileId": "atelier-demo",
   "profileVersion": 1,
   "cabinets": [
@@ -63,7 +63,7 @@
         "width2": null
       },
       "operations": {
-        "holes": 12,
+        "holes": 16,
         "hingeCups": 0,
         "grooves": 1
       },
@@ -89,7 +89,7 @@
         "width2": null
       },
       "operations": {
-        "holes": 8,
+        "holes": 16,
         "hingeCups": 0,
         "grooves": 1
       },
@@ -114,7 +114,7 @@
         "width2": null
       },
       "operations": {
-        "holes": 8,
+        "holes": 16,
         "hingeCups": 0,
         "grooves": 1
       },
@@ -139,7 +139,7 @@
         "width2": null
       },
       "operations": {
-        "holes": 20,
+        "holes": 28,
         "hingeCups": 0,
         "grooves": 0
       },
@@ -221,7 +221,7 @@
         "width2": null
       },
       "operations": {
-        "holes": 4,
+        "holes": 0,
         "hingeCups": 0,
         "grooves": 0
       },
@@ -246,7 +246,7 @@
         "width2": null
       },
       "operations": {
-        "holes": 4,
+        "holes": 0,
         "hingeCups": 0,
         "grooves": 0
       },

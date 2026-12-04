@@ -20,7 +20,7 @@ export const sampleSwissWorkshop: CompanyProfileInput = {
       minPartLength: 120, minPartWidth: 40,
       perPartMin: 0, perMeterMin: 0.12, perOperationMin: 0.4,
     },
-    { id: "cnc", name: "CNC drilling", kind: "cnc", hourlyRate: 120, perPartMin: 0.8, perMeterMin: 0, perOperationMin: 0.05 },
+    { id: "cnc", name: "CNC drilling", kind: "cnc", hourlyRate: 120, perPartMin: 0.8, perMeterMin: 0, perOperationMin: 0.05, exportFormat: "mpr" },
     { id: "assembly", name: "Bench assembly and packing", kind: "assembly", hourlyRate: 85, perPartMin: 1.5, perMeterMin: 0, perOperationMin: 0 },
   ],
   boards: [
@@ -38,13 +38,13 @@ export const sampleSwissWorkshop: CompanyProfileInput = {
     { id: "pin-5", name: "Shelf pin 5 mm", kind: "shelf_pin", unitPrice: 0.12, mountMin: 0.1 },
     { id: "cam-dowel", name: "Cam connector + dowel", kind: "connector", unitPrice: 0.45, mountMin: 0.4 },
     { id: "foot-adj", name: "Adjustable foot 100 mm", kind: "foot", unitPrice: 2.1, mountMin: 0.5 },
-    { id: "handle-160", name: "Bar handle 160 mm", kind: "handle", unitPrice: 6.5, mountMin: 1 },
-    { id: "slide-300", name: "Full-extension slide 300 (pair)", kind: "slide", unitPrice: 38, mountMin: 6, slideLength: 300 },
-    { id: "slide-350", name: "Full-extension slide 350 (pair)", kind: "slide", unitPrice: 39.5, mountMin: 6, slideLength: 350 },
-    { id: "slide-400", name: "Full-extension slide 400 (pair)", kind: "slide", unitPrice: 41, mountMin: 6, slideLength: 400 },
-    { id: "slide-450", name: "Full-extension slide 450 (pair)", kind: "slide", unitPrice: 42.5, mountMin: 6, slideLength: 450 },
-    { id: "slide-500", name: "Full-extension slide 500 (pair)", kind: "slide", unitPrice: 44, mountMin: 6, slideLength: 500 },
-    { id: "slide-550", name: "Full-extension slide 550 (pair)", kind: "slide", unitPrice: 46, mountMin: 6, slideLength: 550 },
+    { id: "handle-160", name: "Bar handle 160 mm", kind: "handle", unitPrice: 6.5, mountMin: 1, holeSpacing: 160 },
+    { id: "slide-300", name: "Full-extension slide 300 (pair)", kind: "slide", unitPrice: 38, mountMin: 6, slideLength: 300, mountHoles: [37, 133, 261], mountHeight: 9 },
+    { id: "slide-350", name: "Full-extension slide 350 (pair)", kind: "slide", unitPrice: 39.5, mountMin: 6, slideLength: 350, mountHoles: [37, 165, 293], mountHeight: 9 },
+    { id: "slide-400", name: "Full-extension slide 400 (pair)", kind: "slide", unitPrice: 41, mountMin: 6, slideLength: 400, mountHoles: [37, 197, 357], mountHeight: 9 },
+    { id: "slide-450", name: "Full-extension slide 450 (pair)", kind: "slide", unitPrice: 42.5, mountMin: 6, slideLength: 450, mountHoles: [37, 229, 389], mountHeight: 9 },
+    { id: "slide-500", name: "Full-extension slide 500 (pair)", kind: "slide", unitPrice: 44, mountMin: 6, slideLength: 500, mountHoles: [37, 261, 453], mountHeight: 9 },
+    { id: "slide-550", name: "Full-extension slide 550 (pair)", kind: "slide", unitPrice: 46, mountMin: 6, slideLength: 550, mountHoles: [37, 293, 485], mountHeight: 9 },
   ],
   construction: {
     carcassBoardId: "W1000-19",
@@ -71,7 +71,7 @@ export const sampleSwissWorkshop: CompanyProfileInput = {
     connectorId: "cam-dowel",
     connectorsPerJoint: 2,
     handleId: "handle-160",
-    drawer: { minFrontHeight: 90, boxWidthDeduction: 42, boxHeightDeduction: 40, rearClearance: 10 },
+    drawer: { minFrontHeight: 90, boxWidthDeduction: 42, boxHeightDeduction: 40, rearClearance: 10, bottomOffset: 10 },
   },
   pricing: {
     costCurrency: "CHF",
@@ -86,6 +86,24 @@ export const sampleSwissWorkshop: CompanyProfileInput = {
   },
   // Material from the optimised cutting plan; offcuts of at least 600 × 300 mm go back to stock at half their value.
   nesting: { mode: "optimised", minOffcutLength: 600, minOffcutWidth: 300, offcutCredit: 0.5 },
+  // Machining data of common European hardware (system 32, 35 mm hinge cups, 15 mm cam connectors with 8 mm dowels).
+  // Check every value against the workshop's hardware and machine before producing: no machine has validated them.
+  machining: {
+    shelfPins: { layout: "shelves", diameter: 5, depth: 10, frontDistance: 37, rearDistance: 37, rowMargin: 64 },
+    hinges: { cupDiameter: 35, cupDepth: 13, cupEdgeDistance: 21.5, endDistance: 100, plateHoles: 2, plateHoleSpacing: 32, plateFrontDistance: 37 },
+    connectors: {
+      edgeDistance: 50, camDiameter: 15, camDepth: 12.5, camDistance: 24, boltDiameter: 5, boltDepth: 11, edgeBoreDiameter: 8, edgeBoreDepth: 34,
+      dowels: 1, dowelSpacing: 32, dowelDiameter: 8, dowelFaceDepth: 12, dowelEdgeDepth: 22,
+    },
+    screwHoles: { diameter: 5, depth: 11 },
+    handles: { diameter: 5, edgeDistance: 40 },
+    frontFixingInset: 32,
+    grooveClearance: 1,
+    dxfLayers: {
+      outline: "CONTOUR", bore: "DRILL_V_D{d}_T{t}", boreBack: "DRILL_V2_D{d}_T{t}", edgeBore: "DRILL_H_{edge}_D{d}_T{t}",
+      groove: "GROOVE_W{w}_T{t}", grooveBack: "GROOVE2_W{w}_T{t}",
+    },
+  },
   // Fictional address and the example QR-IBAN of the Swiss Payment Standards: replace them with the workshop's own.
   contact: {
     street: "Rue de l'Atelier", buildingNumber: "12", postalCode: "1003", town: "Lausanne", country: "CH",

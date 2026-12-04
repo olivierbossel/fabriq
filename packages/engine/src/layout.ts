@@ -182,7 +182,7 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
             place("drawer_side", path, DRAWER_SIDE, (s) => [x0 + boxW - s.x, 0, z0]);
             place("drawer_box_end", path, FACING, () => [x0 + st, 0, z0]);
             place("drawer_box_end", path, FACING, (s) => [x0 + st, len - s.y, z0]);
-            place("drawer_bottom", path, HORIZONTAL, (s) => [x0 + st - gd, st - gd, z0 + Math.min(10, Math.max(0, boxH - s.z))]);
+            place("drawer_bottom", path, HORIZONTAL, (s) => [x0 + st - gd, st - gd, z0 + Math.min(c.drawer.bottomOffset ?? 10, Math.max(0, boxH - s.z))]);
           }
         }
       });

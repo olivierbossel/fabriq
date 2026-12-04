@@ -1,4 +1,4 @@
-import { applyAdjustments, createQuote, parseProfile, sampleSwissWorkshop, type DesignInput } from "@timbr/engine";
+import { applyAdjustments, createQuote, ENGINE_VERSION, parseProfile, sampleSwissWorkshop, type DesignInput } from "@timbr/engine";
 import { describe, expect, it } from "vitest";
 import { emptyJob, type Job } from "../library/store";
 import { localProfileStore } from "../profiles";
@@ -35,7 +35,7 @@ const jobs: Job[] = designs.map(([title, date, design], i) => {
   return {
     ...emptyJob(title), id: `j${i}`, status: "reviewed", date, design, currency: "CHF", tags: i % 2 ? ["white"] : ["oak"], createdAt: "", updatedAt: "", files: [],
     actualCost: q.totalCost, actualPrice: q.price!.net,
-    engine: { engineVersion: "0.2.0", profileId: "x", profileVersion: 1, market: "CH", channel: "pro", currency: "CHF", costCurrency: "CHF", partCount: 0, partLines: 0, totalCost: 0, net: 0, computedAt: "" },
+    engine: { engineVersion: ENGINE_VERSION, profileId: "x", profileVersion: 1, market: "CH", channel: "pro", currency: "CHF", costCurrency: "CHF", partCount: 0, partLines: 0, totalCost: 0, net: 0, computedAt: "" },
   };
 });
 
@@ -45,7 +45,7 @@ describe("calibration service", () => {
     const run = priceRun({ source: "published", version: 1, profile: sampleSwissWorkshop, jobs, now: new Date(0) });
     expect(run.jobs).toHaveLength(8);
     expect(run.results.every((r) => r.status === "ok" && r.market === "CH" && r.channel === "pro")).toBe(true);
-    expect(run).toMatchObject({ profileSource: "published", profileVersion: 1, engineVersion: "0.2.0", profileId: sampleSwissWorkshop.id });
+    expect(run).toMatchObject({ profileSource: "published", profileVersion: 1, engineVersion: ENGINE_VERSION, profileId: sampleSwissWorkshop.id });
     expect(priceRun({ source: "published", version: 1, profile: sampleSwissWorkshop, jobs, now: new Date(5) }).results).toEqual(run.results);
   });
 

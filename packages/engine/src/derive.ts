@@ -2,14 +2,18 @@ import type { EngineMessage } from "./messages.ts";
 import type { ResolvedCabinet, ResolvedSection } from "./normalize.ts";
 import { HARDWARE_ORDER, PART_ROLES, type HardwareLine, type PartEdges, type PartLine, type PartOperations, type PartRole, type RawPart } from "./parts.ts";
 import type { Board, CompanyProfile, Hardware } from "./profile.ts";
+import { connectorBores, machiningOf, shelfPinHeights } from "./drilling.ts";
 import { round1 } from "./units.ts";
 
-/** Drilling assumptions, counted per piece. Simple and explicit so that they can be checked by hand. */
-const HOLES_PER_HINGE_PLATE = 2;
-const HOLES_PER_SLIDE_RAIL = 3;
-const HOLES_PER_HANDLE = 2;
-const PIN_HOLES_PER_SHELF_PER_SIDE = 2;
+/**
+ * Operation counts, per piece. They follow the placed operations of machining.ts (a test checks that every piece's
+ * operations give these counts): shelf pins front and rear rows on both sides of a section, the profile's plate holes
+ * per hinge, the slide's mounting holes, one or two holes per handle, four fixing holes per drawer front with a box,
+ * and per connector a bolt bore plus its dowels on the face part and a cam housing, an edge bore and the dowels' edge
+ * bores on the end part.
+ */
 const PINS_PER_SHELF = 4;
+const FRONT_FIXING_HOLES = 4;
 
 export interface DerivedCabinet {
   parts: RawPart[];
@@ -51,6 +55,10 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
   const ce = c.carcassEdgeId;
   const fe = c.frontEdgeId;
   const cpj = c.connectorsPerJoint;
+  const mach = machiningOf(profile);
+  const per = connectorBores(mach);
+  const handle = c.handleId ? profile.hardware.find((h) => h.id === c.handleId) : undefined;
+  const handleHoles = handle ? (handle.holeSpacing ? 2 : 1) : 0;
   const parts: RawPart[] = [];
   const hardware: DerivedCabinet["hardware"] = [];
   const hw = (hardwareId: string | undefined, quantity: number, source: string) => {
@@ -74,14 +82,14 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
   const n = cab.columns.length;
   const vHoles = new Array<number>(n + 1).fill(0);
   let joints = 0;
-  // Top and bottom joined to each side.
-  vHoles[0]! += 2 * cpj;
-  vHoles[n]! += 2 * cpj;
+  // Top and bottom joined to each side (the side's face takes the bolts, the top's and bottom's ends the cams).
+  vHoles[0]! += 2 * cpj * per.face;
+  vHoles[n]! += 2 * cpj * per.face;
   joints += 4;
-  // Uprights joined to top and bottom.
-  for (let i = 1; i < n; i++) vHoles[i]! += 2 * cpj;
+  // Uprights joined to top and bottom (the upright's ends carry the cams).
+  for (let i = 1; i < n; i++) vHoles[i]! += 2 * cpj * per.end;
   joints += 2 * (n - 1);
-  const topBottomHoles = (2 + 2 * (n - 1)) * cpj;
+  const topBottomHoles = 2 * cpj * per.end + (n - 1) * cpj * per.face;
 
   for (const col of cab.columns) {
     const left = col.index;
@@ -89,9 +97,9 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
     col.sections.forEach((sec, si) => {
       // Fixed shelf above every section but the last.
       if (si < col.sections.length - 1) {
-        part("fixed_shelf", carcass, col.width, innerDepth, { ...noEdges(), length1: ce }, ops({ holes: 2 * cpj }), `${sec.path}/top`);
-        vHoles[left]! += cpj;
-        vHoles[right]! += cpj;
+        part("fixed_shelf", carcass, col.width, innerDepth, { ...noEdges(), length1: ce }, ops({ holes: 2 * cpj * per.end }), `${sec.path}/top`);
+        vHoles[left]! += cpj * per.face;
+        vHoles[right]! += cpj * per.face;
         joints += 2;
       }
       // Adjustable shelves (not in drawer sections).
@@ -101,8 +109,10 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
             { ...noEdges(), length1: ce }, ops(), `${sec.path}/shelf${k}`);
         }
         hw(c.shelfPinId, PINS_PER_SHELF * sec.shelves, sec.path);
-        vHoles[left]! += PIN_HOLES_PER_SHELF_PER_SIDE * sec.shelves;
-        vHoles[right]! += PIN_HOLES_PER_SHELF_PER_SIDE * sec.shelves;
+        // Front and rear rows.
+        const pins = 2 * shelfPinHeights(sec, t, profile).length;
+        vHoles[left]! += pins;
+        vHoles[right]! += pins;
       }
       if (sec.kind === "door") deriveDoor(sec, col.width, left, right);
       if (sec.kind === "drawers") deriveDrawers(sec, col.width, left, right);
@@ -115,12 +125,11 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
     const leaves = sec.door === "double" ? 2 : 1;
     const leafWidth = leaves === 2 ? (single - c.doorGap) / 2 : single;
     const hinges = hingeCount(profile, round1(height));
-    const handleHoles = c.handleId ? HOLES_PER_HANDLE : 0;
     const allEdges: PartEdges = { length1: fe, length2: fe, width1: fe, width2: fe };
     for (let k = 0; k < leaves; k++) {
       const hingedOnLeft = sec.door === "left" || (sec.door === "double" && k === 0);
       part("door", front, height, leafWidth, allEdges, ops({ hingeCups: hinges, holes: handleHoles }), `${sec.path}/door${leaves === 2 ? (k === 0 ? "L" : "R") : ""}`);
-      vHoles[hingedOnLeft ? left : right]! += HOLES_PER_HINGE_PLATE * hinges;
+      vHoles[hingedOnLeft ? left : right]! += mach.hinges.plateHoles * hinges;
       hw(c.hingeId, hinges, sec.path);
       hw(c.handleId, 1, sec.path);
     }
@@ -143,17 +152,18 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
     for (let k = 0; k < count; k++) {
       const path = `${sec.path}/drawer${k}`;
       part("drawer_front", front, frontWidth, frontHeight, { length1: fe, length2: fe, width1: fe, width2: fe },
-        ops({ holes: (c.handleId ? HOLES_PER_HANDLE : 0) + 4 }), path);
+        ops({ holes: handleHoles + (slide ? FRONT_FIXING_HOLES : 0) }), path);
       hw(c.handleId, 1, path);
       if (!slide) continue;
       const len = slide.slideLength as number;
-      for (let s = 0; s < 2; s++) part("drawer_side", boxBoard, len, boxHeight, { ...noEdges(), length1: ce }, ops({ grooves: 1, holes: 2 * cpj }), path);
-      for (let s = 0; s < 2; s++) part("drawer_box_end", boxBoard, boxWidth - 2 * bt, boxHeight, { ...noEdges(), length1: ce }, ops({ grooves: 1 }), path);
+      for (let s = 0; s < 2; s++) part("drawer_side", boxBoard, len, boxHeight, { ...noEdges(), length1: ce }, ops({ grooves: 1, holes: 2 * cpj * per.face }), path);
+      for (let s = 0; s < 2; s++) part("drawer_box_end", boxBoard, boxWidth - 2 * bt, boxHeight, { ...noEdges(), length1: ce }, ops({ grooves: 1, holes: 2 * cpj * per.end }), path);
       part("drawer_bottom", bottomBoard, boxWidth - 2 * bt + 2 * gd, len - 2 * bt + 2 * gd, noEdges(), ops(), path);
       hw(slide.id, 1, path);
       hw(c.connectorId, 4 * cpj, path);
-      vHoles[left]! += HOLES_PER_SLIDE_RAIL;
-      vHoles[right]! += HOLES_PER_SLIDE_RAIL;
+      const railHoles = slide.mountHoles?.length ?? 0;
+      vHoles[left]! += railHoles;
+      vHoles[right]! += railHoles;
     }
   }
 
@@ -176,8 +186,9 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
   }
 
   if (c.base.type === "plinth" && cab.baseHeight > 0) {
-    part("plinth", carcass, cab.width, cab.baseHeight, { ...noEdges(), length1: ce }, ops({ holes: 2 * cpj }), `${cab.id}/plinthFront`);
-    part("plinth", carcass, cab.width, cab.baseHeight, noEdges(), ops({ holes: 2 * cpj }), `${cab.id}/plinthRear`);
+    // Plinth boards are fixed with brackets on assembly: no machining.
+    part("plinth", carcass, cab.width, cab.baseHeight, { ...noEdges(), length1: ce }, ops(), `${cab.id}/plinthFront`);
+    part("plinth", carcass, cab.width, cab.baseHeight, noEdges(), ops(), `${cab.id}/plinthRear`);
   } else if (c.base.type === "feet") {
     hw(c.footId, 4 + 2 * (n - 1), cab.id);
   }

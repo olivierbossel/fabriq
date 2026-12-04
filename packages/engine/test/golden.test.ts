@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deriveParts, sampleSwissWorkshop, type DesignInput } from "../src/index.ts";
+import { deriveParts, machineParts, parseProfile, sampleSwissWorkshop, type DesignInput } from "../src/index.ts";
 
 /** Reference cabinets against the sample profile. Review diffs of the golden files by hand. */
 const references: Record<string, DesignInput> = {
@@ -21,6 +21,25 @@ describe("golden reference cabinets", () => {
     it(name, async () => {
       const r = deriveParts(design, sampleSwissWorkshop);
       await expect(JSON.stringify(r, null, 2) + "\n").toMatchFileSnapshot(`golden/${name}.json`);
+    });
+  }
+});
+
+describe("golden machining programs", () => {
+  for (const [name, design] of Object.entries(references)) {
+    it(name, async () => {
+      const profile = parseProfile(sampleSwissWorkshop);
+      const { programs } = machineParts(deriveParts(design, profile), profile);
+      // One line per program: operations counted by purpose and face, so that a change of placement rules shows here.
+      const summary = programs.map((p) => {
+        const by: Record<string, number> = {};
+        for (const o of p.operations) {
+          const k = `${o.kind === "bore" ? o.purpose : `groove_${o.purpose}`}@${o.side}`;
+          by[k] = (by[k] ?? 0) + 1;
+        }
+        return { id: `${p.partId}${p.variant}`, role: p.role, quantity: p.quantity, operations: Object.fromEntries(Object.entries(by).sort()) };
+      });
+      await expect(JSON.stringify(summary, null, 2) + "\n").toMatchFileSnapshot(`golden/${name}.machining.json`);
     });
   }
 });

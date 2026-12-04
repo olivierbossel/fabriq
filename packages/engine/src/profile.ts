@@ -23,6 +23,11 @@ export const MachineSchema = z.object({
   perOperationMin: z.number().nonnegative().default(0),
   /** Panel saws: width of the cut (blade kerf, mm), kept between pieces by sheet optimisation. */
   kerf: z.number().nonnegative().optional(),
+  /**
+   * CNC machines: the program format their software reads ("mpr" Homag woodWOP, "cix" Biesse bSolid, "dxf" DXF with
+   * machining layers). Only names the machine beside the export; the three formats can always be exported.
+   */
+  exportFormat: z.enum(["mpr", "cix", "dxf"]).optional(),
 });
 export type Machine = z.infer<typeof MachineSchema>;
 
@@ -67,6 +72,15 @@ export const HardwareSchema = z.object({
   mountMin: z.number().nonnegative().default(0),
   /** For slides: nominal length (mm). */
   slideLength: z.number().positive().optional(),
+  /**
+   * For slides: screw holes of the cabinet rail, as distances from the carcass front edge (mm). Without them the
+   * machining has no slide holes (the rail is then screwed on assembly).
+   */
+  mountHoles: z.array(z.number().nonnegative()).optional(),
+  /** For slides: height of the rail's hole line above the bottom edge of the drawer box (mm). */
+  mountHeight: z.number().nonnegative().optional(),
+  /** For handles: distance between the two screw holes (mm); without it the handle is a knob with one hole. */
+  holeSpacing: z.number().positive().optional(),
 });
 export type Hardware = z.infer<typeof HardwareSchema>;
 
@@ -116,6 +130,8 @@ export const ConstructionSchema = z.object({
     boxHeightDeduction: z.number().nonnegative().default(40),
     /** Clearance kept behind the slide. */
     rearClearance: z.number().nonnegative().default(10),
+    /** Distance from the bottom edge of the box sides and ends to the bottom panel (its groove). */
+    bottomOffset: z.number().nonnegative().default(10),
   }),
 });
 export type Construction = z.infer<typeof ConstructionSchema>;
@@ -198,6 +214,86 @@ export const NestingSchema = z.object({
 });
 export type Nesting = z.infer<typeof NestingSchema>;
 
+const bore = (diameter: number, depth: number) => ({
+  diameter: z.number().positive().default(diameter),
+  depth: z.number().positive().default(depth),
+});
+
+/**
+ * Where and how parts are drilled and grooved: the data of the machining programs (machining.ts). Positions follow
+ * the construction standards; diameters, depths and distances come from here. All lengths in mm.
+ */
+export const MachiningSchema = z.object({
+  shelfPins: z.object({
+    /** "shelves": holes only under each adjustable shelf; "rows": full system-32 rows over every section with shelves. */
+    layout: z.enum(["shelves", "rows"]).default("shelves"),
+    ...bore(5, 10),
+    /** Front row: distance of the hole centres from the front edge of the side. */
+    frontDistance: z.number().nonnegative().default(37),
+    /** Rear row: distance of the hole centres from the back of the inner depth (the front face of an inset back). */
+    rearDistance: z.number().nonnegative().default(37),
+    /** Rows: the first and last holes stay at least this far from the boards that close the section. */
+    rowMargin: z.number().nonnegative().default(64),
+  }).prefault({}),
+  hinges: z.object({
+    cupDiameter: z.number().positive().default(35),
+    cupDepth: z.number().positive().default(13),
+    /** Cup centre from the hinge-side edge of the door. */
+    cupEdgeDistance: z.number().nonnegative().default(21.5),
+    /** Cup centre of the first and last hinge from the door's ends; the others are spread evenly between. */
+    endDistance: z.number().nonnegative().default(100),
+    /** Screw holes of one mounting plate on the side (0 to 2), on a vertical line. */
+    plateHoles: z.number().int().min(0).max(2).default(2),
+    plateHoleSpacing: z.number().nonnegative().default(32),
+    /** Plate holes: distance from the front edge of the side. */
+    plateFrontDistance: z.number().nonnegative().default(37),
+  }).prefault({}),
+  connectors: z.object({
+    /** First and last connector of a joint: distance from the joint's ends. */
+    edgeDistance: z.number().nonnegative().default(50),
+    camDiameter: z.number().positive().default(15),
+    camDepth: z.number().positive().default(12.5),
+    /** Cam housing centre from the end of the part that carries it. */
+    camDistance: z.number().positive().default(24),
+    /** Bolt bore in the face of the mating part. */
+    boltDiameter: z.number().positive().default(5),
+    boltDepth: z.number().positive().default(11),
+    /** Edge bore that takes the bolt to the cam. */
+    edgeBoreDiameter: z.number().positive().default(8),
+    edgeBoreDepth: z.number().positive().default(34),
+    /** Dowels beside each connector (0 to 2), placed towards the middle of the joint. */
+    dowels: z.number().int().min(0).max(2).default(1),
+    dowelSpacing: z.number().positive().default(32),
+    dowelDiameter: z.number().positive().default(8),
+    dowelFaceDepth: z.number().positive().default(12),
+    dowelEdgeDepth: z.number().positive().default(22),
+  }).prefault({}),
+  /** Pilot holes for system screws: hinge plates, slide rails, drawer-front fixing. */
+  screwHoles: z.object(bore(5, 11)).prefault({}),
+  handles: z.object({
+    diameter: z.number().positive().default(5),
+    /** Door handles: hole line from the opening edge of the door. */
+    edgeDistance: z.number().nonnegative().default(40),
+  }).prefault({}),
+  /** Drawer-front fixing holes: distance from the inner faces of the box sides. */
+  frontFixingInset: z.number().nonnegative().default(32),
+  /** Groove width = thickness of the panel it holds (back, drawer bottom) + this. */
+  grooveClearance: z.number().nonnegative().default(1),
+  /**
+   * Layer names of the DXF with machining layers. Placeholders: {d} diameter, {t} depth, {w} groove width, {edge}
+   * X0, XL, Y0 or YW. Decimal points become "p" (DXF R12 layer names allow letters, digits, "_", "-" and "$").
+   */
+  dxfLayers: z.object({
+    outline: z.string().min(1).default("CONTOUR"),
+    bore: z.string().min(1).default("DRILL_V_D{d}_T{t}"),
+    boreBack: z.string().min(1).default("DRILL_V2_D{d}_T{t}"),
+    edgeBore: z.string().min(1).default("DRILL_H_{edge}_D{d}_T{t}"),
+    groove: z.string().min(1).default("GROOVE_W{w}_T{t}"),
+    grooveBack: z.string().min(1).default("GROOVE2_W{w}_T{t}"),
+  }).prefault({}),
+});
+export type Machining = z.infer<typeof MachiningSchema>;
+
 export const CompanyProfileSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -213,6 +309,7 @@ export const CompanyProfileSchema = z.object({
   payment: PaymentSchema.prefault({}),
   documents: DocumentsSchema.prefault({}),
   nesting: NestingSchema.prefault({}),
+  machining: MachiningSchema.prefault({}),
 });
 export type CompanyProfile = z.infer<typeof CompanyProfileSchema>;
 export type CompanyProfileInput = z.input<typeof CompanyProfileSchema>;

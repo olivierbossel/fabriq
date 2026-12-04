@@ -1,0 +1,92 @@
+[
+  {
+    "id": "P01a",
+    "role": "side",
+    "quantity": 1,
+    "operations": {
+      "bolt@top": 4,
+      "dowel@top": 4,
+      "groove_back@top": 1,
+      "shelf_pin@top": 8
+    }
+  },
+  {
+    "id": "P01b",
+    "role": "side",
+    "quantity": 1,
+    "operations": {
+      "bolt@top": 4,
+      "dowel@top": 4,
+      "groove_back@top": 1,
+      "shelf_pin@top": 8
+    }
+  },
+  {
+    "id": "P02",
+    "role": "top",
+    "quantity": 1,
+    "operations": {
+      "bolt@top": 2,
+      "cam@top": 4,
+      "connector_edge@x0": 2,
+      "connector_edge@xL": 2,
+      "dowel@top": 2,
+      "dowel_edge@x0": 2,
+      "dowel_edge@xL": 2,
+      "groove_back@top": 1
+    }
+  },
+  {
+    "id": "P03",
+    "role": "bottom",
+    "quantity": 1,
+    "operations": {
+      "bolt@top": 2,
+      "cam@top": 4,
+      "connector_edge@x0": 2,
+      "connector_edge@xL": 2,
+      "dowel@top": 2,
+      "dowel_edge@x0": 2,
+      "dowel_edge@xL": 2,
+      "groove_back@top": 1
+    }
+  },
+  {
+    "id": "P04",
+    "role": "upright",
+    "quantity": 1,
+    "operations": {
+      "cam@top": 4,
+      "connector_edge@x0": 2,
+      "connector_edge@xL": 2,
+      "dowel_edge@x0": 2,
+      "dowel_edge@xL": 2,
+      "shelf_pin@bottom": 8,
+      "shelf_pin@top": 8
+    }
+  },
+  {
+    "id": "P05",
+    "role": "adjustable_shelf",
+    "quantity": 8,
+    "operations": {}
+  },
+  {
+    "id": "P06",
+    "role": "back",
+    "quantity": 1,
+    "operations": {}
+  },
+  {
+    "id": "P07",
+    "role": "plinth",
+    "quantity": 1,
+    "operations": {}
+  },
+  {
+    "id": "P08",
+    "role": "plinth",
+    "quantity": 1,
+    "operations": {}
+  }
+]

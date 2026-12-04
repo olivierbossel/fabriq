@@ -32,3 +32,9 @@ export {
   type CategoryFitRow, type CategoryFitOptions, type CategoryFit, type CostSuggestion, type ChannelSuggestion, type CalibrationSuggestions,
   type SuggestOptions, type Adjustment,
 } from "./calibration.ts";
+export { connectorBores, connectorStations, hingeCentres, machiningOf, shelfPinHeights } from "./drilling.ts";
+export {
+  machineParts, machiningFrame, operationCounts, sideDirection, toCabinet, toLocal,
+  type Bore, type BorePurpose, type Groove, type GroovePurpose, type MachiningEdge, type MachiningFace, type MachiningProgram, type MachiningResult,
+  type Operation, type PieceFrame, type PieceMachining,
+} from "./machining.ts";
