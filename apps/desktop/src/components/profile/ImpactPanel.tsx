@@ -1,8 +1,9 @@
 import { parseProfile, type CompanyProfile, type DesignInput, type Market, type Quote } from "@timbr/engine";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n";
 import { defaultChannel, evaluate } from "../../lib/evaluate";
+import { useNesting } from "../../lib/nesting";
 import { costMoney, money } from "../../lib/format";
 import { useNav } from "../../lib/nav";
 import { platform } from "../../lib/platform";
@@ -36,6 +37,7 @@ export function ImpactPanel({ published, draft, draftValid, compact = false }: {
   const [market, setMarket] = useState(published.pricing.markets[0]!.code);
   const [channel, setChannel] = useState(() => defaultChannel(published));
   const [design, setDesign] = useState<{ id: string; design: DesignInput } | null>(null);
+  const nesting = useNesting();
 
   useEffect(() => {
     if (!chosen) return;
@@ -49,11 +51,22 @@ export function ImpactPanel({ published, draft, draftValid, compact = false }: {
     if (!design) return { error: "" };
     if (!profile.pricing.markets.some((m) => m.code === market)) return { error: im.missingMarket(market) };
     if (!(channel in profile.pricing.channels)) return { error: im.missingChannel(channel) };
-    const r = evaluate(design.design, profile, market, channel);
+    const r = evaluate(design.design, profile, market, channel, nesting.resolve);
     return r.quote ? { quote: r.quote } : { error: r.issues[0] ? profileIssueText(t, r.issues[0]) : "" };
   };
-  const before = useMemo(() => run(published), [design, published, market, channel, t]); // eslint-disable-line react-hooks/exhaustive-deps
-  const after = useMemo(() => (draftProfile ? run(draftProfile) : null), [design, draftProfile, market, channel, t]); // eslint-disable-line react-hooks/exhaustive-deps
+  const computedBefore = useMemo(() => run(published), [design, published, market, channel, t, nesting.version]); // eslint-disable-line react-hooks/exhaustive-deps
+  const computedAfter = useMemo(() => (draftProfile ? run(draftProfile) : null), [design, draftProfile, market, channel, t, nesting.version]); // eslint-disable-line react-hooks/exhaustive-deps
+  // While a cutting plan is computed (optimised material), the last complete outcome stays, dimmed.
+  const settledOf = (o: Outcome | null, profile: CompanyProfile | null) => !o || !("quote" in o) || o.quote.nesting !== null || profile?.nesting.mode !== "optimised";
+  const lastBefore = useRef(computedBefore);
+  const lastAfter = useRef(computedAfter);
+  const beforeSettled = settledOf(computedBefore, published);
+  const afterSettled = settledOf(computedAfter, draftProfile);
+  if (beforeSettled) lastBefore.current = computedBefore;
+  if (afterSettled) lastAfter.current = computedAfter;
+  const before = beforeSettled ? computedBefore : lastBefore.current;
+  const after = afterSettled ? computedAfter : lastAfter.current;
+  const pending = !beforeSettled || !afterSettled;
 
   if (projects && projects.length === 0) {
     return <Shell compact={compact} title={im.title}><p className="text-muted-foreground">{im.noProject}</p></Shell>;
@@ -87,7 +100,7 @@ export function ImpactPanel({ published, draft, draftValid, compact = false }: {
       ) : (
         <div className="grid gap-3" aria-live="polite">
           {"error" in before && before.error && <p className="text-xs font-medium">{im.cannot(before.error)}</p>}
-          <dl className="grid gap-3">
+          <dl className={cn("grid gap-3 transition-opacity", pending && "opacity-50")} title={pending ? t.sheets.optimising : undefined}>
           {metrics.map((m) => {
             const a = "quote" in before ? m.value(before.quote) : null;
             const b = after && "quote" in after ? m.value(after.quote) : null;

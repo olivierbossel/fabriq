@@ -434,46 +434,65 @@ interface IntCut {
 
 /**
  * The cut plan of a guillotine layout, found from the placements alone: in each piece, all the cuts along one direction
- * that cross no part (stage 1: along the sheet length), then each resulting strip in turn with the other direction.
+ * that cross no part (stage 1 prefers cuts along the sheet length), then each resulting strip in turn with the other
+ * direction. Where both directions can cut, both plans are tried (within a fixed budget, so the result stays
+ * deterministic) and the one leaving the better reusable offcuts wins (Σ area², so one large offcut beats several
+ * narrow ones), then the one with the largest leftover piece.
  * Returns the cuts in cutting order and the empty leftover pieces. Throws when the layout is not guillotine.
  */
-function cutPlan(placed: readonly Placed[], area: Box, kerf: number): { cuts: IntCut[]; leftovers: Box[] } {
-  const cuts: IntCut[] = [];
-  const leftovers: Box[] = [];
+function cutPlan(placed: readonly Placed[], area: Box, kerf: number, minL: number, minW: number): { cuts: IntCut[]; leftovers: Box[] } {
+  interface Plan {
+    cuts: IntCut[];
+    leftovers: Box[];
+    /** Reusable offcut score, and the largest leftover piece: what makes a plan better. */
+    reusable: number;
+    largest: number;
+  }
+  const size = (b: Box) => (b.x1 - b.x0) * (b.y1 - b.y0);
+  /** A reusable offcut scores its area (m²) squared: one large offcut beats several narrow ones of the same total. */
+  const reusable = (b: Box) => {
+    const l = b.x1 - b.x0;
+    const w = b.y1 - b.y0;
+    const m2 = (l * w) / (SCALE * SCALE * 1e6);
+    return Math.max(l, w) >= minL && Math.min(l, w) >= minW ? m2 * m2 : 0;
+  };
+  const NONE: Plan = { cuts: [], leftovers: [], reusable: 0, largest: 0 };
+  /** Branchings left: past it, the first direction that can cut is taken. */
+  let budget = 512;
 
-  const visit = (box: Box, ps: readonly Placed[], stage: number, axis: "x" | "y") => {
-    if (box.x1 <= box.x0 || box.y1 <= box.y0) return;
-    if (ps.length === 0) {
-      leftovers.push(box);
-      return;
-    }
+  const plan = (box: Box, ps: readonly Placed[], stage: number, axis: "x" | "y"): Plan => {
+    if (box.x1 <= box.x0 || box.y1 <= box.y0) return NONE;
+    if (ps.length === 0) return { cuts: [], leftovers: [box], reusable: reusable(box), largest: size(box) };
     if (ps.length === 1) {
       const p = ps[0]!;
-      if (p.x === box.x0 && p.y === box.y0 && p.x + p.w === box.x1 && p.y + p.h === box.y1) return;
+      if (p.x === box.x0 && p.y === box.y0 && p.x + p.w === box.x1 && p.y + p.h === box.y1) return NONE;
     }
-    // Both directions when both can cut: the one that frees the largest leftover in one piece (a better offcut), else
-    // the one this stage prefers (alternating, stage 1 along the sheet length).
     const order = axis === "y" ? (["y", "x"] as const) : (["x", "y"] as const);
-    const plans = order.map((a) => ({ a, plan: strips(box, ps, a) }));
-    const largestWaste = (a: "x" | "y", plan: Step[]) => {
-      const across = a === "y" ? box.x1 - box.x0 : box.y1 - box.y0;
-      return Math.max(0, ...plan.map((st) => (st.kind === "waste" ? (st.hi - st.lo) * across : 0)));
-    };
-    const usable = plans.filter((p): p is { a: "x" | "y"; plan: Step[] } => p.plan !== null);
-    const chosen = usable.length === 2 && largestWaste(usable[1]!.a, usable[1]!.plan) > largestWaste(usable[0]!.a, usable[0]!.plan) ? usable[1] : usable[0];
-    if (chosen) {
-      const { a, plan } = chosen;
+    const options = order.map((a) => ({ a, steps: strips(box, ps, a) })).filter((o): o is { a: "x" | "y"; steps: Step[] } => o.steps !== null);
+    if (options.length === 0) throw new Error("layout is not guillotine");
+
+    const build = (a: "x" | "y", steps: Step[]): Plan => {
+      const out: Plan = { cuts: [], leftovers: [], reusable: 0, largest: 0 };
       const from = a === "y" ? box.x0 : box.y0;
       const to = a === "y" ? box.x1 : box.y1;
       const span = (lo: number, hi: number): Box => (a === "y" ? { ...box, y0: lo, y1: hi } : { ...box, x0: lo, x1: hi });
-      for (const step of plan) {
-        if (step.kind === "cut") cuts.push({ axis: a, pos: step.pos, from, to, stage });
-        else if (step.kind === "waste") leftovers.push(span(step.lo, step.hi));
-        else visit(span(step.lo, step.hi), step.ps, stage + 1, a === "y" ? "x" : "y");
+      for (const step of steps) {
+        if (step.kind === "cut") out.cuts.push({ axis: a, pos: step.pos, from, to, stage });
+        else {
+          const sub = step.kind === "waste" ? plan(span(step.lo, step.hi), [], stage + 1, a) : plan(span(step.lo, step.hi), step.ps, stage + 1, a === "y" ? "x" : "y");
+          out.cuts.push(...sub.cuts);
+          out.leftovers.push(...sub.leftovers);
+          out.reusable += sub.reusable;
+          out.largest = Math.max(out.largest, sub.largest);
+        }
       }
-      return;
-    }
-    throw new Error("layout is not guillotine");
+      return out;
+    };
+
+    if (options.length === 1 || budget <= 0) return build(options[0]!.a, options[0]!.steps);
+    budget--;
+    const [p, q] = options.map((o) => build(o.a, o.steps)) as [Plan, Plan];
+    return q.reusable > p.reusable || (q.reusable === p.reusable && q.largest > p.largest) ? q : p;
   };
 
   type Step = { kind: "cut"; pos: number } | { kind: "waste"; lo: number; hi: number } | { kind: "strip"; lo: number; hi: number; ps: Placed[] };
@@ -518,8 +537,8 @@ function cutPlan(placed: readonly Placed[], area: Box, kerf: number): { cuts: In
     return steps;
   }
 
-  visit(area, placed, 1, "y");
-  return { cuts, leftovers };
+  const best = plan(area, placed, 1, "y");
+  return { cuts: best.cuts, leftovers: best.leftovers };
 }
 
 /* Result ----------------------------------------------------------------------------------------- */
@@ -552,7 +571,7 @@ export function nestParts(input: NestingInput): NestingResult {
     const sheetArea = L * W;
     const sheets = packed.map((placed): NestedSheet => {
       const ordered = [...placed].sort((p, q) => p.y - q.y || p.x - q.x || p.item.idx - q.item.idx);
-      const { cuts, leftovers } = cutPlan(ordered, { x0: area.x, y0: area.y, x1: area.x + area.w, y1: area.y + area.h }, kerf);
+      const { cuts, leftovers } = cutPlan(ordered, { x0: area.x, y0: area.y, x1: area.x + area.w, y1: area.y + area.h }, kerf, minL, minW);
       const offcuts = leftovers
         .map((r) => ({ l: r.x1 - r.x0, w: r.y1 - r.y0, r }))
         .filter(({ l, w }) => Math.max(l, w) >= minL && Math.min(l, w) >= minW && l > 0 && w > 0)

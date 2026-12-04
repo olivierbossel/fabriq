@@ -26,6 +26,7 @@ import { useAiSettings } from "../../lib/ai-settings";
 import { selectionOfPath, type Selection } from "../../lib/design-edit";
 import { openDrawing, type OpenedDrawing, type PreparedDrawing } from "../../lib/drawing-file";
 import { defaultChannel, evaluate } from "../../lib/evaluate";
+import { useNesting, useSettledQuote } from "../../lib/nesting";
 import { costMoney, marketOf, money, pct } from "../../lib/format";
 import { canRedo, canUndo, initHistory, record, redo, undo, type History } from "../../lib/history";
 import { problemText } from "../../lib/labels";
@@ -267,8 +268,11 @@ function JobEditor({ initial, profile, onView, onOpenModels }: {
 
   const market = profile.pricing.markets.find((m) => m.currency === input.currency) ?? profile.pricing.markets[0]!;
   const channel = defaultChannel(profile);
-  const result = useMemo(() => (input.design ? evaluate(input.design, profile, market.code, channel) : null), [input.design, profile, market.code, channel]);
+  const nesting = useNesting();
+  const result = useMemo(() => (input.design ? evaluate(input.design, profile, market.code, channel, nesting.resolve) : null),
+    [input.design, profile, market.code, channel, nesting.resolve, nesting.version]);
   const quote = result?.quote ?? null;
+  const settled = useSettledQuote(quote, profile.nesting.mode === "optimised");
   const [selection, setSelection] = useState<Selection>({ cabinet: 0, column: 0, section: null });
   const [tab, setTab] = useState<"details" | "design" | "similar">("details");
 
@@ -475,7 +479,7 @@ function JobEditor({ initial, profile, onView, onOpenModels }: {
             </TabsContent>
           </Tabs>
 
-          <EngineFooter input={input} quote={quote} hasDesign={!!input.design} />
+          <EngineFooter input={input} quote={settled.shown} pending={settled.pending && profile.nesting.mode === "optimised"} hasDesign={!!input.design} />
         </aside>
       </FileDrop>
     </Screen>
@@ -549,7 +553,7 @@ function ReadStatus({ reading, job, onCancel, onOpenModels }: { reading: Reading
   );
 }
 
-function EngineFooter({ input, quote, hasDesign }: { input: JobInput; quote: ReturnType<typeof evaluate>["quote"] | null; hasDesign: boolean }) {
+function EngineFooter({ input, quote, hasDesign, pending }: { input: JobInput; quote: ReturnType<typeof evaluate>["quote"] | null; hasDesign: boolean; pending: boolean }) {
   const { t, intl } = useI18n();
   const parts = quote ? quote.parts.reduce((n, p) => n + p.quantity, 0) : 0;
   const net = quote?.price?.net ?? null;
@@ -565,7 +569,7 @@ function EngineFooter({ input, quote, hasDesign }: { input: JobInput; quote: Ret
       {!hasDesign || !quote ? (
         <p className="text-xs text-muted-foreground">{hasDesign ? t.library.job.designInvalid : t.library.job.noEngine}</p>
       ) : (
-        <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 text-sm">
+        <dl className={cn("grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 text-sm transition-opacity", pending && "opacity-50")} title={pending ? t.sheets.optimising : undefined}>
           <dt className="truncate text-muted-foreground">{t.library.job.productionCost}</dt>
           <dd className="text-right tabular-nums">{costMoney(quote.totalCost, quote.costCurrency)}</dd>
           <dt className="truncate text-muted-foreground">{t.library.job.engineNet(quote.market.code)}</dt>

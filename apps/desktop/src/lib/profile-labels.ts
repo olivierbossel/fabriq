@@ -5,11 +5,11 @@ import { issueText } from "./labels";
 import type { Profile } from "./profile-edit";
 
 /** Fields stored as a fraction and edited in percent. */
-export const PERCENT_FIELDS = new Set(["wasteFactor", "vatRate"]);
+export const PERCENT_FIELDS = new Set(["wasteFactor", "vatRate", "offcutCredit"]);
 const MM_FIELDS = new Set([
   "maxPartLength", "maxPartWidth", "minPartLength", "minPartWidth", "thickness", "sheetLength", "sheetWidth", "sheetTrim", "slideLength",
   "grooveDepth", "insetFromRear", "height", "doorGap", "widthClearance", "frontSetback", "holePitch", "maxShelfSpan", "maxDoorWidth",
-  "maxDoorHeight", "minFrontHeight", "boxWidthDeduction", "boxHeightDeduction", "rearClearance",
+  "maxDoorHeight", "minFrontHeight", "boxWidthDeduction", "boxHeightDeduction", "rearClearance", "kerf", "minOffcutLength", "minOffcutWidth",
 ]);
 const MIN_FIELDS = new Set(["perPartMin", "perMeterMin", "perOperationMin", "mountMin"]);
 
@@ -73,6 +73,10 @@ export function changePathText(t: Messages, path: readonly string[]): string {
     rest.forEach((k, i) => out.push(i > 0 && rest[i - 1] === "conditions" ? k.toUpperCase() : field(k)));
     return out.join(" › ");
   }
+  if (head === "nesting") {
+    // "Pricing › Sheet optimisation › Offcut credit"
+    return [pe.section.pricing, field("nesting"), ...rest.map(field)].join(" › ");
+  }
   if (head === "pricing") {
     const [sub, key, f] = rest;
     if (sub === "markets") {
@@ -135,6 +139,7 @@ export function changeValueText(t: Messages, intl: string, path: readonly string
   }
   if (typeof value === "string") {
     if (key === "kind") return pe.machineKind[value] ?? pe.boardKind[value] ?? pe.hardwareKind[value] ?? value;
+    if (key === "mode" && path[0] === "nesting") return pe.materialMode[value] ?? value;
     if (key === "reference") return pe.referenceKind[value] ?? value;
     if (key === "type") return (path.includes("back") ? pe.backType[value] : pe.baseType[value]) ?? value;
     return value;

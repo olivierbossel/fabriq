@@ -12,13 +12,13 @@
 
 ## 2. Sheets in the app
 
-- [ ] 2.1 Nesting Web Worker and hook (cache by key, latest request only); live quote with the resolver; pending state (last priced result dimmed, Create quote waits)
-- [ ] 2.2 Sheets canvas mode: per-board headings, sheets to scale, identical sheets grouped, offcuts, usage, board choice, Cut order, link with the parts list, pending and stored-without-plan states; session keeps the mode
-- [ ] 2.3 Board legend from the plan (≈ for estimates)
-- [ ] 2.4 Profile editor: kerf for panel saws, Board material group in Pricing; labels, units and change texts
-- [ ] 2.5 Translations en, fr, de, it
-- [ ] 2.6 Verify in the app: light/dark, en/fr, 960/1280/1600; live edits, stored quote, profile editor
-- [ ] 2.7 Commit: `feat(desktop): sheets view of the optimised cutting plan`
+- [x] 2.1 Nesting Web Worker and hook (cache by key, latest request only); live quote with the resolver; pending state (last priced result dimmed, Create quote waits)
+- [x] 2.2 Sheets canvas mode: per-board headings, sheets to scale, identical sheets grouped, offcuts, usage, board choice, Cut order, link with the parts list, pending and stored-without-plan states; session keeps the mode
+- [x] 2.3 Board legend from the plan (≈ for estimates)
+- [x] 2.4 Profile editor: kerf for panel saws, Board material group in Pricing; labels, units and change texts
+- [x] 2.5 Translations en, fr, de, it
+- [x] 2.6 Verify in the app: light/dark, en/fr, 960/1280/1600; live edits, stored quote, profile editor
+- [x] 2.7 Commit: `feat(desktop): sheets view of the optimised cutting plan`
 
 ## 3. Cutting plan PDF
 

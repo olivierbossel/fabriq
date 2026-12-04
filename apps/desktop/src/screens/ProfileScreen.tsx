@@ -49,6 +49,7 @@ const SECTIONS: Array<{ key: SectionKey; icon: typeof Cog }> = [
 function sectionOf(path: string): SectionKey {
   const head = path.split(".")[0] ?? "";
   if (head === "pricing") return path.startsWith("pricing.markets") ? "markets" : "pricing";
+  if (head === "nesting") return "pricing";
   if (head === "machines" || head === "boards" || head === "edgeBands" || head === "hardware" || head === "construction") return head;
   return "workshop";
 }

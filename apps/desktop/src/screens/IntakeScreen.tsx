@@ -20,6 +20,7 @@ import { useAiSettings } from "../lib/ai-settings";
 import { selectionOfPath, type Selection } from "../lib/design-edit";
 import { ACCEPT, baseName, DrawingFileError, openDrawing, type OpenedDrawing, type PreparedDrawing } from "../lib/drawing-file";
 import { defaultChannel, evaluate } from "../lib/evaluate";
+import { useNesting, useSettledQuote } from "../lib/nesting";
 import { costMoney, money } from "../lib/format";
 import { canRedo, canUndo, initHistory, record, redo, undo, type History } from "../lib/history";
 import { messageText, problemText } from "../lib/labels";
@@ -382,11 +383,14 @@ function Review({ project, quoteCount, profile, drawing, proposal, history, setH
   const design = history.present;
   const market = profile.pricing.markets[0]!.code;
   const channel = defaultChannel(profile);
-  const result = useMemo(() => evaluate(design, profile, market, channel), [design, profile, market, channel]);
+  const nesting = useNesting();
+  const result = useMemo(() => evaluate(design, profile, market, channel, nesting.resolve), [design, profile, market, channel, nesting.resolve, nesting.version]);
   const lastValid = useRef(result.quote);
   if (result.quote) lastValid.current = result.quote;
   const quote = result.quote ?? lastValid.current;
   const current = result.quote !== null;
+  const optimised = profile.nesting.mode === "optimised";
+  const settled = useSettledQuote(quote, optimised);
 
   const [selection, setSelection] = useState<Selection>({ cabinet: 0, column: 0, section: null });
   const [pane, setPane] = useState<"values" | "elevation">("values");
@@ -518,14 +522,15 @@ function Review({ project, quoteCount, profile, drawing, proposal, history, setH
                     {blocking ? t.project.blocking(blocking) : attention.length ? t.project.warnings(attention.length) : t.project.noWarnings}
                   </Badge>
                 </div>
-                <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5">
+                <dl className={cn("grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 transition-opacity", settled.pending && optimised && "opacity-50")}
+                  title={settled.pending && optimised ? t.sheets.optimising : undefined}>
                   <dt className="truncate text-muted-foreground">{t.project.productionCost}</dt>
-                  <dd className="text-right">{costMoney(quote.totalCost, quote.costCurrency)}</dd>
-                  {quote.price ? (
+                  <dd className="text-right">{costMoney((settled.shown ?? quote).totalCost, quote.costCurrency)}</dd>
+                  {(settled.shown ?? quote).price ? (
                     <>
                       <div className="col-span-2 mt-1.5 flex items-baseline justify-between gap-4 border-t pt-2">
                         <dt className="min-w-0 font-medium">{t.intake.total(quote.market.code, quote.channel)}</dt>
-                        <dd className="text-[22px] leading-tight font-semibold text-primary-ink">{money(quote.price.gross, quote.market)}</dd>
+                        <dd className="text-[22px] leading-tight font-semibold text-primary-ink">{money((settled.shown ?? quote).price!.gross, quote.market)}</dd>
                       </div>
                     </>
                   ) : (

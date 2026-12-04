@@ -30,7 +30,7 @@ const sessionSchema = z.object({
   section: z.enum(SECTIONS).catch("projects"),
   projects: projectsSchema.catch({ kind: "list" }),
   inspectorTab: z.enum(TABS).catch("parts"),
-  canvasView: z.enum(["2d", "3d"]).catch("2d"),
+  canvasView: z.enum(["2d", "3d", "sheets"]).catch("2d"),
   profileSection: z.enum(PROFILE_SECTIONS).catch("workshop"),
   settingsTab: z.enum(SETTINGS_TABS).catch("general"),
 });

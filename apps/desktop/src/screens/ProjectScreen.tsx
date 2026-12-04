@@ -18,6 +18,7 @@ import { QuotePdfDialog, type PdfTarget } from "../components/QuotePdfDialog";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Segmented } from "../components/Field";
 import { PartsList } from "../components/PartsList";
+import { SheetsView } from "../components/SheetsView";
 import { SimilarList, useSimilarJobs } from "../components/SimilarJobs";
 import { IconButton, Screen, TopBar, type Crumb } from "../components/shell/TopBar";
 import { selectionOfPath, type Selection } from "../lib/design-edit";
@@ -30,6 +31,7 @@ import { canRedo, canUndo, initHistory, record, redo, undo, type History } from 
 import { useI18n, type Messages } from "../i18n";
 import { issueText, messageText } from "../lib/labels";
 import { useNav, type InspectorTab } from "../lib/nav";
+import { useNesting } from "../lib/nesting";
 import { platform } from "../lib/platform";
 import { pricedWith } from "../lib/priced-with";
 import type { ProjectInput, QuoteSummary, StoredQuote } from "../lib/projects";
@@ -139,7 +141,8 @@ export function ProjectScreen({ project, projectId, profile, crumbs, ...mode }: 
   const [tab, setTab] = useState<InspectorTab>(() => live?.initialTab ?? "parts");
   const editing = !!live && tab === "design";
   const [selection, setSelection] = useState<Selection>({ cabinet: 0, column: 0, section: null });
-  const [view, setView] = useState<"2d" | "3d">(() => session.current().canvasView);
+  const [view, setView] = useState<"2d" | "3d" | "sheets">(() => session.current().canvasView);
+  const nesting = useNesting();
   // Reopened at the next launch: the live project's tab, and 2D/3D everywhere.
   useEffect(() => {
     if (!stored) session.update({ inspectorTab: tab });
@@ -147,14 +150,22 @@ export function ProjectScreen({ project, projectId, profile, crumbs, ...mode }: 
   useEffect(() => session.update({ canvasView: view }), [session, view]);
 
   const result = useMemo(
-    () => (stored ? { quote: stored.quote, issues: [] } : evaluate(design, profile, market, channel)),
-    [stored, design, profile, market, channel],
+    () => (stored ? { quote: stored.quote, issues: [] } : evaluate(design, profile, market, channel, nesting.resolve)),
+    // `nesting.version` changes when a cutting plan arrives from the worker.
+    [stored, design, profile, market, channel, nesting.resolve, nesting.version],
   );
   // While the design is invalid the screen keeps the last valid result, marked as not current.
   const lastValid = useRef<Quote | null>(null);
   if (result.quote) lastValid.current = result.quote;
   const quote = result.quote ?? lastValid.current;
   const current = result.quote !== null;
+  // While the cutting plan of the design is computed, the screen keeps the last result that had one (its sheets, and
+  // in optimised mode its price), dimmed: the total does not jump to the area estimate and back.
+  const lastPlanned = useRef<Quote | null>(null);
+  if (quote?.nesting) lastPlanned.current = quote;
+  const planPending = !stored && current && !!quote && quote.nesting === null;
+  const optimised = profile.nesting.mode === "optimised";
+  const priceQuote = planPending && optimised && lastPlanned.current ? lastPlanned.current : quote;
   const autosave = useAutosave(design, current, live?.onSaveDesign);
   const layout = useMemo(() => (view === "3d" && quote ? layoutParts(quote, profile) : null), [view, quote, profile]);
 
@@ -207,11 +218,13 @@ export function ProjectScreen({ project, projectId, profile, crumbs, ...mode }: 
   };
 
   const create = async (): Promise<QuoteSummary | null> => {
-    if (!live || !priced || saving) return null;
+    if (!live || !priced || saving || planPending) return null;
     setSaving(true);
     try {
       await autosave.flush();
-      const saved = await live.onCreateQuote(createQuote(design, profile, { market, channel, now: new Date() }));
+      const snapshot = createQuote(design, profile, { market, channel, now: new Date(), nesting: nesting.resolve });
+      if (!snapshot.nesting) return null; // the plan is still being computed (Create quote waits for it)
+      const saved = await live.onCreateQuote(snapshot);
       setSaveError(null);
       toast.success(t.quotes.saved(saved.number), { action: { label: t.inspector.viewQuote, onClick: () => live.onOpenQuote(saved) } });
       return saved;
@@ -234,7 +247,7 @@ export function ProjectScreen({ project, projectId, profile, crumbs, ...mode }: 
         job = await addQuoteToLibrary({ projectId, name: project.name, customer: project.customer, stored: full, notes: t.library.fromQuoteNotes(full.number, project.name) });
       } else {
         await autosave.flush();
-        job = await addProjectToLibrary({ projectId, name: project.name, customer: project.customer, design, quote: current ? quote : null, notes: t.library.fromProjectNotes(project.name) });
+        job = await addProjectToLibrary({ projectId, name: project.name, customer: project.customer, design, quote: current && !(planPending && optimised) ? quote : null, notes: t.library.fromProjectNotes(project.name) });
       }
       toast.success(t.library.addedToLibrary(job.title), { action: { label: t.library.openInLibrary, onClick: () => nav.openLibrary({ kind: "job", id: job.id }) } });
     } catch (e) {
@@ -276,11 +289,11 @@ export function ProjectScreen({ project, projectId, profile, crumbs, ...mode }: 
       <FileText />{t.exports.quotePdf}
     </DropdownMenuItem>
   ) : (
-    <DropdownMenuItem disabled={!priced || saving} onSelect={() => void createAndPdf()}>
+    <DropdownMenuItem disabled={!priced || saving || planPending} onSelect={() => void createAndPdf()}>
       <FileText />{t.exports.createQuotePdf}
     </DropdownMenuItem>
   );
-  const pdfReason = stored ? (stored.quote.price ? null : t.exports.noPdf) : priced ? null : current ? t.project.resolveBlocking : t.editor.incompleteHint;
+  const pdfReason = stored ? (stored.quote.price ? null : t.exports.noPdf) : priced ? (planPending ? t.sheets.optimising : null) : current ? t.project.resolveBlocking : t.editor.incompleteHint;
   const exportMenu = (
     <ExportMenu project={project.name} quote={quote} quoteNumber={stored ? stored.number : null} profiles={[profile]} layoutProfile={profile}
       disabled={current ? null : t.editor.incompleteHint}
@@ -327,7 +340,10 @@ export function ProjectScreen({ project, projectId, profile, crumbs, ...mode }: 
         {/* Canvas ------------------------------------------------------------------------------------------ */}
         <section aria-label={t.project.drawing} className="@container/canvas canvas-grid relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-xl border">
           <div className={cn("absolute inset-0", !current && "opacity-50")}>
-            {view === "3d" && layout ? (
+            {view === "sheets" ? (
+              <SheetsView nesting={stored ? stored.quote.nesting : (quote.nesting ?? lastPlanned.current?.nesting)} parts={quote.parts} boards={profile.boards}
+                activePart={activePart} onHoverPart={setHoveredPart} pending={planPending} storedWithoutPlan={!!stored && !stored.quote.nesting} caption={current} />
+            ) : view === "3d" && layout ? (
               <ErrorBoundary fallback={<p className="absolute inset-x-4 top-16 text-xs text-foreground" role="status">{t.preview3d.unavailable}</p>}>
                 <Suspense fallback={<p className="absolute inset-x-4 top-16 text-xs text-muted-foreground" role="status">{t.preview3d.loading}</p>}>
                   <Preview3D layout={layout} boards={profile.boards} activePart={activePart} onHoverPart={setHoveredPart}
@@ -345,7 +361,7 @@ export function ProjectScreen({ project, projectId, profile, crumbs, ...mode }: 
 
           <div className="floating absolute top-3 left-3 flex max-w-[calc(100%-1.5rem)] items-center gap-1 p-1">
             <Segmented label={t.preview3d.view} value={view} onChange={setView} className="border-0"
-              options={[{ value: "2d", label: t.preview3d.twoD }, { value: "3d", label: t.preview3d.threeD }]} />
+              options={[{ value: "2d", label: t.preview3d.twoD }, { value: "3d", label: t.preview3d.threeD }, { value: "sheets", label: t.sheets.mode }]} />
             {view === "2d" && quote.cabinets.length > 1 && (
               <Select value={String(cabIndex)} onValueChange={(v) => setSelection({ cabinet: Number(v), column: 0, section: null })}>
                 <SelectTrigger size="sm" aria-label={t.editor.cabinet} className="min-w-0 border-0 shadow-none dark:bg-transparent"><SelectValue /></SelectTrigger>
@@ -431,13 +447,14 @@ export function ProjectScreen({ project, projectId, profile, crumbs, ...mode }: 
             </TabsContent>
           </Tabs>
 
-          <CostSummary quote={quote} current={current} stored={!!stored} compact={editing} sanity={sanity} onSimilar={() => setTab("similar")}
+          <CostSummary quote={priceQuote ?? quote} current={current} stored={!!stored} compact={editing} sanity={sanity} onSimilar={() => setTab("similar")}
+            settling={planPending && optimised}
             market={market} channel={channel} channels={channels} markets={profile.pricing.markets}
             onMarket={setMarket} onChannel={setChannel}>
             {live && (
               <>
-                <CreateQuote priced={priced} saving={saving}
-                  reason={priced ? null : current ? t.project.resolveBlocking : t.editor.incompleteHint} onCreate={() => void create()} />
+                <CreateQuote priced={priced && !planPending} saving={saving}
+                  reason={priced ? (planPending ? t.sheets.optimising : null) : current ? t.project.resolveBlocking : t.editor.incompleteHint} onCreate={() => void create()} />
                 {saveError && <p className="text-xs font-medium text-foreground" role="alert">{t.quotes.saveError(saveError)}</p>}
               </>
             )}
@@ -556,8 +573,10 @@ function QuoteList({ quotes, onOpen, onPdf, onLibrary }: {
 }
 
 /** Foot of the inspector: market and channel, cost lines and the total (DESIGN.md: Cost summary), then the action. */
-function CostSummary({ quote, current, stored, compact, sanity, onSimilar, market, channel, markets, channels, onMarket, onChannel, children }: {
+function CostSummary({ quote, current, stored, compact, sanity, onSimilar, market, channel, markets, channels, onMarket, onChannel, settling = false, children }: {
   quote: Quote;
+  /** The cutting plan of the design is being computed: the amounts shown are the last ones priced with a plan. */
+  settling?: boolean;
   /** Neutral note when the net is far from similar past jobs (informational; never engine colours). */
   sanity: PriceSanity | null;
   onSimilar: () => void;
@@ -601,17 +620,18 @@ function CostSummary({ quote, current, stored, compact, sanity, onSimilar, marke
         )}
       </div>
 
+      {settling && <p className="-mb-1 text-2xs text-muted-foreground" role="status">{t.sheets.optimising}</p>}
       {!current ? (
         <p className="font-medium text-foreground">{t.editor.noPrice}</p>
       ) : compact ? (
         quote.price ? (
-          <dl className="flex items-baseline justify-between gap-4">
+          <dl className={cn("flex items-baseline justify-between gap-4 transition-opacity", settling && "opacity-50")}>
             <dt className="truncate font-medium">{t.project.totalInclVat}</dt>
             <dd className="text-lg leading-tight font-semibold text-primary-ink">{money(quote.price.gross, quote.market)}</dd>
           </dl>
         ) : <p className="font-medium text-block-foreground">{t.project.noPrice}</p>
       ) : (
-        <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5">
+        <dl className={cn("grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 transition-opacity", settling && "opacity-50")} aria-busy={settling || undefined}>
           <dt className="truncate text-muted-foreground">{t.project.productionCost}</dt>
           <dd className="text-right">{costMoney(quote.totalCost, quote.costCurrency)}</dd>
           {quote.price ? (

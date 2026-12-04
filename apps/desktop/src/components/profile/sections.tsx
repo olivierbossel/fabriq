@@ -11,7 +11,7 @@ import {
   setConditions, updateContact, updateDocuments, updatePayment, type ConditionLanguage,
   addChannel, addHingeRow, addItem, addMarket, duplicateItem, duplicateMarket, issuesUnder, itemReferences, projectsUsingBoard, removeChannel,
   removeHingeRow, removeItem, removeMarket, renameChannel, setChannel, updateConstruction, updateGroup, updateHingeRow, updateItem, updateMarket,
-  updatePricing, type ItemList, type Profile,
+  updateNesting, updatePricing, type ItemList, type Profile,
 } from "../../lib/profile-edit";
 import { changePathText } from "../../lib/profile-labels";
 import { Chip } from "../Chip";
@@ -157,6 +157,13 @@ export function MachinesSection() {
               <Num path={`${at}.perOperationMin`} decimals={3} value={m.perOperationMin} onChange={(v) => up({ perOperationMin: v as number })} />
             </FieldGrid>
           </Group>
+          {m.kind === "panel_saw" && (
+            <Group title={pe.field.kerf} hint={pe.field.kerfHint}>
+              <FieldGrid>
+                <Num path={`${at}.kerf`} optional decimals={1} value={m.kerf} onChange={(v) => up({ kerf: v })} />
+              </FieldGrid>
+            </Group>
+          )}
           <Group title={pe.limits}>
             <FieldGrid>
               {(["maxPartLength", "maxPartWidth", "minPartLength", "minPartWidth"] as const).map((k) => (
@@ -510,6 +517,7 @@ export function PricingSection() {
         <Num path="pricing.perOrderFixed" value={pr.perOrderFixed ?? 0} onChange={(v) => edit((p) => updatePricing(p, { perOrderFixed: v as number }))} />
         <Num path="pricing.perCabinetFixed" value={pr.perCabinetFixed ?? 0} onChange={(v) => edit((p) => updatePricing(p, { perCabinetFixed: v as number }))} />
       </FieldGrid>
+      <MaterialGroup />
       <Group title={pe.groups.channels}>
         <InlineTable label={pe.groups.channels} onAdd={() => edit(addChannel)}
           heads={[{ text: pe.field.channel }, { text: pe.field.coefficient, numeric: true, className: "w-36" }]}>
@@ -517,6 +525,30 @@ export function PricingSection() {
         </InlineTable>
       </Group>
     </div>
+  );
+}
+
+/** How board material is costed: the area estimate or the sheets of the cutting plan, and the offcut settings. */
+function MaterialGroup() {
+  const { t } = useI18n();
+  const pe = t.profileEditor;
+  const { profile, edit } = useEditing();
+  const n = profile.nesting ?? {};
+  const mode = n.mode ?? "area";
+  const set = (patch: Parameters<typeof updateNesting>[1]) => edit((p) => updateNesting(p, patch));
+  return (
+    <Group title={pe.groups.material} hint={pe.materialHint}>
+      <div className="grid gap-1">
+        <span className="text-xs font-medium text-muted-foreground">{pe.field.mode}</span>
+        <Segmented label={pe.field.mode} value={mode} onChange={(v) => set({ mode: v })} className="justify-self-start"
+          options={(["area", "optimised"] as const).map((v) => ({ value: v, label: pe.materialMode[v] ?? v }))} />
+      </div>
+      <FieldGrid min="11rem">
+        <Num path="nesting.offcutCredit" value={n.offcutCredit ?? 0} onChange={(v) => set({ offcutCredit: v as number })} />
+        <Num path="nesting.minOffcutLength" decimals={0} value={n.minOffcutLength ?? 600} onChange={(v) => set({ minOffcutLength: v as number })} />
+        <Num path="nesting.minOffcutWidth" decimals={0} value={n.minOffcutWidth ?? 300} onChange={(v) => set({ minOffcutWidth: v as number })} />
+      </FieldGrid>
+    </Group>
   );
 }
 

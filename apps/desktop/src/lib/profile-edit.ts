@@ -142,6 +142,13 @@ export function updatePricing(p: Profile, patch: Patch<Omit<Profile["pricing"], 
   return { ...p, pricing: patched(p.pricing, patch as Patch<Profile["pricing"]>) };
 }
 
+export type NestingSettings = NonNullable<Profile["nesting"]>;
+
+/** Board material mode, offcut size and credit (sheet optimisation). */
+export function updateNesting(p: Profile, patch: Patch<NestingSettings>): Profile {
+  return { ...p, nesting: patched(p.nesting ?? {}, patch) };
+}
+
 export type ContactInput = NonNullable<Profile["contact"]>;
 export type PaymentInput = NonNullable<Profile["payment"]>;
 export type DocumentsInput = NonNullable<Profile["documents"]>;
