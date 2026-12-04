@@ -10,8 +10,8 @@
 
 ## 2. Pricing and quote snapshot
 
-- [ ] 2.1 Implement price computation (channel coefficient, conversion rate, VAT, rounding, VAT = gross − net) and errors for unknown market/channel; verify with the Swiss scenario (742.27 / 802.40 / 60.13)
-- [ ] 2.2 Implement `createQuote` returning the immutable snapshot, with no price and `requiresReview` for blocking designs; verify with snapshot and blocking-design tests
-- [ ] 2.3 Add property tests with fast-check (determinism, wider-is-not-cheaper, adding-a-shelf) over generated manufacturable cabinets; verify `pnpm --filter @craft/engine test` passes
-- [ ] 2.4 Document cost model, pricing and calibration caveat in `packages/engine/README.md`; verify the documented example runs as a test
-- [ ] 2.5 Commit: `feat(engine): market pricing and immutable quote snapshots`
+- [x] 2.1 Implement price computation (channel coefficient, conversion rate, VAT, rounding, VAT = gross − net) and errors for unknown market/channel; verify with the Swiss scenario (742.27 / 802.40 / 60.13)
+- [x] 2.2 Implement `createQuote` returning the immutable snapshot, with no price and `requiresReview` for blocking designs; verify with snapshot and blocking-design tests
+- [x] 2.3 Add property tests with fast-check (determinism, wider-is-not-cheaper, adding-a-shelf) over generated manufacturable cabinets; verify `pnpm --filter @craft/engine test` passes
+- [x] 2.4 Document cost model, pricing and calibration caveat in `packages/engine/README.md`; verify the documented example runs as a test
+- [x] 2.5 Commit: `feat(engine): market pricing and immutable quote snapshots`

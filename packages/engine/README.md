@@ -48,6 +48,61 @@ console.log(result.hardware.map((h) => `${h.quantity} × ${h.hardwareId}`).join(
 console.log(result.manufacturable ? "manufacturable" : result.messages.filter((m) => m.level === "blocking"));
 ```
 
+## Cost and price
+
+`createQuote(design, profile, { market, channel, now })` runs the whole chain and returns a frozen `Quote` snapshot: input design, resolved cabinets, parts, hardware, messages, cost lines, weight, price, market, channel, profile id and version, engine version, and `createdAt` (from `now`, so the function stays pure). Re-quoting the same design with the same profile version, market and channel gives identical amounts.
+
+```ts
+import { createQuote, sampleSwissWorkshop } from "@craft/engine";
+
+const quote = createQuote(
+  {
+    schemaVersion: 1,
+    cabinets: [{ id: "c1", width: 800, height: 2000, depth: 400, columns: [{ sections: [{ kind: "open", shelves: 4 }] }] }],
+  },
+  sampleSwissWorkshop,
+  { market: "CH", channel: "b2c", now: new Date() },
+);
+
+for (const l of quote.costLines) {
+  console.log(l.category.padEnd(9), l.label.padEnd(40), `${l.quantity} ${l.unit} × ${l.unitCost}`, "=", l.total.toFixed(2));
+}
+console.log("cost", quote.totalCost.toFixed(2), quote.costCurrency, "·", quote.weightKg, "kg");
+if (quote.price) {
+  const { net, vat, gross, currency } = quote.price;
+  console.log(`net ${net.toFixed(2)} + VAT ${vat.toFixed(2)} = ${gross.toFixed(2)} ${currency}`);
+} else {
+  console.log("needs review:", quote.messages.filter((m) => m.level === "blocking").map((m) => m.code));
+}
+```
+
+### Cost model
+
+Every cost line has a category, label, quantity, unit, unit cost, total and `refs` (the part line ids or hardware ids it comes from). The total cost is the sum of the line totals. Money is computed in integer cents, rounded half up per line.
+
+| Category | Formula |
+|---|---|
+| `material` | Per board: net area × (1 + waste factor) × sheet price ÷ sheet area. Boards with `chargeFullSheets`: estimated sheets × sheet price. Sheets = area with waste ÷ usable sheet area (after trim), rounded up; shown in `details.sheets` either way. |
+| `edging` | Per band: banded metres × price per metre. `details.edges` counts banded edges. |
+| `machine` | Minutes ÷ 60 × hourly rate. Panel saw: per piece + per metre of length + width (a proxy for shared cuts until nesting exists). Edge bander: per banded piece + per banded edge (`perOperationMin`) + per metre. CNC/drill: per machined piece + per operation (holes, hinge cups, grooves). Assembly: per piece + the hardware's mounting time. |
+| `hardware` | Unit price × quantity, all cabinets together. |
+| `fixed` | Per order once, per cabinet once per cabinet. |
+
+Weight: Σ area × thickness × board density, rounded to 0.1 kg.
+
+### Price
+
+1. Net (cost currency) = total cost × channel coefficient (`pricing.channels`).
+2. Net (market currency) = that × the market's explicit `fxFromCost` rate, rounded to 0.01. Rates are profile values and are never fetched live.
+3. Gross = net × (1 + VAT rate), rounded half up to the market step (CHF 0.05, EUR 0.01).
+4. VAT = gross − net, so that the three amounts always add up.
+
+A design with any blocking message gets no price (`price: null`) and `requiresReview: true`. Parts, messages and cost lines are still returned.
+
+Property tests (`test/coherence.test.ts`, fast-check) check over random cabinets that quoting is deterministic, that a larger width, height or depth never lowers the net price, and that adding a shelf, door, drawer or column never lowers it either.
+
+> **Calibration.** `sampleSwissWorkshop` is uncalibrated: every number is a placeholder. Prices are only as good as the profile. Calibrate the machine time factors, waste factors and coefficients against a workshop's real past jobs before quoting customers.
+
 ## API
 
 | Export | Purpose |
@@ -56,6 +111,8 @@ console.log(result.manufacturable ? "manufacturable" : result.messages.filter((m
 | `parseDesign(input)`, `parseProfile(input)` | Validation only. Throw `EngineInputError`. |
 | `designJsonSchema()` | JSON Schema of the design, to constrain AI models and other producers. |
 | `DesignSchema`, `CompanyProfileSchema` | zod schemas. |
+| `createQuote(design, profile, opts)` | Parts, cost, price and snapshot in one call. Throws on an unknown market or channel. |
+| `computeCost(derived, profile)`, `computePrice(cost, coefficient, market)` | The costing and pricing steps on their own. |
 | `sampleSwissWorkshop` | Sample profile. Every value is a placeholder to calibrate with a real workshop. |
 | `hingeCount(profile, height)`, `selectSlide(profile, depth)` | Construction helpers used by the derivation. |
 

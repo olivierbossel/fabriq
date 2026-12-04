@@ -17,3 +17,16 @@ describe("README", () => {
     expect(result.hardware.find((h) => h.kind === "slide")?.quantity).toBe(3);
   });
 });
+
+describe("README quote example", () => {
+  it("is shown verbatim and runs", async () => {
+    const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+    const example = readFileSync(new URL("../examples/quote.ts", import.meta.url), "utf8").replace("\nexport { quote };\n", "").trimEnd();
+    expect(readme).toContain(example);
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const { quote } = await import("../examples/quote.ts");
+    log.mockRestore();
+    expect(quote.price?.currency).toBe("CHF");
+    expect(Math.round(quote.price!.gross * 100) % 5).toBe(0);
+  });
+});

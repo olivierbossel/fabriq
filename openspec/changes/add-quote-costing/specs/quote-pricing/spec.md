@@ -46,7 +46,7 @@ Recomputing from the same design, profile version, engine version, market and ch
 ### Requirement: Price coherence
 For a fixed profile, market and channel:
 - increasing any overall dimension of a cabinet SHALL NOT lower the net price, as long as the design stays manufacturable and keeps the same structure;
-- adding a shelf, door, drawer or column SHALL NOT lower the net price.
+- adding a shelf, door, drawer or column SHALL NOT lower the net price, when the existing elements keep their sizes (an added column widens the cabinet by its own width plus one upright).
 
 #### Scenario: Wider is not cheaper
 - **WHEN** a manufacturable cabinet's width increases by 1 to 300 mm, keeping the same structure
