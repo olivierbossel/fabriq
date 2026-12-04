@@ -8,6 +8,7 @@ Desktop app for panel-furniture workshops: from a furniture description (later r
 
 - Node.js 22+ and pnpm 12 (`corepack enable`)
 - Rust (stable) and the [Tauri 2 system prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS (only for the desktop window; the web preview needs Node only)
+- git and cmake, to build the bundled llama.cpp `llama-server` once (see Local models below)
 
 ## Commands
 
@@ -23,10 +24,15 @@ Run from the repository root.
 | `pnpm bench:intake --provider ollama --model gemma3:12b` | Drawing intake benchmark on `bench/drawings` (see [bench/README.md](bench/README.md)) |
 | `pnpm build` | Production build of the UI (`apps/desktop/dist`) |
 | `pnpm --filter @timbr/desktop tauri build` | Build installers for the current OS |
+| `pnpm --filter @timbr/desktop fetch:llama-server` | Build the `llama-server` sidecar (run by `pnpm dev` and `tauri build`; needed once before `cargo test`) |
 
 Port 1520 (HMR 1521) is fixed for Tauri. It avoids 1420, the port other Tauri projects use by default. If 1520 is taken, stop the other server, or run the UI on another port and point Tauri at it:
 `pnpm --filter @timbr/desktop exec vite --port 1530` then
 `pnpm --filter @timbr/desktop tauri dev --config '{"build":{"devUrl":"http://localhost:1530","beforeDevCommand":""}}'`.
+
+## Local models
+
+Settings › AI models › On this computer lists a catalogue of local models (vision, text, embeddings; `packages/ai/src/catalogue.ts`). Download fetches the GGUF files from a pinned Hugging Face commit, checks their sha256 and stores them in the app data folder (`models/`); timbr then checks the model and uses it for the tasks that had no working model. The models run in a bundled llama.cpp `llama-server` (MIT), built from a pinned tag by `apps/desktop/scripts/fetch-llama-server.mjs` into `apps/desktop/src-tauri/binaries/` (static, Metal on Apple Silicon). The built-in provider's address is `http://timbr.local/v1`: the Rust shell starts the model on first use and stops it after 10 idle minutes and when the app quits. Only macOS arm64 is verified; Windows and Linux builds are scripted.
 
 ## Repository layout
 
@@ -35,7 +41,7 @@ apps/desktop/        Tauri 2 app: React 19 UI (src/), Rust shell (src-tauri/)
   PRODUCT.md         Product and design context
   DESIGN.md          Design system (tokens, components) of the UI
 packages/engine/     Furniture engine: design schema, company profile, parts, rules, cost, price, quote
-packages/ai/         AI providers: Anthropic, OpenAI-compatible (OpenAI, Mistral, Ollama, LM Studio, llama.cpp), Google; probes, routing, drawing intake
+packages/ai/         AI providers: Anthropic, OpenAI-compatible (OpenAI, Mistral, Ollama, LM Studio, llama.cpp, built-in), Google; local model catalogue, probes, routing, drawing intake
 bench/               Drawing intake benchmark: reference drawings, expected designs, reports
 openspec/            Specifications and planned changes (OpenSpec)
 docs/ROADMAP.md      Planned changes, in order

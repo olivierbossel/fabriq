@@ -53,12 +53,22 @@ Full hashes are in `catalogue.ts`. The table in the plan is kept; every listed m
 - The AI models page uses shadcn `Tabs` (default tabs): On this computer | Cloud services | Use in timbr. Cloud services keeps the existing `ProviderCard` for cloud kinds and lists external local servers (Ollama, LM Studio, llama.cpp, compatible) under Advanced. Use in timbr is the existing `TaskRoutes`; for the built-in provider the model list is the installed catalogue models by display name.
 - `useAiSettings` becomes `AiSettingsProvider` + `useAiSettings()` in `App.tsx`, one copy for all screens, so a route set on the page is seen by intake and the library without reload.
 - The new shadcn `Progress` component is added the shadcn way (`radix-ui` Progress primitive, already a dependency).
+- Concise by request: no intro paragraphs or sentences under fields. Descriptions, memory needs, licence names, group and task explanations, key storage notes and route reasons are in tooltips behind an info icon (`components/InfoTip.tsx`) or on a badge. Cards show the name, a kind badge, the size and one action. Download buttons are outline (one primary per screen: Add service).
+- Downloads live in a small store outside React (`lib/local-models.ts`), so a download keeps going and its progress comes back when the user leaves and reopens the page.
 
 ### 7. Licences
 
 - llama.cpp / ggml: MIT, built into the sidecar (not into the frontend bundle).
 - Models are not bundled; each card links to its licence and the user downloads on request: Gemma Terms of Use (Gemma 3), Apache-2.0 (Qwen3, Qwen2.5-VL, nomic-embed-text), MIT (bge-m3).
 - No new frontend dependency; Rust adds `tokio` (MIT) directly and `libc` (MIT/Apache) for all Unix targets.
+
+## Verification (2026-12-05, MacBook Pro M3 Pro, 36 GB)
+
+- `cargo test`: store validation and URL pinning, redirect allow-list, full download, resume offset, server ignoring Range, dropped connection keeping the part file, sha mismatch, cancel, disk check, proxy listing and unknown model, runner arguments, pid file.
+- Real download through the shell's code (`install_spec_for_real`, `download_nomic_for_real`, ignored tests) into `~/Library/Application Support/ch.timbr.desktop/models`: nomic-embed-text cancelled at 31,341,876 bytes, resumed from exactly that offset, sha256 verified; Gemma 3 4B (3.34 GB, two files) downloaded at about 25 MB/s and both sha256 verified.
+- Through `ai_http` and `http://timbr.local/v1` (ignored tests): `GET /models` listed the installed models without starting a server; embeddings from nomic (2 × 768) started the embedding server; the requests `@timbr/ai` builds for the text, JSON and vision probes answered "ready", `{"sum": 5}` and "Red" from Gemma 3 4B (vision check passes).
+- Drawing-intake bench with the bundled `llama-server` and the downloaded Gemma 3 4B (same arguments as the runner, run as `llamacpp` because the bench runs in Node without the shell): 3/3 valid, 21/73 fields (29 %), 42 s in total; the earlier gemma3:12b on Ollama: 2/3 valid, 12/73 (16 %), 154 s.
+- Not verified: clicking Download, the automatic checks and routes and the Undo toast inside the native window (headless screenshots use the browser preview with a mocked platform layer); deleting a model from the page; Windows and Linux builds.
 
 ## Risks and limits
 

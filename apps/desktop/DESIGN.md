@@ -301,7 +301,7 @@ Tabular figures are on for the whole body (`tabular-nums`, `"tnum" 1`). Numeric 
 
 A desktop window from 960 to 1920 px. The shell is a shadcn `Sidebar` (floating variant) and a content column, both on the ground with 12 px gutters.
 
-- **Sidebar** (240 px, collapsible to a 48 px icon rail): brand mark and wordmark with the collapse chevron; Projects with the stored projects nested on a tree line, each with its quote count, and + New project; Company profile; AI models; Settings at the bottom; the published profile's name and version in the footer (a link to Company profile), with "sample data, uncalibrated" while the sample is in use. It starts collapsed below 1200 px and follows the window across that width; Ctrl/⌘ B or the chevron toggles it at any width. Collapsed items keep their names in tooltips.
+- **Sidebar** (240 px, collapsible to a 48 px icon rail): brand mark and wordmark with the collapse chevron; Projects with the stored projects nested on a tree line, each with its quote count, and + New project; Company profile; Settings at the bottom; the published profile's name and version in the footer (a link to Company profile), with "sample data, uncalibrated" while the sample is in use. It starts collapsed below 1200 px and follows the window across that width; Ctrl/⌘ B or the chevron toggles it at any width. Collapsed items keep their names in tooltips.
 - **Top bar** (56 px panel): breadcrumb (parents as quiet links, the last crumb as the heading), a status pill, then the screen's actions and the search button (Ctrl/⌘ K). Below a 960 px top bar only the parent and the current crumb stay.
 - **Work area**: the screen's panels with 12 px gaps. Only one region scrolls at a time.
 
@@ -326,7 +326,9 @@ A desktop window from 960 to 1920 px. The shell is a shadcn `Sidebar` (floating 
 - An opened version disables the whole editor (`fieldset disabled`) under a muted banner with its number, date and note. Problems stay neutral (ink), never amber or brick: they are input errors, not engine messages.
 
 ### Other screens
-Projects list, AI models and Settings use the top bar and panels (Cards) in the work area. Settings puts its content under default tabs (General | About).
+Projects list and Settings use the top bar and panels (Cards) in the work area. Settings has a page list (224 px panel, like the Company profile's sections): General, AI models, About. Explanations sit in an info-icon tooltip beside a card title, not in sentences under it.
+
+**AI models** (Settings › AI models): default tabs On this computer | Cloud services | Use in timbr. On this computer: free disk and memory on one line, then the catalogue by task (Read drawings, Extract text, Library search), a card per model with its name, an info tooltip (description, memory, licence), Recommended / Too large / Installed / Running badges, a kind badge, the download size, a licence link icon and an outline Download (Resume with the bytes already there). While downloading: a `Progress` bar, bytes, speed and time left, Cancel download. Installed: the tasks it serves as Primary Soft badges, Check again, Delete (AlertDialog); its checks in the Installed badge's tooltip. Cloud services: Add service (primary) and the provider cards; Advanced: own model servers (Ollama, LM Studio, llama.cpp, compatible). Use in timbr: one card per task with a short status badge (Ready, Not set, Not checked…; the reason in its tooltip).
 
 ## Elevation & Depth
 
@@ -346,7 +348,7 @@ The **decor chip** is the system's signature form: a 3:2 rectangle with a 1 px C
 All interactive components are shadcn/ui on Radix, so they are keyboard-operable and labelled. Focus shows a 3 px Ring at 50 % (2 px on tabs); elements outside shadcn (table rows, SVG pieces) keep a 2 px Ring outline.
 
 ### Buttons
-- **Primary** (forest, white text, 32 px): one per screen. Create quote (inspector, full width, 36 px), New project (projects list), Read drawing (intake), Apply to project (review), Add provider (AI models). Disabled primary keeps its look with `aria-disabled` and gives the reason in a tooltip.
+- **Primary** (forest, white text, 32 px): one per screen. Create quote (inspector, full width, 36 px), New project (projects list), Read drawing (intake), Apply to project (review), Add service (Settings › AI models › Cloud services). Disabled primary keeps its look with `aria-disabled` and gives the reason in a tooltip.
 - **Outline** (card fill, border): secondary actions next to a primary (New project on the review, Choose another file).
 - **Ghost**: tertiary actions (Discard, Cancel in menus); the "quiet" 24 px ghost buttons in the design editor (Add cabinet, Duplicate, Remove).
 - **Icon button** (32 px ghost, muted icon): top bar actions (Read drawing, Edit design, Search), with the name in a tooltip and as `aria-label`. Toggles set `aria-pressed`.
@@ -362,7 +364,7 @@ All interactive components are shadcn/ui on Radix, so they are keyboard-operable
 
 ### Tabs
 - **Line tabs** (inspector, review panel): 40 px, 11.5 px labels, a 2 px Foreground underline on the active tab, count badges after the label (warn badge when the checks hold warnings).
-- **Default tabs** (Settings): a Muted track with the active tab on a Card pill.
+- **Default tabs** (Settings › AI models): a Muted track with the active tab on a Card pill.
 
 ### Badges and pills
 - **Count** (Muted, 11 px, round): quote count in the sidebar and lists, tab counts.

@@ -50,6 +50,6 @@
 
 ## 7. Docs and archive
 
-- [ ] 7.1 README (local models, building the sidecar), DESIGN.md (Settings sub-navigation, AI models page), ROADMAP row
-- [ ] 7.2 `pnpm --filter @timbr/desktop build`; check the bundle carries `llama-server`
-- [ ] 7.3 Commit: `docs: local models`
+- [x] 7.1 README (local models, building the sidecar), DESIGN.md (Settings sub-navigation, AI models page), ROADMAP row
+- [x] 7.2 `pnpm --filter @timbr/desktop build`; check the bundle carries `llama-server`
+- [x] 7.3 Commit: `docs: local models`
