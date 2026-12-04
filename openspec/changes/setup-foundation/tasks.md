@@ -2,10 +2,10 @@
 
 ## 1. Workspace and tooling
 
-- [ ] 1.1 Rename the desktop package to `@craft/desktop`, set productName "Craft", window title "Craft" and size 1280×800 in `tauri.conf.json`, and add `typecheck` script; verify with `pnpm install` at the root succeeding
-- [ ] 1.2 Add `zod` and `vitest` to `@craft/engine`, export `ENGINE_VERSION`, add a test asserting it equals the package.json version; verify `pnpm --filter @craft/engine test` passes
-- [ ] 1.3 Add `@craft/engine` as a workspace dependency of the desktop app; verify `pnpm typecheck` passes at the root
-- [ ] 1.4 Commit: `chore: set up pnpm workspace, engine package and test tooling`
+- [x] 1.1 Rename the desktop package to `@craft/desktop`, set productName "Craft", window title "Craft" and size 1280×800 in `tauri.conf.json`, and add `typecheck` script; verify with `pnpm install` at the root succeeding
+- [x] 1.2 Add `zod` and `vitest` to `@craft/engine`, export `ENGINE_VERSION`, add a test asserting it equals the package.json version; verify `pnpm --filter @craft/engine test` passes
+- [x] 1.3 Add `@craft/engine` as a workspace dependency of the desktop app; verify `pnpm typecheck` passes at the root
+- [x] 1.4 Commit: `chore: set up pnpm workspace, engine package and test tooling`
 
 ## 2. Application shell
 
