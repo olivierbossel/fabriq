@@ -20,7 +20,7 @@ The work is planned as OpenSpec changes (`openspec/changes/`). Only the next cha
 | 13 | `add-cad-export` | **Done** | STEP (AP214 assembly written in TypeScript, checked with OpenCascade), DXF R12 per panel (zip), glTF; panels as boxes, no holes or grooves yet |
 | 14 | `add-nesting` | **Done** | Guillotine sheet optimisation in the engine (own heuristic; PackingSolver, MIT, kept as the dev-time benchmark), material cost from the plan with offcut credit, Sheets view, cutting plan PDF |
 | 15 | `add-calibration` | **Done** | Re-price historical jobs from the knowledge base, compare with actual costs, track the gap: stored runs, Library › Calibration (gap metrics, scatter, trend, outliers), least-squares suggestions added to the profile draft only, synthetic bench actuals |
-| 16 | `add-machine-exporters` | To propose | Homag MPR, Biesse CIX… validated on a partner's machines |
+| 16 | `add-machine-exporters` | **Done** | Machining operations with positions per part (shelf pins, hinges, cam and dowel connectors, grooves, slide and handle holes) from profile data; woodWOP MPR, bSolid CIX and DXF-layer programs zipped per part and hand; machining preview. Not yet validated on a partner's machine or in woodWOP/bSolid |
 
 ## Inputs needed from Loic (before drawing intake and calibration)
 - 10–20 scanned drawings, each with the parts list actually produced from it.
