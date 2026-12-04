@@ -9,7 +9,7 @@ export interface InputIssue {
    * (`door_required`, `drawers_required`, `duplicate_id`, `unknown_board`, `unsupported_version`).
    */
   code?: string;
-  /** Values for the message, for example `{ minimum: 0, inclusive: false }` or `{ boardId: "B-404" }`. */
+  /** Values for the message, for example `{ origin: "number", minimum: 0, inclusive: false }` or `{ boardId: "B-404" }`. */
   params?: Record<string, string | number | boolean>;
 }
 
@@ -29,7 +29,7 @@ export function issuesFromZod(error: { issues: ReadonlyArray<ZodIssueLike> }): I
   return error.issues.map((issue) => {
     const i = issue as ZodIssueLike & Record<string, unknown>;
     const params: Record<string, string | number | boolean> = {};
-    for (const k of ["expected", "minimum", "maximum", "inclusive"] as const) {
+    for (const k of ["expected", "origin", "minimum", "maximum", "inclusive"] as const) {
       const v = i[k];
       if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") params[k] = v;
       else if (typeof v === "bigint") params[k] = Number(v);

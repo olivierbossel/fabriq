@@ -9,12 +9,15 @@ interface Props {
   /** Design paths of the hovered part line. */
   highlight: ReadonlySet<string>;
   onHoverSource: (source: string | null) => void;
+  /** Editing: clicking a piece or an opening reports its design path; the selected opening is outlined. */
+  onSelectSource?: (source: string) => void;
+  selected?: { column: number; section: number | null } | null;
 }
 
 const M = { left: 52, right: 18, top: 40, bottom: 46 };
 
 /** Front elevation drawn from the resolved cabinet, in the line technique of a joinery drawing. */
-export function Elevation({ cabinet: c, doorGap, boards, highlight, onHoverSource }: Props) {
+export function Elevation({ cabinet: c, doorGap, boards, highlight, onHoverSource, onSelectSource, selected }: Props) {
   const { t: tr } = useI18n();
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -39,6 +42,7 @@ export function Elevation({ cabinet: c, doorGap, boards, highlight, onHoverSourc
   const hov = (src: string) => ({
     onMouseEnter: () => onHoverSource(src),
     onMouseLeave: () => onHoverSource(null),
+    onClick: onSelectSource ? () => onSelectSource(src) : undefined,
     "data-source": src,
   });
   const rect = (src: string, x: number, z: number, w: number, h: number, extra: React.SVGProps<SVGRectElement> = {}) => (
@@ -55,6 +59,26 @@ export function Elevation({ cabinet: c, doorGap, boards, highlight, onHoverSourc
     ...c.columns.slice(1).map((col, i) => rect(`${c.id}/upright${i + 1}`, col.x - t, c.baseHeight + t, t, c.carcassHeight - 2 * t)),
     ...(c.baseHeight > 0 ? [rect(`${c.id}/plinthFront`, 0, 0, c.width, c.baseHeight)] : []),
   ];
+
+  // Editing: every opening is clickable (an open section without shelves has no piece of its own), drawn under the pieces.
+  const openings: React.ReactNode[] = [];
+  let outline: React.ReactNode = null;
+  if (onSelectSource) {
+    for (const col of c.columns) {
+      for (const sec of col.sections) {
+        openings.push(<rect key={sec.path} x={X(col.x)} y={Y(sec.z + sec.height)} width={Math.max(0, col.width * s)} height={Math.max(0, sec.height * s)}
+          className="fill-transparent" data-source={sec.path} onClick={() => onSelectSource(sec.path)} />);
+      }
+    }
+    const col = selected ? c.columns[selected.column] : undefined;
+    const sec = col && selected?.section !== null && selected?.section !== undefined ? col.sections[selected.section] : undefined;
+    if (col) {
+      const z0 = sec ? sec.z : c.baseHeight + t;
+      const h = sec ? sec.height : c.carcassHeight - 2 * t;
+      outline = <rect x={X(col.x) + 3} y={Y(z0 + h) + 3} width={Math.max(0, col.width * s - 6)} height={Math.max(0, h * s - 6)}
+        className="fill-none stroke-accent" strokeWidth={2} strokeDasharray="6 4" pointerEvents="none" data-selected="" />;
+    }
+  }
 
   const inner: React.ReactNode[] = [];
   const fronts: React.ReactNode[] = [];
@@ -118,10 +142,12 @@ export function Elevation({ cabinet: c, doorGap, boards, highlight, onHoverSourc
     <div ref={box} className="absolute inset-0">
       {s > 0 && (
         <svg width={size.w} height={size.h} role="img" aria-label={tr.elevation.aria(c.width, c.height, c.columns.length)}
-          className="text-2xs" strokeLinejoin="round">
+          className={`text-2xs ${onSelectSource ? "cursor-pointer" : ""}`} strokeLinejoin="round">
+          {openings}
           {carcass}
           {inner}
           {fronts}
+          {outline}
           <g className="stroke-dimension" strokeWidth={1} pointerEvents="none">
             <line x1={X(0)} x2={X(c.width)} y1={dimY} y2={dimY} />
             <line x1={X(0)} x2={X(0)} y1={dimY - 5} y2={dimY + 5} />

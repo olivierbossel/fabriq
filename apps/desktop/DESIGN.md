@@ -280,6 +280,8 @@ Inside a sheet, sections are divided by soft lines with 14px horizontal and 8 to
 
 Only one area scrolls at a time: the parts table scrolls under a sticky head; the shell, top bar and cost strip never move.
 
+**Edit design mode** keeps the frame. From 1536px the work area has three columns: drawing (30 %, min 280px), design sheet (23rem) and parts sheet. Below 1536px the design sheet and the parts sheet share the right column and a Design | Parts list switch at the top of that column chooses one; the drawing, the status pill and the cost strip stay in view. Below 1100px the edit toggle uses its short label and the quote-saved confirmation is announced only, so the top bar fits 960px.
+
 ## Elevation & Depth
 
 The system is flat. Depth is expressed by tone (anthracite rail, stone ground, off-white sheet, bench strip) and by 1px warm lines. There are no drop shadows on sheets, buttons, cards or menus.
@@ -319,6 +321,15 @@ Quiet, rectangular, compact.
 
 ### Inputs / Fields
 - **Select:** sheet fill, warm-line border, 6px corners, 13px medium ink, 4px top and bottom padding. Hover darkens the border to Faint Ink. Labels sit inline to the left in 11.5px muted text and become screen-reader only below 1024px.
+
+- **Number field:** a text input (`inputMode="decimal"`) styled like the select, right-aligned tabular figures, the unit in 11px Faint Ink inside the right edge. It accepts a dot or a comma and shows the number in the interface language's style. An automatic size leaves it empty with the resolved value as placeholder ("auto · 581.0").
+- **Field label and error:** 11.5px muted label above the control; a schema error sits under it in 11.5px medium ink, the control's border turns ink and it carries `aria-invalid`. Input errors never use amber or brick: those stay for engine messages.
+- **Switch:** a small radio group of 2 or 3 options in one warm-line box (2px inner padding); the checked option takes Forest Wash with Deep Forest Ink text. Used for a section's kind and for the Design | Parts list switch.
+
+### Design Sheet
+The editor of the project's design, a sheet like the others. A toolbar row (switch on narrow windows, Undo and Redo as small secondary buttons, the save status in muted 11.5px, in ink when the design is not saved), then three sections divided by soft lines: Cabinet (fields, board selects with their legend chip), Columns (one toggle per column, flex-grown by its resolved width so the row reads as a plan; selected = forest border and ring) and the selected column's Sections, listed top to bottom as drawn, each a card with the kind switch, its fields and up/down/remove icon buttons; the selected card takes the forest border and ring. Secondary actions (Add, Duplicate, Remove, Move) are quiet text links. Engine messages about an element are listed under it in amber, brick or muted text by level. In the drawing, the selected opening is outlined in a 2px dashed forest line; clicking a piece selects its column and section.
+
+While the design is invalid, the drawing and parts list show the last valid result at half opacity with a caption saying so, the status pill becomes a neutral "Design incomplete" and the cost strip shows one ink line instead of amounts.
 
 ### Navigation
 - **Rail:** anthracite, 208px, 20px by 14px padding. Brand mark and 15px bold wordmark, then a vertical list of 13px items with 8px by 10px padding and 6px corners. Idle in Rail Text; hover lifts to Rail Hover with Rail Ink text; the current item uses Rail Raised, semibold Rail Ink and `aria-current="page"`. The footer pins the active profile and version in 11px Rail Muted.

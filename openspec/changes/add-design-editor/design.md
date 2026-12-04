@@ -1,11 +1,11 @@
 # Design
 
 ## Where the editor lives
-The project screen keeps its frame: top bar, drawing sheet on the left, parts sheet on the right, cost strip at the bottom. A secondary button **Edit design** in the top bar (stored projects only, never on a stored quote) switches the screen to edit mode; pressed, it reads **Close editor**. Create quote stays the one primary button.
+The project screen keeps its frame: top bar, drawing sheet on the left, parts sheet on the right, cost strip at the bottom. A secondary button **Edit design** in the top bar (stored projects only, never on a stored quote) switches the screen to edit mode; pressed, it reads **Close editor**. Below 1100px the toggle uses short labels (Edit / Done) and the "Quote N saved" confirmation is announced to screen readers only (the Quotes count shows it), so the top bar fits 960px in every language. Create quote stays the one primary button.
 
 In edit mode the right column holds the **design sheet**:
-- **From 1440px** the work area has three columns: drawing (30 %, min 260px), design sheet (24rem), parts sheet (rest). Everything is visible at once.
-- **Below 1440px** (960 to 1439px, including 1280px) there is no room for three readable sheets. The design sheet and the parts sheet share the right column; a two-option switch at the top of that column (Design | Parts list) chooses which one shows. The drawing, the status pill and the cost strip stay visible, so every change is still seen live.
+- **From 1536px** the work area has three columns: drawing (30 %, min 280px), design sheet (23rem), parts sheet (rest). Everything is visible at once.
+- **Below 1536px** (960 to 1535px, including 1280 and 1440px) there is no room for three readable sheets: at 1440px the parts sheet would be about 420px wide and its table would scroll sideways. The design sheet and the parts sheet share the right column; a two-option switch at the top of that column (Design | Parts list) chooses which one shows. The drawing, the status pill and the cost strip stay visible, so every change is still seen live.
 
 The editor scrolls on its own; the shell, top bar and cost strip never move (the existing "only one area scrolls" rule).
 

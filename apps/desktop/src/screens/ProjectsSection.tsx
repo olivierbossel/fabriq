@@ -297,6 +297,7 @@ function OpenProject({ id, onView, profileInput }: { id: string; onView: (v: Pro
       back={{ label: t.projects.back, onClick: () => onView({ kind: "list" }) }}
       quoteCount={data.count + created}
       onOpenQuotes={() => onView({ kind: "quotes", id })}
+      onSaveDesign={(design) => platform.projects.update(id, { design })}
       onCreateQuote={async (quote) => {
         const saved = await platform.projects.createQuote(id, quote);
         setCreated((n) => n + 1);

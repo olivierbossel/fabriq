@@ -80,7 +80,7 @@ describe("coded validation issues", () => {
   it("keeps zod codes with their parameters", () => {
     const got = issues(withCab({ width: undefined, columns: [{ width: -10, sections: [{ kind: "open", shelves: 1.5 }] }] }));
     expect(got).toContainEqual(expect.objectContaining({ path: "cabinets.0.width", code: "invalid_type", params: { expected: "number" } }));
-    expect(got).toContainEqual(expect.objectContaining({ path: "cabinets.0.columns.0.width", code: "too_small", params: { minimum: 0, inclusive: false } }));
+    expect(got).toContainEqual(expect.objectContaining({ path: "cabinets.0.columns.0.width", code: "too_small", params: { origin: "number", minimum: 0, inclusive: false } }));
     expect(got).toContainEqual(expect.objectContaining({ path: "cabinets.0.columns.0.sections.0.shelves", code: "invalid_type", params: { expected: "int" } }));
   });
 

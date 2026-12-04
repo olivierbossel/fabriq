@@ -2,7 +2,7 @@ import type { ProjectInput } from "./lib/projects";
 
 /**
  * Demonstration project shipped with the app and added to the store on first start. Synthetic: no real customer.
- * Its design is also the starting design of new projects until designs can be edited.
+ * Its design is also the starting design of new projects, which the design editor then changes.
  */
 export const sampleProject: ProjectInput = {
   name: "Living-room wall unit",

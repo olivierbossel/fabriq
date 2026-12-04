@@ -107,8 +107,8 @@ export function PartsList({ parts, total, boards, messages, hovered, onHover, ba
                 >
                   <td className="border-b border-line-row px-2 py-1.5 whitespace-normal min-[1100px]:px-2.5">
                     <span className="whitespace-nowrap"><span className="text-ink-muted">{p.id}</span> {t.role[p.role]}</span>
-                    {msgs.map((m) => (
-                      <span key={m.code} className={`ml-1.5 inline-block rounded-sm px-1 whitespace-nowrap text-2xs font-semibold ${m.level === "blocking" ? "bg-block-bg text-block-ink" : m.level === "warning" ? "bg-warn-bg text-warn-ink" : "bg-line-soft text-ink-muted"}`}>
+                    {msgs.map((m, i) => (
+                      <span key={`${m.code}${i}`} className={`ml-1.5 inline-block rounded-sm px-1 whitespace-nowrap text-2xs font-semibold ${m.level === "blocking" ? "bg-block-bg text-block-ink" : m.level === "warning" ? "bg-warn-bg text-warn-ink" : "bg-line-soft text-ink-muted"}`}>
                         {t.flag[m.code]}
                       </span>
                     ))}

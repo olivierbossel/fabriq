@@ -16,10 +16,10 @@
 
 ## 3. Design editor on the project screen
 
-- [ ] 3.1 Design sheet: toolbar (undo, redo, save status), cabinet, columns and section cards with every schema field; board choices from the profile; field errors and engine messages next to the elements
-- [ ] 3.2 Project screen edit mode: Edit design toggle, three columns from 1440px, Design/Parts switch below; live recompute with the last valid result kept while invalid; cabinet choice in the drawing sheet
-- [ ] 3.3 Elevation: click selects cabinet/column/section, selected opening outlined; hover link unchanged
-- [ ] 3.4 Debounced autosave of valid designs through the project store, flushed on leave and before Create quote; keyboard undo
-- [ ] 3.5 Translations in en, fr, de, it; new-project text; DESIGN.md (design sheet, number field, switch)
-- [ ] 3.6 Verify in the browser preview: edit every field kind, invalid input, autosave and reopen, stored quote unchanged, undo, selection from the drawing, French, widths 849/960/1280px; console clean
-- [ ] 3.7 Commit: `feat(desktop): design editor with live result, autosave and undo`
+- [x] 3.1 Design sheet: toolbar (undo, redo, save status), cabinet, columns and section cards with every schema field; board choices from the profile; field errors and engine messages next to the elements
+- [x] 3.2 Project screen edit mode: Edit design toggle, three columns from 1536px, Design/Parts switch below; live recompute with the last valid result kept while invalid; cabinet choice in the drawing sheet
+- [x] 3.3 Elevation: click selects cabinet/column/section, selected opening outlined; hover link unchanged
+- [x] 3.4 Debounced autosave of valid designs through the project store, flushed on leave and before Create quote; keyboard undo
+- [x] 3.5 Translations in en, fr, de, it; new-project text; DESIGN.md (design sheet, number field, switch)
+- [x] 3.6 Verify in the browser preview: edit every field kind, invalid input, autosave and reopen, stored quote unchanged, undo, selection from the drawing, French, widths 849/960/1280/1600px; console clean
+- [x] 3.7 Commit: `feat(desktop): design editor with live result, autosave and undo`
