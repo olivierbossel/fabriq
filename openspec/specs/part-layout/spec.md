@@ -1,0 +1,39 @@
+# part-layout Specification
+
+## Purpose
+Places every piece of the parts list in space, in millimetres, with the construction standards it was derived with, so that the 3D preview and later exports (glTF, STEP, DXF) show and build the same parts the list counts.
+
+## Requirements
+
+### Requirement: Every part placed
+The engine SHALL place every piece of the parts list in cabinet coordinates (mm): x from the left outer face to the right, y from the carcass front face towards the rear, z from the floor up. Each placed piece SHALL be an axis-aligned box that keeps its part line id, role, board, cabinet and design source path, and states which axis carries its length, width and thickness. Its extents SHALL equal the part line's length, width and thickness. The number of placed pieces of a line SHALL equal its quantity. The layout SHALL be deterministic.
+
+#### Scenario: Quantities placed
+- **WHEN** the sample design is derived and laid out
+- **THEN** every part line appears in the layout exactly as many times as its quantity, and each box's extents are that line's length, width and thickness in some order
+
+#### Scenario: Repeat layout
+- **WHEN** the same design and profile are laid out twice
+- **THEN** both layouts are deeply equal
+
+### Requirement: Placement follows the construction
+Pieces SHALL be placed with the construction standards the parts were derived with: sides at both ends, top and bottom between the sides, uprights and fixed shelves between them, adjustable shelves spaced evenly in their section and flush with the back, the back in its grooves (inset) or behind the sides (overlay), plinth boards under the bottom, doors and drawer fronts in front of the carcass where the elevation draws them, drawer boxes inside their opening. Carcass panels SHALL NOT overlap each other (touching allowed); an inset back and a drawer bottom MAY overlap their neighbours only within the groove depth. Every piece except doors and drawer fronts SHALL lie within the cabinet's outside envelope; doors and drawer fronts SHALL lie in front of it, within its width and height.
+
+#### Scenario: Door in front of its opening
+- **WHEN** a single-column cabinet with one left door section is laid out
+- **THEN** the door lies in front of the carcass (y below 0), covering the opening and half of the surrounding boards minus the door gap
+
+#### Scenario: Inset back in its grooves
+- **WHEN** a cabinet is laid out with an inset back
+- **THEN** the back lies at the inset distance from the rear and overlaps sides, top and bottom by no more than the groove depth
+
+#### Scenario: Any manufacturable cabinet
+- **WHEN** a generated manufacturable cabinet is laid out
+- **THEN** no two carcass panels overlap and every piece respects the envelope rules
+
+### Requirement: Several cabinets side by side
+Cabinets of a design SHALL be placed side by side in design order, touching, with their carcass front faces aligned. The layout SHALL give each cabinet's origin and outside envelope.
+
+#### Scenario: Two cabinets
+- **WHEN** a design with a 600 mm and an 800 mm wide cabinet is laid out
+- **THEN** the second cabinet starts at x = 600 and no piece of one cabinet overlaps a piece of the other

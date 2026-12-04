@@ -17,5 +17,5 @@
 
 ## 3. Archive
 
-- [ ] 3.1 Mark the `add-3d-preview` row Done in docs/ROADMAP.md, archive the change
-- [ ] 3.2 Commit: `chore(openspec): archive add-3d-preview`
+- [x] 3.1 Mark the `add-3d-preview` row Done in docs/ROADMAP.md, archive the change
+- [x] 3.2 Commit: `chore(openspec): archive add-3d-preview`
