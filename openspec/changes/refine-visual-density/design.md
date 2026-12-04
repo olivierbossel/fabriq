@@ -27,10 +27,14 @@ Outer gutters between floating panels stay 12 px (the shell's `p-3` lives in `Ap
 ### Fewer boxes
 Sub-tables drawn as a bordered box inside a panel (profile records, settings rows) lose their outer border and sit on the panel with soft row rules; card headers lose their bottom rule where the space alone separates header and content.
 
+### Copy: labels, not sentences
+Explanations move into an info tip: a lucide `Info` icon in a focusable round button after the title or label, with the text in the shadcn Tooltip (opens on hover and keyboard focus; the tooltip inverts in dark with Foreground on Background). The component (`components/InfoTip.tsx`, `label` required as the accessible name) is shared with `add-local-models`, which wrote it at the same time. Dialog descriptions stay for screen readers (`sr-only`) and appear in an info tip beside the title. Removed outright where the explanation repeats what the screen already says: the quotes tab intro, the similar-jobs intro, the "past jobs inform" note; their keys leave the dictionaries. Screen-level intros without a title in the panel (price list import) go in the top bar's status slot.
+
 ## Risks / Trade-offs
 
 - Longer French and German strings with a larger font may truncate at 960 px → checked with screenshots in EN and FR at 960 and 1280; labels already truncate with a title.
 - Fewer rows visible on short windows → short variant keeps tighter rows; verified at 1280 × 720 and 960 × 600.
+- Explanations in tooltips are less discoverable → the info icon sits right after the title it explains, and errors and engine messages that need action stay visible.
 - Concurrent change restyles Settings and AI models → it inherits the tokens; no edits to its files except class names.
 
 ## Licences

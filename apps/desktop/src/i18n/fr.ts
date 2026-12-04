@@ -71,7 +71,7 @@ export const fr: Messages = {
     copyName: (name) => `${name} (copie)`,
     confirmDelete: (quotes) =>
       quotes === 0 ? `Supprimer ce projet${_}?` : quotes === 1 ? `Supprimer ce projet et son devis${_}?` : `Supprimer ce projet et ses ${quotes} devis${_}?`,
-    empty: "Aucun projet pour l’instant. Créez-en un pour commencer à chiffrer.",
+    empty: "Aucun projet pour l’instant.",
     new: "Nouveau projet",
     create: "Créer le projet",
     newHint: `Un nouveau projet part de la conception d’exemple${_}; adaptez-la avec «${_}Modifier la conception${_}».`,
@@ -83,7 +83,6 @@ export const fr: Messages = {
   quotes: {
     title: "Devis",
     button: (n) => `Devis · ${n}`,
-    intro: "Chaque devis est conservé tel qu’il a été calculé. Ouvert, il montre ses propres pièces et prix, même si le profil ou le moteur ont changé depuis.",
     none: "Aucun devis pour l’instant. Les devis créés depuis le projet sont enregistrés ici.",
     head: { number: "N°", date: "Date", total: "Total TTC", market: "Marché", channel: "Canal", versions: "Moteur · profil" },
     number: (n) => `Devis ${n}`,
@@ -364,7 +363,6 @@ export const fr: Messages = {
     elevationCaption: "Élévation de face · selon ces valeurs · mm",
     invalid: `Pas de résultat${_}: corrigez les valeurs signalées`,
     total: (market, channel) => `Total TTC · ${market} · ${channel}`,
-    engineDecides: `Le modèle propose${_}; le moteur calcule les pièces et le prix.`,
   },
 
   elevation: {

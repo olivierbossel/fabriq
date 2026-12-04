@@ -70,7 +70,7 @@ export const it: Messages = {
     copyName: (name) => `${name} (copia)`,
     confirmDelete: (quotes) =>
       quotes === 0 ? "Eliminare questo progetto?" : quotes === 1 ? "Eliminare questo progetto e la sua offerta?" : `Eliminare questo progetto e le sue ${quotes} offerte?`,
-    empty: "Nessun progetto. Creane uno per iniziare a fare offerte.",
+    empty: "Nessun progetto.",
     new: "Nuovo progetto",
     create: "Crea progetto",
     newHint: "Un nuovo progetto parte dalla configurazione di esempio; modificala con «Modifica configurazione».",
@@ -82,7 +82,6 @@ export const it: Messages = {
   quotes: {
     title: "Offerte",
     button: (n) => `Offerte · ${n}`,
-    intro: "Ogni offerta resta com’è stata calcolata. Aperta, mostra i suoi pezzi e prezzi, anche se il profilo o il motore sono cambiati nel frattempo.",
     none: "Nessuna offerta. Le offerte create dal progetto vengono salvate qui.",
     head: { number: "N.", date: "Data", total: "Totale IVA incl.", market: "Mercato", channel: "Canale", versions: "Motore · profilo" },
     number: (n) => `Offerta ${n}`,
@@ -363,7 +362,6 @@ export const it: Messages = {
     elevationCaption: "Prospetto frontale · da questi valori · mm",
     invalid: "Nessun risultato: correggi i valori segnalati",
     total: (market, channel) => `Totale IVA incl. · ${market} · ${channel}`,
-    engineDecides: "Il modello propone; il motore calcola pezzi e prezzo.",
   },
 
   elevation: {

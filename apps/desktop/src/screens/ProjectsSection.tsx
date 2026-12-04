@@ -16,6 +16,7 @@ import { useProjects } from "../lib/projects-context";
 import type { Project, ProjectSummary, QuoteSummary, StoredQuote } from "../lib/projects";
 import { pricedWith } from "../lib/priced-with";
 import { ProjectScreen } from "./ProjectScreen";
+import { InfoTip } from "../components/InfoTip";
 
 // Drawing intake loads on first use (with the AI extraction code).
 const IntakeScreen = lazy(() => import("./IntakeScreen").then((m) => ({ default: m.IntakeScreen })));
@@ -103,12 +104,10 @@ function ProjectList({ onOpen }: { onOpen: (id: string) => void }) {
       <Page className="grid content-start gap-4">
         <ErrorLine error={error ?? loadError} />
         <section className="panel overflow-hidden" aria-labelledby="projects-h">
-          <div className="flex items-baseline gap-3 px-6 pt-6 pb-4 xl:px-8">
+          <div className="flex items-center gap-2.5 px-6 pt-6 pb-4 xl:px-8">
             <h2 id="projects-h" className="text-base font-semibold">{t.projects.title}</h2>
             {projects && <Badge variant="count">{projects.length}</Badge>}
-            <p className="ml-auto hidden truncate text-xs text-muted-foreground lg:block">
-              {t.projects.intro} {platform.kind === "desktop" ? t.projects.storedDesktop : t.projects.storedBrowser}
-            </p>
+            <InfoTip label={t.projects.title}>{t.projects.intro} {platform.kind === "desktop" ? t.projects.storedDesktop : t.projects.storedBrowser}</InfoTip>
           </div>
           {projects === undefined ? null : projects.length === 0 ? (
             <p className="px-6 pb-6 leading-relaxed text-muted-foreground xl:px-8">{t.projects.empty}</p>
@@ -134,9 +133,6 @@ function ProjectList({ onOpen }: { onOpen: (id: string) => void }) {
             </table>
           )}
         </section>
-        <p className="px-1 text-xs text-muted-foreground lg:hidden">
-          {t.projects.intro} {platform.kind === "desktop" ? t.projects.storedDesktop : t.projects.storedBrowser}
-        </p>
       </Page>
     </Screen>
   );

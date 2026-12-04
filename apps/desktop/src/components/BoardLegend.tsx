@@ -37,7 +37,7 @@ export function BoardLegend({ boards, material, selected, onSelect }: Props) {
           <li key={b.id}>
             <button type="button" aria-pressed={on} onClick={() => onSelect(on ? null : b.id)}
               title={`${b.name} · ${t.boards.sheetsUsed(pct)}${estimated ? ` · ${t.sheets.estimate}` : ""}`}
-              className={cn("flex w-full items-center gap-2 rounded-md border border-transparent px-2 py-1.5 text-left text-xs whitespace-nowrap transition-colors short:py-0.5",
+              className={cn("flex w-full items-center gap-2 rounded-md border border-transparent px-2 py-1 text-left text-xs whitespace-nowrap transition-colors short:py-0.5",
                 on ? "border-highlight bg-primary-soft ring-1 ring-highlight" : "hover:bg-accent")}>
               <Chip color={b.color} size="legend" className="h-3.5 w-[21px]" />
               <span className="font-semibold">{b.supplierRef ?? b.id} · {b.thickness}</span>

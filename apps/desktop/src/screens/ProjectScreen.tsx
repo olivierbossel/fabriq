@@ -547,7 +547,6 @@ function QuoteList({ quotes, onOpen, onPdf, onLibrary }: {
   if (quotes.length === 0) return <p className="px-6 py-4 text-xs leading-relaxed text-muted-foreground">{t.quotes.none}</p>;
   return (
     <div className="grid gap-1 px-4 py-3">
-      <p className="px-2 pb-2 text-xs leading-relaxed text-muted-foreground">{t.quotes.intro}</p>
       <ul className="grid gap-0.5" aria-label={t.quotes.title}>
         {quotes.map((q) => (
           <li key={q.id} className="group flex items-center gap-1 rounded-lg transition-colors hover:bg-accent">

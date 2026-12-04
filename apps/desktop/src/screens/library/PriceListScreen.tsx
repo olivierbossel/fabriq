@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 import { Page, Screen, TopBar } from "../../components/shell/TopBar";
+import { InfoTip } from "../../components/InfoTip";
 import { useI18n } from "../../i18n";
 import { useAiSettings } from "../../lib/ai-settings";
 import { costMoney, pct } from "../../lib/format";
@@ -105,7 +106,7 @@ export function PriceListScreen({ profile: _published, onView, onOpenModels }: {
   const reading = stage.kind === "reading";
   return (
     <Screen top={
-      <TopBar crumbs={crumbs}>
+      <TopBar crumbs={crumbs} status={<InfoTip label={t.library.importPriceList}>{t.library.priceList.intro} {t.library.priceList.accepted}</InfoTip>}>
         {route.ok && (
           <span className="hidden min-w-0 truncate text-xs text-muted-foreground min-[1100px]:inline">{t.intake.model(route.route.model, route.provider.name)}</span>
         )}
@@ -125,7 +126,6 @@ export function PriceListScreen({ profile: _published, onView, onOpenModels }: {
       <FileDrop onFiles={(f) => void open(f)} disabled={!route.ok || reading} label={t.library.priceList.drop} className="flex min-h-0 flex-1 flex-col">
         <Page className="grid content-start gap-3">
           <section className="panel grid max-w-4xl gap-2 px-6 py-4">
-            <p className="leading-relaxed text-muted-foreground">{t.library.priceList.intro}</p>
             {!ai.loaded ? null : !route.ok ? (
               <div className="grid gap-2" role="status">
                 <p className="font-medium text-foreground">{t.library.priceList.noRoute}</p>
@@ -133,7 +133,7 @@ export function PriceListScreen({ profile: _published, onView, onOpenModels }: {
               </div>
             ) : stage.kind === "pick" ? (
               <>
-                <p className="text-xs text-faint">{t.library.priceList.accepted}</p>
+                <p className="text-muted-foreground">{t.library.priceList.drop}</p>
                 {stage.error && <p className="font-medium text-foreground" role="alert">{stage.error}</p>}
               </>
             ) : stage.kind === "reading" ? (

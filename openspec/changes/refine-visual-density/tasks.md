@@ -16,7 +16,15 @@
 - [x] 2.4 Screenshots light and dark, EN and FR, 960 and 1280 (and 1600); no overflow
 - [x] 2.5 Commit: `feat(desktop): roomier, cleaner screens on the new type scale`
 
-## 3. Design system
+## 3. Concise copy
 
-- [ ] 3.1 DESIGN.md: typography, spacing, components and do's and don'ts on the new scale
-- [ ] 3.2 Commit: `docs(desktop): DESIGN.md type scale and spacing rules`
+- [x] 3.1 Info tip (`components/InfoTip.tsx`): focusable icon button with the explanation in a tooltip
+- [x] 3.2 Intros, helper sentences and subtitles into info tips or deleted: projects, library (list, job, price list, calibration), company profile (section intros, group and checkbox hints), drawing intake, quote PDF and project dialogs, inspector quotes and similar tabs
+- [x] 3.3 Empty states to one line; long labels shortened; unused keys removed in en, fr, de, it
+- [x] 3.4 Screenshots light and dark, EN and FR, 960 and 1280; tooltips from the keyboard
+- [x] 3.5 Commit: `feat(desktop): concise copy with explanations in info tooltips`
+
+## 4. Design system
+
+- [ ] 4.1 DESIGN.md: typography, spacing, copy rule, info tip, components and do's and don'ts on the new scale
+- [ ] 4.2 Commit: `docs(desktop): DESIGN.md type scale and spacing rules`

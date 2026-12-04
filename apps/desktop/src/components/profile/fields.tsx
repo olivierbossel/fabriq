@@ -10,6 +10,7 @@ import { issueAt } from "../../lib/profile-edit";
 import { useEditing } from "./editing";
 import { fieldUnit, PERCENT_FIELDS, profileIssueText } from "../../lib/profile-labels";
 import { Chip } from "../Chip";
+import { InfoTip } from "../InfoTip";
 import { NumberField, SelectField, TextField, type Choice } from "../Field";
 
 /** The problem at a path, in the interface language. */
@@ -125,12 +126,10 @@ export function Flag({ path, value, onChange, hint }: { path: string; value: boo
   const id = useId();
   const key = keyOf(path);
   return (
-    <div className="flex items-start gap-2 pt-1">
-      <Checkbox id={id} checked={!!value} onCheckedChange={(v) => onChange(v === true)} className="mt-0.5" />
-      <span className="grid min-w-0 gap-0.5">
-        <Label htmlFor={id} className="text-foreground">{t.profileEditor.field[key] ?? key}</Label>
-        {hint && <span className="text-2xs text-muted-foreground">{hint}</span>}
-      </span>
+    <div className="flex items-center gap-2.5 pt-1">
+      <Checkbox id={id} checked={!!value} onCheckedChange={(v) => onChange(v === true)} />
+      <Label htmlFor={id} className="text-sm font-normal text-foreground">{t.profileEditor.field[key] ?? key}</Label>
+      {hint && <InfoTip label={t.profileEditor.field[key] ?? key}>{hint}</InfoTip>}
     </div>
   );
 }
@@ -173,8 +172,11 @@ export function ColorField({ path, value, onChange }: { path: string; value: str
 export function Group({ title, hint, children, className }: { title?: string; hint?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <div className={cn("grid content-start gap-2.5", className)}>
-      {title && <h3 className="text-xs font-semibold text-muted-foreground">{title}</h3>}
-      {hint && <p className="-mt-1.5 text-2xs text-muted-foreground">{hint}</p>}
+      {title && (
+        <h3 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+          {title}{hint && <InfoTip label={title}>{hint}</InfoTip>}
+        </h3>
+      )}
       {children}
     </div>
   );

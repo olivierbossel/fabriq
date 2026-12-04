@@ -59,7 +59,7 @@ export const libraryEn = {
       customer: "Customer",
       date: "Date",
       currency: "Currency",
-      actualPrice: "Actual price charged, excl. VAT",
+      actualPrice: "Price charged, excl. VAT",
       actualCost: "Actual cost (optional)",
       tags: "Tags",
       tagsHint: "Comma-separated, for example: sideboard, oak",
@@ -109,12 +109,10 @@ export const libraryEn = {
     actual: "Actual price",
     difference: "Actual vs engine",
     noEngine: "No engine result: the job has no valid design.",
-    informs: "Past jobs inform; the engine sets the price.",
   },
 
   similar: {
     title: "Similar past jobs",
-    intro: "Reviewed past jobs close to this design. Informational only: the price above comes from the engine.",
     none: "No reviewed past job is similar to this design yet.",
     noDesign: "Similar jobs need a valid design.",
     loading: "Looking for similar jobs…",

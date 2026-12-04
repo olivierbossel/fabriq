@@ -17,7 +17,6 @@ export function SimilarList({ ranked, loading, model, design, net, currency }: {
   const nav = useNav();
   return (
     <div className="grid gap-3">
-      <p className="text-xs leading-relaxed text-muted-foreground">{t.library.similar.intro}</p>
       {!design && !model ? (
         <p className="text-muted-foreground">{t.library.similar.noDesign}</p>
       ) : !ranked || (loading && ranked.length === 0) ? (

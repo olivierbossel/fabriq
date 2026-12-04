@@ -61,7 +61,7 @@ export const libraryIt: typeof libraryEn = {
       customer: "Cliente",
       date: "Data",
       currency: "Valuta",
-      actualPrice: "Prezzo effettivamente fatturato, IVA esclusa",
+      actualPrice: "Prezzo fatturato, IVA esclusa",
       actualCost: "Costo effettivo (facoltativo)",
       tags: "Etichette",
       tagsHint: "Separate da virgole, per esempio: credenza, rovere",
@@ -111,12 +111,10 @@ export const libraryIt: typeof libraryEn = {
     actual: "Prezzo fatturato",
     difference: "Fatturato rispetto al motore",
     noEngine: "Nessun risultato del motore: il lavoro non ha una configurazione valida.",
-    informs: "I lavori passati informano; il prezzo lo fissa il motore.",
   },
 
   similar: {
     title: "Lavori passati simili",
-    intro: "Lavori passati verificati vicini a questa configurazione. Solo a titolo informativo: il prezzo sopra viene dal motore.",
     none: "Nessun lavoro passato verificato è ancora simile a questa configurazione.",
     noDesign: "I lavori simili richiedono una configurazione valida.",
     loading: "Ricerca di lavori simili…",

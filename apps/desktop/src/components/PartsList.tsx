@@ -6,6 +6,7 @@ import { mm } from "../lib/format";
 import { messageText } from "../lib/labels";
 import { cn } from "@/lib/utils";
 import { Chip } from "./Chip";
+import { InfoTip } from "./InfoTip";
 import { MachiningPreview } from "./MachiningPreview";
 
 /** Table cell; the scroller adds 12px so the text lines up with the inspector's 20px padding. */
@@ -96,10 +97,11 @@ export function PartsList({ parts, total, boards, messages, hovered, onHover, ba
       <div ref={scroller} onScroll={measure} className="relative min-h-0 flex-1 overflow-auto">
         {before}
         {/* Guide words, then the table head: both stick to the top once the legend has scrolled away. */}
-        <div className="sticky top-0 z-20 flex h-9 items-center justify-between gap-4 border-b border-border-soft bg-card px-6 text-xs short:h-8 text-muted-foreground" aria-live="polite">
+        <div className="sticky top-0 z-20 flex h-9 items-center justify-between gap-4 border-b border-border-soft bg-card pr-4 pl-6 text-xs text-muted-foreground short:h-8" aria-live="polite">
           <span className="truncate">{parts.length > 0 ? `${label(parts[range[0]])} — ${label(parts[range[1]])}` : t.parts.none}</span>
-          <span className="shrink-0">
+          <span className="flex shrink-0 items-center gap-1.5">
             {parts.length === total ? t.parts.lines(total) : t.parts.linesOf(parts.length, total)} · {t.parts.parts(shown)}
+            {machining && parts.length > 0 && <InfoTip label={t.machining.preview.choose}><span className="inline-flex items-center gap-1.5"><Drill className="size-3.5 shrink-0" />{t.machining.preview.choose}</span></InfoTip>}
           </span>
         </div>
         <table className="mx-4 w-[calc(100%-2rem)] border-collapse">
@@ -164,9 +166,6 @@ export function PartsList({ parts, total, boards, messages, hovered, onHover, ba
           </tbody>
         </table>
       </div>
-      {machining && parts.length > 0 && (
-        <p className="hidden items-center gap-1.5 border-t border-border-soft px-6 py-2.5 text-xs text-muted-foreground [@media(min-height:820px)]:flex"><Drill className="size-3.5 shrink-0" /><span className="truncate">{t.machining.preview.choose}</span></p>
-      )}
       <MachiningPreview partLabel={selectedPart ? label(selectedPart) : null} programs={programs ?? []} onClose={() => setSelected(null)} />
     </>
   );

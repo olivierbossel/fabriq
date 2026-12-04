@@ -21,6 +21,7 @@ import { ScanViewer } from "../../components/ScanViewer";
 import { SimilarList } from "../../components/SimilarJobs";
 import { useSimilarJobs } from "../../lib/library/use-similar-jobs";
 import { IconButton, Screen, TopBar } from "../../components/shell/TopBar";
+import { InfoTip } from "../../components/InfoTip";
 import { useI18n } from "../../i18n";
 import { sampleProject } from "../../sample-project";
 import { useAiSettings } from "../../lib/ai-settings";
@@ -388,7 +389,6 @@ function JobEditor({ initial, profile, onView, onOpenModels }: {
                 <span className="grid max-w-md justify-items-center gap-1.5 px-6">
                   <FilePlus2 aria-hidden="true" className="mb-1 size-6 text-muted-foreground" />
                   <span className="text-base font-semibold text-foreground">{t.library.job.addDocuments}</span>
-                  <span className="text-muted-foreground">{t.library.job.noDocuments}</span>
                   <span className="text-xs text-faint">{t.library.accepted}</span>
                 </span>
               </button>
@@ -470,8 +470,7 @@ function JobEditor({ initial, profile, onView, onOpenModels }: {
                   guesses={{ paths: new Set(guesses.design), onConfirm: confirmDesign }} />
               ) : (
                 <div className="grid content-start gap-2 px-6 py-4">
-                  <p className="font-semibold">{t.library.job.noDesign}</p>
-                  <p className="text-xs leading-relaxed text-muted-foreground">{t.library.job.noDesignHint}</p>
+                  <p className="flex items-center gap-2 font-semibold">{t.library.job.noDesign}<InfoTip label={t.library.job.noDesign}>{t.library.job.noDesignHint}</InfoTip></p>
                   <div><Button variant="outline" onClick={startDesign}>{t.library.job.startDesign}</Button></div>
                 </div>
               )}
@@ -521,8 +520,7 @@ function ReadStatus({ reading, job, onCancel, onOpenModels }: { reading: Reading
   if (reading.kind === "noRoute") {
     return (
       <div className="grid gap-1.5 rounded-lg border border-border-soft px-3 py-2.5" role="alert">
-        <p className="font-semibold">{t.library.job.noRoute}</p>
-        <p className="text-xs text-muted-foreground">{t.library.job.noRouteHint(t.ai.task[reading.task].name)}</p>
+        <p className="flex items-center gap-2 font-semibold">{t.library.job.noRoute}<InfoTip label={t.library.job.noRoute}>{t.library.job.noRouteHint(t.ai.task[reading.task].name)}</InfoTip></p>
         <div><Button size="sm" variant="outline" onClick={onOpenModels}>{t.library.job.openModels}</Button></div>
       </div>
     );
@@ -594,7 +592,6 @@ function EngineFooter({ input, quote, hasDesign, pending }: { input: JobInput; q
       {stored && (
         <p className="text-2xs text-faint">{t.library.job.engineStored(stored.profileVersion, new Date(stored.computedAt).toLocaleDateString(intl, { dateStyle: "medium" }))}</p>
       )}
-      <p className="text-2xs text-faint">{t.library.job.informs}</p>
     </section>
   );
 }
@@ -636,8 +633,7 @@ function DocumentPreview({ file }: { file: LibraryFile }) {
       <div className="absolute inset-0 grid place-items-center p-6 text-center">
         <div className="grid max-w-sm justify-items-center gap-1.5">
           <Box aria-hidden="true" className="mb-1 size-6 text-muted-foreground" />
-          <p className="font-semibold">{t.library.job.modelFile}</p>
-          <p className="text-xs leading-relaxed text-muted-foreground">{t.library.job.modelHint}</p>
+          <p className="flex items-center gap-2 font-semibold">{t.library.job.modelFile}<InfoTip label={t.library.job.modelFile}>{t.library.job.modelHint}</InfoTip></p>
           <p className="text-2xs text-faint">{caption}</p>
         </div>
       </div>

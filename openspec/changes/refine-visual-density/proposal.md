@@ -1,6 +1,6 @@
 ## Why
 
-The interface reads small and tight: body text is 13 px, labels 11.5 px, captions and badges 10–11 px, controls 32 px, card padding 16–20 px, and several screens put boxes inside boxes. Users asked for an interface that is "more padded, clean and elegant", with larger text. Staff look at the app for long sessions, often on a laptop at arm's length; the drafting-table direction (DESIGN.md) stays, but it needs more air and a readable scale.
+The interface reads small and tight: body text is 13 px, labels 11.5 px, captions and badges 10–11 px, controls 32 px, card padding 16–20 px, and several screens put boxes inside boxes. Users asked for an interface that is "more padded, clean and elegant", with larger text, and then for less text: "be more concise… if need to put some explanations, put them into tooltips". Staff look at the app for long sessions, often on a laptop at arm's length; the drafting-table direction (DESIGN.md) stays, but it needs more air and a readable scale.
 
 ## What Changes
 
@@ -9,12 +9,13 @@ The interface reads small and tight: body text is 13 px, labels 11.5 px, caption
 - More generous spacing: cards 24 px, panel content gutters 24 px (32 px from a 1280 px window), dialogs 24–28 px, larger gaps between groups, table and list rows about 44–48 px; data-dense tables (parts list, quote lines, profile tables) roomier but still compact (about 36–40 px).
 - Cleaner surfaces: fewer borders inside panels (boxed sub-tables become plain tables on the panel, divider rules soften), one primary action per area, consistent radii.
 - A wider, calmer sidebar (256 px, 40 px items, 56 px icon rail).
-- DESIGN.md records the new scale and spacing rules.
+- Concise copy: intro paragraphs, helper sentences and descriptive subtitles leave the screens; useful explanations move into info tooltips (a focusable info icon beside the title or label), the rest is deleted; empty states become one line; unused keys leave the four dictionaries.
+- DESIGN.md records the new scale, the spacing rules, the copy rule (labels, not sentences; explanations in tooltips) and the info tip pattern.
 
 ## Non-goals
 
 - No new colours, no new typeface, no change of the FlexSpace-inspired direction or of the layout regions.
-- No behaviour changes; no new strings.
+- No behaviour changes; no new strings (only shorter or removed ones).
 - No restyling of the drawing, the 3D view or the quote PDF document.
 - The AI models and Settings content being reworked by `add-local-models` is not restyled screen by screen; it inherits the new look through tokens and shared components.
 
@@ -28,5 +29,6 @@ The interface reads small and tight: body text is 13 px, labels 11.5 px, caption
 ## Impact
 
 - `apps/desktop/src/styles.css` (tokens), `apps/desktop/src/components/ui/*` (shadcn components), `components/shell/TopBar.tsx` (Screen, Page, TopBar), screens and components that used ad-hoc sizes or nested boxes.
+- `components/InfoTip.tsx` (shared with `add-local-models`), dictionaries (`en`, `fr`, `de`, `it`, `library.*`).
 - `apps/desktop/DESIGN.md`.
 - No engine, AI, storage or Rust changes.

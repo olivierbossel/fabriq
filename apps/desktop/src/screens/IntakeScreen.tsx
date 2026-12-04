@@ -15,6 +15,7 @@ import { DesignEditor } from "../components/DesignEditor";
 import { Elevation } from "../components/Elevation";
 import { ScanViewer } from "../components/ScanViewer";
 import { Screen, TopBar, type Crumb } from "../components/shell/TopBar";
+import { InfoTip } from "../components/InfoTip";
 import { useI18n } from "../i18n";
 import { useAiSettings } from "../lib/ai-settings";
 import { selectionOfPath, type Selection } from "../lib/design-edit";
@@ -198,7 +199,7 @@ export function IntakeScreen({ project, quoteCount, profile, onBack, onOpenModel
               <aside className={cn(side, "grid content-start gap-3.5 overflow-auto px-6 py-4")}>
                 {stage.kind === "pick" && (
                   <>
-                    <p className="leading-relaxed text-muted-foreground">{t.intake.intro}</p>
+                    <div className="flex items-center gap-2"><h2 className="font-semibold">{t.project.drawing}</h2><InfoTip label={t.project.drawing}>{t.intake.intro}</InfoTip></div>
                     <FileFacts opened={opened} drawing={drawing} disabled={loading} onPage={(p) => void choosePage(p)} onChoose={choose} />
                     {fileError && <p className="font-medium text-foreground" role="alert">{fileError}</p>}
                   </>
@@ -295,8 +296,7 @@ function NoModel({ reason, provider, onOpenModels }: {
     : reason.route && !reason.route.model ? t.ai.reason.no_model : t.ai.reason[reason.reason];
   return (
     <section className="panel grid max-w-2xl content-start gap-3 px-6 py-4" role="status">
-      <h2 className="font-semibold">{t.intake.noModel}</h2>
-      <p className="leading-relaxed text-muted-foreground">{t.intake.noModelHint}</p>
+      <div className="flex items-center gap-2"><h2 className="font-semibold">{t.intake.noModel}</h2><InfoTip label={t.intake.noModel}>{t.intake.noModelHint}</InfoTip></div>
       <p className="font-medium text-foreground">
         {provider && reason.route?.model ? `${provider.name} · ${reason.route.model} · ` : ""}{why}
       </p>
@@ -539,7 +539,6 @@ function Review({ project, quoteCount, profile, drawing, proposal, history, setH
                 </dl>
               </>
             )}
-            <p className="text-2xs text-faint">{t.intake.engineDecides}</p>
           </section>
         </aside>
       </div>

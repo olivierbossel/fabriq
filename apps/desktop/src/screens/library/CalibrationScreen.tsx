@@ -17,6 +17,7 @@ import { ScatterChart, TrendChart } from "../../components/calibration/Charts";
 import { Segmented } from "../../components/Field";
 import { ChangesView } from "../../components/profile/history";
 import { IconButton, Page, Screen, TopBar } from "../../components/shell/TopBar";
+import { InfoTip } from "../../components/InfoTip";
 import { useI18n } from "../../i18n";
 import {
   addToDraft, adjustmentsOf, effectOf, filtered, gapRows, metricsOf, runCalibration, runTags, suggestionsFor, trend,
@@ -264,10 +265,9 @@ export function CalibrationScreen({ onView }: { onView: (v: LibraryView) => void
 
   /* ---------- body ---------- */
   const intro = (
-    <div className="grid max-w-4xl gap-1">
-      <p className="leading-relaxed text-muted-foreground">{c.intro}</p>
-      {setCount !== null && <p className="text-xs text-faint">{noJobs ? c.noJobs : c.setCount(setCount)}</p>}
-      {draft && !draft.valid && <p className="text-xs text-muted-foreground">{c.profile.draftInvalid}</p>}
+    <div className="grid max-w-4xl gap-1 text-xs text-muted-foreground">
+      <p className="flex items-center gap-1.5">{setCount !== null && (noJobs ? c.noJobs : c.setCount(setCount))}<InfoTip label={c.title}>{c.intro}</InfoTip></p>
+      {draft && !draft.valid && <p>{c.profile.draftInvalid}</p>}
     </div>
   );
 
@@ -277,12 +277,9 @@ export function CalibrationScreen({ onView }: { onView: (v: LibraryView) => void
       <Screen top={top}>
         <Page className="grid auto-rows-max content-start gap-3">
           {error && <p className="panel px-6 py-3 font-medium" role="alert">{error}</p>}
-          <section className="panel grid gap-3 px-6 py-4">
+          <section className="panel grid gap-2 px-6 py-6 xl:px-8">
+            <p className="flex items-center gap-2 font-semibold">{c.empty.title}<InfoTip label={c.empty.title}>{c.empty.body}</InfoTip></p>
             {intro}
-            <div className="grid max-w-3xl gap-1 border-t border-border-soft pt-3">
-              <p className="font-semibold">{c.empty.title}</p>
-              <p className="leading-relaxed text-muted-foreground">{c.empty.body}</p>
-            </div>
           </section>
         </Page>
       </Screen>
@@ -382,9 +379,9 @@ export function CalibrationScreen({ onView }: { onView: (v: LibraryView) => void
               </div>
             </section>
             <section className="panel grid content-start gap-2 px-6 py-4" aria-labelledby="cal-trend-h">
-              <div>
+              <div className="flex items-center gap-2">
                 <h2 id="cal-trend-h" className="font-semibold">{c.trend.title}</h2>
-                <p className="text-xs text-muted-foreground">{c.trend.caption}</p>
+                <InfoTip label={c.trend.title}>{c.trend.caption}</InfoTip>
               </div>
               <TrendChart label={c.trend.aria(points.length)} pct={(v, d) => pctS(v, d)} mapeLabel={c.trend.mape} biasLabel={c.trend.bias}
                 runs={points.map((p) => ({
@@ -471,8 +468,10 @@ export function CalibrationScreen({ onView }: { onView: (v: LibraryView) => void
         {/* Suggestions. */}
         <section className="panel @container grid gap-4 px-6 py-4" aria-labelledby="cal-suggest-h">
           <div className="grid max-w-4xl gap-1">
-            <h2 id="cal-suggest-h" className="font-semibold">{c.suggest.title}</h2>
-            <p className="leading-relaxed text-muted-foreground">{c.suggest.intro}</p>
+            <div className="flex items-center gap-2">
+              <h2 id="cal-suggest-h" className="font-semibold">{c.suggest.title}</h2>
+              <InfoTip label={c.suggest.title}><span className="grid gap-1.5"><span>{c.suggest.intro}</span><span>{c.suggest.baseNote}</span></span></InfoTip>
+            </div>
             <p className="text-xs text-muted-foreground">{c.suggest.method(costJobs, priceJobs)}</p>
           </div>
           {costJobs < MIN_FIT_JOBS && priceJobs < MIN_FIT_JOBS ? (
@@ -532,7 +531,6 @@ export function CalibrationScreen({ onView }: { onView: (v: LibraryView) => void
                 <Button variant="outline" disabled={adding || adjustments.length === 0} title={adjustments.length === 0 ? c.suggest.addNone : undefined} onClick={() => void add()}>
                   {c.suggest.add(adjustments.length)}
                 </Button>
-                <p className="min-w-0 flex-1 basis-64 text-xs text-muted-foreground">{c.suggest.baseNote}</p>
               </div>
               {added && (
                 <div className="flex flex-wrap items-center gap-3 rounded-lg bg-muted px-3 py-2" role="status">
@@ -588,9 +586,8 @@ function Stats({ m, excluded, fmt }: { m: GapMetrics; excluded: number; fmt: { s
       <dl className="grid grid-cols-2 gap-px bg-border-soft @[560px]:grid-cols-3 @[1080px]:grid-cols-6">
         {tiles.map(([label, value, hint]) => (
           <div key={label} className="grid content-start gap-0.5 bg-card px-6 py-3">
-            <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
+            <dt className="flex items-center gap-1 text-xs font-medium text-muted-foreground">{label}<InfoTip label={label}>{hint}</InfoTip></dt>
             <dd className="text-xl font-semibold [font-variant-numeric:normal]">{value}</dd>
-            <dd className="text-2xs leading-snug text-faint">{hint}</dd>
           </div>
         ))}
       </dl>

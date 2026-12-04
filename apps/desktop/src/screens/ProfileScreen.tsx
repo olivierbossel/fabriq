@@ -22,6 +22,7 @@ import {
 } from "../components/profile/sections";
 import { IconButton, Screen, TopBar } from "../components/shell/TopBar";
 import { useMediaQuery } from "../hooks/use-media-query";
+import { InfoTip } from "../components/InfoTip";
 import { useI18n, type Messages } from "../i18n";
 import { platform } from "../lib/platform";
 import { isSampleProfile, useProfile } from "../lib/profile-context";
@@ -334,9 +335,9 @@ export function ProfileScreen() {
         </aside>
 
         <section className="panel @container/section flex min-w-0 flex-1 flex-col overflow-hidden" aria-labelledby="profile-section-h">
-          <header className="grid gap-1 border-b border-border-soft px-6 pt-6 pb-5 xl:px-8">
+          <header className="flex items-center gap-2 border-b border-border-soft px-6 py-5 xl:px-8">
             <h2 id="profile-section-h" className="text-base font-semibold">{pe.section[section]}</h2>
-            <p className="text-xs text-muted-foreground">{pe.intro[section]}</p>
+            <InfoTip label={pe.section[section]}>{pe.intro[section]}</InfoTip>
           </header>
           {viewing && (
             <div className="flex items-center gap-2 border-b border-border-soft bg-muted/50 px-6 py-2.5 text-xs xl:px-8" role="status">

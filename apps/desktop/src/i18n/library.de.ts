@@ -61,7 +61,7 @@ export const libraryDe: typeof libraryEn = {
       customer: "Kunde",
       date: "Datum",
       currency: "Währung",
-      actualPrice: "Tatsächlich verrechneter Preis, exkl. MWST",
+      actualPrice: "Verrechneter Preis, exkl. MWST",
       actualCost: "Tatsächliche Kosten (optional)",
       tags: "Schlagwörter",
       tagsHint: "Durch Kommas getrennt, zum Beispiel: Sideboard, Eiche",
@@ -111,12 +111,10 @@ export const libraryDe: typeof libraryEn = {
     actual: "Verrechneter Preis",
     difference: "Verrechnet gegenüber Engine",
     noEngine: "Kein Ergebnis der Engine: der Auftrag hat keine gültige Konstruktion.",
-    informs: "Vergangene Aufträge informieren; den Preis setzt die Engine.",
   },
 
   similar: {
     title: "Ähnliche vergangene Aufträge",
-    intro: "Geprüfte vergangene Aufträge nahe an dieser Konstruktion. Nur zur Information: der Preis oben stammt von der Engine.",
     none: "Noch kein geprüfter vergangener Auftrag ist dieser Konstruktion ähnlich.",
     noDesign: "Ähnliche Aufträge brauchen eine gültige Konstruktion.",
     loading: "Ähnliche Aufträge werden gesucht…",

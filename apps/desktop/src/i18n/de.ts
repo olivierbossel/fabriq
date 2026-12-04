@@ -70,7 +70,7 @@ export const de: Messages = {
     copyName: (name) => `${name} (Kopie)`,
     confirmDelete: (quotes) =>
       quotes === 0 ? "Dieses Projekt löschen?" : quotes === 1 ? "Dieses Projekt und seine Offerte löschen?" : `Dieses Projekt und seine ${quotes} Offerten löschen?`,
-    empty: "Noch kein Projekt. Erstellen Sie eines, um zu offerieren.",
+    empty: "Noch kein Projekt.",
     new: "Neues Projekt",
     create: "Projekt erstellen",
     newHint: "Ein neues Projekt beginnt mit der Beispielkonstruktion; ändern Sie sie mit «Konstruktion bearbeiten».",
@@ -82,7 +82,6 @@ export const de: Messages = {
   quotes: {
     title: "Offerten",
     button: (n) => `Offerten · ${n}`,
-    intro: "Jede Offerte bleibt so, wie sie berechnet wurde. Geöffnet zeigt sie ihre eigenen Teile und Preise, auch wenn sich Profil oder Engine seither geändert haben.",
     none: "Noch keine Offerte. Aus dem Projekt erstellte Offerten werden hier gespeichert.",
     head: { number: "Nr.", date: "Datum", total: "Total inkl. MwSt.", market: "Markt", channel: "Kanal", versions: "Engine · Profil" },
     number: (n) => `Offerte ${n}`,
@@ -363,7 +362,6 @@ export const de: Messages = {
     elevationCaption: "Frontansicht · aus diesen Werten · mm",
     invalid: "Kein Ergebnis: markierte Werte korrigieren",
     total: (market, channel) => `Total inkl. MwSt. · ${market} · ${channel}`,
-    engineDecides: "Das Modell schlägt vor; die Engine berechnet Teile und Preis.",
   },
 
   elevation: {

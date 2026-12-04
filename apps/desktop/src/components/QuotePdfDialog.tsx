@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { InfoTip } from "./InfoTip";
 import { intlOf, LOCALES, loadMessages, useI18n, type Locale } from "../i18n";
 import { BundledFontData, pdfjs } from "../lib/drawing-file";
 import { useProfile } from "../lib/profile-context";
@@ -85,8 +86,11 @@ export function QuotePdfDialog({ target, onClose, onOpenProfile }: { target: Pdf
       <DialogContent closeLabel={p.cancel}
         className="flex h-[min(52rem,calc(100vh-3rem))] w-[min(68rem,calc(100vw-3rem))] max-w-none! flex-col gap-0 overflow-hidden p-0 sm:max-w-none">
         <DialogHeader className="border-b px-6 pt-4 pb-3 pr-12">
-          <DialogTitle>{target ? p.title(target.stored.number) : ""}</DialogTitle>
-          <DialogDescription className="text-xs">{p.description}</DialogDescription>
+          <div className="flex items-center gap-2">
+            <DialogTitle>{target ? p.title(target.stored.number) : ""}</DialogTitle>
+            <InfoTip label={target ? p.title(target.stored.number) : ""}>{p.description}</InfoTip>
+          </div>
+          <DialogDescription className="sr-only">{p.description}</DialogDescription>
         </DialogHeader>
 
         <div className="flex min-h-0 flex-1">
@@ -112,13 +116,11 @@ export function QuotePdfDialog({ target, onClose, onOpenProfile }: { target: Pdf
             </div>
 
             <div className="grid gap-2">
-              <div className="flex items-start gap-2">
+              <div className="flex items-center gap-2.5">
                 <Checkbox id={qrId} checked={qrWanted && !unavailable} disabled={unavailable}
-                  onCheckedChange={(v) => setQrWanted(v === true)} className="mt-0.5" />
-                <span className="grid min-w-0 gap-0.5">
-                  <Label htmlFor={qrId} className="text-foreground">{p.qrBill}</Label>
-                  <span className="text-2xs text-muted-foreground">{p.qrBillHint}</span>
-                </span>
+                  onCheckedChange={(v) => setQrWanted(v === true)} />
+                <Label htmlFor={qrId} className="text-sm font-normal text-foreground">{p.qrBill}</Label>
+                <InfoTip label={p.qrBill}>{p.qrBillHint}</InfoTip>
               </div>
               {problems.length > 0 && (
                 <div className="grid gap-1.5 rounded-lg border bg-muted/40 px-3 py-2.5 text-xs" role="status">

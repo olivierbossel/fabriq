@@ -14,3 +14,14 @@ The interface SHALL use one type scale from the design tokens: body text (table 
 #### Scenario: Larger scale at the minimum window
 - **WHEN** the window is 960 × 600, the interface is in French and a project is open
 - **THEN** the top bar, canvas and inspector fit the window without horizontal overflow and the parts table keeps every column visible
+
+### Requirement: Concise copy
+Screens SHALL show labels rather than sentences: titles, field labels, buttons, tabs and column heads SHALL be short, and intro paragraphs, helper sentences under fields and descriptive subtitles SHALL NOT be shown on the screen. An explanation that helps SHALL be available in a tooltip from a focusable info icon next to the title or label it explains, reachable with the keyboard. Empty states SHALL be one short line with the screen's primary action. Errors and engine messages that need action SHALL stay visible.
+
+#### Scenario: Section intro in a tooltip
+- **WHEN** the user opens a section of the company profile
+- **THEN** the section shows its title with an info icon and no intro paragraph, and focusing the icon with the keyboard shows the intro in a tooltip
+
+#### Scenario: Empty projects list
+- **WHEN** there is no project
+- **THEN** the list shows one short line and New project stays the primary action in the top bar

@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { FileDrop } from "../components/FileDrop";
 import { Page, Screen, TopBar } from "../components/shell/TopBar";
 import { useFilePicker } from "../hooks/use-file-picker";
+import { InfoTip } from "../components/InfoTip";
 import { useI18n } from "../i18n";
 import { useAiSettings } from "../lib/ai-settings";
 import { marketOf, money } from "../lib/format";
@@ -183,18 +184,18 @@ function LibraryList({ onView }: { onView: (v: LibraryView) => void }) {
                     {(["any", "year", "three"] as const).map((s) => <SelectItem key={s} value={s}>{t.library.date[s]}</SelectItem>)}
                   </SelectContent>
                 </Select>
+                <InfoTip label={t.library.title}>
+                  <span className="grid gap-1.5"><span>{t.library.intro}</span><span role="status">{modeLine}</span></span>
+                </InfoTip>
               </div>
-              <p className="w-full truncate text-xs text-muted-foreground" role="status" title={modeLine}>{modeLine}</p>
             </div>
 
             {jobs === undefined ? null : jobs.length === 0 ? (
-              <div className="grid max-w-3xl gap-2 px-6 py-5">
-                <p className="font-semibold">{t.library.empty}</p>
-                <p className="leading-relaxed text-muted-foreground">{t.library.emptyHint}</p>
-                <p className="text-xs text-faint">{t.library.accepted}</p>
-              </div>
+              <p className="flex items-center gap-2 px-6 pb-6 text-muted-foreground xl:px-8">
+                {t.library.empty}<InfoTip label={t.library.empty}>{t.library.emptyHint} {t.library.accepted}</InfoTip>
+              </p>
             ) : shown.length === 0 ? (
-              <p className="px-6 py-4 text-muted-foreground">{t.library.noMatch}</p>
+              <p className="px-6 pb-6 text-muted-foreground xl:px-8">{t.library.noMatch}</p>
             ) : (
               <table className="w-full table-fixed border-collapse">
                 <thead>
@@ -241,7 +242,6 @@ function LibraryList({ onView }: { onView: (v: LibraryView) => void }) {
               </table>
             )}
           </section>
-          <p className="px-1 text-xs text-muted-foreground">{t.library.intro}</p>
         </Page>
       </FileDrop>
     </Screen>

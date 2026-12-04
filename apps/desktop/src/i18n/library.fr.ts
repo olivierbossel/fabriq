@@ -63,7 +63,7 @@ export const libraryFr: typeof libraryEn = {
       customer: "Client",
       date: "Date",
       currency: "Monnaie",
-      actualPrice: "Prix réellement facturé, hors TVA",
+      actualPrice: "Prix facturé, hors TVA",
       actualCost: "Coût réel (facultatif)",
       tags: "Étiquettes",
       tagsHint: `Séparées par des virgules, par exemple${_}: buffet, chêne`,
@@ -113,12 +113,10 @@ export const libraryFr: typeof libraryEn = {
     actual: "Prix facturé",
     difference: "Facturé par rapport au moteur",
     noEngine: `Pas de résultat du moteur${_}: le travail n’a pas de conception valable.`,
-    informs: `Les travaux passés renseignent${_}; le moteur fixe le prix.`,
   },
 
   similar: {
     title: "Travaux passés similaires",
-    intro: `Travaux passés vérifiés proches de cette conception. À titre indicatif${_}: le prix ci-dessus vient du moteur.`,
     none: "Aucun travail passé vérifié n’est encore similaire à cette conception.",
     noDesign: "Les travaux similaires demandent une conception valable.",
     loading: "Recherche de travaux similaires…",

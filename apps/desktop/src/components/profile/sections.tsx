@@ -16,6 +16,7 @@ import {
 } from "../../lib/profile-edit";
 import { changePathText } from "../../lib/profile-labels";
 import { Chip } from "../Chip";
+import { InfoTip } from "../InfoTip";
 import { Segmented, type Choice } from "../Field";
 import { boardChoices, kindChoices, useEditing } from "./editing";
 import { ColorField, FieldGrid, Flag, Group, LongText, Num, Pick, Text } from "./fields";
@@ -104,13 +105,12 @@ export function WorkshopSection({ info }: { info: ReactNode }) {
         </FieldGrid>
         <div className="grid gap-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-medium text-muted-foreground">{pe.field.conditions}</span>
+            <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">{pe.field.conditions}<InfoTip label={pe.field.conditions}>{pe.conditionsHint}</InfoTip></span>
             <Segmented label={pe.conditionsLanguage} value={language} onChange={setLanguage}
               options={(["en", "fr", "de", "it"] as const).map((l) => ({ value: l, label: l.toUpperCase(), title: LANGUAGE_NAMES[l] }))} />
           </div>
           <LongText key={language} path={`documents.conditions.${language}`} label={`${pe.field.conditions} · ${LANGUAGE_NAMES[language]}`} hideLabel
             value={documents.conditions?.[language]} onChange={(v) => edit((p) => setConditions(p, language, v))} />
-          <p className="text-2xs text-muted-foreground">{pe.conditionsHint}</p>
         </div>
       </Group>
       {info}

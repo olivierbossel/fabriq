@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { InfoTip } from "./InfoTip";
 import { useI18n } from "../i18n";
 
 export interface Details {
@@ -59,10 +60,13 @@ export function ProjectDialog({ open, onOpenChange, title, description, submitLa
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md" closeLabel={t.shell.close}>
-        <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+        <form className="grid gap-5" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
           <DialogHeader>
-            <DialogTitle>{title}</DialogTitle>
-            {description && <DialogDescription>{description}</DialogDescription>}
+            <div className="flex items-center gap-2">
+              <DialogTitle>{title}</DialogTitle>
+              {description && <InfoTip label={title}>{description}</InfoTip>}
+            </div>
+            {description && <DialogDescription className="sr-only">{description}</DialogDescription>}
           </DialogHeader>
           <div className="grid gap-1">
             <Label htmlFor={`${id}-name`}>{t.projects.name}</Label>

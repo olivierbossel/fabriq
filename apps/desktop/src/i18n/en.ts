@@ -74,7 +74,7 @@ export const en = {
     copyName: (name: string) => `${name} (copy)`,
     confirmDelete: (quotes: number) =>
       quotes === 0 ? "Delete this project?" : quotes === 1 ? "Delete this project and its quote?" : `Delete this project and its ${quotes} quotes?`,
-    empty: "No project yet. Create one to start quoting.",
+    empty: "No project yet.",
     new: "New project",
     create: "Create project",
     newHint: "A new project starts from the sample design; change it with “Edit design”.",
@@ -86,7 +86,6 @@ export const en = {
   quotes: {
     title: "Quotes",
     button: (n: number) => `Quotes · ${n}`,
-    intro: "Each quote is kept as it was computed. Opening one shows its own parts and prices, even if the profile or the engine has changed since.",
     none: "No quote yet. Quotes created from the project are stored here.",
     head: { number: "No.", date: "Date", total: "Total incl. VAT", market: "Market", channel: "Channel", versions: "Engine · profile" },
     number: (n: number) => `Quote ${n}`,
@@ -369,7 +368,6 @@ export const en = {
     elevationCaption: "Front elevation · from these values · mm",
     invalid: "No result: correct the marked values",
     total: (market: string, channel: string) => `Total incl. VAT · ${market} · ${channel}`,
-    engineDecides: "The model proposes; the engine computes parts and price.",
   },
 
   elevation: {
