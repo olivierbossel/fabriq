@@ -1,117 +1,113 @@
-import { ENGINE_VERSION, sampleSwissWorkshop } from "@timbr/engine";
-import { useState } from "react";
-import { LOCALES, useI18n, type Locale } from "./i18n";
-import { Chip } from "./components/Chip";
-import { Facts, Placeholder } from "./screens/Placeholder";
+import { sampleSwissWorkshop } from "@timbr/engine";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { SidebarProvider } from "@/components/ui/sidebar";
+import { Toaster } from "@/components/ui/sonner";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { ProjectDialog } from "./components/ProjectDialog";
+import { AppSidebar } from "./components/shell/AppSidebar";
+import { CommandPalette } from "./components/shell/CommandPalette";
+import { useI18n } from "./i18n";
+import { NavContext, type Nav, type ProjectsView } from "./lib/nav";
+import { platform } from "./lib/platform";
+import { ProjectsProvider, useProjects } from "./lib/projects-context";
+import { sampleProject } from "./sample-project";
 import { AiModelsScreen } from "./screens/AiModelsScreen";
-import { ProjectsSection, type ProjectsView } from "./screens/ProjectsSection";
-import { SECTIONS, type SectionId } from "./sections";
+import { ProfileScreen } from "./screens/ProfileScreen";
+import { ProjectsSection } from "./screens/ProjectsSection";
+import { SettingsScreen } from "./screens/SettingsScreen";
+import type { SectionId } from "./sections";
 
 const profile = sampleSwissWorkshop;
-const APP_VERSION = "0.1.0";
+
+/** Below this width the sidebar starts collapsed to icons (DESIGN.md: Layout). */
+const WIDE = 1200;
+const isWide = () => typeof window === "undefined" || window.innerWidth >= WIDE;
+
+/** The sidebar follows the window across 1200 px; in between, the user's toggle holds. */
+function useSidebarOpen() {
+  const [open, setOpen] = useState(isWide);
+  useEffect(() => {
+    let wide = isWide();
+    const onResize = () => {
+      const now = isWide();
+      if (now !== wide) setOpen(now);
+      wide = now;
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  return [open, setOpen] as const;
+}
 
 export default function App() {
+  return (
+    <TooltipProvider delayDuration={400}>
+      <ProjectsProvider>
+        <Shell />
+      </ProjectsProvider>
+    </TooltipProvider>
+  );
+}
+
+function Shell() {
+  const { t } = useI18n();
+  const projects = useProjects();
   const [section, setSection] = useState<SectionId>("projects");
   const [projectsView, setProjectsView] = useState<ProjectsView>({ kind: "list" });
-  const { t, locale, setLocale } = useI18n();
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [newProjectOpen, setNewProjectOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useSidebarOpen();
+
+  const openProjects = useCallback((view: ProjectsView) => {
+    setSection("projects");
+    setProjectsView(view);
+  }, []);
+
+  const nav = useMemo<Nav>(() => ({
+    section,
+    projectsView,
+    go: setSection,
+    openProjects,
+    openPalette: () => setPaletteOpen(true),
+    openNewProject: () => setNewProjectOpen(true),
+  }), [section, projectsView, openProjects]);
+
+  // ⌘K / Ctrl+K opens the command palette from anywhere.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   return (
-    <div className="grid h-full min-h-0 grid-cols-[208px_minmax(0,1fr)]">
-      <aside className="rail flex flex-col gap-1 bg-rail px-3.5 py-5 text-rail-text">
-        <div className="mx-2 mb-5 flex items-center gap-2.5 text-[15px] font-bold text-rail-ink">
-          <span className="flex" aria-hidden="true">
-            <Chip color="#f3f1ea" className="rounded-r-none border-r-0" />
-            <Chip color="#b8895a" className="rounded-none border-x-0" />
-            <Chip color="#8a6a4c" className="rounded-l-none border-l-0" />
-          </span>
-          timbr
+    <NavContext.Provider value={nav}>
+      <SidebarProvider open={sidebarOpen} onOpenChange={setSidebarOpen} className="h-svh min-h-0 overflow-hidden">
+        <AppSidebar profile={profile} />
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col p-3">
+          {section === "projects" && (
+            <ProjectsSection view={projectsView} onView={setProjectsView} profileInput={profile} onOpenModels={() => setSection("models")} />
+          )}
+          {section === "profile" && <ProfileScreen profile={profile} />}
+          {section === "models" && <AiModelsScreen />}
+          {section === "settings" && <SettingsScreen />}
         </div>
-        <nav aria-label={t.nav.label} className="flex flex-col gap-1">
-          {SECTIONS.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              aria-current={section === s.id ? "page" : undefined}
-              onClick={() => {
-                // Choosing Projects again from inside a project goes back to the list.
-                if (s.id === "projects" && section === "projects") setProjectsView({ kind: "list" });
-                setSection(s.id);
-              }}
-              className={`rounded-md px-2.5 py-2 text-left transition-colors ${
-                section === s.id ? "bg-rail-raised font-semibold text-rail-ink" : "hover:bg-rail-hover hover:text-rail-ink"
-              }`}
-            >
-              {t.nav[s.id]}
-            </button>
-          ))}
-        </nav>
-        <p className="mt-auto px-2.5 text-2xs text-rail-muted">
-          {profile.name.replace(/\s*\(.*\)$/, "")} · {t.rail.profileVersion(profile.version)}
-          <br />
-          {t.rail.sampleData}
-        </p>
-      </aside>
+      </SidebarProvider>
 
-      {section === "projects" && <ProjectsSection view={projectsView} onView={setProjectsView} profileInput={profile} onOpenModels={() => setSection("models")} />}
-
-      {section === "profile" && (
-        <Placeholder
-          title={t.profile.title}
-          aside={
-            <div className="grid gap-5">
-            <section className="rounded-lg border border-line bg-sheet px-5 py-4">
-              <h2 className="text-xs font-semibold text-ink-muted">{t.profile.boards}</h2>
-              <ul className="mt-3 grid gap-2.5">
-                {profile.boards.map((b) => (
-                  <li key={b.id} className="flex items-center gap-3">
-                    <Chip color={b.color} size="sample" />
-                    <span className="min-w-0">
-                      <span className="block font-semibold">{b.supplierRef ?? b.id} · {b.thickness} mm</span>
-                      <span className="block truncate text-xs text-ink-muted">{b.name}</span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-            <Facts title={t.profile.inUse} rows={[
-              [t.profile.workshop, profile.name],
-              [t.profile.version, `v${profile.version}`],
-              [t.profile.machines, profile.machines.length],
-              [t.profile.boards, profile.boards.length],
-              [t.profile.hardware, profile.hardware.length],
-              [t.profile.markets, profile.pricing.markets.map((m) => m.code).join(", ")],
-            ]} />
-            </div>
-          }
-        >
-          <p>{t.profile.intro}</p>
-          <p className="text-ink-muted">{t.profile.meanwhile}</p>
-        </Placeholder>
-      )}
-
-      {section === "models" && <AiModelsScreen />}
-
-      {section === "settings" && (
-        <Placeholder
-          title={t.settings.title}
-          aside={
-            <div className="grid gap-5">
-              <section className="rounded-lg border border-line bg-sheet px-5 py-4">
-                <label htmlFor="ui-language" className="text-xs font-semibold text-ink-muted">{t.settings.language}</label>
-                <select id="ui-language" value={locale} onChange={(e) => setLocale(e.target.value as Locale)}
-                  className="mt-2 block rounded-md border border-line bg-sheet py-1 pr-6 pl-2 text-sm font-medium text-ink hover:border-ink-faint">
-                  {LOCALES.map((l) => <option key={l.code} value={l.code} lang={l.code}>{l.name}</option>)}
-                </select>
-                <p className="mt-2 text-xs text-ink-muted">{t.settings.languageHint}</p>
-              </section>
-              <Facts title={t.settings.about} rows={[[t.settings.application, `timbr ${APP_VERSION}`], [t.settings.engine, t.project.engine(ENGINE_VERSION)]]} />
-            </div>
-          }
-        >
-          <p>{t.settings.intro}</p>
-          <p className="text-ink-muted">{t.settings.traceBefore}<span className="font-medium text-ink">{t.project.engine(ENGINE_VERSION)}</span>{t.settings.traceAfter}</p>
-        </Placeholder>
-      )}
-    </div>
+      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+      <ProjectDialog open={newProjectOpen} onOpenChange={setNewProjectOpen} primary
+        title={t.projects.new} description={t.projects.newHint} submitLabel={t.projects.create}
+        initial={{ name: "", customer: "", notes: "" }}
+        onSubmit={async (input) => {
+          const p = await platform.projects.create({ ...input, design: sampleProject.design });
+          await projects.reload();
+          openProjects({ kind: "project", id: p.id });
+        }} />
+      <Toaster position="bottom-center" />
+    </NavContext.Provider>
   );
 }

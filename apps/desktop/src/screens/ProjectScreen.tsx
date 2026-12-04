@@ -1,40 +1,51 @@
-import { createQuote, layoutParts, parseProfile, type CompanyProfileInput, type DesignInput, type InputIssue, type Quote } from "@timbr/engine";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createQuote, layoutParts, parseProfile, type CompanyProfileInput, type DesignInput, type EngineMessage, type InputIssue, type Quote } from "@timbr/engine";
+import { FileScan, Lock, PencilRuler } from "lucide-react";
+import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 import { BoardLegend } from "../components/BoardLegend";
 import { Chip } from "../components/Chip";
 import { DesignEditor, type SaveStatus } from "../components/DesignEditor";
 import { Elevation } from "../components/Elevation";
 import { ErrorBoundary } from "../components/ErrorBoundary";
-import { Switch } from "../components/Field";
+import { Segmented } from "../components/Field";
 import { PartsList } from "../components/PartsList";
+import { IconButton, Screen, TopBar, type Crumb } from "../components/shell/TopBar";
 import { selectionOfPath, type Selection } from "../lib/design-edit";
 import { defaultChannel, evaluate } from "../lib/evaluate";
 import { costMoney, money, percent } from "../lib/format";
 import { canRedo, canUndo, initHistory, record, redo, undo, type History } from "../lib/history";
-import { useI18n } from "../i18n";
+import { useI18n, type Messages } from "../i18n";
 import { issueText, messageText } from "../lib/labels";
+import type { InspectorTab } from "../lib/nav";
 import type { ProjectInput, QuoteSummary, StoredQuote } from "../lib/projects";
 
 /** three.js is large: the 3D view is its own chunk, loaded the first time 3D is chosen. */
 const Preview3D = lazy(() => import("../components/Preview3D"));
 
-const selectClass =
-  "rounded-md border border-line bg-sheet py-1 pr-6 pl-2 text-sm font-medium text-ink hover:border-ink-faint";
-
 /** Live: the engine computes the quote from the project's design; "Create quote" stores it. */
 interface Live {
   stored?: undefined;
-  quoteCount: number;
+  /** Stored quotes of the project, newest first (undefined while loading). */
+  quotes: QuoteSummary[] | undefined;
   onCreateQuote: (quote: Quote) => Promise<QuoteSummary>;
-  onOpenQuotes: () => void;
+  onOpenQuote: (quote: QuoteSummary) => void;
   /** Stores the design of the project (autosave of the editor). */
   onSaveDesign: (design: DesignInput) => Promise<unknown>;
   /** Opens drawing intake for this project. */
   onReadDrawing: () => void;
+  initialTab?: InspectorTab | undefined;
 }
 /** Stored: a quote snapshot shown as stored, read-only and never recomputed. */
 interface Stored {
   stored: StoredQuote;
+  /** Back to the project, on its Quotes tab. */
+  onBack: () => void;
 }
 
 const SAVE_DELAY_MS = 700;
@@ -84,10 +95,15 @@ function useAutosave(design: DesignInput, valid: boolean, save: ((d: DesignInput
   return { status: (valid ? status : "invalid") as SaveStatus, flush };
 }
 
-export function ProjectScreen({ project, profileInput, back, ...mode }: {
+/**
+ * The project screen (DESIGN.md: Project screen): a top bar, the drawing canvas with floating controls, and the
+ * inspector with the project summary, tabs (Parts, Design, Checks, Quotes) and the cost summary with Create quote.
+ */
+export function ProjectScreen({ project, profileInput, crumbs, ...mode }: {
   project: ProjectInput;
   profileInput: CompanyProfileInput;
-  back: { label: string; onClick: () => void };
+  /** Breadcrumb before the project's own name. */
+  crumbs: Crumb[];
 } & (Live | Stored)) {
   const { t, intl } = useI18n();
   const stored = mode.stored;
@@ -101,14 +117,13 @@ export function ProjectScreen({ project, profileInput, back, ...mode }: {
   const [hoveredPart, setHoveredPart] = useState<string | null>(null);
   const [hoveredSource, setHoveredSource] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState<QuoteSummary | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
 
   // The design being edited, with its undo history; a stored quote shows its own design.
   const [history, setHistory] = useState<History<DesignInput>>(() => initHistory(project.design));
   const design = stored ? stored.quote.design : history.present;
-  const [editing, setEditing] = useState(false);
-  const [pane, setPane] = useState<"design" | "parts">("design");
+  const [tab, setTab] = useState<InspectorTab>(() => (live?.initialTab && live.initialTab !== "design" ? live.initialTab : "parts"));
+  const editing = !!live && tab === "design";
   const [selection, setSelection] = useState<Selection>({ cabinet: 0, column: 0, section: null });
   const [view, setView] = useState<"2d" | "3d">("2d");
 
@@ -145,14 +160,14 @@ export function ProjectScreen({ project, profileInput, back, ...mode }: {
     return () => window.removeEventListener("keydown", onKey);
   }, [editing, doUndo, doRedo]);
 
-  if (!quote) return <InvalidDesign back={back} name={project.name} issues={result.issues} />;
+  if (!quote) return <InvalidDesign crumbs={crumbs} name={project.name} issues={result.issues} />;
 
   const cabIndex = Math.min(selection.cabinet, quote.cabinets.length - 1);
   const cab = quote.cabinets[cabIndex]!;
-  const attention = current ? quote.messages.filter((m) => m.level !== "info") : [];
+  const messages = current ? quote.messages : [];
+  const attention = messages.filter((m) => m.level !== "info");
   const blocking = attention.filter((m) => m.level === "blocking").length;
   const flagged = new Set(attention.map((m) => m.partId).filter(Boolean));
-  const cabinetNotes = current ? quote.messages.filter((m) => !m.partId) : [];
   const priced = current && quote.price !== null;
 
   const parts = quote.parts.filter((p) => (!board || p.boardId === board) && (!flaggedOnly || flagged.has(p.id)));
@@ -161,25 +176,22 @@ export function ProjectScreen({ project, profileInput, back, ...mode }: {
   const highlight = new Set(quote.parts.find((p) => p.id === activePart)?.sources ?? []);
   const material = quote.costLines.filter((l) => l.category === "material");
   const bandThickness = (id: string) => profile.edgeBands.find((e) => e.id === id)?.thickness;
-  const columns = cab.columns.length;
+  const front = profile.boards.find((b) => b.id === cab.frontBoardId)?.color;
 
   const selectSource = (src: string) => {
     const hit = selectionOfPath(design, src);
     if (!hit) return;
     setSelection((sel) => ({ cabinet: hit.cabinet, column: hit.column ?? (hit.cabinet === sel.cabinet ? sel.column : 0), section: hit.column === null ? null : hit.section }));
   };
-  const paneSwitch = (
-    <Switch label={t.editor.panes} value={pane} className="min-[1536px]:hidden"
-      options={[{ value: "design", label: t.editor.paneDesign }, { value: "parts", label: t.editor.paneParts }]} onChange={setPane} />
-  );
 
   const create = async () => {
-    if (!live || !current) return;
+    if (!live || !priced || saving) return;
     setSaving(true);
     try {
       await autosave.flush();
-      setSaved(await live.onCreateQuote(createQuote(design, profile, { market, channel, now: new Date() })));
+      const saved = await live.onCreateQuote(createQuote(design, profile, { market, channel, now: new Date() }));
       setSaveError(null);
+      toast.success(t.quotes.saved(saved.number), { action: { label: t.inspector.viewQuote, onClick: () => live.onOpenQuote(saved) } });
     } catch (e) {
       setSaveError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -188,210 +200,365 @@ export function ProjectScreen({ project, profileInput, back, ...mode }: {
   };
   const dateTime = (iso: string) => new Date(iso).toLocaleString(intl, { dateStyle: "medium", timeStyle: "short" });
 
-  return (
-    <main className="grid min-h-0 min-w-0 grid-rows-[58px_minmax(0,1fr)_64px]">
-      <header className="flex min-w-0 items-center gap-3.5 border-b border-line px-5">
-        <button type="button" onClick={back.onClick} className="shrink-0 rounded-md text-ink-muted hover:text-ink">
-          <span aria-hidden="true">‹ </span>{back.label}
-        </button>
-        <Chip color={profile.boards.find((b) => b.id === cab.frontBoardId)?.color} size="header" />
-        <h1 className="min-w-[6rem] truncate text-[17px] leading-tight font-semibold">{project.name}</h1>
-        {stored && <span className="shrink-0 font-semibold">{t.quotes.number(stored.number)}</span>}
-        <span className="hidden min-w-0 truncate text-ink-muted lg:inline">
-          {project.customer} · {cab.width} × {cab.height} × {cab.depth} mm · {t.project.columns(columns)}
-        </span>
-        {!current ? (
-          <span title={t.editor.incompleteHint}
-            className="shrink-0 rounded-full border border-ink-faint px-2.5 py-0.5 text-xs font-medium text-ink">{t.editor.incomplete}</span>
-        ) : attention.length > 0 ? (
-          <button
-            type="button"
-            aria-pressed={flaggedOnly}
-            onClick={() => setFlaggedOnly((v) => !v)}
-            title={attention.map((m) => messageText(t, m)).join("\n")}
-            className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-medium ${
-              blocking ? "border-block-line bg-block-bg text-block-ink" : "border-warn-line bg-warn-bg text-warn-ink"
-            } ${flaggedOnly ? "ring-2 ring-current/40" : ""}`}
-          >
-            {blocking ? t.project.blocking(blocking) : t.project.warnings(attention.length)}
-            {flaggedOnly ? t.project.showing : ""}
-          </button>
-        ) : (
-          <span className="shrink-0 rounded-full border border-line px-2.5 py-0.5 text-xs font-medium text-ink-muted">{t.project.noWarnings}</span>
-        )}
-        <span className="flex-1" />
-        {stored ? (
-          <span className="min-w-0 truncate text-xs text-ink-muted">{t.quotes.readOnly(dateTime(stored.createdAt))}</span>
-        ) : (
-          <>
-            {/* Below 1100px the confirmation is announced only: the Quotes count shows it. Errors always show. */}
-            <span className={`shrink-0 text-xs text-ink-muted ${saveError ? "" : "sr-only min-[1100px]:not-sr-only"}`} role="status">
-              {saveError ? <span className="font-medium text-ink">{t.quotes.saveError(saveError)}</span>
-                : saving ? t.quotes.saving
-                : saved ? <>{t.quotes.saved(saved.number)}<span className="hidden xl:inline"> · {new Date(saved.createdAt).toLocaleTimeString(intl, { hour: "2-digit", minute: "2-digit" })}</span></>
-                : null}
-            </span>
-            <button type="button" title={t.project.readDrawingHint}
-              onClick={async () => { await autosave.flush(); live!.onReadDrawing(); }}
-              className="shrink-0 rounded-md border border-line bg-sheet px-3 py-1.5 font-medium text-ink hover:border-ink-faint">
-              <span className="min-[1240px]:hidden">{t.project.readDrawingShort}</span>
-              <span className="hidden min-[1240px]:inline">{t.project.readDrawing}</span>
-            </button>
-            <button type="button" onClick={live!.onOpenQuotes}
-              className="shrink-0 rounded-md border border-line bg-sheet px-3 py-1.5 font-medium text-ink hover:border-ink-faint">
-              {t.quotes.button(live!.quoteCount)}
-            </button>
-            <button type="button" aria-pressed={editing} onClick={() => setEditing((v) => !v)} title={editing ? t.editor.close : t.editor.edit}
-              className={`shrink-0 rounded-md border bg-sheet px-3 py-1.5 font-medium text-ink hover:border-ink-faint ${editing ? "border-accent ring-1 ring-accent" : "border-line"}`}>
-              <span className="min-[1100px]:hidden">{editing ? t.editor.closeShort : t.editor.editShort}</span>
-              <span className="hidden min-[1100px]:inline">{editing ? t.editor.close : t.editor.edit}</span>
-            </button>
-            <button type="button" onClick={create} disabled={!priced || saving}
-              title={priced ? undefined : current ? t.project.resolveBlocking : t.editor.incompleteHint}
-              className="shrink-0 rounded-md border border-accent bg-accent px-3.5 py-1.5 font-medium text-white hover:bg-accent-hover disabled:border-line disabled:bg-line disabled:text-ink-muted">
-              {t.project.createQuote}
-            </button>
-          </>
-        )}
-      </header>
+  const status = !current ? (
+    <Badge variant="outline" className="shrink-0" title={t.editor.incompleteHint}>{t.editor.incomplete}</Badge>
+  ) : attention.length > 0 ? (
+    <Badge asChild variant={blocking ? "block" : "warn"} className={cn("shrink-0 cursor-pointer", flaggedOnly && "ring-2 ring-current/40")}>
+      <button type="button" aria-pressed={flaggedOnly} title={attention.map((m) => messageText(t, m)).join("\n")}
+        onClick={() => { setFlaggedOnly((v) => !v); setTab("parts"); }}>
+        {blocking ? t.project.blocking(blocking) : t.project.warnings(attention.length)}
+        {flaggedOnly ? t.project.showing : ""}
+      </button>
+    </Badge>
+  ) : (
+    <Badge variant="outline" className="shrink-0 text-muted-foreground">{t.project.noWarnings}</Badge>
+  );
 
-      <div className={`grid min-h-0 gap-3.5 px-5 py-3.5 ${editing
-        ? "grid-cols-[minmax(220px,36%)_minmax(0,1fr)] min-[1100px]:grid-cols-[minmax(260px,33%)_minmax(0,1fr)] min-[1536px]:grid-cols-[minmax(280px,30%)_23rem_minmax(0,1fr)]"
-        : "grid-cols-[minmax(220px,36%)_minmax(0,1fr)] min-[1100px]:grid-cols-[minmax(260px,33%)_minmax(0,1fr)] min-[1400px]:grid-cols-[minmax(280px,38%)_minmax(0,1fr)]"}`}>
-        <section aria-label={t.project.drawing} className="relative min-h-0 overflow-hidden rounded-lg border border-line bg-sheet">
-          <div className="absolute inset-x-3.5 top-2.5 z-10 flex items-center gap-2">
-            <p className={`min-w-0 flex-1 truncate text-2xs ${current ? "text-ink-muted" : "font-medium text-ink"}`}>
-              {!current ? t.editor.lastValid : view === "3d" ? t.preview3d.caption : t.project.elevationCaption}
-            </p>
-            {view === "2d" && quote.cabinets.length > 1 && (
-              <select aria-label={t.editor.cabinet} value={cabIndex}
-                className="min-w-0 rounded-md border border-line bg-sheet py-0.5 pr-6 pl-2 text-xs font-medium text-ink hover:border-ink-faint"
-                onChange={(e) => setSelection({ cabinet: Number(e.target.value), column: 0, section: null })}>
-                {quote.cabinets.map((c, k) => <option key={c.id} value={k}>{t.editor.cabinetOption(k + 1, c.name || c.id)}</option>)}
-              </select>
-            )}
-            <Switch label={t.preview3d.view} value={view} onChange={setView}
-              options={[{ value: "2d", label: t.preview3d.twoD }, { value: "3d", label: t.preview3d.threeD }]} />
-          </div>
-          <div className={`absolute inset-x-2 top-10 bottom-2 ${current ? "" : "opacity-50"}`}>
+  const top = (
+    <TopBar crumbs={stored ? [...crumbs, { label: project.name, onClick: (mode as Stored).onBack }, { label: t.quotes.number(stored.number) }] : [...crumbs, { label: project.name }]} status={status}>
+      {stored ? (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Badge variant="outline" className="min-w-0 shrink text-muted-foreground" tabIndex={0}>
+              <Lock aria-hidden="true" />
+              <span className="truncate">{t.inspector.readOnly}</span>
+            </Badge>
+          </TooltipTrigger>
+          <TooltipContent>{t.quotes.readOnly(dateTime(stored.createdAt))}</TooltipContent>
+        </Tooltip>
+      ) : (
+        <>
+          <IconButton label={t.project.readDrawing} hint={t.project.readDrawingHint}
+            onClick={async () => { await autosave.flush(); live!.onReadDrawing(); }}>
+            <FileScan />
+          </IconButton>
+          <IconButton label={t.editor.edit} aria-pressed={editing} onClick={() => setTab(editing ? "parts" : "design")}
+            className={cn(editing && "bg-primary-soft text-primary-ink hover:bg-primary-soft hover:text-primary-ink")}>
+            <PencilRuler />
+          </IconButton>
+        </>
+      )}
+    </TopBar>
+  );
+
+  return (
+    <Screen top={top}>
+      <div className="flex min-h-0 min-w-0 flex-1 gap-3">
+        {/* Canvas ------------------------------------------------------------------------------------------ */}
+        <section aria-label={t.project.drawing} className="@container/canvas canvas-grid relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-xl border">
+          <div className={cn("absolute inset-0", !current && "opacity-50")}>
             {view === "3d" && layout ? (
-              <ErrorBoundary fallback={<p className="px-1.5 text-xs text-ink" role="status">{t.preview3d.unavailable}</p>}>
-                <Suspense fallback={<p className="px-1.5 text-xs text-ink-muted" role="status">{t.preview3d.loading}</p>}>
+              <ErrorBoundary fallback={<p className="absolute inset-x-4 top-16 text-xs text-foreground" role="status">{t.preview3d.unavailable}</p>}>
+                <Suspense fallback={<p className="absolute inset-x-4 top-16 text-xs text-muted-foreground" role="status">{t.preview3d.loading}</p>}>
                   <Preview3D layout={layout} boards={profile.boards} activePart={activePart} onHoverPart={setHoveredPart}
                     onSelectSource={editing && current ? selectSource : undefined} />
                 </Suspense>
               </ErrorBoundary>
             ) : (
-              <Elevation cabinet={cab} doorGap={profile.construction.doorGap} boards={profile.boards} highlight={highlight} onHoverSource={setHoveredSource}
-                onSelectSource={editing && current ? selectSource : undefined}
-                selected={editing && current ? { column: selection.column, section: selection.section } : null} />
+              <div className="absolute inset-x-3 top-14 bottom-7">
+                <Elevation cabinet={cab} doorGap={profile.construction.doorGap} boards={profile.boards} highlight={highlight} onHoverSource={setHoveredSource}
+                  onSelectSource={editing && current ? selectSource : undefined}
+                  selected={editing && current ? { column: selection.column, section: selection.section } : null} />
+              </div>
             )}
           </div>
+
+          <div className="floating absolute top-3 left-3 flex max-w-[calc(100%-1.5rem)] items-center gap-1 p-1">
+            <Segmented label={t.preview3d.view} value={view} onChange={setView} className="border-0"
+              options={[{ value: "2d", label: t.preview3d.twoD }, { value: "3d", label: t.preview3d.threeD }]} />
+            {view === "2d" && quote.cabinets.length > 1 && (
+              <Select value={String(cabIndex)} onValueChange={(v) => setSelection({ cabinet: Number(v), column: 0, section: null })}>
+                <SelectTrigger size="sm" aria-label={t.editor.cabinet} className="min-w-0 border-0 shadow-none dark:bg-transparent"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {quote.cabinets.map((c, k) => <SelectItem key={c.id} value={String(k)}>{t.editor.cabinetOption(k + 1, c.name || c.id)}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            )}
+          </div>
+
+          {(view === "2d" || !current) && (
+            <p className={cn("absolute bottom-2.5 left-4 max-w-[calc(100%-2rem)] truncate text-2xs", current ? "text-muted-foreground" : "font-medium text-foreground")}>
+              {!current ? t.editor.lastValid : t.project.elevationCaption}
+            </p>
+          )}
+          {view === "3d" && current && (
+            <p className="absolute right-4 bottom-4 hidden truncate text-2xs text-muted-foreground @[600px]/canvas:block">{t.preview3d.caption}</p>
+          )}
         </section>
 
-        {editing && live && (
-          <section aria-label={t.editor.title}
-            className={`min-h-0 min-w-0 flex-col rounded-lg border border-line bg-sheet ${pane === "design" ? "flex" : "hidden min-[1536px]:flex"}`}>
-            <DesignEditor design={design} resolved={current ? quote.cabinets : null} messages={current ? quote.messages : []} issues={result.issues}
-              boards={profile.boards} defaults={profile.construction} selection={{ ...selection, cabinet: cabIndex }} onSelect={setSelection}
-              onChange={change} status={autosave.status} lead={paneSwitch}
-              undo={{ canUndo: canUndo(history), canRedo: canRedo(history), onUndo: doUndo, onRedo: doRedo }} />
-          </section>
+        {/* Inspector ---------------------------------------------------------------------------------------- */}
+        <aside aria-label={t.inspector.label} className="panel @container flex min-h-0 w-[clamp(350px,34vw,540px)] shrink-0 flex-col overflow-hidden">
+          <div className="flex items-start gap-3 px-5 pt-4 pb-3">
+            <div className="min-w-0 flex-1">
+              <h2 className="truncate text-xl leading-tight font-semibold" title={project.name}>{project.name}</h2>
+              <p className="mt-1 truncate text-xs text-muted-foreground">
+                {stored ? `${t.quotes.number(stored.number)} · ${dateTime(stored.createdAt)}` : project.customer}
+              </p>
+              <p className="truncate text-xs text-muted-foreground">
+                {cab.width} × {cab.height} × {cab.depth} mm · {t.project.columns(cab.columns.length)}
+              </p>
+            </div>
+            <Chip color={front} size="header" />
+          </div>
+
+          <Tabs value={tab} onValueChange={(v) => setTab(v as InspectorTab)} className="min-h-0 flex-1 gap-0">
+            <TabsList variant="line" className="h-10! w-full shrink-0 justify-start gap-0.5 border-b px-3.5 py-0">
+              <TabTrigger value="parts" label={t.inspector.tabs.parts} count={quote.parts.length} />
+              {live && <TabTrigger value="design" label={t.inspector.tabs.design} />}
+              <TabTrigger value="checks" label={t.inspector.tabs.checks} count={messages.length}
+                tone={blocking ? "block" : attention.length ? "warn" : undefined} />
+              {live && <TabTrigger value="quotes" label={t.inspector.tabs.quotes} count={live.quotes?.length} />}
+            </TabsList>
+
+            <TabsContent value="parts" className="flex min-h-0 flex-col">
+              <div className={cn("flex min-h-0 flex-1 flex-col", !current && "opacity-50")}>
+                <BoardLegend boards={profile.boards} material={material} selected={board} onSelect={setBoard} />
+                {flaggedOnly && <MessageList t={t} messages={attention} parts={quote.parts} onHover={setHoveredPart} compact />}
+                <PartsList parts={parts} total={quote.parts.length} boards={profile.boards} messages={messages}
+                  hovered={activePart} onHover={setHoveredPart} bandThickness={bandThickness} />
+              </div>
+            </TabsContent>
+
+            {live && (
+              <TabsContent value="design" className="flex min-h-0 flex-col">
+                <DesignEditor design={design} resolved={current ? quote.cabinets : null} messages={messages} issues={result.issues}
+                  boards={profile.boards} defaults={profile.construction} selection={{ ...selection, cabinet: cabIndex }} onSelect={setSelection}
+                  onChange={change} status={autosave.status}
+                  undo={{ canUndo: canUndo(history), canRedo: canRedo(history), onUndo: doUndo, onRedo: doRedo }} />
+              </TabsContent>
+            )}
+
+            <TabsContent value="checks" className="min-h-0 overflow-auto">
+              {!current ? (
+                <p className="px-5 py-4 text-xs font-medium text-foreground">{t.editor.incompleteHint}</p>
+              ) : messages.length === 0 ? (
+                <p className="px-5 py-4 text-xs text-muted-foreground">{t.inspector.noChecks}</p>
+              ) : (
+                <MessageList t={t} messages={messages} parts={quote.parts} onHover={setHoveredPart} />
+              )}
+            </TabsContent>
+
+            {live && (
+              <TabsContent value="quotes" className="min-h-0 overflow-auto">
+                <QuoteList quotes={live.quotes} onOpen={live.onOpenQuote} />
+              </TabsContent>
+            )}
+          </Tabs>
+
+          <CostSummary quote={quote} current={current} stored={!!stored} compact={editing}
+            market={market} channel={channel} channels={channels} markets={profile.pricing.markets}
+            onMarket={setMarket} onChannel={setChannel}>
+            {live && (
+              <>
+                <CreateQuote priced={priced} saving={saving}
+                  reason={priced ? null : current ? t.project.resolveBlocking : t.editor.incompleteHint} onCreate={() => void create()} />
+                {saveError && <p className="text-xs font-medium text-foreground" role="alert">{t.quotes.saveError(saveError)}</p>}
+              </>
+            )}
+          </CostSummary>
+        </aside>
+      </div>
+    </Screen>
+  );
+}
+
+function TabTrigger({ value, label, count, tone }: { value: InspectorTab; label: string; count?: number | undefined; tone?: "warn" | "block" | undefined }) {
+  return (
+    <TabsTrigger value={value} className="h-full min-w-0 flex-none px-1.5 text-xs after:bottom-[-1px]!">
+      {label}
+      {count !== undefined && count > 0 && (
+        <Badge variant={tone ?? "count"} className={cn("px-1.5 text-2xs leading-4 tabular-nums", tone && "py-0")}>{count}</Badge>
+      )}
+    </TabsTrigger>
+  );
+}
+
+/** Engine messages, worst first; pointing at one that names a part lights that part in the drawing. */
+function MessageList({ t, messages, parts, onHover, compact = false }: {
+  t: Messages;
+  messages: EngineMessage[];
+  parts: Quote["parts"];
+  onHover: (partId: string | null) => void;
+  compact?: boolean;
+}) {
+  const rank = { blocking: 0, warning: 1, info: 2 } as const;
+  const sorted = [...messages].sort((a, b) => rank[a.level] - rank[b.level]);
+  return (
+    <ul className={cn("grid", compact ? "gap-0.5 border-b border-border-soft px-5 py-2 text-xs" : "gap-1 px-3 py-2")} aria-label={t.project.checks}>
+      {sorted.map((m, i) => {
+        const part = m.partId ? parts.find((p) => p.id === m.partId) : undefined;
+        const tone = m.level === "blocking" ? "text-block-foreground" : m.level === "warning" ? "text-warn-foreground" : "text-muted-foreground";
+        if (compact) {
+          return (
+            <li key={i} className={tone}>
+              {part && <span className="font-semibold">{part.id} {t.role[part.role]} · </span>}{messageText(t, m)}
+            </li>
+          );
+        }
+        return (
+          <li key={i} tabIndex={part ? 0 : undefined}
+            onMouseEnter={() => part && onHover(part.id)} onMouseLeave={() => onHover(null)}
+            onFocus={() => part && onHover(part.id)} onBlur={() => onHover(null)}
+            className="grid gap-0.5 rounded-lg px-2 py-2 outline-offset-[-2px] hover:bg-accent">
+            <span className="flex items-center gap-2">
+              <Badge variant={m.level === "blocking" ? "block" : m.level === "warning" ? "warn" : "count"} className="px-1.5 py-0 text-2xs">
+                {m.level === "info" ? t.inspector.info : t.flag[m.code]}
+              </Badge>
+              <span className="truncate text-xs font-semibold">{part ? `${part.id} ${t.role[part.role]}` : m.cabinetId}</span>
+            </span>
+            <span className={cn("text-xs", m.level === "info" ? "text-muted-foreground" : "text-foreground")}>{messageText(t, m)}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function QuoteList({ quotes, onOpen }: { quotes: QuoteSummary[] | undefined; onOpen: (q: QuoteSummary) => void }) {
+  const { t, intl } = useI18n();
+  if (!quotes) return null;
+  if (quotes.length === 0) return <p className="px-5 py-4 text-xs leading-relaxed text-muted-foreground">{t.quotes.none}</p>;
+  return (
+    <div className="grid gap-1 px-3 py-2">
+      <p className="px-2 pb-1 text-xs leading-relaxed text-muted-foreground">{t.quotes.intro}</p>
+      <ul className="grid gap-0.5" aria-label={t.quotes.title}>
+        {quotes.map((q) => (
+          <li key={q.id}>
+            <button type="button" onClick={() => onOpen(q)} aria-label={t.quotes.open(q.number)}
+              className="grid w-full gap-0.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-accent">
+              <span className="flex items-baseline gap-2">
+                <span className="font-semibold">{t.quotes.number(q.number)}</span>
+                <span className="flex-1" />
+                <span className={cn("font-semibold", q.gross === null && "font-normal text-muted-foreground")}>
+                  {q.gross === null ? t.quotes.noPrice : money(q.gross, { code: q.market, currency: q.currency })}
+                </span>
+              </span>
+              <span className="truncate text-xs text-muted-foreground">
+                {new Date(q.createdAt).toLocaleString(intl, { dateStyle: "medium", timeStyle: "short" })} · {q.market} · {q.currency} · {q.channel}
+              </span>
+              <span className="truncate text-2xs text-faint">{t.quotes.versions(q.engineVersion, q.profileId, q.profileVersion)}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Foot of the inspector: market and channel, cost lines and the total (DESIGN.md: Cost summary), then the action. */
+function CostSummary({ quote, current, stored, compact, market, channel, markets, channels, onMarket, onChannel, children }: {
+  quote: Quote;
+  current: boolean;
+  stored: boolean;
+  /** While editing the design: only the total, so the editor keeps its height. */
+  compact: boolean;
+  market: string;
+  channel: string;
+  markets: Array<{ code: string; currency: string }>;
+  channels: string[];
+  onMarket: (m: string) => void;
+  onChannel: (c: string) => void;
+  children?: ReactNode;
+}) {
+  const { t, intl } = useI18n();
+  return (
+    <section aria-label={t.inspector.price} className="grid gap-2.5 border-t px-5 pt-3 pb-4">
+      <div className="flex min-w-0 items-center gap-1.5">
+        <h3 className="mr-auto text-xs font-semibold text-muted-foreground">{t.inspector.price}</h3>
+        {stored ? (
+          <span className="truncate text-xs text-muted-foreground">
+            <span className="sr-only">{t.project.market} </span>{quote.market.code} · {quote.market.currency}
+            {" · "}<span className="sr-only">{t.project.channel} </span>{quote.channel}
+          </span>
+        ) : (
+          <>
+            <Select value={market} onValueChange={onMarket}>
+              <SelectTrigger size="sm" aria-label={t.project.market} className="min-w-0"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {markets.map((m) => <SelectItem key={m.code} value={m.code}>{m.code} · {m.currency}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Select value={channel} onValueChange={onChannel}>
+              <SelectTrigger size="sm" aria-label={t.project.channel} className="min-w-0"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {channels.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </>
         )}
-
-        <section aria-label={t.project.partsList}
-          className={`min-h-0 min-w-0 flex-col rounded-lg border border-line bg-sheet ${editing && pane === "design" ? "hidden min-[1536px]:flex" : "flex"}`}>
-          {editing && <div className="border-b border-line-soft px-3.5 py-2 min-[1536px]:hidden">{paneSwitch}</div>}
-          <div className={`flex min-h-0 flex-1 flex-col ${current ? "" : "opacity-50"}`}>
-            <BoardLegend boards={profile.boards} material={material} selected={board} onSelect={setBoard} />
-            {(cabinetNotes.length > 0 || flaggedOnly) && (
-              <ul className="border-b border-line-soft px-3.5 py-2 text-xs" aria-label={t.project.checks}>
-                {cabinetNotes.map((m, i) => <li key={`c${i}`} className="text-ink-muted">{messageText(t, m)}</li>)}
-                {flaggedOnly && attention.filter((m) => m.partId).map((m, i) => {
-                  const part = quote.parts.find((p) => p.id === m.partId);
-                  return (
-                    <li key={`p${i}`} className={m.level === "blocking" ? "text-block-ink" : "text-warn-ink"}>
-                      <span className="font-semibold">{m.partId} {part ? t.role[part.role] : ""}</span> · {messageText(t, m)}
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-            <PartsList parts={parts} total={quote.parts.length} boards={profile.boards} messages={current ? quote.messages : []}
-              hovered={activePart} onHover={setHoveredPart} bandThickness={bandThickness} />
-          </div>
-        </section>
       </div>
 
-      <footer className="flex min-w-0 items-center gap-4 border-t lg:gap-7 border-line bg-strip px-5">
-        {current && <Amount label={t.project.productionCost} value={costMoney(quote.totalCost, quote.costCurrency)} />}
-        {!current ? (
-          <p className="font-medium text-ink">{t.editor.noPrice}</p>
-        ) : quote.price ? (
-          <>
-            <Amount label={t.project.net(quote.channel, quote.coefficient)} value={money(quote.price.net, quote.market)} />
-            <Amount label={t.project.vat(percent(quote.price.vatRate, intl))} value={money(quote.price.vat, quote.market)} />
-            <Amount label={t.project.totalInclVat} value={money(quote.price.gross, quote.market)} total />
-          </>
-        ) : (
-          <p className="font-medium text-block-ink">{t.project.noPrice}</p>
-        )}
-        <span className="flex-1" />
-        {stored ? (
-          <>
-            <p className="flex items-center gap-1.5 text-xs text-ink-muted">
-              <span className="sr-only lg:not-sr-only">{t.project.market}</span>
-              <span className="text-sm font-medium text-ink">{quote.market.code} · {quote.market.currency}</span>
-            </p>
-            <p className="flex items-center gap-1.5 text-xs text-ink-muted">
-              <span className="sr-only lg:not-sr-only">{t.project.channel}</span>
-              <span className="text-sm font-medium text-ink">{quote.channel}</span>
-            </p>
-          </>
-        ) : (
-          <>
-            <label className="flex items-center gap-1.5 text-xs text-ink-muted">
-              <span className="sr-only lg:not-sr-only">{t.project.market}</span>
-              <select className={selectClass} value={market} onChange={(e) => setMarket(e.target.value)}>
-                {profile.pricing.markets.map((m) => <option key={m.code} value={m.code}>{m.code} · {m.currency}</option>)}
-              </select>
-            </label>
-            <label className="flex items-center gap-1.5 text-xs text-ink-muted">
-              <span className="sr-only lg:not-sr-only">{t.project.channel}</span>
-              <select className={selectClass} value={channel} onChange={(e) => setChannel(e.target.value)}>
-                {channels.map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
-            </label>
-          </>
-        )}
-        <span className="hidden text-xs text-ink-muted min-[1400px]:inline">{quote.weightKg} kg · {stored ? t.quotes.versions(quote.engineVersion, quote.profileId, quote.profileVersion) : t.project.engine(quote.engineVersion)}</span>
-      </footer>
-    </main>
+      {!current ? (
+        <p className="font-medium text-foreground">{t.editor.noPrice}</p>
+      ) : compact ? (
+        quote.price ? (
+          <dl className="flex items-baseline justify-between gap-4">
+            <dt className="truncate font-medium">{t.project.totalInclVat}</dt>
+            <dd className="text-lg leading-tight font-semibold text-primary-ink">{money(quote.price.gross, quote.market)}</dd>
+          </dl>
+        ) : <p className="font-medium text-block-foreground">{t.project.noPrice}</p>
+      ) : (
+        <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5">
+          <dt className="truncate text-muted-foreground">{t.project.productionCost}</dt>
+          <dd className="text-right">{costMoney(quote.totalCost, quote.costCurrency)}</dd>
+          {quote.price ? (
+            <>
+              <dt className="truncate text-muted-foreground">{t.project.net(quote.channel, quote.coefficient)}</dt>
+              <dd className="text-right">{money(quote.price.net, quote.market)}</dd>
+              <dt className="truncate text-muted-foreground">{t.project.vat(percent(quote.price.vatRate, intl))}</dt>
+              <dd className="text-right">{money(quote.price.vat, quote.market)}</dd>
+              <div className="col-span-2 mt-1.5 flex items-baseline justify-between gap-4 border-t pt-2">
+                <dt className="truncate font-medium">{t.project.totalInclVat}</dt>
+                <dd className="text-[22px] leading-tight font-semibold text-primary-ink">{money(quote.price.gross, quote.market)}</dd>
+              </div>
+            </>
+          ) : (
+            <dd className="col-span-2 mt-1 font-medium text-block-foreground">{t.project.noPrice}</dd>
+          )}
+        </dl>
+      )}
+      <p className={cn("hidden text-2xs text-faint", !compact && "@[400px]:block")}>
+        {quote.weightKg} kg · {stored ? t.quotes.versions(quote.engineVersion, quote.profileId, quote.profileVersion) : t.project.engine(quote.engineVersion)}
+      </p>
+      {children}
+    </section>
+  );
+}
+
+/** The screen's one primary action. Without a price it stays focusable and says why in a tooltip. */
+function CreateQuote({ priced, saving, reason, onCreate }: { priced: boolean; saving: boolean; reason: string | null; onCreate: () => void }) {
+  const { t } = useI18n();
+  const reasonId = useId();
+  const button = (
+    <Button size="lg" className="w-full aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+      aria-disabled={!priced || saving || undefined} aria-describedby={reason ? reasonId : undefined}
+      onClick={() => priced && !saving && onCreate()}>
+      {saving ? t.quotes.saving : t.project.createQuote}
+    </Button>
+  );
+  if (!reason) return button;
+  return (
+    <>
+      <Tooltip>
+        <TooltipTrigger asChild>{button}</TooltipTrigger>
+        <TooltipContent>{reason}</TooltipContent>
+      </Tooltip>
+      <span id={reasonId} className="sr-only">{reason}</span>
+    </>
   );
 }
 
 /** A stored design the engine rejects and no valid result to show: the issues, and the way back. */
-function InvalidDesign({ back, name, issues }: { back: { label: string; onClick: () => void }; name: string; issues: InputIssue[] }) {
+function InvalidDesign({ crumbs, name, issues }: { crumbs: Crumb[]; name: string; issues: InputIssue[] }) {
   const { t } = useI18n();
   return (
-    <main className="min-h-0 overflow-auto px-8 py-7">
-      <button type="button" onClick={back.onClick} className="rounded-md text-ink-muted hover:text-ink">
-        <span aria-hidden="true">‹ </span>{back.label}
-      </button>
-      <h1 className="mt-2 text-[17px] leading-tight font-semibold">{name}</h1>
-      <p className="mt-2 max-w-3xl leading-relaxed text-ink" role="alert">{t.editor.noDesign}</p>
-      <ul className="mt-2 grid gap-0.5 text-xs text-ink-muted">
-        {issues.map((i, k) => <li key={k}>{i.path} · {issueText(t, i)}</li>)}
-      </ul>
-    </main>
-  );
-}
-
-function Amount({ label, value, total = false }: { label: string; value: string; total?: boolean }) {
-  return (
-    <div className="flex shrink-0 flex-col">
-      <span className="text-2xs text-ink-muted">{label}</span>
-      <strong className={total ? "text-xl leading-tight font-semibold text-accent-ink" : "text-[15px] leading-tight font-semibold"}>{value}</strong>
-    </div>
+    <Screen top={<TopBar crumbs={[...crumbs, { label: name }]} />}>
+      <section className="panel max-w-3xl px-5 py-4">
+        <p className="leading-relaxed text-foreground" role="alert">{t.editor.noDesign}</p>
+        <ul className="mt-2 grid gap-0.5 text-xs text-muted-foreground">
+          {issues.map((i, k) => <li key={k}>{i.path} · {issueText(t, i)}</li>)}
+        </ul>
+      </section>
+    </Screen>
   );
 }

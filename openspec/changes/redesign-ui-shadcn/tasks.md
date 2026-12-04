@@ -19,14 +19,14 @@
 
 ## 3. Shell, project screen, projects list, profile and settings
 
-- [ ] 3.1 Sidebar (shadcn Sidebar, floating, collapsible to icons; starts collapsed below 1200 px): brand mark, sections with lucide icons, projects tree with quote counts and New project, footer with profile and sample-data note
-- [ ] 3.2 Projects context shared by the sidebar, the list and the palette; New project dialog; Tooltip and Sonner providers
-- [ ] 3.3 Command palette (⌘K / Ctrl+K): projects, sections, new project, theme
-- [ ] 3.4 Project screen: canvas on a grid with floating 2D | 3D and cabinet select; inspector with tabs and count badges (Parts, Design, Checks, Quotes), cost summary, full-width Create quote with tooltip reason when disabled; toast on quote saved
-- [ ] 3.5 Stored quote read-only in the same layout; back to the Quotes tab
-- [ ] 3.6 Projects list (table, row actions menu, edit dialog, delete alert dialog)
-- [ ] 3.7 Company profile and Settings as tabs and cards (language, theme, about)
-- [ ] 3.8 Commit: `feat(desktop): floating panel shell, project canvas and inspector, list and settings`
+- [x] 3.1 Sidebar (shadcn Sidebar, floating, collapsible to icons; starts collapsed below 1200 px): brand mark, sections with lucide icons, projects tree with quote counts and New project, footer with profile and sample-data note
+- [x] 3.2 Projects context shared by the sidebar, the list and the palette; New project dialog; Tooltip and Sonner providers
+- [x] 3.3 Command palette (⌘K / Ctrl+K): projects, sections, new project, theme
+- [x] 3.4 Project screen: canvas on a grid with floating 2D | 3D and cabinet select; inspector with tabs and count badges (Parts, Design, Checks, Quotes), cost summary, full-width Create quote with tooltip reason when disabled; toast on quote saved
+- [x] 3.5 Stored quote read-only in the same layout; back to the Quotes tab
+- [x] 3.6 Projects list (table, row actions menu, edit dialog, delete alert dialog)
+- [x] 3.7 Company profile and Settings as tabs and cards (language, theme, about)
+- [x] 3.8 Commit: `feat(desktop): floating panel shell, project canvas and inspector, list and settings`
 
 ## 4. AI models and drawing intake
 
