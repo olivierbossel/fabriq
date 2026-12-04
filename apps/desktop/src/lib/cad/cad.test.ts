@@ -6,7 +6,9 @@ import { unzipSync } from "fflate";
 import { validateBytes } from "gltf-validator";
 import { describe, expect, it } from "vitest";
 import { en } from "../../i18n/en";
+import { de } from "../../i18n/de";
 import { fr } from "../../i18n/fr";
+import { it as it_ } from "../../i18n/it";
 import { sampleProject } from "../../sample-project";
 import { cadFile, cadLabels } from "./export";
 import { cp1252, escape, panelDxf, panelDxfFiles, toDxfZip } from "./dxf";
@@ -160,6 +162,21 @@ describe("DXF per panel", () => {
       const grain = profile.boards.find((b) => b.id === line.boardId)!.grain && line.grain === "length";
       expect(dxf.entities.filter((e) => e.layer === "GRAIN" && e.type === "LINE")).toHaveLength(grain ? 3 : 0);
     });
+  });
+
+  it("names the banded sides as the interface does (FR l1/l2, DE B1/B2, IT La1/La2)", () => {
+    const edgeTexts = (t: typeof en) => {
+      const all = panelDxfFiles(src(quote, t), cadLabels(t)).flatMap((f) => parser.parseSync(f.text)!.entities)
+        .filter((e) => e.type === "TEXT" && e.layer === "EDGES").map((e) => (e as unknown as { text: string }).text.split(" ")[0]);
+      return [...new Set(all)].sort();
+    };
+    const widthBanded = quote.parts.some((p) => p.edges.width1 || p.edges.width2);
+    expect(widthBanded).toBe(true);
+    for (const [t, w] of [[en, "W"], [fr, "l"], [de, "B"], [it_, "La"]] as const) {
+      const names = edgeTexts(t);
+      expect(names.every((n) => Object.values(t.parts.side).includes(n))).toBe(true);
+      expect(names.some((n) => n.startsWith(w))).toBe(true);
+    }
   });
 
   it("writes text in Windows-1252 as its header says, other characters escaped", () => {

@@ -14,7 +14,8 @@ import { cadModel, type CadSource } from "./model";
  * CAM tools expect.
  *
  * Layers: OUTLINE (the closed contour), GRAIN (arrow along the length, only when the board has a grain), EDGES (a mark
- * along each banded side with the band code: L1 at y = 0, L2 at y = width, W1 at x = 0, W2 at x = length), TEXT (part,
+ * along each banded side with the band code and the side's name in the interface language: L1 at y = 0, L2 at y = width,
+ * W1 at x = 0, W2 at x = length; French l1/l2, German B1/B2, Italian La1/La2 for the width sides), TEXT (part,
  * role, board, thickness, size, quantity, cabinet and operation counts). Holes and grooves are not drawn yet: their
  * counts are text until the machine exporters place them.
  */
@@ -28,6 +29,8 @@ export interface DxfLabels {
   hingeCups: string;
   grooves: string;
   grain: string;
+  /** Names of the four edges as the interface writes them (FR: L1, L2, l1, l2; DE: L1, L2, B1, B2). */
+  sides: { length1: string; length2: string; width1: string; width2: string };
 }
 
 export interface DxfOptions {
@@ -97,10 +100,10 @@ export function panelDxf(line: PartLine, info: { name: string; board: Board | un
   const inset = clamp(Math.min(L, W) / 12, 1, 6);
   const eh = clamp(Math.min(L, W) / 14, 1.5, 8);
   const bands = line.edges;
-  if (bands.length1) { lineTo("EDGES", inset, inset, L - inset, inset); text("EDGES", L / 2, inset * 1.6, eh, `L1 ${bands.length1}`); }
-  if (bands.length2) { lineTo("EDGES", inset, W - inset, L - inset, W - inset); text("EDGES", L / 2, W - inset * 1.6 - eh, eh, `L2 ${bands.length2}`); }
-  if (bands.width1) { lineTo("EDGES", inset, inset, inset, W - inset); text("EDGES", inset * 1.6 + eh, W / 2, eh, `W1 ${bands.width1}`, 90); }
-  if (bands.width2) { lineTo("EDGES", L - inset, inset, L - inset, W - inset); text("EDGES", L - inset * 1.6, W / 2, eh, `W2 ${bands.width2}`, 90); }
+  if (bands.length1) { lineTo("EDGES", inset, inset, L - inset, inset); text("EDGES", L / 2, inset * 1.6, eh, `${lab.sides.length1} ${bands.length1}`); }
+  if (bands.length2) { lineTo("EDGES", inset, W - inset, L - inset, W - inset); text("EDGES", L / 2, W - inset * 1.6 - eh, eh, `${lab.sides.length2} ${bands.length2}`); }
+  if (bands.width1) { lineTo("EDGES", inset, inset, inset, W - inset); text("EDGES", inset * 1.6 + eh, W / 2, eh, `${lab.sides.width1} ${bands.width1}`, 90); }
+  if (bands.width2) { lineTo("EDGES", L - inset, inset, L - inset, W - inset); text("EDGES", L - inset * 1.6, W / 2, eh, `${lab.sides.width2} ${bands.width2}`, 90); }
 
   // Text block: part, board, size, cabinet, operations.
   const ops = line.operations;

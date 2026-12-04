@@ -8,7 +8,7 @@ export type CadFormat = "step" | "dxf" | "glb";
 
 /** Text written in the DXF drawings, in the interface language. */
 export function cadLabels(t: Messages): DxfLabels {
-  return t.exports.cad.dxf;
+  return { ...t.exports.cad.dxf, sides: t.parts.side };
 }
 
 /**
