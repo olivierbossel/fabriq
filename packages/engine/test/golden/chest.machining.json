@@ -75,9 +75,9 @@
     }
   },
   {
-    "id": "P08a",
+    "id": "P08",
     "role": "drawer_side",
-    "quantity": 4,
+    "quantity": 8,
     "operations": {
       "bolt@top": 4,
       "dowel@top": 4,
@@ -85,32 +85,9 @@
     }
   },
   {
-    "id": "P08b",
-    "role": "drawer_side",
-    "quantity": 4,
-    "operations": {
-      "bolt@top": 4,
-      "dowel@top": 4,
-      "groove_drawer_bottom@top": 1
-    }
-  },
-  {
-    "id": "P09a",
+    "id": "P09",
     "role": "drawer_box_end",
-    "quantity": 4,
-    "operations": {
-      "cam@top": 4,
-      "connector_edge@x0": 2,
-      "connector_edge@xL": 2,
-      "dowel_edge@x0": 2,
-      "dowel_edge@xL": 2,
-      "groove_drawer_bottom@top": 1
-    }
-  },
-  {
-    "id": "P09b",
-    "role": "drawer_box_end",
-    "quantity": 4,
+    "quantity": 8,
     "operations": {
       "cam@top": 4,
       "connector_edge@x0": 2,

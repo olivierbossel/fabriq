@@ -108,8 +108,9 @@ const dot = (a: V, b: V) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a: V, b: V): V => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const scale = (a: V, k: number): V => [a[0] * k, a[1] * k, a[2] * k];
 const sub = (a: V, b: V): V => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+/** Rounds to 0.01 mm after snapping float noise, so 47.674999… and 47.675000…1 give the same position on mirrored or stacked pieces. */
 const r2 = (v: number) => {
-  const r = Math.round(v * 100) / 100;
+  const r = Math.round(Math.round(v * 1e4) / 100) / 100;
   return Object.is(r, -0) ? 0 : r;
 };
 

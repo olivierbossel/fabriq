@@ -244,6 +244,13 @@ describe("machining", () => {
     expect(b.machining.pieces.flatMap((p) => p.operations).some((o) => o.kind === "bore" && o.purpose === "slide")).toBe(false);
   });
 
+  it("gives stacked drawers of one size a single program despite float noise in their positions", () => {
+    const { machining } = run(one({ width: 1000, height: 800, depth: 500, columns: [{ sections: [{ kind: "drawers", drawers: 3 }] }] }));
+    for (const role of ["drawer_side", "drawer_box_end"] as const) {
+      expect(machining.programs.filter((p) => p.role === role).map((p) => p.variant)).toEqual([""]);
+    }
+  });
+
   it("drills both faces of an upright between two columns", () => {
     const { machining } = run(one({ width: 1200, height: 1000, depth: 500, columns: [{ sections: [{ kind: "open", shelves: 1 }] }, { sections: [{ kind: "open", shelves: 1 }] }] }));
     const up = machining.pieces.find((p) => p.piece.role === "upright")!;
