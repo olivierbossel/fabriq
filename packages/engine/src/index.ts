@@ -14,3 +14,5 @@ export { computeCost, type CostLine, type CostResult, type CostCategory, type Co
 export { computePrice, findMarket, findChannel, type Price } from "./price.ts";
 export { createQuote, type Quote, type QuoteOptions } from "./quote.ts";
 export { layoutParts, type Axis, type PlacedPart, type PartLayout, type CabinetPlacement } from "./layout.ts";
+export { profileReferenceIssues } from "./normalize.ts";
+export { validateProfile, diffProfiles, profileReferences, PROFILE_REFERENCE_KEYS, type ProfileChange, type ProfileChangeKind, type ProfileItemKind } from "./profile-tools.ts";

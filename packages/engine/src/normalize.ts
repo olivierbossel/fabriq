@@ -41,21 +41,31 @@ export interface ResolvedCabinet {
   columns: ResolvedColumn[];
 }
 
-/** Validate and parse a profile, then check that every reference it makes exists. */
-export function parseProfile(input: CompanyProfileInput): CompanyProfile {
-  const parsed = CompanyProfileSchema.safeParse(input);
-  if (!parsed.success) throw new EngineInputError("invalid company profile", issuesFromZod(parsed.error));
-  const p = parsed.data;
+/** Reference and uniqueness problems of a schema-valid profile, with codes the interface translates. */
+export function profileReferenceIssues(p: CompanyProfile): InputIssue[] {
   const issues: InputIssue[] = [];
+  const lists = [
+    ["machines", p.machines],
+    ["boards", p.boards],
+    ["edgeBands", p.edgeBands],
+    ["hardware", p.hardware],
+  ] as const;
+  for (const [key, list] of lists) {
+    const seen = new Set<string>();
+    list.forEach((item, i) => {
+      if (seen.has(item.id)) issues.push({ path: `${key}.${i}.id`, message: `duplicate code ${item.id}`, code: "duplicate_id", params: { id: item.id } });
+      seen.add(item.id);
+    });
+  }
   const boards = new Set(p.boards.map((b) => b.id));
   const edges = new Set(p.edgeBands.map((e) => e.id));
   const hw = new Map(p.hardware.map((h) => [h.id, h]));
   const c = p.construction;
   for (const key of ["carcassBoardId", "frontBoardId", "backBoardId", "drawerBoxBoardId", "drawerBottomBoardId"] as const) {
-    if (!boards.has(c[key])) issues.push({ path: `construction.${key}`, message: `unknown board ${c[key]}` });
+    if (!boards.has(c[key])) issues.push({ path: `construction.${key}`, message: `unknown board ${c[key]}`, code: "unknown_board", params: { boardId: c[key] } });
   }
   for (const key of ["carcassEdgeId", "frontEdgeId"] as const) {
-    if (!edges.has(c[key])) issues.push({ path: `construction.${key}`, message: `unknown edge band ${c[key]}` });
+    if (!edges.has(c[key])) issues.push({ path: `construction.${key}`, message: `unknown edge band ${c[key]}`, code: "unknown_edge_band", params: { edgeId: c[key] } });
   }
   const needHw: Array<[keyof typeof c, string | undefined, string]> = [
     ["hingeId", c.hingeId, "hinge"],
@@ -67,17 +77,29 @@ export function parseProfile(input: CompanyProfileInput): CompanyProfile {
   for (const [key, id, kind] of needHw) {
     if (id === undefined) continue;
     const item = hw.get(id);
-    if (!item) issues.push({ path: `construction.${String(key)}`, message: `unknown hardware ${id}` });
-    else if (item.kind !== kind) issues.push({ path: `construction.${String(key)}`, message: `hardware ${id} is a ${item.kind}, expected ${kind}` });
+    if (!item) issues.push({ path: `construction.${String(key)}`, message: `unknown hardware ${id}`, code: "unknown_hardware", params: { hardwareId: id } });
+    else if (item.kind !== kind) {
+      issues.push({ path: `construction.${String(key)}`, message: `hardware ${id} is a ${item.kind}, expected ${kind}`, code: "wrong_hardware_kind", params: { hardwareId: id, kind: item.kind, expected: kind } });
+    }
   }
-  if (c.base.type === "feet" && !c.footId) issues.push({ path: "construction.footId", message: "required when the base type is feet" });
-  if (c.hingeTable.length === 0) issues.push({ path: "construction.hingeTable", message: "needs at least one row" });
+  if (c.base.type === "feet" && !c.footId) issues.push({ path: "construction.footId", message: "required when the base type is feet", code: "foot_required" });
+  if (c.hingeTable.length === 0) issues.push({ path: "construction.hingeTable", message: "needs at least one row", code: "hinge_table_empty" });
   const markets = new Set<string>();
   p.pricing.markets.forEach((m, i) => {
-    if (markets.has(m.code)) issues.push({ path: `pricing.markets.${i}.code`, message: `duplicate market ${m.code}` });
+    if (markets.has(m.code)) issues.push({ path: `pricing.markets.${i}.code`, message: `duplicate market ${m.code}`, code: "duplicate_market", params: { code: m.code } });
     markets.add(m.code);
   });
+  return issues;
+}
+
+/** Validate and parse a profile, then check that every reference it makes exists and every code is unique. */
+export function parseProfile(input: CompanyProfileInput): CompanyProfile {
+  const parsed = CompanyProfileSchema.safeParse(input);
+  if (!parsed.success) throw new EngineInputError("invalid company profile", issuesFromZod(parsed.error));
+  const p = parsed.data;
+  const issues = profileReferenceIssues(p);
   if (issues.length) throw new EngineInputError("invalid company profile references", issues);
+  const c = p.construction;
   return { ...p, construction: { ...c, hingeTable: [...c.hingeTable].sort((a, b) => a.maxDoorHeight - b.maxDoorHeight) } };
 }
 
