@@ -1,5 +1,5 @@
 import { createQuote, layoutParts, type CompanyProfile, type DesignInput, type EngineMessage, type InputIssue, type Quote } from "@timbr/engine";
-import { FileScan, Lock, PencilRuler } from "lucide-react";
+import { FileScan, FileText, Lock, PencilRuler } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -14,6 +14,8 @@ import { DesignEditor, type SaveStatus } from "../components/DesignEditor";
 import { Elevation } from "../components/Elevation";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { ExportMenu } from "../components/ExportMenu";
+import { QuotePdfDialog, type PdfTarget } from "../components/QuotePdfDialog";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Segmented } from "../components/Field";
 import { PartsList } from "../components/PartsList";
 import { IconButton, Screen, TopBar, type Crumb } from "../components/shell/TopBar";
@@ -23,7 +25,9 @@ import { costMoney, money, percent } from "../lib/format";
 import { canRedo, canUndo, initHistory, record, redo, undo, type History } from "../lib/history";
 import { useI18n, type Messages } from "../i18n";
 import { issueText, messageText } from "../lib/labels";
-import type { InspectorTab } from "../lib/nav";
+import { useNav, type InspectorTab } from "../lib/nav";
+import { platform } from "../lib/platform";
+import { pricedWith } from "../lib/priced-with";
 import type { ProjectInput, QuoteSummary, StoredQuote } from "../lib/projects";
 
 /** three.js is large: the 3D view is its own chunk, loaded the first time 3D is chosen. */
@@ -100,8 +104,10 @@ function useAutosave(design: DesignInput, valid: boolean, save: ((d: DesignInput
  * The project screen (DESIGN.md: Project screen): a top bar, the drawing canvas with floating controls, and the
  * inspector with the project summary, tabs (Parts, Design, Checks, Quotes) and the cost summary with Create quote.
  */
-export function ProjectScreen({ project, profile, crumbs, ...mode }: {
+export function ProjectScreen({ project, projectId, profile, crumbs, ...mode }: {
   project: ProjectInput;
+  /** Stored id of the project: quote documents are numbered from it. */
+  projectId: string;
   profile: CompanyProfile;
   /** Breadcrumb before the project's own name. */
   crumbs: Crumb[];
@@ -118,6 +124,8 @@ export function ProjectScreen({ project, profile, crumbs, ...mode }: {
   const [hoveredSource, setHoveredSource] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [pdfTarget, setPdfTarget] = useState<PdfTarget | null>(null);
+  const nav = useNav();
 
   // The design being edited, with its undo history; a stored quote shows its own design.
   const [history, setHistory] = useState<History<DesignInput>>(() => initHistory(project.design));
@@ -184,19 +192,36 @@ export function ProjectScreen({ project, profile, crumbs, ...mode }: {
     setSelection((sel) => ({ cabinet: hit.cabinet, column: hit.column ?? (hit.cabinet === sel.cabinet ? sel.column : 0), section: hit.column === null ? null : hit.section }));
   };
 
-  const create = async () => {
-    if (!live || !priced || saving) return;
+  const create = async (): Promise<QuoteSummary | null> => {
+    if (!live || !priced || saving) return null;
     setSaving(true);
     try {
       await autosave.flush();
       const saved = await live.onCreateQuote(createQuote(design, profile, { market, channel, now: new Date() }));
       setSaveError(null);
       toast.success(t.quotes.saved(saved.number), { action: { label: t.inspector.viewQuote, onClick: () => live.onOpenQuote(saved) } });
+      return saved;
     } catch (e) {
       setSaveError(e instanceof Error ? e.message : String(e));
+      return null;
     } finally {
       setSaving(false);
     }
+  };
+  const details = { id: projectId, name: project.name, customer: project.customer };
+  /** Opens the PDF dialog for a stored quote of this project, with the profile version it was priced with. */
+  const openPdf = async (summary: QuoteSummary) => {
+    try {
+      const full = await platform.projects.getQuote(summary.id);
+      if (!full) return;
+      setPdfTarget({ stored: full, project: details, priced: (await pricedWith(full, profile)) ?? profile });
+    } catch (e) {
+      toast.error(t.pdf.error(e instanceof Error ? e.message : String(e)));
+    }
+  };
+  const createAndPdf = async () => {
+    const saved = await create();
+    if (saved) await openPdf(saved);
   };
   const dateTime = (iso: string) => new Date(iso).toLocaleString(intl, { dateStyle: "medium", timeStyle: "short" });
 
@@ -214,9 +239,20 @@ export function ProjectScreen({ project, profile, crumbs, ...mode }: {
     <Badge variant="outline" className="shrink-0 text-muted-foreground">{t.project.noWarnings}</Badge>
   );
 
+  const pdfItem = stored ? (
+    <DropdownMenuItem disabled={!stored.quote.price} onSelect={() => setPdfTarget({ stored, project: details, priced: profile })}>
+      <FileText />{t.exports.quotePdf}
+    </DropdownMenuItem>
+  ) : (
+    <DropdownMenuItem disabled={!priced || saving} onSelect={() => void createAndPdf()}>
+      <FileText />{t.exports.createQuotePdf}
+    </DropdownMenuItem>
+  );
+  const pdfReason = stored ? (stored.quote.price ? null : t.exports.noPdf) : priced ? null : current ? t.project.resolveBlocking : t.editor.incompleteHint;
   const exportMenu = (
     <ExportMenu project={project.name} quote={quote} quoteNumber={stored ? stored.number : null} profiles={[profile]}
-      disabled={current ? null : t.editor.incompleteHint} />
+      disabled={current ? null : t.editor.incompleteHint}
+      pdf={<>{pdfItem}{pdfReason && current && <p className="px-2 py-1 text-2xs text-muted-foreground">{pdfReason}</p>}</>} />
   );
 
   const top = (
@@ -349,7 +385,7 @@ export function ProjectScreen({ project, profile, crumbs, ...mode }: {
 
             {live && (
               <TabsContent value="quotes" className="min-h-0 overflow-auto">
-                <QuoteList quotes={live.quotes} onOpen={live.onOpenQuote} />
+                <QuoteList quotes={live.quotes} onOpen={live.onOpenQuote} onPdf={(q) => void openPdf(q)} />
               </TabsContent>
             )}
           </Tabs>
@@ -367,6 +403,7 @@ export function ProjectScreen({ project, profile, crumbs, ...mode }: {
           </CostSummary>
         </aside>
       </div>
+      <QuotePdfDialog target={pdfTarget} onClose={() => setPdfTarget(null)} onOpenProfile={() => { setPdfTarget(null); nav.go("profile"); }} />
     </Screen>
   );
 }
@@ -423,7 +460,7 @@ function MessageList({ t, messages, parts, onHover, compact = false }: {
   );
 }
 
-function QuoteList({ quotes, onOpen }: { quotes: QuoteSummary[] | undefined; onOpen: (q: QuoteSummary) => void }) {
+function QuoteList({ quotes, onOpen, onPdf }: { quotes: QuoteSummary[] | undefined; onOpen: (q: QuoteSummary) => void; onPdf: (q: QuoteSummary) => void }) {
   const { t, intl } = useI18n();
   if (!quotes) return null;
   if (quotes.length === 0) return <p className="px-5 py-4 text-xs leading-relaxed text-muted-foreground">{t.quotes.none}</p>;
@@ -432,9 +469,9 @@ function QuoteList({ quotes, onOpen }: { quotes: QuoteSummary[] | undefined; onO
       <p className="px-2 pb-1 text-xs leading-relaxed text-muted-foreground">{t.quotes.intro}</p>
       <ul className="grid gap-0.5" aria-label={t.quotes.title}>
         {quotes.map((q) => (
-          <li key={q.id}>
+          <li key={q.id} className="group flex items-center gap-1 rounded-lg transition-colors hover:bg-accent">
             <button type="button" onClick={() => onOpen(q)} aria-label={t.quotes.open(q.number)}
-              className="grid w-full gap-0.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-accent">
+              className="grid min-w-0 flex-1 gap-0.5 rounded-lg px-2 py-2 text-left">
               <span className="flex items-baseline gap-2">
                 <span className="font-semibold">{t.quotes.number(q.number)}</span>
                 <span className="flex-1" />
@@ -447,6 +484,12 @@ function QuoteList({ quotes, onOpen }: { quotes: QuoteSummary[] | undefined; onO
               </span>
               <span className="truncate text-2xs text-faint">{t.quotes.versions(q.engineVersion, q.profileId, q.profileVersion)}</span>
             </button>
+            {q.gross !== null && (
+              <IconButton label={`${t.exports.quotePdf.replace(/…$/, "")} · ${t.quotes.number(q.number)}`} hint={t.exports.quotePdf} size="icon-sm"
+                className="mr-1.5" onClick={() => onPdf(q)}>
+                <FileText />
+              </IconButton>
+            )}
           </li>
         ))}
       </ul>

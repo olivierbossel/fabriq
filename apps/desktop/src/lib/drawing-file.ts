@@ -102,8 +102,24 @@ async function prepareImage(file: File, kind: Exclude<DrawingKind, "pdf">): Prom
   return fromCanvas(canvas, kind === "png" ? "image/png" : "image/jpeg", file.name);
 }
 
+/**
+ * The fonts pdf.js substitutes for the standard PDF fonts (Helvetica, ZapfDingbats…) when a file does not embed them,
+ * as quote documents do. Bundled as assets and fetched only when a document needs one.
+ */
+const STANDARD_FONTS = import.meta.glob("../../node_modules/pdfjs-dist/standard_fonts/*.{pfb,ttf}", { query: "?url", import: "default" }) as Record<string, () => Promise<string>>;
+
+/** pdf.js's binary data factory, reading the standard fonts from the bundled assets. */
+export class BundledFontData {
+  constructor(_: unknown) {}
+  async fetch({ kind, filename }: { kind: string; filename: string }): Promise<Uint8Array> {
+    const load = kind === "standardFontDataUrl" ? Object.entries(STANDARD_FONTS).find(([path]) => path.endsWith(`/${filename}`))?.[1] : undefined;
+    if (!load) throw new Error(`no ${kind} data for ${filename}`);
+    return new Uint8Array(await (await fetch(await load())).arrayBuffer());
+  }
+}
+
 /** pdf.js, loaded the first time a PDF is opened so that it is not part of the start-up bundle. */
-async function pdfjs() {
+export async function pdfjs() {
   const [lib, worker] = await Promise.all([import("pdfjs-dist"), import("pdfjs-dist/build/pdf.worker.min.mjs?url")]);
   lib.GlobalWorkerOptions.workerSrc = worker.default;
   return lib;

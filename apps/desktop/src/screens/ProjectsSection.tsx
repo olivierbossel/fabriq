@@ -1,4 +1,4 @@
-import { parseProfile, type CompanyProfile } from "@timbr/engine";
+import { type CompanyProfile } from "@timbr/engine";
 import { Copy, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -15,6 +15,7 @@ import { platform } from "../lib/platform";
 import { useProjects } from "../lib/projects-context";
 import type { Project, ProjectSummary, QuoteSummary, StoredQuote } from "../lib/projects";
 import { IntakeScreen } from "./IntakeScreen";
+import { pricedWith } from "../lib/priced-with";
 import { ProjectScreen } from "./ProjectScreen";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -221,7 +222,7 @@ function OpenProject({ id, tab, onView, profile }: { id: string; tab: InspectorT
   if (error || !data) return <Pending error={error} />;
   if (!data.project) return <ProjectGone onBack={() => onView({ kind: "list" })} />;
   return (
-    <ProjectScreen project={data.project} profile={profile}
+    <ProjectScreen project={data.project} projectId={id} profile={profile}
       crumbs={[{ label: t.projects.title, onClick: () => onView({ kind: "list" }) }]}
       quotes={data.quotes} initialTab={tab}
       onOpenQuote={(q) => onView({ kind: "quote", id, quoteId: q.id })}
@@ -287,24 +288,10 @@ function OpenQuote({ view, onView, profile }: {
   if (error || !data) return <Pending error={error} />;
   if (!data.project || !data.quote) return <ProjectGone onBack={() => onView({ kind: "list" })} />;
   return (
-    <ProjectScreen project={data.project} profile={data.priced ?? profile} stored={data.quote}
+    <ProjectScreen project={data.project} projectId={view.id} profile={data.priced ?? profile} stored={data.quote}
       onBack={() => onView({ kind: "project", id: view.id, tab: "quotes" })}
       crumbs={[{ label: t.projects.title, onClick: () => onView({ kind: "list" }) }]} />
   );
-}
-
-/**
- * The profile version a stored quote was priced with, for its board names and colours (its amounts come from the
- * snapshot). Falls back to the profile in use when that version is not stored or no longer parses.
- */
-async function pricedWith(quote: StoredQuote, current: CompanyProfile): Promise<CompanyProfile | null> {
-  if (quote.profileVersion === current.version && quote.profileId === current.id) return current;
-  try {
-    const v = await platform.profiles.getVersion(quote.profileVersion);
-    return v && v.profileId === quote.profileId ? parseProfile(v.profile) : null;
-  } catch {
-    return null;
-  }
 }
 
 export type { QuoteSummary };

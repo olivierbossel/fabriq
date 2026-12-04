@@ -1,6 +1,7 @@
 import type { Board, ResolvedCabinet } from "@timbr/engine";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useI18n } from "../i18n";
+import { elevationGeometry } from "../lib/elevation-geometry";
 
 interface Props {
   cabinet: ResolvedCabinet;
@@ -52,24 +53,17 @@ export function Elevation({ cabinet: c, doorGap, boards, highlight, onHoverSourc
       strokeWidth={on(src) ? 2.2 : 1.2} {...hov(src)} {...extra} />
   );
 
-  const carcass = [
-    rect(`${c.id}/sideL`, 0, c.baseHeight, t, c.carcassHeight),
-    rect(`${c.id}/sideR`, c.width - t, c.baseHeight, t, c.carcassHeight),
-    rect(`${c.id}/top`, t, c.height - t, c.width - 2 * t, t),
-    rect(`${c.id}/bottom`, t, c.baseHeight, c.width - 2 * t, t),
-    ...c.columns.slice(1).map((col, i) => rect(`${c.id}/upright${i + 1}`, col.x - t, c.baseHeight + t, t, c.carcassHeight - 2 * t)),
-    ...(c.baseHeight > 0 ? [rect(`${c.id}/plinthFront`, 0, 0, c.width, c.baseHeight)] : []),
-  ];
+  const g = elevationGeometry(c, doorGap);
+  const carcass = g.carcass.map((r) => rect(r.source, r.x, r.z, r.w, r.h));
+  const inner: React.ReactNode[] = g.inner.map((r) => rect(r.source, r.x, r.z, r.w, r.h));
 
   // Editing: every opening is clickable (an open section without shelves has no piece of its own), drawn under the pieces.
   const openings: React.ReactNode[] = [];
   let outline: React.ReactNode = null;
   if (onSelectSource) {
-    for (const col of c.columns) {
-      for (const sec of col.sections) {
-        openings.push(<rect key={sec.path} x={X(col.x)} y={Y(sec.z + sec.height)} width={Math.max(0, col.width * s)} height={Math.max(0, sec.height * s)}
-          className="fill-transparent" data-source={sec.path} onClick={() => onSelectSource(sec.path)} />);
-      }
+    for (const o of g.openings) {
+      openings.push(<rect key={o.path} x={X(o.x)} y={Y(o.z + o.h)} width={Math.max(0, o.w * s)} height={Math.max(0, o.h * s)}
+        className="fill-transparent" data-source={o.path} onClick={() => onSelectSource(o.path)} />);
     }
     const col = selected ? c.columns[selected.column] : undefined;
     const sec = col && selected?.section !== null && selected?.section !== undefined ? col.sections[selected.section] : undefined;
@@ -81,59 +75,20 @@ export function Elevation({ cabinet: c, doorGap, boards, highlight, onHoverSourc
     }
   }
 
-  const inner: React.ReactNode[] = [];
-  const fronts: React.ReactNode[] = [];
-  for (const col of c.columns) {
-    col.sections.forEach((sec, si) => {
-      if (si < col.sections.length - 1) inner.push(rect(`${sec.path}/top`, col.x, sec.z + sec.height, col.width, t));
-      if (sec.kind !== "drawers") {
-        for (let k = 0; k < sec.shelves; k++) {
-          const src = `${sec.path}/shelf${k}`;
-          const z = sec.z + ((k + 1) * sec.height) / (sec.shelves + 1);
-          inner.push(<line key={src} x1={X(col.x + 4)} x2={X(col.x + col.width - 4)} y1={Y(z)} y2={Y(z)}
-            className={on(src) ? "stroke-highlight" : "stroke-dimension"} strokeWidth={on(src) ? 3 : 1.2} strokeDasharray={on(src) ? undefined : "5 3"} {...hov(src)} />);
-        }
-      }
-      const fx = col.x - t / 2 + doorGap / 2;
-      const fw = col.width + t - doorGap;
-      const fz = sec.z - t / 2 + doorGap / 2;
-      if (sec.kind === "door") {
-        const fh = sec.height + t - doorGap;
-        const leaves = sec.door === "double" ? [{ x: fx, w: (fw - doorGap) / 2, hinge: "left", suffix: "L" }, { x: fx + (fw + doorGap) / 2, w: (fw - doorGap) / 2, hinge: "right", suffix: "R" }]
-          : [{ x: fx, w: fw, hinge: sec.door ?? "left", suffix: "" }];
-        for (const leaf of leaves) {
-          const src = `${sec.path}/door${leaf.suffix}`;
-          const hingeX = leaf.hinge === "left" ? leaf.x : leaf.x + leaf.w;
-          const freeX = leaf.hinge === "left" ? leaf.x + leaf.w : leaf.x;
-          const handleX = freeX + (leaf.hinge === "left" ? -40 : 40);
-          fronts.push(
-            <g key={src} {...hov(src)}>
-              <rect x={X(leaf.x)} y={Y(fz + fh)} width={leaf.w * s} height={fh * s} fill={front}
-                className={on(src) ? "stroke-highlight" : "stroke-drawing"} strokeWidth={on(src) ? 3.5 : 1.2} />
-              <polyline points={`${X(freeX)},${Y(fz + fh)} ${X(hingeX)},${Y(fz + fh / 2)} ${X(freeX)},${Y(fz)}`} fill="none"
-                className="stroke-drawing/60" strokeWidth={0.9} strokeDasharray="6 4" />
-              <line x1={X(handleX)} x2={X(handleX)} y1={Y(fz + fh / 2 + 80)} y2={Y(fz + fh / 2 - 80)} className="stroke-drawing" strokeWidth={2.4} strokeLinecap="round" />
-            </g>,
-          );
-        }
-      }
-      if (sec.kind === "drawers") {
-        const n = sec.drawers ?? 1;
-        const fh = (sec.height + t) / n - doorGap;
-        for (let k = 0; k < n; k++) {
-          const src = `${sec.path}/drawer${k}`;
-          const z = fz + k * (fh + doorGap);
-          fronts.push(
-            <g key={src} {...hov(src)}>
-              <rect x={X(fx)} y={Y(z + fh)} width={fw * s} height={fh * s} fill={front}
-                className={on(src) ? "stroke-highlight" : "stroke-drawing"} strokeWidth={on(src) ? 3.5 : 1.2} />
-              <line x1={X(fx + fw / 2 - 80)} x2={X(fx + fw / 2 + 80)} y1={Y(z + fh - 45)} y2={Y(z + fh - 45)} className="stroke-drawing" strokeWidth={2.4} strokeLinecap="round" />
-            </g>,
-          );
-        }
-      }
-    });
+  for (const sh of g.shelves) {
+    inner.push(<line key={sh.source} x1={X(sh.x1)} x2={X(sh.x2)} y1={Y(sh.z)} y2={Y(sh.z)}
+      className={on(sh.source) ? "stroke-highlight" : "stroke-dimension"} strokeWidth={on(sh.source) ? 3 : 1.2} strokeDasharray={on(sh.source) ? undefined : "5 3"} {...hov(sh.source)} />);
   }
+  const fronts = g.fronts.map((f) => (
+    <g key={f.source} {...hov(f.source)}>
+      <rect x={X(f.x)} y={Y(f.z + f.h)} width={Math.max(0, f.w * s)} height={Math.max(0, f.h * s)} fill={front}
+        className={on(f.source) ? "stroke-highlight" : "stroke-drawing"} strokeWidth={on(f.source) ? 3.5 : 1.2} />
+      {f.swing && (
+        <polyline points={f.swing.map(([x, z]) => `${X(x)},${Y(z)}`).join(" ")} fill="none" className="stroke-drawing/60" strokeWidth={0.9} strokeDasharray="6 4" />
+      )}
+      <line x1={X(f.handle.x1)} x2={X(f.handle.x2)} y1={Y(f.handle.z1)} y2={Y(f.handle.z2)} className="stroke-drawing" strokeWidth={2.4} strokeLinecap="round" />
+    </g>
+  ));
 
   const dimY = Y(0) + 26;
   const dimX = ox - 26;

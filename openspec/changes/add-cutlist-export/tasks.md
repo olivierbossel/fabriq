@@ -21,9 +21,9 @@
 
 ## 4. Quote PDF with Swiss QR-bill
 
-- [ ] 4.1 `lib/elevation-geometry.ts` shared by the 2D Elevation and the PDF
-- [ ] 4.2 `lib/qrbill.ts`: availability checks with reasons, payload v0200, references from the quote; tests against the SIX example
-- [ ] 4.3 `lib/quote-pdf.ts` (pdf-lib, qrcode-generator): letterhead, customer, description, elevations, price lines, conditions, QR-bill layout; document texts in en, fr, de, it; tests with pdf.js text extraction
-- [ ] 4.4 PDF dialog with language, QR-bill choice, problems and a pdf.js page preview; "Quote PDF…" on stored quotes and Quotes tab rows, "Create quote and PDF…" on live projects
-- [ ] 4.5 Verify: render the PDF to PNG, look at it, decode the QR code; screenshots light/dark, en/fr, 960/1280/1600
-- [ ] 4.6 Commit: `feat(desktop): quote PDF with Swiss QR-bill`
+- [x] 4.1 `lib/elevation-geometry.ts` shared by the 2D Elevation and the PDF
+- [x] 4.2 `lib/qrbill.ts`: availability checks with reasons, payload v0200, references from the quote; tests against the SIX example
+- [x] 4.3 `lib/quote-pdf.ts` (pdf-lib, qrcode-generator): letterhead, customer, description, elevations, price lines, conditions, QR-bill layout; document texts in en, fr, de, it; tests with pdf.js text extraction
+- [x] 4.4 PDF dialog with language, QR-bill choice, problems and a pdf.js page preview; "Quote PDF…" on stored quotes and Quotes tab rows, "Create quote and PDF…" on live projects
+- [x] 4.5 Verify: render the PDF to PNG, look at it, decode the QR code; screenshots light/dark, en/fr, 960/1280/1600
+- [x] 4.6 Commit: `feat(desktop): quote PDF with Swiss QR-bill`
