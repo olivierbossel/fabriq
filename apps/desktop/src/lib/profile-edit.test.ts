@@ -1,0 +1,105 @@
+import { sampleSwissWorkshop, validateProfile, type DesignInput } from "@timbr/engine";
+import { describe, expect, it } from "vitest";
+import {
+  addChannel, addHingeRow, addItem, addMarket, duplicateItem, duplicateMarket, freeCode, itemReferences, profileProblems, projectsUsingBoard,
+  removeChannel, removeItem, removeMarket, renameChannel, setChannel, updateGroup, updateItem, updateMarket,
+} from "./profile-edit";
+
+const p = sampleSwissWorkshop;
+
+describe("profile edits", () => {
+  it("finds free codes", () => {
+    expect(freeCode(["a"], "b")).toBe("b");
+    expect(freeCode(["W1000-19"], "W1000-19")).toBe("W1000-19-2");
+    expect(freeCode(["board-2", "board-2-2"], "board-2")).toBe("board-2-3");
+  });
+
+  it("adds and duplicates items with free codes, without changing the input", () => {
+    const added = addItem(p, "boards");
+    expect(added.boards).toHaveLength(5);
+    expect(added.boards[4]!.id).toBe("board-5");
+    const dup = duplicateItem(p, "hardware", 0);
+    expect(dup.hardware[1]).toMatchObject({ id: "hinge-110-2", name: p.hardware[0]!.name, unitPrice: 4.8 });
+    expect(p.hardware[1]!.id).toBe("pin-5");
+    expect(validateProfile(dup)).toEqual([]);
+  });
+
+  it("refuses to remove an item the construction standards use", () => {
+    expect(itemReferences(p, "boards", 0)).toEqual(["construction.carcassBoardId", "construction.frontBoardId"]);
+    expect(removeItem(p, "boards", 0)).toBe(p);
+    const r = removeItem(p, "boards", 1);
+    expect(r.boards.map((b) => b.id)).toEqual(["W1000-19", "W1000-16", "HDF-3"]);
+    expect(itemReferences(p, "machines", 0)).toEqual([]);
+  });
+
+  it("carries a new code into the construction standards", () => {
+    const r = updateItem(p, "boards", 0, { id: "WHITE-19" });
+    expect(r.construction.carcassBoardId).toBe("WHITE-19");
+    expect(r.construction.frontBoardId).toBe("WHITE-19");
+    expect(validateProfile(r)).toEqual([]);
+    const h = updateItem(p, "hardware", 4, { id: "bar-160" });
+    expect(h.construction.handleId).toBe("bar-160");
+  });
+
+  it("does not move references through another item's code", () => {
+    // Typing W1000-16 into the first board's code passes through the code of the drawer box board.
+    const typed = updateItem(p, "boards", 0, { id: "W1000-16" });
+    expect(typed.construction.carcassBoardId).toBe("W1000-19");
+    const on = updateItem(typed, "boards", 0, { id: "W1000-165" });
+    expect(on.construction.drawerBoxBoardId).toBe("W1000-16");
+  });
+
+  it("unsets optional fields with undefined", () => {
+    const r = updateItem(p, "boards", 0, { color: undefined, sheetPrice: 80 });
+    expect("color" in r.boards[0]!).toBe(false);
+    expect(r.boards[0]!.sheetPrice).toBe(80);
+  });
+
+  it("edits nested construction groups", () => {
+    const r = updateGroup(p, "back", { type: "none" });
+    expect(r.construction.back).toEqual({ type: "none", grooveDepth: 8, insetFromRear: 10 });
+    const rows = addHingeRow(p).construction.hingeTable;
+    expect(rows[rows.length - 1]).toEqual({ maxDoorHeight: 2800, count: 6 });
+  });
+
+  it("renames, sets, adds and removes channels in order", () => {
+    expect(Object.keys(renameChannel(p, "b2c", "retail").pricing.channels)).toEqual(["retail", "pro"]);
+    expect(renameChannel(p, "b2c", "pro")).toBe(p);
+    expect(setChannel(p, "pro", 1.7).pricing.channels.pro).toBe(1.7);
+    expect(addChannel(p).pricing.channels.channel).toBe(1);
+    expect(Object.keys(removeChannel(p, "b2c").pricing.channels)).toEqual(["pro"]);
+  });
+
+  it("edits markets and keeps at least one", () => {
+    expect(updateMarket(p, 0, { vatRate: 0.085 }).pricing.markets[0]!.vatRate).toBe(0.085);
+    const markets = addMarket(p).pricing.markets;
+    expect(markets[markets.length - 1]).toMatchObject({ code: "XX", currency: "CHF" });
+    expect(duplicateMarket(p, 0).pricing.markets[1]!.code).toBe("CH-2");
+    const one = { ...p, pricing: { ...p.pricing, markets: p.pricing.markets.slice(0, 1) } };
+    expect(removeMarket(one, 0)).toBe(one);
+  });
+});
+
+describe("profileProblems", () => {
+  it("is empty for the sample", () => {
+    expect(profileProblems(p)).toEqual([]);
+  });
+
+  it("adds empty codes and names to the engine's problems", () => {
+    const r = profileProblems(updateItem(addItem(p, "boards"), "boards", 0, { sheetPrice: Number.NaN }));
+    expect(r.map((i) => [i.path, i.code])).toEqual([
+      ["boards.0.sheetPrice", "invalid_type"],
+      ["boards.4.name", "required"],
+    ]);
+  });
+});
+
+describe("projectsUsingBoard", () => {
+  it("names the projects whose cabinets choose the board", () => {
+    const design = (front?: string): DesignInput => ({
+      schemaVersion: 1,
+      cabinets: [{ id: "c1", width: 600, height: 720, depth: 560, ...(front ? { frontBoardId: front } : {}), columns: [{ sections: [{ kind: "open", shelves: 0 }] }] }],
+    });
+    expect(projectsUsingBoard([{ name: "Kitchen", design: design("H1145-19") }, { name: "Hall", design: design() }], "H1145-19")).toEqual(["Kitchen"]);
+  });
+});

@@ -301,7 +301,7 @@ Tabular figures are on for the whole body (`tabular-nums`, `"tnum" 1`). Numeric 
 
 A desktop window from 960 to 1920 px. The shell is a shadcn `Sidebar` (floating variant) and a content column, both on the ground with 12 px gutters.
 
-- **Sidebar** (240 px, collapsible to a 48 px icon rail): brand mark and wordmark with the collapse chevron; Projects with the stored projects nested on a tree line, each with its quote count, and + New project; Company profile; AI models; Settings at the bottom; the profile in use and "sample data, uncalibrated" in the footer. It starts collapsed below 1200 px and follows the window across that width; Ctrl/⌘ B or the chevron toggles it at any width. Collapsed items keep their names in tooltips.
+- **Sidebar** (240 px, collapsible to a 48 px icon rail): brand mark and wordmark with the collapse chevron; Projects with the stored projects nested on a tree line, each with its quote count, and + New project; Company profile; AI models; Settings at the bottom; the published profile's name and version in the footer (a link to Company profile), with "sample data, uncalibrated" while the sample is in use. It starts collapsed below 1200 px and follows the window across that width; Ctrl/⌘ B or the chevron toggles it at any width. Collapsed items keep their names in tooltips.
 - **Top bar** (56 px panel): breadcrumb (parents as quiet links, the last crumb as the heading), a status pill, then the screen's actions and the search button (Ctrl/⌘ K). Below a 960 px top bar only the parent and the current crumb stay.
 - **Work area**: the screen's panels with 12 px gaps. Only one region scrolls at a time.
 
@@ -316,8 +316,15 @@ A desktop window from 960 to 1920 px. The shell is a shadcn `Sidebar` (floating 
 - **Pick and read**: the scan on the canvas with the zoom pill (−, %, +, Fit) top right; a side panel (`clamp(320px, 30vw, 440px)`) with the intro, the file facts, the PDF page select, the reading progress and the outcome. The top bar holds the model in use (from 1100 px) and the primary Read drawing.
 - **Review**: top bar with the to-check pill, Discard (ghost), New project (outline) and Apply to project (primary). Scan canvas; from 1400 px an elevation canvas of the proposal; a values panel with the design editor (Values | Elevation tabs below 1400 px) and a footer with parts, status, production cost and total.
 
+### Company profile
+- **Top bar**: the status pill ("Published · v3", "Draft · 2 changes from v3", "Draft · 1 problem" with an ink border, or a lock and "v2 · read-only"), Import and Export icon buttons, Discard draft (ghost) and Publish (primary; `aria-disabled` with the reason in a tooltip while the draft has problems or no change). An opened version replaces both with "Back to the current profile" (outline).
+- **Section list** (panel, 224 px): Workshop, Machines, Boards, Edge bands, Hardware, Construction, Pricing, Markets, Changes, Versions with icons; a count badge, or an ink-bordered problem count when the section has problems.
+- **Section panel** (flexible, a size container): title and one-line intro, then the editor. Large records (machines, boards, hardware) are a table of main columns (the selected row in Primary Soft, a problem count after the code) with the selected item's full form under it; small records (edge bands, markets, channels, hinge rows) are edited in their rows with the column head naming the field. Add, Duplicate and Remove are quiet ghost buttons; a blocked Remove stays focusable and gives its reason in a tooltip and beside the toolbar. Units sit inside the number fields (mm, min, %, CHF/h, CHF/sheet, kg/m³); ratios are edited in percent. A board's colour is a legend chip over the native colour picker, the hex text and a clear button.
+- **Impact panel**: project, market and channel selects, then production cost, net and total for the published version and the draft with the difference. On the right from a 1536 px window; below that, under the section list (cost and total only).
+- An opened version disables the whole editor (`fieldset disabled`) under a muted banner with its number, date and note. Problems stay neutral (ink), never amber or brick: they are input errors, not engine messages.
+
 ### Other screens
-Projects list, Company profile, AI models and Settings use the top bar and panels (Cards) in the work area. Company profile and Settings put their content under default tabs (Overview | Boards; General | About).
+Projects list, AI models and Settings use the top bar and panels (Cards) in the work area. Settings puts its content under default tabs (General | About).
 
 ## Elevation & Depth
 
@@ -348,11 +355,12 @@ All interactive components are shadcn/ui on Radix, so they are keyboard-operable
 - **Label**: 11.5 px medium muted, above the control, truncated with a title so marked and unmarked fields align.
 - **Error**: neutral. The border turns Foreground and the message sits under the field in 11.5 px medium ink; `aria-invalid` is set. Never amber or brick.
 - **Select** (shadcn Select): market, channel, cabinet, boards (with the decor chip before each option), door type, language, provider type (grouped), task provider and model, PDF page. Radix reserves the empty value, so "workshop default" and "none" use a sentinel. No native selects.
+- **Checkbox** (shadcn, 16 px, forest when checked): yes/no settings of the company profile (grain, whole sheets), with the label and a one-line explanation beside it.
 - **Segmented** (ToggleGroup, single, cannot be emptied): a Muted track, the chosen option on a Card pill with a light shadow. 2D | 3D, a section's kind, Light | Dark | System. Neutral by design: forest is for data.
 
 ### Tabs
 - **Line tabs** (inspector, review panel): 40 px, 11.5 px labels, a 2 px Foreground underline on the active tab, count badges after the label (warn badge when the checks hold warnings).
-- **Default tabs** (Settings, Company profile): a Muted track with the active tab on a Card pill.
+- **Default tabs** (Settings): a Muted track with the active tab on a Card pill.
 
 ### Badges and pills
 - **Count** (Muted, 11 px, round): quote count in the sidebar and lists, tab counts.

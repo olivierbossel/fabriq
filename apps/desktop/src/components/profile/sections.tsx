@@ -1,0 +1,528 @@
+import { Plus } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { cn } from "@/lib/utils";
+import { useI18n } from "../../i18n";
+import { platform } from "../../lib/platform";
+import {
+  addChannel, addHingeRow, addItem, addMarket, duplicateItem, duplicateMarket, issuesUnder, itemReferences, projectsUsingBoard, removeChannel,
+  removeHingeRow, removeItem, removeMarket, renameChannel, setChannel, updateConstruction, updateGroup, updateHingeRow, updateItem, updateMarket,
+  updatePricing, type ItemList, type Profile,
+} from "../../lib/profile-edit";
+import { changePathText } from "../../lib/profile-labels";
+import { Chip } from "../Chip";
+import type { Choice } from "../Field";
+import { ColorField, FieldGrid, Flag, Group, kindChoices, Num, Pick, Text, boardChoices, useEditing } from "./fields";
+import { ItemTable, ListAction, RowActions } from "./ItemTable";
+
+const MACHINE_KINDS = ["panel_saw", "edge_bander", "cnc", "drill", "assembly", "other"] as const;
+const BOARD_KINDS = ["chipboard", "mdf", "plywood", "hdf", "solid", "other"] as const;
+const HARDWARE_KINDS = ["hinge", "slide", "shelf_pin", "foot", "handle", "connector", "other"] as const;
+
+/** Why an item cannot be removed: the construction settings that use it, named in the interface language. */
+function useBlocked() {
+  const { t } = useI18n();
+  const { profile } = useEditing();
+  return (list: ItemList, index: number) => {
+    const refs = itemReferences(profile, list, index);
+    return refs.length ? t.profileEditor.usedBy(refs.map((r) => changePathText(t, r.split("."))).join(", ")) : null;
+  };
+}
+
+/** Selection in a master–detail list, kept inside the list. */
+function useSelection(length: number) {
+  const [selected, setSelected] = useState(0);
+  return [Math.max(0, Math.min(selected, length - 1)), setSelected] as const;
+}
+
+const count = (issues: ReturnType<typeof useEditing>["issues"], prefix: string) => issuesUnder(issues, prefix).length;
+
+/* Workshop -------------------------------------------------------------------------------------- */
+
+export function WorkshopSection({ info }: { info: ReactNode }) {
+  const { t } = useI18n();
+  const { profile, edit } = useEditing();
+  return (
+    <div className="grid gap-5">
+      <FieldGrid min="14rem">
+        <Text path="id" value={profile.id} onChange={(v) => edit((p) => ({ ...p, id: v ?? "" }))} />
+        <Text path="name" label={t.profileEditor.field.workshopName} value={profile.name} onChange={(v) => edit((p) => ({ ...p, name: v ?? "" }))} />
+      </FieldGrid>
+      {info}
+    </div>
+  );
+}
+
+/* Machines -------------------------------------------------------------------------------------- */
+
+export function MachinesSection() {
+  const { t, intl } = useI18n();
+  const num = numIn(intl);
+  const pe = t.profileEditor;
+  const { profile, issues, edit, currency } = useEditing();
+  const rows = profile.machines;
+  const [sel, setSel] = useSelection(rows.length);
+  const m = rows[sel];
+  const at = `machines.${sel}`;
+  const up = (patch: Parameters<typeof updateItem<"machines">>[3]) => edit((p) => updateItem(p, "machines", sel, patch));
+  return (
+    <ItemTable label={pe.section.machines} rows={rows} selected={sel} onSelect={setSel} codeOf={(r) => r.id}
+      problemsOf={(i) => count(issues, `machines.${i}`)}
+      onAdd={() => { edit((p) => addItem(p, "machines")); setSel(rows.length); }}
+      onDuplicate={() => { edit((p) => duplicateItem(p, "machines", sel)); setSel(sel + 1); }}
+      onRemove={() => edit((p) => removeItem(p, "machines", sel))} removeBlocked={null}
+      columns={[
+        { head: pe.field.id, cell: (r) => <span className="truncate font-medium">{r.id}</span> },
+        { head: pe.field.name, cell: (r) => <span className="line-clamp-1">{r.name}</span>, wide: true },
+        { head: pe.field.kind, cell: (r) => pe.machineKind[r.kind] ?? r.kind },
+        { head: pe.unit.perHour(currency), cell: (r) => num(r.hourlyRate), numeric: true },
+      ]}
+      detail={m && (
+        <div className="grid gap-4 rounded-lg border p-3.5">
+          <FieldGrid>
+            <Text path={`${at}.id`} value={m.id} onChange={(v) => up({ id: v ?? "" })} />
+            <Text path={`${at}.name`} value={m.name} onChange={(v) => up({ name: v ?? "" })} />
+            <Pick path={`${at}.kind`} value={m.kind} choices={kindChoices(pe.machineKind, MACHINE_KINDS)} onChange={(v) => up({ kind: v as typeof m.kind })} />
+            <Num path={`${at}.hourlyRate`} value={m.hourlyRate} onChange={(v) => up({ hourlyRate: v as number })} />
+          </FieldGrid>
+          <Group title={pe.times} hint={pe.kindHint[m.kind]}>
+            <FieldGrid>
+              <Num path={`${at}.perPartMin`} decimals={3} value={m.perPartMin} onChange={(v) => up({ perPartMin: v as number })} />
+              <Num path={`${at}.perMeterMin`} decimals={3} value={m.perMeterMin} onChange={(v) => up({ perMeterMin: v as number })} />
+              <Num path={`${at}.perOperationMin`} decimals={3} value={m.perOperationMin} onChange={(v) => up({ perOperationMin: v as number })} />
+            </FieldGrid>
+          </Group>
+          <Group title={pe.limits}>
+            <FieldGrid>
+              {(["maxPartLength", "maxPartWidth", "minPartLength", "minPartWidth"] as const).map((k) => (
+                <Num key={k} path={`${at}.${k}`} optional decimals={1} value={m[k]} onChange={(v) => up({ [k]: v })} />
+              ))}
+            </FieldGrid>
+          </Group>
+        </div>
+      )} />
+  );
+}
+
+/** A number in a table cell, in the interface language, without grouping (like lengths everywhere in timbr). */
+const numIn = (intl: string) => (v: unknown, digits = 2) =>
+  typeof v === "number" && !Number.isNaN(v) ? new Intl.NumberFormat(intl, { maximumFractionDigits: digits, useGrouping: false }).format(v) : "—";
+
+/* Boards ---------------------------------------------------------------------------------------- */
+
+export function BoardsSection() {
+  const { t, intl } = useI18n();
+  const num = numIn(intl);
+  const pe = t.profileEditor;
+  const { profile, issues, edit, currency } = useEditing();
+  const blocked = useBlocked();
+  const rows = profile.boards;
+  const [sel, setSel] = useSelection(rows.length);
+  const [confirm, setConfirm] = useState<{ index: number; names: string[] } | null>(null);
+  const b = rows[sel];
+  const at = `boards.${sel}`;
+  const up = (patch: Parameters<typeof updateItem<"boards">>[3]) => edit((p) => updateItem(p, "boards", sel, patch));
+
+  const remove = async () => {
+    const id = rows[sel]?.id;
+    if (id === undefined) return;
+    let names: string[] = [];
+    try {
+      const list = await platform.projects.list();
+      const projects = (await Promise.all(list.map((x) => platform.projects.get(x.id)))).filter((x) => x !== null);
+      names = projectsUsingBoard(projects, id);
+    } catch {
+      /* projects unavailable: remove without the list */
+    }
+    if (names.length) setConfirm({ index: sel, names });
+    else edit((p) => removeItem(p, "boards", sel));
+  };
+
+  return (
+    <>
+      <ItemTable label={pe.section.boards} rows={rows} selected={sel} onSelect={setSel} codeOf={(r) => r.id}
+        problemsOf={(i) => count(issues, `boards.${i}`)}
+        onAdd={() => { edit((p) => addItem(p, "boards")); setSel(rows.length); }}
+        onDuplicate={() => { edit((p) => duplicateItem(p, "boards", sel)); setSel(sel + 1); }}
+        onRemove={() => void remove()} removeBlocked={blocked("boards", sel)}
+        columns={[
+          { head: pe.field.id, cell: (r) => <><Chip color={r.color} /><span className="truncate font-medium">{r.id}</span></> },
+          { head: pe.field.name, cell: (r) => <span className="line-clamp-1">{r.name}</span>, wide: true },
+          { head: pe.field.thickness, cell: (r) => num(r.thickness, 1), numeric: true },
+          { head: pe.field.sheetLength, cell: (r) => `${num(r.sheetLength, 0)} × ${num(r.sheetWidth, 0)}`, numeric: true, wide: true },
+          { head: pe.unit.perSheet(currency), cell: (r) => num(r.sheetPrice), numeric: true },
+          { head: pe.field.wasteFactor, cell: (r) => (typeof r.wasteFactor === "number" ? `${num(r.wasteFactor * 100, 1)} %` : "—"), numeric: true },
+        ]}
+        detail={b && (
+          <div className="grid gap-4 rounded-lg border p-3.5">
+            <FieldGrid>
+              <Text path={`${at}.id`} value={b.id} onChange={(v) => up({ id: v ?? "" })} />
+              <Text path={`${at}.name`} value={b.name} onChange={(v) => up({ name: v ?? "" })} />
+              <Pick path={`${at}.kind`} value={b.kind} choices={kindChoices(pe.boardKind, BOARD_KINDS)} onChange={(v) => up({ kind: v as typeof b.kind })} />
+              <Text path={`${at}.supplierRef`} optional value={b.supplierRef} onChange={(v) => up({ supplierRef: v })} />
+              <ColorField path={`${at}.color`} value={b.color} onChange={(v) => up({ color: v })} />
+            </FieldGrid>
+            <FieldGrid>
+              <Num path={`${at}.thickness`} decimals={1} value={b.thickness} onChange={(v) => up({ thickness: v as number })} />
+              <Num path={`${at}.sheetLength`} decimals={1} value={b.sheetLength} onChange={(v) => up({ sheetLength: v as number })} />
+              <Num path={`${at}.sheetWidth`} decimals={1} value={b.sheetWidth} onChange={(v) => up({ sheetWidth: v as number })} />
+              <Num path={`${at}.sheetTrim`} decimals={1} value={b.sheetTrim ?? 10} onChange={(v) => up({ sheetTrim: v as number })} />
+              <Num path={`${at}.sheetPrice`} value={b.sheetPrice} onChange={(v) => up({ sheetPrice: v as number })} />
+              <Num path={`${at}.wasteFactor`} value={b.wasteFactor ?? 0.15} onChange={(v) => up({ wasteFactor: v as number })} />
+              <Num path={`${at}.densityKgM3`} decimals={0} value={b.densityKgM3 ?? 650} onChange={(v) => up({ densityKgM3: v as number })} />
+            </FieldGrid>
+            <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+              <Flag path={`${at}.grain`} value={b.grain} hint={pe.field.grainHint} onChange={(v) => up({ grain: v })} />
+              <Flag path={`${at}.chargeFullSheets`} value={b.chargeFullSheets} hint={pe.field.chargeFullSheetsHint} onChange={(v) => up({ chargeFullSheets: v })} />
+            </div>
+          </div>
+        )} />
+      <AlertDialog open={confirm !== null} onOpenChange={(o) => !o && setConfirm(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{pe.removeBoardTitle}</AlertDialogTitle>
+            <AlertDialogDescription>{pe.removeBoardHint(confirm?.names.join(", ") ?? "")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{pe.cancel}</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={() => {
+              if (confirm) edit((p) => removeItem(p, "boards", confirm.index));
+              setConfirm(null);
+            }}>{pe.remove}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}
+
+/* Edge bands (inline rows) ---------------------------------------------------------------------- */
+
+/** A table whose rows are edited in place: column heads name the fields, which keep their labels for screen readers. */
+function InlineTable({ label, heads, children, onAdd, addLabel, footer }: {
+  label: string;
+  heads: Array<{ text: string; numeric?: boolean; className?: string }>;
+  children: ReactNode;
+  onAdd?: () => void;
+  addLabel?: string;
+  footer?: ReactNode;
+}) {
+  const { t } = useI18n();
+  const { readOnly } = useEditing();
+  return (
+    <div className="overflow-x-auto rounded-lg border">
+      {!readOnly && onAdd && (
+        <div className="flex items-center gap-1 border-b border-border-soft px-2 py-1">
+          <ListAction icon={<Plus />} label={addLabel ?? t.profileEditor.add} onClick={onAdd} />
+          {footer}
+        </div>
+      )}
+      <table className="w-full border-collapse" aria-label={label}>
+        <thead>
+          <tr className="text-left text-2xs text-muted-foreground">
+            {heads.map((h, k) => (
+              <th key={k} scope="col" className={cn("px-1.5 pt-1.5 pb-1 font-semibold first:pl-3 last:pr-2", h.numeric && "text-right", h.className)}>{h.text}</th>
+            ))}
+            {!readOnly && <th scope="col" className="w-16"><span className="sr-only">{t.projects.actions}</span></th>}
+          </tr>
+        </thead>
+        <tbody>{children}</tbody>
+      </table>
+    </div>
+  );
+}
+
+const cell = "px-1.5 py-1 align-top first:pl-3 last:pr-2";
+
+export function EdgeBandsSection() {
+  const { t } = useI18n();
+  const pe = t.profileEditor;
+  const { profile, edit } = useEditing();
+  const blocked = useBlocked();
+  return (
+    <InlineTable label={pe.section.edgeBands} onAdd={() => edit((p) => addItem(p, "edgeBands"))}
+      heads={[
+        { text: pe.field.id, className: "w-40" }, { text: pe.field.name, className: "min-w-32" },
+        { text: pe.field.thickness, numeric: true, className: "w-28" },
+        { text: pe.field.pricePerMeter, numeric: true, className: "w-36" },
+      ]}>
+      {profile.edgeBands.map((e, i) => {
+        const at = `edgeBands.${i}`;
+        const up = (patch: Parameters<typeof updateItem<"edgeBands">>[3]) => edit((p) => updateItem(p, "edgeBands", i, patch));
+        return (
+          <tr key={i} className="border-t border-border-soft">
+            <td className={cell}><Text hideLabel path={`${at}.id`} value={e.id} onChange={(v) => up({ id: v ?? "" })} /></td>
+            <td className={cell}><Text hideLabel path={`${at}.name`} value={e.name} onChange={(v) => up({ name: v ?? "" })} /></td>
+            <td className={cell}><Num hideLabel path={`${at}.thickness`} decimals={1} value={e.thickness} onChange={(v) => up({ thickness: v as number })} /></td>
+            <td className={cell}><Num hideLabel path={`${at}.pricePerMeter`} decimals={3} value={e.pricePerMeter} onChange={(v) => up({ pricePerMeter: v as number })} /></td>
+            <td className={cn(cell, "pt-1.5")}>
+              <RowActions code={e.id} onDuplicate={() => edit((p) => duplicateItem(p, "edgeBands", i))} onRemove={() => edit((p) => removeItem(p, "edgeBands", i))}
+                removeBlocked={blocked("edgeBands", i)} />
+            </td>
+          </tr>
+        );
+      })}
+    </InlineTable>
+  );
+}
+
+/* Hardware -------------------------------------------------------------------------------------- */
+
+export function HardwareSection() {
+  const { t, intl } = useI18n();
+  const num = numIn(intl);
+  const pe = t.profileEditor;
+  const { profile, issues, edit, currency } = useEditing();
+  const blocked = useBlocked();
+  const rows = profile.hardware;
+  const [sel, setSel] = useSelection(rows.length);
+  const h = rows[sel];
+  const at = `hardware.${sel}`;
+  const up = (patch: Parameters<typeof updateItem<"hardware">>[3]) => edit((p) => updateItem(p, "hardware", sel, patch));
+  return (
+    <ItemTable label={pe.section.hardware} rows={rows} selected={sel} onSelect={setSel} codeOf={(r) => r.id}
+      problemsOf={(i) => count(issues, `hardware.${i}`)}
+      onAdd={() => { edit((p) => addItem(p, "hardware")); setSel(rows.length); }}
+      onDuplicate={() => { edit((p) => duplicateItem(p, "hardware", sel)); setSel(sel + 1); }}
+      onRemove={() => edit((p) => removeItem(p, "hardware", sel))} removeBlocked={blocked("hardware", sel)}
+      columns={[
+        { head: pe.field.id, cell: (r) => <span className="truncate font-medium">{r.id}</span> },
+        { head: pe.field.name, cell: (r) => <span className="line-clamp-1">{r.name}</span>, wide: true },
+        { head: pe.field.kind, cell: (r) => pe.hardwareKind[r.kind] ?? r.kind },
+        { head: currency, cell: (r) => num(r.unitPrice), numeric: true },
+        { head: pe.unit.min, cell: (r) => num(r.mountMin ?? 0), numeric: true },
+      ]}
+      detail={h && (
+        <div className="grid gap-4 rounded-lg border p-3.5">
+          <FieldGrid>
+            <Text path={`${at}.id`} value={h.id} onChange={(v) => up({ id: v ?? "" })} />
+            <Text path={`${at}.name`} value={h.name} onChange={(v) => up({ name: v ?? "" })} />
+            <Pick path={`${at}.kind`} value={h.kind} choices={kindChoices(pe.hardwareKind, HARDWARE_KINDS)} onChange={(v) => up({ kind: v as typeof h.kind })} />
+            <Text path={`${at}.supplierRef`} optional value={h.supplierRef} onChange={(v) => up({ supplierRef: v })} />
+          </FieldGrid>
+          <FieldGrid>
+            <Num path={`${at}.unitPrice`} decimals={3} value={h.unitPrice} onChange={(v) => up({ unitPrice: v as number })} />
+            <Num path={`${at}.mountMin`} decimals={2} value={h.mountMin ?? 0} onChange={(v) => up({ mountMin: v as number })} />
+            {(h.kind === "slide" || h.slideLength !== undefined) && (
+              <Num path={`${at}.slideLength`} optional decimals={1} value={h.slideLength} onChange={(v) => up({ slideLength: v })} />
+            )}
+          </FieldGrid>
+        </div>
+      )} />
+  );
+}
+
+/* Construction ---------------------------------------------------------------------------------- */
+
+export function ConstructionSection() {
+  const { t } = useI18n();
+  const pe = t.profileEditor;
+  const { profile, edit } = useEditing();
+  const c = profile.construction;
+  const boards = boardChoices(profile.boards);
+  const edges: Choice[] = profile.edgeBands.map((e) => ({ value: e.id, label: `${e.id} · ${e.name}` }));
+  const hw = (kind: string, optional = false): Choice[] => [
+    ...(optional ? [{ value: "", label: pe.none }] : []),
+    ...profile.hardware.filter((h) => h.kind === kind).map((h) => ({ value: h.id, label: `${h.id} · ${h.name}` })),
+  ];
+  const set = (patch: Parameters<typeof updateConstruction>[1]) => edit((p) => updateConstruction(p, patch));
+  const ref = (key: "carcassBoardId" | "frontBoardId" | "backBoardId" | "drawerBoxBoardId" | "drawerBottomBoardId") => (
+    <Pick key={key} path={`construction.${key}`} value={c[key]} choices={boards} onChange={(v) => set({ [key]: v })} />
+  );
+  const back = c.back;
+  const base = c.base;
+  return (
+    <div className="grid gap-6">
+      <Group title={pe.groups.materials}>
+        <FieldGrid min="13rem">
+          {ref("carcassBoardId")}
+          {ref("frontBoardId")}
+          {ref("backBoardId")}
+          {ref("drawerBoxBoardId")}
+          {ref("drawerBottomBoardId")}
+          <Pick path="construction.carcassEdgeId" value={c.carcassEdgeId} choices={edges} onChange={(v) => set({ carcassEdgeId: v })} />
+          <Pick path="construction.frontEdgeId" value={c.frontEdgeId} choices={edges} onChange={(v) => set({ frontEdgeId: v })} />
+        </FieldGrid>
+      </Group>
+      <div className="grid gap-6 @[40rem]/section:grid-cols-2">
+        <Group title={pe.groups.back}>
+          <FieldGrid>
+            <Pick path="construction.back.type" value={back.type} choices={kindChoices(pe.backType, ["inset", "overlay", "none"])}
+              onChange={(v) => edit((p) => updateGroup(p, "back", { type: v as typeof back.type }))} />
+            {back.type === "inset" && (
+              <>
+                <Num path="construction.back.grooveDepth" decimals={1} value={back.grooveDepth ?? 8} onChange={(v) => edit((p) => updateGroup(p, "back", { grooveDepth: v as number }))} />
+                <Num path="construction.back.insetFromRear" decimals={1} value={back.insetFromRear ?? 10} onChange={(v) => edit((p) => updateGroup(p, "back", { insetFromRear: v as number }))} />
+              </>
+            )}
+          </FieldGrid>
+        </Group>
+        <Group title={pe.groups.base}>
+          <FieldGrid>
+            <Pick path="construction.base.type" value={base.type} choices={kindChoices(pe.baseType, ["plinth", "feet", "none"])}
+              onChange={(v) => edit((p) => updateGroup(p, "base", { type: v as typeof base.type }))} />
+            {base.type !== "none" && (
+              <Num path="construction.base.height" decimals={1} value={base.height ?? 80} onChange={(v) => edit((p) => updateGroup(p, "base", { height: v as number }))} />
+            )}
+            {(base.type === "feet" || c.footId !== undefined) && (
+              <Pick path="construction.footId" value={c.footId ?? ""} choices={hw("foot", true)} onChange={(v) => set({ footId: v || undefined })} />
+            )}
+          </FieldGrid>
+        </Group>
+      </div>
+      <Group title={pe.groups.doors}>
+        <FieldGrid>
+          <Num path="construction.doorGap" decimals={1} value={c.doorGap ?? 3} onChange={(v) => set({ doorGap: v as number })} />
+          <Num path="construction.maxDoorWidth" decimals={1} value={c.maxDoorWidth ?? 600} onChange={(v) => set({ maxDoorWidth: v as number })} />
+          <Num path="construction.maxShelfSpan" decimals={1} value={c.maxShelfSpan ?? 800} onChange={(v) => set({ maxShelfSpan: v as number })} />
+          {(["widthClearance", "frontSetback", "holePitch"] as const).map((k) => (
+            <Num key={k} path={`construction.adjustableShelf.${k}`} decimals={1} value={c.adjustableShelf[k]}
+              onChange={(v) => edit((p) => updateGroup(p, "adjustableShelf", { [k]: v as number }))} />
+          ))}
+        </FieldGrid>
+      </Group>
+      <div className="grid gap-6 @[40rem]/section:grid-cols-2">
+        <Group title={pe.groups.hinges}>
+          <Pick path="construction.hingeId" value={c.hingeId} choices={hw("hinge")} onChange={(v) => set({ hingeId: v })} />
+          <HingeTable />
+        </Group>
+        <Group title={pe.groups.hardware}>
+          <FieldGrid min="11rem">
+            <Pick path="construction.shelfPinId" value={c.shelfPinId} choices={hw("shelf_pin")} onChange={(v) => set({ shelfPinId: v })} />
+            <Pick path="construction.connectorId" value={c.connectorId} choices={hw("connector")} onChange={(v) => set({ connectorId: v })} />
+            <Num path="construction.connectorsPerJoint" integer value={c.connectorsPerJoint ?? 2} onChange={(v) => set({ connectorsPerJoint: v as number })} />
+            <Pick path="construction.handleId" value={c.handleId ?? ""} choices={hw("handle", true)} onChange={(v) => set({ handleId: v || undefined })} />
+          </FieldGrid>
+        </Group>
+      </div>
+      <Group title={pe.groups.drawers}>
+        <FieldGrid>
+          {(["minFrontHeight", "boxWidthDeduction", "boxHeightDeduction", "rearClearance"] as const).map((k) => (
+            <Num key={k} path={`construction.drawer.${k}`} decimals={1} value={c.drawer[k]} onChange={(v) => edit((p) => updateGroup(p, "drawer", { [k]: v as number }))} />
+          ))}
+        </FieldGrid>
+      </Group>
+    </div>
+  );
+}
+
+function HingeTable() {
+  const { t } = useI18n();
+  const pe = t.profileEditor;
+  const { profile, edit } = useEditing();
+  const error = useEditing().issues.find((i) => i.path === "construction.hingeTable");
+  const rows = profile.construction.hingeTable;
+  return (
+    <div className="grid gap-1">
+      <InlineTable label={pe.field.hingeTable} onAdd={() => edit(addHingeRow)}
+        heads={[{ text: pe.field.maxDoorHeight, numeric: true }, { text: pe.field.count, numeric: true, className: "w-24" }]}>
+        {rows.map((r, i) => (
+          <tr key={i} className="border-t border-border-soft">
+            <td className={cell}><Num hideLabel decimals={1} label={`${pe.row(i + 1)} · ${pe.field.maxDoorHeight}`} path={`construction.hingeTable.${i}.maxDoorHeight`} value={r.maxDoorHeight}
+              onChange={(v) => edit((p) => updateHingeRow(p, i, { maxDoorHeight: v as number }))} /></td>
+            <td className={cell}><Num hideLabel unit="" integer label={`${pe.row(i + 1)} · ${pe.field.count}`} path={`construction.hingeTable.${i}.count`} value={r.count}
+              onChange={(v) => edit((p) => updateHingeRow(p, i, { count: v as number }))} /></td>
+            <td className={cn(cell, "pt-1.5")}><RowActions code={pe.row(i + 1)} onRemove={() => edit((p) => removeHingeRow(p, i))} /></td>
+          </tr>
+        ))}
+      </InlineTable>
+      {error && <span className="text-xs font-medium" role="alert">{pe.issue.hinge_table_empty}</span>}
+    </div>
+  );
+}
+
+/* Pricing --------------------------------------------------------------------------------------- */
+
+export function PricingSection() {
+  const { t } = useI18n();
+  const pe = t.profileEditor;
+  const { profile, edit } = useEditing();
+  const pr = profile.pricing;
+  return (
+    <div className="grid gap-6">
+      <FieldGrid min="12rem">
+        <Text path="pricing.costCurrency" value={pr.costCurrency} onChange={(v) => edit((p) => updatePricing(p, { costCurrency: (v ?? "").toUpperCase() }))} />
+        <Num path="pricing.perOrderFixed" value={pr.perOrderFixed ?? 0} onChange={(v) => edit((p) => updatePricing(p, { perOrderFixed: v as number }))} />
+        <Num path="pricing.perCabinetFixed" value={pr.perCabinetFixed ?? 0} onChange={(v) => edit((p) => updatePricing(p, { perCabinetFixed: v as number }))} />
+      </FieldGrid>
+      <Group title={pe.groups.channels}>
+        <InlineTable label={pe.groups.channels} onAdd={() => edit(addChannel)}
+          heads={[{ text: pe.field.channel }, { text: pe.field.coefficient, numeric: true, className: "w-36" }]}>
+          {Object.entries(pr.channels).map(([name, k], i) => <ChannelRow key={i} name={name} coefficient={k} />)}
+        </InlineTable>
+      </Group>
+    </div>
+  );
+}
+
+/** A channel's name is its key: a rename onto another channel's name is held back and explained. */
+function ChannelRow({ name, coefficient }: { name: string; coefficient: number }) {
+  const { t } = useI18n();
+  const pe = t.profileEditor;
+  const { profile, edit } = useEditing();
+  const [text, setText] = useState(name);
+  const [current, setCurrent] = useState(name);
+  if (current !== name) {
+    setCurrent(name);
+    setText(name);
+  }
+  const taken = text !== name && text in profile.pricing.channels;
+  const path = `pricing.channels.${name}`;
+  return (
+    <tr className="border-t border-border-soft">
+      <td className={cell}>
+        <div className="grid gap-1">
+          <Text hideLabel label={pe.field.channel} path={path} value={text} onChange={(v) => {
+            const next = v ?? "";
+            setText(next);
+            if (!(next in profile.pricing.channels)) edit((p) => renameChannel(p, name, next));
+          }} />
+          {taken && <span className="text-xs font-medium" role="alert">{pe.channelTaken}</span>}
+        </div>
+      </td>
+      <td className={cell}><Num hideLabel unit={pe.unit.times} label={`${pe.field.coefficient} · ${name}`} path={`${path}.coefficient`} decimals={3} value={coefficient}
+        onChange={(v) => edit((p) => setChannel(p, name, v as number))} /></td>
+      <td className={cn(cell, "pt-1.5")}><RowActions code={name} onRemove={() => edit((p) => removeChannel(p, name))} /></td>
+    </tr>
+  );
+}
+
+/* Markets (inline rows) ------------------------------------------------------------------------- */
+
+export function MarketsSection() {
+  const { t } = useI18n();
+  const pe = t.profileEditor;
+  const { profile, edit } = useEditing();
+  const markets = profile.pricing.markets;
+  return (
+    <InlineTable label={pe.section.markets} onAdd={() => edit(addMarket)}
+      heads={[
+        { text: pe.field.code, className: "w-[4.5rem]" }, { text: pe.field.name, className: "min-w-28" }, { text: pe.field.currency, className: "w-[4.5rem]" },
+        { text: pe.field.fxShort, numeric: true, className: "w-20" }, { text: pe.field.vatRate, numeric: true, className: "w-20" },
+        { text: pe.field.roundingShort, numeric: true, className: "w-20" },
+      ]}>
+      {markets.map((m, i) => {
+        const at = `pricing.markets.${i}`;
+        const up = (patch: Parameters<typeof updateMarket>[2]) => edit((p) => updateMarket(p, i, patch));
+        return (
+          <tr key={i} className="border-t border-border-soft">
+            <td className={cell}><Text hideLabel path={`${at}.code`} value={m.code} onChange={(v) => up({ code: (v ?? "").toUpperCase() })} /></td>
+            <td className={cell}><Text hideLabel path={`${at}.name`} value={m.name} onChange={(v) => up({ name: v ?? "" })} /></td>
+            <td className={cell}><Text hideLabel path={`${at}.currency`} value={m.currency} onChange={(v) => up({ currency: (v ?? "").toUpperCase() })} /></td>
+            <td className={cell}><Num hideLabel unit="" label={pe.field.fxFromCost} path={`${at}.fxFromCost`} decimals={4} value={m.fxFromCost ?? 1} onChange={(v) => up({ fxFromCost: v as number })} /></td>
+            <td className={cell}><Num hideLabel path={`${at}.vatRate`} decimals={2} value={m.vatRate} onChange={(v) => up({ vatRate: v as number })} /></td>
+            <td className={cell}><Num hideLabel unit="" label={pe.field.rounding} path={`${at}.rounding`} decimals={2} value={m.rounding ?? 0.01} onChange={(v) => up({ rounding: v as number })} /></td>
+            <td className={cn(cell, "pt-1.5")}>
+              <RowActions code={m.code} onDuplicate={() => edit((p) => duplicateMarket(p, i))} onRemove={() => edit((p) => removeMarket(p, i))}
+                removeBlocked={markets.length <= 1 ? pe.lastMarket : null} />
+            </td>
+          </tr>
+        );
+      })}
+    </InlineTable>
+  );
+}
+
+export type { Profile };

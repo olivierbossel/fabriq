@@ -1,0 +1,235 @@
+import {
+  PROFILE_REFERENCE_KEYS, profileReferences, validateProfile,
+  type Board, type CompanyProfileInput, type DesignInput, type EdgeBand, type Hardware, type InputIssue, type Machine, type Market,
+} from "@timbr/engine";
+
+/**
+ * Pure edits of a company profile, as the profile editor makes them. Every function returns a new profile and never
+ * changes its input. The profile may be invalid while it is edited (a number field holding NaN, an empty code).
+ */
+
+export type Profile = CompanyProfileInput;
+export type MachineInput = Profile["machines"][number];
+export type BoardInput = Profile["boards"][number];
+export type EdgeBandInput = Profile["edgeBands"][number];
+export type HardwareInput = Profile["hardware"][number];
+export type MarketInput = Profile["pricing"]["markets"][number];
+export type ConstructionInput = Profile["construction"];
+
+/** The lists of items with a code; markets live under pricing and are keyed by `code`. */
+export type ItemList = "machines" | "boards" | "edgeBands" | "hardware";
+type ItemOf<L extends ItemList> = Profile[L][number];
+
+/** A patch: a key set to `undefined` is removed (an optional value becomes unset). */
+export type Patch<T> = { [K in keyof T]?: T[K] | undefined };
+
+function patched<T extends object>(value: T, patch: Patch<T>): T {
+  const next = { ...value } as Record<string, unknown>;
+  for (const [k, v] of Object.entries(patch)) {
+    if (v === undefined) delete next[k];
+    else next[k] = v;
+  }
+  return next as T;
+}
+
+/** `base` when free, else `base-2`, `base-3`… (a board code such as `W1000-19` keeps its own suffix). */
+export function freeCode(used: Iterable<string>, base: string): string {
+  const taken = new Set(used);
+  const root = base.trim() || "item";
+  if (!taken.has(root)) return root;
+  let n = 2;
+  while (taken.has(`${root}-${n}`)) n++;
+  return `${root}-${n}`;
+}
+
+const REF_KIND = { boards: "board", edgeBands: "edgeBand", hardware: "hardware" } as const;
+
+/** New items, filled with plausible values the user then adjusts. */
+export const templates = {
+  machines: (code: string): Machine => ({ id: code, name: "", kind: "other", hourlyRate: 0, perPartMin: 0, perMeterMin: 0, perOperationMin: 0 }),
+  boards: (code: string): Board => ({
+    id: code, name: "", kind: "chipboard", thickness: 19, sheetLength: 2800, sheetWidth: 2070, sheetTrim: 10, sheetPrice: 0,
+    wasteFactor: 0.15, chargeFullSheets: false, grain: false, densityKgM3: 650,
+  }),
+  edgeBands: (code: string): EdgeBand => ({ id: code, name: "", thickness: 1, pricePerMeter: 0 }),
+  hardware: (code: string): Hardware => ({ id: code, name: "", kind: "other", unitPrice: 0, mountMin: 0 }),
+};
+
+const BASE_CODE: Record<ItemList, string> = { machines: "machine", boards: "board", edgeBands: "edge", hardware: "hardware" };
+
+export function addItem<L extends ItemList>(p: Profile, list: L): Profile {
+  const code = freeCode(p[list].map((x) => x.id), `${BASE_CODE[list]}-${p[list].length + 1}`);
+  return { ...p, [list]: [...p[list], templates[list](code)] };
+}
+
+/** A copy right after the original, with the next free code. */
+export function duplicateItem<L extends ItemList>(p: Profile, list: L, index: number): Profile {
+  const items = p[list] as ItemOf<L>[];
+  const item = items[index];
+  if (!item) return p;
+  const copy = { ...structuredClone(item), id: freeCode(items.map((x) => x.id), item.id) };
+  const next = [...items];
+  next.splice(index + 1, 0, copy);
+  return { ...p, [list]: next };
+}
+
+/** Construction settings that use the item at `index` (they block its removal). */
+export function itemReferences(p: Profile, list: ItemList, index: number): string[] {
+  const item = p[list][index];
+  if (!item || list === "machines") return [];
+  return profileReferences(p, REF_KIND[list], item.id);
+}
+
+/** Removes the item unless the construction standards use it; returns the profile unchanged then. */
+export function removeItem(p: Profile, list: ItemList, index: number): Profile {
+  if (!p[list][index] || itemReferences(p, list, index).length) return p;
+  return { ...p, [list]: p[list].filter((_, i) => i !== index) };
+}
+
+/**
+ * Changes fields of an item. A new code is carried into the construction settings that used the old one, so renaming
+ * a board keeps the carcass on it.
+ */
+export function updateItem<L extends ItemList>(p: Profile, list: L, index: number, patch: Patch<ItemOf<L>>): Profile {
+  const items = p[list] as ItemOf<L>[];
+  const item = items[index];
+  if (!item) return p;
+  const next = patched(item, patch);
+  let construction = p.construction;
+  // Only an unambiguous rename moves the references: while the old or the new code is shared with another item, the
+  // references stay where they are (a code typed through another item's code must not capture that item's references).
+  const shared = (code: string) => items.some((x, i) => i !== index && x.id === code);
+  if (list !== "machines" && "id" in patch && patch.id !== undefined && patch.id !== item.id && !shared(item.id) && !shared(patch.id)) {
+    const c = { ...construction } as Record<string, unknown>;
+    for (const key of PROFILE_REFERENCE_KEYS[REF_KIND[list as keyof typeof REF_KIND]]) if (c[key] === item.id) c[key] = patch.id;
+    construction = c as ConstructionInput;
+  }
+  return { ...p, [list]: items.map((x, i) => (i === index ? next : x)), construction };
+}
+
+/* Construction ---------------------------------------------------------------------------------- */
+
+export function updateConstruction(p: Profile, patch: Patch<ConstructionInput>): Profile {
+  return { ...p, construction: patched(p.construction, patch) };
+}
+
+/** Changes a field of a nested group of the construction standards (back, base, adjustable shelves, drawers). */
+export function updateGroup<G extends "back" | "base" | "adjustableShelf" | "drawer">(p: Profile, group: G, patch: Patch<ConstructionInput[G]>): Profile {
+  return updateConstruction(p, { [group]: patched(p.construction[group] as object, patch as object) } as Patch<ConstructionInput>);
+}
+
+type HingeRow = ConstructionInput["hingeTable"][number];
+
+export function updateHingeRow(p: Profile, index: number, patch: Patch<HingeRow>): Profile {
+  return updateConstruction(p, { hingeTable: p.construction.hingeTable.map((r, i) => (i === index ? patched(r, patch) : r)) });
+}
+
+/** A new row 400 mm above the tallest, with one hinge more. */
+export function addHingeRow(p: Profile): Profile {
+  const rows = p.construction.hingeTable;
+  const last = rows[rows.length - 1];
+  const row = last ? { maxDoorHeight: (Number(last.maxDoorHeight) || 0) + 400, count: (Number(last.count) || 0) + 1 } : { maxDoorHeight: 900, count: 2 };
+  return updateConstruction(p, { hingeTable: [...rows, row] });
+}
+
+export function removeHingeRow(p: Profile, index: number): Profile {
+  return updateConstruction(p, { hingeTable: p.construction.hingeTable.filter((_, i) => i !== index) });
+}
+
+/* Pricing --------------------------------------------------------------------------------------- */
+
+export function updatePricing(p: Profile, patch: Patch<Omit<Profile["pricing"], "channels" | "markets">>): Profile {
+  return { ...p, pricing: patched(p.pricing, patch as Patch<Profile["pricing"]>) };
+}
+
+/** Channels keep their order; a rename onto another channel's name is refused (returns the profile unchanged). */
+export function renameChannel(p: Profile, from: string, to: string): Profile {
+  if (from === to || to in p.pricing.channels) return p;
+  const channels = Object.fromEntries(Object.entries(p.pricing.channels).map(([k, v]) => [k === from ? to : k, v]));
+  return { ...p, pricing: { ...p.pricing, channels } };
+}
+
+export function setChannel(p: Profile, name: string, coefficient: number): Profile {
+  return { ...p, pricing: { ...p.pricing, channels: { ...p.pricing.channels, [name]: coefficient } } };
+}
+
+export function addChannel(p: Profile): Profile {
+  const name = freeCode(Object.keys(p.pricing.channels), "channel");
+  return setChannel(p, name, 1);
+}
+
+export function removeChannel(p: Profile, name: string): Profile {
+  const { [name]: _, ...channels } = p.pricing.channels;
+  return { ...p, pricing: { ...p.pricing, channels } };
+}
+
+export function updateMarket(p: Profile, index: number, patch: Patch<MarketInput>): Profile {
+  return { ...p, pricing: { ...p.pricing, markets: p.pricing.markets.map((m, i) => (i === index ? patched(m, patch) : m)) } };
+}
+
+export function addMarket(p: Profile): Profile {
+  const code = freeCode(p.pricing.markets.map((m) => m.code), "XX");
+  const market: Market = { code, name: "", currency: p.pricing.costCurrency, fxFromCost: 1, vatRate: 0, rounding: 0.01 };
+  return { ...p, pricing: { ...p.pricing, markets: [...p.pricing.markets, market] } };
+}
+
+export function duplicateMarket(p: Profile, index: number): Profile {
+  const m = p.pricing.markets[index];
+  if (!m) return p;
+  const markets = [...p.pricing.markets];
+  markets.splice(index + 1, 0, { ...m, code: freeCode(markets.map((x) => x.code), m.code) });
+  return { ...p, pricing: { ...p.pricing, markets } };
+}
+
+/** The last market cannot go: the schema needs one. */
+export function removeMarket(p: Profile, index: number): Profile {
+  if (p.pricing.markets.length <= 1) return p;
+  return { ...p, pricing: { ...p.pricing, markets: p.pricing.markets.filter((_, i) => i !== index) } };
+}
+
+/* Problems -------------------------------------------------------------------------------------- */
+
+const blank = (v: unknown) => typeof v !== "string" || v.trim() === "";
+
+/**
+ * The engine's problems with the profile, plus what the editor also requires: every code, name and currency filled in
+ * (the schema accepts empty strings, but an empty code cannot be chosen or traced).
+ */
+export function profileProblems(p: Profile): InputIssue[] {
+  const issues = validateProfile(p);
+  const has = new Set(issues.map((i) => i.path));
+  const need = (path: string, v: unknown) => {
+    if (blank(v) && !has.has(path)) issues.push({ path, message: "required", code: "required" });
+  };
+  need("id", p.id);
+  need("name", p.name);
+  for (const list of ["machines", "boards", "edgeBands", "hardware"] as const) {
+    (p[list] ?? []).forEach((x, i) => {
+      need(`${list}.${i}.id`, x.id);
+      need(`${list}.${i}.name`, x.name);
+    });
+  }
+  need("pricing.costCurrency", p.pricing?.costCurrency);
+  (p.pricing?.markets ?? []).forEach((m, i) => {
+    need(`pricing.markets.${i}.code`, m.code);
+    need(`pricing.markets.${i}.currency`, m.currency);
+  });
+  Object.keys(p.pricing?.channels ?? {}).forEach((k) => need(`pricing.channels.${k}`, k));
+  return issues;
+}
+
+/** The problem at exactly this path, if any. */
+export const issueAt = (issues: readonly InputIssue[], path: string) => issues.find((i) => i.path === path);
+
+/** Problems at or under a path prefix (`boards.2`, `construction`). */
+export const issuesUnder = (issues: readonly InputIssue[], prefix: string) =>
+  issues.filter((i) => i.path === prefix || i.path.startsWith(`${prefix}.`));
+
+/* Projects that choose a board ------------------------------------------------------------------ */
+
+/** Names of the projects whose cabinets choose `boardId` as carcass or front board. */
+export function projectsUsingBoard(projects: ReadonlyArray<{ name: string; design: DesignInput }>, boardId: string): string[] {
+  return projects
+    .filter((p) => p.design.cabinets?.some((c) => c.carcassBoardId === boardId || c.frontBoardId === boardId))
+    .map((p) => p.name);
+}

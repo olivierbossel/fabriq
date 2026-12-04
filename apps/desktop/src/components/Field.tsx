@@ -16,8 +16,10 @@ export interface Guess {
 }
 
 /** Label above a control, with the error under it; a guess tag after the label. */
-function Labelled({ label, inputId, error, errorId, guess, className, children }: {
+function Labelled({ label, inputId, error, errorId, guess, className, hideLabel = false, children }: {
   label: string;
+  /** In a table row the column head names the field: the label stays for screen readers only. */
+  hideLabel?: boolean | undefined;
   inputId: string;
   error?: string | undefined;
   errorId: string;
@@ -33,7 +35,7 @@ function Labelled({ label, inputId, error, errorId, guess, className, children }
           {guess.tag}
         </span>
       ) : (
-        <Label htmlFor={inputId} className="min-w-0 truncate" title={label}>{label}</Label>
+        <Label htmlFor={inputId} className={cn("min-w-0 truncate", hideLabel && "sr-only")} title={label}>{label}</Label>
       )}
       {children}
       {error && <span id={errorId} className="text-xs font-medium text-foreground" role="alert">{error}</span>}
@@ -46,8 +48,11 @@ function Labelled({ label, inputId, error, errorId, guess, className, children }
  * Keeps what the user typed while it means the same number, so "12," is not rewritten under the cursor.
  * Empty gives undefined; text that is not a number gives NaN (the schema rejects it).
  */
-export function NumberField({ label, value, onChange, placeholder, error, unit, integer = false, className, guess }: {
+export function NumberField({ label, value, onChange, placeholder, error, unit, integer = false, decimals = 1, className, guess, hideLabel }: {
   label: string;
+  hideLabel?: boolean;
+  /** Most decimals shown once the field is left (lengths: 1; prices and rates need more). */
+  decimals?: number;
   guess?: Guess | undefined;
   value: number | undefined;
   onChange: (value: number | undefined) => void;
@@ -61,7 +66,7 @@ export function NumberField({ label, value, onChange, placeholder, error, unit, 
   const errorId = useId();
   const inputId = useId();
   const format = (v: number | undefined) =>
-    v === undefined || Number.isNaN(v) ? "" : new Intl.NumberFormat(intl, { maximumFractionDigits: integer ? 0 : 1, useGrouping: false }).format(v);
+    v === undefined || Number.isNaN(v) ? "" : new Intl.NumberFormat(intl, { maximumFractionDigits: integer ? 0 : decimals, useGrouping: false }).format(v);
   const [text, setText] = useState(() => format(value));
   useEffect(() => {
     if (!Object.is(parseNumber(text), value)) setText(format(value));
@@ -69,10 +74,12 @@ export function NumberField({ label, value, onChange, placeholder, error, unit, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
   return (
-    <Labelled label={label} inputId={inputId} error={error} errorId={errorId} guess={guess} className={className}>
+    <Labelled label={label} inputId={inputId} error={error} errorId={errorId} guess={guess} className={className} hideLabel={hideLabel}>
       <span className="relative">
         <Input id={inputId} type="text" inputMode={integer ? "numeric" : "decimal"} autoComplete="off" spellCheck={false}
           className={cn("text-right tabular-nums", unit && "pr-8", guess && guessedClass)}
+          // Longer units (CHF/sheet) need more room than mm.
+          style={unit && unit.length > 2 ? { paddingRight: `${unit.length * 0.4 + 0.9}rem` } : undefined}
           value={text} placeholder={placeholder}
           aria-invalid={error ? true : undefined} aria-describedby={error ? errorId : undefined}
           onChange={(e) => {
@@ -89,8 +96,10 @@ export function NumberField({ label, value, onChange, placeholder, error, unit, 
   );
 }
 
-export function TextField({ label, value, onChange, error, title, className, guess }: {
+export function TextField({ label, value, onChange, error, title, className, guess, hideLabel, placeholder }: {
   label: string;
+  hideLabel?: boolean;
+  placeholder?: string | undefined;
   guess?: Guess | undefined;
   value: string;
   onChange: (value: string) => void;
@@ -101,8 +110,8 @@ export function TextField({ label, value, onChange, error, title, className, gue
   const errorId = useId();
   const inputId = useId();
   return (
-    <Labelled label={label} inputId={inputId} error={error} errorId={errorId} guess={guess} className={className}>
-      <Input id={inputId} type="text" className={cn(guess && guessedClass)} value={value} title={title} spellCheck={false}
+    <Labelled label={label} inputId={inputId} error={error} errorId={errorId} guess={guess} className={className} hideLabel={hideLabel}>
+      <Input id={inputId} type="text" className={cn(guess && guessedClass)} value={value} title={title} spellCheck={false} placeholder={placeholder}
         aria-invalid={error ? true : undefined} aria-describedby={error ? errorId : undefined}
         onChange={(e) => onChange(e.target.value)} />
     </Labelled>
@@ -122,8 +131,9 @@ export interface Choice {
 const EMPTY = "__empty__";
 
 /** A labelled select (shadcn Select) over a list of choices; `placeholder` shows while the value matches none. */
-export function SelectField({ label, value, onChange, error, choices, placeholder, className, guess }: {
+export function SelectField({ label, value, onChange, error, choices, placeholder, className, guess, hideLabel }: {
   label: string;
+  hideLabel?: boolean;
   guess?: Guess | undefined;
   value: string;
   onChange: (value: string) => void;
@@ -136,7 +146,7 @@ export function SelectField({ label, value, onChange, error, choices, placeholde
   const inputId = useId();
   const known = choices.some((c) => c.value === value);
   return (
-    <Labelled label={label} inputId={inputId} error={error} errorId={errorId} guess={guess} className={className}>
+    <Labelled label={label} inputId={inputId} error={error} errorId={errorId} guess={guess} className={className} hideLabel={hideLabel}>
       <Select value={known ? value || EMPTY : ""} onValueChange={(v) => onChange(v === EMPTY ? "" : v)}>
         <SelectTrigger id={inputId} className={cn("w-full min-w-0", guess && guessedClass)}
           aria-invalid={error ? true : undefined} aria-describedby={error ? errorId : undefined}>

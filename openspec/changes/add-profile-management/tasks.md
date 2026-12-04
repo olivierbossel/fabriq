@@ -21,9 +21,9 @@
 
 ## 4. Profile editor
 
-- [ ] 4.1 Pure edit helpers (add, duplicate, remove with references, rename codes, free codes) and issue/path/diff labels, with vitest
-- [ ] 4.2 Section list, Workshop, Machines, Boards (colour picker), Edge bands, Hardware, Construction, Pricing, Markets editors with units and translated field problems; shadcn Checkbox
-- [ ] 4.3 Draft autosave, discard, publish dialog with note, status in the top bar
-- [ ] 4.4 Live impact panel; Changes and Versions with read-only versions and comparison; import and export
-- [ ] 4.5 Translations in en, fr, de, it; verify light/dark, en/fr, 960/1280/1600 in the browser preview
-- [ ] 4.6 Commit: `feat(desktop): company profile editor with drafts, versions and live impact`
+- [x] 4.1 Pure edit helpers (add, duplicate, remove with references, rename codes, free codes) and issue/path/diff labels, with vitest
+- [x] 4.2 Section list, Workshop, Machines, Boards (colour picker), Edge bands, Hardware, Construction, Pricing, Markets editors with units and translated field problems; shadcn Checkbox
+- [x] 4.3 Draft autosave, discard, publish dialog with note, status in the top bar
+- [x] 4.4 Live impact panel; Changes and Versions with read-only versions and comparison; import and export
+- [x] 4.5 Translations in en, fr, de, it; verify light/dark, en/fr, 960/1280/1600 in the browser preview
+- [x] 4.6 Commit: `feat(desktop): company profile editor with drafts, versions and live impact`
