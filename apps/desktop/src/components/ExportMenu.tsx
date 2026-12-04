@@ -1,11 +1,12 @@
 import type { CompanyProfile } from "@timbr/engine";
-import { Download, FileSpreadsheet, FileText } from "lucide-react";
+import { Box, Download, FileSpreadsheet, FileText, Layers, Shapes } from "lucide-react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useI18n, type Messages } from "../i18n";
+import type { CadFormat } from "../lib/cad/export";
 import { cutListSheets, loadCsvFormat, slug, toCsv, toXlsx, type CutListQuote } from "../lib/cutlist";
 import { platform, type ExportFile } from "../lib/platform";
 
@@ -29,16 +30,19 @@ export function exportName(t: Messages, project: string, quoteNumber: number | n
 }
 
 /**
- * The Export menu of the project screen's top bar: the cut list as CSV or Excel, from the quote shown (the live engine
- * result or a stored snapshot), and the screen's PDF entry given as `pdf`.
+ * The Export menu of the project screen's top bar: the cut list as CSV or Excel and the furniture as STEP, DXF per
+ * panel or glTF, from the quote shown (the live engine result or a stored snapshot), and the screen's PDF entry given
+ * as `pdf`.
  */
-export function ExportMenu({ project, quote, quoteNumber, profiles, pdf, disabled }: {
+export function ExportMenu({ project, quote, quoteNumber, profiles, layoutProfile, pdf, disabled }: {
   project: string;
   quote: CutListQuote;
   /** The stored quote's number; null for the live project. */
   quoteNumber: number | null;
   /** Where names not found in the quote's cost lines come from, in order. */
   profiles: ReadonlyArray<CompanyProfile | null | undefined>;
+  /** The profile the parts were derived with (a stored quote: the version it was priced with): the CAD layout's standards, board colours and grain. */
+  layoutProfile: CompanyProfile;
   pdf?: ReactNode;
   /** Why the cut list cannot be exported now (an invalid design shows the last valid result). */
   disabled?: string | null;
@@ -61,6 +65,17 @@ export function ExportMenu({ project, quote, quoteNumber, profiles, pdf, disable
     }
   };
 
+  const cad = async (format: CadFormat) => {
+    try {
+      const { cadFile } = await import("../lib/cad/export");
+      const what = format === "dxf" ? e.file.panels : e.file.model;
+      const fileName = (extension: string) => exportName(t, project, quoteNumber, what, extension);
+      await saveDocument(t, await cadFile(format, { t, project, quote, profile: layoutProfile, fileName }));
+    } catch (err) {
+      toast.error(e.error(err instanceof Error ? err.message : String(err)));
+    }
+  };
+
   return (
     <DropdownMenu modal={false}>
       <Tooltip>
@@ -76,7 +91,11 @@ export function ExportMenu({ project, quote, quoteNumber, profiles, pdf, disable
       <DropdownMenuContent align="end" className="min-w-56">
         <DropdownMenuItem disabled={!!disabled} onSelect={() => void csv()}><FileText />{e.cutListCsv}</DropdownMenuItem>
         <DropdownMenuItem disabled={!!disabled} onSelect={() => void xlsx()}><FileSpreadsheet />{e.cutListXlsx}</DropdownMenuItem>
-        {disabled && <p className="px-2 py-1 text-2xs text-muted-foreground">{disabled}</p>}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem disabled={!!disabled} onSelect={() => void cad("step")}><Box />{e.model3d}</DropdownMenuItem>
+        <DropdownMenuItem disabled={!!disabled} onSelect={() => void cad("dxf")}><Layers />{e.panelsDxf}</DropdownMenuItem>
+        <DropdownMenuItem disabled={!!disabled} onSelect={() => void cad("glb")}><Shapes />{e.modelGltf}</DropdownMenuItem>
+        <p className="max-w-64 px-2 py-1 text-2xs text-muted-foreground">{disabled ?? e.cadHint}</p>
         {pdf && (
           <>
             <DropdownMenuSeparator />

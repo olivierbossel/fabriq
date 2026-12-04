@@ -282,7 +282,7 @@ export function ProjectScreen({ project, projectId, profile, crumbs, ...mode }: 
   );
   const pdfReason = stored ? (stored.quote.price ? null : t.exports.noPdf) : priced ? null : current ? t.project.resolveBlocking : t.editor.incompleteHint;
   const exportMenu = (
-    <ExportMenu project={project.name} quote={quote} quoteNumber={stored ? stored.number : null} profiles={[profile]}
+    <ExportMenu project={project.name} quote={quote} quoteNumber={stored ? stored.number : null} profiles={[profile]} layoutProfile={profile}
       disabled={current ? null : t.editor.incompleteHint}
       pdf={<>{pdfItem}{pdfReason && current && <p className="px-2 py-1 text-2xs text-muted-foreground">{pdfReason}</p>}</>} />
   );

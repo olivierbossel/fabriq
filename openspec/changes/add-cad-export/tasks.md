@@ -12,6 +12,6 @@
 
 ## 2. Export menu
 
-- [ ] 2.1 Export menu entries STEP, DXF (zip), glTF for live projects and stored quotes (profile version of the quote), file names, notes; translations en, fr, de, it
-- [ ] 2.2 Verify in the app: menu light/dark, en/fr, 960/1280/1600; download the three files from the browser preview and check them again (OpenCascade, ezdxf, glTF validator)
-- [ ] 2.3 Commit: `feat(desktop): export the furniture as STEP, DXF per panel and glTF`
+- [x] 2.1 Export menu entries STEP, DXF (zip), glTF for live projects and stored quotes (profile version of the quote), file names, notes; translations en, fr, de, it
+- [x] 2.2 Verify in the app: menu light/dark, en/fr, 960/1280/1600; download the three files from the browser preview and check them again (OpenCascade, ezdxf, glTF validator)
+- [x] 2.3 Commit: `feat(desktop): export the furniture as STEP, DXF per panel and glTF`

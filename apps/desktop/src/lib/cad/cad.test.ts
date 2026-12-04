@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { en } from "../../i18n/en";
 import { fr } from "../../i18n/fr";
 import { sampleProject } from "../../sample-project";
-import { cadLabels } from "./export";
+import { cadFile, cadLabels } from "./export";
 import { cp1252, escape, panelDxf, panelDxfFiles, toDxfZip } from "./dxf";
 import { toGlb } from "./gltf";
 import { sceneBox } from "../preview3d";
@@ -257,5 +257,20 @@ describe("glTF", () => {
 
   it("is the same for the same furniture", () => {
     expect(toGlb(src())).toEqual(glb);
+  });
+});
+
+describe("export files", () => {
+  it("names the three files and gives the save dialog their type", async () => {
+    const fileName = (ext: string) => `living-room-wall-unit-quote-2-x.${ext}`;
+    const input = { t: en, project: "Living-room wall unit", quote, profile, fileName, now: at };
+    const step = await cadFile("step", input);
+    const dxf = await cadFile("dxf", input);
+    const glb = await cadFile("glb", input);
+    expect([step.name, dxf.name, glb.name]).toEqual(["living-room-wall-unit-quote-2-x.step", "living-room-wall-unit-quote-2-x.zip", "living-room-wall-unit-quote-2-x.glb"]);
+    expect([step.filter.extension, dxf.filter.extension, glb.filter.extension]).toEqual(["step", "zip", "glb"]);
+    expect(new TextDecoder().decode(step.bytes)).toBe(toStep(src(), { timestamp: at, fileName: step.name }));
+    expect(dxf.bytes).toEqual(toDxfZip(src(), { labels: cadLabels(en), timestamp: at }));
+    expect(glb.bytes).toEqual(toGlb(src()));
   });
 });
