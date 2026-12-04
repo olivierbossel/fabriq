@@ -1,6 +1,7 @@
 import type { Messages } from "./en";
 import { calibrationIt } from "./calibration.it";
 import { libraryIt } from "./library.it";
+import { machiningIt } from "./machining.it";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const _ = " ";
@@ -18,6 +19,7 @@ export const it: Messages = {
 
   library: libraryIt,
   calibration: calibrationIt,
+  machining: machiningIt,
   rail: {
     profileVersion: (v) => `profilo v${v}`,
     sampleData: "dati di esempio, non calibrati",
@@ -501,6 +503,7 @@ export const it: Messages = {
       construction: "Costruzione",
       pricing: "Prezzi",
       markets: "Mercati",
+      machining: machiningIt.profile.section,
       changes: "Modifiche",
       versions: "Versioni",
     },
@@ -513,6 +516,7 @@ export const it: Messages = {
       construction: "Come il laboratorio costruisce una carcassa: lo stesso progetto dà un’altra distinta con altri standard.",
       pricing: "Valuta dei costi, costi fissi e canali di vendita con il loro coefficiente (prezzo netto = costo × coefficiente).",
       markets: "Dove si vendono le offerte: valuta, tasso di cambio dalla valuta dei costi, IVA e arrotondamento del totale.",
+      machining: machiningIt.profile.intro,
       changes: "Cosa cambia la bozza rispetto alla versione pubblicata.",
       versions: "Tutte le versioni pubblicate. Un’offerta mantiene la versione con cui è stata calcolata; una versione non cambia mai.",
     },
@@ -710,6 +714,7 @@ export const it: Messages = {
       vatRate: "IVA",
       rounding: "Passo di arrotondamento",
       roundingShort: "Arrotondamento",
+      ...machiningIt.fields,
     },
     row: (n) => `Riga ${n}`,
     machineKind: { panel_saw: "Sezionatrice", edge_bander: "Bordatrice", cnc: "CNC", drill: "Foratura", assembly: "Montaggio", other: "Altro" },

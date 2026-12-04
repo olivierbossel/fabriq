@@ -1,9 +1,10 @@
-import { sampleSwissWorkshop, validateProfile, type DesignInput } from "@timbr/engine";
+import { parseProfile, sampleSwissWorkshop, validateProfile, type DesignInput } from "@timbr/engine";
 import { describe, expect, it } from "vitest";
 import {
   addChannel, addHingeRow, addItem, addMarket, duplicateItem, duplicateMarket, freeCode, itemReferences, profileProblems, projectsUsingBoard,
   removeChannel, removeItem, removeMarket, renameChannel, setChannel, setConditions, updateContact, updateDocuments, updateGroup, updateItem,
   updateMarket, updatePayment, type Profile,
+  parseDistances, updateMachining, updateMachiningRoot,
 } from "./profile-edit";
 
 const p = sampleSwissWorkshop;
@@ -131,5 +132,20 @@ describe("workshop contact, payment and documents", () => {
     expect(p.documents?.conditions).toEqual({ de: "Zahlbar innert 30 Tagen.", fr: "Payable à 30 jours." });
     p = setConditions(p, "de", "  ");
     expect(p.documents?.conditions).toEqual({ fr: "Payable à 30 jours." });
+  });
+
+  it("edits the machining settings, creating the groups of an older profile on the first value", () => {
+    const old: Profile = { ...p, machining: undefined };
+    const edited = updateMachiningRoot(updateMachining(old, "hinges", { cupDepth: 12 }), { grooveClearance: 0.5 });
+    expect(edited.machining).toEqual({ hinges: { cupDepth: 12 }, grooveClearance: 0.5 });
+    expect(parseProfile(edited).machining.hinges).toMatchObject({ cupDepth: 12, cupDiameter: 35 });
+    expect(updateMachining(p, "dxfLayers", { bore: "D{d}" }).machining?.dxfLayers?.bore).toBe("D{d}");
+    expect(old.machining).toBeUndefined();
+  });
+
+  it("reads lists of distances", () => {
+    expect(parseDistances("37, 165; 261  300.5")).toEqual([37, 165, 261, 300.5]);
+    expect(parseDistances("  ")).toBeUndefined();
+    expect(parseDistances("37, x")).toEqual([37, Number.NaN]);
   });
 });

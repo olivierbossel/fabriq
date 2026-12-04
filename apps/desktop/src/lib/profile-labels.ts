@@ -10,6 +10,10 @@ const MM_FIELDS = new Set([
   "maxPartLength", "maxPartWidth", "minPartLength", "minPartWidth", "thickness", "sheetLength", "sheetWidth", "sheetTrim", "slideLength",
   "grooveDepth", "insetFromRear", "height", "doorGap", "widthClearance", "frontSetback", "holePitch", "maxShelfSpan", "maxDoorWidth",
   "maxDoorHeight", "minFrontHeight", "boxWidthDeduction", "boxHeightDeduction", "rearClearance", "kerf", "minOffcutLength", "minOffcutWidth",
+  "mountHeight", "holeSpacing", "bottomOffset", "diameter", "depth", "frontDistance", "rearDistance", "rowMargin", "cupDiameter", "cupDepth",
+  "cupEdgeDistance", "endDistance", "plateHoleSpacing", "plateFrontDistance", "edgeDistance", "camDiameter", "camDepth", "camDistance",
+  "boltDiameter", "boltDepth", "edgeBoreDiameter", "edgeBoreDepth", "dowelSpacing", "dowelDiameter", "dowelFaceDepth", "dowelEdgeDepth",
+  "frontFixingInset", "grooveClearance", "mountHoles",
 ]);
 const MIN_FIELDS = new Set(["perPartMin", "perMeterMin", "perOperationMin", "mountMin"]);
 
@@ -56,7 +60,7 @@ export function profileIssueText(t: Messages, i: InputIssue): string {
 }
 
 const SECTION_OF: Record<string, keyof Messages["profileEditor"]["section"]> = {
-  machines: "machines", boards: "boards", edgeBands: "edgeBands", hardware: "hardware", construction: "construction",
+  machines: "machines", boards: "boards", edgeBands: "edgeBands", hardware: "hardware", construction: "construction", machining: "machining",
 };
 
 /** "Boards › W1000-19 › Sheet price": where a change or a problem is, with item codes rather than positions. */
@@ -92,7 +96,7 @@ export function changePathText(t: Messages, path: readonly string[]): string {
   }
   const section = SECTION_OF[head];
   out.push(section ? pe.section[section] : head);
-  if (head === "construction") {
+  if (head === "construction" || head === "machining") {
     for (let i = 0; i < rest.length; i++) {
       const k = rest[i]!;
       if (k === "hingeTable" && rest[i + 1] !== undefined) {

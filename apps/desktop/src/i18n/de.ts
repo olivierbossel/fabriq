@@ -1,6 +1,7 @@
 import type { Messages } from "./en";
 import { calibrationDe } from "./calibration.de";
 import { libraryDe } from "./library.de";
+import { machiningDe } from "./machining.de";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const _ = " ";
@@ -18,6 +19,7 @@ export const de: Messages = {
 
   library: libraryDe,
   calibration: calibrationDe,
+  machining: machiningDe,
   rail: {
     profileVersion: (v) => `Profil v${v}`,
     sampleData: "Beispieldaten, nicht kalibriert",
@@ -501,6 +503,7 @@ export const de: Messages = {
       construction: "Bauweise",
       pricing: "Preise",
       markets: "Märkte",
+      machining: machiningDe.profile.section,
       changes: "Änderungen",
       versions: "Versionen",
     },
@@ -513,6 +516,7 @@ export const de: Messages = {
       construction: "Wie die Werkstatt einen Korpus baut: dieselbe Konstruktion ergibt mit anderen Standards eine andere Teileliste.",
       pricing: "Kostenwährung, Fixkosten und die Verkaufskanäle mit ihrem Faktor (Nettopreis = Kosten × Faktor).",
       markets: "Wo Offerten verkauft werden: Währung, Umrechnungskurs aus der Kostenwährung, MWST und Rundung des Totals.",
+      machining: machiningDe.profile.intro,
       changes: "Was der Entwurf gegenüber der veröffentlichten Version ändert.",
       versions: "Alle veröffentlichten Versionen. Eine Offerte behält die Version, mit der sie berechnet wurde; eine Version ändert sich nie.",
     },
@@ -710,6 +714,7 @@ export const de: Messages = {
       vatRate: "MWST",
       rounding: "Rundungsschritt",
       roundingShort: "Rundung",
+      ...machiningDe.fields,
     },
     row: (n) => `Zeile ${n}`,
     machineKind: { panel_saw: "Plattensäge", edge_bander: "Kantenanleimmaschine", cnc: "CNC", drill: "Bohren", assembly: "Montage", other: "Andere" },

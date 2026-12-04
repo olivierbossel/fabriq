@@ -9,21 +9,21 @@
 - [x] 1.5 Tests (vitest + fast-check): counts per piece, operations inside the piece, frames, mirrored sides, hinge cups and plates, shelf pins under shelves, system-32 rows, back grooves, slide holes, mating bores across joints in cabinet coordinates, determinism
 - [x] 1.6 Commit: `feat(engine): machining operations with positions per part`
 
-## 2. Machine program writers
+## 2. Profile editor
 
-- [ ] 2.1 `lib/machining/mpr.ts`: woodWOP MPR 4.0 (header, variables, workpiece, vertical and horizontal bores, grooves), second program for the opposite face
-- [ ] 2.2 `lib/machining/cix.ts`: bSolid CIX (ID, MAINDATA, BV, BH, ROUT path for grooves)
-- [ ] 2.3 `lib/cad/dxf.ts`: DXF R12 with machining layers named by the profile's convention
-- [ ] 2.4 Zip with one file per program, names from part id and board, README with the validation warning
-- [ ] 2.5 Tests: round-trip parsers for MPR and CIX, DXF parse-back, layer names, file names, determinism
-- [ ] 2.6 Dev-time checks: ezdxf audit of every DXF, PNG renderings from the parsed MPR and CIX (side, door, top) looked at
-- [ ] 2.7 Commit: `feat(desktop): woodWOP MPR, bSolid CIX and DXF machining writers`
+- [x] 2.1 Machining section (shelf pins, hinges, connectors, holes, DXF layer names), slide and handle fields in Hardware, drawer-bottom offset in Construction, export format in Machines; translations en, fr, de, it
+- [x] 2.2 Tests of the editing helpers and labels
+- [x] 2.3 Commit: `feat(desktop): machining settings in the profile editor`
 
-## 3. Profile editor
+## 3. Machine program writers
 
-- [ ] 3.1 Machining section (shelf pins, hinges, connectors, holes, DXF layer names), slide and handle fields in Hardware, drawer-bottom offset in Construction, export format in Machines; translations en, fr, de, it
-- [ ] 3.2 Tests of the editing helpers and labels
-- [ ] 3.3 Commit: `feat(desktop): machining settings in the profile editor`
+- [ ] 3.1 `lib/machining/mpr.ts`: woodWOP MPR 4.0 (header, variables, workpiece, vertical and horizontal bores, grooves), second program for the opposite face
+- [ ] 3.2 `lib/machining/cix.ts`: bSolid CIX (ID, MAINDATA, BV, BH, ROUT path for grooves)
+- [ ] 3.3 `lib/cad/dxf.ts`: DXF R12 with machining layers named by the profile's convention
+- [ ] 3.4 Zip with one file per program, names from part id and board, README with the validation warning
+- [ ] 3.5 Tests: round-trip parsers for MPR and CIX, DXF parse-back, layer names, file names, determinism
+- [ ] 3.6 Dev-time checks: ezdxf audit of every DXF, PNG renderings from the parsed MPR and CIX (side, door, top) looked at
+- [ ] 3.7 Commit: `feat(desktop): woodWOP MPR, bSolid CIX and DXF machining writers`
 
 ## 4. Export menu and machining preview
 

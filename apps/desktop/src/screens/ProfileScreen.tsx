@@ -1,6 +1,6 @@
 import { diffProfiles } from "@timbr/engine";
 import {
-  Building2, Coins, Cog, Download, GitCompareArrows, Globe, History, Layers, Lock, RectangleHorizontal, Ruler, Upload, Wrench, X,
+  Building2, Coins, Cog, Download, Drill, GitCompareArrows, Globe, History, Layers, Lock, RectangleHorizontal, Ruler, Upload, Wrench, X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -18,7 +18,7 @@ import { EditingContext, type ProfileEditing } from "../components/profile/field
 import { ChangesView, VersionsView } from "../components/profile/history";
 import { ImpactPanel } from "../components/profile/ImpactPanel";
 import {
-  BoardsSection, ConstructionSection, EdgeBandsSection, HardwareSection, MachinesSection, MarketsSection, PricingSection, WorkshopSection,
+  BoardsSection, ConstructionSection, EdgeBandsSection, HardwareSection, MachinesSection, MachiningSection, MarketsSection, PricingSection, WorkshopSection,
 } from "../components/profile/sections";
 import { IconButton, Screen, TopBar } from "../components/shell/TopBar";
 import { useMediaQuery } from "../hooks/use-media-query";
@@ -39,6 +39,7 @@ const SECTIONS: Array<{ key: SectionKey; icon: typeof Cog }> = [
   { key: "edgeBands", icon: RectangleHorizontal },
   { key: "hardware", icon: Wrench },
   { key: "construction", icon: Ruler },
+  { key: "machining", icon: Drill },
   { key: "pricing", icon: Coins },
   { key: "markets", icon: Globe },
   { key: "changes", icon: GitCompareArrows },
@@ -50,7 +51,7 @@ function sectionOf(path: string): SectionKey {
   const head = path.split(".")[0] ?? "";
   if (head === "pricing") return path.startsWith("pricing.markets") ? "markets" : "pricing";
   if (head === "nesting") return "pricing";
-  if (head === "machines" || head === "boards" || head === "edgeBands" || head === "hardware" || head === "construction") return head;
+  if (head === "machines" || head === "boards" || head === "edgeBands" || head === "hardware" || head === "construction" || head === "machining") return head;
   return "workshop";
 }
 
@@ -289,6 +290,7 @@ export function ProfileScreen() {
     edgeBands: () => <EdgeBandsSection />,
     hardware: () => <HardwareSection />,
     construction: () => <ConstructionSection />,
+    machining: () => <MachiningSection />,
     pricing: () => <PricingSection />,
     markets: () => <MarketsSection />,
     changes: () => viewing ? (

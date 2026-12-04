@@ -1,6 +1,7 @@
 import type { Messages } from "./en";
 import { calibrationFr } from "./calibration.fr";
 import { libraryFr } from "./library.fr";
+import { machiningFr } from "./machining.fr";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n < 2 ? one : many}`;
 /** Non-breaking space, before ":" and units as French typography wants. */
@@ -19,6 +20,7 @@ export const fr: Messages = {
 
   library: libraryFr,
   calibration: calibrationFr,
+  machining: machiningFr,
   rail: {
     profileVersion: (v) => `profil v${v}`,
     sampleData: "données d’exemple, non calibrées",
@@ -502,6 +504,7 @@ export const fr: Messages = {
       construction: "Construction",
       pricing: "Prix",
       markets: "Marchés",
+      machining: machiningFr.profile.section,
       changes: "Modifications",
       versions: "Versions",
     },
@@ -514,6 +517,7 @@ export const fr: Messages = {
       construction: `Comment l’atelier construit un caisson${_}: le même plan donne une autre liste de pièces avec d’autres standards.`,
       pricing: "Devise des coûts, frais fixes et canaux de vente avec leur coefficient (prix net = coût × coefficient).",
       markets: `Où les devis sont vendus${_}: devise, taux de conversion depuis la devise des coûts, TVA et arrondi du total.`,
+      machining: machiningFr.profile.intro,
       changes: "Ce que le brouillon modifie par rapport à la version publiée.",
       versions: `Toutes les versions publiées. Un devis garde la version avec laquelle il a été calculé${_}; une version ne change jamais.`,
     },
@@ -711,6 +715,7 @@ export const fr: Messages = {
       vatRate: "TVA",
       rounding: "Pas d’arrondi",
       roundingShort: "Arrondi",
+      ...machiningFr.fields,
     },
     row: (n) => `Ligne ${n}`,
     machineKind: { panel_saw: "Scie à panneaux", edge_bander: "Plaqueuse de chants", cnc: "CNC", drill: "Perçage", assembly: "Montage", other: "Autre" },

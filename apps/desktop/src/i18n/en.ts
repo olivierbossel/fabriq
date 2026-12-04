@@ -1,6 +1,7 @@
 import type { EngineMessage, PartRole } from "@timbr/engine";
 import { calibrationEn } from "./calibration.en";
 import { libraryEn } from "./library.en";
+import { machiningEn } from "./machining.en";
 
 type Params = EngineMessage["params"];
 type Code = EngineMessage["code"];
@@ -22,6 +23,7 @@ export const en = {
   },
   library: libraryEn,
   calibration: calibrationEn,
+  machining: machiningEn,
   rail: {
     profileVersion: (v: string | number) => `profile v${v}`,
     sampleData: "sample data, uncalibrated",
@@ -510,6 +512,7 @@ export const en = {
       construction: "Construction",
       pricing: "Pricing",
       markets: "Markets",
+      machining: machiningEn.profile.section,
       changes: "Changes",
       versions: "Versions",
     },
@@ -522,6 +525,7 @@ export const en = {
       construction: "How the workshop builds a carcass: the same design gives a different parts list with other standards.",
       pricing: "Cost currency, fixed costs and the sales channels with their coefficient (net price = cost × coefficient).",
       markets: "Where quotes are sold: currency, conversion rate from the cost currency, VAT and rounding of the total.",
+      machining: machiningEn.profile.intro,
       changes: "What the draft changes compared with the published version.",
       versions: "Every published version. Quotes keep the version they were priced with; a version never changes.",
     },
@@ -719,6 +723,7 @@ export const en = {
       vatRate: "VAT",
       rounding: "Rounding step",
       roundingShort: "Rounding",
+      ...machiningEn.fields,
     } as Record<string, string>,
     row: (n: number) => `Row ${n}`,
     machineKind: { panel_saw: "Panel saw", edge_bander: "Edge bander", cnc: "CNC", drill: "Drilling", assembly: "Assembly", other: "Other" } as Record<string, string>,

@@ -13,7 +13,7 @@ export const SESSION_VERSION = 1;
 const SECTIONS = ["projects", "library", "profile", "models", "settings"] as const;
 const TABS = ["parts", "design", "checks", "quotes", "similar"] as const;
 export const PROFILE_SECTIONS = [
-  "workshop", "machines", "boards", "edgeBands", "hardware", "construction", "pricing", "markets", "changes", "versions",
+  "workshop", "machines", "boards", "edgeBands", "hardware", "construction", "machining", "pricing", "markets", "changes", "versions",
 ] as const;
 const SETTINGS_TABS = ["general", "about"] as const;
 

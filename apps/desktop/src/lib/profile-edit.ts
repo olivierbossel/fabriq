@@ -149,6 +149,30 @@ export function updateNesting(p: Profile, patch: Patch<NestingSettings>): Profil
   return { ...p, nesting: patched(p.nesting ?? {}, patch) };
 }
 
+export type MachiningInput = NonNullable<Profile["machining"]>;
+export type MachiningGroup = "shelfPins" | "hinges" | "connectors" | "screwHoles" | "handles" | "dxfLayers";
+
+/** One group of the machining settings (created on the first value, like the other optional groups). */
+export function updateMachining<G extends MachiningGroup>(p: Profile, group: G, patch: Patch<NonNullable<MachiningInput[G]>>): Profile {
+  const m = p.machining ?? {};
+  return { ...p, machining: { ...m, [group]: patched((m[group] ?? {}) as NonNullable<MachiningInput[G]>, patch) } };
+}
+
+/** The machining settings outside the groups (front fixing inset, groove clearance). */
+export function updateMachiningRoot(p: Profile, patch: Patch<Pick<MachiningInput, "frontFixingInset" | "grooveClearance">>): Profile {
+  return { ...p, machining: patched(p.machining ?? {}, patch) };
+}
+
+/**
+ * A list of distances typed as text ("37, 165, 261"; spaces, semicolons or commas between them, a decimal comma is
+ * not allowed between numbers): undefined when empty, NaN in place of what is not a number (so the field shows it).
+ */
+export function parseDistances(text: string): number[] | undefined {
+  const items = text.split(/[;,\s]+/).map((x) => x.trim()).filter(Boolean);
+  if (items.length === 0) return undefined;
+  return items.map((x) => (/^\d+(\.\d+)?$/.test(x) ? Number(x) : Number.NaN));
+}
+
 export type ContactInput = NonNullable<Profile["contact"]>;
 export type PaymentInput = NonNullable<Profile["payment"]>;
 export type DocumentsInput = NonNullable<Profile["documents"]>;

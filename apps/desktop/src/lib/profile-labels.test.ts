@@ -12,6 +12,8 @@ describe("profile labels", () => {
   it("names change paths with codes", () => {
     expect(changePathText(en, ["boards", "W1000-19", "sheetPrice"])).toBe("Boards › W1000-19 › Sheet price");
     expect(changePathText(en, ["pricing", "markets", "CH", "vatRate"])).toBe("Markets › CH › VAT");
+    expect(changePathText(en, ["machining", "hinges", "cupDepth"])).toBe("Machining › Hinges › Cup depth");
+    expect(changePathText(fr, ["hardware", "slide-300", "mountHoles"])).toBe("Quincaillerie › slide-300 › Trous de vis du rail");
     expect(changePathText(en, ["pricing", "channels", "pro"])).toBe("Pricing › Sales channels › pro");
     expect(changePathText(en, ["construction", "hingeTable", "1", "count"])).toBe("Construction › Hinge table › Row 2 › Hinges");
     expect(changePathText(en, ["construction", "back", "type"])).toBe("Construction › Back › Type");

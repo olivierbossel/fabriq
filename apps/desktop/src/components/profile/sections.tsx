@@ -1,6 +1,6 @@
-import { isQrIban, isValidIban, normalizeIban } from "@timbr/engine";
+import { isQrIban, isValidIban, MachiningSchema, normalizeIban } from "@timbr/engine";
 import { Plus } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
@@ -12,11 +12,13 @@ import {
   addChannel, addHingeRow, addItem, addMarket, duplicateItem, duplicateMarket, issuesUnder, itemReferences, projectsUsingBoard, removeChannel,
   removeHingeRow, removeItem, removeMarket, renameChannel, setChannel, updateConstruction, updateGroup, updateHingeRow, updateItem, updateMarket,
   updateNesting, updatePricing, type ItemList, type Profile,
+  parseDistances, updateMachining, updateMachiningRoot, type MachiningGroup,
 } from "../../lib/profile-edit";
 import { changePathText } from "../../lib/profile-labels";
 import { Chip } from "../Chip";
 import { Segmented, type Choice } from "../Field";
 import { ColorField, FieldGrid, Flag, Group, kindChoices, LongText, Num, Pick, Text, boardChoices, useEditing } from "./fields";
+import { TextField } from "../Field";
 import { ItemTable, ListAction, RowActions } from "./ItemTable";
 
 const MACHINE_KINDS = ["panel_saw", "edge_bander", "cnc", "drill", "assembly", "other"] as const;
@@ -157,6 +159,15 @@ export function MachinesSection() {
               <Num path={`${at}.perOperationMin`} decimals={3} value={m.perOperationMin} onChange={(v) => up({ perOperationMin: v as number })} />
             </FieldGrid>
           </Group>
+          {(m.kind === "cnc" || m.kind === "drill" || m.exportFormat !== undefined) && (
+            <Group title={t.machining.fields.exportFormat} hint={t.machining.menu.note}>
+              <FieldGrid min="13rem">
+                <Pick path={`${at}.exportFormat`} value={m.exportFormat ?? ""}
+                  choices={kindChoices(t.machining.profile.exportFormat, ["", "mpr", "cix", "dxf"]).map((c) => (c.value === "" ? { ...c, label: t.machining.profile.exportFormat.none! } : c))}
+                  onChange={(v) => up({ exportFormat: (v || undefined) as typeof m.exportFormat })} />
+              </FieldGrid>
+            </Group>
+          )}
           {m.kind === "panel_saw" && (
             <Group title={pe.field.kerf} hint={pe.field.kerfHint}>
               <FieldGrid>
@@ -378,9 +389,39 @@ export function HardwareSection() {
             {(h.kind === "slide" || h.slideLength !== undefined) && (
               <Num path={`${at}.slideLength`} optional decimals={1} value={h.slideLength} onChange={(v) => up({ slideLength: v })} />
             )}
+            {(h.kind === "handle" || h.holeSpacing !== undefined) && (
+              <Num path={`${at}.holeSpacing`} optional decimals={1} value={h.holeSpacing} onChange={(v) => up({ holeSpacing: v })} />
+            )}
           </FieldGrid>
+          {(h.kind === "slide" || h.mountHoles !== undefined || h.mountHeight !== undefined) && (
+            <Group title={t.machining.fields.machining}>
+              <FieldGrid min="13rem">
+                <DistanceList path={`${at}.mountHoles`} value={h.mountHoles} onChange={(v) => up({ mountHoles: v })} />
+                <Num path={`${at}.mountHeight`} optional decimals={1} value={h.mountHeight} onChange={(v) => up({ mountHeight: v })} />
+              </FieldGrid>
+            </Group>
+          )}
         </div>
       )} />
+  );
+}
+
+/** Distances typed as a list ("37, 165, 261"); the text is kept while it is typed, the numbers go to the profile. */
+function DistanceList({ path, value, onChange }: { path: string; value: number[] | undefined; onChange: (v: number[] | undefined) => void }) {
+  const { t } = useI18n();
+  const { issues } = useEditing();
+  const shown = (v: number[] | undefined) => (v ?? []).map((x) => (Number.isNaN(x) ? "?" : new Intl.NumberFormat("en", { useGrouping: false, maximumFractionDigits: 2 }).format(x))).join(", ");
+  const [text, setText] = useState(() => shown(value));
+  useEffect(() => {
+    // Follow changes made elsewhere (undo, another item), not the ones typed here.
+    if (JSON.stringify(parseDistances(text) ?? null) !== JSON.stringify(value ?? null)) setText(shown(value));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+  const problem = issues.find((i) => i.path === path || i.path.startsWith(`${path}.`));
+  return (
+    <TextField label={t.profileEditor.field.mountHoles ?? "mountHoles"} value={text} placeholder={t.profileEditor.optional} title={t.machining.profile.mountHolesHint}
+      error={problem ? t.profileEditor.issue.invalid_value : undefined}
+      onChange={(v) => { setText(v); onChange(parseDistances(v)); }} />
   );
 }
 
@@ -469,8 +510,8 @@ export function ConstructionSection() {
       </div>
       <Group title={pe.groups.drawers}>
         <FieldGrid>
-          {(["minFrontHeight", "boxWidthDeduction", "boxHeightDeduction", "rearClearance"] as const).map((k) => (
-            <Num key={k} path={`construction.drawer.${k}`} decimals={1} value={c.drawer[k]} onChange={(v) => edit((p) => updateGroup(p, "drawer", { [k]: v as number }))} />
+          {(["minFrontHeight", "boxWidthDeduction", "boxHeightDeduction", "rearClearance", "bottomOffset"] as const).map((k) => (
+            <Num key={k} path={`construction.drawer.${k}`} decimals={1} value={c.drawer[k] ?? (k === "bottomOffset" ? 10 : undefined)} onChange={(v) => edit((p) => updateGroup(p, "drawer", { [k]: v as number }))} />
           ))}
         </FieldGrid>
       </Group>
@@ -621,3 +662,87 @@ export function MarketsSection() {
 }
 
 export type { Profile };
+
+/* Machining ------------------------------------------------------------------------------------- */
+
+const MACHINING_DEFAULTS = MachiningSchema.parse({});
+
+export function MachiningSection() {
+  const { t } = useI18n();
+  const mt = t.machining.profile;
+  const { profile, edit } = useEditing();
+  const m = profile.machining ?? {};
+  /** The value shown: the profile's, else the default a profile without it is read with. */
+  const val = <G extends MachiningGroup>(g: G, k: keyof (typeof MACHINING_DEFAULTS)[G]) =>
+    ((m[g] as Record<string, unknown> | undefined)?.[k as string] ?? MACHINING_DEFAULTS[g][k]) as never;
+  const num = <G extends Exclude<MachiningGroup, "dxfLayers">>(g: G, k: string, opts: { integer?: boolean; decimals?: number } = {}) => (
+    <Num key={`${g}.${k}`} path={`machining.${g}.${k}`} integer={opts.integer} decimals={opts.decimals ?? 1} value={val(g, k as never)}
+      onChange={(v) => edit((p) => updateMachining(p, g, { [k]: v } as never))} />
+  );
+  const layer = (k: keyof typeof MACHINING_DEFAULTS.dxfLayers) => (
+    <Text key={k} path={`machining.dxfLayers.${k}`} value={val("dxfLayers", k)} onChange={(v) => edit((p) => updateMachining(p, "dxfLayers", { [k]: v ?? "" }))} />
+  );
+  return (
+    <div className="grid gap-6">
+      <p className="rounded-lg bg-warn-soft px-3 py-2 text-xs text-warn-foreground">{t.machining.preview.note}</p>
+      <div className="grid gap-6 @[40rem]/section:grid-cols-2">
+        <Group title={mt.groups.shelfPins}>
+          <FieldGrid>
+            <Pick path="machining.shelfPins.layout" value={val("shelfPins", "layout")} choices={kindChoices(mt.layout, ["shelves", "rows"])}
+              onChange={(v) => edit((p) => updateMachining(p, "shelfPins", { layout: v as "shelves" | "rows" }))} />
+            {num("shelfPins", "diameter")}
+            {num("shelfPins", "depth")}
+            {num("shelfPins", "frontDistance")}
+            {num("shelfPins", "rearDistance")}
+            {val("shelfPins", "layout") === "rows" && num("shelfPins", "rowMargin")}
+          </FieldGrid>
+        </Group>
+        <Group title={mt.groups.hinges}>
+          <FieldGrid>
+            {num("hinges", "cupDiameter")}
+            {num("hinges", "cupDepth")}
+            {num("hinges", "cupEdgeDistance")}
+            {num("hinges", "endDistance")}
+            {num("hinges", "plateHoles", { integer: true })}
+            {num("hinges", "plateHoleSpacing")}
+            {num("hinges", "plateFrontDistance")}
+          </FieldGrid>
+        </Group>
+      </div>
+      <Group title={mt.groups.connectors}>
+        <FieldGrid>
+          {(["edgeDistance", "camDiameter", "camDepth", "camDistance", "boltDiameter", "boltDepth", "edgeBoreDiameter", "edgeBoreDepth"] as const).map((k) => num("connectors", k))}
+          {num("connectors", "dowels", { integer: true })}
+          {(["dowelSpacing", "dowelDiameter", "dowelFaceDepth", "dowelEdgeDepth"] as const).map((k) => num("connectors", k))}
+        </FieldGrid>
+      </Group>
+      <div className="grid gap-6 @[40rem]/section:grid-cols-2">
+        <Group title={mt.groups.holes}>
+          <FieldGrid>
+            <Num path="machining.screwHoles.diameter" label={`${t.profileEditor.field.screwHoles} · ${t.profileEditor.field.diameter}`} decimals={1} value={val("screwHoles", "diameter")}
+              onChange={(v) => edit((p) => updateMachining(p, "screwHoles", { diameter: v as number }))} />
+            <Num path="machining.screwHoles.depth" label={`${t.profileEditor.field.screwHoles} · ${t.profileEditor.field.depth}`} decimals={1} value={val("screwHoles", "depth")}
+              onChange={(v) => edit((p) => updateMachining(p, "screwHoles", { depth: v as number }))} />
+            <Num path="machining.handles.diameter" label={`${t.profileEditor.field.handles} · ${t.profileEditor.field.diameter}`} decimals={1} value={val("handles", "diameter")}
+              onChange={(v) => edit((p) => updateMachining(p, "handles", { diameter: v as number }))} />
+            <Num path="machining.handles.edgeDistance" label={`${t.profileEditor.field.handles} · ${t.profileEditor.field.handleEdgeDistance}`} decimals={1} value={val("handles", "edgeDistance")}
+              onChange={(v) => edit((p) => updateMachining(p, "handles", { edgeDistance: v as number }))} />
+            <Num path="machining.frontFixingInset" decimals={1} value={m.frontFixingInset ?? MACHINING_DEFAULTS.frontFixingInset}
+              onChange={(v) => edit((p) => updateMachiningRoot(p, { frontFixingInset: v as number }))} />
+          </FieldGrid>
+        </Group>
+        <Group title={mt.groups.grooves}>
+          <FieldGrid>
+            <Num path="machining.grooveClearance" decimals={2} value={m.grooveClearance ?? MACHINING_DEFAULTS.grooveClearance}
+              onChange={(v) => edit((p) => updateMachiningRoot(p, { grooveClearance: v as number }))} />
+          </FieldGrid>
+        </Group>
+      </div>
+      <Group title={mt.groups.dxfLayers} hint={mt.dxfHint}>
+        <FieldGrid min="13rem">
+          {(["outline", "bore", "boreBack", "edgeBore", "groove", "grooveBack"] as const).map(layer)}
+        </FieldGrid>
+      </Group>
+    </div>
+  );
+}
