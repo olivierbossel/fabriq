@@ -18,7 +18,8 @@ const M = { left: 52, right: 18, top: 40, bottom: 46 };
 
 /** Front elevation drawn from the resolved cabinet, in the line technique of a joinery drawing. */
 export function Elevation({ cabinet: c, doorGap, boards, highlight, onHoverSource, onSelectSource, selected }: Props) {
-  const { t: tr } = useI18n();
+  const { t: tr, intl } = useI18n();
+  const fig = (v: number) => new Intl.NumberFormat(intl, { maximumFractionDigits: 1, useGrouping: false }).format(v);
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   useLayoutEffect(() => {
@@ -164,10 +165,10 @@ export function Elevation({ cabinet: c, doorGap, boards, highlight, onHoverSourc
             ))}
           </g>
           <g className="fill-ink-muted" pointerEvents="none">
-            <text x={(X(0) + X(c.width)) / 2} y={dimY + 16} textAnchor="middle">{c.width}</text>
-            <text x={dimX - 8} y={(Y(0) + Y(c.height)) / 2} textAnchor="middle" transform={`rotate(-90 ${dimX - 8} ${(Y(0) + Y(c.height)) / 2})`}>{c.height}</text>
+            <text x={(X(0) + X(c.width)) / 2} y={dimY + 16} textAnchor="middle">{fig(c.width)}</text>
+            <text x={dimX - 8} y={(Y(0) + Y(c.height)) / 2} textAnchor="middle" transform={`rotate(-90 ${dimX - 8} ${(Y(0) + Y(c.height)) / 2})`}>{fig(c.height)}</text>
             {c.columns.map((col) => (
-              <text key={col.index} x={(X(col.x) + X(col.x + col.width)) / 2} y={colDimY - 7} textAnchor="middle">{col.width}</text>
+              <text key={col.index} x={(X(col.x) + X(col.x + col.width)) / 2} y={colDimY - 7} textAnchor="middle">{fig(col.width)}</text>
             ))}
           </g>
         </svg>
