@@ -1,4 +1,5 @@
-//! Writing an exported file (a company profile as JSON) into the user's Downloads folder.
+//! Exported files: a company profile as JSON into the user's Downloads folder (`export_text`), and documents
+//! (cut lists, quote PDFs) wherever the user chooses in the system save dialog (`export_save`).
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager};
 
@@ -39,9 +40,63 @@ pub fn export_text(app: AppHandle, name: String, contents: String) -> Result<Str
     write_unique(&dir, &name, &contents).map(|p| p.display().to_string())
 }
 
+/// Decodes `%XX` escapes (headers carry the file name URI-encoded, as header values must be ASCII).
+fn percent_decode(s: &str) -> String {
+    let bytes = s.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            if let Some(v) = std::str::from_utf8(&bytes[i + 1..i + 3]).ok().and_then(|h| u8::from_str_radix(h, 16).ok()) {
+                out.push(v);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// Asks where to save in the system save dialog, then writes the bytes sent as the raw request body there.
+/// Headers: `x-file-name` (suggested name), `x-filter-name` and `x-filter-ext` (one file type), URI-encoded.
+/// Returns the path written, or `None` when the dialog was cancelled. The dialog is opened from Rust so that the
+/// webview needs no dialog or file-system permission: nothing is written without the user's choice.
+#[tauri::command(async)]
+pub fn export_save(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("expected the file as binary data".into());
+    };
+    let header = |k: &str| request.headers().get(k).and_then(|v| v.to_str().ok()).map(percent_decode).unwrap_or_default();
+    let name = safe_name(&header("x-file-name"));
+    let ext = header("x-filter-ext");
+    let mut dialog = app.dialog().file().set_file_name(&name);
+    if let Ok(dir) = app.path().download_dir() {
+        dialog = dialog.set_directory(dir);
+    }
+    if !ext.is_empty() {
+        let label = header("x-filter-name");
+        dialog = dialog.add_filter(if label.is_empty() { ext.clone() } else { label }, &[ext.as_str()]);
+    }
+    let Some(path) = dialog.blocking_save_file() else { return Ok(None) };
+    let path = path.into_path().map_err(|e| e.to_string())?;
+    std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
+    Ok(Some(path.display().to_string()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn header_values_are_decoded() {
+        assert_eq!(percent_decode("liste-de-d%C3%A9bit%20v2.csv"), "liste-de-débit v2.csv");
+        assert_eq!(percent_decode("100%"), "100%");
+        assert_eq!(percent_decode("%zz"), "%zz");
+        assert_eq!(percent_decode("%é%"), "%é%");
+    }
 
     #[test]
     fn names_are_sanitised() {

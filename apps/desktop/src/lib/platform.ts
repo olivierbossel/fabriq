@@ -28,8 +28,22 @@ export interface Platform {
    * in the preview (returns null).
    */
   saveFile(name: string, contents: string, type: string): Promise<string | null>;
+  /**
+   * Saves a document (cut list, quote PDF) where the user chooses: the system save dialog on the desktop (returns the
+   * path, or null when cancelled), a browser download in the preview (returns "downloaded").
+   */
+  saveAs(file: ExportFile): Promise<string | null>;
   /** Shows a saved file in the system file manager (desktop only). */
   revealFile(path: string): Promise<void>;
+}
+
+/** A document to save: suggested name, MIME type, the file type for the save dialog, and the bytes. */
+export interface ExportFile {
+  name: string;
+  type: string;
+  /** File type shown in the save dialog, for example "PDF" with extension "pdf". */
+  filter: { name: string; extension: string };
+  bytes: Uint8Array;
 }
 
 /** A project as the Rust store returns it: the design travels as JSON text. */
@@ -98,10 +112,23 @@ const desktop: Platform = {
   projects: sqliteProjects,
   profiles: sqliteProfiles,
   saveFile: (name, contents) => invoke<string>("export_text", { name, contents }),
+  // The bytes travel as the raw request body; the Rust shell opens the save dialog and writes the file.
+  saveAs: (file) => invoke<string | null>("export_save", file.bytes, {
+    headers: { "x-file-name": encodeURIComponent(file.name), "x-filter-name": encodeURIComponent(file.filter.name), "x-filter-ext": encodeURIComponent(file.filter.extension) },
+  }),
   revealFile: (path) => revealItemInDir(path),
 };
 
 const memoryKeys = new Map<string, string>();
+
+function download(name: string, blob: Blob) {
+  const url = URL.createObjectURL(blob);
+  const a = Object.assign(document.createElement("a"), { href: url, download: name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 function keyHeader(req: HttpRequest): Record<string, string> {
   const key = memoryKeys.get(req.providerId);
@@ -139,13 +166,12 @@ const browser: Platform = {
   projects: localProjectStore(localStorage),
   profiles: localProfileStore(localStorage),
   async saveFile(name, contents, type) {
-    const url = URL.createObjectURL(new Blob([contents], { type }));
-    const a = Object.assign(document.createElement("a"), { href: url, download: name });
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    download(name, new Blob([contents], { type }));
     return null;
+  },
+  async saveAs(file) {
+    download(file.name, new Blob([file.bytes as BlobPart], { type: file.type }));
+    return "downloaded";
   },
   async revealFile() {},
 };

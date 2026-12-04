@@ -1,5 +1,6 @@
 import { ENGINE_VERSION } from "@timbr/engine";
 import { Monitor, Moon, Sun } from "lucide-react";
+import { useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -7,6 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Segmented } from "../components/Field";
 import { Page, Screen, TopBar } from "../components/shell/TopBar";
 import { LOCALES, useI18n, type Locale } from "../i18n";
+import { csvNumber, loadCsvFormat, saveCsvFormat, type CsvFormat } from "../lib/cutlist";
 import type { ThemePreference } from "../lib/theme";
 import { useTheme } from "../theme";
 import { Facts } from "./Facts";
@@ -55,6 +57,7 @@ export function SettingsScreen() {
                   })} />
               </CardContent>
             </Card>
+            <CsvCard />
             <Card className="lg:col-span-2">
               <CardContent className="grid max-w-3xl gap-2 leading-relaxed">
                 <p>{t.settings.intro}</p>
@@ -70,5 +73,43 @@ export function SettingsScreen() {
         </Tabs>
       </Page>
     </Screen>
+  );
+}
+
+/** The CSV dialect of exported cut lists: separator and decimal mark, with a sample row. */
+function CsvCard() {
+  const { t } = useI18n();
+  const c = t.exports.csv;
+  const [format, setFormat] = useState<CsvFormat>(loadCsvFormat);
+  const change = (patch: Partial<CsvFormat>) => {
+    const next = { ...format, ...patch };
+    setFormat(next);
+    saveCsvFormat(next);
+  };
+  const n = (v: number) => csvNumber(v, "length", format.decimal);
+  const quoted = (s: string) => (s.includes(format.separator) ? `"${s}"` : s);
+  const sample = ["P01", t.role.side, quoted(n(1920)), quoted(n(400)), "2"].join(format.separator);
+  return (
+    <Card>
+      <CardHeader className="border-b">
+        <CardTitle>{c.title}</CardTitle>
+        <CardDescription>{c.hint}</CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-3">
+        <div className="flex flex-wrap gap-x-6 gap-y-3">
+          <div className="grid gap-1">
+            <Label>{c.separator}</Label>
+            <Segmented label={c.separator} value={format.separator} onChange={(v) => change({ separator: v })} size="default"
+              options={[{ value: ";", label: c.semicolon }, { value: ",", label: c.comma }]} />
+          </div>
+          <div className="grid gap-1">
+            <Label>{c.decimal}</Label>
+            <Segmented label={c.decimal} value={format.decimal} onChange={(v) => change({ decimal: v })} size="default"
+              options={[{ value: ".", label: c.point }, { value: ",", label: c.decimalComma }]} />
+          </div>
+        </div>
+        <p className="text-xs text-muted-foreground">{c.example("")}<code className="rounded-sm bg-muted px-1.5 py-0.5 font-mono text-2xs text-foreground">{sample}</code></p>
+      </CardContent>
+    </Card>
   );
 }

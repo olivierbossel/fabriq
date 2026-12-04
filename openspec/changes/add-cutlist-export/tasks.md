@@ -9,10 +9,10 @@
 
 ## 2. Cut list export
 
-- [ ] 2.1 `lib/cutlist.ts`: cut list model from a quote snapshot and names lookup (parts, edge banding, hardware, boards), CSV writer (BOM, CRLF, separator and decimal mark), xlsx writer (write-excel-file); vitest incl. reading the xlsx back
-- [ ] 2.2 Rust `export_save`: native save dialog (tauri-plugin-dialog from Rust), raw binary body, writes the file; cargo test for the writer; platform `saveAs` (desktop and browser download)
-- [ ] 2.3 Export menu in the project top bar (live and stored quote), CSV format settings in Settings › General, "Show in folder" notice; translations en, fr, de, it
-- [ ] 2.4 Commit: `feat(desktop): cut list export as CSV and Excel`
+- [x] 2.1 `lib/cutlist.ts`: cut list model from a quote snapshot and names lookup (parts, edge banding, hardware, boards), CSV writer (BOM, CRLF, separator and decimal mark), xlsx writer (write-excel-file); vitest incl. reading the xlsx back
+- [x] 2.2 Rust `export_save`: native save dialog (tauri-plugin-dialog from Rust), raw binary body, writes the file; cargo test for the writer; platform `saveAs` (desktop and browser download)
+- [x] 2.3 Export menu in the project top bar (live and stored quote), CSV format settings in Settings › General, "Show in folder" notice; translations en, fr, de, it
+- [x] 2.4 Commit: `feat(desktop): cut list export as CSV and Excel`
 
 ## 3. Workshop details in the profile editor
 

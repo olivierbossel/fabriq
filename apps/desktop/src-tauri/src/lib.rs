@@ -8,6 +8,8 @@ mod storage;
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        // Used from Rust only (export_save): the webview has no dialog permission.
+        .plugin(tauri_plugin_dialog::init())
         .manage(storage::Storage::default())
         .invoke_handler(tauri::generate_handler![
             secrets::secret_set,
@@ -35,6 +37,7 @@ pub fn run() {
             storage::profile_draft_discard,
             storage::profile_publish,
             export::export_text,
+            export::export_save,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

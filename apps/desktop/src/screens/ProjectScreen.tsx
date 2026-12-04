@@ -13,6 +13,7 @@ import { Chip } from "../components/Chip";
 import { DesignEditor, type SaveStatus } from "../components/DesignEditor";
 import { Elevation } from "../components/Elevation";
 import { ErrorBoundary } from "../components/ErrorBoundary";
+import { ExportMenu } from "../components/ExportMenu";
 import { Segmented } from "../components/Field";
 import { PartsList } from "../components/PartsList";
 import { IconButton, Screen, TopBar, type Crumb } from "../components/shell/TopBar";
@@ -213,18 +214,26 @@ export function ProjectScreen({ project, profile, crumbs, ...mode }: {
     <Badge variant="outline" className="shrink-0 text-muted-foreground">{t.project.noWarnings}</Badge>
   );
 
+  const exportMenu = (
+    <ExportMenu project={project.name} quote={quote} quoteNumber={stored ? stored.number : null} profiles={[profile]}
+      disabled={current ? null : t.editor.incompleteHint} />
+  );
+
   const top = (
     <TopBar crumbs={stored ? [...crumbs, { label: project.name, onClick: (mode as Stored).onBack }, { label: t.quotes.number(stored.number) }] : [...crumbs, { label: project.name }]} status={status}>
       {stored ? (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Badge variant="outline" className="min-w-0 shrink text-muted-foreground" tabIndex={0}>
-              <Lock aria-hidden="true" />
-              <span className="truncate">{t.inspector.readOnly}</span>
-            </Badge>
-          </TooltipTrigger>
-          <TooltipContent>{t.quotes.readOnly(dateTime(stored.createdAt))}</TooltipContent>
-        </Tooltip>
+        <>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Badge variant="outline" className="min-w-0 shrink text-muted-foreground" tabIndex={0}>
+                <Lock aria-hidden="true" />
+                <span className="truncate">{t.inspector.readOnly}</span>
+              </Badge>
+            </TooltipTrigger>
+            <TooltipContent>{t.quotes.readOnly(dateTime(stored.createdAt))}</TooltipContent>
+          </Tooltip>
+          {exportMenu}
+        </>
       ) : (
         <>
           <IconButton label={t.project.readDrawing} hint={t.project.readDrawingHint}
@@ -235,6 +244,7 @@ export function ProjectScreen({ project, profile, crumbs, ...mode }: {
             className={cn(editing && "bg-primary-soft text-primary-ink hover:bg-primary-soft hover:text-primary-ink")}>
             <PencilRuler />
           </IconButton>
+          {exportMenu}
         </>
       )}
     </TopBar>

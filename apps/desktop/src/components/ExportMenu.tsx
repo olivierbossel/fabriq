@@ -1,0 +1,89 @@
+import type { CompanyProfile } from "@timbr/engine";
+import { Download, FileSpreadsheet, FileText } from "lucide-react";
+import type { ReactNode } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useI18n, type Messages } from "../i18n";
+import { cutListSheets, loadCsvFormat, slug, toCsv, toXlsx, type CutListQuote } from "../lib/cutlist";
+import { platform, type ExportFile } from "../lib/platform";
+
+/** Saves a document and says so: "Show in folder" on the desktop, a download notice in the browser; nothing when cancelled. */
+export async function saveDocument(t: Messages, file: ExportFile): Promise<boolean> {
+  try {
+    const path = await platform.saveAs(file);
+    if (path === null) return false;
+    if (path === "downloaded") toast.success(t.exports.downloaded(file.name));
+    else toast.success(t.exports.saved(path.split(/[\\/]/).pop() ?? file.name), { description: path, action: { label: t.exports.showInFolder, onClick: () => void platform.revealFile(path) } });
+    return true;
+  } catch (e) {
+    toast.error(t.exports.error(e instanceof Error ? e.message : String(e)));
+    return false;
+  }
+}
+
+/** `wall-unit-cut-list.csv`, `wall-unit-quote-2-cut-list.xlsx`: project, quote when stored, then what it is. */
+export function exportName(t: Messages, project: string, quoteNumber: number | null, what: string, extension: string) {
+  return `${[slug(project), quoteNumber === null ? null : `${t.exports.file.quote}-${quoteNumber}`, what].filter(Boolean).join("-")}.${extension}`;
+}
+
+/**
+ * The Export menu of the project screen's top bar: the cut list as CSV or Excel, from the quote shown (the live engine
+ * result or a stored snapshot), and the screen's PDF entry given as `pdf`.
+ */
+export function ExportMenu({ project, quote, quoteNumber, profiles, pdf, disabled }: {
+  project: string;
+  quote: CutListQuote;
+  /** The stored quote's number; null for the live project. */
+  quoteNumber: number | null;
+  /** Where names not found in the quote's cost lines come from, in order. */
+  profiles: ReadonlyArray<CompanyProfile | null | undefined>;
+  pdf?: ReactNode;
+  /** Why the cut list cannot be exported now (an invalid design shows the last valid result). */
+  disabled?: string | null;
+}) {
+  const { t } = useI18n();
+  const e = t.exports;
+
+  const csv = async () => {
+    const [cut] = cutListSheets(quote, t, profiles);
+    const name = exportName(t, project, quoteNumber, e.file.cutList, "csv");
+    await saveDocument(t, { name, type: "text/csv;charset=utf-8", filter: { name: "CSV", extension: "csv" }, bytes: new TextEncoder().encode(toCsv(cut!, loadCsvFormat())) });
+  };
+  const xlsx = async () => {
+    const name = exportName(t, project, quoteNumber, e.file.cutList, "xlsx");
+    try {
+      const bytes = await toXlsx(cutListSheets(quote, t, profiles));
+      await saveDocument(t, { name, type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", filter: { name: "Excel", extension: "xlsx" }, bytes });
+    } catch (err) {
+      toast.error(e.error(err instanceof Error ? err.message : String(err)));
+    }
+  };
+
+  return (
+    <DropdownMenu modal={false}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon" aria-label={e.menu} className="shrink-0 text-muted-foreground hover:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground">
+              <Download />
+            </Button>
+          </DropdownMenuTrigger>
+        </TooltipTrigger>
+        <TooltipContent>{e.menu}</TooltipContent>
+      </Tooltip>
+      <DropdownMenuContent align="end" className="min-w-56">
+        <DropdownMenuItem disabled={!!disabled} onSelect={() => void csv()}><FileText />{e.cutListCsv}</DropdownMenuItem>
+        <DropdownMenuItem disabled={!!disabled} onSelect={() => void xlsx()}><FileSpreadsheet />{e.cutListXlsx}</DropdownMenuItem>
+        {disabled && <p className="px-2 py-1 text-2xs text-muted-foreground">{disabled}</p>}
+        {pdf && (
+          <>
+            <DropdownMenuSeparator />
+            {pdf}
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
