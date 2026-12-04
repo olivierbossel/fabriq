@@ -1,0 +1,9 @@
+node_modules/
+dist/
+target/
+.DS_Store
+*.log
+.env*
+
+# Third-party text kept for internal research only (not ours to distribute)
+audit/reference/dtm-ui-strings-fr.txt

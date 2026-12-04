@@ -1,0 +1,13 @@
+{
+  "name": "craft",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --filter @craft/desktop tauri dev",
+    "dev:web": "pnpm --filter @craft/desktop dev",
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck"
+  },
+  "packageManager": "pnpm@12.14.0"
+}

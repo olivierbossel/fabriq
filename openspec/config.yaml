@@ -1,0 +1,58 @@
+schema: spec-driven
+
+context: |
+  Product: company-agnostic desktop app for joinery / panel-furniture workshops.
+  Core flow: scanned drawing -> AI reads it into a structured furniture description ->
+  deterministic engine applies the workshop's construction standards -> parts list (cut list)
+  -> 3D preview / industry exports (STEP, DXF, glTF) -> costed quote.
+  Everything company-specific (machines + rates, boards, edge bands, hardware, construction
+  standards, pricing policy, markets) lives in a versioned Company Profile, never in code.
+  Markets: Switzerland first (CHF, VAT 8.1 %, 0.05 rounding, FR/DE/IT/EN), plus EUR markets.
+  Stack: pnpm monorepo. apps/desktop = Tauri 2 (Rust) + React 19 + TypeScript + Vite + Tailwind CSS v4.
+  packages/engine = pure TypeScript (zod schemas, no I/O, deterministic, vitest).
+  packages/ai = provider abstraction for cloud (Anthropic, OpenAI, Mistral, Google) and local
+  (Ollama, LM Studio, llama.cpp via OpenAI-compatible API) models, per-task routing.
+  Principles: AI proposes, engine decides (AI never computes parts or prices); same input ->
+  same parts and price; every price line traceable to parts; units mm, minutes, money in
+  profile cost currency; quotes are immutable snapshots (design, engine, profile versions).
+  Conventions: conventional commits; one commit per integrated feature; tests required for
+  engine behaviour; licences MIT/Apache preferred, no GPL code in the frontend bundle.
+  Reference research: audit/AUDIT-dessinetonmeuble.md.
+
+rules:
+  proposal:
+    - Include a Non-goals section
+  tasks:
+    - Group tasks so each group ends in an integrated, testable feature that gets its own commit
+    - "Each group ends with a task: Commit, followed by the conventional commit message"
+
+# Project context (optional)
+# This is shown to AI when creating artifacts.
+# Add your tech stack, conventions, style guides, domain knowledge, etc.
+# Example:
+#   context: |
+#     Tech stack: TypeScript, React, Node.js
+#     We use conventional commits
+#     Domain: e-commerce platform
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always include a "Non-goals" section
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing
