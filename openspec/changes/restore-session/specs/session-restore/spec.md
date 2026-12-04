@@ -1,0 +1,66 @@
+## ADDED Requirements
+
+### Requirement: Place in the app is restored
+The app SHALL save where the user is as it changes (the section; in Projects the list, the open project or the open stored quote; the project's inspector tab; the canvas view 2D or 3D; the Company profile section; the Settings tab) as a versioned document through the platform layer, and SHALL reopen there at launch, in the desktop app and in the browser preview. An unreadable, invalid or unknown-version document SHALL give the defaults (projects list, Parts, 2D, Workshop, General) without an error; an invalid field SHALL fall back to its own default only.
+
+#### Scenario: Reopen on a project tab
+- **WHEN** the user opens a project, chooses the Quotes tab and the 3D view, quits and relaunches
+- **THEN** the app opens on that project with the Quotes tab and the 3D view
+
+#### Scenario: Reopen on a stored quote
+- **WHEN** the user quits while a stored quote is open
+- **THEN** the next launch opens the same stored quote
+
+#### Scenario: Other sections
+- **WHEN** the user quits on Company profile › Pricing, or on Settings › About
+- **THEN** the next launch opens Company profile › Pricing, or Settings › About
+
+#### Scenario: Project or quote deleted
+- **WHEN** the saved project or quote no longer exists at launch
+- **THEN** the app opens the projects list and shows no error
+
+#### Scenario: Drawing intake
+- **WHEN** the user quits during drawing intake
+- **THEN** the next launch opens that project (the scan is not kept)
+
+#### Scenario: Damaged document
+- **WHEN** the saved document is not JSON, has another version or invalid values
+- **THEN** the app opens with the defaults for the invalid parts and keeps the valid ones
+
+### Requirement: Window geometry is restored
+The desktop app SHALL save the main window's size, position, display and maximised and fullscreen state when the window closes and when the app quits, and SHALL restore them at launch before the window is shown. A restored window SHALL lie inside the work area of a connected display (moved, then shrunk if needed, never below 960 × 600); when its display is gone the system places it.
+
+#### Scenario: Same size and place
+- **WHEN** the user resizes and moves the window, quits and relaunches
+- **THEN** the window opens with the same size at the same place
+
+#### Scenario: Display removed
+- **WHEN** the window was on a display that is no longer connected
+- **THEN** it opens fully visible on a connected display
+
+#### Scenario: Maximised or fullscreen
+- **WHEN** the window was maximised or fullscreen at quit
+- **THEN** it opens maximised or fullscreen
+
+### Requirement: Same macOS desktop
+On macOS, when "Reopen on the same desktop" is on (the default), the app SHALL record the desktop (Space) the main window is on: its id, its persistent uuid, the display it belongs to and its position among that display's desktops, plus whether the window is fullscreen and the system boot time. It SHALL record it when the window gains or loses focus, moves, closes, when the app quits, and every few seconds while the app runs, writing only when it changed. At launch the window SHALL be created hidden, given its geometry, moved to the recorded desktop and only then shown, so it never appears elsewhere first. The desktop SHALL be chosen by uuid, otherwise by id when the system has not restarted, otherwise by display and position; when none matches, or the window was fullscreen (restored as fullscreen instead), the window stays on the current desktop. Every call to the private window-server functions SHALL be guarded: when one is missing or returns nothing the app does nothing and never fails. The setting SHALL be shown in Settings › General on macOS only.
+
+#### Scenario: Back on its desktop
+- **WHEN** the window was on desktop 3 at quit and the user relaunches from desktop 1
+- **THEN** the window appears on desktop 3 without first appearing on desktop 1
+
+#### Scenario: After a restart
+- **WHEN** the Mac was restarted and the Space ids changed
+- **THEN** the window goes to the desktop with the recorded uuid, or else to the desktop at the recorded position on the recorded display
+
+#### Scenario: Desktop gone
+- **WHEN** the recorded desktop and display no longer exist, or the display has fewer desktops
+- **THEN** the window opens on the current desktop
+
+#### Scenario: Setting off
+- **WHEN** "Reopen on the same desktop" is off
+- **THEN** the window opens on the current desktop
+
+#### Scenario: Private functions unavailable
+- **WHEN** a macOS update removes or changes the private functions
+- **THEN** the app starts normally on the current desktop and reports nothing to the user
