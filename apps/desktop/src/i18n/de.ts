@@ -416,4 +416,61 @@ export const de: Messages = {
     traceBefore: "Jede Offerte speichert die Engine-Version, die sie berechnet hat, damit ein Ergebnis immer auf ",
     traceAfter: " zurückgeführt werden kann.",
   },
+  shell: {
+    close: "Schliessen",
+    toggleSidebar: "Seitenleiste ein- oder ausklappen",
+    newProject: "Neues Projekt",
+    quoteCount: (n) => plural(n, "Offerte", "Offerten"),
+    breadcrumb: "Pfad",
+    search: "Suche und Befehle",
+    searchShort: "Suchen",
+  },
+
+  palette: {
+    title: "Suche und Befehle",
+    placeholder: "Projekt, Bereich oder Befehl suchen…",
+    empty: "Nichts gefunden.",
+    projects: "Projekte",
+    goTo: "Gehe zu",
+    actions: "Aktionen",
+    theme: "Darstellung",
+    newProject: "Neues Projekt erstellen…",
+  },
+
+  theme: {
+    label: "Darstellung",
+    hint: "System folgt der hellen oder dunklen Einstellung dieses Computers.",
+    light: "Hell",
+    dark: "Dunkel",
+    system: "System",
+  },
+
+  inspector: {
+    label: "Projektdetails",
+    tabs: { parts: "Teile", design: "Konstruktion", checks: "Prüfungen", quotes: "Offerten" },
+    noChecks: "Die Engine hat zu dieser Konstruktion nichts zu melden.",
+    info: "Hinweis",
+    price: "Preis",
+    zoomIn: "Vergrössern",
+    zoomOut: "Verkleinern",
+    tools: "Werkzeuge der 3D-Ansicht",
+    viewQuote: "Öffnen",
+    readOnly: "Nur lesen",
+  },
+
+  dialogs: {
+    editProject: "Projekt bearbeiten",
+    deleteProject: "Projekt löschen",
+    deleteHint: "Dies kann nicht rückgängig gemacht werden.",
+    projectActions: (name) => `Aktionen für ${name}`,
+    removeProvider: "Anbieter entfernen",
+    replaceDesign: "Konstruktion ersetzen?",
+  },
+
+  tabs: {
+    general: "Allgemein",
+    about: "Über",
+    overview: "Übersicht",
+    boards: "Platten",
+  },
 };

@@ -3,7 +3,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n, type Messages } from "../i18n";
 import { mm } from "../lib/format";
 import { messageText } from "../lib/labels";
+import { cn } from "@/lib/utils";
 import { Chip } from "./Chip";
+
+/** Table cell; the scroller adds 12px so the text lines up with the inspector's 20px padding. */
+const cell = "border-b border-border-soft px-1.5 py-1.5";
 
 interface Props {
   bandThickness: (edgeBandId: string) => number | undefined;
@@ -68,19 +72,19 @@ export function PartsList({ parts, total, boards, messages, hovered, onHover, ba
 
   return (
     <>
-      <div className="flex justify-between gap-4 border-b border-line-soft px-3.5 py-2 text-xs text-ink-muted" aria-live="polite">
+      <div className="flex justify-between gap-4 border-b border-border-soft px-5 py-2 text-xs text-muted-foreground" aria-live="polite">
         <span className="truncate">{parts.length > 0 ? `${label(parts[range[0]])} — ${label(parts[range[1]])}` : t.parts.none}</span>
         <span className="shrink-0">
           {parts.length === total ? t.parts.lines(total) : t.parts.linesOf(parts.length, total)} · {t.parts.parts(shown)}
         </span>
       </div>
-      <div ref={scroller} onScroll={measure} className="relative min-h-0 flex-1 overflow-auto">
+      <div ref={scroller} onScroll={measure} className="relative min-h-0 flex-1 overflow-auto px-3.5">
         <table className="w-full border-collapse">
-          <thead className="sticky top-0 z-10 bg-sheet">
-            <tr className="text-left text-2xs font-semibold text-ink-muted">
+          <thead className="sticky top-0 z-10 bg-card">
+            <tr className="text-left text-2xs font-semibold text-muted-foreground">
               {[t.parts.head.part, t.parts.head.board, t.parts.head.length, t.parts.head.width, t.parts.head.qty, t.parts.head.scale, t.parts.head.edges].map((h, i) => (
                 <th key={h} scope="col"
-                  className={`border-b border-line-soft px-2 py-1.5 font-semibold whitespace-nowrap min-[1100px]:px-2.5 ${i >= 2 && i <= 4 ? "text-right" : ""} ${i === 5 ? "hidden min-[1240px]:table-cell" : ""} ${i === 6 ? "hidden min-[1100px]:table-cell" : ""}`}>
+                  className={cn(cell, "border-border-soft py-1.5 font-semibold whitespace-nowrap", i >= 2 && i <= 4 && "text-right", i === 5 && "hidden @[520px]:table-cell", i === 6 && "hidden @[420px]:table-cell")}>
                   {h}
                 </th>
               ))}
@@ -92,7 +96,7 @@ export function PartsList({ parts, total, boards, messages, hovered, onHover, ba
               const msgs = byPart.get(p.id) ?? [];
               const blocking = msgs.some((m) => m.level === "blocking");
               const warning = msgs.some((m) => m.level === "warning");
-              const tone = hovered === p.id ? "bg-accent-soft" : blocking ? "bg-block-row" : warning ? "bg-warn-row" : "";
+              const tone = hovered === p.id ? "bg-primary-soft" : blocking ? "bg-block-row" : warning ? "bg-warn-row" : "";
               const usable = b ? b.sheetLength - 2 * b.sheetTrim : p.length;
               return (
                 <tr
@@ -102,31 +106,31 @@ export function PartsList({ parts, total, boards, messages, hovered, onHover, ba
                   onMouseLeave={() => onHover(null)}
                   onFocus={() => onHover(p.id)}
                   onBlur={() => onHover(null)}
-                  className={`whitespace-nowrap outline-offset-[-2px] ${tone}`}
+                  className={cn("whitespace-nowrap outline-offset-[-2px]", tone)}
                   title={msgs.map((m) => messageText(t, m)).join("\n") || undefined}
                 >
-                  <td className="border-b border-line-row px-2 py-1.5 whitespace-normal min-[1100px]:px-2.5">
-                    <span className="whitespace-nowrap"><span className="text-ink-muted">{p.id}</span> {t.role[p.role]}</span>
+                  <td className={cn(cell, "whitespace-normal")}>
+                    <span className="whitespace-nowrap text-muted-foreground">{p.id}</span> {t.role[p.role]}
                     {msgs.map((m, i) => (
-                      <span key={`${m.code}${i}`} className={`ml-1.5 inline-block rounded-sm px-1 whitespace-nowrap text-2xs font-semibold ${m.level === "blocking" ? "bg-block-bg text-block-ink" : m.level === "warning" ? "bg-warn-bg text-warn-ink" : "bg-line-soft text-ink-muted"}`}>
+                      <span key={`${m.code}${i}`} className={cn("ml-1.5 inline-block rounded-sm px-1 whitespace-nowrap text-2xs font-semibold", m.level === "blocking" ? "bg-block-soft text-block-foreground" : m.level === "warning" ? "bg-warn-soft text-warn-foreground" : "bg-muted text-muted-foreground")}>
                         {t.flag[m.code]}
                       </span>
                     ))}
                   </td>
-                  <td className="border-b border-line-row px-2 py-1.5 min-[1100px]:px-2.5">
-                    <span className="inline-flex items-center gap-1.5">
+                  <td className={cell}>
+                    <span className="inline-flex items-center gap-1.5" title={b?.name}>
                       <Chip color={b?.color} />
-                      <span className="hidden min-[1100px]:inline">{(b?.supplierRef ?? p.boardId).split(" ")[0]} · </span>
+                      <span className="hidden @[520px]:inline">{(b?.supplierRef ?? p.boardId).split(" ")[0]} · </span>
                       {p.thickness}
                     </span>
                   </td>
-                  <td className="border-b border-line-row px-2 py-1.5 min-[1100px]:px-2.5 text-right">{mm(p.length, intl)}</td>
-                  <td className="border-b border-line-row px-2 py-1.5 min-[1100px]:px-2.5 text-right">{mm(p.width, intl)}</td>
-                  <td className="border-b border-line-row px-2 py-1.5 min-[1100px]:px-2.5 text-right font-semibold">{p.quantity}</td>
-                  <td className="hidden w-[72px] border-b min-[1400px]:w-[96px] border-line-row px-2 py-1.5 min-[1100px]:px-2.5 min-[1240px]:table-cell">
+                  <td className={cn(cell, "text-right")}>{mm(p.length, intl)}</td>
+                  <td className={cn(cell, "text-right")}>{mm(p.width, intl)}</td>
+                  <td className={cn(cell, "text-right font-semibold")}>{p.quantity}</td>
+                  <td className={cn(cell, "hidden w-[72px] @[520px]:table-cell")}>
                     <span className="block h-1.5 rounded-[1px] bg-scale" style={{ width: `${Math.max(1, Math.min(100, (p.length / usable) * 100))}%` }} />
                   </td>
-                  <td className="hidden border-b border-line-row px-2 py-1.5 min-[1100px]:px-2.5 min-[1100px]:table-cell">{edgeSummary(t, intl, p, bandThickness)}</td>
+                  <td className={cn(cell, "hidden @[420px]:table-cell")}>{edgeSummary(t, intl, p, bandThickness)}</td>
                 </tr>
               );
             })}

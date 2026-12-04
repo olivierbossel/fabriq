@@ -48,7 +48,7 @@ export function Elevation({ cabinet: c, doorGap, boards, highlight, onHoverSourc
   });
   const rect = (src: string, x: number, z: number, w: number, h: number, extra: React.SVGProps<SVGRectElement> = {}) => (
     <rect key={src + x + z} x={X(x)} y={Y(z + h)} width={Math.max(0, w * s)} height={Math.max(0, h * s)}
-      className={on(src) ? "fill-accent-soft stroke-accent" : "fill-transparent stroke-drawing"}
+      className={on(src) ? "fill-primary-soft stroke-highlight" : "fill-transparent stroke-drawing"}
       strokeWidth={on(src) ? 2.2 : 1.2} {...hov(src)} {...extra} />
   );
 
@@ -77,7 +77,7 @@ export function Elevation({ cabinet: c, doorGap, boards, highlight, onHoverSourc
       const z0 = sec ? sec.z : c.baseHeight + t;
       const h = sec ? sec.height : c.carcassHeight - 2 * t;
       outline = <rect x={X(col.x) + 3} y={Y(z0 + h) + 3} width={Math.max(0, col.width * s - 6)} height={Math.max(0, h * s - 6)}
-        className="fill-none stroke-accent" strokeWidth={2} strokeDasharray="6 4" pointerEvents="none" data-selected="" />;
+        className="fill-none stroke-highlight" strokeWidth={2} strokeDasharray="6 4" pointerEvents="none" data-selected="" />;
     }
   }
 
@@ -91,7 +91,7 @@ export function Elevation({ cabinet: c, doorGap, boards, highlight, onHoverSourc
           const src = `${sec.path}/shelf${k}`;
           const z = sec.z + ((k + 1) * sec.height) / (sec.shelves + 1);
           inner.push(<line key={src} x1={X(col.x + 4)} x2={X(col.x + col.width - 4)} y1={Y(z)} y2={Y(z)}
-            className={on(src) ? "stroke-accent" : "stroke-dimension"} strokeWidth={on(src) ? 3 : 1.2} strokeDasharray={on(src) ? undefined : "5 3"} {...hov(src)} />);
+            className={on(src) ? "stroke-highlight" : "stroke-dimension"} strokeWidth={on(src) ? 3 : 1.2} strokeDasharray={on(src) ? undefined : "5 3"} {...hov(src)} />);
         }
       }
       const fx = col.x - t / 2 + doorGap / 2;
@@ -109,7 +109,7 @@ export function Elevation({ cabinet: c, doorGap, boards, highlight, onHoverSourc
           fronts.push(
             <g key={src} {...hov(src)}>
               <rect x={X(leaf.x)} y={Y(fz + fh)} width={leaf.w * s} height={fh * s} fill={front}
-                className={on(src) ? "stroke-accent" : "stroke-drawing"} strokeWidth={on(src) ? 3.5 : 1.2} />
+                className={on(src) ? "stroke-highlight" : "stroke-drawing"} strokeWidth={on(src) ? 3.5 : 1.2} />
               <polyline points={`${X(freeX)},${Y(fz + fh)} ${X(hingeX)},${Y(fz + fh / 2)} ${X(freeX)},${Y(fz)}`} fill="none"
                 className="stroke-drawing/60" strokeWidth={0.9} strokeDasharray="6 4" />
               <line x1={X(handleX)} x2={X(handleX)} y1={Y(fz + fh / 2 + 80)} y2={Y(fz + fh / 2 - 80)} className="stroke-drawing" strokeWidth={2.4} strokeLinecap="round" />
@@ -126,7 +126,7 @@ export function Elevation({ cabinet: c, doorGap, boards, highlight, onHoverSourc
           fronts.push(
             <g key={src} {...hov(src)}>
               <rect x={X(fx)} y={Y(z + fh)} width={fw * s} height={fh * s} fill={front}
-                className={on(src) ? "stroke-accent" : "stroke-drawing"} strokeWidth={on(src) ? 3.5 : 1.2} />
+                className={on(src) ? "stroke-highlight" : "stroke-drawing"} strokeWidth={on(src) ? 3.5 : 1.2} />
               <line x1={X(fx + fw / 2 - 80)} x2={X(fx + fw / 2 + 80)} y1={Y(z + fh - 45)} y2={Y(z + fh - 45)} className="stroke-drawing" strokeWidth={2.4} strokeLinecap="round" />
             </g>,
           );
@@ -164,7 +164,7 @@ export function Elevation({ cabinet: c, doorGap, boards, highlight, onHoverSourc
               </g>
             ))}
           </g>
-          <g className="fill-ink-muted" pointerEvents="none">
+          <g className="fill-muted-foreground" pointerEvents="none">
             <text x={(X(0) + X(c.width)) / 2} y={dimY + 16} textAnchor="middle">{fig(c.width)}</text>
             <text x={dimX - 8} y={(Y(0) + Y(c.height)) / 2} textAnchor="middle" transform={`rotate(-90 ${dimX - 8} ${(Y(0) + Y(c.height)) / 2})`}>{fig(c.height)}</text>
             {c.columns.map((col) => (

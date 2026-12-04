@@ -1,9 +1,10 @@
+import { Minus, Plus, Scan } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useI18n } from "../i18n";
 import { percent } from "../lib/format";
 import { fitView, zoomAt, type View } from "../lib/viewport";
 
-const tool = "grid h-6 min-w-6 place-items-center rounded border border-line bg-sheet px-1.5 text-xs font-medium text-ink hover:border-ink-faint";
+import { IconButton } from "./shell/TopBar";
 
 /** A scanned drawing with zoom (wheel, buttons) and pan (drag). Starts fitted to the box. */
 export function ScanViewer({ src, width, height, alt }: { src: string; width: number; height: number; alt: string }) {
@@ -65,13 +66,14 @@ export function ScanViewer({ src, width, height, alt }: { src: string; width: nu
             style={{ width, height, transform: `translate(${current.x}px, ${current.y}px) scale(${current.scale})` }} />
         )}
       </div>
-      <div className="absolute right-2 bottom-2 flex items-center gap-1">
-        <span className="mr-1 text-2xs text-ink-muted tabular-nums" aria-live="polite">
+      {/* Zoom pill, top right (DESIGN.md: Floating control). */}
+      <div className="floating absolute top-3 right-3 flex items-center p-0.5">
+        <IconButton label={t.intake.zoomOut} size="icon-sm" onClick={() => zoom(1 / 1.4)}><Minus /></IconButton>
+        <span className="min-w-11 text-center text-xs font-medium tabular-nums" aria-live="polite">
           {current ? percent(Math.round(current.scale * 100) / 100, intl) : ""}
         </span>
-        <button type="button" className={tool} aria-label={t.intake.zoomOut} title={t.intake.zoomOut} onClick={() => zoom(1 / 1.4)}>−</button>
-        <button type="button" className={tool} onClick={() => setView(null)}>{t.intake.fit}</button>
-        <button type="button" className={tool} aria-label={t.intake.zoomIn} title={t.intake.zoomIn} onClick={() => zoom(1.4)}>+</button>
+        <IconButton label={t.intake.zoomIn} size="icon-sm" onClick={() => zoom(1.4)}><Plus /></IconButton>
+        <IconButton label={t.intake.fit} size="icon-sm" onClick={() => setView(null)}><Scan /></IconButton>
       </div>
     </div>
   );

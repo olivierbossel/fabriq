@@ -424,6 +424,63 @@ export const en = {
     traceBefore: "Every quote stores the engine version that computed it, so a result can always be traced back to ",
     traceAfter: ".",
   },
+  shell: {
+    close: "Close",
+    toggleSidebar: "Collapse or expand the sidebar",
+    newProject: "New project",
+    quoteCount: (n: number) => plural(n, "quote", "quotes"),
+    breadcrumb: "Breadcrumb",
+    search: "Search and commands",
+    searchShort: "Search",
+  },
+
+  palette: {
+    title: "Search and commands",
+    placeholder: "Find a project, a section or a command…",
+    empty: "Nothing found.",
+    projects: "Projects",
+    goTo: "Go to",
+    actions: "Actions",
+    theme: "Theme",
+    newProject: "Create a new project…",
+  },
+
+  theme: {
+    label: "Theme",
+    hint: "System follows the light or dark setting of this computer.",
+    light: "Light",
+    dark: "Dark",
+    system: "System",
+  },
+
+  inspector: {
+    label: "Project details",
+    tabs: { parts: "Parts", design: "Design", checks: "Checks", quotes: "Quotes" },
+    noChecks: "The engine has nothing to report for this design.",
+    info: "Note",
+    price: "Price",
+    zoomIn: "Zoom in",
+    zoomOut: "Zoom out",
+    tools: "3D view tools",
+    viewQuote: "Open",
+    readOnly: "Read-only",
+  },
+
+  dialogs: {
+    editProject: "Edit project",
+    deleteProject: "Delete project",
+    deleteHint: "This cannot be undone.",
+    projectActions: (name: string) => `Actions for ${name}`,
+    removeProvider: "Remove provider",
+    replaceDesign: "Replace the design?",
+  },
+
+  tabs: {
+    general: "General",
+    about: "About",
+    overview: "Overview",
+    boards: "Boards",
+  },
 };
 
 export type Messages = typeof en;

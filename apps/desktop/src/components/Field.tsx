@@ -1,12 +1,14 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { cn } from "@/lib/utils";
 import { useI18n } from "../i18n";
 import { parseNumber } from "../lib/design-edit";
 
-export const fieldClass =
-  "w-full min-w-0 rounded-md border border-line bg-sheet px-2 py-1 text-sm text-ink hover:border-ink-faint aria-invalid:border-ink";
-
 /** Dashed border of a field whose value the AI guessed (DESIGN.md: guess mark). */
-const guessedClass = "border-dashed border-ink-faint";
+const guessedClass = "border-dashed border-faint";
 
 /** A field's guess mark: the tag shown after its label (with its own confirm control), and the dashed border. */
 export interface Guess {
@@ -14,7 +16,7 @@ export interface Guess {
 }
 
 /** Label above a control, with the error under it; a guess tag after the label. */
-function Labelled({ label, inputId, error, errorId, guess, className = "", children }: {
+function Labelled({ label, inputId, error, errorId, guess, className, children }: {
   label: string;
   inputId: string;
   error?: string | undefined;
@@ -24,17 +26,17 @@ function Labelled({ label, inputId, error, errorId, guess, className = "", child
   children: ReactNode;
 }) {
   return (
-    <div className={`grid min-w-0 content-start gap-1 text-xs text-ink-muted ${className}`}>
+    <div className={cn("grid min-w-0 content-start gap-1", className)}>
       {guess ? (
         <span className="flex min-w-0 items-center gap-1">
-          <label htmlFor={inputId} className="min-w-0 truncate" title={label}>{label}</label>
+          <Label htmlFor={inputId} className="min-w-0 truncate" title={label}>{label}</Label>
           {guess.tag}
         </span>
       ) : (
-        <label htmlFor={inputId}>{label}</label>
+        <Label htmlFor={inputId} className="min-w-0 truncate" title={label}>{label}</Label>
       )}
       {children}
-      {error && <span id={errorId} className="font-medium text-ink" role="alert">{error}</span>}
+      {error && <span id={errorId} className="text-xs font-medium text-foreground" role="alert">{error}</span>}
     </div>
   );
 }
@@ -69,8 +71,8 @@ export function NumberField({ label, value, onChange, placeholder, error, unit, 
   return (
     <Labelled label={label} inputId={inputId} error={error} errorId={errorId} guess={guess} className={className}>
       <span className="relative">
-        <input id={inputId} type="text" inputMode={integer ? "numeric" : "decimal"} autoComplete="off" spellCheck={false}
-          className={`${fieldClass} text-right tabular-nums ${unit ? "pr-8" : ""} ${guess ? guessedClass : ""}`}
+        <Input id={inputId} type="text" inputMode={integer ? "numeric" : "decimal"} autoComplete="off" spellCheck={false}
+          className={cn("text-right tabular-nums", unit && "pr-8", guess && guessedClass)}
           value={text} placeholder={placeholder}
           aria-invalid={error ? true : undefined} aria-describedby={error ? errorId : undefined}
           onChange={(e) => {
@@ -81,7 +83,7 @@ export function NumberField({ label, value, onChange, placeholder, error, unit, 
             const v = parseNumber(text);
             if (v !== undefined && !Number.isNaN(v)) setText(format(v));
           }} />
-        {unit && <span aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-2xs text-ink-faint">{unit}</span>}
+        {unit && <span aria-hidden="true" className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-2xs text-faint">{unit}</span>}
       </span>
     </Labelled>
   );
@@ -100,56 +102,82 @@ export function TextField({ label, value, onChange, error, title, className, gue
   const inputId = useId();
   return (
     <Labelled label={label} inputId={inputId} error={error} errorId={errorId} guess={guess} className={className}>
-      <input id={inputId} type="text" className={`${fieldClass} ${guess ? guessedClass : ""}`} value={value} title={title} spellCheck={false}
+      <Input id={inputId} type="text" className={cn(guess && guessedClass)} value={value} title={title} spellCheck={false}
         aria-invalid={error ? true : undefined} aria-describedby={error ? errorId : undefined}
         onChange={(e) => onChange(e.target.value)} />
     </Labelled>
   );
 }
 
-export function SelectField({ label, value, onChange, error, before, className, guess, children }: {
+export interface Choice {
+  value: string;
+  label: string;
+  /** Shown before the label, in the trigger too (for example a decor chip). */
+  before?: ReactNode;
+}
+
+/**
+ * Radix Select reserves the empty string; a field whose value is "" (workshop default, not set) uses this instead.
+ */
+const EMPTY = "__empty__";
+
+/** A labelled select (shadcn Select) over a list of choices; `placeholder` shows while the value matches none. */
+export function SelectField({ label, value, onChange, error, choices, placeholder, className, guess }: {
   label: string;
   guess?: Guess | undefined;
   value: string;
   onChange: (value: string) => void;
   error?: string | undefined;
-  /** Shown left of the select, for example a decor chip. */
-  before?: ReactNode;
+  choices: Choice[];
+  placeholder?: string;
   className?: string;
-  children: ReactNode;
 }) {
   const errorId = useId();
   const inputId = useId();
+  const known = choices.some((c) => c.value === value);
   return (
     <Labelled label={label} inputId={inputId} error={error} errorId={errorId} guess={guess} className={className}>
-      <span className="flex min-w-0 items-center gap-2">
-        {before}
-        <select id={inputId} className={`${fieldClass} pr-6 ${guess ? guessedClass : ""}`} value={value} onChange={(e) => onChange(e.target.value)}
+      <Select value={known ? value || EMPTY : ""} onValueChange={(v) => onChange(v === EMPTY ? "" : v)}>
+        <SelectTrigger id={inputId} className={cn("w-full min-w-0", guess && guessedClass)}
           aria-invalid={error ? true : undefined} aria-describedby={error ? errorId : undefined}>
-          {children}
-        </select>
-      </span>
+          <SelectValue placeholder={placeholder} />
+        </SelectTrigger>
+        <SelectContent position="popper">
+          {choices.map((c) => (
+            <SelectItem key={c.value || EMPTY} value={c.value || EMPTY}>
+              {c.before}
+              <span className="truncate">{c.label}</span>
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </Labelled>
   );
 }
 
-/** A small set of exclusive options shown side by side (a radio group). */
-export function Switch<T extends string>({ label, value, options, onChange, className = "" }: {
+/** A small set of exclusive options side by side (shadcn ToggleGroup, single): 2D | 3D, a section's kind… */
+export function Segmented<T extends string>({ label, value, options, onChange, className, size = "sm" }: {
   label: string;
   value: T;
-  options: ReadonlyArray<{ value: T; label: string }>;
+  options: ReadonlyArray<{ value: T; label: ReactNode; title?: string }>;
   onChange: (value: T) => void;
   className?: string;
+  size?: "sm" | "default";
 }) {
   return (
-    <span role="radiogroup" aria-label={label} className={`inline-flex shrink-0 rounded-md border border-line bg-sheet p-0.5 ${className}`}>
+    <ToggleGroup type="single" value={value} aria-label={label} size={size}
+      // A single toggle group can be emptied by clicking the pressed item: keep one chosen.
+      onValueChange={(v) => v && onChange(v as T)}
+      className={cn("shrink-0 gap-0.5 rounded-lg border bg-muted p-0.5", className)}>
       {options.map((o) => (
-        <button key={o.value} type="button" role="radio" aria-checked={o.value === value}
-          onClick={() => onChange(o.value)}
-          className="rounded px-2 py-0.5 text-xs font-medium whitespace-nowrap text-ink-muted hover:text-ink aria-checked:bg-accent-soft aria-checked:text-accent-ink">
+        <ToggleGroupItem key={o.value} value={o.value} title={o.title}
+          className="rounded-md! px-2.5 text-xs text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs dark:data-[state=on]:bg-accent">
           {o.label}
-        </button>
+        </ToggleGroupItem>
       ))}
-    </span>
+    </ToggleGroup>
   );
 }
+
+/** Temporary alias while the screens move to the new names (removed with the last screen). */
+export const Switch = Segmented;

@@ -8,32 +8,33 @@
 - [x] 1.4 `lib/css-color.ts`: resolve a CSS colour token to hex for three.js
 - [x] 1.5 Commit: `feat(desktop): shadcn/ui foundation, design tokens and colour theme`
 
-## 2. App shell
+## 2. Shared components on shadcn
 
-- [ ] 2.1 Sidebar (shadcn Sidebar, floating, collapsible to icons; starts collapsed below 1200 px): brand mark, sections with lucide icons, projects tree with quote counts and New project, footer with profile and sample-data note
-- [ ] 2.2 Projects context shared by the sidebar, the list and the palette; New project dialog
-- [ ] 2.3 Top bar panel with breadcrumb and actions; screen frame with gutters; Tooltip and Sonner providers
-- [ ] 2.4 Command palette (⌘K / Ctrl+K): projects, sections, new project, theme
-- [ ] 2.5 Translations (en, fr, de, it) for the new shell strings
-- [ ] 2.6 Commit: `feat(desktop): floating panel shell with sidebar, top bar and command palette`
+- [x] 2.1 Fields: number and text fields, `SelectField` on shadcn Select (decor chips in the options, sentinel for the empty value), `Segmented` toggle group; neutral invalid state
+- [x] 2.2 Design editor, parts list, board legend and elevation on shadcn components and tokens; parts columns and legend details by container width
+- [x] 2.3 3D preview: edge and highlight colours from tokens (dark-aware), floating zoom top right, floating toolbar (Hide fronts, Exploded, Reset view); scan viewer with a floating zoom pill
+- [x] 2.4 Top bar, icon button with tooltip and screen frame; navigation context; media-query hook
+- [x] 2.5 Translations (en, fr, de, it) for the shell, palette, theme, inspector, dialogs and tabs
+- [x] 2.6 Commit: `feat(desktop): shared components on shadcn/ui`
 
-## 3. Project screen
+## 3. Shell, project screen, projects list, profile and settings
 
-- [ ] 3.1 Canvas: gridded ground, floating 2D | 3D toggle group and cabinet select, 3D zoom top right, 3D bottom toolbar; elevation and 3D colours from tokens (dark-aware)
-- [ ] 3.2 Inspector: summary, tabs with count badges (Parts, Design, Checks, Quotes), cost summary with market and channel selects, full-width Create quote with tooltip reason when disabled; toast on quote saved
-- [ ] 3.3 Parts list, board legend, design editor and fields rebuilt on shadcn components; parts columns by container width
-- [ ] 3.4 Stored quote read-only in the same layout; back to the Quotes tab
-- [ ] 3.5 Verify at 960, 1280, 1600, light and dark, en and fr: hover links both ways, edit mode, 3D, stored quote
-- [ ] 3.6 Commit: `feat(desktop): project screen as canvas and inspector`
+- [ ] 3.1 Sidebar (shadcn Sidebar, floating, collapsible to icons; starts collapsed below 1200 px): brand mark, sections with lucide icons, projects tree with quote counts and New project, footer with profile and sample-data note
+- [ ] 3.2 Projects context shared by the sidebar, the list and the palette; New project dialog; Tooltip and Sonner providers
+- [ ] 3.3 Command palette (⌘K / Ctrl+K): projects, sections, new project, theme
+- [ ] 3.4 Project screen: canvas on a grid with floating 2D | 3D and cabinet select; inspector with tabs and count badges (Parts, Design, Checks, Quotes), cost summary, full-width Create quote with tooltip reason when disabled; toast on quote saved
+- [ ] 3.5 Stored quote read-only in the same layout; back to the Quotes tab
+- [ ] 3.6 Projects list (table, row actions menu, edit dialog, delete alert dialog)
+- [ ] 3.7 Company profile and Settings as tabs and cards (language, theme, about)
+- [ ] 3.8 Commit: `feat(desktop): floating panel shell, project canvas and inspector, list and settings`
 
-## 4. Other screens
+## 4. AI models and drawing intake
 
-- [ ] 4.1 Projects list (table, row actions menu, edit dialog, delete alert dialog)
-- [ ] 4.2 Company profile and Settings as tabs and cards (language, theme, about)
-- [ ] 4.3 AI models (provider cards, task routes, remove alert dialog)
-- [ ] 4.4 Drawing intake and review (scan canvas with floating zoom, side panel, replace confirmation in an alert dialog)
-- [ ] 4.5 Verify every screen at 960, 1280, 1600, light and dark, en and fr; console clean
-- [ ] 4.6 Commit: `feat(desktop): restyle projects, profile, models, settings and intake screens`
+- [ ] 4.1 AI models (provider cards, task routes, remove alert dialog)
+- [ ] 4.2 Drawing intake and review (scan canvas with floating zoom, side panel, values and elevation tabs, replace confirmation in an alert dialog)
+- [ ] 4.3 Remove the migration aliases (old token names, `Switch`)
+- [ ] 4.4 Verify every screen at 960, 1280, 1600, light and dark, en and fr (de spot checks); console clean
+- [ ] 4.5 Commit: `feat(desktop): AI models and drawing intake on the new design`
 
 ## 5. Design system documentation
 

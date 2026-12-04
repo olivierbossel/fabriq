@@ -417,4 +417,61 @@ export const it: Messages = {
     traceBefore: "Ogni offerta registra la versione del motore che l’ha calcolata, così un risultato può sempre essere ricondotto a ",
     traceAfter: ".",
   },
+  shell: {
+    close: "Chiudi",
+    toggleSidebar: "Comprimi o espandi la barra laterale",
+    newProject: "Nuovo progetto",
+    quoteCount: (n) => plural(n, "offerta", "offerte"),
+    breadcrumb: "Percorso",
+    search: "Ricerca e comandi",
+    searchShort: "Cerca",
+  },
+
+  palette: {
+    title: "Ricerca e comandi",
+    placeholder: "Trova un progetto, una sezione o un comando…",
+    empty: "Nessun risultato.",
+    projects: "Progetti",
+    goTo: "Vai a",
+    actions: "Azioni",
+    theme: "Tema",
+    newProject: "Crea un nuovo progetto…",
+  },
+
+  theme: {
+    label: "Tema",
+    hint: "Sistema segue l’impostazione chiara o scura di questo computer.",
+    light: "Chiaro",
+    dark: "Scuro",
+    system: "Sistema",
+  },
+
+  inspector: {
+    label: "Dettagli del progetto",
+    tabs: { parts: "Pezzi", design: "Configurazione", checks: "Controlli", quotes: "Offerte" },
+    noChecks: "Il motore non ha nulla da segnalare per questa configurazione.",
+    info: "Nota",
+    price: "Prezzo",
+    zoomIn: "Ingrandisci",
+    zoomOut: "Riduci",
+    tools: "Strumenti della vista 3D",
+    viewQuote: "Apri",
+    readOnly: "Sola lettura",
+  },
+
+  dialogs: {
+    editProject: "Modifica progetto",
+    deleteProject: "Elimina progetto",
+    deleteHint: "L’operazione non può essere annullata.",
+    projectActions: (name) => `Azioni per ${name}`,
+    removeProvider: "Rimuovi fornitore",
+    replaceDesign: "Sostituire la configurazione?",
+  },
+
+  tabs: {
+    general: "Generale",
+    about: "Informazioni",
+    overview: "Panoramica",
+    boards: "Pannelli",
+  },
 };

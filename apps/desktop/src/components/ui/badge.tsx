@@ -16,7 +16,12 @@ const badgeVariants = cva(
         outline:
           "border-border text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
         ghost: "[a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
-        link: "text-primary underline-offset-4 [a&]:hover:underline",
+        link: "text-primary-ink underline-offset-4 [a&]:hover:underline",
+        /* timbr: counts in tabs and trees */
+        count: "min-w-5 bg-muted px-1.5 text-2xs leading-4 text-muted-foreground tabular-nums",
+        /* timbr: engine messages only */
+        warn: "border-warn-border bg-warn-soft text-warn-foreground",
+        block: "border-block-border bg-block-soft text-block-foreground",
       },
     },
     defaultVariants: {

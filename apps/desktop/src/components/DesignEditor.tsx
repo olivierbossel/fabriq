@@ -1,5 +1,9 @@
 import type { Board, DesignInput, EngineMessage, InputIssue, ResolvedCabinet } from "@timbr/engine";
+import { ArrowDown, ArrowUp, Check, Copy, Plus, Redo2, Trash2, Undo2, X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
 import { useI18n } from "../i18n";
 import {
   addCabinet, addColumn, addSection, duplicateCabinet, duplicateColumn, editorPaths, fieldPath, issueAt, moveColumn, moveSection,
@@ -9,7 +13,8 @@ import {
 import { mm } from "../lib/format";
 import { issueText, messageText } from "../lib/labels";
 import { Chip } from "./Chip";
-import { NumberField, SelectField, Switch, TextField, type Guess } from "./Field";
+import { NumberField, Segmented, SelectField, TextField, type Guess } from "./Field";
+import { IconButton } from "./shell/TopBar";
 
 /** `draft`: a proposal not stored yet (drawing intake review). */
 export type SaveStatus = "saved" | "pending" | "saving" | "invalid" | "draft" | { error: string };
@@ -42,10 +47,17 @@ interface Props {
   guesses?: Guesses;
 }
 
-const quiet = "rounded text-xs text-ink-muted underline-offset-2 hover:text-ink hover:underline disabled:text-ink-faint disabled:no-underline";
-const small = "shrink-0 rounded-md border border-line bg-sheet px-2 py-0.5 text-xs font-medium text-ink hover:border-ink-faint disabled:text-ink-faint disabled:hover:border-line";
-const icon = "grid size-6 shrink-0 place-items-center rounded text-ink-muted hover:bg-line-row hover:text-ink disabled:text-ink-faint disabled:hover:bg-transparent";
-const heading = "text-xs font-semibold text-ink-muted";
+const heading = "text-xs font-semibold text-muted-foreground";
+
+/** A secondary action of the editor (Add, Duplicate, Remove, Move): a quiet ghost button. */
+function Quiet({ icon, children, ...props }: React.ComponentProps<typeof Button> & { icon?: ReactNode }) {
+  return (
+    <Button type="button" variant="ghost" size="xs" className="text-muted-foreground hover:text-foreground" {...props}>
+      {icon}
+      {children}
+    </Button>
+  );
+}
 
 function Messages({ list }: { list: EngineMessage[] }) {
   const { t } = useI18n();
@@ -53,7 +65,7 @@ function Messages({ list }: { list: EngineMessage[] }) {
   return (
     <ul className="grid gap-0.5 text-xs">
       {list.map((m, i) => (
-        <li key={i} className={m.level === "blocking" ? "font-medium text-block-ink" : m.level === "warning" ? "text-warn-ink" : "text-ink-muted"}>
+        <li key={i} className={m.level === "blocking" ? "font-medium text-block-foreground" : m.level === "warning" ? "text-warn-foreground" : "text-muted-foreground"}>
           {messageText(t, m)}
         </li>
       ))}
@@ -65,10 +77,10 @@ function Messages({ list }: { list: EngineMessage[] }) {
 function GuessTag({ what, onConfirm }: { what: string; onConfirm: () => void }) {
   const { t } = useI18n();
   return (
-    <span className="inline-flex shrink-0 items-center gap-0.5 rounded border border-dashed border-ink-faint pl-1 text-2xs leading-4 text-ink-muted">
+    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-sm border border-dashed border-faint pl-1 text-2xs leading-4 font-normal text-muted-foreground">
       {t.editor.guess}
-      <button type="button" className="grid size-4 place-items-center rounded-r font-semibold text-ink hover:bg-line-row" aria-label={t.editor.confirmGuess(what)} title={t.editor.confirm}
-        onClick={(e) => { e.stopPropagation(); onConfirm(); }}><span aria-hidden="true">✓</span></button>
+      <button type="button" className="grid size-4 place-items-center rounded-r-sm text-foreground hover:bg-accent" aria-label={t.editor.confirmGuess(what)} title={t.editor.confirm}
+        onClick={(e) => { e.stopPropagation(); onConfirm(); }}><Check aria-hidden="true" className="size-3" /></button>
     </span>
   );
 }
@@ -129,12 +141,12 @@ export function DesignEditor({ design, resolved, messages, issues, boards, defau
     const def = board(defaults[key]);
     return (
       <SelectField label={label} value={value ?? ""} error={err(`${fieldPath(ci)}.${key}`)} guess={guess(`${fieldPath(ci)}.${key}`, label)}
-        before={<Chip color={effective?.color} size="legend" />}
-        onChange={(v) => cabinetPatch(key, { [key]: v === "" ? undefined : v })}>
-        <option value="">{t.editor.workshopDefault(def ? boardLabel(def) : defaults[key])}</option>
-        {boards.map((b) => <option key={b.id} value={b.id}>{boardLabel(b)} · {b.name}</option>)}
-        {value !== undefined && !board(value) && <option value={value}>{t.editor.unknownBoard(value)}</option>}
-      </SelectField>
+        onChange={(v) => cabinetPatch(key, { [key]: v === "" ? undefined : v })}
+        choices={[
+          { value: "", label: t.editor.workshopDefault(def ? boardLabel(def) : defaults[key]), before: <Chip color={def?.color} /> },
+          ...boards.map((b) => ({ value: b.id, label: `${boardLabel(b)} · ${b.name}`, before: <Chip color={b.color} /> })),
+          ...(value !== undefined && !board(value) ? [{ value, label: t.editor.unknownBoard(value), before: <Chip color={effective?.color} /> }] : []),
+        ]} />
     );
   };
 
@@ -150,11 +162,11 @@ export function DesignEditor({ design, resolved, messages, issues, boards, defau
 
   return (
     <>
-      <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-line-soft px-3.5 py-2">
+      <div className="flex min-w-0 items-center gap-1 border-b border-border-soft px-3 py-1.5">
         {lead}
-        <button type="button" className={small} onClick={undo.onUndo} disabled={!undo.canUndo}>{t.editor.undo}</button>
-        <button type="button" className={small} onClick={undo.onRedo} disabled={!undo.canRedo}>{t.editor.redo}</button>
-        <span className={`min-w-32 flex-1 truncate text-right text-xs ${typeof status === "object" || status === "invalid" ? "font-medium text-ink" : "text-ink-muted"}`} role="status" title={statusText}>
+        <IconButton label={t.editor.undo} size="icon-sm" onClick={undo.onUndo} disabled={!undo.canUndo} aria-keyshortcuts="Control+Z Meta+Z"><Undo2 /></IconButton>
+        <IconButton label={t.editor.redo} size="icon-sm" onClick={undo.onRedo} disabled={!undo.canRedo} aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z"><Redo2 /></IconButton>
+        <span className={cn("min-w-0 flex-1 truncate pr-2 text-right text-xs", typeof status === "object" || status === "invalid" ? "font-medium text-foreground" : "text-muted-foreground")} role="status" title={statusText}>
           {statusText}
         </span>
       </div>
@@ -162,41 +174,43 @@ export function DesignEditor({ design, resolved, messages, issues, boards, defau
       <div className="min-h-0 flex-1 overflow-auto">
         {intro}
         {general.length > 0 && (
-          <div className="border-b border-line-soft px-3.5 py-2.5" role="alert">
+          <div className="border-b border-border-soft px-5 py-2.5" role="alert">
             <p className={heading}>{t.editor.toFix}</p>
-            <ul className="mt-1 grid gap-0.5 text-xs font-medium text-ink">
+            <ul className="mt-1 grid gap-0.5 text-xs font-medium text-foreground">
               {general.map((i, k) => <li key={k}>{issueText(t, i)}</li>)}
             </ul>
           </div>
         )}
 
         {/* Cabinet ------------------------------------------------------------------------------ */}
-        <section aria-labelledby="ed-cabinet-h" className="grid gap-2.5 border-b border-line-soft px-3.5 py-3">
+        <section aria-labelledby="ed-cabinet-h" className="grid gap-2.5 border-b border-border-soft px-5 py-3.5">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <h2 id="ed-cabinet-h" className={heading}>{t.editor.cabinet}</h2>
             {tag(fieldPath(ci), t.editor.cabinet)}
             {design.cabinets.length > 1 && (
-              <select aria-label={t.editor.cabinet} className="min-w-0 rounded-md border border-line bg-sheet py-0.5 pr-6 pl-2 text-xs font-medium text-ink hover:border-ink-faint"
-                value={ci} onChange={(e) => select({ cabinet: Number(e.target.value), column: 0, section: null })}>
-                {design.cabinets.map((c, k) => <option key={k} value={k}>{t.editor.cabinetOption(k + 1, c.name || c.id)}</option>)}
-              </select>
+              <Select value={String(ci)} onValueChange={(v) => select({ cabinet: Number(v), column: 0, section: null })}>
+                <SelectTrigger size="sm" aria-label={t.editor.cabinet} className="min-w-0 max-w-44"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {design.cabinets.map((c, k) => <SelectItem key={k} value={String(k)}>{t.editor.cabinetOption(k + 1, c.name || c.id)}</SelectItem>)}
+                </SelectContent>
+              </Select>
             )}
             <span className="flex-1" />
-            <span className="flex gap-3">
-              <button type="button" className={quiet} onClick={() => {
+            <span className="-mr-2 flex flex-wrap">
+              <Quiet icon={<Plus />} onClick={() => {
                 const r = addCabinet(design, ci);
                 onChange(r.design, null);
                 select({ cabinet: r.index, column: 0, section: null });
-              }}>{t.editor.addCabinet}</button>
-              <button type="button" className={quiet} onClick={() => {
+              }}>{t.editor.addCabinet}</Quiet>
+              <Quiet icon={<Copy />} onClick={() => {
                 const r = duplicateCabinet(design, ci, cab.name ? t.editor.copyName(cab.name) : undefined);
                 onChange(r.design, null);
                 select({ cabinet: r.index });
-              }}>{t.editor.duplicate}</button>
-              <button type="button" className={quiet} disabled={design.cabinets.length <= 1} onClick={() => {
+              }}>{t.editor.duplicate}</Quiet>
+              <Quiet icon={<Trash2 />} disabled={design.cabinets.length <= 1} onClick={() => {
                 onChange(removeCabinet(design, ci), null);
                 select({ cabinet: Math.max(0, ci - 1), column: 0, section: null });
-              }}>{t.editor.remove}</button>
+              }}>{t.editor.remove}</Quiet>
             </span>
           </div>
           <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-2">
@@ -212,7 +226,7 @@ export function DesignEditor({ design, resolved, messages, issues, boards, defau
                 onChange={(v) => cabinetPatch(k, { [k]: v } as Partial<CabinetInput>)} />
             ))}
           </div>
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(12rem,1fr))] gap-2">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-2">
             {boardField("carcassBoardId", t.editor.carcassBoard)}
             {boardField("frontBoardId", t.editor.frontBoard)}
           </div>
@@ -220,16 +234,18 @@ export function DesignEditor({ design, resolved, messages, issues, boards, defau
         </section>
 
         {/* Columns ------------------------------------------------------------------------------ */}
-        <section aria-labelledby="ed-columns-h" className="grid gap-2.5 border-b border-line-soft px-3.5 py-3">
+        <section aria-labelledby="ed-columns-h" className="grid gap-2.5 border-b border-border-soft px-5 py-3.5">
           <div className="flex items-center gap-3">
             <h2 id="ed-columns-h" className={heading} title={t.editor.columnsHint}>{t.editor.columns}</h2>
             {tag(`${fieldPath(ci)}.columns`, t.editor.columns)}
             <span className="flex-1" />
-            <button type="button" className={quiet} onClick={() => {
-              const r = addColumn(design, ci, col);
-              onChange(r.design, null);
-              select({ column: r.index, section: null });
-            }}>{t.editor.addColumn}</button>
+            <span className="-mr-2">
+              <Quiet icon={<Plus />} onClick={() => {
+                const r = addColumn(design, ci, col);
+                onChange(r.design, null);
+                select({ column: r.index, section: null });
+              }}>{t.editor.addColumn}</Quiet>
+            </span>
           </div>
           <div className="flex gap-1" role="group" aria-label={t.editor.columns}>
             {cab.columns.map((c, k) => {
@@ -238,9 +254,9 @@ export function DesignEditor({ design, resolved, messages, issues, boards, defau
                 <button key={k} type="button" aria-pressed={k === col} onClick={() => select({ column: k, section: null })}
                   aria-label={t.editor.column(k + 1)}
                   style={{ flexGrow: w && w > 0 ? w : 1, flexBasis: 0 }}
-                  className={`flex min-w-10 flex-col items-center rounded-md border px-1 py-1 text-xs ${k === col ? "border-accent bg-sheet ring-1 ring-accent" : "border-line-soft hover:border-line"} ${markedUnder(fieldPath(ci, k)) ? "border-dashed" : ""} ${markedUnder(fieldPath(ci, k)) && k !== col ? "border-ink-faint" : ""}`}>
+                  className={cn("flex min-w-10 flex-col items-center rounded-md border px-1 py-1 text-xs transition-colors", k === col ? "border-highlight bg-primary-soft ring-1 ring-highlight" : "hover:border-input hover:bg-accent", markedUnder(fieldPath(ci, k)) && "border-dashed", markedUnder(fieldPath(ci, k)) && k !== col && "border-faint")}>
                   <span className="font-semibold">{k + 1}</span>
-                  <span className={`truncate text-2xs ${c.width === undefined ? "text-ink-faint" : "text-ink-muted"}`}>{w !== undefined ? mm(w, intl) : "—"}</span>
+                  <span className={cn("max-w-full truncate text-2xs", c.width === undefined ? "text-faint" : "text-muted-foreground")}>{w !== undefined ? mm(w, intl) : "—"}</span>
                 </button>
               );
             })}
@@ -251,41 +267,43 @@ export function DesignEditor({ design, resolved, messages, issues, boards, defau
               placeholder={rCol ? t.editor.auto(mm(rCol.width, intl)) : t.editor.autoUnknown} error={err(`${fieldPath(ci, col)}.width`)}
               guess={guess(`${fieldPath(ci, col)}.width`, t.editor.clearWidth)}
               onChange={(v) => { touch(`${fieldPath(ci, col)}.width`); onChange(updateColumn(design, ci, col, { width: v }), `${ci}.${col}.width`); }} />
-            <span className="flex flex-wrap items-center gap-3 pb-1.5">
+            <span className="-ml-2 flex flex-wrap items-center pb-0.5">
               {tag(fieldPath(ci, col), t.editor.column(col + 1))}
-              <button type="button" className={quiet} disabled={col === 0} onClick={() => {
+              <Quiet disabled={col === 0} onClick={() => {
                 onChange(moveColumn(design, ci, col, -1), null);
                 select({ column: col - 1 });
-              }}>{t.editor.moveLeft}</button>
-              <button type="button" className={quiet} disabled={col === cab.columns.length - 1} onClick={() => {
+              }}>{t.editor.moveLeft}</Quiet>
+              <Quiet disabled={col === cab.columns.length - 1} onClick={() => {
                 onChange(moveColumn(design, ci, col, 1), null);
                 select({ column: col + 1 });
-              }}>{t.editor.moveRight}</button>
-              <button type="button" className={quiet} onClick={() => {
+              }}>{t.editor.moveRight}</Quiet>
+              <Quiet icon={<Copy />} onClick={() => {
                 const r = duplicateColumn(design, ci, col);
                 onChange(r.design, null);
                 select({ column: r.index });
-              }}>{t.editor.duplicate}</button>
-              <button type="button" className={quiet} disabled={cab.columns.length <= 1} onClick={() => {
+              }}>{t.editor.duplicate}</Quiet>
+              <Quiet icon={<Trash2 />} disabled={cab.columns.length <= 1} onClick={() => {
                 onChange(removeColumn(design, ci, col), null);
                 select({ column: Math.max(0, col - 1), section: null });
-              }}>{t.editor.remove}</button>
+              }}>{t.editor.remove}</Quiet>
             </span>
           </div>
           <Messages list={colMsgs} />
         </section>
 
         {/* Sections ----------------------------------------------------------------------------- */}
-        <section aria-labelledby="ed-sections-h" className="grid gap-2 px-3.5 py-3">
+        <section aria-labelledby="ed-sections-h" className="grid gap-2 px-5 py-3.5">
           <div className="flex items-center gap-3">
             <h2 id="ed-sections-h" className={heading}>{t.editor.sections(col + 1)}</h2>
             {tag(`${fieldPath(ci, col)}.sections`, t.editor.sections(col + 1))}
             <span className="flex-1" />
-            <button type="button" className={quiet} onClick={() => {
-              const r = addSection(design, ci, col, si ?? column.sections.length - 1);
-              onChange(r.design, null);
-              select({ section: r.index });
-            }}>{t.editor.addSection}</button>
+            <span className="-mr-2">
+              <Quiet icon={<Plus />} onClick={() => {
+                const r = addSection(design, ci, col, si ?? column.sections.length - 1);
+                onChange(r.design, null);
+                select({ section: r.index });
+              }}>{t.editor.addSection}</Quiet>
+            </span>
           </div>
           {order.map((k) => {
             const s = column.sections[k]!;
@@ -301,21 +319,21 @@ export function DesignEditor({ design, resolved, messages, issues, boards, defau
             return (
               <div key={k} ref={on ? selectedCard : undefined} role="group" aria-label={t.editor.section(k + 1, column.sections.length)}
                 onFocusCapture={() => !on && select({ section: k })} onClick={() => !on && select({ section: k })}
-                className={`grid gap-2 rounded-md border px-2.5 py-2 ${on ? "border-accent ring-1 ring-accent" : "border-line-soft hover:border-line"} ${markedUnder(path) ? "border-dashed" : ""} ${markedUnder(path) && !on ? "border-ink-faint" : ""}`}>
+                className={cn("grid gap-2 rounded-lg border px-3 py-2.5 transition-colors", on ? "border-highlight ring-1 ring-highlight" : "hover:border-input", markedUnder(path) && "border-dashed", markedUnder(path) && !on && "border-faint")}>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Switch<SectionKind> label={t.editor.kind} value={s.kind}
+                  <Segmented<SectionKind> label={t.editor.kind} value={s.kind}
                     options={(["open", "door", "drawers"] as const).map((v) => ({ value: v, label: t.editor.kinds[v] }))}
                     onChange={(v) => { touch(path, `${path}.kind`); onChange(setSectionKind(design, ci, col, k, v), null); }} />
                   {tag(path, sectionName)}
                   {tag(`${path}.kind`, t.editor.kind)}
                   <span className="flex-1" />
-                  <span className="flex">
-                    <button type="button" className={icon} aria-label={t.editor.moveUp} title={t.editor.moveUp} disabled={k === column.sections.length - 1}
-                      onClick={(e) => { e.stopPropagation(); onChange(moveSection(design, ci, col, k, 1), null); select({ section: k + 1 }); }}>↑</button>
-                    <button type="button" className={icon} aria-label={t.editor.moveDown} title={t.editor.moveDown} disabled={k === 0}
-                      onClick={(e) => { e.stopPropagation(); onChange(moveSection(design, ci, col, k, -1), null); select({ section: k - 1 }); }}>↓</button>
-                    <button type="button" className={icon} aria-label={t.editor.remove} title={t.editor.remove} disabled={column.sections.length <= 1}
-                      onClick={(e) => { e.stopPropagation(); onChange(removeSection(design, ci, col, k), null); select({ section: null }); }}>×</button>
+                  <span className="-mr-1.5 flex">
+                    <IconButton label={t.editor.moveUp} size="icon-xs" disabled={k === column.sections.length - 1}
+                      onClick={(e) => { e.stopPropagation(); onChange(moveSection(design, ci, col, k, 1), null); select({ section: k + 1 }); }}><ArrowUp /></IconButton>
+                    <IconButton label={t.editor.moveDown} size="icon-xs" disabled={k === 0}
+                      onClick={(e) => { e.stopPropagation(); onChange(moveSection(design, ci, col, k, -1), null); select({ section: k - 1 }); }}><ArrowDown /></IconButton>
+                    <IconButton label={t.editor.remove} size="icon-xs" disabled={column.sections.length <= 1}
+                      onClick={(e) => { e.stopPropagation(); onChange(removeSection(design, ci, col, k), null); select({ section: null }); }}><X /></IconButton>
                   </span>
                 </div>
                 <div className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-2">
@@ -325,10 +343,8 @@ export function DesignEditor({ design, resolved, messages, issues, boards, defau
                     onChange={(v) => patch("height", { height: v })} />
                   {s.kind === "door" && (
                     <SelectField label={t.editor.door} value={s.door ?? ""} error={err(`${path}.door`)} guess={guess(`${path}.door`, t.editor.door)}
-                      onChange={(v) => patch("door", { door: v === "" ? undefined : (v as "left" | "right" | "double") })}>
-                      {s.door === undefined && <option value="" />}
-                      {(["left", "right", "double"] as const).map((d) => <option key={d} value={d}>{t.editor.doors[d]}</option>)}
-                    </SelectField>
+                      onChange={(v) => patch("door", { door: v === "" ? undefined : (v as "left" | "right" | "double") })}
+                      choices={(["left", "right", "double"] as const).map((d) => ({ value: d, label: t.editor.doors[d] }))} />
                   )}
                   {s.kind === "drawers" ? (
                     <NumberField label={t.editor.drawers} integer value={s.drawers} error={err(`${path}.drawers`)} guess={guess(`${path}.drawers`, t.editor.drawers)}
@@ -338,7 +354,7 @@ export function DesignEditor({ design, resolved, messages, issues, boards, defau
                       onChange={(v) => patch("shelves", { shelves: v })} />
                   )}
                 </div>
-                {err(`${path}.kind`) && <p className="text-xs font-medium text-ink">{err(`${path}.kind`)}</p>}
+                {err(`${path}.kind`) && <p className="text-xs font-medium text-foreground">{err(`${path}.kind`)}</p>}
                 <Messages list={secMsgs(k)} />
               </div>
             );

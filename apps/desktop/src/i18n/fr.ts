@@ -417,4 +417,61 @@ export const fr: Messages = {
     traceBefore: "Chaque devis enregistre la version du moteur qui l’a calculé, pour qu’un résultat puisse toujours être retracé jusqu’au ",
     traceAfter: ".",
   },
+  shell: {
+    close: "Fermer",
+    toggleSidebar: "Réduire ou déplier la barre latérale",
+    newProject: "Nouveau projet",
+    quoteCount: (n) => plural(n, "devis", "devis"),
+    breadcrumb: "Fil d’Ariane",
+    search: "Recherche et commandes",
+    searchShort: "Rechercher",
+  },
+
+  palette: {
+    title: "Recherche et commandes",
+    placeholder: "Trouver un projet, une section ou une commande…",
+    empty: "Aucun résultat.",
+    projects: "Projets",
+    goTo: "Aller à",
+    actions: "Actions",
+    theme: "Thème",
+    newProject: "Créer un nouveau projet…",
+  },
+
+  theme: {
+    label: "Thème",
+    hint: "Système suit le réglage clair ou sombre de cet ordinateur.",
+    light: "Clair",
+    dark: "Sombre",
+    system: "Système",
+  },
+
+  inspector: {
+    label: "Détails du projet",
+    tabs: { parts: "Pièces", design: "Conception", checks: "Contrôles", quotes: "Devis" },
+    noChecks: "Le moteur n’a rien à signaler pour cette conception.",
+    info: "Note",
+    price: "Prix",
+    zoomIn: "Zoom avant",
+    zoomOut: "Zoom arrière",
+    tools: "Outils de la vue 3D",
+    viewQuote: "Ouvrir",
+    readOnly: "Lecture seule",
+  },
+
+  dialogs: {
+    editProject: "Modifier le projet",
+    deleteProject: "Supprimer le projet",
+    deleteHint: "Cette action est irréversible.",
+    projectActions: (name) => `Actions pour ${name}`,
+    removeProvider: "Retirer le fournisseur",
+    replaceDesign: `Remplacer la conception${_}?`,
+  },
+
+  tabs: {
+    general: "Général",
+    about: "À propos",
+    overview: "Aperçu",
+    boards: "Panneaux",
+  },
 };
