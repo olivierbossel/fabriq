@@ -24,8 +24,8 @@
 
 ## 4. Benchmark
 
-- [ ] 4.1 `bench/` workspace package: CLI `pnpm bench:intake`, drawing loading (images, PDF), scoring on resolved geometry and parts, Markdown and JSON report
-- [ ] 4.2 Synthetic drawing generator and 3 seeded drawings (PNG and PDF) with expected designs; README with the folder convention, labelled synthetic
-- [ ] 4.3 Vitest for the scoring
-- [ ] 4.4 Run against local `gemma3:12b`; results in `bench/results/` and summarised in the README
-- [ ] 4.5 Commit: `feat(bench): drawing intake benchmark with synthetic drawings`
+- [x] 4.1 `bench/` workspace package: CLI `pnpm bench:intake`, drawing loading (images, PDF), scoring on resolved geometry and parts, Markdown and JSON report
+- [x] 4.2 Synthetic drawing generator and 3 seeded drawings (PNG and PDF) with expected designs; README with the folder convention, labelled synthetic
+- [x] 4.3 Vitest for the scoring
+- [x] 4.4 Run against local `gemma3:12b`; results in `bench/results/` and summarised in the README
+- [x] 4.5 Commit: `feat(bench): drawing intake benchmark with synthetic drawings`

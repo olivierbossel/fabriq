@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "cabinets": [
+    {
+      "id": "c1",
+      "name": "Wardrobe",
+      "width": 1000,
+      "height": 2200,
+      "depth": 600,
+      "columns": [
+        {
+          "sections": [
+            {
+              "kind": "door",
+              "door": "left",
+              "shelves": 4
+            }
+          ]
+        },
+        {
+          "sections": [
+            {
+              "kind": "drawers",
+              "drawers": 3,
+              "height": 600
+            },
+            {
+              "kind": "door",
+              "door": "right",
+              "shelves": 2
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

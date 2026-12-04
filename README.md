@@ -18,8 +18,9 @@ Run from the repository root.
 | `pnpm install` | Install all workspace packages |
 | `pnpm dev` | Start the desktop app (Tauri window, Vite on port 1520) |
 | `pnpm dev:web` | Start only the UI in a browser at http://localhost:1520 |
-| `pnpm test` | Run all tests (engine: unit, golden files, property tests; AI providers; desktop project store). Rust storage: `cargo test` in `apps/desktop/src-tauri` |
+| `pnpm test` | Run all tests (engine: unit, golden files, property tests; AI providers and drawing intake; desktop; benchmark scoring). Rust storage: `cargo test` in `apps/desktop/src-tauri` |
 | `pnpm typecheck` | Type-check every package |
+| `pnpm bench:intake --provider ollama --model gemma3:12b` | Drawing intake benchmark on `bench/drawings` (see [bench/README.md](bench/README.md)) |
 | `pnpm build` | Production build of the UI (`apps/desktop/dist`) |
 | `pnpm --filter @timbr/desktop tauri build` | Build installers for the current OS |
 
@@ -34,7 +35,8 @@ apps/desktop/        Tauri 2 app: React 19 UI (src/), Rust shell (src-tauri/)
   PRODUCT.md         Product and design context
   DESIGN.md          Design system (tokens, components) of the UI
 packages/engine/     Furniture engine: design schema, company profile, parts, rules, cost, price, quote
-packages/ai/         AI providers: Anthropic, OpenAI-compatible (OpenAI, Mistral, Ollama, LM Studio, llama.cpp), Google; probes and routing
+packages/ai/         AI providers: Anthropic, OpenAI-compatible (OpenAI, Mistral, Ollama, LM Studio, llama.cpp), Google; probes, routing, drawing intake
+bench/               Drawing intake benchmark: reference drawings, expected designs, reports
 openspec/            Specifications and planned changes (OpenSpec)
 docs/ROADMAP.md      Planned changes, in order
 audit/               Research on existing quote tools (internal)

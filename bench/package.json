@@ -1,0 +1,24 @@
+{
+  "name": "@timbr/bench",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Drawing intake benchmark: runs a model on reference drawings and scores the proposals against expected designs.",
+  "scripts": {
+    "intake": "node src/cli.ts",
+    "synthetic": "node synthetic/generate.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "@timbr/ai": "workspace:*",
+    "@timbr/engine": "workspace:*",
+    "pdfjs-dist": "^6.5.438"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

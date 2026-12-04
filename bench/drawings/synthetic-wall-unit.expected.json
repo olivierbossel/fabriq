@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "cabinets": [
+    {
+      "id": "c1",
+      "name": "Living-room wall unit",
+      "width": 2400,
+      "height": 2000,
+      "depth": 420,
+      "columns": [
+        {
+          "sections": [
+            {
+              "kind": "door",
+              "door": "double",
+              "shelves": 1,
+              "height": 720
+            },
+            {
+              "kind": "open",
+              "shelves": 2
+            }
+          ]
+        },
+        {
+          "sections": [
+            {
+              "kind": "drawers",
+              "drawers": 3,
+              "height": 720
+            },
+            {
+              "kind": "open",
+              "shelves": 2
+            }
+          ]
+        },
+        {
+          "sections": [
+            {
+              "kind": "door",
+              "door": "double",
+              "shelves": 1,
+              "height": 720
+            },
+            {
+              "kind": "open",
+              "shelves": 2
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
