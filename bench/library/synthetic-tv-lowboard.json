@@ -3,7 +3,8 @@
   "customer": "Synthetic customer D",
   "date": "2026-06-18",
   "currency": "CHF",
-  "actualPrice": 880,
+  "actualPrice": 940,
+  "actualCost": 544,
   "tags": [
     "lowboard",
     "white",

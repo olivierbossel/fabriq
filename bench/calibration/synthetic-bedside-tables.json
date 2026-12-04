@@ -1,0 +1,63 @@
+{
+  "title": "Synthetic – pair of oak bedside tables",
+  "customer": "Synthetic customer I",
+  "date": "2025-06-30",
+  "currency": "CHF",
+  "actualPrice": 1100,
+  "actualCost": 652,
+  "tags": [
+    "bedroom",
+    "oak",
+    "synthetic"
+  ],
+  "notes": "Synthetic past job for calibration checks; not a real order. Its actual cost and price are generated (bench/src/calibration.ts).",
+  "design": {
+    "schemaVersion": 1,
+    "cabinets": [
+      {
+        "id": "c1",
+        "name": "Bedside left",
+        "width": 450,
+        "height": 550,
+        "depth": 400,
+        "columns": [
+          {
+            "sections": [
+              {
+                "kind": "open",
+                "shelves": 0
+              },
+              {
+                "kind": "drawers",
+                "drawers": 1
+              }
+            ]
+          }
+        ],
+        "frontBoardId": "H1145-19"
+      },
+      {
+        "id": "c2",
+        "name": "Bedside right",
+        "width": 450,
+        "height": 550,
+        "depth": 400,
+        "columns": [
+          {
+            "sections": [
+              {
+                "kind": "open",
+                "shelves": 0
+              },
+              {
+                "kind": "drawers",
+                "drawers": 1
+              }
+            ]
+          }
+        ],
+        "frontBoardId": "H1145-19"
+      }
+    ]
+  }
+}

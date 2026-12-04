@@ -7,6 +7,7 @@
   "scripts": {
     "intake": "node src/cli.ts",
     "synthetic": "node synthetic/generate.ts",
+    "calibration:synthetic": "node src/calibration.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },

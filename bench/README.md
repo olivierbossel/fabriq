@@ -26,6 +26,12 @@ The report goes to `bench/results/<provider>-<model>.md` and `.json` (the JSON k
 
 **The five `bench/library/synthetic-*.json` jobs are invented, not real orders** (titles start with "Synthetic", tag `synthetic`, customers "Synthetic customer A…D"). They are deliberately different from the bench drawings (other sizes and layouts: a 1600 mm three-door sideboard, a 2000 mm sideboard with three drawers, a 1200 mm hall wardrobe, a bookcase, a TV lowboard), so an example can teach the answer format and typical structure but never gives the drawing's answer away. The app's browser preview was checked with the same five jobs.
 
+## Synthetic actual costs and prices (calibration)
+
+**Every actual cost and price in `bench/library/` and `bench/calibration/` is synthetic.** The ten `bench/calibration/synthetic-*.json` jobs (kitchen units, pantry, pedestal, wardrobe, vanity, media wall…) are invented like the five library jobs, and kept apart so the intake examples above do not change. `pnpm --filter @timbr/bench calibration:synthetic` (`src/calibration.ts`) writes their amounts from a deliberately different "true workshop": the sample profile with machine times × 1.25 and material × 1.10, priced on the pro channel with a coefficient of 1.7 instead of 1.8, plus seeded noise (± 2 % on cost; ± 2 % on price, then rounded to CHF 10). The amounts of the five library jobs changed accordingly (they were round invented prices before).
+
+`test/calibration.test.ts` checks that the files match the generator and that calibration under the sample profile recovers the change. Measured: before, the engine is 9.9 % off on cost (mean absolute error, always below) and 4.6 % on price; the suggestions are material × 1.10, machine time × 1.21, hardware × 1.08 and pro 1.70; applied, the error falls to 0.8 % on cost and 1.4 % on price. Hardware is not in the true change: drawers bring both hardware and machine time, so with 15 jobs and 2 % noise the fit trades a little machine time for hardware. This is why the app asks for about two jobs per fitted factor and shows every suggestion's effect before it goes into the draft.
+
 ## Adding drawings
 
 Put each drawing in `bench/drawings/`:

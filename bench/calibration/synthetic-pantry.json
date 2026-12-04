@@ -1,0 +1,42 @@
+{
+  "title": "Synthetic – tall pantry cupboard",
+  "customer": "Synthetic customer F",
+  "date": "2024-09-03",
+  "currency": "CHF",
+  "actualPrice": 750,
+  "actualCost": 430,
+  "tags": [
+    "kitchen",
+    "tall",
+    "synthetic"
+  ],
+  "notes": "Synthetic past job for calibration checks; not a real order. Its actual cost and price are generated (bench/src/calibration.ts).",
+  "design": {
+    "schemaVersion": 1,
+    "cabinets": [
+      {
+        "id": "c1",
+        "name": "Pantry",
+        "width": 600,
+        "height": 2100,
+        "depth": 600,
+        "columns": [
+          {
+            "sections": [
+              {
+                "kind": "door",
+                "door": "right",
+                "shelves": 3
+              },
+              {
+                "kind": "door",
+                "door": "right",
+                "shelves": 1
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

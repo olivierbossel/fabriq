@@ -1,0 +1,36 @@
+{
+  "title": "Synthetic – kitchen base unit with drawers",
+  "customer": "Synthetic customer E",
+  "date": "2024-05-14",
+  "currency": "CHF",
+  "actualPrice": 1050,
+  "actualCost": 638,
+  "tags": [
+    "kitchen",
+    "drawers",
+    "synthetic"
+  ],
+  "notes": "Synthetic past job for calibration checks; not a real order. Its actual cost and price are generated (bench/src/calibration.ts).",
+  "design": {
+    "schemaVersion": 1,
+    "cabinets": [
+      {
+        "id": "c1",
+        "name": "Base unit",
+        "width": 600,
+        "height": 870,
+        "depth": 560,
+        "columns": [
+          {
+            "sections": [
+              {
+                "kind": "drawers",
+                "drawers": 3
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

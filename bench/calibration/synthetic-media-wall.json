@@ -1,0 +1,86 @@
+{
+  "title": "Synthetic – media wall with two units",
+  "customer": "Synthetic customer J",
+  "date": "2025-10-08",
+  "currency": "CHF",
+  "actualPrice": 1350,
+  "actualCost": 797,
+  "tags": [
+    "living",
+    "white",
+    "synthetic"
+  ],
+  "notes": "Synthetic past job for calibration checks; not a real order. Its actual cost and price are generated (bench/src/calibration.ts).",
+  "design": {
+    "schemaVersion": 1,
+    "cabinets": [
+      {
+        "id": "c1",
+        "name": "Low unit",
+        "width": 1800,
+        "height": 500,
+        "depth": 450,
+        "columns": [
+          {
+            "sections": [
+              {
+                "kind": "drawers",
+                "drawers": 1
+              }
+            ]
+          },
+          {
+            "sections": [
+              {
+                "kind": "door",
+                "door": "double",
+                "shelves": 1
+              }
+            ]
+          },
+          {
+            "sections": [
+              {
+                "kind": "drawers",
+                "drawers": 1
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "c2",
+        "name": "Wall shelf",
+        "width": 1800,
+        "height": 400,
+        "depth": 300,
+        "columns": [
+          {
+            "sections": [
+              {
+                "kind": "open",
+                "shelves": 0
+              }
+            ]
+          },
+          {
+            "sections": [
+              {
+                "kind": "open",
+                "shelves": 0
+              }
+            ]
+          },
+          {
+            "sections": [
+              {
+                "kind": "open",
+                "shelves": 0
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

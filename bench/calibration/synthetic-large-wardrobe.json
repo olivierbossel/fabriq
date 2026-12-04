@@ -1,0 +1,52 @@
+{
+  "title": "Synthetic – large bedroom wardrobe",
+  "customer": "Synthetic customer K",
+  "date": "2026-01-19",
+  "currency": "CHF",
+  "actualPrice": 2220,
+  "actualCost": 1302,
+  "tags": [
+    "wardrobe",
+    "oak",
+    "synthetic"
+  ],
+  "notes": "Synthetic past job for calibration checks; not a real order. Its actual cost and price are generated (bench/src/calibration.ts).",
+  "design": {
+    "schemaVersion": 1,
+    "cabinets": [
+      {
+        "id": "c1",
+        "name": "Wardrobe",
+        "width": 2000,
+        "height": 2300,
+        "depth": 600,
+        "columns": [
+          {
+            "sections": [
+              {
+                "kind": "door",
+                "door": "double",
+                "shelves": 4
+              }
+            ]
+          },
+          {
+            "width": 600,
+            "sections": [
+              {
+                "kind": "drawers",
+                "drawers": 4
+              },
+              {
+                "kind": "door",
+                "door": "left",
+                "shelves": 2
+              }
+            ]
+          }
+        ],
+        "frontBoardId": "H1145-19"
+      }
+    ]
+  }
+}

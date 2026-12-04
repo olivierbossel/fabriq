@@ -1,0 +1,52 @@
+{
+  "title": "Synthetic – open shelving",
+  "customer": "Synthetic customer L",
+  "date": "2026-04-02",
+  "currency": "CHF",
+  "actualPrice": 620,
+  "actualCost": 361,
+  "tags": [
+    "bookcase",
+    "white",
+    "synthetic"
+  ],
+  "notes": "Synthetic past job for calibration checks; not a real order. Its actual cost and price are generated (bench/src/calibration.ts).",
+  "design": {
+    "schemaVersion": 1,
+    "cabinets": [
+      {
+        "id": "c1",
+        "name": "Shelving",
+        "width": 1200,
+        "height": 1800,
+        "depth": 300,
+        "columns": [
+          {
+            "sections": [
+              {
+                "kind": "open",
+                "shelves": 4
+              }
+            ]
+          },
+          {
+            "sections": [
+              {
+                "kind": "open",
+                "shelves": 4
+              }
+            ]
+          },
+          {
+            "sections": [
+              {
+                "kind": "open",
+                "shelves": 4
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

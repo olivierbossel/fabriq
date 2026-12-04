@@ -3,7 +3,8 @@
   "customer": "Synthetic customer A",
   "date": "2025-03-14",
   "currency": "CHF",
-  "actualPrice": 760,
+  "actualPrice": 780,
+  "actualCost": 467,
   "tags": [
     "sideboard",
     "oak",

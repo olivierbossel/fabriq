@@ -11,7 +11,7 @@
 
 - [x] 2.1 `bench/src/calibration.ts`: "true workshop" (machine × 1.25, material × 1.10, pro 1.7), seeded noise, writer; ten more synthetic jobs in `bench/calibration/`; actual amounts written into the five library jobs
 - [x] 2.2 `bench/test/calibration.test.ts`: files match the generator; calibration recovers the change and closes the gap; README section
-- [ ] 2.3 Commit: `feat(bench): synthetic actual costs and prices for calibration`
+- [x] 2.3 Commit: `feat(bench): synthetic actual costs and prices for calibration`
 
 ## 3. Calibration runs storage
 

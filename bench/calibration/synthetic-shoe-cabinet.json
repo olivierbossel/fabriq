@@ -1,0 +1,37 @@
+{
+  "title": "Synthetic – shoe cabinet",
+  "customer": "Synthetic customer H",
+  "date": "2025-03-11",
+  "currency": "CHF",
+  "actualPrice": 540,
+  "actualCost": 321,
+  "tags": [
+    "hall",
+    "white",
+    "synthetic"
+  ],
+  "notes": "Synthetic past job for calibration checks; not a real order. Its actual cost and price are generated (bench/src/calibration.ts).",
+  "design": {
+    "schemaVersion": 1,
+    "cabinets": [
+      {
+        "id": "c1",
+        "name": "Shoe cabinet",
+        "width": 1000,
+        "height": 1000,
+        "depth": 350,
+        "columns": [
+          {
+            "sections": [
+              {
+                "kind": "door",
+                "door": "double",
+                "shelves": 2
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

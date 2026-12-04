@@ -1,0 +1,36 @@
+{
+  "title": "Synthetic – office drawer pedestal",
+  "customer": "Synthetic customer G",
+  "date": "2025-01-22",
+  "currency": "CHF",
+  "actualPrice": 1220,
+  "actualCost": 738,
+  "tags": [
+    "office",
+    "drawers",
+    "synthetic"
+  ],
+  "notes": "Synthetic past job for calibration checks; not a real order. Its actual cost and price are generated (bench/src/calibration.ts).",
+  "design": {
+    "schemaVersion": 1,
+    "cabinets": [
+      {
+        "id": "c1",
+        "name": "Pedestal",
+        "width": 450,
+        "height": 700,
+        "depth": 550,
+        "columns": [
+          {
+            "sections": [
+              {
+                "kind": "drawers",
+                "drawers": 4
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

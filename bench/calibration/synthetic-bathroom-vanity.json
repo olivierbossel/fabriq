@@ -1,0 +1,44 @@
+{
+  "title": "Synthetic – bathroom vanity",
+  "customer": "Synthetic customer M",
+  "date": "2026-07-21",
+  "currency": "CHF",
+  "actualPrice": 1260,
+  "actualCost": 752,
+  "tags": [
+    "bathroom",
+    "drawers",
+    "synthetic"
+  ],
+  "notes": "Synthetic past job for calibration checks; not a real order. Its actual cost and price are generated (bench/src/calibration.ts).",
+  "design": {
+    "schemaVersion": 1,
+    "cabinets": [
+      {
+        "id": "c1",
+        "name": "Vanity",
+        "width": 1000,
+        "height": 500,
+        "depth": 480,
+        "columns": [
+          {
+            "sections": [
+              {
+                "kind": "drawers",
+                "drawers": 2
+              }
+            ]
+          },
+          {
+            "sections": [
+              {
+                "kind": "drawers",
+                "drawers": 2
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
