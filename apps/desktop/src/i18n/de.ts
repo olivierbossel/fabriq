@@ -800,6 +800,10 @@ export const de: Messages = {
     intro: "Einheiten und Speicherort der Daten werden hier eingestellt.",
     traceBefore: "Jede Offerte speichert die Engine-Version, die sie berechnet hat, damit ein Ergebnis immer auf ",
     traceAfter: " zurückgeführt werden kann.",
+    window: "Fenster",
+    windowHint: "Wie timbr startet: Es kehrt immer zur Ansicht, zum Bereich und zum Projekt zurück, die Sie verlassen haben.",
+    sameDesktop: "Auf demselben Schreibtisch öffnen",
+    sameDesktopHint: "Öffnet das Fenster auf dem macOS-Schreibtisch (Space), auf dem es beim Beenden war. Nutzt eine nicht dokumentierte macOS-Funktion: Ändert ein macOS-Update sie, öffnet sich das Fenster einfach auf dem aktuellen Schreibtisch.",
   },
   shell: {
     close: "Schliessen",

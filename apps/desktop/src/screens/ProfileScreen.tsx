@@ -27,6 +27,7 @@ import { platform } from "../lib/platform";
 import { isSampleProfile, useProfile } from "../lib/profile-context";
 import { profileProblems, type Profile } from "../lib/profile-edit";
 import { changePathText, issuePath, profileIssueText } from "../lib/profile-labels";
+import { useSession } from "../lib/session";
 import { exportName, type ProfileDraft, type ProfileVersion, type ProfileVersionSummary } from "../lib/profiles";
 
 type SectionKey = keyof Messages["profileEditor"]["section"];
@@ -66,7 +67,9 @@ export function ProfileScreen() {
   const pub = published!;
   const [draft, setDraft] = useState<ProfileDraft | null | undefined>(undefined);
   const [versions, setVersions] = useState<ProfileVersionSummary[]>([]);
-  const [section, setSection] = useState<SectionKey>("workshop");
+  const session = useSession();
+  const [section, setSection] = useState<SectionKey>(() => session.current().profileSection);
+  useEffect(() => session.update({ profileSection: section }), [session, section]);
   const [viewing, setViewing] = useState<{ version: ProfileVersion; previous: ProfileVersion | null } | null>(null);
   const [saving, setSaving] = useState<"idle" | "saving" | { error: string }>("idle");
   const [importState, setImportState] = useState<{ name: string; profile?: Profile; problems?: string[] } | null>(null);

@@ -1,6 +1,7 @@
 import { ENGINE_VERSION } from "@timbr/engine";
 import { Monitor, Moon, Sun } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -9,7 +10,10 @@ import { Segmented } from "../components/Field";
 import { Page, Screen, TopBar } from "../components/shell/TopBar";
 import { LOCALES, useI18n, type Locale } from "../i18n";
 import { csvNumber, loadCsvFormat, saveCsvFormat, type CsvFormat } from "../lib/cutlist";
+import { platform } from "../lib/platform";
+import { useSession, type SettingsTab } from "../lib/session";
 import type { ThemePreference } from "../lib/theme";
+import { isMac, parseWindowSettings, WINDOW_SETTINGS, type WindowSettings } from "../lib/window-settings";
 import { useTheme } from "../theme";
 import { Facts } from "./Facts";
 
@@ -20,10 +24,13 @@ const THEME_ICONS: Record<ThemePreference, typeof Sun> = { light: Sun, dark: Moo
 export function SettingsScreen() {
   const { t, locale, setLocale } = useI18n();
   const theme = useTheme();
+  const session = useSession();
+  const [tab, setTab] = useState<SettingsTab>(() => session.current().settingsTab);
+  useEffect(() => session.update({ settingsTab: tab }), [session, tab]);
   return (
     <Screen top={<TopBar crumbs={[{ label: t.settings.title }]} />}>
       <Page>
-        <Tabs defaultValue="general" className="max-w-5xl gap-3">
+        <Tabs value={tab} onValueChange={(v) => setTab(v as SettingsTab)} className="max-w-5xl gap-3">
           <TabsList>
             <TabsTrigger value="general">{t.tabs.general}</TabsTrigger>
             <TabsTrigger value="about">{t.tabs.about}</TabsTrigger>
@@ -58,6 +65,7 @@ export function SettingsScreen() {
               </CardContent>
             </Card>
             <CsvCard />
+            {isMac() && <WindowCard />}
             <Card className="lg:col-span-2">
               <CardContent className="grid max-w-3xl gap-2 leading-relaxed">
                 <p>{t.settings.intro}</p>
@@ -109,6 +117,45 @@ function CsvCard() {
           </div>
         </div>
         <p className="text-xs text-muted-foreground">{c.example("")}<code className="rounded-sm bg-muted px-1.5 py-0.5 font-mono text-2xs text-foreground">{sample}</code></p>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** How the window reopens (macOS: on the same desktop). Read by the Rust shell at launch. */
+function WindowCard() {
+  const { t } = useI18n();
+  const id = useId();
+  const [settings, setSettings] = useState<WindowSettings | null>(null);
+  useEffect(() => {
+    let live = true;
+    platform.readSettings(WINDOW_SETTINGS)
+      .then((raw) => live && setSettings(parseWindowSettings(raw)))
+      .catch(() => live && setSettings(parseWindowSettings(null)));
+    return () => {
+      live = false;
+    };
+  }, []);
+  const change = (sameDesktop: boolean) => {
+    const next = { ...settings, sameDesktop };
+    setSettings(next);
+    void platform.writeSettings(WINDOW_SETTINGS, next).catch(() => {});
+  };
+  return (
+    <Card>
+      <CardHeader className="border-b">
+        <CardTitle>{t.settings.window}</CardTitle>
+        <CardDescription>{t.settings.windowHint}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="flex items-start gap-2">
+          <Checkbox id={id} checked={settings?.sameDesktop ?? true} disabled={!settings}
+            onCheckedChange={(v) => change(v === true)} className="mt-0.5" />
+          <span className="grid min-w-0 gap-0.5">
+            <Label htmlFor={id} className="text-foreground">{t.settings.sameDesktop}</Label>
+            <span className="text-2xs text-muted-foreground">{t.settings.sameDesktopHint}</span>
+          </span>
+        </div>
       </CardContent>
     </Card>
   );

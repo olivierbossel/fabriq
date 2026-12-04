@@ -10,6 +10,9 @@ import { NavContext, type Nav, type ProjectsView } from "./lib/nav";
 import { platform } from "./lib/platform";
 import { ProfileProvider, useProfile } from "./lib/profile-context";
 import { ProjectsProvider, useProjects } from "./lib/projects-context";
+import {
+  DEFAULT_SESSION, parseSession, restoreProjectsView, SESSION_SETTINGS, SessionContext, sessionProjects, sessionSaver, type Session,
+} from "./lib/session";
 import { sampleProject } from "./sample-project";
 import { AiModelsScreen } from "./screens/AiModelsScreen";
 import { ProfileScreen } from "./screens/ProfileScreen";
@@ -49,12 +52,54 @@ export default function App() {
   );
 }
 
+/** Where the app reopens: read once before the first screen, so it never shows the projects list first. */
+interface Restored {
+  saver: ReturnType<typeof sessionSaver>;
+  section: SectionId;
+  view: ProjectsView;
+}
+
 function Shell() {
+  const [restored, setRestored] = useState<Restored | null>(null);
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      let session: Session = DEFAULT_SESSION;
+      try {
+        session = parseSession(await platform.readSettings(SESSION_SETTINGS));
+      } catch {
+        // Unreadable: start from the defaults.
+      }
+      const view = await restoreProjectsView(session, platform.projects);
+      const saver = sessionSaver((s) => platform.writeSettings(SESSION_SETTINGS, s), session);
+      if (live) setRestored({ saver, section: session.section, view });
+    })();
+    return () => {
+      live = false;
+    };
+  }, []);
+  return restored && <RestoredShell restored={restored} />;
+}
+
+function RestoredShell({ restored }: { restored: Restored }) {
   const { t } = useI18n();
   const projects = useProjects();
   const { profile, published, error: profileError } = useProfile();
-  const [section, setSection] = useState<SectionId>("projects");
-  const [projectsView, setProjectsView] = useState<ProjectsView>({ kind: "list" });
+  const { saver } = restored;
+  const [section, setSection] = useState<SectionId>(restored.section);
+  const [projectsView, setProjectsView] = useState<ProjectsView>(restored.view);
+
+  useEffect(() => saver.update({ section, projects: sessionProjects(projectsView) }), [saver, section, projectsView]);
+  // Quitting or reloading must not lose the last change still waiting to be written.
+  useEffect(() => {
+    const flush = () => saver.flush();
+    window.addEventListener("pagehide", flush);
+    window.addEventListener("beforeunload", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      window.removeEventListener("beforeunload", flush);
+    };
+  }, [saver]);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [newProjectOpen, setNewProjectOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useSidebarOpen();
@@ -86,6 +131,7 @@ function Shell() {
   }, []);
 
   return (
+    <SessionContext.Provider value={saver}>
     <NavContext.Provider value={nav}>
       <SidebarProvider open={sidebarOpen} onOpenChange={setSidebarOpen} className="h-svh min-h-0 overflow-hidden">
         <AppSidebar profile={published} />
@@ -116,5 +162,6 @@ function Shell() {
         }} />
       <Toaster position="bottom-center" />
     </NavContext.Provider>
+    </SessionContext.Provider>
   );
 }

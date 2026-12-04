@@ -10,8 +10,8 @@
 
 ## 2. Place in the app and the setting
 
-- [ ] 2.1 `lib/session.ts`: versioned zod schema with per-field defaults, projects view from the session, fallback to the list when the project or quote is gone; vitest
-- [ ] 2.2 Session context in `App.tsx` (loaded before the first screen, saved debounced through the platform layer); section, projects view, inspector tab, 2D/3D, profile section, Settings tab
-- [ ] 2.3 Settings › General: "Reopen on the same desktop" (macOS only), saved to `window.json`; translations en, fr, de, it
-- [ ] 2.4 Verify in the browser preview (navigate, reload, state restored; deleted project falls back), screenshots light/dark, en/fr, 960/1280
-- [ ] 2.5 Commit: `feat(desktop): reopen the app where it was left`
+- [x] 2.1 `lib/session.ts`: versioned zod schema with per-field defaults, projects view from the session, fallback to the list when the project or quote is gone; vitest
+- [x] 2.2 Session context in `App.tsx` (loaded before the first screen, saved debounced through the platform layer); section, projects view, inspector tab, 2D/3D, profile section, Settings tab
+- [x] 2.3 Settings › General: "Reopen on the same desktop" (macOS only), saved to `window.json`; translations en, fr, de, it
+- [x] 2.4 Verify in the browser preview (navigate, reload, state restored; deleted project falls back), screenshots light/dark, en/fr, 960/1280
+- [x] 2.5 Commit: `feat(desktop): reopen the app where it was left`

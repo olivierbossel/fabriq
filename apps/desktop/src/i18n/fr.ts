@@ -800,6 +800,10 @@ export const fr: Messages = {
     intro: "Les unités et l’emplacement des données seront réglés ici.",
     traceBefore: "Chaque devis enregistre la version du moteur qui l’a calculé, pour qu’un résultat puisse toujours être retracé jusqu’au ",
     traceAfter: ".",
+    window: "Fenêtre",
+    windowHint: "Comment timbr s’ouvre : il revient toujours à l’écran, à la section et au projet que vous avez quittés.",
+    sameDesktop: "Rouvrir sur le même bureau",
+    sameDesktopHint: "Ouvre la fenêtre sur le bureau macOS (Space) où elle se trouvait quand vous avez quitté. Utilise une fonction macOS non documentée : si une mise à jour de macOS la modifie, la fenêtre s’ouvre simplement sur le bureau actuel.",
   },
   shell: {
     close: "Fermer",

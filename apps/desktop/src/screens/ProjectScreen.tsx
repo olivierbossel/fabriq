@@ -29,6 +29,7 @@ import { useNav, type InspectorTab } from "../lib/nav";
 import { platform } from "../lib/platform";
 import { pricedWith } from "../lib/priced-with";
 import type { ProjectInput, QuoteSummary, StoredQuote } from "../lib/projects";
+import { useSession } from "../lib/session";
 
 /** three.js is large: the 3D view is its own chunk, loaded the first time 3D is chosen. */
 const Preview3D = lazy(() => import("../components/Preview3D"));
@@ -130,10 +131,16 @@ export function ProjectScreen({ project, projectId, profile, crumbs, ...mode }: 
   // The design being edited, with its undo history; a stored quote shows its own design.
   const [history, setHistory] = useState<History<DesignInput>>(() => initHistory(project.design));
   const design = stored ? stored.quote.design : history.present;
-  const [tab, setTab] = useState<InspectorTab>(() => (live?.initialTab && live.initialTab !== "design" ? live.initialTab : "parts"));
+  const session = useSession();
+  const [tab, setTab] = useState<InspectorTab>(() => live?.initialTab ?? "parts");
   const editing = !!live && tab === "design";
   const [selection, setSelection] = useState<Selection>({ cabinet: 0, column: 0, section: null });
-  const [view, setView] = useState<"2d" | "3d">("2d");
+  const [view, setView] = useState<"2d" | "3d">(() => session.current().canvasView);
+  // Reopened at the next launch: the live project's tab, and 2D/3D everywhere.
+  useEffect(() => {
+    if (!stored) session.update({ inspectorTab: tab });
+  }, [session, stored, tab]);
+  useEffect(() => session.update({ canvasView: view }), [session, view]);
 
   const result = useMemo(
     () => (stored ? { quote: stored.quote, issues: [] } : evaluate(design, profile, market, channel)),

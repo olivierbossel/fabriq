@@ -810,6 +810,10 @@ export const en = {
     intro: "Units and data location will be set here.",
     traceBefore: "Every quote stores the engine version that computed it, so a result can always be traced back to ",
     traceAfter: ".",
+    window: "Window",
+    windowHint: "How timbr opens: it always comes back to the screen, section and project you left.",
+    sameDesktop: "Reopen on the same desktop",
+    sameDesktopHint: "Opens the window on the macOS desktop (Space) where it was when you quit. Uses an undocumented macOS function: if a macOS update changes it, the window simply opens on the current desktop.",
   },
   shell: {
     close: "Close",
