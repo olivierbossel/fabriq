@@ -1,9 +1,10 @@
-import { createQuote, parseProfile, type CompanyProfileInput, type DesignInput, type InputIssue, type Quote } from "@timbr/engine";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createQuote, layoutParts, parseProfile, type CompanyProfileInput, type DesignInput, type InputIssue, type Quote } from "@timbr/engine";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BoardLegend } from "../components/BoardLegend";
 import { Chip } from "../components/Chip";
 import { DesignEditor, type SaveStatus } from "../components/DesignEditor";
 import { Elevation } from "../components/Elevation";
+import { ErrorBoundary } from "../components/ErrorBoundary";
 import { Switch } from "../components/Field";
 import { PartsList } from "../components/PartsList";
 import { selectionOfPath, type Selection } from "../lib/design-edit";
@@ -13,6 +14,9 @@ import { canRedo, canUndo, initHistory, record, redo, undo, type History } from 
 import { useI18n } from "../i18n";
 import { issueText, messageText } from "../lib/labels";
 import type { ProjectInput, QuoteSummary, StoredQuote } from "../lib/projects";
+
+/** three.js is large: the 3D view is its own chunk, loaded the first time 3D is chosen. */
+const Preview3D = lazy(() => import("../components/Preview3D"));
 
 const selectClass =
   "rounded-md border border-line bg-sheet py-1 pr-6 pl-2 text-sm font-medium text-ink hover:border-ink-faint";
@@ -106,6 +110,7 @@ export function ProjectScreen({ project, profileInput, back, ...mode }: {
   const [editing, setEditing] = useState(false);
   const [pane, setPane] = useState<"design" | "parts">("design");
   const [selection, setSelection] = useState<Selection>({ cabinet: 0, column: 0, section: null });
+  const [view, setView] = useState<"2d" | "3d">("2d");
 
   const result = useMemo(
     () => (stored ? { quote: stored.quote, issues: [] } : evaluate(design, profile, market, channel)),
@@ -117,6 +122,7 @@ export function ProjectScreen({ project, profileInput, back, ...mode }: {
   const quote = result.quote ?? lastValid.current;
   const current = result.quote !== null;
   const autosave = useAutosave(design, current, live?.onSaveDesign);
+  const layout = useMemo(() => (view === "3d" && quote ? layoutParts(quote, profile) : null), [view, quote, profile]);
 
   const change = useCallback((next: DesignInput, key: string | null) => setHistory((h) => record(h, next, key, Date.now())), []);
   const doUndo = useCallback(() => setHistory(undo), []);
@@ -253,22 +259,33 @@ export function ProjectScreen({ project, profileInput, back, ...mode }: {
         ? "grid-cols-[minmax(220px,36%)_minmax(0,1fr)] min-[1100px]:grid-cols-[minmax(260px,33%)_minmax(0,1fr)] min-[1536px]:grid-cols-[minmax(280px,30%)_23rem_minmax(0,1fr)]"
         : "grid-cols-[minmax(220px,36%)_minmax(0,1fr)] min-[1100px]:grid-cols-[minmax(260px,33%)_minmax(0,1fr)] min-[1400px]:grid-cols-[minmax(280px,38%)_minmax(0,1fr)]"}`}>
         <section aria-label={t.project.drawing} className="relative min-h-0 overflow-hidden rounded-lg border border-line bg-sheet">
-          <div className="absolute inset-x-3.5 top-2.5 flex items-center gap-2">
+          <div className="absolute inset-x-3.5 top-2.5 z-10 flex items-center gap-2">
             <p className={`min-w-0 flex-1 truncate text-2xs ${current ? "text-ink-muted" : "font-medium text-ink"}`}>
-              {current ? t.project.elevationCaption : t.editor.lastValid}
+              {!current ? t.editor.lastValid : view === "3d" ? t.preview3d.caption : t.project.elevationCaption}
             </p>
-            {quote.cabinets.length > 1 && (
+            {view === "2d" && quote.cabinets.length > 1 && (
               <select aria-label={t.editor.cabinet} value={cabIndex}
                 className="min-w-0 rounded-md border border-line bg-sheet py-0.5 pr-6 pl-2 text-xs font-medium text-ink hover:border-ink-faint"
                 onChange={(e) => setSelection({ cabinet: Number(e.target.value), column: 0, section: null })}>
                 {quote.cabinets.map((c, k) => <option key={c.id} value={k}>{t.editor.cabinetOption(k + 1, c.name || c.id)}</option>)}
               </select>
             )}
+            <Switch label={t.preview3d.view} value={view} onChange={setView}
+              options={[{ value: "2d", label: t.preview3d.twoD }, { value: "3d", label: t.preview3d.threeD }]} />
           </div>
           <div className={`absolute inset-x-2 top-10 bottom-2 ${current ? "" : "opacity-50"}`}>
-            <Elevation cabinet={cab} doorGap={profile.construction.doorGap} boards={profile.boards} highlight={highlight} onHoverSource={setHoveredSource}
-              onSelectSource={editing && current ? selectSource : undefined}
-              selected={editing && current ? { column: selection.column, section: selection.section } : null} />
+            {view === "3d" && layout ? (
+              <ErrorBoundary fallback={<p className="px-1.5 text-xs text-ink" role="status">{t.preview3d.unavailable}</p>}>
+                <Suspense fallback={<p className="px-1.5 text-xs text-ink-muted" role="status">{t.preview3d.loading}</p>}>
+                  <Preview3D layout={layout} boards={profile.boards} activePart={activePart} onHoverPart={setHoveredPart}
+                    onSelectSource={editing && current ? selectSource : undefined} />
+                </Suspense>
+              </ErrorBoundary>
+            ) : (
+              <Elevation cabinet={cab} doorGap={profile.construction.doorGap} boards={profile.boards} highlight={highlight} onHoverSource={setHoveredSource}
+                onSelectSource={editing && current ? selectSource : undefined}
+                selected={editing && current ? { column: selection.column, section: selection.section } : null} />
+            )}
           </div>
         </section>
 

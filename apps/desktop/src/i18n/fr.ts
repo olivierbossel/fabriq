@@ -249,6 +249,20 @@ export const fr: Messages = {
     aria: (w, h, cols) => `Élévation de face, ${w} sur ${h} millimètres, ${plural(cols, "colonne", "colonnes")}`,
   },
 
+  preview3d: {
+    view: "Vue du dessin",
+    twoD: "2D",
+    threeD: "3D",
+    caption: "Vue 3D · d’après la liste de débit",
+    hint: "Glisser pour tourner · molette pour zoomer · clic droit pour déplacer",
+    hideFronts: "Masquer les façades",
+    exploded: "Éclatée",
+    reset: "Recentrer",
+    loading: "Chargement de la vue 3D…",
+    unavailable: "La vue 3D ne peut pas démarrer sur cet ordinateur (pas de WebGL). L’élévation en 2D montre la conception.",
+    aria: (cabinets, parts) => `Vue 3D de ${plural(cabinets, "meuble", "meubles")}, ${plural(parts, "pièce", "pièces")}`,
+  },
+
   boards: {
     inUse: "Panneaux utilisés",
     sheets: (n) => plural(n, "panneau brut", "panneaux bruts"),

@@ -248,6 +248,20 @@ export const it: Messages = {
     aria: (w, h, cols) => `Vista frontale, ${w} per ${h} millimetri, ${plural(cols, "colonna", "colonne")}`,
   },
 
+  preview3d: {
+    view: "Vista del disegno",
+    twoD: "2D",
+    threeD: "3D",
+    caption: "Vista 3D · dalla distinta pezzi",
+    hint: "Trascina per ruotare · rotella per lo zoom · trascina col destro per spostare",
+    hideFronts: "Nascondi frontali",
+    exploded: "Esploso",
+    reset: "Ripristina vista",
+    loading: "Caricamento della vista 3D…",
+    unavailable: "La vista 3D non può avviarsi su questo computer (WebGL assente). La vista frontale 2D mostra il progetto.",
+    aria: (cabinets, parts) => `Vista 3D di ${plural(cabinets, "mobile", "mobili")}, ${plural(parts, "pezzo", "pezzi")}`,
+  },
+
   boards: {
     inUse: "Pannelli utilizzati",
     sheets: (n) => plural(n, "lastra", "lastre"),

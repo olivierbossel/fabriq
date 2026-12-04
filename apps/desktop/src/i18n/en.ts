@@ -253,6 +253,20 @@ export const en = {
     aria: (w: number, h: number, cols: number) => `Front elevation, ${w} by ${h} millimetres, ${plural(cols, "column", "columns")}`,
   },
 
+  preview3d: {
+    view: "Drawing view",
+    twoD: "2D",
+    threeD: "3D",
+    caption: "3D view · from the parts list",
+    hint: "Drag to turn · scroll to zoom · right-drag to pan",
+    hideFronts: "Hide fronts",
+    exploded: "Exploded",
+    reset: "Reset view",
+    loading: "Loading the 3D view…",
+    unavailable: "The 3D view cannot start on this computer (no WebGL). The elevation in 2D shows the design.",
+    aria: (cabinets: number, parts: number) => `3D view of ${plural(cabinets, "cabinet", "cabinets")}, ${plural(parts, "part", "parts")}`,
+  },
+
   boards: {
     inUse: "Boards in use",
     sheets: (n: number) => plural(n, "sheet", "sheets"),

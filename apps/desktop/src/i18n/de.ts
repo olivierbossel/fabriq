@@ -248,6 +248,20 @@ export const de: Messages = {
     aria: (w, h, cols) => `Frontansicht, ${w} auf ${h} Millimeter, ${plural(cols, "Spalte", "Spalten")}`,
   },
 
+  preview3d: {
+    view: "Zeichnungsansicht",
+    twoD: "2D",
+    threeD: "3D",
+    caption: "3D-Ansicht · aus der Stückliste",
+    hint: "Ziehen zum Drehen · Mausrad zum Zoomen · Rechtsziehen zum Verschieben",
+    hideFronts: "Fronten ausblenden",
+    exploded: "Explosion",
+    reset: "Ansicht zurücksetzen",
+    loading: "3D-Ansicht wird geladen…",
+    unavailable: "Die 3D-Ansicht kann auf diesem Computer nicht starten (kein WebGL). Die 2D-Frontansicht zeigt die Konstruktion.",
+    aria: (cabinets, parts) => `3D-Ansicht von ${plural(cabinets, "Möbel", "Möbeln")}, ${plural(parts, "Teil", "Teilen")}`,
+  },
+
   boards: {
     inUse: "Verwendete Platten",
     sheets: (n) => plural(n, "Platte", "Platten"),
