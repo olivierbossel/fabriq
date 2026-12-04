@@ -20,7 +20,7 @@ The application SHALL start and display its shell without any network connection
 - **THEN** the shell and all navigation sections are displayed without error
 
 ### Requirement: Main navigation
-The shell SHALL provide a persistent navigation with the sections Projects, Company profile, AI models and Settings. Selecting a section SHALL show that section in the content area. Sections without features yet SHALL show an explanatory empty state.
+The shell SHALL provide a persistent navigation with the sections Projects, Company profile, AI models and Settings. Selecting a section SHALL show that section in the content area. Sections without features yet SHALL show an explanatory empty state. The AI models section SHALL show the provider configuration, model checks and task routing.
 
 #### Scenario: Switching sections
 - **WHEN** the user selects "Company profile" in the navigation
@@ -29,6 +29,10 @@ The shell SHALL provide a persistent navigation with the sections Projects, Comp
 #### Scenario: Default section
 - **WHEN** the application starts
 - **THEN** the Projects section is active
+
+#### Scenario: AI models section
+- **WHEN** the user opens AI models with no provider configured
+- **THEN** the section explains what models are used for and offers to add a cloud or local provider
 
 ### Requirement: Engine version visibility
 The Settings section SHALL display the version of the calculation engine in use, so that results can be related to an engine version.

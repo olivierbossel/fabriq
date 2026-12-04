@@ -1,0 +1,78 @@
+# ai-providers Specification
+
+## Purpose
+Lets the workshop configure cloud and local AI model providers, keeps their keys secret, checks what each model can do, and routes each AI task to a chosen model.
+
+## Requirements
+
+### Requirement: Provider configuration
+The application SHALL support these provider kinds:
+
+| Kind | Type | Default base URL |
+|---|---|---|
+| Anthropic | cloud | — |
+| OpenAI | cloud | — |
+| Mistral | cloud | — |
+| Google | cloud | — |
+| Ollama | local | `http://localhost:11434/v1` |
+| LM Studio | local | `http://localhost:1234/v1` |
+| llama.cpp server | local | `http://localhost:8080/v1` |
+| OpenAI-compatible | custom | — (the user enters it) |
+
+Each provider SHALL have a name and an editable base URL.
+
+#### Scenario: Adding a local provider
+- **WHEN** the user adds an Ollama provider
+- **THEN** its base URL is `http://localhost:11434/v1` and no key is asked for
+
+#### Scenario: Listing models
+- **WHEN** the user tests the connection of a reachable provider
+- **THEN** the application lists the models the provider reports
+
+#### Scenario: Unreachable provider
+- **WHEN** the provider cannot be reached or rejects the key
+- **THEN** the application shows the error and the HTTP status, and no models
+
+### Requirement: Secret keys
+API keys SHALL be stored in the operating system's credential store and SHALL never be written to settings files, logs or quotes. The interface SHALL only know whether a key is set. Requests to a provider SHALL carry its key, added outside the interface.
+
+#### Scenario: Key saved
+- **WHEN** the user enters a key for an OpenAI provider and saves
+- **THEN** the key is in the OS credential store, `ai.json` contains no key, and the provider shows "Key saved"
+
+#### Scenario: Provider removed
+- **WHEN** the user removes a provider
+- **THEN** its key is deleted from the credential store
+
+### Requirement: Capability checks
+The application SHALL check a model by probing it for text, JSON output and image understanding. It SHALL store each probe's result, error text and the date checked.
+
+#### Scenario: Vision probe
+- **WHEN** a model is checked and answers "Red" about the red test image
+- **THEN** the model is recorded as passing the vision check
+
+#### Scenario: Text-only model
+- **WHEN** a text-only model fails or rejects the image probe
+- **THEN** the model is recorded as failing the vision check with the error text, and still passing text and JSON if those succeeded
+
+### Requirement: Task routing
+The application SHALL define the tasks `drawing_intake` (requires vision and JSON) and `extraction` (requires JSON). Each task SHALL be routable to one provider and model. A route SHALL only be usable when the provider exists, its key is set if it is a cloud provider, and the model passed every check the task requires. Otherwise the application SHALL report a coded reason.
+
+#### Scenario: Usable route
+- **WHEN** `drawing_intake` routes to a model that passed vision and JSON checks
+- **THEN** the route is usable
+
+#### Scenario: Unchecked model
+- **WHEN** `drawing_intake` routes to a model that has not been checked
+- **THEN** the route is not usable with reason `not_checked`
+
+#### Scenario: Missing capability
+- **WHEN** `drawing_intake` routes to a model that failed the vision check
+- **THEN** the route is not usable with reason `capability_failed`
+
+### Requirement: AI only proposes
+Model output SHALL only be used as a proposal for a design or for extracted data. Parts, costs and prices SHALL always be computed by the engine.
+
+#### Scenario: Price never from a model
+- **WHEN** any AI task returns a value named price or cost
+- **THEN** the value is ignored by quoting; the engine computes price and cost
