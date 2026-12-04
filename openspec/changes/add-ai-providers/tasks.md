@@ -16,7 +16,7 @@
 
 ## 3. AI models screen
 
-- [ ] 3.1 Build the AI models section: provider list, add/edit/remove, key entry, connection test with model list
-- [ ] 3.2 Add model checks with results and task routing with reasons; translate all text in en, fr, de, it
-- [ ] 3.3 Verify in the running app against a local OpenAI-compatible server and with an invalid cloud key
-- [ ] 3.4 Commit: `feat(desktop): AI models section with checks and task routing`
+- [x] 3.1 Build the AI models section: provider list, add/edit/remove, key entry, connection test with model list
+- [x] 3.2 Add model checks with results and task routing with reasons; translate all text in en, fr, de, it
+- [x] 3.3 Verify in the running app against a local OpenAI-compatible server and with an invalid cloud key
+- [x] 3.4 Commit: `feat(desktop): AI models section with checks and task routing`

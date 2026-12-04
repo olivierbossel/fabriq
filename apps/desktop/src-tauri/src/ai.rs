@@ -107,3 +107,34 @@ mod tests {
         assert!(!forbidden("anthropic-version"));
     }
 }
+
+#[cfg(test)]
+mod live {
+    use super::*;
+
+    /// Needs Ollama on localhost:11434: run with `cargo test -- --ignored`.
+    #[test]
+    #[ignore]
+    fn reaches_local_ollama() {
+        let req = HttpRequest {
+            provider_id: "none".into(),
+            auth: "none".into(),
+            method: "GET".into(),
+            url: "http://localhost:11434/v1/models".into(),
+            headers: HashMap::new(),
+            body: None,
+        };
+        let res = tauri::async_runtime::block_on(ai_http(req)).unwrap();
+        assert_eq!(res.status, 200);
+        assert!(res.body.contains("\"data\""));
+    }
+
+    #[test]
+    fn refuses_other_schemes() {
+        let req = HttpRequest {
+            provider_id: "x".into(), auth: "none".into(), method: "GET".into(),
+            url: "file:///etc/passwd".into(), headers: HashMap::new(), body: None,
+        };
+        assert!(tauri::async_runtime::block_on(ai_http(req)).is_err());
+    }
+}

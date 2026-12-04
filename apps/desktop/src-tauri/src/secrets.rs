@@ -42,3 +42,21 @@ pub fn secret_delete(provider_id: String) -> Result<(), String> {
 pub fn secret_status(provider_ids: Vec<String>) -> Result<HashMap<String, bool>, String> {
     provider_ids.into_iter().map(|id| read(&id).map(|k| (id, k.is_some()))).collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Touches the real OS credential store: run with `cargo test -- --ignored`.
+    #[test]
+    #[ignore]
+    fn keychain_round_trip() {
+        let id = "test-roundtrip";
+        secret_set(id.into(), " sk-test ".into()).unwrap();
+        assert_eq!(read(id).unwrap().as_deref(), Some("sk-test"));
+        assert_eq!(secret_status(vec![id.into()]).unwrap()[id], true);
+        secret_delete(id.into()).unwrap();
+        assert_eq!(read(id).unwrap(), None);
+        secret_delete(id.into()).unwrap();
+    }
+}

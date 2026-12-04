@@ -7,7 +7,7 @@ The work is planned as OpenSpec changes (`openspec/changes/`). Only the next cha
 | 1 | `setup-foundation` | **Done** | pnpm workspace, Tauri 2 + React + Tailwind shell, test tooling, design context (impeccable) |
 | 2 | `add-engine-core` | **Done** | Furniture description and company profile schemas → **parts list** + hardware + manufacturing rules (Loic's core need) |
 | 3 | `add-quote-costing` | **Done** | Traceable cost lines, market pricing (CHF/EUR, VAT, rounding), immutable quote snapshot, coherence property tests |
-| 4 | `add-ai-providers` | Next to propose | Settings for cloud models (Anthropic, OpenAI, Mistral, Google) and local ones (Ollama, LM Studio, llama.cpp); per-task routing; capability checks; keys in the OS keychain |
+| 4 | `add-ai-providers` | **Done** | Settings for cloud models (Anthropic, OpenAI, Mistral, Google) and local ones (Ollama, LM Studio, llama.cpp); per-task routing; capability checks; keys in the OS keychain |
 | 5 | `add-drawing-intake` | To propose | Scanned drawing → vision model → description (validated against the engine schema) → repair loop → "confirm these values" review screen; benchmark on reference drawings |
 | 6 | `add-3d-preview` | To propose | Part layout (positions) + react-three-fiber viewer generated from the parts list |
 | 7 | `add-project-storage` | To propose | Local projects, designs and quotes (SQLite); quote history |

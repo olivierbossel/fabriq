@@ -4,6 +4,7 @@ import { LOCALES, useI18n, type Locale } from "./i18n";
 import { Chip } from "./components/Chip";
 import { sampleProject } from "./sample-project";
 import { Facts, Placeholder } from "./screens/Placeholder";
+import { AiModelsScreen } from "./screens/AiModelsScreen";
 import { ProjectScreen } from "./screens/ProjectScreen";
 import { SECTIONS, type SectionId } from "./sections";
 
@@ -84,15 +85,7 @@ export default function App() {
         </Placeholder>
       )}
 
-      {section === "models" && (
-        <Placeholder
-          title={t.models.title}
-          aside={<Facts title={t.models.status} rows={[[t.models.configured, t.models.none], [t.models.intake, t.models.notYet]]} />}
-        >
-          <p>{t.models.intro}</p>
-          <p className="text-ink-muted">{t.models.engineChecks}</p>
-        </Placeholder>
-      )}
+      {section === "models" && <AiModelsScreen />}
 
       {section === "settings" && (
         <Placeholder

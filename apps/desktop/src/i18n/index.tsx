@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { I18nContext } from "./context";
 import { en, type Messages } from "./en";
 import { de } from "./de";
 import { fr } from "./fr";
@@ -45,8 +46,6 @@ interface I18n {
   setLocale: (locale: Locale) => void;
 }
 
-const I18nContext = createContext<I18n | null>(null);
-
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(initialLocale);
   const entry = LOCALES.find((l) => l.code === locale)!;
@@ -65,11 +64,11 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(() => ({ locale, intl: entry.intl, t: entry.messages, setLocale }), [locale, entry, setLocale]);
-  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
+  return <I18nContext.Provider value={value as never}>{children}</I18nContext.Provider>;
 }
 
 export function useI18n(): I18n {
-  const ctx = useContext(I18nContext);
+  const ctx = useContext(I18nContext) as I18n | null;
   if (!ctx) throw new Error("useI18n must be used inside <I18nProvider>");
   return ctx;
 }
