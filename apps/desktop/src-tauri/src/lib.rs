@@ -1,4 +1,5 @@
 mod ai;
+mod calibration;
 mod export;
 mod library;
 mod secrets;
@@ -60,6 +61,9 @@ pub fn run() {
             library::library_embedding_hashes,
             library::library_vector_search,
             library::library_calibration_set,
+            calibration::calibration_run_list,
+            calibration::calibration_run_create,
+            calibration::calibration_run_delete,
             export::export_text,
             export::export_save,
         ])

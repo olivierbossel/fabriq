@@ -585,7 +585,7 @@ mod tests {
     #[test]
     fn migration_3_adds_the_library_to_an_existing_database() {
         let s = Store::open_in_memory().unwrap();
-        assert_eq!(s.schema_version().unwrap(), 3);
+        assert!(s.schema_version().unwrap() >= 3);
         let tables: i64 = s
             .conn
             .query_row("SELECT COUNT(*) FROM sqlite_master WHERE name IN ('library_jobs','library_files','library_embeddings')", [], |r| r.get(0))

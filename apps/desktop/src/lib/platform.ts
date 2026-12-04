@@ -2,6 +2,7 @@ import type { HttpRequest, HttpResponse, Transport } from "@timbr/ai";
 import type { DesignInput, Quote } from "@timbr/engine";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
+import { localCalibrationStore, runBody, type CalibrationRun, type CalibrationStore } from "./calibration/store";
 import { indexedDbBlobStore, localLibraryStore, type FileAdded, type Job, type JobInput, type LibraryStore } from "./library/store";
 import { localProfileStore, type ProfileDraft, type ProfileStore, type ProfileVersion, type ProfileVersionSummary } from "./profiles";
 import { localProjectStore, type Project, type ProjectStore, type QuoteSummary } from "./projects";
@@ -25,6 +26,7 @@ export interface Platform {
   projects: ProjectStore;
   profiles: ProfileStore;
   library: LibraryStore;
+  calibration: CalibrationStore;
   /**
    * Saves a text file for the user: into the Downloads folder on the desktop (returns its path), as a browser download
    * in the preview (returns null).
@@ -134,6 +136,18 @@ const sqliteLibrary: LibraryStore = {
   calibrationSet: async () => (await invoke<JobRow[]>("library_calibration_set")).map(fromJob),
 };
 
+/** A run as the Rust store returns it: profile, jobs and results travel as one JSON text. */
+type RunRow = Omit<CalibrationRun, "profileId" | "profileName" | "profile" | "jobs" | "results"> & { jobCount: number; runJson: string };
+const fromRun = ({ runJson, jobCount: _, ...r }: RunRow): CalibrationRun => ({ ...r, ...(JSON.parse(runJson) as ReturnType<typeof runBody>) });
+
+const sqliteCalibration: CalibrationStore = {
+  list: async () => (await invoke<RunRow[]>("calibration_run_list")).map(fromRun),
+  create: async (i) => fromRun(await invoke("calibration_run_create", {
+    input: { profileSource: i.profileSource, profileVersion: i.profileVersion, engineVersion: i.engineVersion, runJson: JSON.stringify(runBody(i)) },
+  })),
+  remove: (id) => invoke("calibration_run_delete", { id }),
+};
+
 const desktop: Platform = {
   kind: "desktop",
   async readSettings(name) {
@@ -148,6 +162,7 @@ const desktop: Platform = {
   projects: sqliteProjects,
   profiles: sqliteProfiles,
   library: sqliteLibrary,
+  calibration: sqliteCalibration,
   saveFile: (name, contents) => invoke<string>("export_text", { name, contents }),
   // The bytes travel as the raw request body; the Rust shell opens the save dialog and writes the file.
   saveAs: (file) => invoke<string | null>("export_save", file.bytes, {
@@ -203,6 +218,7 @@ const browser: Platform = {
   projects: localProjectStore(localStorage),
   profiles: localProfileStore(localStorage),
   library: localLibraryStore(localStorage, indexedDbBlobStore()),
+  calibration: localCalibrationStore(localStorage),
   async saveFile(name, contents, type) {
     download(name, new Blob([contents], { type }));
     return null;

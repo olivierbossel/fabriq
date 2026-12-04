@@ -99,6 +99,18 @@ const MIGRATIONS: &[&str] = &[
        text_hash TEXT NOT NULL,
        PRIMARY KEY (job_id, model)
      );",
+    // 4: calibration runs (immutable; the user may delete them)
+    "CREATE TABLE calibration_runs (
+       id TEXT PRIMARY KEY,
+       created_at TEXT NOT NULL,
+       profile_source TEXT NOT NULL CHECK (profile_source IN ('published', 'draft')),
+       profile_version INTEGER NOT NULL,
+       engine_version TEXT NOT NULL,
+       job_count INTEGER NOT NULL,
+       run TEXT NOT NULL
+     );
+     CREATE TRIGGER calibration_runs_immutable BEFORE UPDATE ON calibration_runs
+     BEGIN SELECT RAISE(ABORT, 'calibration runs cannot be changed'); END;",
 ];
 
 #[cfg(test)]

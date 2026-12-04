@@ -15,9 +15,9 @@
 
 ## 3. Calibration runs storage
 
-- [ ] 3.1 Migration 4 `calibration_runs` (immutable rows, delete allowed), `calibration.rs` commands (list, create, delete); cargo tests
-- [ ] 3.2 `CalibrationStore` in the platform layer: Tauri commands; browser store over localStorage; vitest
-- [ ] 3.3 Commit: `feat(desktop): storage of calibration runs`
+- [x] 3.1 Migration 4 `calibration_runs` (immutable rows, delete allowed), `calibration.rs` commands (list, create, delete); cargo tests
+- [x] 3.2 `CalibrationStore` in the platform layer: Tauri commands; browser store over localStorage; vitest
+- [x] 3.3 Commit: `feat(desktop): storage of calibration runs`
 
 ## 4. Calibration view
 
