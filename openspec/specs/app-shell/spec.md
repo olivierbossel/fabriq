@@ -20,7 +20,7 @@ The application SHALL start and display its shell without any network connection
 - **THEN** the shell and all navigation sections are displayed without error
 
 ### Requirement: Main navigation
-The shell SHALL provide a persistent sidebar with the sections Projects, Company profile, AI models and Settings, each with an icon and a label. The stored projects SHALL be nested under Projects, most recently changed first, each with its number of quotes, followed by a "New project" item. Selecting a section or a project SHALL show it in the content area and mark it as active. The sidebar SHALL collapse to icons on request and SHALL start collapsed when the window is narrower than 1200 px. Sections without features yet SHALL show an explanatory empty state. The AI models section SHALL show the provider configuration, model checks and task routing.
+The shell SHALL provide a persistent sidebar with the sections Projects, Library, Company profile, AI models and Settings, each with an icon and a label. The stored projects SHALL be nested under Projects, most recently changed first, each with its number of quotes, followed by a "New project" item. Selecting a section or a project SHALL show it in the content area and mark it as active. The sidebar SHALL collapse to icons on request and SHALL start collapsed when the window is narrower than 1200 px. Sections without features yet SHALL show an explanatory empty state. The AI models section SHALL show the provider configuration, model checks and task routing.
 
 #### Scenario: Switching sections
 - **WHEN** the user selects "Company profile" in the navigation
@@ -41,6 +41,10 @@ The shell SHALL provide a persistent sidebar with the sections Projects, Company
 #### Scenario: Collapsed sidebar
 - **WHEN** the user collapses the sidebar
 - **THEN** only the section icons remain, each named by a tooltip and an accessible label
+
+#### Scenario: Library section
+- **WHEN** the user selects "Library"
+- **THEN** the list of past jobs opens with its search box and filters, and the navigation marks Library as active
 
 ### Requirement: Engine version visibility
 The Settings section SHALL display the version of the calculation engine in use, so that results can be related to an engine version.
