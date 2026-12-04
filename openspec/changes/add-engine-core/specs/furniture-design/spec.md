@@ -51,3 +51,10 @@ The design schema SHALL be exportable as JSON Schema, so that external producers
 #### Scenario: JSON Schema export
 - **WHEN** the JSON Schema of the design is requested
 - **THEN** a valid JSON Schema document describing cabinets, columns and sections is returned
+
+### Requirement: No silent adjustment of given dimensions
+When every column width (or every section height) is given and their total is smaller than the available space, the engine SHALL add the difference to the last element and SHALL report an `info` message `dimensions_adjusted` with the element path and the original and new values.
+
+#### Scenario: Given widths leave space
+- **WHEN** both columns of a cabinet have given widths whose total is 10 mm less than the available inner width
+- **THEN** the last column is widened by 10 mm and a `dimensions_adjusted` info message names it with `{from, to}`
