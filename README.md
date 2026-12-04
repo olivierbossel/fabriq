@@ -18,7 +18,7 @@ Run from the repository root.
 | `pnpm install` | Install all workspace packages |
 | `pnpm dev` | Start the desktop app (Tauri window, Vite on port 1520) |
 | `pnpm dev:web` | Start only the UI in a browser at http://localhost:1520 |
-| `pnpm test` | Run all tests (engine: unit, golden files, property tests) |
+| `pnpm test` | Run all tests (engine: unit, golden files, property tests; AI providers; desktop project store). Rust storage: `cargo test` in `apps/desktop/src-tauri` |
 | `pnpm typecheck` | Type-check every package |
 | `pnpm build` | Production build of the UI (`apps/desktop/dist`) |
 | `pnpm --filter @timbr/desktop tauri build` | Build installers for the current OS |

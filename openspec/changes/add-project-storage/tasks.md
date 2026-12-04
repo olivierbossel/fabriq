@@ -9,9 +9,9 @@
 
 ## 2. Project store in the platform layer
 
-- [ ] 2.1 Define the project store interface and types; implement it with Tauri commands (desktop) and one localStorage document (browser preview)
-- [ ] 2.2 Add vitest to the desktop app and test the browser store: numbering, JSON kept unchanged, duplicate, delete with quotes, seed once
-- [ ] 2.3 Commit: `feat(desktop): project store in the platform layer with a browser fallback`
+- [x] 2.1 Define the project store interface and types; implement it with Tauri commands (desktop) and one localStorage document (browser preview)
+- [x] 2.2 Add vitest to the desktop app and test the browser store: numbering, JSON kept unchanged, duplicate, delete with quotes, seed once
+- [x] 2.3 Commit: `feat(desktop): project store in the platform layer with a browser fallback`
 
 ## 3. Projects section
 
