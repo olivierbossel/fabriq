@@ -917,6 +917,8 @@ export const it: Messages = {
     tools: "Strumenti della vista 3D",
     viewQuote: "Apri",
     readOnly: "Sola lettura",
+    showDetails: "Mostra il dettaglio dei costi",
+    hideDetails: "Nascondi il dettaglio dei costi",
   },
 
   dialogs: {

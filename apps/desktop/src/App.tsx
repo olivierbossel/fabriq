@@ -177,7 +177,8 @@ function RestoredShell({ restored }: { restored: Restored }) {
           await projects.reload();
           openProjects({ kind: "project", id: p.id });
         }} />
-      <Toaster position="bottom-center" />
+      {/* Bottom left over the canvas, above its floating 3D toolbar: never over the inspector's controls (960 px). */}
+      <Toaster position="bottom-left" offset={{ left: sidebarOpen ? 265 : 87, bottom: 68 }} />
     </NavContext.Provider>
     </SessionContext.Provider>
   );

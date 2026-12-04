@@ -1,6 +1,6 @@
 import { machineParts, type Board, type CompanyProfile, type EngineMessage, type PartLine, type ResolvedCabinet } from "@timbr/engine";
 import { Drill } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useI18n, type Messages } from "../i18n";
 import { mm } from "../lib/format";
 import { messageText } from "../lib/labels";
@@ -9,7 +9,7 @@ import { Chip } from "./Chip";
 import { MachiningPreview } from "./MachiningPreview";
 
 /** Table cell; the scroller adds 12px so the text lines up with the inspector's 20px padding. */
-const cell = "border-b border-border-soft px-1.5 py-1.5";
+const cell = "border-b border-border-soft px-1.5 py-1.5 short:py-1";
 
 interface Props {
   bandThickness: (edgeBandId: string) => number | undefined;
@@ -21,6 +21,8 @@ interface Props {
   onHover: (partId: string | null) => void;
   /** The quote's cabinets and parts and the profile they were derived with: a selected line shows its machining. */
   machining?: { quote: { cabinets: ResolvedCabinet[]; parts: PartLine[] }; profile: CompanyProfile } | null;
+  /** Shown above the guide words inside the scrolling area (the board legend): it scrolls away to give the rows room. */
+  before?: ReactNode;
 }
 
 const SIDES = ["length1", "length2", "width1", "width2"] as const;
@@ -35,7 +37,7 @@ function edgeSummary(t: Messages, intl: string, p: PartLine, bandThickness: (id:
 }
 
 /** Parts list with guide words (first and last part in view) and lengths drawn to scale against the sheet. */
-export function PartsList({ parts, total, boards, messages, hovered, onHover, bandThickness, machining }: Props) {
+export function PartsList({ parts, total, boards, messages, hovered, onHover, bandThickness, machining, before }: Props) {
   const { t, intl } = useI18n();
   const scroller = useRef<HTMLDivElement>(null);
   const [range, setRange] = useState<[number, number]>([0, 0]);
@@ -55,14 +57,17 @@ export function PartsList({ parts, total, boards, messages, hovered, onHover, ba
   const measure = useCallback(() => {
     const el = scroller.current;
     if (!el) return;
-    const head = el.querySelector("thead")?.getBoundingClientRect().height ?? 0;
-    const top = el.scrollTop + head;
-    const bottom = el.scrollTop + el.clientHeight;
+    // Rows whose middle is in view below the sticky guide words and table head.
+    const box = el.getBoundingClientRect();
+    const head = el.querySelector("thead")?.getBoundingClientRect().bottom ?? box.top;
+    const top = Math.max(head, box.top);
+    const bottom = box.bottom;
     const rows = Array.from(el.querySelectorAll<HTMLTableRowElement>("tbody tr"));
     let first = -1;
     let last = -1;
     rows.forEach((r, i) => {
-      const mid = r.offsetTop + r.offsetHeight / 2;
+      const rect = r.getBoundingClientRect();
+      const mid = rect.top + rect.height / 2;
       if (mid >= top && mid <= bottom) {
         if (first < 0) first = i;
         last = i;
@@ -88,15 +93,17 @@ export function PartsList({ parts, total, boards, messages, hovered, onHover, ba
 
   return (
     <>
-      <div className="flex justify-between gap-4 border-b border-border-soft px-5 py-2 text-xs text-muted-foreground" aria-live="polite">
-        <span className="truncate">{parts.length > 0 ? `${label(parts[range[0]])} — ${label(parts[range[1]])}` : t.parts.none}</span>
-        <span className="shrink-0">
-          {parts.length === total ? t.parts.lines(total) : t.parts.linesOf(parts.length, total)} · {t.parts.parts(shown)}
-        </span>
-      </div>
-      <div ref={scroller} onScroll={measure} className="relative min-h-0 flex-1 overflow-auto px-3.5">
-        <table className="w-full border-collapse">
-          <thead className="sticky top-0 z-10 bg-card">
+      <div ref={scroller} onScroll={measure} className="relative min-h-0 flex-1 overflow-auto">
+        {before}
+        {/* Guide words, then the table head: both stick to the top once the legend has scrolled away. */}
+        <div className="sticky top-0 z-20 flex h-8 items-center justify-between gap-4 border-b border-border-soft bg-card px-5 text-xs text-muted-foreground" aria-live="polite">
+          <span className="truncate">{parts.length > 0 ? `${label(parts[range[0]])} — ${label(parts[range[1]])}` : t.parts.none}</span>
+          <span className="shrink-0">
+            {parts.length === total ? t.parts.lines(total) : t.parts.linesOf(parts.length, total)} · {t.parts.parts(shown)}
+          </span>
+        </div>
+        <table className="mx-3.5 w-[calc(100%-1.75rem)] border-collapse">
+          <thead className="sticky top-8 z-10 bg-card">
             <tr className="text-left text-2xs font-semibold text-muted-foreground">
               {[t.parts.head.part, t.parts.head.board, t.parts.head.length, t.parts.head.width, t.parts.head.qty, t.parts.head.scale, t.parts.head.edges].map((h, i) => (
                 <th key={h} scope="col"
@@ -128,7 +135,8 @@ export function PartsList({ parts, total, boards, messages, hovered, onHover, ba
                   className={cn("whitespace-nowrap outline-offset-[-2px]", machining && "cursor-pointer", tone)}
                   title={msgs.map((m) => messageText(t, m)).join("\n") || (machining ? t.machining.preview.openHint : undefined)}
                 >
-                  <td className={cn(cell, "whitespace-normal")}>
+                  {/* Long roles (Schubladenrückwand) hyphenate in the interface language rather than widen the table. */}
+                  <td className={cn(cell, "whitespace-normal hyphens-auto [overflow-wrap:anywhere]")}>
                     <span className="whitespace-nowrap text-muted-foreground">{p.id}</span> {t.role[p.role]}
                     {msgs.map((m, i) => (
                       <span key={`${m.code}${i}`} className={cn("ml-1.5 inline-block rounded-sm px-1 whitespace-nowrap text-2xs font-semibold", m.level === "blocking" ? "bg-block-soft text-block-foreground" : m.level === "warning" ? "bg-warn-soft text-warn-foreground" : "bg-muted text-muted-foreground")}>

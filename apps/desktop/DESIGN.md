@@ -263,7 +263,7 @@ Tokens use shadcn's variable scheme (`background`, `card`, `primary`, `muted`, `
 - **Destructive** (#b3362a / #d9584b): the confirm button of a delete or remove alert dialog only.
 
 ### Drawing
-- **Drawing** (#3f4442 / #c8cecb): carcass, handles, door swings in the elevation. **Dimension** (#6c716e / #8b928e): dimension lines, figures and dashed shelves. **Scale** (#cfcdc6 / #4b514e): to-scale bars, scrollbar thumbs.
+- **Drawing** (#3f4442 / #c8cecb): carcass, handles, door swings in the elevation. **Dimension** (#6c716e / #8b928e): dimension lines, figures and dashed shelves. **Scale** (#cfcdc6 / #4b514e): to-scale bars, scrollbar thumbs, the sidebar's project tree line.
 - **Chip Border** (16 % black / 30 % white): the edge of every decor chip, so a white or a walnut chip keeps an outline on either panel.
 
 ### Named Rules
@@ -308,6 +308,8 @@ A desktop window from 960 to 1920 px. The shell is a shadcn `Sidebar` (floating 
 ### Project screen
 - **Canvas** (flexible): the elevation (2D) or the 3D model on the grid. Floating top left: the 2D | 3D segmented control and, in 2D with several cabinets, the cabinet select. 3D adds zoom − / + top right and a toolbar at the bottom left (Hide fronts, Exploded, Reset view). The view caption sits at the bottom left in 11 px muted text.
 - **Inspector** (`clamp(350px, 34vw, 540px)`): project name, customer and dimensions with the front board's header chip; line tabs with count badges (Parts, Design, Checks, Quotes); the tab's content scrolls; the cost summary and the full-width Create quote stay at the bottom.
+- **Short windows** (`short` variant, window height up to 760 px: 1280 × 720 and the 960 × 600 minimum): a tighter inspector header (18 px title) and table rows (4 px padding); below 761 px the cost summary starts with the total only (a chevron before "Price" shows the cost lines).
+- The board legend and the flagged parts scroll with the parts table; the guide words and the table head stick to the top of the tab.
 - The inspector is a size container: the board legend shows the board name from 440 px and the fill bar from 380 px; the parts table shows Edges from 420 px and the board code and the to-scale length from 520 px; the weight and engine line shows from 400 px.
 - **Edit mode is the Design tab**: while it is open, clicking a piece in the drawing selects its column and section, undo and redo shortcuts are live, and the cost summary shrinks to the total.
 - **Stored quote**: the same layout, read-only: a Read-only badge in the top bar, no Design or Quotes tabs, the price as text instead of selects, no Create quote. Its breadcrumb leads back to the project's Quotes tab.
@@ -377,7 +379,7 @@ All interactive components are shadcn/ui on Radix, so they are keyboard-operable
 - **AlertDialog**: delete project, remove provider, replace a design that has quotes.
 - **DropdownMenu**: the row actions of the projects list (Edit, Duplicate, Delete).
 - **Tooltip**: icon buttons, the collapsed sidebar, disabled reasons, truncated labels. 400 ms delay.
-- **Toast** (Sonner, bottom centre): "Quote 2 saved" with an Open action. Errors stay inline where they happened.
+- **Toast** (Sonner, bottom left over the canvas, past the sidebar and above the 3D toolbar, so it never covers the inspector at 960 px): "Quote 2 saved" with an Open action. Errors stay inline where they happened.
 - **Command palette** (cmdk, Ctrl/⌘ K): projects, Go to (sections), Actions (new project), Theme.
 
 ### Board legend

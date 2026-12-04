@@ -68,7 +68,7 @@ export function AppSidebar({ profile }: { profile: ProfileVersionSummary | undef
           <SidebarMenu>
               <SidebarMenuItem>
                 {item("projects", () => nav.openProjects({ kind: "list" }))}
-                <SidebarMenuSub className="mr-0 pr-0">
+                <SidebarMenuSub className="mr-0 border-scale pr-0">
                   {projects?.map((p) => {
                     const active = openId === p.id;
                     return (

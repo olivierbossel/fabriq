@@ -8,6 +8,8 @@
  */
 
 @custom-variant dark (&:is(.dark *));
+/* Short windows (1280 × 720, the 960 × 600 minimum): tighter inspector header and table rows, so the parts list keeps room. */
+@custom-variant short (@media (max-height: 760px));
 
 :root {
   /* The one accent. Every green of the interface is derived from it: change it here only. */

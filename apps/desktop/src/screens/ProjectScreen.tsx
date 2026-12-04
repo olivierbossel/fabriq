@@ -1,5 +1,5 @@
 import { createQuote, layoutParts, type CompanyProfile, type DesignInput, type EngineMessage, type InputIssue, type Quote } from "@timbr/engine";
-import { FileScan, FileText, Info, LibraryBig, Lock, PencilRuler } from "lucide-react";
+import { ChevronRight, FileScan, FileText, Info, LibraryBig, Lock, PencilRuler } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -37,6 +37,7 @@ import { platform } from "../lib/platform";
 import { pricedWith } from "../lib/priced-with";
 import type { ProjectInput, QuoteSummary, StoredQuote } from "../lib/projects";
 import { useSession } from "../lib/session";
+import { useMediaQuery } from "../hooks/use-media-query";
 
 /** three.js is large: the 3D view is its own chunk, loaded the first time 3D is chosen. */
 const Preview3D = lazy(() => import("../components/Preview3D"));
@@ -389,9 +390,9 @@ export function ProjectScreen({ project, projectId, profile, crumbs, ...mode }: 
 
         {/* Inspector ---------------------------------------------------------------------------------------- */}
         <aside aria-label={t.inspector.label} className="panel @container flex min-h-0 w-[clamp(350px,34vw,540px)] shrink-0 flex-col overflow-hidden">
-          <div className="flex items-start gap-3 px-5 pt-4 pb-3">
+          <div className="flex items-start gap-3 px-5 pt-4 pb-3 short:pt-3 short:pb-2">
             <div className="min-w-0 flex-1">
-              <h2 className="truncate text-xl leading-tight font-semibold" title={project.name}>{project.name}</h2>
+              <h2 className="truncate text-xl leading-tight font-semibold short:text-lg" title={project.name}>{project.name}</h2>
               <p className="mt-1 truncate text-xs text-muted-foreground">
                 {stored ? `${t.quotes.number(stored.number)} · ${dateTime(stored.createdAt)}` : project.customer}
               </p>
@@ -403,7 +404,7 @@ export function ProjectScreen({ project, projectId, profile, crumbs, ...mode }: 
           </div>
 
           <Tabs value={tab} onValueChange={(v) => setTab(v as InspectorTab)} className="min-h-0 flex-1 gap-0">
-            <TabsList variant="line" className="h-10! w-full shrink-0 justify-start gap-0.5 border-b px-2.5 py-0 @[500px]:px-3.5">
+            <TabsList variant="line" className="h-10! w-full shrink-0 justify-start gap-0 border-b px-2 py-0 @[400px]:gap-0.5 @[400px]:px-2.5 @[500px]:px-3.5">
               <TabTrigger value="parts" label={t.inspector.tabs.parts} count={quote.parts.length} />
               {live && <TabTrigger value="design" label={t.inspector.tabs.design} />}
               <TabTrigger value="checks" label={t.inspector.tabs.checks} count={messages.length}
@@ -414,10 +415,13 @@ export function ProjectScreen({ project, projectId, profile, crumbs, ...mode }: 
 
             <TabsContent value="parts" className="flex min-h-0 flex-col">
               <div className={cn("flex min-h-0 flex-1 flex-col", !current && "opacity-50")}>
-                <BoardLegend boards={profile.boards} material={material} selected={board} onSelect={setBoard} />
-                {flaggedOnly && <MessageList t={t} messages={attention} parts={quote.parts} onHover={setHoveredPart} compact />}
+                {/* The legend and the flagged parts scroll with the table, so a short window gives the rows the room. */}
                 <PartsList parts={parts} total={quote.parts.length} boards={profile.boards} messages={messages}
-                  hovered={activePart} onHover={setHoveredPart} bandThickness={bandThickness} machining={machiningSource} />
+                  hovered={activePart} onHover={setHoveredPart} bandThickness={bandThickness} machining={machiningSource}
+                  before={<>
+                    <BoardLegend boards={profile.boards} material={material} selected={board} onSelect={setBoard} />
+                    {flaggedOnly && <MessageList t={t} messages={attention} parts={quote.parts} onHover={setHoveredPart} compact />}
+                  </>} />
               </div>
             </TabsContent>
 
@@ -452,7 +456,7 @@ export function ProjectScreen({ project, projectId, profile, crumbs, ...mode }: 
             </TabsContent>
           </Tabs>
 
-          <CostSummary quote={priceQuote ?? quote} current={current} stored={!!stored} compact={editing} sanity={sanity} onSimilar={() => setTab("similar")}
+          <CostSummary quote={priceQuote ?? quote} current={current} stored={!!stored} editing={editing} sanity={sanity} onSimilar={() => setTab("similar")}
             settling={planPending && optimised}
             market={market} channel={channel} channels={channels} markets={profile.pricing.markets}
             onMarket={setMarket} onChannel={setChannel}>
@@ -480,9 +484,10 @@ function TabTrigger({ value, label, count, tone, icon }: {
   icon?: ReactNode;
 }) {
   return (
-    <TabsTrigger value={value} title={icon ? label : undefined} className="h-full min-w-0 flex-none px-1 text-xs after:bottom-[-1px]! @[500px]:px-1.5">
+    <TabsTrigger value={value} title={icon ? label : undefined} className="h-full min-w-0 flex-[0_1_auto] px-1 text-xs after:bottom-[-1px]! @[500px]:px-1.5">
       {icon && <span aria-hidden="true" className="@[500px]:hidden">{icon}</span>}
-      <span className={cn(icon && "sr-only @[500px]:not-sr-only")}>{label}</span>
+      {/* Shrinks with an ellipsis rather than pushing the last tab out of a narrow inspector with long labels. */}
+      <span className={cn("min-w-0 truncate", icon && "sr-only @[500px]:not-sr-only")}>{label}</span>
       {count !== undefined && count > 0 && (
         <Badge variant={tone ?? "count"} className={cn("px-1.5 text-2xs leading-4 tabular-nums", tone && "py-0", icon && "hidden @[500px]:inline-flex")}>{count}</Badge>
       )}
@@ -578,7 +583,10 @@ function QuoteList({ quotes, onOpen, onPdf, onLibrary }: {
 }
 
 /** Foot of the inspector: market and channel, cost lines and the total (DESIGN.md: Cost summary), then the action. */
-function CostSummary({ quote, current, stored, compact, sanity, onSimilar, market, channel, markets, channels, onMarket, onChannel, settling = false, children }: {
+/** The cost lines are shown by default from this window height; below it the summary starts with the total only. */
+const TALL_WINDOW = "(min-height: 761px)";
+
+function CostSummary({ quote, current, stored, editing, sanity, onSimilar, market, channel, markets, channels, onMarket, onChannel, settling = false, children }: {
   quote: Quote;
   /** The cutting plan of the design is being computed: the amounts shown are the last ones priced with a plan. */
   settling?: boolean;
@@ -588,7 +596,7 @@ function CostSummary({ quote, current, stored, compact, sanity, onSimilar, marke
   current: boolean;
   stored: boolean;
   /** While editing the design: only the total, so the editor keeps its height. */
-  compact: boolean;
+  editing: boolean;
   market: string;
   channel: string;
   markets: Array<{ code: string; currency: string }>;
@@ -598,10 +606,28 @@ function CostSummary({ quote, current, stored, compact, sanity, onSimilar, marke
   children?: ReactNode;
 }) {
   const { t, intl } = useI18n();
+  // The cost lines fold away on short windows (the parts list needs the height) and while editing; the user's choice
+  // holds once made.
+  const tall = useMediaQuery(TALL_WINDOW);
+  const [opened, setOpened] = useState<boolean | null>(null);
+  const details = opened ?? tall;
+  const compact = editing || !details;
+  const detailsId = useId();
   return (
-    <section aria-label={t.inspector.price} className="grid gap-2.5 border-t px-5 pt-3 pb-4">
+    <section aria-label={t.inspector.price} className="grid gap-2.5 border-t px-5 pt-3 pb-4 short:gap-2 short:pb-3">
       <div className="flex min-w-0 items-center gap-1.5">
         <h3 className="mr-auto text-xs font-semibold text-muted-foreground">{t.inspector.price}</h3>
+        {!editing && current && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button variant="ghost" size="icon-sm" aria-expanded={details} aria-controls={detailsId} aria-label={details ? t.inspector.hideDetails : t.inspector.showDetails}
+                className="-order-1 -ml-1.5 text-muted-foreground" onClick={() => setOpened(!details)}>
+                <ChevronRight className={cn("transition-transform", details && "rotate-90")} />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{details ? t.inspector.hideDetails : t.inspector.showDetails}</TooltipContent>
+          </Tooltip>
+        )}
         {stored ? (
           <span className="truncate text-xs text-muted-foreground">
             <span className="sr-only">{t.project.market} </span>{quote.market.code} · {quote.market.currency}
@@ -636,7 +662,7 @@ function CostSummary({ quote, current, stored, compact, sanity, onSimilar, marke
           </dl>
         ) : <p className="font-medium text-block-foreground">{t.project.noPrice}</p>
       ) : (
-        <dl className={cn("grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 transition-opacity", settling && "opacity-50")} aria-busy={settling || undefined}>
+        <dl id={detailsId} className={cn("grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 transition-opacity", settling && "opacity-50")} aria-busy={settling || undefined}>
           <dt className="truncate text-muted-foreground">{t.project.productionCost}</dt>
           <dd className="text-right">{costMoney(quote.totalCost, quote.costCurrency)}</dd>
           {quote.price ? (

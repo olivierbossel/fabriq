@@ -926,6 +926,8 @@ export const en = {
     tools: "3D view tools",
     viewQuote: "Open",
     readOnly: "Read-only",
+    showDetails: "Show cost details",
+    hideDetails: "Hide cost details",
   },
 
   dialogs: {
