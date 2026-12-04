@@ -70,39 +70,45 @@ colors:
 typography:
   heading:
     fontFamily: "Public Sans Variable, Public Sans, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "15px"
+    fontSize: "18px"
     fontWeight: 600
     lineHeight: 1.25
+    fontFeature: "\"tnum\" 1"
+  panel-title:
+    fontFamily: "Public Sans Variable, Public Sans, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "16px"
+    fontWeight: 600
+    lineHeight: 1.5
     fontFeature: "\"tnum\" 1"
   title:
-    fontFamily: "Public Sans Variable, Public Sans, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "1.25rem"
-    fontWeight: 600
-    lineHeight: 1.25
-    fontFeature: "\"tnum\" 1"
-  total:
     fontFamily: "Public Sans Variable, Public Sans, ui-sans-serif, system-ui, sans-serif"
     fontSize: "22px"
     fontWeight: 600
     lineHeight: 1.25
     fontFeature: "\"tnum\" 1"
+  total:
+    fontFamily: "Public Sans Variable, Public Sans, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "24px"
+    fontWeight: 600
+    lineHeight: 1.25
+    fontFeature: "\"tnum\" 1"
   body:
     fontFamily: "Public Sans Variable, Public Sans, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "0.8125rem"
+    fontSize: "15px"
     fontWeight: 400
-    lineHeight: "1.25rem"
+    lineHeight: "22px"
     fontFeature: "\"tnum\" 1"
   label:
     fontFamily: "Public Sans Variable, Public Sans, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "0.71875rem"
+    fontSize: "13px"
     fontWeight: 500
-    lineHeight: "1rem"
+    lineHeight: "18px"
     fontFeature: "\"tnum\" 1"
   caption:
     fontFamily: "Public Sans Variable, Public Sans, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "0.6875rem"
+    fontSize: "12px"
     fontWeight: 400
-    lineHeight: "1rem"
+    lineHeight: "16px"
     fontFeature: "\"tnum\" 1"
 rounded:
   chip: "3px"
@@ -113,13 +119,21 @@ rounded:
   pill: "9999px"
 spacing:
   gutter: "12px"
-  panel-x: "20px"
-  panel-y: "16px"
-  inspector-x: "20px"
-  cell-x: "6px"
-  cell-y: "6px"
-  topbar-height: "56px"
-  sidebar-width: "240px"
+  panel-x: "24px"
+  panel-x-wide: "32px"
+  panel-y: "24px"
+  inspector-x: "24px"
+  card: "24px"
+  dialog: "24px"
+  list-row: "48px"
+  cell-x: "8px"
+  cell-y: "8px"
+  control-height: "40px"
+  control-compact: "32px"
+  topbar-height: "64px"
+  topbar-height-short: "56px"
+  sidebar-width: "256px"
+  sidebar-rail: "56px"
 components:
   panel:
     backgroundColor: "{colors.card}"
@@ -133,46 +147,46 @@ components:
     textColor: "{colors.primary-foreground}"
     typography: "{typography.body}"
     rounded: "{rounded.control}"
-    height: "32px"
-    padding: "6px 14px"
+    height: "40px"
+    padding: "8px 16px"
   button-outline:
     backgroundColor: "{colors.card}"
     textColor: "{colors.foreground}"
     typography: "{typography.body}"
     rounded: "{rounded.control}"
-    height: "32px"
-    padding: "6px 14px"
+    height: "40px"
+    padding: "8px 16px"
   button-ghost:
     textColor: "{colors.foreground}"
     typography: "{typography.body}"
     rounded: "{rounded.control}"
-    height: "32px"
+    height: "40px"
   button-ghost-hover:
     backgroundColor: "{colors.accent}"
   icon-button:
     textColor: "{colors.muted-foreground}"
     rounded: "{rounded.control}"
-    width: "32px"
-    height: "32px"
+    width: "40px"
+    height: "40px"
   input:
     backgroundColor: "transparent"
     textColor: "{colors.foreground}"
     typography: "{typography.body}"
     rounded: "{rounded.control}"
-    height: "32px"
+    height: "40px"
   segmented:
     backgroundColor: "{colors.muted}"
     textColor: "{colors.muted-foreground}"
     typography: "{typography.label}"
     rounded: "{rounded.control}"
-    height: "28px"
+    height: "32px"
   segmented-selected:
     backgroundColor: "{colors.card}"
     textColor: "{colors.foreground}"
   tab-line:
     textColor: "{colors.muted-foreground}"
     typography: "{typography.label}"
-    height: "40px"
+    height: "44px"
   tab-line-active:
     textColor: "{colors.foreground}"
   badge-count:
@@ -180,7 +194,7 @@ components:
     textColor: "{colors.muted-foreground}"
     typography: "{typography.caption}"
     rounded: "{rounded.pill}"
-    padding: "0 6px"
+    padding: "0 8px"
   badge-warn:
     backgroundColor: "{colors.warn-soft}"
     textColor: "{colors.warn-foreground}"
@@ -191,6 +205,12 @@ components:
     textColor: "{colors.block-foreground}"
     typography: "{typography.label}"
     rounded: "{rounded.pill}"
+  tooltip:
+    backgroundColor: "{colors.foreground}"
+    textColor: "{colors.background}"
+    typography: "{typography.label}"
+    rounded: "{rounded.control}"
+    padding: "8px 12px"
   table-row-hover:
     backgroundColor: "{colors.primary-soft}"
   table-row-warn:
@@ -225,9 +245,9 @@ timbr is a drafting table under good light. A light grey ground carries a few wh
 
 The interface carries almost no colour of its own. The colour comes from the boards: every board in the company profile has its real decor colour, and that colour travels as a small chip with every part, cost line, drawn front and 3D face that uses it. One forest green marks what is selected, linked or ready to go (the hovered part, the selected column, the primary action, the total). Amber and brick appear only when the engine issues a warning or a blocking message.
 
-Density is high and deliberate: staff compare a drawing with a parts list for long sessions, so the body is 13 px Public Sans with tabular figures everywhere, controls are 32 px, and secondary columns appear only when their panel is wide enough.
+Calm and readable rather than dense: staff compare a drawing with a parts list for long sessions, often at arm's length, so the body is 15 px Public Sans with tabular figures everywhere, controls are 40 px, panels breathe with 24–32 px gutters, and secondary columns appear only when their panel is wide enough. The copy is short: labels, not sentences; explanations wait in tooltips.
 
-The components are shadcn/ui (Radix primitives, copied into `src/components/ui/` and stepped down to desktop density), with lucide icons. A light and a dark theme share every token name.
+The components are shadcn/ui (Radix primitives, copied into `src/components/ui/` and sized to the scale below), with lucide icons. A light and a dark theme share every token name.
 
 **Key characteristics:**
 - Floating white panels (dark: raised graphite) on a grey ground, 14 px corners, 12 px gutters.
@@ -287,13 +307,20 @@ Tokens use shadcn's variable scheme (`background`, `card`, `primary`, `muted`, `
 
 Tabular figures are on for the whole body (`tabular-nums`, `"tnum" 1`). Numeric columns are right-aligned; lengths carry one decimal (1920.0); money uses the market's number style.
 
-### Hierarchy
-- **Heading** (600, 15 px): the last breadcrumb crumb, which is the screen's `h1`.
-- **Title** (600, 20 px): the project name in the inspector.
-- **Total** (600, 22 px, Primary Ink): the total including VAT. 18 px in the compact summary while editing.
-- **Body** (400, 13 px / 20 px): table cells, fields, buttons, navigation, prose.
-- **Label** (500, 11.5 px / 16 px): field labels, tab labels, segmented options, section headings in the inspector, pills.
-- **Caption** (400–600, 11 px / 16 px): column heads, count badges, flags, canvas captions, footer notes.
+### Scale
+The scale lives in the Tailwind `@theme` of `src/styles.css`; the class names are roles. Never write a pixel size (`text-[13px]`): pick the role.
+
+| Class | Size / line | Role |
+|---|---|---|
+| `text-2xs` | 12 / 16 px | **Caption**: count badges, flags, kbd, canvas captions, footer meta. The floor: nothing is smaller. |
+| `text-xs` | 13 / 18 px | **Label / meta**: field labels, tab labels, column heads, segmented options, secondary lines, tooltips. |
+| `text-sm` | 15 / 22 px | **Body** (the default): table cells, fields, buttons, menu items, navigation, prose. |
+| `text-base` | 16 / 24 px | **Panel title**: card and panel titles, profile section titles, the wordmark. |
+| `text-lg` | 18 / 26 px | **Heading**: the screen's `h1` (last breadcrumb crumb), dialog titles, the total while editing. |
+| `text-xl` | 22 / 28 px | **Title**: the project name in the inspector (18 px on short windows). |
+| `text-2xl` | 24 / 30 px | **Total** (Primary Ink): the total including VAT. |
+
+Hierarchy is by size and weight: screen heading > panel title > body. Group headings inside a panel are body size, semibold.
 
 **The One Voice Rule.** One family; hierarchy by size and weight only; no uppercase tracking.
 
@@ -301,16 +328,25 @@ Tabular figures are on for the whole body (`tabular-nums`, `"tnum" 1`). Numeric 
 
 A desktop window from 960 to 1920 px. The shell is a shadcn `Sidebar` (floating variant) and a content column, both on the ground with 12 px gutters.
 
-- **Sidebar** (240 px, collapsible to a 48 px icon rail): brand mark and wordmark with the collapse chevron; Projects with the stored projects nested on a tree line, each with its quote count, and + New project; Company profile; Settings at the bottom; the published profile's name and version in the footer (a link to Company profile), with "sample data, uncalibrated" while the sample is in use. It starts collapsed below 1200 px and follows the window across that width; Ctrl/⌘ B or the chevron toggles it at any width. Collapsed items keep their names in tooltips.
-- **Top bar** (56 px panel): breadcrumb (parents as quiet links, the last crumb as the heading), a status pill, then the screen's actions and the search button (Ctrl/⌘ K). Below a 960 px top bar only the parent and the current crumb stay.
+### Spacing rules
+- **Ground gutters** 12 px between floating panels.
+- **Panel gutters** 24 px inside panels; 32 px (`xl:px-8`) on list pages from a 1280 px window. The inspector keeps 24 px.
+- **Cards** 24 px padding, 20 px between header and content; **dialogs** 24 px padding, 20 px between groups.
+- **Groups** in a panel are separated by 32 px of space (profile sections) or a Border Soft rule with 20 px above and below (inspector); fields in a grid have 16 px gaps.
+- **Rows**: lists and record tables about 48 px (`py-3`); data-dense tables (parts list, profile tables, quote lines) about 38 px, 32 px on short windows.
+- **Controls**: 40 px (buttons, inputs, selects, icon buttons); compact 32 px (`size="sm"`, toolbar and table actions, the inspector's market and channel selects); line tabs 44 px.
+- **No boxes inside boxes**: a table inside a panel sits on the panel with soft row rules, not in a bordered box; a selected record's form sits on a Muted surface (`bg-muted/60`, 14 px corners), not in a bordered card.
+
+- **Sidebar** (256 px with 40 px items, collapsible to a 56 px icon rail): brand mark and wordmark with the collapse chevron; Projects with the stored projects nested on a tree line, each with its quote count, and + New project; Company profile; Settings at the bottom; the published profile's name and version in the footer (a link to Company profile), with "sample data, uncalibrated" while the sample is in use. It starts collapsed below 1200 px and follows the window across that width; Ctrl/⌘ B or the chevron toggles it at any width. Collapsed items keep their names in tooltips.
+- **Top bar** (64 px panel, 56 px on short windows): breadcrumb (parents as quiet links, the last crumb as the heading), a status pill, then the screen's actions and the search button (Ctrl/⌘ K). Below a 960 px top bar only the parent and the current crumb stay.
 - **Work area**: the screen's panels with 12 px gaps. Only one region scrolls at a time.
 
 ### Project screen
-- **Canvas** (flexible): the elevation (2D) or the 3D model on the grid. Floating top left: the 2D | 3D segmented control and, in 2D with several cabinets, the cabinet select. 3D adds zoom − / + top right and a toolbar at the bottom left (Hide fronts, Exploded, Reset view). The view caption sits at the bottom left in 11 px muted text.
-- **Inspector** (`clamp(350px, 34vw, 540px)`): project name, customer and dimensions with the front board's header chip; line tabs with count badges (Parts, Design, Checks, Quotes); the tab's content scrolls; the cost summary and the full-width Create quote stay at the bottom.
-- **Short windows** (`short` variant, window height up to 760 px: 1280 × 720 and the 960 × 600 minimum): a tighter inspector header (18 px title) and table rows (4 px padding); below 761 px the cost summary starts with the total only (a chevron before "Price" shows the cost lines).
+- **Canvas** (flexible): the elevation (2D) or the 3D model on the grid. Floating top left: the 2D | 3D segmented control and, in 2D with several cabinets, the cabinet select. 3D adds zoom − / + top right and a toolbar at the bottom left (Hide fronts, Exploded, Reset view). The view caption sits at the bottom left in 12 px muted text.
+- **Inspector** (`clamp(380px, 36vw, 560px)`): project name, customer and dimensions with the front board's header chip; line tabs with count badges (Parts, Design, Checks, Quotes); the tab's content scrolls; the cost summary and the full-width Create quote stay at the bottom.
+- **Short windows** (`short` variant, window height up to 760 px: 1280 × 720 and the 960 × 600 minimum): a tighter inspector header (18 px title), 40 px tabs and 32 px table rows; below 761 px the cost summary starts with the total only (a chevron before "Price" shows the cost lines).
 - The board legend and the flagged parts scroll with the parts table; the guide words and the table head stick to the top of the tab.
-- The inspector is a size container: the board legend shows the board name from 440 px and the fill bar from 380 px; the parts table shows Edges from 420 px and the board code and the to-scale length from 520 px; the weight and engine line shows from 400 px.
+- The inspector is a size container: the board legend shows the board name from 520 px and the fill bar from 500 px; the parts table shows Edges from 470 px and the board code and the to-scale length from 560 px; the weight and engine line shows from 400 px. Tabs tighten below 440 px.
 - **Edit mode is the Design tab**: while it is open, clicking a piece in the drawing selects its column and section, undo and redo shortcuts are live, and the cost summary shrinks to the total.
 - **Stored quote**: the same layout, read-only: a Read-only badge in the top bar, no Design or Quotes tabs, the price as text instead of selects, no Create quote. Its breadcrumb leads back to the project's Quotes tab.
 
@@ -320,8 +356,8 @@ A desktop window from 960 to 1920 px. The shell is a shadcn `Sidebar` (floating 
 
 ### Company profile
 - **Top bar**: the status pill ("Published · v3", "Draft · 2 changes from v3", "Draft · 1 problem" with an ink border, or a lock and "v2 · read-only"), Import and Export icon buttons, Discard draft (ghost) and Publish (primary; `aria-disabled` with the reason in a tooltip while the draft has problems or no change). An opened version replaces both with "Back to the current profile" (outline).
-- **Section list** (panel, 224 px): Workshop, Machines, Boards, Edge bands, Hardware, Construction, Pricing, Markets, Changes, Versions with icons; a count badge, or an ink-bordered problem count when the section has problems.
-- **Section panel** (flexible, a size container): title and one-line intro, then the editor. Large records (machines, boards, hardware) are a table of main columns (the selected row in Primary Soft, a problem count after the code) with the selected item's full form under it; small records (edge bands, markets, channels, hinge rows) are edited in their rows with the column head naming the field. Add, Duplicate and Remove are quiet ghost buttons; a blocked Remove stays focusable and gives its reason in a tooltip and beside the toolbar. Units sit inside the number fields (mm, min, %, CHF/h, CHF/sheet, kg/m³); ratios are edited in percent. A board's colour is a legend chip over the native colour picker, the hex text and a clear button.
+- **Section list** (panel, 240 px, 40 px items): Workshop, Machines, Boards, Edge bands, Hardware, Construction, Pricing, Markets, Changes, Versions with icons; a count badge, or an ink-bordered problem count when the section has problems.
+- **Section panel** (flexible, a size container): title with its intro in an info tooltip, then the editor. Large records (machines, boards, hardware) are a table of main columns (the selected row in Primary Soft, a problem count after the code) with the selected item's full form under it; small records (edge bands, markets, channels, hinge rows) are edited in their rows with the column head naming the field. Add, Duplicate and Remove are quiet ghost buttons; a blocked Remove stays focusable and gives its reason in a tooltip and beside the toolbar. Units sit inside the number fields (mm, min, %, CHF/h, CHF/sheet, kg/m³); ratios are edited in percent. A board's colour is a legend chip over the native colour picker, the hex text and a clear button.
 - **Impact panel**: project, market and channel selects, then production cost, net and total for the published version and the draft with the difference. On the right from a 1536 px window; below that, under the section list (cost and total only).
 - An opened version disables the whole editor (`fieldset disabled`) under a muted banner with its number, date and note. Problems stay neutral (ink), never amber or brick: they are input errors, not engine messages.
 
@@ -329,6 +365,15 @@ A desktop window from 960 to 1920 px. The shell is a shadcn `Sidebar` (floating 
 Projects list and Settings use the top bar and panels (Cards) in the work area. Settings has a page list (224 px panel, like the Company profile's sections): General, AI models, About. Explanations sit in an info-icon tooltip beside a card title, not in sentences under it.
 
 **AI models** (Settings › AI models): default tabs On this computer | Cloud services | Use in timbr. On this computer: free disk and memory on one line, then the catalogue by task (Read drawings, Extract text, Library search), a card per model with its name, an info tooltip (description, memory, licence), Recommended / Too large / Installed / Running badges, a kind badge, the download size, a licence link icon and an outline Download (Resume with the bytes already there). While downloading: a `Progress` bar, bytes, speed and time left, Cancel download. Installed: the tasks it serves as Primary Soft badges, Check again, Delete (AlertDialog); its checks in the Installed badge's tooltip. Cloud services: Add service (primary) and the provider cards; Advanced: own model servers (Ollama, LM Studio, llama.cpp, compatible). Use in timbr: one card per task with a short status badge (Ready, Not set, Not checked…; the reason in its tooltip).
+
+## Copy
+
+**The Labels Not Sentences Rule.** The interface speaks in labels, not sentences. Titles stay titles; field labels, buttons, tabs and column heads are one to three words. Intro paragraphs, helper sentences under fields and descriptive subtitles are not shown on the screen: an explanation that helps goes into an info tip next to its title or label (or into the tooltip of the control itself); one that does not help is deleted.
+
+- **Empty states**: one short line ("No project yet.") and the screen's primary action; details in an info tip.
+- **Errors and engine messages** that need action stay visible, short and next to their cause.
+- **Status and meta lines** (counts, versions, "Saved") stay visible in caption or label size.
+- **Dialogs**: the description is for screen readers (`DialogDescription` with `sr-only`) and in an info tip beside the title; alert dialogs keep their one-sentence consequence visible.
 
 ## Elevation & Depth
 
@@ -348,39 +393,40 @@ The **decor chip** is the system's signature form: a 3:2 rectangle with a 1 px C
 All interactive components are shadcn/ui on Radix, so they are keyboard-operable and labelled. Focus shows a 3 px Ring at 50 % (2 px on tabs); elements outside shadcn (table rows, SVG pieces) keep a 2 px Ring outline.
 
 ### Buttons
-- **Primary** (forest, white text, 32 px): one per screen. Create quote (inspector, full width, 36 px), New project (projects list), Read drawing (intake), Apply to project (review), Add service (Settings › AI models › Cloud services). Disabled primary keeps its look with `aria-disabled` and gives the reason in a tooltip.
+- **Primary** (forest, white text, 40 px): one per screen. Create quote (inspector, full width, 44 px; 40 px on short windows), New project (projects list), Read drawing (intake), Apply to project (review), Add service (Settings › AI models › Cloud services). Disabled primary keeps its look with `aria-disabled` and gives the reason in a tooltip.
 - **Outline** (card fill, border): secondary actions next to a primary (New project on the review, Choose another file).
-- **Ghost**: tertiary actions (Discard, Cancel in menus); the "quiet" 24 px ghost buttons in the design editor (Add cabinet, Duplicate, Remove).
-- **Icon button** (32 px ghost, muted icon): top bar actions (Read drawing, Edit design, Search), with the name in a tooltip and as `aria-label`. Toggles set `aria-pressed`.
+- **Ghost**: tertiary actions (Discard, Cancel in menus); the "quiet" 28 px ghost buttons in the design editor (Add cabinet, Duplicate, Remove).
+- **Icon button** (40 px ghost, muted icon): top bar actions (Read drawing, Edit design, Search), with the name in a tooltip and as `aria-label`. Toggles set `aria-pressed`.
 - **Destructive**: only the confirm button of an alert dialog.
 
 ### Inputs
-- **Input / Textarea** (32 px, 8 px corners, Input border): number fields right-align tabular figures with the unit inside the right edge; automatic values are placeholders ("auto · 581.0").
-- **Label**: 11.5 px medium muted, above the control, truncated with a title so marked and unmarked fields align.
-- **Error**: neutral. The border turns Foreground and the message sits under the field in 11.5 px medium ink; `aria-invalid` is set. Never amber or brick.
+- **Input / Textarea** (40 px, 8 px corners, Input border, 12 px inner padding): number fields right-align tabular figures with the unit inside the right edge; automatic values are placeholders ("auto · 581.0").
+- **Label**: 13 px medium muted, above the control with 6 px between, truncated with a title so marked and unmarked fields align.
+- **Error**: neutral. The border turns Foreground and the message sits under the field in 13 px medium ink; `aria-invalid` is set. Never amber or brick.
 - **Select** (shadcn Select): market, channel, cabinet, boards (with the decor chip before each option), door type, language, provider type (grouped), task provider and model, PDF page. Radix reserves the empty value, so "workshop default" and "none" use a sentinel. No native selects.
-- **Checkbox** (shadcn, 16 px, forest when checked): yes/no settings of the company profile (grain, whole sheets), with the label and a one-line explanation beside it.
+- **Checkbox** (shadcn, 18 px, forest when checked): yes/no settings of the company profile (grain, whole sheets), with the label beside it and its explanation in an info tooltip.
 - **Segmented** (ToggleGroup, single, cannot be emptied): a Muted track, the chosen option on a Card pill with a light shadow. 2D | 3D, a section's kind, Light | Dark | System. Neutral by design: forest is for data.
 
 ### Tabs
-- **Line tabs** (inspector, review panel): 40 px, 11.5 px labels, a 2 px Foreground underline on the active tab, count badges after the label (warn badge when the checks hold warnings).
+- **Line tabs** (inspector, review panel): 44 px, 13 px labels, a 2 px Foreground underline on the active tab, count badges after the label (warn badge when the checks hold warnings).
 - **Default tabs** (Settings › AI models): a Muted track with the active tab on a Card pill.
 
 ### Badges and pills
-- **Count** (Muted, 11 px, round): quote count in the sidebar and lists, tab counts.
+- **Count** (Muted, 12 px, round, 20 px high): quote count in the sidebar and lists, tab counts.
 - **Status pill** in the top bar: amber or brick by worst level with the count; it is a toggle that filters the parts list to flagged parts and opens the Parts tab. "Design incomplete" is neutral. The review's to-check pill is dashed while guesses remain.
 - **Message flag**: a short tag after a part name ("may sag"), warn or block.
 - **Read-only**: outline badge with a lock icon on stored quotes.
 
 ### Panels and cards
-- **Panel**: the floating container (`.panel`). Inspector sections are divided by Border Soft lines with 20 px horizontal padding.
-- **Card** (shadcn): settings, profile, AI model providers and task routes: header (title, description) over a content area, 16 px vertical and 20 px horizontal padding.
+- **Panel**: the floating container (`.panel`). Inspector sections are divided by Border Soft lines with 24 px horizontal padding.
+- **Card** (shadcn): settings, AI model providers and task routes: header (16 px title, short description) over a content area, 24 px padding.
 
 ### Overlays
 - **Dialog**: New project and Edit project (name, customer, notes).
 - **AlertDialog**: delete project, remove provider, replace a design that has quotes.
 - **DropdownMenu**: the row actions of the projects list (Edit, Duplicate, Delete).
-- **Tooltip**: icon buttons, the collapsed sidebar, disabled reasons, truncated labels. 400 ms delay.
+- **Tooltip**: icon buttons, the collapsed sidebar, disabled reasons, truncated labels, explanations. 400 ms delay; Foreground fill with Background text (so it inverts in dark), 13 px, at most 288 px wide.
+- **Info tip** (`components/InfoTip.tsx`): a 16 px lucide `Info` icon in a focusable round button after a title or label, its explanation in a tooltip. It opens on hover and on keyboard focus; its accessible name is the title it explains.
 - **Toast** (Sonner): on the project screen bottom left over the canvas, past the sidebar and above the 3D toolbar, so it never covers the inspector at 960 px; elsewhere bottom centre. "Quote 2 saved" with an Open action. Errors stay inline where they happened.
 - **Command palette** (cmdk, Ctrl/⌘ K): projects, Go to (sections), Actions (new project), Theme.
 
@@ -388,13 +434,13 @@ All interactive components are shadcn/ui on Radix, so they are keyboard-operable
 One compact row per board in use: the legend chip, the board code and thickness, the name (wide inspector), the net area, a 4 px forest fill bar and the sheet count. Rows are toggle buttons: pressed, they filter the parts table and take the Highlight border, ring and Primary Soft wash.
 
 ### Parts table
-Guide words above ("P01 Side — P13 Drawer front", line and part counts), a sticky head in 11 px muted semibold, 13 px rows on Border Soft rules. Each row: number and role (the role may wrap), row chip with thickness (and board code when wide), length, width, quantity, a to-scale bar and the edges (when wide). Flagged rows take the warn or block row wash with a flag; the hovered or focused row takes Primary Soft and lights its pieces in the drawing and the 3D view, and the reverse. Rows are focusable.
+Guide words above ("P01 Side — P13 Drawer front", line and part counts), a sticky head in 13 px muted medium, 15 px rows (about 38 px, 32 px on short windows) on Border Soft rules. Each row: number and role (the role may wrap), row chip with thickness (and board code when wide), length, width, quantity, a to-scale bar and the edges (when wide). Flagged rows take the warn or block row wash with a flag; the hovered or focused row takes Primary Soft and lights its pieces in the drawing and the 3D view, and the reverse. Rows are focusable.
 
 ### Design editor (Design tab)
 A toolbar (Undo and Redo icon buttons, save status), then Cabinet (fields, board selects with chips), Columns (one toggle per column, flex-grown by its width; selected = Highlight border, ring and Primary Soft) and the selected column's Sections (cards with the kind segmented control, fields and move/remove icon buttons). Engine messages about an element are listed under it. In the drawing, the selected opening has a 2 px dashed Highlight outline.
 
 ### Elevation (2D)
-The front elevation in the line technique of a joinery drawing on the canvas: carcass in Drawing at 1.2 px, shelves and door swings dashed in Dimension, handles 2.4 px with round caps, fronts filled with the front board's colour. Dimension lines with ticks and 11 px figures outside the carcass. Highlighted pieces take a Highlight stroke and Primary Soft fill.
+The front elevation in the line technique of a joinery drawing on the canvas: carcass in Drawing at 1.2 px, shelves and door swings dashed in Dimension, handles 2.4 px with round caps, fronts filled with the front board's colour. Dimension lines with ticks and 12 px figures outside the carcass. Highlighted pieces take a Highlight stroke and Primary Soft fill.
 
 ### 3D view
 Each part is a box in its board's decor colour, with an ambient and two directional lights that are the same in both themes (the decor colours are data). Edge lines are dark graphite at 55 % (dark theme 60 % of a deeper graphite) because they draw on the boards. The canvas is transparent over the grid. The highlight mixes the decor with the Highlight colour; fronts turn translucent when a lit part sits behind them. Drag turns, the wheel and the zoom buttons dolly, right-drag pans; Exploded animates over 250 ms (a jump with reduced motion).
@@ -416,6 +462,8 @@ Short and functional. Colour changes on hover and selection (150 ms). Overlays u
 - **Do** reveal secondary columns by the width of their panel (container queries), not by the window.
 - **Do** give every icon button a name (tooltip and `aria-label`) and every confirmation an AlertDialog.
 - **Do** keep every new string in English, French, German and Italian.
+- **Do** use the type scale roles (`text-2xs` … `text-2xl`) and the spacing rules; 12 px is the smallest text.
+- **Do** write labels, not sentences, and put explanations in info tips.
 
 ### Don't
 - **Don't** make board colours tokens or change them with the theme.
@@ -426,3 +474,6 @@ Short and functional. Colour changes on hover and selection (150 ms). Overlays u
 - **Don't** add shadows in dark; separate by border and tone.
 - **Don't** add a second typeface or uppercase tracked labels.
 - **Don't** show a price when the engine blocked the design.
+- **Don't** write pixel font sizes, or text below 12 px.
+- **Don't** nest bordered boxes: use space and a Muted surface.
+- **Don't** put paragraphs of explanation on a screen.

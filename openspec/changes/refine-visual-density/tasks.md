@@ -26,5 +26,5 @@
 
 ## 4. Design system
 
-- [ ] 4.1 DESIGN.md: typography, spacing, copy rule, info tip, components and do's and don'ts on the new scale
-- [ ] 4.2 Commit: `docs(desktop): DESIGN.md type scale and spacing rules`
+- [x] 4.1 DESIGN.md: typography, spacing, copy rule, info tip, components and do's and don'ts on the new scale
+- [x] 4.2 Commit: `docs(desktop): DESIGN.md type scale, spacing and copy rules`
