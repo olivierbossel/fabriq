@@ -49,7 +49,7 @@ export function ProjectScreen({ project, profileInput }: { project: Project; pro
     <main className="grid min-h-0 min-w-0 grid-rows-[58px_minmax(0,1fr)_64px]">
       <header className="flex min-w-0 items-center gap-3.5 border-b border-line px-5">
         <Chip color={profile.boards.find((b) => b.id === cab.frontBoardId)?.color} size="header" />
-        <h1 className="truncate text-[17px] leading-tight font-semibold">{project.name}</h1>
+        <h1 className="min-w-[9rem] truncate text-[17px] leading-tight font-semibold">{project.name}</h1>
         <span className="hidden min-w-0 truncate text-ink-muted lg:inline">
           {project.customer} · {cab.width} × {cab.height} × {cab.depth} mm · {columns} {columns === 1 ? "column" : "columns"}
         </span>
@@ -72,11 +72,11 @@ export function ProjectScreen({ project, profileInput }: { project: Project; pro
         <span className="flex-1" />
         {last && (
           <span className="shrink-0 text-xs text-ink-muted" role="status">
-            Quote {created.length} created {new Date(last.createdAt).toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" })} · not stored yet
+            Quote {created.length} created<span className="hidden xl:inline"> {new Date(last.createdAt).toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" })}</span> · not stored yet
           </span>
         )}
         <button type="button" disabled title="Comes with drawing intake (AI models)"
-          className="shrink-0 rounded-md border border-line bg-sheet px-3 py-1.5 font-medium text-ink-faint">
+          className="hidden shrink-0 rounded-md border border-line bg-sheet px-3 py-1.5 font-medium text-ink-faint min-[1100px]:block">
           Read drawing
         </button>
         <button type="button" onClick={create} disabled={!quote.price}
