@@ -135,6 +135,7 @@ export const libraryDe: typeof libraryEn = {
     sanityHint: (expected) => `Vergangene Aufträge deuten auf etwa ${expected} netto für diese Frontfläche. Nur ein Hinweis: den Preis setzt die Engine.`,
   },
 
+  openInLibrary: "In der Bibliothek öffnen",
   addToLibrary: "Zur Bibliothek hinzufügen",
   addToLibraryHint: "Diese Konstruktion und ihren Preis als vergangenen Auftrag behalten (ein Entwurf, der mit dem tatsächlich verrechneten Preis zu ergänzen ist)",
   addedToLibrary: (title) => `«${title}» als Entwurf zur Bibliothek hinzugefügt`,

@@ -133,6 +133,7 @@ export const libraryEn = {
     sanityHint: (expected: string) => `Past jobs suggest about ${expected} net for this front area. A note only: the engine sets the price.`,
   },
 
+  openInLibrary: "Open in library",
   addToLibrary: "Add to library",
   addToLibraryHint: "Keep this design and its price as a past job (a draft to complete with the price actually charged)",
   addedToLibrary: (title: string) => `“${title}” added to the library as a draft`,

@@ -1,4 +1,4 @@
-import { pathExists, resolveRoute, runIntake, type IntakeProblem, type IntakeProgress, type IntakeResult, type ProviderConfig } from "@timbr/ai";
+import { pathExists, resolveRoute, runIntake, type IntakeExample, type IntakeProblem, type IntakeProgress, type IntakeResult, type ProviderConfig } from "@timbr/ai";
 import { parseProfile, type CompanyProfile, type DesignInput } from "@timbr/engine";
 import { FileUp } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -23,6 +23,8 @@ import { defaultChannel, evaluate } from "../lib/evaluate";
 import { costMoney, money } from "../lib/format";
 import { canRedo, canUndo, initHistory, record, redo, undo, type History } from "../lib/history";
 import { messageText, problemText } from "../lib/labels";
+import { exampleOf } from "../lib/library/job-text";
+import { pickExamples } from "../lib/library/service";
 import { useNav } from "../lib/nav";
 import { platform } from "../lib/platform";
 import type { Project, ProjectInput } from "../lib/projects";
@@ -53,6 +55,8 @@ interface Proposal {
   attempts: number;
   seconds: number;
   model: string;
+  /** Titles of the past jobs shown as examples; null when the setting is off. */
+  examples: string[] | null;
 }
 
 export function IntakeScreen({ project, quoteCount, profile, onBack, onOpenModels, onApply, onCreate }: Props) {
@@ -107,7 +111,20 @@ export function IntakeScreen({ project, quoteCount, profile, onBack, onOpenModel
     abort.current = controller;
     const started = Date.now();
     setStage({ kind: "reading", progress: { attempt: 1, maxAttempts: 3, correcting: [] }, started });
+    let examples: IntakeExample[] = [];
+    let titles: string[] | null = null;
+    if (ai.settings.intakeExamples) {
+      try {
+        const jobs = await pickExamples(ai.settings, (id) => !!ai.keys[id], [project.name, project.customer, project.notes, baseName(drawing.fileName)].join(" "));
+        const picked = jobs.flatMap((j) => { const e = exampleOf(j); return e ? [{ e, title: j.title }] : []; });
+        examples = picked.map((x) => x.e);
+        titles = picked.map((x) => x.title);
+      } catch {
+        titles = [];
+      }
+    }
     const result = await runIntake({
+      ...(examples.length ? { examples } : {}),
       transport: platform.transport, provider: route.provider, model: route.route.model, image: drawing.image, profile,
       signal: controller.signal,
       onProgress: (progress) => !controller.signal.aborted && setStage({ kind: "reading", progress, started }),
@@ -115,7 +132,7 @@ export function IntakeScreen({ project, quoteCount, profile, onBack, onOpenModel
     if (abort.current !== controller) return; // a newer run or the screen closed
     abort.current = null;
     if (result.status !== "ok") return setStage({ kind: "failed", result });
-    setProposal({ notes: result.notes, attempts: result.attempts.length, seconds: Math.round((Date.now() - started) / 1000), model: route.route.model });
+    setProposal({ notes: result.notes, attempts: result.attempts.length, seconds: Math.round((Date.now() - started) / 1000), model: route.route.model, examples: titles });
     setHistory(initHistory<DesignInput>(result.design));
     setGuessed(new Set(result.uncertain));
     setStage({ kind: "review" });
@@ -534,6 +551,11 @@ function Notes({ proposal }: { proposal: Proposal }) {
         <ul className="grid list-disc gap-0.5 pl-4 text-xs text-foreground">{proposal.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
       ) : (
         <p className="text-xs text-muted-foreground">{t.intake.noNotes}</p>
+      )}
+      {proposal.examples && (
+        <p className="text-2xs text-muted-foreground">
+          {proposal.examples.length ? t.library.examples.used(proposal.examples.join(", ")) : t.library.examples.none}
+        </p>
       )}
       <p className="text-2xs text-muted-foreground">{t.intake.readBy(proposal.model, proposal.attempts, proposal.seconds)}</p>
     </section>

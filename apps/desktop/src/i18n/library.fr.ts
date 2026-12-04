@@ -137,6 +137,7 @@ export const libraryFr: typeof libraryEn = {
     sanityHint: (expected) => `Les travaux passés suggèrent environ ${expected} net pour cette surface de façade. Simple note${_}: le moteur fixe le prix.`,
   },
 
+  openInLibrary: "Ouvrir dans la bibliothèque",
   addToLibrary: "Ajouter à la bibliothèque",
   addToLibraryHint: "Garder cette conception et son prix comme travail passé (un brouillon à compléter avec le prix réellement facturé)",
   addedToLibrary: (title) => `«${_}${title}${_}» ajouté à la bibliothèque comme brouillon`,

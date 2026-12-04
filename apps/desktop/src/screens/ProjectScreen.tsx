@@ -1,5 +1,5 @@
 import { createQuote, layoutParts, type CompanyProfile, type DesignInput, type EngineMessage, type InputIssue, type Quote } from "@timbr/engine";
-import { FileScan, FileText, Lock, PencilRuler } from "lucide-react";
+import { FileScan, FileText, Info, LibraryBig, Lock, PencilRuler } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -18,9 +18,13 @@ import { QuotePdfDialog, type PdfTarget } from "../components/QuotePdfDialog";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Segmented } from "../components/Field";
 import { PartsList } from "../components/PartsList";
+import { SimilarList, useSimilarJobs } from "../components/SimilarJobs";
 import { IconButton, Screen, TopBar, type Crumb } from "../components/shell/TopBar";
 import { selectionOfPath, type Selection } from "../lib/design-edit";
 import { defaultChannel, evaluate } from "../lib/evaluate";
+import { jobText } from "../lib/library/job-text";
+import { priceSanity, type PriceSanity } from "../lib/library/rank";
+import { addProjectToLibrary, addQuoteToLibrary } from "../lib/library/service";
 import { costMoney, money, percent } from "../lib/format";
 import { canRedo, canUndo, initHistory, record, redo, undo, type History } from "../lib/history";
 import { useI18n, type Messages } from "../i18n";
@@ -175,6 +179,9 @@ export function ProjectScreen({ project, projectId, profile, crumbs, ...mode }: 
     return () => window.removeEventListener("keydown", onKey);
   }, [editing, doUndo, doRedo]);
 
+  const similarText = useMemo(() => jobText({ title: project.name, customer: project.customer, tags: [], notes: project.notes, design }), [project.name, project.customer, project.notes, design]);
+  const similar = useSimilarJobs({ design: current ? design : null, text: similarText, profile });
+
   if (!quote) return <InvalidDesign crumbs={crumbs} name={project.name} issues={result.issues} />;
 
   const cabIndex = Math.min(selection.cabinet, quote.cabinets.length - 1);
@@ -216,6 +223,24 @@ export function ProjectScreen({ project, projectId, profile, crumbs, ...mode }: 
     }
   };
   const details = { id: projectId, name: project.name, customer: project.customer };
+  const sanity = current && quote.price && similar.ranked ? priceSanity({ net: quote.price.net, currency: quote.market.currency, design }, similar.ranked) : null;
+  /** Keeps the design (or a stored quote) as a draft past job, then offers to open it. */
+  const toLibrary = async (summary?: QuoteSummary) => {
+    try {
+      let job;
+      if (summary) {
+        const full = await platform.projects.getQuote(summary.id);
+        if (!full) return;
+        job = await addQuoteToLibrary({ projectId, name: project.name, customer: project.customer, stored: full, notes: t.library.fromQuoteNotes(full.number, project.name) });
+      } else {
+        await autosave.flush();
+        job = await addProjectToLibrary({ projectId, name: project.name, customer: project.customer, design, quote: current ? quote : null, notes: t.library.fromProjectNotes(project.name) });
+      }
+      toast.success(t.library.addedToLibrary(job.title), { action: { label: t.library.openInLibrary, onClick: () => nav.openLibrary({ kind: "job", id: job.id }) } });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e));
+    }
+  };
   /** Opens the PDF dialog for a stored quote of this project, with the profile version it was priced with. */
   const openPdf = async (summary: QuoteSummary) => {
     try {
@@ -282,6 +307,9 @@ export function ProjectScreen({ project, projectId, profile, crumbs, ...mode }: 
           <IconButton label={t.project.readDrawing} hint={t.project.readDrawingHint}
             onClick={async () => { await autosave.flush(); live!.onReadDrawing(); }}>
             <FileScan />
+          </IconButton>
+          <IconButton label={t.library.addToLibrary} hint={t.library.addToLibraryHint} onClick={() => void toLibrary()}>
+            <LibraryBig />
           </IconButton>
           <IconButton label={t.editor.edit} aria-pressed={editing} onClick={() => setTab(editing ? "parts" : "design")}
             className={cn(editing && "bg-primary-soft text-primary-ink hover:bg-primary-soft hover:text-primary-ink")}>
@@ -354,12 +382,13 @@ export function ProjectScreen({ project, projectId, profile, crumbs, ...mode }: 
           </div>
 
           <Tabs value={tab} onValueChange={(v) => setTab(v as InspectorTab)} className="min-h-0 flex-1 gap-0">
-            <TabsList variant="line" className="h-10! w-full shrink-0 justify-start gap-0.5 border-b px-3.5 py-0">
+            <TabsList variant="line" className="h-10! w-full shrink-0 justify-start gap-0.5 border-b px-2.5 py-0 @[500px]:px-3.5">
               <TabTrigger value="parts" label={t.inspector.tabs.parts} count={quote.parts.length} />
               {live && <TabTrigger value="design" label={t.inspector.tabs.design} />}
               <TabTrigger value="checks" label={t.inspector.tabs.checks} count={messages.length}
                 tone={blocking ? "block" : attention.length ? "warn" : undefined} />
               {live && <TabTrigger value="quotes" label={t.inspector.tabs.quotes} count={live.quotes?.length} />}
+              <TabTrigger value="similar" label={t.inspector.tabs.similar} count={similar.ranked?.length} icon={<LibraryBig />} />
             </TabsList>
 
             <TabsContent value="parts" className="flex min-h-0 flex-col">
@@ -392,12 +421,17 @@ export function ProjectScreen({ project, projectId, profile, crumbs, ...mode }: 
 
             {live && (
               <TabsContent value="quotes" className="min-h-0 overflow-auto">
-                <QuoteList quotes={live.quotes} onOpen={live.onOpenQuote} onPdf={(q) => void openPdf(q)} />
+                <QuoteList quotes={live.quotes} onOpen={live.onOpenQuote} onPdf={(q) => void openPdf(q)} onLibrary={(q) => void toLibrary(q)} />
               </TabsContent>
             )}
+
+            <TabsContent value="similar" className="min-h-0 overflow-auto px-5 py-4">
+              <SimilarList ranked={similar.ranked} loading={similar.loading} model={similar.model} design={current ? design : null}
+                net={current ? (quote.price?.net ?? null) : null} currency={quote.market.currency} />
+            </TabsContent>
           </Tabs>
 
-          <CostSummary quote={quote} current={current} stored={!!stored} compact={editing}
+          <CostSummary quote={quote} current={current} stored={!!stored} compact={editing} sanity={sanity} onSimilar={() => setTab("similar")}
             market={market} channel={channel} channels={channels} markets={profile.pricing.markets}
             onMarket={setMarket} onChannel={setChannel}>
             {live && (
@@ -415,12 +449,20 @@ export function ProjectScreen({ project, projectId, profile, crumbs, ...mode }: 
   );
 }
 
-function TabTrigger({ value, label, count, tone }: { value: InspectorTab; label: string; count?: number | undefined; tone?: "warn" | "block" | undefined }) {
+function TabTrigger({ value, label, count, tone, icon }: {
+  value: InspectorTab;
+  label: string;
+  count?: number | undefined;
+  tone?: "warn" | "block" | undefined;
+  /** Shown instead of the label while the inspector is narrow (the label stays for screen readers and the tooltip). */
+  icon?: ReactNode;
+}) {
   return (
-    <TabsTrigger value={value} className="h-full min-w-0 flex-none px-1.5 text-xs after:bottom-[-1px]!">
-      {label}
+    <TabsTrigger value={value} title={icon ? label : undefined} className="h-full min-w-0 flex-none px-1 text-xs after:bottom-[-1px]! @[500px]:px-1.5">
+      {icon && <span aria-hidden="true" className="@[500px]:hidden">{icon}</span>}
+      <span className={cn(icon && "sr-only @[500px]:not-sr-only")}>{label}</span>
       {count !== undefined && count > 0 && (
-        <Badge variant={tone ?? "count"} className={cn("px-1.5 text-2xs leading-4 tabular-nums", tone && "py-0")}>{count}</Badge>
+        <Badge variant={tone ?? "count"} className={cn("px-1.5 text-2xs leading-4 tabular-nums", tone && "py-0", icon && "hidden @[500px]:inline-flex")}>{count}</Badge>
       )}
     </TabsTrigger>
   );
@@ -467,7 +509,12 @@ function MessageList({ t, messages, parts, onHover, compact = false }: {
   );
 }
 
-function QuoteList({ quotes, onOpen, onPdf }: { quotes: QuoteSummary[] | undefined; onOpen: (q: QuoteSummary) => void; onPdf: (q: QuoteSummary) => void }) {
+function QuoteList({ quotes, onOpen, onPdf, onLibrary }: {
+  quotes: QuoteSummary[] | undefined;
+  onOpen: (q: QuoteSummary) => void;
+  onPdf: (q: QuoteSummary) => void;
+  onLibrary: (q: QuoteSummary) => void;
+}) {
   const { t, intl } = useI18n();
   if (!quotes) return null;
   if (quotes.length === 0) return <p className="px-5 py-4 text-xs leading-relaxed text-muted-foreground">{t.quotes.none}</p>;
@@ -497,6 +544,10 @@ function QuoteList({ quotes, onOpen, onPdf }: { quotes: QuoteSummary[] | undefin
                 <FileText />
               </IconButton>
             )}
+            <IconButton label={t.library.addQuoteToLibrary(q.number)} hint={t.library.addToLibraryHint} size="icon-sm"
+              className={cn(q.gross === null ? "mr-1.5" : "-ml-1 mr-1.5")} onClick={() => onLibrary(q)}>
+              <LibraryBig />
+            </IconButton>
           </li>
         ))}
       </ul>
@@ -505,8 +556,11 @@ function QuoteList({ quotes, onOpen, onPdf }: { quotes: QuoteSummary[] | undefin
 }
 
 /** Foot of the inspector: market and channel, cost lines and the total (DESIGN.md: Cost summary), then the action. */
-function CostSummary({ quote, current, stored, compact, market, channel, markets, channels, onMarket, onChannel, children }: {
+function CostSummary({ quote, current, stored, compact, sanity, onSimilar, market, channel, markets, channels, onMarket, onChannel, children }: {
   quote: Quote;
+  /** Neutral note when the net is far from similar past jobs (informational; never engine colours). */
+  sanity: PriceSanity | null;
+  onSimilar: () => void;
   current: boolean;
   stored: boolean;
   /** While editing the design: only the total, so the editor keeps its height. */
@@ -576,11 +630,26 @@ function CostSummary({ quote, current, stored, compact, market, channel, markets
           )}
         </dl>
       )}
+      {sanity && current && quote.price && !compact && <SanityNote sanity={sanity} market={quote.market} onSimilar={onSimilar} />}
       <p className={cn("hidden text-2xs text-faint", !compact && "@[400px]:block")}>
         {quote.weightKg} kg · {stored ? t.quotes.versions(quote.engineVersion, quote.profileId, quote.profileVersion) : t.project.engine(quote.engineVersion)}
       </p>
       {children}
     </section>
+  );
+}
+
+/** How far the net is from similar past jobs: a neutral note that opens the Similar tab. */
+function SanityNote({ sanity, market, onSimilar }: { sanity: PriceSanity; market: Quote["market"]; onSimilar: () => void }) {
+  const { t, intl } = useI18n();
+  const pct = new Intl.NumberFormat(intl, { style: "percent", maximumFractionDigits: 0 }).format(Math.abs(sanity.deviation));
+  const text = sanity.deviation > 0 ? t.library.similar.sanityAbove(pct, sanity.jobs) : t.library.similar.sanityBelow(pct, sanity.jobs);
+  return (
+    <button type="button" onClick={onSimilar} title={t.library.similar.sanityHint(money(sanity.expected, market))}
+      className="flex min-w-0 items-start gap-1.5 rounded-md border border-border-soft px-2 py-1.5 text-left text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
+      <Info aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+      <span className="min-w-0">{text}<span className="sr-only">. {t.library.similar.sanityHint(money(sanity.expected, market))}</span></span>
+    </button>
   );
 }
 

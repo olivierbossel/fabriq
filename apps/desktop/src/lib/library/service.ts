@@ -1,13 +1,15 @@
 import {
-  embed, resolveRoute, runJobExtraction, type AiSettings, type IntakeProgress, type JobExtractionResult, type ProviderConfig, type Route, type RouteStatus,
+  embed, MAX_EXAMPLES, resolveRoute, runJobExtraction, type AiSettings, type IntakeProgress, type JobExtractionResult, type ProviderConfig, type Route, type RouteStatus,
 } from "@timbr/ai";
-import type { CompanyProfile } from "@timbr/engine";
+import type { CompanyProfile, DesignInput, Quote } from "@timbr/engine";
 import { useCallback, useEffect, useState } from "react";
 import { baseName } from "../drawing-file";
 import { defaultChannel } from "../evaluate";
 import { platform } from "../platform";
 import { defaultKind, documentFormat, imageOf, readDocument } from "./documents";
-import { jobEngine, jobText, textHash } from "./job-text";
+import type { StoredQuote } from "../projects";
+import { engineOfQuote, jobEngine, jobText, textHash } from "./job-text";
+import { searchJobs, SEARCH_MIN_VECTOR, similarJobs } from "./rank";
 import { cleanTags, emptyJob, jobInput, type Job, type JobExtraction, type JobInput, type LibraryFile } from "./store";
 
 /**
@@ -19,7 +21,10 @@ import { cleanTags, emptyJob, jobInput, type Job, type JobExtraction, type JobIn
 
 const listeners = new Set<() => void>();
 /** Tells every open library view that jobs changed. */
-export const libraryChanged = () => listeners.forEach((l) => l());
+export const libraryChanged = () => {
+  indexing.clear();
+  listeners.forEach((l) => l());
+};
 
 /** Every job of the library, reloaded when it changes. */
 export function useLibraryJobs() {
@@ -253,9 +258,69 @@ export async function indexJobs(route: EmbeddingRoute, jobs: readonly Job[], onP
   return Object.keys(await platform.library.embeddingHashes(route.model)).filter((id) => jobs.some((j) => j.id === id)).length;
 }
 
-/** Similarity (1 − cosine distance) of every indexed job to a text, by job id. */
+/** Indexing runs once per model until the library changes again. */
+const indexing = new Map<string, Promise<number>>();
+function ensureIndexed(route: EmbeddingRoute): Promise<number> {
+  const key = `${route.provider.id}\u0000${route.model}`;
+  let p = indexing.get(key);
+  if (!p) {
+    p = platform.library.list().then((jobs) => indexJobs(route, jobs));
+    p.catch(() => indexing.delete(key));
+    indexing.set(key, p);
+  }
+  return p;
+}
+
+/** Similarity (1 − cosine distance) of every indexed job to a text, by job id. Indexes missing jobs first. */
 export async function vectorSimilarities(route: EmbeddingRoute, text: string, k = 50): Promise<Map<string, number>> {
+  await ensureIndexed(route);
   const [vector] = await embed(platform.transport, route.provider, route.model, [text]);
   const hits = await platform.library.vectorSearch(route.model, vector!, k);
   return new Map(hits.map((h) => [h.jobId, 1 - h.distance]));
+}
+
+/* ---------- from projects and quotes ---------- */
+
+/** A draft job from a project's design: the price actually charged is left to enter. */
+export async function addProjectToLibrary(o: { projectId: string; name: string; customer: string; design: DesignInput; quote: Quote | null; notes: string }): Promise<Job> {
+  const job = await platform.library.create({
+    ...emptyJob(o.name), customer: o.customer, design: o.design, currency: o.quote?.market.currency ?? "", engine: o.quote ? engineOfQuote(o.quote) : null,
+    notes: o.notes, sourceProjectId: o.projectId,
+  });
+  libraryChanged();
+  return job;
+}
+
+/** A draft job from a stored quote: its net starts as the actual price, marked to check. */
+export async function addQuoteToLibrary(o: { projectId: string; name: string; customer: string; stored: StoredQuote; notes: string }): Promise<Job> {
+  const q = o.stored.quote;
+  const job = await platform.library.create({
+    ...emptyJob(o.name), customer: o.customer, date: o.stored.createdAt.slice(0, 10), design: q.design, currency: q.market.currency,
+    actualPrice: q.price?.net ?? null, engine: engineOfQuote(q), notes: o.notes, sourceProjectId: o.projectId, sourceQuoteId: o.stored.id,
+    extraction: { status: "manual", at: new Date().toISOString(), notes: [], designProblems: [], guesses: { fields: ["actualPrice"], design: [] } },
+  });
+  libraryChanged();
+  return job;
+}
+
+/* ---------- drawing intake examples ---------- */
+
+/**
+ * Up to two reviewed jobs to show the intake model as examples, for a query (project name, customer, notes, file
+ * name): by meaning when an embedding model is routed, else by words. None when nothing matches.
+ */
+export async function pickExamples(settings: AiSettings, hasKey: (id: string) => boolean, query: string): Promise<Job[]> {
+  const reviewed = (await platform.library.list()).filter((j) => j.status === "reviewed" && j.design);
+  if (!reviewed.length || !query.trim()) return [];
+  const route = embeddingRoute(settings, hasKey);
+  if (route) {
+    try {
+      const vectors = await vectorSimilarities(route, query);
+      const hits = similarJobs({ jobs: reviewed, vectors, min: SEARCH_MIN_VECTOR, max: MAX_EXAMPLES });
+      if (hits.length) return hits.map((r) => r.job);
+    } catch {
+      // Words below.
+    }
+  }
+  return searchJobs(query, reviewed).filter((r) => (r.words ?? 0) > 0).slice(0, MAX_EXAMPLES).map((r) => r.job);
 }
