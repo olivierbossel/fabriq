@@ -47,3 +47,13 @@ describe("profile labels", () => {
     expect(rows).toEqual([{ what: "Markets › CH › VAT", kind: "changed", before: percent(0.081, "en-GB"), after: percent(0.085, "en-GB") }]);
   });
 });
+
+describe("workshop details labels", () => {
+  it("names contact, payment and document paths and problems", () => {
+    expect(changePathText(en, ["contact", "town"])).toBe("Workshop › Contact › Town");
+    expect(changePathText(en, ["documents", "conditions", "fr"])).toBe("Workshop › Documents › Conditions › FR");
+    expect(profileIssueText(en, { path: "payment.iban", message: "", code: "invalid_iban" })).toBe("Not a valid IBAN: check the digits");
+    expect(profileIssueText(en, { path: "contact.country", message: "", code: "invalid_format" })).toBe("Use a two-letter country code, such as CH");
+    expect(fieldUnit(en, "quoteValidityDays", "CHF")).toBe("days");
+  });
+});

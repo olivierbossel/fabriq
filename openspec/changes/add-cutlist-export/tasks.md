@@ -16,8 +16,8 @@
 
 ## 3. Workshop details in the profile editor
 
-- [ ] 3.1 Workshop section: contact, payment and documents fields with labels, problems (`invalid_iban`) and change paths; translations
-- [ ] 3.2 Commit: `feat(desktop): workshop contact, bank account and document settings in the profile editor`
+- [x] 3.1 Workshop section: contact, payment and documents fields with labels, problems (`invalid_iban`) and change paths; translations
+- [x] 3.2 Commit: `feat(desktop): workshop contact, bank account and document settings in the profile editor`
 
 ## 4. Quote PDF with Swiss QR-bill
 

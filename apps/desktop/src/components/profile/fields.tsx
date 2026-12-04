@@ -4,6 +4,7 @@ import { createContext, useContext, useId, type ReactNode } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n";
 import { issueAt, type Profile } from "../../lib/profile-edit";
@@ -109,6 +110,30 @@ export function Pick({ path, value, onChange, choices, label, className, hideLab
   return (
     <SelectField label={label ?? t.profileEditor.field[key] ?? key} hideLabel={hideLabel} className={className}
       value={value} error={error(path)} choices={choices} onChange={onChange} />
+  );
+}
+
+/** A longer text of the profile (conditions), with its problem under it. */
+export function LongText({ path, value, onChange, label, hideLabel, rows = 4 }: {
+  path: string;
+  value: string | undefined;
+  onChange: (v: string) => void;
+  label: string;
+  hideLabel?: boolean;
+  rows?: number;
+}) {
+  const { readOnly } = useEditing();
+  const error = useError();
+  const id = useId();
+  const errorId = useId();
+  const err = error(path);
+  return (
+    <div className="grid min-w-0 content-start gap-1">
+      <Label htmlFor={id} className={cn("truncate", hideLabel && "sr-only")}>{label}</Label>
+      <Textarea id={id} rows={rows} value={value ?? ""} readOnly={readOnly} className="field-sizing-fixed min-h-24 resize-y text-[13px] leading-5 md:text-[13px]"
+        aria-invalid={err ? true : undefined} aria-describedby={err ? errorId : undefined} onChange={(e) => onChange(e.target.value)} />
+      {err && <span id={errorId} className="text-xs font-medium text-foreground" role="alert">{err}</span>}
+    </div>
   );
 }
 

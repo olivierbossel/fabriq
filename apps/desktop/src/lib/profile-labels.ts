@@ -25,6 +25,7 @@ export function fieldUnit(t: Messages, key: string, currency: string): string {
     case "pricePerMeter": return u.perMetre(currency);
     case "unitPrice": case "perOrderFixed": case "perCabinetFixed": return currency;
     case "densityKgM3": return u.density;
+    case "quoteValidityDays": return u.days;
     case "coefficient": case "channel": return u.times;
     default: return "";
   }
@@ -36,7 +37,8 @@ export function profileIssueText(t: Messages, i: InputIssue): string {
   const p = i.params ?? {};
   switch (i.code) {
     case "required": return e.required;
-    case "invalid_format": return e.invalid_format;
+    case "invalid_format": return i.path.endsWith("country") ? e.invalid_country : e.invalid_format;
+    case "invalid_iban": return e.invalid_iban;
     case "invalid_value": return e.invalid_value;
     case "duplicate_id": return e.duplicate_id;
     case "duplicate_market": return e.duplicate_market;
@@ -65,6 +67,12 @@ export function changePathText(t: Messages, path: readonly string[]): string {
   if (head === undefined) return pe.section.workshop;
   if (head === "id" || head === "name") return `${pe.section.workshop} › ${head === "name" ? pe.field.workshopName : pe.field.id}`;
   const out: string[] = [];
+  if (head === "contact" || head === "payment" || head === "documents") {
+    // "Workshop › Documents › Conditions › FR"
+    out.push(pe.section.workshop, field(head));
+    rest.forEach((k, i) => out.push(i > 0 && rest[i - 1] === "conditions" ? k.toUpperCase() : field(k)));
+    return out.join(" › ");
+  }
   if (head === "pricing") {
     const [sub, key, f] = rest;
     if (sub === "markets") {
@@ -127,6 +135,7 @@ export function changeValueText(t: Messages, intl: string, path: readonly string
   }
   if (typeof value === "string") {
     if (key === "kind") return pe.machineKind[value] ?? pe.boardKind[value] ?? pe.hardwareKind[value] ?? value;
+    if (key === "reference") return pe.referenceKind[value] ?? value;
     if (key === "type") return (path.includes("back") ? pe.backType[value] : pe.baseType[value]) ?? value;
     return value;
   }

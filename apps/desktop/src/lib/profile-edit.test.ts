@@ -2,7 +2,8 @@ import { sampleSwissWorkshop, validateProfile, type DesignInput } from "@timbr/e
 import { describe, expect, it } from "vitest";
 import {
   addChannel, addHingeRow, addItem, addMarket, duplicateItem, duplicateMarket, freeCode, itemReferences, profileProblems, projectsUsingBoard,
-  removeChannel, removeItem, removeMarket, renameChannel, setChannel, updateGroup, updateItem, updateMarket,
+  removeChannel, removeItem, removeMarket, renameChannel, setChannel, setConditions, updateContact, updateDocuments, updateGroup, updateItem,
+  updateMarket, updatePayment, type Profile,
 } from "./profile-edit";
 
 const p = sampleSwissWorkshop;
@@ -101,5 +102,34 @@ describe("projectsUsingBoard", () => {
       cabinets: [{ id: "c1", width: 600, height: 720, depth: 560, ...(front ? { frontBoardId: front } : {}), columns: [{ sections: [{ kind: "open", shelves: 0 }] }] }],
     });
     expect(projectsUsingBoard([{ name: "Kitchen", design: design("H1145-19") }, { name: "Hall", design: design() }], "H1145-19")).toEqual(["Kitchen"]);
+  });
+});
+
+describe("workshop contact, payment and documents", () => {
+  const bare = (): Profile => {
+    const p = JSON.parse(JSON.stringify(sampleSwissWorkshop)) as Profile;
+    delete p.contact;
+    delete p.payment;
+    delete p.documents;
+    return p;
+  };
+
+  it("creates the groups on the first value and removes emptied values", () => {
+    let p = updateContact(bare(), { town: "Sion" });
+    expect(p.contact).toEqual({ town: "Sion" });
+    p = updateContact(p, { town: undefined });
+    expect(p.contact).toEqual({});
+    p = updatePayment(p, { iban: "CH93 0076 2011 6238 5295 7" });
+    expect(p.payment).toEqual({ iban: "CH93 0076 2011 6238 5295 7" });
+    p = updateDocuments(p, { quoteValidityDays: 60 });
+    expect(p.documents).toEqual({ quoteValidityDays: 60 });
+  });
+
+  it("sets and clears the conditions of one language", () => {
+    let p = setConditions(bare(), "de", "Zahlbar innert 30 Tagen.");
+    p = setConditions(p, "fr", "Payable à 30 jours.");
+    expect(p.documents?.conditions).toEqual({ de: "Zahlbar innert 30 Tagen.", fr: "Payable à 30 jours." });
+    p = setConditions(p, "de", "  ");
+    expect(p.documents?.conditions).toEqual({ fr: "Payable à 30 jours." });
   });
 });

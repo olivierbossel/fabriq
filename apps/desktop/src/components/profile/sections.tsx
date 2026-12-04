@@ -1,3 +1,4 @@
+import { isQrIban, isValidIban, normalizeIban } from "@timbr/engine";
 import { Plus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import {
@@ -7,14 +8,15 @@ import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n";
 import { platform } from "../../lib/platform";
 import {
+  setConditions, updateContact, updateDocuments, updatePayment, type ConditionLanguage,
   addChannel, addHingeRow, addItem, addMarket, duplicateItem, duplicateMarket, issuesUnder, itemReferences, projectsUsingBoard, removeChannel,
   removeHingeRow, removeItem, removeMarket, renameChannel, setChannel, updateConstruction, updateGroup, updateHingeRow, updateItem, updateMarket,
   updatePricing, type ItemList, type Profile,
 } from "../../lib/profile-edit";
 import { changePathText } from "../../lib/profile-labels";
 import { Chip } from "../Chip";
-import type { Choice } from "../Field";
-import { ColorField, FieldGrid, Flag, Group, kindChoices, Num, Pick, Text, boardChoices, useEditing } from "./fields";
+import { Segmented, type Choice } from "../Field";
+import { ColorField, FieldGrid, Flag, Group, kindChoices, LongText, Num, Pick, Text, boardChoices, useEditing } from "./fields";
 import { ItemTable, ListAction, RowActions } from "./ItemTable";
 
 const MACHINE_KINDS = ["panel_saw", "edge_bander", "cnc", "drill", "assembly", "other"] as const;
@@ -43,17 +45,78 @@ const count = (issues: ReturnType<typeof useEditing>["issues"], prefix: string) 
 
 export function WorkshopSection({ info }: { info: ReactNode }) {
   const { t } = useI18n();
+  const pe = t.profileEditor;
   const { profile, edit } = useEditing();
+  const [language, setLanguage] = useState<ConditionLanguage>("en");
+  const contact = profile.contact ?? {};
+  const payment = profile.payment ?? {};
+  const documents = profile.documents ?? {};
+  const c = (key: keyof typeof contact) => (
+    <Text key={key} path={`contact.${key}`} optional value={contact[key]} onChange={(v) => edit((p) => updateContact(p, { [key]: v }))} />
+  );
+  const iban = payment.iban ? normalizeIban(payment.iban) : "";
+  const accountHint = !iban ? pe.paymentHint.none : !isValidIban(iban) ? null : isQrIban(iban) ? pe.paymentHint.qrIban
+    : /^(CH|LI)/.test(iban) ? pe.paymentHint.iban : pe.paymentHint.foreign;
   return (
-    <div className="grid gap-5">
+    <div className="grid gap-6">
       <FieldGrid min="14rem">
         <Text path="id" value={profile.id} onChange={(v) => edit((p) => ({ ...p, id: v ?? "" }))} />
-        <Text path="name" label={t.profileEditor.field.workshopName} value={profile.name} onChange={(v) => edit((p) => ({ ...p, name: v ?? "" }))} />
+        <Text path="name" label={pe.field.workshopName} value={profile.name} onChange={(v) => edit((p) => ({ ...p, name: v ?? "" }))} />
       </FieldGrid>
+
+      <Group title={pe.groups.contact} hint={pe.workshopHint}>
+        <div className="grid gap-x-3 gap-y-2.5 @[34rem]:grid-cols-[minmax(0,3fr)_minmax(0,1fr)]">
+          {c("street")}
+          {c("buildingNumber")}
+        </div>
+        <div className="grid gap-x-3 gap-y-2.5 @[34rem]:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)]">
+          {c("postalCode")}
+          {c("town")}
+          <Text path="contact.country" optional placeholder="CH" value={contact.country}
+            onChange={(v) => edit((p) => updateContact(p, { country: v === undefined ? undefined : v.trim().toUpperCase() }))} />
+        </div>
+        <FieldGrid min="13rem">
+          {c("phone")}
+          {c("email")}
+          {c("website")}
+          {c("vatNumber")}
+        </FieldGrid>
+      </Group>
+
+      <Group title={pe.groups.payment} hint={accountHint ?? undefined}>
+        <FieldGrid min="14rem">
+          <Text path="payment.iban" optional value={payment.iban} placeholder="CH00 0000 0000 0000 0000 0"
+            onChange={(v) => edit((p) => updatePayment(p, { iban: v }))} />
+          <Pick path="payment.reference" value={payment.reference ?? "creditor"} choices={kindChoices(pe.referenceKind, ["creditor", "none"])}
+            onChange={(v) => edit((p) => updatePayment(p, { reference: v as "creditor" | "none" }))} />
+        </FieldGrid>
+      </Group>
+
+      <Group title={pe.groups.documents}>
+        <FieldGrid min="14rem">
+          <Num path="documents.quoteValidityDays" integer decimals={0} value={documents.quoteValidityDays ?? 30}
+            onChange={(v) => edit((p) => updateDocuments(p, { quoteValidityDays: v as number }))} />
+          <Flag path="documents.qrBill" value={documents.qrBill ?? true} hint={pe.qrBillHint}
+            onChange={(v) => edit((p) => updateDocuments(p, { qrBill: v }))} />
+        </FieldGrid>
+        <div className="grid gap-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-medium text-muted-foreground">{pe.field.conditions}</span>
+            <Segmented label={pe.conditionsLanguage} value={language} onChange={setLanguage}
+              options={(["en", "fr", "de", "it"] as const).map((l) => ({ value: l, label: l.toUpperCase(), title: LANGUAGE_NAMES[l] }))} />
+          </div>
+          <LongText key={language} path={`documents.conditions.${language}`} label={`${pe.field.conditions} · ${LANGUAGE_NAMES[language]}`} hideLabel
+            value={documents.conditions?.[language]} onChange={(v) => edit((p) => setConditions(p, language, v))} />
+          <p className="text-2xs text-muted-foreground">{pe.conditionsHint}</p>
+        </div>
+      </Group>
       {info}
     </div>
   );
 }
+
+/** Each document language in its own name. */
+const LANGUAGE_NAMES: Record<ConditionLanguage, string> = { en: "English", fr: "Français", de: "Deutsch", it: "Italiano" };
 
 /* Machines -------------------------------------------------------------------------------------- */
 

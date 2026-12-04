@@ -142,6 +142,30 @@ export function updatePricing(p: Profile, patch: Patch<Omit<Profile["pricing"], 
   return { ...p, pricing: patched(p.pricing, patch as Patch<Profile["pricing"]>) };
 }
 
+export type ContactInput = NonNullable<Profile["contact"]>;
+export type PaymentInput = NonNullable<Profile["payment"]>;
+export type DocumentsInput = NonNullable<Profile["documents"]>;
+export type ConditionLanguage = keyof NonNullable<DocumentsInput["conditions"]>;
+
+/** Workshop contact, payment and document settings: optional groups, created on the first value. */
+export function updateContact(p: Profile, patch: Patch<ContactInput>): Profile {
+  return { ...p, contact: patched(p.contact ?? {}, patch) };
+}
+
+export function updatePayment(p: Profile, patch: Patch<PaymentInput>): Profile {
+  return { ...p, payment: patched(p.payment ?? {}, patch) };
+}
+
+export function updateDocuments(p: Profile, patch: Patch<Omit<DocumentsInput, "conditions">>): Profile {
+  return { ...p, documents: patched(p.documents ?? {}, patch as Patch<DocumentsInput>) };
+}
+
+/** The conditions text of one document language; an empty text is removed. */
+export function setConditions(p: Profile, language: ConditionLanguage, text: string): Profile {
+  const documents = p.documents ?? {};
+  return { ...p, documents: { ...documents, conditions: patched(documents.conditions ?? {}, { [language]: text.trim() === "" ? undefined : text }) } };
+}
+
 /** Channels keep their order; a rename onto another channel's name is refused (returns the profile unchanged). */
 export function renameChannel(p: Profile, from: string, to: string): Profile {
   if (from === to || to in p.pricing.channels) return p;
