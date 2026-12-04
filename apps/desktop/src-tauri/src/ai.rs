@@ -174,6 +174,33 @@ mod live {
         local.runner.stop_all();
     }
 
+    /// Replays requests built by `@timbr/ai` (`completionRequest` for the text, JSON and vision probes, saved as JSON
+    /// in `TIMBR_PROBES`) through `http://timbr.local/v1` and prints the answers:
+    /// `TIMBR_MODELS_DIR=… TIMBR_PROBES=probes.json cargo test -- --ignored probes_through_timbr_local --nocapture`.
+    #[test]
+    #[ignore]
+    fn probes_through_timbr_local() {
+        let root = std::path::PathBuf::from(std::env::var("TIMBR_MODELS_DIR").expect("TIMBR_MODELS_DIR"));
+        let probes: HashMap<String, serde_json::Value> = serde_json::from_str(&std::fs::read_to_string(std::env::var("TIMBR_PROBES").expect("TIMBR_PROBES")).unwrap()).unwrap();
+        let local = LocalModels::new(root.clone(), root.join("llama-server-test.log"));
+        tauri::async_runtime::block_on(async {
+            for name in ["text", "json", "vision"] {
+                let r = &probes[name];
+                let req = HttpRequest {
+                    provider_id: r["providerId"].as_str().unwrap().into(), auth: r["auth"].as_str().unwrap().into(),
+                    method: r["method"].as_str().unwrap().into(), url: r["url"].as_str().unwrap().into(),
+                    headers: serde_json::from_value(r["headers"].clone()).unwrap(), body: r["body"].as_str().map(str::to_string),
+                };
+                let started = std::time::Instant::now();
+                let res = send(req, Some(&local)).await.unwrap();
+                let v: serde_json::Value = serde_json::from_str(&res.body).unwrap_or_default();
+                println!("{name}: {} in {:.1}s → {}", res.status, started.elapsed().as_secs_f32(), v["choices"][0]["message"]["content"]);
+                assert_eq!(res.status, 200, "{}", res.body);
+            }
+        });
+        local.runner.stop_all();
+    }
+
     #[test]
     fn refuses_other_schemes() {
         let req = HttpRequest {

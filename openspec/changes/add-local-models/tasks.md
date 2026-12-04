@@ -40,13 +40,13 @@
 
 ## 6. AI models page
 
-- [ ] 6.1 Tabs On this computer | Cloud services | Use in timbr; shadcn `Progress`
-- [ ] 6.2 Catalogue cards by task: size, memory, licence, Recommended, Too large, Download with progress, speed, time left and Cancel, Installed with Delete (AlertDialog); disk and memory line; browser-preview notice
-- [ ] 6.3 After a download: built-in provider, real checks, automatic routes with an Undo toast
-- [ ] 6.4 Cloud services with Advanced external local servers; routes offer installed built-in models
-- [ ] 6.5 i18n en, fr, de, it; light and dark; 960, 1280, 1600 px
-- [ ] 6.6 Real run: download nomic-embed-text through the app's code (progress, cancel, resume, sha256), embeddings through `timbr.local`; Gemma 3 4B vision check; bench intake; no llama-server left
-- [ ] 6.7 Commit: `feat(desktop): AI models page with one-click local models`
+- [x] 6.1 Tabs On this computer | Cloud services | Use in timbr; shadcn `Progress`
+- [x] 6.2 Catalogue cards by task: size, memory, licence, Recommended, Too large, Download with progress, speed, time left and Cancel, Installed with Delete (AlertDialog); disk and memory line; browser-preview notice
+- [x] 6.3 After a download: built-in provider, real checks, automatic routes with an Undo toast
+- [x] 6.4 Cloud services with Advanced external local servers; routes offer installed built-in models
+- [x] 6.5 i18n en, fr, de, it; light and dark; 960, 1280, 1600 px
+- [x] 6.6 Real run: download nomic-embed-text through the app's code (progress, cancel, resume, sha256), embeddings through `timbr.local`; Gemma 3 4B vision check; bench intake; no llama-server left
+- [x] 6.7 Commit: `feat(desktop): AI models page with one-click local models`
 
 ## 7. Docs and archive
 

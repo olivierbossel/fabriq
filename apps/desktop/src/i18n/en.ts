@@ -1,6 +1,7 @@
 import type { EngineMessage, PartRole } from "@timbr/engine";
 import { calibrationEn } from "./calibration.en";
 import { libraryEn } from "./library.en";
+import { localModelsEn } from "./localModels.en";
 import { machiningEn } from "./machining.en";
 
 type Params = EngineMessage["params"];
@@ -21,6 +22,7 @@ export const en = {
     settings: "Settings",
   },
   library: libraryEn,
+  localModels: localModelsEn,
   calibration: calibrationEn,
   machining: machiningEn,
   rail: {

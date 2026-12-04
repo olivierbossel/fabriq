@@ -96,6 +96,15 @@ pub fn local_models_installed(state: State<'_, LocalModels>) -> Vec<InstalledMod
 /// `disk_full:<needed>:<free>`, `sha_mismatch:<file>`, `http:<status>`, `network: …`.
 #[tauri::command]
 pub async fn local_model_download(state: State<'_, LocalModels>, spec: ModelSpec, channel: Channel<download::DownloadEvent>) -> Result<InstalledModel, String> {
+    let installed = install(&state, &spec, &|e| {
+        let _ = channel.send(e);
+    }).await?;
+    let _ = channel.send(download::DownloadEvent::Done);
+    Ok(installed)
+}
+
+/// The download itself (the command without its channel).
+pub async fn install(state: &LocalModels, spec: &ModelSpec, send: &(dyn Fn(download::DownloadEvent) + Send + Sync)) -> Result<InstalledModel, String> {
     spec.validate()?;
     let cancel = Arc::new(AtomicBool::new(false));
     {
@@ -107,23 +116,18 @@ pub async fn local_model_download(state: State<'_, LocalModels>, spec: ModelSpec
     }
     let _registered = Registered { downloads: &state.downloads, id: spec.id.clone() };
 
-    let present = state.store.bytes_present(&spec);
+    let present = state.store.bytes_present(spec);
     let total = spec.total_size();
     download::check_disk(total - present.min(total), download::free_space(&state.store.root))?;
 
     let client = download::client()?;
-    let send = |e: download::DownloadEvent| {
-        let _ = channel.send(e);
-    };
-    let mut progress = download::Progress::new(0, total, &send);
+    let mut progress = download::Progress::new(0, total, send);
     for file in &spec.files {
         let url = spec.url(file)?;
         let target = state.store.file_path(&spec.id, file);
         download::fetch_file(&client, url, &target, file, &cancel, &mut progress).await?;
     }
-    let installed = state.store.add(&spec, now_iso())?;
-    let _ = channel.send(download::DownloadEvent::Done);
-    Ok(installed)
+    state.store.add(spec, now_iso())
 }
 
 /// Stops a download; what was received stays on disk for the next attempt.
@@ -270,5 +274,25 @@ mod live {
         });
         state.store.add(&s, now_iso()).unwrap();
         assert_eq!(state.store.list().iter().filter(|m| m.spec.id == s.id).count(), 1);
+    }
+
+    /// Installs any catalogue model with the command's code path:
+    /// `TIMBR_MODELS_DIR=… TIMBR_SPEC='<modelSpec JSON>' cargo test -- --ignored install_spec_for_real --nocapture`.
+    #[test]
+    #[ignore]
+    fn install_spec_for_real() {
+        let root = PathBuf::from(std::env::var("TIMBR_MODELS_DIR").expect("TIMBR_MODELS_DIR"));
+        let spec: ModelSpec = serde_json::from_str(&std::env::var("TIMBR_SPEC").expect("TIMBR_SPEC")).unwrap();
+        let state = LocalModels::new(root.clone(), root.join("llama-server-test.log"));
+        let last = Mutex::new(std::time::Instant::now());
+        let send = |e: download::DownloadEvent| {
+            let mut l = last.lock().unwrap();
+            if l.elapsed().as_secs() >= 10 || !matches!(e, download::DownloadEvent::Progress { .. }) {
+                println!("{e:?}");
+                *l = std::time::Instant::now();
+            }
+        };
+        let m = tauri::async_runtime::block_on(install(&state, &spec, &send)).unwrap();
+        println!("installed {} at {}", m.spec.id, m.installed_at);
     }
 }

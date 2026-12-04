@@ -1,6 +1,7 @@
 import type { Messages } from "./en";
 import { calibrationFr } from "./calibration.fr";
 import { libraryFr } from "./library.fr";
+import { localModelsFr } from "./localModels.fr";
 import { machiningFr } from "./machining.fr";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n < 2 ? one : many}`;
@@ -18,6 +19,7 @@ export const fr: Messages = {
   },
 
   library: libraryFr,
+  localModels: localModelsFr,
   calibration: calibrationFr,
   machining: machiningFr,
   rail: {

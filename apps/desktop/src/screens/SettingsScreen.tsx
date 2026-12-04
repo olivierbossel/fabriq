@@ -2,11 +2,12 @@ import { ENGINE_VERSION } from "@timbr/engine";
 import { Bot, Info, Monitor, Moon, SlidersHorizontal, Sun } from "lucide-react";
 import { lazy, Suspense, useEffect, useId, useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { Segmented } from "../components/Field";
+import { InfoTip } from "../components/InfoTip";
 import { Page, Screen, TopBar } from "../components/shell/TopBar";
 import { LOCALES, useI18n, type Locale } from "../i18n";
 import { csvNumber, loadCsvFormat, saveCsvFormat, type CsvFormat } from "../lib/cutlist";
@@ -83,8 +84,7 @@ function GeneralPage() {
     <div className="grid max-w-5xl items-start gap-3 lg:grid-cols-2">
             <Card>
               <CardHeader className="border-b">
-                <CardTitle>{t.settings.language}</CardTitle>
-                <CardDescription>{t.settings.languageHint}</CardDescription>
+                <CardTitle className="flex items-center gap-1">{t.settings.language}<InfoTip label={t.localModels.info}>{t.settings.languageHint}</InfoTip></CardTitle>
               </CardHeader>
               <CardContent className="grid gap-1">
                 <Label htmlFor="ui-language">{t.settings.language}</Label>
@@ -98,8 +98,7 @@ function GeneralPage() {
             </Card>
             <Card>
               <CardHeader className="border-b">
-                <CardTitle>{t.theme.label}</CardTitle>
-                <CardDescription>{t.theme.hint}</CardDescription>
+                <CardTitle className="flex items-center gap-1">{t.theme.label}<InfoTip label={t.localModels.info}>{t.theme.hint}</InfoTip></CardTitle>
               </CardHeader>
               <CardContent>
                 <Segmented label={t.theme.label} value={theme.preference} onChange={theme.setPreference} size="default"
@@ -111,14 +110,6 @@ function GeneralPage() {
             </Card>
             <CsvCard />
             {isMac() && <WindowCard />}
-            <Card className="lg:col-span-2">
-              <CardContent className="grid max-w-3xl gap-2 leading-relaxed">
-                <p>{t.settings.intro}</p>
-                <p className="text-muted-foreground">
-                  {t.settings.traceBefore}<span className="font-medium text-foreground">{t.project.engine(ENGINE_VERSION)}</span>{t.settings.traceAfter}
-                </p>
-              </CardContent>
-            </Card>
     </div>
   );
 }
@@ -139,8 +130,7 @@ function CsvCard() {
   return (
     <Card>
       <CardHeader className="border-b">
-        <CardTitle>{c.title}</CardTitle>
-        <CardDescription>{c.hint}</CardDescription>
+        <CardTitle className="flex items-center gap-1">{c.title}<InfoTip label={t.localModels.info}>{c.hint}</InfoTip></CardTitle>
       </CardHeader>
       <CardContent className="grid gap-3">
         <div className="flex flex-wrap gap-x-6 gap-y-3">
@@ -183,17 +173,14 @@ function WindowCard() {
   return (
     <Card>
       <CardHeader className="border-b">
-        <CardTitle>{t.settings.window}</CardTitle>
-        <CardDescription>{t.settings.windowHint}</CardDescription>
+        <CardTitle className="flex items-center gap-1">{t.settings.window}<InfoTip label={t.localModels.info}>{t.settings.windowHint}</InfoTip></CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="flex items-start gap-2">
+        <div className="flex items-center gap-2">
           <Checkbox id={id} checked={settings?.sameDesktop ?? true} disabled={!settings}
-            onCheckedChange={(v) => change(v === true)} className="mt-0.5" />
-          <span className="grid min-w-0 gap-0.5">
-            <Label htmlFor={id} className="text-foreground">{t.settings.sameDesktop}</Label>
-            <span className="text-2xs text-muted-foreground">{t.settings.sameDesktopHint}</span>
-          </span>
+            onCheckedChange={(v) => change(v === true)} />
+          <Label htmlFor={id} className="text-foreground">{t.settings.sameDesktop}</Label>
+          <InfoTip label={t.localModels.info}>{t.settings.sameDesktopHint}</InfoTip>
         </div>
       </CardContent>
     </Card>
