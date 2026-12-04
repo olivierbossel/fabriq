@@ -117,11 +117,12 @@ export interface CompleteResult {
 
 /** Error from a provider, with the HTTP status when there was one. */
 export class ProviderError extends Error {
-  constructor(
-    message: string,
-    readonly status?: number,
-  ) {
+  readonly status: number | undefined;
+  /** The answer's text, when the provider answered but the answer could not be used (for example not JSON). */
+  answer: string | undefined;
+  constructor(message: string, status?: number) {
     super(message);
     this.name = "ProviderError";
+    this.status = status;
   }
 }

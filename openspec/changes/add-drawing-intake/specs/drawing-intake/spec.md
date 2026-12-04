@@ -1,0 +1,96 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: Design proposal from a drawing
+The application SHALL send a drawing image to the model routed to `drawing_intake`, with a prompt that describes the design schema (units mm, outside dimensions, columns left to right, sections bottom to top, optional sizes, the profile's boards), and SHALL ask for a JSON object with the design, notes for the reviewer and the paths of uncertain values. Only the design, the notes and the uncertain paths SHALL be used; any other value in the answer (price, parts, unknown fields) SHALL be ignored.
+
+#### Scenario: Valid first answer
+- **WHEN** the model answers with a valid design, two notes and `["cabinets.0.depth"]` as uncertain
+- **THEN** the intake succeeds after one attempt with that design, the notes and the uncertain depth
+
+#### Scenario: Price in the answer ignored
+- **WHEN** the model answers with a valid design and a field `price: 999` at the top level and inside the cabinet
+- **THEN** the proposal contains no price and the price shown comes from the engine
+
+#### Scenario: Prompt follows the schema
+- **WHEN** the design schema gains, loses or renames a property
+- **THEN** a test fails until the prompt's description and the schema snapshot are updated
+
+### Requirement: Engine validation and repair loop
+Each proposal SHALL be validated by the engine with the workshop's profile. A proposal with input issues, or whose given sizes overflow the cabinet, SHALL be sent back to the model with the issues (path, code, message) for a corrected answer, at most twice. An answer that is not JSON SHALL be treated as a failed attempt and repaired the same way. When the last attempt still fails, the intake SHALL stop with the remaining issues. A provider error SHALL stop the intake at once with its error text.
+
+#### Scenario: Repaired on the second attempt
+- **WHEN** the first answer has a door section without a door type and the second answer adds it
+- **THEN** the second request names the path `cabinets.0.columns.0.sections.0.door` with code `door_required`, and the intake succeeds after 2 attempts
+
+#### Scenario: Still invalid after the last attempt
+- **WHEN** all 3 answers have a negative width
+- **THEN** the intake fails as invalid after 3 attempts and reports the issue at that width
+
+#### Scenario: Not JSON
+- **WHEN** the first answer is prose without a JSON object and the second is valid
+- **THEN** the second request says the previous answer was not JSON, and the intake succeeds after 2 attempts
+
+#### Scenario: Cancelled
+- **WHEN** the user cancels while the model is reading
+- **THEN** the intake stops as cancelled and its later answer is ignored
+
+### Requirement: Drawing files
+The application SHALL accept PNG, JPEG and WebP images and PDF files, picked with a file chooser or dropped on the intake screen. For a PDF it SHALL render the chosen page (the first by default) to an image. Images whose long side exceeds 2000 px SHALL be reduced to 2000 px before sending.
+
+#### Scenario: Large scan
+- **WHEN** the user picks a 4960 × 3508 px JPEG scan
+- **THEN** the image sent to the model is 2000 × 1414 px
+
+#### Scenario: PDF page
+- **WHEN** the user drops a PDF with 3 pages and chooses page 2
+- **THEN** page 2 is rendered and shown, and that image is read
+
+#### Scenario: Unsupported file
+- **WHEN** the user drops a DXF file
+- **THEN** the screen says which file types are accepted and nothing is sent
+
+### Requirement: Starting intake from a project
+A stored project's top bar SHALL offer Read drawing as a secondary action; Create quote SHALL stay the only primary action. When no usable model is routed to `drawing_intake`, the intake screen SHALL say why in the interface language and SHALL offer to open the AI models section. While the model reads, the screen SHALL show the attempt number and SHALL allow cancelling.
+
+#### Scenario: No model routed
+- **WHEN** no model is routed to drawing intake and the user chooses Read drawing
+- **THEN** the screen says that no model is chosen and offers Open AI models, which opens that section
+
+#### Scenario: Progress
+- **WHEN** the first answer is rejected and the model is asked again
+- **THEN** the screen shows "attempt 2 of 3" and the problems being corrected
+
+### Requirement: Review before use
+A successful intake SHALL open a review screen that shows the drawing (with zoom and pan) beside the proposed values in the design editor, with the uncertain values marked, the model's notes, and the engine's result for the proposal: elevation, number of parts, checks and price. Edits SHALL be computed by the engine at once. Nothing SHALL be stored until the user applies the proposal or creates a project from it.
+
+#### Scenario: Uncertain values marked
+- **WHEN** the model listed the depth and one drawer count as uncertain
+- **THEN** both fields are marked as guesses and the top bar says 2 values to check
+
+#### Scenario: Edited proposal
+- **WHEN** the user changes the proposed width on the review screen
+- **THEN** the elevation, parts count and price follow at once
+
+### Requirement: Applying a proposal
+The review screen SHALL offer Apply to this project, Create new project from it, and Discard. Applying SHALL replace the project's design; when the project has quotes, the user SHALL confirm first, and the quotes SHALL NOT change. Creating SHALL store a new project with the proposal as its design. Discarding SHALL store nothing. An invalid proposal SHALL NOT be applied or stored.
+
+#### Scenario: Apply to a project with quotes
+- **WHEN** the project has 2 quotes and the user applies the proposal and confirms
+- **THEN** the project's design is the proposal, and both quotes show their original parts and totals
+
+#### Scenario: New project
+- **WHEN** the user creates a new project from a proposal read from `wardrobe.pdf`
+- **THEN** a project named "wardrobe" with the proposal as its design is stored and opened, and the original project is unchanged
+
+#### Scenario: Discard
+- **WHEN** the user discards the proposal
+- **THEN** the project is shown unchanged
+
+### Requirement: Intake benchmark
+The repository SHALL contain a benchmark harness: drawings in `bench/drawings/<name>.(png|jpg|jpeg|webp|pdf)` with an expected design in `<name>.expected.json`, and a command that runs intake on each with a chosen provider and model, scores the proposal against the expected design per field (dimensions within max(5 mm, 1 %), structure, kinds, doors, drawers, shelves) and by engine outcome (identical parts list), and writes a Markdown and a JSON report. Synthetic drawings SHALL be labelled as synthetic.
+
+#### Scenario: Benchmark run
+- **WHEN** `pnpm bench:intake --provider ollama --model gemma3:12b` runs on the seeded drawings
+- **THEN** a report lists, per drawing, the attempts, the field accuracy, whether the parts lists are equal, and the overall accuracy

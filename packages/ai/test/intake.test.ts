@@ -1,0 +1,203 @@
+import { readFileSync } from "node:fs";
+import { designJsonSchema, sampleSwissWorkshop, type DesignInput } from "@timbr/engine";
+import { describe, expect, it } from "vitest";
+import {
+  DESIGN_DESCRIPTION, extractAnswer, intakeSystemPrompt, KINDS, normalisePath, runIntake,
+  type HttpRequest, type HttpResponse, type IntakeProgress, type ProviderConfig,
+} from "../src/index.ts";
+
+const provider: ProviderConfig = { id: "p-ollama", kind: "ollama", name: "Ollama", baseUrl: KINDS.ollama.defaultBaseUrl, checks: {} };
+const image = { type: "image" as const, mediaType: "image/png" as const, base64: "AAAA" };
+const profile = sampleSwissWorkshop;
+
+const valid: DesignInput = {
+  schemaVersion: 1,
+  cabinets: [{
+    id: "c1", name: "Sideboard", width: 1200, height: 800, depth: 450,
+    columns: [
+      { sections: [{ kind: "door", door: "left", shelves: 1 }] },
+      { sections: [{ kind: "drawers", drawers: 3 }] },
+    ],
+  }],
+};
+
+const answer = (body: unknown): HttpResponse => ({
+  status: 200,
+  body: JSON.stringify({ choices: [{ message: { content: typeof body === "string" ? body : JSON.stringify(body) } }] }),
+});
+
+/** Fake transport answering in turn with the given answers; records the requests. */
+function scripted(...answers: Array<HttpResponse | (() => Promise<HttpResponse>)>) {
+  const calls: HttpRequest[] = [];
+  const transport = async (req: HttpRequest) => {
+    calls.push(req);
+    const next = answers[calls.length - 1];
+    if (!next) throw new Error("no more answers");
+    return typeof next === "function" ? next() : next;
+  };
+  const userText = (i: number) => {
+    const body = JSON.parse(calls[i]!.body!);
+    return body.messages.at(-1).content.filter((c: { type: string }) => c.type === "text").map((c: { text: string }) => c.text).join("\n");
+  };
+  return { calls, transport, userText };
+}
+
+const run = (transport: (r: HttpRequest) => Promise<HttpResponse>, extra: Partial<Parameters<typeof runIntake>[0]> = {}) =>
+  runIntake({ transport, provider, model: "gemma3:12b", image, profile, ...extra });
+
+describe("intake pipeline", () => {
+  it("accepts a valid first answer with notes and uncertain paths", async () => {
+    const t = scripted(answer({ design: valid, notes: ["Depth not drawn."], uncertain: ["cabinets[0].depth", "cabinets.0.columns.1.sections.0.drawers", "cabinets.0.nothing"] }));
+    const r = await run(t.transport);
+    expect(r.status).toBe("ok");
+    if (r.status !== "ok") return;
+    expect(r.attempts).toHaveLength(1);
+    expect(r.design.cabinets[0]!.width).toBe(1200);
+    expect(r.notes).toEqual(["Depth not drawn."]);
+    // Normalised, and only paths that exist in the design.
+    expect(r.uncertain).toEqual(["cabinets.0.depth", "cabinets.0.columns.1.sections.0.drawers"]);
+    // One request: image first, JSON format, the schema in the system prompt.
+    const body = JSON.parse(t.calls[0]!.body!);
+    expect(body.response_format).toEqual({ type: "json_object" });
+    expect(body.temperature).toBe(0);
+    expect(body.messages[0].content).toContain("BOTTOM TO TOP");
+    expect(body.messages.at(-1).content[0].type).toBe("image_url");
+  });
+
+  it("sends the engine's issues back and accepts the repaired answer", async () => {
+    const broken = structuredClone(valid) as { cabinets: Array<{ columns: Array<{ sections: Array<Record<string, unknown>> }> }> };
+    delete broken.cabinets[0]!.columns[0]!.sections[0]!.door;
+    const progress: IntakeProgress[] = [];
+    const t = scripted(answer({ design: broken, notes: [], uncertain: [] }), answer({ design: valid, notes: ["Fixed."], uncertain: [] }));
+    const r = await run(t.transport, { onProgress: (p) => progress.push(p) });
+    expect(r.status).toBe("ok");
+    expect(r.attempts).toHaveLength(2);
+    expect(r.attempts[0]!.problems).toEqual([expect.objectContaining({ path: "cabinets.0.columns.0.sections.0.door", code: "door_required" })]);
+    const repair = t.userText(1);
+    expect(repair).toContain("cabinets.0.columns.0.sections.0.door · door_required");
+    expect(repair).toContain("Your previous answer");
+    // The image is sent again with the repair.
+    expect(JSON.parse(t.calls[1]!.body!).messages.at(-1).content[0].type).toBe("image_url");
+    expect(progress.map((p) => [p.attempt, p.maxAttempts, p.correcting.length])).toEqual([[1, 3, 0], [2, 3, 1]]);
+  });
+
+  it("fails as invalid after the last attempt, with the remaining issues", async () => {
+    const bad = { ...valid, cabinets: [{ ...valid.cabinets[0]!, columns: [{ width: -10, sections: [{ kind: "open" }] }] }] };
+    const t = scripted(answer({ design: bad }), answer({ design: bad }), answer({ design: bad }));
+    const r = await run(t.transport);
+    expect(r.status).toBe("invalid");
+    if (r.status !== "invalid") return;
+    expect(t.calls).toHaveLength(3);
+    expect(r.attempts).toHaveLength(3);
+    expect(r.problems).toEqual([expect.objectContaining({ path: "cabinets.0.columns.0.width", code: "too_small" })]);
+  });
+
+  it("honours maxRepairs", async () => {
+    const t = scripted(answer("no"), answer("no"));
+    const r = await run(t.transport, { maxRepairs: 0 });
+    expect(r.status).toBe("invalid");
+    expect(t.calls).toHaveLength(1);
+  });
+
+  it("repairs an answer that is not JSON", async () => {
+    const t = scripted(answer("I see a cabinet with two doors."), answer({ design: valid, notes: [], uncertain: [] }));
+    const r = await run(t.transport);
+    expect(r.status).toBe("ok");
+    expect(r.attempts[0]!.problems).toEqual([expect.objectContaining({ code: "not_json" })]);
+    expect(r.attempts[0]!.text).toBe("I see a cabinet with two doors.");
+    expect(t.userText(1)).toContain("not a JSON object");
+  });
+
+  it("ignores extra fields such as a price", async () => {
+    const withPrice = { ...valid, price: 999, cabinets: [{ ...valid.cabinets[0]!, price: 999, parts: [{ name: "side" }] }] };
+    const t = scripted(answer({ design: withPrice, price: 4321, parts: [], notes: "One note.", uncertain: [] }));
+    const r = await run(t.transport);
+    expect(r.status).toBe("ok");
+    if (r.status !== "ok") return;
+    expect(JSON.stringify(r.design)).not.toMatch(/price|parts/);
+    expect(r).not.toHaveProperty("price");
+    expect(r.notes).toEqual(["One note."]);
+  });
+
+  it("accepts a bare design and fills in the schema version", async () => {
+    const { schemaVersion: _, ...bare } = valid;
+    const t = scripted(answer(bare));
+    const r = await run(t.transport);
+    expect(r.status).toBe("ok");
+  });
+
+  it("repairs given sizes that overflow the cabinet", async () => {
+    const wide = { ...valid, cabinets: [{ ...valid.cabinets[0]!, columns: [{ width: 900, sections: [{ kind: "open" }] }, { width: 900, sections: [{ kind: "open" }] }] }] };
+    const t = scripted(answer({ design: wide }), answer({ design: valid }));
+    const r = await run(t.transport);
+    expect(r.status).toBe("ok");
+    expect(r.attempts[0]!.problems).toEqual([expect.objectContaining({ path: "cabinets.0.columns", code: "dimensions_overflow" })]);
+  });
+
+  it("asks again for a board that is not in the profile", async () => {
+    const unknown = { ...valid, cabinets: [{ ...valid.cabinets[0]!, frontBoardId: "U999" }] };
+    const t = scripted(answer({ design: unknown }), answer({ design: valid }));
+    const r = await run(t.transport);
+    expect(r.status).toBe("ok");
+    expect(r.attempts[0]!.problems).toEqual([expect.objectContaining({ path: "cabinets.0.frontBoardId", code: "unknown_board" })]);
+  });
+
+  it("stops at once on a provider error", async () => {
+    const t = scripted({ status: 500, body: JSON.stringify({ error: "model crashed" }) });
+    const r = await run(t.transport);
+    expect(r).toMatchObject({ status: "provider_error", error: "HTTP 500: model crashed" });
+    expect(t.calls).toHaveLength(1);
+  });
+
+  it("stops when cancelled and ignores the late answer", async () => {
+    const controller = new AbortController();
+    let release!: (r: HttpResponse) => void;
+    const t = scripted(() => new Promise<HttpResponse>((res) => { release = res; }));
+    const pending = run(t.transport, { signal: controller.signal });
+    await Promise.resolve();
+    controller.abort();
+    const r = await pending;
+    release(answer({ design: valid }));
+    expect(r.status).toBe("cancelled");
+  });
+});
+
+describe("prompt and schema", () => {
+  it("the design schema matches the snapshot the prompt was written for", () => {
+    // If this fails, the design schema changed: update DESIGN_DESCRIPTION in src/intake.ts, then the snapshot.
+    const snapshot = JSON.parse(readFileSync(new URL("./design-schema.json", import.meta.url), "utf8"));
+    expect(designJsonSchema()).toEqual(snapshot);
+  });
+
+  it("the prompt names every property of the schema", () => {
+    const names = new Set<string>();
+    const walk = (node: unknown) => {
+      if (!node || typeof node !== "object") return;
+      const n = node as Record<string, unknown>;
+      if (n.properties && typeof n.properties === "object") for (const k of Object.keys(n.properties)) names.add(k);
+      for (const v of Object.values(n)) walk(v);
+    };
+    walk(designJsonSchema());
+    expect(names.size).toBeGreaterThan(10);
+    for (const name of names) expect(DESIGN_DESCRIPTION, name).toContain(`"${name}"`);
+  });
+
+  it("lists the profile's boards and the answer format", () => {
+    const system = intakeSystemPrompt(profile);
+    expect(system).toContain('"H1145-19"');
+    expect(system).toContain('"uncertain"');
+    expect(system).toContain("millimetres");
+  });
+
+  it("normalises paths", () => {
+    expect(normalisePath("cabinets[0].columns[1].width")).toBe("cabinets.0.columns.1.width");
+    expect(normalisePath("design.cabinets.0.depth")).toBe("cabinets.0.depth");
+    expect(normalisePath("$.cabinets[0].depth")).toBe("cabinets.0.depth");
+  });
+
+  it("extracts only design, notes and uncertain", () => {
+    expect(extractAnswer({ design: { schemaVersion: 1, cabinets: [] }, notes: ["a", 3], uncertain: "cabinets.0.width", price: 1 }))
+      .toEqual({ design: { schemaVersion: 1, cabinets: [] }, notes: ["a"], uncertain: ["cabinets.0.width"] });
+    expect(extractAnswer("text").design).toBeUndefined();
+  });
+});

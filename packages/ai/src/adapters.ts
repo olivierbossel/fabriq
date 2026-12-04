@@ -120,7 +120,13 @@ export function parseJsonAnswer(text: string): unknown {
   } catch {
     const start = clean.indexOf("{");
     const end = clean.lastIndexOf("}");
-    if (start >= 0 && end > start) return JSON.parse(clean.slice(start, end + 1));
+    if (start >= 0 && end > start) {
+      try {
+        return JSON.parse(clean.slice(start, end + 1));
+      } catch {
+        /* not JSON either */
+      }
+    }
     throw new ProviderError("The answer is not JSON");
   }
 }
@@ -129,7 +135,12 @@ export async function complete(transport: Transport, p: ProviderConfig, r: Compl
   const body = await send(transport, completionRequest(p, r));
   const text = cleanAnswer(completionText(p, body));
   if (!r.json) return { text };
-  return { text, data: parseJsonAnswer(text) };
+  try {
+    return { text, data: parseJsonAnswer(text) };
+  } catch (e) {
+    if (e instanceof ProviderError) e.answer = text;
+    throw e;
+  }
 }
 
 /** Model ids the provider reports, sorted. */
