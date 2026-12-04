@@ -14,9 +14,9 @@
 
 ## 3. Library storage
 
-- [ ] 3.1 Migration 3 (`library_jobs`, `library_files`, `library_embeddings`), content-addressed files with SHA-256 de-duplication, sqlite-vec vector search (Rust cosine without the `vec` feature), calibration set, Tauri commands; cargo tests
-- [ ] 3.2 `LibraryStore` in the platform layer: Tauri commands; browser store over localStorage and IndexedDB (in-memory blobs in tests); vitest
-- [ ] 3.3 Commit: `feat(desktop): library storage for past jobs, documents and vectors`
+- [x] 3.1 Migration 3 (`library_jobs`, `library_files`, `library_embeddings`), content-addressed files with SHA-256 de-duplication, sqlite-vec vector search (Rust cosine without the `vec` feature), calibration set, Tauri commands; cargo tests
+- [x] 3.2 `LibraryStore` in the platform layer: Tauri commands; browser store over localStorage and IndexedDB (in-memory blobs in tests); vitest
+- [x] 3.3 Commit: `feat(desktop): library storage for past jobs, documents and vectors`
 
 ## 4. Library section: ingestion, review and search
 

@@ -5,7 +5,7 @@
 use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use tauri::{AppHandle, Manager, State};
 
@@ -59,12 +59,55 @@ const MIGRATIONS: &[&str] = &[
        updated_at TEXT NOT NULL,
        profile TEXT NOT NULL
      );",
+    // 3: library of past jobs, their documents (files on disk, by SHA-256) and embedding vectors
+    "CREATE TABLE library_jobs (
+       id TEXT PRIMARY KEY,
+       title TEXT NOT NULL,
+       customer TEXT NOT NULL DEFAULT '',
+       job_date TEXT NOT NULL DEFAULT '',
+       status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'reviewed')),
+       design TEXT,
+       engine TEXT,
+       actual_price REAL,
+       actual_cost REAL,
+       currency TEXT NOT NULL DEFAULT '',
+       notes TEXT NOT NULL DEFAULT '',
+       tags TEXT NOT NULL DEFAULT '[]',
+       extraction TEXT,
+       source_project_id TEXT,
+       source_quote_id TEXT,
+       created_at TEXT NOT NULL,
+       updated_at TEXT NOT NULL
+     );
+     CREATE TABLE library_files (
+       id TEXT PRIMARY KEY,
+       job_id TEXT NOT NULL REFERENCES library_jobs(id) ON DELETE CASCADE,
+       name TEXT NOT NULL,
+       media_type TEXT NOT NULL,
+       size INTEGER NOT NULL,
+       sha256 TEXT NOT NULL UNIQUE,
+       kind TEXT NOT NULL CHECK (kind IN ('quote', 'drawing', 'price_list', 'model', 'other')),
+       text TEXT,
+       created_at TEXT NOT NULL
+     );
+     CREATE INDEX library_files_job ON library_files(job_id);
+     CREATE TABLE library_embeddings (
+       job_id TEXT NOT NULL REFERENCES library_jobs(id) ON DELETE CASCADE,
+       model TEXT NOT NULL,
+       dims INTEGER NOT NULL,
+       vector BLOB NOT NULL,
+       text_hash TEXT NOT NULL,
+       PRIMARY KEY (job_id, model)
+     );",
 ];
 
-const NOW: &str = "strftime('%Y-%m-%dT%H:%M:%fZ','now')";
-const NEW_ID: &str = "lower(hex(randomblob(16)))";
+#[cfg(test)]
+static NEXT_TEST_DIR: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
-fn err<E: std::fmt::Display>(e: E) -> String {
+pub(crate) const NOW: &str = "strftime('%Y-%m-%dT%H:%M:%fZ','now')";
+pub(crate) const NEW_ID: &str = "lower(hex(randomblob(16)))";
+
+pub(crate) fn err<E: std::fmt::Display>(e: E) -> String {
     e.to_string()
 }
 
@@ -145,7 +188,7 @@ fn check_name(name: &str) -> Result<String, String> {
     Ok(n.to_string())
 }
 
-fn check_json(json: &str, what: &str) -> Result<Value, String> {
+pub(crate) fn check_json(json: &str, what: &str) -> Result<Value, String> {
     serde_json::from_str::<Value>(json).map_err(|e| format!("{what} is not JSON: {e}"))
 }
 
@@ -198,24 +241,30 @@ fn quote_summary(r: &rusqlite::Row) -> rusqlite::Result<QuoteSummary> {
 }
 
 pub struct Store {
-    conn: Connection,
+    pub(crate) conn: Connection,
+    /// Where library documents are written (`<app data>/library`), one file per SHA-256.
+    pub(crate) files_dir: PathBuf,
 }
 
 impl Store {
     pub fn open(path: &Path) -> Result<Store, String> {
+        crate::library::register_vector_functions();
         let conn = Connection::open(path).map_err(err)?;
         conn.pragma_update(None, "journal_mode", "WAL").map_err(err)?;
-        Store::init(conn)
+        let files_dir = path.parent().map(|d| d.join("library")).unwrap_or_else(|| PathBuf::from("library"));
+        Store::init(conn, files_dir)
     }
 
     #[cfg(test)]
     pub fn open_in_memory() -> Result<Store, String> {
-        Store::init(Connection::open_in_memory().map_err(err)?)
+        crate::library::register_vector_functions();
+        let dir = std::env::temp_dir().join(format!("timbr-library-{}-{}", std::process::id(), NEXT_TEST_DIR.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        Store::init(Connection::open_in_memory().map_err(err)?, dir)
     }
 
-    fn init(conn: Connection) -> Result<Store, String> {
+    fn init(conn: Connection, files_dir: PathBuf) -> Result<Store, String> {
         conn.pragma_update(None, "foreign_keys", "ON").map_err(err)?;
-        let mut store = Store { conn };
+        let mut store = Store { conn, files_dir };
         store.migrate()?;
         Ok(store)
     }
@@ -575,7 +624,7 @@ impl Store {
 #[derive(Default)]
 pub struct Storage(Mutex<Option<Store>>);
 
-fn with<T>(app: &AppHandle, state: &State<Storage>, f: impl FnOnce(&mut Store) -> Result<T, String>) -> Result<T, String> {
+pub(crate) fn with<T>(app: &AppHandle, state: &State<Storage>, f: impl FnOnce(&mut Store) -> Result<T, String>) -> Result<T, String> {
     let mut guard = state.0.lock().map_err(|_| "storage is unavailable".to_string())?;
     if guard.is_none() {
         let dir = app.path().app_data_dir().map_err(err)?;
@@ -909,9 +958,11 @@ mod tests {
             conn.execute("INSERT INTO projects VALUES ('p', 'Kept', '', '', '{}', 't', 't')", []).unwrap();
         }
         let mut s = Store::open(&path).unwrap();
-        assert_eq!(s.schema_version().unwrap(), 2);
+        assert_eq!(s.schema_version().unwrap(), MIGRATIONS.len() as i64);
         assert_eq!(s.list_projects().unwrap()[0].name, "Kept");
         assert!(s.seed_profile(PROFILE, "").unwrap().is_some());
+        // Migration 3: the library is there too.
+        assert!(s.list_jobs().unwrap().is_empty());
         drop(s);
         for ext in ["", "-wal", "-shm"] {
             let _ = std::fs::remove_file(format!("{}{ext}", path.display()));

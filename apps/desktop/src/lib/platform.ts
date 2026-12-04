@@ -2,6 +2,7 @@ import type { HttpRequest, HttpResponse, Transport } from "@timbr/ai";
 import type { DesignInput, Quote } from "@timbr/engine";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
+import { indexedDbBlobStore, localLibraryStore, type FileAdded, type Job, type JobInput, type LibraryStore } from "./library/store";
 import { localProfileStore, type ProfileDraft, type ProfileStore, type ProfileVersion, type ProfileVersionSummary } from "./profiles";
 import { localProjectStore, type Project, type ProjectStore, type QuoteSummary } from "./projects";
 
@@ -23,6 +24,7 @@ export interface Platform {
   transport: Transport;
   projects: ProjectStore;
   profiles: ProfileStore;
+  library: LibraryStore;
   /**
    * Saves a text file for the user: into the Downloads folder on the desktop (returns its path), as a browser download
    * in the preview (returns null).
@@ -98,6 +100,40 @@ const sqliteProfiles: ProfileStore = {
   publish: async (profile, note) => fromVersion(await invoke("profile_publish", { profileJson: JSON.stringify(profile), note }))!,
 };
 
+/** A job as the Rust store returns it: design, engine result and extraction travel as JSON text. */
+type JobRow = Omit<Job, "design" | "engine" | "extraction"> & { designJson: string | null; engineJson: string | null; extractionJson: string | null };
+const parse = <T>(json: string | null): T | null => (json === null ? null : (JSON.parse(json) as T));
+const fromJob = ({ designJson, engineJson, extractionJson, ...j }: JobRow): Job => ({ ...j, design: parse(designJson), engine: parse(engineJson), extraction: parse(extractionJson) });
+const toJobRow = ({ design, engine, extraction, ...i }: JobInput) => ({
+  ...i,
+  designJson: design === null ? null : JSON.stringify(design),
+  engineJson: engine === null ? null : JSON.stringify(engine),
+  extractionJson: extraction === null ? null : JSON.stringify(extraction),
+});
+
+const sqliteLibrary: LibraryStore = {
+  list: async () => (await invoke<JobRow[]>("library_list")).map(fromJob),
+  get: async (id) => {
+    const row = await invoke<JobRow | null>("library_get", { id });
+    return row && fromJob(row);
+  },
+  create: async (input) => fromJob(await invoke("library_create", { input: toJobRow(input) })),
+  update: async (id, input) => fromJob(await invoke("library_update", { id, input: toJobRow(input) })),
+  remove: (id) => invoke("library_delete", { id }),
+  // The bytes travel as the raw request body, like export_save.
+  addFile: (jobId, d) => invoke<FileAdded>("library_file_add", d.bytes, {
+    headers: { "x-job-id": encodeURIComponent(jobId), "x-file-name": encodeURIComponent(d.name), "x-media-type": encodeURIComponent(d.mediaType), "x-kind": d.kind },
+  }),
+  readFile: async (id) => new Uint8Array(await invoke<ArrayBuffer>("library_file_read", { id })),
+  fileText: (id) => invoke("library_file_text", { id }),
+  setFileText: (id, text) => invoke("library_file_set_text", { id, text }),
+  removeFile: (id) => invoke("library_file_remove", { id }),
+  setEmbedding: (jobId, model, vector, textHash) => invoke("library_embedding_set", { jobId, model, vector, textHash }),
+  embeddingHashes: async (model) => Object.fromEntries((await invoke<Array<{ jobId: string; textHash: string }>>("library_embedding_hashes", { model })).map((h) => [h.jobId, h.textHash])),
+  vectorSearch: (model, vector, k) => invoke("library_vector_search", { model, vector, k }),
+  calibrationSet: async () => (await invoke<JobRow[]>("library_calibration_set")).map(fromJob),
+};
+
 const desktop: Platform = {
   kind: "desktop",
   async readSettings(name) {
@@ -111,6 +147,7 @@ const desktop: Platform = {
   transport: (req) => invoke<HttpResponse>("ai_http", { req }),
   projects: sqliteProjects,
   profiles: sqliteProfiles,
+  library: sqliteLibrary,
   saveFile: (name, contents) => invoke<string>("export_text", { name, contents }),
   // The bytes travel as the raw request body; the Rust shell opens the save dialog and writes the file.
   saveAs: (file) => invoke<string | null>("export_save", file.bytes, {
@@ -165,6 +202,7 @@ const browser: Platform = {
   },
   projects: localProjectStore(localStorage),
   profiles: localProfileStore(localStorage),
+  library: localLibraryStore(localStorage, indexedDbBlobStore()),
   async saveFile(name, contents, type) {
     download(name, new Blob([contents], { type }));
     return null;

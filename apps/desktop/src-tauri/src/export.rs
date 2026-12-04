@@ -41,7 +41,7 @@ pub fn export_text(app: AppHandle, name: String, contents: String) -> Result<Str
 }
 
 /// Decodes `%XX` escapes (headers carry the file name URI-encoded, as header values must be ASCII).
-fn percent_decode(s: &str) -> String {
+pub(crate) fn percent_decode(s: &str) -> String {
     let bytes = s.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;

@@ -1,5 +1,6 @@
 mod ai;
 mod export;
+mod library;
 mod secrets;
 mod settings;
 pub mod spaces;
@@ -45,6 +46,20 @@ pub fn run() {
             storage::profile_draft_save,
             storage::profile_draft_discard,
             storage::profile_publish,
+            library::library_list,
+            library::library_get,
+            library::library_create,
+            library::library_update,
+            library::library_delete,
+            library::library_file_add,
+            library::library_file_read,
+            library::library_file_text,
+            library::library_file_set_text,
+            library::library_file_remove,
+            library::library_embedding_set,
+            library::library_embedding_hashes,
+            library::library_vector_search,
+            library::library_calibration_set,
             export::export_text,
             export::export_save,
         ])
