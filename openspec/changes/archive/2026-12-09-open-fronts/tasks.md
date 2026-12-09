@@ -12,4 +12,4 @@
 - [x] 2.2 Room obstacles (walls, ceiling, prop footprints) in the furniture's frame; FurnitureModel draws the resolved poses; click to toggle in Custom
 - [x] 2.3 Fronts control (Closed / Open / Custom, grouped list, Open all / Close all, limited marks) replacing the Doors open switch; i18n en/fr/de/it
 - [x] 2.4 Screenshots before/after in the editor 3D and Present, a Fast render and a Standard path-traced render with a custom set; finish review
-- [ ] 2.5 Commit: `feat(desktop): choose which fronts are open in Present renders`
+- [x] 2.5 Commit: `feat(desktop): choose which fronts are open in Present renders`
