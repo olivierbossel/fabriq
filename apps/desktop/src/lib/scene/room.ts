@@ -1,0 +1,208 @@
+import type { FurniturePlacement, Room } from "@timbr/project-file";
+import type { Vec3 } from "../preview3d";
+import { ROOM_SPECS, type PropKind } from "./presets";
+
+/**
+ * The room the furniture is presented in, built from the preset, the room parameters and the furniture's bounds. Pure
+ * (no three.js). Scene coordinates in mm: X across the room (0 in the middle), Y up from the floor, Z from the back
+ * wall's face (0) towards the camera; the room is open on the camera side.
+ */
+
+export interface Box3 { min: Vec3; max: Vec3 }
+
+export interface PlacedProp {
+  kind: PropKind;
+  /** The point of the prop on the floor (or on the surface it stands on), mm. */
+  position: Vec3;
+  /** Turn about Y, radians: 0 faces +Z (the camera), π/2 faces +X. */
+  rotation: number;
+}
+
+export interface RoomLayout {
+  width: number;
+  depth: number;
+  height: number;
+  /** Thickness of the walls (the window reveal shows it). */
+  wall: number;
+  /** Added to the furniture's scene coordinates: snapped to the back wall, on the floor, centred plus the offset. */
+  translate: Vec3;
+  /** The furniture's bounds once placed. */
+  furniture: Box3;
+  /** The offset actually used (kept inside the room). */
+  offset: number;
+  /** The window in the right wall (x = width / 2): from z0 to z1 along the wall, y0 to y1 high. */
+  window: { z0: number; z1: number; y0: number; y1: number } | null;
+  /** The door opening in the left wall. */
+  door: { z0: number; z1: number; height: number } | null;
+  skirting: { height: number; thickness: number } | null;
+  ceiling: boolean;
+  studio: boolean;
+  props: PlacedProp[];
+}
+
+export const WALL = 160;
+export const SKIRTING = { height: 70, thickness: 12 } as const;
+/** Space left between the furniture's back and the wall (over the skirting). */
+export const BACK_GAP = SKIRTING.thickness + 3;
+
+const clamp = (v: number, lo: number, hi: number) => (hi < lo ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v)));
+
+/**
+ * Lays out the room. `bounds` are the furniture's scene bounds as built (any origin); `minDepth` asks for room in front
+ * of the furniture for the camera (from the camera framing).
+ */
+export function roomLayout(room: Room, placement: FurniturePlacement, bounds: Box3, minDepth = 0): RoomLayout {
+  const spec = ROOM_SPECS[room.preset];
+  const fw = Math.max(0, bounds.max[0] - bounds.min[0]);
+  const fh = Math.max(0, bounds.max[1] - bounds.min[1]);
+  const fd = Math.max(0, bounds.max[2] - bounds.min[2]);
+
+  const width = room.width ?? Math.max(spec.width, Math.ceil((fw + 2 * spec.side) / 100) * 100);
+  const depth = room.depth ?? Math.max(spec.depth, Math.ceil((BACK_GAP + fd + Math.max(spec.front, minDepth)) / 100) * 100);
+  const height = Math.max(room.height, Math.ceil((fh + 100) / 10) * 10);
+
+  // Along the back wall, kept inside the side walls.
+  const half = Math.max(0, (width - fw) / 2 - 20);
+  const offset = clamp(placement.offset, -half, half);
+  const translate: Vec3 = [
+    -(bounds.min[0] + bounds.max[0]) / 2 + offset,
+    -bounds.min[1],
+    BACK_GAP - bounds.min[2],
+  ];
+  const furniture: Box3 = {
+    min: [bounds.min[0] + translate[0], 0, BACK_GAP],
+    max: [bounds.max[0] + translate[0], fh, BACK_GAP + fd],
+  };
+
+  const win = room.window
+    ? (() => {
+      const w = Math.min(1600, Math.max(900, depth * 0.38));
+      const c = clamp(depth * 0.5, w / 2 + 300, depth - w / 2 - 300);
+      return { z0: c - w / 2, z1: c + w / 2, y0: 850, y1: Math.min(height - 300, 2300) };
+    })()
+    : null;
+  const door = room.door ? { z0: depth - 1300, z1: depth - 400, height: Math.min(2050, height - 150) } : null;
+
+  return {
+    width, depth, height, wall: WALL, translate, furniture, offset, window: win, door,
+    skirting: spec.studio ? null : { ...SKIRTING },
+    ceiling: !spec.studio,
+    studio: !!spec.studio,
+    props: room.props ? placeProps(spec.props, { width, depth, height, furniture, door }) : [],
+  };
+}
+
+/** Places the preset's props along the left wall and beside the furniture, clear of it, the door and each other. */
+export function placeProps(kinds: readonly PropKind[], r: { width: number; depth: number; height: number; furniture: Box3; door: RoomLayout["door"] }): PlacedProp[] {
+  const { width, depth, height, furniture: f } = r;
+  const left = -width / 2;
+  const right = width / 2;
+  const front = f.max[2];
+  // Left-wall props stay in front of the furniture and behind the door.
+  const zMax = (r.door ? r.door.z0 : depth) - 300;
+  const along = (want: number, halfLength: number) => clamp(want, front + 300 + halfLength, zMax - halfLength);
+  const out: PlacedProp[] = [];
+  const faceRight = Math.PI / 2;
+  const faceLeft = -Math.PI / 2;
+  // Beside the furniture: right first, then left; null when there is no room.
+  let besideRightUsed = false;
+  const beside = (clear: number): Vec3 | null => {
+    const rx = f.max[0] + clear + 60;
+    if (!besideRightUsed && rx + clear < right - 40) {
+      besideRightUsed = true;
+      return [rx, 0, clear + 40];
+    }
+    const lx = f.min[0] - clear - 60;
+    if (lx - clear > left + 40) return [lx, 0, clear + 40];
+    return null;
+  };
+
+  const seen = new Map<PropKind, number>();
+  const counterZ = along(front + 1400, 1000);
+  for (const kind of kinds) {
+    const n = seen.get(kind) ?? 0;
+    seen.set(kind, n + 1);
+    switch (kind) {
+      case "sofa": {
+        const z = along(front + 1700, 1080);
+        out.push({ kind, position: [left + 460, 0, z], rotation: faceRight });
+        break;
+      }
+      case "coffeeTable": {
+        const sofa = out.find((p) => p.kind === "sofa");
+        if (sofa) out.push({ kind, position: [left + 1450, 0, sofa.position[2]], rotation: faceRight });
+        break;
+      }
+      case "rug": {
+        const sofa = out.find((p) => p.kind === "sofa" || p.kind === "bed");
+        if (sofa?.kind === "bed") out.push({ kind, position: [left + 2000, 0, sofa.position[2]], rotation: faceRight });
+        else if (sofa) out.push({ kind, position: [left + 1600, 0, sofa.position[2]], rotation: faceRight });
+        else out.push({ kind, position: [(f.min[0] + f.max[0]) / 2, 0, front + 1200], rotation: 0 });
+        break;
+      }
+      case "runner":
+        out.push({ kind, position: [(f.min[0] + f.max[0]) / 2, 0, front + 1000], rotation: 0 });
+        break;
+      case "plant": {
+        const at = beside(260);
+        if (at) out.push({ kind, position: at, rotation: 0.4 });
+        break;
+      }
+      case "floorLamp":
+      case "coatRack": {
+        const at = beside(220);
+        if (at) out.push({ kind, position: at, rotation: 0 });
+        break;
+      }
+      case "counter":
+        out.push({ kind, position: [left + 330, 0, counterZ], rotation: faceRight });
+        break;
+      case "stool":
+        out.push({ kind, position: [left + 1000, 0, counterZ + (n === 0 ? -420 : 420)], rotation: faceLeft });
+        break;
+      case "pendant":
+        out.push({ kind, position: [left + 520, height, counterZ], rotation: 0 });
+        break;
+      case "bowl":
+        out.push({ kind, position: [left + 330, 920, counterZ - 520], rotation: 0 });
+        break;
+      case "bed": {
+        const z = along(front + 1700, 900);
+        out.push({ kind, position: [left + 1050, 0, z], rotation: faceRight });
+        break;
+      }
+      case "nightstand": {
+        const bed = out.find((p) => p.kind === "bed");
+        if (bed) out.push({ kind, position: [left + 250, 0, bed.position[2] - 1100], rotation: faceRight });
+        break;
+      }
+      case "desk": {
+        const z = along(front + 1300, 800);
+        out.push({ kind, position: [left + 360, 0, z], rotation: faceRight });
+        break;
+      }
+      case "chair": {
+        const desk = out.find((p) => p.kind === "desk");
+        if (desk) out.push({ kind, position: [left + 1020, 0, desk.position[2] + 80], rotation: faceLeft + 0.25 });
+        break;
+      }
+      case "tableLamp": {
+        const on = out.find((p) => p.kind === "nightstand" || p.kind === "desk");
+        if (on?.kind === "nightstand") out.push({ kind, position: [on.position[0], 560, on.position[2]], rotation: 0 });
+        else if (on) out.push({ kind, position: [left + 200, 750, on.position[2] - 520], rotation: 0 });
+        break;
+      }
+      case "bench": {
+        const z = along(front + 1000, 650);
+        out.push({ kind, position: [left + 210, 0, z], rotation: faceRight });
+        break;
+      }
+      case "mirror": {
+        const bench = out.find((p) => p.kind === "bench");
+        if (bench) out.push({ kind, position: [left + 2, 1050, bench.position[2]], rotation: faceRight });
+        break;
+      }
+    }
+  }
+  return out;
+}
