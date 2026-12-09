@@ -48,7 +48,7 @@ export function ShortcutsDialog({ open, onOpenChange }: { open: boolean; onOpenC
                 return (
                   <section key={scope} aria-label={title} className="grid gap-3">
                     <h3 className="text-base font-semibold">{title}</h3>
-                    <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+                    <div className="gap-x-8 sm:columns-2">
                       {GROUPS.map((g) => <Group key={g} title={k.groups[g]} items={inScope.filter((s) => s.group === g)} />)}
                     </div>
                   </section>
@@ -65,7 +65,7 @@ export function ShortcutsDialog({ open, onOpenChange }: { open: boolean; onOpenC
 function Group({ title, items }: { title: string; items: ActiveShortcut[] }) {
   if (!items.length) return null;
   return (
-    <div className="grid content-start gap-1">
+    <div className="mb-4 grid break-inside-avoid content-start gap-1">
       <h4 className="text-xs font-medium text-muted-foreground">{title}</h4>
       <ul className="grid">
         {items.map((s) => (

@@ -52,8 +52,8 @@ export function TopBar({ crumbs, status, center, children }: { crumbs: Crumb[]; 
             {crumbs.map((c, i) => (
               <Fragment key={i}>
                 {/* In a narrow top bar only the current crumb stays; the parents are in the sidebar and the palette. */}
-                {i > 0 && <ChevronRight aria-hidden="true" className="hidden size-4 shrink-0 text-faint @[64rem]/top:block" />}
-                <li className={cn("min-w-0", i < last ? "hidden max-w-40 shrink-[2] @[64rem]/top:list-item" : "shrink")}>
+                {i > 0 && <ChevronRight aria-hidden="true" className="hidden size-4 shrink-0 text-faint @[76rem]/top:block" />}
+                <li className={cn("min-w-0", i < last ? "hidden shrink-0 @[76rem]/top:list-item" : "shrink")}>
                   {i === last ? (
                     <h1 className="truncate px-1 text-lg font-semibold" aria-current="page" title={c.label}>{c.label}</h1>
                   ) : (

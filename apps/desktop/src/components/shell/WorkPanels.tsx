@@ -104,9 +104,9 @@ export function FocusChrome() {
   return (
     <>
       {inset && <div data-tauri-drag-region className="h-7 shrink-0 border-b bg-card" />}
-      <div className={cn("pointer-events-none fixed inset-x-0 z-40 flex justify-center", inset ? "top-9" : "top-2")}>
+      <div className={cn("pointer-events-none fixed inset-x-0 z-40 flex justify-center", inset ? "top-10" : "top-3")}>
         <Button type="button" variant="outline" size="sm" onClick={() => setFocus(false)}
-          className="pointer-events-auto gap-2 rounded-full bg-card/90 text-muted-foreground shadow-sm backdrop-blur hover:text-foreground">
+          className="pointer-events-auto h-9 gap-2 rounded-full bg-card/90 text-muted-foreground shadow-sm backdrop-blur hover:text-foreground">
           <Minimize2 />
           {t.keys.focus.leave}
           <Keys keys={KEYMAP.project.leaveFocus} />

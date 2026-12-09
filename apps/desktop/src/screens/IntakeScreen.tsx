@@ -171,7 +171,7 @@ export function IntakeScreen({ project, profile, top, initialFile, autoRead, onC
     ...(onClose && stage.kind !== "reading" && stage.kind !== "review" ? [{ id: "backToSource", keys: [] as string[], label: t.files.source.tab, group: "view" as const, run: onClose }] : []),
   ], t.keys.steps.drawing);
 
-  if (!ai.loaded) return <Screen top={top({})}>{null}</Screen>;
+  if (!ai.loaded) return <Screen top={top({})} full>{null}</Screen>;
 
   if (stage.kind === "review" && history && proposal && drawing && source) {
     return (
@@ -326,12 +326,12 @@ function NoModel({ reason, provider, onOpenModels }: {
     ? t.ai.reason.capability_failed((reason.missing ?? []).map((c) => t.ai.capability[c]).join(", "))
     : reason.route && !reason.route.model ? t.ai.reason.no_model : t.ai.reason[reason.reason];
   return (
-    <section className="panel m-3 grid max-w-2xl content-start gap-3 self-start px-6 py-4" role="status">
-      <div className="flex items-center gap-2"><h2 className="font-semibold">{t.intake.noModel}</h2><InfoTip label={t.intake.noModel}>{t.intake.noModelHint}</InfoTip></div>
-      <p className="font-medium text-foreground">
-        {provider && reason.route?.model ? `${provider.name} · ${reason.route.model} · ` : ""}{why}
-      </p>
-      <div>
+    <section className="canvas-grid flex min-h-0 flex-1 flex-col items-center justify-center p-6" role="status">
+      <div className="grid max-w-md justify-items-center gap-3 text-center">
+        <div className="flex items-center gap-2"><h2 className="text-base font-semibold">{t.intake.noModel}</h2><InfoTip label={t.intake.noModel}>{t.intake.noModelHint}</InfoTip></div>
+        <p className="text-muted-foreground">
+          {provider && reason.route?.model ? `${provider.name} · ${reason.route.model} · ` : ""}{why}
+        </p>
         <Button onClick={onOpenModels}>{t.intake.openModels}</Button>
       </div>
     </section>

@@ -308,7 +308,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
         <WorkPanels layoutId={compact ? "design-compact" : "design"}>
           <ResizablePanel id="side" panelRef={sideRef} defaultSize={300} minSize={260} maxSize={420} collapsible collapsedSize={0} className="flex min-h-0 flex-col">
             <aside aria-label={t.ed.label} className="flex min-h-0 flex-1 flex-col">
-              <div className="flex shrink-0 items-center gap-1 border-b border-border-soft px-2 py-1.5">
+              <div className="flex h-12 shrink-0 items-center gap-1 border-b border-border-soft px-2 short:h-11">
                 <IconButton label={t.ed.undo} hint={<TipWithKeys label={t.ed.undo} keys={KEYMAP.design.undo} />} size="icon-sm" disabled={!undo.canUndo} onClick={undo.onUndo}><Undo2 /></IconButton>
                 <IconButton label={t.ed.redo} hint={<TipWithKeys label={t.ed.redo} keys={KEYMAP.design.redo} />} size="icon-sm" disabled={!undo.canRedo} onClick={undo.onRedo}><Redo2 /></IconButton>
               </div>
@@ -333,7 +333,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
               <ResizablePanel id="main" minSize={380} className="relative flex min-h-0 flex-col">{elevation}</ResizablePanel>
               <ResizableHandle />
               <ResizablePanel id="preview" panelRef={previewRef} defaultSize="38" minSize={300} collapsible collapsedSize={0} className="relative flex min-h-0 flex-col">
-                <div className="flex shrink-0 items-center gap-2 border-b border-border-soft px-3 py-1.5">
+                <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border-soft px-3 short:h-11">
                   <Segmented label={t.ed.panes.label} value={right} onChange={setRight}
                     options={[{ value: "3d", label: t.ed.panes.view3d, keys: k.preview }, { value: "parts", label: t.ed.panes.parts, keys: k.preview }]} />
                   <p className="min-w-0 flex-1 truncate text-right text-xs text-muted-foreground tabular-nums">

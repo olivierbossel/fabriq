@@ -248,7 +248,7 @@ components:
 
 **Creative North Star: "The Drafting Table"**
 
-timbr is a drafting table under good light. A light grey ground carries a few white panels with soft 14 px corners, set apart by 12 px gutters: a sidebar with the projects, a top bar with the breadcrumb, a canvas on a faint 24 px grid where the cabinet is drawn in line technique, and an inspector beside it with the parts, the checks and similar past jobs. Edit turns the screen into the editor workspace: the elevation becomes the surface the cabinet is built on, with its inspector on the left and the live 3D beside it. The canvas is the work; everything else is a tool laid next to it.
+timbr is a drafting table under good light. The work fills the window: a quiet white top bar with the breadcrumb and the project's steps (Drawing, Design, Render, Build), then the step edge to edge, with panels meeting on 1 px rules. In Design the elevation is the surface the cabinet is built on, with its inspector on the left and the live 3D beside it; in Build a canvas on a faint 24 px grid shows the cabinet in line technique next to an inspector with the parts, the checks and similar past jobs. The sidebar stays out of the way until asked for, and every frequent action has a key. The canvas is the work; everything else is a tool laid next to it.
 
 The interface carries almost no colour of its own. The colour comes from the boards: every board in the company profile has its real decor colour, and that colour travels as a small chip with every part, board row, drawn front and 3D face that uses it. One forest green marks what is selected, linked or ready to go (the hovered part, the selected column, the primary action). Amber and brick appear only when the engine issues a warning or a blocking message.
 
@@ -257,7 +257,7 @@ Calm and readable rather than dense: staff compare a drawing with a parts list f
 The components are shadcn/ui (Radix primitives, copied into `src/components/ui/` and sized to the scale below), with lucide icons. A light and a dark theme share every token name.
 
 **Key characteristics:**
-- Floating white panels (dark: raised graphite) on a grey ground, 14 px corners, 12 px gutters.
+- The work edge to edge under a 56 px top bar: panels meet on 1 px rules; list pages keep white cards (dark: raised graphite) with 14 px corners on the grey ground.
 - A canvas on a grid with controls floating over it; an inspector with tabs and count badges.
 - Decor chips in real board colours; the interface stays neutral around them.
 - One accent, forest, written once (`--forest`); every other green is derived from it.
@@ -349,20 +349,21 @@ A desktop window from 960 to 1920 px. The work takes the whole window: a top bar
 - **Work area**: the screen edge to edge under the top bar (at least 88 % of a 1280 × 800 window). Only one region scrolls at a time.
 
 ### Project screen
-- **Canvas** (flexible): the elevation (2D), the 3D model or the cutting plan (Sheets) on the grid. Floating top left: the 2D | 3D | Sheets segmented control and, in 2D with several cabinets, the cabinet select. 3D adds the camera group top right (view preset menu, zoom −, Fit, zoom +) and a toolbar at the bottom left (Open fronts, Hide fronts, Exploded, Dimensions; labels from a 520 px view, icons only below). The view caption sits at the bottom left in 12 px muted text.
-- **Inspector** (`clamp(380px, 36vw, 560px)`): project name, customer and dimensions with the front board's header chip; line tabs with count badges (Parts, Checks, Similar); the tab's content scrolls; the build line stays at the bottom: pieces, sheets (≈ while the cutting plan is computed) and metres of edging on the left, the engine version on the right from 400 px. No price, market, channel or quote shows: pricing is out of the interface (the engine still computes it).
+A project has four steps, the tabs in the centre of the top bar (⌘1–⌘4): **Drawing** (the drawing kept, or the intake to read one), **Design** (the editor workspace), **Render** (Present) and **Build** (the canvas and the inspector below). A project opens on the step it was left on (Design for a new one); leaving a step saves the last change first.
+- **Build canvas** (flexible): the elevation (2D), the 3D model or the cutting plan (Sheets) on the grid. Floating top left: the 2D | 3D | Sheets segmented control and, in 2D with several cabinets, the cabinet select. 3D adds the camera group top right (view preset menu, zoom −, Fit, zoom +) and a toolbar at the bottom left (Open fronts, Hide fronts, Exploded, Dimensions; labels from a 520 px view, icons only below). The view caption sits at the bottom left in 12 px muted text.
+- **Inspector** (a resizable panel: 460 px by default, 380–760 px, folds with ⌘\\): project name, customer and dimensions with the front board's header chip; line tabs with count badges (Parts, Checks, Similar); the tab's content scrolls; the build line stays at the bottom: pieces, sheets (≈ while the cutting plan is computed) and metres of edging on the left, the engine version on the right from 400 px. No price, market, channel or quote shows: pricing is out of the interface (the engine still computes it).
 - **Short windows** (`short` variant, window height up to 760 px: 1280 × 720 and the 960 × 600 minimum): a tighter inspector header (18 px title), 40 px tabs and 32 px table rows.
 - The board legend and the flagged parts scroll with the parts table; the guide words and the table head stick to the top of the tab.
 - The inspector is a size container: the board legend shows the board name from 520 px and the fill bar from 500 px; the parts table shows Edges from 470 px and the board code and the to-scale length from 560 px; the engine version in the build line shows from 400 px. Tabs tighten below 440 px.
-- **Edit mode**: the Edit icon button of the top bar (pressed: Primary Soft fill, Primary Ink icon) replaces the canvas and the inspector with the editor workspace; Done or the button again returns. Undo and redo shortcuts are live only in it.
+- **Panels**: every step's side panels resize and fold (⌘\\ the side panel, ⌥⌘\\ the second); their sizes are kept per layout in the session. **Focus mode** (⇧⌘F) hides the top bar and folds the side panels; a quiet pill at the top centre ("Leave focus mode", Esc) brings them back.
 
 ### Editor workspace
-One bordered Card surface split into resizable panes (shadcn Resizable), no gutters between them:
-- **Side** (300 px, 260–420): a strip with Undo and Redo (32 px icon buttons) and a ghost Done, then the cabinet menu or the selection inspector.
+The Design step: one Card surface edge to edge under the top bar, split into resizable panes (shadcn Resizable) with 1 px rules:
+- **Side** (300 px, 260–420, folds with ⌘\\): a strip with Undo and Redo (32 px icon buttons), then the cabinet menu or the selection inspector.
 - **Elevation** (flexible, at least 380 px) on the canvas grid: floating Interior | Fronts | Back tabs (Muted track, Card pill) top left and a Ruler toggle top right, the drawing, a 12 px muted hint at the bottom.
-- **Preview** (38 %, at least 300 px): a 3D | Parts segmented control and the cabinet's W × H × D in 13 px muted, over the 3D view or the parts list.
+- **Preview** (38 %, at least 300 px, folds with ⌥⌘\\): a 3D | Parts segmented control and the cabinet's W × H × D in 13 px muted, over the 3D view or the parts list.
 - Under 980 px of workspace the preview pane folds away and a 2D | 3D segmented control in the main pane switches between the two.
-- One selection is shared by the inspector, the elevation and the 3D view. Escape goes up a level, Delete removes the selection (outside fields and dialogs).
+- One selection is shared by the inspector, the elevation and the 3D view. Esc goes up a level, ↵ down, ← / → move along the level, Delete removes the selection; with a niche selected, letters add to it (Keyboard).
 
 ### Drawing intake
 - **Pick and read**: the scan on the canvas with the zoom pill (−, %, +, Fit) top right; a side panel (`clamp(320px, 30vw, 440px)`) with the intro, the file facts, the PDF page select, the reading progress and the outcome. The top bar holds the model in use (from 1100 px) and the primary Read drawing.
@@ -381,6 +382,15 @@ Projects list and Settings use the top bar and panels (Cards) in the work area. 
 **File menu** (project top bar, before the action icons): a ghost button with the file icon, the file name from a 72 rem top bar and "Saved" / "Saving…" in Faint from 84 rem; a save error always shows its short word in ink. The menu holds Save (⌘S), Save as… (⇧⌘S), Open… (⌘O), Recent files and Show in Finder. The inspector's Source tab shows the drawing intake kept, in the scan viewer. Settings has a page list (224 px panel, like the Company profile's sections): General, AI models, About. Explanations sit in an info-icon tooltip beside a card title, not in sentences under it.
 
 **AI models** (Settings › AI models): default tabs On this computer | Cloud services | Use in timbr. On this computer: free disk and memory on one line, then the catalogue by task (Read drawings, Extract text, Library search), a card per model with its name, an info tooltip (description, memory, licence), Recommended / Too large / Installed / Running badges, a kind badge, the download size, a licence link icon and an outline Download (Resume with the bytes already there). While downloading: a `Progress` bar, bytes, speed and time left, Cancel download. Installed: the tasks it serves as Primary Soft badges, Check again, Delete (AlertDialog); its checks in the Installed badge's tooltip. Cloud services: Add service (primary) and the provider cards; Advanced: own model servers (Ollama, LM Studio, llama.cpp, compatible). Use in timbr: one card per task with a short status badge (Ready, Not set, Not checked…; the reason in its tooltip).
+
+## Keyboard
+
+Everything a pointer does often has a key, and every key is discoverable. One registry (`src/lib/shortcuts`) holds what is active now; the key map (`keymap.ts`) holds every key by scope, and a test keeps it free of clashes, macOS system keys (⌘H, ⌘Q, ⌘W, ⌘M…) and text-editing keys.
+- **Scopes**: global, then the screen, then the step, then a tool under way (a drag, the render viewer); the most specific wins. While a dialog is open only its own keys and a few global ones (⌘K, ⌘?, ⌘B) work.
+- **Fields**: letters and bare keys never fire while a text field has the focus; ⌘ shortcuts do, except undo and redo, which stay with the field. Buttons keep Enter and Space, tabs and sliders their arrows.
+- **Discoverable three ways**: the tooltip of every button, tab or segment with a key shows the name then the key caps (`Kbd`, 12 px); ⌘? opens **Keyboard shortcuts**, a dialog listing only the keys active now, by scope then group, with a filter; ⌘K lists every active shortcut as a command with its keys on the right.
+- **Map** (macOS; Ctrl elsewhere): ⌘K palette, ⌘? shortcuts, ⌘B sidebar, ⌘N, ⌘O, ⌘, settings, ⇧⌘P projects, ⇧⌘L library. On a project: ⌘1–⌘4 steps, ⌘S / ⇧⌘S, ⌘E export, ⌘\\ / ⌥⌘\\ panels, ⇧⌘F focus mode. Projects list: ↑ ↓ ↵, N, /. Drawing: R read, ⌘↵ apply. Design: I F B tabs, 2 3 0 P panes, Esc ↵ ← → selection, ⌫ delete, S G D W R V H K add to the selected niche, E equal widths, ⌘D duplicate, ⌘Z ⇧⌘Z; in 3D O X Y . and ⌥1–⌥4. Render: ⌘↵ render, Esc stop, 1–4 quality, R L C tabs, [ ] room, , . light, V view, F engine, O fronts; ← → in the render viewer. Build: 2 3 S views, ⌥1–⌥4 inspector tabs, O X Y . in 3D.
+- **Copy**: action names are short verbs or nouns ("Shelf", "Next room", "Focus mode"); key caps use symbols (⌘ ⇧ ⌥ ↵ ⌫ Esc).
 
 ## Copy
 
@@ -432,7 +442,7 @@ All interactive components are shadcn/ui on Radix, so they are keyboard-operable
 
 ### Badges and pills
 - **Count** (Muted, 12 px, round, 20 px high): tab counts, profile section counts.
-- **Status pill** in the top bar: amber or brick by worst level with the count; it is a toggle that filters the parts list to flagged parts and opens the Parts tab. "Design incomplete" is neutral. The review's to-check pill is dashed while guesses remain.
+- **Status pill** in the top bar: amber or brick by worst level with the count (a warning icon and the count alone below a 90 rem top bar, so the project name keeps its room); it is a toggle that filters the parts list to flagged parts and opens the Parts tab. "Design incomplete" is neutral. The review's to-check pill is dashed while guesses remain.
 - **Message flag**: a short tag after a part name ("may sag"), warn or block.
 
 ### Panels and cards

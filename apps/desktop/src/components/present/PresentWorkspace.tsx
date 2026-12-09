@@ -199,7 +199,7 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
 
   const side = (
     <aside aria-label={p.tabs.label} className="flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 items-center gap-1 border-b border-border-soft px-5 py-1.5">
+      <div className="flex h-12 shrink-0 items-center gap-1 border-b border-border-soft px-5 short:h-11">
         <h2 className="flex items-center gap-1.5 text-base font-semibold"><Aperture className="size-4 text-muted-foreground" />{p.title}</h2>
       </div>
       <Tabs value={panel} onValueChange={(v) => setPanel(v as typeof panel)} className="flex min-h-0 flex-1 flex-col gap-0">
@@ -211,10 +211,10 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
           </TabsList>
         </div>
         <ScrollArea type="always" className="min-h-0 flex-1">
-          <TabsContent value="room" className="grid gap-4 px-5 py-3"><RoomPanel settings={settings} set={set} update={update}
+          <TabsContent value="room" className="grid gap-4 px-5 pt-3 pb-6"><RoomPanel settings={settings} set={set} update={update}
             fronts={<FrontsControl placement={settings.furniture} onChange={(patch) => set("furniture", patch)} furniture={furniture} resolved={fronts} />} /></TabsContent>
-          <TabsContent value="light" className="grid gap-4 px-5 py-3"><LightPanel settings={settings} set={set} hd={hd} /></TabsContent>
-          <TabsContent value="camera" className="grid gap-4 px-5 py-3"><CameraPanel settings={settings} set={set} /></TabsContent>
+          <TabsContent value="light" className="grid gap-4 px-5 pt-3 pb-6"><LightPanel settings={settings} set={set} hd={hd} /></TabsContent>
+          <TabsContent value="camera" className="grid gap-4 px-5 pt-3 pb-6"><CameraPanel settings={settings} set={set} /></TabsContent>
         </ScrollArea>
       </Tabs>
       <RenderPanel settings={settings} set={set} progress={progress} error={error} disabled={!gpu}
@@ -493,7 +493,7 @@ function RenderPanel({ settings, set, progress, error, disabled, onRender, onSto
   const num = (v: number) => new Intl.NumberFormat(intl).format(v);
   const rate = progress && progress.samples > 0 ? progress.elapsed / progress.samples : 0;
   return (
-    <div className="grid shrink-0 gap-3 border-t border-border-soft px-5 py-3">
+    <div className="grid shrink-0 gap-3 border-t px-5 py-3">
       <div className="flex min-w-0 items-center gap-1">
         <Segmented label={r.engine} value={s.engine} onChange={(v) => set("render", { engine: v })} className="flex-1 [&>*]:flex-1"
           options={(["pathtraced", "fast"] as const).map((e) => ({ value: e, label: r.engines[e], keys: KEYMAP.render.engine }))} />

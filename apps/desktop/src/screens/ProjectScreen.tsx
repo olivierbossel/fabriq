@@ -1,5 +1,5 @@
 import { boardUse, edgeUse, parseDesign, type Build, type CompanyProfile, type Design, type DesignInput, type EngineMessage, type InputIssue } from "@timbr/engine";
-import { FileImage, FileScan, LibraryBig } from "lucide-react";
+import { FileImage, FileScan, LibraryBig, TriangleAlert } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -311,9 +311,15 @@ function ProjectBody({ project, projectId, profile, crumbs, onSaveDesign, initia
     ) : attention.length > 0 ? (
       <Badge asChild variant={blocking ? "block" : "warn"} className={cn("shrink-0 cursor-pointer", flaggedOnly && "ring-2 ring-current/40")}>
         <button type="button" aria-pressed={flaggedOnly} title={attention.map((m) => messageText(t, m)).join("\n")}
+          aria-label={`${blocking ? t.project.blocking(blocking) : t.project.warnings(attention.length)}${flaggedOnly ? t.project.showing : ""}`}
           onClick={() => { setFlaggedOnly((v) => !v); setTab("parts"); goStep("build"); }}>
-          {blocking ? t.project.blocking(blocking) : t.project.warnings(attention.length)}
-          {flaggedOnly ? t.project.showing : ""}
+          {/* Below a 90 rem top bar the count alone leaves the project name its room. */}
+          <TriangleAlert aria-hidden="true" className="size-3.5 @[90rem]/top:hidden" />
+          <span aria-hidden="true" className="@[90rem]/top:hidden">{blocking || attention.length}</span>
+          <span aria-hidden="true" className="hidden @[90rem]/top:inline">
+            {blocking ? t.project.blocking(blocking) : t.project.warnings(attention.length)}
+            {flaggedOnly ? t.project.showing : ""}
+          </span>
         </button>
       </Badge>
     ) : (
@@ -537,22 +543,19 @@ function TabTrigger({ value, label, count, tone, icon, keys }: {
   keys: Keys;
 }) {
   return (
-    <TabsTrigger value={value} aria-keyshortcuts={ariaKeys(keys)} className="h-full min-w-0 flex-[0_1_auto] gap-1 px-1 text-xs after:bottom-[-1px]! @[440px]:gap-1.5 @[440px]:px-1.5 @[500px]:px-2">
-      <Tooltip>
-        {/* On the content: the trigger keeps its own state attributes. */}
-        <TooltipTrigger asChild>
-          <span className="flex min-w-0 items-center gap-1 @[440px]:gap-1.5">
-            {icon && <span aria-hidden="true" className="@[500px]:hidden">{icon}</span>}
-            {/* Shrinks with an ellipsis rather than pushing the last tab out of a narrow inspector with long labels. */}
-            <span className={cn("min-w-0 truncate", icon && "sr-only @[500px]:not-sr-only")}>{label}</span>
-            {count !== undefined && count > 0 && (
-              <Badge variant={tone ?? "count"} className={cn("min-w-5 px-1.5 text-2xs leading-5 tabular-nums", tone && "py-0", icon && "hidden @[500px]:inline-flex")}>{count}</Badge>
-            )}
-          </span>
-        </TooltipTrigger>
-        <TooltipContent><TipWithKeys label={label} keys={keys} /></TooltipContent>
-      </Tooltip>
-    </TabsTrigger>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <TabsTrigger value={value} aria-keyshortcuts={ariaKeys(keys)} className="h-full min-w-0 flex-[0_1_auto] gap-1 px-1 text-xs after:bottom-[-1px]! @[440px]:gap-1.5 @[440px]:px-1.5 @[500px]:px-2">
+          {icon && <span aria-hidden="true" className="@[500px]:hidden">{icon}</span>}
+          {/* Shrinks with an ellipsis rather than pushing the last tab out of a narrow inspector with long labels. */}
+          <span className={cn("min-w-0 truncate", icon && "sr-only @[500px]:not-sr-only")}>{label}</span>
+          {count !== undefined && count > 0 && (
+            <Badge variant={tone ?? "count"} className={cn("min-w-5 px-1.5 text-2xs leading-5 tabular-nums", tone && "py-0", icon && "hidden @[500px]:inline-flex")}>{count}</Badge>
+          )}
+        </TabsTrigger>
+      </TooltipTrigger>
+      <TooltipContent><TipWithKeys label={label} keys={keys} /></TooltipContent>
+    </Tooltip>
   );
 }
 

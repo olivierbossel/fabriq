@@ -25,14 +25,14 @@ export function TipWithKeys({ label, keys }: { label: string; keys: KeySpec }) {
   );
 }
 
-/** A tab with its name and key in a tooltip (on the label: the trigger keeps its own state attributes). */
+/** A tab with its name and key in a tooltip (the tabs style the active one by aria-selected: the tooltip owns data-state). */
 export function KeyTab({ value, label, keys }: { value: string; label: string; keys: KeySpec }) {
   return (
-    <TabsTrigger value={value} aria-keyshortcuts={ariaKeys(keys)}>
-      <Tooltip>
-        <TooltipTrigger asChild><span>{label}</span></TooltipTrigger>
-        <TooltipContent><TipWithKeys label={label} keys={keys} /></TooltipContent>
-      </Tooltip>
-    </TabsTrigger>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <TabsTrigger value={value} aria-keyshortcuts={ariaKeys(keys)}>{label}</TabsTrigger>
+      </TooltipTrigger>
+      <TooltipContent><TipWithKeys label={label} keys={keys} /></TooltipContent>
+    </Tooltip>
   );
 }
