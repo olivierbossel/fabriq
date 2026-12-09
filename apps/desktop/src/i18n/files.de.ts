@@ -12,7 +12,7 @@ export const filesDe: typeof filesEn = {
   noRecent: "Keine zuletzt geöffneten Dateien",
   showInFinder: "Im Finder zeigen",
   showInFolder: "Im Ordner zeigen",
-  notSaved: "Nicht als Datei gesichert",
+  notSaved: "Keine Datei",
   notSavedHint: "Nur in timbr gespeichert. Als .timbr-Datei sichern, um das Projekt weiterzugeben oder beim Kundendossier abzulegen.",
   savedHint: "Wird nach jeder Änderung automatisch in seine Datei gesichert.",
   browserHint: "Browser-Vorschau: Sichern unter lädt eine .timbr-Datei herunter; Öffnen… liest eine als neues Projekt ein.",

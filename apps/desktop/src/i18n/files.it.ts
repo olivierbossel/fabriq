@@ -12,7 +12,7 @@ export const filesIt: typeof filesEn = {
   noRecent: "Nessun file recente",
   showInFinder: "Mostra nel Finder",
   showInFolder: "Mostra nella cartella",
-  notSaved: "Non salvato in un file",
+  notSaved: "Nessun file",
   notSavedHint: "Conservato solo in timbr. Salvalo come file .timbr per condividerlo o archiviarlo con la pratica del cliente.",
   savedHint: "Salvato automaticamente nel suo file dopo ogni modifica.",
   browserHint: "Anteprima nel browser: Salva con nome scarica un file .timbr; Apri… lo legge in un nuovo progetto.",

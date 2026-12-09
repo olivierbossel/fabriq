@@ -7,6 +7,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { ProjectDialog, type Details } from "../components/ProjectDialog";
@@ -102,10 +103,14 @@ function ProjectList({ onOpen, profile }: { onOpen: (id: string) => void; profil
     <Screen top={
       <TopBar crumbs={[{ label: t.projects.title }]}>
         <div className="flex shrink-0 items-center">
-          <Button variant="outline" onClick={nav.openFile} title={`${t.files.open} (${keys("O")})`}
-            className={cn("shrink-0", native && "rounded-r-none border-r-0")}>
-            <FolderOpen />{t.files.open}
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button variant="outline" onClick={nav.openFile} className={cn("shrink-0", native && "rounded-r-none border-r-0")}>
+                <FolderOpen />{t.files.open}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{t.files.open} <kbd className="ml-1 font-sans opacity-70">{keys("O")}</kbd></TooltipContent>
+          </Tooltip>
           {native && (
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
@@ -350,10 +355,11 @@ function MissingFile({ project, crumbs, onLocated, onRemoved }: {
   return (
     <Screen top={<TopBar crumbs={[...crumbs, { label: project.name }]} />}>
       <section className="panel grid max-w-2xl content-start justify-items-start gap-3 px-6 py-6" aria-labelledby="missing-h">
-        <FileQuestion aria-hidden="true" className="size-6 text-muted-foreground" />
-        <h2 id="missing-h" className="text-base font-semibold">{t.files.missing.title}</h2>
+        <div className="flex items-center gap-2">
+          <h2 id="missing-h" className="text-base font-semibold">{t.files.missing.title}</h2>
+          <InfoTip label={t.files.missing.title}>{t.files.missing.hint}</InfoTip>
+        </div>
         <p className="max-w-full truncate text-xs text-muted-foreground" title={project.filePath ?? ""}>{project.filePath}</p>
-        <p className="max-w-prose leading-relaxed text-muted-foreground">{t.files.missing.hint}</p>
         {error && <p className="font-medium text-foreground" role="alert">{error}</p>}
         <div className="mt-2 flex flex-wrap gap-2">
           <Button disabled={busy} onClick={() => void locate()}><FolderOpen />{t.files.missing.locate}</Button>

@@ -45,10 +45,10 @@ export function ProjectFileMenu({ path, state, onSave, onSaveAs }: {
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" aria-label={f.menuFor(name ?? f.notSaved)}
               className={cn("min-w-0 shrink gap-1.5 px-2.5 font-normal text-muted-foreground hover:text-foreground", error && "text-foreground")}>
-              <Icon className={cn(name && !error && "text-primary-ink")} />
-              <span className="hidden min-w-0 truncate @[56rem]/top:inline">{name ?? f.notSaved}</span>
-              {name && (
-                <span className="hidden shrink-0 text-2xs text-faint @[68rem]/top:inline" aria-live="polite">
+              <Icon />
+              <span className="hidden min-w-0 truncate @[56rem]/top:inline">{!native ? f.menu : name ?? f.notSaved}</span>
+              {(name || error) && (
+                <span className={cn("shrink-0 text-2xs", error ? "inline font-medium text-foreground" : "hidden text-faint @[68rem]/top:inline")} aria-live="polite">
                   {error ? f.status.error : state === "saving" ? f.status.saving : f.status.saved}
                 </span>
               )}
@@ -56,7 +56,7 @@ export function ProjectFileMenu({ path, state, onSave, onSaveAs }: {
             </Button>
           </DropdownMenuTrigger>
         </TooltipTrigger>
-        <TooltipContent className="max-w-80 whitespace-pre-line break-all">{hint}</TooltipContent>
+        <TooltipContent className="max-w-72 whitespace-pre-line [overflow-wrap:anywhere]">{hint}</TooltipContent>
       </Tooltip>
       <DropdownMenuContent align="end" className="min-w-60">
         {native ? (

@@ -15,7 +15,7 @@ export const filesFr: typeof filesEn = {
   noRecent: "Aucun fichier récent",
   showInFinder: "Afficher dans le Finder",
   showInFolder: "Afficher dans le dossier",
-  notSaved: "Pas enregistré dans un fichier",
+  notSaved: "Aucun fichier",
   notSavedHint: "Conservé dans timbr uniquement. Enregistrez-le comme fichier .timbr pour le partager ou le ranger avec le dossier du client.",
   savedHint: "Enregistré automatiquement dans son fichier après chaque modification.",
   browserHint: `Aperçu navigateur${_}: Enregistrer sous télécharge un fichier .timbr; Ouvrir… en fait un nouveau projet.`,

@@ -33,7 +33,7 @@ export function thumbnailSvg(cabinets: ResolvedCabinet[], boards: Board[]): { sv
   const floor = H - (H - tallest * s) / 2;
   const colour = (id: string | null) => boards.find((b) => b.id === id)?.color ?? FALLBACK;
   // Lines stay visible when the thumbnail is shown small (48 px in the project list).
-  const stroke = 2;
+  const stroke = Math.max(W, H) / 80;
 
   const out: string[] = [];
   let x0 = 0;
@@ -45,11 +45,11 @@ export function thumbnailSvg(cabinets: ResolvedCabinet[], boards: Board[]): { sv
     const g = elevationGeometry(c);
     for (const r of [...g.carcass, ...g.inner]) out.push(rect(r.x, r.z, r.w, r.h, `fill="none" stroke="${INK}"`));
     for (const sh of g.shelves) {
-      out.push(`<line x1="${X(sh.x1)}" x2="${X(sh.x2)}" y1="${Y(sh.z)}" y2="${Y(sh.z)}" stroke="${DIM}" stroke-dasharray="${sh.kind === "rail" ? "none" : "8 6"}"/>`);
+      out.push(`<line x1="${X(sh.x1)}" x2="${X(sh.x2)}" y1="${Y(sh.z)}" y2="${Y(sh.z)}" stroke="${DIM}" stroke-width="${n(stroke * 0.6)}" stroke-dasharray="${sh.kind === "rail" ? "none" : `${n(stroke * 3)} ${n(stroke * 2)}`}"/>`);
     }
     for (const k of g.cutouts) {
       out.push(k.shape === "round"
-        ? `<circle cx="${X(k.x + k.w / 2)}" cy="${Y(k.z + k.h / 2)}" r="${n(Math.max(1, (k.w / 2) * s))}" fill="none" stroke="${DIM}"/>`
+        ? `<circle cx="${X(k.x + k.w / 2)}" cy="${Y(k.z + k.h / 2)}" r="${n(Math.max(1, (k.w / 2) * s))}" fill="none" stroke="${DIM}" stroke-width="${n(stroke * 0.6)}"/>`
         : rect(k.x, k.z, k.w, k.h, `fill="none" stroke="${DIM}"`));
     }
     for (const f of g.fronts) {

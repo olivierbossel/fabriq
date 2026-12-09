@@ -10,7 +10,7 @@ export const filesEn = {
   noRecent: "No recent files",
   showInFinder: "Show in Finder",
   showInFolder: "Show in folder",
-  notSaved: "Not saved as a file",
+  notSaved: "No file",
   notSavedHint: "Kept in timbr only. Save as a .timbr file to share it or keep it with the customer's folder.",
   savedHint: "Saved to its file automatically after every change.",
   browserHint: "Browser preview: Save as downloads a .timbr file; Open… reads one into a new project.",
