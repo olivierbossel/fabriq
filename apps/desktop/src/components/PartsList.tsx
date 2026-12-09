@@ -20,8 +20,8 @@ interface Props {
   messages: EngineMessage[];
   hovered: string | null;
   onHover: (partId: string | null) => void;
-  /** The quote's cabinets and parts and the profile they were derived with: a selected line shows its machining. */
-  machining?: { quote: { cabinets: ResolvedCabinet[]; parts: PartLine[] }; profile: CompanyProfile } | null;
+  /** The build's cabinets and parts and the profile they were derived with: a selected line shows its machining. */
+  machining?: { build: { cabinets: ResolvedCabinet[]; parts: PartLine[] }; profile: CompanyProfile } | null;
   /** Shown above the guide words inside the scrolling area (the board legend): it scrolls away to give the rows room. */
   before?: ReactNode;
 }
@@ -45,9 +45,9 @@ export function PartsList({ parts, total, boards, messages, hovered, onHover, ba
   const [selected, setSelected] = useState<string | null>(null);
   // Computed only while a line is selected; a line that left the list closes the preview.
   const programs = useMemo(() => {
-    if (!machining || selected === null || !machining.quote.parts.some((p) => p.id === selected)) return null;
+    if (!machining || selected === null || !machining.build.parts.some((p) => p.id === selected)) return null;
     try {
-      return machineParts(machining.quote, machining.profile).programs.filter((g) => g.partId === selected);
+      return machineParts(machining.build, machining.profile).programs.filter((g) => g.partId === selected);
     } catch {
       return null;
     }

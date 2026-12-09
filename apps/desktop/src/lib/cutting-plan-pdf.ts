@@ -1,4 +1,4 @@
-import type { Board, BoardNesting, NestedSheet, NestingResult, PartLine } from "@timbr/engine";
+import type { Board, BoardNesting, Build, NestedSheet, NestingResult } from "@timbr/engine";
 import type { PDFFont, PDFPage, RGB } from "pdf-lib";
 import type { Messages } from "../i18n";
 import { area, pct } from "./format";
@@ -6,15 +6,13 @@ import { boardUsage, sheetGroups } from "./nesting";
 import { REPLACE } from "./quote-pdf";
 
 export interface CuttingPlanDocument {
-  nesting: NestingResult;
-  parts: readonly PartLine[];
-  /** The boards the parts were priced with: names, references and decor colours. */
+  /** The build whose cutting plan is printed (its plan computed). */
+  build: Pick<Build, "parts"> & { nesting: NestingResult };
+  /** The boards the parts were derived with: names, references and decor colours. */
   boards: readonly Board[];
   project: string;
-  /** The stored quote's number; null for the live project. */
-  quoteNumber: number | null;
   workshop: string;
-  /** The date printed (a stored quote: when it was created), ISO. */
+  /** The date printed, ISO. */
   date: string;
   language: "en" | "fr" | "de" | "it";
   t: Messages;
@@ -46,10 +44,11 @@ interface Table {
  */
 export async function cuttingPlanPdf(doc: CuttingPlanDocument): Promise<Uint8Array> {
   const { PDFDocument, StandardFonts, rgb, degrees } = await import("pdf-lib");
-  const { nesting, t, intl } = doc;
+  const { t, intl } = doc;
+  const { nesting } = doc.build;
   const c = t.cutPlan;
   const pdf = await PDFDocument.create();
-  const subtitle = doc.quoteNumber === null ? c.live : c.quote(doc.quoteNumber);
+  const subtitle = c.live;
   pdf.setTitle(`${c.title} · ${doc.project}`);
   pdf.setAuthor(doc.workshop);
   pdf.setCreator("timbr");
@@ -76,7 +75,7 @@ export async function cuttingPlanPdf(doc: CuttingPlanDocument): Promise<Uint8Arr
     const b = boardOf(id);
     return b ? `${b.supplierRef ?? b.id} · ${fig(b.thickness)}` : id;
   };
-  const partOf = (id: string) => doc.parts.find((p) => p.id === id);
+  const partOf = (id: string) => doc.build.parts.find((p) => p.id === id);
 
   const left = MARGIN;
   const right = PAGE.w - MARGIN;

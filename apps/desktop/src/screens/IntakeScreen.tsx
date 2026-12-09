@@ -2,9 +2,6 @@ import { pathExists, resolveRoute, runIntake, type IntakeExample, type IntakePro
 import { parseProfile, type CompanyProfile, type DesignInput } from "@timbr/engine";
 import { FileUp } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -20,9 +17,7 @@ import { useI18n } from "../i18n";
 import { useAiSettings } from "../lib/ai-settings";
 import { selectionOfPath, type Selection } from "../lib/design-edit";
 import { ACCEPT, baseName, DrawingFileError, openDrawing, type OpenedDrawing, type PreparedDrawing } from "../lib/drawing-file";
-import { defaultChannel, evaluate } from "../lib/evaluate";
-import { useNesting, useSettledQuote } from "../lib/nesting";
-import { costMoney, money } from "../lib/format";
+import { evaluate } from "../lib/evaluate";
 import { canRedo, canUndo, initHistory, record, redo, undo, type History } from "../lib/history";
 import { messageText, problemText } from "../lib/labels";
 import { exampleOf } from "../lib/library/job-text";
@@ -37,11 +32,10 @@ const side = "panel flex min-h-0 w-[clamp(320px,30vw,440px)] shrink-0 flex-col o
 
 interface Props {
   project: Project;
-  quoteCount: number;
   profile: CompanyProfile;
   onBack: () => void;
   onOpenModels: () => void;
-  /** Replaces the project's design; quotes are untouched. */
+  /** Replaces the project's design. */
   onApply: (design: DesignInput) => Promise<void>;
   onCreate: (input: ProjectInput) => Promise<void>;
 }
@@ -61,7 +55,7 @@ interface Proposal {
   examples: string[] | null;
 }
 
-export function IntakeScreen({ project, quoteCount, profile, onBack, onOpenModels, onApply, onCreate }: Props) {
+export function IntakeScreen({ project, profile, onBack, onOpenModels, onApply, onCreate }: Props) {
   const { t } = useI18n();
   const nav = useNav();
   const ai = useAiSettings();
@@ -151,7 +145,7 @@ export function IntakeScreen({ project, quoteCount, profile, onBack, onOpenModel
 
   if (stage.kind === "review" && history && proposal && drawing) {
     return (
-      <Review project={project} quoteCount={quoteCount} profile={profile} drawing={drawing} proposal={proposal}
+      <Review project={project} profile={profile} drawing={drawing} proposal={proposal}
         history={history} setHistory={setHistory} guessed={guessed} setGuessed={setGuessed}
         crumbs={crumbs} onDiscard={onBack} onApply={onApply} onCreate={onCreate} />
     );
@@ -364,9 +358,8 @@ function Failed({ result }: { result: Exclude<IntakeResult, { status: "ok" }> })
 
 /* Review ------------------------------------------------------------------------------------------ */
 
-function Review({ project, quoteCount, profile, drawing, proposal, history, setHistory, guessed, setGuessed, crumbs, onDiscard, onApply, onCreate }: {
+function Review({ project, profile, drawing, proposal, history, setHistory, guessed, setGuessed, crumbs, onDiscard, onApply, onCreate }: {
   project: Project;
-  quoteCount: number;
   profile: ReturnType<typeof parseProfile>;
   drawing: PreparedDrawing;
   proposal: Proposal;
@@ -381,21 +374,16 @@ function Review({ project, quoteCount, profile, drawing, proposal, history, setH
 }) {
   const { t } = useI18n();
   const design = history.present;
-  const market = profile.pricing.markets[0]!.code;
-  const channel = defaultChannel(profile);
-  const nesting = useNesting();
-  const result = useMemo(() => evaluate(design, profile, market, channel, nesting.resolve), [design, profile, market, channel, nesting.resolve, nesting.version]);
-  const lastValid = useRef(result.quote);
-  if (result.quote) lastValid.current = result.quote;
-  const quote = result.quote ?? lastValid.current;
-  const current = result.quote !== null;
-  const optimised = profile.nesting.mode === "optimised";
-  const settled = useSettledQuote(quote, optimised);
+  // No cutting plan here: the review shows the elevation, the parts count and the checks.
+  const result = useMemo(() => evaluate(design, profile, false), [design, profile]);
+  const lastValid = useRef(result.build);
+  if (result.build) lastValid.current = result.build;
+  const build = result.build ?? lastValid.current;
+  const current = result.build !== null;
 
   const [selection, setSelection] = useState<Selection>({ cabinet: 0, column: 0, section: null });
   const [pane, setPane] = useState<"values" | "elevation">("values");
   const wide = useMediaQuery("(min-width: 1400px)");
-  const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -415,10 +403,7 @@ function Review({ project, quoteCount, profile, drawing, proposal, history, setH
       setBusy(false);
     }
   };
-  const apply = () => {
-    if (quoteCount > 0) return setConfirming(true);
-    void act(() => onApply(design));
-  };
+  const apply = () => void act(() => onApply(design));
   const create = () => void act(() => onCreate({
     name: baseName(drawing.fileName),
     customer: project.customer,
@@ -426,11 +411,11 @@ function Review({ project, quoteCount, profile, drawing, proposal, history, setH
     design,
   }));
 
-  const cabIndex = Math.min(selection.cabinet, (quote?.cabinets.length ?? 1) - 1);
-  const cab = quote?.cabinets[cabIndex];
-  const attention = current && quote ? quote.messages.filter((m) => m.level !== "info") : [];
+  const cabIndex = Math.min(selection.cabinet, (build?.cabinets.length ?? 1) - 1);
+  const cab = build?.cabinets[cabIndex];
+  const attention = current && build ? build.messages.filter((m) => m.level !== "info") : [];
   const blocking = attention.filter((m) => m.level === "blocking").length;
-  const partCount = quote ? quote.parts.reduce((n, p) => n + p.quantity, 0) : 0;
+  const partCount = build ? build.parts.reduce((n, p) => n + p.quantity, 0) : 0;
   const left = guessed.size;
 
   const elevation = (
@@ -452,7 +437,7 @@ function Review({ project, quoteCount, profile, drawing, proposal, history, setH
   );
 
   const editor = (
-    <DesignEditor design={design} resolved={current && quote ? quote.cabinets : null} messages={current && quote ? quote.messages : []} issues={result.issues}
+    <DesignEditor design={design} resolved={current && build ? build.cabinets : null} messages={current && build ? build.messages : []} issues={result.issues}
       boards={profile.boards} defaults={profile.construction} selection={{ ...selection, cabinet: cabIndex }} onSelect={setSelection}
       onChange={change} status="draft"
       undo={{ canUndo: canUndo(history), canRedo: canRedo(history), onUndo: () => setHistory((h) => h && undo(h)), onRedo: () => setHistory((h) => h && redo(h)) }}
@@ -476,19 +461,6 @@ function Review({ project, quoteCount, profile, drawing, proposal, history, setH
         <Button className="shrink-0" onClick={apply} disabled={!current || busy} title={t.intake.applyHint}>{t.intake.apply}</Button>
       </TopBar>
     }>
-      <AlertDialog open={confirming} onOpenChange={setConfirming}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t.dialogs.replaceDesign}</AlertDialogTitle>
-            <AlertDialogDescription>{t.intake.confirmReplace(quoteCount)}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={busy}>{t.intake.cancel}</AlertDialogCancel>
-            <AlertDialogAction disabled={busy} onClick={() => void act(() => onApply(design))}>{t.intake.replace}</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
       <div className="flex min-h-0 min-w-0 flex-1 gap-3">
         <section aria-label={t.intake.scan} className="canvas-grid relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-xl border">
           <div className="absolute inset-0"><ScanViewer src={drawing.url} width={drawing.width} height={drawing.height} alt={t.intake.scanAlt(drawing.fileName)} /></div>
@@ -508,36 +480,19 @@ function Review({ project, quoteCount, profile, drawing, proposal, history, setH
             <TabsContent value="elevation" className="min-h-0 p-3 min-[1400px]:hidden">{elevation}</TabsContent>
           </Tabs>
 
-          <section aria-label={t.inspector.price} className="grid gap-2 border-t px-6 pt-3 pb-4">
+          <section aria-label={t.project.build} className="grid gap-2 border-t px-6 pt-3 pb-4">
             {error ? (
               <p className="font-medium text-foreground" role="alert">{t.projects.error(error)}</p>
-            ) : !current || !quote ? (
+            ) : !current || !build ? (
               <p className="font-medium text-foreground">{t.intake.invalid}</p>
             ) : (
-              <>
-                <div className="flex items-center gap-2">
-                  <span className="mr-auto text-xs font-semibold text-muted-foreground">{t.parts.parts(partCount)}</span>
-                  <Badge variant={blocking ? "block" : attention.length ? "warn" : "outline"} className={cn(!attention.length && "text-muted-foreground")}
-                    title={attention.map((m) => messageText(t, m)).join("\n")}>
-                    {blocking ? t.project.blocking(blocking) : attention.length ? t.project.warnings(attention.length) : t.project.noWarnings}
-                  </Badge>
-                </div>
-                <dl className={cn("grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 transition-opacity", settled.pending && optimised && "opacity-50")}
-                  title={settled.pending && optimised ? t.sheets.optimising : undefined}>
-                  <dt className="truncate text-muted-foreground">{t.project.productionCost}</dt>
-                  <dd className="text-right">{costMoney((settled.shown ?? quote).totalCost, quote.costCurrency)}</dd>
-                  {(settled.shown ?? quote).price ? (
-                    <>
-                      <div className="col-span-2 mt-1.5 flex items-baseline justify-between gap-4 border-t pt-2">
-                        <dt className="min-w-0 font-medium">{t.intake.total(quote.market.code, quote.channel)}</dt>
-                        <dd className="text-2xl font-semibold text-primary-ink">{money((settled.shown ?? quote).price!.gross, quote.market)}</dd>
-                      </div>
-                    </>
-                  ) : (
-                    <dd className="col-span-2 font-medium text-block-foreground">{t.project.noPrice}</dd>
-                  )}
-                </dl>
-              </>
+              <div className="flex items-center gap-2">
+                <span className="mr-auto text-xs font-semibold text-muted-foreground">{t.parts.parts(partCount)}</span>
+                <Badge variant={blocking ? "block" : attention.length ? "warn" : "outline"} className={cn(!attention.length && "text-muted-foreground")}
+                  title={attention.map((m) => messageText(t, m)).join("\n")}>
+                  {blocking ? t.project.blocking(blocking) : attention.length ? t.project.warnings(attention.length) : t.project.noWarnings}
+                </Badge>
+              </div>
             )}
           </section>
         </aside>

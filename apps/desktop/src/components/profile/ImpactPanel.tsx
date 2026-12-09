@@ -2,7 +2,7 @@ import { parseProfile, type CompanyProfile, type DesignInput, type Market, type 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n";
-import { defaultChannel, evaluate } from "../../lib/evaluate";
+import { defaultChannel, evaluateQuote } from "../../lib/evaluate";
 import { useNesting } from "../../lib/nesting";
 import { costMoney, money } from "../../lib/format";
 import { useNav } from "../../lib/nav";
@@ -51,7 +51,7 @@ export function ImpactPanel({ published, draft, draftValid, compact = false }: {
     if (!design) return { error: "" };
     if (!profile.pricing.markets.some((m) => m.code === market)) return { error: im.missingMarket(market) };
     if (!(channel in profile.pricing.channels)) return { error: im.missingChannel(channel) };
-    const r = evaluate(design.design, profile, market, channel, nesting.resolve);
+    const r = evaluateQuote(design.design, profile, market, channel, nesting.resolve);
     return r.quote ? { quote: r.quote } : { error: r.issues[0] ? profileIssueText(t, r.issues[0]) : "" };
   };
   const computedBefore = useMemo(() => run(published), [design, published, market, channel, t, nesting.version]); // eslint-disable-line react-hooks/exhaustive-deps

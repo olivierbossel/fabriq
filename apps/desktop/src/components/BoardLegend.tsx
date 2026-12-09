@@ -1,4 +1,4 @@
-import type { Board, CostLine } from "@timbr/engine";
+import type { Board, BoardUse } from "@timbr/engine";
 import { cn } from "@/lib/utils";
 import { useI18n } from "../i18n";
 import { area } from "../lib/format";
@@ -6,27 +6,22 @@ import { Chip } from "./Chip";
 
 interface Props {
   boards: Board[];
-  material: CostLine[];
+  /** The boards in use, from the engine (`boardUse`). */
+  use: BoardUse[];
   selected: string | null;
   onSelect: (boardId: string | null) => void;
 }
 
 /**
  * The boards in use, one line each: chip, code and thickness, decor name (when the inspector is wide enough), net area,
- * sheets and how full they are (a forest bar), from the cutting plan or the area estimate (≈ while the plan of an
- * optimised profile is computed). Selecting one filters the parts list.
+ * sheets and how full they are (a forest bar), from the cutting plan or the area estimate (≈ while the plan is
+ * computed). Selecting one filters the parts list.
  */
-export function BoardLegend({ boards, material, selected, onSelect }: Props) {
+export function BoardLegend({ boards, use, selected, onSelect }: Props) {
   const { t, intl } = useI18n();
-  const rows = material.flatMap((line) => {
-    const b = boards.find((x) => x.id === line.key);
-    if (!b) return [];
-    const net = line.details?.netM2 ?? 0;
-    const sheets = line.details?.sheets ?? 1;
-    const usable = ((b.sheetLength - 2 * b.sheetTrim) * (b.sheetWidth - 2 * b.sheetTrim)) / 1e6;
-    // Usage from the engine (the cutting plan's, or the area estimate's); older stored quotes lack it.
-    const fill = line.details?.usage ?? Math.min(1, (net * (1 + b.wasteFactor)) / (sheets * usable));
-    return [{ b, net, sheets, fill, estimated: line.details?.estimated === 1 }];
+  const rows = use.flatMap((u) => {
+    const b = boards.find((x) => x.id === u.boardId);
+    return b ? [{ b, net: u.netM2, sheets: u.sheets, fill: u.usage, estimated: u.estimated }] : [];
   });
   return (
     <ul className="grid gap-0.5 border-b border-border-soft px-4 py-3 short:py-1" aria-label={t.boards.inUse}>

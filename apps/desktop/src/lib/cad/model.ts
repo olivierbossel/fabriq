@@ -1,4 +1,4 @@
-import { layoutParts, type Axis, type Board, type CabinetPlacement, type CompanyProfile, type PartLine, type PartRole, type PlacedPart, type Quote, type ResolvedCabinet } from "@timbr/engine";
+import { layoutParts, type Axis, type Board, type Build, type CabinetPlacement, type CompanyProfile, type PartLine, type PartRole, type PlacedPart, type ResolvedCabinet } from "@timbr/engine";
 import { FALLBACK_BOARD_COLOR } from "../preview3d";
 
 /**
@@ -7,13 +7,13 @@ import { FALLBACK_BOARD_COLOR } from "../preview3d";
  * layout order. Sizes and positions are the engine's, in millimetres; nothing is recomputed here.
  */
 
-/** What the exports read: the resolved cabinets and the parts list (a live result or a stored snapshot). */
-export type CadQuote = Pick<Quote, "cabinets" | "parts">;
+/** What the exports read from a build: the resolved cabinets, the parts list and, when given, their layout. */
+export type CadBuild = Pick<Build, "cabinets" | "parts"> & Partial<Pick<Build, "layout">>;
 
 export interface CadSource {
   /** Project name: the root of the assembly and the file names. */
   project: string;
-  quote: CadQuote;
+  build: CadBuild;
   /** The profile the parts were derived with: construction standards for the layout, board names, colours and grain. */
   profile: Pick<CompanyProfile, "boards" | "edgeBands" | "construction">;
   /** Role in the document language ("Side", "Côté"). */
@@ -46,9 +46,9 @@ export interface CadModel {
 
 export type Vec3 = [number, number, number];
 
-/** Builds the export model of a quote: the layout of its parts, grouped by cabinet and part line. */
+/** Builds the export model of a build: the layout of its parts, grouped by cabinet and part line. */
 export function cadModel(src: CadSource): CadModel {
-  const layout = layoutParts(src.quote, src.profile as CompanyProfile);
+  const layout = src.build.layout ?? layoutParts(src.build, src.profile as CompanyProfile);
   const pieces = new Map<string, PlacedPart[]>();
   for (const p of layout.parts) {
     const list = pieces.get(p.partId);
@@ -57,11 +57,11 @@ export function cadModel(src: CadSource): CadModel {
   }
   return {
     name: src.project,
-    cabinets: src.quote.cabinets.map((cabinet, i) => ({
+    cabinets: src.build.cabinets.map((cabinet, i) => ({
       cabinet,
       placement: layout.cabinets.find((c) => c.cabinetId === cabinet.id) ?? layout.cabinets[i]!,
       name: cabinet.name ? `${cabinet.id} ${cabinet.name}` : cabinet.id,
-      parts: src.quote.parts
+      parts: src.build.parts
         .filter((line) => line.cabinetId === cabinet.id)
         .map((line) => {
           const board = src.profile.boards.find((b) => b.id === line.boardId);

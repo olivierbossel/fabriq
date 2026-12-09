@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { createQuote, machineParts, parseProfile, sampleSwissWorkshop, type Bore, type DesignInput, type Operation, type Quote } from "@timbr/engine";
+import { createBuild, machineParts, parseProfile, sampleSwissWorkshop, type Bore, type DesignInput, type Operation, type Build } from "@timbr/engine";
 import DxfParser from "dxf-parser";
 import { unzipSync } from "fflate";
 import { describe, expect, it } from "vitest";
@@ -14,7 +14,7 @@ import { parseCix, parseMpr, programSvg, type ReadOp } from "./parsers";
 import { programFiles, turnOver, type MachiningSource, type ProgramFile } from "./programs";
 
 const profile = parseProfile(sampleSwissWorkshop);
-const quote: Quote = createQuote(sampleProject.design, profile, { market: "CH", channel: "pro", now: "2026-12-04T10:00:00Z" });
+const build: Build = createBuild(sampleProject.design, profile, { nesting: false });
 const doorAndDrawers: DesignInput = {
   schemaVersion: 1,
   cabinets: [
@@ -24,8 +24,8 @@ const doorAndDrawers: DesignInput = {
     ] },
   ],
 };
-const second = createQuote(doorAndDrawers, profile, { market: "CH", channel: "pro", now: "2026-12-04T10:00:00Z" });
-const src = (q: Quote = quote, t = en, project = "Living-room wall unit"): MachiningSource => ({ project, quote: q, profile, roleName: (r) => t.role[r] });
+const second = createBuild(doorAndDrawers, profile, { nesting: false });
+const src = (q: Build = build, t = en, project = "Living-room wall unit"): MachiningSource => ({ project, build: q, profile, roleName: (r) => t.role[r] });
 const at = new Date("2026-12-04T10:00:00Z");
 
 /** The operations a file should hold, as the readers return them. */
@@ -42,7 +42,7 @@ const strip = (ops: ReadOp[]) => ops.map(({ name: _, ...o }) => o);
 const out = process.env.MACHINING_EXPORT_DIR;
 if (out) {
   mkdirSync(out, { recursive: true });
-  for (const [name, q] of [["wall-unit", quote], ["low-cabinet", second]] as const) {
+  for (const [name, q] of [["wall-unit", build], ["low-cabinet", second]] as const) {
     for (const format of ["mpr", "cix", "dxf"] as const) {
       const dir = join(out, name, format);
       mkdirSync(dir, { recursive: true });
@@ -81,8 +81,8 @@ describe("program files", () => {
   });
 
   it("names the two hands of a line of mirrored pieces", () => {
-    const open = createQuote({ schemaVersion: 1, cabinets: [{ id: "c1", width: 800, height: 1200, depth: 400, columns: [{ sections: [{ kind: "open", shelves: 2 }] }] }] },
-      profile, { market: "CH", channel: "pro", now: "2026-12-04T10:00:00Z" });
+    const open = createBuild({ schemaVersion: 1, cabinets: [{ id: "c1", width: 800, height: 1200, depth: 400, columns: [{ sections: [{ kind: "open", shelves: 2 }] }] }] },
+      profile, { nesting: false });
     const sides = programFiles(src(open)).filter((f) => f.program.role === "side");
     expect(sides.map((f) => [f.base, f.program.quantity])).toEqual([["P01a_W1000-19", 1], ["P01b_W1000-19", 1]]);
   });
@@ -95,7 +95,7 @@ describe("program files", () => {
 
 describe("woodWOP MPR", () => {
   it("reads back to the engine's operations, with the workpiece and the warning", () => {
-    for (const q of [quote, second]) {
+    for (const q of [build, second]) {
       const { files, programs } = machineFiles("mpr", src(q), machiningLabels(en));
       expect(files.length).toBe(programs.length);
       files.forEach((file, i) => {
@@ -127,7 +127,7 @@ describe("woodWOP MPR", () => {
 
 describe("bSolid CIX", () => {
   it("reads back to the engine's operations, with the panel size and the warning", () => {
-    for (const q of [quote, second]) {
+    for (const q of [build, second]) {
       const { files, programs } = machineFiles("cix", src(q), machiningLabels(en));
       files.forEach((file, i) => {
         const f = programs[i]!;

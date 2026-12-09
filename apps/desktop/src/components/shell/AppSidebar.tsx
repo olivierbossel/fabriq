@@ -77,12 +77,6 @@ export function AppSidebar({ profile }: { profile: ProfileVersionSummary | undef
                           <button type="button" className="w-full" aria-current={active ? "page" : undefined}
                             onClick={() => nav.openProjects({ kind: "project", id: p.id })}>
                             <span className="min-w-0 flex-1 truncate text-left" title={p.name}>{p.name}</span>
-                            {p.quoteCount > 0 && (
-                              <span className="ml-auto shrink-0 rounded-full bg-muted px-1.5 text-2xs leading-4 font-medium text-muted-foreground tabular-nums"
-                                title={t.shell.quoteCount(p.quoteCount)}>
-                                {p.quoteCount}<span className="sr-only"> · {t.shell.quoteCount(p.quoteCount)}</span>
-                              </span>
-                            )}
                           </button>
                         </SidebarMenuSubButton>
                       </SidebarMenuSubItem>

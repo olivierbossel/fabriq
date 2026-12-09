@@ -12,6 +12,7 @@ import { useFilePicker } from "../hooks/use-file-picker";
 import { InfoTip } from "../components/InfoTip";
 import { useI18n } from "../i18n";
 import { useAiSettings } from "../lib/ai-settings";
+import { PRICING_UI } from "../lib/features";
 import { marketOf, money } from "../lib/format";
 import { addMessages } from "../lib/library/add-messages";
 import { LIBRARY_ACCEPT } from "../lib/library/documents";
@@ -35,10 +36,11 @@ export function LibrarySection({ view, onView, profile, onOpenModels }: {
       return <LibraryList onView={onView} />;
     case "job":
       return <JobScreen key={view.id} id={view.id} profile={profile} onView={onView} onOpenModels={onOpenModels} />;
+    // Price lists and calibration only make sense with pricing, which is out of the interface for now.
     case "priceList":
-      return <PriceListScreen profile={profile} onView={onView} onOpenModels={onOpenModels} />;
+      return PRICING_UI ? <PriceListScreen profile={profile} onView={onView} onOpenModels={onOpenModels} /> : <LibraryList onView={onView} />;
     case "calibration":
-      return <CalibrationScreen onView={onView} />;
+      return PRICING_UI ? <CalibrationScreen onView={onView} /> : <LibraryList onView={onView} />;
   }
 }
 
@@ -141,8 +143,12 @@ function LibraryList({ onView }: { onView: (v: LibraryView) => void }) {
   return (
     <Screen top={
       <TopBar crumbs={[{ label: t.library.title }]}>
-        <Button variant="outline" className="shrink-0" title={t.calibration.openHint} onClick={() => onView({ kind: "calibration" })}><Target />{t.calibration.open}</Button>
-        <Button variant="outline" className="shrink-0" onClick={() => onView({ kind: "priceList" })}><FileSpreadsheet />{t.library.importPriceList}</Button>
+        {PRICING_UI && (
+          <>
+            <Button variant="outline" className="shrink-0" title={t.calibration.openHint} onClick={() => onView({ kind: "calibration" })}><Target />{t.calibration.open}</Button>
+            <Button variant="outline" className="shrink-0" onClick={() => onView({ kind: "priceList" })}><FileSpreadsheet />{t.library.importPriceList}</Button>
+          </>
+        )}
         <Button className="shrink-0" disabled={busy !== null} title={t.library.addJobHint} onClick={picker.open}><FilePlus2 />{t.library.addJob}</Button>
         {picker.input}
       </TopBar>

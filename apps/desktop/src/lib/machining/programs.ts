@@ -1,4 +1,4 @@
-import { machineParts, type Bore, type CompanyProfile, type MachiningProgram, type Operation, type PartLine, type PartRole, type ResolvedCabinet } from "@timbr/engine";
+import { machineParts, type Bore, type Build, type CompanyProfile, type MachiningProgram, type Operation, type PartRole } from "@timbr/engine";
 
 /**
  * The machining programs as files: one per parts-list line, or per hand when the line's pieces are mirror images, in
@@ -12,7 +12,7 @@ export const MACHINE_FORMATS: MachineFormat[] = ["mpr", "cix", "dxf"];
 
 export interface MachiningSource {
   project: string;
-  quote: { cabinets: ResolvedCabinet[]; parts: PartLine[] };
+  build: Pick<Build, "cabinets" | "parts">;
   /** The profile the parts were derived with. */
   profile: CompanyProfile;
   /** Role in the document language ("Side", "Côté"). */
@@ -47,7 +47,7 @@ export function turnOver(ops: Operation[], width: number, thickness: number): Op
 
 /** Every program file of a derivation, in parts-list order. `split`: the other face as a second program (MPR, CIX). */
 export function programFiles(src: MachiningSource, split = true): ProgramFile[] {
-  const { programs } = machineParts(src.quote, src.profile);
+  const { programs } = machineParts(src.build, src.profile);
   const out: ProgramFile[] = [];
   for (const p of programs) {
     if (p.operations.length === 0) continue;

@@ -42,7 +42,7 @@ export function readme(src: MachiningSource, programs: ProgramFile[], format: Ma
     const p = f.program;
     lines.push(r.line(`${f.base}.${EXT[format]}`, f.title + (f.face === 2 ? ` (${labels.face2})` : ""), p.boardId, p.quantity, p.sources.join(", ")));
   }
-  const without = src.quote.parts.filter((l) => !programs.some((f) => f.program.partId === l.id));
+  const without = src.build.parts.filter((l) => !programs.some((f) => f.program.partId === l.id));
   if (without.length) lines.push("", `${r.noMachining} ${without.map((l) => `${l.id} ${src.roleName(l.role)}`).join(", ")}`);
   return lines.join("\r\n") + "\r\n";
 }

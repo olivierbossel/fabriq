@@ -27,9 +27,7 @@ import { sampleProject } from "../../sample-project";
 import { useAiSettings } from "../../lib/ai-settings";
 import { selectionOfPath, type Selection } from "../../lib/design-edit";
 import { openDrawing, type OpenedDrawing, type PreparedDrawing } from "../../lib/drawing-file";
-import { defaultChannel, evaluate } from "../../lib/evaluate";
-import { useNesting, useSettledQuote } from "../../lib/nesting";
-import { costMoney, marketOf, money, pct } from "../../lib/format";
+import { evaluate } from "../../lib/evaluate";
 import { canRedo, canUndo, initHistory, record, redo, undo, type History } from "../../lib/history";
 import { problemText } from "../../lib/labels";
 import { documentFormat, LIBRARY_ACCEPT } from "../../lib/library/documents";
@@ -270,13 +268,9 @@ function JobEditor({ initial, profile, onView, onOpenModels }: {
   };
   const confirmDesign = (path: string) => setGuesses({ ...guesses, design: guesses.design.filter((p) => p !== path) });
 
-  const market = profile.pricing.markets.find((m) => m.currency === input.currency) ?? profile.pricing.markets[0]!;
-  const channel = defaultChannel(profile);
-  const nesting = useNesting();
-  const result = useMemo(() => (input.design ? evaluate(input.design, profile, market.code, channel, nesting.resolve) : null),
-    [input.design, profile, market.code, channel, nesting.resolve, nesting.version]);
-  const quote = result?.quote ?? null;
-  const settled = useSettledQuote(quote, profile.nesting.mode === "optimised");
+  // The engine's build of the job's design (no cutting plan, no price): the elevation, the editor and the parts count.
+  const result = useMemo(() => (input.design ? evaluate(input.design, profile, false) : null), [input.design, profile]);
+  const quote = result?.build ?? null;
   const [selection, setSelection] = useState<Selection>({ cabinet: 0, column: 0, section: null });
   const [tab, setTab] = useState<"details" | "design" | "similar">("details");
 
@@ -481,7 +475,7 @@ function JobEditor({ initial, profile, onView, onOpenModels }: {
             </TabsContent>
           </Tabs>
 
-          <EngineFooter input={input} quote={settled.shown} pending={settled.pending && profile.nesting.mode === "optimised"} hasDesign={!!input.design} />
+          <EngineFooter input={input} build={quote} hasDesign={!!input.design} />
         </aside>
       </FileDrop>
     </Screen>
@@ -554,40 +548,19 @@ function ReadStatus({ reading, job, onCancel, onOpenModels }: { reading: Reading
   );
 }
 
-function EngineFooter({ input, quote, hasDesign, pending }: { input: JobInput; quote: ReturnType<typeof evaluate>["quote"] | null; hasDesign: boolean; pending: boolean }) {
+/** The engine's view of the job's design: its parts count, or why there is none. */
+function EngineFooter({ input, build, hasDesign }: { input: JobInput; build: ReturnType<typeof evaluate>["build"] | null; hasDesign: boolean }) {
   const { t, intl } = useI18n();
-  const parts = quote ? quote.parts.reduce((n, p) => n + p.quantity, 0) : 0;
-  const net = quote?.price?.net ?? null;
-  const cur = quote?.market.currency;
-  const diff = net !== null && input.actualPrice !== null && cur === input.currency ? input.actualPrice / net - 1 : null;
+  const parts = build ? build.parts.reduce((n, p) => n + p.quantity, 0) : 0;
   const stored = input.status === "reviewed" ? input.engine : null;
   return (
     <section aria-label={t.library.job.engine} className="grid gap-1.5 border-t px-6 pt-3 pb-4">
       <div className="flex items-center gap-2">
         <span className="mr-auto text-xs font-semibold text-muted-foreground" title={t.library.job.engineHint}>{t.library.job.engine}</span>
-        {quote && <span className="text-2xs text-muted-foreground">{t.library.job.parts(parts)}</span>}
+        {build && <span className="text-2xs text-muted-foreground">{t.library.job.parts(parts)}</span>}
       </div>
-      {!hasDesign || !quote ? (
+      {(!hasDesign || !build) && (
         <p className="text-xs text-muted-foreground">{hasDesign ? t.library.job.designInvalid : t.library.job.noEngine}</p>
-      ) : (
-        <dl className={cn("grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 text-sm transition-opacity", pending && "opacity-50")} title={pending ? t.sheets.optimising : undefined}>
-          <dt className="truncate text-muted-foreground">{t.library.job.productionCost}</dt>
-          <dd className="text-right tabular-nums">{costMoney(quote.totalCost, quote.costCurrency)}</dd>
-          <dt className="truncate text-muted-foreground">{t.library.job.engineNet(quote.market.code)}</dt>
-          <dd className="text-right tabular-nums">{net !== null ? money(net, quote.market) : "—"}</dd>
-          <dt className="truncate font-medium">{t.library.job.actual}</dt>
-          <dd className="text-right font-semibold tabular-nums">
-            {input.actualPrice !== null && input.currency ? money(input.actualPrice, { code: marketOf(input.currency), currency: input.currency }) : "—"}
-          </dd>
-          {diff !== null && (
-            <>
-              <dt className="truncate text-muted-foreground">{t.library.job.difference}</dt>
-              <dd className="text-right text-muted-foreground tabular-nums">
-                {pct(diff, intl, { sign: true })}
-              </dd>
-            </>
-          )}
-        </dl>
       )}
       {stored && (
         <p className="text-2xs text-faint">{t.library.job.engineStored(stored.profileVersion, new Date(stored.computedAt).toLocaleDateString(intl, { dateStyle: "medium" }))}</p>

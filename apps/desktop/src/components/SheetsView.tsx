@@ -29,7 +29,7 @@ function inkOn(hex: string): string {
  * board's decor colour with their part ids, reusable offcuts dashed, identical consecutive sheets once with their
  * count. Pointing at a piece lights its part line, and the reverse. Floating controls: the board shown, Cut order.
  */
-export function SheetsView({ nesting, parts, boards, activePart, onHoverPart, pending, storedWithoutPlan, caption = true }: {
+export function SheetsView({ nesting, parts, boards, activePart, onHoverPart, pending, caption = true }: {
   nesting: NestingResult | null | undefined;
   parts: readonly PartLine[];
   boards: readonly Board[];
@@ -37,8 +37,6 @@ export function SheetsView({ nesting, parts, boards, activePart, onHoverPart, pe
   onHoverPart: (id: string | null) => void;
   /** The plan of the current design is being computed: the one shown is the previous plan. */
   pending: boolean;
-  /** A stored quote from before cutting plans. */
-  storedWithoutPlan: boolean;
   /** The kerf and trim caption at the bottom (the screen has its own note while the design is invalid). */
   caption?: boolean;
 }) {
@@ -51,8 +49,7 @@ export function SheetsView({ nesting, parts, boards, activePart, onHoverPart, pe
   const boardOf = (id: string) => boards.find((b) => b.id === id);
 
   let body;
-  if (storedWithoutPlan) body = <p className="px-1 text-xs text-muted-foreground">{t.sheets.storedWithoutPlan}</p>;
-  else if (!nesting) body = <p className="px-1 text-xs text-muted-foreground" role="status">{t.sheets.optimising}</p>;
+  if (!nesting) body = <p className="px-1 text-xs text-muted-foreground" role="status">{t.sheets.optimising}</p>;
   else if (all.length === 0) body = <p className="px-1 text-xs text-muted-foreground">{t.sheets.none}</p>;
   else {
     body = (

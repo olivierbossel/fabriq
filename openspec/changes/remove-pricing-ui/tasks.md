@@ -15,8 +15,8 @@
 - [x] 2.4 Projects list and sidebar without quote counts; delete dialog without quotes; session and navigation without the stored-quote view
 - [x] 2.5 Drawing intake review and library job footer without price; Library Calibration and price list entries hidden; profile Pricing, Markets, money fields, payment and documents, impact panel hidden
 - [x] 2.6 Unused keys removed and tooltips reworded in en, fr, de and it
-- [ ] 2.7 Typecheck and tests; checked in the running app: no price, market, channel or quote on the project screen, menus, palette, profile and settings; exports produce files; light and dark, EN and FR, 960 and 1280
-- [ ] 2.8 Commit: `feat(desktop): pricing out of the interface, exports from the engine build`
+- [x] 2.7 Typecheck and tests; checked in the running app: no price, market, channel or quote on the project screen, menus, palette, profile and settings; exports produce files; light and dark, EN and FR, 960 and 1280
+- [x] 2.8 Commit: `feat(desktop): pricing out of the interface, exports from the engine build`
 
 ## 3. Design system
 

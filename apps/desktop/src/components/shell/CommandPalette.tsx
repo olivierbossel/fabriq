@@ -1,6 +1,7 @@
 import { Bot, Building2, FolderClosed, FolderOpen, Library, Monitor, Moon, Plus, Settings, Sun, Target } from "lucide-react";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from "@/components/ui/command";
 import { useI18n } from "../../i18n";
+import { PRICING_UI } from "../../lib/features";
 import { useNav } from "../../lib/nav";
 import { useProjects } from "../../lib/projects-context";
 import type { ThemePreference } from "../../lib/theme";
@@ -58,10 +59,12 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
             <Bot />
             {t.settings.title} › {t.settings.page.models}
           </CommandItem>
-          <CommandItem value={`action ${t.nav.library} ${t.calibration.title}`} onSelect={run(() => nav.openLibrary({ kind: "calibration" }))}>
-            <Target />
-            {t.nav.library} › {t.calibration.title}
-          </CommandItem>
+          {PRICING_UI && (
+            <CommandItem value={`action ${t.nav.library} ${t.calibration.title}`} onSelect={run(() => nav.openLibrary({ kind: "calibration" }))}>
+              <Target />
+              {t.nav.library} › {t.calibration.title}
+            </CommandItem>
+          )}
         </CommandGroup>
         <CommandGroup heading={t.palette.theme}>
           {(["light", "dark", "system"] as const).map((p) => {

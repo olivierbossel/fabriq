@@ -4,14 +4,14 @@ import type { InspectorTab, ProjectsView } from "./nav";
 import type { ProjectStore } from "./projects";
 
 /**
- * Where the user was, saved as it changes and restored at launch: section, open project or stored quote, inspector
+ * Where the user was, saved as it changes and restored at launch: section, open project, inspector
  * tab, 2D/3D, Company profile section, Settings page. One small versioned document through the platform layer.
  */
 export const SESSION_SETTINGS = "session";
 export const SESSION_VERSION = 1;
 
 const SECTIONS = ["projects", "library", "profile", "settings"] as const;
-const TABS = ["parts", "design", "checks", "quotes", "similar"] as const;
+const TABS = ["parts", "design", "checks", "similar"] as const;
 export const PROFILE_SECTIONS = [
   "workshop", "machines", "boards", "edgeBands", "hardware", "construction", "machining", "pricing", "markets", "changes", "versions",
 ] as const;
@@ -22,7 +22,6 @@ const id = z.string().min(1).max(200);
 const projectsSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("list") }),
   z.object({ kind: z.literal("project"), id }),
-  z.object({ kind: z.literal("quote"), id, quoteId: id }),
 ]);
 
 /** Each field falls back to its own default, so one bad value does not lose the rest. */
@@ -56,7 +55,10 @@ export function parseSession(raw: unknown): Session {
   if (typeof raw !== "object" || raw === null || (raw as { version?: unknown }).version !== SESSION_VERSION) return DEFAULT_SESSION;
   // AI models used to be a section of its own: it is now Settings › AI models.
   const moved = (raw as { section?: unknown }).section === "models" ? { section: "settings", settingsTab: "models" } : {};
-  const r = sessionSchema.safeParse({ ...DEFAULT_SESSION, ...raw, ...moved });
+  // Stored quotes are no longer shown (pricing is out of the interface): a saved quote reopens its project.
+  const projects = (raw as { projects?: { kind?: unknown; id?: unknown } }).projects;
+  const quote = projects?.kind === "quote" ? { projects: { kind: "project", id: projects.id } } : {};
+  const r = sessionSchema.safeParse({ ...DEFAULT_SESSION, ...raw, ...moved, ...quote });
   return r.success ? r.data : DEFAULT_SESSION;
 }
 
@@ -66,20 +68,16 @@ export function sessionProjects(view: ProjectsView): SessionProjects {
     case "list": return { kind: "list" };
     case "project":
     case "intake": return { kind: "project", id: view.id };
-    case "quote": return { kind: "quote", id: view.id, quoteId: view.quoteId };
   }
 }
 
-/** The projects view to open at launch; the projects list when the project or the quote is gone. */
-export async function restoreProjectsView(session: Session, store: Pick<ProjectStore, "get" | "getQuote">): Promise<ProjectsView> {
+/** The projects view to open at launch; the projects list when the project is gone. */
+export async function restoreProjectsView(session: Session, store: Pick<ProjectStore, "get">): Promise<ProjectsView> {
   const p = session.projects;
   if (p.kind === "list") return p;
   try {
     const project = await store.get(p.id);
-    if (!project) return { kind: "list" };
-    if (p.kind === "project") return { kind: "project", id: p.id, tab: session.inspectorTab as InspectorTab };
-    const quote = await store.getQuote(p.quoteId);
-    return quote && quote.projectId === p.id ? p : { kind: "list" };
+    return project ? { kind: "project", id: p.id, tab: session.inspectorTab as InspectorTab } : { kind: "list" };
   } catch {
     return { kind: "list" };
   }

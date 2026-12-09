@@ -1,6 +1,5 @@
-import type { CompanyProfile, NestingResult } from "@timbr/engine";
+import type { Build, CompanyProfile } from "@timbr/engine";
 import { Box, Download, Drill, FileSpreadsheet, FileText, LayoutPanelLeft, Layers, Shapes } from "lucide-react";
-import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -8,43 +7,37 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useI18n, type Locale } from "../i18n";
 import type { CadFormat } from "../lib/cad/export";
 import { MACHINE_FORMATS, type MachineFormat, type MachiningSource } from "../lib/machining/programs";
-import { cutListSheets, loadCsvFormat, toCsv, toXlsx, type CutListQuote } from "../lib/cutlist";
+import { cutListSheets, loadCsvFormat, toCsv, toXlsx } from "../lib/cutlist";
 import { exportName, saveDocument } from "../lib/export-file";
 
 /**
- * The Export menu of the project screen's top bar: the cut list as CSV or Excel and the furniture as STEP, DXF per
- * panel or glTF, the machining programs (woodWOP MPR, bSolid CIX, DXF layers), from the quote shown (the live engine result or a stored snapshot), its cutting plan as PDF, and the
- * screen's PDF entry given as `pdf`.
+ * The Export menu of the project screen's top bar: the cut list as CSV or Excel, the furniture as STEP, DXF per panel
+ * or glTF, the machining programs (woodWOP MPR, bSolid CIX, DXF layers) and the cutting plan as PDF, all from the
+ * engine's build of the design shown.
  */
-export function ExportMenu({ project, quote, quoteNumber, profiles, layoutProfile, pdf, disabled, cuttingPlan, cuttingPlanReason }: {
+export function ExportMenu({ project, build, profile, disabled, planReason }: {
   project: string;
-  quote: CutListQuote;
-  /** The stored quote's number; null for the live project. */
-  quoteNumber: number | null;
-  /** Where names not found in the quote's cost lines come from, in order. */
-  profiles: ReadonlyArray<CompanyProfile | null | undefined>;
-  /** The profile the parts were derived with (a stored quote: the version it was priced with): the CAD layout's standards, board colours and grain. */
-  layoutProfile: CompanyProfile;
-  pdf?: ReactNode;
-  /** Why the cut list cannot be exported now (an invalid design shows the last valid result). */
+  build: Build;
+  /** The profile the parts were derived with: names, the CAD layout's standards, board colours and grain. */
+  profile: CompanyProfile;
+  /** Why nothing can be exported now (an invalid design shows the last valid result). */
   disabled?: string | null;
-  /** The quote's cutting plan and the date to print (a stored quote: its creation); null while there is none. */
-  cuttingPlan?: { nesting: NestingResult; date: string } | null;
-  /** Why there is no cutting plan to export now (being computed, stored before optimisation). */
-  cuttingPlanReason?: string | null;
+  /** Why there is no cutting plan to export now (being computed). */
+  planReason?: string | null;
 }) {
   const { t, locale, intl } = useI18n();
   const e = t.exports;
+  const plan = build.nesting ?? null;
 
   const csv = async () => {
-    const [cut] = cutListSheets(quote, t, profiles);
-    const name = exportName(t, project, quoteNumber, e.file.cutList, "csv");
+    const [cut] = cutListSheets(build, t, profile);
+    const name = exportName(project, e.file.cutList, "csv");
     await saveDocument(t, { name, type: "text/csv;charset=utf-8", filter: { name: "CSV", extension: "csv" }, bytes: new TextEncoder().encode(toCsv(cut!, loadCsvFormat())) });
   };
   const xlsx = async () => {
-    const name = exportName(t, project, quoteNumber, e.file.cutList, "xlsx");
+    const name = exportName(project, e.file.cutList, "xlsx");
     try {
-      const bytes = await toXlsx(cutListSheets(quote, t, profiles));
+      const bytes = await toXlsx(cutListSheets(build, t, profile));
       await saveDocument(t, { name, type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", filter: { name: "Excel", extension: "xlsx" }, bytes });
     } catch (err) {
       toast.error(e.error(err instanceof Error ? err.message : String(err)));
@@ -55,8 +48,8 @@ export function ExportMenu({ project, quote, quoteNumber, profiles, layoutProfil
     try {
       const { cadFile } = await import("../lib/cad/export");
       const what = format === "dxf" ? e.file.panels : e.file.model;
-      const fileName = (extension: string) => exportName(t, project, quoteNumber, what, extension);
-      await saveDocument(t, await cadFile(format, { t, project, quote, profile: layoutProfile, fileName }));
+      const fileName = (extension: string) => exportName(project, what, extension);
+      await saveDocument(t, await cadFile(format, { t, project, build, profile, fileName }));
     } catch (err) {
       toast.error(e.error(err instanceof Error ? err.message : String(err)));
     }
@@ -65,25 +58,25 @@ export function ExportMenu({ project, quote, quoteNumber, profiles, layoutProfil
   const machining = async (format: MachineFormat) => {
     try {
       const { machiningFile } = await import("../lib/machining");
-      const fileName = (extension: string) => exportName(t, project, quoteNumber, t.machining.file[format], extension);
-      const src: MachiningSource = { project, quote, profile: layoutProfile, roleName: (r) => t.role[r] };
+      const fileName = (extension: string) => exportName(project, t.machining.file[format], extension);
+      const src: MachiningSource = { project, build, profile, roleName: (r) => t.role[r] };
       await saveDocument(t, await machiningFile(format, { t, src, fileName }));
     } catch (err) {
       toast.error(e.error(err instanceof Error ? err.message : String(err)));
     }
   };
   /** The profile's machines that take each format, named beside it. */
-  const machinesFor = (format: MachineFormat) => layoutProfile.machines.filter((m) => m.exportFormat === format).map((m) => m.name);
+  const machinesFor = (format: MachineFormat) => profile.machines.filter((m) => m.exportFormat === format).map((m) => m.name);
 
   const planPdf = async () => {
-    if (!cuttingPlan) return;
+    if (!plan) return;
     try {
       const { cuttingPlanPdf } = await import("../lib/cutting-plan-pdf");
       const bytes = await cuttingPlanPdf({
-        nesting: cuttingPlan.nesting, parts: quote.parts, boards: layoutProfile.boards, project, quoteNumber,
-        workshop: layoutProfile.name, date: cuttingPlan.date, language: locale as Locale, t, intl,
+        build: { parts: build.parts, nesting: plan }, boards: profile.boards, project,
+        workshop: profile.name, date: new Date().toISOString(), language: locale as Locale, t, intl,
       });
-      await saveDocument(t, { name: exportName(t, project, quoteNumber, t.cutPlan.file, "pdf"), type: "application/pdf", filter: { name: "PDF", extension: "pdf" }, bytes });
+      await saveDocument(t, { name: exportName(project, t.cutPlan.file, "pdf"), type: "application/pdf", filter: { name: "PDF", extension: "pdf" }, bytes });
     } catch (err) {
       toast.error(e.error(err instanceof Error ? err.message : String(err)));
     }
@@ -124,14 +117,8 @@ export function ExportMenu({ project, quote, quoteNumber, profiles, layoutProfil
         })}
         <p className="max-w-64 px-2 py-1 text-2xs text-muted-foreground">{disabled ?? t.machining.menu.note}</p>
         <DropdownMenuSeparator />
-        <DropdownMenuItem disabled={!!disabled || !cuttingPlan} onSelect={() => void planPdf()}><LayoutPanelLeft />{t.cutPlan.menu}</DropdownMenuItem>
-        {!disabled && !cuttingPlan && cuttingPlanReason && <p className="max-w-64 px-2 py-1 text-2xs text-muted-foreground">{cuttingPlanReason}</p>}
-        {pdf && (
-          <>
-            <DropdownMenuSeparator />
-            {pdf}
-          </>
-        )}
+        <DropdownMenuItem disabled={!!disabled || !plan} onSelect={() => void planPdf()}><LayoutPanelLeft />{t.cutPlan.menu}</DropdownMenuItem>
+        {!disabled && !plan && planReason && <p className="max-w-64 px-2 py-1 text-2xs text-muted-foreground">{planReason}</p>}
       </DropdownMenuContent>
     </DropdownMenu>
   );

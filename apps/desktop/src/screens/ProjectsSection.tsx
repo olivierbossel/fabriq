@@ -13,8 +13,7 @@ import { useI18n } from "../i18n";
 import { useNav, type InspectorTab, type ProjectsView } from "../lib/nav";
 import { platform } from "../lib/platform";
 import { useProjects } from "../lib/projects-context";
-import type { Project, ProjectSummary, QuoteSummary, StoredQuote } from "../lib/projects";
-import { pricedWith } from "../lib/priced-with";
+import type { ProjectSummary } from "../lib/projects";
 import { ProjectScreen } from "./ProjectScreen";
 import { InfoTip } from "../components/InfoTip";
 
@@ -54,8 +53,6 @@ export function ProjectsSection({ view, onView, profile, onOpenModels }: {
       return <ProjectList onOpen={(id) => onView({ kind: "project", id })} />;
     case "project":
       return <OpenProject key={view.id} id={view.id} tab={view.tab} onView={onView} profile={profile} />;
-    case "quote":
-      return <OpenQuote key={view.quoteId} view={view} onView={onView} profile={profile} />;
     case "intake":
       return <Intake key={view.id} id={view.id} onView={onView} profile={profile} onOpenModels={onOpenModels} />;
   }
@@ -117,7 +114,6 @@ function ProjectList({ onOpen }: { onOpen: (id: string) => void }) {
                 <tr className="border-b border-border-soft text-left text-xs text-muted-foreground">
                   <th scope="col" className="py-2.5 pr-4 pl-6 font-medium xl:pl-8">{t.projects.head.name}</th>
                   <th scope="col" className="px-4 py-2.5 font-medium">{t.projects.head.customer}</th>
-                  <th scope="col" className="px-4 py-2.5 text-right font-medium">{t.projects.head.quotes}</th>
                   <th scope="col" className="hidden px-4 py-2.5 font-medium min-[1100px]:table-cell">{t.projects.head.changed}</th>
                   <th scope="col" className="w-14 py-2.5 pr-4 pl-1 xl:pr-6"><span className="sr-only">{t.projects.actions}</span></th>
                 </tr>
@@ -161,9 +157,6 @@ function ProjectRow({ project: p, onOpen, onSave, onDuplicate, onDelete }: {
           onClick={(e) => { e.stopPropagation(); onOpen(); }}>{p.name}</button>
       </td>
       <td className="px-4 py-3 text-muted-foreground">{p.customer}</td>
-      <td className="px-4 py-3 text-right">
-        {p.quoteCount > 0 ? <Badge variant="count">{p.quoteCount}</Badge> : <span className="text-faint">0</span>}
-      </td>
       <td className="hidden px-4 py-3 whitespace-nowrap text-muted-foreground min-[1100px]:table-cell">
         {new Date(p.updatedAt).toLocaleString(intl, { dateStyle: "medium", timeStyle: "short" })}
       </td>
@@ -191,7 +184,7 @@ function ProjectRow({ project: p, onOpen, onSave, onDuplicate, onDelete }: {
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>{t.dialogs.deleteProject}</AlertDialogTitle>
-              <AlertDialogDescription>{t.projects.confirmDelete(p.quoteCount)} {t.dialogs.deleteHint}</AlertDialogDescription>
+              <AlertDialogDescription>{t.projects.confirmDelete} {t.dialogs.deleteHint}</AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>{t.projects.cancel}</AlertDialogCancel>
@@ -209,10 +202,7 @@ function ProjectRow({ project: p, onOpen, onSave, onDuplicate, onDelete }: {
 function OpenProject({ id, tab, onView, profile }: { id: string; tab: InspectorTab | undefined; onView: (v: ProjectsView) => void; profile: CompanyProfile }) {
   const { t } = useI18n();
   const projects = useProjects();
-  const { data, error, reload } = useLoad(async () => {
-    const [project, quotes] = await Promise.all([platform.projects.get(id), platform.projects.listQuotes(id)]);
-    return { project, quotes };
-  }, [id]);
+  const { data, error } = useLoad(async () => ({ project: await platform.projects.get(id) }), [id]);
   const { reload: reloadList } = projects;
   // The list orders projects by their last change: refresh it when leaving a project that may have been edited.
   useEffect(() => () => void reloadList(), [reloadList]);
@@ -222,15 +212,9 @@ function OpenProject({ id, tab, onView, profile }: { id: string; tab: InspectorT
   return (
     <ProjectScreen project={data.project} projectId={id} profile={profile}
       crumbs={[{ label: t.projects.title, onClick: () => onView({ kind: "list" }) }]}
-      quotes={data.quotes} initialTab={tab}
-      onOpenQuote={(q) => onView({ kind: "quote", id, quoteId: q.id })}
+      initialTab={tab}
       onSaveDesign={(design) => platform.projects.update(id, { design })}
-      onReadDrawing={() => onView({ kind: "intake", id })}
-      onCreateQuote={async (quote) => {
-        const saved = await platform.projects.createQuote(id, quote);
-        await Promise.all([reload(), reloadList()]);
-        return saved;
-      }} />
+      onReadDrawing={() => onView({ kind: "intake", id })} />
   );
 }
 
@@ -242,14 +226,11 @@ function Intake({ id, onView, profile, onOpenModels }: {
   onOpenModels: () => void;
 }) {
   const { reload: reloadList } = useProjects();
-  const { data, error } = useLoad(async () => {
-    const [project, quotes] = await Promise.all([platform.projects.get(id), platform.projects.listQuotes(id)]);
-    return { project, count: quotes.length };
-  }, [id]);
+  const { data, error } = useLoad(async () => ({ project: await platform.projects.get(id) }), [id]);
   if (error || !data) return <Pending error={error} />;
   if (!data.project) return <ProjectGone onBack={() => onView({ kind: "list" })} />;
   return (
-    <IntakeScreen project={data.project} quoteCount={data.count} profile={profile}
+    <IntakeScreen project={data.project} profile={profile}
       onBack={() => onView({ kind: "project", id })}
       onOpenModels={onOpenModels}
       onApply={async (design) => {
@@ -269,27 +250,3 @@ function ProjectGone({ onBack }: { onBack: () => void }) {
   useEffect(onBack, [onBack]);
   return <Pending error={null} />;
 }
-
-/* One stored quote ------------------------------------------------------------------------------ */
-
-function OpenQuote({ view, onView, profile }: {
-  view: { id: string; quoteId: string };
-  onView: (v: ProjectsView) => void;
-  profile: CompanyProfile;
-}) {
-  const { t } = useI18n();
-  const { data, error } = useLoad(async (): Promise<{ project: Project | null; quote: StoredQuote | null; priced: CompanyProfile | null }> => {
-    const [project, quote] = await Promise.all([platform.projects.get(view.id), platform.projects.getQuote(view.quoteId)]);
-    return { project, quote, priced: quote ? await pricedWith(quote, profile) : null };
-  }, [view.id, view.quoteId]);
-
-  if (error || !data) return <Pending error={error} />;
-  if (!data.project || !data.quote) return <ProjectGone onBack={() => onView({ kind: "list" })} />;
-  return (
-    <ProjectScreen project={data.project} projectId={view.id} profile={data.priced ?? profile} stored={data.quote}
-      onBack={() => onView({ kind: "project", id: view.id, tab: "quotes" })}
-      crumbs={[{ label: t.projects.title, onClick: () => onView({ kind: "list" }) }]} />
-  );
-}
-
-export type { QuoteSummary };

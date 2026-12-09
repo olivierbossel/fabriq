@@ -1,4 +1,4 @@
-import { createQuote, parseProfile, sampleSwissWorkshop } from "@timbr/engine";
+import { createBuild, parseProfile, sampleSwissWorkshop } from "@timbr/engine";
 import { getDocument, GlobalWorkerOptions } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { describe, expect, it } from "vitest";
 import { en } from "../i18n/en";
@@ -11,10 +11,10 @@ GlobalWorkerOptions.workerSrc = new URL("../../node_modules/pdfjs-dist/legacy/bu
 const fonts = new URL("../../node_modules/pdfjs-dist/standard_fonts/", import.meta.url).pathname;
 
 const profile = parseProfile(sampleSwissWorkshop);
-const quote = createQuote(sampleProject.design, profile, { market: "CH", channel: "pro", now: "2026-12-04T10:00:00Z" });
+const build = createBuild(sampleProject.design, profile);
 const base: CuttingPlanDocument = {
-  nesting: quote.nesting!, parts: quote.parts, boards: profile.boards, project: "Living-room wall unit", quoteNumber: 3,
-  workshop: profile.name, date: quote.createdAt, language: "en", t: en, intl: "en-GB",
+  build: { parts: build.parts, nesting: build.nesting! }, boards: profile.boards, project: "Living-room wall unit",
+  workshop: profile.name, date: "2026-12-04T10:00:00.000Z", language: "en", t: en, intl: "en-GB",
 };
 
 async function pagesText(bytes: Uint8Array): Promise<string[]> {
@@ -31,10 +31,10 @@ async function pagesText(bytes: Uint8Array): Promise<string[]> {
 describe("cutting plan PDF", () => {
   it("has a summary page, then one page per distinct sheet with its pieces and numbered cuts", async () => {
     const pages = await pagesText(await cuttingPlanPdf(base));
-    const groups = quote.nesting!.boards.flatMap((b) => sheetGroups(b).map((g) => ({ b, g })));
+    const groups = build.nesting!.boards.flatMap((b) => sheetGroups(b).map((g) => ({ b, g })));
     expect(pages).toHaveLength(1 + groups.length);
     const [summary, ...sheets] = pages;
-    for (const s of ["Cutting plan", "Living-room wall unit", "Quote 3", "4 December 2026", "Saw kerf 4.4 mm", "600 × 300 mm", "W1000 ST9 · 19", "2800 × 2070", `Page 1 of ${pages.length}`]) {
+    for (const s of ["Cutting plan", "Living-room wall unit", "Current design", "4 December 2026", "Saw kerf 4.4 mm", "600 × 300 mm", "W1000 ST9 · 19", "2800 × 2070", `Page 1 of ${pages.length}`]) {
       expect(summary, s).toContain(s);
     }
     groups.forEach(({ b, g }, i) => {
@@ -57,16 +57,15 @@ describe("cutting plan PDF", () => {
   });
 
   it("writes its texts in the document language and marks the live project", async () => {
-    const pages = await pagesText(await cuttingPlanPdf({ ...base, quoteNumber: null, language: "fr", t: fr, intl: "fr-CH" }));
+    const pages = await pagesText(await cuttingPlanPdf({ ...base, language: "fr", t: fr, intl: "fr-CH" }));
     const all = pages.join(" ");
     for (const s of ["Plan de débit", "Projet en cours", "Trait de scie 4,4 mm", "Coupes dans l’ordre", "Pièces", "Panneau 1"]) expect(all, s).toContain(s);
     expect(all).not.toContain("Cutting plan");
   });
 
   it("continues long tables on further pages", async () => {
-    const many = createQuote({ schemaVersion: 1, cabinets: Array.from({ length: 5 }, (_, i) => ({ ...sampleProject.design.cabinets[0]!, id: `c${i + 1}` })) }, profile,
-      { market: "CH", channel: "pro", now: "2026-12-04T10:00:00Z" });
-    const pages = await pagesText(await cuttingPlanPdf({ ...base, nesting: many.nesting!, parts: many.parts }));
+    const many = createBuild({ schemaVersion: 1, cabinets: Array.from({ length: 5 }, (_, i) => ({ ...sampleProject.design.cabinets[0]!, id: `c${i + 1}` })) }, profile);
+    const pages = await pagesText(await cuttingPlanPdf({ ...base, build: { parts: many.parts, nesting: many.nesting! } }));
     const groups = many.nesting!.boards.reduce((n, b) => n + sheetGroups(b).length, 0);
     expect(pages.length).toBeGreaterThan(1 + groups);
     expect(pages.some((p) => p.includes("Cuts in cutting order · continued"))).toBe(true);

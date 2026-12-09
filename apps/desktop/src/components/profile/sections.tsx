@@ -6,6 +6,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n";
+import { PRICING_UI } from "../../lib/features";
 import { platform } from "../../lib/platform";
 import {
   setConditions, updateContact, updateDocuments, updatePayment, type ConditionLanguage,
@@ -68,7 +69,7 @@ export function WorkshopSection({ info }: { info: ReactNode }) {
         <Text path="name" label={pe.field.workshopName} value={profile.name} onChange={(v) => edit((p) => ({ ...p, name: v ?? "" }))} />
       </FieldGrid>
 
-      <Group title={pe.groups.contact} hint={pe.workshopHint}>
+      <Group title={pe.groups.contact} hint={PRICING_UI ? pe.workshopHint : undefined}>
         <div className="grid gap-x-4 gap-y-4 @[34rem]:grid-cols-[minmax(0,3fr)_minmax(0,1fr)]">
           {c("street")}
           {c("buildingNumber")}
@@ -87,16 +88,17 @@ export function WorkshopSection({ info }: { info: ReactNode }) {
         </FieldGrid>
       </Group>
 
-      <Group title={pe.groups.payment} hint={accountHint ?? undefined}>
+      {/* Payment and documents only serve the quote document: hidden while pricing is out of the interface. */}
+      {PRICING_UI && <Group title={pe.groups.payment} hint={accountHint ?? undefined}>
         <FieldGrid min="14rem">
           <Text path="payment.iban" optional value={payment.iban} placeholder="CH00 0000 0000 0000 0000 0"
             onChange={(v) => edit((p) => updatePayment(p, { iban: v }))} />
           <Pick path="payment.reference" value={payment.reference ?? "creditor"} choices={kindChoices(pe.referenceKind, ["creditor", "none"])}
             onChange={(v) => edit((p) => updatePayment(p, { reference: v as "creditor" | "none" }))} />
         </FieldGrid>
-      </Group>
+      </Group>}
 
-      <Group title={pe.groups.documents}>
+      {PRICING_UI && <Group title={pe.groups.documents}>
         <FieldGrid min="14rem">
           <Num path="documents.quoteValidityDays" integer decimals={0} value={documents.quoteValidityDays ?? 30}
             onChange={(v) => edit((p) => updateDocuments(p, { quoteValidityDays: v as number }))} />
@@ -112,7 +114,7 @@ export function WorkshopSection({ info }: { info: ReactNode }) {
           <LongText key={language} path={`documents.conditions.${language}`} label={`${pe.field.conditions} · ${LANGUAGE_NAMES[language]}`} hideLabel
             value={documents.conditions?.[language]} onChange={(v) => edit((p) => setConditions(p, language, v))} />
         </div>
-      </Group>
+      </Group>}
       {info}
     </div>
   );
@@ -143,7 +145,7 @@ export function MachinesSection() {
         { head: pe.field.id, cell: (r) => <span className="truncate font-medium">{r.id}</span> },
         { head: pe.field.name, cell: (r) => <span className="line-clamp-1">{r.name}</span>, wide: true },
         { head: pe.field.kind, cell: (r) => pe.machineKind[r.kind] ?? r.kind },
-        { head: pe.unit.perHour(currency), cell: (r) => num(r.hourlyRate), numeric: true },
+        ...(PRICING_UI ? [{ head: pe.unit.perHour(currency), cell: (r: typeof m) => num(r!.hourlyRate), numeric: true }] : []),
       ]}
       detail={m && (
         <div className="grid gap-5 rounded-xl bg-muted/60 p-5">
@@ -151,7 +153,7 @@ export function MachinesSection() {
             <Text path={`${at}.id`} value={m.id} onChange={(v) => up({ id: v ?? "" })} />
             <Text path={`${at}.name`} value={m.name} onChange={(v) => up({ name: v ?? "" })} />
             <Pick path={`${at}.kind`} value={m.kind} choices={kindChoices(pe.machineKind, MACHINE_KINDS)} onChange={(v) => up({ kind: v as typeof m.kind })} />
-            <Num path={`${at}.hourlyRate`} value={m.hourlyRate} onChange={(v) => up({ hourlyRate: v as number })} />
+            {PRICING_UI && <Num path={`${at}.hourlyRate`} value={m.hourlyRate} onChange={(v) => up({ hourlyRate: v as number })} />}
           </FieldGrid>
           <Group title={pe.times} hint={pe.kindHint[m.kind]}>
             <FieldGrid>
@@ -234,7 +236,7 @@ export function BoardsSection() {
           { head: pe.field.name, cell: (r) => <span className="line-clamp-1">{r.name}</span>, wide: true },
           { head: pe.field.thickness, cell: (r) => num(r.thickness, 1), numeric: true },
           { head: pe.field.sheetLength, cell: (r) => `${num(r.sheetLength, 0)} × ${num(r.sheetWidth, 0)}`, numeric: true, wide: true },
-          { head: pe.unit.perSheet(currency), cell: (r) => num(r.sheetPrice), numeric: true },
+          ...(PRICING_UI ? [{ head: pe.unit.perSheet(currency), cell: (r: typeof b) => num(r!.sheetPrice), numeric: true }] : []),
           { head: pe.field.wasteFactor, cell: (r) => (typeof r.wasteFactor === "number" ? `${num(r.wasteFactor * 100, 1)}\u00a0%` : "—"), numeric: true },
         ]}
         detail={b && (
@@ -251,13 +253,13 @@ export function BoardsSection() {
               <Num path={`${at}.sheetLength`} decimals={1} value={b.sheetLength} onChange={(v) => up({ sheetLength: v as number })} />
               <Num path={`${at}.sheetWidth`} decimals={1} value={b.sheetWidth} onChange={(v) => up({ sheetWidth: v as number })} />
               <Num path={`${at}.sheetTrim`} decimals={1} value={b.sheetTrim ?? 10} onChange={(v) => up({ sheetTrim: v as number })} />
-              <Num path={`${at}.sheetPrice`} value={b.sheetPrice} onChange={(v) => up({ sheetPrice: v as number })} />
+              {PRICING_UI && <Num path={`${at}.sheetPrice`} value={b.sheetPrice} onChange={(v) => up({ sheetPrice: v as number })} />}
               <Num path={`${at}.wasteFactor`} value={b.wasteFactor ?? 0.15} onChange={(v) => up({ wasteFactor: v as number })} />
               <Num path={`${at}.densityKgM3`} decimals={0} value={b.densityKgM3 ?? 650} onChange={(v) => up({ densityKgM3: v as number })} />
             </FieldGrid>
             <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
               <Flag path={`${at}.grain`} value={b.grain} hint={pe.field.grainHint} onChange={(v) => up({ grain: v })} />
-              <Flag path={`${at}.chargeFullSheets`} value={b.chargeFullSheets} hint={pe.field.chargeFullSheetsHint} onChange={(v) => up({ chargeFullSheets: v })} />
+              {PRICING_UI && <Flag path={`${at}.chargeFullSheets`} value={b.chargeFullSheets} hint={pe.field.chargeFullSheetsHint} onChange={(v) => up({ chargeFullSheets: v })} />}
             </div>
           </div>
         )} />
@@ -328,7 +330,7 @@ export function EdgeBandsSection() {
       heads={[
         { text: pe.field.id, className: "w-40" }, { text: pe.field.name, className: "min-w-32" },
         { text: pe.field.thickness, numeric: true, className: "w-28" },
-        { text: pe.field.pricePerMeter, numeric: true, className: "w-36" },
+        ...(PRICING_UI ? [{ text: pe.field.pricePerMeter, numeric: true, className: "w-36" }] : []),
       ]}>
       {profile.edgeBands.map((e, i) => {
         const at = `edgeBands.${i}`;
@@ -338,7 +340,7 @@ export function EdgeBandsSection() {
             <td className={cell}><Text hideLabel path={`${at}.id`} value={e.id} onChange={(v) => up({ id: v ?? "" })} /></td>
             <td className={cell}><Text hideLabel path={`${at}.name`} value={e.name} onChange={(v) => up({ name: v ?? "" })} /></td>
             <td className={cell}><Num hideLabel path={`${at}.thickness`} decimals={1} value={e.thickness} onChange={(v) => up({ thickness: v as number })} /></td>
-            <td className={cell}><Num hideLabel path={`${at}.pricePerMeter`} decimals={3} value={e.pricePerMeter} onChange={(v) => up({ pricePerMeter: v as number })} /></td>
+            {PRICING_UI && <td className={cell}><Num hideLabel path={`${at}.pricePerMeter`} decimals={3} value={e.pricePerMeter} onChange={(v) => up({ pricePerMeter: v as number })} /></td>}
             <td className={cn(cell, "pt-1.5")}>
               <RowActions code={e.id} onDuplicate={() => edit((p) => duplicateItem(p, "edgeBands", i))} onRemove={() => edit((p) => removeItem(p, "edgeBands", i))}
                 removeBlocked={blocked("edgeBands", i)} />
@@ -373,7 +375,7 @@ export function HardwareSection() {
         { head: pe.field.id, cell: (r) => <span className="truncate font-medium">{r.id}</span> },
         { head: pe.field.name, cell: (r) => <span className="line-clamp-1">{r.name}</span>, wide: true },
         { head: pe.field.kind, cell: (r) => pe.hardwareKind[r.kind] ?? r.kind },
-        { head: currency, cell: (r) => num(r.unitPrice), numeric: true },
+        ...(PRICING_UI ? [{ head: currency, cell: (r: typeof h) => num(r!.unitPrice), numeric: true }] : []),
         { head: pe.unit.min, cell: (r) => num(r.mountMin ?? 0), numeric: true },
       ]}
       detail={h && (
@@ -385,7 +387,7 @@ export function HardwareSection() {
             <Text path={`${at}.supplierRef`} optional value={h.supplierRef} onChange={(v) => up({ supplierRef: v })} />
           </FieldGrid>
           <FieldGrid>
-            <Num path={`${at}.unitPrice`} decimals={3} value={h.unitPrice} onChange={(v) => up({ unitPrice: v as number })} />
+            {PRICING_UI && <Num path={`${at}.unitPrice`} decimals={3} value={h.unitPrice} onChange={(v) => up({ unitPrice: v as number })} />}
             <Num path={`${at}.mountMin`} decimals={2} value={h.mountMin ?? 0} onChange={(v) => up({ mountMin: v as number })} />
             {(h.kind === "slide" || h.slideLength !== undefined) && (
               <Num path={`${at}.slideLength`} optional decimals={1} value={h.slideLength} onChange={(v) => up({ slideLength: v })} />

@@ -1,7 +1,7 @@
 import type { Messages } from "../../i18n";
 import type { ExportFile } from "../platform";
 import type { DxfLabels } from "./dxf";
-import type { CadQuote, CadSource } from "./model";
+import type { CadBuild, CadSource } from "./model";
 
 /** The CAD formats of the Export menu. */
 export type CadFormat = "step" | "dxf" | "glb";
@@ -12,13 +12,13 @@ export function cadLabels(t: Messages): DxfLabels {
 }
 
 /**
- * Builds a CAD file of a quote's furniture in the interface language. The writers are loaded on demand so they stay
+ * Builds a CAD file of a build's furniture in the interface language. The writers are loaded on demand so they stay
  * out of the start-up bundle. `fileName` gives the file name for an extension; `now` goes into the STEP header and the zip.
  */
-export async function cadFile(format: CadFormat, input: { t: Messages; project: string; quote: CadQuote; profile: CadSource["profile"]; fileName: (extension: string) => string; now?: Date }): Promise<ExportFile> {
+export async function cadFile(format: CadFormat, input: { t: Messages; project: string; build: CadBuild; profile: CadSource["profile"]; fileName: (extension: string) => string; now?: Date }): Promise<ExportFile> {
   const { t } = input;
   const now = input.now ?? new Date();
-  const src: CadSource = { project: input.project, quote: input.quote, profile: input.profile, roleName: (r) => t.role[r] };
+  const src: CadSource = { project: input.project, build: input.build, profile: input.profile, roleName: (r) => t.role[r] };
   if (format === "step") {
     const { toStep } = await import("./step");
     const name = input.fileName("step");

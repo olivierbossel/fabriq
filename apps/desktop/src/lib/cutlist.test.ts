@@ -1,4 +1,4 @@
-import { createQuote, parseProfile, sampleSwissWorkshop, type Quote } from "@timbr/engine";
+import { computeCost, createBuild, parseProfile, sampleSwissWorkshop, type Build } from "@timbr/engine";
 import readXlsxFile from "read-excel-file/universal";
 import { describe, expect, it } from "vitest";
 import { en } from "../i18n/en";
@@ -7,16 +7,18 @@ import { sampleProject } from "../sample-project";
 import { csvNumber, cutListSheets, loadCsvFormat, sheetName, slug, toCsv, toXlsx } from "./cutlist";
 
 const profile = parseProfile(sampleSwissWorkshop);
-const quote: Quote = createQuote(sampleProject.design, profile, { market: "CH", channel: "pro", now: "2026-12-04T10:00:00Z" });
+const build: Build = createBuild(sampleProject.design, profile);
+// The cost lines of the same parts: the cut list's totals must match them (without any money).
+const cost = computeCost(build, { ...profile, nesting: { ...profile.nesting, mode: "optimised" } }, build.nesting);
 
 describe("cut list model", () => {
-  const [cut, edging, hardware, boards] = cutListSheets(quote, en, [profile]);
+  const [cut, edging, hardware, boards] = cutListSheets(build, en, profile);
 
   it("has one row per part line with translated role, board name and the four edges", () => {
-    expect(cut!.rows).toHaveLength(quote.parts.length);
+    expect(cut!.rows).toHaveLength(build.parts.length);
     expect(cut!.columns.map((c) => c.head).slice(0, 3)).toEqual(["Part", "Role", "Cabinet"]);
-    const side = quote.parts.find((p) => p.role === "side")!;
-    const row = cut!.rows[quote.parts.indexOf(side)]!;
+    const side = build.parts.find((p) => p.role === "side")!;
+    const row = cut!.rows[build.parts.indexOf(side)]!;
     expect(row[0]).toBe(side.id);
     expect(row[1]).toBe("Side");
     expect(row[3]).toBe(side.boardId);
@@ -26,41 +28,47 @@ describe("cut list model", () => {
   });
 
   it("puts the engine flags of a part in its notes", () => {
-    const flagged = { ...quote, messages: [{ code: "shelf_span_exceeded" as const, level: "warning" as const, params: {}, cabinetId: "c1", partId: quote.parts[0]!.id }] };
-    const [s] = cutListSheets(flagged, fr, [profile]);
+    const flagged = { ...build, messages: [{ code: "shelf_span_exceeded" as const, level: "warning" as const, params: {}, cabinetId: "c1", partId: build.parts[0]!.id }] };
+    const [s] = cutListSheets(flagged, fr, profile);
     expect(s!.rows[0]![s!.rows[0]!.length - 1]).toBe("fléchit");
     expect(s!.columns[1]!.head).toBe("Désignation");
   });
 
-  it("takes edge banding metres and board figures from the quote's cost lines", () => {
-    const lines = quote.costLines.filter((l) => l.category === "edging");
+  it("matches the edging and material cost lines without any money", () => {
+    const lines = cost.lines.filter((l) => l.category === "edging");
     expect(edging!.rows.map((r) => r[4])).toEqual(lines.map((l) => l.quantity));
+    expect(edging!.rows.map((r) => r[3])).toEqual(lines.map((l) => l.details!.edges));
     expect(edging!.rows[0]![2]).toBe(1);
-    const material = quote.costLines.filter((l) => l.category === "material");
+    const material = cost.lines.filter((l) => l.category === "material");
     expect(boards!.rows.map((r) => [r[0], r[4], r[5]])).toEqual(material.map((l) => [l.key, l.details!.netM2, l.details!.sheets]));
-    expect(hardware!.rows.reduce((s, r) => s + (r[4] as number), 0)).toBe(quote.hardware.reduce((s, h) => s + h.quantity, 0));
+    expect(hardware!.rows.reduce((s, r) => s + (r[4] as number), 0)).toBe(build.hardware.reduce((s, h) => s + h.quantity, 0));
   });
 
-  it("names things from the quote's own cost lines before any profile", () => {
-    const renamed = { ...quote, costLines: quote.costLines.map((l) => (l.key === "W1000-19" ? { ...l, label: "Old white" } : l)) };
-    const other = parseProfile({ ...sampleSwissWorkshop, boards: sampleSwissWorkshop.boards.map((b) => ({ ...b, name: "Renamed" })) });
-    const [s] = cutListSheets(renamed, en, [other]);
-    expect(s!.rows.find((r) => r[3] === "W1000-19")![4]).toBe("Old white");
-    const [noProfile] = cutListSheets(quote, en, []);
-    expect(noProfile!.rows[0]![4]).not.toBe("");
+  it("names boards, bands and hardware from the profile", () => {
+    const renamed = parseProfile({ ...sampleSwissWorkshop, boards: sampleSwissWorkshop.boards.map((b) => ({ ...b, name: `${b.name} (new)` })) });
+    const [s] = cutListSheets(build, en, renamed);
+    expect(s!.rows.find((r) => r[3] === "W1000-19")![4]).toBe("Premium white (new)");
+    expect(edging!.rows.every((r) => r[1] !== "")).toBe(true);
+    expect(hardware!.rows.every((r) => r[2] !== "")).toBe(true);
+  });
+
+  it("estimates sheets from the area while the cutting plan is computed", () => {
+    const [, , , pending] = cutListSheets({ ...build, nesting: null }, en, profile);
+    expect(pending!.rows.map((r) => r[0])).toEqual(boards!.rows.map((r) => r[0]));
+    expect(pending!.rows.every((r) => (r[5] as number) >= 1)).toBe(true);
   });
 });
 
 describe("CSV", () => {
-  const [cut] = cutListSheets(quote, en, [profile]);
+  const [cut] = cutListSheets(build, en, profile);
 
   it("starts with a byte order mark, uses ; and CRLF, writes lengths with one decimal", () => {
     const csv = toCsv(cut!);
     expect(csv.startsWith("﻿Part;Role;Cabinet;")).toBe(true);
     const lines = csv.slice(1).split("\r\n");
-    expect(lines).toHaveLength(quote.parts.length + 2);
+    expect(lines).toHaveLength(build.parts.length + 2);
     expect(lines[lines.length - 1]).toBe("");
-    const p = quote.parts[0]!;
+    const p = build.parts[0]!;
     expect(lines[1]!.split(";")[6]).toBe(p.length.toFixed(1));
   });
 
@@ -80,17 +88,17 @@ describe("CSV", () => {
 
 describe("Excel workbook", () => {
   it("writes four sheets that read back with numbers as numbers", async () => {
-    const sheets = cutListSheets(quote, fr, [profile]);
+    const sheets = cutListSheets(build, fr, profile);
     const bytes = await toXlsx(sheets);
     expect([bytes[0], bytes[1]]).toEqual([0x50, 0x4b]); // zip
     const read = await readXlsxFile(new Blob([bytes as BlobPart]));
     expect(read.map((s) => s.sheet)).toEqual(["Liste de débit", "Chants", "Quincaillerie", "Panneaux"]);
     const cut = read[0]!.data;
     expect(cut[0]![0]).toBe("Pièce");
-    expect(cut).toHaveLength(quote.parts.length + 1);
-    expect(cut[1]![6]).toBe(quote.parts[0]!.length);
+    expect(cut).toHaveLength(build.parts.length + 1);
+    expect(cut[1]![6]).toBe(build.parts[0]!.length);
     const metres = read[1]!.data.slice(1).map((r) => r[4]);
-    expect(metres).toEqual(quote.costLines.filter((l) => l.category === "edging").map((l) => l.quantity));
+    expect(metres).toEqual(cost.lines.filter((l) => l.category === "edging").map((l) => l.quantity));
   });
 
   it("makes safe sheet and file names", () => {

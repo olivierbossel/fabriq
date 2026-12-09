@@ -17,7 +17,7 @@ export async function saveDocument(t: Messages, file: ExportFile): Promise<boole
   }
 }
 
-/** `wall-unit-cut-list.csv`, `wall-unit-quote-2-cut-list.xlsx`: project, quote when stored, then what it is. */
-export function exportName(t: Messages, project: string, quoteNumber: number | null, what: string, extension: string) {
-  return `${[slug(project), quoteNumber === null ? null : `${t.exports.file.quote}-${quoteNumber}`, what].filter(Boolean).join("-")}.${extension}`;
+/** `wall-unit-cut-list.csv`: the project, then what it is. */
+export function exportName(project: string, what: string, extension: string) {
+  return `${[slug(project), what].filter(Boolean).join("-")}.${extension}`;
 }

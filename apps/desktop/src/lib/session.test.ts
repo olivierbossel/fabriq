@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { sampleSwissWorkshop, createQuote } from "@timbr/engine";
 import { sampleProject } from "../sample-project";
 import { localProjectStore } from "./projects";
 import { DEFAULT_SESSION, parseSession, restoreProjectsView, sessionProjects, sessionSaver, type Session } from "./session";
@@ -13,8 +12,8 @@ function memoryStorage() {
 const saved: Session = {
   version: 1,
   section: "projects",
-  projects: { kind: "quote", id: "p1", quoteId: "q1" },
-  inspectorTab: "quotes",
+  projects: { kind: "project", id: "p1" },
+  inspectorTab: "similar",
   canvasView: "3d",
   profileSection: "pricing",
   settingsTab: "about",
@@ -32,9 +31,14 @@ describe("session document", () => {
   });
 
   it("replaces only the invalid fields", () => {
-    const s = parseSession({ ...saved, section: "nowhere", canvasView: 3, projects: { kind: "quote", id: "p1" }, extra: true });
+    const s = parseSession({ ...saved, section: "nowhere", canvasView: 3, projects: { kind: "folder", id: "p1" }, extra: true });
     expect(s).toEqual({ ...saved, section: "projects", canvasView: "2d", projects: { kind: "list" } });
     expect(parseSession({ version: 1, settingsTab: "about" })).toEqual({ ...DEFAULT_SESSION, settingsTab: "about" });
+  });
+
+  it("reopens a stored quote saved before pricing left the interface as its project, on the Parts tab", () => {
+    expect(parseSession({ ...saved, projects: { kind: "quote", id: "p1", quoteId: "q1" }, inspectorTab: "quotes" }))
+      .toEqual({ ...saved, projects: { kind: "project", id: "p1" }, inspectorTab: "parts" });
   });
 
   it("opens the former AI models section as Settings › AI models", () => {
@@ -45,38 +49,31 @@ describe("session document", () => {
   it("saves drawing intake as its project", () => {
     expect(sessionProjects({ kind: "intake", id: "p" })).toEqual({ kind: "project", id: "p" });
     expect(sessionProjects({ kind: "project", id: "p", tab: "checks" })).toEqual({ kind: "project", id: "p" });
-    expect(sessionProjects({ kind: "quote", id: "p", quoteId: "q" })).toEqual({ kind: "quote", id: "p", quoteId: "q" });
   });
 });
 
 describe("restoring the projects view", () => {
-  async function storeWithQuote() {
+  async function store2() {
     let n = 0;
     const store = localProjectStore(memoryStorage(), () => new Date("2026-12-04T10:00:00Z"), () => `id${++n}`);
     const p = await store.create({ name: "Kitchen", customer: "", notes: "", design: sampleProject.design });
-    const other = await store.create({ name: "Wardrobe", customer: "", notes: "", design: sampleProject.design });
-    const q = await store.createQuote(p.id, createQuote(sampleProject.design, sampleSwissWorkshop, { market: "CH", channel: "pro", now: "2026-12-04" }));
-    return { store, p, other, q };
+    return { store, p };
   }
 
-  it("reopens the project on its tab, or the stored quote", async () => {
-    const { store, p, q } = await storeWithQuote();
-    expect(await restoreProjectsView({ ...saved, projects: { kind: "project", id: p.id } }, store)).toEqual({ kind: "project", id: p.id, tab: "quotes" });
-    expect(await restoreProjectsView({ ...saved, projects: { kind: "quote", id: p.id, quoteId: q.id } }, store))
-      .toEqual({ kind: "quote", id: p.id, quoteId: q.id });
+  it("reopens the project on its tab", async () => {
+    const { store, p } = await store2();
+    expect(await restoreProjectsView({ ...saved, projects: { kind: "project", id: p.id } }, store)).toEqual({ kind: "project", id: p.id, tab: "similar" });
   });
 
-  it("falls back to the list when the project or quote is gone, or the quote is another project's", async () => {
-    const { store, p, other, q } = await storeWithQuote();
+  it("falls back to the list when the project is gone", async () => {
+    const { store, p } = await store2();
     expect(await restoreProjectsView({ ...saved, projects: { kind: "project", id: "gone" } }, store)).toEqual({ kind: "list" });
-    expect(await restoreProjectsView({ ...saved, projects: { kind: "quote", id: p.id, quoteId: "gone" } }, store)).toEqual({ kind: "list" });
-    expect(await restoreProjectsView({ ...saved, projects: { kind: "quote", id: other.id, quoteId: q.id } }, store)).toEqual({ kind: "list" });
     await store.remove(p.id);
-    expect(await restoreProjectsView({ ...saved, projects: { kind: "quote", id: p.id, quoteId: q.id } }, store)).toEqual({ kind: "list" });
+    expect(await restoreProjectsView({ ...saved, projects: { kind: "project", id: p.id } }, store)).toEqual({ kind: "list" });
   });
 
   it("falls back to the list when the store fails", async () => {
-    const failing = { get: () => Promise.reject(new Error("db")), getQuote: () => Promise.reject(new Error("db")) };
+    const failing = { get: () => Promise.reject(new Error("db")) };
     expect(await restoreProjectsView({ ...saved, projects: { kind: "project", id: "p" } }, failing)).toEqual({ kind: "list" });
   });
 });

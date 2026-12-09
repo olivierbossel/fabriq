@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { createQuote, parseProfile, sampleSwissWorkshop, type DesignInput, type Quote } from "@timbr/engine";
+import { createBuild, parseProfile, sampleSwissWorkshop, type DesignInput, type Build } from "@timbr/engine";
 import DxfParser from "dxf-parser";
 import { unzipSync } from "fflate";
 import { validateBytes } from "gltf-validator";
@@ -18,7 +18,7 @@ import { cadModel, pieceFrame, type CadSource } from "./model";
 import { real, str, toStep } from "./step";
 
 const profile = parseProfile(sampleSwissWorkshop);
-const quote: Quote = createQuote(sampleProject.design, profile, { market: "CH", channel: "pro", now: "2026-12-04T10:00:00Z" });
+const build: Build = createBuild(sampleProject.design, profile, { nesting: false });
 const two: DesignInput = {
   schemaVersion: 1,
   cabinets: [
@@ -26,16 +26,16 @@ const two: DesignInput = {
     { id: "c2", width: 800, height: 800, depth: 500, columns: [{ sections: [{ kind: "drawers", drawers: 3 }] }] },
   ],
 };
-const twoQuote = createQuote(two, profile, { market: "CH", channel: "pro", now: "2026-12-04T10:00:00Z" });
-const src = (q: Quote = quote, t = en, project = "Living-room wall unit"): CadSource => ({ project, quote: q, profile, roleName: (r) => t.role[r] });
+const twoBuild = createBuild(two, profile, { nesting: false });
+const src = (q: Build = build, t = en, project = "Living-room wall unit"): CadSource => ({ project, build: q, profile, roleName: (r) => t.role[r] });
 const at = new Date("2026-12-04T10:00:00Z");
-const pieceCount = (q: Quote) => q.parts.reduce((s, p) => s + p.quantity, 0);
+const pieceCount = (q: Build) => q.parts.reduce((s, p) => s + p.quantity, 0);
 
 // Writes the exports for the external checks (OpenCascade, ezdxf) when asked: CAD_EXPORT_DIR=… pnpm vitest run cad
 const out = process.env.CAD_EXPORT_DIR;
 if (out) {
   mkdirSync(out, { recursive: true });
-  const write = (name: string, q: Quote, t = en, project = "Living-room wall unit") => {
+  const write = (name: string, q: Build, t = en, project = "Living-room wall unit") => {
     writeFileSync(join(out, `${name}.step`), toStep(src(q, t, project), { timestamp: at, fileName: `${name}.step` }));
     writeFileSync(join(out, `${name}.glb`), toGlb(src(q, t, project)));
     writeFileSync(join(out, `${name}-dxf.zip`), toDxfZip(src(q, t, project), { labels: cadLabels(t), timestamp: at }));
@@ -45,16 +45,16 @@ if (out) {
       cabinets: model.cabinets.map((c) => ({ name: c.name, parts: c.parts.map((p) => ({ name: p.name, color: p.color, line: { length: p.line.length, width: p.line.width, thickness: p.line.thickness, quantity: p.line.quantity }, pieces: p.pieces.map(({ x, y, z, dx, dy, dz }) => ({ x, y, z, dx, dy, dz })) })) })),
     }, null, 1));
   };
-  write("wall-unit", quote);
-  write("wall-unit-fr", quote, fr, "Meuble de séjour «test»");
-  write("two-cabinets", twoQuote);
+  write("wall-unit", build);
+  write("wall-unit-fr", build, fr, "Meuble de séjour «test»");
+  write("two-cabinets", twoBuild);
 }
 
 describe("CAD model", () => {
   it("has every piece of every line, grouped by cabinet, with the board colour", () => {
-    const model = cadModel(src(twoQuote));
+    const model = cadModel(src(twoBuild));
     expect(model.cabinets.map((c) => c.name)).toEqual(["c1 Low cabinet", "c2"]);
-    for (const line of twoQuote.parts) {
+    for (const line of twoBuild.parts) {
       const part = model.cabinets.flatMap((c) => c.parts).find((p) => p.line.id === line.id)!;
       expect(part.pieces).toHaveLength(line.quantity);
       expect(part.color).toBe(profile.boards.find((b) => b.id === line.boardId)!.color);
@@ -64,7 +64,7 @@ describe("CAD model", () => {
 
   it("frames each piece right-handed over its own box, X along the length", () => {
     for (const p of cadModel(src()).cabinets.flatMap((c) => c.parts.flatMap((x) => x.pieces))) {
-      const line = quote.parts.find((l) => l.id === p.partId)!;
+      const line = build.parts.find((l) => l.id === p.partId)!;
       const f = pieceFrame(p);
       // The far corner of the local box lands on the far corner of the piece's box.
       const corners = [0, 1].flatMap((i) => [0, 1].flatMap((j) => [0, 1].map((k) => [0, 1, 2].map((a) => f.origin[a]! + i * line.length * f.xDir[a]! + j * line.width * f.yDir[a]! + k * line.thickness * f.zDir[a]!))));
@@ -89,19 +89,19 @@ describe("STEP", () => {
   });
 
   it("has one box solid per part line, one occurrence per piece, and assemblies per cabinet", () => {
-    const lines = quote.parts.length;
+    const lines = build.parts.length;
     expect(entities("MANIFOLD_SOLID_BREP")).toHaveLength(lines);
     expect(entities("ADVANCED_FACE")).toHaveLength(6 * lines);
     expect(entities("EDGE_CURVE")).toHaveLength(12 * lines);
     expect(entities("VERTEX_POINT")).toHaveLength(8 * lines);
-    expect(entities("PRODUCT")).toHaveLength(1 + quote.cabinets.length + lines);
-    expect(entities("NEXT_ASSEMBLY_USAGE_OCCURRENCE")).toHaveLength(quote.cabinets.length + pieceCount(quote));
+    expect(entities("PRODUCT")).toHaveLength(1 + build.cabinets.length + lines);
+    expect(entities("NEXT_ASSEMBLY_USAGE_OCCURRENCE")).toHaveLength(build.cabinets.length + pieceCount(build));
     expect(entities("STYLED_ITEM")).toHaveLength(lines);
-    expect(entities("COLOUR_RGB")).toHaveLength(new Set(quote.parts.map((p) => profile.boards.find((b) => b.id === p.boardId)!.color)).size);
+    expect(entities("COLOUR_RGB")).toHaveLength(new Set(build.parts.map((p) => profile.boards.find((b) => b.id === p.boardId)!.color)).size);
   });
 
   it("names every part with its id and role and gives its size", () => {
-    for (const line of quote.parts) {
+    for (const line of build.parts) {
       const product = entities("PRODUCT").find((l) => l.includes(`PRODUCT('${line.id}',`))!;
       expect(product).toContain(`'${line.id} ${en.role[line.role]}'`);
       expect(product).toContain(`${line.length} × ${line.width} × ${line.thickness} mm`.replace(/×/g, "\\X2\\00D7\\X0\\"));
@@ -135,14 +135,14 @@ describe("DXF per panel", () => {
   const parser = new DxfParser();
 
   it("has one file per part line, named after the part", () => {
-    expect(files).toHaveLength(quote.parts.length);
-    expect(files[0]!.name).toBe(`${quote.parts[0]!.id}-side.dxf`);
+    expect(files).toHaveLength(build.parts.length);
+    expect(files[0]!.name).toBe(`${build.parts[0]!.id}-side.dxf`);
     expect(new Set(files.map((f) => f.name)).size).toBe(files.length);
   });
 
   it("parses back: R12, closed outline at true size, layers, texts and edge marks", () => {
     files.forEach((f, i) => {
-      const line = quote.parts[i]!;
+      const line = build.parts[i]!;
       const dxf = parser.parseSync(f.text)!;
       expect(dxf.header.$ACADVER).toBe("AC1009");
       expect(Object.keys(dxf.tables.layer.layers).sort()).toEqual(["0", "EDGES", "GRAIN", "OUTLINE", "TEXT"]);
@@ -166,11 +166,11 @@ describe("DXF per panel", () => {
 
   it("names the banded sides as the interface does (FR l1/l2, DE B1/B2, IT La1/La2)", () => {
     const edgeTexts = (t: typeof en) => {
-      const all = panelDxfFiles(src(quote, t), cadLabels(t)).flatMap((f) => parser.parseSync(f.text)!.entities)
+      const all = panelDxfFiles(src(build, t), cadLabels(t)).flatMap((f) => parser.parseSync(f.text)!.entities)
         .filter((e) => e.type === "TEXT" && e.layer === "EDGES").map((e) => (e as unknown as { text: string }).text.split(" ")[0]);
       return [...new Set(all)].sort();
     };
-    const widthBanded = quote.parts.some((p) => p.edges.width1 || p.edges.width2);
+    const widthBanded = build.parts.some((p) => p.edges.width1 || p.edges.width2);
     expect(widthBanded).toBe(true);
     for (const [t, w] of [[en, "W"], [fr, "l"], [de, "B"], [it_, "La"]] as const) {
       const names = edgeTexts(t);
@@ -180,7 +180,7 @@ describe("DXF per panel", () => {
   });
 
   it("writes text in Windows-1252 as its header says, other characters escaped", () => {
-    const frFiles = panelDxfFiles(src(quote, fr), cadLabels(fr));
+    const frFiles = panelDxfFiles(src(build, fr), cadLabels(fr));
     expect(frFiles[0]!.text).toContain("$DWGCODEPAGE\r\n3\r\nANSI_1252");
     expect(frFiles[0]!.text).toContain("P01 Côté");
     expect(new TextDecoder("windows-1252").decode(frFiles[0]!.bytes)).toBe(frFiles[0]!.text);
@@ -198,7 +198,7 @@ describe("DXF per panel", () => {
   });
 
   it("draws a small panel without text outside it", () => {
-    const line = { ...quote.parts[0]!, length: 120, width: 60 };
+    const line = { ...build.parts[0]!, length: 120, width: 60 };
     const dxf = parser.parseSync(panelDxf(line, { name: "P99 Test", board: undefined, cabinet: "c1", labels: cadLabels(en) }))!;
     for (const e of dxf.entities.filter((x) => x.type === "TEXT") as unknown as Array<{ startPoint: { x: number; y: number } }>) {
       expect(e.startPoint.x).toBeGreaterThanOrEqual(0);
@@ -222,7 +222,7 @@ describe("glTF", () => {
   };
 
   it("passes the Khronos glTF validator without errors or warnings", async () => {
-    for (const bytes of [glb, toGlb(src(twoQuote))]) {
+    for (const bytes of [glb, toGlb(src(twoBuild))]) {
       const report = await validateBytes(bytes);
       expect(report.issues.messages.filter((m) => m.severity <= 1)).toEqual([]);
       expect(report.issues.numErrors).toBe(0);
@@ -233,9 +233,9 @@ describe("glTF", () => {
   it("has a node per piece named after its part line, with the board colour", () => {
     const g = json();
     const pieces = g.nodes.filter((n) => n.mesh !== undefined);
-    expect(pieces).toHaveLength(pieceCount(quote));
-    expect(g.meshes.length).toBe(quote.parts.length);
-    for (const line of quote.parts) {
+    expect(pieces).toHaveLength(pieceCount(build));
+    expect(g.meshes.length).toBe(build.parts.length);
+    for (const line of build.parts) {
       const mine = pieces.filter((n) => n.extras?.partId === line.id);
       expect(mine).toHaveLength(line.quantity);
       expect(mine[0]!.name.startsWith(`${line.id} ${en.role[line.role]}`)).toBe(true);
@@ -248,9 +248,9 @@ describe("glTF", () => {
 
   it("puts every piece where the 3D preview draws it (metres, Y up)", () => {
     const g = json();
-    const pieces = cadModel(src(twoQuote)).cabinets.flatMap((c) => c.parts.flatMap((p) => p.pieces));
+    const pieces = cadModel(src(twoBuild)).cabinets.flatMap((c) => c.parts.flatMap((p) => p.pieces));
     const two = (() => {
-      const bytes = toGlb(src(twoQuote));
+      const bytes = toGlb(src(twoBuild));
       const len = new DataView(bytes.buffer, bytes.byteOffset).getUint32(12, true);
       return JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + len))) as ReturnType<typeof json>;
     })();
@@ -279,12 +279,12 @@ describe("glTF", () => {
 
 describe("export files", () => {
   it("names the three files and gives the save dialog their type", async () => {
-    const fileName = (ext: string) => `living-room-wall-unit-quote-2-x.${ext}`;
-    const input = { t: en, project: "Living-room wall unit", quote, profile, fileName, now: at };
+    const fileName = (ext: string) => `living-room-wall-unit-x.${ext}`;
+    const input = { t: en, project: "Living-room wall unit", build, profile, fileName, now: at };
     const step = await cadFile("step", input);
     const dxf = await cadFile("dxf", input);
     const glb = await cadFile("glb", input);
-    expect([step.name, dxf.name, glb.name]).toEqual(["living-room-wall-unit-quote-2-x.step", "living-room-wall-unit-quote-2-x.zip", "living-room-wall-unit-quote-2-x.glb"]);
+    expect([step.name, dxf.name, glb.name]).toEqual(["living-room-wall-unit-x.step", "living-room-wall-unit-x.zip", "living-room-wall-unit-x.glb"]);
     expect([step.filter.extension, dxf.filter.extension, glb.filter.extension]).toEqual(["step", "zip", "glb"]);
     expect(new TextDecoder().decode(step.bytes)).toBe(toStep(src(), { timestamp: at, fileName: step.name }));
     expect(dxf.bytes).toEqual(toDxfZip(src(), { labels: cadLabels(en), timestamp: at }));

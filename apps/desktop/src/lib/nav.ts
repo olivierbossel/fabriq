@@ -3,13 +3,12 @@ import type { SectionId } from "../sections";
 import type { SettingsTab } from "./session";
 
 /** Tabs of the project inspector. */
-export type InspectorTab = "parts" | "design" | "checks" | "quotes" | "similar";
+export type InspectorTab = "parts" | "design" | "checks" | "similar";
 
-/** Where the Projects section is: the list, one project (and its inspector tab), one stored quote, or drawing intake. */
+/** Where the Projects section is: the list, one project (and its inspector tab), or drawing intake. */
 export type ProjectsView =
   | { kind: "list" }
   | { kind: "project"; id: string; tab?: InspectorTab }
-  | { kind: "quote"; id: string; quoteId: string }
   | { kind: "intake"; id: string };
 
 /** Where the Library section is: the list of past jobs, one job, a price list being imported, or calibration. */

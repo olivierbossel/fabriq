@@ -28,6 +28,7 @@ import { platform } from "../lib/platform";
 import { isSampleProfile, useProfile } from "../lib/profile-context";
 import { profileProblems, type Profile } from "../lib/profile-edit";
 import { changePathText, issuePath, profileIssueText } from "../lib/profile-labels";
+import { PRICING_UI } from "../lib/features";
 import { useSession } from "../lib/session";
 import { exportName, type ProfileDraft, type ProfileVersion, type ProfileVersionSummary } from "../lib/profiles";
 
@@ -46,6 +47,10 @@ const SECTIONS: Array<{ key: SectionKey; icon: typeof Cog }> = [
   { key: "changes", icon: GitCompareArrows },
   { key: "versions", icon: History },
 ];
+
+/** Sections that only matter for pricing, hidden while pricing is out of the interface. */
+const PRICING_SECTIONS: ReadonlySet<SectionKey> = new Set(["pricing", "markets"]);
+const VISIBLE_SECTIONS = SECTIONS.filter((s) => PRICING_UI || !PRICING_SECTIONS.has(s.key));
 
 /** The section a problem's path belongs to. */
 function sectionOf(path: string): SectionKey {
@@ -71,7 +76,10 @@ export function ProfileScreen() {
   const [draft, setDraft] = useState<ProfileDraft | null | undefined>(undefined);
   const [versions, setVersions] = useState<ProfileVersionSummary[]>([]);
   const session = useSession();
-  const [section, setSection] = useState<SectionKey>(() => session.current().profileSection);
+  const [section, setSection] = useState<SectionKey>(() => {
+    const saved = session.current().profileSection;
+    return VISIBLE_SECTIONS.some((s) => s.key === saved) ? saved : "workshop";
+  });
   useEffect(() => session.update({ profileSection: section }), [session, section]);
   const [viewing, setViewing] = useState<{ version: ProfileVersion; previous: ProfileVersion | null } | null>(null);
   const [saving, setSaving] = useState<"idle" | "saving" | { error: string }>("idle");
@@ -303,7 +311,7 @@ export function ProfileScreen() {
     versions: () => <VersionsView versions={versions} current={pub.version} opened={viewing?.version.version ?? null} onOpen={(v) => void openVersion(v)} />,
   };
 
-  const impact = !viewing && (
+  const impact = PRICING_UI && !viewing && (
     <ImpactPanel published={publishedProfile} draft={draft?.profile ?? null} draftValid={draftIssues.length === 0} compact={!wide} />
   );
 
@@ -312,7 +320,7 @@ export function ProfileScreen() {
       <div className="flex min-h-0 flex-1 gap-3">
         <aside className="panel flex w-60 shrink-0 flex-col overflow-auto" aria-label={pe.sections}>
           <nav className="grid gap-0.5 p-3">
-            {SECTIONS.map(({ key, icon: Icon }) => {
+            {VISIBLE_SECTIONS.map(({ key, icon: Icon }) => {
               const problems = key === "changes" || key === "versions" ? 0 : counts[key] ?? 0;
               const badge = key === "changes" ? (viewing ? undefined : changes.length || undefined) : sizes[key];
               const active = section === key;

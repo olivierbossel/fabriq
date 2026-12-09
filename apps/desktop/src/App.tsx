@@ -101,7 +101,7 @@ function RestoredShell({ restored }: { restored: Restored }) {
   const [settingsTab, setSettingsTab] = useState<SettingsTab>(restored.settingsTab);
 
   useEffect(() => saver.update({ section, projects: sessionProjects(projectsView), settingsTab }), [saver, section, projectsView, settingsTab]);
-  const onCanvas = section === "projects" && (projectsView.kind === "project" || projectsView.kind === "quote");
+  const onCanvas = section === "projects" && projectsView.kind === "project";
   // Quitting or reloading must not lose the last change still waiting to be written.
   useEffect(() => {
     const flush = () => saver.flush();

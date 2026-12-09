@@ -19,7 +19,7 @@ export interface StepOptions {
   fileName: string;
 }
 
-/** Writes the STEP file of a quote's furniture. */
+/** Writes the STEP file of a build's furniture. */
 export function toStep(src: CadSource, opts: StepOptions): string {
   const model = cadModel(src);
   const w = new Writer();

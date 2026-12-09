@@ -9,7 +9,7 @@ export function machiningLabels(t: Messages): MachiningFileLabels {
 }
 
 /**
- * The machining programs of a quote (live or stored) in one format, zipped. The writers are loaded on demand so they
+ * The machining programs of a build in one format, zipped. The writers are loaded on demand so they
  * stay out of the start-up bundle.
  */
 export async function machiningFile(format: MachineFormat, input: { t: Messages; src: MachiningSource; fileName: (extension: string) => string; now?: Date }): Promise<ExportFile> {

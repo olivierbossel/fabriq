@@ -16,7 +16,7 @@ interface Json {
   [k: string]: unknown;
 }
 
-/** Writes the .glb of a quote's furniture. */
+/** Writes the .glb of a build's furniture. */
 export function toGlb(src: CadSource): Uint8Array {
   const model = cadModel(src);
   const bin = new BinWriter();
