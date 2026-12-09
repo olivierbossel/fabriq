@@ -93,6 +93,8 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
     if (select) setSelection(select);
   }, [design, onChange]);
 
+  // A pointer drag under way in the elevation: Escape then cancels the drag instead of going up a level.
+  const dragging = useRef(false);
   const draftRef = useRef<Design | null>(null);
   draftRef.current = draft;
   const commit = useCallback(() => {
@@ -126,11 +128,14 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
     rememberBoard: (m: MaterialRef) => setRecentBoards((r) => pushRecent(r, m.boardId)),
     rememberHandle: (h: HandleRef) => setRecentHandles((r) => pushRecent(r, h, 6, sameHandle)),
     hasGlass: profile.boards.some((b) => b.kind === "glass"),
+    dragging,
   }), [shown, profile, shownBuild, cabinetId, sel, apply, commit, tab, setTab, changeWidth, recentBoards, recentHandles]);
 
-  // Delete removes the selection, Escape goes up one level; both outside text fields and open dialogs.
+  // Delete removes the selection, Escape goes up one level; both outside text fields, open dialogs and drags. Listened
+  // to in the capture phase, before a dialog or popover closes on the same Escape and leaves the DOM.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (dragging.current || e.defaultPrevented) return;
       const el = e.target as HTMLElement | null;
       if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
       if (document.querySelector("[role=dialog]")) return;
@@ -142,8 +147,8 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
         if (r) { onChange(r.design); setSelection(r.select); e.preventDefault(); }
       }
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [design, sel, profile, onChange]);
 
   const isSelected = useMemo(() => selectionMatcher(shown, sel), [shown, sel]);

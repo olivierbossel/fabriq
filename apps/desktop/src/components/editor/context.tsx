@@ -1,5 +1,5 @@
 import type { Build, CompanyProfile, Design, DesignRef, HandleRef, MaterialRef } from "@timbr/engine";
-import { createContext, useContext } from "react";
+import { createContext, useContext, type RefObject } from "react";
 import type { Selection } from "../../lib/editor/selection";
 
 export type EditorTab = "interior" | "fronts" | "back";
@@ -28,8 +28,10 @@ export interface EditorApi {
   recentHandles: HandleRef[];
   rememberBoard: (m: MaterialRef) => void;
   rememberHandle: (h: HandleRef) => void;
-  /** Opens the colour picker or the handle catalogue for a reference. */
+  /** The profile has a glass board (glass shelves and doors can be added). */
   hasGlass: boolean;
+  /** True while a pointer drag is under way in the elevation (set by the elevation editor). */
+  dragging: RefObject<boolean>;
 }
 
 export const EditorContext = createContext<EditorApi | null>(null);

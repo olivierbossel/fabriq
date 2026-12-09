@@ -3,7 +3,7 @@ import {
   type ResolvedCabinet,
 } from "@timbr/engine";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Plus, Trash2 } from "lucide-react";
-import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
@@ -35,6 +35,8 @@ interface DragState {
   x0: number;
   y0: number;
   moved: boolean;
+  /** Selection when the drag started, restored if it is cancelled. */
+  before: Selection;
   /** Selection after the drag (a span change moves the front to another compartment). */
   after?: Selection;
 }
@@ -135,7 +137,8 @@ export function ElevationEditor({ cabinet: c, ruler }: { cabinet: ResolvedCabine
     e.preventDefault();
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
     setAdd(null);
-    setDrag({ drag: d, base: api.design, x0: e.clientX, y0: e.clientY, moved: false });
+    api.dragging.current = true;
+    setDrag({ drag: d, base: api.design, x0: e.clientX, y0: e.clientY, moved: false, before: api.selection });
   };
   const onMove = (e: ReactPointerEvent) => {
     if (!drag) return;
@@ -180,16 +183,20 @@ export function ElevationEditor({ cabinet: c, ruler }: { cabinet: ResolvedCabine
         const res = setSpan(base, d.ref, first, last, api.profile);
         next = res.design;
         if (res.ref) after = { kind: "front", ref: res.ref };
-        const h = fs.slots[last]!.z1 - fs.slots[first]!.z0;
-        text = `${t.ed.fields.slots(last - first + 1)} · ${fig(h)}`;
+        // The front's own height shows on it while it is selected (below); the label counts the niches.
+        text = t.ed.fields.slots(last - first + 1);
       }
     }
     api.preview(next);
+    // The front moves to another compartment as its span changes: the selection follows it at once, so the inspector,
+    // the outline and the grip being dragged stay on it.
+    if (after && selectionKey(after) !== selectionKey(api.selection)) api.select(after);
     setLive({ ...at, text });
     setDrag({ ...drag, moved: true, ...(after ? { after } : {}) });
   };
   const onUp = () => {
     if (!drag) return;
+    api.dragging.current = false;
     if (drag.moved) {
       api.commit();
       if (drag.after) api.select(drag.after);
@@ -213,10 +220,27 @@ export function ElevationEditor({ cabinet: c, ruler }: { cabinet: ResolvedCabine
   };
   const onCancel = () => {
     if (!drag) return;
+    api.dragging.current = false;
     api.preview(null);
+    if (drag.after) api.select(drag.before);
     setLive(null);
     setDrag(null);
   };
+  // Escape during a drag puts everything back where it was (the pointer is still down: the rest of the drag is ignored).
+  const cancelRef = useRef(onCancel);
+  cancelRef.current = onCancel;
+  const dragging = drag !== null && api.dragging.current;
+  useEffect(() => {
+    if (!dragging) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      cancelRef.current();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [dragging]);
 
   /* Exact values ----------------------------------------------------------------------------------------------------- */
   const typeValue = (e: React.MouseEvent | React.KeyboardEvent, value: number, label: string, applyValue: (v: number) => void) => {
@@ -428,8 +452,7 @@ export function ElevationEditor({ cabinet: c, ruler }: { cabinet: ResolvedCabine
   }
 
   return (
-    <div ref={box} className="absolute inset-0 select-none" onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onCancel}
-      onKeyDown={(e) => { if (e.key === "Escape" && drag) { e.stopPropagation(); onCancel(); } }}>
+    <div ref={box} className="absolute inset-0 select-none" onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onCancel}>
       <svg width={size.w} height={size.h} role="img" aria-label={t.elevation.aria(c.width, c.height, c.columns.length)} className="absolute inset-0 text-2xs" strokeLinejoin="round">
         <defs>
           <pattern id="ed-dots" width="8" height="8" patternUnits="userSpaceOnUse">
