@@ -11,7 +11,8 @@ export const editor3dIt: typeof editor3dEn = {
   tabs: { label: "Mostra", interior: "Interno", fronts: "Frontali", back: "Schienale" },
   tabsHint: "Ogni scheda mostra il suo livello e cosa aggiunge un clic su una nicchia.",
   panes: { label: "Anteprima", view3d: "3D", parts: "Pezzi", view2d: "2D" },
-  hint: "Clic su una nicchia per aggiungere, su un pezzo per modificarlo. Esc risale di un livello.",
+  hint: "Clic su nicchia o pezzo",
+  hintTip: "Clic su una nicchia per aggiungere, su un pezzo per modificarlo. Esc risale di un livello.",
 
   menu: {
     edit: "Modifica",

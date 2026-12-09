@@ -18,7 +18,7 @@ import { useI18n } from "../i18n";
 import { resolveCssColor } from "../lib/css-color";
 import { frontMotions, motionAt, sceneHandles, type FrontMotion, type SceneHandle } from "../lib/editor/motion";
 import {
-  boardColor, cabinetLayout, explodeOffset, fitCamera, FRONT_ROLES, mixColor, sceneBounds, sceneBox, stepProgress, VIEW_DIRECTIONS, type Vec3, type ViewPreset,
+  boardColor, cabinetLayout, explodeOffset, fitCamera, shouldRefit, FRONT_ROLES, mixColor, sceneBounds, sceneBox, stepProgress, VIEW_DIRECTIONS, type Vec3, type ViewPreset,
 } from "../lib/preview3d";
 import { ENVIRONMENT_SPECS, hdriUrl } from "../lib/scene/presets";
 import { useTheme } from "../theme";
@@ -211,8 +211,10 @@ const shadowFloor = new ShadowMaterial({ opacity: 0.12 });
 
 /**
  * Orbit, zoom and pan (drei CameraControls). The camera frames the focused cabinet (or every cabinet) at start, on Fit,
- * on a preset view, when the view is resized, when the overall dimensions change and when the exploded view or the open
- * fronts are turned on or off (open fronts are framed fully open); with smooth transitions unless motion is reduced.
+ * on a preset view and when the focused cabinet changes. It also frames it again when the view is resized, when the
+ * overall dimensions change and when the exploded view or the open fronts are turned on or off (open fronts are framed
+ * fully open), but only if the user has not moved the camera since the last fit. Smooth transitions unless motion is
+ * reduced.
  */
 function Camera({ layout, focus, view, exploded, zoom, reducedMotion, open }: {
   layout: PartLayout;
@@ -234,9 +236,16 @@ function Camera({ layout, focus, view, exploded, zoom, reducedMotion, open }: {
   latest.current = layout;
   const dims = layout.cabinets.map((c) => `${c.cabinetId}:${c.width}x${c.height}x${c.depth}`).join("|");
   const first = useRef(true);
+  // A hand move (orbit, pan, wheel, zoom buttons) since the last fit: automatic refits then leave the camera alone.
+  const moved = useRef(false);
+  const forcedBy = useRef({ view, focus });
   useEffect(() => {
     const c = ref.current;
     if (!c) return;
+    const forced = first.current || forcedBy.current.view !== view || forcedBy.current.focus !== focus;
+    forcedBy.current = { view, focus };
+    if (!shouldRefit(forced, moved.current)) return;
+    moved.current = false;
     const fit = fitCamera(cabinetLayout(latest.current, focus), FOV, aspect, exploded, 1.1, VIEW_DIRECTIONS[view.preset], openRef.current);
     camera.near = fit.near;
     camera.far = fit.far;
@@ -249,9 +258,11 @@ function Camera({ layout, focus, view, exploded, zoom, reducedMotion, open }: {
   useEffect(() => {
     const c = ref.current;
     if (!c || zoom.n === 0) return;
+    moved.current = true;
     void c.dollyTo(Math.min(c.maxDistance, Math.max(c.minDistance, c.distance * zoom.factor)), !reducedMotion);
   }, [zoom, reducedMotion]);
-  return <CameraControls ref={ref} makeDefault smoothTime={0.3} draggingSmoothTime={0.08} />;
+  // `controlstart` fires on the user's own input only (not on the transitions set from code).
+  return <CameraControls ref={ref} makeDefault smoothTime={0.3} draggingSmoothTime={0.08} onStart={() => { moved.current = true; }} />;
 }
 
 const unitEdges = new EdgesGeometry(unitBox);

@@ -12,10 +12,11 @@ import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n";
 import { deleteSelection, settle } from "../../lib/editor/actions";
 import { pushRecent, sameHandle } from "../../lib/editor/finish";
-import { parentSelection, selectionMatcher, selectionOfPath, type Selection } from "../../lib/editor/selection";
+import { parentSelection, selectionMatcher, selectionMemory, selectionOfPath, type Selection } from "../../lib/editor/selection";
 import { evaluate } from "../../lib/evaluate";
 import { mm } from "../../lib/format";
 import { ErrorBoundary } from "../ErrorBoundary";
+import { InfoTip } from "../InfoTip";
 import { Segmented } from "../Field";
 import { IconButton } from "../shell/TopBar";
 import { EditorContext, type EditorApi, type EditorTab } from "./context";
@@ -70,6 +71,21 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+
+  // Undo and redo bring back the selection that was active at that step (the history keeps each step's design object).
+  const memory = useMemo(selectionMemory, []);
+  const shownDesign = useRef(design);
+  useEffect(() => {
+    if (shownDesign.current !== design) {
+      shownDesign.current = design;
+      const before = memory.recall(design);
+      if (before && before !== selection) {
+        setSelection(before);
+        return;
+      }
+    }
+    memory.remember(design, selection);
+  }, [design, selection, memory]);
 
   // A drag under way is shown from its own build, without a cutting plan (computed again once it is recorded).
   const shown = draft ?? design;
@@ -190,7 +206,14 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
       <div className={cn("relative min-h-0 flex-1", !current && !draft && "opacity-60")}>
         <ElevationEditor cabinet={cabinet} ruler={ruler} />
       </div>
-      <p className="shrink-0 truncate px-4 pb-2.5 text-2xs text-muted-foreground">{!current && !draft ? t.editor.lastValid : t.ed.hint}</p>
+      {!current && !draft ? (
+        <p className="shrink-0 truncate px-4 pb-2.5 text-2xs text-muted-foreground">{t.editor.lastValid}</p>
+      ) : (
+        <p className="flex shrink-0 items-center gap-0.5 px-4 pb-1.5 text-2xs text-muted-foreground">
+          <span className="min-w-0 truncate">{t.ed.hint}</span>
+          <InfoTip label={t.ed.hint}>{t.ed.hintTip}</InfoTip>
+        </p>
+      )}
     </section>
   );
 

@@ -1,7 +1,7 @@
 import { createQuote, layoutParts, parseProfile, sampleSwissWorkshop } from "@timbr/engine";
 import { describe, expect, it } from "vitest";
 import { sampleProject } from "../sample-project";
-import { boardColor, explodeOffset, fitCamera, FALLBACK_BOARD_COLOR, mixColor, sceneBounds, sceneBox, stepProgress } from "./preview3d";
+import { boardColor, explodeOffset, fitCamera, FALLBACK_BOARD_COLOR, mixColor, sceneBounds, sceneBox, shouldRefit, stepProgress } from "./preview3d";
 
 const profile = parseProfile(sampleSwissWorkshop);
 const quote = createQuote(sampleProject.design, profile, { market: "CH", channel: "b2c", now: "2026-12-04T00:00:00Z" });
@@ -56,5 +56,16 @@ describe("3D preview helpers", () => {
     expect(stepProgress(0.9, 1, 0.5, false)).toBe(1);
     expect(stepProgress(1, 0, 0.05, false)).toBeCloseTo(0.8);
     expect(stepProgress(0, 1, 0.01, true)).toBe(1);
+  });
+});
+
+describe("shouldRefit", () => {
+  it("refits on its own only while the camera has not been moved by hand", () => {
+    expect(shouldRefit(false, false)).toBe(true);
+    expect(shouldRefit(false, true)).toBe(false);
+  });
+  it("Fit, a preset or another cabinet always refit", () => {
+    expect(shouldRefit(true, true)).toBe(true);
+    expect(shouldRefit(true, false)).toBe(true);
   });
 });

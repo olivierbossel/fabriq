@@ -1,5 +1,5 @@
 import {
-  addColumnAt, merge, nudge, nudgeUpright, remove, setColumnWidth, setNodeSize, setSpan, updateCabinet, updateElement, type Design, type DesignRef,
+  addColumnAt, columnMinWidth, merge, nudge, nudgeUpright, remove, setColumnWidth, setNodeSize, setSpan, updateCabinet, updateElement, type Design, type DesignRef,
   type ResolvedCabinet,
 } from "@timbr/engine";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Plus, Trash2 } from "lucide-react";
@@ -156,7 +156,9 @@ export function ElevationEditor({ cabinet: c, ruler }: { cabinet: ResolvedCabine
     let after: Selection | undefined;
     if (d.kind === "upright") {
       const avg = d.t.widths.reduce((a, b) => a + b, 0) / d.t.widths.length;
-      const p = snapPair(d.t.left, d.t.right, dxPx / s, { tolerance: tol, free, minSize: 50, others: [avg] });
+      // Each column keeps the width its content needs (from the profile).
+      const minOf = (i: number) => columnMinWidth(base, { cabinetId: c.id, columnId: c.columns[i]?.id }, api.profile);
+      const p = snapPair(d.t.left, d.t.right, dxPx / s, { tolerance: tol, free, minSize: minOf(d.t.index - 1), minSizeB: minOf(d.t.index), others: [avg] });
       next = nudgeUpright(base, c.id, d.t.index, p.a - d.t.left, api.profile);
       text = `${fig(p.a)} | ${fig(p.b)}`;
     } else if (d.kind === "board") {

@@ -10,7 +10,8 @@ export const editor3dEn = {
   tabs: { label: "Show", interior: "Interior", fronts: "Fronts", back: "Back" },
   tabsHint: "Each tab shows its layer and what a click on a niche adds.",
   panes: { label: "Preview", view3d: "3D", parts: "Parts", view2d: "2D" },
-  hint: "Click a niche to add, a piece to edit. Esc goes up one level.",
+  hint: "Click a niche or a piece",
+  hintTip: "Click a niche to add to it, a piece to edit it. Esc goes up one level.",
 
   menu: {
     edit: "Edit",

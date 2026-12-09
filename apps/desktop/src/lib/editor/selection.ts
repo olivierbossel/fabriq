@@ -136,3 +136,21 @@ export function selectionMatcher(design: DesignInput, sel: Selection | null): (s
     }
   }
 }
+
+/**
+ * What was selected at each step of the undo history: the editor remembers the selection of every design it shows,
+ * keyed by the design object (the history keeps its steps as they were), and recalls it when undo or redo brings a
+ * step back. Weak: steps that leave the history are forgotten with it.
+ */
+export interface SelectionMemory {
+  remember(design: object, selection: Selection): void;
+  recall(design: object): Selection | undefined;
+}
+
+export function selectionMemory(): SelectionMemory {
+  const map = new WeakMap<object, Selection>();
+  return {
+    remember: (design, selection) => void map.set(design, selection),
+    recall: (design) => map.get(design),
+  };
+}

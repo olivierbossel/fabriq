@@ -4,7 +4,8 @@ import { boardsForSlot, handleRef, hasGlassBoard, pushRecent, slotsOf, slotValue
 import { editorTargets, frontSlots, nearestSlot, openingAt } from "./hits";
 import { frontMotions, motionAt, sceneHandles } from "./motion";
 import { openPoint, sceneBounds } from "../preview3d";
-import { cabinetSelection, parentSelection, selectionExists, selectionKey, selectionMatcher, selectionOfPath } from "./selection";
+import { cabinetSelection, parentSelection, selectionExists, selectionKey, selectionMatcher, selectionMemory, selectionOfPath, type Selection } from "./selection";
+import { initHistory, record, redo, undo } from "../history";
 import { equalBoardCentres, evenShelfHeights, snapPair, snapValue } from "./snap";
 
 const profile = parseProfile(sampleSwissWorkshop);
@@ -75,7 +76,33 @@ describe("selection", () => {
   });
 });
 
+describe("selection memory", () => {
+  it("undo and redo bring back the selection of each step", () => {
+    const memory = selectionMemory();
+    const d0 = { step: 0 };
+    const d1 = { step: 1 };
+    const drawer: Selection = { kind: "element", ref: { cabinetId: "c1", columnId: "a", nodeId: "lo", elementId: "drawers0" } };
+    const shelf: Selection = { kind: "element", ref: { cabinetId: "c1", columnId: "b", nodeId: "r", elementId: "shelf2" } };
+    let h = initHistory<object>(d0);
+    memory.remember(h.present, drawer);
+    h = record(h, d1, null, 0);
+    memory.remember(h.present, shelf);
+    h = undo(h);
+    expect(memory.recall(h.present)).toEqual(drawer);
+    h = redo(h);
+    expect(memory.recall(h.present)).toEqual(shelf);
+    expect(memory.recall({ step: 2 })).toBeUndefined();
+  });
+});
+
 describe("snapping", () => {
+  it("each side of a dragged board keeps its own minimum", () => {
+    expect(snapPair(400, 400, 500, { minSize: 44, minSizeB: 165 }).b).toBe(165);
+    expect(snapPair(400, 400, -500, { minSize: 84, minSizeB: 44 }).a).toBe(84);
+    // A column already under its minimum is not pushed out by the drag.
+    expect(snapPair(60, 400, 0, { minSize: 84 }).a).toBe(60);
+  });
+
   it("snaps to whole mm, to the pitch and to equal shares", () => {
     expect(snapValue(412.4)).toEqual({ value: 412, kind: "mm" });
     expect(snapValue(412.4, { free: true })).toEqual({ value: 412.4, kind: "free" });

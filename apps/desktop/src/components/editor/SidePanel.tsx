@@ -1,5 +1,5 @@
 import {
-  addColumnAt, equaliseColumns, lookup, merge, mirrorCabinet, nudgeUpright, remove, resolvedNodeOf, setColumnWidth, setFront, setNodeSize, split,
+  addColumnAt, columnMinWidth, equaliseColumns, lookup, merge, mirrorCabinet, nudgeUpright, remove, resolvedNodeOf, setColumnWidth, setFront, setNodeSize, split,
   TEMPLATE_IDS, updateCabinet, updateElement, type Design, type DesignRef, type Element, type Front, type FrontKind, type MaterialSlot,
   type ResolvedCabinet, type TemplateId,
 } from "@timbr/engine";
@@ -210,7 +210,7 @@ function CabinetPanel({ panel, cabinet, back }: { panel: Exclude<Panel, "menu">;
         <Group label={t.ed.dims.columnWidths} info={<Button type="button" variant="ghost" size="xs" className="ml-auto text-muted-foreground" onClick={() => api.apply(equaliseColumns(api.design, cab.id))}>{t.ed.fields.equalise}</Button>}>
           <div className="grid grid-cols-2 gap-3">
             {cabinet.columns.map((col) => (
-              <MmField key={col.id} label={t.ed.kinds.column(col.index + 1)} value={col.width} min={50} max={cabinet.width}
+              <MmField key={col.id} label={t.ed.kinds.column(col.index + 1)} value={col.width} min={columnMinWidth(api.design, { cabinetId: cab.id, columnId: col.id }, api.profile)} max={cabinet.width}
                 readOnly={cabinet.columns.length < 2}
                 onCommit={(v) => api.apply(setColumnWidth(api.design, { cabinetId: cab.id, columnId: col.id }, v, "last", api.profile))} />
             ))}
@@ -387,7 +387,7 @@ function Inspector({ sel, cabinet }: { sel: Selection; cabinet: ResolvedCabinet 
       else deleteReason = t.ed.cantDelete;
       body = (
         <>
-          <MmField label={f.clearWidth} value={rc?.width} min={50} max={cabinet.width} readOnly={cabinet.columns.length < 2}
+          <MmField label={f.clearWidth} value={rc?.width} min={columnMinWidth(d, sel.ref, p)} max={cabinet.width} readOnly={cabinet.columns.length < 2}
             onCommit={(v) => api.apply(setColumnWidth(d, sel.ref, v, "last", p))} />
           <div className="flex flex-wrap gap-1">
             <Button type="button" variant="outline" size="sm" onClick={() => {
@@ -407,7 +407,8 @@ function Inspector({ sel, cabinet }: { sel: Selection; cabinet: ResolvedCabinet 
       const left = cabinet.columns[sel.index - 1];
       body = left && (
         <>
-          <MmField label={`${t.ed.kinds.column(sel.index)} · ${f.clearWidth}`} value={left.width} min={50} max={cabinet.width}
+          <MmField label={`${t.ed.kinds.column(sel.index)} · ${f.clearWidth}`} value={left.width} min={columnMinWidth(d, { cabinetId: sel.ref.cabinetId, columnId: left.id }, p)}
+            max={left.width + (cabinet.columns[sel.index]?.width ?? 0) - columnMinWidth(d, { cabinetId: sel.ref.cabinetId, columnId: cabinet.columns[sel.index]?.id }, p)}
             onCommit={(v) => api.apply(nudgeUpright(d, sel.ref.cabinetId, sel.index, v - left.width, p))} />
           <Measure label={f.position} value={fig(left.x + left.width + cabinet.thickness / 2)} />
           <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => {

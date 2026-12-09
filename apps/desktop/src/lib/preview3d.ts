@@ -157,3 +157,12 @@ export function stepProgress(current: number, target: number, dtSeconds: number,
   const step = dtSeconds / durationSeconds;
   return target > current ? Math.min(target, current + step) : Math.max(target, current - step);
 }
+
+/**
+ * Whether the editor's camera frames the cabinet again. `forced`: the user asked for it (Fit, a view preset) or the
+ * focused cabinet changed; otherwise (fronts opened, exploded view, resize, new dimensions) only when the camera has
+ * not been moved by hand since the last fit.
+ */
+export function shouldRefit(forced: boolean, movedSinceFit: boolean): boolean {
+  return forced || !movedSinceFit;
+}

@@ -67,12 +67,14 @@ export function evenShelfHeights(height: number, count: number): number[] {
 
 /**
  * The size two neighbours `a` and `b` (sharing `a + b`) get when the board between them is dragged by `delta`, with each
- * keeping at least `minSize`; the equal share and every other share among `others` (the siblings' sizes) attract it.
+ * keeping at least `minSize` (`b` at least `minSizeB` when given); the equal share and every other share among `others`
+ * (the siblings' sizes) attract it.
  */
-export function snapPair(a: number, b: number, delta: number, opts: { minSize?: number; tolerance?: number; free?: boolean; others?: readonly number[] } = {}): { a: number; b: number; kind: SnapKind } {
+export function snapPair(a: number, b: number, delta: number, opts: { minSize?: number; minSizeB?: number; tolerance?: number; free?: boolean; others?: readonly number[] } = {}): { a: number; b: number; kind: SnapKind } {
   const total = a + b;
   const minSize = opts.minSize ?? 1;
+  const minB = opts.minSizeB ?? minSize;
   const targets = [total / 2, ...(opts.others ?? []).filter((s) => s > 0 && s < total)];
-  const s = snapValue(a + delta, { min: minSize, max: total - minSize, targets, tolerance: opts.tolerance ?? 0, free: opts.free });
+  const s = snapValue(a + delta, { min: Math.min(minSize, a), max: Math.max(total - minB, a), targets, tolerance: opts.tolerance ?? 0, free: opts.free });
   return { a: s.value, b: tenth(total - s.value), kind: s.kind };
 }

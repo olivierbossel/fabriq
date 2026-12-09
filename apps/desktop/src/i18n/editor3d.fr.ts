@@ -13,7 +13,8 @@ export const editor3dFr: typeof editor3dEn = {
   tabs: { label: "Afficher", interior: "Intérieur", fronts: "Façades", back: "Dos" },
   tabsHint: "Chaque onglet montre sa couche et ce qu’un clic sur une niche ajoute.",
   panes: { label: "Aperçu", view3d: "3D", parts: "Pièces", view2d: "2D" },
-  hint: "Cliquez une niche pour ajouter, une pièce pour la modifier. Échap remonte d’un niveau.",
+  hint: "Cliquez une niche ou une pièce",
+  hintTip: "Cliquez une niche pour y ajouter, une pièce pour la modifier. Échap remonte d’un niveau.",
 
   menu: {
     edit: "Modifier",

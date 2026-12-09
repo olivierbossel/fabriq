@@ -156,12 +156,19 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
   const autosave = useAutosave(design, current, onSaveDesign);
   // The editor works on the parsed design (defaults filled in); while the stored one is invalid, on the last valid one.
   const lastParsed = useRef<Design | null>(null);
+  // One parsed design per history step, so undo gives the editor back the very object it had (its selection is keyed by it).
+  const parsedSteps = useRef(new WeakMap<object, Design | null>());
   const parsed = useMemo(() => {
+    const known = parsedSteps.current.get(design);
+    if (known !== undefined) return known;
+    let p: Design | null;
     try {
-      return parseDesign(design);
+      p = parseDesign(design);
     } catch {
-      return null;
+      p = null;
     }
+    parsedSteps.current.set(design, p);
+    return p;
   }, [design]);
   if (parsed) lastParsed.current = parsed;
 

@@ -11,7 +11,8 @@ export const editor3dDe: typeof editor3dEn = {
   tabs: { label: "Zeigen", interior: "Innen", fronts: "Fronten", back: "Rückwand" },
   tabsHint: "Jeder Reiter zeigt seine Ebene und was ein Klick in eine Nische hinzufügt.",
   panes: { label: "Vorschau", view3d: "3D", parts: "Teile", view2d: "2D" },
-  hint: "Nische anklicken zum Hinzufügen, Teil zum Bearbeiten. Esc geht eine Ebene höher.",
+  hint: "Nische oder Teil anklicken",
+  hintTip: "Nische anklicken zum Hinzufügen, Teil zum Bearbeiten. Esc geht eine Ebene höher.",
 
   menu: {
     edit: "Bearbeiten",

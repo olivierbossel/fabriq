@@ -178,7 +178,9 @@ export function addDrawers(design: Design, ref: DesignRef, o: Pick<OpeningTarget
   const { hit } = lookup(design, ref);
   const crowded = (hit?.node.elements ?? []).some((e) => e.type !== "back" && e.type !== "cutout");
   if (crowded || o.h < band * 1.6 + thickness) {
-    const r = addElementAt(design, ref, { type: "drawers", count }, crowded ? at : undefined, profile);
+    // Below the click, with room for at least the smallest fronts; what stood in that band goes (engine rule).
+    const cut = Math.max(at, count * profile.construction.drawer.minFrontHeight + thickness / 2);
+    const r = addElementAt(design, ref, { type: "drawers", count }, crowded ? cut : undefined, profile);
     return r.design === design || !r.ref ? null : { design: r.design, ref: r.ref };
   }
   const low = at < o.h / 2;
