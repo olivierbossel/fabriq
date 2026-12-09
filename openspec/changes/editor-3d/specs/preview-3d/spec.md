@@ -1,0 +1,38 @@
+## MODIFIED Requirements
+
+### Requirement: 3D view of the design
+The project screen SHALL offer a 3D view of the design built from the engine's part layout, showing every cabinet. Each part SHALL take its board's decor colour from the company profile with lit materials, a soft shadow on the floor and thin edge lines; glass SHALL be transparent; handles SHALL be shown by style and finish. The user SHALL be able to orbit, zoom and pan, choose a camera view (front, 3/4, side, top), fit the view and zoom with buttons. The view SHALL NOT rotate by itself.
+
+#### Scenario: Opening the 3D view
+- **WHEN** the user chooses 3D on the drawing sheet of the sample project
+- **THEN** the cabinet is shown in 3D with its fronts in the front board's colour, its carcass in the carcass board's colour and its handles
+
+#### Scenario: Reset view
+- **WHEN** the user has orbited and zoomed, then presses Fit
+- **THEN** the camera returns to the chosen view fitted to the design
+
+#### Scenario: Front view
+- **WHEN** the user has orbited and then chooses the Front view
+- **THEN** the camera looks straight at the fronts, fitted to the cabinet
+
+### Requirement: Fronts and exploded view
+The 3D view SHALL offer toggles to open the fronts (doors turn on their hinges, flaps on their edge, drawers slide out, animated), to hide doors and drawer fronts, to show an exploded view, and to show the overall dimensions. When the system asks for reduced motion, opening and the exploded view SHALL appear without animation. In the editor, the Interior tab SHALL open the fronts and the Fronts tab SHALL close them.
+
+#### Scenario: Hiding the fronts
+- **WHEN** the user turns the fronts off
+- **THEN** doors and drawer fronts disappear and the shelves and drawer boxes behind them are visible
+
+#### Scenario: Opening the doors
+- **WHEN** the user turns Open fronts on
+- **THEN** the doors swing open on their hinge side and the drawers slide out
+
+### Requirement: Link with the parts list
+Pointing at a part in the 3D view SHALL highlight its line in the parts list; pointing at or focusing a line SHALL highlight its pieces in the 3D view. In the editor, clicking a piece SHALL select it, and the editor's selection SHALL be highlighted in the 3D view.
+
+#### Scenario: Part highlighted in 3D
+- **WHEN** the user points at the drawer-side line in the parts list
+- **THEN** the drawer box sides are highlighted in the 3D view
+
+#### Scenario: Line highlighted from 3D
+- **WHEN** the user points at a door in the 3D view
+- **THEN** the door line in the parts list is highlighted
