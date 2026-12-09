@@ -874,7 +874,7 @@ export const fr: Messages = {
   },
   shell: {
     close: "Fermer",
-    toggleSidebar: "Réduire ou déplier la barre latérale",
+    toggleSidebar: "Afficher ou masquer la barre latérale",
     newProject: "Nouveau projet",
     breadcrumb: "Fil d’Ariane",
     search: "Recherche et commandes",

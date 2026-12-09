@@ -216,8 +216,8 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
 
   return (
     <EditorContext.Provider value={api}>
-      <div ref={root} className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
-        <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1 overflow-hidden rounded-xl border bg-card">
+      <div ref={root} className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1 overflow-hidden bg-card">
           <ResizablePanel id="side" defaultSize={300} minSize={260} maxSize={420} className="flex min-h-0 flex-col">
             <aside aria-label={t.ed.label} className="flex min-h-0 flex-1 flex-col">
               <div className="flex shrink-0 items-center gap-1 border-b border-border-soft px-2 py-1.5">

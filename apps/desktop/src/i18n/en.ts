@@ -883,7 +883,7 @@ export const en = {
   },
   shell: {
     close: "Close",
-    toggleSidebar: "Collapse or expand the sidebar",
+    toggleSidebar: "Show or hide the sidebar",
     newProject: "New project",
     breadcrumb: "Breadcrumb",
     search: "Search and commands",

@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Main navigation
-The shell SHALL provide a sidebar with the sections Projects, Library, Company profile and Settings, each with an icon and a label. The stored projects SHALL be nested under Projects, most recently changed first, followed by a "New project" item. The sidebar SHALL be hidden by default and SHALL open over the work area with ⌘B (Ctrl+B elsewhere), from the menu button of the top bar or from the command palette; choosing an item SHALL open it, mark it as active and close the sidebar, and closing it SHALL give the space back. Every screen SHALL have a 40 px top bar with the breadcrumb, the screen's actions, a shortcuts button and the search button, and the work area SHALL sit edge to edge under it without outer gutters. On macOS the top bar SHALL be the window's title bar and drag region, with room for the window buttons. Sections without features yet SHALL show an explanatory empty state. Settings SHALL have its own list of pages, General, AI models and About; the AI models page SHALL show the local model catalogue, the cloud services and external local servers with their model checks, and the task routing. Every link that opens AI models SHALL open Settings › AI models.
+The shell SHALL provide a sidebar with the sections Projects, Library, Company profile and Settings, each with an icon and a label. The stored projects SHALL be nested under Projects, most recently changed first, followed by a "New project" item. The sidebar SHALL be hidden by default and SHALL open over the work area with ⌘B (Ctrl+B elsewhere), from the menu button of the top bar or from the command palette; choosing an item SHALL open it, mark it as active and close the sidebar, and closing it SHALL give the space back. Every screen SHALL have a top bar of 56 px (48 px on short windows) with the breadcrumb, the screen's actions, a shortcuts button and the search button, and the work area SHALL sit edge to edge under it without outer gutters. On macOS the top bar SHALL be the window's title bar and drag region, with room for the window buttons. Sections without features yet SHALL show an explanatory empty state. Settings SHALL have its own list of pages, General, AI models and About; the AI models page SHALL show the local model catalogue, the cloud services and external local servers with their model checks, and the task routing. Every link that opens AI models SHALL open Settings › AI models.
 
 #### Scenario: Switching sections
 - **WHEN** the user opens the sidebar and selects "Company profile"
@@ -29,7 +29,7 @@ The shell SHALL provide a sidebar with the sections Projects, Library, Company p
 
 #### Scenario: Work area height
 - **WHEN** a project is open on the Build step in a 1280 × 800 window
-- **THEN** the work area under the top bar is at least 90 % of the window height
+- **THEN** the work area under the top bar is at least 88 % of the window height
 
 #### Scenario: Library section
 - **WHEN** the user selects "Library"

@@ -4,7 +4,7 @@ The shell (App.tsx, TopBar) framed every screen with a 256 px floating sidebar (
 
 ## Goals / Non-Goals
 
-Goals: the work area takes at least 90 % of the window height at 1280 × 800; every step, view and tool can be reached by key and by name; the list of shortcuts is discoverable and always matches the screen. Non-goals: user-defined bindings, a native menu bar, keyboard drawing.
+Goals: the work area takes at least 88 % of the window height at 1280 × 800; every step, view and tool can be reached by key and by name; the list of shortcuts is discoverable and always matches the screen. Non-goals: user-defined bindings, a native menu bar, keyboard drawing.
 
 ## Decisions
 
@@ -103,9 +103,9 @@ shadcn `Dialog` (max 640 px, 70 vh scroll) with a filter `Input`, then one block
 
 ### Shell and top bar
 - The sidebar is a shadcn `Sheet` on the left (288 px) holding the same sidebar content; ⌘B or the brand button in the top bar opens it; choosing an item closes it. No icon rail. shadcn's own ⌘B listener is removed (the registry owns ⌘B). Its open state is not saved: an overlay reopened at launch would cover the work.
-- Content column without gutters; the top bar is 40 px, Card background, a bottom border; screens sit edge to edge with 1 px borders. List pages (Projects, Library, Settings, Profile) keep their cards inside a 12 px padded scroll area.
-- Top bar: left, a 32 px menu button (sidebar, ⌘B) then the breadcrumb (last crumb is the `h1`, 15 px semibold to fit 40 px) and the status pill; centre, the step tabs (`ToggleGroup`, 32 px items, label and a tooltip with the key); right, file menu, export, `?` and search.
-- macOS: `titleBarStyle: "Overlay"`, `hiddenTitle: true`, `trafficLightPosition` centred on the 40 px bar; the bar has `data-tauri-drag-region` (empty areas drag; controls do not) and an 80 px left inset only while the window is not fullscreen in the Tauri shell on macOS (`platform.titleBarInset`). Window geometry restore is unchanged (outer size and position); verified to compile; the drag area and the inset need a look in the real window.
+- Content column without gutters; the top bar is 56 px (48 px on short windows), Card background, one thin bottom border and no shadow: its elegance comes from spacing and alignment, not decoration; screens sit edge to edge with 1 px borders. List pages (Projects, Library, Settings, Profile) keep their cards inside a 12 px padded scroll area.
+- Top bar: 20 px side padding (ghost icons sit optically on it), 12–16 px between groups. Left, a 36 px menu button (sidebar, ⌘B) then the breadcrumb (last crumb is the `h1`, 18 px semibold, the Heading role) and the status pill; centre, the step tabs (`ToggleGroup` on a 40 px muted track, 36 px items with 14 px side padding, a tooltip with the hint and the key); right, file menu, export, then shortcuts and search as a pair. Actions in the bar take the 36 px button size. (First drafted at 40 px; raised after review: 40 px read as cramped.)
+- macOS: `titleBarStyle: "Overlay"`, `hiddenTitle: true`, `trafficLightPosition` {x 20, y 21}, centred on the 56 px bar (a little low on short windows, where the bar is 48 px); the bar has `data-tauri-drag-region` (empty areas drag; controls do not) and an 84 px left inset only while the window is not fullscreen in the Tauri shell on macOS (`platform.titleBarInset`). Window geometry restore is unchanged (outer size and position); verified to compile; the drag area and the inset need a look in the real window.
 
 ### Panels
 `WorkPanels` (a thin wrapper over shadcn Resizable) reads and writes `session.panes[layoutId]` (react-resizable-panels v4 `Layout`, a map of panel id to percentage) through `defaultLayout` and `onLayoutChanged`. A collapsed panel is stored at size 0, so collapse survives a restart without a separate flag. Panels: Build `build` (canvas | inspector 30 %, 340–720 px), Design `design` / `design-compact` (side | elevation | preview), Render `render` (side | viewport+gallery). ⌘\ collapses or expands the side panel of the step (inspector in Build); ⌥⌘\ the preview (Design) or the gallery (Render). Focus mode hides the top bar and collapses the panels without saving that state; a floating "Leave focus mode" pill stays top right.

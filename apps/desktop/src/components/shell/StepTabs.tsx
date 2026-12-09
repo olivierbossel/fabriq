@@ -14,12 +14,12 @@ export function StepTabs({ value, onChange }: { value: Step; onChange: (step: St
   const hint: Record<Step, string> = { drawing: s.drawingHint, design: s.designHint, render: s.renderHint, build: s.buildHint };
   return (
     <ToggleGroup type="single" value={value} onValueChange={(v) => v && onChange(v as Step)} aria-label={s.label}
-      className="h-8 shrink-0 gap-0.5 rounded-lg bg-muted p-0.5">
+      className="h-10 shrink-0 gap-0.5 rounded-lg bg-muted p-0.5">
       {STEPS.map((step) => (
         <Tooltip key={step}>
           <TooltipTrigger asChild>
             <ToggleGroupItem value={step} aria-keyshortcuts={ariaKeys(KEYMAP.project[step])}
-              className="h-7 min-w-0 rounded-md px-3 text-sm text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:font-medium data-[state=on]:text-foreground data-[state=on]:shadow-xs dark:data-[state=on]:bg-accent">
+              className="h-9 min-w-0 rounded-md px-3.5 text-sm text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:font-medium data-[state=on]:text-foreground data-[state=on]:shadow-xs dark:data-[state=on]:bg-accent">
               {s[step]}
             </ToggleGroupItem>
           </TooltipTrigger>

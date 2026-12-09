@@ -26,6 +26,8 @@ export interface Nav {
   openLibrary: (view: LibraryView) => void;
   openSettings: (tab: SettingsTab) => void;
   openPalette: () => void;
+  /** The sidebar, over the work area (⌘B). */
+  openSidebar: () => void;
   /** The list of the shortcuts active now (⌘?). */
   openShortcuts: () => void;
   openNewProject: () => void;

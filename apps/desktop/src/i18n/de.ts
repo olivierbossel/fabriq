@@ -874,7 +874,7 @@ export const de: Messages = {
   },
   shell: {
     close: "Schliessen",
-    toggleSidebar: "Seitenleiste ein- oder ausklappen",
+    toggleSidebar: "Seitenleiste ein- oder ausblenden",
     newProject: "Neues Projekt",
     breadcrumb: "Pfad",
     search: "Suche und Befehle",

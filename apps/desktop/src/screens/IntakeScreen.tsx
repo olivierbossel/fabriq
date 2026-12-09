@@ -32,7 +32,7 @@ import type { Project, ProjectInput } from "../lib/projects";
 
 const heading = "text-xs font-semibold text-muted-foreground";
 /** The side panel of the intake screens (DESIGN.md: Inspector). */
-const side = "panel flex min-h-0 w-[clamp(320px,30vw,440px)] shrink-0 flex-col overflow-hidden";
+const side = "flex min-h-0 w-[clamp(320px,30vw,440px)] shrink-0 flex-col overflow-hidden border-l bg-card";
 
 interface Props extends IntakeFrame {
   project: Project;
@@ -197,14 +197,14 @@ export function IntakeScreen({ project, profile, top, initialFile, autoRead, onC
           </Tooltip>
         </>
       ),
-    })}>
+    })} full>
       {!route.ok ? (
         <NoModel reason={route} provider={ai.settings.providers.find((p) => p.id === route.route?.providerId)} onOpenModels={onOpenModels} />
       ) : (
         <DropArea disabled={busy} onFile={(f) => void open(f)}>
           {(choose) => (
             <>
-              <section aria-label={t.intake.scan} className="canvas-grid relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-xl border">
+              <section aria-label={t.intake.scan} className="canvas-grid relative min-h-0 min-w-0 flex-1 overflow-hidden">
                 {drawing ? (
                   <>
                     <div className="absolute inset-0"><ScanViewer src={drawing.url} width={drawing.width} height={drawing.height} alt={t.intake.scanAlt(drawing.fileName)} /></div>
@@ -259,7 +259,7 @@ function DropArea({ disabled, onFile, children }: { disabled: boolean; onFile: (
   const nativeOver = useNativeFileDrop(box, { disabled, onFiles: (files) => files[0] && onFile(files[0]) });
   const over = htmlOver || nativeOver;
   return (
-    <div ref={box} className={cn("relative flex min-h-0 flex-1 gap-3 rounded-xl transition-colors", over && "bg-primary-soft ring-2 ring-highlight ring-offset-4 ring-offset-background")}
+    <div ref={box} className={cn("relative flex min-h-0 flex-1 transition-colors", over && "bg-primary-soft ring-2 ring-highlight ring-inset")}
       onDragOver={(e) => { if (disabled) return; e.preventDefault(); e.dataTransfer.dropEffect = "copy"; setOver(true); }}
       onDragLeave={(e) => { if (e.currentTarget === e.target) setOver(false); }}
       onDrop={(e) => {
@@ -326,7 +326,7 @@ function NoModel({ reason, provider, onOpenModels }: {
     ? t.ai.reason.capability_failed((reason.missing ?? []).map((c) => t.ai.capability[c]).join(", "))
     : reason.route && !reason.route.model ? t.ai.reason.no_model : t.ai.reason[reason.reason];
   return (
-    <section className="panel grid max-w-2xl content-start gap-3 px-6 py-4" role="status">
+    <section className="panel m-3 grid max-w-2xl content-start gap-3 self-start px-6 py-4" role="status">
       <div className="flex items-center gap-2"><h2 className="font-semibold">{t.intake.noModel}</h2><InfoTip label={t.intake.noModel}>{t.intake.noModelHint}</InfoTip></div>
       <p className="font-medium text-foreground">
         {provider && reason.route?.model ? `${provider.name} · ${reason.route.model} · ` : ""}{why}
@@ -460,7 +460,7 @@ function Review({ project, profile, drawing, proposal, history, setHistory, gues
   const left = guessed.size;
 
   const elevation = (
-    <div className="canvas-grid relative h-full min-h-0 overflow-hidden rounded-xl border">
+    <div className="canvas-grid relative h-full min-h-0 overflow-hidden">
       {cab && (
         <div className={cn("absolute inset-x-3 top-6 bottom-7", !current && "opacity-50")}>
           <Elevation cabinet={cab} doorGap={profile.construction.doorGap} boards={profile.boards} highlight={new Set()} onHoverSource={() => {}}
@@ -508,14 +508,14 @@ function Review({ project, profile, drawing, proposal, history, setHistory, gues
           </Tooltip>
         </>
       ),
-    })}>
-      <div className="flex min-h-0 min-w-0 flex-1 gap-3">
-        <section aria-label={t.intake.scan} className="canvas-grid relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-xl border">
+    })} full>
+      <div className="flex min-h-0 min-w-0 flex-1">
+        <section aria-label={t.intake.scan} className="canvas-grid relative min-h-0 min-w-0 flex-1 overflow-hidden">
           <div className="absolute inset-0"><ScanViewer src={drawing.url} width={drawing.width} height={drawing.height} alt={t.intake.scanAlt(drawing.fileName)} /></div>
           <p className="pointer-events-none absolute bottom-2.5 left-4 max-w-[calc(100%-2rem)] truncate text-2xs text-muted-foreground">{t.intake.scanCaption(drawing.fileName, drawing.width, drawing.height)}</p>
         </section>
 
-        <section aria-label={t.intake.paneElevation} className="hidden min-h-0 min-w-0 flex-1 min-[1400px]:block">{elevation}</section>
+        <section aria-label={t.intake.paneElevation} className="hidden min-h-0 min-w-0 flex-1 border-l min-[1400px]:block">{elevation}</section>
 
         <aside aria-label={t.intake.paneValues} className={cn(side, "@container")}>
           {/* On wide windows the elevation has its own column: the panel always shows the values. */}

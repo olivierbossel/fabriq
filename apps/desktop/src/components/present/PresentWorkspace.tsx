@@ -160,8 +160,8 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
   );
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
-      <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1 overflow-hidden rounded-xl border bg-card">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1 overflow-hidden bg-card">
         <ResizablePanel id="present-side" defaultSize={320} minSize={280} maxSize={420} className="flex min-h-0 flex-col">{side}</ResizablePanel>
         <ResizableHandle />
         <ResizablePanel id="present-main" minSize={420} className="relative flex min-h-0 flex-col">

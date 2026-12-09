@@ -329,7 +329,7 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
 
   if (step === "render") {
     return (
-      <Screen top={top()}>
+      <Screen top={top()} full>
         <ErrorBoundary fallback={<p className="p-4 text-sm text-foreground" role="status">{t.present.unavailable}</p>}>
           <Suspense fallback={<p className="p-4 text-sm text-muted-foreground" role="status">{t.present.loading}</p>}>
             <PresentWorkspace projectId={projectId} projectName={project.name} scene={scene} build={build} profile={profile}
@@ -342,7 +342,7 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
 
   if (step === "design" && lastParsed.current) {
     return (
-      <Screen top={top()}>
+      <Screen top={top()} full>
         <EditorWorkspace design={lastParsed.current} profile={profile} build={build} current={current}
           onChange={(next) => change(next as DesignInput, null)}
           undo={{ canUndo: canUndo(history), canRedo: canRedo(history), onUndo: doUndo, onRedo: doRedo }}
@@ -352,10 +352,10 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
   }
 
   return (
-    <Screen top={top()}>
-      <div className="flex min-h-0 min-w-0 flex-1 gap-3">
+    <Screen top={top()} full>
+      <div className="flex min-h-0 min-w-0 flex-1">
         {/* Canvas ------------------------------------------------------------------------------------------ */}
-        <section aria-label={t.project.drawing} className="@container/canvas canvas-grid relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-xl border">
+        <section aria-label={t.project.drawing} className="@container/canvas canvas-grid relative min-h-0 min-w-0 flex-1 overflow-hidden">
           <div className={cn("absolute inset-0", !current && "opacity-50")}>
             {view === "sheets" ? (
               <SheetsView nesting={build.nesting ?? lastPlan.current} parts={build.parts} boards={profile.boards}
@@ -397,7 +397,7 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
         </section>
 
         {/* Inspector ---------------------------------------------------------------------------------------- */}
-        <aside aria-label={t.inspector.label} className="panel @container flex min-h-0 w-[clamp(380px,36vw,560px)] shrink-0 flex-col overflow-hidden">
+        <aside aria-label={t.inspector.label} className="@container flex min-h-0 w-[clamp(380px,36vw,560px)] shrink-0 flex-col overflow-hidden border-l bg-card">
           <div className="flex items-start gap-4 px-6 pt-5 pb-4 short:pt-3 short:pb-2">
             <div className="min-w-0 flex-1">
               <h2 className="truncate text-xl leading-tight font-semibold short:text-lg" title={project.name}>{project.name}</h2>
@@ -596,8 +596,8 @@ function DrawingStep({ source, readAsset, reading, setReading, top, intake }: {
           <TooltipContent><TipWithKeys label={t.project.readDrawingHint} keys={KEYMAP.drawing.read} /></TooltipContent>
         </Tooltip>
       ),
-    })}>
-      <section aria-label={t.files.source.tab} className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border bg-card">
+    })} full>
+      <section aria-label={t.files.source.tab} className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-card">
         <SourceView asset={source} read={readAsset} />
       </section>
     </Screen>

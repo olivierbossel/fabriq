@@ -1,5 +1,4 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { SidebarProvider } from "@/components/ui/sidebar";
 import { Toaster } from "@/components/ui/sonner";
 import { toast } from "sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -29,26 +28,6 @@ import type { SectionId } from "./sections";
 const LibrarySection = lazy(() => import("./screens/LibrarySection").then((m) => ({ default: m.LibrarySection })));
 const ProfileScreen = lazy(() => import("./screens/ProfileScreen").then((m) => ({ default: m.ProfileScreen })));
 const SettingsScreen = lazy(() => import("./screens/SettingsScreen").then((m) => ({ default: m.SettingsScreen })));
-
-/** Below this width the sidebar starts collapsed to icons (DESIGN.md: Layout). */
-const WIDE = 1200;
-const isWide = () => typeof window === "undefined" || window.innerWidth >= WIDE;
-
-/** The sidebar follows the window across 1200 px; in between, the user's toggle holds. */
-function useSidebarOpen() {
-  const [open, setOpen] = useState(isWide);
-  useEffect(() => {
-    let wide = isWide();
-    const onResize = () => {
-      const now = isWide();
-      if (now !== wide) setOpen(now);
-      wide = now;
-    };
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
-  return [open, setOpen] as const;
-}
 
 export default function App() {
   return (
@@ -121,7 +100,7 @@ function RestoredShell({ restored }: { restored: Restored }) {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [newProjectOpen, setNewProjectOpen] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useSidebarOpen();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const openProjects = useCallback((view: ProjectsView) => {
     setSection("projects");
@@ -193,6 +172,7 @@ function RestoredShell({ restored }: { restored: Restored }) {
     openSettings,
     openPalette: () => setPaletteOpen(true),
     openShortcuts: () => setShortcutsOpen(true),
+    openSidebar: () => setSidebarOpen(true),
     openNewProject: () => setNewProjectOpen(true),
     openFile: () => void openFile(),
     openFileAt: (path) => void openFileAt(path),
@@ -217,12 +197,11 @@ function RestoredShell({ restored }: { restored: Restored }) {
   return (
     <SessionContext.Provider value={saver}>
     <NavContext.Provider value={nav}>
-      <SidebarProvider open={sidebarOpen} onOpenChange={setSidebarOpen} className="h-svh min-h-0 overflow-hidden">
-        <AppSidebar profile={published} />
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col p-3">
+      <AppSidebar profile={published} open={sidebarOpen} onOpenChange={setSidebarOpen} />
+      <div className="flex h-svh min-h-0 min-w-0 flex-col overflow-hidden">
           <Suspense fallback={<ScreenLoading />}>
           {profileError && section !== "settings" ? (
-            <p className="panel px-5 py-4 font-medium" role="alert">{t.profileEditor.loadError(profileError)}</p>
+            <p className="panel m-3 px-5 py-4 font-medium" role="alert">{t.profileEditor.loadError(profileError)}</p>
           ) : !profile ? null : (
             <>
               {section === "projects" && (
@@ -234,8 +213,7 @@ function RestoredShell({ restored }: { restored: Restored }) {
           )}
           {section === "settings" && <SettingsScreen />}
           </Suspense>
-        </div>
-      </SidebarProvider>
+      </div>
 
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
       <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
@@ -249,7 +227,7 @@ function RestoredShell({ restored }: { restored: Restored }) {
         }} />
       {/* On the project screen toasts sit bottom left over the canvas, above its floating 3D toolbar, never over the
           inspector's controls (960 px); elsewhere bottom centre. */}
-      <Toaster position={onCanvas ? "bottom-left" : "bottom-center"} offset={onCanvas ? { left: sidebarOpen ? 265 : 87, bottom: 68 } : undefined} />
+      <Toaster position={onCanvas ? "bottom-left" : "bottom-center"} offset={onCanvas ? { left: 16, bottom: 68 } : undefined} />
     </NavContext.Provider>
     </SessionContext.Provider>
   );

@@ -25,10 +25,10 @@
 
 ## 4. Shell and top bar
 
-- [ ] 4.1 Sidebar as an overlay Sheet (⌘B, menu button), no icon rail, closes on navigation
-- [ ] 4.2 40 px top bar: menu, breadcrumb, status, step tabs with keys in tooltips, file, export, `?`, search; no gutters, edge-to-edge panels
-- [ ] 4.3 macOS overlay title bar, drag region and traffic-light inset; drag permission
-- [ ] 4.4 Commit: `feat(desktop): full-screen shell with a 40 px top bar and step tabs`
+- [x] 4.1 Sidebar as an overlay Sheet (⌘B, menu button), no icon rail, closes on navigation
+- [x] 4.2 56 px top bar (48 px on short windows): menu, breadcrumb, status, step tabs with keys in tooltips, file, export, `?`, search; no gutters, edge-to-edge panels
+- [x] 4.3 macOS overlay title bar, drag region and traffic-light inset; drag permission
+- [x] 4.4 Commit: `feat(desktop): full-screen shell with a 56 px top bar and step tabs`
 
 ## 5. Panels and focus mode
 

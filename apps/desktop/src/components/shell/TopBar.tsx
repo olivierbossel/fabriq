@@ -1,4 +1,4 @@
-import { ChevronRight, Keyboard, Search } from "lucide-react";
+import { ChevronRight, Keyboard, PanelLeft, Search } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n";
 import { useNav } from "../../lib/nav";
 import { ariaKeys, KEYMAP } from "../../lib/shortcuts";
+import { useTitleBarInset } from "../../hooks/use-title-bar-inset";
 import { TipWithKeys } from "./Keys";
 
 export interface Crumb {
@@ -15,27 +16,45 @@ export interface Crumb {
 
 
 /**
- * The top bar panel of a screen: breadcrumb (the last crumb is the screen's heading), an optional status, the screen's
- * actions and the search button that opens the command palette.
+ * The 56 px top bar (48 px on short windows) of a screen (DESIGN.md: Top bar): the sidebar button, the breadcrumb (the last crumb is the screen's
+ * heading) and a status; the project's step tabs in the centre; the screen's actions, the shortcuts and search on the
+ * right. In the macOS desktop app it is also the window's title bar: empty parts drag the window and the left inset
+ * leaves room for the window buttons.
  */
 export function TopBar({ crumbs, status, center, children }: { crumbs: Crumb[]; status?: ReactNode; center?: ReactNode; children?: ReactNode }) {
   const { t } = useI18n();
   const nav = useNav();
+  const inset = useTitleBarInset();
   const last = crumbs.length - 1;
   return (
-    <header className="panel @container/top flex h-16 min-w-0 shrink-0 items-center gap-2.5 pr-3 pl-6 short:h-14">
+    <header data-tauri-drag-region="deep"
+      className={cn(
+        "@container/top flex h-14 min-w-0 shrink-0 items-center gap-3 border-b bg-card pr-5 select-none short:h-12 @[64rem]/top:gap-4",
+        inset ? "pl-[84px]" : "pl-5",
+        // Actions take the 36 px size: room above and below, aligned with the step tabs.
+        "[&_[data-slot=button][data-size=default]]:h-9 [&_[data-slot=button][data-size=default]]:px-3.5 [&_[data-slot=button][data-size=icon]]:size-9",
+      )}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button variant="ghost" size="icon" aria-label={t.keys.a.sidebar} aria-keyshortcuts={ariaKeys(KEYMAP.global.sidebar)} onClick={nav.openSidebar}
+            className="-ml-1.5 shrink-0 text-muted-foreground">
+            <PanelLeft />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent><TipWithKeys label={t.keys.a.sidebar} keys={KEYMAP.global.sidebar} /></TooltipContent>
+      </Tooltip>
       <nav aria-label={t.shell.breadcrumb} className="flex min-w-0 shrink items-center">
-        <ol className="flex min-w-0 items-center gap-1.5">
+        <ol className="flex min-w-0 items-center gap-1">
           {crumbs.map((c, i) => (
             <Fragment key={i}>
-              {/* In a narrow top bar only the parent and the current crumb stay; the rest is reachable from the sidebar. */}
-              {i > 0 && <ChevronRight aria-hidden="true" className={cn("size-4 shrink-0 text-faint", i < last && "hidden @[60rem]/top:block")} />}
-              <li className={cn("min-w-0", i < last ? "max-w-48 shrink-[2]" : "shrink", i < last - 1 && "hidden @[60rem]/top:list-item")}>
+              {/* In a narrow top bar only the current crumb stays; the parents are in the sidebar and the palette. */}
+              {i > 0 && <ChevronRight aria-hidden="true" className="hidden size-4 shrink-0 text-faint @[64rem]/top:block" />}
+              <li className={cn("min-w-0", i < last ? "hidden max-w-40 shrink-[2] @[64rem]/top:list-item" : "shrink")}>
                 {i === last ? (
-                  <h1 className="truncate text-lg font-semibold" aria-current="page" title={c.label}>{c.label}</h1>
+                  <h1 className="truncate px-1 text-lg font-semibold" aria-current="page" title={c.label}>{c.label}</h1>
                 ) : (
                   <button type="button" onClick={c.onClick} title={c.label}
-                    className="block max-w-full truncate rounded-sm text-muted-foreground transition-colors hover:text-foreground">
+                    className="block max-w-full truncate rounded-sm px-1 text-muted-foreground transition-colors hover:text-foreground">
                     {c.label}
                   </button>
                 )}
@@ -44,29 +63,31 @@ export function TopBar({ crumbs, status, center, children }: { crumbs: Crumb[]; 
           ))}
         </ol>
       </nav>
-      {status}
-      <span className="min-w-2 flex-1" />
-      {center}
-      {center && <span className="min-w-2 flex-1" />}
-      {children}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label={t.keys.title} aria-keyshortcuts={ariaKeys(KEYMAP.global.shortcuts)} onClick={nav.openShortcuts}
-            className="shrink-0 text-muted-foreground">
-            <Keyboard />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent><TipWithKeys label={t.keys.title} keys={KEYMAP.global.shortcuts} /></TooltipContent>
-      </Tooltip>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label={t.shell.search} aria-keyshortcuts={ariaKeys(KEYMAP.global.palette)} onClick={nav.openPalette}
-            className="shrink-0 text-muted-foreground">
-            <Search />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent><TipWithKeys label={t.shell.search} keys={KEYMAP.global.palette} /></TooltipContent>
-      </Tooltip>
+      {status && <div className="flex shrink-0 items-center">{status}</div>}
+      <span className="min-w-2 flex-1 self-stretch" />
+      {center && <div className="shrink-0">{center}</div>}
+      {center && <span className="min-w-2 flex-1 self-stretch" />}
+      {children && <div className="flex shrink-0 items-center gap-2">{children}</div>}
+      <div className="-mr-1.5 flex shrink-0 items-center gap-0.5">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button variant="ghost" size="icon" aria-label={t.keys.title} aria-keyshortcuts={ariaKeys(KEYMAP.global.shortcuts)} onClick={nav.openShortcuts}
+              className="shrink-0 text-muted-foreground">
+              <Keyboard />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent><TipWithKeys label={t.keys.title} keys={KEYMAP.global.shortcuts} /></TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button variant="ghost" size="icon" aria-label={t.shell.search} aria-keyshortcuts={ariaKeys(KEYMAP.global.palette)} onClick={nav.openPalette}
+              className="shrink-0 text-muted-foreground">
+              <Search />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent><TipWithKeys label={t.shell.search} keys={KEYMAP.global.palette} /></TooltipContent>
+        </Tooltip>
+      </div>
     </header>
   );
 }
@@ -85,17 +106,20 @@ export function IconButton({ label, hint, children, className, ...props }: React
   );
 }
 
-/** A screen: its top bar panel, then its work area. */
-export function Screen({ top, children, className }: { top: ReactNode; children: ReactNode; className?: string }) {
+/**
+ * A screen: its top bar, then its work area. `full` work areas (project steps) run edge to edge; the others (lists,
+ * settings, profile) keep a 12 px margin around their cards.
+ */
+export function Screen({ top, children, className, full = false }: { top: ReactNode; children: ReactNode; className?: string; full?: boolean }) {
   return (
-    <main className={cn("flex min-h-0 min-w-0 flex-1 flex-col gap-3", className)}>
+    <main className={cn("flex min-h-0 min-w-0 flex-1 flex-col", className)}>
       {top}
-      {children}
+      <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", !full && "gap-3 p-3")}>{children}</div>
     </main>
   );
 }
 
 /** A scrolling page of panels under the top bar (lists, settings). */
 export function Page({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("min-h-0 flex-1 overflow-auto rounded-xl", className)}>{children}</div>;
+  return <div className={cn("min-h-0 flex-1 overflow-auto", className)}>{children}</div>;
 }

@@ -333,10 +333,10 @@ Hierarchy is by size and weight: screen heading > panel title > body. Group head
 
 ## Layout
 
-A desktop window from 960 to 1920 px. The shell is a shadcn `Sidebar` (floating variant) and a content column, both on the ground with 12 px gutters.
+A desktop window from 960 to 1920 px. The work takes the whole window: a top bar, then the screen edge to edge, with no outer gutters. The sidebar is hidden and slides over the work when asked for.
 
 ### Spacing rules
-- **Ground gutters** 12 px between floating panels.
+- **No outer gutters** on the project steps: panels meet with 1 px borders. List pages (Projects, Library, Settings, Company profile) keep their cards on the ground with 12 px around them.
 - **Panel gutters** 24 px inside panels; 32 px (`xl:px-8`) on list pages from a 1280 px window. The inspector keeps 24 px.
 - **Cards** 24 px padding, 20 px between header and content; **dialogs** 24 px padding, 20 px between groups.
 - **Groups** in a panel are separated by 32 px of space (profile sections) or a Border Soft rule with 20 px above and below (inspector); fields in a grid have 16 px gaps.
@@ -344,9 +344,9 @@ A desktop window from 960 to 1920 px. The shell is a shadcn `Sidebar` (floating 
 - **Controls**: 40 px (buttons, inputs, selects, icon buttons); compact 32 px (`size="sm"`, toolbar and table actions); line tabs 44 px.
 - **No boxes inside boxes**: a table inside a panel sits on the panel with soft row rules, not in a bordered box; a selected record's form sits on a Muted surface (`bg-muted/60`, 14 px corners), not in a bordered card.
 
-- **Sidebar** (256 px with 40 px items, collapsible to a 56 px icon rail): brand mark and wordmark with the collapse chevron; Projects with the stored projects nested on a tree line, and + New project; Company profile; Settings at the bottom; the published profile's name and version in the footer (a link to Company profile), with "sample data, uncalibrated" while the sample is in use. It starts collapsed below 1200 px and follows the window across that width; Ctrl/⌘ B or the chevron toggles it at any width. Collapsed items keep their names in tooltips.
-- **Top bar** (64 px panel, 56 px on short windows): breadcrumb (parents as quiet links, the last crumb as the heading), a status pill, then the screen's actions and the search button (Ctrl/⌘ K). Below a 960 px top bar only the parent and the current crumb stay.
-- **Work area**: the screen's panels with 12 px gaps. Only one region scrolls at a time.
+- **Sidebar** (a 288 px sheet over the work, hidden by default, 40 px items): brand mark and wordmark; Projects with the stored projects nested on a tree line, and + New project; Library; Company profile; Settings at the bottom; the published profile's name and version in the footer (a link to Company profile), with "sample data, uncalibrated" while the sample is in use. Ctrl/⌘ B, the top bar's sidebar button or the palette opens it; choosing an item, Esc or a click outside closes it. Its open state is not saved.
+- **Top bar** (56 px, 48 px on short windows; Card, one thin bottom border, no shadow): 20 px side padding and 12–16 px between groups; elegance comes from spacing and alignment, not decoration. Left: the sidebar button, the breadcrumb (parents as quiet links, the last crumb as the `h1` in the Heading role) and the status pill. Centre on a project: the step tabs (Drawing, Design, Render, Build) on a 40 px muted track with 36 px items. Right: the screen's actions at 36 px, then Shortcuts (⌘?) and Search (⌘K) as a pair. Below a 1024 px top bar only the current crumb stays. In the macOS app the bar is the window's title bar: empty parts drag the window and an 84 px inset leaves room for the window buttons (none in full screen).
+- **Work area**: the screen edge to edge under the top bar (at least 88 % of a 1280 × 800 window). Only one region scrolls at a time.
 
 ### Project screen
 - **Canvas** (flexible): the elevation (2D), the 3D model or the cutting plan (Sheets) on the grid. Floating top left: the 2D | 3D | Sheets segmented control and, in 2D with several cabinets, the cabinet select. 3D adds the camera group top right (view preset menu, zoom −, Fit, zoom +) and a toolbar at the bottom left (Open fronts, Hide fronts, Exploded, Dimensions; labels from a 520 px view, icons only below). The view caption sits at the bottom left in 12 px muted text.

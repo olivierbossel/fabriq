@@ -8,7 +8,7 @@ The work panels (elevation, 3D, parts, renders) are the product, but the shell t
 - **⌘? Keyboard shortcuts** dialog listing only the shortcuts active now, by scope and group, with key caps and a filter; also in the palette and behind a `?` button in the top bar.
 - **Command palette** reads the registry: every active shortcut is a command with its key (Steps, View, Tools, File, Go to), plus commands without keys (Read drawing, Add to library).
 - **Project steps** replace the Edit and Present toggles: Drawing ⌘1 (the source drawing and drawing intake, now inside the project), Design ⌘2 (the editor workspace), Render ⌘3 (Present mode), Build ⌘4 (canvas and inspector). The step is saved per project.
-- **Full-screen shell**: the sidebar is hidden and opens over the work with ⌘B; no outer gutters; a 40 px top bar with the breadcrumb, the step tabs in the centre and file, export, `?` and search on the right; on macOS the window title bar is overlaid and the top bar is the drag region.
+- **Full-screen shell**: the sidebar is hidden and opens over the work with ⌘B; no outer gutters; a 56 px top bar with the breadcrumb, the step tabs in the centre and file, export, `?` and search on the right; on macOS the window title bar is overlaid and the top bar is the drag region.
 - **Resizable, collapsible panels that keep their size**: Build inspector, Design side and preview panes, Render side pane; ⌘\ toggles the side panel, ⌥⌘\ the second panel; sizes saved in the session.
 - **Focus mode** (⇧⌘F) hides the top bar and every side panel.
 - **Shortcut map per step** for views, selection, adding, editing, 3D, render and build tools (design.md), shown in tooltips.
@@ -28,7 +28,7 @@ The work panels (elevation, 3D, parts, renders) are the product, but the shell t
 - `keyboard-shortcuts`: the registry, scopes, the ⌘? dialog, palette commands from shortcuts, and the shortcut map of every screen and step.
 
 ### Modified Capabilities
-- `app-shell`: main navigation (sidebar hidden, overlay on ⌘B, 40 px top bar, no gutters) and the project preview (steps instead of Edit; resizable inspector).
+- `app-shell`: main navigation (sidebar hidden, overlay on ⌘B, 56 px top bar, no gutters) and the project preview (steps instead of Edit; resizable inspector).
 - `session-restore`: steps per project and pane layouts are restored; version 1 documents migrate.
 - `drawing-intake`: intake starts from the Drawing step of the project instead of a separate screen.
 - `design-editor`: the editor is the Design step; keyboard selection and adding.

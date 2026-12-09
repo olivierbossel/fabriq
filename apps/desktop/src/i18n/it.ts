@@ -874,7 +874,7 @@ export const it: Messages = {
   },
   shell: {
     close: "Chiudi",
-    toggleSidebar: "Comprimi o espandi la barra laterale",
+    toggleSidebar: "Mostra o nascondi la barra laterale",
     newProject: "Nuovo progetto",
     breadcrumb: "Percorso",
     search: "Ricerca e comandi",
