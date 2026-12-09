@@ -168,7 +168,7 @@ export function DesignEditor({ design, resolved, messages, issues, boards, defau
   // Rows are stored bottom to top; the list shows them top to bottom, as drawn.
   const order = rows.map((_, k) => k).reverse();
   const addFrom = (template: TemplateId) => {
-    const r = addCabinet(design, ci, template);
+    const r = addCabinet(design, ci, template, { glass: boards.some((b) => b.kind === "glass") });
     onChange(r.design, null);
     select({ cabinet: r.index, column: 0, section: null });
   };

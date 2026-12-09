@@ -1,5 +1,6 @@
 import type { Messages } from "./en";
 import { calibrationFr } from "./calibration.fr";
+import { editor3dFr } from "./editor3d.fr";
 import { libraryFr } from "./library.fr";
 import { localModelsFr } from "./localModels.fr";
 import { machiningFr } from "./machining.fr";
@@ -22,6 +23,7 @@ export const fr: Messages = {
   localModels: localModelsFr,
   calibration: calibrationFr,
   machining: machiningFr,
+  ed: editor3dFr,
   rail: {
     profileVersion: (v) => `profil v${v}`,
     sampleData: "données d’exemple, non calibrées",
@@ -433,7 +435,10 @@ export const fr: Messages = {
     cutout_no_panel: () => "Aucun panneau à l’endroit de la découpe",
     overhang_exceeded: (p) => `Le dessus dépasse de ${p.overhang} mm (max. ${p.max} mm)${_}: prévoir un support`,
     no_glass_board: () => "Aucun verre dans le profil de l’entreprise",
-    fitting_not_set: () => `Une ferrure n’est pas définie dans le profil${_}: absente de la liste`,
+    fitting_not_set: (p): string => {
+      const label = (fr.profileEditor.field as Record<string, unknown>)[p.fitting === "foot" ? "footId" : String(p.fitting)];
+      return typeof label === "string" ? `${label}${_}: aucun modèle choisi dans le profil de l’entreprise` : "Une ferrure n’est pas choisie dans le profil de l’entreprise";
+    },
   },
 
   flag: {

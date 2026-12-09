@@ -1,4 +1,4 @@
-import { boardUse, edgeUse, type Build, type CompanyProfile, type DesignInput, type EngineMessage, type InputIssue } from "@timbr/engine";
+import { boardUse, edgeUse, parseDesign, type Build, type CompanyProfile, type Design, type DesignInput, type EngineMessage, type InputIssue } from "@timbr/engine";
 import { FileScan, LibraryBig, PencilRuler } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -8,7 +8,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { BoardLegend } from "../components/BoardLegend";
 import { Chip } from "../components/Chip";
-import { DesignEditor, type SaveStatus } from "../components/DesignEditor";
+import type { SaveStatus } from "../components/DesignEditor";
+import { EditorWorkspace } from "../components/editor/EditorWorkspace";
 import { Elevation } from "../components/Elevation";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { ExportMenu } from "../components/ExportMenu";
@@ -18,7 +19,6 @@ import { SheetsView } from "../components/SheetsView";
 import { SimilarList } from "../components/SimilarJobs";
 import { useSimilarJobs } from "../lib/library/use-similar-jobs";
 import { IconButton, Screen, TopBar, type Crumb } from "../components/shell/TopBar";
-import { selectionOfPath, type Selection } from "../lib/design-edit";
 import { evaluate } from "../lib/evaluate";
 import { jobText } from "../lib/library/job-text";
 import { addProjectToLibrary } from "../lib/library/service";
@@ -112,13 +112,14 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
   const [history, setHistory] = useState<History<DesignInput>>(() => initHistory(project.design));
   const design = history.present;
   const session = useSession();
-  const [tab, setTab] = useState<InspectorTab>(() => initialTab ?? "parts");
-  const editing = tab === "design";
-  const [selection, setSelection] = useState<Selection>({ cabinet: 0, column: 0, section: null });
+  // "design" is the editing mode (the editor workspace takes the screen); the inspector keeps its other tabs.
+  const [editing, setEditing] = useState(initialTab === "design");
+  const [tab, setTab] = useState<InspectorTab>(() => (initialTab && initialTab !== "design" ? initialTab : "parts"));
+  const [cabinetIndex, setCabinetIndex] = useState(0);
   const [view, setView] = useState<"2d" | "3d" | "sheets">(() => session.current().canvasView);
   const nesting = useNesting();
   // Reopened at the next launch: the project's tab, and the canvas view everywhere.
-  useEffect(() => session.update({ inspectorTab: tab }), [session, tab]);
+  useEffect(() => session.update({ inspectorTab: editing ? "design" : tab }), [session, tab, editing]);
   useEffect(() => session.update({ canvasView: view }), [session, view]);
 
   const result = useMemo(
@@ -136,6 +137,16 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
   if (build?.nesting) lastPlan.current = build.nesting;
   const planPending = current && !!build && build.nesting === null;
   const autosave = useAutosave(design, current, onSaveDesign);
+  // The editor works on the parsed design (defaults filled in); while the stored one is invalid, on the last valid one.
+  const lastParsed = useRef<Design | null>(null);
+  const parsed = useMemo(() => {
+    try {
+      return parseDesign(design);
+    } catch {
+      return null;
+    }
+  }, [design]);
+  if (parsed) lastParsed.current = parsed;
 
   const change = useCallback((next: DesignInput, key: string | null) => setHistory((h) => record(h, next, key, Date.now())), []);
   const doUndo = useCallback(() => setHistory(undo), []);
@@ -166,7 +177,7 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
   const boards = useMemo(() => (build ? boardUse(build, profile) : []), [build, profile]);
   if (!build) return <InvalidDesign crumbs={crumbs} name={project.name} issues={result.issues} />;
 
-  const cabIndex = Math.min(selection.cabinet, build.cabinets.length - 1);
+  const cabIndex = Math.min(cabinetIndex, build.cabinets.length - 1);
   const cab = build.cabinets[cabIndex]!;
   const messages = current ? build.messages : [];
   const attention = messages.filter((m) => m.level !== "info");
@@ -179,12 +190,6 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
   const highlight = new Set(build.parts.find((p) => p.id === activePart)?.sources ?? []);
   const bandThickness = (id: string) => profile.edgeBands.find((e) => e.id === id)?.thickness;
   const front = profile.boards.find((b) => b.id === cab.frontBoardId)?.color;
-
-  const selectSource = (src: string) => {
-    const hit = selectionOfPath(design, src);
-    if (!hit) return;
-    setSelection((sel) => ({ cabinet: hit.cabinet, column: hit.column ?? (hit.cabinet === sel.cabinet ? sel.column : 0), section: hit.column === null ? null : hit.section }));
-  };
 
   /** Keeps the design as a draft past job, then offers to open it. */
   const toLibrary = async () => {
@@ -220,7 +225,7 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
       <IconButton label={t.library.addToLibrary} hint={t.library.addToLibraryHint} onClick={() => void toLibrary()}>
         <LibraryBig />
       </IconButton>
-      <IconButton label={t.editor.edit} aria-pressed={editing} onClick={() => setTab(editing ? "parts" : "design")}
+      <IconButton label={t.editor.edit} aria-pressed={editing} onClick={() => setEditing((e) => !e)}
         className={cn(editing && "bg-primary-soft text-primary-ink hover:bg-primary-soft hover:text-primary-ink")}>
         <PencilRuler />
       </IconButton>
@@ -228,6 +233,23 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
         disabled={current ? null : t.editor.incompleteHint} planReason={t.sheets.optimising} />
     </TopBar>
   );
+
+  const partsList = (
+    <PartsList parts={parts} total={build.parts.length} boards={profile.boards} messages={messages}
+      hovered={activePart} onHover={setHoveredPart} bandThickness={bandThickness} machining={machiningSource}
+      before={<BoardLegend boards={profile.boards} use={boards} selected={board} onSelect={setBoard} />} />
+  );
+
+  if (editing && lastParsed.current) {
+    return (
+      <Screen top={top}>
+        <EditorWorkspace design={lastParsed.current} profile={profile} build={build} current={current}
+          onChange={(next) => change(next as DesignInput, null)} onClose={() => setEditing(false)}
+          undo={{ canUndo: canUndo(history), canRedo: canRedo(history), onUndo: doUndo, onRedo: doRedo }}
+          parts={partsList} />
+      </Screen>
+    );
+  }
 
   return (
     <Screen top={top}>
@@ -241,15 +263,12 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
             ) : view === "3d" ? (
               <ErrorBoundary fallback={<p className="absolute inset-x-4 top-16 text-xs text-foreground" role="status">{t.preview3d.unavailable}</p>}>
                 <Suspense fallback={<p className="absolute inset-x-4 top-16 text-xs text-muted-foreground" role="status">{t.preview3d.loading}</p>}>
-                  <Preview3D layout={build.layout} boards={profile.boards} activePart={activePart} onHoverPart={setHoveredPart}
-                    onSelectSource={editing && current ? selectSource : undefined} />
+                  <Preview3D layout={build.layout} cabinets={build.cabinets} boards={profile.boards} activePart={activePart} onHoverPart={setHoveredPart} />
                 </Suspense>
               </ErrorBoundary>
             ) : (
               <div className="absolute inset-x-3 top-14 bottom-7">
-                <Elevation cabinet={cab} doorGap={profile.construction.doorGap} boards={profile.boards} highlight={highlight} onHoverSource={setHoveredSource}
-                  onSelectSource={editing && current ? selectSource : undefined}
-                  selected={editing && current ? { column: selection.column, section: selection.section } : null} />
+                <Elevation cabinet={cab} doorGap={profile.construction.doorGap} boards={profile.boards} highlight={highlight} onHoverSource={setHoveredSource} />
               </div>
             )}
           </div>
@@ -258,7 +277,7 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
             <Segmented label={t.preview3d.view} value={view} onChange={setView} className="border-0"
               options={[{ value: "2d", label: t.preview3d.twoD }, { value: "3d", label: t.preview3d.threeD }, { value: "sheets", label: t.sheets.mode }]} />
             {view === "2d" && build.cabinets.length > 1 && (
-              <Select value={String(cabIndex)} onValueChange={(v) => setSelection({ cabinet: Number(v), column: 0, section: null })}>
+              <Select value={String(cabIndex)} onValueChange={(v) => setCabinetIndex(Number(v))}>
                 <SelectTrigger size="sm" aria-label={t.editor.cabinet} className="min-w-0 border-0 shadow-none dark:bg-transparent"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {build.cabinets.map((c, k) => <SelectItem key={c.id} value={String(k)}>{t.editor.cabinetOption(k + 1, c.name || c.id)}</SelectItem>)}
@@ -293,7 +312,6 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
           <Tabs value={tab} onValueChange={(v) => setTab(v as InspectorTab)} className="min-h-0 flex-1 gap-0">
             <TabsList variant="line" className="h-11! w-full shrink-0 justify-start gap-0 border-b px-2 py-0 short:h-10! @[440px]:gap-1 @[440px]:px-4">
               <TabTrigger value="parts" label={t.inspector.tabs.parts} count={build.parts.length} />
-              <TabTrigger value="design" label={t.inspector.tabs.design} />
               <TabTrigger value="checks" label={t.inspector.tabs.checks} count={messages.length}
                 tone={blocking ? "block" : attention.length ? "warn" : undefined} />
               <TabTrigger value="similar" label={t.inspector.tabs.similar} count={similar.ranked?.length} icon={<LibraryBig />} />
@@ -309,13 +327,6 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
                     {flaggedOnly && <MessageList t={t} messages={attention} parts={build.parts} onHover={setHoveredPart} compact />}
                   </>} />
               </div>
-            </TabsContent>
-
-            <TabsContent value="design" className="flex min-h-0 flex-col">
-              <DesignEditor design={design} resolved={current ? build.cabinets : null} messages={messages} issues={result.issues}
-                boards={profile.boards} defaults={profile.construction} selection={{ ...selection, cabinet: cabIndex }} onSelect={setSelection}
-                onChange={change} status={autosave.status}
-                undo={{ canUndo: canUndo(history), canRedo: canRedo(history), onUndo: doUndo, onRedo: doRedo }} />
             </TabsContent>
 
             <TabsContent value="checks" className="min-h-0 overflow-auto">

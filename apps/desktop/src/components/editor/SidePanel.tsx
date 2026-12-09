@@ -1,0 +1,638 @@
+import {
+  addColumnAt, equaliseColumns, lookup, merge, mirrorCabinet, nudgeUpright, remove, resolvedNodeOf, setColumnWidth, setFront, setNodeSize, split,
+  TEMPLATE_IDS, updateCabinet, updateElement, type Design, type DesignRef, type Element, type Front, type FrontKind, type MaterialSlot,
+  type ResolvedCabinet, type TemplateId,
+} from "@timbr/engine";
+import {
+  ArrowLeft, ChevronRight, Copy, FlipHorizontal2, Layers, Move3d, PaintBucket, PanelTop, Plus, Settings2, SquareDashedBottom, Trash2, type LucideIcon,
+} from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import { cn } from "@/lib/utils";
+import { useI18n, type Messages } from "../../i18n";
+import { addCabinet, duplicateCabinet } from "../../lib/design-edit";
+import { handleRef, slotsOf } from "../../lib/editor/finish";
+import { frontSlots } from "../../lib/editor/hits";
+import { cabinetSelection, parentSelection, type Selection } from "../../lib/editor/selection";
+import { mm } from "../../lib/format";
+import { Chip } from "../Chip";
+import { InfoTip } from "../InfoTip";
+import { IconButton } from "../shell/TopBar";
+import { ColourField } from "./ColourField";
+import { useEditor } from "./context";
+import { HandleField } from "./HandleField";
+import { Measure, MmField, Stepper } from "./fields";
+import { Group, OptionCards } from "./OptionCards";
+import { Picture, type PictureName } from "./pictures";
+
+type Panel = "menu" | "dimensions" | "top" | "base" | "options" | "colours" | "handles";
+
+/**
+ * The editor's left column: the cabinet menu while the cabinet itself is selected (with its sub-panels), or the
+ * inspector of the selection, with a back arrow one level up, an info tip and delete.
+ */
+export function SidePanel({ cabinet }: { cabinet: ResolvedCabinet }) {
+  const api = useEditor();
+  const [panel, setPanel] = useState<Panel>("menu");
+  const sel = api.selection;
+  // A new selection below the cabinet shows its inspector; coming back to the cabinet shows the menu.
+  const [lastKind, setLastKind] = useState(sel.kind);
+  if (lastKind !== sel.kind) {
+    setLastKind(sel.kind);
+    if (sel.kind !== "cabinet" && panel !== "menu") setPanel("menu");
+  }
+  return (
+    <ScrollArea className="min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:block!">
+      <div className="grid gap-0 pb-6">
+        {sel.kind === "cabinet"
+          ? panel === "menu" ? <CabinetMenu cabinet={cabinet} open={setPanel} /> : <CabinetPanel panel={panel} cabinet={cabinet} back={() => setPanel("menu")} />
+          : <Inspector sel={sel} cabinet={cabinet} />}
+      </div>
+    </ScrollArea>
+  );
+}
+
+/* Header ---------------------------------------------------------------------------------------------------------- */
+
+function Header({ title, info, onBack, onDelete, deleteReason, after }: {
+  title: string;
+  info?: string;
+  onBack?: (() => void) | undefined;
+  onDelete?: (() => void) | undefined;
+  deleteReason?: string | undefined;
+  after?: ReactNode;
+}) {
+  const { t } = useI18n();
+  return (
+    <div className="sticky top-0 z-10 flex min-h-14 items-center gap-1 border-b border-border-soft bg-card px-3 py-2">
+      {onBack && <IconButton label={t.ed.back} hint={`${t.ed.back} (Esc)`} size="icon-sm" onClick={onBack}><ArrowLeft /></IconButton>}
+      <h2 className={cn("min-w-0 flex-1 truncate text-base font-semibold", !onBack && "pl-2")} title={title}>{title}</h2>
+      {after}
+      {info && <InfoTip label={title}>{info}</InfoTip>}
+      {(onDelete || deleteReason) && (
+        <IconButton label={t.ed.delete} hint={deleteReason ?? `${t.ed.delete} (${t.ed.deleteKey})`} size="icon-sm" aria-disabled={!onDelete || undefined}
+          className={cn(!onDelete && "opacity-50")} onClick={() => onDelete?.()}><Trash2 /></IconButton>
+      )}
+    </div>
+  );
+}
+
+const Body = ({ children }: { children: ReactNode }) => <div className="grid gap-5 px-5 pt-4">{children}</div>;
+
+/* Cabinet menu ------------------------------------------------------------------------------------------------------ */
+
+function CabinetMenu({ cabinet, open }: { cabinet: ResolvedCabinet; open: (p: Panel) => void }) {
+  const api = useEditor();
+  const { t, intl } = useI18n();
+  const [templates, setTemplates] = useState(false);
+  const cab = api.design.cabinets.find((c) => c.id === cabinet.id)!;
+  const m = t.ed.menu;
+  const item = (p: Panel, icon: LucideIcon, label: string, meta?: string) => {
+    const Icon = icon;
+    return (
+      <li key={p}>
+        <button type="button" onClick={() => open(p)}
+          className="flex h-11 w-full min-w-0 items-center gap-3 rounded-md px-3 text-left transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+          <span className="min-w-0 flex-1 truncate">{label}</span>
+          {meta && <span className="max-w-[55%] min-w-0 truncate text-xs text-muted-foreground tabular-nums">{meta}</span>}
+          <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-faint" />
+        </button>
+      </li>
+    );
+  };
+  const front = api.profile.boards.find((b) => b.id === cabinet.frontBoardId);
+  return (
+    <>
+      <div className="flex min-h-14 items-center gap-2 border-b border-border-soft px-5 py-2">
+        <Chip color={front?.color} size="legend" />
+        {api.design.cabinets.length > 1 ? (
+          <Select value={cabinet.id} onValueChange={(id) => api.select(cabinetSelection(id))}>
+            <SelectTrigger size="sm" aria-label={m.cabinet} className="min-w-0 flex-1"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {api.design.cabinets.map((c, k) => <SelectItem key={c.id} value={c.id}>{t.editor.cabinetOption(k + 1, c.name || c.id)}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        ) : (
+          <h2 className="min-w-0 flex-1 truncate text-base font-semibold">{cab.name || m.cabinet}</h2>
+        )}
+        <InfoTip label={m.cabinet}>{t.ed.hint}</InfoTip>
+      </div>
+      <nav aria-label={m.cabinet} className="grid gap-4 px-2 pt-3">
+        <div className="grid gap-1">
+          <span className="px-3 text-xs font-medium text-muted-foreground">{m.edit}</span>
+          <ul className="grid">
+            {item("dimensions", Move3d, m.dimensions, m.summary(mm(cabinet.width, intl), mm(cabinet.height, intl), mm(cabinet.depth, intl)))}
+            {item("top", PanelTop, m.top, cabinet.top.kind === "none" ? t.ed.top.none : t.ed.top.board)}
+            {item("base", SquareDashedBottom, m.base, t.ed.base[cabinet.base.kind])}
+            {item("options", Settings2, m.options)}
+          </ul>
+        </div>
+        <div className="grid gap-1">
+          <span className="px-3 text-xs font-medium text-muted-foreground">{m.finish}</span>
+          <ul className="grid">
+            {item("colours", PaintBucket, m.colours)}
+            {item("handles", Layers, m.handles)}
+          </ul>
+        </div>
+        <div className="px-3">
+          <Button type="button" variant="outline" className="w-full" onClick={() => setTemplates(true)}><Plus />{m.addCabinet}</Button>
+        </div>
+      </nav>
+      {templates && <TemplateDialog onClose={() => setTemplates(false)} />}
+    </>
+  );
+}
+
+function TemplateDialog({ onClose }: { onClose: () => void }) {
+  const api = useEditor();
+  const { t } = useI18n();
+  const pick = (id: TemplateId) => {
+    const at = api.design.cabinets.findIndex((c) => c.id === api.cabinetId);
+    const r = addCabinet(api.design, at, id, { glass: api.hasGlass });
+    const added = r.design.cabinets[r.index]!;
+    api.apply(r.design as Design, cabinetSelection(added.id));
+    onClose();
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-xl sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-1">{t.ed.templates.title}<InfoTip label={t.ed.templates.title}>{t.ed.templates.hint}</InfoTip></DialogTitle>
+          <DialogDescription className="sr-only">{t.ed.templates.hint}</DialogDescription>
+        </DialogHeader>
+        <div className="grid grid-cols-3 gap-2">
+          {TEMPLATE_IDS.map((id) => (
+            <button key={id} type="button" onClick={() => pick(id)}
+              className="grid justify-items-center gap-2 rounded-lg border p-3 transition-colors hover:border-input hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50">
+              <Picture name={`tpl_${id}` as PictureName} className="h-14 w-20" />
+              <span className="text-sm">{t.editor.templates[id]}</span>
+            </button>
+          ))}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function CabinetPanel({ panel, cabinet, back }: { panel: Exclude<Panel, "menu">; cabinet: ResolvedCabinet; back: () => void }) {
+  const api = useEditor();
+  const { t, intl } = useI18n();
+  const cab = api.design.cabinets.find((c) => c.id === cabinet.id)!;
+  const set = (patch: Parameters<typeof updateCabinet>[2]) => api.apply(updateCabinet(api.design, cab.id, patch));
+  const sel = cabinetSelection(cab.id);
+  const title = t.ed.menu[panel];
+  let body: ReactNode = null;
+  if (panel === "dimensions") {
+    body = (
+      <>
+        <div className="grid grid-cols-2 gap-3">
+          <MmField label={t.ed.fields.width} value={cab.width} min={200} max={6000} onCommit={(v) => api.changeWidth(cab.id, v)} />
+          <MmField label={t.ed.fields.height} value={cab.height} min={150} max={3000} onCommit={(v) => set({ height: v })} />
+          <MmField label={t.ed.fields.depth} value={cab.depth} min={100} max={1200} onCommit={(v) => set({ depth: v })} />
+          <Stepper label={t.ed.dims.columns} value={cab.columns.length} min={1} max={12} onChange={(n) => {
+            if (n > cab.columns.length) {
+              const r = addColumnAt(api.design, cab.id, cab.columns.length - 1, api.profile);
+              api.apply(r.design);
+            } else api.apply(remove(api.design, { cabinetId: cab.id, columnId: cab.columns[cab.columns.length - 1]!.id }, api.profile));
+          }} />
+        </div>
+        <Group label={t.ed.dims.columnWidths} info={<Button type="button" variant="ghost" size="xs" className="ml-auto text-muted-foreground" onClick={() => api.apply(equaliseColumns(api.design, cab.id))}>{t.ed.fields.equalise}</Button>}>
+          <div className="grid grid-cols-2 gap-3">
+            {cabinet.columns.map((col) => (
+              <MmField key={col.id} label={t.ed.kinds.column(col.index + 1)} value={col.width} min={50} max={cabinet.width}
+                readOnly={cabinet.columns.length < 2}
+                onCommit={(v) => api.apply(setColumnWidth(api.design, { cabinetId: cab.id, columnId: col.id }, v, "last", api.profile))} />
+            ))}
+          </div>
+        </Group>
+      </>
+    );
+  } else if (panel === "top") {
+    const top = cab.top ?? { kind: "board" as const };
+    const o = top.overhang ?? {};
+    body = (
+      <>
+        <OptionCards label={t.ed.top.kind} columns={2} value={top.kind} onChange={(k) => set({ top: k === "none" ? { kind: "none" } : { kind: "board", ...(top.overhang ? { overhang: top.overhang } : {}) } })}
+          options={[{ value: "board", label: t.ed.top.board, picture: "top_board" }, { value: "none", label: t.ed.top.none, picture: "top_none" }]} />
+        {top.kind === "board" && (
+          <Group label={t.ed.top.overhang}>
+            <div className="grid grid-cols-2 gap-3">
+              {(["front", "back", "left", "right"] as const).map((side) => (
+                <MmField key={side} label={t.ed.top[side]} value={o[side] ?? 0} min={0} max={500}
+                  onCommit={(v) => {
+                    const next = { ...o, [side]: v };
+                    if (v === 0) delete next[side];
+                    set({ top: Object.keys(next).length ? { kind: "board", overhang: next } : { kind: "board" } });
+                  }} />
+              ))}
+            </div>
+          </Group>
+        )}
+      </>
+    );
+  } else if (panel === "base") {
+    const base = cab.base ?? { kind: cabinet.base.kind };
+    body = (
+      <>
+        <OptionCards label={t.ed.base.kind} value={base.kind} onChange={(k) => set({ base: { ...base, kind: k } })}
+          options={(["plinth", "feet", "none"] as const).map((k) => ({ value: k, label: t.ed.base[k], picture: `base_${k}` as PictureName }))} />
+        {base.kind !== "none" && (
+          <div className="grid grid-cols-2 gap-3">
+            <MmField label={t.ed.base.height} value={cabinet.base.height} min={0} max={400} onCommit={(v) => set({ base: { ...base, height: v } })} />
+            {base.kind === "plinth" && <MmField label={t.ed.base.setback} value={cabinet.base.setback} min={0} max={200} onCommit={(v) => set({ base: { ...base, setback: v } })} />}
+          </div>
+        )}
+        <Label className="flex items-center gap-2 text-sm font-normal text-foreground">
+          <Checkbox checked={!!base.skirting} onCheckedChange={(on) => {
+            const next = { ...base };
+            if (on) next.skirting = { height: 80, depth: 15 };
+            else delete next.skirting;
+            set({ base: next });
+          }} />
+          {t.ed.base.skirting}
+        </Label>
+        {base.skirting && (
+          <div className="grid grid-cols-2 gap-3">
+            <MmField label={t.ed.base.skirtingHeight} value={base.skirting.height} min={1} max={300} onCommit={(v) => set({ base: { ...base, skirting: { ...base.skirting!, height: v } } })} />
+            <MmField label={t.ed.base.skirtingDepth} value={base.skirting.depth} min={1} max={100} onCommit={(v) => set({ base: { ...base, skirting: { ...base.skirting!, depth: v } } })} />
+          </div>
+        )}
+      </>
+    );
+  } else if (panel === "options") {
+    const o = t.ed.options;
+    const fillers = cab.fillers ?? {};
+    const setFiller = (side: "left" | "right", v: number) => {
+      const next = { ...fillers, [side]: v };
+      if (v === 0) delete next[side];
+      set({ fillers: Object.keys(next).length ? next : undefined });
+    };
+    body = (
+      <>
+        <Group label={o.back}>
+          <OptionCards label={o.back} value={cab.back?.kind ?? cabinet.back.kind} onChange={(k) => set({ back: { kind: k } })}
+            options={(["inset", "overlay", "none"] as const).map((k) => ({ value: k, label: o.backs[k], picture: `back_${k}` as PictureName }))} />
+        </Group>
+        <Group label={o.fillers}>
+          <div className="grid grid-cols-2 gap-3">
+            <MmField label={o.left} value={fillers.left ?? 0} min={0} max={300} onCommit={(v) => setFiller("left", v)} />
+            <MmField label={o.right} value={fillers.right ?? 0} min={0} max={300} onCommit={(v) => setFiller("right", v)} />
+          </div>
+        </Group>
+        <Label className="flex items-center gap-2 text-sm font-normal text-foreground">
+          <Checkbox checked={!!cab.doubleSided} onCheckedChange={(on) => set({ doubleSided: on ? true : undefined })} />
+          {o.doubleSided}<InfoTip label={o.doubleSided}>{o.doubleSidedHint}</InfoTip>
+        </Label>
+        <Separator />
+        <div className="grid gap-1">
+          <Button type="button" variant="ghost" className="justify-start" onClick={() => api.apply(mirrorCabinet(api.design, cab.id, api.profile))}>
+            <FlipHorizontal2 />{o.mirror}<span className="ml-auto"><InfoTip label={o.mirror}>{o.mirrorHint}</InfoTip></span>
+          </Button>
+          <Button type="button" variant="ghost" className="justify-start" onClick={() => {
+            const i = api.design.cabinets.findIndex((c) => c.id === cab.id);
+            const r = duplicateCabinet(api.design, i, cab.name ? t.editor.copyName(cab.name) : undefined);
+            api.apply(r.design as Design, cabinetSelection(r.design.cabinets[r.index]!.id));
+          }}><Copy />{o.duplicate}</Button>
+          <Button type="button" variant="ghost" className="justify-start" disabled={api.design.cabinets.length <= 1} onClick={() => {
+            const rest = api.design.cabinets.filter((c) => c.id !== cab.id);
+            api.apply(remove(api.design, { cabinetId: cab.id }, api.profile), cabinetSelection(rest[0]!.id));
+          }}><Trash2 />{o.remove}</Button>
+        </div>
+      </>
+    );
+  } else if (panel === "colours") {
+    const slots: MaterialSlot[] = ["carcass", "front", "shelf", "back", "drawerBox", ...(api.hasGlass ? ["glass" as const] : [])];
+    const used = [...new Set(api.build.parts.filter((p) => p.cabinetId === cab.id).map((p) => p.boardId))]
+      .map((id) => api.profile.boards.find((b) => b.id === id)).filter((b) => !!b);
+    body = (
+      <>
+        {slots.map((s) => <ColourField key={s} sel={sel} slot={s} />)}
+        <Group label={t.ed.colour.inUse}>
+          <ul className="grid gap-1.5">
+            {used.map((b) => (
+              <li key={b.id} className="flex items-center gap-2 text-sm"><Chip color={b.color} /><span className="truncate">{b.name}</span><span className="ml-auto text-xs text-muted-foreground tabular-nums">{mm(b.thickness, intl)}</span></li>
+            ))}
+          </ul>
+        </Group>
+      </>
+    );
+  } else if (panel === "handles") {
+    body = <HandleField target={{ cabinetId: cab.id }} />;
+  }
+  return (
+    <>
+      <Header title={title} onBack={back} />
+      <Body>{body}</Body>
+    </>
+  );
+}
+
+/* Inspector --------------------------------------------------------------------------------------------------------- */
+
+export function selectionTitle(t: Messages, design: Pick<Design, "cabinets">, sel: Selection): string {
+  const { cabinet, hit, element } = lookup(design, sel.ref);
+  switch (sel.kind) {
+    case "cabinet": return cabinet?.name || t.ed.kinds.cabinet;
+    case "upright": return t.ed.kinds.upright(sel.index);
+    case "column": return t.ed.kinds.column((cabinet?.columns.findIndex((c) => c.id === sel.ref.columnId) ?? 0) + 1);
+    case "compartment": return t.ed.kinds.compartment;
+    case "board": return hit?.parent?.split?.along === "width" ? t.ed.kinds.boardWidth : t.ed.kinds.boardHeight;
+    case "front": {
+      const f = hit?.node.front;
+      return f ? `${t.ed.doorKinds[f.kind]}${f.glass ? ` · ${t.ed.fields.glass}` : ""}` : t.ed.fields.fronts;
+    }
+    case "element":
+      if (!element) return t.ed.kinds.shelf;
+      if (element.type === "shelf" && element.glass) return t.ed.kinds.glassShelf;
+      return t.ed.kinds[element.type];
+  }
+}
+
+function Inspector({ sel, cabinet }: { sel: Selection; cabinet: ResolvedCabinet }) {
+  const api = useEditor();
+  const { t, intl } = useI18n();
+  const d = api.design;
+  const p = api.profile;
+  const f = t.ed.fields;
+  const { cabinet: cab, column, hit, element } = lookup(d, sel.ref);
+  const up = parentSelection(d, sel);
+  const title = selectionTitle(t, d, sel);
+  const compRef: DesignRef = { cabinetId: sel.ref.cabinetId, columnId: sel.ref.columnId!, nodeId: sel.ref.nodeId! };
+  const resolved = sel.ref.nodeId ? resolvedNodeOf(d, compRef, p) : undefined;
+  const fig = (v: number) => mm(v, intl);
+
+  let info = "";
+  let onDelete: (() => void) | undefined;
+  let deleteReason: string | undefined;
+  let body: ReactNode = null;
+  const colours = slotsOf(d, sel).map((s) => <ColourField key={s} sel={sel} slot={s} />);
+  const handle = handleRef(d, sel);
+
+  switch (sel.kind) {
+    case "column": {
+      info = t.ed.info.column;
+      const rc = cabinet.columns.find((c) => c.id === sel.ref.columnId);
+      if (cab && cab.columns.length > 1) onDelete = () => api.apply(remove(d, sel.ref, p), cabinetSelection(cab.id));
+      else deleteReason = t.ed.cantDelete;
+      body = (
+        <>
+          <MmField label={f.clearWidth} value={rc?.width} min={50} max={cabinet.width} readOnly={cabinet.columns.length < 2}
+            onCommit={(v) => api.apply(setColumnWidth(d, sel.ref, v, "last", p))} />
+          <div className="flex flex-wrap gap-1">
+            <Button type="button" variant="outline" size="sm" onClick={() => {
+              const r = addColumnAt(d, sel.ref.cabinetId, rc?.index ?? 0, p);
+              api.apply(r.design, r.ref ? { kind: "column", ref: r.ref } : undefined);
+            }}><Plus />{f.addColumn}</Button>
+            <Button type="button" variant="ghost" size="sm" onClick={() => api.apply(equaliseColumns(d, sel.ref.cabinetId))}>{f.equalise}</Button>
+          </div>
+          {colours}
+        </>
+      );
+      break;
+    }
+    case "upright": {
+      info = t.ed.info.upright;
+      deleteReason = t.ed.uprightNoDelete;
+      const left = cabinet.columns[sel.index - 1];
+      body = left && (
+        <>
+          <MmField label={`${t.ed.kinds.column(sel.index)} · ${f.clearWidth}`} value={left.width} min={50} max={cabinet.width}
+            onCommit={(v) => api.apply(nudgeUpright(d, sel.ref.cabinetId, sel.index, v - left.width, p))} />
+          <Measure label={f.position} value={fig(left.x + left.width + cabinet.thickness / 2)} />
+          <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => {
+            const r = addColumnAt(d, sel.ref.cabinetId, sel.index, p);
+            api.apply(r.design, r.ref ? { kind: "column", ref: r.ref } : undefined);
+          }}><Plus />{f.addColumn}</Button>
+          <ColourField sel={sel} slot="carcass" />
+        </>
+      );
+      break;
+    }
+    case "compartment": {
+      info = t.ed.info.compartment;
+      const node = hit?.node;
+      const parentAxis = hit?.parent?.split?.along;
+      if (hit?.parent) onDelete = () => api.apply(remove(d, sel.ref, p), up ?? undefined);
+      else deleteReason = t.ed.cantDelete;
+      const across = node?.split?.along === "width" ? node.split.children.length : 1;
+      const next = hit?.parent && hit.index < hit.parent.split!.children.length - 1;
+      body = resolved && node && (
+        <>
+          <div className="grid grid-cols-2 gap-3">
+            {parentAxis === "width"
+              ? <MmField label={f.clearWidth} value={resolved.width} min={20} max={5000} onCommit={(v) => api.apply(setNodeSize(d, sel.ref, v, p))} />
+              : <Measure label={f.clearWidth} value={fig(resolved.width)} />}
+            {parentAxis === "height"
+              ? <MmField label={f.clearHeight} value={resolved.height} min={20} max={5000} onCommit={(v) => api.apply(setNodeSize(d, sel.ref, v, p))} />
+              : <Measure label={f.clearHeight} value={fig(resolved.height)} />}
+          </div>
+          {(!node.split || node.split.along === "width") && (
+            <Stepper label={f.dividers} value={across} min={1} max={6} onChange={(n) => api.apply(setAcross(d, sel.ref, n, p))} />
+          )}
+          {next && <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => api.apply(merge(d, sel.ref, p))}>{f.merge}</Button>}
+          {colours}
+        </>
+      );
+      break;
+    }
+    case "board": {
+      info = t.ed.info.board;
+      onDelete = () => api.apply(merge(d, sel.ref, p), { kind: "compartment", ref: sel.ref });
+      const along = hit?.parent?.split?.along ?? "height";
+      body = resolved && (
+        <>
+          <MmField label={along === "height" ? f.clearHeight : f.clearWidth} value={along === "height" ? resolved.height : resolved.width} min={20} max={5000}
+            info={<InfoTip label={f.position}>{t.ed.info.board}</InfoTip>}
+            onCommit={(v) => api.apply(setNodeSize(d, sel.ref, v, p))} />
+          {colours}
+        </>
+      );
+      break;
+    }
+    case "front": {
+      info = t.ed.info.front;
+      onDelete = () => api.apply(remove(d, sel.ref, p), up ?? undefined);
+      const fr = hit?.node.front;
+      if (!fr) break;
+      const setF = (patch: Partial<Front>) => {
+        const nextFront = { ...fr, ...patch } as Record<string, unknown>;
+        for (const k of Object.keys(nextFront)) if (nextFront[k] === undefined) delete nextFront[k];
+        api.apply(setFront(d, sel.ref, nextFront as Front));
+      };
+      const slots = frontSlots(d, cabinet, sel.ref);
+      const hinged = fr.kind === "hinged_left" || fr.kind === "hinged_right" || fr.kind === "double";
+      body = (
+        <>
+          <Group label={f.doorType}>
+            <OptionCards label={f.doorType} value={fr.kind} onChange={(k: FrontKind) => setF({ kind: k })}
+              options={(["hinged_left", "hinged_right", "double", "lift_up", "drop_down", "panel"] as const).map((k) => ({ value: k, label: t.ed.doorKinds[k], picture: k }))} />
+          </Group>
+          <Group label={f.glass}>
+            <OptionCards label={f.glass} columns={2} value={fr.glass ? "glass" : "board"} onChange={(v) => setF({ glass: v === "glass" ? true : undefined })}
+              options={[
+                { value: "board", label: t.ed.colour.slots.front, picture: fr.kind === "double" ? "double" : "hinged_left" },
+                { value: "glass", label: f.glass, picture: fr.kind === "double" ? "glass_pair" : "glass_door", disabled: api.hasGlass ? undefined : t.ed.add.noGlass },
+              ]} />
+          </Group>
+          <Group label={f.fronts}>
+            <OptionCards label={f.fronts} columns={2} value={fr.position ?? "overlay"} onChange={(v) => setF({ position: v === "overlay" ? undefined : v })}
+              options={[{ value: "overlay", label: f.overlay, picture: "overlay" }, { value: "inset", label: f.inset, picture: "inset" }]} />
+          </Group>
+          {hinged && (
+            <Group label={f.hinges}>
+              <OptionCards label={f.hinges} columns={2} value={fr.opening ?? "standard"} onChange={(v) => setF({ opening: v === "standard" ? undefined : v })}
+                options={[{ value: "standard", label: f.standard, picture: fr.kind === "hinged_right" ? "hinged_right" : "hinged_left" }, { value: "wide", label: f.wide, picture: "double" }]} />
+            </Group>
+          )}
+          {slots && <Measure label={f.span} value={f.slots(slots.last - slots.first + 1)} />}
+          {colours}
+          {handle && <HandleField target={handle} />}
+        </>
+      );
+      break;
+    }
+    case "element": {
+      info = t.ed.info.element;
+      onDelete = () => api.apply(remove(d, sel.ref, p), up ?? undefined);
+      body = element && resolved && <ElementBody el={element} at={atOf(element, resolved)} height={resolved.height} floor={resolved.z} colours={colours} handle={handle} />;
+      break;
+    }
+    case "cabinet":
+      break;
+  }
+
+  return (
+    <>
+      <Header title={title} info={info} onBack={up ? () => api.select(up) : undefined} onDelete={onDelete} deleteReason={onDelete ? undefined : deleteReason}
+        after={column && sel.kind !== "column" ? <span className="hidden truncate text-xs text-muted-foreground @[18rem]:inline">{t.ed.kinds.column((cab?.columns.indexOf(column) ?? 0) + 1)}</span> : null} />
+      <Body>{body}</Body>
+    </>
+  );
+}
+
+/** The resolved height (above the compartment's bottom) of a positioned element. */
+function atOf(el: Element, n: NonNullable<ReturnType<typeof resolvedNodeOf>>): number | undefined {
+  const r = n.elements.find((e) => e.id === el.id);
+  return r && "z" in r ? r.z - n.z : undefined;
+}
+
+function ElementBody({ el, at, height, floor, colours, handle }: { el: Element; at: number | undefined; height: number; floor: number; colours: ReactNode; handle: DesignRef | null }) {
+  const api = useEditor();
+  const { t, intl } = useI18n();
+  const f = t.ed.fields;
+  const sel = api.selection;
+  const set = (patch: Record<string, unknown>) => api.apply(updateElement(api.design, sel.ref, patch));
+  const position = at !== undefined && (
+    <div className="grid grid-cols-2 gap-3">
+      <MmField label={f.position} value={Math.round(at * 10) / 10} min={0} max={height} onCommit={(v) => set({ at: v })} />
+      <Measure label={f.fromFloor} value={mm(Math.round((floor + at) * 10) / 10, intl)} />
+    </div>
+  );
+  switch (el.type) {
+    case "shelf":
+      return (
+        <>
+          {position}
+          <Group label={f.mount}>
+            <OptionCards label={f.mount} columns={2} value={el.mount ?? "adjustable"} onChange={(v) => set({ mount: v === "adjustable" ? undefined : v })}
+              options={[{ value: "adjustable", label: f.adjustable, picture: "shelf_adjustable" }, { value: "fixed", label: f.fixed, picture: "shelf_fixed" }]} />
+          </Group>
+          <Group label={f.shelfDepth}>
+            <OptionCards label={f.shelfDepth} columns={3} value={el.glass ? "glass" : el.depth ?? "full"}
+              onChange={(v) => set(v === "glass" ? { glass: true, depth: undefined } : { glass: undefined, depth: v === "full" ? undefined : v })}
+              options={[
+                { value: "full", label: f.full, picture: "shelf_adjustable" },
+                { value: "half", label: f.half, picture: "shelf_half" },
+                { value: "glass", label: f.glass, picture: "shelf_glass", disabled: api.hasGlass ? undefined : t.ed.add.noGlass },
+              ]} />
+          </Group>
+          {colours}
+        </>
+      );
+    case "pullout_shelf":
+      return <>{position}{colours}</>;
+    case "rail":
+      return (
+        <>
+          {position}
+          <Group label={f.railKind}>
+            <OptionCards label={f.railKind} value={el.kind ?? "fixed"} onChange={(v) => set({ kind: v === "fixed" ? undefined : v })}
+              options={(["fixed", "fold_down", "pull_out"] as const).map((k) => ({ value: k, label: k === "fixed" ? t.ed.add.railFixed : k === "fold_down" ? t.ed.add.railFoldDown : t.ed.add.railPullOut, picture: `rail_${k}` as PictureName }))} />
+          </Group>
+        </>
+      );
+    case "drawers":
+      return (
+        <>
+          <Stepper label={f.count} value={el.count ?? 1} min={1} max={8} onChange={(n) => set({ count: n })} />
+          <Group label={f.runner}>
+            <OptionCards label={f.runner} value={el.runner ?? "standard"} onChange={(v) => set({ runner: v === "standard" ? undefined : v })}
+              options={(["standard", "soft_close", "push"] as const).map((k) => ({ value: k, label: f.runners[k], picture: `runner_${k}` as PictureName }))} />
+          </Group>
+          <Group label={f.fronts}>
+            <OptionCards label={f.fronts} columns={2} value={el.inner ? "inset" : "overlay"} onChange={(v) => set({ inner: v === "inset" ? true : undefined })}
+              options={[{ value: "overlay", label: f.overlay, picture: "overlay" }, { value: "inset", label: f.inset, picture: "inset" }]} />
+          </Group>
+          {colours}
+          {handle && <HandleField target={handle} />}
+        </>
+      );
+    case "back":
+      return (
+        <>
+          <Group label={f.backPosition}>
+            <OptionCards label={f.backPosition} value={el.position ?? "rear"} onChange={(v) => set({ position: v === "rear" ? undefined : v })}
+              options={(["rear", "middle", "front"] as const).map((k) => ({ value: k, label: f.backPositions[k], picture: `back_${k}` as PictureName }))} />
+          </Group>
+          {colours}
+        </>
+      );
+    case "cutout":
+      return (
+        <>
+          <Group label={f.shape}>
+            <OptionCards label={f.shape} columns={2} value={el.shape} onChange={(v) => set(v === "rect" ? { shape: v, height: el.height ?? el.width } : { shape: v, height: undefined })}
+              options={[{ value: "round", label: f.round, picture: "hole_round" }, { value: "rect", label: f.rect, picture: "hole_rect" }]} />
+          </Group>
+          <div className="grid grid-cols-2 gap-3">
+            <MmField label={el.shape === "round" ? f.diameter : f.holeWidth} value={el.width} min={5} max={1000} onCommit={(v) => set({ width: v })} />
+            {el.shape === "rect" && <MmField label={f.holeHeight} value={el.height} min={5} max={1000} onCommit={(v) => set({ height: v })} />}
+            <MmField label={f.u} value={el.u} min={0} max={5000} onCommit={(v) => set({ u: v })} />
+            <MmField label={f.v} value={el.v} min={0} max={5000} onCommit={(v) => set({ v: v })} />
+          </div>
+          <Measure label={f.panel} value={f.panels[el.panel]} />
+        </>
+      );
+  }
+}
+
+/** A compartment split into `n` niches across (1: no dividers): existing dividers are merged first. */
+function setAcross(design: Design, ref: DesignRef, n: number, profile: ReturnType<typeof useEditor>["profile"]): Design {
+  let d = design;
+  let target = ref;
+  const { hit } = lookup(d, ref);
+  let node = hit?.node;
+  if (node?.split?.along === "width") {
+    // Merge the children into the first, which then takes the compartment's place.
+    const first = node.split.children[0]!.id;
+    for (let k = node.split.children.length - 1; k > 0; k--) {
+      const next = merge(d, { ...ref, nodeId: first }, profile);
+      if (next === d) return design;
+      d = next;
+    }
+    const after = lookup(d, { ...ref, nodeId: ref.nodeId! });
+    target = after.hit ? ref : { ...ref, nodeId: first };
+    node = lookup(d, target).hit?.node;
+  }
+  if (n <= 1) return d;
+  const r = split(d, target, "width", n, profile);
+  return r.design;
+}
+

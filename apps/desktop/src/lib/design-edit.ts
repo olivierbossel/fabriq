@@ -1,6 +1,6 @@
 import {
   addCabinetFromTemplate, freshId, isLeaf, nextCabinetId, nodeIds, setMaterial, updateCabinet as engineUpdateCabinet, updateColumn as engineUpdateColumn,
-  type Cabinet, type Column, type Compartment, type DesignInput, type Element, type FrontKind, type InputIssue, type TemplateId,
+  type Cabinet, type Column, type Compartment, type DesignInput, type Element, type FrontKind, type InputIssue, type TemplateId, type TemplateOptions,
 } from "@timbr/engine";
 
 /**
@@ -189,10 +189,13 @@ export function moveRow(d: DesignInput, ci: number, col: number, k: number, by: 
 
 /* Cabinets --------------------------------------------------------------------------------------- */
 
-/** A new cabinet from a template after `after`; a free-form one takes the outside size of the cabinet it follows. */
-export function addCabinet(d: DesignInput, after: number, template: TemplateId = "free_form"): { design: DesignInput; index: number } {
+/**
+ * A new cabinet from a template after `after`; a free-form one takes the outside size of the cabinet it follows.
+ * `options.glass: false` (no glass board in the profile) builds glass shelves and doors from boards.
+ */
+export function addCabinet(d: DesignInput, after: number, template: TemplateId = "free_form", options: TemplateOptions = {}): { design: DesignInput; index: number } {
   const like = d.cabinets[after] ?? d.cabinets[d.cabinets.length - 1];
-  const r = addCabinetFromTemplate(d, template, like?.id);
+  const r = addCabinetFromTemplate(d, template, like?.id, undefined, options);
   const index = r.design.cabinets.findIndex((c) => c.id === r.ref!.cabinetId);
   const design = template === "free_form" && like
     ? engineUpdateCabinet(r.design, r.ref!.cabinetId, { width: like.width, height: like.height, depth: like.depth })

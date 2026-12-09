@@ -35,6 +35,13 @@ export interface ElevationFront extends ElevationRect {
   swing?: Array<[number, number]>;
   /** Absent for push-to-open fronts, fronts without a handle and panels. */
   handle?: { x1: number; z1: number; x2: number; z2: number };
+  /** Shape and finish of the handle model (display only). */
+  handleStyle?: "bar" | "knob" | "edge";
+  handleFinish?: string;
+  /** Front face plane (the engine's y: negative in front of the carcass). */
+  y: number;
+  /** Edge carrying the hinges (doors and flaps). */
+  hinge?: "left" | "right" | "top" | "bottom";
 }
 
 /** A cut-out seen from the front (in the back panel). */
@@ -74,6 +81,21 @@ const HANDLE_HALF = 80;
 const DRAWER_HANDLE_DROP = 45;
 /** Inset of a door's handle from its free edge. */
 const DOOR_HANDLE_INSET = 40;
+/** Distance of a handle at the top or bottom of a door from that end. */
+const DOOR_HANDLE_END = 150;
+/** An edge pull sits right at the edge. */
+const EDGE_DROP = 8;
+
+/** The handle as a segment centred on (cx, cz): a knob is a point, an edge pull is wider than a bar. */
+function segment(cx: number, cz: number, dir: "vertical" | "horizontal", style: "bar" | "knob" | "edge", frontWidth: number): { x1: number; z1: number; x2: number; z2: number } {
+  const half = style === "knob" ? 0 : style === "edge" ? Math.min(150, frontWidth / 3) : HANDLE_HALF;
+  return dir === "vertical" ? { x1: cx, z1: cz + half, x2: cx, z2: cz - half } : { x1: cx - half, z1: cz, x2: cx + half, z2: cz };
+}
+
+function dress(out: ElevationFront, h: { style?: "bar" | "knob" | "edge"; finish?: string }) {
+  out.handleStyle = h.style ?? "bar";
+  if (h.finish) out.handleFinish = h.finish;
+}
 
 /** The rows of a resolved column, bottom to top: the children of its root height split, or the root. */
 export function resolvedRows(root: ResolvedNode): ResolvedNode[] {
@@ -142,10 +164,18 @@ export function elevationGeometry(c: ResolvedCabinet, _doorGap?: number): Elevat
         shelves.push({ source: e.path, kind: "rail", x1: n.x + 30, x2: n.x + n.width - 30, z: e.z });
       } else if (e.type === "drawers" && !e.inner) {
         e.fronts.forEach((f, k) => {
-          const handle = e.handle.kind === "model" || e.handle.kind === "predrill"
-            ? { x1: f.x + f.width / 2 - HANDLE_HALF, z1: f.z + f.height - DRAWER_HANDLE_DROP, x2: f.x + f.width / 2 + HANDLE_HALF, z2: f.z + f.height - DRAWER_HANDLE_DROP }
-            : undefined;
-          fronts.push({ source: `${e.path}/drawer${k}`, kind: "drawer", boardId: e.boardId, glass: false, x: f.x, z: f.z, w: f.width, h: f.height, ...(handle ? { handle } : {}) });
+          const out: ElevationFront = { source: `${e.path}/drawer${k}`, kind: "drawer", boardId: e.boardId, glass: false, x: f.x, z: f.z, w: f.width, h: f.height, y: e.frontY };
+          if (e.handle.kind === "model" || e.handle.kind === "predrill") {
+            const style = e.handle.style ?? "bar";
+            const cx = f.x + f.width / 2;
+            const hz = style === "edge" ? f.z + f.height - EDGE_DROP
+              : e.handle.position === "middle" ? f.z + f.height / 2
+              : e.handle.position === "bottom" ? f.z + DRAWER_HANDLE_DROP
+              : f.z + f.height - Math.min(DRAWER_HANDLE_DROP, f.height / 2);
+            out.handle = segment(cx, hz, e.handle.orientation === "vertical" ? "vertical" : "horizontal", style, f.width);
+            dress(out, e.handle);
+          }
+          fronts.push(out);
         });
       } else if (e.type === "cutout" && e.panel === "back" && e.panelSource) {
         cutouts.push({ source: e.path, shape: e.shape, x: n.x + e.u - e.width / 2, z: n.z + e.v - e.height / 2, w: e.width, h: e.height });
@@ -160,19 +190,30 @@ export function elevationGeometry(c: ResolvedCabinet, _doorGap?: number): Elevat
         const w = leaf.width;
         const z = f.z;
         const h = f.height;
-        const out: ElevationFront = { source: `${f.path}/${kind === "door" ? `door${leaf.suffix}` : kind}`, kind, boardId: f.boardId, glass: f.glass, x, z, w, h };
+        const out: ElevationFront = { source: `${f.path}/${kind === "door" ? `door${leaf.suffix}` : kind}`, kind, boardId: f.boardId, glass: f.glass, x, z, w, h, y: f.y };
+        const style = f.handle.style ?? "bar";
+        if (leaf.hinge) out.hinge = leaf.hinge;
         if (leaf.hinge === "left" || leaf.hinge === "right") {
           const hingeX = leaf.hinge === "left" ? x : x + w;
           const freeX = leaf.hinge === "left" ? x + w : x;
           out.swing = [[freeX, z + h], [hingeX, z + h / 2], [freeX, z]];
-          const hx = freeX + (leaf.hinge === "left" ? -DOOR_HANDLE_INSET : DOOR_HANDLE_INSET);
-          if (withHandle) out.handle = { x1: hx, z1: z + h / 2 + HANDLE_HALF, x2: hx, z2: z + h / 2 - HANDLE_HALF };
+          const inset = style === "edge" ? EDGE_DROP : DOOR_HANDLE_INSET;
+          const hx = freeX + (leaf.hinge === "left" ? -inset : inset);
+          const hz = f.handle.position === "top" ? z + h - Math.min(DOOR_HANDLE_END, h / 3) : f.handle.position === "bottom" ? z + Math.min(DOOR_HANDLE_END, h / 3) : z + h / 2;
+          if (withHandle) {
+            out.handle = segment(hx, hz, f.handle.orientation === "horizontal" ? "horizontal" : "vertical", style, w);
+            dress(out, f.handle);
+          }
         } else if (leaf.hinge === "top" || leaf.hinge === "bottom") {
           const hingeZ = leaf.hinge === "top" ? z + h : z;
           const freeZ = leaf.hinge === "top" ? z : z + h;
           out.swing = [[x, freeZ], [x + w / 2, hingeZ], [x + w, freeZ]];
-          const hz = freeZ + (leaf.hinge === "top" ? DOOR_HANDLE_INSET : -DOOR_HANDLE_INSET);
-          if (withHandle) out.handle = { x1: x + w / 2 - HANDLE_HALF, z1: hz, x2: x + w / 2 + HANDLE_HALF, z2: hz };
+          const inset = style === "edge" ? EDGE_DROP : DOOR_HANDLE_INSET;
+          const hz = freeZ + (leaf.hinge === "top" ? inset : -inset);
+          if (withHandle) {
+            out.handle = segment(x + w / 2, hz, f.handle.orientation === "vertical" ? "vertical" : "horizontal", style, w);
+            dress(out, f.handle);
+          }
         }
         fronts.push(out);
       }

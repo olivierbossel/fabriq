@@ -1,5 +1,6 @@
 import type { Messages } from "./en";
 import { calibrationIt } from "./calibration.it";
+import { editor3dIt } from "./editor3d.it";
 import { libraryIt } from "./library.it";
 import { localModelsIt } from "./localModels.it";
 import { machiningIt } from "./machining.it";
@@ -21,6 +22,7 @@ export const it: Messages = {
   localModels: localModelsIt,
   calibration: calibrationIt,
   machining: machiningIt,
+  ed: editor3dIt,
   rail: {
     profileVersion: (v) => `profilo v${v}`,
     sampleData: "dati di esempio, non calibrati",
@@ -432,7 +434,10 @@ export const it: Messages = {
     cutout_no_panel: () => "Nessun pannello dove va il ritaglio",
     overhang_exceeded: (p) => `Il piano sporge di ${p.overhang} mm (max ${p.max} mm): aggiungere un supporto`,
     no_glass_board: () => "Nessun vetro nel profilo aziendale",
-    fitting_not_set: () => "Una ferramenta non è impostata nel profilo: non in elenco",
+    fitting_not_set: (p): string => {
+      const label = (it.profileEditor.field as Record<string, unknown>)[p.fitting === "foot" ? "footId" : String(p.fitting)];
+      return typeof label === "string" ? `${label}: nessun modello scelto nel profilo aziendale` : "Una ferramenta non è scelta nel profilo aziendale";
+    },
   },
 
   flag: {

@@ -45,18 +45,35 @@ export function sceneBounds(layout: PartLayout, exploded = false): { min: Vec3; 
   return { min, max };
 }
 
+/** Directions from the target to the camera of the preset views. */
+export const VIEW_DIRECTIONS = {
+  front: [0, 0.08, 1] as Vec3,
+  threeQuarter: [0.5, 0.32, 1] as Vec3,
+  side: [1, 0.12, 0.08] as Vec3,
+  top: [0, 1, 0.0001] as Vec3,
+} as const;
+export type ViewPreset = keyof typeof VIEW_DIRECTIONS;
+
+/** The layout restricted to one cabinet (to frame it). */
+export function cabinetLayout(layout: PartLayout, cabinetId: string | null | undefined): PartLayout {
+  if (!cabinetId) return layout;
+  const parts = layout.parts.filter((p) => p.cabinetId === cabinetId);
+  return parts.length ? { cabinets: layout.cabinets.filter((c) => c.cabinetId === cabinetId), parts } : layout;
+}
+
 /**
  * Initial camera: from front-right and slightly above, looking at the centre of the layout, just far enough for the
  * eight corners of its bounds to fit the vertical field of view and the horizontal one given by `aspect`.
  */
-export function fitCamera(layout: PartLayout, fovDeg: number, aspect: number, exploded = false, margin = 1.08): { position: Vec3; target: Vec3; near: number; far: number } {
+export function fitCamera(layout: PartLayout, fovDeg: number, aspect: number, exploded = false, margin = 1.08, direction: Vec3 = VIEW_DIRECTIONS.threeQuarter): { position: Vec3; target: Vec3; near: number; far: number } {
   const { min, max } = sceneBounds(layout, exploded);
   const target: Vec3 = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2];
   const tanV = Math.tan((fovDeg * Math.PI) / 360);
   const tanH = tanV * Math.max(0.1, aspect);
   // Camera frame: d points from the target to the camera, r to the right, u up.
-  const d = norm([0.5, 0.32, 1]);
-  const r = norm(cross([0, 1, 0], d));
+  const d = norm(direction);
+  // Straight from above, "up" on screen is away from the viewer.
+  const r = norm(Math.abs(d[1]) > 0.999 ? [1, 0, 0] : cross([0, 1, 0], d));
   const u = cross(d, r);
   let distance = 1;
   for (const cx of [min[0], max[0]]) {

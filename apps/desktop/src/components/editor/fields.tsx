@@ -1,0 +1,93 @@
+import { Minus, Plus } from "lucide-react";
+import { useEffect, useId, useState, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
+import { useI18n } from "../../i18n";
+import { parseNumber } from "../../lib/design-edit";
+
+/**
+ * A length in mm typed in the inspector: applied on Enter or when the field is left (not on every key, so a width is
+ * not applied half typed). Arrow keys step by 1 mm, Shift by 10 mm. Out-of-range values show the range under the field.
+ */
+export function MmField({ label, value, onCommit, min = 1, max = 5000, placeholder, readOnly = false, info, className, unit }: {
+  label: string;
+  value: number | undefined;
+  onCommit: (v: number) => void;
+  min?: number;
+  max?: number;
+  placeholder?: string | undefined;
+  readOnly?: boolean;
+  info?: ReactNode;
+  className?: string;
+  unit?: string;
+}) {
+  const { t, intl } = useI18n();
+  const id = useId();
+  const hintId = useId();
+  const fmt = (v: number | undefined) => (v === undefined ? "" : new Intl.NumberFormat(intl, { maximumFractionDigits: 1, useGrouping: false }).format(v));
+  const [text, setText] = useState(() => fmt(value));
+  useEffect(() => setText(fmt(value)), [value]); // eslint-disable-line react-hooks/exhaustive-deps
+  const v = parseNumber(text);
+  const bad = text !== "" && (v === undefined || Number.isNaN(v) || v < min || v > max);
+  const commit = (next = v) => {
+    if (next === undefined || Number.isNaN(next) || next < min || next > max) return;
+    if (next !== value) onCommit(Math.round(next * 10) / 10);
+  };
+  return (
+    <div className={cn("grid min-w-0 content-start gap-1.5", className)}>
+      <span className="flex min-w-0 items-center gap-1">
+        <Label htmlFor={id} className="min-w-0 truncate" title={label}>{label}</Label>
+        {info}
+      </span>
+      <span className="relative">
+        <Input id={id} type="text" inputMode="decimal" autoComplete="off" spellCheck={false} readOnly={readOnly}
+          className={cn("pr-10 text-right tabular-nums", readOnly && "border-dashed bg-muted/50 text-muted-foreground")}
+          value={text} placeholder={placeholder} aria-invalid={bad || undefined} aria-describedby={bad ? hintId : undefined}
+          onChange={(e) => setText(e.target.value)}
+          onBlur={() => { if (!bad) commit(); else setText(fmt(value)); }}
+          onKeyDown={(e) => {
+            if (readOnly) return;
+            if (e.key === "Enter") commit();
+            else if (e.key === "Escape") setText(fmt(value));
+            else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+              e.preventDefault();
+              const base = v !== undefined && !Number.isNaN(v) ? v : value ?? 0;
+              const next = Math.min(max, Math.max(min, base + (e.key === "ArrowUp" ? 1 : -1) * (e.shiftKey ? 10 : 1)));
+              setText(fmt(next));
+              commit(next);
+            }
+          }} />
+        <span aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-faint">{unit ?? t.editor.mm}</span>
+      </span>
+      {bad && <span id={hintId} className="text-xs font-medium text-foreground" role="alert">{t.ed.invalid(fmt(min), fmt(max))}</span>}
+    </div>
+  );
+}
+
+/** A small whole number with − and + buttons (drawer count, dividers). */
+export function Stepper({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void }) {
+  const { t } = useI18n();
+  return (
+    <div role="group" aria-label={label} className="grid gap-1.5">
+      <span className="text-xs font-medium text-muted-foreground">{label}</span>
+      <span className="flex h-10 items-center gap-1 rounded-md border px-1">
+        <Button type="button" variant="ghost" size="icon-sm" aria-label={`${label} −`} disabled={value <= min} onClick={() => onChange(value - 1)}><Minus /></Button>
+        <span className="min-w-8 flex-1 text-center tabular-nums" aria-live="polite">{value}</span>
+        <Button type="button" variant="ghost" size="icon-sm" aria-label={`${label} +`} disabled={value >= max} onClick={() => onChange(value + 1)}><Plus /></Button>
+      </span>
+      <span className="sr-only">{t.ed.invalid(String(min), String(max))}</span>
+    </div>
+  );
+}
+
+/** A read-only measure: a label and a figure, muted. */
+export function Measure({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="grid gap-1.5">
+      <span className="text-xs font-medium text-muted-foreground">{label}</span>
+      <span className="flex h-10 items-center justify-end rounded-md bg-muted/60 px-3 text-muted-foreground tabular-nums">{value}</span>
+    </div>
+  );
+}

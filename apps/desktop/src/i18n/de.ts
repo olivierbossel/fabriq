@@ -1,5 +1,6 @@
 import type { Messages } from "./en";
 import { calibrationDe } from "./calibration.de";
+import { editor3dDe } from "./editor3d.de";
 import { libraryDe } from "./library.de";
 import { localModelsDe } from "./localModels.de";
 import { machiningDe } from "./machining.de";
@@ -21,6 +22,7 @@ export const de: Messages = {
   localModels: localModelsDe,
   calibration: calibrationDe,
   machining: machiningDe,
+  ed: editor3dDe,
   rail: {
     profileVersion: (v) => `Profil v${v}`,
     sampleData: "Beispieldaten, nicht kalibriert",
@@ -432,7 +434,10 @@ export const de: Messages = {
     cutout_no_panel: () => "Keine Platte, wo der Ausschnitt liegt",
     overhang_exceeded: (p) => `Deckplatte steht ${p.overhang} mm vor (max. ${p.max} mm): Stütze vorsehen`,
     no_glass_board: () => "Kein Glas im Firmenprofil",
-    fitting_not_set: () => "Ein Beschlag ist im Profil nicht gesetzt: nicht in der Liste",
+    fitting_not_set: (p): string => {
+      const label = (de.profileEditor.field as Record<string, unknown>)[p.fitting === "foot" ? "footId" : String(p.fitting)];
+      return typeof label === "string" ? `${label} im Firmenprofil nicht gewählt` : "Ein Beschlag ist im Firmenprofil nicht gewählt";
+    },
   },
 
   flag: {

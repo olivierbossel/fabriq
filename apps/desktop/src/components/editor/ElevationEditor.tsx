@@ -1,0 +1,507 @@
+import {
+  addColumnAt, merge, nudge, nudgeUpright, remove, setColumnWidth, setNodeSize, setSpan, updateCabinet, updateElement, type Design, type DesignRef,
+  type ResolvedCabinet,
+} from "@timbr/engine";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Plus, Trash2 } from "lucide-react";
+import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
+import { useI18n } from "../../i18n";
+import { parseNumber } from "../../lib/design-edit";
+import { editorTargets, frontSlots, nearestSlot, openingAt, type BoardTarget, type OpeningTarget, type PositionedTarget, type UprightTarget } from "../../lib/editor/hits";
+import { selectionKey, selectionMatcher, selectionOfPath, type Selection } from "../../lib/editor/selection";
+import { evenShelfHeights, snapPair, snapValue } from "../../lib/editor/snap";
+import { elevationGeometry } from "../../lib/elevation-geometry";
+import { AddMenu } from "./AddMenu";
+import { useEditor } from "./context";
+
+const M = { left: 60, right: 28, top: 44, bottom: 56 };
+/** Snap distance on screen. */
+const SNAP_PX = 7;
+const HANDLE_COLORS: Record<string, string> = { black: "#2b2d2e", brass: "#b08d57", white: "#f4f4f2", steel: "#9ea3a6" };
+
+type Drag =
+  | { kind: "upright"; t: UprightTarget }
+  | { kind: "board"; t: BoardTarget }
+  | { kind: "shelf"; t: PositionedTarget }
+  | { kind: "span"; edge: "top" | "bottom"; ref: DesignRef };
+
+interface DragState {
+  drag: Drag;
+  base: Design;
+  x0: number;
+  y0: number;
+  moved: boolean;
+  /** Selection after the drag (a span change moves the front to another compartment). */
+  after?: Selection;
+}
+
+interface Exact {
+  x: number;
+  y: number;
+  value: number;
+  label: string;
+  apply: (v: number) => void;
+}
+
+/**
+ * The 2D front elevation as the main editing surface (docs/scope/editor-ux.md): click a niche to add, a piece to select
+ * it, drag the grips of uprights, boards, shelves and door edges with snapping and live sizes, double-click a dimension
+ * to type it. The Interior, Fronts and Back tabs filter what is drawn and what a click adds.
+ */
+export function ElevationEditor({ cabinet: c, ruler }: { cabinet: ResolvedCabinet; ruler: boolean }) {
+  const api = useEditor();
+  const { t, intl } = useI18n();
+  const fig = (v: number) => new Intl.NumberFormat(intl, { maximumFractionDigits: 1, useGrouping: false }).format(v);
+  const box = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => e && setSize({ w: e.contentRect.width, h: e.contentRect.height }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const [drag, setDrag] = useState<DragState | null>(null);
+  const [live, setLive] = useState<{ x: number; y: number; text: string } | null>(null);
+  const [add, setAdd] = useState<{ x: number; y: number; opening: OpeningTarget; at: number; u: number } | null>(null);
+  const [exact, setExact] = useState<Exact | null>(null);
+
+  // The scale stays the one of the drag's start while dragging (a live width change would move the grip under the pointer).
+  const scaleRef = useRef(0);
+  const fit = Math.max(0, Math.min((size.w - M.left - M.right) / (c.width + c.fillers.left + c.fillers.right), (size.h - M.top - M.bottom) / c.height));
+  const s = drag ? scaleRef.current || fit : fit;
+  if (!drag) scaleRef.current = fit;
+  const ox = M.left + c.fillers.left * s + Math.max(0, (size.w - M.left - M.right - (c.width + c.fillers.left + c.fillers.right) * s) / 2);
+  const oy = M.top + Math.max(0, (size.h - M.top - M.bottom - c.height * s) / 2);
+  const X = (x: number) => ox + x * s;
+  const Y = (z: number) => oy + (c.height - z) * s;
+  const toMm = (px: number, py: number) => ({ x: (px - ox) / s, z: c.height - (py - oy) / s });
+
+  const g = useMemo(() => elevationGeometry(c), [c]);
+  const targets = useMemo(() => editorTargets(c), [c]);
+  const selected = useMemo(() => selectionMatcher(api.design, api.selection), [api.design, api.selection]);
+  const sel = api.selection;
+  const tab = api.tab;
+  const boards = api.profile.boards;
+  const colorOf = (id: string | null) => boards.find((b) => b.id === id)?.color ?? "#d6d2c9";
+  const [hover, setHover] = useState<string | null>(null);
+
+  const pick = (source: string) => (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (drag?.moved) return;
+    const next = selectionOfPath(api.design, source);
+    if (next) api.select(next);
+    setAdd(null);
+  };
+  const piece = (source: string) => ({
+    "data-source": source,
+    onClick: pick(source),
+    onPointerEnter: () => setHover(source),
+    onPointerLeave: () => setHover((h) => (h === source ? null : h)),
+  });
+  const tone = (source: string, base: string) => cn(base, selected(source) ? "stroke-highlight fill-primary-soft" : hover === source && "stroke-highlight");
+
+  /* Clicks on the ground: a niche opens the add popover (or selects the front over it). ---------------------------- */
+  const onGroundClick = (e: React.MouseEvent<SVGRectElement>) => {
+    const r = box.current!.getBoundingClientRect();
+    const px = e.clientX - r.left;
+    const py = e.clientY - r.top;
+    const p = toMm(px, py);
+    const o = openingAt(targets.openings, p.x, p.z);
+    if (!o) {
+      api.select({ kind: "cabinet", ref: { cabinetId: c.id } });
+      setAdd(null);
+      return;
+    }
+    if (tab === "fronts" && o.coveredBy) {
+      const holder = selectionOfPath(api.design, o.coveredBy);
+      if (holder) api.select({ kind: "front", ref: { ...holder.ref, front: true } });
+      setAdd(null);
+      return;
+    }
+    api.select({ kind: "compartment", ref: o.ref });
+    setAdd({ x: px, y: py, opening: o, at: Math.max(0, Math.min(o.h, p.z - o.z)), u: p.x - o.x });
+  };
+
+  /* Drags ------------------------------------------------------------------------------------------------------------ */
+  const startDrag = (d: Drag) => (e: ReactPointerEvent) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    e.preventDefault();
+    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    setAdd(null);
+    setDrag({ drag: d, base: api.design, x0: e.clientX, y0: e.clientY, moved: false });
+  };
+  const onMove = (e: ReactPointerEvent) => {
+    if (!drag) return;
+    const dxPx = e.clientX - drag.x0;
+    const dyPx = e.clientY - drag.y0;
+    if (!drag.moved && Math.hypot(dxPx, dyPx) < 3) return;
+    const free = e.altKey;
+    const tol = SNAP_PX / s;
+    const r = box.current!.getBoundingClientRect();
+    const at = { x: e.clientX - r.left + 14, y: e.clientY - r.top - 30 };
+    const d = drag.drag;
+    const base = drag.base;
+    let next: Design = base;
+    let text = "";
+    let after: Selection | undefined;
+    if (d.kind === "upright") {
+      const avg = d.t.widths.reduce((a, b) => a + b, 0) / d.t.widths.length;
+      const p = snapPair(d.t.left, d.t.right, dxPx / s, { tolerance: tol, free, minSize: 50, others: [avg] });
+      next = nudgeUpright(base, c.id, d.t.index, p.a - d.t.left, api.profile);
+      text = `${fig(p.a)} | ${fig(p.b)}`;
+    } else if (d.kind === "board") {
+      const delta = d.t.along === "height" ? -dyPx / s : dxPx / s;
+      const total = d.t.sizes.reduce((a, b) => a + b, 0);
+      const p = snapPair(d.t.before, d.t.after, delta, { tolerance: tol, free, minSize: 20, others: [total / d.t.sizes.length] });
+      next = nudge(base, d.t.ref, p.a - d.t.before, api.profile);
+      text = d.t.along === "height" ? `${fig(p.b)}\n${fig(p.a)}` : `${fig(p.a)} | ${fig(p.b)}`;
+    } else if (d.kind === "shelf") {
+      const raw = d.t.z - d.t.bottom - dyPx / s;
+      const targetsAt = evenShelfHeights(d.t.height, d.t.siblings.length + 1);
+      const v = snapValue(raw, { min: 0, max: d.t.height, pitch: d.t.adjustable ? api.profile.construction.adjustableShelf.holePitch : undefined, targets: targetsAt, tolerance: tol, free });
+      next = updateElement(base, d.t.ref, { at: v.value });
+      text = `${fig(d.t.height - v.value)}\n${fig(v.value)}`;
+    } else {
+      const fs = frontSlots(base, c, d.ref);
+      if (fs) {
+        const r2 = box.current!.getBoundingClientRect();
+        const z = toMm(0, e.clientY - r2.top).z;
+        let first = fs.first;
+        let last = fs.last;
+        if (d.edge === "top") last = Math.max(first, nearestSlot(fs.slots, z, "top"));
+        else first = Math.min(last, nearestSlot(fs.slots, z, "bottom"));
+        const res = setSpan(base, d.ref, first, last, api.profile);
+        next = res.design;
+        if (res.ref) after = { kind: "front", ref: res.ref };
+        const h = fs.slots[last]!.z1 - fs.slots[first]!.z0;
+        text = `${t.ed.fields.slots(last - first + 1)} · ${fig(h)}`;
+      }
+    }
+    api.preview(next);
+    setLive({ ...at, text });
+    setDrag({ ...drag, moved: true, ...(after ? { after } : {}) });
+  };
+  const onUp = () => {
+    if (!drag) return;
+    if (drag.moved) {
+      api.commit();
+      if (drag.after) api.select(drag.after);
+    } else api.preview(null);
+    setLive(null);
+    // Let the click that follows the pointer-up see the drag, then forget it.
+    setTimeout(() => setDrag(null), 0);
+  };
+  const onCancel = () => {
+    if (!drag) return;
+    api.preview(null);
+    setLive(null);
+    setDrag(null);
+  };
+
+  /* Exact values ----------------------------------------------------------------------------------------------------- */
+  const typeValue = (e: React.MouseEvent, value: number, label: string, applyValue: (v: number) => void) => {
+    e.stopPropagation();
+    const r = box.current!.getBoundingClientRect();
+    setExact({ x: e.clientX - r.left, y: e.clientY - r.top, value, label, apply: applyValue });
+  };
+
+  if (s <= 0) return <div ref={box} className="absolute inset-0" />;
+
+  /* Layers ------------------------------------------------------------------------------------------------------------ */
+  const interiorDim = tab !== "interior";
+  const carcass = g.carcass.map((r) => (
+    <rect key={r.source} x={X(r.x)} y={Y(r.z + r.h)} width={Math.max(0, r.w * s)} height={Math.max(0, r.h * s)} strokeWidth={1.2}
+      className={tone(r.source, "fill-card stroke-drawing")} {...piece(r.source)} />
+  ));
+  const inner = g.inner.map((r) => (
+    <rect key={r.source} x={X(r.x)} y={Y(r.z + r.h)} width={Math.max(0, r.w * s)} height={Math.max(0, r.h * s)} strokeWidth={1.2}
+      className={tone(r.source, "fill-card stroke-drawing")} {...(interiorDim ? {} : piece(r.source))} />
+  ));
+  const shelves = g.shelves.map((sh) => (
+    <g key={sh.source} {...(interiorDim ? {} : piece(sh.source))}>
+      <line x1={X(sh.x1)} x2={X(sh.x2)} y1={Y(sh.z)} y2={Y(sh.z)} strokeLinecap="round"
+        className={selected(sh.source) || hover === sh.source ? "stroke-highlight" : "stroke-dimension"}
+        strokeWidth={selected(sh.source) ? 3 : sh.kind === "rail" ? 2.4 : 1.4}
+        strokeDasharray={sh.kind === "rail" || selected(sh.source) ? undefined : sh.kind === "glass" ? "2 3" : "6 3"} />
+      {/* A wider invisible stroke makes the thin line easy to hit. */}
+      <line x1={X(sh.x1)} x2={X(sh.x2)} y1={Y(sh.z)} y2={Y(sh.z)} stroke="transparent" strokeWidth={12} />
+    </g>
+  ));
+  const cutouts = g.cutouts.map((k) => (k.shape === "round"
+    ? <circle key={k.source} cx={X(k.x + k.w / 2)} cy={Y(k.z + k.h / 2)} r={Math.max(2, (k.w / 2) * s)} strokeWidth={1.2}
+      className={tone(k.source, "fill-canvas stroke-dimension")} {...(tab === "back" ? piece(k.source) : {})} />
+    : <rect key={k.source} x={X(k.x)} y={Y(k.z + k.h)} width={k.w * s} height={k.h * s} strokeWidth={1.2}
+      className={tone(k.source, "fill-canvas stroke-dimension")} {...(tab === "back" ? piece(k.source) : {})} />));
+  const fronts = g.fronts.filter((f) => (tab === "interior" ? f.kind === "drawer" : tab === "fronts"));
+  const frontShapes = fronts.map((f) => (
+    <g key={f.source} {...piece(f.source)}>
+      <rect x={X(f.x)} y={Y(f.z + f.h)} width={Math.max(0, f.w * s)} height={Math.max(0, f.h * s)} fill={colorOf(f.boardId)} fillOpacity={f.glass ? 0.35 : 1}
+        className={selected(f.source) || hover === f.source ? "stroke-highlight" : "stroke-drawing"} strokeWidth={selected(f.source) ? 3 : 1.2} />
+      {selected(f.source) && <rect x={X(f.x)} y={Y(f.z + f.h)} width={Math.max(0, f.w * s)} height={Math.max(0, f.h * s)} className="fill-highlight" fillOpacity={0.14} pointerEvents="none" />}
+      {f.swing && <polyline points={f.swing.map(([x, z]) => `${X(x)},${Y(z)}`).join(" ")} fill="none" className="stroke-drawing/50" strokeWidth={0.9} strokeDasharray="6 4" pointerEvents="none" />}
+      {f.handle && (f.handleStyle === "knob"
+        ? <circle cx={X(f.handle.x1)} cy={Y(f.handle.z1)} r={3} stroke="#3f4442" strokeWidth={1} fill={HANDLE_COLORS[f.handleFinish ?? "steel"] ?? HANDLE_COLORS.steel} pointerEvents="none" />
+        : <line x1={X(f.handle.x1)} x2={X(f.handle.x2)} y1={Y(f.handle.z1)} y2={Y(f.handle.z2)} className="stroke-drawing" strokeWidth={f.handleStyle === "edge" ? 3.4 : 2.4} strokeLinecap="round" pointerEvents="none" />)}
+    </g>
+  ));
+  // In the Interior tab the doors are only outlined, so the interior stays editable through them.
+  const ghostFronts = tab === "interior" ? g.fronts.filter((f) => f.kind !== "drawer").map((f) => (
+    <rect key={f.source} x={X(f.x)} y={Y(f.z + f.h)} width={f.w * s} height={f.h * s} fill="none" className="stroke-dimension/60" strokeWidth={1} strokeDasharray="2 4" pointerEvents="none" />
+  )) : null;
+  // Back tab: the cabinet's back and each niche's own back panel, dotted.
+  const backs: ReactNode[] = [];
+  if (tab === "back") {
+    const dots = "url(#ed-dots)";
+    if (c.back.kind !== "none") backs.push(<rect key="back" x={X(c.thickness)} y={Y(c.height - c.thickness)} width={(c.width - 2 * c.thickness) * s} height={(c.carcassHeight - 2 * c.thickness) * s} fill={dots} pointerEvents="none" />);
+    for (const col of c.columns) {
+      const visit = (n: ResolvedCabinet["columns"][number]["root"]) => {
+        for (const e of n.elements) if (e.type === "back") {
+          backs.push(<rect key={e.path} x={X(n.x)} y={Y(n.z + n.height)} width={n.width * s} height={n.height * s} fill={dots} strokeWidth={1.2}
+            className={tone(e.path, "stroke-dimension")} {...piece(e.path)} />);
+        }
+        n.split?.children.forEach(visit);
+      };
+      visit(col.root);
+    }
+  }
+
+  /* Selection overlays: outline, grips and inline controls --------------------------------------------------------- */
+  const overlay: ReactNode[] = [];
+  const controls: ReactNode[] = [];
+  const key = selectionKey(sel);
+  const ctl = (k: string, x: number, y: number, label: string, icon: ReactNode, onClick: (e: React.MouseEvent) => void, extra?: { disabled?: boolean | undefined; hint?: string | undefined }) => (
+    <Tooltip key={k}>
+      <TooltipTrigger asChild>
+        <Button type="button" size="icon-xs" variant="outline" aria-label={label} disabled={extra?.disabled}
+          className="absolute z-10 -translate-1/2 rounded-full bg-card shadow-float" style={{ left: x, top: y }}
+          onClick={(e) => { e.stopPropagation(); onClick(e); }}>
+          {icon}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{extra?.hint ?? label}</TooltipContent>
+    </Tooltip>
+  );
+  const grip = (k: string, cx: number, cy: number, axis: "x" | "y", onDown: (e: ReactPointerEvent) => void, label: string) => (
+    <g key={k} className={cn("cursor-grab", axis === "x" ? "cursor-ew-resize" : "cursor-ns-resize")} onPointerDown={onDown} role="slider" aria-label={label} aria-valuenow={0}>
+      <circle cx={cx} cy={cy} r={11} fill="transparent" />
+      <rect x={cx - (axis === "x" ? 4 : 9)} y={cy - (axis === "x" ? 9 : 4)} width={axis === "x" ? 8 : 18} height={axis === "x" ? 18 : 8} rx={4}
+        className="fill-card stroke-highlight" strokeWidth={1.6} />
+      <path d={axis === "x" ? `M${cx - 1.5} ${cy - 4} v8 M${cx + 1.5} ${cy - 4} v8` : `M${cx - 4} ${cy - 1.5} h8 M${cx - 4} ${cy + 1.5} h8`} className="stroke-highlight" strokeWidth={1} />
+    </g>
+  );
+  const step = (e: React.MouseEvent, n: number) => (e.shiftKey ? n * 10 : n);
+
+  if (sel.kind === "upright") {
+    const u = targets.uprights.find((x) => x.index === sel.index);
+    if (u) {
+      const cx = X(u.x);
+      overlay.push(<rect key="u-out" x={X(u.x - u.thickness / 2) - 2} y={Y(u.z1) - 2} width={u.thickness * s + 4} height={(u.z1 - u.z0) * s + 4} className="fill-none stroke-highlight" strokeWidth={2} pointerEvents="none" />);
+      overlay.push(grip("u-grip", cx, Y(u.z0) - 18, "x", startDrag({ kind: "upright", t: u }), t.ed.drag));
+      controls.push(ctl("u-l", cx - 22, Y((u.z0 + u.z1) / 2), t.ed.nudgeLeft, <ChevronLeft />, (e) => api.apply(nudgeUpright(api.design, c.id, u.index, -step(e, 1), api.profile))));
+      controls.push(ctl("u-r", cx + 22, Y((u.z0 + u.z1) / 2), t.ed.nudgeRight, <ChevronRight />, (e) => api.apply(nudgeUpright(api.design, c.id, u.index, step(e, 1), api.profile))));
+      controls.push(ctl("u-add", cx, Y((u.z0 + u.z1) / 2) - 34, t.ed.addColumnHere, <Plus />, () => {
+        const r = addColumnAt(api.design, c.id, u.index, api.profile);
+        api.apply(r.design, r.ref ? { kind: "column", ref: r.ref } : undefined);
+      }));
+    }
+  } else if (sel.kind === "board") {
+    const b = targets.boards.find((x) => x.ref.nodeId === sel.ref.nodeId && x.ref.columnId === sel.ref.columnId);
+    if (b) {
+      const h = b.along === "height";
+      const mid = (b.from + b.to) / 2;
+      const [gx, gy] = h ? [X(mid), Y(b.at)] : [X(b.at), Y(mid)];
+      overlay.push(grip("b-grip", gx, gy, h ? "y" : "x", startDrag({ kind: "board", t: b }), t.ed.drag));
+      const del = () => api.apply(merge(api.design, b.ref, api.profile), { kind: "compartment", ref: b.ref });
+      if (h) {
+        controls.push(ctl("b-del", X(b.from) - 18, gy, t.ed.delete, <Trash2 />, del));
+        controls.push(ctl("b-up", X(b.to) + 18, gy - 13, t.ed.nudgeUp, <ChevronUp />, (e) => api.apply(nudge(api.design, b.ref, step(e, 1), api.profile))));
+        controls.push(ctl("b-dn", X(b.to) + 18, gy + 13, t.ed.nudgeDown, <ChevronDown />, (e) => api.apply(nudge(api.design, b.ref, -step(e, 1), api.profile))));
+      } else {
+        controls.push(ctl("b-del", gx, Y(b.to) - 18, t.ed.delete, <Trash2 />, del));
+        controls.push(ctl("b-l", gx - 13, Y(b.from) + 18, t.ed.nudgeLeft, <ChevronLeft />, (e) => api.apply(nudge(api.design, b.ref, -step(e, 1), api.profile))));
+        controls.push(ctl("b-r", gx + 13, Y(b.from) + 18, t.ed.nudgeRight, <ChevronRight />, (e) => api.apply(nudge(api.design, b.ref, step(e, 1), api.profile))));
+      }
+    }
+  } else if (sel.kind === "element") {
+    const p = targets.positioned.find((x) => x.path === `${c.id}/${sel.ref.columnId}/${sel.ref.nodeId}/${sel.ref.elementId}`);
+    if (p && tab === "interior") {
+      const y = Y(p.z);
+      overlay.push(grip("s-grip", X((p.x1 + p.x2) / 2), y, "y", startDrag({ kind: "shelf", t: p }), t.ed.drag));
+      const pitch = p.adjustable ? api.profile.construction.adjustableShelf.holePitch : 10;
+      controls.push(ctl("s-del", X(p.x1) - 18, y, t.ed.delete, <Trash2 />, () => api.apply(remove(api.design, sel.ref, api.profile), { kind: "compartment", ref: { ...sel.ref, elementId: undefined } as DesignRef })));
+      controls.push(ctl("s-up", X(p.x2) + 18, y - 13, t.ed.nudgeUp, <ChevronUp />, () => api.apply(nudge(api.design, sel.ref, pitch, api.profile))));
+      controls.push(ctl("s-dn", X(p.x2) + 18, y + 13, t.ed.nudgeDown, <ChevronDown />, () => api.apply(nudge(api.design, sel.ref, -pitch, api.profile))));
+    } else {
+      // Drawers, backs, cut-outs: a delete control at the top left of the compartment.
+      const o = targets.openings.find((x) => x.ref.nodeId === sel.ref.nodeId && x.ref.columnId === sel.ref.columnId);
+      if (o) controls.push(ctl("e-del", X(o.x) + 14, Y(o.z + o.h) + 14, t.ed.delete, <Trash2 />, () => api.apply(remove(api.design, sel.ref, api.profile), { kind: "compartment", ref: { cabinetId: sel.ref.cabinetId, columnId: sel.ref.columnId!, nodeId: sel.ref.nodeId! } })));
+    }
+  } else if (sel.kind === "front" && tab === "fronts") {
+    const f = g.fronts.filter((x) => selected(x.source));
+    if (f.length) {
+      const x0 = Math.min(...f.map((x) => x.x));
+      const x1 = Math.max(...f.map((x) => x.x + x.w));
+      const z0 = Math.min(...f.map((x) => x.z));
+      const z1 = Math.max(...f.map((x) => x.z + x.h));
+      const cx = X((x0 + x1) / 2);
+      const fs = frontSlots(api.design, c, sel.ref);
+      if (fs) {
+        overlay.push(grip("f-top", cx, Y(z1), "y", startDrag({ kind: "span", edge: "top", ref: sel.ref }), t.ed.spanUp));
+        overlay.push(grip("f-bot", cx, Y(z0), "y", startDrag({ kind: "span", edge: "bottom", ref: sel.ref }), t.ed.spanDown));
+        const shift = (by: number) => {
+          const first = fs.first + by;
+          const last = fs.last + by;
+          if (first < 0 || last >= fs.slots.length) return;
+          const r = setSpan(api.design, sel.ref, first, last, api.profile);
+          api.apply(r.design, r.ref ? { kind: "front", ref: r.ref } : undefined);
+        };
+        controls.push(ctl("f-up", X(x1) + 18, Y((z0 + z1) / 2) - 13, t.ed.nudgeUp, <ChevronUp />, () => shift(1), { disabled: fs.last >= fs.slots.length - 1 }));
+        controls.push(ctl("f-dn", X(x1) + 18, Y((z0 + z1) / 2) + 13, t.ed.nudgeDown, <ChevronDown />, () => shift(-1), { disabled: fs.first <= 0 }));
+      }
+      controls.push(ctl("f-del", X(x0) - 18, Y((z0 + z1) / 2), t.ed.delete, <Trash2 />, () => api.apply(remove(api.design, sel.ref, api.profile), { kind: "compartment", ref: { cabinetId: sel.ref.cabinetId, columnId: sel.ref.columnId!, nodeId: sel.ref.nodeId! } })));
+      controls.push(
+        <span key="f-h" className="pointer-events-none absolute z-10 -translate-1/2 rounded-sm bg-card/90 px-1.5 text-2xs text-foreground shadow-xs" style={{ left: cx, top: Y((z0 + z1) / 2) }}>{fig(z1 - z0)}</span>,
+      );
+    }
+  } else if (sel.kind === "compartment" || sel.kind === "column") {
+    const col = c.columns.find((x) => x.id === sel.ref.columnId);
+    const n = sel.kind === "column" ? col?.root : col && findResolved(col.root, sel.ref.nodeId!);
+    if (n) overlay.push(<rect key="n-out" x={X(n.x) + 2} y={Y(n.z + n.height) + 2} width={Math.max(0, n.width * s - 4)} height={Math.max(0, n.height * s - 4)} className="fill-highlight/10 stroke-highlight" strokeWidth={2} strokeDasharray="6 4" pointerEvents="none" />);
+  }
+
+  /* Dimensions --------------------------------------------------------------------------------------------------------- */
+  const dimY = Y(0) + 30;
+  const dimX = X(-c.fillers.left) - 30;
+  const colDimY = oy - 18;
+  const label = (k: string, x: number, y: number, value: number, what: string, onType: ((v: number) => void) | null, vertical = false) => (
+    <button key={k} type="button" title={onType ? t.ed.doubleClickToType : undefined}
+      className={cn("absolute z-[5] -translate-1/2 rounded-sm px-1 text-2xs text-muted-foreground tabular-nums", onType && "hover:bg-accent hover:text-foreground", vertical && "-rotate-90")}
+      style={{ left: x, top: y }} aria-label={onType ? t.ed.editValue(what) : `${what} ${fig(value)}`}
+      onDoubleClick={onType ? (e) => typeValue(e, value, what, onType) : undefined}
+      onKeyDown={onType ? (e) => { if (e.key === "Enter") typeValue(e as unknown as React.MouseEvent, value, what, onType); } : undefined}>
+      {fig(value)}
+    </button>
+  );
+  const dims: ReactNode[] = [
+    label("w", (X(0) + X(c.width)) / 2, dimY + 12, c.width, t.ed.fields.width, (v) => api.changeWidth(c.id, v)),
+    label("h", dimX - 10, (Y(0) + Y(c.height)) / 2, c.height, t.ed.fields.height, (v) => api.apply(updateCabinet(api.design, c.id, { height: v })), true),
+    ...c.columns.map((col) => label(`c${col.id}`, (X(col.x) + X(col.x + col.width)) / 2, colDimY - 10, col.width, t.ed.fields.clearWidth,
+      c.columns.length > 1 ? (v) => api.apply(setColumnWidth(api.design, { cabinetId: c.id, columnId: col.id }, v, "last", api.profile)) : null)),
+  ];
+  // Niche heights: every niche with the ruler, else the selected column's.
+  for (const o of targets.openings) {
+    const inSel = sel.ref.columnId === o.ref.columnId && sel.kind !== "cabinet" && sel.kind !== "upright";
+    if (!ruler && !inSel) continue;
+    if (o.h * s < 22 || o.w * s < 40) continue;
+    const canType = o.ref.nodeId !== undefined;
+    dims.push(label(`n${o.path}`, X(o.x + o.w) - 22, Y(o.z + o.h / 2), o.h, t.ed.fields.clearHeight,
+      canType ? (v) => api.apply(setNodeSize(api.design, o.ref, v, api.profile)) : null));
+  }
+
+  return (
+    <div ref={box} className="absolute inset-0 select-none" onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onCancel}
+      onKeyDown={(e) => { if (e.key === "Escape" && drag) { e.stopPropagation(); onCancel(); } }}>
+      <svg width={size.w} height={size.h} role="img" aria-label={t.elevation.aria(c.width, c.height, c.columns.length)} className="absolute inset-0 text-2xs" strokeLinejoin="round">
+        <defs>
+          <pattern id="ed-dots" width="8" height="8" patternUnits="userSpaceOnUse">
+            <circle cx="4" cy="4" r="0.9" className="fill-dimension" />
+          </pattern>
+        </defs>
+        <rect x={0} y={0} width={size.w} height={size.h} fill="transparent" onClick={onGroundClick} className="cursor-crosshair" />
+        <g className={cn(interiorDim && "opacity-45")}>
+          {carcass}
+          {inner}
+        </g>
+        {/* Openings: clicking anywhere inside one opens the add popover; the pieces above take their own clicks. */}
+        <g>
+          {targets.openings.map((o) => (
+            <rect key={o.path} x={X(o.x)} y={Y(o.z + o.h)} width={Math.max(0, o.w * s)} height={Math.max(0, o.h * s)}
+              fill="transparent" className={cn("cursor-pointer", hover === o.path && "fill-primary-soft/60")} data-opening={o.path}
+              onClick={onGroundClick} onPointerEnter={() => setHover(o.path)} onPointerLeave={() => setHover((h) => (h === o.path ? null : h))} />
+          ))}
+        </g>
+        {backs}
+        <g className={cn(interiorDim && "pointer-events-none opacity-45")}>{shelves}</g>
+        {cutouts}
+        {ghostFronts}
+        {frontShapes}
+        {add && <rect x={X(add.opening.x) + 1} y={Y(add.opening.z + add.opening.h) + 1} width={add.opening.w * s - 2} height={add.opening.h * s - 2} className="fill-primary-soft/70 stroke-highlight" strokeWidth={1.5} pointerEvents="none" />}
+        {overlay}
+        <g className="stroke-dimension" strokeWidth={1} pointerEvents="none">
+          <line x1={X(0)} x2={X(c.width)} y1={dimY} y2={dimY} />
+          <line x1={X(0)} x2={X(0)} y1={dimY - 5} y2={dimY + 5} />
+          <line x1={X(c.width)} x2={X(c.width)} y1={dimY - 5} y2={dimY + 5} />
+          <line x1={dimX} x2={dimX} y1={Y(0)} y2={Y(c.height)} />
+          <line x1={dimX - 5} x2={dimX + 5} y1={Y(0)} y2={Y(0)} />
+          <line x1={dimX - 5} x2={dimX + 5} y1={Y(c.height)} y2={Y(c.height)} />
+          {c.columns.map((col) => (
+            <g key={col.id}>
+              <line x1={X(col.x)} x2={X(col.x + col.width)} y1={colDimY} y2={colDimY} />
+              <line x1={X(col.x)} x2={X(col.x)} y1={colDimY - 4} y2={colDimY + 4} />
+              <line x1={X(col.x + col.width)} x2={X(col.x + col.width)} y1={colDimY - 4} y2={colDimY + 4} />
+            </g>
+          ))}
+        </g>
+      </svg>
+      {dims}
+      {controls}
+      <span key={key} className="sr-only" aria-live="polite">{key}</span>
+      {live && (
+        <span className="pointer-events-none absolute z-20 rounded-md bg-foreground px-2 py-1 text-xs whitespace-pre text-background tabular-nums shadow-float" style={{ left: live.x, top: live.y }}>
+          {live.text}
+        </span>
+      )}
+      <Popover open={!!add} onOpenChange={(o) => !o && setAdd(null)}>
+        <PopoverAnchor asChild>
+          <span className="pointer-events-none absolute size-px" style={{ left: add?.x ?? 0, top: add?.y ?? 0 }} />
+        </PopoverAnchor>
+        <PopoverContent side="right" align="start" sideOffset={8} collisionPadding={12} className="w-80 p-0"
+          onOpenAutoFocus={(e) => e.preventDefault()}>
+          {add && <AddMenu opening={add.opening} at={add.at} u={add.u} cabinet={c} onDone={() => setAdd(null)} />}
+        </PopoverContent>
+      </Popover>
+      {exact && <ExactInput exact={exact} onClose={() => setExact(null)} />}
+    </div>
+  );
+}
+
+function findResolved(root: ResolvedCabinet["columns"][number]["root"], id: string): ResolvedCabinet["columns"][number]["root"] | undefined {
+  if (root.id === id) return root;
+  for (const c of root.split?.children ?? []) {
+    const hit = findResolved(c, id);
+    if (hit) return hit;
+  }
+  return undefined;
+}
+
+/** The field that opens on a double-clicked dimension: Enter applies, Escape or leaving it cancels. */
+function ExactInput({ exact, onClose }: { exact: Exact; onClose: () => void }) {
+  const { t, intl } = useI18n();
+  const [text, setText] = useState(() => new Intl.NumberFormat(intl, { maximumFractionDigits: 1, useGrouping: false }).format(exact.value));
+  const v = parseNumber(text);
+  const bad = v === undefined || Number.isNaN(v) || v <= 0;
+  return (
+    <div className="absolute z-30 -translate-1/2" style={{ left: exact.x, top: exact.y }}>
+      <Input autoFocus aria-label={t.ed.editValue(exact.label)} value={text} inputMode="decimal" aria-invalid={bad || undefined}
+        className="h-8 w-24 bg-card text-right shadow-float tabular-nums"
+        onFocus={(e) => e.currentTarget.select()}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={onClose}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === "Escape") onClose();
+          if (e.key === "Enter" && !bad) {
+            exact.apply(v!);
+            onClose();
+          }
+        }} />
+    </div>
+  );
+}

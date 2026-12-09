@@ -1,5 +1,6 @@
 import type { EngineMessage, FrontKind, PartRole } from "@timbr/engine";
 import { calibrationEn } from "./calibration.en";
+import { editor3dEn } from "./editor3d.en";
 import { libraryEn } from "./library.en";
 import { localModelsEn } from "./localModels.en";
 import { machiningEn } from "./machining.en";
@@ -25,6 +26,7 @@ export const en = {
   localModels: localModelsEn,
   calibration: calibrationEn,
   machining: machiningEn,
+  ed: editor3dEn,
   rail: {
     profileVersion: (v: string | number) => `profile v${v}`,
     sampleData: "sample data, uncalibrated",
@@ -440,7 +442,10 @@ export const en = {
     cutout_no_panel: () => "No board where the cut-out goes",
     overhang_exceeded: (p) => `Top overhangs ${p.overhang} mm (max. ${p.max} mm): add a support`,
     no_glass_board: () => "No glass board in the company profile",
-    fitting_not_set: () => "A fitting is not set in the profile: not in the hardware list",
+    fitting_not_set: (p): string => {
+      const label = (en.profileEditor.field as Record<string, unknown>)[p.fitting === "foot" ? "footId" : String(p.fitting)];
+      return typeof label === "string" ? `${label} not chosen in the company profile` : "A fitting is not chosen in the company profile";
+    },
   } satisfies Record<Code, (p: Params) => string> as Record<Code, (p: Params) => string>,
 
   /** Short flag shown in a part row. */

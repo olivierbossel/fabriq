@@ -1,38 +1,60 @@
-import type { Board, PartLayout, PlacedPart } from "@timbr/engine";
+import type { Board, PartLayout, PlacedPart, ResolvedCabinet } from "@timbr/engine";
+import { CameraControls, Html, Line } from "@react-three/drei";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
-import { Boxes, Minus, PanelTopOpen, Plus, RotateCcw } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { BoxGeometry, EdgesGeometry, LineBasicMaterial, MeshLambertMaterial, type Group } from "three";
-import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { Boxes, DoorOpen, Maximize, Minus, PanelTopOpen, Plus, Ruler, Video } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  BoxGeometry, CylinderGeometry, EdgesGeometry, LineBasicMaterial, MeshStandardMaterial, PMREMGenerator, ShadowMaterial, SphereGeometry, Vector3,
+  type Group,
+} from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Separator } from "@/components/ui/separator";
 import { Toggle } from "@/components/ui/toggle";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useI18n } from "../i18n";
 import { resolveCssColor } from "../lib/css-color";
-import { boardColor, explodeOffset, fitCamera, FRONT_ROLES, mixColor, sceneBox, stepProgress, type Vec3 } from "../lib/preview3d";
+import { frontMotions, motionAt, sceneHandles, type FrontMotion, type SceneHandle } from "../lib/editor/motion";
+import {
+  boardColor, cabinetLayout, explodeOffset, fitCamera, FRONT_ROLES, mixColor, sceneBounds, sceneBox, stepProgress, VIEW_DIRECTIONS, type Vec3, type ViewPreset,
+} from "../lib/preview3d";
 import { useTheme } from "../theme";
+import { FINISH_COLORS } from "./editor/HandleField";
 import { IconButton } from "./shell/TopBar";
 
 /**
  * Colours inside the canvas (three.js cannot read CSS variables). Edges draw on the boards, whose decor colours are the
  * same in both themes, so they stay dark graphite; the highlight follows the `--highlight` token of the theme.
  */
-const EDGE = { light: { color: "#45484a", opacity: 0.55 }, dark: { color: "#101211", opacity: 0.6 } } as const;
+const EDGE = { light: { color: "#45484a", opacity: 0.4 }, dark: { color: "#101211", opacity: 0.5 } } as const;
 const FOV = 30;
-/** One step of the zoom buttons: the camera moves this factor closer or farther. */
-const ZOOM_STEP = 0.8;
+/** Doors and drawers open over this time, eased out (a jump with reduced motion). */
+const OPEN_SECONDS = 0.55;
+const easeOut = (x: number) => 1 - (1 - x) ** 3;
 
 interface Props {
   layout: PartLayout;
   boards: Board[];
+  /** Resolved cabinets: fronts that open and handles. */
+  cabinets?: ResolvedCabinet[] | undefined;
   /** Parts-list line lit from the list or the elevation. */
   activePart: string | null;
   onHoverPart: (partId: string | null) => void;
   /** Editing: clicking a piece reports its design path. */
-  onSelectSource?: (source: string) => void;
+  onSelectSource?: ((source: string) => void) | undefined;
+  /** Editing: pieces of the selection, outlined. */
+  isSelected?: ((source: string) => boolean) | undefined;
+  /** Cabinet the camera frames (all when omitted). */
+  focus?: string | null | undefined;
+  /** Fronts open (controlled); without it the view keeps its own toggle. */
+  open?: boolean | undefined;
+  onOpenChange?: ((open: boolean) => void) | undefined;
+  /** Extra floating controls (the editor's checks and undo). */
+  children?: ReactNode;
 }
 
-const tool = "h-7 gap-1.5 px-2.5 text-xs text-muted-foreground hover:text-foreground data-[state=on]:bg-primary-soft data-[state=on]:text-primary-ink";
+const tool = "h-8 gap-1.5 px-2.5 text-xs text-muted-foreground hover:text-foreground data-[state=on]:bg-primary-soft data-[state=on]:text-primary-ink";
 
 function webglAvailable(): boolean {
   try {
@@ -44,148 +66,210 @@ function webglAvailable(): boolean {
 }
 
 /** 3D view of the placed parts. Loaded on demand (three.js is a separate chunk). */
-export default function Preview3D({ layout, boards, activePart, onHoverPart, onSelectSource }: Props) {
+export default function Preview3D({ layout, boards, cabinets, activePart, onHoverPart, onSelectSource, isSelected, focus, open: openProp, onOpenChange, children }: Props) {
   const { t } = useI18n();
   const [hideFronts, setHideFronts] = useState(false);
   const [exploded, setExploded] = useState(false);
-  const [reset, setReset] = useState(0);
+  const [dimensions, setDimensions] = useState(false);
+  const [openOwn, setOpenOwn] = useState(false);
+  const open = openProp ?? openOwn;
+  const setOpen = onOpenChange ?? setOpenOwn;
+  const [view, setView] = useState<{ preset: ViewPreset; n: number }>({ preset: "threeQuarter", n: 0 });
   const [zoom, setZoom] = useState({ n: 0, factor: 1 });
   const [gl] = useState(webglAvailable);
   const reducedMotion = useMemo(() => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false, []);
   const { theme } = useTheme();
   const colors = useMemo(() => ({ edge: EDGE[theme], highlight: resolveCssColor("var(--highlight)", "#2f6b4f") }), [theme]);
+  const motions = useMemo(() => (cabinets ? frontMotions(cabinets, layout) : new Map<string, FrontMotion>()), [cabinets, layout]);
+  const handles = useMemo(() => (cabinets ? sceneHandles(cabinets, layout) : []), [cabinets, layout]);
+  const hasFronts = motions.size > 0;
 
   if (!gl) return <p className="absolute inset-x-4 top-16 text-xs text-foreground" role="status">{t.preview3d.unavailable}</p>;
 
   return (
-    <div className="absolute inset-0" onPointerLeave={() => onHoverPart(null)}>
-      <Canvas flat frameloop="demand" dpr={[1, 2]} gl={{ antialias: true, alpha: true }} camera={{ fov: FOV }}
+    <div className="@container/preview absolute inset-0" onPointerLeave={() => onHoverPart(null)}>
+      <Canvas flat shadows="soft" frameloop="demand" dpr={[1, 2]} gl={{ antialias: true, alpha: true }} camera={{ fov: FOV }}
         role="img" aria-label={t.preview3d.aria(layout.cabinets.length, layout.parts.length)} title={t.preview3d.hint}
         className={onSelectSource ? "cursor-pointer" : "cursor-grab"}>
-        {/* Same lights in both themes: decor colours are data and must look the same. */}
-        <ambientLight intensity={1.7} />
-        <directionalLight position={[0.6, 1, 0.9]} intensity={1.3} />
-        <directionalLight position={[-1, 0.3, 0.4]} intensity={0.45} />
-        <Controls layout={layout} reset={reset} exploded={exploded} zoom={zoom} />
-        <Parts layout={layout} boards={boards} activePart={activePart} hideFronts={hideFronts} exploded={exploded}
-          reducedMotion={reducedMotion} onHoverPart={onHoverPart} onSelectSource={onSelectSource} colors={colors} />
+        <Lights layout={layout} />
+        <Camera layout={layout} focus={focus} view={view} exploded={exploded} zoom={zoom} reducedMotion={reducedMotion} />
+        <Parts layout={layout} boards={boards} activePart={activePart} hideFronts={hideFronts} exploded={exploded} open={open} motions={motions} handles={handles}
+          reducedMotion={reducedMotion} onHoverPart={onHoverPart} onSelectSource={onSelectSource} isSelected={isSelected} colors={colors} />
+        {dimensions && <Dimensions layout={cabinetLayout(layout, focus)} />}
       </Canvas>
 
       <div className="floating absolute top-3 right-3 flex items-center p-0.5">
-        <IconButton label={t.inspector.zoomOut} size="icon-sm" onClick={() => setZoom((z) => ({ n: z.n + 1, factor: 1 / ZOOM_STEP }))}><Minus /></IconButton>
-        <IconButton label={t.inspector.zoomIn} size="icon-sm" onClick={() => setZoom((z) => ({ n: z.n + 1, factor: ZOOM_STEP }))}><Plus /></IconButton>
+        <DropdownMenu>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="sm" className="gap-1.5 text-muted-foreground hover:text-foreground"><Video />{t.ed.view.presets[view.preset]}</Button>
+              </DropdownMenuTrigger>
+            </TooltipTrigger>
+            <TooltipContent>{t.ed.view.camera}</TooltipContent>
+          </Tooltip>
+          <DropdownMenuContent align="end">
+            <DropdownMenuRadioGroup value={view.preset} onValueChange={(v) => setView((x) => ({ preset: v as ViewPreset, n: x.n + 1 }))}>
+              {(Object.keys(VIEW_DIRECTIONS) as ViewPreset[]).map((p) => <DropdownMenuRadioItem key={p} value={p}>{t.ed.view.presets[p]}</DropdownMenuRadioItem>)}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <Separator orientation="vertical" className="mx-0.5 h-4!" />
+        <IconButton label={t.ed.view.zoomOut} size="icon-sm" onClick={() => setZoom((z) => ({ n: z.n + 1, factor: 1.25 }))}><Minus /></IconButton>
+        <IconButton label={t.ed.view.fit} size="icon-sm" onClick={() => setView((x) => ({ ...x, n: x.n + 1 }))}><Maximize /></IconButton>
+        <IconButton label={t.ed.view.zoomIn} size="icon-sm" onClick={() => setZoom((z) => ({ n: z.n + 1, factor: 0.8 }))}><Plus /></IconButton>
       </div>
 
-      <div role="toolbar" aria-label={t.inspector.tools} className="floating absolute bottom-3 left-3 flex items-center gap-0.5 p-1">
-        <Toggle pressed={hideFronts} onPressedChange={setHideFronts} className={tool}><PanelTopOpen />{t.preview3d.hideFronts}</Toggle>
-        <Toggle pressed={exploded} onPressedChange={setExploded} className={tool}><Boxes />{t.preview3d.exploded}</Toggle>
-        <Separator orientation="vertical" className="mx-0.5 h-4!" />
-        <Button variant="ghost" className={tool} onClick={() => setReset((n) => n + 1)}><RotateCcw />{t.preview3d.reset}</Button>
+      <div role="toolbar" aria-label={t.ed.view.tools} className="floating absolute bottom-3 left-3 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-0.5 p-1">
+        {hasFronts && <Toggle pressed={open} onPressedChange={setOpen} className={tool} aria-label={t.ed.view.open}><DoorOpen /><span className="hidden @[520px]/preview:inline">{t.ed.view.open}</span></Toggle>}
+        <Toggle pressed={hideFronts} onPressedChange={setHideFronts} className={tool} aria-label={t.preview3d.hideFronts}><PanelTopOpen /><span className="hidden @[520px]/preview:inline">{t.preview3d.hideFronts}</span></Toggle>
+        <Toggle pressed={exploded} onPressedChange={setExploded} className={tool} aria-label={t.preview3d.exploded}><Boxes /><span className="hidden @[520px]/preview:inline">{t.preview3d.exploded}</span></Toggle>
+        <Toggle pressed={dimensions} onPressedChange={setDimensions} className={tool} aria-label={t.ed.view.dimensions}><Ruler /><span className="hidden @[620px]/preview:inline">{t.ed.view.dimensions}</span></Toggle>
       </div>
+      {children}
     </div>
   );
 }
 
-/**
- * Orbit, zoom and pan. The camera is fitted to the layout at start, on Reset view, when the view is resized, when the
- * overall dimensions change and when the exploded view is turned on or off (it needs more room).
- */
-function Controls({ layout, reset, exploded, zoom }: { layout: PartLayout; reset: number; exploded: boolean; zoom: { n: number; factor: number } }) {
-  const camera = useThree((s) => s.camera);
-  const dom = useThree((s) => s.gl.domElement);
-  const invalidate = useThree((s) => s.invalidate);
-  const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height));
-  const controls = useMemo(() => new OrbitControls(camera, dom), [camera, dom]);
-
+/** Soft light: the same in both themes (decor colours are data), a room environment for gentle reflections, one shadow. */
+function Lights({ layout }: { layout: PartLayout }) {
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
   useEffect(() => {
-    controls.enableDamping = false;
-    controls.screenSpacePanning = true;
-    const onChange = () => invalidate();
-    controls.addEventListener("change", onChange);
+    const pmrem = new PMREMGenerator(gl);
+    const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = env;
+    scene.environmentIntensity = 0.55;
     return () => {
-      controls.removeEventListener("change", onChange);
-      controls.dispose();
+      scene.environment = null;
+      env.dispose();
+      pmrem.dispose();
     };
-  }, [controls, invalidate]);
+  }, [gl, scene]);
+  const { min, max } = sceneBounds(layout);
+  const size = Math.max(max[0] - min[0], max[1] - min[1], max[2] - min[2], 500);
+  const c: Vec3 = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2];
+  return (
+    <>
+      <ambientLight intensity={0.9} />
+      <hemisphereLight args={["#ffffff", "#d8d4cc", 0.7]} />
+      <directionalLight position={[c[0] + size * 0.6, c[1] + size * 1.4, c[2] + size * 1.2]} intensity={1.5} castShadow
+        shadow-mapSize={[1024, 1024]} shadow-bias={-0.0004} shadow-normalBias={2} shadow-radius={6}
+        shadow-camera-left={-size} shadow-camera-right={size} shadow-camera-top={size} shadow-camera-bottom={-size} shadow-camera-near={1} shadow-camera-far={size * 6}>
+        <object3D attach="target" position={c} />
+      </directionalLight>
+      <directionalLight position={[c[0] - size, c[1] + size * 0.3, c[2] + size * 0.5]} intensity={0.35} />
+      {/* A floor that only catches the shadow, over the canvas grid. */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[c[0], 0, c[2]]} receiveShadow material={shadowFloor}>
+        <planeGeometry args={[size * 6, size * 6]} />
+      </mesh>
+    </>
+  );
+}
+const shadowFloor = new ShadowMaterial({ opacity: 0.12 });
 
-  // Fit on start, on Reset view and when the design changes its overall size; not on every edit of a part.
-  const dims = layout.cabinets.map((c) => `${c.width}x${c.height}x${c.depth}`).join("|");
+/**
+ * Orbit, zoom and pan (drei CameraControls). The camera frames the focused cabinet (or every cabinet) at start, on Fit,
+ * on a preset view, when the view is resized, when the overall dimensions change and when the exploded view is turned on
+ * or off; with smooth transitions unless motion is reduced.
+ */
+function Camera({ layout, focus, view, exploded, zoom, reducedMotion }: {
+  layout: PartLayout;
+  focus: string | null | undefined;
+  view: { preset: ViewPreset; n: number };
+  exploded: boolean;
+  zoom: { n: number; factor: number };
+  reducedMotion: boolean;
+}) {
+  const ref = useRef<CameraControls>(null);
+  const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height));
+  const camera = useThree((s) => s.camera);
   const latest = useRef(layout);
   latest.current = layout;
+  const dims = layout.cabinets.map((c) => `${c.cabinetId}:${c.width}x${c.height}x${c.depth}`).join("|");
+  const first = useRef(true);
   useEffect(() => {
-    const layout = latest.current;
-    const fit = fitCamera(layout, FOV, aspect, exploded);
-    camera.position.set(...fit.position);
+    const c = ref.current;
+    if (!c) return;
+    const fit = fitCamera(cabinetLayout(latest.current, focus), FOV, aspect, exploded, 1.1, VIEW_DIRECTIONS[view.preset]);
     camera.near = fit.near;
     camera.far = fit.far;
     camera.updateProjectionMatrix();
-    controls.target.set(...fit.target);
-    controls.minDistance = fit.near * 5;
-    controls.maxDistance = fit.far / 2;
-    controls.update();
-    invalidate();
-  }, [reset, aspect, dims, exploded, camera, controls, invalidate]);
-
-  // Zoom buttons: move the camera towards or away from the target, within the orbit limits.
+    c.minDistance = fit.near * 5;
+    c.maxDistance = fit.far / 2;
+    void c.setLookAt(...fit.position, ...fit.target, !first.current && !reducedMotion);
+    first.current = false;
+  }, [view, aspect, dims, exploded, focus, camera, reducedMotion]);
   useEffect(() => {
-    if (zoom.n === 0) return;
-    const offset = camera.position.clone().sub(controls.target).multiplyScalar(zoom.factor);
-    offset.setLength(Math.min(controls.maxDistance, Math.max(controls.minDistance, offset.length())));
-    camera.position.copy(controls.target).add(offset);
-    controls.update();
-    invalidate();
-  }, [zoom, camera, controls, invalidate]);
-  return null;
+    const c = ref.current;
+    if (!c || zoom.n === 0) return;
+    void c.dollyTo(Math.min(c.maxDistance, Math.max(c.minDistance, c.distance * zoom.factor)), !reducedMotion);
+  }, [zoom, reducedMotion]);
+  return <CameraControls ref={ref} makeDefault smoothTime={0.3} draggingSmoothTime={0.08} />;
 }
 
 const unitBox = new BoxGeometry(1, 1, 1);
 const unitEdges = new EdgesGeometry(unitBox);
+const barGeometry = new CylinderGeometry(0.5, 0.5, 1, 16);
+const knobGeometry = new SphereGeometry(0.5, 20, 14);
 
 interface SceneColors {
   edge: { color: string; opacity: number };
   highlight: string;
 }
 
-function Parts({ layout, boards, activePart, hideFronts, exploded, reducedMotion, onHoverPart, onSelectSource, colors }: {
+function Parts({ layout, boards, activePart, hideFronts, exploded, open, motions, handles, reducedMotion, onHoverPart, onSelectSource, isSelected, colors }: {
   colors: SceneColors;
   layout: PartLayout;
   boards: Board[];
   activePart: string | null;
   hideFronts: boolean;
   exploded: boolean;
+  open: boolean;
+  motions: Map<string, FrontMotion>;
+  handles: SceneHandle[];
   reducedMotion: boolean;
   onHoverPart: (partId: string | null) => void;
-  onSelectSource?: (source: string) => void;
+  onSelectSource?: ((source: string) => void) | undefined;
+  isSelected?: ((source: string) => boolean) | undefined;
 }) {
   const invalidate = useThree((s) => s.invalidate);
   const progress = useRef(exploded ? 1 : 0);
+  const opening = useRef(open ? 1 : 0);
   const groups = useRef(new Map<number, Group>());
+  const movers = useRef(new Map<string, Group>());
+  const glassBoards = useMemo(() => new Set(boards.filter((b) => b.kind === "glass").map((b) => b.id)), [boards]);
 
-  // One material per decor colour, and a lit variant (decor mixed with forest) for the highlighted line.
+  // One material per decor colour and state; glass is clear and lets the interior show.
   const materials = useMemo(() => {
-    const cache = new Map<string, MeshLambertMaterial>();
-    const get = (color: string) => {
-      let m = cache.get(color);
+    const cache = new Map<string, MeshStandardMaterial>();
+    const get = (color: string, opts: { glass?: boolean; ghost?: boolean; roughness?: number } = {}) => {
+      const k = `${color}|${opts.glass ? "g" : ""}|${opts.ghost ? "h" : ""}|${opts.roughness ?? ""}`;
+      let m = cache.get(k);
       if (!m) {
-        m = new MeshLambertMaterial({ color, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-        cache.set(color, m);
+        m = new MeshStandardMaterial({ color, roughness: opts.glass ? 0.08 : opts.roughness ?? 0.72, metalness: 0, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, envMapIntensity: opts.glass ? 1.2 : 0.6 });
+        if (opts.glass || opts.ghost) {
+          m.transparent = true;
+          m.opacity = opts.glass ? 0.28 : 0.22;
+          m.depthWrite = false;
+        }
+        cache.set(k, m);
       }
       return m;
     };
-    const glass = new MeshLambertMaterial({ color: "#ffffff", transparent: true, opacity: 0.18, depthWrite: false });
-    const translucent = new Map<string, MeshLambertMaterial>();
-    const ghost = (color: string) => {
-      let m = translucent.get(color);
+    const metal = new Map<string, MeshStandardMaterial>();
+    const handle = (finish: string | undefined) => {
+      const f = finish ?? "steel";
+      let m = metal.get(f);
       if (!m) {
-        m = glass.clone();
-        m.color.set(color);
-        translucent.set(color, m);
+        const color = FINISH_COLORS[f] ?? FINISH_COLORS.steel!;
+        m = new MeshStandardMaterial({ color, metalness: f === "white" ? 0.1 : 0.85, roughness: f === "black" ? 0.45 : 0.28, envMapIntensity: 1 });
+        metal.set(f, m);
       }
       return m;
     };
-    return { get, ghost, dispose: () => [...cache.values(), ...translucent.values(), glass].forEach((m) => m.dispose()) };
+    return { get, handle, dispose: () => [...cache.values(), ...metal.values()].forEach((m) => m.dispose()) };
   }, []);
-
   useEffect(() => () => materials.dispose(), [materials]);
 
   const edges = useMemo(() => ({
@@ -197,20 +281,42 @@ function Parts({ layout, boards, activePart, hideFronts, exploded, reducedMotion
 
   const placed = useMemo(() => layout.parts.map((p, i) => {
     const { center, size } = sceneBox(p);
-    return { i, p, center, size, offset: explodeOffset(p, layout), color: boardColor(boards, p.boardId) };
-  }), [layout, boards]);
+    const mo = motions.get(p.source);
+    const pivot: Vec3 = mo?.kind === "turn" ? mo.pivot : [0, 0, 0];
+    return { i, p, center, size, pivot, offset: explodeOffset(p, layout), color: boardColor(boards, p.boardId), finish: boards.find((b) => b.id === p.boardId)?.finish };
+  }), [layout, boards, motions]);
 
   // A lit line hidden behind the fronts (shelves, drawer boxes) shows through them: the fronts turn translucent.
-  const litInside = activePart !== null && layout.parts.some((p) => p.partId === activePart && !FRONT_ROLES.has(p.role));
+  const litInside = (activePart !== null && layout.parts.some((p) => p.partId === activePart && !FRONT_ROLES.has(p.role)))
+    || (!!isSelected && !open && layout.parts.some((p) => isSelected(p.source) && !FRONT_ROLES.has(p.role) && p.role !== "side" && p.role !== "top"));
   const position = (center: Vec3, offset: Vec3, k: number): Vec3 => [center[0] + offset[0] * k, center[1] + offset[1] * k, center[2] + offset[2] * k];
 
-  useEffect(() => invalidate(), [exploded, hideFronts, activePart, layout, edges, invalidate]);
+  useEffect(() => invalidate(), [exploded, hideFronts, activePart, layout, edges, isSelected, open, invalidate]);
   useFrame((_, dt) => {
+    let busy = false;
     const target = exploded ? 1 : 0;
-    if (progress.current === target) return;
-    progress.current = stepProgress(progress.current, target, Math.min(dt, 0.05), reducedMotion);
-    for (const { i, center, offset } of placed) groups.current.get(i)?.position.set(...position(center, offset, progress.current));
-    invalidate();
+    if (progress.current !== target) {
+      progress.current = stepProgress(progress.current, target, Math.min(dt, 0.05), reducedMotion);
+      for (const { i, center, offset, pivot } of placed) {
+        const at = position(center, offset, progress.current);
+        groups.current.get(i)?.position.set(at[0] - pivot[0], at[1] - pivot[1], at[2] - pivot[2]);
+      }
+      busy = true;
+    }
+    const goal = open ? 1 : 0;
+    if (opening.current !== goal) {
+      opening.current = stepProgress(opening.current, goal, Math.min(dt, 0.05), reducedMotion, OPEN_SECONDS);
+      busy = true;
+    }
+    const k = easeOut(opening.current);
+    for (const [source, g] of movers.current) {
+      const m = motionAt(motions.get(source), k);
+      const mo = motions.get(source);
+      const base = mo?.kind === "turn" ? mo.pivot : ([0, 0, 0] as Vec3);
+      g.position.set(base[0] + m.offset[0], base[1] + m.offset[1], base[2] + m.offset[2]);
+      g.rotation.set(...m.rotation);
+    }
+    if (busy) invalidate();
   });
 
   const over = (p: PlacedPart) => (e: ThreeEvent<PointerEvent>) => {
@@ -223,21 +329,113 @@ function Parts({ layout, boards, activePart, hideFronts, exploded, reducedMotion
     onSelectSource(p.source);
   };
 
+  // Parts that move with a front (a door, a drawer and its box, a pull-out shelf) live in one group per source.
+  const bySource = new Map<string, typeof placed>();
+  const still: typeof placed = [];
+  for (const x of placed) {
+    if (motions.has(x.p.source)) {
+      const list = bySource.get(x.p.source);
+      if (list) list.push(x);
+      else bySource.set(x.p.source, [x]);
+    } else still.push(x);
+  }
+  const k0 = easeOut(opening.current);
+
+  const part = (x: (typeof placed)[number], pivot: Vec3) => {
+    const { i, p, center, size, offset, color, finish } = x;
+    if (hideFronts && FRONT_ROLES.has(p.role)) return null;
+    const lit = p.partId === activePart;
+    const chosen = isSelected?.(p.source) ?? false;
+    const glass = glassBoards.has(p.boardId) || p.role === "glass_shelf";
+    const ghosted = litInside && FRONT_ROLES.has(p.role) && !chosen;
+    const shade = chosen ? mixColor(color, colors.highlight, 0.42) : lit ? mixColor(color, colors.highlight, 0.6) : color;
+    const material = materials.get(shade, { glass, ghost: ghosted, ...(finish?.roughness !== undefined ? { roughness: finish.roughness } : {}) });
+    const at = position(center, offset, progress.current);
+    return (
+      <group key={i} ref={(g) => { if (g) groups.current.set(i, g); else groups.current.delete(i); }}
+        position={[at[0] - pivot[0], at[1] - pivot[1], at[2] - pivot[2]]}>
+        <mesh geometry={unitBox} material={material} scale={size} castShadow={!glass} receiveShadow
+          onPointerOver={over(p)} onPointerOut={() => onHoverPart(null)} onClick={click(p)} />
+        <lineSegments geometry={unitEdges} material={chosen || lit ? edges.lit : ghosted || glass ? edges.ghost : edges.normal} scale={size} raycast={() => null} />
+      </group>
+    );
+  };
+
   return (
     <>
-      {placed.map(({ i, p, center, size, offset, color }) => {
-        if (hideFronts && FRONT_ROLES.has(p.role)) return null;
-        const lit = p.partId === activePart;
-        const ghosted = litInside && FRONT_ROLES.has(p.role);
+      {still.map((x) => part(x, [0, 0, 0]))}
+      {[...bySource].map(([source, list]) => {
+        const mo = motions.get(source)!;
+        const pivot: Vec3 = mo.kind === "turn" ? mo.pivot : [0, 0, 0];
+        const m = motionAt(mo, k0);
+        const front = list.find((x) => FRONT_ROLES.has(x.p.role) || x.p.role === "flap");
         return (
-          <group key={i} ref={(g) => { if (g) groups.current.set(i, g); else groups.current.delete(i); }}
-            position={position(center, offset, progress.current)}>
-            <mesh geometry={unitBox} material={ghosted ? materials.ghost(color) : materials.get(lit ? mixColor(color, colors.highlight, 0.6) : color)} scale={size}
-              onPointerOver={over(p)} onPointerOut={() => onHoverPart(null)} onClick={click(p)} />
-            <lineSegments geometry={unitEdges} material={lit ? edges.lit : ghosted ? edges.ghost : edges.normal} scale={size} raycast={() => null} />
+          <group key={source} ref={(g) => { if (g) movers.current.set(source, g); else movers.current.delete(source); }}
+            position={[pivot[0] + m.offset[0], pivot[1] + m.offset[1], pivot[2] + m.offset[2]]} rotation={m.rotation}>
+            {list.map((x) => part(x, pivot))}
+            {!(hideFronts && front) && handles.filter((h) => h.source === source).map((h, j) => <HandleMesh key={j} h={h} pivot={pivot} material={materials.handle(h.finish)} />)}
           </group>
         );
       })}
+      {/* Handles of fronts that do not move (cabinets turned in the room). */}
+      {handles.filter((h) => !motions.has(h.source)).map((h, j) => <HandleMesh key={`s${j}`} h={h} pivot={[0, 0, 0]} material={materials.handle(h.finish)} />)}
+    </>
+  );
+}
+
+/** A handle on a front's face: a bar on two posts, a knob or a low edge pull. */
+function HandleMesh({ h, pivot, material }: { h: SceneHandle; pivot: Vec3; material: MeshStandardMaterial }) {
+  const a = new Vector3(h.a[0] - pivot[0], h.a[1] - pivot[1], h.a[2] - pivot[2]);
+  const b = new Vector3(h.b[0] - pivot[0], h.b[1] - pivot[1], h.b[2] - pivot[2]);
+  const mid = a.clone().add(b).multiplyScalar(0.5);
+  const len = a.distanceTo(b);
+  const vertical = Math.abs(a.y - b.y) > Math.abs(a.x - b.x);
+  const standoff = 28;
+  if (h.style === "knob" || len < 1) {
+    return (
+      <group position={[mid.x, mid.y, mid.z]}>
+        <mesh geometry={barGeometry} material={material} scale={[8, standoff, 8]} rotation={[Math.PI / 2, 0, 0]} position={[0, 0, standoff / 2]} castShadow />
+        <mesh geometry={knobGeometry} material={material} scale={[30, 30, 22]} position={[0, 0, standoff + 4]} castShadow />
+      </group>
+    );
+  }
+  if (h.style === "edge") {
+    return <mesh geometry={unitBox} material={material} position={[mid.x, mid.y, mid.z + 6]} scale={vertical ? [6, len, 12] : [len, 6, 12]} castShadow />;
+  }
+  const rot: Vec3 = vertical ? [0, 0, 0] : [0, 0, Math.PI / 2];
+  return (
+    <group position={[mid.x, mid.y, mid.z]}>
+      <mesh geometry={barGeometry} material={material} scale={[12, len + 24, 12]} rotation={rot} position={[0, 0, standoff]} castShadow />
+      {[-1, 1].map((s) => (
+        <mesh key={s} geometry={barGeometry} material={material} scale={[7, standoff, 7]} rotation={[Math.PI / 2, 0, 0]}
+          position={[vertical ? 0 : (s * len) / 2, vertical ? (s * len) / 2 : 0, standoff / 2]} castShadow />
+      ))}
+    </group>
+  );
+}
+
+/** Overall width, height and depth of the framed cabinets as dimension lines with labels. */
+function Dimensions({ layout }: { layout: PartLayout }) {
+  const { intl } = useI18n();
+  const { min, max } = sceneBounds(layout);
+  const fig = (v: number) => new Intl.NumberFormat(intl, { maximumFractionDigits: 0, useGrouping: false }).format(v);
+  const off = 70;
+  const color = resolveCssColor("var(--dimension)", "#6c716e");
+  const lines: Array<{ a: Vec3; b: Vec3; value: number }> = [
+    { a: [min[0], 0, max[2] + off], b: [max[0], 0, max[2] + off], value: max[0] - min[0] },
+    { a: [min[0] - off, min[1], max[2]], b: [min[0] - off, max[1], max[2]], value: max[1] - min[1] },
+    { a: [max[0] + off, 0, min[2]], b: [max[0] + off, 0, max[2]], value: max[2] - min[2] },
+  ];
+  return (
+    <>
+      {lines.map((l, i) => (
+        <group key={i}>
+          <Line points={[l.a, l.b]} color={color} lineWidth={1.2} />
+          <Html position={[(l.a[0] + l.b[0]) / 2, (l.a[1] + l.b[1]) / 2, (l.a[2] + l.b[2]) / 2]} center zIndexRange={[5, 0]}>
+            <span className="rounded-sm bg-card/90 px-1.5 text-2xs whitespace-nowrap text-foreground shadow-xs tabular-nums">{fig(l.value)}</span>
+          </Html>
+        </group>
+      ))}
     </>
   );
 }
