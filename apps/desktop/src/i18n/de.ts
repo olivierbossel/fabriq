@@ -2,6 +2,7 @@ import type { Messages } from "./en";
 import { calibrationDe } from "./calibration.de";
 import { editor3dDe } from "./editor3d.de";
 import { filesDe } from "./files.de";
+import { presentDe } from "./present.de";
 import { libraryDe } from "./library.de";
 import { localModelsDe } from "./localModels.de";
 import { machiningDe } from "./machining.de";
@@ -25,6 +26,7 @@ export const de: Messages = {
   machining: machiningDe,
   ed: editor3dDe,
   files: filesDe,
+  present: presentDe,
   rail: {
     profileVersion: (v) => `Profil v${v}`,
     sampleData: "Beispieldaten, nicht kalibriert",
@@ -857,6 +859,7 @@ export const de: Messages = {
     language: "Sprache",
     languageHint: "Die Sprache der Oberfläche. Teile behalten ihre Zahlen, nur die Wörter ändern sich.",
     about: "Über",
+    presentCredits: "Präsentieren: Ressourcen und Renderer",
     application: "Anwendung",
     engine: "Berechnungs-Engine",
     intro: "Einheiten und Speicherort der Daten werden hier eingestellt.",

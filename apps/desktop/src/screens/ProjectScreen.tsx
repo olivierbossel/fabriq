@@ -1,5 +1,5 @@
 import { boardUse, edgeUse, parseDesign, type Build, type CompanyProfile, type Design, type DesignInput, type EngineMessage, type InputIssue } from "@timbr/engine";
-import { FileImage, FileScan, LibraryBig, PencilRuler } from "lucide-react";
+import { Aperture, FileImage, FileScan, LibraryBig, PencilRuler } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -32,10 +32,13 @@ import { issueText, messageText } from "../lib/labels";
 import { useNav, type InspectorTab } from "../lib/nav";
 import { useNesting } from "../lib/nesting";
 import type { ProjectAsset, ProjectInput } from "../lib/projects";
+import type { Scene } from "@timbr/project-file";
 import { useSession } from "../lib/session";
 
 /** three.js is large: the 3D view is its own chunk, loaded the first time 3D is chosen. */
 const Preview3D = lazy(() => import("../components/Preview3D"));
+/** Present mode: three.js WebGPU, the path tracer and the room assets load only when it opens. */
+const PresentWorkspace = lazy(() => import("../components/present/PresentWorkspace"));
 
 const SAVE_DELAY_MS = 700;
 
@@ -91,8 +94,10 @@ function useAutosave(design: DesignInput, valid: boolean, save: ((d: DesignInput
  * build of the design (parts, layout, cutting plan) is shown live; no cost and no price (pricing is out of the
  * interface for now).
  */
-export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesign, onReadDrawing, initialTab, file, sources, readAsset }: {
+export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesign, onReadDrawing, initialTab, file, sources, readAsset, scene: storedScene }: {
   project: ProjectInput;
+  /** The presentation scene stored with the project (room, light, camera, renders). */
+  scene: Scene;
   /** Stored id of the project: past jobs added to the library point back to it. */
   projectId: string;
   profile: CompanyProfile;
@@ -122,6 +127,9 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
   const session = useSession();
   // "design" is the editing mode (the editor workspace takes the screen); the inspector keeps its other tabs.
   const [editing, setEditing] = useState(initialTab === "design");
+  // Present mode takes the screen like the editor; its scene is kept here between openings.
+  const [presenting, setPresenting] = useState(false);
+  const [scene, setScene] = useState(storedScene);
   const [tab, setTab] = useState<InspectorTab>(() => (initialTab && initialTab !== "design" && (initialTab !== "source" || sources.length > 0) ? initialTab : "parts"));
   const source = sources.find((a) => a.role === "source") ?? null;
   const [cabinetIndex, setCabinetIndex] = useState(0);
@@ -272,7 +280,12 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
       <IconButton label={t.library.addToLibrary} hint={t.library.addToLibraryHint} onClick={() => void toLibrary()}>
         <LibraryBig />
       </IconButton>
-      <IconButton label={t.editor.edit} aria-pressed={editing} onClick={() => setEditing((e) => !e)}
+      <IconButton label={t.present.open} hint={t.present.openHint} aria-pressed={presenting}
+        onClick={async () => { await autosave.flush(); setEditing(false); setPresenting((v) => !v); }}
+        className={cn(presenting && "bg-primary-soft text-primary-ink hover:bg-primary-soft hover:text-primary-ink")}>
+        <Aperture />
+      </IconButton>
+      <IconButton label={t.editor.edit} aria-pressed={editing} onClick={() => { setPresenting(false); setEditing((e) => !e); }}
         className={cn(editing && "bg-primary-soft text-primary-ink hover:bg-primary-soft hover:text-primary-ink")}>
         <PencilRuler />
       </IconButton>
@@ -286,6 +299,19 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
       hovered={activePart} onHover={setHoveredPart} bandThickness={bandThickness} machining={machiningSource}
       before={<BoardLegend boards={profile.boards} use={boards} selected={board} onSelect={setBoard} />} />
   );
+
+  if (presenting) {
+    return (
+      <Screen top={top}>
+        <ErrorBoundary fallback={<p className="p-4 text-sm text-foreground" role="status">{t.present.unavailable}</p>}>
+          <Suspense fallback={<p className="p-4 text-sm text-muted-foreground" role="status">{t.present.loading}</p>}>
+            <PresentWorkspace projectId={projectId} projectName={project.name} scene={scene} build={build} profile={profile}
+              onClose={() => setPresenting(false)} onSceneChange={setScene} />
+          </Suspense>
+        </ErrorBoundary>
+      </Screen>
+    );
+  }
 
   if (editing && lastParsed.current) {
     return (

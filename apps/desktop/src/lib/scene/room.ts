@@ -135,7 +135,7 @@ export function placeProps(kinds: readonly PropKind[], r: { width: number; depth
       }
       case "rug": {
         const sofa = out.find((p) => p.kind === "sofa" || p.kind === "bed");
-        if (sofa?.kind === "bed") out.push({ kind, position: [left + 2000, 0, sofa.position[2]], rotation: faceRight });
+        if (sofa?.kind === "bed") out.push({ kind, position: [sofa.position[0] + 300, 0, sofa.position[2] + 500], rotation: 0 });
         else if (sofa) out.push({ kind, position: [left + 1600, 0, sofa.position[2]], rotation: faceRight });
         else out.push({ kind, position: [(f.min[0] + f.max[0]) / 2, 0, front + 1200], rotation: 0 });
         break;
@@ -155,25 +155,32 @@ export function placeProps(kinds: readonly PropKind[], r: { width: number; depth
         break;
       }
       case "counter":
-        out.push({ kind, position: [left + 330, 0, counterZ], rotation: faceRight });
+        out.push({ kind, position: [left + 310, 0, counterZ], rotation: faceRight });
         break;
       case "stool":
-        out.push({ kind, position: [left + 1000, 0, counterZ + (n === 0 ? -420 : 420)], rotation: faceLeft });
+        out.push({ kind, position: [left + 1820, 0, counterZ + (n === 0 ? -420 : 420)], rotation: faceLeft });
         break;
       case "pendant":
-        out.push({ kind, position: [left + 520, height, counterZ], rotation: 0 });
+        out.push({ kind, position: [left + 310, height, counterZ], rotation: 0 });
         break;
       case "bowl":
-        out.push({ kind, position: [left + 330, 920, counterZ - 520], rotation: 0 });
+        out.push({ kind, position: [left + 300, 900, counterZ - 350], rotation: 0 });
         break;
       case "bed": {
-        const z = along(front + 1700, 900);
-        out.push({ kind, position: [left + 1050, 0, z], rotation: faceRight });
+        // Head against the back wall, beside the furniture on its left (as in a bedroom with a wardrobe).
+        const x = Math.min(left + 900, f.min[0] - 560 - 800);
+        out.push({ kind, position: [x, 0, 1100], rotation: 0 });
         break;
       }
       case "nightstand": {
         const bed = out.find((p) => p.kind === "bed");
-        if (bed) out.push({ kind, position: [left + 250, 0, bed.position[2] - 1100], rotation: faceRight });
+        if (bed && bed.position[0] + 800 + 520 < f.min[0]) out.push({ kind, position: [bed.position[0] + 800 + 270, 0, 230], rotation: 0 });
+        break;
+      }
+      case "tableLamp": {
+        const on = out.find((p) => p.kind === "nightstand" || p.kind === "desk");
+        if (on?.kind === "nightstand") out.push({ kind, position: [on.position[0], 540, on.position[2]], rotation: 0 });
+        else if (on) out.push({ kind, position: [left + 200, 750, on.position[2] - 520], rotation: 0 });
         break;
       }
       case "desk": {
@@ -184,12 +191,6 @@ export function placeProps(kinds: readonly PropKind[], r: { width: number; depth
       case "chair": {
         const desk = out.find((p) => p.kind === "desk");
         if (desk) out.push({ kind, position: [left + 1020, 0, desk.position[2] + 80], rotation: faceLeft + 0.25 });
-        break;
-      }
-      case "tableLamp": {
-        const on = out.find((p) => p.kind === "nightstand" || p.kind === "desk");
-        if (on?.kind === "nightstand") out.push({ kind, position: [on.position[0], 560, on.position[2]], rotation: 0 });
-        else if (on) out.push({ kind, position: [left + 200, 750, on.position[2] - 520], rotation: 0 });
         break;
       }
       case "bench": {

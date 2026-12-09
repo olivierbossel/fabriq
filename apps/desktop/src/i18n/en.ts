@@ -2,6 +2,7 @@ import type { EngineMessage, FrontKind, PartRole } from "@timbr/engine";
 import { calibrationEn } from "./calibration.en";
 import { editor3dEn } from "./editor3d.en";
 import { filesEn } from "./files.en";
+import { presentEn } from "./present.en";
 import { libraryEn } from "./library.en";
 import { localModelsEn } from "./localModels.en";
 import { machiningEn } from "./machining.en";
@@ -29,6 +30,7 @@ export const en = {
   machining: machiningEn,
   ed: editor3dEn,
   files: filesEn,
+  present: presentEn,
   rail: {
     profileVersion: (v: string | number) => `profile v${v}`,
     sampleData: "sample data, uncalibrated",
@@ -866,6 +868,7 @@ export const en = {
     language: "Language",
     languageHint: "The language of the interface. Parts keep their numbers; only the words change.",
     about: "About",
+    presentCredits: "Present mode: assets and renderer",
     application: "Application",
     engine: "Calculation engine",
     intro: "Units and data location will be set here.",

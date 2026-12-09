@@ -2,7 +2,7 @@ import { defaultScene, type Room } from "@timbr/project-file";
 import { describe, expect, it } from "vitest";
 import { aspectRatio, cameraDepth, cameraPose, fieldOfView, fitFrame, FILM_DIAGONAL, focusDistance, outputSize, WALL_CLEARANCE } from "./camera";
 import { BACK_GAP, roomLayout, type Box3 } from "./room";
-import { environmentTurn, extractSun, pixelDirection, turnY } from "./sun";
+import { azimuth, environmentTurn, extractSun, pixelDirection, rotateEquirect, skyPortal, SUN_AZIMUTH, turnAzimuth } from "./sun";
 
 const room = (over: Partial<Room> = {}): Room => ({ ...defaultScene().room, ...over });
 const place = { offset: 0, doorsOpen: false };
@@ -155,11 +155,39 @@ describe("environment sun", () => {
   });
 
   it("turns the environment so the sun comes from the front right", () => {
-    const sun = extractSun(sky(256, 128, 40, 40), 256, 128)!;
-    const d = turnY(sun.direction, environmentTurn(sun, 0));
+    const w = 256;
+    const h = 128;
+    const data = sky(w, h, 40, 40);
+    const sun = extractSun(data.slice(), w, h)!;
+    const a = environmentTurn(sun, 0);
+    const d = turnAzimuth(sun.direction, a);
     expect(d[0]).toBeGreaterThan(0);
     expect(d[2]).toBeGreaterThan(0);
-    expect(Math.atan2(d[2], d[0])).toBeCloseTo(Math.atan2(0.75, 1), 6);
+    expect(azimuth(d)).toBeCloseTo(SUN_AZIMUTH, 6);
     expect(environmentTurn(null, 90)).toBeCloseTo(Math.PI / 2, 9);
+    // The pixels turn the same way: the sun found in the turned image is where the light is put.
+    const turned = extractSun(rotateEquirect(data, w, h, 4, a), w, h)!;
+    expect(azimuth(turned.direction)).toBeCloseTo(SUN_AZIMUTH, 1);
+    expect(turned.direction[1]).toBeCloseTo(sun.direction[1], 2);
+  });
+
+  it("rotates an equirectangular image by whole columns", () => {
+    const data = new Float32Array([1, 2, 3, 4, 5, 6, 7, 8]); // 4 × 2, one channel
+    expect([...rotateEquirect(data, 4, 2, 1, Math.PI / 2)]).toEqual([4, 1, 2, 3, 8, 5, 6, 7]);
+    expect([...rotateEquirect(data, 4, 2, 1, -Math.PI / 2)]).toEqual([2, 3, 4, 1, 6, 7, 8, 5]);
+    expect([...rotateEquirect(data, 4, 2, 1, 0)]).toEqual([...data]);
+  });
+});
+
+describe("sky portal", () => {
+  it("gives a uniform sky its own radiance", () => {
+    const w = 64;
+    const h = 32;
+    const data = new Float32Array(w * h * 4);
+    for (let i = 0; i < w * h; i++) data.set([2, 1, 0.5, 1], i * 4);
+    const p = skyPortal(data, w, h, [1, 0, 0]);
+    expect(p.radiance).toBeCloseTo(0.2126 * 2 + 0.7152 + 0.0722 * 0.5, 1);
+    expect(p.color[0]).toBeCloseTo(1, 5);
+    expect(p.color[1]).toBeCloseTo(0.5, 1);
   });
 });

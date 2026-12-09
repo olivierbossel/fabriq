@@ -30,9 +30,9 @@ export interface RoomPresetSpec {
 }
 
 export const ROOM_SPECS: Record<RoomPreset, RoomPresetSpec> = {
-  kitchen: { width: 4200, depth: 4200, side: 1500, front: 2600, wallColor: "#eeebe5", floor: "tiles", window: true, props: ["counter", "stool", "stool", "pendant", "bowl", "plant"] },
+  kitchen: { width: 4200, depth: 4200, side: 1500, front: 2600, wallColor: "#eeebe5", floor: "tiles", window: true, props: ["counter", "bowl", "plant", "runner"] },
   living: { width: 5200, depth: 4800, side: 1500, front: 3000, wallColor: "#ebe7e0", floor: "oak", window: true, props: ["sofa", "rug", "coffeeTable", "plant", "floorLamp"] },
-  bedroom: { width: 4600, depth: 4400, side: 1500, front: 2800, wallColor: "#e9e6e1", floor: "carpet", window: true, props: ["bed", "nightstand", "tableLamp", "rug", "plant"] },
+  bedroom: { width: 5600, depth: 4400, side: 2200, front: 2800, wallColor: "#e9e6e1", floor: "carpet", window: true, props: ["bed", "nightstand", "tableLamp", "rug", "plant"] },
   office: { width: 4200, depth: 4000, side: 1400, front: 2600, wallColor: "#e7e8e4", floor: "oak", window: true, props: ["desk", "chair", "tableLamp", "plant"] },
   entrance: { width: 3600, depth: 3600, side: 1100, front: 2400, wallColor: "#ede9e2", floor: "tiles", window: false, props: ["bench", "mirror", "runner", "coatRack", "plant"] },
   studio: { width: 4400, depth: 4400, side: 1400, front: 2600, wallColor: "#e4e2de", floor: "concrete", window: false, props: [], studio: true },
@@ -51,7 +51,7 @@ export interface FloorSpec {
 }
 
 export const FLOOR_SPECS: Record<FloorKind, FloorSpec> = {
-  oak: { set: "parquet", tile: 3400, roughness: 0.55, clearcoat: 0.35, tint: "#ffffff" },
+  oak: { set: "parquet", tile: 3400, roughness: 0.55, clearcoat: 0.18, tint: "#ffffff" },
   tiles: { set: "tiles", tile: 1900, roughness: 0.4, clearcoat: 0.15, tint: "#ffffff" },
   concrete: { set: "concrete", tile: 2000, roughness: 0.75, clearcoat: 0.1, tint: "#d9d6d1" },
   carpet: { set: "carpet", tile: 1000, roughness: 1, clearcoat: 0, tint: "#cfc8bd" },
@@ -73,7 +73,7 @@ export interface EnvironmentSpec {
 /** The environments, matched to the time of day. CC0, Poly Haven (authors in design.md and Settings › About). */
 export const ENVIRONMENT_SPECS: Record<EnvironmentId, EnvironmentSpec> = {
   morning: { hdri: "spruit_sunrise", hd: { size: 23830974, sha256: "b5654f184ffa7f6e4f08d6ac5c59b46556f384dfdc2c9e8f3b982c8f4aff5b46" }, exposure: 1.6, whiteBalance: [0.96, 1, 1.06], sunElevation: 14 },
-  midday: { hdri: "meadow_2", hd: { size: 25792146, sha256: "69d2ff4b090f0da4e4cd4b5a83ff7e898f085db8b18e1cbe9c624e5760fad964" }, exposure: 1.1, whiteBalance: [1, 1, 1], sunElevation: 40 },
+  midday: { hdri: "meadow_2", hd: { size: 25792146, sha256: "69d2ff4b090f0da4e4cd4b5a83ff7e898f085db8b18e1cbe9c624e5760fad964" }, exposure: 1.1, whiteBalance: [0.96, 1, 1.05], sunElevation: 40 },
   overcast: { hdri: "kloofendal_overcast", hd: { size: 25195459, sha256: "34ea1a9cdb9a378db3d14f7ecc52ffefdcb9cf2787b51a1c1df96eb8b38f72f5" }, exposure: 2.2, whiteBalance: [1.02, 1, 0.98], sunElevation: 30 },
   evening: { hdri: "venice_sunset", hd: { size: 22841596, sha256: "f243a060f84df1437705d2e50bbdbcce66aa55ddb2d913c18eb3f87873213b10" }, exposure: 1.9, whiteBalance: [0.9, 1, 1.12], sunElevation: 8 },
 };

@@ -2,6 +2,7 @@ import type { Messages } from "./en";
 import { calibrationIt } from "./calibration.it";
 import { editor3dIt } from "./editor3d.it";
 import { filesIt } from "./files.it";
+import { presentIt } from "./present.it";
 import { libraryIt } from "./library.it";
 import { localModelsIt } from "./localModels.it";
 import { machiningIt } from "./machining.it";
@@ -25,6 +26,7 @@ export const it: Messages = {
   machining: machiningIt,
   ed: editor3dIt,
   files: filesIt,
+  present: presentIt,
   rail: {
     profileVersion: (v) => `profilo v${v}`,
     sampleData: "dati di esempio, non calibrati",
@@ -857,6 +859,7 @@ export const it: Messages = {
     language: "Lingua",
     languageHint: "La lingua dell’interfaccia. I pezzi mantengono i loro numeri, cambiano solo le parole.",
     about: "Informazioni",
+    presentCredits: "Modalità Presenta: risorse e motore",
     application: "Applicazione",
     engine: "Motore di calcolo",
     intro: "Unità e posizione dei dati verranno impostate qui.",

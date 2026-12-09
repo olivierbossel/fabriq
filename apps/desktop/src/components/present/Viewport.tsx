@@ -1,0 +1,256 @@
+import type { Board, PartLayout, ResolvedCabinet } from "@timbr/engine";
+import type { SceneSettings } from "@timbr/project-file";
+import { CameraControls } from "@react-three/drei";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react";
+import { Color, RectAreaLight, Vector3, type DirectionalLight, type Scene } from "three";
+import { PhysicalCamera } from "three-gpu-pathtracer";
+import { WebGPURenderer } from "three/webgpu";
+import { sceneBounds, type Vec3 } from "../../lib/preview3d";
+import { aspectRatio, cameraDepth, cameraPose, fitFrame, focusDistance, outputSize, type CameraPose } from "../../lib/scene/camera";
+import { ENVIRONMENT_SPECS } from "../../lib/scene/presets";
+import { roomLayout, type RoomLayout } from "../../lib/scene/room";
+import { EnvironmentStore, placeEnvironment, type LoadedEnvironment, type PlacedEnvironment } from "./environment";
+import { FurnitureModel } from "./FurnitureModel";
+import { MaterialKit } from "./materials";
+import { Props } from "./Props";
+import { SceneRenderer, type RenderedImage, type RenderProgress } from "./render";
+import { RoomModel } from "./RoomModel";
+
+/**
+ * The presentation viewport: a WebGPU canvas at the output's aspect (the frame of the final image, centred in the
+ * space), showing the room, the furniture and the props under the chosen HDRI, from the chosen camera. Orbiting makes
+ * the camera free (reported up to be saved). Renders (path-traced or fast) are asked for through `handle`.
+ */
+
+export interface ViewportHandle {
+  /** Renders with the settings; `hd` is the downloaded 4k HDRI of the environment, used for this render only. */
+  render(onProgress: (p: RenderProgress) => void, hd?: Uint8Array | null): Promise<RenderedImage | null>;
+  stop(): void;
+  cancel(): void;
+}
+
+export interface FurnitureInput {
+  layout: PartLayout;
+  cabinets: readonly ResolvedCabinet[];
+  boards: readonly Board[];
+}
+
+const BACKDROP = "#d8d5cf";
+/** Exposure of a path-traced room past the preview's (the preview lights the room by the whole sky, unshadowed). */
+const INTERIOR_EXPOSURE = 4;
+/** Share of the sky's light kept in the rasterised preview of a room (no occlusion by the walls there). */
+const PREVIEW_INDOOR_SKY = 0.4;
+
+/** The WebGPU renderer of the canvas (a stable function: a new one would make React Three Fiber build another renderer). */
+async function createRenderer(props: unknown) {
+  const renderer = new WebGPURenderer({ ...(props as ConstructorParameters<typeof WebGPURenderer>[0]), antialias: true });
+  await renderer.init();
+  return renderer;
+}
+
+export function Viewport({ settings, furniture, handle, onFreeCamera, busy }: {
+  settings: SceneSettings;
+  furniture: FurnitureInput;
+  handle: Ref<ViewportHandle>;
+  /** The camera was moved by hand: its pose in room coordinates (mm). */
+  onFreeCamera: (pose: { position: Vec3; target: Vec3 }) => void;
+  /** A render is under way: the camera stays put. */
+  busy: boolean;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const [space, setSpace] = useState({ width: 0, height: 0 });
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setSpace({ width: el.clientWidth, height: el.clientHeight }));
+    ro.observe(el);
+    setSpace({ width: el.clientWidth, height: el.clientHeight });
+    return () => ro.disconnect();
+  }, []);
+  const aspect = aspectRatio(settings.camera.aspect);
+  const frame = fitFrame(space.width, space.height, aspect, 16);
+  const camera = useMemo(() => {
+    const c = new PhysicalCamera(40, aspect, 0.05, 80);
+    c.apertureBlades = 6;
+    return c;
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <div ref={box} className="absolute inset-0">
+      {frame.width > 0 && (
+        <div className="absolute overflow-hidden rounded-md shadow-sm ring-1 ring-border" style={{ left: frame.x, top: frame.y, width: frame.width, height: frame.height }}>
+          <Canvas
+            frameloop="demand" shadows="percentage" flat linear dpr={[1, 2]} camera={camera}
+            gl={createRenderer}>
+            <Stage settings={settings} furniture={furniture} handle={handle} onFreeCamera={onFreeCamera} busy={busy} />
+          </Canvas>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Stage({ settings, furniture, handle, onFreeCamera, busy }: {
+  settings: SceneSettings;
+  furniture: FurnitureInput;
+  handle: Ref<ViewportHandle>;
+  onFreeCamera: (pose: { position: Vec3; target: Vec3 }) => void;
+  busy: boolean;
+}) {
+  const gl = useThree((s) => s.gl) as unknown as WebGPURenderer;
+  const scene = useThree((s) => s.scene);
+  const camera = useThree((s) => s.camera) as PhysicalCamera;
+  const invalidate = useThree((s) => s.invalidate);
+  const renderer = useMemo(() => new SceneRenderer(gl), [gl]);
+  useEffect(() => () => renderer.dispose(), [renderer]);
+  const kit = useMemo(() => new MaterialKit(), []);
+  useEffect(() => () => kit.dispose(), [kit]);
+  const store = useMemo(() => new EnvironmentStore(), []);
+  useEffect(() => () => store.clear(), [store]);
+  const onReady = useCallback(() => invalidate(), [invalidate]);
+
+  const { room, environment, camera: cam, furniture: placement } = settings;
+  const bounds = useMemo(() => sceneBounds(furniture.layout), [furniture.layout]);
+  const layout: RoomLayout = useMemo(
+    () => roomLayout(room, placement, bounds, cameraDepth({ min: [bounds.min[0], 0, 0], max: [bounds.max[0], bounds.max[1] - bounds.min[1], 0] }, cam)),
+    [room, placement, bounds, cam],
+  );
+
+  // The environment: read (1k bundled or 4k downloaded), its sun taken out, turned so the sun comes through the window.
+  const [loaded, setLoaded] = useState<LoadedEnvironment | null>(null);
+  useEffect(() => {
+    let live = true;
+    void store.load(environment.id).then((e) => live && setLoaded(e)).catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [store, environment.id]);
+  const placed: PlacedEnvironment | null = useMemo(() => (loaded && loaded.id === environment.id ? placeEnvironment(loaded, environment.rotation) : null), [loaded, environment.id, environment.rotation]);
+  useEffect(() => () => placed?.texture.dispose(), [placed]);
+
+  const sun = useRef<DirectionalLight>(null);
+  useEffect(() => {
+    const spec = ENVIRONMENT_SPECS[environment.id];
+    renderer.setGrade({ exposure: spec.exposure, whiteBalance: spec.whiteBalance, vignette: 0.16 });
+    const s = scene as Scene & { environmentIntensity: number; backgroundIntensity: number; backgroundBlurriness: number };
+    if (placed) {
+      s.environment = placed.texture;
+      s.background = environment.background === "hidden" ? new Color(BACKDROP) : placed.texture;
+      s.backgroundBlurriness = environment.background === "blurred" ? 0.3 : 0;
+    }
+    // Rasterised, the sky lights every surface unshadowed: indoors it is turned down so the preview reads like the room.
+    s.environmentIntensity = environment.intensity * (layout.studio ? 1 : PREVIEW_INDOOR_SKY);
+    s.backgroundIntensity = environment.intensity;
+    const light = sun.current;
+    if (light) {
+      const d = placed?.sun?.direction ?? [0.6, 0.6, 0.5];
+      light.visible = !!placed?.sun;
+      light.color.setRGB(...(placed?.sun?.color ?? [1, 1, 1]));
+      light.intensity = (placed?.sun?.intensity ?? 0) * environment.intensity;
+      const cx = 0;
+      const cz = layout.depth / 2 / 1000;
+      light.position.set(cx + d[0] * 12, d[1] * 12, cz + d[2] * 12);
+      light.target.position.set(cx, 0, cz);
+      light.target.updateMatrixWorld();
+    }
+    invalidate();
+  }, [placed, environment, scene, renderer, invalidate, layout.depth, layout.studio]);
+
+  // Camera: the preset's pose (or the free one); depth of field on the target.
+  const controls = useRef<CameraControls>(null);
+  const pose: CameraPose = useMemo(() => cameraPose(cam.preset, cam, layout.furniture, layout), [cam, layout]);
+  const settingCamera = useRef(false);
+  useEffect(() => {
+    camera.fov = pose.fov;
+    camera.aspect = aspectRatio(cam.aspect);
+    camera.fStop = cam.depthOfField ? cam.fStop : 1e6;
+    camera.focusDistance = focusDistance(pose) / 1000;
+    camera.updateProjectionMatrix();
+    const c = controls.current;
+    if (!c) return;
+    settingCamera.current = true;
+    void c.setLookAt(pose.position[0] / 1000, pose.position[1] / 1000, pose.position[2] / 1000, pose.target[0] / 1000, pose.target[1] / 1000, pose.target[2] / 1000, false).then(() => {
+      settingCamera.current = false;
+      invalidate();
+    });
+  }, [pose, cam.aspect, cam.depthOfField, cam.fStop, camera, invalidate]);
+
+  useImperativeHandle(handle, () => ({
+    async render(onProgress, hd) {
+      await kit.ready();
+      const { width, height } = outputSize(settings.camera.aspect, settings.render.size);
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+      if (settings.render.engine === "fast") return renderer.fast(scene, camera, width, height);
+      // The window becomes a sky portal for the path tracer only (the preview has no use for it).
+      const win = layout.window;
+      let portal: RectAreaLight | null = null;
+      if (win && placed && !layout.studio) {
+        const w = (win.z1 - win.z0) / 1000;
+        const h = (win.y1 - win.y0) / 1000;
+        portal = new RectAreaLight(new Color().setRGB(...placed.portal.color), placed.portal.radiance * environment.intensity, w, h);
+        const x = (layout.width / 2 + layout.wall) / 1000;
+        portal.position.set(x, (win.y0 + win.y1) / 2000, (win.z0 + win.z1) / 2000);
+        portal.lookAt(0, (win.y0 + win.y1) / 2000, (win.z0 + win.z1) / 2000);
+        (portal as RectAreaLight & { visibleToCameraRays: boolean }).visibleToCameraRays = false;
+        scene.add(portal);
+        portal.updateMatrixWorld();
+      }
+      // The 4k image, when downloaded, lights and shows the final render (the preview keeps the 1k one).
+      const s = scene as Scene & { environment: unknown; background: unknown; environmentIntensity: number };
+      const shown = { environment: s.environment, background: s.background, intensity: s.environmentIntensity };
+      s.environmentIntensity = environment.intensity;
+      let sharp: PlacedEnvironment | null = null;
+      if (hd) {
+        sharp = placeEnvironment(await store.load(environment.id, hd), environment.rotation);
+        s.environment = sharp.texture;
+        if (environment.background !== "hidden") s.background = sharp.texture;
+      }
+      try {
+        return await renderer.pathTrace(scene, camera, { width, height, samples: settings.render.samples, denoise: settings.render.denoise, exposure: layout.studio ? 1 : INTERIOR_EXPOSURE, onProgress });
+      } finally {
+        if (portal) scene.remove(portal);
+        portal?.dispose();
+        s.environmentIntensity = shown.intensity;
+        if (sharp) {
+          s.environment = shown.environment;
+          s.background = shown.background;
+          sharp.texture.dispose();
+        }
+        invalidate();
+      }
+    },
+    stop: () => renderer.stop(),
+    cancel: () => {
+      renderer.cancel();
+      invalidate();
+    },
+  }), [kit, settings, camera, scene, renderer, invalidate, layout, placed, environment, store]);
+
+  useFrame(() => renderer.preview(scene, camera), 1);
+
+  const translate: Vec3 = [layout.translate[0], layout.translate[1], layout.translate[2]];
+  return (
+    <>
+      <CameraControls ref={controls} makeDefault enabled={!busy} minDistance={0.3} maxDistance={14} smoothTime={0.2} draggingSmoothTime={0.06}
+        onEnd={() => {
+          const c = controls.current;
+          if (!c || settingCamera.current) return;
+          const p = c.getPosition(new Vector3());
+          const t = c.getTarget(new Vector3());
+          onFreeCamera({ position: [p.x * 1000, p.y * 1000, p.z * 1000], target: [t.x * 1000, t.y * 1000, t.z * 1000] });
+        }}
+        onChange={() => invalidate()} />
+      <directionalLight ref={sun} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0003} shadow-normalBias={0.02} shadow-radius={3}
+        shadow-camera-left={-7} shadow-camera-right={7} shadow-camera-top={7} shadow-camera-bottom={-7} shadow-camera-near={1} shadow-camera-far={30} />
+      <group scale={0.001}>
+        <RoomModel room={layout} floor={room.floor} wallColor={room.wallColor} kit={kit} onReady={onReady} />
+        <Props props={layout.props} kit={kit} ceiling={layout.height} onReady={onReady} />
+        <group position={translate}>
+          <FurnitureModel layout={furniture.layout} cabinets={furniture.cabinets} boards={furniture.boards} kit={kit} open={placement.doorsOpen} onReady={onReady} />
+        </group>
+      </group>
+    </>
+  );
+}

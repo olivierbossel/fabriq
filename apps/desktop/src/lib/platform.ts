@@ -42,6 +42,8 @@ export interface Platform {
   revealFile(path: string): Promise<void>;
   /** Catalogue models downloaded and run by the desktop app (not available in the browser preview). */
   localModels: LocalModelsApi;
+  /** Present mode's optional assets downloaded on demand (the 4k HDRIs); desktop only. */
+  sceneAssets: SceneAssetsApi;
   /** `.timbr` project files on disk (desktop) or by download and upload (browser preview). */
   files: ProjectFilesApi;
 }
@@ -118,6 +120,41 @@ export interface LocalModelsApi {
   remove(id: string): Promise<void>;
   systemInfo(specs: ModelSpec[]): Promise<LocalSystemInfo>;
 }
+
+/** A downloadable asset of Present mode: Poly Haven's file, its size and sha256 (checked before it is kept). */
+export interface SceneAsset {
+  name: string;
+  url: string;
+  size: number;
+  sha256: string;
+}
+
+export interface SceneAssetsApi {
+  available: boolean;
+  /** File names already downloaded. */
+  present(): Promise<string[]>;
+  /** Downloads (or resumes) an asset; rejects with `http:<status>`, `network: …` or `sha_mismatch:<name>`. */
+  download(asset: SceneAsset, onEvent: (e: DownloadEvent) => void): Promise<void>;
+  read(name: string): Promise<Uint8Array>;
+}
+
+const tauriSceneAssets: SceneAssetsApi = {
+  available: true,
+  present: () => invoke("scene_assets_present"),
+  download: (asset, onEvent) => {
+    const channel = new Channel<DownloadEvent>();
+    channel.onmessage = onEvent;
+    return invoke("scene_asset_download", { asset, channel });
+  },
+  read: async (name) => new Uint8Array(await invoke<ArrayBuffer>("scene_asset_read", { name })),
+};
+
+const noSceneAssets: SceneAssetsApi = {
+  available: false,
+  present: async () => [],
+  download: () => Promise.reject(new Error("desktop only")),
+  read: () => Promise.reject(new Error("desktop only")),
+};
 
 const tauriLocalModels: LocalModelsApi = {
   available: true,
@@ -309,6 +346,7 @@ const desktop: Platform = {
   }),
   revealFile: (path) => revealItemInDir(path),
   localModels: tauriLocalModels,
+  sceneAssets: tauriSceneAssets,
   files: nativeFiles,
 };
 
@@ -400,6 +438,7 @@ const browser: Platform = {
   },
   async revealFile() {},
   localModels: noLocalModels,
+  sceneAssets: noSceneAssets,
   files: browserFiles,
 };
 

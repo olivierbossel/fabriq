@@ -1,0 +1,608 @@
+import type { Build, CompanyProfile } from "@timbr/engine";
+import {
+  ASPECTS, BACKGROUNDS, CAMERA_PRESETS, ENVIRONMENTS, FLOORS, OUTPUT_SIZES, ROOM_PRESETS, SAMPLE_COUNTS, sceneSettings,
+  type Aspect, type CameraPreset, type EnvironmentId, type RenderRecord, type RoomPreset, type Scene, type SceneSettings,
+} from "@timbr/project-file";
+import { Aperture, Check, Download, ImageIcon, Square, Star, Trash2, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { toast } from "sonner";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Progress } from "@/components/ui/progress";
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import { Slider } from "@/components/ui/slider";
+import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
+import { useI18n } from "../../i18n";
+import { exportName, saveDocument } from "../../lib/export-file";
+import { addRender, deleteRender, saveScene, setThumbnailRender } from "../../lib/project-files";
+import { platform } from "../../lib/platform";
+import { outputSize } from "../../lib/scene/camera";
+import { ENVIRONMENT_SPECS, hdriPreviewUrl, hdUrl, ROOM_SPECS, WALL_COLOURS } from "../../lib/scene/presets";
+import { newRenderId } from "../../lib/scene/renders";
+import { NumberField, Segmented } from "../Field";
+import { InfoTip } from "../InfoTip";
+import type { RenderProgress } from "./render";
+import { Viewport, type ViewportHandle } from "./Viewport";
+
+/**
+ * Present mode (lazy chunk): the furniture in a room for the customer. The side panel sets the room, the light and the
+ * camera, and starts renders (path traced by default); the viewport shows the scene framed at the output's format; the
+ * gallery under it keeps the renders of the project (export, thumbnail, delete). Every change of the scene is saved
+ * with the project (and its file) a moment after it is made.
+ */
+
+const SAVE_DELAY_MS = 500;
+const FOCALS = [24, 28, 35, 50, 85] as const;
+const F_STOPS = [1.8, 2.8, 4, 5.6, 8] as const;
+
+export default function PresentWorkspace({ projectId, projectName, scene: initial, build, profile, onClose, onSceneChange }: {
+  projectId: string;
+  projectName: string;
+  scene: Scene;
+  build: Build;
+  profile: CompanyProfile;
+  onClose: () => void;
+  /** The scene as saved (kept by the project screen for the next time Present opens). */
+  onSceneChange: (scene: Scene) => void;
+}) {
+  const { t, intl } = useI18n();
+  const p = t.present;
+  const [settings, setSettings] = useState<SceneSettings>(() => sceneSettings(initial));
+  const [gallery, setGallery] = useState({ renders: initial.renders, thumbnailRender: initial.thumbnailRender });
+  const [progress, setProgress] = useState<RenderProgress | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const view = useRef<ViewportHandle>(null);
+  const gpu = typeof navigator !== "undefined" && "gpu" in navigator;
+
+  // Saving: the latest settings, a moment after the last change (and when Present closes).
+  const pending = useRef<SceneSettings | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const latest = useRef({ profile, onSceneChange });
+  latest.current = { profile, onSceneChange };
+  const flush = useCallback(async () => {
+    clearTimeout(timer.current);
+    const s = pending.current;
+    if (!s) return;
+    pending.current = null;
+    try {
+      const project = await saveScene(projectId, (old) => ({ ...old, ...s }), latest.current.profile);
+      latest.current.onSceneChange(project.scene);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e));
+    }
+  }, [projectId]);
+  useEffect(() => () => void flush(), [flush]);
+  const update = useCallback((change: (s: SceneSettings) => SceneSettings) => {
+    setSettings((s) => {
+      const next = change(s);
+      pending.current = next;
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => void flush(), SAVE_DELAY_MS);
+      return next;
+    });
+  }, [flush]);
+  const set = <K extends keyof SceneSettings>(key: K, patch: Partial<SceneSettings[K]>) => update((s) => ({ ...s, [key]: { ...s[key], ...patch } }));
+
+  const hd = useHdEnvironments();
+  const furniture = useMemo(() => ({ layout: build.layout, cabinets: build.cabinets, boards: profile.boards }), [build.layout, build.cabinets, profile.boards]);
+  const busy = progress !== null;
+
+  const render = async () => {
+    if (!view.current || busy) return;
+    setError(null);
+    const used = settings;
+    setProgress({ stage: "building", samples: 0, target: used.render.samples, elapsed: 0 });
+    try {
+      const hdName = hdFile(used.environment.id);
+      const hdBytes = used.render.engine === "pathtraced" && hd.present.has(hdName) ? await platform.sceneAssets.read(hdName).catch(() => null) : null;
+      const image = await view.current.render(setProgress, hdBytes);
+      if (!image) return;
+      const record: Omit<RenderRecord, "sha256" | "mediaType"> = {
+        id: newRenderId(), width: image.width, height: image.height, createdAt: new Date().toISOString(), engine: used.render.engine,
+        samples: image.samples, denoised: image.denoised, durationMs: Math.round(image.durationMs), settings: used,
+      };
+      await flush();
+      const project = await addRender(projectId, { bytes: image.png, mediaType: "image/png", name: `${record.id}.png` }, record, profile);
+      setGallery({ renders: project.scene.renders, thumbnailRender: project.scene.thumbnailRender });
+      onSceneChange(project.scene);
+      toast.success(p.render.saved);
+    } catch (e) {
+      const reason = e instanceof Error ? e.message : String(e);
+      setError(reason);
+      toast.error(p.render.failed(reason));
+    } finally {
+      setProgress(null);
+    }
+  };
+
+  const galleryAction = async (action: () => Promise<{ scene: Scene }>) => {
+    try {
+      const project = await action();
+      setGallery({ renders: project.scene.renders, thumbnailRender: project.scene.thumbnailRender });
+      onSceneChange(project.scene);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const side = (
+    <aside aria-label={p.tabs.label} className="flex min-h-0 flex-1 flex-col">
+      <div className="flex shrink-0 items-center gap-1 border-b border-border-soft px-3 py-1.5">
+        <h2 className="flex items-center gap-1.5 text-sm font-medium"><Aperture className="size-4 text-muted-foreground" />{p.title}</h2>
+        <div className="flex-1" />
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button type="button" variant="ghost" size="sm" onClick={() => { void flush(); onClose(); }} className="gap-1.5"><X />{p.close}</Button>
+          </TooltipTrigger>
+          <TooltipContent>{p.closeHint}</TooltipContent>
+        </Tooltip>
+      </div>
+      <Tabs defaultValue="room" className="flex min-h-0 flex-1 flex-col gap-0">
+        <div className="shrink-0 px-3 pt-3">
+          <TabsList aria-label={p.tabs.label} className="w-full">
+            <TabsTrigger value="room">{p.tabs.room}</TabsTrigger>
+            <TabsTrigger value="light">{p.tabs.light}</TabsTrigger>
+            <TabsTrigger value="camera">{p.tabs.camera}</TabsTrigger>
+          </TabsList>
+        </div>
+        <ScrollArea className="min-h-0 flex-1">
+          <TabsContent value="room" className="grid gap-5 p-3"><RoomPanel settings={settings} set={set} update={update} /></TabsContent>
+          <TabsContent value="light" className="grid gap-5 p-3"><LightPanel settings={settings} set={set} hd={hd} /></TabsContent>
+          <TabsContent value="camera" className="grid gap-5 p-3"><CameraPanel settings={settings} set={set} /></TabsContent>
+        </ScrollArea>
+      </Tabs>
+      <RenderPanel settings={settings} set={set} progress={progress} error={error} disabled={!gpu}
+        onRender={() => void render()} onStop={() => view.current?.stop()} onCancel={() => view.current?.cancel()} />
+    </aside>
+  );
+
+  return (
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
+      <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1 overflow-hidden rounded-xl border bg-card">
+        <ResizablePanel id="present-side" defaultSize={320} minSize={280} maxSize={420} className="flex min-h-0 flex-col">{side}</ResizablePanel>
+        <ResizableHandle />
+        <ResizablePanel id="present-main" minSize={420} className="relative flex min-h-0 flex-col">
+          <section aria-label={p.viewport} className="canvas-grid relative min-h-0 flex-1 overflow-hidden">
+            {gpu ? (
+              <Viewport settings={settings} furniture={furniture} handle={view} busy={busy}
+                onFreeCamera={(pose) => set("camera", { preset: "free", free: pose })} />
+            ) : (
+              <p className="absolute inset-x-4 top-4 text-sm text-foreground" role="status">{p.unavailable}</p>
+            )}
+          </section>
+          <Gallery projectId={projectId} projectName={projectName} renders={gallery.renders} thumbnail={gallery.thumbnailRender} intl={intl}
+            onDelete={(id) => void galleryAction(() => deleteRender(projectId, id, profile))}
+            onThumbnail={(id) => void galleryAction(() => setThumbnailRender(projectId, id, profile))}
+            onUseSettings={(s) => update(() => s)} />
+        </ResizablePanel>
+      </ResizablePanelGroup>
+    </div>
+  );
+}
+
+type Set = <K extends keyof SceneSettings>(key: K, patch: Partial<SceneSettings[K]>) => void;
+
+/** A label over its control, with an explanation behind an info tip. */
+function Row({ label, hint, htmlFor, children, aside }: { label: string; hint?: string; htmlFor?: string; children: ReactNode; aside?: ReactNode }) {
+  return (
+    <div className="grid min-w-0 gap-1.5">
+      <div className="flex min-w-0 items-center gap-1">
+        <Label htmlFor={htmlFor} className="min-w-0 truncate">{label}</Label>
+        {hint && <InfoTip label={label}>{hint}</InfoTip>}
+        {aside && <span className="ml-auto text-xs text-muted-foreground tabular-nums">{aside}</span>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function SwitchRow({ id, label, hint, checked, onChange }: { id: string; label: string; hint?: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      <Label htmlFor={id} className="min-w-0 truncate">{label}</Label>
+      {hint && <InfoTip label={label}>{hint}</InfoTip>}
+      <Switch id={id} checked={checked} onCheckedChange={onChange} className="ml-auto" />
+    </div>
+  );
+}
+
+const chip = "h-8 min-w-0 rounded-md border bg-card px-2 text-xs text-muted-foreground hover:text-foreground data-[state=on]:border-highlight data-[state=on]:bg-primary-soft data-[state=on]:text-primary-ink";
+
+function RoomPanel({ settings, set, update }: { settings: SceneSettings; set: Set; update: (c: (s: SceneSettings) => SceneSettings) => void }) {
+  const { t } = useI18n();
+  const r = t.present.room;
+  const room = settings.room;
+  const choosePreset = (preset: RoomPreset) => {
+    const spec = ROOM_SPECS[preset];
+    // A preset brings its walls, floor and window; the sizes go back to automatic.
+    update((s) => ({ ...s, room: { ...s.room, preset, wallColor: spec.wallColor, floor: spec.floor, window: spec.window, width: null, depth: null } }));
+  };
+  return (
+    <>
+      <Row label={r.preset}>
+        <ToggleGroup type="single" value={room.preset} aria-label={r.preset} spacing={1.5} onValueChange={(v) => v && choosePreset(v as RoomPreset)} className="grid w-full grid-cols-2 gap-1.5">
+          {ROOM_PRESETS.map((x) => <ToggleGroupItem key={x} value={x} className={cn(chip, "justify-start")}>{r.presets[x]}</ToggleGroupItem>)}
+        </ToggleGroup>
+      </Row>
+      <Row label={r.walls}>
+        <ToggleGroup type="single" value={room.wallColor} aria-label={r.walls} spacing={1} onValueChange={(v) => v && set("room", { wallColor: v })} className="flex flex-wrap gap-1.5">
+          {WALL_COLOURS.map((c) => (
+            <ToggleGroupItem key={c} value={c} aria-label={r.wallColour(c)} title={c}
+              className="size-7 min-w-0 rounded-full border p-0 data-[state=on]:ring-2 data-[state=on]:ring-highlight data-[state=on]:ring-offset-2 data-[state=on]:ring-offset-card"
+              style={{ background: c }} />
+          ))}
+        </ToggleGroup>
+      </Row>
+      <Row label={r.floor} htmlFor="present-floor">
+        <Select value={room.floor} onValueChange={(v) => set("room", { floor: v as SceneSettings["room"]["floor"] })}>
+          <SelectTrigger id="present-floor" className="w-full"><SelectValue /></SelectTrigger>
+          <SelectContent>{FLOORS.map((f) => <SelectItem key={f} value={f}>{r.floors[f]}</SelectItem>)}</SelectContent>
+        </Select>
+      </Row>
+      <div className="grid grid-cols-3 gap-2">
+        <NumberField label={r.width} unit="mm" integer value={room.width ?? undefined} placeholder={r.auto}
+          onChange={(v) => v === undefined ? set("room", { width: null }) : v >= 1500 && v <= 20000 && set("room", { width: Math.round(v) })} />
+        <NumberField label={r.depth} unit="mm" integer value={room.depth ?? undefined} placeholder={r.auto}
+          onChange={(v) => v === undefined ? set("room", { depth: null }) : v >= 1500 && v <= 20000 && set("room", { depth: Math.round(v) })} />
+        <NumberField label={r.height} unit="mm" integer value={room.height}
+          onChange={(v) => v !== undefined && v >= 2200 && v <= 5000 && set("room", { height: Math.round(v) })} />
+      </div>
+      <p className="-mt-3 text-xs text-muted-foreground">{r.sizeHint}</p>
+      {room.preset !== "studio" && (
+        <div className="grid gap-3">
+          <SwitchRow id="present-window" label={r.window} checked={room.window} onChange={(v) => set("room", { window: v })} />
+          <SwitchRow id="present-door" label={r.door} checked={room.door} onChange={(v) => set("room", { door: v })} />
+        </div>
+      )}
+      <SwitchRow id="present-props" label={r.props} hint={r.propsHint} checked={room.props} onChange={(v) => set("room", { props: v })} />
+      <Separator />
+      <h3 className="text-xs font-medium text-muted-foreground">{r.furniture}</h3>
+      <div className="flex items-end gap-1">
+        <NumberField label={r.offset} unit="mm" integer value={settings.furniture.offset} className="flex-1"
+          onChange={(v) => v !== undefined && Math.abs(v) <= 20000 && set("furniture", { offset: Math.round(v) })} />
+        <InfoTip label={r.offset}>{r.offsetHint}</InfoTip>
+      </div>
+      <SwitchRow id="present-open" label={r.doorsOpen} checked={settings.furniture.doorsOpen} onChange={(v) => set("furniture", { doorsOpen: v })} />
+    </>
+  );
+}
+
+/** The 4k file of an environment (Poly Haven's name). */
+const hdFile = (id: EnvironmentId) => `${ENVIRONMENT_SPECS[id].hdri}_4k.hdr`;
+
+interface HdEnvironments {
+  available: boolean;
+  present: ReadonlySet<string>;
+  /** 0–1 while a file downloads. */
+  progress: Readonly<Record<string, number>>;
+  error: string | null;
+  download(id: EnvironmentId): void;
+}
+
+/** The 4k HDRIs: which are on disk, and their download (verified, resumable; desktop only). */
+function useHdEnvironments(): HdEnvironments {
+  const api = platform.sceneAssets;
+  const [present, setPresent] = useState<ReadonlySet<string>>(new Set());
+  const [progress, setProgress] = useState<Record<string, number>>({});
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (api.available) void api.present().then((names) => setPresent(new Set(names))).catch(() => {});
+  }, [api]);
+  const download = (id: EnvironmentId) => {
+    const spec = ENVIRONMENT_SPECS[id];
+    const name = hdFile(id);
+    setError(null);
+    setProgress((p) => ({ ...p, [name]: 0 }));
+    void api.download({ name, url: hdUrl(spec.hdri), size: spec.hd.size, sha256: spec.hd.sha256 }, (e) => {
+      if (e.event === "progress") setProgress((p) => ({ ...p, [name]: e.total ? e.downloaded / e.total : 0 }));
+    }).then(() => setPresent((s) => new Set([...s, name]))).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e))).finally(() => {
+      setProgress((p) => {
+        const { [name]: _, ...rest } = p;
+        return rest;
+      });
+    });
+  };
+  return { available: api.available, present, progress, error, download };
+}
+
+function LightPanel({ settings, set, hd }: { settings: SceneSettings; set: Set; hd: HdEnvironments }) {
+  const { t, intl } = useI18n();
+  const l = t.present.light;
+  const env = settings.environment;
+  const fig = (v: number, d = 0) => new Intl.NumberFormat(intl, { maximumFractionDigits: d, minimumFractionDigits: d }).format(v);
+  return (
+    <>
+      <Row label={l.environment}>
+        <ToggleGroup type="single" value={env.id} aria-label={l.environment} spacing={1.5} onValueChange={(v) => v && set("environment", { id: v as typeof env.id })} className="grid w-full grid-cols-2 gap-1.5">
+          {ENVIRONMENTS.map((id) => (
+            <ToggleGroupItem key={id} value={id} aria-label={l.environments[id]}
+              className="group/env flex h-auto min-w-0 flex-col items-stretch gap-1 rounded-lg border bg-card p-1 text-xs text-foreground hover:bg-accent data-[state=on]:border-highlight data-[state=on]:bg-primary-soft data-[state=on]:ring-1 data-[state=on]:ring-highlight">
+              <img src={hdriPreviewUrl(ENVIRONMENT_SPECS[id].hdri)} alt="" className="aspect-2/1 w-full rounded-md object-cover" draggable={false} />
+              <span className="truncate px-0.5 pb-0.5 text-left">{l.environments[id]}</span>
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      </Row>
+      <Row label={l.rotation} hint={l.rotationHint} aside={`${fig(env.rotation)}°`}>
+        <Slider min={-180} max={180} step={5} value={[env.rotation]} aria-label={l.rotation} onValueChange={([v]) => v !== undefined && set("environment", { rotation: v })} />
+      </Row>
+      <Row label={l.intensity} aside={`× ${fig(env.intensity, 1)}`}>
+        <Slider min={0.2} max={3} step={0.1} value={[env.intensity]} aria-label={l.intensity} onValueChange={([v]) => v !== undefined && set("environment", { intensity: Math.round(v * 10) / 10 })} />
+      </Row>
+      <Row label={l.background} hint={l.backgroundHint}>
+        <Segmented label={l.background} value={env.background} onChange={(v) => set("environment", { background: v })} className="w-full [&>*]:flex-1"
+          options={BACKGROUNDS.map((b) => ({ value: b, label: l.backgrounds[b] }))} />
+      </Row>
+      <Separator />
+      <HdRow id={env.id} hd={hd} />
+    </>
+  );
+}
+
+function HdRow({ id, hd }: { id: EnvironmentId; hd: HdEnvironments }) {
+  const { t, intl } = useI18n();
+  const l = t.present.light;
+  const name = hdFile(id);
+  const loading = hd.progress[name];
+  const mb = new Intl.NumberFormat(intl, { style: "unit", unit: "megabyte", maximumFractionDigits: 0 }).format(ENVIRONMENT_SPECS[id].hd.size / 1e6);
+  return (
+    <div className="grid gap-2">
+      <div className="flex min-w-0 items-center gap-1">
+        <span className="min-w-0 truncate text-sm font-medium">{l.hd}</span>
+        <InfoTip label={l.hd}>{l.hdHint}</InfoTip>
+        <span className="ml-auto shrink-0">
+          {!hd.available ? (
+            <span className="text-xs text-muted-foreground">{l.hdBrowser}</span>
+          ) : hd.present.has(name) ? (
+            <span className="flex items-center gap-1 text-xs text-muted-foreground"><Check className="size-3.5" />{l.hdReady}</span>
+          ) : (
+            <Button type="button" variant="outline" size="sm" disabled={loading !== undefined} onClick={() => hd.download(id)}><Download />{l.hdDownload(mb)}</Button>
+          )}
+        </span>
+      </div>
+      {loading !== undefined && <Progress value={loading * 100} aria-label={l.hd} />}
+      {hd.error && <p className="text-xs text-foreground" role="alert">{l.hdFailed(hd.error)}</p>}
+    </div>
+  );
+}
+
+function CameraPanel({ settings, set }: { settings: SceneSettings; set: Set }) {
+  const { t, intl } = useI18n();
+  const c = t.present.camera;
+  const cam = settings.camera;
+  const fig = (v: number) => new Intl.NumberFormat(intl, { maximumFractionDigits: 1 }).format(v);
+  return (
+    <>
+      <Row label={c.view} hint={c.freeHint}>
+        <ToggleGroup type="single" value={cam.preset} aria-label={c.view} spacing={1.5} onValueChange={(v) => v && set("camera", { preset: v as CameraPreset })} className="grid w-full grid-cols-2 gap-1.5">
+          {CAMERA_PRESETS.map((x) => (
+            <ToggleGroupItem key={x} value={x} disabled={x === "free" && !cam.free} className={cn(chip, "justify-start")}>{c.presets[x]}</ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      </Row>
+      <Row label={c.focal}>
+        <ToggleGroup type="single" value={String(cam.focalLength)} aria-label={c.focal} spacing={1} onValueChange={(v) => v && set("camera", { focalLength: Number(v) })} className="grid w-full grid-cols-5 gap-1">
+          {FOCALS.map((f) => <ToggleGroupItem key={f} value={String(f)} className={cn(chip, "px-1 tabular-nums")}>{fig(f)}</ToggleGroupItem>)}
+        </ToggleGroup>
+      </Row>
+      <Row label={c.aspect}>
+        <Segmented label={c.aspect} value={cam.aspect} onChange={(v: Aspect) => set("camera", { aspect: v })} className="w-full [&>*]:flex-1"
+          options={ASPECTS.map((a) => ({ value: a, label: c.aspects[a] }))} />
+      </Row>
+      <SwitchRow id="present-dof" label={c.dof} hint={c.dofHint} checked={cam.depthOfField} onChange={(v) => set("camera", { depthOfField: v })} />
+      {cam.depthOfField && (
+        <Row label={c.aperture}>
+          <ToggleGroup type="single" value={String(cam.fStop)} aria-label={c.aperture} spacing={1} onValueChange={(v) => v && set("camera", { fStop: Number(v) })} className="grid w-full grid-cols-5 gap-1">
+            {F_STOPS.map((f) => <ToggleGroupItem key={f} value={String(f)} className={cn(chip, "px-1 tabular-nums")}>{`f/${fig(f)}`}</ToggleGroupItem>)}
+          </ToggleGroup>
+        </Row>
+      )}
+    </>
+  );
+}
+
+/** A duration as m:ss (or s under a minute). */
+function duration(ms: number, intl: string): string {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 60) return `${new Intl.NumberFormat(intl).format(s)} s`;
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+function RenderPanel({ settings, set, progress, error, disabled, onRender, onStop, onCancel }: {
+  settings: SceneSettings;
+  set: Set;
+  progress: RenderProgress | null;
+  error: string | null;
+  disabled: boolean;
+  onRender: () => void;
+  onStop: () => void;
+  onCancel: () => void;
+}) {
+  const { t, intl } = useI18n();
+  const r = t.present.render;
+  const s = settings.render;
+  const traced = s.engine === "pathtraced";
+  const size = outputSize(settings.camera.aspect, s.size);
+  const num = (v: number) => new Intl.NumberFormat(intl).format(v);
+  const rate = progress && progress.samples > 0 ? progress.elapsed / progress.samples : 0;
+  return (
+    <div className="grid shrink-0 gap-3 border-t border-border-soft p-3">
+      <div className="flex min-w-0 items-center gap-1">
+        <Segmented label={r.engine} value={s.engine} onChange={(v) => set("render", { engine: v })} className="flex-1 [&>*]:flex-1"
+          options={(["pathtraced", "fast"] as const).map((e) => ({ value: e, label: r.engines[e] }))} />
+        <InfoTip label={r.engine}>{r.engineHint}</InfoTip>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        {traced && (
+          <Row label={r.quality} htmlFor="present-quality">
+            <Select value={String(s.samples)} onValueChange={(v) => set("render", { samples: Number(v) })}>
+              <SelectTrigger id="present-quality" className="w-full"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {SAMPLE_COUNTS.map((n) => <SelectItem key={n} value={String(n)}>{r.qualities[n]} · {num(n)}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </Row>
+        )}
+        <Row label={r.size} htmlFor="present-size">
+          <Select value={String(s.size)} onValueChange={(v) => set("render", { size: Number(v) as typeof s.size })}>
+            <SelectTrigger id="present-size" className="w-full"><SelectValue /></SelectTrigger>
+            <SelectContent>{OUTPUT_SIZES.map((n) => <SelectItem key={n} value={String(n)}>{r.sizes[n]}</SelectItem>)}</SelectContent>
+          </Select>
+        </Row>
+      </div>
+      {traced && <SwitchRow id="present-denoise" label={r.denoise} hint={r.denoiseHint} checked={s.denoise} onChange={(v) => set("render", { denoise: v })} />}
+      {progress ? (
+        <div className="grid gap-2" role="status" aria-live="polite">
+          <Progress value={progress.target ? (100 * progress.samples) / progress.target : 0} aria-label={r.stages[progress.stage]} />
+          <p className="flex min-w-0 justify-between gap-2 text-xs text-muted-foreground tabular-nums">
+            <span className="truncate">{progress.stage === "rendering" ? r.progress(num(progress.samples), num(progress.target)) : r.stages[progress.stage]}</span>
+            <span className="shrink-0">
+              {rate > 0 && progress.stage === "rendering" ? r.remaining(duration(rate * (progress.target - progress.samples), intl)) : progress.elapsed > 0 ? r.elapsed(duration(progress.elapsed, intl)) : ""}
+            </span>
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            {traced && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button type="button" variant="outline" onClick={onStop} disabled={progress.stage !== "rendering"}><Square />{r.stop}</Button>
+                </TooltipTrigger>
+                <TooltipContent>{r.stopHint}</TooltipContent>
+              </Tooltip>
+            )}
+            <Button type="button" variant="ghost" onClick={onCancel} className={cn(!traced && "col-span-2")}>{r.cancel}</Button>
+          </div>
+        </div>
+      ) : (
+        <Button type="button" onClick={onRender} disabled={disabled} className="w-full">
+          <Aperture />{r.start}
+          <span className="ml-auto text-xs font-normal opacity-75 tabular-nums">{size.width} × {size.height}</span>
+        </Button>
+      )}
+      {error && !progress && <p className="text-xs text-foreground" role="alert">{r.failed(error)}</p>}
+    </div>
+  );
+}
+
+/** Reads a render's image once (an object URL kept while Present is open). */
+function useRenderImages(projectId: string, renders: readonly RenderRecord[]) {
+  const [urls, setUrls] = useState<Record<string, string>>({});
+  const made = useRef(new Map<string, string>());
+  useEffect(() => {
+    for (const r of renders) {
+      if (made.current.has(r.sha256)) continue;
+      made.current.set(r.sha256, "");
+      void platform.projects.readAsset(projectId, r.sha256).then((bytes) => {
+        const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: r.mediaType }));
+        made.current.set(r.sha256, url);
+        setUrls((u) => ({ ...u, [r.sha256]: url }));
+      }).catch(() => made.current.delete(r.sha256));
+    }
+  }, [projectId, renders]);
+  useEffect(() => () => made.current.forEach((u) => u && URL.revokeObjectURL(u)), []);
+  return urls;
+}
+
+function Gallery({ projectId, projectName, renders, thumbnail, intl, onDelete, onThumbnail, onUseSettings }: {
+  projectId: string;
+  projectName: string;
+  renders: readonly RenderRecord[];
+  thumbnail: string | null;
+  intl: string;
+  onDelete: (id: string) => void;
+  onThumbnail: (id: string | null) => void;
+  onUseSettings: (s: SceneSettings) => void;
+}) {
+  const { t } = useI18n();
+  const g = t.present.gallery;
+  const urls = useRenderImages(projectId, renders);
+  const [open, setOpen] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<string | null>(null);
+  const shown = renders.find((r) => r.id === open) ?? null;
+  const index = (id: string) => renders.length - renders.findIndex((r) => r.id === id);
+  const samples = (r: RenderRecord) => (r.engine === "fast" ? g.fast : `${t.present.render.samples(new Intl.NumberFormat(intl).format(r.samples))}${r.denoised ? `, ${g.denoised}` : ""}`);
+
+  const exportImage = async (r: RenderRecord, type: "png" | "jpeg") => {
+    const bytes = await platform.projects.readAsset(projectId, r.sha256);
+    let out = bytes;
+    if (type === "jpeg") {
+      const bitmap = await createImageBitmap(new Blob([bytes as BlobPart], { type: r.mediaType }));
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      canvas.getContext("2d")!.drawImage(bitmap, 0, 0);
+      out = new Uint8Array(await (await canvas.convertToBlob({ type: "image/jpeg", quality: 0.92 })).arrayBuffer());
+    }
+    const extension = type === "png" ? "png" : "jpg";
+    await saveDocument(t, { name: exportName(projectName, `${g.file}-${index(r.id)}`, extension), type: `image/${type}`, filter: { name: type.toUpperCase(), extension }, bytes: out });
+  };
+
+  return (
+    <section aria-label={g.label} className="shrink-0 border-t border-border-soft bg-card px-3 py-2">
+      {renders.length === 0 ? (
+        <p className="flex h-16 items-center gap-2 text-xs text-muted-foreground"><ImageIcon className="size-4" />{g.empty}</p>
+      ) : (
+        <ul className="flex gap-2 overflow-x-auto pb-1">
+          {renders.map((r) => (
+            <li key={r.id} className="shrink-0">
+              <button type="button" onClick={() => setOpen(r.id)} aria-label={g.open(index(r.id))}
+                className="relative block h-16 overflow-hidden rounded-md border bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50" style={{ aspectRatio: `${r.width} / ${r.height}` }}>
+                {urls[r.sha256] && <img src={urls[r.sha256]} alt="" className="size-full object-cover" draggable={false} />}
+                {thumbnail === r.id && <Star className="absolute top-1 right-1 size-3.5 fill-current text-white drop-shadow" aria-label={g.thumbnail} />}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Dialog open={!!shown} onOpenChange={(o) => !o && setOpen(null)}>
+        {shown && (
+          <DialogContent className="flex max-h-[92vh] flex-col gap-3 sm:max-w-[min(92vw,1400px)]">
+            <DialogHeader>
+              <DialogTitle>{g.open(index(shown.id))}</DialogTitle>
+              <DialogDescription className="tabular-nums">
+                {g.details(shown.width, shown.height, samples(shown), duration(shown.durationMs, intl))} · {new Intl.DateTimeFormat(intl, { dateStyle: "medium", timeStyle: "short" }).format(new Date(shown.createdAt))}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-md bg-muted">
+              {urls[shown.sha256] && <img src={urls[shown.sha256]} alt={g.open(index(shown.id))} className="max-h-[70vh] max-w-full object-contain" />}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => void exportImage(shown, "png")}><Download />{g.exportPng}</Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => void exportImage(shown, "jpeg")}><Download />{g.exportJpeg}</Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => onThumbnail(thumbnail === shown.id ? null : shown.id)}>
+                <Star className={cn(thumbnail === shown.id && "fill-current")} />{thumbnail === shown.id ? g.clearThumbnail : g.setThumbnail}
+              </Button>
+              <Button type="button" variant="ghost" size="sm" onClick={() => { onUseSettings(shown.settings); setOpen(null); }}>{g.useSettings}</Button>
+              <div className="flex-1" />
+              <Button type="button" variant="ghost" size="sm" onClick={() => setConfirm(shown.id)}><Trash2 />{g.delete}</Button>
+            </div>
+          </DialogContent>
+        )}
+      </Dialog>
+      <AlertDialog open={!!confirm} onOpenChange={(o) => !o && setConfirm(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{g.deleteTitle}</AlertDialogTitle>
+            <AlertDialogDescription>{g.deleteHint}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{g.keep}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => {
+              if (confirm) onDelete(confirm);
+              setConfirm(null);
+              setOpen(null);
+            }}>{g.deleteConfirm}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </section>
+  );
+}

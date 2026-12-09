@@ -115,25 +115,71 @@ export function extractSun(data: Float32Array, w: number, h: number, channels = 
 /** Azimuth of a direction about Y, radians (atan2(z, x), the equirectangular longitude). */
 export const azimuth = (d: Vec3) => Math.atan2(d[2], d[0]);
 
-/** Turns a direction about Y by `a` radians, as three.js turns an environment by `environmentRotation.y`. */
-export function turnY(d: Vec3, a: number): Vec3 {
+/** Turns a direction about Y so its azimuth grows by `a` radians (the same turn as `rotateEquirect`). */
+export function turnAzimuth(d: Vec3, a: number): Vec3 {
   const c = Math.cos(a);
   const s = Math.sin(a);
-  return [d[0] * c + d[2] * s, d[1], -d[0] * s + d[2] * c];
+  return [d[0] * c - d[2] * s, d[1], d[0] * s + d[2] * c];
 }
 
+/** Azimuth the sun is brought to: towards +X (the window in the right wall), a little towards the camera (+Z). */
+export const SUN_AZIMUTH = Math.atan2(0.75, 1);
+
 /**
- * The turn of the environment (radians about Y) that brings its sun from the front right, through a window in the
- * right wall onto the floor in front of the furniture; `extra` is the user's turn, in degrees.
+ * The turn of the environment (radians of azimuth added) that brings its sun from the front right, through a window in
+ * the right wall onto the floor in front of the furniture; `extraDeg` is the user's turn, in degrees.
  */
 export function environmentTurn(sun: Sun | null, extraDeg: number): number {
-  const want = Math.atan2(0.75, 1); // towards +X, a little towards the camera (+Z)
-  const base = sun ? solveTurn(azimuth(sun.direction), want) : 0;
+  const base = sun ? SUN_AZIMUTH - azimuth(sun.direction) : 0;
   return base + (extraDeg * Math.PI) / 180;
 }
 
-/** The turn `a` such that turnY of a direction at azimuth `from` lands at azimuth `to`. */
-export function solveTurn(from: number, to: number): number {
-  // turnY by a moves azimuth atan2(z, x) to atan2(z', x') = from - a.
-  return from - to;
+/**
+ * Turns an equirectangular image about the vertical axis by moving its columns, so every direction's azimuth grows by
+ * `a` radians. Done on the pixels rather than with a renderer's environment rotation: the path tracer, the preview and
+ * the sun light then agree by construction. Returns a new array.
+ */
+export function rotateEquirect<T extends Float32Array | Uint16Array>(data: T, w: number, h: number, channels: number, a: number): T {
+  const shift = ((Math.round((a / (2 * Math.PI)) * w) % w) + w) % w;
+  const out = new (data.constructor as new (n: number) => T)(data.length);
+  if (shift === 0) {
+    out.set(data);
+    return out;
+  }
+  const row = w * channels;
+  for (let r = 0; r < h; r++) {
+    const base = r * row;
+    // Column c moves to c + shift.
+    out.set(data.subarray(base, base + row - shift * channels), base + shift * channels);
+    out.set(data.subarray(base + row - shift * channels, base + row), base);
+  }
+  return out;
+}
+
+/**
+ * The light of the sky through an opening facing `normal` (unit vector out of the room), as a uniform radiance: the
+ * irradiance the opening receives from the outside half of the image (sun removed) divided by π. A window lit this way
+ * (a "sky portal") lights the room as the sky would, but the path tracer samples it directly instead of finding the
+ * sky through a small opening by chance: the same light in a fraction of the samples.
+ */
+export function skyPortal(data: Float32Array, w: number, h: number, normal: Vec3, channels = 4): { color: [number, number, number]; radiance: number } {
+  const e: [number, number, number] = [0, 0, 0];
+  for (let row = 0; row < h; row++) {
+    const lat = (0.5 - (row + 0.5) / h) * Math.PI;
+    const solid = ((2 * Math.PI) / w) * (Math.PI / h) * Math.cos(lat);
+    for (let col = 0; col < w; col++) {
+      const d = pixelDirection(col, row, w, h);
+      const c = d[0] * normal[0] + d[1] * normal[1] + d[2] * normal[2];
+      if (c <= 0) continue;
+      const i = (row * w + col) * channels;
+      const k = c * solid;
+      e[0] += data[i]! * k;
+      e[1] += data[i + 1]! * k;
+      e[2] += data[i + 2]! * k;
+    }
+  }
+  const l: [number, number, number] = [e[0] / Math.PI, e[1] / Math.PI, e[2] / Math.PI];
+  const radiance = lum(...l);
+  const peak = Math.max(...l) || 1;
+  return { color: [l[0] / peak, l[1] / peak, l[2] / peak], radiance };
 }

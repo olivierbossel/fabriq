@@ -307,7 +307,7 @@ function OpenProject({ id, tab, onView, profile }: { id: string; tab: InspectorT
   };
 
   return (
-    <ProjectScreen project={data.project} projectId={id} profile={profile}
+    <ProjectScreen project={data.project} projectId={id} profile={profile} scene={data.project.scene}
       crumbs={crumbs}
       initialTab={tab}
       onSaveDesign={(design) => saveDesign(id, design, profile)}

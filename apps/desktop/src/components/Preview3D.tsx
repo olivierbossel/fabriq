@@ -4,10 +4,11 @@ import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber"
 import { Boxes, DoorOpen, Maximize, Minus, PanelTopOpen, Plus, Ruler, Video } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  BoxGeometry, CylinderGeometry, EdgesGeometry, LineBasicMaterial, MeshStandardMaterial, PMREMGenerator, ShadowMaterial, SphereGeometry, Vector3,
-  type Group,
+  EdgesGeometry, LineBasicMaterial, MeshStandardMaterial, PMREMGenerator, ShadowMaterial,
+  type Group, type Texture,
 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Separator } from "@/components/ui/separator";
@@ -19,9 +20,11 @@ import { frontMotions, motionAt, sceneHandles, type FrontMotion, type SceneHandl
 import {
   boardColor, cabinetLayout, explodeOffset, fitCamera, FRONT_ROLES, mixColor, sceneBounds, sceneBox, stepProgress, VIEW_DIRECTIONS, type Vec3, type ViewPreset,
 } from "../lib/preview3d";
+import { ENVIRONMENT_SPECS, hdriUrl } from "../lib/scene/presets";
 import { useTheme } from "../theme";
 import { FINISH_COLORS } from "./editor/HandleField";
 import { IconButton } from "./shell/TopBar";
+import { HandleMesh, unitBox } from "./three/HandleMesh";
 
 /**
  * Colours inside the canvas (three.js cannot read CSS variables). Edges draw on the boards, whose decor colours are the
@@ -159,17 +162,31 @@ export default function Preview3D({ layout, boards, cabinets, activePart, onHove
 function Lights({ layout }: { layout: PartLayout }) {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
+  const invalidate = useThree((s) => s.invalidate);
   useEffect(() => {
     const pmrem = new PMREMGenerator(gl);
-    const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environment = env;
+    const room = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    let sky: Texture | null = null;
+    let live = true;
+    scene.environment = room;
     scene.environmentIntensity = 0.55;
+    // A soft overcast sky (1k HDRI, CC0 Poly Haven) replaces the synthetic room once loaded: livelier reflections.
+    void new HDRLoader().loadAsync(hdriUrl(ENVIRONMENT_SPECS.overcast.hdri)).then((hdr) => {
+      if (!live) return hdr.dispose();
+      sky = pmrem.fromEquirectangular(hdr).texture;
+      hdr.dispose();
+      scene.environment = sky;
+      scene.environmentIntensity = 0.5;
+      invalidate();
+    }).catch(() => {});
     return () => {
+      live = false;
       scene.environment = null;
-      env.dispose();
+      room.dispose();
+      sky?.dispose();
       pmrem.dispose();
     };
-  }, [gl, scene]);
+  }, [gl, scene, invalidate]);
   const { min, max } = sceneBounds(layout);
   const size = Math.max(max[0] - min[0], max[1] - min[1], max[2] - min[2], 500);
   const c: Vec3 = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2];
@@ -237,10 +254,7 @@ function Camera({ layout, focus, view, exploded, zoom, reducedMotion, open }: {
   return <CameraControls ref={ref} makeDefault smoothTime={0.3} draggingSmoothTime={0.08} />;
 }
 
-const unitBox = new BoxGeometry(1, 1, 1);
 const unitEdges = new EdgesGeometry(unitBox);
-const barGeometry = new CylinderGeometry(0.5, 0.5, 1, 16);
-const knobGeometry = new SphereGeometry(0.5, 20, 14);
 
 interface SceneColors {
   edge: { color: string; opacity: number };
@@ -431,37 +445,6 @@ function Parts({ layout, boards, activePart, hideFronts, exploded, open, motions
       {/* Handles of fronts that do not move (cabinets turned in the room). */}
       {handles.filter((h) => !motions.has(h.source)).map((h, j) => <HandleMesh key={`s${j}`} h={h} pivot={[0, 0, 0]} material={materials.handle(h.finish)} />)}
     </>
-  );
-}
-
-/** A handle on a front's face: a bar on two posts, a knob or a low edge pull. */
-function HandleMesh({ h, pivot, material }: { h: SceneHandle; pivot: Vec3; material: MeshStandardMaterial }) {
-  const a = new Vector3(h.a[0] - pivot[0], h.a[1] - pivot[1], h.a[2] - pivot[2]);
-  const b = new Vector3(h.b[0] - pivot[0], h.b[1] - pivot[1], h.b[2] - pivot[2]);
-  const mid = a.clone().add(b).multiplyScalar(0.5);
-  const len = a.distanceTo(b);
-  const vertical = Math.abs(a.y - b.y) > Math.abs(a.x - b.x);
-  const standoff = 28;
-  if (h.style === "knob" || len < 1) {
-    return (
-      <group position={[mid.x, mid.y, mid.z]}>
-        <mesh geometry={barGeometry} material={material} scale={[8, standoff, 8]} rotation={[Math.PI / 2, 0, 0]} position={[0, 0, standoff / 2]} castShadow />
-        <mesh geometry={knobGeometry} material={material} scale={[30, 30, 22]} position={[0, 0, standoff + 4]} castShadow />
-      </group>
-    );
-  }
-  if (h.style === "edge") {
-    return <mesh geometry={unitBox} material={material} position={[mid.x, mid.y, mid.z + 6]} scale={vertical ? [6, len, 12] : [len, 6, 12]} castShadow />;
-  }
-  const rot: Vec3 = vertical ? [0, 0, 0] : [0, 0, Math.PI / 2];
-  return (
-    <group position={[mid.x, mid.y, mid.z]}>
-      <mesh geometry={barGeometry} material={material} scale={[12, len + 24, 12]} rotation={rot} position={[0, 0, standoff]} castShadow />
-      {[-1, 1].map((s) => (
-        <mesh key={s} geometry={barGeometry} material={material} scale={[7, standoff, 7]} rotation={[Math.PI / 2, 0, 0]}
-          position={[vertical ? 0 : (s * len) / 2, vertical ? (s * len) / 2 : 0, standoff / 2]} castShadow />
-      ))}
-    </group>
   );
 }
 

@@ -4,6 +4,7 @@ mod calibration;
 mod export;
 mod library;
 mod project_files;
+mod scene_assets;
 mod local_models;
 mod secrets;
 mod settings;
@@ -108,6 +109,9 @@ pub fn run() {
             export::export_save,
             local_models::local_models_installed,
             local_models::local_model_download,
+            scene_assets::scene_assets_present,
+            scene_assets::scene_asset_download,
+            scene_assets::scene_asset_read,
             local_models::local_model_cancel,
             local_models::local_model_delete,
             local_models::local_system_info,
