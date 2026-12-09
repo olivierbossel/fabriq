@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { sampleProject } from "../../sample-project";
 import { frontMotions, HINGE_ANGLE, sceneHandles, type FrontMotion } from "./motion";
 import {
-  boxOBB, frontList, frontsMode, furnitureBoxes, MIN_ANGLE_DEG, MIN_EXTENSION, obbOverlap, openRequest, poseOBB, resolveOpenFronts, toggleFront, type OBB, type ResolvedFronts,
+  allFrontsOrder, boxOBB, frontList, frontsMode, furnitureBoxes, MIN_ANGLE_DEG, MIN_EXTENSION, obbOverlap, openRequest, poseOBB, resolveOpenFronts, toggleFront, type OBB, type ResolvedFronts,
 } from "./open-fronts";
 
 const profile = parseProfile(sampleSwissWorkshop);
@@ -89,7 +89,7 @@ describe("front list", () => {
 describe("resolving open fronts", () => {
   it("the sample opened fully: doors beside the drawers open less, nothing collides", () => {
     const full = fullOf(sample);
-    expect(collisions(sample, { motions: full, status: new Map() }).length).toBeGreaterThan(0);
+    expect(collisions(sample, { motions: full, status: new Map(), auto: new Set(), byDoor: new Set() }).length).toBeGreaterThan(0);
     const r = resolveOpenFronts({ layout: sample.layout, cabinets: sample.cabinets, open: "all" });
     expect(collisions(sample, r)).toEqual([]);
     // The leaves next to the drawers turn less, but at least the minimum; the outer leaves open fully.
@@ -151,7 +151,11 @@ describe("resolving open fronts", () => {
       expect(r.status.get(pullout)).toBe("open");
     }
     // The pull-out alone, behind its closed door, stays in.
-    expect(resolveOpenFronts({ layout: b.layout, cabinets: b.cabinets, open: [pullout] }).status.get(pullout)).toBe("closed");
+    // The pull-out alone opens its door with it.
+    const alone = resolveOpenFronts({ layout: b.layout, cabinets: b.cabinets, open: [pullout] });
+    expect(alone.status.get(pullout)).toBe("open");
+    expect([...alone.auto]).toEqual([door]);
+    expect(collisions(b, alone)).toEqual([]);
   });
 
   it("the front opened last keeps its full opening; the other one gives way", () => {
@@ -166,7 +170,7 @@ describe("resolving open fronts", () => {
     const b = build(d);
     const [up, down] = ["c1/a/lo/flap", "c1/a/hi/flap"];
     expect(fullOf(b).has(up) && fullOf(b).has(down)).toBe(true);
-    expect(collisions(b, { motions: fullOf(b), status: new Map() }).length).toBeGreaterThan(0);
+    expect(collisions(b, { motions: fullOf(b), status: new Map(), auto: new Set(), byDoor: new Set() }).length).toBeGreaterThan(0);
     const downLast = resolveOpenFronts({ layout: b.layout, cabinets: b.cabinets, open: [up, down] });
     const upLast = resolveOpenFronts({ layout: b.layout, cabinets: b.cabinets, open: [down, up] });
     expect(collisions(b, downLast)).toEqual([]);
@@ -175,6 +179,65 @@ describe("resolving open fronts", () => {
     expect(downLast.status.get(up)).not.toBe("open");
     expect(upLast.status.get(up)).toBe("open");
     expect(upLast.status.get(down)).not.toBe("open");
+  });
+
+  it("inner drawers behind a pair of doors: listed under their column, opened one by one with their doors", () => {
+    // The user's case: a double door over three inner drawers, beside a column of drawers.
+    const d: DesignInput = {
+      ...sampleProject.design,
+      cabinets: [{ ...sampleProject.design.cabinets[0]!, columns: [
+        { id: "col0", root: { id: "root", split: { along: "height", children: [
+          { id: "sec0", size: 720, front: { kind: "double" }, elements: [{ id: "drawers", type: "drawers", count: 3, inner: true }] },
+          { id: "sec1", elements: [{ id: "shelf0", type: "shelf" }] },
+        ] } } },
+        ...sampleProject.design.cabinets[0]!.columns.slice(1),
+      ] }],
+    } as DesignInput;
+    const b = build(d);
+    const list = frontList(b.cabinets, b.layout);
+    const fronts0 = list;
+    const col0 = list.filter((f) => f.column === 0);
+    expect(col0.map((f) => [f.kind, f.leaf, f.ordinal])).toEqual([["door", "left", 0], ["door", "right", 0], ["inner", null, 1], ["inner", null, 2], ["inner", null, 3]]);
+    const [doorL, doorR] = ["c1/col0/sec0/doorL", "c1/col0/sec0/doorR"];
+    for (const f of col0.filter((x) => x.kind === "inner")) expect(f.behind).toEqual([doorL, doorR]);
+    // Drawer 1 is the top one.
+    const top = col0[2]!.source;
+    expect(top).toBe("c1/col0/sec0/drawer2");
+
+    // One inner drawer: both leaves open for it, the drawer comes out, nothing collides.
+    const one = resolveOpenFronts({ layout: b.layout, cabinets: b.cabinets, open: [top] });
+    expect(one.status.get(top)).toBe("open");
+    expect([...one.auto].sort()).toEqual([doorL, doorR]);
+    expect(distance(one.motions.get(top))).toBeGreaterThan(200);
+    expect(distance(one.motions.get("c1/col0/sec0/drawer0"))).toBe(0);
+    expect(collisions(b, one)).toEqual([]);
+
+    // Everything open: inner drawers come out too, the doors give way to the drawers beside them, nothing collides.
+    const all = resolveOpenFronts({ layout: b.layout, cabinets: b.cabinets, open: "all" });
+    expect(collisions(b, all)).toEqual([]);
+    for (const k of [0, 1, 2]) expect(all.status.get(`c1/col0/sec0/drawer${k}`)).not.toBe("closed");
+    expect(all.auto.size).toBe(0);
+
+    // The right leaf must turn past 90° for the drawers, which the drawers beside it do not leave room for: the front
+    // opened last wins. A drawer kept in by its door is marked, and its doors close again.
+    const beside = "c1/col1/sec0/drawer2";
+    const besideLast = resolveOpenFronts({ layout: b.layout, cabinets: b.cabinets, open: [top, beside] });
+    expect(collisions(b, besideLast)).toEqual([]);
+    expect([besideLast.status.get(beside), besideLast.status.get(top)]).toEqual(["open", "closed"]);
+    expect(besideLast.byDoor.has(top)).toBe(true);
+    expect(besideLast.auto.size).toBe(0);
+    expect(angleDeg(besideLast.motions.get(doorL))).toBe(0);
+    const innerLast = resolveOpenFronts({ layout: b.layout, cabinets: b.cabinets, open: [beside, top] });
+    expect(collisions(b, innerLast)).toEqual([]);
+    expect([innerLast.status.get(top), innerLast.status.get(beside)]).toEqual(["open", "closed"]);
+
+    // Every front as a list, in the "all" order, gives the poses of "all".
+    const listed = resolveOpenFronts({ layout: b.layout, cabinets: b.cabinets, open: allFrontsOrder(fronts0) });
+    expect([...listed.motions]).toEqual([...all.motions]);
+
+    // Closing a leaf by hand puts the drawers behind it back in.
+    const fronts = frontList(b.cabinets, b.layout);
+    expect(toggleFront([top, "c1/col1/sec0/drawer0"], doorL, true, fronts)).toEqual(["c1/col1/sec0/drawer0"]);
   });
 
   it("a drawer opens at least 40 % of its runner, or stays closed", () => {
@@ -193,6 +256,7 @@ const row = fc.oneof(
   fc.record({ t: fc.constant("front" as const), kind: fc.constantFrom("hinged_left", "hinged_right", "double", "lift_up", "drop_down"), wide: fc.boolean() }),
   fc.record({ t: fc.constant("drawers" as const), count: fc.integer({ min: 1, max: 4 }) }),
   fc.record({ t: fc.constant("pullout" as const), door: fc.boolean() }),
+  fc.record({ t: fc.constant("inner" as const), count: fc.integer({ min: 1, max: 4 }), double: fc.boolean() }),
   fc.record({ t: fc.constant("open" as const) }),
 );
 const cabinetArb = fc.record({
@@ -230,6 +294,7 @@ function rowContent(r: typeof row extends fc.Arbitrary<infer T> ? T : never): Re
     case "front": return { front: { kind: r.kind, ...(r.wide && r.kind !== "lift_up" && r.kind !== "drop_down" ? { opening: "wide" } : {}) }, elements: [{ id: "shelf0", type: "shelf" }] };
     case "drawers": return { elements: [{ id: "drawers", type: "drawers", count: r.count }] };
     case "pullout": return { ...(r.door ? { front: { kind: "hinged_left" } } : {}), elements: [{ id: "p0", type: "pullout_shelf" }] };
+    case "inner": return { front: { kind: r.double ? "double" : "hinged_right" }, elements: [{ id: "drawers", type: "drawers", count: r.count, inner: true }] };
     default: return { elements: [{ id: "shelf0", type: "shelf" }] };
   }
 }
@@ -259,6 +324,16 @@ describe("collision-free poses (property)", () => {
           if (m.angle !== 0) expect(Math.abs(m.angle) / DEG).toBeGreaterThanOrEqual(Math.min(MIN_ANGLE_DEG, Math.abs(f.angle) / DEG) - 1e-6);
         }
         if (m.kind === "slide" && f.kind === "slide") expect(m.distance).toBeLessThanOrEqual(f.distance + 1e-9);
+      }
+      // A drawer or pull-out out of the carcass has the doors in front of it open; asked for alone, it opens them.
+      const list = frontList(b.cabinets, b.layout);
+      for (const f of list) {
+        const m = r.motions.get(f.source)!;
+        if (m.kind === "slide" && m.distance > 0) for (const d of f.behind) expect(r.motions.get(d)!.kind === "turn" && (r.motions.get(d) as { angle: number }).angle !== 0).toBe(true);
+      }
+      if (!all && open.length === 1) {
+        const f = list.find((x) => x.source === open[0])!;
+        if (f.behind.length && r.status.get(f.source) !== "closed") for (const d of f.behind) expect(r.auto.has(d)).toBe(true);
       }
     }), { numRuns: 60, seed: 20261209 });
     expect(checked).toBeGreaterThan(20);

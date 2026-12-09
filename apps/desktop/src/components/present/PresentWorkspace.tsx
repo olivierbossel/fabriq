@@ -34,7 +34,7 @@ import { ENVIRONMENT_SPECS, hdriPreviewUrl, hdUrl, ROOM_SPECS, WALL_COLOURS } fr
 import { newRenderId } from "../../lib/scene/renders";
 import { NumberField, Segmented, SelectField } from "../Field";
 import { InfoTip } from "../InfoTip";
-import { frontList, frontsMode, toggleFront, type ResolvedFronts } from "../../lib/editor/open-fronts";
+import { allFrontsOrder, frontList, frontsMode, toggleFront, type ResolvedFronts } from "../../lib/editor/open-fronts";
 import { KEYMAP, useShortcuts, type ShortcutDef } from "../../lib/shortcuts";
 import { KeyTab, TipWithKeys } from "../shell/Keys";
 import { FrontsControl } from "./FrontsControl";
@@ -107,9 +107,10 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
   const busy = progress !== null;
   // The fronts' resolved poses (from the viewport), shown in the Fronts list; a click on a front in Custom toggles it.
   const [fronts, setFronts] = useState<ResolvedFronts | null>(null);
+  const frontInfo = useMemo(() => frontList(furniture.cabinets, furniture.layout), [furniture.cabinets, furniture.layout]);
   const clickFront = useCallback((source: string, shownOpen: boolean) => update((s) => ({
-    ...s, furniture: { ...s.furniture, openFronts: toggleFront(s.furniture.openFronts ?? [], source, shownOpen) },
-  })), [update]);
+    ...s, furniture: { ...s.furniture, openFronts: toggleFront(s.furniture.openFronts ?? [], source, shownOpen, frontInfo) },
+  })), [update, frontInfo]);
 
   // Render keys: ⌘↵ renders, Esc stops (keeping the image so far), 1–4 the quality, R/L/C the tabs, [ ] the room,
   // , . the light, V the camera view, F the engine, O the fronts (closed, open, custom).
@@ -127,7 +128,7 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
   const cycleFronts = () => {
     const mode = frontsMode(settings.furniture);
     if (mode === "closed") set("furniture", { doorsOpen: true, openFronts: null });
-    else if (mode === "open") set("furniture", { doorsOpen: true, openFronts: frontList(furniture.cabinets, furniture.layout).map((f) => f.source) });
+    else if (mode === "open") set("furniture", { doorsOpen: true, openFronts: allFrontsOrder(frontInfo) });
     else set("furniture", { doorsOpen: false });
   };
   const renderKeys: ShortcutDef[] = [
@@ -155,7 +156,7 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
       set("camera", { preset: cycle(views, settings.camera.preset, 1) });
     } },
     { id: "engine", keys: kr.engine, label: a.engine, group: "render", run: () => set("render", { engine: traced ? "fast" : "pathtraced" }) },
-    ...(frontList(furniture.cabinets, furniture.layout).length ? [{ id: "fronts", keys: kr.cycleFronts, label: a.cycleFronts, group: "render" as const, run: cycleFronts }] : []),
+    ...(frontInfo.length ? [{ id: "fronts", keys: kr.cycleFronts, label: a.cycleFronts, group: "render" as const, run: cycleFronts }] : []),
   ];
   useShortcuts("step", renderKeys, t.keys.steps.render);
 

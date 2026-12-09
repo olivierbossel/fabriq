@@ -4,7 +4,7 @@ import { openPoint, sceneBox, type Vec3 } from "../preview3d";
 import { frontMotions, sceneHandles, type FrontMotion, type SceneHandle } from "./motion";
 
 /**
- * Collision-free open fronts. Every moving front (door, flap, drawer, pull-out shelf) is a set of oriented boxes: its
+ * Collision-free open fronts. Every moving front (door, flap, drawer, inner drawer, pull-out shelf) is a set of oriented boxes: its
  * parts and its handle, turned about its hinge or slid out. The resolver gives each requested front the pose its
  * hardware allows, then brings poses back until no two open fronts overlap and no open front meets a still part, a
  * closed front, the floor or an obstacle of the room (walls, ceiling, room objects), along its whole opening:
@@ -14,7 +14,8 @@ import { frontMotions, sceneHandles, type FrontMotion, type SceneHandle } from "
  * 3. then the front of lower priority stays closed.
  *
  * Priority: the fronts the user opened explicitly (the last one first), then doors and flaps, then drawers and
- * pull-outs, then the source path. Pure and deterministic; scene coordinates in mm (see `lib/preview3d.ts`).
+ * pull-outs, then the source path. A drawer or pull-out behind a door (an inner drawer) needs that door open: asked for,
+ * it opens the door too, just above itself in priority; when the two meet, the drawer comes out less or stays in. Pure and deterministic; scene coordinates in mm (see `lib/preview3d.ts`).
  */
 
 /** An oriented box: centre, unit axes and half extents along them. */
@@ -24,7 +25,7 @@ export interface OBB {
   e: Vec3;
 }
 
-export type FrontKind = "door" | "flap" | "drawer" | "pullout";
+export type FrontKind = "door" | "flap" | "drawer" | "inner" | "pullout";
 
 /** A moving front as listed for the user. */
 export interface FrontInfo {
@@ -38,6 +39,8 @@ export interface FrontInfo {
   leaf: "left" | "right" | null;
   /** 1-based among the fronts of the same kind (and leaf) in the column, from the top; 0 when it is the only one. */
   ordinal: number;
+  /** Doors or flaps in front of it (an inner drawer or pull-out behind its door): they must open for it to slide out. */
+  behind: string[];
 }
 
 export type FrontStatus = "open" | "limited" | "closed";
@@ -47,6 +50,10 @@ export interface ResolvedFronts {
   motions: Map<string, FrontMotion>;
   /** Requested fronts: fully open, opened less, or kept closed. */
   status: Map<string, FrontStatus>;
+  /** Doors and flaps opened only so that a requested drawer or pull-out behind them can slide out. */
+  auto: Set<string>;
+  /** Requested drawers and pull-outs kept in because a door in front of them cannot open far enough. */
+  byDoor: Set<string>;
 }
 
 export interface ResolveInput {
@@ -156,24 +163,57 @@ export function furnitureBoxes(layout: PartLayout, motions: ReadonlyMap<string, 
   return { fronts, still };
 }
 
+/**
+ * For each drawer or pull-out, the doors and flaps in front of it: those whose closed boxes lie in the path it slides
+ * along (from closed to fully out).
+ */
+export function frontCovers(layout: PartLayout, motions: ReadonlyMap<string, FrontMotion>, handles: readonly SceneHandle[]): Map<string, string[]> {
+  const { fronts } = furnitureBoxes(layout, motions, handles);
+  const turns = [...fronts].filter(([s]) => motions.get(s)!.kind === "turn").map(([s, list]) => [s, list.map(place)] as const);
+  const out = new Map<string, string[]>();
+  for (const [source, list] of fronts) {
+    const m = motions.get(source)!;
+    if (m.kind !== "slide" || m.distance <= 0) continue;
+    const path = list.map((o) => place({ c: [o.c[0], o.c[1], o.c[2] + m.distance / 2], u: o.u, e: [o.e[0], o.e[1], o.e[2] + m.distance / 2] }));
+    const by = turns.filter(([, boxes]) => hits(path, boxes)).map(([s]) => s);
+    if (by.length) out.set(source, by);
+  }
+  return out;
+}
+
 /** The moving fronts of the design, with their kind, column and place, for lists and priorities. */
-export function frontList(cabinets: readonly ResolvedCabinet[], layout: PartLayout, motions: ReadonlyMap<string, FrontMotion> = frontMotions(cabinets, layout)): FrontInfo[] {
+export function frontList(
+  cabinets: readonly ResolvedCabinet[], layout: PartLayout, motions: ReadonlyMap<string, FrontMotion> = frontMotions(cabinets, layout),
+  handles: readonly SceneHandle[] = sceneHandles(cabinets, layout),
+): FrontInfo[] {
   const out: Array<FrontInfo & { top: number; x: number }> = [];
+  const covers = frontCovers(layout, motions, handles);
   for (const cab of cabinets) {
     const column = (source: string) => Math.max(0, cab.columns.findIndex((c) => source.startsWith(`${c.path}/`)));
+    const add = (source: string, kind: FrontKind, leaf: FrontInfo["leaf"], top: number, x: number) => {
+      const info: FrontInfo & { top: number; x: number } = { source, cabinetId: cab.id, column: column(source), kind, leaf, ordinal: 0, behind: covers.get(source) ?? [], top, x };
+      if (cab.name !== undefined) info.cabinetName = cab.name;
+      out.push(info);
+    };
     const g = elevationGeometry(cab);
+    const listed = new Set<string>();
     for (const f of g.fronts) {
       if (!motions.has(f.source) || f.kind === "panel") continue;
       const leaf = /\/doorL$/.test(f.source) ? "left" : /\/doorR$/.test(f.source) ? "right" : null;
-      const info: FrontInfo & { top: number; x: number } = { source: f.source, cabinetId: cab.id, column: column(f.source), kind: f.kind === "drawer" ? "drawer" : f.kind, leaf, ordinal: 0, top: f.z + f.h, x: f.x };
-      if (cab.name !== undefined) info.cabinetName = cab.name;
-      out.push(info);
+      add(f.source, f.kind, leaf, f.z + f.h, f.x);
+      listed.add(f.source);
     }
     for (const s of g.shelves) {
       if (s.kind !== "pullout" || !motions.has(s.source)) continue;
-      const info: FrontInfo & { top: number; x: number } = { source: s.source, cabinetId: cab.id, column: column(s.source), kind: "pullout", leaf: null, ordinal: 0, top: s.z, x: s.x1 };
-      if (cab.name !== undefined) info.cabinetName = cab.name;
-      out.push(info);
+      add(s.source, "pullout", null, s.z, s.x1);
+      listed.add(s.source);
+    }
+    // Inner drawers are not on the elevation (their door is): their fronts come from the layout.
+    const ox = layout.cabinets.find((c) => c.cabinetId === cab.id)?.x ?? 0;
+    for (const p of layout.parts) {
+      if (p.cabinetId !== cab.id || p.role !== "drawer_front" || listed.has(p.source) || !motions.has(p.source)) continue;
+      add(p.source, "inner", null, p.z + p.dz, p.x - ox);
+      listed.add(p.source);
     }
   }
   const cabIndex = new Map(cabinets.map((c, i) => [c.id, i]));
@@ -186,7 +226,7 @@ export function frontList(cabinets: readonly ResolvedCabinet[], layout: PartLayo
   return out.map(({ top: _t, x: _x, ...f }) => {
     const n = (seen.get(key(f)) ?? 0) + 1;
     seen.set(key(f), n);
-    return { ...f, ordinal: counts.get(key(f))! > 1 || f.kind === "drawer" || f.kind === "pullout" ? n : 0 };
+    return { ...f, ordinal: counts.get(key(f))! > 1 || f.kind === "drawer" || f.kind === "inner" || f.kind === "pullout" ? n : 0 };
   });
 }
 
@@ -230,12 +270,24 @@ export function resolveOpenFronts(input: ResolveInput): ResolvedFronts {
   const full = input.motions ?? frontMotions(cabinets, layout);
   const handles = input.handles ?? sceneHandles(cabinets, layout);
   const { fronts, still } = furnitureBoxes(layout, full, handles);
-  const kinds = new Map(frontList(cabinets, layout, full).map((f) => [f.source, f.kind]));
+  const list = frontList(cabinets, layout, full, handles);
+  const kinds = new Map(list.map((f) => [f.source, f.kind]));
+  const behind = new Map(list.filter((f) => f.behind.length).map((f) => [f.source, f.behind]));
 
   const explicit = input.open === "all" ? [] : [...input.open].filter((s) => full.has(s));
-  const requested = input.open === "all" ? [...full.keys()] : [...new Set(explicit)];
   const lastIndex = new Map<string, number>();
   explicit.forEach((s, i) => lastIndex.set(s, i));
+  // A drawer or pull-out asked for opens the doors in front of it, just above it in priority.
+  const auto = new Set<string>();
+  const lifted = new Map<string, number>();
+  for (const s of new Set(explicit)) {
+    for (const d of behind.get(s) ?? []) {
+      if (!lastIndex.has(d)) auto.add(d);
+      lifted.set(d, Math.max(lifted.get(d) ?? -Infinity, 1000 + lastIndex.get(s)! + 0.5));
+    }
+  }
+  const requested = input.open === "all" ? [...full.keys()] : [...new Set([...explicit, ...auto])];
+  const covering = (door: string, slide: string) => behind.get(slide)?.includes(door) ?? false;
   const movers: Mover[] = requested.map((source) => {
     const m = full.get(source)!;
     const turn = m.kind === "turn";
@@ -246,7 +298,7 @@ export function resolveOpenFronts(input: ResolveInput): ResolvedFronts {
       step: turn ? ANGLE_STEP_DEG / fullDeg : EXTENSION_STEP,
       min: turn ? Math.min(1, MIN_ANGLE_DEG / fullDeg) : MIN_EXTENSION,
       // Explicit fronts first (the last opened highest), then doors and flaps, then drawers and pull-outs.
-      rank: lastIndex.has(source) ? 1000 + lastIndex.get(source)! : kind === "door" || kind === "flap" ? 1 : 0,
+      rank: Math.max(lastIndex.has(source) ? 1000 + lastIndex.get(source)! : kind === "door" || kind === "flap" ? 1 : 0, lifted.get(source) ?? -Infinity),
     };
   });
   // Highest priority first; ties by source path.
@@ -259,7 +311,7 @@ export function resolveOpenFronts(input: ResolveInput): ResolvedFronts {
   // way to a drawer now closed opens fully again. Within a round every step reduces an opening, so both loops end.
   const closed = new Set<string>();
   let k = new Map<string, number>();
-  for (let round = 0; round <= movers.length; round++) {
+  for (let round = 0; round <= 2 * movers.length; round++) {
     k = new Map(movers.map((m) => [m.source, closed.has(m.source) ? 0 : 1]));
     let closedOne = false;
     for (let guard = 0; guard < 10000 && !closedOne; guard++) {
@@ -297,14 +349,33 @@ export function resolveOpenFronts(input: ResolveInput): ResolvedFronts {
       }
       if (!pair) break;
       const [hi, lo] = pair;
+      // A drawer or pull-out that meets the door in front of it comes out less, or stays in: the door does not close
+      // on it.
+      const inner = covering(hi.source, lo.source) ? lo : covering(lo.source, hi.source) ? hi : null;
+      if (inner) {
+        if (room(inner, k.get(inner.source)!)) k.set(inner.source, k.get(inner.source)! - inner.step);
+        else {
+          closed.add(inner.source);
+          closedOne = true;
+        }
+        continue;
+      }
       // A door opens less, then a drawer comes out less, then the lower one stays closed, unless the higher one
-      // could not stay open in front of it (a pull-out behind its door): then the higher one does.
-      const pick = [lo, hi].find((m) => m.turn && room(m, k.get(m.source)!)) ?? [lo, hi].find((m) => !m.turn && room(m, k.get(m.source)!));
+      // could not stay open in front of it (a pull-out behind its door): then the higher one does. A door with a
+      // drawer out behind it does not open less (the drawer would meet it): the other front gives way.
+      const holding = (m: Mover) => m.turn && open.some((x) => !x.turn && covering(m.source, x.source));
+      const pick = [lo, hi].find((m) => m.turn && !holding(m) && room(m, k.get(m.source)!)) ?? [lo, hi].find((m) => !m.turn && room(m, k.get(m.source)!));
       if (pick) k.set(pick.source, k.get(pick.source)! - pick.step);
       else {
         closed.add(hits(at.get(hi.source)!, closedOf.get(lo.source) ?? []) ? hi.source : lo.source);
         closedOne = true;
       }
+    }
+    // A door opened only for drawers that all stayed in closes again.
+    if (!closedOne) {
+      const idle = [...auto].filter((d) => !closed.has(d) && !explicit.some((s) => (k.get(s) ?? 0) > 0 && covering(d, s)));
+      idle.forEach((d) => closed.add(d));
+      closedOne = idle.length > 0;
     }
     if (!closedOne) break;
   }
@@ -316,7 +387,17 @@ export function resolveOpenFronts(input: ResolveInput): ResolvedFronts {
     const v = k.get(m.source)!;
     status.set(m.source, v <= 0 ? "closed" : v >= 1 - 1e-9 ? "open" : "limited");
   }
-  return { motions, status };
+  const byDoor = new Set([...status].filter(([s, st]) => st === "closed" && (behind.get(s) ?? []).some((d) => (k.get(d) ?? 0) < 1 - 1e-9)).map(([s]) => s));
+  return { motions, status, auto: new Set([...auto].filter((s) => k.get(s)! > 0)), byDoor };
+}
+
+/**
+ * Every front, in the order that gives a list the same poses as "all": drawers and pull-outs first, then those behind
+ * a door, then doors and flaps (the last ones win).
+ */
+export function allFrontsOrder(list: readonly FrontInfo[]): string[] {
+  const rank = (f: FrontInfo) => (f.kind === "door" || f.kind === "flap" ? 2 : f.behind.length ? 1 : 0);
+  return [...list].sort((a, b) => rank(a) - rank(b)).map((f) => f.source);
 }
 
 /** How the fronts of the presented furniture are set: all closed, all open, or a chosen list. */
@@ -332,10 +413,13 @@ export function openRequest(p: { doorsOpen: boolean; openFronts: readonly string
 }
 
 /**
- * The list after the user toggles a front: one shown open closes; one shown closed (never opened, or kept closed by
- * the resolver) opens and goes last, so it wins over the others.
+ * The list after the user toggles a front: one shown open closes, and so do the drawers and pull-outs behind it; one
+ * shown closed (never opened, or kept closed by the resolver) opens and goes last, so it wins over the others (the
+ * doors in front of a drawer open with it, see `resolveOpenFronts`).
  */
-export function toggleFront(list: readonly string[], source: string, shownOpen: boolean): string[] {
+export function toggleFront(list: readonly string[], source: string, shownOpen: boolean, fronts: readonly FrontInfo[] = []): string[] {
   const rest = list.filter((s) => s !== source);
-  return shownOpen ? rest : [...rest, source];
+  if (!shownOpen) return [...rest, source];
+  const inside = new Set(fronts.filter((f) => f.behind.includes(source)).map((f) => f.source));
+  return rest.filter((s) => !inside.has(s));
 }

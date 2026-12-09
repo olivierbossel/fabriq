@@ -59,9 +59,15 @@ export function frontMotions(cabinets: readonly ResolvedCabinet[], layout: PartL
           break;
       }
     }
-    // Pull-out shelves slide with the drawers; the shelf is as deep as its runners.
+    // Pull-out shelves slide with the drawers; the shelf is as deep as its runners. Inner drawers (behind a door, not on
+    // the elevation) slide by their runner length too.
     for (const p of layout.parts) {
-      if (p.cabinetId === cab.id && p.role === "pullout_shelf") out.set(p.source, { kind: "slide", distance: Math.round(p.dy) });
+      if (p.cabinetId !== cab.id || out.has(p.source)) continue;
+      if (p.role === "pullout_shelf") out.set(p.source, { kind: "slide", distance: Math.round(p.dy) });
+      else if (p.role === "drawer_front") {
+        const side = bySource.get(p.source)?.find((x) => x.role === "drawer_side");
+        out.set(p.source, { kind: "slide", distance: Math.round(side?.dy ?? 300) });
+      }
     }
   }
   return out;

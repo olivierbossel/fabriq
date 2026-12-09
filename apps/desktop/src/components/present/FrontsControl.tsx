@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useI18n } from "../../i18n";
-import { frontList, frontsMode, toggleFront, type FrontInfo, type FrontsMode, type ResolvedFronts } from "../../lib/editor/open-fronts";
+import { allFrontsOrder, frontList, frontsMode, toggleFront, type FrontInfo, type FrontsMode, type ResolvedFronts } from "../../lib/editor/open-fronts";
 import { Segmented } from "../Field";
 import { KEYMAP } from "../../lib/shortcuts";
 import { InfoTip } from "../InfoTip";
@@ -49,10 +49,14 @@ export function FrontsControl({ placement, onChange, furniture, resolved }: {
     if (m === "closed") onChange({ doorsOpen: false });
     else if (m === "open") onChange({ doorsOpen: true, openFronts: null });
     // Custom starts from what is shown: every front when all were open, none when all were closed.
-    else onChange({ doorsOpen: true, openFronts: mode === "open" ? list.map((f) => f.source) : placement.openFronts ?? [] });
+    else onChange({ doorsOpen: true, openFronts: mode === "open" ? allFrontsOrder(list) : placement.openFronts ?? [] });
   };
   const adjusted = resolved ? list.filter((f) => resolved.status.has(f.source) && resolved.status.get(f.source) !== "open") : [];
   const allChosen = list.every((f) => chosen.has(f.source));
+  // A door opened only for the drawer or pull-out behind it shows as open, with what it is open for.
+  const autoFor = (f: FrontInfo) => (resolved?.auto.has(f.source)
+    ? (list.some((x) => x.kind === "inner" && x.behind.includes(f.source) && chosen.has(x.source)) ? r.forDrawer : r.forPullout)
+    : null);
   const columnOf = (f: FrontInfo) => groups.find((g) => g.key === `${f.cabinetId}/${f.column}`)?.title ?? "";
 
   return (
@@ -67,7 +71,7 @@ export function FrontsControl({ placement, onChange, furniture, resolved }: {
             </TooltipTrigger>
             <TooltipContent className="grid gap-0.5">
               {adjusted.map((f) => (
-                <span key={f.source}>{columnOf(f)} · {frontName(f, r)} · {resolved?.status.get(f.source) === "closed" ? r.keptClosed : r.limited}</span>
+                <span key={f.source}>{columnOf(f)} · {frontName(f, r)} · {resolved?.byDoor.has(f.source) ? r.byDoor : resolved?.status.get(f.source) === "closed" ? r.keptClosed : r.limited}</span>
               ))}
             </TooltipContent>
           </Tooltip>
@@ -78,7 +82,7 @@ export function FrontsControl({ placement, onChange, furniture, resolved }: {
       {mode === "custom" && (
         <div className="grid gap-2 rounded-md bg-muted/60 p-2">
           <div className="flex items-center gap-1">
-            <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs text-muted-foreground" disabled={allChosen} onClick={() => onChange({ openFronts: list.map((f) => f.source) })}>{r.openAll}</Button>
+            <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs text-muted-foreground" disabled={allChosen} onClick={() => onChange({ openFronts: allFrontsOrder(list) })}>{r.openAll}</Button>
             <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs text-muted-foreground" disabled={chosen.size === 0} onClick={() => onChange({ openFronts: [] })}>{r.closeAll}</Button>
           </div>
           {groups.map((g) => (
@@ -86,14 +90,16 @@ export function FrontsControl({ placement, onChange, furniture, resolved }: {
               <p className="px-1 text-xs font-medium text-muted-foreground">{g.title}</p>
               {g.fronts.map((f) => {
                 const id = `front-${f.source.replace(/[^a-zA-Z0-9]/g, "-")}`;
-                const st = chosen.has(f.source) ? resolved?.status.get(f.source) : undefined;
+                const auto = chosen.has(f.source) ? null : autoFor(f);
+                const shown = chosen.has(f.source) || auto !== null;
+                const st = shown ? resolved?.status.get(f.source) : undefined;
+                const note = auto ?? (st === "limited" ? r.limited : st === "closed" ? (resolved?.byDoor.has(f.source) ? r.byDoor : r.keptClosed) : null);
                 return (
                   <div key={f.source} className="flex h-9 min-w-0 items-center gap-2 rounded-sm px-1 hover:bg-card">
                     <Label htmlFor={id} className="min-w-0 flex-1 truncate text-sm font-normal text-foreground">{frontName(f, r)}</Label>
-                    {st === "limited" && <span className="shrink-0 text-xs text-muted-foreground">{r.limited}</span>}
-                    {st === "closed" && <span className="shrink-0 text-xs text-muted-foreground">{r.keptClosed}</span>}
-                    <Switch id={id} checked={chosen.has(f.source)}
-                      onCheckedChange={(on) => onChange({ openFronts: toggleFront(placement.openFronts ?? [], f.source, !on) })} />
+                    {note && <span className="shrink-0 text-xs text-muted-foreground">{note}</span>}
+                    <Switch id={id} checked={shown}
+                      onCheckedChange={(on) => onChange({ openFronts: toggleFront(placement.openFronts ?? [], f.source, !on, list) })} />
                   </div>
                 );
               })}
@@ -114,6 +120,7 @@ export function frontName(f: FrontInfo, r: RoomStrings): string {
     case "door": return r.frontNames.door(f.leaf, n);
     case "flap": return r.frontNames.flap(n);
     case "drawer": return r.frontNames.drawer(f.ordinal);
+    case "inner": return r.frontNames.inner(f.ordinal);
     case "pullout": return r.frontNames.pullout(f.ordinal);
   }
 }

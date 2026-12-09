@@ -96,14 +96,17 @@ export function FurnitureModel({ layout, cabinets, boards, kit, motions, onFront
     else groups.set(x.source, [x]);
   }
 
-  const mesh = (x: Piece, pivot: Vec3) => (
+  // With fronts clickable, the still parts catch clicks too, so that a click on the carcass never reaches a drawer
+  // behind it: the nearest part hit decides.
+  const block = onFront ? { onClick: (e: ThreeEvent<MouseEvent>) => e.stopPropagation() } : {};
+  const mesh = (x: Piece, pivot: Vec3, still = false) => (
     <mesh key={x.key} geometry={x.geometry} material={x.materials} castShadow={!x.glass} receiveShadow
-      position={[x.center[0] - pivot[0], x.center[1] - pivot[1], x.center[2] - pivot[2]]} />
+      position={[x.center[0] - pivot[0], x.center[1] - pivot[1], x.center[2] - pivot[2]]} {...(still && !x.glass ? block : {})} />
   );
 
   return (
     <>
-      {still.map((x) => mesh(x, [0, 0, 0]))}
+      {still.map((x) => mesh(x, [0, 0, 0], true))}
       {[...groups].map(([source, list]) => {
         const mo: FrontMotion = motions.get(source)!;
         const pivot: Vec3 = mo.kind === "turn" ? mo.pivot : [0, 0, 0];
