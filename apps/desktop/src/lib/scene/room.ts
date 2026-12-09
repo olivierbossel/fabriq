@@ -118,7 +118,8 @@ export function placeProps(kinds: readonly PropKind[], r: { width: number; depth
   };
 
   const seen = new Map<PropKind, number>();
-  const counterZ = along(front + 1400, 1000);
+  // A short run near the back, so the camera does not cut it at the frame's edge.
+  const counterZ = along(front + 1000, 700);
   for (const kind of kinds) {
     const n = seen.get(kind) ?? 0;
     seen.set(kind, n + 1);

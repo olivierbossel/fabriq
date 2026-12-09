@@ -3,7 +3,7 @@ import type { SceneSettings } from "@timbr/project-file";
 import { CameraControls } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react";
-import { Color, RectAreaLight, Vector3, type DirectionalLight, type Scene } from "three";
+import { Color, RectAreaLight, Vector3, type DirectionalLight, type HemisphereLight, type Scene } from "three";
 import { PhysicalCamera } from "three-gpu-pathtracer";
 import { WebGPURenderer } from "three/webgpu";
 import { sceneBounds, type Vec3 } from "../../lib/preview3d";
@@ -40,7 +40,14 @@ const BACKDROP = "#d8d5cf";
 /** Exposure of a path-traced room past the preview's (the preview lights the room by the whole sky, unshadowed). */
 const INTERIOR_EXPOSURE = 4;
 /** Share of the sky's light kept in the rasterised preview of a room (no occlusion by the walls there). */
-const PREVIEW_INDOOR_SKY = 0.4;
+const PREVIEW_INDOOR_SKY = 0.25;
+/**
+ * Rasterised, there is no light bouncing off the sunlit floor and walls, which warms a real room: a hemisphere light
+ * stands in for it, with this fraction of the sun's intensity.
+ */
+const PREVIEW_BOUNCE = 0.09;
+/** The same stand-in for the daylight the window lets in, at this multiple of the sky portal's radiance. */
+const PREVIEW_PORTAL = 1;
 
 /** The WebGPU renderer of the canvas (a stable function: a new one would make React Three Fiber build another renderer). */
 async function createRenderer(props: unknown) {
@@ -130,6 +137,7 @@ function Stage({ settings, furniture, handle, onFreeCamera, busy }: {
   useEffect(() => () => placed?.texture.dispose(), [placed]);
 
   const sun = useRef<DirectionalLight>(null);
+  const bounce = useRef<HemisphereLight>(null);
   useEffect(() => {
     const spec = ENVIRONMENT_SPECS[environment.id];
     renderer.setGrade({ exposure: spec.exposure, whiteBalance: spec.whiteBalance, vignette: 0.16 });
@@ -153,6 +161,16 @@ function Stage({ settings, furniture, handle, onFreeCamera, busy }: {
       light.position.set(cx + d[0] * 12, d[1] * 12, cz + d[2] * 12);
       light.target.position.set(cx, 0, cz);
       light.target.updateMatrixWorld();
+    }
+    const fill = bounce.current;
+    if (fill && placed) {
+      // Daylight through the window (the sky portal's colour) and the sun bouncing off the floor.
+      const [r, g, b] = placed.portal.color;
+      const [sr, sg, sb] = placed.sun?.color ?? [r, g, b];
+      fill.visible = !layout.studio;
+      fill.color.setRGB(r, g, b);
+      fill.groundColor.setRGB(sr * 0.8, sg * 0.7, sb * 0.55);
+      fill.intensity = (placed.portal.radiance * PREVIEW_PORTAL + (placed.sun?.intensity ?? 0) * PREVIEW_BOUNCE) * environment.intensity;
     }
     invalidate();
   }, [placed, environment, scene, renderer, invalidate, layout.depth, layout.studio]);
@@ -201,6 +219,10 @@ function Stage({ settings, furniture, handle, onFreeCamera, busy }: {
       const s = scene as Scene & { environment: unknown; background: unknown; environmentIntensity: number };
       const shown = { environment: s.environment, background: s.background, intensity: s.environmentIntensity };
       s.environmentIntensity = environment.intensity;
+      // The path tracer bounces the light itself: the preview's stand-in would light the room twice.
+      const fill = bounce.current;
+      const fillShown = fill?.visible ?? false;
+      if (fill) fill.visible = false;
       let sharp: PlacedEnvironment | null = null;
       if (hd) {
         sharp = placeEnvironment(await store.load(environment.id, hd), environment.rotation);
@@ -213,6 +235,7 @@ function Stage({ settings, furniture, handle, onFreeCamera, busy }: {
         if (portal) scene.remove(portal);
         portal?.dispose();
         s.environmentIntensity = shown.intensity;
+        if (fill) fill.visible = fillShown;
         if (sharp) {
           s.environment = shown.environment;
           s.background = shown.background;
@@ -242,6 +265,7 @@ function Stage({ settings, furniture, handle, onFreeCamera, busy }: {
           onFreeCamera({ position: [p.x * 1000, p.y * 1000, p.z * 1000], target: [t.x * 1000, t.y * 1000, t.z * 1000] });
         }}
         onChange={() => invalidate()} />
+      <hemisphereLight ref={bounce} visible={false} />
       <directionalLight ref={sun} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0003} shadow-normalBias={0.02} shadow-radius={3}
         shadow-camera-left={-7} shadow-camera-right={7} shadow-camera-top={7} shadow-camera-bottom={-7} shadow-camera-near={1} shadow-camera-far={30} />
       <group scale={0.001}>

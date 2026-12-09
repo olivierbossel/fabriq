@@ -30,7 +30,7 @@ import { platform } from "../../lib/platform";
 import { outputSize } from "../../lib/scene/camera";
 import { ENVIRONMENT_SPECS, hdriPreviewUrl, hdUrl, ROOM_SPECS, WALL_COLOURS } from "../../lib/scene/presets";
 import { newRenderId } from "../../lib/scene/renders";
-import { NumberField, Segmented } from "../Field";
+import { NumberField, Segmented, SelectField } from "../Field";
 import { InfoTip } from "../InfoTip";
 import type { RenderProgress } from "./render";
 import { Viewport, type ViewportHandle } from "./Viewport";
@@ -139,7 +139,7 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
   const side = (
     <aside aria-label={p.tabs.label} className="flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 items-center gap-1 border-b border-border-soft px-3 py-1.5">
-        <h2 className="flex items-center gap-1.5 text-sm font-medium"><Aperture className="size-4 text-muted-foreground" />{p.title}</h2>
+        <h2 className="flex items-center gap-1.5 text-base font-semibold"><Aperture className="size-4 text-muted-foreground" />{p.title}</h2>
         <div className="flex-1" />
         <Tooltip>
           <TooltipTrigger asChild>
@@ -156,10 +156,10 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
             <TabsTrigger value="camera">{p.tabs.camera}</TabsTrigger>
           </TabsList>
         </div>
-        <ScrollArea className="min-h-0 flex-1">
-          <TabsContent value="room" className="grid gap-5 p-3"><RoomPanel settings={settings} set={set} update={update} /></TabsContent>
-          <TabsContent value="light" className="grid gap-5 p-3"><LightPanel settings={settings} set={set} hd={hd} /></TabsContent>
-          <TabsContent value="camera" className="grid gap-5 p-3"><CameraPanel settings={settings} set={set} /></TabsContent>
+        <ScrollArea type="always" className="min-h-0 flex-1">
+          <TabsContent value="room" className="grid gap-4 p-3"><RoomPanel settings={settings} set={set} update={update} /></TabsContent>
+          <TabsContent value="light" className="grid gap-4 p-3"><LightPanel settings={settings} set={set} hd={hd} /></TabsContent>
+          <TabsContent value="camera" className="grid gap-4 p-3"><CameraPanel settings={settings} set={set} /></TabsContent>
         </ScrollArea>
       </Tabs>
       <RenderPanel settings={settings} set={set} progress={progress} error={error} disabled={!gpu}
@@ -217,7 +217,7 @@ function SwitchRow({ id, label, hint, checked, onChange }: { id: string; label: 
   );
 }
 
-const chip = "h-8 min-w-0 rounded-md border bg-card px-2 text-xs text-muted-foreground hover:text-foreground data-[state=on]:border-highlight data-[state=on]:bg-primary-soft data-[state=on]:text-primary-ink";
+const chip = "h-8 min-w-0 rounded-md border bg-card px-2 text-xs text-muted-foreground hover:text-foreground data-[state=on]:border-highlight data-[state=on]:bg-primary-soft data-[state=on]:text-primary-ink data-[state=on]:ring-1 data-[state=on]:ring-highlight";
 
 function RoomPanel({ settings, set, update }: { settings: SceneSettings; set: Set; update: (c: (s: SceneSettings) => SceneSettings) => void }) {
   const { t } = useI18n();
@@ -250,15 +250,16 @@ function RoomPanel({ settings, set, update }: { settings: SceneSettings; set: Se
           <SelectContent>{FLOORS.map((f) => <SelectItem key={f} value={f}>{r.floors[f]}</SelectItem>)}</SelectContent>
         </Select>
       </Row>
-      <div className="grid grid-cols-3 gap-2">
-        <NumberField label={r.width} unit="mm" integer value={room.width ?? undefined} placeholder={r.auto}
-          onChange={(v) => v === undefined ? set("room", { width: null }) : v >= 1500 && v <= 20000 && set("room", { width: Math.round(v) })} />
-        <NumberField label={r.depth} unit="mm" integer value={room.depth ?? undefined} placeholder={r.auto}
-          onChange={(v) => v === undefined ? set("room", { depth: null }) : v >= 1500 && v <= 20000 && set("room", { depth: Math.round(v) })} />
-        <NumberField label={r.height} unit="mm" integer value={room.height}
-          onChange={(v) => v !== undefined && v >= 2200 && v <= 5000 && set("room", { height: Math.round(v) })} />
-      </div>
-      <p className="-mt-3 text-xs text-muted-foreground">{r.sizeHint}</p>
+      <Row label={r.size} hint={r.sizeHint}>
+        <div className="grid grid-cols-2 gap-2">
+          <NumberField label={r.width} unit="mm" integer value={room.width ?? undefined} placeholder={r.auto}
+            onChange={(v) => v === undefined ? set("room", { width: null }) : v >= 1500 && v <= 20000 && set("room", { width: Math.round(v) })} />
+          <NumberField label={r.depth} unit="mm" integer value={room.depth ?? undefined} placeholder={r.auto}
+            onChange={(v) => v === undefined ? set("room", { depth: null }) : v >= 1500 && v <= 20000 && set("room", { depth: Math.round(v) })} />
+          <NumberField label={r.height} unit="mm" integer value={room.height}
+            onChange={(v) => v !== undefined && v >= 2200 && v <= 5000 && set("room", { height: Math.round(v) })} />
+        </div>
+      </Row>
       {room.preset !== "studio" && (
         <div className="grid gap-3">
           <SwitchRow id="present-window" label={r.window} checked={room.window} onChange={(v) => set("room", { window: v })} />
@@ -267,12 +268,11 @@ function RoomPanel({ settings, set, update }: { settings: SceneSettings; set: Se
       )}
       <SwitchRow id="present-props" label={r.props} hint={r.propsHint} checked={room.props} onChange={(v) => set("room", { props: v })} />
       <Separator />
-      <h3 className="text-xs font-medium text-muted-foreground">{r.furniture}</h3>
-      <div className="flex items-end gap-1">
-        <NumberField label={r.offset} unit="mm" integer value={settings.furniture.offset} className="flex-1"
+      <h3 className="text-sm font-semibold">{r.furniture}</h3>
+      <Row label={r.offset} hint={r.offsetHint}>
+        <NumberField label={r.offset} hideLabel unit="mm" integer value={settings.furniture.offset}
           onChange={(v) => v !== undefined && Math.abs(v) <= 20000 && set("furniture", { offset: Math.round(v) })} />
-        <InfoTip label={r.offset}>{r.offsetHint}</InfoTip>
-      </div>
+      </Row>
       <SwitchRow id="present-open" label={r.doorsOpen} checked={settings.furniture.doorsOpen} onChange={(v) => set("furniture", { doorsOpen: v })} />
     </>
   );
@@ -359,7 +359,7 @@ function HdRow({ id, hd }: { id: EnvironmentId; hd: HdEnvironments }) {
   return (
     <div className="grid gap-2">
       <div className="flex min-w-0 items-center gap-1">
-        <span className="min-w-0 truncate text-sm font-medium">{l.hd}</span>
+        <span className="min-w-0 truncate text-sm font-semibold">{l.hd}</span>
         <InfoTip label={l.hd}>{l.hdHint}</InfoTip>
         <span className="ml-auto shrink-0">
           {!hd.available ? (
@@ -385,15 +385,15 @@ function CameraPanel({ settings, set }: { settings: SceneSettings; set: Set }) {
   return (
     <>
       <Row label={c.view} hint={c.freeHint}>
-        <ToggleGroup type="single" value={cam.preset} aria-label={c.view} spacing={1.5} onValueChange={(v) => v && set("camera", { preset: v as CameraPreset })} className="grid w-full grid-cols-2 gap-1.5">
+        <ToggleGroup type="single" value={cam.preset} aria-label={c.view} spacing={1.5} onValueChange={(v) => v && (v !== "free" || cam.free) && set("camera", { preset: v as CameraPreset })} className="grid w-full grid-cols-2 gap-1.5">
           {CAMERA_PRESETS.map((x) => (
-            <ToggleGroupItem key={x} value={x} disabled={x === "free" && !cam.free} className={cn(chip, "justify-start")}>{c.presets[x]}</ToggleGroupItem>
+            <ToggleGroupItem key={x} value={x} aria-disabled={x === "free" && !cam.free ? true : undefined} title={x === "free" && !cam.free ? c.freeHint : undefined} className={cn(chip, "justify-start aria-disabled:cursor-not-allowed aria-disabled:opacity-60")}>{c.presets[x]}</ToggleGroupItem>
           ))}
         </ToggleGroup>
       </Row>
       <Row label={c.focal}>
         <ToggleGroup type="single" value={String(cam.focalLength)} aria-label={c.focal} spacing={1} onValueChange={(v) => v && set("camera", { focalLength: Number(v) })} className="grid w-full grid-cols-5 gap-1">
-          {FOCALS.map((f) => <ToggleGroupItem key={f} value={String(f)} className={cn(chip, "px-1 tabular-nums")}>{fig(f)}</ToggleGroupItem>)}
+          {FOCALS.map((f) => <ToggleGroupItem key={f} value={String(f)} aria-label={`${fig(f)} mm`} className={cn(chip, "px-1 tabular-nums")}>{fig(f)}</ToggleGroupItem>)}
         </ToggleGroup>
       </Row>
       <Row label={c.aspect}>
@@ -404,7 +404,7 @@ function CameraPanel({ settings, set }: { settings: SceneSettings; set: Set }) {
       {cam.depthOfField && (
         <Row label={c.aperture}>
           <ToggleGroup type="single" value={String(cam.fStop)} aria-label={c.aperture} spacing={1} onValueChange={(v) => v && set("camera", { fStop: Number(v) })} className="grid w-full grid-cols-5 gap-1">
-            {F_STOPS.map((f) => <ToggleGroupItem key={f} value={String(f)} className={cn(chip, "px-1 tabular-nums")}>{`f/${fig(f)}`}</ToggleGroupItem>)}
+            {F_STOPS.map((f) => <ToggleGroupItem key={f} value={String(f)} aria-label={`${fig(f)} mm`} className={cn(chip, "px-1 tabular-nums")}>{`f/${fig(f)}`}</ToggleGroupItem>)}
           </ToggleGroup>
         </Row>
       )}
@@ -445,21 +445,11 @@ function RenderPanel({ settings, set, progress, error, disabled, onRender, onSto
       </div>
       <div className="grid grid-cols-2 gap-2">
         {traced && (
-          <Row label={r.quality} htmlFor="present-quality">
-            <Select value={String(s.samples)} onValueChange={(v) => set("render", { samples: Number(v) })}>
-              <SelectTrigger id="present-quality" className="w-full"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {SAMPLE_COUNTS.map((n) => <SelectItem key={n} value={String(n)}>{r.qualities[n]} · {num(n)}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </Row>
+          <SelectField label={r.quality} value={String(s.samples)} onChange={(v) => set("render", { samples: Number(v) })}
+            choices={SAMPLE_COUNTS.map((n) => ({ value: String(n), label: r.qualities[n] }))} />
         )}
-        <Row label={r.size} htmlFor="present-size">
-          <Select value={String(s.size)} onValueChange={(v) => set("render", { size: Number(v) as typeof s.size })}>
-            <SelectTrigger id="present-size" className="w-full"><SelectValue /></SelectTrigger>
-            <SelectContent>{OUTPUT_SIZES.map((n) => <SelectItem key={n} value={String(n)}>{r.sizes[n]}</SelectItem>)}</SelectContent>
-          </Select>
-        </Row>
+        <SelectField label={r.size} value={String(s.size)} onChange={(v) => set("render", { size: Number(v) as typeof s.size })}
+          choices={OUTPUT_SIZES.map((n) => ({ value: String(n), label: r.sizes[n] }))} />
       </div>
       {traced && <SwitchRow id="present-denoise" label={r.denoise} hint={r.denoiseHint} checked={s.denoise} onChange={(v) => set("render", { denoise: v })} />}
       {progress ? (
@@ -486,7 +476,7 @@ function RenderPanel({ settings, set, progress, error, disabled, onRender, onSto
       ) : (
         <Button type="button" onClick={onRender} disabled={disabled} className="w-full">
           <Aperture />{r.start}
-          <span className="ml-auto text-xs font-normal opacity-75 tabular-nums">{size.width} × {size.height}</span>
+          <span className="ml-auto text-xs font-normal text-primary-foreground/90 tabular-nums">{size.width} × {size.height}</span>
         </Button>
       )}
       {error && !progress && <p className="text-xs text-foreground" role="alert">{r.failed(error)}</p>}
@@ -553,10 +543,10 @@ function Gallery({ projectId, projectName, renders, thumbnail, intl, onDelete, o
         <ul className="flex gap-2 overflow-x-auto pb-1">
           {renders.map((r) => (
             <li key={r.id} className="shrink-0">
-              <button type="button" onClick={() => setOpen(r.id)} aria-label={g.open(index(r.id))}
+              <button type="button" onClick={() => setOpen(r.id)} aria-label={thumbnail === r.id ? `${g.open(index(r.id))}, ${g.thumbnail}` : g.open(index(r.id))}
                 className="relative block h-16 overflow-hidden rounded-md border bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50" style={{ aspectRatio: `${r.width} / ${r.height}` }}>
                 {urls[r.sha256] && <img src={urls[r.sha256]} alt="" className="size-full object-cover" draggable={false} />}
-                {thumbnail === r.id && <Star className="absolute top-1 right-1 size-3.5 fill-current text-white drop-shadow" aria-label={g.thumbnail} />}
+                {thumbnail === r.id && <Star className="absolute top-1 right-1 size-3.5 fill-current text-white drop-shadow" aria-hidden="true" />}
               </button>
             </li>
           ))}
@@ -595,7 +585,7 @@ function Gallery({ projectId, projectName, renders, thumbnail, intl, onDelete, o
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{g.keep}</AlertDialogCancel>
-            <AlertDialogAction onClick={() => {
+            <AlertDialogAction variant="destructive" onClick={() => {
               if (confirm) onDelete(confirm);
               setConfirm(null);
               setOpen(null);

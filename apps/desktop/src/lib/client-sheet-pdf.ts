@@ -247,7 +247,6 @@ export async function clientSheetPdf(doc: ClientSheetDocument): Promise<Uint8Arr
       const detail = `${fig(m.thickness ?? 0)} mm`;
       text(detail, left + sw + 8 + width(m.name, 9.5, bold) + 6, y + 0.8, 8.5, { color: muted });
       text(m.uses.map((u) => s.uses[u]).join(", "), right, y + 0.8, 8.5, { color: muted, align: "right" });
-      if (m.color) text(m.color.toUpperCase(), left + contentW * 0.62, y + 0.8, 8, { color: muted });
     }, 19);
   }
   const listed = (kind: MaterialLine["kind"], label: string) => {

@@ -184,7 +184,7 @@ function FloorLamp({ k }: { k: Kit }) {
 
 function Counter({ k }: { k: Kit }) {
   // A run of base units with a stone worktop, along a wall: its length along local X, its back at −Z.
-  const l = 2000;
+  const l = 1400;
   const d = 620;
   return (
     <group>
