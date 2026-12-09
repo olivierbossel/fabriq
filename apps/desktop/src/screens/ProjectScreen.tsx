@@ -159,6 +159,8 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
       if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
       const el = e.target as HTMLElement | null;
       if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
+      // A dialog (width change, colour or handle picker) applies to the design it was opened on.
+      if (document.querySelector("[role=dialog]")) return;
       const k = e.key.toLowerCase();
       if (k === "z" && !e.shiftKey) doUndo();
       else if ((k === "z" && e.shiftKey) || k === "y") doRedo();

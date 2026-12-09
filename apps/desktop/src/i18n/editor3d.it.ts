@@ -86,7 +86,7 @@ export const editor3dIt: typeof editor3dEn = {
     noGlass: "Nessun vetro nel profilo aziendale. Aggiungi un pannello di tipo Vetro in Profilo aziendale › Pannelli, poi pubblica.",
     covered: "Dietro un frontale: apri la scheda Interno per riempirla.",
     hasFront: "Questa nicchia ha già un frontale",
-    atHeight: (h: string) => `a ${h}`,
+    atHeight: (h: string) => `a ${h} mm`,
   },
 
   fields: {
@@ -102,6 +102,7 @@ export const editor3dIt: typeof editor3dEn = {
     full: "Intera",
     half: "Metà",
     glass: "Vetro",
+    infill: "Riempimento",
     count: "Numero",
     runner: "Guide",
     runners: { standard: "A sfere", soft_close: "Ammortizzate", push: "Push to open" },

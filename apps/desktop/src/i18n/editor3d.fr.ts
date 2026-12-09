@@ -88,7 +88,7 @@ export const editor3dFr: typeof editor3dEn = {
     noGlass: "Aucun verre dans le profil de l’entreprise. Ajoutez un panneau de type Verre dans Profil de l’entreprise › Panneaux, puis publiez.",
     covered: `Derrière une façade${_}: ouvrez l’onglet Intérieur pour la remplir.`,
     hasFront: "Cette niche a déjà une façade",
-    atHeight: (h: string) => `à ${h}`,
+    atHeight: (h: string) => `à ${h} mm`,
   },
 
   fields: {
@@ -104,6 +104,7 @@ export const editor3dFr: typeof editor3dEn = {
     full: "Entière",
     half: "Demie",
     glass: "Verre",
+    infill: "Remplissage",
     count: "Nombre",
     runner: "Coulisses",
     runners: { standard: "À billes", soft_close: "Amortie", push: "Push to open" },

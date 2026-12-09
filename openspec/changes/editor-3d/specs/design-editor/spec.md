@@ -7,7 +7,7 @@ A stored project's screen SHALL offer an editing mode, opened and closed with th
 - the live 3D preview of the design, or the parts list, with the checks;
 - undo and redo buttons and a Done button that closes the editing mode.
 
-The panes SHALL be resizable. Below about 1180 px of width the 2D and 3D views SHALL take turns in the middle pane with a switch. Choices among a few kinds (door kind, overlay or inset, runners, base, rail kind, top, back, width policy) SHALL be picture cards, not selects. Templates SHALL be wardrobe, bookcase, TV unit, desk, sideboard and free-form.
+The panes SHALL be resizable. When the workspace is narrower than about 980 px (a window of about 1260 px or less) the 2D and 3D views SHALL take turns in the middle pane with a switch. Choices among a few kinds (door kind, overlay or inset, runners, base, rail kind, top, back, width policy) SHALL be picture cards, not selects. Templates SHALL be wardrobe, bookcase, TV unit, desk, sideboard and free-form.
 
 #### Scenario: Opening the editor
 - **WHEN** the user presses Edit on the sample project

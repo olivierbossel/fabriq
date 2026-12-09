@@ -474,15 +474,15 @@ function Inspector({ sel, cabinet }: { sel: Selection; cabinet: ResolvedCabinet 
             <OptionCards label={f.doorType} value={fr.kind} onChange={(k: FrontKind) => setF({ kind: k })}
               options={(["hinged_left", "hinged_right", "double", "lift_up", "drop_down", "panel"] as const).map((k) => ({ value: k, label: t.ed.doorKinds[k], picture: k }))} />
           </Group>
-          <Group label={f.glass}>
-            <OptionCards label={f.glass} columns={2} value={fr.glass ? "glass" : "board"} onChange={(v) => setF({ glass: v === "glass" ? true : undefined })}
+          <Group label={f.infill}>
+            <OptionCards label={f.infill} columns={2} value={fr.glass ? "glass" : "board"} onChange={(v) => setF({ glass: v === "glass" ? true : undefined })}
               options={[
-                { value: "board", label: t.ed.colour.slots.front, picture: fr.kind === "double" ? "double" : "hinged_left" },
+                { value: "board", label: f.panel, picture: fr.kind === "double" ? "double" : "hinged_left" },
                 { value: "glass", label: f.glass, picture: fr.kind === "double" ? "glass_pair" : "glass_door", disabled: api.hasGlass ? undefined : t.ed.add.noGlass },
               ]} />
           </Group>
-          <Group label={f.fronts}>
-            <OptionCards label={f.fronts} columns={2} value={fr.position ?? "overlay"} onChange={(v) => setF({ position: v === "overlay" ? undefined : v })}
+          <Group label={f.position}>
+            <OptionCards label={f.position} columns={2} value={fr.position ?? "overlay"} onChange={(v) => setF({ position: v === "overlay" ? undefined : v })}
               options={[{ value: "overlay", label: f.overlay, picture: "overlay" }, { value: "inset", label: f.inset, picture: "inset" }]} />
           </Group>
           {hinged && (
@@ -576,8 +576,8 @@ function ElementBody({ el, at, height, floor, colours, handle }: { el: Element; 
             <OptionCards label={f.runner} value={el.runner ?? "standard"} onChange={(v) => set({ runner: v === "standard" ? undefined : v })}
               options={(["standard", "soft_close", "push"] as const).map((k) => ({ value: k, label: f.runners[k], picture: `runner_${k}` as PictureName }))} />
           </Group>
-          <Group label={f.fronts}>
-            <OptionCards label={f.fronts} columns={2} value={el.inner ? "inset" : "overlay"} onChange={(v) => set({ inner: v === "inset" ? true : undefined })}
+          <Group label={f.position}>
+            <OptionCards label={f.position} columns={2} value={el.inner ? "inset" : "overlay"} onChange={(v) => set({ inner: v === "inset" ? true : undefined })}
               options={[{ value: "overlay", label: f.overlay, picture: "overlay" }, { value: "inset", label: f.inset, picture: "inset" }]} />
           </Group>
           {colours}

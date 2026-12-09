@@ -26,13 +26,13 @@ import { WarningsPanel } from "./WarningsPanel";
 
 const Preview3D = lazy(() => import("../Preview3D"));
 
-/** Below this width the 2D and 3D views share one pane with a switch instead of standing side by side. */
-const COMPACT_PX = 1180;
+/** Below this width of the workspace (side 260 + elevation 380 + 3D 300 + handles) the 2D and 3D views share one pane with a switch instead of standing side by side. */
+const COMPACT_PX = 980;
 
 /**
  * The editing mode of the project screen (docs/scope/editor-ux.md): the cabinet menu or the selection's inspector on the
  * left, the front elevation as the editing surface in the middle (Interior, Fronts and Back tabs), the live 3D preview
- * (or the parts list) on the right with the checks, all sharing one selection. Panes are resizable; under ~1180 px the
+ * (or the parts list) on the right with the checks, all sharing one selection. Panes are resizable; when the workspace is under ~980 px the
  * 2D and 3D views take turns in the middle pane.
  */
 export function EditorWorkspace({ design, profile, build, current, onChange, undo, onClose, parts }: {
@@ -211,7 +211,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
           </ResizablePanel>
           <ResizableHandle />
           {compact ? (
-            <ResizablePanel id="main" minSize={420} className="relative flex min-h-0 flex-col">
+            <ResizablePanel id="main" minSize={380} className="relative flex min-h-0 flex-col">
               {single === "2d" ? elevation : (
                 <div className="relative min-h-0 flex-1">
                   {preview3d}
@@ -224,9 +224,9 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
             </ResizablePanel>
           ) : (
             <>
-              <ResizablePanel id="main" minSize={420} className="relative flex min-h-0 flex-col">{elevation}</ResizablePanel>
+              <ResizablePanel id="main" minSize={380} className="relative flex min-h-0 flex-col">{elevation}</ResizablePanel>
               <ResizableHandle />
-              <ResizablePanel id="preview" defaultSize="38" minSize={320} className="relative flex min-h-0 flex-col">
+              <ResizablePanel id="preview" defaultSize="38" minSize={300} className="relative flex min-h-0 flex-col">
                 <div className="flex shrink-0 items-center gap-2 border-b border-border-soft px-3 py-1.5">
                   <Segmented label={t.ed.panes.label} value={right} onChange={setRight}
                     options={[{ value: "3d", label: t.ed.panes.view3d }, { value: "parts", label: t.ed.panes.parts }]} />

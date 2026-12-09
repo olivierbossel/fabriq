@@ -266,7 +266,7 @@ export function ElevationEditor({ cabinet: c, ruler }: { cabinet: ResolvedCabine
       {selected(f.source) && <rect x={X(f.x)} y={Y(f.z + f.h)} width={Math.max(0, f.w * s)} height={Math.max(0, f.h * s)} className="fill-highlight" fillOpacity={0.14} pointerEvents="none" />}
       {f.swing && <polyline points={f.swing.map(([x, z]) => `${X(x)},${Y(z)}`).join(" ")} fill="none" className="stroke-drawing/50" strokeWidth={0.9} strokeDasharray="6 4" pointerEvents="none" />}
       {f.handle && (f.handleStyle === "knob"
-        ? <circle cx={X(f.handle.x1)} cy={Y(f.handle.z1)} r={3} stroke="#3f4442" strokeWidth={1} fill={HANDLE_COLORS[f.handleFinish ?? "steel"] ?? HANDLE_COLORS.steel} pointerEvents="none" />
+        ? <circle cx={X(f.handle.x1)} cy={Y(f.handle.z1)} r={3} className="stroke-foreground/45" strokeWidth={1} fill={HANDLE_COLORS[f.handleFinish ?? "steel"] ?? HANDLE_COLORS.steel} pointerEvents="none" />
         : <line x1={X(f.handle.x1)} x2={X(f.handle.x2)} y1={Y(f.handle.z1)} y2={Y(f.handle.z2)} className="stroke-drawing" strokeWidth={f.handleStyle === "edge" ? 3.4 : 2.4} strokeLinecap="round" pointerEvents="none" />)}
     </g>
   ));
@@ -386,7 +386,7 @@ export function ElevationEditor({ cabinet: c, ruler }: { cabinet: ResolvedCabine
       }
       controls.push(ctl("f-del", X(x0) - 18, Y((z0 + z1) / 2), t.ed.delete, <Trash2 />, () => api.apply(remove(api.design, sel.ref, api.profile), { kind: "compartment", ref: { cabinetId: sel.ref.cabinetId, columnId: sel.ref.columnId!, nodeId: sel.ref.nodeId! } })));
       controls.push(
-        <span key="f-h" className="pointer-events-none absolute z-10 -translate-1/2 rounded-sm bg-card/90 px-1.5 text-2xs text-foreground shadow-xs" style={{ left: cx, top: Y((z0 + z1) / 2) }}>{fig(z1 - z0)}</span>,
+        <span key="f-h" className="pointer-events-none absolute z-10 -translate-1/2 rounded-sm bg-card/90 px-1.5 text-2xs text-foreground shadow-xs" style={{ left: cx, top: Y(z1) + 18 }}>{fig(z1 - z0)}</span>,
       );
     }
   } else if (sel.kind === "compartment" || sel.kind === "column") {
@@ -401,7 +401,7 @@ export function ElevationEditor({ cabinet: c, ruler }: { cabinet: ResolvedCabine
   const colDimY = oy - 18;
   const label = (k: string, x: number, y: number, value: number, what: string, onType: ((v: number) => void) | null, vertical = false) => (
     <button key={k} type="button" title={onType ? t.ed.doubleClickToType : undefined}
-      className={cn("absolute z-[5] -translate-1/2 rounded-sm px-1 text-2xs text-muted-foreground tabular-nums", onType && "hover:bg-accent hover:text-foreground", vertical && "-rotate-90")}
+      className={cn("absolute z-[5] -translate-1/2 rounded-sm bg-card/85 px-1 text-2xs text-muted-foreground tabular-nums", onType && "hover:bg-accent hover:text-foreground", vertical && "-rotate-90")}
       style={{ left: x, top: y }} aria-label={onType ? t.ed.editValue(what) : `${what} ${fig(value)}`}
       onDoubleClick={onType ? (e) => typeValue(e, value, what, onType) : undefined}
       onClick={(e) => e.stopPropagation()}
@@ -419,6 +419,8 @@ export function ElevationEditor({ cabinet: c, ruler }: { cabinet: ResolvedCabine
   for (const o of targets.openings) {
     const inSel = sel.ref.columnId === o.ref.columnId && sel.kind !== "cabinet" && sel.kind !== "upright";
     if (!ruler && !inSel) continue;
+    // On the Fronts tab a niche behind a front is not what is being edited, and its size would sit on the front.
+    if (tab === "fronts" && o.coveredBy) continue;
     if (o.h * s < 22 || o.w * s < 40) continue;
     const canType = o.ref.nodeId !== undefined;
     dims.push(label(`n${o.path}`, X(o.x + o.w) - 22, Y(o.z + o.h / 2), o.h, t.ed.fields.clearHeight,

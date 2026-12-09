@@ -86,7 +86,7 @@ export const editor3dDe: typeof editor3dEn = {
     noGlass: "Keine Glasplatte im Firmenprofil. Eine Platte der Art Glas unter Firmenprofil › Platten hinzufügen, dann veröffentlichen.",
     covered: "Hinter einer Front: den Reiter Innen öffnen, um sie zu füllen.",
     hasFront: "Diese Nische hat schon eine Front",
-    atHeight: (h: string) => `auf ${h}`,
+    atHeight: (h: string) => `auf ${h} mm`,
   },
 
   fields: {
@@ -102,6 +102,7 @@ export const editor3dDe: typeof editor3dEn = {
     full: "Ganz",
     half: "Halb",
     glass: "Glas",
+    infill: "Füllung",
     count: "Anzahl",
     runner: "Auszüge",
     runners: { standard: "Kugelgelagert", soft_close: "Gedämpft", push: "Push to open" },

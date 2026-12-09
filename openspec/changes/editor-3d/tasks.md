@@ -15,7 +15,7 @@ split into commits that typecheck on their own: it lands in one commit after the
 ## 2. Layout & selection, add popover, drag & snap, fronts & spans, colours & handles, 3D, warnings & undo
 
 - [x] 2.1 Pure editor logic with tests: selection model and source mapping, snapping, hit targets and front slots, front motions, finish helpers, delete/settle
-- [x] 2.2 Editor workspace: resizable panes, Interior/Fronts/Back tabs, compact mode under 1180 px, edit mode on the project screen (Design tab removed; old form kept for intake and library jobs)
+- [x] 2.2 Editor workspace: resizable panes, Interior/Fronts/Back tabs, compact mode when the workspace is under 980 px, edit mode on the project screen (Design tab removed; old form kept for intake and library jobs)
 - [x] 2.3 Cabinet menu and selection inspector with picture cards; template dialog offering glass only with a glass board
 - [x] 2.4 Add popover at the cursor per tab; drawers band in tall niches
 - [x] 2.5 Drags of uprights, boards and shelves with snapping and live labels; nudges; add column; front span grips and buttons; exact values on dimensions; width-change dialog

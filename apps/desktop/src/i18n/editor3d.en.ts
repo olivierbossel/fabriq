@@ -85,7 +85,7 @@ export const editor3dEn = {
     noGlass: "No glass board in the company profile. Add a board of kind Glass in Company profile › Boards, then publish.",
     covered: "Behind a front: open the Interior tab to fill it.",
     hasFront: "This niche already has a front",
-    atHeight: (h: string) => `at ${h}`,
+    atHeight: (h: string) => `at ${h} mm`,
   },
 
   fields: {
@@ -101,6 +101,7 @@ export const editor3dEn = {
     full: "Full",
     half: "Half",
     glass: "Glass",
+    infill: "Infill",
     count: "Count",
     runner: "Runners",
     runners: { standard: "Ball bearing", soft_close: "Soft close", push: "Push to open" },

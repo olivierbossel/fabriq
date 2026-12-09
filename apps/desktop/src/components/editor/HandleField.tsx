@@ -55,7 +55,7 @@ export function HandleField({ target }: { target: DesignRef }) {
       <span className="text-xs font-medium text-muted-foreground">{t.ed.handle.title}</span>
       <button type="button" onClick={() => setOpen(true)}
         className="flex h-12 min-w-0 items-center gap-3 rounded-md border bg-card px-2 text-left transition-colors hover:border-input hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50">
-        <Picture name={pictureOf(v.handle)} className="h-8 w-11 shrink-0" />
+        <Picture name={pictureOf(v.handle)} className="h-8! w-11! shrink-0" />
         <span className="min-w-0 flex-1 truncate text-sm">{handleName(t, v.handle, hw)}</span>
         {v.inherited && <Badge variant="count" title={t.ed.colour.defaultHint}>{t.ed.colour.default}</Badge>}
         <Pencil aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
@@ -67,7 +67,7 @@ export function HandleField({ target }: { target: DesignRef }) {
             <TooltipTrigger asChild>
               <button type="button" aria-label={handleName(t, h, hw)} onClick={() => apply(h, "element")}
                 className="grid size-7 place-items-center rounded-full border bg-card transition-transform hover:scale-110 focus-visible:ring-[3px] focus-visible:ring-ring/50">
-                <Picture name={pictureOf(h)} className="h-4 w-6" />
+                <Picture name={pictureOf(h)} className="h-4! w-6!" />
               </button>
             </TooltipTrigger>
             <TooltipContent>{handleName(t, h, hw)}</TooltipContent>
@@ -116,7 +116,7 @@ function HandleCatalogue({ current, inherited, scoped, onClose, onApply }: {
           <TabsList className="h-auto flex-col items-stretch gap-1 self-start">
             {(["model", "push", "predrill", "none"] as const).map((k) => (
               <TabsTrigger key={k} value={k} className="h-10 justify-start gap-2 px-2">
-                <Picture name={k === "model" ? "handle_bar" : `handle_${k}` as PictureName} className="h-5 w-7" />{h.modes[k]}
+                <Picture name={k === "model" ? "handle_bar" : `handle_${k}` as PictureName} className="h-5! w-7!" />{h.modes[k]}
               </TabsTrigger>
             ))}
           </TabsList>
@@ -174,7 +174,7 @@ function HandleCatalogue({ current, inherited, scoped, onClose, onApply }: {
                 <div className="flex flex-wrap gap-1.5">
                   {inUse.map((u, i) => (
                     <Button key={i} type="button" variant="outline" size="sm" onClick={() => setDraft(u)}>
-                      <Picture name={pictureOf(u)} className="h-4 w-6" />{handleName(t, u, (id) => models.find((m) => m.id === (id ?? api.profile.construction.handleId))?.name)}
+                      <Picture name={pictureOf(u)} className="h-4! w-6!" />{handleName(t, u, (id) => models.find((m) => m.id === (id ?? api.profile.construction.handleId))?.name)}
                     </Button>
                   ))}
                 </div>
@@ -182,7 +182,7 @@ function HandleCatalogue({ current, inherited, scoped, onClose, onApply }: {
             )}
           </div>
           <aside className="grid content-start gap-4 rounded-xl bg-muted/60 p-4">
-            <Picture name={pictureOf(draft)} className="h-20 w-full" />
+            <Picture name={pictureOf(draft)} className="h-20! w-full!" />
             <span className="text-sm font-semibold">{handleName(t, draft, (id) => models.find((m) => m.id === (id ?? api.profile.construction.handleId))?.name)}</span>
             {scoped && <RadioGroup value={scope} onValueChange={(v) => setScope(v as ApplyScope)} aria-label={t.ed.colour.scope} className="gap-2">
               <span className="text-xs font-medium text-muted-foreground">{t.ed.colour.scope}</span>

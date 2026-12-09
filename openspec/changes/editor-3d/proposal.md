@@ -4,7 +4,7 @@ The design form in the inspector edits a cabinet as rows in a list: it is slow, 
 
 ## What Changes
 
-- An editing mode of the project screen (Edit in the top bar) replaces the inspector's Design tab with a three-pane workspace: a left column (cabinet menu or selection inspector), the 2D front elevation as the editing surface with Interior / Fronts / Back tabs, and the live 3D preview (or the parts list) with the checks. Panes are resizable; below ~1180 px the 2D and 3D views share the middle pane.
+- An editing mode of the project screen (Edit in the top bar) replaces the inspector's Design tab with a three-pane workspace: a left column (cabinet menu or selection inspector), the 2D front elevation as the editing surface with Interior / Fronts / Back tabs, and the live 3D preview (or the parts list) with the checks. Panes are resizable; in a narrow window (about 1260 px and less) the 2D and 3D views share the middle pane.
 - One selection for cabinet, upright, column, compartment, board, element and front, shared by 2D, 3D, inspector and checks; Escape goes up a level, Delete removes.
 - Click on an empty niche opens an "add" popover at the cursor with picture cards per kind (shelves, drawers, hanging rails, dividers; doors, flaps, panel; back, cut-outs), placed at the clicked height.
 - Direct controls in 2D: drag uprights, fixed boards and shelves with snapping (32 mm pitch, equal shares, neighbours) and live dimension labels; nudge buttons; "+" on an upright adds a column; door top/bottom grips and buttons change a front's span; double-click a dimension to type an exact value; one drag is one undo step.

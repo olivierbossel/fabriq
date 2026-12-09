@@ -126,7 +126,7 @@ export function AddMenu({ opening, at, u: clickU, cabinet, onDone }: { opening: 
   }
 
   return (
-    <div className="grid max-h-[min(34rem,calc(100vh-6rem))] gap-3 overflow-auto p-3" role="menu" aria-label={a.title}>
+    <div className="grid max-h-[min(34rem,calc(100vh-6rem))] gap-3 overflow-auto p-3" role="group" aria-label={a.title}>
       <p className="flex items-baseline justify-between gap-2 px-1">
         <span className="text-sm font-semibold">{a.title}</span>
         {api.tab === "interior" && <span className="text-2xs text-muted-foreground tabular-nums">{a.atHeight(fig(at))}</span>}
@@ -151,10 +151,10 @@ export function AddMenu({ opening, at, u: clickU, cabinet, onDone }: { opening: 
 
 function Card({ item, onRun }: { item: Item; onRun: () => void }) {
   const button = (
-    <button type="button" role="menuitem" aria-disabled={item.disabled ? true : undefined} className={cn(cardClass, "w-full")}
+    <button type="button" aria-disabled={item.disabled ? true : undefined} className={cn(cardClass, "w-full")}
       onClick={() => !item.disabled && onRun()}>
-      <Picture name={item.picture} className="h-8 w-12 shrink-0" />
-      <span className="w-full truncate text-center" title={item.label}>{item.label}</span>
+      <Picture name={item.picture} className="h-8! w-12! shrink-0" />
+      <span className="line-clamp-2 w-full text-center text-balance break-words" title={item.label}>{item.label}</span>
     </button>
   );
   return item.disabled ? <Tip text={item.disabled}>{button}</Tip> : button;

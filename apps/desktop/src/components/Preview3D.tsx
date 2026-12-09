@@ -30,8 +30,18 @@ import { IconButton } from "./shell/TopBar";
 const EDGE = { light: { color: "#45484a", opacity: 0.4 }, dark: { color: "#101211", opacity: 0.5 } } as const;
 const FOV = 30;
 /** Doors and drawers open over this time, eased out (a jump with reduced motion). */
-const OPEN_SECONDS = 0.55;
+/**
+ * Fronts open and close by exponential damping of the opening itself (ease-out both ways, reversible midway): about
+ * 0.55 s to open, 0.35 s to close. The exploded view eases out over 0.25 s.
+ */
+const SELECT_TINT = "#2f6b4f";
+const OPEN_LAMBDA = 9;
+const CLOSE_LAMBDA = 14;
 const easeOut = (x: number) => 1 - (1 - x) ** 3;
+const damp = (from: number, to: number, lambda: number, dt: number) => {
+  const next = to + (from - to) * Math.exp(-lambda * dt);
+  return Math.abs(next - to) < 1e-3 ? to : next;
+};
 
 interface Props {
   layout: PartLayout;
@@ -65,6 +75,20 @@ function webglAvailable(): boolean {
   }
 }
 
+/** The system's reduced-motion setting, followed live. */
+function useReducedMotion(): boolean {
+  const query = "(prefers-reduced-motion: reduce)";
+  const [reduced, setReduced] = useState(() => window.matchMedia?.(query).matches ?? false);
+  useEffect(() => {
+    const mq = window.matchMedia?.(query);
+    if (!mq) return;
+    const on = () => setReduced(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  return reduced;
+}
+
 /** 3D view of the placed parts. Loaded on demand (three.js is a separate chunk). */
 export default function Preview3D({ layout, boards, cabinets, activePart, onHoverPart, onSelectSource, isSelected, focus, open: openProp, onOpenChange, children }: Props) {
   const { t } = useI18n();
@@ -77,7 +101,7 @@ export default function Preview3D({ layout, boards, cabinets, activePart, onHove
   const [view, setView] = useState<{ preset: ViewPreset; n: number }>({ preset: "threeQuarter", n: 0 });
   const [zoom, setZoom] = useState({ n: 0, factor: 1 });
   const [gl] = useState(webglAvailable);
-  const reducedMotion = useMemo(() => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false, []);
+  const reducedMotion = useReducedMotion();
   const { theme } = useTheme();
   const colors = useMemo(() => ({ edge: EDGE[theme], highlight: resolveCssColor("var(--highlight)", "#2f6b4f") }), [theme]);
   const motions = useMemo(() => (cabinets ? frontMotions(cabinets, layout) : new Map<string, FrontMotion>()), [cabinets, layout]);
@@ -286,36 +310,67 @@ function Parts({ layout, boards, activePart, hideFronts, exploded, open, motions
     return { i, p, center, size, pivot, offset: explodeOffset(p, layout), color: boardColor(boards, p.boardId), finish: boards.find((b) => b.id === p.boardId)?.finish };
   }), [layout, boards, motions]);
 
+  // Parts that move with a front (a door, a drawer and its box, a pull-out shelf) live in one group per source. The
+  // group carries the front's exploded offset too, so an open door explodes forward and its handle stays on it.
+  const { bySource, still, movedBy, explodeOf } = useMemo(() => {
+    const bySource = new Map<string, typeof placed>();
+    const still: typeof placed = [];
+    for (const x of placed) {
+      if (motions.has(x.p.source)) {
+        const list = bySource.get(x.p.source);
+        if (list) list.push(x);
+        else bySource.set(x.p.source, [x]);
+      } else still.push(x);
+    }
+    const movedBy = new Set([...bySource.values()].flat().map((x) => x.i));
+    const explodeOf = new Map([...bySource].map(([source, list]) => {
+      const front = list.find((x) => FRONT_ROLES.has(x.p.role) || x.p.role === "flap") ?? list[0]!;
+      return [source, front.offset] as const;
+    }));
+    return { bySource, still, movedBy, explodeOf };
+  }, [placed, motions]);
+  const moverAt = (source: string, k: number, e: number): { position: Vec3; rotation: Vec3 } => {
+    const mo = motions.get(source);
+    const pivot: Vec3 = mo?.kind === "turn" ? mo.pivot : [0, 0, 0];
+    const off = explodeOf.get(source) ?? [0, 0, 0];
+    const m = motionAt(mo, k);
+    return { position: [pivot[0] + off[0] * e + m.offset[0], pivot[1] + off[1] * e + m.offset[1], pivot[2] + off[2] * e + m.offset[2]], rotation: m.rotation };
+  };
+
   // A lit line hidden behind the fronts (shelves, drawer boxes) shows through them: the fronts turn translucent.
   const litInside = (activePart !== null && layout.parts.some((p) => p.partId === activePart && !FRONT_ROLES.has(p.role)))
     || (!!isSelected && !open && layout.parts.some((p) => isSelected(p.source) && !FRONT_ROLES.has(p.role) && p.role !== "side" && p.role !== "top"));
   const position = (center: Vec3, offset: Vec3, k: number): Vec3 => [center[0] + offset[0] * k, center[1] + offset[1] * k, center[2] + offset[2] * k];
 
   useEffect(() => invalidate(), [exploded, hideFronts, activePart, layout, edges, isSelected, open, invalidate]);
-  useFrame((_, dt) => {
+  // With rendering on demand, the first frame after a pause gets the whole pause as dt: it counts as one frame.
+  const running = useRef(false);
+  useFrame((_, rawDt) => {
+    const dt = running.current ? Math.min(rawDt, 0.05) : 1 / 60;
     let busy = false;
     const target = exploded ? 1 : 0;
     if (progress.current !== target) {
-      progress.current = stepProgress(progress.current, target, Math.min(dt, 0.05), reducedMotion);
-      for (const { i, center, offset, pivot } of placed) {
-        const at = position(center, offset, progress.current);
-        groups.current.get(i)?.position.set(at[0] - pivot[0], at[1] - pivot[1], at[2] - pivot[2]);
+      progress.current = stepProgress(progress.current, target, dt, reducedMotion);
+      const e = easeOut(progress.current);
+      for (const { i, center, offset } of placed) {
+        if (movedBy.has(i)) continue;
+        const at = position(center, offset, e);
+        groups.current.get(i)?.position.set(...at);
       }
       busy = true;
     }
     const goal = open ? 1 : 0;
     if (opening.current !== goal) {
-      opening.current = stepProgress(opening.current, goal, Math.min(dt, 0.05), reducedMotion, OPEN_SECONDS);
+      opening.current = reducedMotion ? goal : damp(opening.current, goal, goal > opening.current ? OPEN_LAMBDA : CLOSE_LAMBDA, dt);
       busy = true;
     }
-    const k = easeOut(opening.current);
+    const e = easeOut(progress.current);
     for (const [source, g] of movers.current) {
-      const m = motionAt(motions.get(source), k);
-      const mo = motions.get(source);
-      const base = mo?.kind === "turn" ? mo.pivot : ([0, 0, 0] as Vec3);
-      g.position.set(base[0] + m.offset[0], base[1] + m.offset[1], base[2] + m.offset[2]);
-      g.rotation.set(...m.rotation);
+      const at = moverAt(source, opening.current, e);
+      g.position.set(...at.position);
+      g.rotation.set(...at.rotation);
     }
+    running.current = busy;
     if (busy) invalidate();
   });
 
@@ -329,17 +384,6 @@ function Parts({ layout, boards, activePart, hideFronts, exploded, open, motions
     onSelectSource(p.source);
   };
 
-  // Parts that move with a front (a door, a drawer and its box, a pull-out shelf) live in one group per source.
-  const bySource = new Map<string, typeof placed>();
-  const still: typeof placed = [];
-  for (const x of placed) {
-    if (motions.has(x.p.source)) {
-      const list = bySource.get(x.p.source);
-      if (list) list.push(x);
-      else bySource.set(x.p.source, [x]);
-    } else still.push(x);
-  }
-  const k0 = easeOut(opening.current);
 
   const part = (x: (typeof placed)[number], pivot: Vec3) => {
     const { i, p, center, size, offset, color, finish } = x;
@@ -348,9 +392,11 @@ function Parts({ layout, boards, activePart, hideFronts, exploded, open, motions
     const chosen = isSelected?.(p.source) ?? false;
     const glass = glassBoards.has(p.boardId) || p.role === "glass_shelf";
     const ghosted = litInside && FRONT_ROLES.has(p.role);
-    const shade = chosen ? mixColor(color, colors.highlight, 0.42) : lit ? mixColor(color, colors.highlight, 0.6) : color;
+    // Boards are data: the tint of a selected or pointed part is the same forest in both themes, not the theme token.
+    const shade = chosen ? mixColor(color, SELECT_TINT, 0.35) : lit ? mixColor(color, SELECT_TINT, 0.5) : color;
     const material = materials.get(shade, { glass, ghost: ghosted, ...(finish?.roughness !== undefined ? { roughness: finish.roughness } : {}) });
-    const at = position(center, offset, progress.current);
+    // Inside a front's group the part sits where it is built; the group moves (opening and exploded view).
+    const at = movedBy.has(i) ? center : position(center, offset, easeOut(progress.current));
     return (
       <group key={i} ref={(g) => { if (g) groups.current.set(i, g); else groups.current.delete(i); }}
         position={[at[0] - pivot[0], at[1] - pivot[1], at[2] - pivot[2]]}>
@@ -367,11 +413,11 @@ function Parts({ layout, boards, activePart, hideFronts, exploded, open, motions
       {[...bySource].map(([source, list]) => {
         const mo = motions.get(source)!;
         const pivot: Vec3 = mo.kind === "turn" ? mo.pivot : [0, 0, 0];
-        const m = motionAt(mo, k0);
+        const at = moverAt(source, opening.current, easeOut(progress.current));
         const front = list.find((x) => FRONT_ROLES.has(x.p.role) || x.p.role === "flap");
         return (
           <group key={source} ref={(g) => { if (g) movers.current.set(source, g); else movers.current.delete(source); }}
-            position={[pivot[0] + m.offset[0], pivot[1] + m.offset[1], pivot[2] + m.offset[2]]} rotation={m.rotation}>
+            position={at.position} rotation={at.rotation}>
             {list.map((x) => part(x, pivot))}
             {!(hideFronts && front) && handles.filter((h) => h.source === source).map((h, j) => <HandleMesh key={j} h={h} pivot={pivot} material={materials.handle(h.finish)} />)}
           </group>
