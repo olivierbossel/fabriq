@@ -13,7 +13,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
-import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
+import { ResizableHandle, ResizablePanel } from "@/components/ui/resizable";
+import { usePanelRef } from "react-resizable-panels";
+import { usePanelKeys, WorkPanels } from "../shell/WorkPanels";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
@@ -58,6 +60,9 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
   onSceneChange: (scene: Scene) => void;
 }) {
   const { t, intl } = useI18n();
+  // ⌘\ folds the settings panel.
+  const sideRef = usePanelRef();
+  usePanelKeys(t.keys.steps.render, { ref: sideRef, size: 320 });
   const p = t.present;
   const [settings, setSettings] = useState<SceneSettings>(() => sceneSettings(initial));
   const [gallery, setGallery] = useState({ renders: initial.renders, thumbnailRender: initial.thumbnailRender });
@@ -169,8 +174,8 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1 overflow-hidden bg-card">
-        <ResizablePanel id="present-side" defaultSize={320} minSize={280} maxSize={420} className="flex min-h-0 flex-col">{side}</ResizablePanel>
+      <WorkPanels layoutId="render">
+        <ResizablePanel id="present-side" panelRef={sideRef} defaultSize={320} minSize={280} maxSize={420} collapsible collapsedSize={0} className="flex min-h-0 flex-col">{side}</ResizablePanel>
         <ResizableHandle />
         <ResizablePanel id="present-main" minSize={420} className="relative flex min-h-0 flex-col">
           <section aria-label={p.viewport} className="canvas-grid relative min-h-0 flex-1 overflow-hidden">
@@ -186,7 +191,7 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
             onThumbnail={(id) => void galleryAction(() => setThumbnailRender(projectId, id, profile))}
             onUseSettings={(s) => update(() => s)} />
         </ResizablePanel>
-      </ResizablePanelGroup>
+      </WorkPanels>
     </div>
   );
 }

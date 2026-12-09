@@ -4,7 +4,9 @@ import { Redo2, Undo2 } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
+import { ResizableHandle, ResizablePanel } from "@/components/ui/resizable";
+import { usePanelRef } from "react-resizable-panels";
+import { usePanelKeys, WorkPanels } from "../shell/WorkPanels";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Toggle } from "@/components/ui/toggle";
 import { cn } from "@/lib/utils";
@@ -63,6 +65,10 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
   const [hovered, setHovered] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const [compact, setCompact] = useState(false);
+  // ⌘\ folds the side panel, ⌥⌘\ the 3D and parts pane.
+  const sideRef = usePanelRef();
+  const previewRef = usePanelRef();
+  usePanelKeys(t.keys.steps.design, { ref: sideRef, size: 300 }, compact ? undefined : { ref: previewRef, size: 420 });
 
   useLayoutEffect(() => {
     const el = root.current;
@@ -217,8 +223,8 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
   return (
     <EditorContext.Provider value={api}>
       <div ref={root} className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1 overflow-hidden bg-card">
-          <ResizablePanel id="side" defaultSize={300} minSize={260} maxSize={420} className="flex min-h-0 flex-col">
+        <WorkPanels layoutId={compact ? "design-compact" : "design"}>
+          <ResizablePanel id="side" panelRef={sideRef} defaultSize={300} minSize={260} maxSize={420} collapsible collapsedSize={0} className="flex min-h-0 flex-col">
             <aside aria-label={t.ed.label} className="flex min-h-0 flex-1 flex-col">
               <div className="flex shrink-0 items-center gap-1 border-b border-border-soft px-2 py-1.5">
                 <IconButton label={t.ed.undo} hint={<TipWithKeys label={t.ed.undo} keys={KEYMAP.design.undo} />} size="icon-sm" disabled={!undo.canUndo} onClick={undo.onUndo}><Undo2 /></IconButton>
@@ -244,7 +250,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
             <>
               <ResizablePanel id="main" minSize={380} className="relative flex min-h-0 flex-col">{elevation}</ResizablePanel>
               <ResizableHandle />
-              <ResizablePanel id="preview" defaultSize="38" minSize={300} className="relative flex min-h-0 flex-col">
+              <ResizablePanel id="preview" panelRef={previewRef} defaultSize="38" minSize={300} collapsible collapsedSize={0} className="relative flex min-h-0 flex-col">
                 <div className="flex shrink-0 items-center gap-2 border-b border-border-soft px-3 py-1.5">
                   <Segmented label={t.ed.panes.label} value={right} onChange={setRight}
                     options={[{ value: "3d", label: t.ed.panes.view3d }, { value: "parts", label: t.ed.panes.parts }]} />
@@ -258,7 +264,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
               </ResizablePanel>
             </>
           )}
-        </ResizablePanelGroup>
+        </WorkPanels>
       </div>
       {askWidth && (
         <WidthDialog from={design.cabinets.find((c) => c.id === askWidth.cabinetId)?.width ?? 0} to={askWidth.width} onClose={() => setAskWidth(null)}

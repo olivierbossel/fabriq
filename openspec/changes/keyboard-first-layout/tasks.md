@@ -32,9 +32,9 @@
 
 ## 5. Panels and focus mode
 
-- [ ] 5.1 `WorkPanels`: resizable, collapsible panels saved in the session (Build inspector, Design side and preview, Render side and gallery)
-- [ ] 5.2 ⌘\ and ⌥⌘\; focus mode ⇧⌘F with its exit pill
-- [ ] 5.3 Commit: `feat(desktop): resizable panels that keep their size, and focus mode`
+- [x] 5.1 `WorkPanels`: resizable, collapsible panels saved in the session (Build inspector, Design side and preview, Render side)
+- [x] 5.2 ⌘\ and ⌥⌘\; focus mode ⇧⌘F with its exit pill
+- [x] 5.3 Commit: `feat(desktop): resizable panels that keep their size, and focus mode`
 
 ## 6. Shortcut map per step
 

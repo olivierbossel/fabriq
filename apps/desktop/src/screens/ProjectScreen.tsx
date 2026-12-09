@@ -28,6 +28,9 @@ import { SimilarList } from "../components/SimilarJobs";
 import { useSimilarJobs } from "../lib/library/use-similar-jobs";
 import { StepTabs } from "../components/shell/StepTabs";
 import { Screen, TopBar, type Crumb } from "../components/shell/TopBar";
+import { FocusChrome, usePanelKeys, useWorkLayout, WorkLayoutContext, WorkPanels } from "../components/shell/WorkPanels";
+import { ResizableHandle, ResizablePanel } from "@/components/ui/resizable";
+import { usePanelRef } from "react-resizable-panels";
 import { evaluate } from "../lib/evaluate";
 import { jobText } from "../lib/library/job-text";
 import { addProjectToLibrary } from "../lib/library/service";
@@ -112,7 +115,14 @@ export interface IntakeFrame {
   onClose: (() => void) | null;
 }
 
-export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesign, initialTab, initialStep, file, sources, readAsset, scene: storedScene, intake }: {
+/** A project's screen, with its focus mode (⇧⌘F): no top bar, the side panels folded. */
+export function ProjectScreen(props: Parameters<typeof ProjectBody>[0]) {
+  const [focus, setFocus] = useState(false);
+  const layout = useMemo(() => ({ focus, setFocus }), [focus]);
+  return <WorkLayoutContext.Provider value={layout}><ProjectBody {...props} /></WorkLayoutContext.Provider>;
+}
+
+function ProjectBody({ project, projectId, profile, crumbs, onSaveDesign, initialTab, initialStep, file, sources, readAsset, scene: storedScene, intake }: {
   project: ProjectInput;
   /** The presentation scene stored with the project (room, light, camera, renders). */
   scene: Scene;
@@ -220,6 +230,7 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
     void flushRef.current().finally(() => setStep(next));
   }, []);
   const [reading, setReading] = useState<"no" | "open" | "auto">("no");
+  const { focus, setFocus } = useWorkLayout();
   const readDrawing = useCallback(() => {
     setReading(source ? "auto" : "open");
     goStep("drawing");
@@ -234,6 +245,9 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
     { id: "step.build", keys: p.build, label: stepNames.build, group: "steps", run: () => goStep("build") },
     { id: "readDrawing", keys: [], label: a.readDrawing, group: "file", run: readDrawing },
     { id: "addToLibrary", keys: [], label: a.addToLibrary, group: "file", run: () => void toLibrary() },
+    { id: "focus", keys: p.focus, label: focus ? t.keys.focus.leave : a.focus, group: "view", run: () => setFocus(!focus) },
+    // Esc leaves focus mode only when nothing in the step wants it (a selection, a drag, a render).
+    { id: "leaveFocus", keys: p.leaveFocus, label: a.leaveFocus, group: "view", fallback: true, noPalette: true, when: () => focus, run: () => setFocus(false) },
   ], t.keys.screens.project);
   const auto = autosave.status;
   const fileState: FileSaveState = typeof manual === "object" ? manual
@@ -249,6 +263,10 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
     { id: "undo", keys: KEYMAP.design.undo, label: t.keys.a.undo, group: "edit", inFields: false, run: doUndo },
     { id: "redo", keys: KEYMAP.design.redo, label: t.keys.a.redo, group: "edit", inFields: false, run: doRedo },
   ] : null, t.keys.steps.design);
+
+  // Build: ⌘\ folds the inspector.
+  const inspectorRef = usePanelRef();
+  usePanelKeys(t.keys.steps.build, step === "build" ? { ref: inspectorRef, size: 460 } : null);
 
   const similarText = useMemo(() => jobText({ title: project.name, customer: project.customer, tags: [], notes: project.notes, design }), [project.name, project.customer, project.notes, design]);
   const similar = useSimilarJobs({ design: current ? design : null, text: similarText, profile });
@@ -288,7 +306,7 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
       <Badge variant="outline" className="shrink-0 text-muted-foreground">{t.project.noWarnings}</Badge>
     );
   }
-  const top = (bar: { status?: ReactNode; actions?: ReactNode } = {}) => (
+  const top = (bar: { status?: ReactNode; actions?: ReactNode } = {}) => focus ? <FocusChrome /> : (
     <TopBar crumbs={[...crumbs, { label: project.name }]} status={bar.status ?? (build ? statusPill() : null)}
       center={<StepTabs value={step} onChange={goStep} />}>
       {bar.actions}
@@ -353,7 +371,8 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
 
   return (
     <Screen top={top()} full>
-      <div className="flex min-h-0 min-w-0 flex-1">
+      <WorkPanels layoutId="build">
+        <ResizablePanel id="canvas" minSize={400} className="flex min-h-0 min-w-0 flex-col">
         {/* Canvas ------------------------------------------------------------------------------------------ */}
         <section aria-label={t.project.drawing} className="@container/canvas canvas-grid relative min-h-0 min-w-0 flex-1 overflow-hidden">
           <div className={cn("absolute inset-0", !current && "opacity-50")}>
@@ -395,9 +414,12 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
             <p className="absolute right-4 bottom-4 hidden truncate text-2xs text-muted-foreground @[600px]/canvas:block">{t.preview3d.caption}</p>
           )}
         </section>
+        </ResizablePanel>
+        <ResizableHandle />
+        <ResizablePanel id="inspector" panelRef={inspectorRef} defaultSize={460} minSize={380} maxSize={760} collapsible collapsedSize={0} className="flex min-h-0 flex-col">
 
         {/* Inspector ---------------------------------------------------------------------------------------- */}
-        <aside aria-label={t.inspector.label} className="@container flex min-h-0 w-[clamp(380px,36vw,560px)] shrink-0 flex-col overflow-hidden border-l bg-card">
+        <aside aria-label={t.inspector.label} className="@container flex min-h-0 flex-1 flex-col overflow-hidden bg-card">
           <div className="flex items-start gap-4 px-6 pt-5 pb-4 short:pt-3 short:pb-2">
             <div className="min-w-0 flex-1">
               <h2 className="truncate text-xl leading-tight font-semibold short:text-lg" title={project.name}>{project.name}</h2>
@@ -453,7 +475,8 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
 
           <BuildSummary build={build} use={boards} current={current} pending={planPending} profile={profile} />
         </aside>
-      </div>
+        </ResizablePanel>
+      </WorkPanels>
     </Screen>
   );
 }
