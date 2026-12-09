@@ -1,0 +1,46 @@
+## MODIFIED Requirements
+
+### Requirement: Fronts and exploded view
+The 3D view SHALL offer toggles to open the fronts (doors turn on their hinges, flaps on their edge, drawers, inner drawers and pull-outs slide out, animated), to hide doors and drawer fronts, to show an exploded view, and to show the overall dimensions. When the system asks for reduced motion, opening and the exploded view SHALL appear without animation. In the editor, the Interior tab SHALL open the fronts and the Fronts tab SHALL close them. Open fronts SHALL open as far as their hardware allows (hinge angle from the design: 110° standard, 165° wide; drawers, inner drawers and pull-outs to their runner length) and SHALL NOT intersect each other, the furniture's other parts, closed fronts, handles or the floor, at any step of the opening. A colliding door or flap SHALL open less (down to 60°) before a drawer is pulled out less (down to 40 % of its runner); a front that still collides SHALL stay closed, the lower priority one first (doors before drawers, then a fixed order). A drawer or pull-out behind a door SHALL only come out when that door is open far enough to clear it; a door with a drawer out behind it SHALL NOT open less for another front, and a drawer that meets its own door SHALL come out less or stay in.
+
+Every change of pose SHALL be a transition of each front's own opening (its hinge angle or its runner extension, never a blend of matrices), eased out without bounce: about 0.45 s for doors and flaps, 0.36 s for drawers and pull-outs. Drawers and pull-outs going in SHALL move first, then doors and flaps, then drawers and pull-outs coming out, with a stagger of about 50 ms between fronts of the same step (0.3 s at most); a front that would pass through another on the way SHALL wait until that one has stopped. A new target during a transition SHALL continue from the current pose without a jump. The view SHALL render only while something moves. While the fronts are open, clicking a front SHALL open or shut it with its transition (a drawer behind a door opens that door with it; shutting a door puts the drawers behind it in), and pressing and dragging a front SHALL set how far it opens: a door or flap follows the pointer about its hinge, a drawer or pull-out along its runners, stopping against any part, front or floor in its way. A movement of under 4 px SHALL count as a click; the camera SHALL NOT orbit while a front is held; movable fronts SHALL show a grab cursor.
+
+#### Scenario: Hiding the fronts
+- **WHEN** the user turns the fronts off
+- **THEN** doors and drawer fronts disappear and the shelves and drawer boxes behind them are visible
+
+#### Scenario: Opening the doors
+- **WHEN** the user turns Open fronts on
+- **THEN** the doors swing open on their hinge side and the drawers slide out
+
+#### Scenario: Inner drawers
+- **WHEN** the user turns Open fronts on for a column with a pair of doors over inner drawers
+- **THEN** the doors open fully and the inner drawers slide out without touching the doors
+
+#### Scenario: A door next to open drawers
+- **WHEN** a door hinged on the side of a column of drawers opens together with the drawers, with no drawer behind it
+- **THEN** the door stops short of the pulled-out drawers and its handle does not pass through them
+
+#### Scenario: No collision
+- **WHEN** any set of fronts of any design is opened
+- **THEN** no two moving fronts, and no moving front and a still part, overlap by more than the tolerance
+
+#### Scenario: Door before its drawers
+- **WHEN** the fronts open over a pair of doors with inner drawers behind them
+- **THEN** the doors swing open first and the drawers start sliding out once the doors are nearly open; closing, the drawers go in before the doors turn
+
+#### Scenario: Changing course
+- **WHEN** the user turns Open fronts off while the fronts are still opening
+- **THEN** every front turns back from where it is, with no jump
+
+#### Scenario: Reduced motion
+- **WHEN** the system asks for reduced motion and the user toggles Open fronts
+- **THEN** the fronts appear in their end pose at once
+
+#### Scenario: Dragging a door ajar
+- **WHEN** the fronts are open and the user drags a door toward its closed position
+- **THEN** the door follows the pointer about its hinge and stays where it is released; a door with a drawer out behind it stops against the drawer
+
+#### Scenario: Clicking a front in the editor
+- **WHEN** the fronts are open and the user clicks an open drawer
+- **THEN** the drawer slides in, and clicking it again slides it out; with the fronts closed, a click selects the piece as before

@@ -30,8 +30,18 @@ describe("scene schema", () => {
   it("older scenes open every front when doors are open; a list keeps its order", () => {
     expect(parseScene({ schemaVersion: 1, furniture: { doorsOpen: true } }).furniture).toMatchObject({ doorsOpen: true, openFronts: null });
     const list = ["c1/col2/sec0/doorL", "c1/col1/sec0/drawer2"];
-    expect(parseScene({ schemaVersion: 1, furniture: { doorsOpen: true, openFronts: list } }).furniture.openFronts).toEqual(list);
+    expect(parseScene({ schemaVersion: 1, furniture: { doorsOpen: true, openFronts: list } }).furniture.openFronts).toEqual(list.map((source) => ({ source, amount: 1 })));
     expect(SceneSchema.safeParse({ schemaVersion: 1, furniture: { openFronts: [""] } }).success).toBe(false);
+  });
+
+  it("keeps how far each front opens, old bare paths reading as fully open", () => {
+    const openFronts = ["c1/col1/sec0/drawer2", { source: "c1/col2/sec0/doorL", amount: 0.45 }];
+    const s = parseScene({ schemaVersion: 1, furniture: { doorsOpen: true, openFronts } });
+    expect(s.furniture.openFronts).toEqual([{ source: "c1/col1/sec0/drawer2", amount: 1 }, { source: "c1/col2/sec0/doorL", amount: 0.45 }]);
+    // Written and read again, unchanged.
+    expect(parseScene(JSON.parse(JSON.stringify(s))).furniture.openFronts).toEqual(s.furniture.openFronts);
+    expect(SceneSchema.safeParse({ schemaVersion: 1, furniture: { openFronts: [{ source: "a", amount: 1.5 }] } }).success).toBe(false);
+    expect(SceneSchema.safeParse({ schemaVersion: 1, furniture: { openFronts: [{ source: "", amount: 0.5 }] } }).success).toBe(false);
   });
 
   it("fills missing fields inside a partial scene", () => {

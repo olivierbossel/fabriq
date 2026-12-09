@@ -17,7 +17,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useI18n } from "../i18n";
 import { resolveCssColor } from "../lib/css-color";
 import { frontMotions, motionAt, sceneHandles, type FrontMotion, type SceneHandle } from "../lib/editor/motion";
-import { resolveOpenFronts } from "../lib/editor/open-fronts";
+import {
+  frontList, frontScene, resolveOpenFronts, shownEntries, setFrontAmount, toggleFront, type FrontInfo, type FrontScene, type OpenEntry,
+} from "../lib/editor/open-fronts";
+import { useReducedMotion } from "../lib/use-reduced-motion";
+import { useFrontTransitions, type FrontInteraction } from "./three/useFrontTransitions";
 import {
   boardColor, cabinetLayout, explodeOffset, fitCamera, shouldRefit, FRONT_ROLES, mixColor, sceneBounds, sceneBox, stepProgress, VIEW_DIRECTIONS, type Vec3, type ViewPreset,
 } from "../lib/preview3d";
@@ -35,19 +39,12 @@ import { HandleMesh, unitBox } from "./three/HandleMesh";
  */
 const EDGE = { light: { color: "#45484a", opacity: 0.4 }, dark: { color: "#101211", opacity: 0.5 } } as const;
 const FOV = 30;
-/** Doors and drawers open over this time, eased out (a jump with reduced motion). */
 /**
- * Fronts open and close by exponential damping of the opening itself (ease-out both ways, reversible midway): about
- * 0.55 s to open, 0.35 s to close. The exploded view eases out over 0.25 s.
+ * Fronts move with the transitions of `lib/editor/front-transitions.ts` (a spring on each front's opening, doors before
+ * the drawers behind them). The exploded view eases out over 0.25 s.
  */
 const SELECT_TINT = "#2f6b4f";
-const OPEN_LAMBDA = 9;
-const CLOSE_LAMBDA = 14;
 const easeOut = (x: number) => 1 - (1 - x) ** 3;
-const damp = (from: number, to: number, lambda: number, dt: number) => {
-  const next = to + (from - to) * Math.exp(-lambda * dt);
-  return Math.abs(next - to) < 1e-3 ? to : next;
-};
 
 interface Props {
   layout: PartLayout;
@@ -95,20 +92,6 @@ function webglAvailable(): boolean {
   }
 }
 
-/** The system's reduced-motion setting, followed live. */
-function useReducedMotion(): boolean {
-  const query = "(prefers-reduced-motion: reduce)";
-  const [reduced, setReduced] = useState(() => window.matchMedia?.(query).matches ?? false);
-  useEffect(() => {
-    const mq = window.matchMedia?.(query);
-    if (!mq) return;
-    const on = () => setReduced(mq.matches);
-    mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
-  }, []);
-  return reduced;
-}
-
 /** 3D view of the placed parts. Loaded on demand (three.js is a separate chunk). */
 export default function Preview3D({ layout, boards, cabinets, activePart, onHoverPart, onSelectSource, isSelected, focus, open: openProp, onOpenChange, children, keys: keyStep }: Props) {
   const { t } = useI18n();
@@ -125,12 +108,29 @@ export default function Preview3D({ layout, boards, cabinets, activePart, onHove
   const { theme } = useTheme();
   const colors = useMemo(() => ({ edge: EDGE[theme], highlight: resolveCssColor("var(--highlight)", "#2f6b4f") }), [theme]);
   const handles = useMemo(() => (cabinets ? sceneHandles(cabinets, layout) : []), [cabinets, layout]);
-  // Every front opens as far as it can without meeting another front, the furniture or the floor.
-  const motions = useMemo(() => {
-    if (!cabinets) return new Map<string, FrontMotion>();
-    return resolveOpenFronts({ layout, cabinets, motions: frontMotions(cabinets, layout), handles, open: "all" }).motions;
-  }, [cabinets, layout, handles]);
-  const hasFronts = motions.size > 0;
+  // Every front opens as far as it can without meeting another front, the furniture or the floor. With the fronts
+  // open, a front can be clicked (open or shut) or dragged (set ajar): the view keeps that list until Open is toggled.
+  const full = useMemo(() => (cabinets ? frontMotions(cabinets, layout) : new Map<string, FrontMotion>()), [cabinets, layout]);
+  const info = useMemo(() => (cabinets ? frontList(cabinets, layout, full, handles) : []), [cabinets, layout, full, handles]);
+  const frontsScene = useMemo(() => (cabinets ? frontScene({ layout, cabinets, motions: full, handles }) : null), [cabinets, layout, full, handles]);
+  // The list belongs to one opening: toggling Open (or the editor's tabs) starts again from all open or all shut.
+  const round = useRef({ open, n: 0 });
+  if (round.current.open !== open) round.current = { open, n: round.current.n + 1 };
+  const n = round.current.n;
+  const [picked, setPicked] = useState<{ n: number; list: OpenEntry[] } | null>(null);
+  const chosen = picked?.n === n ? picked.list : null;
+  const setChosen = (change: (list: OpenEntry[] | null) => OpenEntry[]) => setPicked((p) => ({ n, list: change(p?.n === n ? p.list : null) }));
+  const resolved = useMemo(() => {
+    if (!cabinets) return null;
+    return resolveOpenFronts({ layout, cabinets, motions: full, handles, open: open ? chosen ?? "all" : [] });
+  }, [cabinets, layout, full, handles, open, chosen]);
+  const motions = resolved?.motions ?? full;
+  const hasFronts = full.size > 0;
+  const interact: FrontInteraction | null = useMemo(() => (open ? {
+    onToggle: (source, shownOpen) => setChosen((c) => toggleFront(c ?? shownEntries(info, resolved?.amounts ?? EMPTY), source, shownOpen, info)),
+    onDrag: (source, k) => setChosen((c) => setFrontAmount(c ?? shownEntries(info, resolved?.amounts ?? EMPTY), source, k)),
+    onDragStart: () => onHoverPart(null),
+  } : null), [open, info, n, resolved]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const km = keyStep === "design" ? KEYMAP.design3d : keyStep === "build" ? KEYMAP.build3d : null;
   const a = t.keys.a;
@@ -158,8 +158,8 @@ export default function Preview3D({ layout, boards, cabinets, activePart, onHove
         className={onSelectSource ? "cursor-pointer" : "cursor-grab"}>
         <Lights layout={layout} />
         <Camera layout={layout} focus={focus} view={view} exploded={exploded} zoom={zoom} reducedMotion={reducedMotion} open={open ? motions : undefined} />
-        <Parts layout={layout} boards={boards} activePart={activePart} hideFronts={hideFronts} exploded={exploded} open={open} motions={motions} handles={handles}
-          reducedMotion={reducedMotion} onHoverPart={onHoverPart} onSelectSource={onSelectSource} isSelected={isSelected} colors={colors} />
+        <Parts layout={layout} boards={boards} activePart={activePart} hideFronts={hideFronts} exploded={exploded} open={open} full={full} amounts={resolved?.amounts ?? EMPTY}
+          info={info} frontsScene={frontsScene} interact={interact} handles={handles} reducedMotion={reducedMotion} onHoverPart={onHoverPart} onSelectSource={onSelectSource} isSelected={isSelected} colors={colors} />
         {dimensions && <Dimensions layout={cabinetLayout(layout, focus)} />}
       </Canvas>
 
@@ -310,7 +310,9 @@ interface SceneColors {
   highlight: string;
 }
 
-function Parts({ layout, boards, activePart, hideFronts, exploded, open, motions, handles, reducedMotion, onHoverPart, onSelectSource, isSelected, colors }: {
+const EMPTY: ReadonlyMap<string, number> = new Map();
+
+function Parts({ layout, boards, activePart, hideFronts, exploded, open, full: motions, amounts, info, frontsScene, interact, handles, reducedMotion, onHoverPart, onSelectSource, isSelected, colors }: {
   colors: SceneColors;
   layout: PartLayout;
   boards: Board[];
@@ -318,7 +320,12 @@ function Parts({ layout, boards, activePart, hideFronts, exploded, open, motions
   hideFronts: boolean;
   exploded: boolean;
   open: boolean;
-  motions: Map<string, FrontMotion>;
+  /** Every moving front's full motion; `amounts`: the openings to show (0–1). */
+  full: ReadonlyMap<string, FrontMotion>;
+  amounts: ReadonlyMap<string, number>;
+  info: readonly FrontInfo[];
+  frontsScene: FrontScene | null;
+  interact: FrontInteraction | null;
   handles: SceneHandle[];
   reducedMotion: boolean;
   onHoverPart: (partId: string | null) => void;
@@ -327,9 +334,8 @@ function Parts({ layout, boards, activePart, hideFronts, exploded, open, motions
 }) {
   const invalidate = useThree((s) => s.invalidate);
   const progress = useRef(exploded ? 1 : 0);
-  const opening = useRef(open ? 1 : 0);
+  const root = useRef<Group>(null);
   const groups = useRef(new Map<number, Group>());
-  const movers = useRef(new Map<string, Group>());
   const glassBoards = useMemo(() => new Set(boards.filter((b) => b.kind === "glass").map((b) => b.id)), [boards]);
 
   // One material per decor colour and state; glass is clear and lets the interior show.
@@ -404,6 +410,14 @@ function Parts({ layout, boards, activePart, hideFronts, exploded, open, motions
     const m = motionAt(mo, k);
     return { position: [pivot[0] + off[0] * e + m.offset[0], pivot[1] + off[1] * e + m.offset[1], pivot[2] + off[2] * e + m.offset[2]], rotation: m.rotation };
   };
+  const fronts = useFrontTransitions({
+    full: motions, amounts, info, scene: frontsScene, reduced: reducedMotion, root, interact,
+    place: (source, g, k) => {
+      const at = moverAt(source, k, easeOut(progress.current));
+      g.position.set(...at.position);
+      g.rotation.set(...at.rotation);
+    },
+  });
 
   // A lit line hidden behind the fronts (shelves, drawer boxes) shows through them: the fronts turn translucent.
   const litInside = (activePart !== null && layout.parts.some((p) => p.partId === activePart && !FRONT_ROLES.has(p.role)))
@@ -427,27 +441,18 @@ function Parts({ layout, boards, activePart, hideFronts, exploded, open, motions
       }
       busy = true;
     }
-    const goal = open ? 1 : 0;
-    if (opening.current !== goal) {
-      opening.current = reducedMotion ? goal : damp(opening.current, goal, goal > opening.current ? OPEN_LAMBDA : CLOSE_LAMBDA, dt);
-      busy = true;
-    }
-    const e = easeOut(progress.current);
-    for (const [source, g] of movers.current) {
-      const at = moverAt(source, opening.current, e);
-      g.position.set(...at.position);
-      g.rotation.set(...at.rotation);
-    }
     running.current = busy;
     if (busy) invalidate();
   });
 
+  // While a front is dragged, the pointer crosses other parts: the parts list does not follow it.
   const over = (p: PlacedPart) => (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation();
-    onHoverPart(p.partId);
+    if (!fronts.dragging()) onHoverPart(p.partId);
   };
   const click = (p: PlacedPart) => (e: ThreeEvent<MouseEvent>) => {
     if (!onSelectSource || e.delta > 4) return; // a drag that orbits is not a click
+    if (interact && motions.has(p.source)) return; // with the fronts open, a click opens or shuts the front
     e.stopPropagation();
     onSelectSource(p.source);
   };
@@ -469,23 +474,22 @@ function Parts({ layout, boards, activePart, hideFronts, exploded, open, motions
       <group key={i} ref={(g) => { if (g) groups.current.set(i, g); else groups.current.delete(i); }}
         position={[at[0] - pivot[0], at[1] - pivot[1], at[2] - pivot[2]]}>
         <mesh geometry={unitBox} material={material} scale={size} castShadow={!glass} receiveShadow
-          onPointerOver={over(p)} onPointerOut={() => onHoverPart(null)} onClick={click(p)} />
+          onPointerOver={over(p)} onPointerOut={() => !fronts.dragging() && onHoverPart(null)} onClick={click(p)} {...(movedBy.has(i) ? {} : fronts.still)} />
         <lineSegments geometry={unitEdges} material={chosen || lit ? edges.lit : ghosted || glass ? edges.ghost : edges.normal} scale={size} raycast={() => null} />
       </group>
     );
   };
 
   return (
-    <>
+    <group ref={root}>
       {still.map((x) => part(x, [0, 0, 0]))}
       {[...bySource].map(([source, list]) => {
         const mo = motions.get(source)!;
         const pivot: Vec3 = mo.kind === "turn" ? mo.pivot : [0, 0, 0];
-        const at = moverAt(source, opening.current, easeOut(progress.current));
+        const at = moverAt(source, fronts.animator.value(source), easeOut(progress.current));
         const front = list.find((x) => FRONT_ROLES.has(x.p.role) || x.p.role === "flap");
         return (
-          <group key={source} ref={(g) => { if (g) movers.current.set(source, g); else movers.current.delete(source); }}
-            position={at.position} rotation={at.rotation}>
+          <group key={source} ref={fronts.register(source)} position={at.position} rotation={at.rotation} {...fronts.handlers(source)}>
             {list.map((x) => part(x, pivot))}
             {!(hideFronts && front) && handles.filter((h) => h.source === source).map((h, j) => <HandleMesh key={j} h={h} pivot={pivot} material={materials.handle(h.finish)} />)}
           </group>
@@ -493,7 +497,7 @@ function Parts({ layout, boards, activePart, hideFronts, exploded, open, motions
       })}
       {/* Handles of fronts that do not move (cabinets turned in the room). */}
       {handles.filter((h) => !motions.has(h.source)).map((h, j) => <HandleMesh key={`s${j}`} h={h} pivot={[0, 0, 0]} material={materials.handle(h.finish)} />)}
-    </>
+    </group>
   );
 }
 

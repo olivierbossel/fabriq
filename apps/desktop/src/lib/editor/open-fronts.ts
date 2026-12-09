@@ -45,9 +45,17 @@ export interface FrontInfo {
 
 export type FrontStatus = "open" | "limited" | "closed";
 
+/** A front asked open, by how much of its full opening (0–1). */
+export interface OpenEntry {
+  source: string;
+  amount: number;
+}
+
 export interface ResolvedFronts {
   /** Every moving front with its resolved pose (a closed front turns or slides by 0). */
   motions: Map<string, FrontMotion>;
+  /** Every moving front's resolved opening, as a fraction of its full opening (0 closed). */
+  amounts: Map<string, number>;
   /** Requested fronts: fully open, opened less, or kept closed. */
   status: Map<string, FrontStatus>;
   /** Doors and flaps opened only so that a requested drawer or pull-out behind them can slide out. */
@@ -62,8 +70,11 @@ export interface ResolveInput {
   /** Fully open motions (default: `frontMotions`). */
   motions?: ReadonlyMap<string, FrontMotion>;
   handles?: readonly SceneHandle[];
-  /** "all", or the fronts to open in the order the user opened them (the last one wins). */
-  open: "all" | readonly string[];
+  /**
+   * "all", or the fronts to open in the order the user opened them (the last one wins), each fully (a path) or by an
+   * amount (0–1 of its full opening).
+   */
+  open: "all" | readonly (string | OpenEntry)[];
   /** Still obstacles around the furniture (walls, room objects), in the furniture's scene coordinates. */
   obstacles?: readonly OBB[];
   /** Height of the floor (scene Y); null: none. Default 0. */
@@ -252,12 +263,12 @@ function place(o: OBB): Placed {
   return { o, min: [o.c[0] - r[0], o.c[1] - r[1], o.c[2] - r[2]], max: [o.c[0] + r[0], o.c[1] + r[1], o.c[2] + r[2]] };
 }
 
-const apart = (a: Placed, b: Placed) => {
-  for (let i = 0; i < 3; i++) if (a.max[i]! - TOLERANCE <= b.min[i]! + TOLERANCE || b.max[i]! - TOLERANCE <= a.min[i]! + TOLERANCE) return true;
+const apart = (a: Placed, b: Placed, tol = TOLERANCE) => {
+  for (let i = 0; i < 3; i++) if (a.max[i]! - tol <= b.min[i]! + tol || b.max[i]! - tol <= a.min[i]! + tol) return true;
   return false;
 };
 
-const hits = (a: readonly Placed[], b: readonly Placed[]) => a.some((x) => b.some((y) => !apart(x, y) && obbOverlap(x.o, y.o)));
+const hits = (a: readonly Placed[], b: readonly Placed[], tol = TOLERANCE) => a.some((x) => b.some((y) => !apart(x, y, tol) && obbOverlap(x.o, y.o, tol)));
 
 /** The front's boxes at a fraction `k` of its opening. */
 const posed = (m: Mover, k: number): Placed[] => m.boxes.map((o) => place(poseOBB(o, scaleMotion(m.full, k))));
@@ -274,9 +285,17 @@ export function resolveOpenFronts(input: ResolveInput): ResolvedFronts {
   const kinds = new Map(list.map((f) => [f.source, f.kind]));
   const behind = new Map(list.filter((f) => f.behind.length).map((f) => [f.source, f.behind]));
 
-  const explicit = input.open === "all" ? [] : [...input.open].filter((s) => full.has(s));
+  const entries = input.open === "all" ? [] : input.open.map((e) => (typeof e === "string" ? { source: e, amount: 1 } : e))
+    .filter((e) => full.has(e.source) && e.amount > 0);
+  const explicit = entries.map((e) => e.source);
   const lastIndex = new Map<string, number>();
-  explicit.forEach((s, i) => lastIndex.set(s, i));
+  // How far each front may open at most: what the user asked for (the last entry wins); fully otherwise.
+  const cap = new Map<string, number>();
+  entries.forEach((e, i) => {
+    lastIndex.set(e.source, i);
+    cap.set(e.source, Math.min(1, e.amount));
+  });
+  const capOf = (source: string) => cap.get(source) ?? 1;
   // A drawer or pull-out asked for opens the doors in front of it, just above it in priority.
   const auto = new Set<string>();
   const lifted = new Map<string, number>();
@@ -312,7 +331,7 @@ export function resolveOpenFronts(input: ResolveInput): ResolvedFronts {
   const closed = new Set<string>();
   let k = new Map<string, number>();
   for (let round = 0; round <= 2 * movers.length; round++) {
-    k = new Map(movers.map((m) => [m.source, closed.has(m.source) ? 0 : 1]));
+    k = new Map(movers.map((m) => [m.source, closed.has(m.source) ? 0 : capOf(m.source)]));
     let closedOne = false;
     for (let guard = 0; guard < 10000 && !closedOne; guard++) {
       const open = movers.filter((m) => k.get(m.source)! > 0);
@@ -385,10 +404,11 @@ export function resolveOpenFronts(input: ResolveInput): ResolvedFronts {
   const status = new Map<string, FrontStatus>();
   for (const m of movers) {
     const v = k.get(m.source)!;
-    status.set(m.source, v <= 0 ? "closed" : v >= 1 - 1e-9 ? "open" : "limited");
+    status.set(m.source, v <= 0 ? "closed" : v >= capOf(m.source) - 1e-9 ? "open" : "limited");
   }
   const byDoor = new Set([...status].filter(([s, st]) => st === "closed" && (behind.get(s) ?? []).some((d) => (k.get(d) ?? 0) < 1 - 1e-9)).map(([s]) => s));
-  return { motions, status, auto: new Set([...auto].filter((s) => k.get(s)! > 0)), byDoor };
+  const amounts = new Map([...full.keys()].map((s) => [s, k.get(s) ?? 0] as const));
+  return { motions, amounts, status, auto: new Set([...auto].filter((s) => k.get(s)! > 0)), byDoor };
 }
 
 /**
@@ -400,26 +420,133 @@ export function allFrontsOrder(list: readonly FrontInfo[]): string[] {
   return [...list].sort((a, b) => rank(a) - rank(b)).map((f) => f.source);
 }
 
+/** Every front fully open, in the order of `allFrontsOrder`. */
+export function openAllEntries(list: readonly FrontInfo[]): OpenEntry[] {
+  return allFrontsOrder(list).map((source) => ({ source, amount: 1 }));
+}
+
 /** How the fronts of the presented furniture are set: all closed, all open, or a chosen list. */
 export type FrontsMode = "closed" | "open" | "custom";
 
-export function frontsMode(p: { doorsOpen: boolean; openFronts: readonly string[] | null }): FrontsMode {
+type Placement = { doorsOpen: boolean; openFronts: readonly OpenEntry[] | null };
+
+export function frontsMode(p: Placement): FrontsMode {
   return !p.doorsOpen ? "closed" : p.openFronts === null ? "open" : "custom";
 }
 
 /** The fronts to open for a placement (`[]`: none). */
-export function openRequest(p: { doorsOpen: boolean; openFronts: readonly string[] | null }): "all" | readonly string[] {
+export function openRequest(p: Placement): "all" | readonly OpenEntry[] {
   return !p.doorsOpen ? [] : p.openFronts ?? "all";
+}
+
+/** The explicit list that gives the poses shown now: none when closed, every front when all are open. */
+export function customBase(p: Placement, list: readonly FrontInfo[], shown?: ReadonlyMap<string, number>): OpenEntry[] {
+  const mode = frontsMode(p);
+  return mode === "closed" ? [] : mode === "open" ? (shown ? shownEntries(list, shown) : openAllEntries(list)) : [...p.openFronts!];
+}
+
+/**
+ * The fronts as they are shown (`ResolvedFronts.amounts`), as a list: a front the resolver keeps shut or holds ajar
+ * stays so. Toggling or dragging one front from "all open" then changes that front (and those behind it) only, instead
+ * of letting the fronts kept shut open into the room it frees.
+ */
+export function shownEntries(list: readonly FrontInfo[], shown: ReadonlyMap<string, number>): OpenEntry[] {
+  return allFrontsOrder(list).flatMap((source) => {
+    const k = shown.get(source) ?? 0;
+    if (k <= 0.005) return [];
+    return [{ source, amount: k >= 0.995 ? 1 : Math.round(k * 1000) / 1000 }];
+  });
 }
 
 /**
  * The list after the user toggles a front: one shown open closes, and so do the drawers and pull-outs behind it; one
- * shown closed (never opened, or kept closed by the resolver) opens and goes last, so it wins over the others (the
- * doors in front of a drawer open with it, see `resolveOpenFronts`).
+ * shown closed (never opened, or kept closed by the resolver) opens fully and goes last, so it wins over the others
+ * (the doors in front of a drawer open with it, see `resolveOpenFronts`).
  */
-export function toggleFront(list: readonly string[], source: string, shownOpen: boolean, fronts: readonly FrontInfo[] = []): string[] {
-  const rest = list.filter((s) => s !== source);
-  if (!shownOpen) return [...rest, source];
+export function toggleFront(list: readonly OpenEntry[], source: string, shownOpen: boolean, fronts: readonly FrontInfo[] = []): OpenEntry[] {
+  const rest = list.filter((e) => e.source !== source);
+  if (!shownOpen) return [...rest, { source, amount: 1 }];
   const inside = new Set(fronts.filter((f) => f.behind.includes(source)).map((f) => f.source));
-  return rest.filter((s) => !inside.has(s));
+  return rest.filter((e) => !inside.has(e.source));
+}
+
+/** The list after the user drags a front to `amount` (0–1): it goes last, so it wins; dragged shut, it leaves the list. */
+export function setFrontAmount(list: readonly OpenEntry[], source: string, amount: number): OpenEntry[] {
+  const rest = list.filter((e) => e.source !== source);
+  const a = Math.round(Math.min(1, Math.max(0, amount)) * 1000) / 1000;
+  return a <= 0.005 ? rest : [...rest, { source, amount: a >= 0.995 ? 1 : a }];
+}
+
+/**
+ * The scene of the moving fronts for live checks (a drag, a transition): every front's closed boxes, the full
+ * motions and the still obstacles (parts, room, floor).
+ */
+export interface FrontScene {
+  full: ReadonlyMap<string, FrontMotion>;
+  boxes: ReadonlyMap<string, readonly OBB[]>;
+  still: readonly Placed[];
+  /** Drawers and pull-outs → the doors in front of them. */
+  covers: ReadonlyMap<string, readonly string[]>;
+}
+
+/**
+ * Live checks between a drawer and the door in front of it allow this much per side: the hinge turns about the door's
+ * outer edge, so a leaf open past 90° cuts a few millimetres into the opening that a real cup hinge swings clear of.
+ */
+export const COVER_TOLERANCE = 6;
+
+export function frontScene(input: Omit<ResolveInput, "open">): FrontScene {
+  const full = input.motions ?? frontMotions(input.cabinets, input.layout);
+  const handles = input.handles ?? sceneHandles(input.cabinets, input.layout);
+  const { fronts, still } = furnitureBoxes(input.layout, full, handles);
+  const stillPlaced = [...still, ...(input.obstacles ?? []), ...(input.floor === null ? [] : [floorBox(input.floor ?? 0)])].map(place);
+  return { full, boxes: fronts, still: stillPlaced, covers: frontCovers(input.layout, full, handles) };
+}
+
+const pairTolerance = (scene: FrontScene, a: string, b: string) =>
+  (scene.covers.get(a)?.includes(b) || scene.covers.get(b)?.includes(a) ? COVER_TOLERANCE : TOLERANCE);
+
+const posedAt = (scene: FrontScene, source: string, k: number): Placed[] => {
+  const m = scene.full.get(source);
+  const boxes = scene.boxes.get(source) ?? [];
+  return !m || k <= 0 ? boxes.map(place) : boxes.map((o) => place(poseOBB(o, scaleMotion(m, k))));
+};
+
+/**
+ * How far a front can be dragged with the others where they are: from `k` (its opening now, 0–1) it opens or closes
+ * step by step (1° or 0.5 % of the runner) until it would meet a still part, the room, the floor or another front in
+ * its current pose. Returns the reachable range [lo, hi] around `k`.
+ */
+export function frontRange(scene: FrontScene, source: string, amounts: ReadonlyMap<string, number>): [number, number] {
+  const m = scene.full.get(source);
+  if (!m) return [0, 0];
+  const k = Math.min(1, Math.max(0, amounts.get(source) ?? 0));
+  const near: Placed[] = [...scene.still];
+  const covering: Placed[] = [];
+  for (const s of scene.boxes.keys()) {
+    if (s === source) continue;
+    (pairTolerance(scene, s, source) > TOLERANCE ? covering : near).push(...posedAt(scene, s, amounts.get(s) ?? 0));
+  }
+  const step = m.kind === "turn" ? 1 / Math.max(1, Math.abs(m.angle) / DEG) : 0.005;
+  const free = (v: number) => {
+    if (v <= 0) return true;
+    const at = posedAt(scene, source, v);
+    return !hits(at, near) && !hits(at, covering, COVER_TOLERANCE);
+  };
+  let hi = k;
+  while (hi < 1 && free(Math.min(1, hi + step))) hi = Math.min(1, hi + step);
+  let lo = k;
+  while (lo > 0 && free(Math.max(0, lo - step))) lo = Math.max(0, lo - step);
+  return [lo, hi];
+}
+
+/** Two open fronts that overlap at these openings (0–1), or null. Closed fronts are left out (they only move out). */
+export function overlapAt(scene: FrontScene, amounts: ReadonlyMap<string, number>): [string, string] | null {
+  const open = [...amounts].filter(([s, k]) => k > 1e-4 && scene.full.has(s)).map(([s, k]) => [s, posedAt(scene, s, k)] as const);
+  for (let i = 0; i < open.length; i++) {
+    for (let j = i + 1; j < open.length; j++) {
+      if (hits(open[i]![1], open[j]![1], pairTolerance(scene, open[i]![0], open[j]![0]))) return [open[i]![0], open[j]![0]];
+    }
+  }
+  return null;
 }

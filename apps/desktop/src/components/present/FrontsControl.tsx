@@ -6,7 +6,9 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useI18n } from "../../i18n";
-import { allFrontsOrder, frontList, frontsMode, toggleFront, type FrontInfo, type FrontsMode, type ResolvedFronts } from "../../lib/editor/open-fronts";
+import { pct } from "../../lib/format";
+import { cn } from "../../lib/utils";
+import { frontList, frontsMode, openAllEntries, toggleFront, type FrontInfo, type FrontsMode, type ResolvedFronts } from "../../lib/editor/open-fronts";
 import { Segmented } from "../Field";
 import { KEYMAP } from "../../lib/shortcuts";
 import { InfoTip } from "../InfoTip";
@@ -15,16 +17,18 @@ type Placement = SceneSettings["furniture"];
 
 /**
  * Which fronts of the presented furniture are open: all closed, all open, or a chosen set listed by cabinet and column
- * (a front can also be clicked in the scene). Fronts the resolver opened less or kept closed are marked.
+ * (a front can also be clicked or dragged in the scene). A front set partly open shows how far; fronts the resolver opened
+ * less or kept closed are marked. Nothing changes while a render runs (`disabled`).
  */
-export function FrontsControl({ placement, onChange, furniture, resolved }: {
+export function FrontsControl({ placement, onChange, furniture, resolved, disabled = false }: {
   placement: Placement;
   onChange: (patch: Partial<Placement>) => void;
   furniture: { layout: PartLayout; cabinets: readonly ResolvedCabinet[] };
   /** The poses the viewport resolved (null until it has). */
   resolved: ResolvedFronts | null;
+  disabled?: boolean;
 }) {
-  const { t } = useI18n();
+  const { t, intl } = useI18n();
   const r = t.present.room;
   const mode = frontsMode(placement);
   const list = useMemo(() => frontList(furniture.cabinets, furniture.layout), [furniture.cabinets, furniture.layout]);
@@ -44,15 +48,16 @@ export function FrontsControl({ placement, onChange, furniture, resolved }: {
   }, [list, r]);
   if (list.length === 0) return null;
 
-  const chosen = new Set(placement.openFronts ?? []);
+  const amounts = new Map((placement.openFronts ?? []).map((e) => [e.source, e.amount]));
+  const chosen = new Set(amounts.keys());
   const setMode = (m: FrontsMode) => {
     if (m === "closed") onChange({ doorsOpen: false });
     else if (m === "open") onChange({ doorsOpen: true, openFronts: null });
     // Custom starts from what is shown: every front when all were open, none when all were closed.
-    else onChange({ doorsOpen: true, openFronts: mode === "open" ? allFrontsOrder(list) : placement.openFronts ?? [] });
+    else onChange({ doorsOpen: true, openFronts: mode === "open" ? openAllEntries(list) : placement.openFronts ?? [] });
   };
   const adjusted = resolved ? list.filter((f) => resolved.status.has(f.source) && resolved.status.get(f.source) !== "open") : [];
-  const allChosen = list.every((f) => chosen.has(f.source));
+  const allChosen = list.every((f) => (amounts.get(f.source) ?? 0) >= 1);
   // A door opened only for the drawer or pull-out behind it shows as open, with what it is open for.
   const autoFor = (f: FrontInfo) => (resolved?.auto.has(f.source)
     ? (list.some((x) => x.kind === "inner" && x.behind.includes(f.source) && chosen.has(x.source)) ? r.forDrawer : r.forPullout)
@@ -77,13 +82,13 @@ export function FrontsControl({ placement, onChange, furniture, resolved }: {
           </Tooltip>
         )}
       </div>
-      <Segmented label={r.fronts} value={mode} onChange={setMode} className="w-full [&>*]:flex-1"
+      <Segmented label={r.fronts} value={mode} onChange={setMode} disabled={disabled} className="w-full [&>*]:flex-1"
         options={(["closed", "open", "custom"] as const).map((m) => ({ value: m, label: r.frontsModes[m], keys: KEYMAP.render.cycleFronts }))} />
       {mode === "custom" && (
         <div className="grid gap-2 rounded-md bg-muted/60 p-2">
           <div className="flex items-center gap-1">
-            <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs text-muted-foreground" disabled={allChosen} onClick={() => onChange({ openFronts: allFrontsOrder(list) })}>{r.openAll}</Button>
-            <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs text-muted-foreground" disabled={chosen.size === 0} onClick={() => onChange({ openFronts: [] })}>{r.closeAll}</Button>
+            <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs text-muted-foreground" disabled={disabled || allChosen} onClick={() => onChange({ openFronts: openAllEntries(list) })}>{r.openAll}</Button>
+            <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs text-muted-foreground" disabled={disabled || chosen.size === 0} onClick={() => onChange({ openFronts: [] })}>{r.closeAll}</Button>
           </div>
           {groups.map((g) => (
             <div key={g.key} role="group" aria-label={g.title} className="grid gap-0.5">
@@ -93,12 +98,15 @@ export function FrontsControl({ placement, onChange, furniture, resolved }: {
                 const auto = chosen.has(f.source) ? null : autoFor(f);
                 const shown = chosen.has(f.source) || auto !== null;
                 const st = shown ? resolved?.status.get(f.source) : undefined;
-                const note = auto ?? (st === "limited" ? r.limited : st === "closed" ? (resolved?.byDoor.has(f.source) ? r.byDoor : r.keptClosed) : null);
+                const asked = amounts.get(f.source) ?? 0;
+                const shownAmount = resolved?.amounts.get(f.source) ?? asked;
+                const note = auto ?? (st === "limited" ? r.limited : st === "closed" ? (resolved?.byDoor.has(f.source) ? r.byDoor : r.keptClosed)
+                  : shown && asked < 1 ? r.partly(pct(shownAmount, intl)) : null);
                 return (
-                  <div key={f.source} className="flex h-9 min-w-0 items-center gap-2 rounded-sm px-1 hover:bg-card">
+                  <div key={f.source} aria-disabled={disabled || undefined} className={cn("flex h-9 min-w-0 items-center gap-2 rounded-sm px-1", disabled ? "[&>:not(button)]:opacity-50" : "hover:bg-card")}>
                     <Label htmlFor={id} className="min-w-0 flex-1 truncate text-sm font-normal text-foreground">{frontName(f, r)}</Label>
                     {note && <span className="shrink-0 text-xs text-muted-foreground">{note}</span>}
-                    <Switch id={id} checked={shown}
+                    <Switch id={id} checked={shown} disabled={disabled}
                       onCheckedChange={(on) => onChange({ openFronts: toggleFront(placement.openFronts ?? [], f.source, !on, list) })} />
                   </div>
                 );

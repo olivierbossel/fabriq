@@ -1,9 +1,9 @@
 import type { Board, PartLayout, PlacedPart, ResolvedCabinet } from "@timbr/engine";
-import type { ThreeEvent } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import { BufferAttribute, type Material } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { motionAt, sceneHandles, type FrontMotion } from "../../lib/editor/motion";
+import type { FrontTransitions } from "../three/useFrontTransitions";
 import { sceneBox, type Vec3 } from "../../lib/preview3d";
 import { HandleMesh } from "../three/HandleMesh";
 import type { MaterialKit } from "./materials";
@@ -12,7 +12,7 @@ import type { MaterialKit } from "./materials";
  * The furniture as built by the engine, for presentation: every part a box with ~1 mm rounded edges (so its edges catch
  * the light like a real panel), its faces in the board's decor and its narrow faces in the edge band, UVs in mm along
  * the part's length (the grain direction) with a random start per part, doors and drawers in their resolved (collision-
- * free) poses, a front clickable when `onFront` is given. Parts are
+ * free) poses, moved by `fronts` (transitions, clicks and drags). Parts are
  * shrunk by 0.1 mm per side so that touching or grooved parts never share a plane (no z-fighting). Scene units mm.
  */
 
@@ -62,15 +62,14 @@ interface Piece {
   glass: boolean;
 }
 
-export function FurnitureModel({ layout, cabinets, boards, kit, motions, onFront, onReady }: {
+export function FurnitureModel({ layout, cabinets, boards, kit, motions, fronts, onReady }: {
   layout: PartLayout;
   cabinets: readonly ResolvedCabinet[];
   boards: readonly Board[];
   kit: MaterialKit;
-  /** Every moving front in its pose (from `resolveOpenFronts`; closed fronts move by 0). */
+  /** Every moving front's full motion (its opening comes from `fronts`). */
   motions: ReadonlyMap<string, FrontMotion>;
-  /** Clicking a front (not a drag that orbits) gives its source. */
-  onFront?: ((source: string) => void) | undefined;
+  fronts: FrontTransitions;
   onReady: () => void;
 }) {
   const handles = useMemo(() => sceneHandles(cabinets, layout), [cabinets, layout]);
@@ -96,9 +95,9 @@ export function FurnitureModel({ layout, cabinets, boards, kit, motions, onFront
     else groups.set(x.source, [x]);
   }
 
-  // With fronts clickable, the still parts catch clicks too, so that a click on the carcass never reaches a drawer
+  // With fronts clickable, the still parts catch presses too, so that a press on the carcass never reaches a drawer
   // behind it: the nearest part hit decides.
-  const block = onFront ? { onClick: (e: ThreeEvent<MouseEvent>) => e.stopPropagation() } : {};
+  const block = fronts.still;
   const mesh = (x: Piece, pivot: Vec3, still = false) => (
     <mesh key={x.key} geometry={x.geometry} material={x.materials} castShadow={!x.glass} receiveShadow
       position={[x.center[0] - pivot[0], x.center[1] - pivot[1], x.center[2] - pivot[2]]} {...(still && !x.glass ? block : {})} />
@@ -110,21 +109,10 @@ export function FurnitureModel({ layout, cabinets, boards, kit, motions, onFront
       {[...groups].map(([source, list]) => {
         const mo: FrontMotion = motions.get(source)!;
         const pivot: Vec3 = mo.kind === "turn" ? mo.pivot : [0, 0, 0];
-        const m = motionAt(mo, 1);
-        const pick = onFront ? {
-          onClick: (e: ThreeEvent<MouseEvent>) => {
-            if (e.delta > 4) return; // a drag that orbits is not a click
-            e.stopPropagation();
-            onFront(source);
-          },
-          onPointerOver: (e: ThreeEvent<PointerEvent>) => {
-            e.stopPropagation();
-            (e.nativeEvent.target as HTMLElement | null)?.style.setProperty("cursor", "pointer");
-          },
-          onPointerOut: (e: ThreeEvent<PointerEvent>) => (e.nativeEvent.target as HTMLElement | null)?.style.removeProperty("cursor"),
-        } : {};
+        const m = motionAt(mo, fronts.animator.value(source));
         return (
-          <group key={source} position={[pivot[0] + m.offset[0], pivot[1] + m.offset[1], pivot[2] + m.offset[2]]} rotation={m.rotation} {...pick}>
+          <group key={source} ref={fronts.register(source)} position={[pivot[0] + m.offset[0], pivot[1] + m.offset[1], pivot[2] + m.offset[2]]} rotation={m.rotation}
+            {...fronts.handlers(source)}>
             {list.map((x) => mesh(x, pivot))}
             {handles.filter((h) => h.source === source).map((h, j) => <HandleMesh key={j} h={h} pivot={pivot} material={kit.handle(h.finish)} />)}
           </group>

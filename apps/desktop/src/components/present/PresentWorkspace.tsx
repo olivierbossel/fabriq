@@ -34,7 +34,7 @@ import { ENVIRONMENT_SPECS, hdriPreviewUrl, hdUrl, ROOM_SPECS, WALL_COLOURS } fr
 import { newRenderId } from "../../lib/scene/renders";
 import { NumberField, Segmented, SelectField } from "../Field";
 import { InfoTip } from "../InfoTip";
-import { allFrontsOrder, frontList, frontsMode, toggleFront, type ResolvedFronts } from "../../lib/editor/open-fronts";
+import { customBase, frontList, frontsMode, openAllEntries, setFrontAmount, toggleFront, type ResolvedFronts } from "../../lib/editor/open-fronts";
 import { KEYMAP, useShortcuts, type ShortcutDef } from "../../lib/shortcuts";
 import { KeyTab, TipWithKeys } from "../shell/Keys";
 import { FrontsControl } from "./FrontsControl";
@@ -108,9 +108,13 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
   // The fronts' resolved poses (from the viewport), shown in the Fronts list; a click on a front in Custom toggles it.
   const [fronts, setFronts] = useState<ResolvedFronts | null>(null);
   const frontInfo = useMemo(() => frontList(furniture.cabinets, furniture.layout), [furniture.cabinets, furniture.layout]);
+  // A click or a drag in the scene sets that front in every mode: the list starts from what is shown (Custom).
   const clickFront = useCallback((source: string, shownOpen: boolean) => update((s) => ({
-    ...s, furniture: { ...s.furniture, openFronts: toggleFront(s.furniture.openFronts ?? [], source, shownOpen, frontInfo) },
-  })), [update, frontInfo]);
+    ...s, furniture: { ...s.furniture, doorsOpen: true, openFronts: toggleFront(customBase(s.furniture, frontInfo, fronts?.amounts), source, shownOpen, frontInfo) },
+  })), [update, frontInfo, fronts]);
+  const dragFront = useCallback((source: string, amount: number) => update((s) => ({
+    ...s, furniture: { ...s.furniture, doorsOpen: true, openFronts: setFrontAmount(customBase(s.furniture, frontInfo, fronts?.amounts), source, amount) },
+  })), [update, frontInfo, fronts]);
 
   // Render keys: ⌘↵ renders, Esc stops (keeping the image so far), 1–4 the quality, R/L/C the tabs, [ ] the room,
   // , . the light, V the camera view, F the engine, O the fronts (closed, open, custom).
@@ -128,7 +132,7 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
   const cycleFronts = () => {
     const mode = frontsMode(settings.furniture);
     if (mode === "closed") set("furniture", { doorsOpen: true, openFronts: null });
-    else if (mode === "open") set("furniture", { doorsOpen: true, openFronts: allFrontsOrder(frontInfo) });
+    else if (mode === "open") set("furniture", { doorsOpen: true, openFronts: openAllEntries(frontInfo) });
     else set("furniture", { doorsOpen: false });
   };
   const renderKeys: ShortcutDef[] = [
@@ -156,7 +160,11 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
       set("camera", { preset: cycle(views, settings.camera.preset, 1) });
     } },
     { id: "engine", keys: kr.engine, label: a.engine, group: "render", run: () => set("render", { engine: traced ? "fast" : "pathtraced" }) },
-    ...(frontInfo.length ? [{ id: "fronts", keys: kr.cycleFronts, label: a.cycleFronts, group: "render" as const, run: cycleFronts }] : []),
+    ...(frontInfo.length ? [{ id: "fronts", keys: kr.cycleFronts, label: a.cycleFronts, group: "render" as const, run: () => {
+      // A render shows the fronts as they were when it started: they stay put until it ends.
+      if (busy) return false;
+      cycleFronts();
+    } }] : []),
   ];
   useShortcuts("step", renderKeys, t.keys.steps.render);
 
@@ -213,7 +221,7 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
         </div>
         <ScrollArea type="always" className="min-h-0 flex-1">
           <TabsContent value="room" className="grid gap-4 px-5 pt-3 pb-6"><RoomPanel settings={settings} set={set} update={update}
-            fronts={<FrontsControl placement={settings.furniture} onChange={(patch) => set("furniture", patch)} furniture={furniture} resolved={fronts} />} /></TabsContent>
+            fronts={<FrontsControl placement={settings.furniture} onChange={(patch) => set("furniture", patch)} furniture={furniture} resolved={fronts} disabled={busy} />} /></TabsContent>
           <TabsContent value="light" className="grid gap-4 px-5 pt-3 pb-6"><LightPanel settings={settings} set={set} hd={hd} /></TabsContent>
           <TabsContent value="camera" className="grid gap-4 px-5 pt-3 pb-6"><CameraPanel settings={settings} set={set} /></TabsContent>
         </ScrollArea>
@@ -232,7 +240,7 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
           <section aria-label={p.viewport} className="canvas-grid relative min-h-0 flex-1 overflow-hidden">
             {gpu ? (
               <Viewport settings={settings} furniture={furniture} handle={view} busy={busy}
-                onFreeCamera={(pose) => set("camera", { preset: "free", free: pose })} onFronts={setFronts} onFrontClick={clickFront} />
+                onFreeCamera={(pose) => set("camera", { preset: "free", free: pose })} onFronts={setFronts} onFrontClick={clickFront} onFrontDrag={dragFront} />
             ) : (
               <p className="absolute inset-x-4 top-4 text-sm text-foreground" role="status">{p.unavailable}</p>
             )}

@@ -4,10 +4,12 @@ import { describe, expect, it } from "vitest";
 import { sampleProject } from "../../sample-project";
 import { frontMotions, HINGE_ANGLE, sceneHandles, type FrontMotion } from "./motion";
 import {
-  allFrontsOrder, boxOBB, frontList, frontsMode, furnitureBoxes, MIN_ANGLE_DEG, MIN_EXTENSION, obbOverlap, openRequest, poseOBB, resolveOpenFronts, toggleFront, type OBB, type ResolvedFronts,
+  allFrontsOrder, boxOBB, customBase, shownEntries, frontList, frontRange, frontScene, openAllEntries, overlapAt, setFrontAmount, frontsMode, furnitureBoxes, MIN_ANGLE_DEG, MIN_EXTENSION, obbOverlap, openRequest, poseOBB, resolveOpenFronts, toggleFront, type OBB, type ResolvedFronts,
 } from "./open-fronts";
 
 const profile = parseProfile(sampleSwissWorkshop);
+/** Fronts fully open, as stored. */
+const E = (...sources: string[]) => sources.map((source) => ({ source, amount: 1 }));
 const DEG = Math.PI / 180;
 
 const build = (d: Design | DesignInput) => createBuild(parseDesign(d), profile, { nesting: false });
@@ -89,7 +91,7 @@ describe("front list", () => {
 describe("resolving open fronts", () => {
   it("the sample opened fully: doors beside the drawers open less, nothing collides", () => {
     const full = fullOf(sample);
-    expect(collisions(sample, { motions: full, status: new Map(), auto: new Set(), byDoor: new Set() }).length).toBeGreaterThan(0);
+    expect(collisions(sample, { motions: full, amounts: new Map(), status: new Map(), auto: new Set(), byDoor: new Set() }).length).toBeGreaterThan(0);
     const r = resolveOpenFronts({ layout: sample.layout, cabinets: sample.cabinets, open: "all" });
     expect(collisions(sample, r)).toEqual([]);
     // The leaves next to the drawers turn less, but at least the minimum; the outer leaves open fully.
@@ -170,7 +172,7 @@ describe("resolving open fronts", () => {
     const b = build(d);
     const [up, down] = ["c1/a/lo/flap", "c1/a/hi/flap"];
     expect(fullOf(b).has(up) && fullOf(b).has(down)).toBe(true);
-    expect(collisions(b, { motions: fullOf(b), status: new Map(), auto: new Set(), byDoor: new Set() }).length).toBeGreaterThan(0);
+    expect(collisions(b, { motions: fullOf(b), amounts: new Map(), status: new Map(), auto: new Set(), byDoor: new Set() }).length).toBeGreaterThan(0);
     const downLast = resolveOpenFronts({ layout: b.layout, cabinets: b.cabinets, open: [up, down] });
     const upLast = resolveOpenFronts({ layout: b.layout, cabinets: b.cabinets, open: [down, up] });
     expect(collisions(b, downLast)).toEqual([]);
@@ -237,7 +239,7 @@ describe("resolving open fronts", () => {
 
     // Closing a leaf by hand puts the drawers behind it back in.
     const fronts = frontList(b.cabinets, b.layout);
-    expect(toggleFront([top, "c1/col1/sec0/drawer0"], doorL, true, fronts)).toEqual(["c1/col1/sec0/drawer0"]);
+    expect(toggleFront(E(top, "c1/col1/sec0/drawer0"), doorL, true, fronts)).toEqual(E("c1/col1/sec0/drawer0"));
   });
 
   it("a drawer opens at least 40 % of its runner, or stays closed", () => {
@@ -342,16 +344,96 @@ describe("collision-free poses (property)", () => {
 
 describe("open sets of the presentation", () => {
   it("reads the mode and the request from the placement", () => {
-    expect(frontsMode({ doorsOpen: false, openFronts: ["a"] })).toBe("closed");
+    expect(frontsMode({ doorsOpen: false, openFronts: E("a") })).toBe("closed");
     expect(openRequest({ doorsOpen: false, openFronts: null })).toEqual([]);
     expect(frontsMode({ doorsOpen: true, openFronts: null })).toBe("open");
     expect(openRequest({ doorsOpen: true, openFronts: null })).toBe("all");
     expect(frontsMode({ doorsOpen: true, openFronts: [] })).toBe("custom");
   });
   it("toggling closes a front shown open, and opens one shown closed as the last one", () => {
-    expect(toggleFront(["a", "b"], "a", true)).toEqual(["b"]);
-    expect(toggleFront(["a", "b"], "c", false)).toEqual(["a", "b", "c"]);
+    expect(toggleFront(E("a", "b"), "a", true)).toEqual(E("b"));
+    expect(toggleFront(E("a", "b"), "c", false)).toEqual(E("a", "b", "c"));
     // Kept closed by the resolver: asked again, it moves last and wins.
-    expect(toggleFront(["a", "b"], "a", false)).toEqual(["b", "a"]);
+    expect(toggleFront(E("a", "b"), "a", false)).toEqual(E("b", "a"));
+    // A partly open front toggled shows closed afterwards; toggled again it opens fully.
+    expect(toggleFront([{ source: "a", amount: 0.4 }], "a", true)).toEqual([]);
+  });
+  it("a dragged front keeps its amount and goes last; dragged shut it leaves the list", () => {
+    expect(setFrontAmount(E("a", "b"), "a", 0.4567)).toEqual([{ source: "b", amount: 1 }, { source: "a", amount: 0.457 }]);
+    expect(setFrontAmount(E("a", "b"), "a", 0.001)).toEqual(E("b"));
+    expect(setFrontAmount([], "a", 0.999)).toEqual(E("a"));
+  });
+  it("the explicit list behind each mode", () => {
+    const list = frontList(sample.cabinets, sample.layout);
+    expect(customBase({ doorsOpen: false, openFronts: null }, list)).toEqual([]);
+    expect(customBase({ doorsOpen: true, openFronts: null }, list)).toEqual(openAllEntries(list));
+    expect(customBase({ doorsOpen: true, openFronts: E("x") }, list)).toEqual(E("x"));
+  });
+});
+
+describe("shown entries", () => {
+  it("lists the fronts as shown: kept shut left out, held ajar kept ajar, in list order", () => {
+    const info = frontList(sample.cabinets, sample.layout);
+    const all = openAllEntries(info);
+    const shown = new Map(all.map((e, i) => [e.source, i === 0 ? 0 : i === 1 ? 0.4 : 1]));
+    const out = shownEntries(info, shown);
+    expect(out.map((e) => e.source)).toEqual(all.slice(1).map((e) => e.source));
+    expect(out[0]!.amount).toBe(0.4);
+    expect(customBase({ doorsOpen: true, openFronts: null }, info, shown)).toEqual(out);
+    expect(customBase({ doorsOpen: true, openFronts: null }, info)).toEqual(all);
+  });
+});
+
+describe("partly open fronts and live limits", () => {
+  const innerDesign = {
+    ...sampleProject.design,
+    cabinets: [{ ...sampleProject.design.cabinets[0]!, columns: [
+      { id: "col0", root: { id: "root", split: { along: "height", children: [
+        { id: "sec0", size: 720, front: { kind: "double" }, elements: [{ id: "drawers", type: "drawers", count: 3, inner: true }] },
+        { id: "sec1", elements: [{ id: "shelf0", type: "shelf" }] },
+      ] } } },
+      ...sampleProject.design.cabinets[0]!.columns.slice(1),
+    ] }],
+  } as DesignInput;
+
+  it("a front asked partly open opens by that amount and counts as open", () => {
+    const drawer = "c1/col1/sec0/drawer0";
+    const r = resolveOpenFronts({ layout: sample.layout, cabinets: sample.cabinets, open: [{ source: drawer, amount: 0.5 }] });
+    expect(r.amounts.get(drawer)).toBeCloseTo(0.5);
+    expect(distance(r.motions.get(drawer))).toBeCloseTo(distance(fullOf(sample).get(drawer)) / 2);
+    expect(r.status.get(drawer)).toBe("open");
+    // Amount 0 is not a request.
+    expect(resolveOpenFronts({ layout: sample.layout, cabinets: sample.cabinets, open: [{ source: drawer, amount: 0 }] }).status.size).toBe(0);
+  });
+
+  it("a dragged front stops against the others where they are", () => {
+    const b = build(innerDesign);
+    const scene = frontScene({ layout: b.layout, cabinets: b.cabinets });
+    const [doorL, doorR, top] = ["c1/col0/sec0/doorL", "c1/col0/sec0/doorR", "c1/col0/sec0/drawer2"];
+    // Doors closed: the inner drawer barely moves (the gap behind the door).
+    expect(frontRange(scene, top, new Map())[1]).toBeLessThan(0.05);
+    // Doors opened for it (as resolved): it comes as far out as the resolver lets it.
+    const one = resolveOpenFronts({ layout: b.layout, cabinets: b.cabinets, open: [top] });
+    const doorsOpen = new Map([[doorL, one.amounts.get(doorL)!], [doorR, one.amounts.get(doorR)!]]);
+    expect(frontRange(scene, top, doorsOpen)[1]).toBeGreaterThanOrEqual(one.amounts.get(top)! - 1e-9);
+    // With the drawer out, a leaf cannot close on it: it stops before.
+    const out = one.amounts;
+    const [lo, hi] = frontRange(scene, doorL, out);
+    expect(lo).toBeGreaterThan(0.3);
+    expect(hi).toBeGreaterThanOrEqual(out.get(doorL)!);
+    // Every reachable pose is clear of the other fronts.
+    expect(overlapAt(scene, new Map([...out, [doorL, lo]]))).toBeNull();
+    expect(lo).toBeLessThan(out.get(doorL)!);
+    // A free drawer in the next column moves over its whole runner.
+    expect(frontRange(scene, "c1/col1/sec0/drawer0", new Map())).toEqual([0, 1]);
+  });
+
+  it("finds two open fronts passing through each other", () => {
+    const scene = frontScene({ layout: sample.layout, cabinets: sample.cabinets });
+    const full = fullOf(sample);
+    const all = new Map([...full.keys()].map((s) => [s, 1] as const));
+    expect(overlapAt(scene, all)).not.toBeNull();
+    const r = resolveOpenFronts({ layout: sample.layout, cabinets: sample.cabinets, open: "all" });
+    expect(overlapAt(scene, r.amounts)).toBeNull();
   });
 });

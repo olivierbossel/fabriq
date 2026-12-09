@@ -63,15 +63,24 @@ export const EnvironmentSchema = z.object({
 });
 export type Environment = z.infer<typeof EnvironmentSchema>;
 
+/** A front set open in Present: its design path and how far it opens (1: as far as its hardware allows). */
+export const OpenFrontSchema = z.object({
+  source: z.string().min(1).max(300),
+  amount: z.number().min(0).max(1),
+});
+export type OpenFront = z.infer<typeof OpenFrontSchema>;
+
 export const FurniturePlacementSchema = z.object({
   /** Shift along the back wall from its centre, mm (positive to the right). */
   offset: z.number().min(-20000).max(20000).default(0),
   doorsOpen: z.boolean().default(false),
   /**
-   * With `doorsOpen`: null opens every front; a list opens only those fronts (design paths), in the order the user
-   * opened them (the last one wins when two cannot both open). Ignored while `doorsOpen` is false.
+   * With `doorsOpen`: null opens every front fully; a list opens only those fronts (design paths), each by its amount
+   * (0–1 of the hinge angle or runner length its hardware allows), in the order the user set them (the last one wins
+   * when two cannot both open). Ignored while `doorsOpen` is false. Older scenes stored bare paths: each reads as
+   * fully open.
    */
-  openFronts: z.array(z.string().min(1).max(300)).max(500).nullable().default(null),
+  openFronts: z.array(z.union([z.string().min(1).max(300).transform((source) => ({ source, amount: 1 })), OpenFrontSchema])).max(500).nullable().default(null),
   /** Present mode dresses the open shelves (books, ceramics, a plant): pictures only, never the design. */
   styling: z.boolean().default(true),
 });

@@ -1,0 +1,217 @@
+import { useFrame, useThree, type ThreeElements, type ThreeEvent } from "@react-three/fiber";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
+import { Vector3, type Group, type Object3D } from "three";
+import { closedPoint, DRAG_THRESHOLD_PX, dragAmount } from "../../lib/editor/front-drag";
+import { FrontAnimator, type Retarget } from "../../lib/editor/front-transitions";
+import { motionAt, type FrontMotion } from "../../lib/editor/motion";
+import { frontRange, overlapAt, type FrontInfo, type FrontScene } from "../../lib/editor/open-fronts";
+import type { Vec3 } from "../../lib/preview3d";
+
+/**
+ * The fronts of a 3D view in motion: each front's group follows its opening `k` (0–1 of its full motion), which a
+ * `FrontAnimator` carries to the resolved pose whenever it changes (see `lib/editor/front-transitions.ts`). Frames are
+ * asked for only while something moves (the canvases render on demand). With `interact`, a front can be clicked (open
+ * or shut) or dragged (opened by hand, stopping against what is in its way); the camera does not orbit meanwhile.
+ */
+
+export interface FrontInteraction {
+  /** A click on a front: `shownOpen` tells whether it is open in the scene now. */
+  onToggle: (source: string, shownOpen: boolean) => void;
+  /** A drag ended with the front open by `k` (0–1). */
+  onDrag: (source: string, k: number) => void;
+  /** A press became a drag. */
+  onDragStart?: (() => void) | undefined;
+}
+
+export interface FrontTransitions {
+  animator: FrontAnimator;
+  /** Ref callback for a front's group. */
+  register: (source: string) => (g: Group | null) => void;
+  /** Every front at its final pose at once, groups placed (before a render). */
+  settle: () => void;
+  /** Pointer handlers for a front's group (none when not interactive). */
+  handlers: (source: string) => Partial<Pick<ThreeElements["group"], "onPointerDown" | "onPointerMove" | "onPointerUp" | "onPointerCancel" | "onPointerOver" | "onPointerOut">>;
+  /** Pointer handlers for still parts: they stop a press from reaching a front behind them. */
+  still: Partial<Pick<ThreeElements["group"], "onPointerDown">>;
+  /** Whether a drag is under way (a click that follows is not a selection). */
+  dragging: () => boolean;
+}
+
+/** Default placement: the group sits at the pivot and turns or slides by the front's opening. */
+export function placeFront(g: Group, full: FrontMotion, k: number, extra: Vec3 = [0, 0, 0]) {
+  const pivot: Vec3 = full.kind === "turn" ? full.pivot : [0, 0, 0];
+  const scaled = motionAt(full, k);
+  g.position.set(pivot[0] + extra[0] + scaled.offset[0], pivot[1] + extra[1] + scaled.offset[1], pivot[2] + extra[2] + scaled.offset[2]);
+  g.rotation.set(...scaled.rotation);
+}
+
+export function useFrontTransitions({ full, amounts, info, scene, reduced, root, interact, place }: {
+  /** Every moving front's full motion (hardware limit). */
+  full: ReadonlyMap<string, FrontMotion>;
+  /** Resolved openings (0–1) to head for. */
+  amounts: ReadonlyMap<string, number>;
+  /** Fronts in list order (the stagger follows it). */
+  info: readonly FrontInfo[];
+  /** Collision scene for the checks of the transitions and the drags. */
+  scene: FrontScene | null;
+  reduced: boolean;
+  /** The group whose frame is the furniture's scene coordinates (mm). */
+  root: RefObject<Object3D | null>;
+  interact: FrontInteraction | null;
+  /** Places a front's group (default `placeFront`). */
+  place?: ((source: string, g: Group, k: number) => void) | undefined;
+}): FrontTransitions {
+  const invalidate = useThree((s) => s.invalidate);
+  const camera = useThree((s) => s.camera);
+  const gl = useThree((s) => s.gl);
+  const controls = useThree((s) => s.controls) as { enabled: boolean } | null;
+  const animator = useMemo(() => new FrontAnimator(), []);
+  const groups = useRef(new Map<string, Group>());
+  // Before the first frame: the poses given with the props (the group positions) are already the asked ones.
+  for (const [source, m] of full) animator.seed(source, m.kind, amounts.get(source) ?? 0);
+  const latest = useRef({ full, place, interact, scene });
+  latest.current = { full, place, interact, scene };
+
+  const apply = useCallback(() => {
+    const { full: f, place: p } = latest.current;
+    for (const [source, g] of groups.current) {
+      const k = animator.value(source);
+      if (p) p(source, g, k);
+      else {
+        const m = f.get(source);
+        if (m) placeFront(g, m, k);
+      }
+    }
+  }, [animator]);
+
+  // New targets: the fronts move there, in the choreographed order.
+  useLayoutEffect(() => {
+    const order = new Map(info.map((f, i) => [f.source, i]));
+    const targets = new Map<string, Retarget>();
+    for (const [source, m] of full) targets.set(source, { kind: m.kind, target: amounts.get(source) ?? 0, order: order.get(source) ?? info.length });
+    animator.retarget(targets, { reduced, check: scene ? (k) => overlapAt(scene, k) : undefined });
+    apply();
+    invalidate();
+  }, [animator, full, amounts, info, scene, reduced, apply, invalidate]);
+
+  // With rendering on demand, the first frame after a pause gets the whole pause as dt: it counts as one frame.
+  const running = useRef(false);
+  useFrame((_, rawDt) => {
+    const dt = running.current ? Math.min(rawDt, 0.05) : 1 / 60;
+    const busy = animator.busy && animator.step(dt);
+    apply();
+    running.current = busy;
+    if (busy) invalidate();
+  });
+
+  const register = useCallback((source: string) => (g: Group | null) => {
+    if (g) {
+      groups.current.set(source, g);
+      const m = latest.current.full.get(source);
+      const k = animator.value(source);
+      if (latest.current.place) latest.current.place(source, g, k);
+      else if (m) placeFront(g, m, k);
+    } else groups.current.delete(source);
+  }, [animator]);
+
+  const settle = useCallback(() => {
+    animator.settle();
+    apply();
+  }, [animator, apply]);
+
+  // Dragging: the grabbed point (front closed, furniture mm) follows the pointer on screen.
+  const drag = useRef<{ source: string; pointerId: number; start: [number, number]; grab: Vec3; range: [number, number] | null; moved: boolean; controls: boolean } | null>(null);
+  const pixel = useCallback((e: ThreeEvent<PointerEvent>): [number, number] => {
+    const r = gl.domElement.getBoundingClientRect();
+    return [e.nativeEvent.clientX - r.left, e.nativeEvent.clientY - r.top];
+  }, [gl]);
+  const project = useCallback((p: Vec3): [number, number] => {
+    const o = root.current;
+    const v = new Vector3(...p);
+    if (o) v.applyMatrix4(o.matrixWorld);
+    v.project(camera);
+    const r = gl.domElement.getBoundingClientRect();
+    return [((v.x + 1) / 2) * r.width, ((1 - v.y) / 2) * r.height];
+  }, [root, camera, gl]);
+  const cursor = useCallback((c: string | null) => {
+    if (c) gl.domElement.style.cursor = c;
+    else gl.domElement.style.removeProperty("cursor");
+  }, [gl]);
+  const end = useCallback((commit: boolean) => {
+    const d = drag.current;
+    if (!d) return;
+    drag.current = null;
+    if (controls) controls.enabled = d.controls;
+    cursor("grab");
+    const it = latest.current.interact;
+    if (!commit || !it) return;
+    if (d.moved) it.onDrag(d.source, animator.value(d.source));
+    else it.onToggle(d.source, (animator.targets().get(d.source) ?? 0) > 1e-3);
+  }, [animator, controls, cursor]);
+  // A view that stops being interactive (a render starts) drops a drag under way.
+  useEffect(() => {
+    if (!interact) end(false);
+  }, [interact, end]);
+
+  const handlers = useCallback((source: string): ReturnType<FrontTransitions["handlers"]> => {
+    if (!interact) return {};
+    return {
+      onPointerDown: (e) => {
+        if (e.button !== 0 || drag.current) return;
+        e.stopPropagation();
+        const m = latest.current.full.get(source);
+        const o = root.current;
+        if (!m || !o) return;
+        (e.target as unknown as Element).setPointerCapture(e.pointerId);
+        const local = o.worldToLocal(e.point.clone());
+        const grab = closedPoint(m, [local.x, local.y, local.z], animator.value(source));
+        drag.current = { source, pointerId: e.pointerId, start: pixel(e), grab, range: null, moved: false, controls: controls?.enabled ?? true };
+        // The camera does not orbit while a front is held.
+        if (controls) controls.enabled = false;
+      },
+      onPointerMove: (e) => {
+        const d = drag.current;
+        if (!d || d.source !== source || d.pointerId !== e.pointerId) return;
+        e.stopPropagation();
+        const at = pixel(e);
+        if (!d.moved && Math.hypot(at[0] - d.start[0], at[1] - d.start[1]) < DRAG_THRESHOLD_PX) return;
+        const m = latest.current.full.get(source);
+        if (!m) return;
+        if (!d.moved) {
+          d.moved = true;
+          cursor("grabbing");
+          latest.current.interact?.onDragStart?.();
+          // This front goes as far as nothing is in its way, the others where they are heading.
+          const sc = latest.current.scene;
+          const others = animator.targets();
+          others.set(source, animator.value(source));
+          d.range = sc ? frontRange(sc, source, others) : [0, 1];
+        }
+        const k = dragAmount({ full: m, grab: d.grab, project, pointer: at, range: d.range ?? [0, 1], prev: animator.value(source) });
+        animator.set(source, k);
+        apply();
+        invalidate();
+      },
+      onPointerUp: (e) => {
+        const d = drag.current;
+        if (!d || d.source !== source || d.pointerId !== e.pointerId) return;
+        e.stopPropagation();
+        (e.target as unknown as Element).releasePointerCapture(e.pointerId);
+        end(true);
+      },
+      onPointerCancel: () => end(false),
+      onPointerOver: (e) => {
+        e.stopPropagation();
+        if (!drag.current) cursor("grab");
+      },
+      onPointerOut: () => {
+        if (!drag.current) cursor(null);
+      },
+    };
+  }, [interact, animator, root, pixel, controls, cursor, project, apply, invalidate, end]);
+
+  const still = useMemo(() => (interact ? { onPointerDown: (e: ThreeEvent<PointerEvent>) => e.stopPropagation() } : {}), [interact]);
+  const dragging = useCallback(() => drag.current?.moved ?? false, []);
+
+  return { animator, register, settle, handlers, still, dragging };
+}

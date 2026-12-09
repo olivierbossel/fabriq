@@ -169,7 +169,7 @@ export function SelectField({ label, value, onChange, error, choices, placeholde
 }
 
 /** A small set of exclusive options side by side (shadcn ToggleGroup, single): 2D | 3D, a section's kind… */
-export function Segmented<T extends string>({ label, value, options, onChange, className, size = "sm" }: {
+export function Segmented<T extends string>({ label, value, options, onChange, className, size = "sm", disabled }: {
   label: string;
   value: T;
   /** `keys`: the option's shortcut, shown with its name in a tooltip. */
@@ -177,9 +177,10 @@ export function Segmented<T extends string>({ label, value, options, onChange, c
   onChange: (value: T) => void;
   className?: string;
   size?: "sm" | "default";
+  disabled?: boolean | undefined;
 }) {
   return (
-    <ToggleGroup type="single" value={value} aria-label={label} size={size}
+    <ToggleGroup type="single" value={value} aria-label={label} size={size} disabled={disabled}
       // A single toggle group can be emptied by clicking the pressed item: keep one chosen.
       onValueChange={(v) => v && onChange(v as T)}
       className={cn("shrink-0 gap-0.5 rounded-lg border bg-muted p-0.5", className)}>
