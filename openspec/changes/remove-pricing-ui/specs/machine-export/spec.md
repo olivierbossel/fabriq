@@ -1,0 +1,31 @@
+## MODIFIED Requirements
+
+### Requirement: Machine program files
+The app SHALL write the machining programs of the engine's build of a design, with the profile it was derived with, in three formats:
+- Homag woodWOP MPR 4.0: header, variables L, B, D, workpiece, a comment, vertical bores, horizontal bores with their drilling direction, grooves;
+- Biesse bSolid CIX: ID, MAINDATA with the panel size, comments, BV and BH bores, ROUT paths for grooves;
+- DXF R12 with the outline, face bores as circles and edge bores and grooves as lines, on layers named by the profile's layer templates.
+
+MPR and CIX SHALL be ASCII with CRLF line ends and SHALL put the other face's operations in a second file for the piece turned over about its length. Every file SHALL say that it is not validated on a machine.
+
+#### Scenario: Round trip
+- **WHEN** the MPR and CIX files of a design are read back
+- **THEN** the panel size and every operation (side, position, diameter or width, depth) equal the engine's program
+
+#### Scenario: Layer names
+- **WHEN** the bore layer template is `DRILL_V_D{d}_T{t}` and a bore is 5 mm wide and 12.5 mm deep
+- **THEN** the bore is drawn on layer `DRILL_V_D5_T12P5`
+
+### Requirement: Machining zip
+An export SHALL be one zip with one file per program, named from the part id, the hand suffix and the board id (`P01a_W1000-19.mpr`, `_2` for the other face), parts without operations omitted, and a README in the interface language with the frame, the warning that no machine has validated the files, and the file list. The same build and date SHALL give the same bytes.
+
+#### Scenario: README
+- **WHEN** a machining zip is exported
+- **THEN** it contains README.txt saying the programs have not been validated on a machine and listing every file
+
+### Requirement: Machining export actions
+The project screen's Export menu SHALL offer Machining · woodWOP MPR, bSolid CIX and DXF layers (zip) name beside each format the profile's machines that use it, and show the note to validate on the machine before production. The actions SHALL be disabled while the design is incomplete.
+
+#### Scenario: File name
+- **WHEN** the user exports the bSolid CIX programs of a project
+- **THEN** a file named after the project and the format is saved
