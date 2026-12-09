@@ -4,6 +4,8 @@ import {
   SidebarContent, SidebarFooter, SidebarGroup, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem,
   SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem, SidebarProvider,
 } from "@/components/ui/sidebar";
+import { cn } from "@/lib/utils";
+import { useTitleBarInset } from "../../hooks/use-title-bar-inset";
 import { useI18n } from "../../i18n";
 import { useNav } from "../../lib/nav";
 import { isSampleProfile } from "../../lib/profile-context";
@@ -27,6 +29,7 @@ export function AppSidebar({ profile, open, onOpenChange }: {
   const { t } = useI18n();
   const nav = useNav();
   const { projects } = useProjects();
+  const inset = useTitleBarInset();
   const openId = nav.section === "projects" && nav.projectsView.kind !== "list" ? nav.projectsView.id : null;
   const done = (go: () => void) => () => {
     onOpenChange(false);
@@ -53,8 +56,9 @@ export function AppSidebar({ profile, open, onOpenChange }: {
         <SheetDescription className="sr-only">{t.shell.toggleSidebar}</SheetDescription>
         <SidebarProvider open className="min-h-0 flex-1 flex-col">
           <nav aria-label={t.nav.label} className="flex min-h-0 flex-1 flex-col">
-            <SidebarHeader className="pt-4 pr-3 pb-3 pl-[18px]">
-              <div className="flex h-8 items-center gap-2.5">
+            {/* Level with the top bar; in the macOS window it leaves room for the window buttons. */}
+            <SidebarHeader data-tauri-drag-region className={cn("h-14 shrink-0 flex-row items-center py-0 pr-3 short:h-12", inset ? "pl-[84px]" : "pl-5")}>
+              <div className="flex items-center gap-2.5">
                 <BrandMark />
                 <span className="text-base font-bold tracking-tight">timbr</span>
               </div>

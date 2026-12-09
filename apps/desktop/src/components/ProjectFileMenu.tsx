@@ -49,9 +49,9 @@ export function ProjectFileMenu({ path, state, onSave, onSaveAs, onReadDrawing, 
             <Button variant="ghost" aria-label={f.menuFor(name ?? f.notSaved)}
               className={cn("min-w-0 shrink gap-1.5 px-2.5 font-normal text-muted-foreground hover:text-foreground", error && "text-foreground")}>
               <Icon />
-              <span className="hidden min-w-0 truncate @[56rem]/top:inline">{!native ? f.menu : name ?? f.notSaved}</span>
+              <span className="hidden min-w-0 truncate @[72rem]/top:inline">{!native ? f.menu : name ?? f.notSaved}</span>
               {(name || error) && (
-                <span className={cn("shrink-0 text-2xs", error ? "inline font-medium text-foreground" : "hidden text-faint @[68rem]/top:inline")} aria-live="polite">
+                <span className={cn("shrink-0 text-2xs", error ? "inline font-medium text-foreground" : "hidden text-faint @[84rem]/top:inline")} aria-live="polite">
                   {error ? f.status.error : state === "saving" ? f.status.saving : f.status.saved}
                 </span>
               )}
