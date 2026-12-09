@@ -42,6 +42,8 @@ export interface ElevationFront extends ElevationRect {
   y: number;
   /** Edge carrying the hinges (doors and flaps). */
   hinge?: "left" | "right" | "top" | "bottom";
+  /** Hinges of a door: standard (110°) or wide (165°). */
+  opening?: "standard" | "wide";
 }
 
 /** A cut-out seen from the front (in the back panel). */
@@ -193,6 +195,7 @@ export function elevationGeometry(c: ResolvedCabinet, _doorGap?: number): Elevat
         const out: ElevationFront = { source: `${f.path}/${kind === "door" ? `door${leaf.suffix}` : kind}`, kind, boardId: f.boardId, glass: f.glass, x, z, w, h, y: f.y };
         const style = f.handle.style ?? "bar";
         if (leaf.hinge) out.hinge = leaf.hinge;
+        if (kind === "door") out.opening = f.opening;
         if (leaf.hinge === "left" || leaf.hinge === "right") {
           const hingeX = leaf.hinge === "left" ? x : x + w;
           const freeX = leaf.hinge === "left" ? x + w : x;

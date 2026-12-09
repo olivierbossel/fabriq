@@ -17,6 +17,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useI18n } from "../i18n";
 import { resolveCssColor } from "../lib/css-color";
 import { frontMotions, motionAt, sceneHandles, type FrontMotion, type SceneHandle } from "../lib/editor/motion";
+import { resolveOpenFronts } from "../lib/editor/open-fronts";
 import {
   boardColor, cabinetLayout, explodeOffset, fitCamera, shouldRefit, FRONT_ROLES, mixColor, sceneBounds, sceneBox, stepProgress, VIEW_DIRECTIONS, type Vec3, type ViewPreset,
 } from "../lib/preview3d";
@@ -107,8 +108,12 @@ export default function Preview3D({ layout, boards, cabinets, activePart, onHove
   const reducedMotion = useReducedMotion();
   const { theme } = useTheme();
   const colors = useMemo(() => ({ edge: EDGE[theme], highlight: resolveCssColor("var(--highlight)", "#2f6b4f") }), [theme]);
-  const motions = useMemo(() => (cabinets ? frontMotions(cabinets, layout) : new Map<string, FrontMotion>()), [cabinets, layout]);
   const handles = useMemo(() => (cabinets ? sceneHandles(cabinets, layout) : []), [cabinets, layout]);
+  // Every front opens as far as it can without meeting another front, the furniture or the floor.
+  const motions = useMemo(() => {
+    if (!cabinets) return new Map<string, FrontMotion>();
+    return resolveOpenFronts({ layout, cabinets, motions: frontMotions(cabinets, layout), handles, open: "all" }).motions;
+  }, [cabinets, layout, handles]);
   const hasFronts = motions.size > 0;
 
   if (!gl) return <p className="absolute inset-x-4 top-16 text-xs text-foreground" role="status">{t.preview3d.unavailable}</p>;

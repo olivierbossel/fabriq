@@ -6,12 +6,18 @@ import { sceneBox, type Vec3 } from "../preview3d";
  * How fronts open in the 3D view (scene coordinates, see `lib/preview3d.ts`): doors turn about their hinge edge,
  * flaps about their top or bottom edge, drawers and pull-out shelves slide out. Keyed by part source, so every piece of
  * a drawer (front, sides, ends, bottom) moves together. Only cabinets standing square (no rotation) open.
+ *
+ * These are the fully open poses the hardware allows: the design's hinge angle (standard 110°, wide 165°), a lift-up
+ * 95°, a drop-down 88°, a drawer or pull-out out by its runner length. `resolveOpenFronts` (open-fronts.ts) brings them
+ * back so that nothing collides.
  */
 export type FrontMotion =
   | { kind: "turn"; axis: "x" | "y"; pivot: Vec3; angle: number }
   | { kind: "slide"; distance: number };
 
 const DEG = Math.PI / 180;
+/** Opening angle of hinges, degrees. */
+export const HINGE_ANGLE = { standard: 110, wide: 165, liftUp: 95, dropDown: 88 } as const;
 
 export function frontMotions(cabinets: readonly ResolvedCabinet[], layout: PartLayout): Map<string, FrontMotion> {
   const out = new Map<string, FrontMotion>();
@@ -28,32 +34,34 @@ export function frontMotions(cabinets: readonly ResolvedCabinet[], layout: PartL
       const part = bySource.get(f.source)?.find((p) => p.role === "door" || p.role === "flap" || p.role === "drawer_front");
       if (!part) continue;
       if (f.kind === "drawer") {
+        // The drawer sides are as long as the runners, which extend fully.
         const side = bySource.get(f.source)?.find((p) => p.role === "drawer_side");
-        out.set(f.source, { kind: "slide", distance: Math.round(0.8 * (side?.dy ?? 300)) });
+        out.set(f.source, { kind: "slide", distance: Math.round(side?.dy ?? 300) });
         continue;
       }
       const { center, size } = sceneBox(part);
       const front = center[2] + size[2] / 2;
+      const door = (f.opening === "wide" ? HINGE_ANGLE.wide : HINGE_ANGLE.standard) * DEG;
       switch (f.hinge) {
         case "left":
-          out.set(f.source, { kind: "turn", axis: "y", pivot: [center[0] - size[0] / 2, center[1], front], angle: -100 * DEG });
+          out.set(f.source, { kind: "turn", axis: "y", pivot: [center[0] - size[0] / 2, center[1], front], angle: -door });
           break;
         case "right":
-          out.set(f.source, { kind: "turn", axis: "y", pivot: [center[0] + size[0] / 2, center[1], front], angle: 100 * DEG });
+          out.set(f.source, { kind: "turn", axis: "y", pivot: [center[0] + size[0] / 2, center[1], front], angle: door });
           break;
         case "top":
-          out.set(f.source, { kind: "turn", axis: "x", pivot: [center[0], center[1] + size[1] / 2, front], angle: -95 * DEG });
+          out.set(f.source, { kind: "turn", axis: "x", pivot: [center[0], center[1] + size[1] / 2, front], angle: -HINGE_ANGLE.liftUp * DEG });
           break;
         case "bottom":
-          out.set(f.source, { kind: "turn", axis: "x", pivot: [center[0], center[1] - size[1] / 2, front], angle: 88 * DEG });
+          out.set(f.source, { kind: "turn", axis: "x", pivot: [center[0], center[1] - size[1] / 2, front], angle: HINGE_ANGLE.dropDown * DEG });
           break;
         default:
           break;
       }
     }
-    // Pull-out shelves slide with the drawers.
+    // Pull-out shelves slide with the drawers; the shelf is as deep as its runners.
     for (const p of layout.parts) {
-      if (p.cabinetId === cab.id && p.role === "pullout_shelf") out.set(p.source, { kind: "slide", distance: Math.round(0.7 * p.dy) });
+      if (p.cabinetId === cab.id && p.role === "pullout_shelf") out.set(p.source, { kind: "slide", distance: Math.round(p.dy) });
     }
   }
   return out;
