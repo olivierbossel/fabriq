@@ -1,10 +1,11 @@
 import { ENGINE_VERSION, type CompanyProfile, type DesignInput } from "@timbr/engine";
-import { projectFileName, ProjectFileError, readProjectFile, writeProjectFile, type ProjectFileContents } from "@timbr/project-file";
+import { projectFileName, ProjectFileError, readProjectFile, writeProjectFile, type ProjectFileContents, type RenderRecord, type Scene } from "@timbr/project-file";
 import { version } from "../../package.json";
 import type { Messages } from "../i18n";
 import { platform, type Platform } from "./platform";
 import type { Project } from "./projects";
-import { pngDataUrl, renderThumbnail, type Thumbnail } from "./thumbnail";
+import { thumbnailRender, withoutRender, withRender, withThumbnail } from "./scene/renders";
+import { imageThumbnail, pngDataUrl, renderThumbnail, type Thumbnail } from "./thumbnail";
 
 /**
  * Opening and saving `.timbr` project files. Every open project has a row in the project store; a file-backed row
@@ -20,13 +21,37 @@ export const FILE_EVENT = "timbr:file";
 
 type Deps = Pick<Platform, "projects" | "files">;
 
+/** Thumbnails made from renders, by image SHA-256 (a render never changes). */
+const renderThumbnails = new Map<string, Thumbnail>();
+
+/**
+ * The project's thumbnail: the render chosen in the gallery, or else the front elevation of the design. Never throws:
+ * a render that cannot be read gives the elevation.
+ */
+export async function projectThumbnail(project: Pick<Project, "id" | "scene">, design: DesignInput, profile: CompanyProfile, deps: Deps = platform): Promise<Thumbnail | null> {
+  const chosen = thumbnailRender(project.scene);
+  if (chosen) {
+    try {
+      let thumb = renderThumbnails.get(chosen.sha256);
+      if (!thumb) {
+        thumb = await imageThumbnail(await deps.projects.readAsset(project.id, chosen.sha256), chosen.mediaType);
+        renderThumbnails.set(chosen.sha256, thumb);
+      }
+      return thumb;
+    } catch {
+      // the elevation below
+    }
+  }
+  return renderThumbnail(design, profile);
+}
+
 /** The file's bytes for a project, with the thumbnail drawn for it. */
 export async function buildProjectFile(project: Project, profile: CompanyProfile, deps: Deps = platform, thumbnail?: Thumbnail | null) {
-  const thumb = thumbnail === undefined ? await renderThumbnail(project.design, profile) : thumbnail;
+  const thumb = thumbnail === undefined ? await projectThumbnail(project, project.design, profile, deps) : thumbnail;
   const list = await deps.projects.listAssets(project.id);
   const assets = await Promise.all(list.map(async (a) => ({ name: a.name, mediaType: a.mediaType, role: a.role, bytes: await deps.projects.readAsset(project.id, a.sha256) })));
   const bytes = await writeProjectFile({
-    name: project.name, customer: project.customer, notes: project.notes, design: project.design, assets,
+    name: project.name, customer: project.customer, notes: project.notes, design: project.design, scene: project.scene, assets,
     thumbnail: thumb ? { png: thumb.png, width: thumb.width, height: thumb.height } : null,
     createdAt: project.createdAt, app: APP, engineVersion: ENGINE_VERSION,
   });
@@ -78,11 +103,53 @@ export function saveProject(id: string, profile: CompanyProfile, { as = false } 
  */
 export function saveDesign(id: string, design: DesignInput, profile: CompanyProfile, deps: Deps = platform): Promise<Project> {
   return queued(id, async () => {
-    const thumbnail = await renderThumbnail(design, profile);
+    const stored = await deps.projects.get(id);
+    const thumbnail = stored ? await projectThumbnail(stored, design, profile, deps) : await renderThumbnail(design, profile);
     const project = await deps.projects.update(id, { design, ...(thumbnail ? { thumbnail: thumbnail.dataUrl } : {}) });
     if (!project.filePath || !deps.files.native) return project;
     return writeTo(project, project.filePath, profile, deps, thumbnail);
   });
+}
+
+/**
+ * Stores a change of the presentation scene (room, light, camera, render settings, gallery); a project with a file
+ * writes it into the file too. The thumbnail follows when the chosen render changed.
+ */
+export function saveScene(id: string, change: (scene: Scene) => Scene, profile: CompanyProfile, deps: Deps = platform): Promise<Project> {
+  return queued(id, async () => {
+    const before = await deps.projects.get(id);
+    if (!before) throw new Error(`no project ${id}`);
+    const scene = change(before.scene);
+    let project = await deps.projects.update(id, { scene });
+    let thumbnail: Thumbnail | null | undefined;
+    if (scene.thumbnailRender !== before.scene.thumbnailRender) {
+      thumbnail = await projectThumbnail(project, project.design, profile, deps);
+      if (thumbnail) project = await deps.projects.update(id, { thumbnail: thumbnail.dataUrl });
+    }
+    if (!project.filePath || !deps.files.native) return project;
+    return writeTo(project, project.filePath, profile, deps, thumbnail);
+  });
+}
+
+/** Keeps a finished render: its image as a project asset (role "render") and its record first in the gallery. */
+export async function addRender(id: string, image: { bytes: Uint8Array; mediaType: "image/png" | "image/jpeg"; name: string }, record: Omit<RenderRecord, "sha256" | "mediaType">, profile: CompanyProfile, deps: Deps = platform): Promise<Project> {
+  const asset = await deps.projects.addAsset(id, { name: image.name, mediaType: image.mediaType, role: "render", bytes: image.bytes });
+  return saveScene(id, (s) => withRender(s, { ...record, sha256: asset.sha256, mediaType: image.mediaType }), profile, deps);
+}
+
+/** Removes a render from the gallery, and its image when no other render uses it. */
+export async function deleteRender(id: string, renderId: string, profile: CompanyProfile, deps: Deps = platform): Promise<Project> {
+  const before = await deps.projects.get(id);
+  if (!before) throw new Error(`no project ${id}`);
+  // The image goes first, so that the file written next no longer holds it.
+  const { orphan } = withoutRender(before.scene, renderId);
+  if (orphan) await deps.projects.removeAsset(id, orphan);
+  return saveScene(id, (s) => withoutRender(s, renderId).scene, profile, deps);
+}
+
+/** Shows a render as the project's thumbnail (null: the front elevation again). */
+export function setThumbnailRender(id: string, renderId: string | null, profile: CompanyProfile, deps: Deps = platform): Promise<Project> {
+  return saveScene(id, (s) => withThumbnail(s, renderId), profile, deps);
 }
 
 /** After a change of name, customer or notes: the file follows. */
@@ -98,6 +165,7 @@ export function saveDetails(id: string, profile: CompanyProfile, deps: Deps = pl
 async function importContents(c: ProjectFileContents, into: string | null, deps: Deps): Promise<Project> {
   const fields = { name: c.manifest.name, customer: c.manifest.customer, notes: c.manifest.notes, design: c.design as DesignInput };
   let project = into ? await deps.projects.update(into, fields) : await deps.projects.create(fields);
+  project = await deps.projects.update(project.id, { scene: c.scene });
   if (c.thumbnail) project = await deps.projects.update(project.id, { thumbnail: pngDataUrl(c.thumbnail) });
   for (const a of c.assets) await deps.projects.addAsset(project.id, { name: a.name, mediaType: a.mediaType, role: a.role, bytes: a.bytes });
   return project;

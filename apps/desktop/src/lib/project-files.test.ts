@@ -171,3 +171,50 @@ describe("thumbnail", () => {
     expect(thumbnailSvg([], profile.boards)).toBeNull();
   });
 });
+
+describe("renders in the project", () => {
+  const settings = { room: undefined } as never;
+  const image = { bytes: new Uint8Array([0x89, 0x50, 0x4e, 0x47, 7, 7, 7]), mediaType: "image/png" as const, name: "render.png" };
+  const record = (id: string) => ({ id, width: 1920, height: 1080, createdAt: "2026-12-09T10:00:00.000Z", engine: "pathtraced" as const, samples: 128, denoised: true, durationMs: 1000, settings });
+
+  it("keeps a render in the store and the file, and restores it on open", async () => {
+    const { addRender, saveScene } = await import("./project-files");
+    const { defaultScene, sceneSettings } = await import("@timbr/project-file");
+    const { deps, projects, disk } = fakeDesktop();
+    const p = await projects.create(sampleProject);
+    await saveProject(p.id, profile, { as: true }, deps);
+    await saveScene(p.id, (s) => ({ ...s, room: { ...s.room, preset: "kitchen" } }), profile, deps);
+    const withRecord = { ...record("r1"), settings: sceneSettings(defaultScene()) };
+    const after = await addRender(p.id, image, withRecord, profile, deps);
+    expect(after.scene.renders.map((r) => r.id)).toEqual(["r1"]);
+    expect((await projects.listAssets(p.id)).filter((a) => a.role === "render")).toHaveLength(1);
+    const file = await readProjectFile(disk.get("/docs/Kitchen.timbr")!.bytes);
+    expect(file.scene.room.preset).toBe("kitchen");
+    expect(file.scene.renders[0]!.sha256).toBe(file.assets.find((a) => a.role === "render")!.sha256);
+    expect(file.manifest.assets.some((a) => a.path.startsWith("renders/"))).toBe(true);
+    // Opened on another computer: a new project with the scene and the render.
+    const other = fakeDesktop();
+    other.disk.set("/docs/Kitchen.timbr", disk.get("/docs/Kitchen.timbr")!);
+    const opened = await openProjectFile("/docs/Kitchen.timbr", {}, other.deps);
+    expect(opened.scene.room.preset).toBe("kitchen");
+    expect(opened.scene.renders).toHaveLength(1);
+    expect(await other.projects.readAsset(opened.id, opened.scene.renders[0]!.sha256)).toEqual(image.bytes);
+  });
+
+  it("deletes a render and its image, and resets the thumbnail", async () => {
+    const { addRender, deleteRender, setThumbnailRender } = await import("./project-files");
+    const { defaultScene, sceneSettings } = await import("@timbr/project-file");
+    const { deps, projects, disk } = fakeDesktop();
+    const p = await projects.create(sampleProject);
+    await saveProject(p.id, profile, { as: true }, deps);
+    await addRender(p.id, image, { ...record("r1"), settings: sceneSettings(defaultScene()) }, profile, deps);
+    const chosen = await setThumbnailRender(p.id, "r1", profile, deps);
+    expect(chosen.scene.thumbnailRender).toBe("r1");
+    const after = await deleteRender(p.id, "r1", profile, deps);
+    expect(after.scene.renders).toEqual([]);
+    expect(after.scene.thumbnailRender).toBeNull();
+    expect((await projects.listAssets(p.id)).filter((a) => a.role === "render")).toEqual([]);
+    const file = await readProjectFile(disk.get("/docs/Kitchen.timbr")!.bytes);
+    expect(file.assets.filter((a) => a.role === "render")).toEqual([]);
+  });
+});

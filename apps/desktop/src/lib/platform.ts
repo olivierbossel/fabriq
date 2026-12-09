@@ -6,7 +6,7 @@ import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { localCalibrationStore, runBody, type CalibrationRun, type CalibrationStore } from "./calibration/store";
 import { currentJob, indexedDbBlobStore, localLibraryStore, type FileAdded, type Job, type JobInput, type LibraryStore } from "./library/store";
 import { localProfileStore, type ProfileDraft, type ProfileStore, type ProfileVersion, type ProfileVersionSummary } from "./profiles";
-import { currentDesign, localProjectStore, type Project, type ProjectAsset, type ProjectStore, type QuoteSummary } from "./projects";
+import { currentDesign, localProjectStore, storedScene, type Project, type ProjectAsset, type ProjectStore, type QuoteSummary } from "./projects";
 
 /**
  * What the interface needs from the machine: settings files, the OS credential store, a way to reach model providers
@@ -154,8 +154,8 @@ export interface ExportFile {
 }
 
 /** A project as the Rust store returns it: the design travels as JSON text. */
-type ProjectRow = Omit<Project, "design"> & { designJson: string };
-const fromRow = ({ designJson, ...p }: ProjectRow): Project => ({ ...p, design: currentDesign(JSON.parse(designJson)) });
+type ProjectRow = Omit<Project, "design" | "scene"> & { designJson: string; sceneJson: string | null };
+const fromRow = ({ designJson, sceneJson, ...p }: ProjectRow): Project => ({ ...p, design: currentDesign(JSON.parse(designJson)), scene: storedScene(sceneJson) });
 const fromRowOrNull = (row: ProjectRow | null) => row && fromRow(row);
 const designJson = (design: DesignInput | undefined) => (design === undefined ? undefined : JSON.stringify(design));
 
@@ -166,7 +166,9 @@ const sqliteProjects: ProjectStore = {
     return row && fromRow(row);
   },
   create: async ({ design, ...input }) => fromRow(await invoke("project_create", { input: { ...input, designJson: designJson(design) } })),
-  update: async (id, { design, ...patch }) => fromRow(await invoke("project_update", { id, patch: { ...patch, designJson: designJson(design) } })),
+  update: async (id, { design, scene, ...patch }) => fromRow(await invoke("project_update", {
+    id, patch: { ...patch, designJson: designJson(design), sceneJson: scene === undefined ? undefined : JSON.stringify(scene) },
+  })),
   remove: (id) => invoke("project_delete", { id }),
   duplicate: async (id, name) => fromRow(await invoke("project_duplicate", { id, name })),
   findByFile: async (path) => fromRowOrNull(await invoke<ProjectRow | null>("project_find_by_file", { path })),
@@ -176,6 +178,7 @@ const sqliteProjects: ProjectStore = {
     headers: { "x-project-id": encodeURIComponent(projectId), "x-file-name": encodeURIComponent(a.name), "x-media-type": encodeURIComponent(a.mediaType), "x-role": a.role },
   }),
   listAssets: (projectId) => invoke("project_asset_list", { projectId }),
+  removeAsset: (projectId, sha256) => invoke("project_asset_remove", { projectId, sha256 }),
   readAsset: async (projectId, sha256) => new Uint8Array(await invoke<ArrayBuffer>("project_asset_read", { projectId, sha256 })),
   seed: async ({ design, ...input }) => {
     const row = await invoke<ProjectRow | null>("project_seed", { input: { ...input, designJson: designJson(design) } });

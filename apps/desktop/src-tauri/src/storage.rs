@@ -129,6 +129,9 @@ const MIGRATIONS: &[&str] = &[
      );
      CREATE INDEX project_assets_sha ON project_assets(sha256);
      CREATE TABLE recent_files (path TEXT PRIMARY KEY, name TEXT NOT NULL, opened_at TEXT NOT NULL);",
+    // 6: the presentation scene of a project (room, light, camera, render settings and the records of its renders), as
+    // JSON; NULL until Present mode is first used
+    "ALTER TABLE projects ADD COLUMN scene TEXT;",
 ];
 
 #[cfg(test)]
@@ -157,6 +160,8 @@ pub struct Project {
     pub thumbnail: Option<String>,
     /// The file's modification time (ms since the epoch) as last read or written.
     pub modified: Option<String>,
+    /// The presentation scene as JSON; None until Present mode is first used.
+    pub scene_json: Option<String>,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -220,6 +225,8 @@ pub struct ProjectPatch {
     pub design_json: Option<String>,
     /// A new thumbnail (PNG data URL); the stored one is kept when absent.
     pub thumbnail: Option<String>,
+    /// A new presentation scene (JSON); the stored one is kept when absent.
+    pub scene_json: Option<String>,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -414,7 +421,7 @@ impl Store {
         self.conn
             .query_row(
                 &format!(
-                    "SELECT id, name, customer, notes, design, created_at, updated_at, file_path, thumbnail, modified FROM projects WHERE {clause} = ?1"
+                    "SELECT id, name, customer, notes, design, created_at, updated_at, file_path, thumbnail, modified, scene FROM projects WHERE {clause} = ?1"
                 ),
                 [value],
                 |r| {
@@ -429,6 +436,7 @@ impl Store {
                         file_path: r.get(7)?,
                         thumbnail: r.get(8)?,
                         modified: r.get(9)?,
+                        scene_json: r.get(10)?,
                     })
                 },
             )
@@ -484,12 +492,16 @@ impl Store {
         if let Some(t) = &patch.thumbnail {
             p.thumbnail = Some(check_thumbnail(t)?);
         }
+        if let Some(sc) = &patch.scene_json {
+            check_json(sc, "scene")?;
+            p.scene_json = Some(sc.clone());
+        }
         self.conn
             .execute(
                 &format!(
-                    "UPDATE projects SET name = ?2, customer = ?3, notes = ?4, design = ?5, thumbnail = ?6, updated_at = {NOW} WHERE id = ?1"
+                    "UPDATE projects SET name = ?2, customer = ?3, notes = ?4, design = ?5, thumbnail = ?6, scene = ?7, updated_at = {NOW} WHERE id = ?1"
                 ),
-                params![id, p.name, p.customer, p.notes, p.design_json, p.thumbnail],
+                params![id, p.name, p.customer, p.notes, p.design_json, p.thumbnail, p.scene_json],
             )
             .map_err(err)?;
         self.require_project(id)
@@ -529,8 +541,8 @@ impl Store {
         let new_id: Option<String> = tx
             .query_row(
                 &format!(
-                    "INSERT INTO projects (id, name, customer, notes, design, thumbnail, created_at, updated_at)
-                     SELECT {NEW_ID}, ?2, customer, notes, design, thumbnail, {NOW}, {NOW} FROM projects WHERE id = ?1
+                    "INSERT INTO projects (id, name, customer, notes, design, thumbnail, scene, created_at, updated_at)
+                     SELECT {NEW_ID}, ?2, customer, notes, design, thumbnail, scene, {NOW}, {NOW} FROM projects WHERE id = ?1
                      RETURNING id"
                 ),
                 params![id, name],
@@ -1122,6 +1134,22 @@ mod tests {
         assert!(s.list_quotes(&c.id).unwrap().is_empty());
         assert_eq!(s.create_quote(&c.id, &quote("2026-12-04T10:00:02.000Z", Some(1.0))).unwrap().number, 1);
         assert!(s.duplicate_project("nope", "x").is_err());
+    }
+
+    #[test]
+    fn scene_is_stored_kept_and_duplicated() {
+        let mut s = Store::open_in_memory().unwrap();
+        let a = s.create_project(&input("Wall unit")).unwrap();
+        assert_eq!(a.scene_json, None);
+        let scene = r#"{"schemaVersion":1,"room":{"preset":"kitchen"}}"#;
+        let a = s.update_project(&a.id, &ProjectPatch { scene_json: Some(scene.into()), ..Default::default() }).unwrap();
+        assert_eq!(a.scene_json.as_deref(), Some(scene));
+        // Another change keeps the scene.
+        let a = s.update_project(&a.id, &ProjectPatch { name: Some("Wall".into()), ..Default::default() }).unwrap();
+        assert_eq!(a.scene_json.as_deref(), Some(scene));
+        assert!(s.update_project(&a.id, &ProjectPatch { scene_json: Some("{".into()), ..Default::default() }).is_err());
+        let c = s.duplicate_project(&a.id, "Copy").unwrap();
+        assert_eq!(c.scene_json.as_deref(), Some(scene));
     }
 
     #[test]

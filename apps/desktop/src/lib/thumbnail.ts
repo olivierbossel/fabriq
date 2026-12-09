@@ -102,6 +102,27 @@ export async function rasterise(svg: string, width: number, height: number): Pro
   return { png: base64ToBytes(dataUrl.slice(dataUrl.indexOf(",") + 1)), dataUrl, width, height };
 }
 
+/** A thumbnail from an image (a render): its long side brought to the thumbnail's, as PNG (browser only). */
+export async function imageThumbnail(bytes: Uint8Array, mediaType: string): Promise<Thumbnail> {
+  const bitmap = await createImageBitmap(new Blob([bytes as BlobPart], { type: mediaType }));
+  try {
+    const k = THUMBNAIL.side / Math.max(bitmap.width, bitmap.height);
+    const width = Math.max(1, Math.round(bitmap.width * k));
+    const height = Math.max(1, Math.round(bitmap.height * k));
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("no 2D canvas");
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(bitmap, 0, 0, width, height);
+    const dataUrl = canvas.toDataURL("image/png");
+    return { png: base64ToBytes(dataUrl.slice(dataUrl.indexOf(",") + 1)), dataUrl, width, height };
+  } finally {
+    bitmap.close();
+  }
+}
+
 /** The thumbnail of a design; null when the design is invalid or cannot be drawn. Never throws. */
 export async function renderThumbnail(design: DesignInput, profile: CompanyProfile): Promise<Thumbnail | null> {
   try {

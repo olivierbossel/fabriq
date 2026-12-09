@@ -1,4 +1,5 @@
 import { migrateDesign, type DesignInput, type DesignV1Input, type Quote } from "@timbr/engine";
+import { defaultScene, parseScene, type Scene } from "@timbr/project-file";
 
 /**
  * Projects and their stored quotes. On the desktop they live in SQLite in the Rust shell;
@@ -33,9 +34,14 @@ export interface Project extends ProjectInput {
   thumbnail: string | null;
   /** The file's modification time (ms since the epoch) as last read or written. */
   modified: string | null;
+  /** The presentation scene (the default scene until Present mode is used). */
+  scene: Scene;
 }
 
-export type ProjectPatch = Partial<ProjectInput> & { thumbnail?: string };
+export type ProjectPatch = Partial<ProjectInput> & { thumbnail?: string; scene?: Scene };
+
+/** A stored scene (JSON text or nothing) as a scene. */
+export const storedScene = (json: string | null | undefined): Scene => (json ? parseScene(JSON.parse(json)) : defaultScene());
 
 export interface ProjectSummary {
   id: string;
@@ -127,6 +133,8 @@ export interface ProjectStore {
   linkFile(id: string, path: string | null, modified: string | null): Promise<Project>;
   /** Keeps an asset; the same bytes twice in one project are one asset. */
   addAsset(projectId: string, asset: AssetInput): Promise<ProjectAsset>;
+  /** Removes an asset of the project (its bytes go when no project uses them). */
+  removeAsset(projectId: string, sha256: string): Promise<boolean>;
   listAssets(projectId: string): Promise<ProjectAsset[]>;
   readAsset(projectId: string, sha256: string): Promise<Uint8Array>;
   /** Adds the project only if the store was never seeded. */
@@ -182,6 +190,8 @@ interface ProjectRow {
   updatedAt: string;
   /** Absent in documents written before project files. */
   thumbnail?: string | null;
+  /** Absent before presentation scenes. */
+  sceneJson?: string | null;
 }
 type QuoteRow = QuoteSummary & { quoteJson: string };
 type AssetRow = ProjectAsset & { projectId: string };
@@ -198,7 +208,7 @@ interface Doc {
 const toProject = (r: ProjectRow): Project => ({
   id: r.id, name: r.name, customer: r.customer, notes: r.notes,
   design: currentDesign(JSON.parse(r.designJson)), createdAt: r.createdAt, updatedAt: r.updatedAt,
-  filePath: null, thumbnail: r.thumbnail ?? null, modified: null,
+  filePath: null, thumbnail: r.thumbnail ?? null, modified: null, scene: storedScene(r.sceneJson),
 });
 const toAsset = ({ projectId: _, ...a }: AssetRow): ProjectAsset => a;
 const toSummary = ({ quoteJson: _, ...s }: QuoteRow): QuoteSummary => s;
@@ -264,6 +274,7 @@ export function localProjectStore(
         notes: patch.notes ?? p.notes,
         designJson: patch.design !== undefined ? JSON.stringify(patch.design) : p.designJson,
         thumbnail: patch.thumbnail ?? p.thumbnail ?? null,
+        sceneJson: patch.scene !== undefined ? JSON.stringify(patch.scene) : p.sceneJson ?? null,
         updatedAt: now().toISOString(),
       };
       doc.projects[doc.projects.indexOf(p)] = next;
@@ -309,6 +320,14 @@ export function localProjectStore(
       doc.assets.push(row);
       write(doc);
       return toAsset(row);
+    },
+    async removeAsset(projectId, sha256) {
+      const doc = read();
+      const before = (doc.assets ?? []).length;
+      doc.assets = (doc.assets ?? []).filter((a) => !(a.projectId === projectId && a.sha256 === sha256));
+      write(doc);
+      if (!doc.assets.some((a) => a.sha256 === sha256)) await blobs.delete(sha256);
+      return doc.assets.length < before;
     },
     async listAssets(projectId) {
       return (read().assets ?? []).filter((a) => a.projectId === projectId).map(toAsset);
