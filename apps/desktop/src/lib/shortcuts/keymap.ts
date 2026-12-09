@@ -1,0 +1,147 @@
+import type { Keys } from "./registry";
+
+/**
+ * Every key the app binds, by where it is active (DESIGN.md: Keyboard). Components take their keys from here, so the
+ * key map test sees exactly what the app binds. Letters only fire outside text fields.
+ */
+export const KEYMAP = {
+  /** Everywhere. */
+  global: {
+    palette: "mod+k",
+    shortcuts: ["mod+?", "mod+shift+/"],
+    sidebar: "mod+b",
+    newProject: "mod+n",
+    open: "mod+o",
+    settings: "mod+,",
+    projects: "mod+shift+p",
+    library: "mod+shift+l",
+  },
+  /** An open project, whatever its step. */
+  project: {
+    drawing: "mod+1",
+    design: "mod+2",
+    render: "mod+3",
+    build: "mod+4",
+    save: "mod+s",
+    saveAs: "mod+shift+s",
+    export: "mod+e",
+    panel: "mod+\\",
+    panel2: "mod+alt+\\",
+    focus: "mod+shift+f",
+    /** Leaves focus mode when the step has no use for Escape. */
+    leaveFocus: "escape",
+  },
+  /** The projects list. */
+  projects: {
+    previous: "arrowup",
+    next: "arrowdown",
+    open: "enter",
+    create: "n",
+    search: "/",
+  },
+  drawing: {
+    read: "r",
+    apply: "mod+enter",
+  },
+  design: {
+    interior: "i",
+    fronts: "f",
+    back: "b",
+    only2d: "2",
+    only3d: "3",
+    both: "0",
+    preview: "p",
+    parent: "escape",
+    child: "enter",
+    previous: "arrowleft",
+    next: "arrowright",
+    remove: ["backspace", "delete"],
+    duplicate: "mod+d",
+    shelf: "s",
+    glassShelf: "g",
+    door: "d",
+    doorTypes: "shift+d",
+    drawer: "w",
+    drawerCounts: "shift+w",
+    rail: "r",
+    divideAcross: "v",
+    divideHeight: "h",
+    cutout: "c",
+    backPanel: "k",
+    addMenu: "a",
+    colours: "m",
+    handles: "l",
+    equalise: "e",
+    exact: "=",
+    undo: "mod+z",
+    redo: ["mod+shift+z", "mod+y"],
+  },
+  /** The 3D preview of the Design step. */
+  design3d: {
+    open: "o",
+    exploded: "x",
+    dimensions: "y",
+    fit: ".",
+    front: "alt+1",
+    side: "alt+2",
+    top: "alt+3",
+    threeQuarter: "alt+4",
+  },
+  render: {
+    render: "mod+enter",
+    stop: "escape",
+    draft: "1",
+    standard: "2",
+    high: "3",
+    best: "4",
+    room: "r",
+    light: "l",
+    camera: "c",
+    previousRoom: "[",
+    nextRoom: "]",
+    previousLight: ",",
+    nextLight: ".",
+    nextView: "v",
+    engine: "f",
+    previousRender: "arrowleft",
+    nextRender: "arrowright",
+  },
+  build: {
+    view2d: "2",
+    view3d: "3",
+    sheets: "s",
+    parts: "alt+1",
+    checks: "alt+2",
+    similar: "alt+3",
+    source: "alt+4",
+    filter: "/",
+  },
+  /** The 3D view of the Build step. */
+  build3d: {
+    open: "o",
+    exploded: "x",
+    dimensions: "y",
+    fit: ".",
+  },
+  /** A tool under way: a drag in the elevation, the render viewer. */
+  tool: {
+    cancelDrag: "escape",
+    previousRender: "arrowleft",
+    nextRender: "arrowright",
+  },
+} as const satisfies Record<string, Record<string, Keys>>;
+
+export type KeymapScope = keyof typeof KEYMAP;
+
+/** Shortcuts that give way to any more specific one on the same key (not conflicts). */
+export const FALLBACKS: ReadonlySet<string> = new Set(["project.leaveFocus"]);
+
+/** The scopes that can be active together (tool scopes stand alone: a dialog or a drag suspends the rest). */
+export const ACTIVE_TOGETHER: ReadonlyArray<readonly KeymapScope[]> = [
+  ["global", "projects"],
+  ["global", "project", "drawing"],
+  ["global", "project", "design", "design3d"],
+  ["global", "project", "render"],
+  ["global", "project", "build", "build3d"],
+  ["global", "tool"],
+];
