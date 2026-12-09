@@ -52,13 +52,57 @@ describe("elements", () => {
     valid(r.design);
   });
 
-  it("drawers added below shelves get their own compartment", () => {
+  it("drawers added below shelves get their own compartment; the shelf in their band goes", () => {
     const r = addElementAt(base(), ref("b", "r"), { type: "drawers", count: 2 }, 600, profile);
     const hit = lookup(r.design, r.ref!);
     expect(hit.element?.type).toBe("drawers");
     expect(hit.hit!.node.elements).toHaveLength(1);
-    expect(hit.hit!.parent!.split!.children[1]!.elements!.map((e) => e.id)).toEqual(["shelf0", "shelf1"]);
+    expect(hit.hit!.parent!.split!.children[1]!.elements!.map((e) => e.id)).toEqual(["shelf1"]);
     valid(r.design);
+  });
+
+  it("drawers at a height remove the shelves in their band and keep the others where they were", () => {
+    const d = parseDesign({
+      schemaVersion: 2,
+      cabinets: [{ id: "c1", width: 600, height: 2000, depth: 500, columns: [{ id: "a", root: { id: "r", elements: [
+        { id: "s1", type: "shelf", at: 384 }, { id: "s2", type: "shelf", at: 1216 }, { id: "rail0", type: "rail", at: 1700 }, { id: "back0", type: "back" },
+      ] } }] }],
+    });
+    const before = node(d, ref("a", "r"));
+    const floor = before.z;
+    const r = addElementAt(d, ref("a", "r"), { type: "drawers", count: 2 }, 600, profile);
+    valid(r.design);
+    const lower = lookup(r.design, r.ref!);
+    expect(lower.element?.type).toBe("drawers");
+    expect(lower.hit!.node.elements!.map((e) => e.type)).toEqual(["drawers"]);
+    const upper = lower.hit!.parent!.split!.children[1]!;
+    expect(upper.elements!.map((e) => e.id)).toEqual(["s2", "rail0", "back0"]);
+    // Same height from the floor as before.
+    const up = node(r.design, ref("a", upper.id));
+    const s2 = up.elements.find((e) => e.id === "s2")!;
+    expect("z" in s2 && s2.z - floor).toBeCloseTo(1216, 0);
+  });
+
+  it("evenly spread shelves are pinned where they stood", () => {
+    const d = base();
+    const shelves = node(d, ref("b", "r")).elements.map((e) => ("z" in e ? e.z : 0));
+    const r = addElementAt(d, ref("b", "r"), { type: "drawers", count: 1 }, 300, profile);
+    const upper = lookup(r.design, r.ref!).hit!.parent!.split!.children[1]!;
+    const after = node(r.design, ref("b", upper.id)).elements.map((e) => ("z" in e ? e.z : 0));
+    expect(after).toEqual(shelves.map((z) => expect.closeTo(z, 0)));
+  });
+
+  it("drawers for the whole niche replace its shelves and rails, and keep its back", () => {
+    const d = parseDesign({
+      schemaVersion: 2,
+      cabinets: [{ id: "c1", width: 600, height: 800, depth: 500, columns: [{ id: "a", root: { id: "r", elements: [
+        { id: "shelf0", type: "shelf" }, { id: "shelf1", type: "shelf" }, { id: "back0", type: "back" },
+      ] } }] }],
+    });
+    const r = addElementAt(d, ref("a", "r"), { type: "drawers", count: 3 }, undefined, profile);
+    valid(r.design);
+    expect(lookup(r.design, ref("a", "r")).hit!.node.elements!.map((e) => e.type)).toEqual(["back", "drawers"]);
+    expect(r.ref?.elementId).toBeDefined();
   });
 
   it("nudges adjustable shelves by whole pitches and keeps them inside", () => {

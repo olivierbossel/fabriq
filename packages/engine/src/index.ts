@@ -56,3 +56,4 @@ export {
   setMaterial, setHandle, cabinetCompartments,
   type Redistribution, type ApplyScope, type NewElement, type EditResult,
 } from "./edit.ts";
+export { minColumnWidth, columnContent, columnMinWidth, type ColumnContent } from "./limits.ts";

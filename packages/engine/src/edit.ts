@@ -145,13 +145,8 @@ export function addElementAt(design: Design, ref: DesignRef, element: NewElement
     return splitAt(design, ref, "height", at, profile);
   }
   if (element.type === "drawers") {
-    const crowded = (node.elements ?? []).some((e) => e.type === "shelf" || e.type === "rail" || e.type === "pullout_shelf" || e.type === "drawers");
-    if (crowded && at !== undefined) {
-      const split = splitAt(design, ref, "height", at, profile, { lowerFresh: true });
-      if (split.design === design || !split.ref) return { design };
-      const lower = split.ref;
-      return addElementAt(split.design, lower, element, undefined, profile);
-    }
+    const els = node.elements ?? [];
+    if (els.some(isShelving)) return drawersOverShelving(design, ref, element, at, profile);
   }
   let value: Element = { ...element, id: freshId(elementIds(node), ID_PREFIX[element.type]) } as Element;
   if (at !== undefined && (value.type === "shelf" || value.type === "rail" || value.type === "pullout_shelf")) {
@@ -161,6 +156,43 @@ export function addElementAt(design: Design, ref: DesignRef, element: NewElement
   }
   const next = checked(withNode(design, ref, (n) => ({ ...n, elements: [...(n.elements ?? []), value] })), design);
   return next === design ? { design } : { design: next, ref: { ...ref, elementId: value.id } };
+}
+
+/** Elements that drawers displace: shelves, rails, pull-out shelves and other drawers (backs and cut-outs stay). */
+const isShelving = (e: Element) => e.type === "shelf" || e.type === "rail" || e.type === "pullout_shelf" || e.type === "drawers";
+
+/**
+ * Drawers added to a niche that holds shelves, rails, pull-outs or drawers. Without a height they replace all of them.
+ * At a height they take a compartment of their own below it: what stood in that band (or less than one hole pitch above
+ * the new board) is removed, other drawers are replaced, and every shelf, rail and pull-out above keeps its height from
+ * the niche's floor (shelves spread evenly are pinned where they were). One edit, so one undo step.
+ */
+function drawersOverShelving(design: Design, ref: DesignRef, element: NewElement, at: number | undefined, profile: CompanyProfile): EditResult {
+  const { hit } = lookup(design, ref);
+  if (!hit) return { design };
+  const els = hit.node.elements ?? [];
+  if (at === undefined) {
+    const kept = els.filter((e) => !isShelving(e));
+    const value = { ...element, id: freshId(new Set(kept.map((e) => e.id)), ID_PREFIX.drawers) } as Element;
+    const next = checked(withNode(design, ref, (n) => ({ ...n, elements: [...kept, value] })), design);
+    return next === design ? { design } : { design: next, ref: { ...ref, elementId: value.id } };
+  }
+  const r = resolvedNodeOf(design, ref, profile);
+  if (!r) return { design };
+  const top = at + boardThickness(profile, r.carcassBoardId) / 2;
+  const clear = profile.construction.adjustableShelf.holePitch;
+  const heights = new Map(r.elements.flatMap((e) => ("z" in e ? [[e.id, round1(e.z - r.z)] as const] : [])));
+  const elements = els.flatMap((e): Element[] => {
+    if (e.type === "drawers") return [];
+    if (e.type !== "shelf" && e.type !== "rail" && e.type !== "pullout_shelf") return [e];
+    const h = heights.get(e.id) ?? e.at ?? 0;
+    return h < top + clear ? [] : [{ ...e, at: h }];
+  });
+  const pinned = withNode(design, ref, (n) => (elements.length ? { ...n, elements } : without(n, "elements")));
+  const split = splitAt(pinned, ref, "height", at, profile, { lowerFresh: true });
+  if (split.design === pinned || !split.ref) return { design };
+  const added = addElementAt(split.design, split.ref, element, undefined, profile);
+  return added.design === split.design ? { design } : added;
 }
 
 /** Remove what `ref` names: an element, a front, a compartment (merged into a neighbour), a column or a cabinet. */
