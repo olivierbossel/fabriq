@@ -21,18 +21,18 @@ The application SHALL store projects locally, in a SQLite database in the applic
 - **THEN** storage reports an error and the database is not changed
 
 ### Requirement: Project management
-The Projects section SHALL list the stored projects, most recently changed first, with name, customer, number of quotes and date of last change. The user SHALL be able to open, create, edit (name, customer, notes), duplicate and delete a project. A project name SHALL not be empty. Deleting SHALL ask for confirmation in a dialog, stating how many quotes are deleted with it. A duplicate SHALL copy name (marked as a copy), customer, notes and design, and SHALL start without quotes.
+The Projects section SHALL list the stored projects, most recently changed first, with name, customer and date of last change. The user SHALL be able to open, create, edit (name, customer, notes), duplicate and delete a project. A project name SHALL not be empty. Deleting SHALL ask for confirmation in a dialog; quotes kept in storage for the project SHALL be deleted with it. A duplicate SHALL copy name (marked as a copy), customer, notes and design, and SHALL start without quotes.
 
 #### Scenario: Opening a project
 - **WHEN** the user selects a project in the list
-- **THEN** the project screen shows that project's name, drawing, parts list and live price
+- **THEN** the project screen shows that project's name, drawing and parts list, and no price
 
 #### Scenario: Duplicating
-- **WHEN** the user duplicates "Wall unit" which has 2 quotes
-- **THEN** a project "Wall unit (copy)" with the same design and no quotes appears in the list
+- **WHEN** the user duplicates "Wall unit" which has 2 quotes in storage
+- **THEN** a project "Wall unit (copy)" with the same design appears in the list, and the store has no quote for it
 
 #### Scenario: Deleting with confirmation
-- **WHEN** the user deletes a project with 3 quotes and confirms
+- **WHEN** the user deletes a project with 3 quotes in storage and confirms
 - **THEN** the project and its 3 quotes are removed
 
 #### Scenario: Deleting cancelled
@@ -40,11 +40,11 @@ The Projects section SHALL list the stored projects, most recently changed first
 - **THEN** the project is still listed
 
 ### Requirement: Stored quotes
-"Create quote" SHALL store the engine's quote snapshot unchanged, with a number one higher than the highest number in that project (1 for the first). A stored quote SHALL never be modified; it SHALL only be removed together with its project.
+The project store SHALL store an engine quote snapshot unchanged, with a number one higher than the highest number in that project (1 for the first). A stored quote SHALL never be modified; it SHALL only be removed together with its project. While pricing is out of the interface, no screen creates or shows quotes; the store and its quotes stay.
 
 #### Scenario: Numbering
-- **WHEN** the user creates two quotes for a project that has none
-- **THEN** they are stored as quote 1 and quote 2 and the screen confirms "Quote 2 saved"
+- **WHEN** two quotes are stored for a project that has none
+- **THEN** they are numbered 1 and 2
 
 #### Scenario: Snapshot unchanged
 - **WHEN** a quote is stored and read back
@@ -53,32 +53,6 @@ The Projects section SHALL list the stored projects, most recently changed first
 #### Scenario: Update refused
 - **WHEN** anything tries to update a stored quote in the database
 - **THEN** the update is refused and the quote is unchanged
-
-### Requirement: Quote history
-Each project SHALL have a quote history, in the Quotes tab of the project screen, listing its stored quotes, newest first, with number, date and time, total including VAT in the market's number style (or "No price"), market, channel, engine version and profile id and version. Opening a quote from the history and going back SHALL return to the project with its Quotes tab open.
-
-#### Scenario: History of a project
-- **WHEN** the user opens the Quotes tab of a project with quotes 1 and 2
-- **THEN** quote 2 is listed above quote 1, each with its date, total, market, channel and versions
-
-#### Scenario: No quote yet
-- **WHEN** the user opens the Quotes tab of a project without quotes
-- **THEN** the tab explains that quotes created from the project are stored there
-
-#### Scenario: Back from a stored quote
-- **WHEN** the user opens quote 1 from the Quotes tab and goes back
-- **THEN** the project screen shows the Quotes tab
-
-### Requirement: Read-only stored quote
-Opening a stored quote SHALL show its stored parts, messages, cost and price in the project screen layout, read-only: market and channel cannot be changed and no quote can be created from it. The values SHALL be read from the stored snapshot and never recomputed.
-
-#### Scenario: Values from the snapshot
-- **WHEN** a quote was stored with total CHF 1’000.00 and the profile prices have changed since
-- **THEN** opening that quote still shows CHF 1’000.00
-
-#### Scenario: No actions on a stored quote
-- **WHEN** the user opens a stored quote
-- **THEN** there is no Create quote button and market and channel are shown as text
 
 ### Requirement: Sample project on first start
 When the store has never been seeded, the application SHALL add the bundled sample project once. A store that was seeded SHALL not get the sample again, even when every project was deleted.

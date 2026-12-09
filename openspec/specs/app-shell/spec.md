@@ -20,7 +20,7 @@ The application SHALL start and display its shell without any network connection
 - **THEN** the shell and all navigation sections are displayed without error
 
 ### Requirement: Main navigation
-The shell SHALL provide a persistent sidebar with the sections Projects, Library, Company profile and Settings, each with an icon and a label. The stored projects SHALL be nested under Projects, most recently changed first, each with its number of quotes, followed by a "New project" item. Selecting a section or a project SHALL show it in the content area and mark it as active. The sidebar SHALL collapse to icons on request and SHALL start collapsed when the window is narrower than 1200 px. Sections without features yet SHALL show an explanatory empty state. Settings SHALL have its own list of pages, General, AI models and About; the AI models page SHALL show the local model catalogue, the cloud services and external local servers with their model checks, and the task routing. Every link that opens AI models SHALL open Settings › AI models.
+The shell SHALL provide a persistent sidebar with the sections Projects, Library, Company profile and Settings, each with an icon and a label. The stored projects SHALL be nested under Projects, most recently changed first, followed by a "New project" item. Selecting a section or a project SHALL show it in the content area and mark it as active. The sidebar SHALL collapse to icons on request and SHALL start collapsed when the window is narrower than 1200 px. Sections without features yet SHALL show an explanatory empty state. Settings SHALL have its own list of pages, General, AI models and About; the AI models page SHALL show the local model catalogue, the cloud services and external local servers with their model checks, and the task routing. Every link that opens AI models SHALL open Settings › AI models.
 
 #### Scenario: Switching sections
 - **WHEN** the user selects "Company profile" in the navigation
@@ -58,16 +58,18 @@ The Settings section SHALL display the version of the calculation engine in use,
 - **THEN** the engine version string (for example "engine 0.1.0") is displayed
 
 ### Requirement: Project preview
-The Projects section SHALL list the stored projects. An opened project SHALL show the engine's live result for its design as a canvas and an inspector:
+The Projects section SHALL list the stored projects. An opened project SHALL show the engine's live build of its design (parts, layout and cutting plan, without cost or price) as a canvas and an inspector:
 - the canvas shows a 2D | 3D | Sheets switch: in 2D, a front elevation drawn from the resolved design, one cabinet at a time, with a choice of cabinet when the design has several; in 3D, every cabinet of the design from the engine's part layout; in Sheets, the cutting plan of every board;
-- the inspector shows the project's name, customer and dimensions, then tabs with counts: Parts (the boards in use and the parts list, with checks flagged on the affected parts), Design (the design editor), Checks (the engine's messages) and Quotes (the quote history);
-- at the foot of the inspector, production cost, net price, VAT and total for a selectable market and sales channel, and Create quote as the screen's only primary action.
+- the inspector shows the project's name, customer and dimensions, then tabs with counts: Parts (the boards in use and the parts list, with checks flagged on the affected parts), Design (the design editor), Checks (the engine's messages) and Similar (similar past jobs);
+- at the foot of the inspector, one line with the build's figures: pieces, sheets and metres of edge banding, and the engine version.
+
+The project screen SHALL NOT show a price, a market, a sales channel or a quote anywhere: top bar, canvas, inspector, menus or dialogs.
 
 Pointing at a part line SHALL highlight the pieces it comes from in the elevation, the 3D view or the sheets. A design the engine rejects SHALL NOT break the screen.
 
 #### Scenario: Sample project on start
 - **WHEN** the application starts for the first time
-- **THEN** the Projects section lists the sample project, and opening it shows its parts list and a price computed by the engine
+- **THEN** the Projects section lists the sample project, and opening it shows its parts list and build figures computed by the engine, and no price
 
 #### Scenario: Part highlighted in the drawing
 - **WHEN** the user points at or focuses the drawer-front line
@@ -154,7 +156,7 @@ The shell SHALL offer a command palette, opened with ⌘K on macOS or Ctrl+K els
 - **THEN** the sample project's screen opens
 
 ### Requirement: Window widths
-Every screen SHALL fit windows from 960 px to 1920 px wide and from 600 px high in every interface language without horizontal overflow of the shell, its top bars or its panels. Narrow windows SHALL keep every action reachable, using short labels, icon buttons with tooltips or a collapsed sidebar. On short windows the project screen SHALL keep room for the parts list: the board legend SHALL scroll with the parts table while the guide words and the table head stay visible, and below 761 px of window height the cost summary SHALL start with the total only, with a control that shows the cost lines. Toasts SHALL NOT cover the inspector.
+Every screen SHALL fit windows from 960 px to 1920 px wide and from 600 px high in every interface language without horizontal overflow of the shell, its top bars or its panels. Narrow windows SHALL keep every action reachable, using short labels, icon buttons with tooltips or a collapsed sidebar. On short windows the project screen SHALL keep room for the parts list: the board legend SHALL scroll with the parts table while the guide words and the table head stay visible,. Toasts SHALL NOT cover the inspector.
 
 #### Scenario: Project screen at 960 px in French
 - **WHEN** the window is 960 px wide, the interface is in French and a project is open
@@ -164,13 +166,13 @@ Every screen SHALL fit windows from 960 px to 1920 px wide and from 600 px high 
 - **WHEN** the window is 960 × 600, the interface is in German and a project is open on the Parts tab
 - **THEN** every column of the parts table including "Anz." is visible, and scrolling the tab shows the rows under the guide words and the table head
 
-#### Scenario: Cost lines on a short window
+#### Scenario: Parts on a short window
 - **WHEN** the window is 1280 × 720 and a project is open
-- **THEN** the cost summary shows the total, the market and channel and Create quote, at least six part rows are visible, and the cost lines open from the summary's toggle
+- **THEN** at least six part rows are visible and the build line stays at the foot of the inspector
 
 #### Scenario: Toast at 960 px
-- **WHEN** the window is 960 px wide and a quote has just been saved
-- **THEN** the "Quote saved" toast appears over the canvas and Create quote stays visible
+- **WHEN** the window is 960 px wide and a cut list has just been exported
+- **THEN** the "Saved" toast appears over the canvas and the inspector stays uncovered
 
 ### Requirement: Profile in use
 Projects, quotes, drawing intake and the 3D view SHALL use the latest published version of the stored company profile, not a profile built into the interface. The sidebar footer SHALL show the profile's name and version, and SHALL say "sample data, uncalibrated" while the sample profile is in use. A stored quote SHALL show board names and colours from the profile version it was priced with when that version is stored.

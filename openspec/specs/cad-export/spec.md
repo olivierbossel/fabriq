@@ -6,11 +6,11 @@ Exports a project's or a stored quote's furniture from the engine's part layout 
 ## Requirements
 
 ### Requirement: Export source
-The CAD exports SHALL be built from the engine's part layout of the quote shown: for a live project its current engine result and the profile in use; for a stored quote the snapshot's resolved cabinets and parts list, laid out with the profile version the quote was priced with (the profile in use when that version is no longer stored), never re-derived from the design. Sizes SHALL be the part lines' sizes and positions the layout's, in millimetres. Names SHALL be the part line id followed by its role in the interface language ("P01 Side"); colours SHALL be the decor colour of the part's board in the profile, or the neutral fallback colour when the board has none.
+The CAD exports SHALL be built from the engine's build of the project's design: its resolved cabinets, parts list and part layout, with the profile in use. Sizes SHALL be the part lines' sizes and positions the layout's, in millimetres. Names SHALL be the part line id followed by its role in the interface language ("P01 Side"); colours SHALL be the decor colour of the part's board in the profile, or the neutral fallback colour when the board has none.
 
-#### Scenario: Stored quote after a profile change
-- **WHEN** the carcass board's decor colour changed in a later profile version and the user exports quote 2 as STEP
-- **THEN** the file has quote 2's parts with the colour of the version quote 2 was priced with
+#### Scenario: Colour from the profile
+- **WHEN** the carcass board's decor colour is changed in the profile and the user exports the project as STEP
+- **THEN** the carcass parts carry the new colour
 
 #### Scenario: Same input, same file
 - **WHEN** the same furniture is exported twice with the same timestamp
@@ -50,11 +50,11 @@ The glTF export SHALL be a glTF 2.0 binary (.glb) that passes the Khronos glTF v
 - **THEN** the validator reports no error or warning and every piece's box equals the preview's box within a micrometre
 
 ### Requirement: CAD export actions
-The Export menu of the project screen SHALL offer "3D model · STEP", "Panels · DXF (zip)" and "3D model · glTF" for the live project and for a stored quote, with a note that panels are boxes without holes or grooves. The entries SHALL be disabled with the reason while the design is incomplete. File names SHALL be built from the project name, the quote number for a stored quote, and the kind of file in the interface language. Saving SHALL work as for the cut list: a save dialog and a "Show in folder" notice on the desktop, a download in the browser preview.
+The Export menu of the project screen SHALL offer "3D model · STEP", "Panels · DXF (zip)" and "3D model · glTF" with a note that panels are boxes without holes or grooves. The entries SHALL be disabled with the reason while the design is incomplete. File names SHALL be built from the project name and the kind of file in the interface language. Saving SHALL work as for the cut list: a save dialog and a "Show in folder" notice on the desktop, a download in the browser preview.
 
-#### Scenario: STEP of a stored quote
-- **WHEN** the user chooses "3D model · STEP" on quote 2 of "Living-room wall unit" in English
-- **THEN** the save dialog proposes `living-room-wall-unit-quote-2-3d-model.step`
+#### Scenario: STEP file name
+- **WHEN** the user chooses "3D model · STEP" on "Living-room wall unit" in English
+- **THEN** the save dialog proposes `living-room-wall-unit-3d-model.step`
 
 #### Scenario: Incomplete design
 - **WHEN** the live design is incomplete

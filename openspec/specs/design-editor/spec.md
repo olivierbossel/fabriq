@@ -11,7 +11,7 @@ A stored project's screen SHALL offer design editing in the Design tab of its in
 - columns of a cabinet: add, duplicate, remove (at least one remains), move left or right; clear width given or automatic;
 - sections of a column: add, remove (at least one remains), move up or down; kind open, door or drawers; clear height given or automatic; adjustable shelves; door type left, right or double; drawer count.
 
-Board choices SHALL be the workshop default and the boards of the company profile. A stored quote SHALL offer no editing.
+Board choices SHALL be the workshop default and the boards of the company profile.
 
 #### Scenario: Adding a column
 - **WHEN** the user adds a column to a cabinet with two columns
@@ -29,27 +29,23 @@ Board choices SHALL be the workshop default and the boards of the company profil
 - **WHEN** a column has a single section
 - **THEN** that section cannot be removed
 
-#### Scenario: Stored quote is read-only
-- **WHEN** the user opens a stored quote
-- **THEN** there is no Design tab and no Edit design button
-
 ### Requirement: Live result while editing
-Every change SHALL be computed by the engine at once: the elevation, parts list, checks and price SHALL follow the edited design. Engine messages SHALL keep showing in the status pill, part flags and checks list, and SHALL also be shown next to the cabinet, column or section their design path names.
+Every change SHALL be computed by the engine at once: the elevation, 3D view, parts list, checks, cutting plan and build figures SHALL follow the edited design; no price is computed or shown. Engine messages SHALL keep showing in the status pill, part flags and checks list, and SHALL also be shown next to the cabinet, column or section their design path names.
 
 #### Scenario: Width change
 - **WHEN** the user changes the cabinet width from 2400 to 2000 mm
-- **THEN** the drawing, the parts list and the total change without any other action
+- **THEN** the drawing, the parts list and the build figures change without any other action
 
 #### Scenario: Message next to the column
 - **WHEN** the given column widths exceed the cabinet's inner width
-- **THEN** the blocking overflow message is shown next to the cabinet's columns, the status pill counts it and no price is shown
+- **THEN** the blocking overflow message is shown next to the cabinet's columns and the status pill counts it
 
 ### Requirement: Invalid input shown at the field
-Input that the design schema rejects SHALL be shown next to the field concerned, in the interface language, and SHALL NOT break the screen. While the design is invalid, the screen SHALL keep the last valid drawing and parts list marked as not current, SHALL offer no price and SHALL disable Create quote.
+Input that the design schema rejects SHALL be shown next to the field concerned, in the interface language, and SHALL NOT break the screen. While the design is invalid, the screen SHALL keep the last valid drawing and parts list marked as not current and SHALL disable the exports, saying why.
 
 #### Scenario: Empty width
 - **WHEN** the user clears the cabinet width
-- **THEN** the field says that a number is required, the drawing stays visible marked as the last valid design, and Create quote is disabled
+- **THEN** the field says that a number is required, the drawing stays visible marked as the last valid design, and the exports are disabled
 
 #### Scenario: Duplicate reference
 - **WHEN** two cabinets get the same reference
@@ -74,15 +70,15 @@ In edit mode, clicking a piece in the elevation SHALL select its cabinet, column
 - **THEN** the editor shows the third column with its lower section selected, and that opening is outlined in the drawing
 
 ### Requirement: Saving the design
-Valid designs SHALL be saved to the project automatically shortly after the last change and when the screen is left. Invalid designs SHALL NOT be saved; the editor SHALL say that the design is not saved. Saving a design SHALL NOT change any stored quote.
+Valid designs SHALL be saved to the project automatically shortly after the last change and when the screen is left. Invalid designs SHALL NOT be saved; the editor SHALL say that the design is not saved. Saving a design SHALL NOT change any quote kept in storage.
 
 #### Scenario: Change kept
 - **WHEN** the user changes the depth to 560 mm, goes back to the project list and opens the project again
 - **THEN** the depth is 560 mm
 
 #### Scenario: Stored quote unchanged
-- **WHEN** a project has quote 1 and the user then changes the design
-- **THEN** opening quote 1 shows its original parts and total
+- **WHEN** a project has quote 1 in storage and the user then changes the design
+- **THEN** reading quote 1 from the store gives its original parts and total
 
 #### Scenario: Invalid design not saved
 - **WHEN** the user clears the height and leaves the project

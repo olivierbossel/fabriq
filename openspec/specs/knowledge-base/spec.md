@@ -47,7 +47,7 @@ Adding files SHALL create a draft job at once and store the files. The applicati
 - **THEN** the job is created with its documents and the user can fill it in by hand, with a link to AI models
 
 ### Requirement: Review before a job is used
-A job SHALL become `reviewed` only by the user's action on the review screen, which SHALL show the documents, the job's fields and the design editor with the guesses marked as in drawing intake. Marking as reviewed SHALL be refused while guesses remain unconfirmed. Marking as reviewed SHALL store the engine's result for the job's design under the published profile. Only reviewed jobs SHALL be used for similar jobs, the price sanity note, intake examples and the calibration set.
+A job SHALL become `reviewed` only by the user's action on the review screen, which SHALL show the documents, the job's fields and the design editor with the guesses marked as in drawing intake. Marking as reviewed SHALL be refused while guesses remain unconfirmed. Marking as reviewed SHALL store the engine's result for the job's design under the published profile. Only reviewed jobs SHALL be used for similar jobs, intake examples and the calibration set.
 
 #### Scenario: Guesses block review
 - **WHEN** a draft job still has two unconfirmed guesses
@@ -58,11 +58,11 @@ A job SHALL become `reviewed` only by the user's action on the review screen, wh
 - **THEN** the job records the engine version, profile version 3, its part count, production cost and net price
 
 ### Requirement: Add to library from a project or quote
-The user SHALL be able to add a stored quote, or the current design of a project, to the library. The new draft job SHALL carry the project's name and customer, the design, the engine result of that quote, and the quote's net price as a proposed actual price marked as a guess.
+The user SHALL be able to add the current design of a project to the library. The new draft job SHALL carry the project's name and customer and the design, without an engine price; the engine result is recorded when the job is marked reviewed. While pricing is out of the interface, stored quotes are not offered.
 
-#### Scenario: Stored quote added
-- **WHEN** the user chooses "Add to library" on quote 2 of project "Muller kitchen"
-- **THEN** a draft job "Muller kitchen" opens in the library with the quote's design, its engine result and its net price as a guess for the actual price
+#### Scenario: Project added
+- **WHEN** the user chooses "Add to library" on project "Muller kitchen"
+- **THEN** a draft job "Muller kitchen" with the project's design is created and the notice offers to open it in the library
 
 ### Requirement: Hybrid search
 The library SHALL rank jobs by a documented weighted combination of structural similarity (outside dimensions, cabinet, column and section structure, boards) and vector similarity of an embedding of the job's text, when an embedding route is usable. Without an embedding route, similar jobs SHALL be ranked by structure only and the search box SHALL match words only, and the screen SHALL say so. Rankings SHALL be deterministic for the same data.
@@ -80,18 +80,11 @@ The library SHALL rank jobs by a documented weighted combination of structural s
 - **THEN** only reviewed jobs tagged "wardrobe" are listed
 
 ### Requirement: Similar past jobs beside a quote
-The project inspector SHALL have a Similar tab listing the most similar reviewed jobs with their similarity, actual price, and the difference between this quote's net price and theirs. The tab SHALL NOT change the quote or its price.
+The project inspector SHALL have a Similar tab listing the most similar reviewed jobs with their similarity, customer, date and size; each opens the job in the library. While pricing is out of the interface, the tab SHALL NOT show prices or compare them.
 
 #### Scenario: Similar job shown
-- **WHEN** a reviewed job "Oak sideboard" scores 0.82 against the open project and was charged CHF 3 400 while the live net price is CHF 3 650
-- **THEN** the Similar tab shows "Oak sideboard", 82 %, CHF 3 400 and +CHF 250 (+7 %), and the price shown stays the engine's
-
-### Requirement: Price sanity note
-When at least two comparable reviewed jobs (similarity at least 0.6, actual price in the quote's currency) exist and the quote's net price differs from their median price per m² of front area by 25 % or more, the inspector SHALL show a neutral note with the deviation and the number of jobs. The note SHALL NOT use the engine's warning or blocking colours and SHALL NOT block creating a quote.
-
-#### Scenario: Quote far above past jobs
-- **WHEN** three comparable jobs give an expected CHF 2 800 for this front area and the net price is CHF 3 700
-- **THEN** a neutral note says the quote is 32 % above 3 similar past jobs, and Create quote stays available
+- **WHEN** a reviewed job "Oak sideboard" scores 0.82 against the open project and was charged CHF 3 400
+- **THEN** the Similar tab shows "Oak sideboard" and 82 %, and no price
 
 ### Requirement: Calibration set
 The library SHALL provide a query returning the reviewed jobs that have a design and an actual price or actual cost, with their engine result, for calibration.
@@ -101,7 +94,7 @@ The library SHALL provide a query returning the reviewed jobs that have a design
 - **THEN** the calibration set contains only the first job
 
 ### Requirement: Price list into the profile draft
-The user SHALL be able to import a supplier price list (PDF, CSV, xlsx). The application SHALL extract its lines with the `extraction` route, match them to the profile's boards, edge bands and hardware by supplier reference, code and name (and thickness for boards), convert units (sheet, m², metre, piece, pair, pack), and list each price change with the current and new value. The user SHALL accept changes line by line; accepted changes SHALL be written to the profile draft, created from the published version when there is none. The published profile SHALL NOT change. Lines in another currency than the profile's cost currency SHALL be listed as skipped.
+The user SHALL be able to import a supplier price list (PDF, CSV, xlsx). The application SHALL extract its lines with the `extraction` route, match them to the profile's boards, edge bands and hardware by supplier reference, code and name (and thickness for boards), convert units (sheet, m², metre, piece, pair, pack), and list each price change with the current and new value. The user SHALL accept changes line by line; accepted changes SHALL be written to the profile draft, created from the published version when there is none. The published profile SHALL NOT change. Lines in another currency than the profile's cost currency SHALL be listed as skipped. While pricing is out of the interface, the Library SHALL NOT offer the import; the screen comes back with pricing.
 
 #### Scenario: Board price per m²
 - **WHEN** a price list gives "W1000 ST9, 19 mm, CHF 14.10 per m²" and the profile's board W1000-19 has 2800 × 2070 mm sheets at CHF 78.00

@@ -6,15 +6,11 @@ Produces the customer quote as a PDF from a stored quote, with the workshop's le
 ## Requirements
 
 ### Requirement: Quote PDF from a stored quote
-The quote PDF SHALL be produced from a stored quote so that it matches the immutable snapshot: design, cabinets, market, VAT and amounts come from the snapshot; board names from the profile version it was priced with. On a live project, "Create quote and PDF" SHALL store a quote first and open its PDF. A quote without a price SHALL have no PDF, with the reason given.
+The quote PDF SHALL be produced from a stored quote so that it matches the immutable snapshot: design, cabinets, market, VAT and amounts come from the snapshot; board names from the profile version it was priced with. A quote without a price SHALL have no PDF, with the reason given. While pricing is out of the interface, no screen offers the quote PDF; the generator stays.
 
 #### Scenario: PDF of a stored quote
-- **WHEN** the user opens Quote PDF on quote 2 of a project
+- **WHEN** the PDF of quote 2 of a project is generated
 - **THEN** the document shows quote 2's total, date and design, whatever the current design and profile prices are
-
-#### Scenario: From a live project
-- **WHEN** the user chooses "Create quote and PDF" on a priced live project
-- **THEN** a new quote is stored and the PDF dialog opens for it
 
 ### Requirement: Quote document content
 The PDF (A4 portrait) SHALL show: a letterhead with the workshop's name, address, phone, e-mail, website and VAT number when they are set; the customer and project; the quote number, date and validity date (quote date plus the profile's validity days); a description of every cabinet (name, width × height × depth, columns and their sections, carcass and front boards); a vector elevation of every cabinet drawn from the same geometry as the 2D view; price lines for the customer (net, VAT with its rate, total including VAT) in the market's currency style; and the conditions text of the document language. It SHALL NOT show production cost lines, coefficients or sales channels.
@@ -43,15 +39,8 @@ The PDF SHALL carry a Swiss QR-bill when the profile enables it, the creditor ha
 
 #### Scenario: Missing data
 - **WHEN** the profile has no IBAN or no postal code
-- **THEN** the PDF dialog lists what is missing, offers to open the company profile, and the PDF is generated without a QR-bill
+- **THEN** the generator lists what is missing and the PDF is made without a QR-bill
 
 #### Scenario: Unsupported currency
 - **WHEN** the quote's market currency is neither CHF nor EUR
-- **THEN** the PDF has no QR-bill and the dialog says why
-
-### Requirement: Preview and save
-The PDF dialog SHALL render the pages of the document before saving, update them when the language or the QR-bill choice changes, and save the file with a save dialog on the desktop (then offer "Show in folder") or as a download in the browser preview.
-
-#### Scenario: Preview follows the language
-- **WHEN** the user switches the document language to Italian
-- **THEN** the preview shows "Offerta" and "Sezione pagamento"
+- **THEN** the PDF has no QR-bill and the generator says why
