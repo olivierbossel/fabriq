@@ -10,11 +10,11 @@
 
 ## 2. Existing shortcuts, palette and ⌘? dialog
 
-- [ ] 2.1 Move ⌘K, ⌘O, ⌘S, ⇧⌘S, undo/redo, Esc/Delete, Esc during a drag and ⌘B to the registry; remove shadcn's sidebar listener; `keys()` replaced by the registry's formatting
-- [ ] 2.2 Global shortcuts: ⌘?, ⌘N, ⌘,, ⇧⌘P, ⇧⌘L
-- [ ] 2.3 ⌘? dialog (active shortcuts by scope and group, filter, key caps); palette commands from the registry (Steps, View, Tools, File, Go to)
-- [ ] 2.4 i18n `shortcuts.*.ts` (en, fr, de, it)
-- [ ] 2.5 Commit: `feat(desktop): shortcuts dialog and palette commands from the registry`
+- [x] 2.1 Move ⌘K, ⌘O, ⌘S, ⇧⌘S, undo/redo, Esc/Delete, Esc during a drag and ⌘B to the registry; remove shadcn's sidebar listener; `keys()` replaced by the registry's formatting
+- [x] 2.2 Global shortcuts: ⌘?, ⌘N, ⌘,, ⇧⌘P, ⇧⌘L
+- [x] 2.3 ⌘? dialog (active shortcuts by scope and group, filter, key caps); palette commands from the registry (Steps, View, Tools, File, Go to)
+- [x] 2.4 i18n `shortcuts.*.ts` (en, fr, de, it)
+- [x] 2.5 Commit: `feat(desktop): shortcuts dialog and palette commands from the registry`
 
 ## 3. Project steps
 

@@ -17,7 +17,9 @@ import { Segmented } from "../components/Field";
 import { PartsList } from "../components/PartsList";
 import { ProjectFileMenu, type FileSaveState } from "../components/ProjectFileMenu";
 import { SourceView } from "../components/SourceView";
-import { FILE_EVENT, type FileCommand } from "../lib/project-files";
+import { type FileCommand } from "../lib/project-files";
+import { platform } from "../lib/platform";
+import { KEYMAP, useShortcuts } from "../lib/shortcuts";
 import { SheetsView } from "../components/SheetsView";
 import { SimilarList } from "../components/SimilarJobs";
 import { useSimilarJobs } from "../lib/library/use-similar-jobs";
@@ -186,22 +188,12 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
       setManual({ error: e instanceof Error ? e.message : String(e) });
     }
   }, [autosave.flush]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.key.toLowerCase() !== "s") return;
-      e.preventDefault();
-      // A dialog (width change, colour or handle picker) applies to the design it was opened on.
-      if (document.querySelector("[role=dialog]")) return;
-      void saveFile(e.shiftKey ? "saveAs" : "save");
-    };
-    const onCommand = (e: Event) => void saveFile((e as CustomEvent<FileCommand>).detail);
-    window.addEventListener("keydown", onKey);
-    window.addEventListener(FILE_EVENT, onCommand);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener(FILE_EVENT, onCommand);
-    };
-  }, [saveFile]);
+  // ⌘S and ⇧⌘S; not while a dialog is open (a width change, colour or handle picker applies to the design it was opened on).
+  const native = platform.files.native;
+  useShortcuts("screen", [
+    { id: "save", keys: KEYMAP.project.save, label: native ? t.keys.a.save : t.keys.a.download, group: "file", run: () => void saveFile("save") },
+    ...(native ? [{ id: "saveAs", keys: KEYMAP.project.saveAs, label: t.keys.a.saveAs, group: "file" as const, run: () => void saveFile("saveAs") }] : []),
+  ], t.keys.screens.project);
   const auto = autosave.status;
   const fileState: FileSaveState = typeof manual === "object" ? manual
     : typeof auto === "object" ? auto
@@ -211,24 +203,11 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
   const doUndo = useCallback(() => setHistory(undo), []);
   const doRedo = useCallback(() => setHistory(redo), []);
 
-  // Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z (or Ctrl+Y) outside text fields, which keep their own undo.
-  useEffect(() => {
-    if (!editing) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
-      const el = e.target as HTMLElement | null;
-      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
-      // A dialog (width change, colour or handle picker) applies to the design it was opened on.
-      if (document.querySelector("[role=dialog]")) return;
-      const k = e.key.toLowerCase();
-      if (k === "z" && !e.shiftKey) doUndo();
-      else if ((k === "z" && e.shiftKey) || k === "y") doRedo();
-      else return;
-      e.preventDefault();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [editing, doUndo, doRedo]);
+  // ⌘Z and ⇧⌘Z (or ⌘Y) outside text fields, which keep their own undo; only while editing.
+  useShortcuts("step", editing ? [
+    { id: "undo", keys: KEYMAP.design.undo, label: t.keys.a.undo, group: "edit", inFields: false, run: doUndo },
+    { id: "redo", keys: KEYMAP.design.redo, label: t.keys.a.redo, group: "edit", inFields: false, run: doRedo },
+  ] : null, t.keys.steps.design);
 
   const similarText = useMemo(() => jobText({ title: project.name, customer: project.customer, tags: [], notes: project.notes, design }), [project.name, project.customer, project.notes, design]);
   const similar = useSimilarJobs({ design: current ? design : null, text: similarText, profile });

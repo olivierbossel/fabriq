@@ -27,6 +27,8 @@ export interface Nav {
   openLibrary: (view: LibraryView) => void;
   openSettings: (tab: SettingsTab) => void;
   openPalette: () => void;
+  /** The list of the shortcuts active now (⌘?). */
+  openShortcuts: () => void;
   openNewProject: () => void;
   /** Open… a project file: the system dialog on the desktop, a file picker in the browser preview. */
   openFile: () => void;

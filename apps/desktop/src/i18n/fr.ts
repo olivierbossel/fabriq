@@ -3,6 +3,7 @@ import { calibrationFr } from "./calibration.fr";
 import { editor3dFr } from "./editor3d.fr";
 import { filesFr } from "./files.fr";
 import { presentFr } from "./present.fr";
+import { shortcutsFr } from "./shortcuts.fr";
 import { libraryFr } from "./library.fr";
 import { localModelsFr } from "./localModels.fr";
 import { machiningFr } from "./machining.fr";
@@ -28,6 +29,7 @@ export const fr: Messages = {
   ed: editor3dFr,
   files: filesFr,
   present: presentFr,
+  keys: shortcutsFr,
   rail: {
     profileVersion: (v) => `profil v${v}`,
     sampleData: "données d’exemple, non calibrées",

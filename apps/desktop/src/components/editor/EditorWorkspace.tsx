@@ -15,6 +15,7 @@ import { pushRecent, sameHandle } from "../../lib/editor/finish";
 import { parentSelection, selectionMatcher, selectionMemory, selectionOfPath, type Selection } from "../../lib/editor/selection";
 import { evaluate } from "../../lib/evaluate";
 import { mm } from "../../lib/format";
+import { KEYMAP, useShortcuts } from "../../lib/shortcuts";
 import { ErrorBoundary } from "../ErrorBoundary";
 import { InfoTip } from "../InfoTip";
 import { Segmented } from "../Field";
@@ -147,25 +148,22 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
     dragging,
   }), [shown, profile, shownBuild, cabinetId, sel, apply, commit, tab, setTab, changeWidth, recentBoards, recentHandles]);
 
-  // Delete removes the selection, Escape goes up one level; both outside text fields, open dialogs and drags. Listened
-  // to in the capture phase, before a dialog or popover closes on the same Escape and leaves the DOM.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (dragging.current || e.defaultPrevented) return;
-      const el = e.target as HTMLElement | null;
-      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
-      if (document.querySelector("[role=dialog]")) return;
-      if (e.key === "Escape") {
-        const up = parentSelection(design, sel);
-        if (up) { setSelection(up); e.preventDefault(); }
-      } else if ((e.key === "Delete" || e.key === "Backspace") && !e.metaKey && !e.ctrlKey) {
-        const r = deleteSelection(design, sel, profile);
-        if (r) { onChange(r.design); setSelection(r.select); e.preventDefault(); }
-      }
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [design, sel, profile, onChange]);
+  // Escape goes up one level and Delete removes the selection (outside text fields, dialogs and drags: a drag takes
+  // Escape in the tool scope, above this one).
+  const k = KEYMAP.design;
+  useShortcuts("step", [
+    { id: "parent", keys: k.parent, label: t.keys.a.parent, group: "selection", run: () => {
+      const up = parentSelection(design, sel);
+      if (!up) return false;
+      setSelection(up);
+    } },
+    { id: "remove", keys: k.remove, label: t.keys.a.remove, group: "selection", run: () => {
+      const r = deleteSelection(design, sel, profile);
+      if (!r) return false;
+      onChange(r.design);
+      setSelection(r.select);
+    } },
+  ], t.keys.steps.design);
 
   const isSelected = useMemo(() => selectionMatcher(shown, sel), [shown, sel]);
   const selectSource = useCallback((src: string) => {

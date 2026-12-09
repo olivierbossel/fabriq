@@ -11,7 +11,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { ProjectDialog, type Details } from "../components/ProjectDialog";
-import { keys, RecentItems } from "../components/ProjectFileMenu";
+import { RecentItems } from "../components/ProjectFileMenu";
+import { TipWithKeys } from "../components/shell/Keys";
+import { KEYMAP } from "../lib/shortcuts";
 import { Page, Screen, TopBar, type Crumb } from "../components/shell/TopBar";
 import { useI18n } from "../i18n";
 import { useNav, type InspectorTab, type ProjectsView } from "../lib/nav";
@@ -109,7 +111,7 @@ function ProjectList({ onOpen, profile }: { onOpen: (id: string) => void; profil
                 <FolderOpen />{t.files.open}
               </Button>
             </TooltipTrigger>
-            <TooltipContent>{t.files.open} <kbd className="ml-1 font-sans opacity-70">{keys("O")}</kbd></TooltipContent>
+            <TooltipContent><TipWithKeys label={t.files.open} keys={KEYMAP.global.open} /></TooltipContent>
           </Tooltip>
           {native && (
             <DropdownMenu modal={false}>

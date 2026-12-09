@@ -11,9 +11,9 @@ import { useNav } from "../lib/nav";
 import { platform } from "../lib/platform";
 import { fileName } from "../lib/project-files";
 import { useProjects } from "../lib/projects-context";
+import { KEYMAP, keyText } from "../lib/shortcuts";
 
 export const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
-export const keys = (k: string, shift = false) => (isMac ? `${shift ? "⇧" : ""}⌘${k}` : `Ctrl+${shift ? "Shift+" : ""}${k}`);
 
 /** Whether the file is written now, waiting, or failed. */
 export type FileSaveState = "saved" | "saving" | { error: string };
@@ -61,14 +61,14 @@ export function ProjectFileMenu({ path, state, onSave, onSaveAs }: {
       <DropdownMenuContent align="end" className="min-w-60">
         {native ? (
           <>
-            <DropdownMenuItem onSelect={onSave}><Save />{f.save}<DropdownMenuShortcut>{keys("S")}</DropdownMenuShortcut></DropdownMenuItem>
-            <DropdownMenuItem onSelect={onSaveAs}><SaveAll />{f.saveAs}<DropdownMenuShortcut>{keys("S", true)}</DropdownMenuShortcut></DropdownMenuItem>
+            <DropdownMenuItem onSelect={onSave}><Save />{f.save}<DropdownMenuShortcut>{keyText(KEYMAP.project.save)}</DropdownMenuShortcut></DropdownMenuItem>
+            <DropdownMenuItem onSelect={onSaveAs}><SaveAll />{f.saveAs}<DropdownMenuShortcut>{keyText(KEYMAP.project.saveAs)}</DropdownMenuShortcut></DropdownMenuItem>
           </>
         ) : (
-          <DropdownMenuItem onSelect={onSaveAs}><Download />{f.download}<DropdownMenuShortcut>{keys("S")}</DropdownMenuShortcut></DropdownMenuItem>
+          <DropdownMenuItem onSelect={onSaveAs}><Download />{f.download}<DropdownMenuShortcut>{keyText(KEYMAP.project.save)}</DropdownMenuShortcut></DropdownMenuItem>
         )}
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={nav.openFile}><FolderOpen />{f.open}<DropdownMenuShortcut>{keys("O")}</DropdownMenuShortcut></DropdownMenuItem>
+        <DropdownMenuItem onSelect={nav.openFile}><FolderOpen />{f.open}<DropdownMenuShortcut>{keyText(KEYMAP.global.open)}</DropdownMenuShortcut></DropdownMenuItem>
         {native && <RecentSub recent={recent} onOpen={nav.openFileAt} />}
         {native && path && (
           <>

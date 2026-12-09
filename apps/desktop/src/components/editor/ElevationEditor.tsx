@@ -3,7 +3,7 @@ import {
   type ResolvedCabinet,
 } from "@timbr/engine";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Plus, Trash2 } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
@@ -15,6 +15,7 @@ import { editorTargets, frontSlots, nearestSlot, openingAt, type BoardTarget, ty
 import { selectionKey, selectionMatcher, selectionOfPath, type Selection } from "../../lib/editor/selection";
 import { evenShelfHeights, snapPair, snapValue } from "../../lib/editor/snap";
 import { elevationGeometry } from "../../lib/elevation-geometry";
+import { KEYMAP, useShortcuts } from "../../lib/shortcuts";
 import { AddMenu } from "./AddMenu";
 import { useEditor } from "./context";
 
@@ -232,17 +233,9 @@ export function ElevationEditor({ cabinet: c, ruler }: { cabinet: ResolvedCabine
   const cancelRef = useRef(onCancel);
   cancelRef.current = onCancel;
   const dragging = drag !== null && api.dragging.current;
-  useEffect(() => {
-    if (!dragging) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      e.stopPropagation();
-      cancelRef.current();
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [dragging]);
+  useShortcuts("tool", dragging ? [
+    { id: "cancelDrag", keys: KEYMAP.tool.cancelDrag, label: t.keys.a.cancelDrag, group: "edit", run: () => cancelRef.current() },
+  ] : null);
 
   /* Exact values ----------------------------------------------------------------------------------------------------- */
   const typeValue = (e: React.MouseEvent | React.KeyboardEvent, value: number, label: string, applyValue: (v: number) => void) => {

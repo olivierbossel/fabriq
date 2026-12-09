@@ -3,6 +3,7 @@ import { calibrationIt } from "./calibration.it";
 import { editor3dIt } from "./editor3d.it";
 import { filesIt } from "./files.it";
 import { presentIt } from "./present.it";
+import { shortcutsIt } from "./shortcuts.it";
 import { libraryIt } from "./library.it";
 import { localModelsIt } from "./localModels.it";
 import { machiningIt } from "./machining.it";
@@ -27,6 +28,7 @@ export const it: Messages = {
   ed: editor3dIt,
   files: filesIt,
   present: presentIt,
+  keys: shortcutsIt,
   rail: {
     profileVersion: (v) => `profilo v${v}`,
     sampleData: "dati di esempio, non calibrati",

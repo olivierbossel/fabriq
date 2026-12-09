@@ -7,6 +7,7 @@ import { ProjectDialog } from "./components/ProjectDialog";
 import { ScreenLoading } from "./components/ScreenLoading";
 import { AppSidebar } from "./components/shell/AppSidebar";
 import { CommandPalette } from "./components/shell/CommandPalette";
+import { ShortcutsDialog } from "./components/shell/ShortcutsDialog";
 import { useI18n } from "./i18n";
 import { AiSettingsProvider } from "./lib/AiSettingsProvider";
 import { NavContext, type LibraryView, type Nav, type ProjectsView } from "./lib/nav";
@@ -19,6 +20,7 @@ import { ProjectsProvider } from "./lib/ProjectsProvider";
 import {
   DEFAULT_SESSION, parseSession, restoreProjectsView, SESSION_SETTINGS, SessionContext, sessionProjects, sessionSaver, type Session, type SettingsTab,
 } from "./lib/session";
+import { KEYMAP, ShortcutsProvider, useShortcuts, type ShortcutDef } from "./lib/shortcuts";
 import { sampleProject } from "./sample-project";
 import { ProjectsSection } from "./screens/ProjectsSection";
 import type { SectionId } from "./sections";
@@ -51,13 +53,15 @@ function useSidebarOpen() {
 export default function App() {
   return (
     <TooltipProvider delayDuration={400}>
-      <ProfileProvider>
-        <ProjectsProvider>
-          <AiSettingsProvider>
-            <Shell />
-          </AiSettingsProvider>
-        </ProjectsProvider>
-      </ProfileProvider>
+      <ShortcutsProvider>
+        <ProfileProvider>
+          <ProjectsProvider>
+            <AiSettingsProvider>
+              <Shell />
+            </AiSettingsProvider>
+          </ProjectsProvider>
+        </ProfileProvider>
+      </ShortcutsProvider>
     </TooltipProvider>
   );
 }
@@ -115,6 +119,7 @@ function RestoredShell({ restored }: { restored: Restored }) {
     };
   }, [saver]);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [newProjectOpen, setNewProjectOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useSidebarOpen();
 
@@ -187,27 +192,27 @@ function RestoredShell({ restored }: { restored: Restored }) {
     openLibrary,
     openSettings,
     openPalette: () => setPaletteOpen(true),
+    openShortcuts: () => setShortcutsOpen(true),
     openNewProject: () => setNewProjectOpen(true),
     openFile: () => void openFile(),
     openFileAt: (path) => void openFileAt(path),
   }), [section, projectsView, libraryView, settingsTab, openProjects, openLibrary, openSettings, openFile, openFileAt]);
 
-  // ⌘K / Ctrl+K opens the command palette and ⌘O / Ctrl+O a project file, from anywhere.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
-      const k = e.key.toLowerCase();
-      if (k === "k") {
-        e.preventDefault();
-        setPaletteOpen((v) => !v);
-      } else if (k === "o") {
-        e.preventDefault();
-        void openFile();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [openFile]);
+  // Everywhere: the palette, the shortcuts, the sidebar, files and the sections.
+  const g = KEYMAP.global;
+  const a = t.keys.a;
+  const globals: ShortcutDef[] = [
+    { id: "palette", keys: g.palette, label: a.palette, group: "general", inDialog: true, noPalette: true, run: () => setPaletteOpen((v) => !v) },
+    { id: "shortcuts", keys: g.shortcuts, label: a.shortcuts, group: "general", inDialog: true, run: () => setShortcutsOpen((v) => !v) },
+    { id: "sidebar", keys: g.sidebar, label: a.sidebar, group: "general", inDialog: true, run: () => setSidebarOpen((v) => !v) },
+    { id: "newProject", keys: g.newProject, label: a.newProject, group: "file", run: () => setNewProjectOpen(true) },
+    { id: "open", keys: g.open, label: a.open, group: "file", run: () => void openFile() },
+    { id: "goProjects", keys: g.projects, label: a.projects, group: "goTo", run: () => openProjects({ kind: "list" }) },
+    { id: "goLibrary", keys: g.library, label: a.library, group: "goTo", run: () => openLibrary({ kind: "list" }) },
+    { id: "goProfile", keys: [], label: a.profile, group: "goTo", run: () => setSection("profile") },
+    { id: "goSettings", keys: g.settings, label: a.settings, group: "goTo", run: () => openSettings("general") },
+  ];
+  useShortcuts("global", globals, t.keys.scopes.global);
 
   return (
     <SessionContext.Provider value={saver}>
@@ -233,6 +238,7 @@ function RestoredShell({ restored }: { restored: Restored }) {
       </SidebarProvider>
 
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+      <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
       <ProjectDialog open={newProjectOpen} onOpenChange={setNewProjectOpen} primary
         title={t.projects.new} description={t.projects.newHint} submitLabel={t.projects.create}
         initial={{ name: "", customer: "", notes: "" }}

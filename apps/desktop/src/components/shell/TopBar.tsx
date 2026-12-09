@@ -1,18 +1,18 @@
-import { ChevronRight, Search } from "lucide-react";
+import { ChevronRight, Keyboard, Search } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n";
 import { useNav } from "../../lib/nav";
+import { ariaKeys, KEYMAP } from "../../lib/shortcuts";
+import { TipWithKeys } from "./Keys";
 
 export interface Crumb {
   label: string;
   onClick?: () => void;
 }
 
-const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
-const PALETTE_KEY = isMac ? "⌘K" : "Ctrl K";
 
 /**
  * The top bar panel of a screen: breadcrumb (the last crumb is the screen's heading), an optional status, the screen's
@@ -49,12 +49,21 @@ export function TopBar({ crumbs, status, children }: { crumbs: Crumb[]; status?:
       {children}
       <Tooltip>
         <TooltipTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label={t.shell.search} aria-keyshortcuts={isMac ? "Meta+K" : "Control+K"} onClick={nav.openPalette}
+          <Button variant="ghost" size="icon" aria-label={t.keys.title} aria-keyshortcuts={ariaKeys(KEYMAP.global.shortcuts)} onClick={nav.openShortcuts}
+            className="shrink-0 text-muted-foreground">
+            <Keyboard />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent><TipWithKeys label={t.keys.title} keys={KEYMAP.global.shortcuts} /></TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button variant="ghost" size="icon" aria-label={t.shell.search} aria-keyshortcuts={ariaKeys(KEYMAP.global.palette)} onClick={nav.openPalette}
             className="shrink-0 text-muted-foreground">
             <Search />
           </Button>
         </TooltipTrigger>
-        <TooltipContent>{t.shell.search} <kbd className="ml-1 font-sans opacity-70">{PALETTE_KEY}</kbd></TooltipContent>
+        <TooltipContent><TipWithKeys label={t.shell.search} keys={KEYMAP.global.palette} /></TooltipContent>
       </Tooltip>
     </header>
   );

@@ -3,6 +3,7 @@ import { calibrationEn } from "./calibration.en";
 import { editor3dEn } from "./editor3d.en";
 import { filesEn } from "./files.en";
 import { presentEn } from "./present.en";
+import { shortcutsEn } from "./shortcuts.en";
 import { libraryEn } from "./library.en";
 import { localModelsEn } from "./localModels.en";
 import { machiningEn } from "./machining.en";
@@ -31,6 +32,7 @@ export const en = {
   ed: editor3dEn,
   files: filesEn,
   present: presentEn,
+  keys: shortcutsEn,
   rail: {
     profileVersion: (v: string | number) => `profile v${v}`,
     sampleData: "sample data, uncalibrated",
