@@ -1,16 +1,15 @@
 import { createContext, useContext } from "react";
 import type { SectionId } from "../sections";
-import type { SettingsTab } from "./session";
+import type { SettingsTab, Step } from "./session";
 
-/** Tabs of the project inspector. */
+/** Tabs of the project inspector (Build step); "design" is kept for sessions saved before steps. */
 export type InspectorTab = "parts" | "design" | "checks" | "similar" | "source";
 
-/** Where the Projects section is: the list, one project (and its inspector tab), or drawing intake. */
+/** Where the Projects section is: the list, or one project (its step and inspector tab). */
 export type ProjectsView =
   | { kind: "list" }
-  /** `opened` changes when the project was read again from its file, so that the screen loads it again. */
-  | { kind: "project"; id: string; tab?: InspectorTab; opened?: number }
-  | { kind: "intake"; id: string };
+  /** `opened` changes when the project was read again from its file or a drawing was applied, so that the screen loads it again. */
+  | { kind: "project"; id: string; tab?: InspectorTab; step?: Step; opened?: number };
 
 /** Where the Library section is: the list of past jobs, one job, a price list being imported, or calibration. */
 export type LibraryView = { kind: "list" } | { kind: "job"; id: string } | { kind: "priceList" } | { kind: "calibration" };

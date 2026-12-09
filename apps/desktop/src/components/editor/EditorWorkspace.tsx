@@ -1,13 +1,12 @@
 import type { Build, CompanyProfile, Design, HandleRef, MaterialRef, Redistribution } from "@timbr/engine";
 import { setCabinetWidth } from "@timbr/engine";
-import { Redo2, Undo2, X } from "lucide-react";
+import { Redo2, Undo2 } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Toggle } from "@/components/ui/toggle";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n";
 import { deleteSelection, settle } from "../../lib/editor/actions";
@@ -19,6 +18,7 @@ import { KEYMAP, useShortcuts } from "../../lib/shortcuts";
 import { ErrorBoundary } from "../ErrorBoundary";
 import { InfoTip } from "../InfoTip";
 import { Segmented } from "../Field";
+import { TipWithKeys } from "../shell/Keys";
 import { IconButton } from "../shell/TopBar";
 import { EditorContext, type EditorApi, type EditorTab } from "./context";
 import { ElevationEditor } from "./ElevationEditor";
@@ -37,7 +37,7 @@ const COMPACT_PX = 980;
  * (or the parts list) on the right with the checks, all sharing one selection. Panes are resizable; when the workspace is under ~980 px the
  * 2D and 3D views take turns in the middle pane.
  */
-export function EditorWorkspace({ design, profile, build, current, onChange, undo, onClose, parts }: {
+export function EditorWorkspace({ design, profile, build, current, onChange, undo, parts }: {
   design: Design;
   profile: CompanyProfile;
   build: Build;
@@ -45,7 +45,6 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
   current: boolean;
   onChange: (next: Design) => void;
   undo: { canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void };
-  onClose: () => void;
   /** The parts list, shown in the right pane instead of the 3D view on demand. */
   parts: ReactNode;
 }) {
@@ -222,15 +221,8 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
           <ResizablePanel id="side" defaultSize={300} minSize={260} maxSize={420} className="flex min-h-0 flex-col">
             <aside aria-label={t.ed.label} className="flex min-h-0 flex-1 flex-col">
               <div className="flex shrink-0 items-center gap-1 border-b border-border-soft px-2 py-1.5">
-                <IconButton label={t.ed.undo} hint={`${t.ed.undo} (⌘Z)`} size="icon-sm" disabled={!undo.canUndo} onClick={undo.onUndo}><Undo2 /></IconButton>
-                <IconButton label={t.ed.redo} hint={`${t.ed.redo} (⇧⌘Z)`} size="icon-sm" disabled={!undo.canRedo} onClick={undo.onRedo}><Redo2 /></IconButton>
-                <div className="flex-1" />
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button type="button" variant="ghost" size="sm" onClick={onClose} className="gap-1.5"><X />{t.ed.closeShort}</Button>
-                  </TooltipTrigger>
-                  <TooltipContent>{t.ed.close}</TooltipContent>
-                </Tooltip>
+                <IconButton label={t.ed.undo} hint={<TipWithKeys label={t.ed.undo} keys={KEYMAP.design.undo} />} size="icon-sm" disabled={!undo.canUndo} onClick={undo.onUndo}><Undo2 /></IconButton>
+                <IconButton label={t.ed.redo} hint={<TipWithKeys label={t.ed.redo} keys={KEYMAP.design.redo} />} size="icon-sm" disabled={!undo.canRedo} onClick={undo.onRedo}><Redo2 /></IconButton>
               </div>
               <SidePanel cabinet={cabinet} />
             </aside>

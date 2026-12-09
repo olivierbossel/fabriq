@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { sampleProject } from "../sample-project";
 import { localProjectStore } from "./projects";
-import { DEFAULT_SESSION, parseSession, restoreProjectsView, sessionProjects, sessionSaver, type Session } from "./session";
+import { DEFAULT_SESSION, parseSession, restoreProjectsView, sessionProjects, sessionSaver, withStep, type Session } from "./session";
 import { parseWindowSettings } from "./window-settings";
 
 function memoryStorage() {
@@ -10,14 +10,18 @@ function memoryStorage() {
 }
 
 const saved: Session = {
-  version: 1,
+  version: 2,
   section: "projects",
   projects: { kind: "project", id: "p1" },
   inspectorTab: "similar",
   canvasView: "3d",
   profileSection: "pricing",
   settingsTab: "about",
+  steps: { p1: "render", p2: "drawing" },
+  panes: { build: { canvas: 66, inspector: 34 }, design: { side: 22, main: 78, preview: 0 } },
 };
+/** The same place as saved by version 1, before project steps and panes. */
+const v1 = { version: 1, section: "projects", projects: { kind: "project", id: "p1" }, inspectorTab: "similar", canvasView: "3d", profileSection: "pricing", settingsTab: "about" };
 
 describe("session document", () => {
   it("reads back what was saved", () => {
@@ -25,7 +29,7 @@ describe("session document", () => {
   });
 
   it("gives the defaults for nothing, garbage or another version", () => {
-    for (const raw of [null, undefined, "x", 42, [], {}, { ...saved, version: 2 }, { ...saved, version: "1" }]) {
+    for (const raw of [null, undefined, "x", 42, [], {}, { ...saved, version: 3 }, { ...saved, version: "2" }]) {
       expect(parseSession(raw)).toEqual(DEFAULT_SESSION);
     }
   });
@@ -33,12 +37,31 @@ describe("session document", () => {
   it("replaces only the invalid fields", () => {
     const s = parseSession({ ...saved, section: "nowhere", canvasView: 3, projects: { kind: "folder", id: "p1" }, extra: true });
     expect(s).toEqual({ ...saved, section: "projects", canvasView: "2d", projects: { kind: "list" } });
-    expect(parseSession({ version: 1, settingsTab: "about" })).toEqual({ ...DEFAULT_SESSION, settingsTab: "about" });
+    expect(parseSession({ version: 2, settingsTab: "about" })).toEqual({ ...DEFAULT_SESSION, settingsTab: "about" });
+    expect(parseSession({ ...saved, steps: { p1: "flying" } }).steps).toEqual({});
+    expect(parseSession({ ...saved, panes: { build: { canvas: 140 } } }).panes).toEqual({});
+  });
+
+  it("migrates version 1: the project's step from its tab, no panes", () => {
+    expect(parseSession(v1)).toEqual({ ...saved, steps: { p1: "build" }, panes: {} });
+    expect(parseSession({ ...v1, inspectorTab: "design" })).toEqual({ ...saved, inspectorTab: "parts", steps: { p1: "design" }, panes: {} });
+    expect(parseSession({ ...v1, projects: { kind: "list" } }).steps).toEqual({});
+  });
+
+  it("keeps the step of the 50 most recent projects", () => {
+    let steps: Session["steps"] = {};
+    for (let i = 0; i < 60; i++) steps = withStep(steps, `p${i}`, "render");
+    steps = withStep(steps, "p10", "build");
+    expect(Object.keys(steps)).toHaveLength(50);
+    expect(Object.keys(steps)[0]).toBe("p10");
+    expect(steps.p10).toBe("build");
+    expect(steps.p59).toBe("render");
+    expect(steps.p0).toBeUndefined();
   });
 
   it("reopens a stored quote saved before pricing left the interface as its project, on the Parts tab", () => {
-    expect(parseSession({ ...saved, projects: { kind: "quote", id: "p1", quoteId: "q1" }, inspectorTab: "quotes" }))
-      .toEqual({ ...saved, projects: { kind: "project", id: "p1" }, inspectorTab: "parts" });
+    expect(parseSession({ ...v1, projects: { kind: "quote", id: "p1", quoteId: "q1" }, inspectorTab: "quotes" }))
+      .toEqual({ ...saved, projects: { kind: "project", id: "p1" }, inspectorTab: "parts", steps: { p1: "build" }, panes: {} });
   });
 
   it("opens the former AI models section as Settings › AI models", () => {
@@ -46,9 +69,8 @@ describe("session document", () => {
     expect(parseSession({ ...saved, section: "settings", settingsTab: "models" }).settingsTab).toBe("models");
   });
 
-  it("saves drawing intake as its project", () => {
-    expect(sessionProjects({ kind: "intake", id: "p" })).toEqual({ kind: "project", id: "p" });
-    expect(sessionProjects({ kind: "project", id: "p", tab: "checks" })).toEqual({ kind: "project", id: "p" });
+  it("saves the project, not its tab or step", () => {
+    expect(sessionProjects({ kind: "project", id: "p", tab: "checks", step: "drawing" })).toEqual({ kind: "project", id: "p" });
   });
 });
 
@@ -60,9 +82,10 @@ describe("restoring the projects view", () => {
     return { store, p };
   }
 
-  it("reopens the project on its tab", async () => {
+  it("reopens the project on its tab and step, Design for a project without one", async () => {
     const { store, p } = await store2();
-    expect(await restoreProjectsView({ ...saved, projects: { kind: "project", id: p.id } }, store)).toEqual({ kind: "project", id: p.id, tab: "similar" });
+    expect(await restoreProjectsView({ ...saved, projects: { kind: "project", id: p.id } }, store)).toEqual({ kind: "project", id: p.id, tab: "similar", step: "design" });
+    expect(await restoreProjectsView({ ...saved, projects: { kind: "project", id: p.id }, steps: { [p.id]: "render" } }, store)).toEqual({ kind: "project", id: p.id, tab: "similar", step: "render" });
   });
 
   it("falls back to the list when the project is gone", async () => {

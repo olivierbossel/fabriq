@@ -18,7 +18,7 @@ export interface Crumb {
  * The top bar panel of a screen: breadcrumb (the last crumb is the screen's heading), an optional status, the screen's
  * actions and the search button that opens the command palette.
  */
-export function TopBar({ crumbs, status, children }: { crumbs: Crumb[]; status?: ReactNode; children?: ReactNode }) {
+export function TopBar({ crumbs, status, center, children }: { crumbs: Crumb[]; status?: ReactNode; center?: ReactNode; children?: ReactNode }) {
   const { t } = useI18n();
   const nav = useNav();
   const last = crumbs.length - 1;
@@ -46,6 +46,8 @@ export function TopBar({ crumbs, status, children }: { crumbs: Crumb[]; status?:
       </nav>
       {status}
       <span className="min-w-2 flex-1" />
+      {center}
+      {center && <span className="min-w-2 flex-1" />}
       {children}
       <Tooltip>
         <TooltipTrigger asChild>
@@ -70,7 +72,7 @@ export function TopBar({ crumbs, status, children }: { crumbs: Crumb[]; status?:
 }
 
 /** An icon button with its name in a tooltip (and as its accessible name). */
-export function IconButton({ label, hint, children, className, ...props }: React.ComponentProps<typeof Button> & { label: string; hint?: string }) {
+export function IconButton({ label, hint, children, className, ...props }: React.ComponentProps<typeof Button> & { label: string; hint?: ReactNode }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>

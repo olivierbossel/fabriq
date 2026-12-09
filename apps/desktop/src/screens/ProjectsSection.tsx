@@ -1,6 +1,6 @@
 import { type CompanyProfile } from "@timbr/engine";
 import { ChevronDown, Copy, FileQuestion, FolderOpen, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
-import { lazy, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
@@ -17,6 +17,8 @@ import { KEYMAP } from "../lib/shortcuts";
 import { Page, Screen, TopBar, type Crumb } from "../components/shell/TopBar";
 import { useI18n } from "../i18n";
 import { useNav, type InspectorTab, type ProjectsView } from "../lib/nav";
+import type { Step } from "../lib/session";
+import { ScreenLoading } from "../components/ScreenLoading";
 import { platform } from "../lib/platform";
 import { useProjects } from "../lib/projects-context";
 import { fileErrorText, fileName, openProjectFile, saveDesign, saveDetails, saveProject, syncWithFile, type FileState } from "../lib/project-files";
@@ -60,9 +62,7 @@ export function ProjectsSection({ view, onView, profile, onOpenModels }: {
     case "list":
       return <ProjectList onOpen={(id) => onView({ kind: "project", id })} profile={profile} />;
     case "project":
-      return <OpenProject key={`${view.id}:${view.opened ?? 0}`} id={view.id} tab={view.tab} onView={onView} profile={profile} />;
-    case "intake":
-      return <Intake key={view.id} id={view.id} onView={onView} profile={profile} onOpenModels={onOpenModels} />;
+      return <OpenProject key={`${view.id}:${view.opened ?? 0}`} id={view.id} tab={view.tab} step={view.step} onView={onView} profile={profile} onOpenModels={onOpenModels} />;
   }
 }
 
@@ -270,7 +270,15 @@ function ProjectRow({ project: p, profile, onOpen, onSave, onDuplicate, onDelete
 
 /* One project ----------------------------------------------------------------------------------- */
 
-function OpenProject({ id, tab, onView, profile }: { id: string; tab: InspectorTab | undefined; onView: (v: ProjectsView) => void; profile: CompanyProfile }) {
+function OpenProject({ id, tab, step, onView, profile, onOpenModels }: {
+  id: string;
+  tab: InspectorTab | undefined;
+  step: Step | undefined;
+  onView: (v: ProjectsView) => void;
+  profile: CompanyProfile;
+  /** Settings › AI models (drawing intake without a usable model). */
+  onOpenModels: () => void;
+}) {
   const { t } = useI18n();
   const projects = useProjects();
   // A file-backed project is compared with its file first: read again when it changed, "missing" when it is gone.
@@ -312,8 +320,26 @@ function OpenProject({ id, tab, onView, profile }: { id: string; tab: InspectorT
     <ProjectScreen project={data.project} projectId={id} profile={profile} scene={data.project.scene}
       crumbs={crumbs}
       initialTab={tab}
+      initialStep={step}
       onSaveDesign={(design) => saveDesign(id, design, profile)}
-      onReadDrawing={() => onView({ kind: "intake", id })}
+      intake={(frame) => (
+        <Suspense fallback={<ScreenLoading />}>
+          <IntakeScreen project={data.project!} profile={profile} onOpenModels={onOpenModels} {...frame}
+            onApply={async (design, source) => {
+              await keepSource(id, source);
+              await saveDesign(id, design, profile);
+              await reloadList();
+              onView({ kind: "project", id, step: "design", opened: Date.now() });
+            }}
+            onCreate={async (input, source) => {
+              const p = await platform.projects.create(input);
+              await keepSource(p.id, source);
+              await saveDesign(p.id, input.design, profile);
+              await reloadList();
+              onView({ kind: "project", id: p.id, step: "design" });
+            }} />
+        </Suspense>
+      )}
       file={{ path: path === undefined ? data.project.filePath : path, onSave: () => save(false), onSaveAs: () => save(true) }}
       sources={data.assets} readAsset={readAsset} />
   );
@@ -369,37 +395,6 @@ function MissingFile({ project, crumbs, onLocated, onRemoved }: {
         </div>
       </section>
     </Screen>
-  );
-}
-
-/** Drawing intake for a project: nothing is stored until the proposal is applied or saved as a new project. */
-function Intake({ id, onView, profile, onOpenModels }: {
-  id: string;
-  onView: (v: ProjectsView) => void;
-  profile: CompanyProfile;
-  onOpenModels: () => void;
-}) {
-  const { reload: reloadList } = useProjects();
-  const { data, error } = useLoad(async () => ({ project: await platform.projects.get(id) }), [id]);
-  if (error || !data) return <Pending error={error} />;
-  if (!data.project) return <ProjectGone onBack={() => onView({ kind: "list" })} />;
-  return (
-    <IntakeScreen project={data.project} profile={profile}
-      onBack={() => onView({ kind: "project", id })}
-      onOpenModels={onOpenModels}
-      onApply={async (design, source) => {
-        await keepSource(id, source);
-        await saveDesign(id, design, profile);
-        await reloadList();
-        onView({ kind: "project", id });
-      }}
-      onCreate={async (input, source) => {
-        const p = await platform.projects.create(input);
-        await keepSource(p.id, source);
-        await saveDesign(p.id, input.design, profile);
-        await reloadList();
-        onView({ kind: "project", id: p.id, tab: "source" });
-      }} />
   );
 }
 

@@ -18,10 +18,10 @@
 
 ## 3. Project steps
 
-- [ ] 3.1 `step` replaces `editing` / `presenting`; Drawing (source or embedded intake, read again from the stored file), Design, Render, Build; autosave flushed on step change
-- [ ] 3.2 `ProjectsView` loses `intake`; apply and new project open the Design step; Read drawing and Add to library in the File menu and the palette
-- [ ] 3.3 Session version 2: steps per project, pane layouts; migration from version 1; tests
-- [ ] 3.4 Commit: `feat(desktop): project steps Drawing, Design, Render and Build`
+- [x] 3.1 `step` replaces `editing` / `presenting`; Drawing (source or embedded intake, read again from the stored file), Design, Render, Build; autosave flushed on step change
+- [x] 3.2 `ProjectsView` loses `intake`; apply and new project open the Design step; Read drawing and Add to library in the File menu and the palette
+- [x] 3.3 Session version 2: steps per project, pane layouts; migration from version 1; tests
+- [x] 3.4 Commit: `feat(desktop): project steps Drawing, Design, Render and Build`
 
 ## 4. Shell and top bar
 

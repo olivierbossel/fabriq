@@ -1,4 +1,4 @@
-import { ChevronDown, Download, File, FileCheck2, FileWarning, FolderOpen, FolderSearch, History, Save, SaveAll } from "lucide-react";
+import { ChevronDown, Download, File, FileCheck2, FileScan, FileWarning, FolderOpen, FolderSearch, History, LibraryBig, Save, SaveAll } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub,
@@ -22,11 +22,14 @@ export type FileSaveState = "saved" | "saving" | { error: string };
  * The File menu of the project's top bar: the file the project is saved to (or "Not saved as a file") with its save
  * state, Save, Save as…, Open…, the recent files and Show in Finder. The browser preview downloads and uploads instead.
  */
-export function ProjectFileMenu({ path, state, onSave, onSaveAs }: {
+export function ProjectFileMenu({ path, state, onSave, onSaveAs, onReadDrawing, onAddToLibrary }: {
   path: string | null;
   state: FileSaveState;
   onSave: () => void;
   onSaveAs: () => void;
+  /** Read drawing (the Drawing step) and Add to library, kept with the file commands. */
+  onReadDrawing?: () => void;
+  onAddToLibrary?: () => void;
 }) {
   const { t } = useI18n();
   const f = t.files;
@@ -76,6 +79,9 @@ export function ProjectFileMenu({ path, state, onSave, onSaveAs }: {
             <DropdownMenuItem onSelect={() => void platform.revealFile(path)}><FolderSearch />{isMac ? f.showInFinder : f.showInFolder}</DropdownMenuItem>
           </>
         )}
+        {(onReadDrawing || onAddToLibrary) && <DropdownMenuSeparator />}
+        {onReadDrawing && <DropdownMenuItem onSelect={onReadDrawing}><FileScan />{t.keys.a.readDrawing}</DropdownMenuItem>}
+        {onAddToLibrary && <DropdownMenuItem onSelect={onAddToLibrary}><LibraryBig />{t.keys.a.addToLibrary}</DropdownMenuItem>}
       </DropdownMenuContent>
     </DropdownMenu>
   );

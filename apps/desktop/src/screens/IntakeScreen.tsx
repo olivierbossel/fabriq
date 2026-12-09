@@ -11,7 +11,11 @@ import { cn } from "@/lib/utils";
 import { DesignEditor } from "../components/DesignEditor";
 import { Elevation } from "../components/Elevation";
 import { ScanViewer } from "../components/ScanViewer";
-import { Screen, TopBar, type Crumb } from "../components/shell/TopBar";
+import { TipWithKeys } from "../components/shell/Keys";
+import { Screen } from "../components/shell/TopBar";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import type { IntakeFrame } from "./ProjectScreen";
+import { KEYMAP, useShortcuts } from "../lib/shortcuts";
 import { InfoTip } from "../components/InfoTip";
 import { useI18n } from "../i18n";
 import { useAiSettings } from "../lib/ai-settings";
@@ -23,7 +27,6 @@ import { canRedo, canUndo, initHistory, record, redo, undo, type History } from 
 import { messageText, problemText } from "../lib/labels";
 import { exampleOf } from "../lib/library/job-text";
 import { pickExamples } from "../lib/library/service";
-import { useNav } from "../lib/nav";
 import { platform } from "../lib/platform";
 import type { Project, ProjectInput } from "../lib/projects";
 
@@ -31,10 +34,9 @@ const heading = "text-xs font-semibold text-muted-foreground";
 /** The side panel of the intake screens (DESIGN.md: Inspector). */
 const side = "panel flex min-h-0 w-[clamp(320px,30vw,440px)] shrink-0 flex-col overflow-hidden";
 
-interface Props {
+interface Props extends IntakeFrame {
   project: Project;
   profile: CompanyProfile;
-  onBack: () => void;
   onOpenModels: () => void;
   /** Replaces the project's design; `source` is the drawing file read, kept with the project. */
   onApply: (design: DesignInput, source: File) => Promise<void>;
@@ -56,9 +58,12 @@ interface Proposal {
   examples: string[] | null;
 }
 
-export function IntakeScreen({ project, profile, onBack, onOpenModels, onApply, onCreate }: Props) {
+/**
+ * Drawing intake inside the Drawing step of a project: drop or choose a drawing (or read the stored one again), let the
+ * model read it, review the proposal and apply it. The project's top bar carries intake's status and actions.
+ */
+export function IntakeScreen({ project, profile, top, initialFile, autoRead, onClose, onOpenModels, onApply, onCreate }: Props) {
   const { t } = useI18n();
-  const nav = useNav();
   const ai = useAiSettings();
   const route = resolveRoute(ai.settings, "drawing_intake", (id) => !!ai.keys[id]);
 
@@ -144,31 +149,55 @@ export function IntakeScreen({ project, profile, onBack, onOpenModels, onApply, 
     setStage({ kind: "failed", result: { status: "cancelled", attempts: [] } });
   };
 
-  const crumbs = [{ label: t.projects.title, onClick: () => nav.openProjects({ kind: "list" }) }, { label: project.name, onClick: onBack }];
-  if (!ai.loaded) return <Screen top={<TopBar crumbs={[...crumbs, { label: t.intake.title }]} />}>{null}</Screen>;
+  // The stored drawing, opened once (Read again); read at once when asked for with R.
+  const startRef = useRef({ initialFile, autoRead, started: false });
+  useEffect(() => {
+    const f = startRef.current.initialFile;
+    if (!f) return;
+    void f().then((file) => open(file)).catch(() => setFileError(t.intake.unreadable(project.name)));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const readRef = useRef(read);
+  readRef.current = read;
+  useEffect(() => {
+    if (!startRef.current.autoRead || startRef.current.started || !drawing || !ai.loaded || !route.ok) return;
+    startRef.current.started = true;
+    void readRef.current();
+  }, [drawing, ai.loaded, route.ok]);
+
+  const busy = stage.kind === "reading";
+  const canRead = route.ok && !!drawing && !busy && !loading && ai.loaded && stage.kind !== "review";
+  useShortcuts("step", [
+    { id: "read", keys: KEYMAP.drawing.read, label: t.keys.a.read, group: "tools", when: () => canRead, run: () => void read() },
+    ...(onClose && stage.kind !== "reading" && stage.kind !== "review" ? [{ id: "backToSource", keys: [] as string[], label: t.files.source.tab, group: "view" as const, run: onClose }] : []),
+  ], t.keys.steps.drawing);
+
+  if (!ai.loaded) return <Screen top={top({})}>{null}</Screen>;
 
   if (stage.kind === "review" && history && proposal && drawing && source) {
     return (
       <Review project={project} profile={profile} drawing={drawing} proposal={proposal}
         history={history} setHistory={setHistory} guessed={guessed} setGuessed={setGuessed}
-        crumbs={crumbs} onDiscard={onBack} onApply={(d) => onApply(d, source)} onCreate={(i) => onCreate(i, source)} />
+        top={top} onDiscard={onClose ?? (() => { setStage({ kind: "pick" }); setProposal(null); setHistory(null); })}
+        onApply={(d) => onApply(d, source)} onCreate={(i) => onCreate(i, source)} />
     );
   }
 
-  const busy = stage.kind === "reading";
   return (
-    <Screen top={
-      <TopBar crumbs={[...crumbs, { label: t.intake.title }]}>
-        {route.ok && (
-          <span className="hidden min-w-0 truncate text-xs text-muted-foreground min-[1100px]:inline">{t.intake.model(route.route.model, route.provider.name)}</span>
-        )}
-        {route.ok && (
-          <Button className="shrink-0" disabled={!drawing || busy || loading} onClick={() => void read()}>
-            {stage.kind === "failed" ? t.intake.tryAgain : t.intake.read}
-          </Button>
-        )}
-      </TopBar>
-    }>
+    <Screen top={top({
+      actions: route.ok && (
+        <>
+          <span className="hidden min-w-0 truncate text-xs text-muted-foreground min-[1400px]:inline">{t.intake.model(route.route.model, route.provider.name)}</span>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button size="sm" className="shrink-0" disabled={!drawing || busy || loading} onClick={() => void read()}>
+                {stage.kind === "failed" ? t.intake.tryAgain : t.intake.read}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent><TipWithKeys label={t.keys.a.read} keys={KEYMAP.drawing.read} /></TooltipContent>
+          </Tooltip>
+        </>
+      ),
+    })}>
       {!route.ok ? (
         <NoModel reason={route} provider={ai.settings.providers.find((p) => p.id === route.route?.providerId)} onOpenModels={onOpenModels} />
       ) : (
@@ -366,7 +395,7 @@ function Failed({ result }: { result: Exclude<IntakeResult, { status: "ok" }> })
 
 /* Review ------------------------------------------------------------------------------------------ */
 
-function Review({ project, profile, drawing, proposal, history, setHistory, guessed, setGuessed, crumbs, onDiscard, onApply, onCreate }: {
+function Review({ project, profile, drawing, proposal, history, setHistory, guessed, setGuessed, top, onDiscard, onApply, onCreate }: {
   project: Project;
   profile: ReturnType<typeof parseProfile>;
   drawing: PreparedDrawing;
@@ -375,7 +404,7 @@ function Review({ project, profile, drawing, proposal, history, setHistory, gues
   setHistory: (f: (h: History<DesignInput> | null) => History<DesignInput> | null) => void;
   guessed: ReadonlySet<string>;
   setGuessed: (f: (s: ReadonlySet<string>) => ReadonlySet<string>) => void;
-  crumbs: Crumb[];
+  top: IntakeFrame["top"];
   onDiscard: () => void;
   onApply: (design: DesignInput) => Promise<void>;
   onCreate: (input: ProjectInput) => Promise<void>;
@@ -419,6 +448,10 @@ function Review({ project, profile, drawing, proposal, history, setHistory, gues
     design,
   }));
 
+  useShortcuts("step", [
+    { id: "apply", keys: KEYMAP.drawing.apply, label: t.keys.a.apply, group: "file", when: () => current && !busy, run: apply },
+  ], t.keys.steps.drawing);
+
   const cabIndex = Math.min(selection.cabinet, (build?.cabinets.length ?? 1) - 1);
   const cab = build?.cabinets[cabIndex];
   const attention = current && build ? build.messages.filter((m) => m.level !== "info") : [];
@@ -454,21 +487,28 @@ function Review({ project, profile, drawing, proposal, history, setHistory, gues
   );
 
   return (
-    <Screen top={
-      <TopBar crumbs={[...crumbs, { label: t.intake.reviewTitle }]}
-        status={
-          <Badge variant="outline" title={t.intake.toCheckHint}
-            className={cn("shrink-0", left ? "border-dashed border-faint text-foreground" : "text-muted-foreground")}>
-            {t.intake.toCheck(left)}
-          </Badge>
-        }>
-        <Button variant="ghost" className="shrink-0 text-muted-foreground" onClick={onDiscard} disabled={busy} title={t.intake.discardHint(project.name)}>
-          {t.intake.discard}
-        </Button>
-        <Button variant="outline" className="shrink-0" onClick={create} disabled={!current || busy} title={t.intake.createHint}>{t.intake.create}</Button>
-        <Button className="shrink-0" onClick={apply} disabled={!current || busy} title={t.intake.applyHint}>{t.intake.apply}</Button>
-      </TopBar>
-    }>
+    <Screen top={top({
+      status: (
+        <Badge variant="outline" title={t.intake.toCheckHint}
+          className={cn("shrink-0", left ? "border-dashed border-faint text-foreground" : "text-muted-foreground")}>
+          {t.intake.toCheck(left)}
+        </Badge>
+      ),
+      actions: (
+        <>
+          <Button variant="ghost" size="sm" className="shrink-0 text-muted-foreground" onClick={onDiscard} disabled={busy} title={t.intake.discardHint(project.name)}>
+            {t.intake.discard}
+          </Button>
+          <Button variant="outline" size="sm" className="shrink-0" onClick={create} disabled={!current || busy} title={t.intake.createHint}>{t.intake.create}</Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button size="sm" className="shrink-0" onClick={apply} disabled={!current || busy}>{t.intake.apply}</Button>
+            </TooltipTrigger>
+            <TooltipContent className="max-w-72"><TipWithKeys label={t.intake.applyHint} keys={KEYMAP.drawing.apply} /></TooltipContent>
+          </Tooltip>
+        </>
+      ),
+    })}>
       <div className="flex min-h-0 min-w-0 flex-1 gap-3">
         <section aria-label={t.intake.scan} className="canvas-grid relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-xl border">
           <div className="absolute inset-0"><ScanViewer src={drawing.url} width={drawing.width} height={drawing.height} alt={t.intake.scanAlt(drawing.fileName)} /></div>

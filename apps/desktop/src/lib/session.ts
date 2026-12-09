@@ -8,7 +8,13 @@ import type { ProjectStore } from "./projects";
  * tab, 2D/3D, Company profile section, Settings page. One small versioned document through the platform layer.
  */
 export const SESSION_SETTINGS = "session";
-export const SESSION_VERSION = 1;
+export const SESSION_VERSION = 2;
+
+/** Steps of a project (DESIGN.md: Project screen). */
+export const STEPS = ["drawing", "design", "render", "build"] as const;
+export type Step = (typeof STEPS)[number];
+/** Projects whose step is remembered, most recent first. */
+const STEPS_KEPT = 50;
 
 const SECTIONS = ["projects", "library", "profile", "settings"] as const;
 const TABS = ["parts", "design", "checks", "similar", "source"] as const;
@@ -33,6 +39,10 @@ const sessionSchema = z.object({
   canvasView: z.enum(["2d", "3d", "sheets"]).catch("2d"),
   profileSection: z.enum(PROFILE_SECTIONS).catch("workshop"),
   settingsTab: z.enum(SETTINGS_TABS).catch("general"),
+  /** The step each project was left on. */
+  steps: z.record(id, z.enum(STEPS)).catch({}),
+  /** Sizes of resizable panels by layout: panel id → percentage of its group (0 when collapsed). */
+  panes: z.record(z.string().min(1).max(60), z.record(z.string().min(1).max(60), z.number().min(0).max(100))).catch({}),
 });
 
 export type Session = z.infer<typeof sessionSchema>;
@@ -48,27 +58,43 @@ export const DEFAULT_SESSION: Session = {
   canvasView: "2d",
   profileSection: "workshop",
   settingsTab: "general",
+  steps: {},
+  panes: {},
 };
 
-/** The saved document, or the defaults when it is missing, not an object or of another version. */
+/**
+ * The saved document, or the defaults when it is missing, not an object or of an unknown version. Version 1 (before
+ * project steps) keeps its fields; its project opens on Design when its inspector tab was the design tab, else Build.
+ */
 export function parseSession(raw: unknown): Session {
-  if (typeof raw !== "object" || raw === null || (raw as { version?: unknown }).version !== SESSION_VERSION) return DEFAULT_SESSION;
+  if (typeof raw !== "object" || raw === null) return DEFAULT_SESSION;
+  const version = (raw as { version?: unknown }).version;
+  if (version !== SESSION_VERSION && version !== 1) return DEFAULT_SESSION;
   // AI models used to be a section of its own: it is now Settings › AI models.
   const moved = (raw as { section?: unknown }).section === "models" ? { section: "settings", settingsTab: "models" } : {};
   // Stored quotes are no longer shown (pricing is out of the interface): a saved quote reopens its project.
   const projects = (raw as { projects?: { kind?: unknown; id?: unknown } }).projects;
   const quote = projects?.kind === "quote" ? { projects: { kind: "project", id: projects.id } } : {};
-  const r = sessionSchema.safeParse({ ...DEFAULT_SESSION, ...raw, ...moved, ...quote });
+  let v1 = {};
+  if (version === 1) {
+    const tab = (raw as { inspectorTab?: unknown }).inspectorTab;
+    const step = tab === "design" ? "design" : "build";
+    const pid = projects && (projects.kind === "project" || projects.kind === "quote") && typeof projects.id === "string" ? projects.id : null;
+    v1 = { version: SESSION_VERSION, steps: pid ? { [pid]: step } : {}, ...(tab === "design" ? { inspectorTab: "parts" } : {}) };
+  }
+  const r = sessionSchema.safeParse({ ...DEFAULT_SESSION, ...raw, ...moved, ...quote, ...v1 });
   return r.success ? r.data : DEFAULT_SESSION;
 }
 
-/** What to save for a projects view: drawing intake is not kept (the scan is not stored), its project is. */
+/** The steps with this project's step first, at most 50 projects. */
+export function withStep(steps: Session["steps"], projectId: string, step: Step): Session["steps"] {
+  const rest = Object.entries(steps).filter(([k]) => k !== projectId).slice(0, STEPS_KEPT - 1);
+  return Object.fromEntries([[projectId, step], ...rest]);
+}
+
+/** What to save for a projects view: the project (its step is saved by the project screen). */
 export function sessionProjects(view: ProjectsView): SessionProjects {
-  switch (view.kind) {
-    case "list": return { kind: "list" };
-    case "project":
-    case "intake": return { kind: "project", id: view.id };
-  }
+  return view.kind === "list" ? { kind: "list" } : { kind: "project", id: view.id };
 }
 
 /** The projects view to open at launch; the projects list when the project is gone. */
@@ -77,7 +103,7 @@ export async function restoreProjectsView(session: Session, store: Pick<ProjectS
   if (p.kind === "list") return p;
   try {
     const project = await store.get(p.id);
-    return project ? { kind: "project", id: p.id, tab: session.inspectorTab as InspectorTab } : { kind: "list" };
+    return project ? { kind: "project", id: p.id, tab: session.inspectorTab as InspectorTab, step: session.steps[p.id] ?? "design" } : { kind: "list" };
   } catch {
     return { kind: "list" };
   }

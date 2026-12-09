@@ -1,10 +1,12 @@
 import { boardUse, edgeUse, parseDesign, type Build, type CompanyProfile, type Design, type DesignInput, type EngineMessage, type InputIssue } from "@timbr/engine";
-import { Aperture, FileImage, FileScan, LibraryBig, PencilRuler } from "lucide-react";
+import { FileImage, FileScan, LibraryBig } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { BoardLegend } from "../components/BoardLegend";
 import { Chip } from "../components/Chip";
@@ -13,6 +15,7 @@ import { EditorWorkspace } from "../components/editor/EditorWorkspace";
 import { Elevation } from "../components/Elevation";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { ExportMenu } from "../components/ExportMenu";
+import { TipWithKeys } from "../components/shell/Keys";
 import { Segmented } from "../components/Field";
 import { PartsList } from "../components/PartsList";
 import { ProjectFileMenu, type FileSaveState } from "../components/ProjectFileMenu";
@@ -23,7 +26,8 @@ import { KEYMAP, useShortcuts } from "../lib/shortcuts";
 import { SheetsView } from "../components/SheetsView";
 import { SimilarList } from "../components/SimilarJobs";
 import { useSimilarJobs } from "../lib/library/use-similar-jobs";
-import { IconButton, Screen, TopBar, type Crumb } from "../components/shell/TopBar";
+import { StepTabs } from "../components/shell/StepTabs";
+import { Screen, TopBar, type Crumb } from "../components/shell/TopBar";
 import { evaluate } from "../lib/evaluate";
 import { jobText } from "../lib/library/job-text";
 import { addProjectToLibrary } from "../lib/library/service";
@@ -35,7 +39,7 @@ import { useNav, type InspectorTab } from "../lib/nav";
 import { useNesting } from "../lib/nesting";
 import type { ProjectAsset, ProjectInput } from "../lib/projects";
 import type { Scene } from "@timbr/project-file";
-import { useSession } from "../lib/session";
+import { useSession, withStep, type Step } from "../lib/session";
 
 /** three.js is large: the 3D view is its own chunk, loaded the first time 3D is chosen. */
 const Preview3D = lazy(() => import("../components/Preview3D"));
@@ -96,7 +100,19 @@ function useAutosave(design: DesignInput, valid: boolean, save: ((d: DesignInput
  * build of the design (parts, layout, cutting plan) is shown live; no cost and no price (pricing is out of the
  * interface for now).
  */
-export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesign, onReadDrawing, initialTab, file, sources, readAsset, scene: storedScene }: {
+/** What the Drawing step hands to drawing intake: the project's top bar, the stored drawing to read again, the way back. */
+export interface IntakeFrame {
+  /** The project's top bar with intake's status and actions. */
+  top: (bar: { status?: ReactNode; actions?: ReactNode }) => ReactNode;
+  /** The stored source drawing, read again without choosing it (null: choose a file). */
+  initialFile: (() => Promise<File>) | null;
+  /** Start reading as soon as the stored drawing is open (R on the source view). */
+  autoRead: boolean;
+  /** Back to the source view (Discard, or Escape before reading); null when there is no source to go back to. */
+  onClose: (() => void) | null;
+}
+
+export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesign, initialTab, initialStep, file, sources, readAsset, scene: storedScene, intake }: {
   project: ProjectInput;
   /** The presentation scene stored with the project (room, light, camera, renders). */
   scene: Scene;
@@ -107,9 +123,11 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
   crumbs: Crumb[];
   /** Stores the design of the project (autosave of the editor). */
   onSaveDesign: (design: DesignInput) => Promise<unknown>;
-  /** Opens drawing intake for this project. */
-  onReadDrawing: () => void;
   initialTab?: InspectorTab | undefined;
+  /** The step to open on (else the one saved for the project, else Design). */
+  initialStep?: Step | undefined;
+  /** Drawing intake inside the Drawing step. */
+  intake: (frame: IntakeFrame) => ReactNode;
   /** The project file: its path (null: not saved as a file), Save and Save as. */
   file: { path: string | null; onSave: () => Promise<unknown>; onSaveAs: () => Promise<unknown> };
   /** Source drawings kept by intake (the first is shown in the Source tab). */
@@ -127,10 +145,10 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
   const [history, setHistory] = useState<History<DesignInput>>(() => initHistory(project.design));
   const design = history.present;
   const session = useSession();
-  // "design" is the editing mode (the editor workspace takes the screen); the inspector keeps its other tabs.
-  const [editing, setEditing] = useState(initialTab === "design");
-  // Present mode takes the screen like the editor; its scene is kept here between openings.
-  const [presenting, setPresenting] = useState(false);
+  // The step takes the work area: Drawing, Design (the editor), Render (Present mode) or Build (canvas and inspector).
+  const [step, setStep] = useState<Step>(() => initialStep ?? (initialTab === "design" ? "design" : session.current().steps[projectId] ?? "design"));
+  const editing = step === "design";
+  // Render's scene is kept here between visits of the step.
   const [scene, setScene] = useState(storedScene);
   const [tab, setTab] = useState<InspectorTab>(() => (initialTab && initialTab !== "design" && (initialTab !== "source" || sources.length > 0) ? initialTab : "parts"));
   const source = sources.find((a) => a.role === "source") ?? null;
@@ -138,7 +156,8 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
   const [view, setView] = useState<"2d" | "3d" | "sheets">(() => session.current().canvasView);
   const nesting = useNesting();
   // Reopened at the next launch: the project's tab, and the canvas view everywhere.
-  useEffect(() => session.update({ inspectorTab: editing ? "design" : tab }), [session, tab, editing]);
+  useEffect(() => session.update({ inspectorTab: tab }), [session, tab]);
+  useEffect(() => session.update({ steps: withStep(session.current().steps, projectId, step) }), [session, projectId, step]);
   useEffect(() => session.update({ canvasView: view }), [session, view]);
 
   const result = useMemo(
@@ -194,6 +213,28 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
     { id: "save", keys: KEYMAP.project.save, label: native ? t.keys.a.save : t.keys.a.download, group: "file", run: () => void saveFile("save") },
     ...(native ? [{ id: "saveAs", keys: KEYMAP.project.saveAs, label: t.keys.a.saveAs, group: "file" as const, run: () => void saveFile("saveAs") }] : []),
   ], t.keys.screens.project);
+  // Leaving a step writes the last change first (drawing intake replaces the design; Render reads the stored one).
+  const flushRef = useRef(autosave.flush);
+  flushRef.current = autosave.flush;
+  const goStep = useCallback((next: Step) => {
+    void flushRef.current().finally(() => setStep(next));
+  }, []);
+  const [reading, setReading] = useState<"no" | "open" | "auto">("no");
+  const readDrawing = useCallback(() => {
+    setReading(source ? "auto" : "open");
+    goStep("drawing");
+  }, [goStep, source]);
+  const p = KEYMAP.project;
+  const a = t.keys.a;
+  const stepNames = t.keys.steps;
+  useShortcuts("screen", [
+    { id: "step.drawing", keys: p.drawing, label: stepNames.drawing, group: "steps", run: () => goStep("drawing") },
+    { id: "step.design", keys: p.design, label: stepNames.design, group: "steps", run: () => goStep("design") },
+    { id: "step.render", keys: p.render, label: stepNames.render, group: "steps", run: () => goStep("render") },
+    { id: "step.build", keys: p.build, label: stepNames.build, group: "steps", run: () => goStep("build") },
+    { id: "readDrawing", keys: [], label: a.readDrawing, group: "file", run: readDrawing },
+    { id: "addToLibrary", keys: [], label: a.addToLibrary, group: "file", run: () => void toLibrary() },
+  ], t.keys.screens.project);
   const auto = autosave.status;
   const fileState: FileSaveState = typeof manual === "object" ? manual
     : typeof auto === "object" ? auto
@@ -204,7 +245,7 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
   const doRedo = useCallback(() => setHistory(redo), []);
 
   // ⌘Z and ⇧⌘Z (or ⌘Y) outside text fields, which keep their own undo; only while editing.
-  useShortcuts("step", editing ? [
+  useShortcuts("step", editing && step === "design" ? [
     { id: "undo", keys: KEYMAP.design.undo, label: t.keys.a.undo, group: "edit", inFields: false, run: doUndo },
     { id: "redo", keys: KEYMAP.design.redo, label: t.keys.a.redo, group: "edit", inFields: false, run: doRedo },
   ] : null, t.keys.steps.design);
@@ -215,21 +256,10 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
   // The parts list's machining preview: the parts shown and the profile they were derived with.
   const machiningSource = useMemo(() => (build && result.build ? { build, profile } : null), [build, result.build, profile]);
   const boards = useMemo(() => (build ? boardUse(build, profile) : []), [build, profile]);
-  if (!build) return <InvalidDesign crumbs={crumbs} name={project.name} issues={result.issues} />;
-
-  const cabIndex = Math.min(cabinetIndex, build.cabinets.length - 1);
-  const cab = build.cabinets[cabIndex]!;
-  const messages = current ? build.messages : [];
+  const messages = current && build ? build.messages : [];
   const attention = messages.filter((m) => m.level !== "info");
   const blocking = attention.filter((m) => m.level === "blocking").length;
   const flagged = new Set(attention.map((m) => m.partId).filter(Boolean));
-
-  const parts = build.parts.filter((p) => (!board || p.boardId === board) && (!flaggedOnly || flagged.has(p.id)));
-  const partOfSource = hoveredSource ? build.parts.find((p) => p.sources.includes(hoveredSource))?.id ?? null : null;
-  const activePart = hoveredPart ?? partOfSource;
-  const highlight = new Set(build.parts.find((p) => p.id === activePart)?.sources ?? []);
-  const bandThickness = (id: string) => profile.edgeBands.find((e) => e.id === id)?.thickness;
-  const front = profile.boards.find((b) => b.id === cab.frontBoardId)?.color;
 
   /** Keeps the design as a draft past job, then offers to open it. */
   const toLibrary = async () => {
@@ -242,44 +272,54 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
     }
   };
 
-  const status = !current ? (
-    <Badge variant="outline" className="shrink-0" title={t.editor.incompleteHint}>{t.editor.incomplete}</Badge>
-  ) : attention.length > 0 ? (
-    <Badge asChild variant={blocking ? "block" : "warn"} className={cn("shrink-0 cursor-pointer", flaggedOnly && "ring-2 ring-current/40")}>
-      <button type="button" aria-pressed={flaggedOnly} title={attention.map((m) => messageText(t, m)).join("\n")}
-        onClick={() => { setFlaggedOnly((v) => !v); setTab("parts"); }}>
-        {blocking ? t.project.blocking(blocking) : t.project.warnings(attention.length)}
-        {flaggedOnly ? t.project.showing : ""}
-      </button>
-    </Badge>
-  ) : (
-    <Badge variant="outline" className="shrink-0 text-muted-foreground">{t.project.noWarnings}</Badge>
-  );
 
-  const top = (
-    <TopBar crumbs={[...crumbs, { label: project.name }]} status={status}>
-      <ProjectFileMenu path={file.path} state={fileState} onSave={() => void saveFile("save")} onSaveAs={() => void saveFile("saveAs")} />
-      <IconButton label={t.project.readDrawing} hint={t.project.readDrawingHint}
-        onClick={async () => { await autosave.flush(); onReadDrawing(); }}>
-        <FileScan />
-      </IconButton>
-      <IconButton label={t.library.addToLibrary} hint={t.library.addToLibraryHint} onClick={() => void toLibrary()}>
-        <LibraryBig />
-      </IconButton>
-      <IconButton label={t.present.open} hint={t.present.openHint} aria-pressed={presenting}
-        onClick={async () => { await autosave.flush(); setEditing(false); setPresenting((v) => !v); }}
-        className={cn(presenting && "bg-primary-soft text-primary-ink hover:bg-primary-soft hover:text-primary-ink")}>
-        <Aperture />
-      </IconButton>
-      <IconButton label={t.editor.edit} aria-pressed={editing} onClick={() => { setPresenting(false); setEditing((e) => !e); }}
-        className={cn(editing && "bg-primary-soft text-primary-ink hover:bg-primary-soft hover:text-primary-ink")}>
-        <PencilRuler />
-      </IconButton>
-      <ExportMenu project={project.name} build={build} profile={profile}
-        sheet={{ customer: project.customer, renders: scene.renders, thumbnail: scene.thumbnailRender, readAsset }}
-        disabled={current ? null : t.editor.incompleteHint} planReason={t.sheets.optimising} />
+  function statusPill() {
+    return !current ? (
+      <Badge variant="outline" className="shrink-0" title={t.editor.incompleteHint}>{t.editor.incomplete}</Badge>
+    ) : attention.length > 0 ? (
+      <Badge asChild variant={blocking ? "block" : "warn"} className={cn("shrink-0 cursor-pointer", flaggedOnly && "ring-2 ring-current/40")}>
+        <button type="button" aria-pressed={flaggedOnly} title={attention.map((m) => messageText(t, m)).join("\n")}
+          onClick={() => { setFlaggedOnly((v) => !v); setTab("parts"); goStep("build"); }}>
+          {blocking ? t.project.blocking(blocking) : t.project.warnings(attention.length)}
+          {flaggedOnly ? t.project.showing : ""}
+        </button>
+      </Badge>
+    ) : (
+      <Badge variant="outline" className="shrink-0 text-muted-foreground">{t.project.noWarnings}</Badge>
+    );
+  }
+  const top = (bar: { status?: ReactNode; actions?: ReactNode } = {}) => (
+    <TopBar crumbs={[...crumbs, { label: project.name }]} status={bar.status ?? (build ? statusPill() : null)}
+      center={<StepTabs value={step} onChange={goStep} />}>
+      {bar.actions}
+      <ProjectFileMenu path={file.path} state={fileState} onSave={() => void saveFile("save")} onSaveAs={() => void saveFile("saveAs")}
+        onReadDrawing={readDrawing} onAddToLibrary={() => void toLibrary()} />
+      {build && (
+        <ExportMenu project={project.name} build={build} profile={profile}
+          sheet={{ customer: project.customer, renders: scene.renders, thumbnail: scene.thumbnailRender, readAsset }}
+          disabled={current ? null : t.editor.incompleteHint} planReason={t.sheets.optimising} />
+      )}
     </TopBar>
   );
+
+  if (step === "drawing") {
+    return (
+      <DrawingStep key={reading === "no" ? "source" : "read"} source={source} readAsset={readAsset} reading={reading} setReading={setReading}
+        top={top} intake={intake} />
+    );
+  }
+  if (!build) return <InvalidDesign top={top()} issues={result.issues} />;
+
+  const cabIndex = Math.min(cabinetIndex, build.cabinets.length - 1);
+  const cab = build.cabinets[cabIndex]!;
+
+  const parts = build.parts.filter((p) => (!board || p.boardId === board) && (!flaggedOnly || flagged.has(p.id)));
+  const partOfSource = hoveredSource ? build.parts.find((p) => p.sources.includes(hoveredSource))?.id ?? null : null;
+  const activePart = hoveredPart ?? partOfSource;
+  const highlight = new Set(build.parts.find((p) => p.id === activePart)?.sources ?? []);
+  const bandThickness = (id: string) => profile.edgeBands.find((e) => e.id === id)?.thickness;
+  const front = profile.boards.find((b) => b.id === cab.frontBoardId)?.color;
+
 
   const partsList = (
     <PartsList parts={parts} total={build.parts.length} boards={profile.boards} messages={messages}
@@ -287,24 +327,24 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
       before={<BoardLegend boards={profile.boards} use={boards} selected={board} onSelect={setBoard} />} />
   );
 
-  if (presenting) {
+  if (step === "render") {
     return (
-      <Screen top={top}>
+      <Screen top={top()}>
         <ErrorBoundary fallback={<p className="p-4 text-sm text-foreground" role="status">{t.present.unavailable}</p>}>
           <Suspense fallback={<p className="p-4 text-sm text-muted-foreground" role="status">{t.present.loading}</p>}>
             <PresentWorkspace projectId={projectId} projectName={project.name} scene={scene} build={build} profile={profile}
-              onClose={() => setPresenting(false)} onSceneChange={setScene} />
+              onSceneChange={setScene} />
           </Suspense>
         </ErrorBoundary>
       </Screen>
     );
   }
 
-  if (editing && lastParsed.current) {
+  if (step === "design" && lastParsed.current) {
     return (
-      <Screen top={top}>
+      <Screen top={top()}>
         <EditorWorkspace design={lastParsed.current} profile={profile} build={build} current={current}
-          onChange={(next) => change(next as DesignInput, null)} onClose={() => setEditing(false)}
+          onChange={(next) => change(next as DesignInput, null)}
           undo={{ canUndo: canUndo(history), canRedo: canRedo(history), onUndo: doUndo, onRedo: doRedo }}
           parts={partsList} />
       </Screen>
@@ -312,7 +352,7 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
   }
 
   return (
-    <Screen top={top}>
+    <Screen top={top()}>
       <div className="flex min-h-0 min-w-0 flex-1 gap-3">
         {/* Canvas ------------------------------------------------------------------------------------------ */}
         <section aria-label={t.project.drawing} className="@container/canvas canvas-grid relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-xl border">
@@ -511,15 +551,54 @@ function MessageList({ t, messages, parts, onHover, compact = false }: {
 }
 
 /** A stored design the engine rejects and no valid result to show: the issues, and the way back. */
-function InvalidDesign({ crumbs, name, issues }: { crumbs: Crumb[]; name: string; issues: InputIssue[] }) {
+function InvalidDesign({ top, issues }: { top: ReactNode; issues: InputIssue[] }) {
   const { t } = useI18n();
   return (
-    <Screen top={<TopBar crumbs={[...crumbs, { label: name }]} />}>
+    <Screen top={top}>
       <section className="panel max-w-3xl px-6 py-5">
         <p className="leading-relaxed text-foreground" role="alert">{t.editor.noDesign}</p>
         <ul className="mt-2 grid gap-0.5 text-xs text-muted-foreground">
           {issues.map((i, k) => <li key={k}>{i.path} · {issueText(t, i)}</li>)}
         </ul>
+      </section>
+    </Screen>
+  );
+}
+
+/**
+ * The Drawing step: the stored source drawing with Read again (R), or drawing intake (no source yet, or reading again
+ * from the stored file).
+ */
+function DrawingStep({ source, readAsset, reading, setReading, top, intake }: {
+  source: ProjectAsset | null;
+  readAsset: (sha256: string) => Promise<Uint8Array>;
+  reading: "no" | "open" | "auto";
+  setReading: (r: "no" | "open" | "auto") => void;
+  top: IntakeFrame["top"];
+  intake: (frame: IntakeFrame) => ReactNode;
+}) {
+  const { t } = useI18n();
+  const showSource = !!source && reading === "no";
+  useShortcuts("step", showSource ? [
+    { id: "read", keys: KEYMAP.drawing.read, label: t.keys.readAgain, group: "tools", run: () => setReading("auto") },
+  ] : null, t.keys.steps.drawing);
+  if (!showSource) {
+    const file = source ? async () => new File([await readAsset(source.sha256) as BlobPart], source.name, { type: source.mediaType }) : null;
+    return intake({ top, initialFile: file, autoRead: reading === "auto", onClose: source ? () => setReading("no") : null });
+  }
+  return (
+    <Screen top={top({
+      actions: (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button variant="outline" className="shrink-0" onClick={() => setReading("auto")}><FileScan />{t.keys.readAgain}</Button>
+          </TooltipTrigger>
+          <TooltipContent><TipWithKeys label={t.project.readDrawingHint} keys={KEYMAP.drawing.read} /></TooltipContent>
+        </Tooltip>
+      ),
+    })}>
+      <section aria-label={t.files.source.tab} className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border bg-card">
+        <SourceView asset={source} read={readAsset} />
       </section>
     </Screen>
   );

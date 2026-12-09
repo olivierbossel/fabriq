@@ -3,7 +3,7 @@ import {
   ASPECTS, BACKGROUNDS, CAMERA_PRESETS, ENVIRONMENTS, FLOORS, OUTPUT_SIZES, ROOM_PRESETS, SAMPLE_COUNTS, sceneSettings,
   type Aspect, type CameraPreset, type EnvironmentId, type RenderRecord, type RoomPreset, type Scene, type SceneSettings,
 } from "@timbr/project-file";
-import { Aperture, Check, Download, ImageIcon, Square, Star, Trash2, X } from "lucide-react";
+import { Aperture, Check, Download, ImageIcon, Square, Star, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
@@ -46,13 +46,12 @@ const SAVE_DELAY_MS = 500;
 const FOCALS = [24, 28, 35, 50, 85] as const;
 const F_STOPS = [1.8, 2.8, 4, 5.6, 8] as const;
 
-export default function PresentWorkspace({ projectId, projectName, scene: initial, build, profile, onClose, onSceneChange }: {
+export default function PresentWorkspace({ projectId, projectName, scene: initial, build, profile, onSceneChange }: {
   projectId: string;
   projectName: string;
   scene: Scene;
   build: Build;
   profile: CompanyProfile;
-  onClose: () => void;
   /** The scene as saved (kept by the project screen for the next time Present opens). */
   onSceneChange: (scene: Scene) => void;
 }) {
@@ -140,13 +139,6 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
     <aside aria-label={p.tabs.label} className="flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 items-center gap-1 border-b border-border-soft px-3 py-1.5">
         <h2 className="flex items-center gap-1.5 text-base font-semibold"><Aperture className="size-4 text-muted-foreground" />{p.title}</h2>
-        <div className="flex-1" />
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button type="button" variant="ghost" size="sm" onClick={() => { void flush(); onClose(); }} className="gap-1.5"><X />{p.close}</Button>
-          </TooltipTrigger>
-          <TooltipContent>{p.closeHint}</TooltipContent>
-        </Tooltip>
       </div>
       <Tabs defaultValue="room" className="flex min-h-0 flex-1 flex-col gap-0">
         <div className="shrink-0 px-3 pt-3">
