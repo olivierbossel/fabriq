@@ -1,4 +1,5 @@
 import type { Board, PartLayout, PlacedPart } from "@timbr/engine";
+import type { FrontMotion } from "./editor/motion";
 
 /**
  * Pure helpers of the 3D preview, kept free of three.js so they are tested and loaded without it.
@@ -28,21 +29,42 @@ export function mixColor(a: string, b: string, k: number): string {
   return `#${[0, 1, 2].map((i) => Math.round(ch(a, i) + (ch(b, i) - ch(a, i)) * k).toString(16).padStart(2, "0")).join("")}`;
 }
 
-/** Bounds of the whole layout in scene coordinates, with every part at its exploded position when `exploded`. */
-export function sceneBounds(layout: PartLayout, exploded = false): { min: Vec3; max: Vec3 } {
+/**
+ * Bounds of the whole layout in scene coordinates, with every part at its exploded position when `exploded`, and the
+ * fronts given in `open` fully open (a door turned about its hinge, a drawer pulled out), so an open front is framed too.
+ */
+export function sceneBounds(layout: PartLayout, exploded = false, open?: ReadonlyMap<string, FrontMotion>): { min: Vec3; max: Vec3 } {
   const min: Vec3 = [Infinity, Infinity, Infinity];
   const max: Vec3 = [-Infinity, -Infinity, -Infinity];
+  const add = (v: Vec3) => {
+    for (let i = 0; i < 3; i++) {
+      min[i] = Math.min(min[i]!, v[i]!);
+      max[i] = Math.max(max[i]!, v[i]!);
+    }
+  };
   for (const p of layout.parts) {
     const { center, size } = sceneBox(p);
     const off = exploded ? explodeOffset(p, layout) : [0, 0, 0];
     for (let i = 0; i < 3; i++) center[i] = center[i]! + off[i]!;
-    for (let i = 0; i < 3; i++) {
-      min[i] = Math.min(min[i]!, center[i]! - size[i]! / 2);
-      max[i] = Math.max(max[i]!, center[i]! + size[i]! / 2);
+    const motion = open?.get(p.source);
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
+      const corner: Vec3 = [center[0] + (sx * size[0]) / 2, center[1] + (sy * size[1]) / 2, center[2] + (sz * size[2]) / 2];
+      add(motion ? openPoint(corner, motion) : corner);
     }
   }
   if (!layout.parts.length) return { min: [0, 0, 0], max: [0, 0, 0] };
   return { min, max };
+}
+
+/** Where a point of a front ends up once it is fully open (the same turn or slide as the 3D view's front groups). */
+export function openPoint(v: Vec3, m: FrontMotion): Vec3 {
+  if (m.kind === "slide") return [v[0], v[1], v[2] + m.distance];
+  const [px, py, pz] = m.pivot;
+  const [dx, dy, dz] = [v[0] - px, v[1] - py, v[2] - pz];
+  const c = Math.cos(m.angle);
+  const s = Math.sin(m.angle);
+  // three.js rotation matrices about Y and X.
+  return m.axis === "y" ? [px + dx * c + dz * s, py + dy, pz - dx * s + dz * c] : [px + dx, py + dy * c - dz * s, pz + dy * s + dz * c];
 }
 
 /** Directions from the target to the camera of the preset views. */
@@ -65,8 +87,8 @@ export function cabinetLayout(layout: PartLayout, cabinetId: string | null | und
  * Initial camera: from front-right and slightly above, looking at the centre of the layout, just far enough for the
  * eight corners of its bounds to fit the vertical field of view and the horizontal one given by `aspect`.
  */
-export function fitCamera(layout: PartLayout, fovDeg: number, aspect: number, exploded = false, margin = 1.08, direction: Vec3 = VIEW_DIRECTIONS.threeQuarter): { position: Vec3; target: Vec3; near: number; far: number } {
-  const { min, max } = sceneBounds(layout, exploded);
+export function fitCamera(layout: PartLayout, fovDeg: number, aspect: number, exploded = false, margin = 1.08, direction: Vec3 = VIEW_DIRECTIONS.threeQuarter, open?: ReadonlyMap<string, FrontMotion>): { position: Vec3; target: Vec3; near: number; far: number } {
+  const { min, max } = sceneBounds(layout, exploded, open);
   const target: Vec3 = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2];
   const tanV = Math.tan((fovDeg * Math.PI) / 360);
   const tanH = tanV * Math.max(0.1, aspect);

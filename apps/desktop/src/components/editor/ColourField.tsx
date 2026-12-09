@@ -94,15 +94,15 @@ function ColourPicker({ sel, title, current, inherited, boards, onClose, onApply
             {boardGroups(boards).map((g) => (
               <section key={g.kind} className="mb-4 grid gap-2" aria-label={t.profileEditor.boardKind[g.kind] ?? g.kind}>
                 <h3 className="text-xs font-medium text-muted-foreground">{t.profileEditor.boardKind[g.kind] ?? g.kind}</h3>
-                <div className="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-2" role="radiogroup" aria-label={g.kind}>
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-2" role="radiogroup" aria-label={g.kind}>
                   {g.boards.map((b) => (
                     <button key={b.id} type="button" role="radio" aria-checked={pick === b.id} onClick={() => setPick(b.id)}
-                      className={cn("grid gap-1.5 rounded-lg border p-1.5 text-left transition-colors hover:border-input hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                      className={cn("grid content-start gap-1.5 rounded-lg border p-1.5 text-left transition-colors hover:border-input hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50",
                         pick === b.id && "border-highlight bg-primary-soft ring-1 ring-highlight")}>
                       <span className="relative block h-12 rounded-md border border-chip-border" style={{ backgroundColor: b.color ?? "#d6d2c9" }}>
                         {current === b.id && <Check aria-hidden="true" className="absolute top-1 right-1 size-4 rounded-full bg-card p-0.5 text-foreground" />}
                       </span>
-                      <span className="truncate text-xs" title={b.name}>{b.name}</span>
+                      <span className="line-clamp-2 text-xs leading-tight break-words" title={b.name}>{b.name}</span>
                       <span className="truncate text-2xs text-muted-foreground">{b.thickness} {t.editor.mm}</span>
                     </button>
                   ))}

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { boardsForSlot, handleRef, hasGlassBoard, pushRecent, slotsOf, slotValue } from "./finish";
 import { editorTargets, frontSlots, nearestSlot, openingAt } from "./hits";
 import { frontMotions, motionAt, sceneHandles } from "./motion";
+import { openPoint, sceneBounds } from "../preview3d";
 import { cabinetSelection, parentSelection, selectionExists, selectionKey, selectionMatcher, selectionOfPath } from "./selection";
 import { equalBoardCentres, evenShelfHeights, snapPair, snapValue } from "./snap";
 
@@ -140,6 +141,22 @@ describe("3D fronts", () => {
     expect(m.get("c1/b/d/drawer0")?.kind).toBe("slide");
     expect(motionAt(door, 0)).toEqual({ offset: [0, 0, 0], rotation: [0, 0, 0] });
     expect(motionAt(m.get("c1/b/d/drawer0"), 1).offset[2]).toBeGreaterThan(0);
+  });
+  it("frames the fronts fully open: a door turned about its hinge reaches out in front and past its side", () => {
+    const build = createBuild(design(), profile, { nesting: false });
+    const m = frontMotions(build.cabinets, build.layout);
+    const closed = sceneBounds(build.layout);
+    const open = sceneBounds(build.layout, false, m);
+    // A left-hinged door turned ~100° stands out in front by about its width and a little past the left side.
+    const door = build.layout.parts.find((p) => p.source === "c1/a/w/door" && p.role === "door")!;
+    expect(open.max[2] - closed.max[2]).toBeGreaterThan(0.9 * door.dx);
+    expect(open.min[0]).toBeLessThan(closed.min[0]);
+    // Heights do not change; a point on the hinge axis stays put; a quarter turn about Y takes +X to −Z.
+    expect(open.min[1]).toBeCloseTo(closed.min[1]);
+    expect(open.max[1]).toBeCloseTo(closed.max[1]);
+    const p = openPoint([10, 20, 30], { kind: "turn", axis: "y", pivot: [0, 0, 0], angle: Math.PI / 2 });
+    expect(p.map((v) => Math.round(v))).toEqual([30, 20, -10]);
+    expect(openPoint([1, 2, 3], { kind: "slide", distance: 100 })).toEqual([1, 2, 103]);
   });
   it("puts a handle on every front that has one", () => {
     const build = createBuild(design(), profile, { nesting: false });

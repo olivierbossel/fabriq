@@ -14,7 +14,7 @@ export interface OptionCard<T extends string> {
 
 /** Card classes shared with the add popover's cards: a picture over a short label; the chosen one takes the selection ring. */
 export const cardClass = cn(
-  "group/card flex h-auto min-w-0 flex-col items-center gap-1 rounded-lg border bg-card px-1.5 pt-1.5 pb-2 text-xs leading-tight text-foreground",
+  "group/card flex h-auto min-w-0 flex-col items-center justify-start gap-1 rounded-lg border bg-card px-1.5 pt-1.5 pb-2 text-xs leading-tight text-foreground",
   "transition-colors hover:border-input hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50",
   "data-[state=on]:border-highlight data-[state=on]:bg-primary-soft data-[state=on]:ring-1 data-[state=on]:ring-highlight",
   "aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-card",
@@ -33,12 +33,13 @@ export function OptionCards<T extends string>({ label, value, options, onChange,
   className?: string;
 }) {
   return (
-    <ToggleGroup type="single" value={value ?? ""} aria-label={label}
+    // A non-zero spacing keeps every card's own corners and border (spacing 0 joins the items into one bar).
+    <ToggleGroup type="single" value={value ?? ""} aria-label={label} spacing={1.5}
       onValueChange={(v) => {
         const o = options.find((x) => x.value === v);
         if (o && !o.disabled) onChange(o.value);
       }}
-      className={cn("grid w-full gap-1.5", columns === 2 ? "grid-cols-2" : columns === 4 ? "grid-cols-4" : "grid-cols-3", className)}>
+      className={cn("grid w-full items-stretch gap-1.5", columns === 2 ? "grid-cols-2" : columns === 4 ? "grid-cols-4" : "grid-cols-3", className)}>
       {options.map((o) => (
         <Wrap key={o.value} reason={o.disabled}>
           <ToggleGroupItem value={o.value} aria-disabled={o.disabled ? true : undefined} aria-label={o.label} className={cardClass}>

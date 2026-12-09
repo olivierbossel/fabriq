@@ -116,7 +116,7 @@ export default function Preview3D({ layout, boards, cabinets, activePart, onHove
         role="img" aria-label={t.preview3d.aria(layout.cabinets.length, layout.parts.length)} title={t.preview3d.hint}
         className={onSelectSource ? "cursor-pointer" : "cursor-grab"}>
         <Lights layout={layout} />
-        <Camera layout={layout} focus={focus} view={view} exploded={exploded} zoom={zoom} reducedMotion={reducedMotion} />
+        <Camera layout={layout} focus={focus} view={view} exploded={exploded} zoom={zoom} reducedMotion={reducedMotion} open={open ? motions : undefined} />
         <Parts layout={layout} boards={boards} activePart={activePart} hideFronts={hideFronts} exploded={exploded} open={open} motions={motions} handles={handles}
           reducedMotion={reducedMotion} onHoverPart={onHoverPart} onSelectSource={onSelectSource} isSelected={isSelected} colors={colors} />
         {dimensions && <Dimensions layout={cabinetLayout(layout, focus)} />}
@@ -194,18 +194,23 @@ const shadowFloor = new ShadowMaterial({ opacity: 0.12 });
 
 /**
  * Orbit, zoom and pan (drei CameraControls). The camera frames the focused cabinet (or every cabinet) at start, on Fit,
- * on a preset view, when the view is resized, when the overall dimensions change and when the exploded view is turned on
- * or off; with smooth transitions unless motion is reduced.
+ * on a preset view, when the view is resized, when the overall dimensions change and when the exploded view or the open
+ * fronts are turned on or off (open fronts are framed fully open); with smooth transitions unless motion is reduced.
  */
-function Camera({ layout, focus, view, exploded, zoom, reducedMotion }: {
+function Camera({ layout, focus, view, exploded, zoom, reducedMotion, open }: {
   layout: PartLayout;
   focus: string | null | undefined;
   view: { preset: ViewPreset; n: number };
   exploded: boolean;
   zoom: { n: number; factor: number };
   reducedMotion: boolean;
+  /** Motions of the fronts when they are open: the frame takes them in fully open. */
+  open: ReadonlyMap<string, FrontMotion> | undefined;
 }) {
   const ref = useRef<CameraControls>(null);
+  const openRef = useRef(open);
+  openRef.current = open;
+  const isOpen = open !== undefined && open.size > 0;
   const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height));
   const camera = useThree((s) => s.camera);
   const latest = useRef(layout);
@@ -215,7 +220,7 @@ function Camera({ layout, focus, view, exploded, zoom, reducedMotion }: {
   useEffect(() => {
     const c = ref.current;
     if (!c) return;
-    const fit = fitCamera(cabinetLayout(latest.current, focus), FOV, aspect, exploded, 1.1, VIEW_DIRECTIONS[view.preset]);
+    const fit = fitCamera(cabinetLayout(latest.current, focus), FOV, aspect, exploded, 1.1, VIEW_DIRECTIONS[view.preset], openRef.current);
     camera.near = fit.near;
     camera.far = fit.far;
     camera.updateProjectionMatrix();
@@ -223,7 +228,7 @@ function Camera({ layout, focus, view, exploded, zoom, reducedMotion }: {
     c.maxDistance = fit.far / 2;
     void c.setLookAt(...fit.position, ...fit.target, !first.current && !reducedMotion);
     first.current = false;
-  }, [view, aspect, dims, exploded, focus, camera, reducedMotion]);
+  }, [view, aspect, dims, exploded, focus, camera, reducedMotion, isOpen]);
   useEffect(() => {
     const c = ref.current;
     if (!c || zoom.n === 0) return;

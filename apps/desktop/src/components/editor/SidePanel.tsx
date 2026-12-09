@@ -162,14 +162,18 @@ function TemplateDialog({ onClose }: { onClose: () => void }) {
   };
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-xl sm:max-w-xl">
+      {/* Focus goes to the first card, not to the info tip (whose tooltip would open over the dialog and take the first Escape). */}
+      <DialogContent className="max-w-xl sm:max-w-xl" onOpenAutoFocus={(e) => {
+        const first = (e.currentTarget as HTMLElement | null)?.querySelector<HTMLElement>("[data-template]");
+        if (first) { e.preventDefault(); first.focus(); }
+      }}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-1">{t.ed.templates.title}<InfoTip label={t.ed.templates.title}>{t.ed.templates.hint}</InfoTip></DialogTitle>
           <DialogDescription className="sr-only">{t.ed.templates.hint}</DialogDescription>
         </DialogHeader>
         <div className="grid grid-cols-3 gap-2">
           {TEMPLATE_IDS.map((id) => (
-            <button key={id} type="button" onClick={() => pick(id)}
+            <button key={id} type="button" data-template={id} onClick={() => pick(id)}
               className="grid justify-items-center gap-2 rounded-lg border p-3 transition-colors hover:border-input hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50">
               <Picture name={`tpl_${id}` as PictureName} className="h-14 w-20" />
               <span className="text-sm">{t.editor.templates[id]}</span>
