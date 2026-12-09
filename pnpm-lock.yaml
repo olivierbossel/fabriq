@@ -347,6 +347,28 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
 
+  packages/project-file:
+    dependencies:
+      '@timbr/engine':
+        specifier: workspace:*
+        version: link:../engine
+      fflate:
+        specifier: ^0.8.3
+        version: 0.8.3
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: ^24.19.4
+        version: 24.19.4
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(jiti@2.7.0))
+
 packages:
 
   '@babel/runtime@7.29.17':
