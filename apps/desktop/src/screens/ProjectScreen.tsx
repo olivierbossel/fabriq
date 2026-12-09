@@ -290,6 +290,7 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
         <PencilRuler />
       </IconButton>
       <ExportMenu project={project.name} build={build} profile={profile}
+        sheet={{ customer: project.customer, renders: scene.renders, thumbnail: scene.thumbnailRender, readAsset }}
         disabled={current ? null : t.editor.incompleteHint} planReason={t.sheets.optimising} />
     </TopBar>
   );

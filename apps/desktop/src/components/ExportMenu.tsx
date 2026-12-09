@@ -1,5 +1,6 @@
 import type { Build, CompanyProfile } from "@timbr/engine";
-import { Box, Download, Drill, FileSpreadsheet, FileText, LayoutPanelLeft, Layers, Shapes } from "lucide-react";
+import type { RenderRecord } from "@timbr/project-file";
+import { Box, Download, Drill, FileImage, FileSpreadsheet, FileText, LayoutPanelLeft, Layers, Shapes } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -13,9 +14,9 @@ import { exportName, saveDocument } from "../lib/export-file";
 /**
  * The Export menu of the project screen's top bar: the cut list as CSV or Excel, the furniture as STEP, DXF per panel
  * or glTF, the machining programs (woodWOP MPR, bSolid CIX, DXF layers) and the cutting plan as PDF, all from the
- * engine's build of the design shown.
+ * engine's build of the design shown, and the client sheet with the project's renders.
  */
-export function ExportMenu({ project, build, profile, disabled, planReason }: {
+export function ExportMenu({ project, build, profile, disabled, planReason, sheet }: {
   project: string;
   build: Build;
   /** The profile the parts were derived with: names, the CAD layout's standards, board colours and grain. */
@@ -24,6 +25,8 @@ export function ExportMenu({ project, build, profile, disabled, planReason }: {
   disabled?: string | null;
   /** Why there is no cutting plan to export now (being computed). */
   planReason?: string | null;
+  /** What the client sheet needs beyond the build: the customer, the renders and how to read their images. */
+  sheet: { customer: string; renders: readonly RenderRecord[]; thumbnail: string | null; readAsset: (sha256: string) => Promise<Uint8Array> };
 }) {
   const { t, locale, intl } = useI18n();
   const e = t.exports;
@@ -82,6 +85,23 @@ export function ExportMenu({ project, build, profile, disabled, planReason }: {
     }
   };
 
+  const s = t.present.sheet;
+  const clientSheet = async () => {
+    try {
+      const { clientSheetPdf, sheetRenders } = await import("../lib/client-sheet-pdf");
+      const chosen = sheetRenders(sheet.renders, sheet.thumbnail);
+      const renders = await Promise.all(chosen.map(async (r) => ({ bytes: await sheet.readAsset(r.sha256), mediaType: r.mediaType, width: r.width, height: r.height })));
+      const bytes = await clientSheetPdf({
+        project: { name: project, customer: sheet.customer }, workshop: profile, build, renders,
+        date: new Date().toISOString(), language: locale as Locale, t, intl,
+      });
+      await saveDocument(t, { name: exportName(project, s.file, "pdf"), type: "application/pdf", filter: { name: "PDF", extension: "pdf" }, bytes });
+    } catch (err) {
+      toast.error(e.error(err instanceof Error ? err.message : String(err)));
+    }
+  };
+  const sheetCount = Math.min(3, sheet.renders.length);
+
   return (
     <DropdownMenu modal={false}>
       <Tooltip>
@@ -95,6 +115,14 @@ export function ExportMenu({ project, build, profile, disabled, planReason }: {
         <TooltipContent>{e.menu}</TooltipContent>
       </Tooltip>
       <DropdownMenuContent align="end" className="min-w-56">
+        <DropdownMenuItem disabled={!!disabled} onSelect={() => void clientSheet()}>
+          <FileImage />
+          <span className="flex min-w-0 flex-col">
+            <span>{s.menu}</span>
+            <span className="truncate text-2xs text-muted-foreground">{sheetCount ? s.renders(sheetCount) : s.noRenders}</span>
+          </span>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
         <DropdownMenuItem disabled={!!disabled} onSelect={() => void csv()}><FileText />{e.cutListCsv}</DropdownMenuItem>
         <DropdownMenuItem disabled={!!disabled} onSelect={() => void xlsx()}><FileSpreadsheet />{e.cutListXlsx}</DropdownMenuItem>
         <DropdownMenuSeparator />
