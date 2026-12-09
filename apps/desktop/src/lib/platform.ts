@@ -2,6 +2,7 @@ import type { HttpRequest, HttpResponse, ModelSpec, Transport } from "@timbr/ai"
 import type { DesignInput, Quote } from "@timbr/engine";
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { localCalibrationStore, runBody, type CalibrationRun, type CalibrationStore } from "./calibration/store";
 import { currentJob, indexedDbBlobStore, localLibraryStore, type FileAdded, type Job, type JobInput, type LibraryStore } from "./library/store";
@@ -46,6 +47,25 @@ export interface Platform {
   sceneAssets: SceneAssetsApi;
   /** `.timbr` project files on disk (desktop) or by download and upload (browser preview). */
   files: ProjectFilesApi;
+  /** Files dropped on the desktop app's window (the browser preview uses HTML5 drops). */
+  drops: DroppedFilesApi;
+}
+
+/** A native drop on the window: position in Tauri's units (see `lib/dropped-files.ts`). */
+export type NativeDropEvent =
+  | { type: "enter" | "over"; x: number; y: number }
+  | { type: "drop"; paths: string[]; x: number; y: number }
+  | { type: "leave" };
+
+/**
+ * Tauri's native drag-drop takes file drops before the web view (HTML5 `drop` never fires in the desktop app), so drop
+ * areas listen here and read the dropped files through the shell, which only reads paths of the last drop.
+ */
+export interface DroppedFilesApi {
+  native: boolean;
+  /** Returns the unsubscribe function. */
+  listen(f: (e: NativeDropEvent) => void): () => void;
+  read(path: string): Promise<Uint8Array>;
 }
 
 /** A file in the recent files list. */
@@ -324,6 +344,30 @@ const nativeFiles: ProjectFilesApi = {
   upload: async () => null,
 };
 
+const nativeDrops: DroppedFilesApi = {
+  native: true,
+  listen: (f) => {
+    let stop: (() => void) | null = null;
+    let stopped = false;
+    void getCurrentWebview().onDragDropEvent(({ payload: p }) => {
+      if (p.type === "leave") f({ type: "leave" });
+      else if (p.type === "drop") f({ type: "drop", paths: p.paths, x: p.position.x, y: p.position.y });
+      else f({ type: p.type, x: p.position.x, y: p.position.y });
+    }).then((un) => (stopped ? un() : (stop = un)));
+    return () => {
+      stopped = true;
+      stop?.();
+    };
+  },
+  read: async (path) => new Uint8Array(await invoke<ArrayBuffer>("dropped_file_read", { path })),
+};
+
+const noDrops: DroppedFilesApi = {
+  native: false,
+  listen: () => () => {},
+  read: () => Promise.reject(new Error("not_allowed: no native drops in the browser")),
+};
+
 const desktop: Platform = {
   kind: "desktop",
   async readSettings(name) {
@@ -348,6 +392,7 @@ const desktop: Platform = {
   localModels: tauriLocalModels,
   sceneAssets: tauriSceneAssets,
   files: nativeFiles,
+  drops: nativeDrops,
 };
 
 const memoryKeys = new Map<string, string>();
@@ -440,6 +485,7 @@ const browser: Platform = {
   localModels: noLocalModels,
   sceneAssets: noSceneAssets,
   files: browserFiles,
+  drops: noDrops,
 };
 
 export const platform: Platform = isTauri() ? desktop : browser;

@@ -16,6 +16,7 @@ import { InfoTip } from "../components/InfoTip";
 import { useI18n } from "../i18n";
 import { useAiSettings } from "../lib/ai-settings";
 import { selectionOfPath, type Selection } from "../lib/design-edit";
+import { useNativeFileDrop } from "@/hooks/use-file-drop";
 import { ACCEPT, baseName, DrawingFileError, openDrawing, type OpenedDrawing, type PreparedDrawing } from "../lib/drawing-file";
 import { evaluate } from "../lib/evaluate";
 import { canRedo, canUndo, initHistory, record, redo, undo, type History } from "../lib/history";
@@ -222,10 +223,14 @@ export function IntakeScreen({ project, profile, onBack, onOpenModels, onApply, 
 function DropArea({ disabled, onFile, children }: { disabled: boolean; onFile: (f: File) => void; children: (choose: () => void) => ReactNode }) {
   const { t } = useI18n();
   const input = useRef<HTMLInputElement>(null);
-  const [over, setOver] = useState(false);
+  const [htmlOver, setOver] = useState(false);
   const choose = useCallback(() => input.current?.click(), []);
+  // In the desktop app the drop comes through Tauri's drag-drop event (HTML5 drops never reach the web view there).
+  const box = useRef<HTMLDivElement>(null);
+  const nativeOver = useNativeFileDrop(box, { disabled, onFiles: (files) => files[0] && onFile(files[0]) });
+  const over = htmlOver || nativeOver;
   return (
-    <div className={cn("relative flex min-h-0 flex-1 gap-3 rounded-xl transition-colors", over && "bg-primary-soft ring-2 ring-highlight ring-offset-4 ring-offset-background")}
+    <div ref={box} className={cn("relative flex min-h-0 flex-1 gap-3 rounded-xl transition-colors", over && "bg-primary-soft ring-2 ring-highlight ring-offset-4 ring-offset-background")}
       onDragOver={(e) => { if (disabled) return; e.preventDefault(); e.dataTransfer.dropEffect = "copy"; setOver(true); }}
       onDragLeave={(e) => { if (e.currentTarget === e.target) setOver(false); }}
       onDrop={(e) => {

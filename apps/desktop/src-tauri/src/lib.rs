@@ -1,6 +1,7 @@
 mod ai;
 mod appearance;
 mod calibration;
+mod dropped_files;
 mod export;
 mod library;
 mod project_files;
@@ -27,6 +28,7 @@ pub fn run() {
         .plugin(window_session::plugin())
         .manage(storage::Storage::default())
         .manage(project_files::ProjectFiles::default())
+        .manage(dropped_files::DroppedFiles::default())
         .setup(|app| {
             window_session::open_main_window(app);
             // Windows and Linux pass the files to open as launch arguments (macOS sends RunEvent::Opened).
@@ -39,9 +41,13 @@ pub fn run() {
         })
         .on_window_event(|window, event| {
             use tauri::Manager as _;
-            // A project file dropped on the window opens it; other files are left to the screen (drawing intake).
+            // A project file dropped on the window opens it; other files are remembered for the screen under the drop
+            // (intake, library), which reads them through `dropped_file_read`.
             if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event {
                 let files = project_files::project_paths(paths.iter().cloned());
+                if let Some(dropped) = window.app_handle().try_state::<dropped_files::DroppedFiles>() {
+                    dropped.remember(paths.iter().filter(|p| !files.contains(p)).cloned());
+                }
                 if !files.is_empty() {
                     project_files::request_open(window.app_handle(), files);
                 }
@@ -68,6 +74,7 @@ pub fn run() {
             project_files::project_file_pick_open,
             project_files::project_file_pick_save,
             project_files::project_file_read,
+            dropped_files::dropped_file_read,
             project_files::project_file_write,
             project_files::project_file_stat,
             project_files::project_file_pending,

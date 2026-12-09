@@ -1,7 +1,11 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
+import { useNativeFileDrop } from "@/hooks/use-file-drop";
 import { cn } from "@/lib/utils";
 
-/** Accepts dropped files over its whole area and shows a drop outline (DESIGN.md: drawing intake drop area). */
+/**
+ * Accepts dropped files over its whole area and shows a drop outline (DESIGN.md: drawing intake drop area): HTML5 drops
+ * in the browser preview, Tauri's native drops in the desktop app.
+ */
 export function FileDrop({ disabled, onFiles, label, children, className }: {
   disabled?: boolean;
   onFiles: (files: File[]) => void;
@@ -9,9 +13,12 @@ export function FileDrop({ disabled, onFiles, label, children, className }: {
   children: ReactNode;
   className?: string;
 }) {
-  const [over, setOver] = useState(false);
+  const [htmlOver, setOver] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const nativeOver = useNativeFileDrop(box, { disabled, onFiles });
+  const over = htmlOver || nativeOver;
   return (
-    <div className={cn("relative min-h-0 rounded-xl transition-colors", over && "bg-primary-soft ring-2 ring-highlight ring-offset-4 ring-offset-background", className)}
+    <div ref={box} className={cn("relative min-h-0 rounded-xl transition-colors", over && "bg-primary-soft ring-2 ring-highlight ring-offset-4 ring-offset-background", className)}
       onDragOver={(e) => { if (disabled || !e.dataTransfer.types.includes("Files")) return; e.preventDefault(); e.dataTransfer.dropEffect = "copy"; setOver(true); }}
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); }}
       onDrop={(e) => {
