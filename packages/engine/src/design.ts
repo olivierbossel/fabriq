@@ -73,8 +73,10 @@ export const HandleRefSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("model"),
     hardwareId: z.string().min(1).optional(),
-    /** Finish of the handle model (display only). */
+    /** Finish of the handle model (display only), for example "steel", "black", "brass". */
     finish: z.string().min(1).optional(),
+    /** Shape shown in the 3D view and the drawing (display only): a bar, a knob or an edge pull. Default: bar. */
+    style: z.enum(["bar", "knob", "edge"]).optional(),
     /** Direction of a bar handle. Default: vertical on doors, horizontal on drawers and flaps. */
     orientation: z.enum(["vertical", "horizontal"]).optional(),
     /** Where on the front. Default: middle on doors, top on drawers. */

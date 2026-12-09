@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   addCabinetFromTemplate, addColumnAt, addElementAt, deriveParts, equaliseColumns, frontSpan, lookup, merge, nudge, nudgeUpright, parseDesign,
   parseProfile, remove, resolveHandle, resolveMaterial, resolvedCabinetOf, resolvedNodeOf, sampleSwissWorkshop, setCabinetWidth, setColumnWidth,
-  setFront, setHandle, setMaterial, setSpan, split, splitAt, templateDesign, type Design, type DesignRef,
+  setFront, setHandle, setMaterial, setSpan, split, splitAt, templateDesign, setNodeSize, mirrorCabinet, templateCabinet, TEMPLATE_IDS,
+  type Design, type DesignRef,
 } from "../src/index.ts";
 
 const profile = parseProfile(sampleSwissWorkshop);
@@ -244,5 +245,82 @@ describe("materials and handles", () => {
 describe("templates", () => {
   it("a template design has one cabinet c1", () => {
     expect(templateDesign("wardrobe").cabinets.map((c) => c.id)).toEqual(["c1"]);
+  });
+});
+
+describe("templates without glass", () => {
+  const noGlass = parseProfile({ ...sampleSwissWorkshop, boards: sampleSwissWorkshop.boards.filter((b) => b.kind !== "glass"), construction: { ...sampleSwissWorkshop.construction, glassBoardId: undefined } });
+  it.each(TEMPLATE_IDS)("%s has no glass and no blocking message on a profile without glass", (id) => {
+    const design = templateDesign(id, { glass: false });
+    expect(JSON.stringify(design)).not.toContain('"glass":true');
+    const r = deriveParts(design, noGlass);
+    expect(r.messages.filter((m) => m.level === "blocking")).toEqual([]);
+  });
+  it("keeps glass by default", () => {
+    expect(JSON.stringify(templateCabinet("sideboard", "c1"))).toContain('"glass":true');
+  });
+  it("adds a cabinet without glass", () => {
+    const r = addCabinetFromTemplate(base(), "tv_unit", undefined, undefined, { glass: false });
+    expect(JSON.stringify(r.design.cabinets[1])).not.toContain('"glass":true');
+  });
+});
+
+describe("compartment size", () => {
+  it("sets a middle compartment's height, its upper neighbour takes the difference", () => {
+    const d = base();
+    const before = node(d, ref("a", "up")).height;
+    const next = setNodeSize(d, ref("a", "mid"), 500, profile);
+    expect(node(next, ref("a", "mid")).height).toBeCloseTo(500, 1);
+    expect(node(next, ref("a", "lo")).height).toBeCloseTo(600, 1);
+    expect(node(next, ref("a", "up")).height).toBeCloseTo(before + node(d, ref("a", "mid")).height - 500, 1);
+    valid(next);
+  });
+  it("sets the last compartment through the board below it", () => {
+    const next = setNodeSize(base(), ref("a", "up"), 300, profile);
+    expect(node(next, ref("a", "up")).height).toBeCloseTo(300, 1);
+    expect(node(next, ref("a", "lo")).height).toBeCloseTo(600, 1);
+  });
+  it("leaves a root or an impossible size alone", () => {
+    const d = base();
+    expect(setNodeSize(d, ref("b", "r"), 300, profile)).toBe(d);
+    expect(setNodeSize(d, ref("a", "lo"), 5000, profile)).toBe(d);
+  });
+});
+
+describe("mirror", () => {
+  const sided = (): Design => parseDesign({
+    schemaVersion: 2,
+    cabinets: [{
+      id: "c1", width: 1200, height: 800, depth: 400, fillers: { left: 30 }, top: { kind: "board", overhang: { right: 20 } },
+      columns: [
+        { id: "a", width: 400, root: { id: "r", front: { kind: "hinged_left" } } },
+        { id: "b", root: { id: "r", split: { along: "width", children: [
+          { id: "x", size: 200, elements: [{ id: "cutout0", type: "cutout", panel: "back", shape: "round", width: 60, u: 50, v: 300 }] },
+          { id: "y", front: { kind: "hinged_right" } },
+        ] } } },
+      ],
+    }],
+  });
+  it("reverses columns, swaps hinges, fillers and overhangs, and measures back cut-outs from the other side", () => {
+    const m = mirrorCabinet(sided(), "c1", profile);
+    const cab = m.cabinets[0]!;
+    expect(cab.columns.map((c) => c.id)).toEqual(["b", "a"]);
+    expect(cab.columns[1]!.root.front?.kind).toBe("hinged_right");
+    expect(cab.columns[0]!.root.split!.children.map((c) => c.id)).toEqual(["y", "x"]);
+    expect(cab.columns[0]!.root.split!.children[0]!.front?.kind).toBe("hinged_left");
+    const cut = cab.columns[0]!.root.split!.children[1]!.elements![0]!;
+    expect(cut.type === "cutout" && cut.u).toBe(150);
+    expect(cab.fillers).toEqual({ right: 30 });
+    expect(cab.top?.overhang).toEqual({ left: 20 });
+    valid(m);
+  });
+  it("mirroring twice gives the design back", () => {
+    const d = sided();
+    expect(mirrorCabinet(mirrorCabinet(d, "c1", profile), "c1", profile)).toEqual(d);
+  });
+  it("keeps the parts", () => {
+    const d = sided();
+    const count = (x: Design) => deriveParts(x, profile).parts.reduce((n, p) => n + p.quantity, 0);
+    expect(count(mirrorCabinet(d, "c1", profile))).toBe(count(d));
   });
 });

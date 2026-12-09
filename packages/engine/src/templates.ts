@@ -1,4 +1,4 @@
-import { SUPPORTED_SCHEMA_VERSION, type Cabinet, type Design } from "./design.ts";
+import { SUPPORTED_SCHEMA_VERSION, type Cabinet, type Compartment, type Design } from "./design.ts";
 
 /**
  * Starting points for a new cabinet, as design v2 presets. They use only the design (no board of a particular
@@ -78,13 +78,43 @@ const PRESETS: Record<TemplateId, () => Preset> = {
   }),
 };
 
+export interface TemplateOptions {
+  /**
+   * False when the workshop has no glass board: glass shelves become plain shelves and glass doors plain doors, so a
+   * template never asks for a board the profile does not have. Default true.
+   */
+  glass?: boolean;
+}
+
 /** A new cabinet from a template, with the given id (and optionally a name). */
-export function templateCabinet(template: TemplateId, id: string, name?: string): Cabinet {
+export function templateCabinet(template: TemplateId, id: string, name?: string, options: TemplateOptions = {}): Cabinet {
   const { name: preset, ...rest } = PRESETS[template]();
-  return { id, name: name ?? preset ?? template, ...rest };
+  const cabinet: Cabinet = { id, name: name ?? preset ?? template, ...rest };
+  return options.glass === false ? withoutGlass(cabinet) : cabinet;
+}
+
+/** The cabinet with every glass shelf and glass front made of boards instead. */
+export function withoutGlass(cabinet: Cabinet): Cabinet {
+  const node = (n: Compartment): Compartment => {
+    const out: Compartment = { ...n };
+    if (out.front?.glass) {
+      const { glass: _glass, ...front } = out.front;
+      out.front = front;
+    }
+    if (out.elements) {
+      out.elements = out.elements.map((e) => {
+        if (e.type !== "shelf" || !e.glass) return e;
+        const { glass: _glass, ...shelf } = e;
+        return shelf;
+      });
+    }
+    if (out.split) out.split = { ...out.split, children: out.split.children.map(node) };
+    return out;
+  };
+  return { ...cabinet, columns: cabinet.columns.map((c) => ({ ...c, root: node(c.root) })) };
 }
 
 /** A new design holding one cabinet from a template. */
-export function templateDesign(template: TemplateId): Design {
-  return { schemaVersion: SUPPORTED_SCHEMA_VERSION, cabinets: [templateCabinet(template, "c1")] };
+export function templateDesign(template: TemplateId, options: TemplateOptions = {}): Design {
+  return { schemaVersion: SUPPORTED_SCHEMA_VERSION, cabinets: [templateCabinet(template, "c1", undefined, options)] };
 }

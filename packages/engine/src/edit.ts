@@ -3,7 +3,7 @@ import { elementSlot, frontSlot, slotOfRef } from "./materials.ts";
 import type { EngineMessage } from "./messages.ts";
 import { designStructureIssues, resolveCabinet, resolvedNodes, type ResolvedCabinet, type ResolvedNode } from "./normalize.ts";
 import type { CompanyProfile } from "./profile.ts";
-import { templateCabinet, type TemplateId } from "./templates.ts";
+import { templateCabinet, type TemplateId, type TemplateOptions } from "./templates.ts";
 import { elementIds, findNode, freshId, lookup, mapNode, nodeIds, nodesOf, type DesignRef } from "./tree.ts";
 import { round1 } from "./units.ts";
 
@@ -357,6 +357,25 @@ export function merge(design: Design, ref: DesignRef, profile: CompanyProfile): 
   return checked(next, design);
 }
 
+/**
+ * Set the clear size of compartment `ref` along its parent's split (its height in a height split, its width in a width
+ * split) to `size` mm: the board after it moves, or the board before it for the last child, so only its neighbour
+ * changes. Returns the design unchanged when the size does not fit or the compartment is a column's root.
+ */
+export function setNodeSize(design: Design, ref: DesignRef, size: number, profile: CompanyProfile): Design {
+  const { hit } = lookup(design, ref);
+  if (!hit?.parent) return design;
+  const parent = resolvedNodeOf(design, { ...ref, nodeId: hit.parent.id }, profile);
+  const child = parent?.split?.children[hit.index];
+  if (!parent?.split || !child) return design;
+  const current = parent.split.along === "height" ? child.height : child.width;
+  const delta = round1(size - current);
+  if (delta === 0) return design;
+  const kids = hit.parent.split!.children;
+  if (hit.index < kids.length - 1) return nudge(design, ref, delta, profile);
+  return nudge(design, { ...ref, nodeId: kids[hit.index - 1]!.id }, -delta, profile);
+}
+
 /* Fronts and spans ------------------------------------------------------------------------------- */
 
 /** Put a front on compartment `ref` (fronts inside it are removed), or remove it with `undefined`. */
@@ -552,13 +571,64 @@ export function nextCabinetId(design: Pick<Design, "cabinets">): string {
   return `c${n}`;
 }
 
-/** Add a cabinet from a template after cabinet `after` (at the end when omitted). */
-export function addCabinetFromTemplate(design: Design, template: TemplateId, after?: string, name?: string): EditResult {
-  const cabinet = templateCabinet(template, nextCabinetId(design), name);
+/**
+ * Add a cabinet from a template after cabinet `after` (at the end when omitted). `options.glass: false` (a profile
+ * without a glass board) builds the template's glass shelves and doors from boards.
+ */
+export function addCabinetFromTemplate(design: Design, template: TemplateId, after?: string, name?: string, options: TemplateOptions = {}): EditResult {
+  const cabinet = templateCabinet(template, nextCabinetId(design), name, options);
   const i = after === undefined ? design.cabinets.length : design.cabinets.findIndex((c) => c.id === after) + 1;
   const cabinets = [...design.cabinets];
   cabinets.splice(i <= 0 ? design.cabinets.length : i, 0, cabinet);
   return { design: { ...design, cabinets }, ref: { cabinetId: cabinet.id } };
+}
+
+/**
+ * Mirror a cabinet left to right: columns and width splits in reverse order, left and right hinges swapped, fillers,
+ * overhangs and side cut-outs swapped, cut-outs in the back, top and bottom measured from the other side. Ids stay, so
+ * mirroring twice gives the same design.
+ */
+export function mirrorCabinet(design: Design, cabinetId: string, profile: CompanyProfile): Design {
+  const resolved = resolvedCabinetOf(design, cabinetId, profile);
+  if (!resolved) return design;
+  const widths = new Map<string, number>();
+  for (const col of resolved.columns) for (const n of resolvedNodes(col.root)) widths.set(n.path, n.width);
+  const swapKind = (k: Front["kind"]): Front["kind"] => (k === "hinged_left" ? "hinged_right" : k === "hinged_right" ? "hinged_left" : k);
+  const node = (n: Compartment, path: string): Compartment => {
+    const out: Compartment = { ...n };
+    if (out.front) out.front = { ...out.front, kind: swapKind(out.front.kind) };
+    if (out.elements) {
+      const w = widths.get(path) ?? 0;
+      out.elements = out.elements.map((e) => {
+        if (e.type !== "cutout") return e;
+        if (e.panel === "left" || e.panel === "right") return { ...e, panel: e.panel === "left" ? "right" : "left" };
+        return { ...e, u: round1(w - e.u) };
+      });
+    }
+    if (out.split) {
+      const children = out.split.children.map((c) => node(c, `${path.split("/").slice(0, 2).join("/")}/${c.id}`));
+      out.split = { ...out.split, children: out.split.along === "width" ? [...children].reverse() : children };
+    }
+    return out;
+  };
+  return withCabinet(design, cabinetId, (c) => {
+    const out: Cabinet = { ...c, columns: [...c.columns].reverse().map((col) => ({ ...col, root: node(col.root, `${c.id}/${col.id}/${col.root.id}`) })) };
+    if (c.fillers) {
+      const f: NonNullable<Cabinet["fillers"]> = {};
+      if (c.fillers.right !== undefined) f.left = c.fillers.right;
+      if (c.fillers.left !== undefined) f.right = c.fillers.left;
+      out.fillers = f;
+    }
+    if (c.top?.overhang) {
+      const o = { ...c.top.overhang };
+      delete o.left;
+      delete o.right;
+      if (c.top.overhang.right !== undefined) o.left = c.top.overhang.right;
+      if (c.top.overhang.left !== undefined) o.right = c.top.overhang.left;
+      out.top = { ...c.top, overhang: o };
+    }
+    return out;
+  });
 }
 
 /* Materials and handles -------------------------------------------------------------------------- */

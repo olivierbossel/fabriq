@@ -19,6 +19,9 @@ export interface ResolvedHandle {
   hardwareId?: string;
   orientation?: "vertical" | "horizontal";
   position?: "top" | "middle" | "bottom";
+  /** Display only: shape and finish of a handle model. */
+  style?: "bar" | "knob" | "edge";
+  finish?: string;
 }
 
 /** One leaf of a front: the whole front, or the left or right leaf of a pair. */
@@ -446,6 +449,8 @@ function resolveHandleRef(h: HandleRef, profile: CompanyProfile): ResolvedHandle
   if (h.kind === "model") {
     if (h.orientation) out.orientation = h.orientation;
     if (h.position) out.position = h.position;
+    if (h.style) out.style = h.style;
+    if (h.finish) out.finish = h.finish;
   }
   return out;
 }

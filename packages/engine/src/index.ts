@@ -49,10 +49,10 @@ export {
   type Bore, type BorePurpose, type Cutout, type Groove, type GroovePurpose, type MachiningEdge, type MachiningFace, type MachiningProgram, type MachiningResult,
   type Operation, type PieceFrame, type PieceMachining,
 } from "./machining.ts";
-export { TEMPLATE_IDS, templateCabinet, templateDesign, type TemplateId } from "./templates.ts";
+export { TEMPLATE_IDS, templateCabinet, templateDesign, withoutGlass, type TemplateId, type TemplateOptions } from "./templates.ts";
 export {
   resolvedCabinetOf, resolvedNodeOf, updateCabinet, updateColumn, updateNode, updateElement, addElementAt, remove, nudge, split, splitAt, merge,
-  setFront, frontSpan, setSpan, setColumnWidth, setCabinetWidth, equaliseColumns, nudgeUpright, addColumnAt, nextCabinetId, addCabinetFromTemplate,
+  setFront, frontSpan, setSpan, setNodeSize, mirrorCabinet, setColumnWidth, setCabinetWidth, equaliseColumns, nudgeUpright, addColumnAt, nextCabinetId, addCabinetFromTemplate,
   setMaterial, setHandle, cabinetCompartments,
   type Redistribution, type ApplyScope, type NewElement, type EditResult,
 } from "./edit.ts";
