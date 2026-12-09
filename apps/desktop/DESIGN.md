@@ -183,6 +183,13 @@ components:
   segmented-selected:
     backgroundColor: "{colors.card}"
     textColor: "{colors.foreground}"
+  option-card:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.foreground}"
+    typography: "{typography.label}"
+    rounded: "{rounded.lg}"
+  option-card-selected:
+    backgroundColor: "{colors.primary-soft}"
   tab-line:
     textColor: "{colors.muted-foreground}"
     typography: "{typography.label}"
@@ -241,7 +248,7 @@ components:
 
 **Creative North Star: "The Drafting Table"**
 
-timbr is a drafting table under good light. A light grey ground carries a few white panels with soft 14 px corners, set apart by 12 px gutters: a sidebar with the projects, a top bar with the breadcrumb, a canvas on a faint 24 px grid where the cabinet is drawn in line technique, and an inspector beside it with the parts, the design, the checks and similar past jobs. The canvas is the work; everything else is a tool laid next to it.
+timbr is a drafting table under good light. A light grey ground carries a few white panels with soft 14 px corners, set apart by 12 px gutters: a sidebar with the projects, a top bar with the breadcrumb, a canvas on a faint 24 px grid where the cabinet is drawn in line technique, and an inspector beside it with the parts, the checks and similar past jobs. Edit turns the screen into the editor workspace: the elevation becomes the surface the cabinet is built on, with its inspector on the left and the live 3D beside it. The canvas is the work; everything else is a tool laid next to it.
 
 The interface carries almost no colour of its own. The colour comes from the boards: every board in the company profile has its real decor colour, and that colour travels as a small chip with every part, board row, drawn front and 3D face that uses it. One forest green marks what is selected, linked or ready to go (the hovered part, the selected column, the primary action). Amber and brick appear only when the engine issues a warning or a blocking message.
 
@@ -264,7 +271,7 @@ Tokens use shadcn's variable scheme (`background`, `card`, `primary`, `muted`, `
 ### Accent
 - **Forest** (`--forest`, #2f6b4f): the one place the green is written. Changing the accent is one line.
 - **Primary** (= forest in both themes): fill of the primary button; white text on it is 6.3:1.
-- **Primary Soft** (forest 11 % into white; dark: 32 % into the panel): the wash on the hovered part row, the selected column and section, the highlighted piece in the drawing, the selected board in the legend.
+- **Primary Soft** (forest 11 % into white; dark: 32 % into the panel): the wash on the hovered part row, the selected column and section, the highlighted piece in the drawing, the selected board in the legend, the selected option card, the pressed Edit button.
 - **Primary Ink** (forest 80 % with black; dark: 48 % with white): forest as text: the total, link buttons. Forest itself is too dark as text on the dark panel.
 - **Highlight** (forest; dark: 55 % with white): forest as a line on the canvas and as the selection ring.
 - **Ring** (forest 75 % with white; dark: 60 %): focus rings.
@@ -342,12 +349,20 @@ A desktop window from 960 to 1920 px. The shell is a shadcn `Sidebar` (floating 
 - **Work area**: the screen's panels with 12 px gaps. Only one region scrolls at a time.
 
 ### Project screen
-- **Canvas** (flexible): the elevation (2D) or the 3D model on the grid. Floating top left: the 2D | 3D segmented control and, in 2D with several cabinets, the cabinet select. 3D adds zoom − / + top right and a toolbar at the bottom left (Hide fronts, Exploded, Reset view). The view caption sits at the bottom left in 12 px muted text.
-- **Inspector** (`clamp(380px, 36vw, 560px)`): project name, customer and dimensions with the front board's header chip; line tabs with count badges (Parts, Design, Checks, Similar); the tab's content scrolls; the build line stays at the bottom: pieces, sheets (≈ while the cutting plan is computed) and metres of edging on the left, the engine version on the right from 400 px. No price, market, channel or quote shows: pricing is out of the interface (the engine still computes it).
+- **Canvas** (flexible): the elevation (2D), the 3D model or the cutting plan (Sheets) on the grid. Floating top left: the 2D | 3D | Sheets segmented control and, in 2D with several cabinets, the cabinet select. 3D adds the camera group top right (view preset menu, zoom −, Fit, zoom +) and a toolbar at the bottom left (Open fronts, Hide fronts, Exploded, Dimensions; labels from a 520 px view, icons only below). The view caption sits at the bottom left in 12 px muted text.
+- **Inspector** (`clamp(380px, 36vw, 560px)`): project name, customer and dimensions with the front board's header chip; line tabs with count badges (Parts, Checks, Similar); the tab's content scrolls; the build line stays at the bottom: pieces, sheets (≈ while the cutting plan is computed) and metres of edging on the left, the engine version on the right from 400 px. No price, market, channel or quote shows: pricing is out of the interface (the engine still computes it).
 - **Short windows** (`short` variant, window height up to 760 px: 1280 × 720 and the 960 × 600 minimum): a tighter inspector header (18 px title), 40 px tabs and 32 px table rows.
 - The board legend and the flagged parts scroll with the parts table; the guide words and the table head stick to the top of the tab.
 - The inspector is a size container: the board legend shows the board name from 520 px and the fill bar from 500 px; the parts table shows Edges from 470 px and the board code and the to-scale length from 560 px; the engine version in the build line shows from 400 px. Tabs tighten below 440 px.
-- **Edit mode is the Design tab**: while it is open, clicking a piece in the drawing selects its column and section, undo and redo shortcuts are live.
+- **Edit mode**: the Edit icon button of the top bar (pressed: Primary Soft fill, Primary Ink icon) replaces the canvas and the inspector with the editor workspace; Done or the button again returns. Undo and redo shortcuts are live only in it.
+
+### Editor workspace
+One bordered Card surface split into resizable panes (shadcn Resizable), no gutters between them:
+- **Side** (300 px, 260–420): a strip with Undo and Redo (32 px icon buttons) and a ghost Done, then the cabinet menu or the selection inspector.
+- **Elevation** (flexible, at least 380 px) on the canvas grid: floating Interior | Fronts | Back tabs (Muted track, Card pill) top left and a Ruler toggle top right, the drawing, a 12 px muted hint at the bottom.
+- **Preview** (38 %, at least 300 px): a 3D | Parts segmented control and the cabinet's W × H × D in 13 px muted, over the 3D view or the parts list.
+- Under 980 px of workspace the preview pane folds away and a 2D | 3D segmented control in the main pane switches between the two.
+- One selection is shared by the inspector, the elevation and the 3D view. Escape goes up a level, Delete removes the selection (outside fields and dialogs).
 
 ### Drawing intake
 - **Pick and read**: the scan on the canvas with the zoom pill (−, %, +, Fit) top right; a side panel (`clamp(320px, 30vw, 440px)`) with the intro, the file facts, the PDF page select, the reading progress and the outcome. The top bar holds the model in use (from 1100 px) and the primary Read drawing.
@@ -395,7 +410,7 @@ All interactive components are shadcn/ui on Radix, so they are keyboard-operable
 - **Primary** (forest, white text, 40 px): one per screen. New project (projects list), Read drawing (intake), Apply to project (review), Add service (Settings › AI models › Cloud services). Disabled primary keeps its look with `aria-disabled` and gives the reason in a tooltip.
 - **Outline** (card fill, border): secondary actions next to a primary (New project on the review, Choose another file).
 - **Ghost**: tertiary actions (Discard, Cancel in menus); the "quiet" 28 px ghost buttons in the design editor (Add cabinet, Duplicate, Remove).
-- **Icon button** (40 px ghost, muted icon): top bar actions (Read drawing, Edit design, Search), with the name in a tooltip and as `aria-label`. Toggles set `aria-pressed`.
+- **Icon button** (40 px ghost, muted icon; 32 px `icon-sm` in pane strips and headers): top bar actions (Read drawing, Edit, Search), with the name in a tooltip and as `aria-label`. Toggles set `aria-pressed`.
 - **Destructive**: only the confirm button of an alert dialog.
 
 ### Inputs
@@ -404,7 +419,10 @@ All interactive components are shadcn/ui on Radix, so they are keyboard-operable
 - **Error**: neutral. The border turns Foreground and the message sits under the field in 13 px medium ink; `aria-invalid` is set. Never amber or brick.
 - **Select** (shadcn Select): cabinet, boards (with the decor chip before each option), door type, language, provider type (grouped), task provider and model, PDF page. Radix reserves the empty value, so "workshop default" and "none" use a sentinel. No native selects.
 - **Checkbox** (shadcn, 18 px, forest when checked): yes/no settings of the company profile (grain, whole sheets), with the label beside it and its explanation in an info tooltip.
-- **Segmented** (ToggleGroup, single, cannot be emptied): a Muted track, the chosen option on a Card pill with a light shadow. 2D | 3D, a section's kind, Light | Dark | System. Neutral by design: forest is for data.
+- **Segmented** (ToggleGroup, single, cannot be emptied): a Muted track, the chosen option on a Card pill with a light shadow. 2D | 3D | Sheets, 3D | Parts, a section's kind, Light | Dark | System. Neutral by design: forest is for data.
+- **Option cards** (`editor/OptionCards.tsx`): a choice among a few kinds as picture cards instead of a select (door kind, runners, base, rail, width policy). A single ToggleGroup that cannot be emptied, in 2–4 columns with 6 px gaps; each card has 10 px corners, a 48 × 32 line drawing over a 13 px label of at most two lines. Hover: Input border and Accent fill. Selected: Highlight border, 1 px ring and Primary Soft. Unavailable: 50 % opacity, still focusable, the reason in a tooltip.
+- **Line drawings** (`editor/pictures.tsx`): 64 × 44 unit SVGs in the elevation's own technique: Drawing strokes 1.2–1.4 on Card or Muted fills, door swings dashed in Dimension, handles round-capped. No lucide icon stands in for a cabinet part.
+- **Mm field** (`editor/fields.tsx`): right-aligned figures with "mm" in Faint inside the right edge; applied on Enter or blur, arrows step 1 mm (Shift 10); out of range shows the range under it in ink. Read-only values sit on `bg-muted/60` without a border.
 
 ### Tabs
 - **Line tabs** (inspector, review panel): 44 px, 13 px labels, a 2 px Foreground underline on the active tab, count badges after the label (warn badge when the checks hold warnings).
@@ -434,21 +452,39 @@ One compact row per board in use: the legend chip, the board code and thickness,
 ### Parts table
 Guide words above ("P01 Side — P13 Drawer front", line and part counts), a sticky head in 13 px muted medium, 15 px rows (about 38 px, 32 px on short windows) on Border Soft rules. Each row: number and role (the role may wrap), row chip with thickness (and board code when wide), length, width, quantity, a to-scale bar and the edges (when wide). Flagged rows take the warn or block row wash with a flag; the hovered or focused row takes Primary Soft and lights its pieces in the drawing and the 3D view, and the reverse. Rows are focusable.
 
-### Design editor (Design tab)
-A toolbar (Undo and Redo icon buttons, save status), then Cabinet (fields, board selects with chips), Columns (one toggle per column, flex-grown by its width; selected = Highlight border, ring and Primary Soft) and the selected column's Sections (cards with the kind segmented control, fields and move/remove icon buttons). Engine messages about an element are listed under it. In the drawing, the selected opening has a 2 px dashed Highlight outline.
+### Design editor (intake review, past jobs)
+The form editor that stays outside the editor workspace: a toolbar (Undo and Redo icon buttons, save status), then Cabinet (fields, board selects with chips), Columns (one toggle per column, flex-grown by its width; selected = Highlight border, ring and Primary Soft) and the selected column's Sections (cards with the kind segmented control, fields and move/remove icon buttons). Engine messages about an element are listed under it. In the drawing, the selected opening has a 2 px dashed Highlight outline.
+
+### Side panel
+- **Cabinet menu** (the cabinet selected): the cabinet select or name as a 16 px semibold title, then menu rows in two labelled groups (Edit, Finish): 44 px rows with a muted 16 px icon, the label, a right-aligned 13 px muted meta (sizes, counts) and a Faint chevron; Add cabinet (outline, full width) under them, opening a dialog of template cards (line drawings, three columns).
+- **Selection inspector**: a sticky 56 px header on Card with a Border Soft rule: back arrow (Esc), the title (16 px semibold, truncated), an info tip, a delete icon button (`aria-disabled` with the reason in its tooltip when the piece cannot go). Fields below in 20 px gaps and 20 px side padding, two-column grids for paired sizes.
+- **Colour and handle slots**: a 48 px card row (chip or line drawing, name, 12 px muted meta, a pencil) with a "Default" badge when the value is inherited; recent choices as 28 px circles (board colour with Chip Border, or a small drawing) and a round + that opens the picker. Pickers are wide dialogs: swatches grouped by board kind (or handle modes as side tabs, finishes as 32 px circles), a preview aside on `bg-muted/60` with the apply-scope radio, the chosen item in the selected treatment.
+
+### Elevation editor
+The elevation as the editing surface, in the 2D technique below. Hover over a niche washes it in Primary Soft; a click opens the add popover, a click on a piece selects it.
+- **Selection**: a niche takes a 2 px dashed (6 4) Highlight outline over a 10 % Highlight wash; an upright or board takes a Highlight stroke on Primary Soft with a 2 px Highlight outline; a shelf or rail turns solid Highlight at 3 px; a front takes a 3 px Highlight edge and a 14 % Highlight wash over its decor.
+- **Grips**: small Card pills with a Highlight edge and two ridges on the draggable edges of the selection; snapping on the way. **Inline controls**: 24 px round outline icon buttons (`icon-xs`, Card, float shadow) beside the selection, each with a tooltip.
+- **Dimension chips**: 12 px muted figures on `bg-card/85` with 2 px corners; editable ones take Accent on hover and open a typed 32 px field on double-click or Enter (Enter applies, Escape cancels). While dragging, a live label in Foreground with Background text follows the pointer.
+- **Tab layers**: Interior draws the doors only as dotted Dimension outlines (drawers stay); Fronts draws every front and dims the interior to 45 % and takes it out of reach; Back dims the interior and fills backs with a dotted Dimension pattern (8 px) and draws holes.
+- **Add popover** (at the click, 320 px, right of the point): the title with "at N mm" (Interior), then groups with a 13 px muted heading over three-column option cards; unavailable kinds give their reason in a tooltip.
+
+### Checks over the 3D
+A floating outline button top left with a warning icon and a count badge, both amber or brick by the worst level (muted when nothing needs attention). It opens a floating list panel (up to 26 rem wide), worst first, a level badge over each message; a row selects what it is about.
 
 ### Elevation (2D)
 The front elevation in the line technique of a joinery drawing on the canvas: carcass in Drawing at 1.2 px, shelves and door swings dashed in Dimension, handles 2.4 px with round caps, fronts filled with the front board's colour. Dimension lines with ticks and 12 px figures outside the carcass. Highlighted pieces take a Highlight stroke and Primary Soft fill.
 
 ### 3D view
-Each part is a box in its board's decor colour, with an ambient and two directional lights that are the same in both themes (the decor colours are data). Edge lines are dark graphite at 55 % (dark theme 60 % of a deeper graphite) because they draw on the boards. The canvas is transparent over the grid. The highlight mixes the decor with the Highlight colour; fronts turn translucent when a lit part sits behind them. Drag turns, the wheel and the zoom buttons dolly, right-drag pans; Exploded animates over 250 ms (a jump with reduced motion).
+Each part is a box in its board's decor colour on a lit `MeshStandardMaterial` (roughness 0.72), under soft light that is the same in both themes: ambient, hemisphere, a room environment for gentle reflections, one key light casting a single PCF shadow onto a floor that only catches shadow (12 %), and a weak fill. Glass is clear (28 %) and shows the interior. Handles are modelled (bar on posts, knob, edge pull) in their finish colour (`FINISH_COLORS`: steel, black, brass, white; data, like boards). Edge lines are dark graphite at 40 % (dark theme 50 % of a deeper graphite) because they draw on the boards; a lit part's edges take the Highlight token. The canvas is transparent over the grid.
+
+The tint of a selected (35 %) or pointed (50 %) part mixes the decor with a fixed forest #2f6b4f, not the theme token: the faces are data. Fronts turn translucent when a lit part sits behind them. Floating controls: the camera group top right, the toolbar bottom left (see Project screen); Dimensions draws overall W, H, D with Card chips. Drag turns, the wheel and the zoom buttons dolly, right-drag pans; in the editor a click selects.
 
 ### Scan viewer
 The image fitted with a 12 px margin; wheel zooms around the pointer, drag pans, double-click fits; the floating zoom pill top right.
 
 ## Motion
 
-Short and functional. Colour changes on hover and selection (150 ms). Overlays use tw-animate-css fades and a 95 % zoom (about 150–200 ms). The sidebar collapses in 200 ms. The exploded 3D view moves over 250 ms. Nothing moves by itself; `prefers-reduced-motion` turns the 3D animation into a jump.
+Short and functional. Colour changes on hover and selection (150 ms). Overlays use tw-animate-css fades and a 95 % zoom (about 150–200 ms). The sidebar collapses in 200 ms. In 3D, doors and drawers open and close by damping the opening itself (λ 9 to open, about 0.55 s; λ 14 to close, about 0.35 s; ease-out both ways and reversible midway); the exploded view eases out over 250 ms; camera moves (fit, presets, zoom, resize) glide with a 0.3 s smooth time. Editor tabs drive the fronts: Interior opens them, Fronts and Back close them. Nothing moves by itself; `prefers-reduced-motion`, followed live, turns every 3D movement into a jump.
 
 ## Do's and Don'ts
 
@@ -457,6 +493,7 @@ Short and functional. Colour changes on hover and selection (150 ms). Overlays u
 - **Do** take every material colour from the board data and show it through the decor chip.
 - **Do** use tokens only (`bg-card`, `text-muted-foreground`, `stroke-drawing`), so both themes work without branches.
 - **Do** keep forest for selection, the part-to-drawing link, the single primary action and the total.
+- **Do** offer a few kinds as option cards with line drawings, and keep editing direct on the elevation (click to add, drag grips, double-click a figure to type).
 - **Do** reveal secondary columns by the width of their panel (container queries), not by the window.
 - **Do** give every icon button a name (tooltip and `aria-label`) and every confirmation an AlertDialog.
 - **Do** keep every new string in English, French, German and Italian.

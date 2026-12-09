@@ -32,7 +32,7 @@ split into commits that typecheck on their own: it lands in one commit after the
 
 ## 4. Verification & polish
 
-- [ ] 4.1 Checked in the running app (EN/FR, light/dark, 960 px and full width); screenshots
-- [ ] 4.2 Finish and motion reviews; material fixes applied
-- [ ] 4.3 DESIGN.md updated for the editor
-- [ ] 4.4 Commit: `fix(desktop): editor polish after review`
+- [x] 4.1 Checked in the running app (FR dark, EN light, 1728 px; the 960 px compact mode could not be captured with the browser tooling); fixes: `fix(desktop): editor fixes from the first run in the app`
+- [x] 4.2 Finish and motion reviews; material fixes applied: `fix(desktop): editor polish after finish and motion reviews`
+- [x] 4.3 DESIGN.md updated for the editor
+- [x] 4.4 Commit: `docs(desktop): DESIGN.md for the editor workspace`
