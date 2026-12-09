@@ -1,6 +1,9 @@
 import { parseDesign, EngineInputError, type Design, type DesignInput } from "@timbr/engine";
 import { strFromU8, strToU8, unzipSync, zipSync, type Unzipped, type Zippable } from "fflate";
 import { z } from "zod";
+import { parseScene, SceneSchema, type Scene, type SceneInput } from "./scene.ts";
+
+export * from "./scene.ts";
 
 /**
  * The `.timbr` project file: a zip archive with a manifest, the design, the presentation scene, the project's assets
@@ -9,9 +12,9 @@ import { z } from "zod";
  *
  *   manifest.json   format id, format version, app and engine versions, dates, name, customer, notes, asset index
  *   design.json     the design (current schema version)
- *   scene.json      the presentation scene (`{ schemaVersion: 1 }` until scenes exist)
- *   assets/<sha256>.<ext>
- *   renders/
+ *   scene.json      the presentation scene: room, light, placement, camera, render settings and the renders' records
+ *   assets/<sha256>.<ext>   source drawings, textures
+ *   renders/<sha256>.<ext>  rendered images of the scene (assets with role "render")
  *   thumbnail.png
  */
 
@@ -35,7 +38,7 @@ export type AssetRole = (typeof ASSET_ROLES)[number];
 const SHA256 = /^[0-9a-f]{64}$/;
 
 export const AssetEntrySchema = z.object({
-  path: z.string().regex(/^assets\/[0-9a-f]{64}(\.[a-z0-9]{1,8})?$/),
+  path: z.string().regex(/^(assets|renders)\/[0-9a-f]{64}(\.[a-z0-9]{1,8})?$/),
   sha256: z.string().regex(SHA256),
   mediaType: z.string().min(1).max(200),
   size: z.number().int().nonnegative(),
@@ -64,13 +67,6 @@ export const ManifestSchema = z.object({
 });
 export type Manifest = z.infer<typeof ManifestSchema>;
 
-/** The presentation scene; filled in by scene rendering. */
-export interface Scene {
-  schemaVersion: 1;
-  [key: string]: unknown;
-}
-export const EMPTY_SCENE: Scene = { schemaVersion: 1 };
-
 /** An asset of a project: bytes and what the manifest says about them. */
 export interface Asset {
   name: string;
@@ -84,7 +80,8 @@ export interface ProjectFileInput {
   customer: string;
   notes: string;
   design: DesignInput;
-  scene?: Scene;
+  /** The presentation scene; the default scene when omitted. */
+  scene?: SceneInput;
   assets: Asset[];
   thumbnail: { png: Uint8Array; width: number; height: number } | null;
   /** Kept from the file the project was opened from; now when the project was never saved. */
@@ -129,10 +126,10 @@ const EXT: Record<string, string> = {
 /** Formats that are compressed already: stored as they are. */
 const STORED = new Set(["image/png", "image/jpeg", "image/webp", "image/gif", "application/pdf", "model/gltf-binary", "image/ktx2"]);
 
-/** Where an asset is kept in the archive: by its content, with an extension for whoever unzips the file. */
-export function assetPath(sha256: string, mediaType: string): string {
+/** Where an asset is kept in the archive: by its content, with an extension for whoever unzips the file. Renders go to `renders/`. */
+export function assetPath(sha256: string, mediaType: string, role: AssetRole = "other"): string {
   const ext = EXT[mediaType];
-  return `assets/${sha256}${ext ? `.${ext}` : ""}`;
+  return `${role === "render" ? "renders" : "assets"}/${sha256}${ext ? `.${ext}` : ""}`;
 }
 
 export async function sha256Hex(bytes: Uint8Array): Promise<string> {
@@ -154,7 +151,7 @@ export async function writeProjectFile(input: ProjectFileInput): Promise<Uint8Ar
   for (const a of input.assets) {
     const sha256 = await sha256Hex(a.bytes);
     if (entries.some((e) => e.sha256 === sha256)) continue;
-    const path = assetPath(sha256, a.mediaType);
+    const path = assetPath(sha256, a.mediaType, a.role);
     entries.push({ path, sha256, mediaType: a.mediaType, size: a.bytes.length, name: a.name, role: a.role });
     files[path] = [a.bytes, { level: STORED.has(a.mediaType) ? 0 : 6 }];
   }
@@ -177,7 +174,7 @@ export async function writeProjectFile(input: ProjectFileInput): Promise<Uint8Ar
     // The manifest first, so that a reader (or a person) finds it at once.
     "manifest.json": json(manifest, true),
     "design.json": json(design),
-    "scene.json": json(input.scene ?? EMPTY_SCENE),
+    "scene.json": json(SceneSchema.parse(input.scene ?? { schemaVersion: 1 })),
     ...files,
     "renders/": new Uint8Array(0),
     ...(input.thumbnail ? { "thumbnail.png": [input.thumbnail.png, { level: 0 }] } : {}),
@@ -246,8 +243,15 @@ export async function readProjectFile(bytes: Uint8Array): Promise<ProjectFileCon
     throw new ProjectFileError("design", `design.json is not a valid design${issue ? ` (${issue.path}: ${issue.message})` : ""}`);
   }
 
-  const sceneRaw = zip[manifest.scene] ? parseJson(zip[manifest.scene], "scene.json") : EMPTY_SCENE;
-  const scene = (sceneRaw && typeof sceneRaw === "object" && (sceneRaw as Scene).schemaVersion === 1 ? sceneRaw : EMPTY_SCENE) as Scene;
+  // A scene that does not validate never stops the project from opening: it reads as the default scene (with the
+  // renders that still validate).
+  let sceneRaw: unknown = null;
+  try {
+    sceneRaw = zip[manifest.scene] ? parseJson(zip[manifest.scene], "scene.json") : null;
+  } catch {
+    sceneRaw = null;
+  }
+  const scene = parseScene(sceneRaw);
 
   const assets: ProjectFileContents["assets"] = [];
   for (const a of manifest.assets) {

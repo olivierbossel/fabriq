@@ -2,7 +2,7 @@ import { downgradeDesign, parseDesign, templateDesign, type DesignInput } from "
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from "fflate";
 import { describe, expect, it } from "vitest";
 import {
-  assetPath, FORMAT, FORMAT_VERSION, LIMITS, projectFileName, readProjectFile, sha256Hex, writeProjectFile, ProjectFileError, type ProjectFileInput,
+  assetPath, defaultScene, FORMAT, FORMAT_VERSION, LIMITS, projectFileName, readProjectFile, sha256Hex, writeProjectFile, ProjectFileError, type ProjectFileInput,
 } from "../src/index.ts";
 
 const design = templateDesign("bookcase");
@@ -51,7 +51,7 @@ describe("project file", () => {
     expect(back.assets[0]!.bytes).toEqual(drawing);
     expect(back.assets[0]).toMatchObject({ name: "kitchen.png", mediaType: "image/png", role: "source", size: drawing.length });
     expect(back.thumbnail).toEqual(png);
-    expect(back.scene).toEqual({ schemaVersion: 1 });
+    expect(back.scene).toEqual(defaultScene());
   });
 
   it("writes the documented layout", async () => {
