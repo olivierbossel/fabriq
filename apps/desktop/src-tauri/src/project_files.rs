@@ -326,6 +326,18 @@ mod tests {
     }
 
     #[test]
+    fn files_written_by_the_interface_pass_the_check() {
+        // Written by @timbr/project-file (fflate): deflated JSON, a stored asset, the renders/ folder entry.
+        let bytes = include_bytes!("../tests/fixtures/written-by-ts.timbr");
+        assert!(check_archive(bytes).is_ok());
+        let dir = temp_dir("ts");
+        let path = dir.join("Fixture.timbr");
+        write_atomic(&path, bytes).unwrap();
+        assert_eq!(read_file(&path).unwrap(), bytes);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
     fn corrupt_files_are_refused() {
         assert!(check_archive(b"not a zip at all").unwrap_err().starts_with("invalid:"));
         let p = project("Kitchen");

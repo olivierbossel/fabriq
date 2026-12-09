@@ -1,0 +1,48 @@
+import type { filesEn } from "./files.en";
+
+/** File di progetto `.timbr` (italiano). */
+export const filesIt: typeof filesEn = {
+  menu: "File",
+  menuFor: (name: string) => `File: ${name}`,
+  save: "Salva",
+  saveAs: "Salva con nome…",
+  download: "Scarica il .timbr",
+  open: "Apri…",
+  recent: "File recenti",
+  noRecent: "Nessun file recente",
+  showInFinder: "Mostra nel Finder",
+  showInFolder: "Mostra nella cartella",
+  notSaved: "Non salvato in un file",
+  notSavedHint: "Conservato solo in timbr. Salvalo come file .timbr per condividerlo o archiviarlo con la pratica del cliente.",
+  savedHint: "Salvato automaticamente nel suo file dopo ogni modifica.",
+  browserHint: "Anteprima nel browser: Salva con nome scarica un file .timbr; Apri… lo legge in un nuovo progetto.",
+  status: { saved: "Salvato", saving: "Salvataggio…", error: "Non salvato" },
+  savedTo: (name: string) => `Salvato in ${name}`,
+  downloaded: (name: string) => `${name} scaricato`,
+  opened: (name: string) => `${name} aperto`,
+  openFailed: (name: string, reason: string) => `Impossibile aprire ${name}. ${reason}`,
+  saveFailed: (reason: string) => `Impossibile salvare. ${reason}`,
+  keepsFile: "Il suo file .timbr viene conservato.",
+  missing: {
+    badge: "File mancante",
+    title: "File non trovato",
+    hint: "Il file è stato spostato, rinominato o eliminato. Ritrovalo per continuare, oppure togli il progetto dall’elenco: nessun file viene eliminato.",
+    locate: "Ritrova…",
+    remove: "Togli dall’elenco",
+  },
+  source: {
+    tab: "Origine",
+    alt: (name: string) => `Disegno di origine ${name}`,
+    caption: (name: string) => `Origine · ${name}`,
+    unreadable: (name: string) => `Impossibile mostrare ${name}.`,
+  },
+  errors: {
+    invalid: "Questo file non è un progetto timbr, oppure è danneggiato.",
+    newer: "Questo file è stato salvato con una versione più recente di timbr. Aggiorna timbr per aprirlo.",
+    tooLarge: "Questo file è troppo grande per essere aperto.",
+    asset: "Un disegno di questo file manca o è danneggiato.",
+    notFound: "Il file non c’è più.",
+    other: (message: string) => message,
+  },
+  palette: { open: "Apri un file di progetto…", save: "Salva il progetto", saveAs: "Salva il progetto con nome…", recent: "File recenti" },
+};

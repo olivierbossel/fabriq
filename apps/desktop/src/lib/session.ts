@@ -11,7 +11,7 @@ export const SESSION_SETTINGS = "session";
 export const SESSION_VERSION = 1;
 
 const SECTIONS = ["projects", "library", "profile", "settings"] as const;
-const TABS = ["parts", "design", "checks", "similar"] as const;
+const TABS = ["parts", "design", "checks", "similar", "source"] as const;
 export const PROFILE_SECTIONS = [
   "workshop", "machines", "boards", "edgeBands", "hardware", "construction", "machining", "pricing", "markets", "changes", "versions",
 ] as const;

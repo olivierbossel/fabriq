@@ -27,9 +27,15 @@ export interface Project extends ProjectInput {
   id: string;
   createdAt: string;
   updatedAt: string;
+  /** The `.timbr` file the project is saved to (desktop only); null until it is saved as a file. */
+  filePath: string | null;
+  /** PNG data URL of the front elevation. */
+  thumbnail: string | null;
+  /** The file's modification time (ms since the epoch) as last read or written. */
+  modified: string | null;
 }
 
-export type ProjectPatch = Partial<ProjectInput>;
+export type ProjectPatch = Partial<ProjectInput> & { thumbnail?: string };
 
 export interface ProjectSummary {
   id: string;
@@ -38,6 +44,50 @@ export interface ProjectSummary {
   createdAt: string;
   updatedAt: string;
   quoteCount: number;
+  filePath: string | null;
+  thumbnail: string | null;
+  /** The project has a file and it is not there any more. */
+  fileMissing: boolean;
+}
+
+export type AssetRole = "source" | "texture" | "render" | "other";
+
+/** An asset of a project (a source drawing for now), stored once per SHA-256. */
+export interface ProjectAsset {
+  sha256: string;
+  name: string;
+  mediaType: string;
+  size: number;
+  role: AssetRole;
+  addedAt: string;
+}
+
+export interface AssetInput {
+  name: string;
+  mediaType: string;
+  role: AssetRole;
+  bytes: Uint8Array;
+}
+
+/** Bytes by SHA-256 (IndexedDB in the browser preview, memory in tests). */
+export interface AssetBlobs {
+  get(sha256: string): Promise<Uint8Array | null>;
+  put(sha256: string, bytes: Uint8Array): Promise<void>;
+  delete(sha256: string): Promise<void>;
+}
+
+export function memoryAssetBlobs(): AssetBlobs {
+  const m = new Map<string, Uint8Array>();
+  return {
+    async get(h) { return m.get(h) ?? null; },
+    async put(h, b) { m.set(h, b.slice()); },
+    async delete(h) { m.delete(h); },
+  };
+}
+
+export async function sha256Hex(bytes: Uint8Array): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", bytes as BufferSource);
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 /** What the history lists, copied from the quote when it was stored. */
@@ -67,10 +117,18 @@ export interface ProjectStore {
   get(id: string): Promise<Project | null>;
   create(input: ProjectInput): Promise<Project>;
   update(id: string, patch: ProjectPatch): Promise<Project>;
-  /** Removes the project and its quotes. */
+  /** Removes the project, its quotes and its assets (never a project file). */
   remove(id: string): Promise<boolean>;
-  /** Copies customer, notes and design under a new name, without quotes. */
+  /** Copies customer, notes, design, thumbnail and assets under a new name, without quotes and without a file. */
   duplicate(id: string, name: string): Promise<Project>;
+  /** The project saved to this file, if one is. */
+  findByFile(path: string): Promise<Project | null>;
+  /** Links the project to a file (a file links to one project only) or unlinks it with null. */
+  linkFile(id: string, path: string | null, modified: string | null): Promise<Project>;
+  /** Keeps an asset; the same bytes twice in one project are one asset. */
+  addAsset(projectId: string, asset: AssetInput): Promise<ProjectAsset>;
+  listAssets(projectId: string): Promise<ProjectAsset[]>;
+  readAsset(projectId: string, sha256: string): Promise<Uint8Array>;
   /** Adds the project only if the store was never seeded. */
   seed(input: ProjectInput): Promise<Project | null>;
   listQuotes(projectId: string): Promise<QuoteSummary[]>;
@@ -122,19 +180,27 @@ interface ProjectRow {
   designJson: string;
   createdAt: string;
   updatedAt: string;
+  /** Absent in documents written before project files. */
+  thumbnail?: string | null;
 }
 type QuoteRow = QuoteSummary & { quoteJson: string };
+type AssetRow = ProjectAsset & { projectId: string };
 interface Doc {
   schemaVersion: number;
   seeded: boolean;
   projects: ProjectRow[];
   quotes: QuoteRow[];
+  /** Absent in documents written before project files. */
+  assets?: AssetRow[];
 }
 
+// The browser preview has no file paths: its projects are never linked to a file.
 const toProject = (r: ProjectRow): Project => ({
   id: r.id, name: r.name, customer: r.customer, notes: r.notes,
   design: currentDesign(JSON.parse(r.designJson)), createdAt: r.createdAt, updatedAt: r.updatedAt,
+  filePath: null, thumbnail: r.thumbnail ?? null, modified: null,
 });
+const toAsset = ({ projectId: _, ...a }: AssetRow): ProjectAsset => a;
 const toSummary = ({ quoteJson: _, ...s }: QuoteRow): QuoteSummary => s;
 
 /** The store over one JSON document in a Storage (localStorage in the browser preview). */
@@ -142,6 +208,7 @@ export function localProjectStore(
   storage: Pick<Storage, "getItem" | "setItem">,
   now: () => Date = () => new Date(),
   newId: () => string = () => crypto.randomUUID().replace(/-/g, ""),
+  blobs: AssetBlobs = memoryAssetBlobs(),
 ): ProjectStore {
   const read = (): Doc => {
     const raw = storage.getItem(KEY);
@@ -174,6 +241,7 @@ export function localProjectStore(
         .map(({ p }) => ({
           id: p.id, name: p.name, customer: p.customer, createdAt: p.createdAt, updatedAt: p.updatedAt,
           quoteCount: doc.quotes.filter((q) => q.projectId === p.id).length,
+          filePath: null, thumbnail: p.thumbnail ?? null, fileMissing: false,
         }));
     },
     async get(id) {
@@ -195,6 +263,7 @@ export function localProjectStore(
         customer: patch.customer !== undefined ? patch.customer.trim() : p.customer,
         notes: patch.notes ?? p.notes,
         designJson: patch.design !== undefined ? JSON.stringify(patch.design) : p.designJson,
+        thumbnail: patch.thumbnail ?? p.thumbnail ?? null,
         updatedAt: now().toISOString(),
       };
       doc.projects[doc.projects.indexOf(p)] = next;
@@ -206,7 +275,10 @@ export function localProjectStore(
       const before = doc.projects.length;
       doc.projects = doc.projects.filter((p) => p.id !== id);
       doc.quotes = doc.quotes.filter((q) => q.projectId !== id);
+      const gone = (doc.assets ?? []).filter((a) => a.projectId === id).map((a) => a.sha256);
+      doc.assets = (doc.assets ?? []).filter((a) => a.projectId !== id);
       write(doc);
+      for (const h of gone) if (!doc.assets.some((a) => a.sha256 === h)) await blobs.delete(h);
       return doc.projects.length < before;
     },
     async duplicate(id, name) {
@@ -215,8 +287,37 @@ export function localProjectStore(
       const at = now().toISOString();
       const row = { ...p, id: newId(), name: checkName(name), createdAt: at, updatedAt: at };
       doc.projects.push(row);
+      doc.assets = [...(doc.assets ?? []), ...(doc.assets ?? []).filter((a) => a.projectId === id).map((a) => ({ ...a, projectId: row.id }))];
       write(doc);
       return toProject(row);
+    },
+    async findByFile() {
+      return null;
+    },
+    async linkFile() {
+      throw new Error("project files are saved by download in the browser preview");
+    },
+    async addAsset(projectId, a) {
+      const sha256 = await sha256Hex(a.bytes);
+      const doc = read();
+      find(doc, projectId);
+      doc.assets ??= [];
+      const existing = doc.assets.find((x) => x.projectId === projectId && x.sha256 === sha256);
+      if (existing) return toAsset(existing);
+      await blobs.put(sha256, a.bytes);
+      const row: AssetRow = { projectId, sha256, name: a.name.trim(), mediaType: a.mediaType, size: a.bytes.length, role: a.role, addedAt: now().toISOString() };
+      doc.assets.push(row);
+      write(doc);
+      return toAsset(row);
+    },
+    async listAssets(projectId) {
+      return (read().assets ?? []).filter((a) => a.projectId === projectId).map(toAsset);
+    },
+    async readAsset(projectId, sha256) {
+      if (!(read().assets ?? []).some((a) => a.projectId === projectId && a.sha256 === sha256)) throw new Error(`no asset ${sha256} in project ${projectId}`);
+      const bytes = await blobs.get(sha256);
+      if (!bytes) throw new Error("the asset's bytes are missing");
+      return bytes;
     },
     async seed(input) {
       const doc = read();

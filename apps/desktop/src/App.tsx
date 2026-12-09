@@ -1,6 +1,7 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { Toaster } from "@/components/ui/sonner";
+import { toast } from "sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ProjectDialog } from "./components/ProjectDialog";
 import { ScreenLoading } from "./components/ScreenLoading";
@@ -11,6 +12,7 @@ import { AiSettingsProvider } from "./lib/AiSettingsProvider";
 import { NavContext, type LibraryView, type Nav, type ProjectsView } from "./lib/nav";
 import { platform } from "./lib/platform";
 import { useProfile } from "./lib/profile-context";
+import { fileErrorText, fileName, importProjectFile, openProjectFile } from "./lib/project-files";
 import { ProfileProvider } from "./lib/ProfileProvider";
 import { useProjects } from "./lib/projects-context";
 import { ProjectsProvider } from "./lib/ProjectsProvider";
@@ -132,6 +134,49 @@ function RestoredShell({ restored }: { restored: Restored }) {
   }, []);
   const openModels = useCallback(() => openSettings("models"), [openSettings]);
 
+  // Project files: Open… (dialog or file picker), recent files, and files the system asks to open.
+  const opening = useRef(0);
+  const openFileAt = useCallback(async (path: string) => {
+    try {
+      const p = await openProjectFile(path);
+      await projects.reload();
+      openProjects({ kind: "project", id: p.id, opened: ++opening.current });
+      toast.success(t.files.opened(fileName(path)));
+    } catch (e) {
+      toast.error(t.files.openFailed(fileName(path), fileErrorText(t, e)));
+      await projects.reload();
+    }
+  }, [projects, openProjects, t]);
+  const openFile = useCallback(async () => {
+    if (platform.files.native) {
+      const path = await platform.files.pickOpen();
+      if (path) await openFileAt(path);
+      return;
+    }
+    const file = await platform.files.upload();
+    if (!file) return;
+    try {
+      const p = await importProjectFile(file);
+      await projects.reload();
+      openProjects({ kind: "project", id: p.id, opened: ++opening.current });
+      toast.success(t.files.opened(file.name));
+    } catch (e) {
+      toast.error(t.files.openFailed(file.name, fileErrorText(t, e)));
+    }
+  }, [openFileAt, projects, openProjects, t]);
+  // The system's requests (double-click, drop on the window or the dock) are queued by the shell; each event drains
+  // the queue, and so does the start (a file double-clicked while timbr was closed).
+  const openFileAtRef = useRef(openFileAt);
+  openFileAtRef.current = openFileAt;
+  useEffect(() => {
+    const drain = async () => {
+      for (const path of await platform.files.pending()) await openFileAtRef.current(path);
+    };
+    const stop = platform.files.onOpen(() => void drain());
+    void drain();
+    return stop;
+  }, []);
+
   const nav = useMemo<Nav>(() => ({
     section,
     projectsView,
@@ -143,19 +188,26 @@ function RestoredShell({ restored }: { restored: Restored }) {
     openSettings,
     openPalette: () => setPaletteOpen(true),
     openNewProject: () => setNewProjectOpen(true),
-  }), [section, projectsView, libraryView, settingsTab, openProjects, openLibrary, openSettings]);
+    openFile: () => void openFile(),
+    openFileAt: (path) => void openFileAt(path),
+  }), [section, projectsView, libraryView, settingsTab, openProjects, openLibrary, openSettings, openFile, openFileAt]);
 
-  // ⌘K / Ctrl+K opens the command palette from anywhere.
+  // ⌘K / Ctrl+K opens the command palette and ⌘O / Ctrl+O a project file, from anywhere.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
+      const k = e.key.toLowerCase();
+      if (k === "k") {
         e.preventDefault();
         setPaletteOpen((v) => !v);
+      } else if (k === "o") {
+        e.preventDefault();
+        void openFile();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [openFile]);
 
   return (
     <SessionContext.Provider value={saver}>

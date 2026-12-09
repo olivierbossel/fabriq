@@ -1,6 +1,7 @@
 import type { Messages } from "./en";
 import { calibrationDe } from "./calibration.de";
 import { editor3dDe } from "./editor3d.de";
+import { filesDe } from "./files.de";
 import { libraryDe } from "./library.de";
 import { localModelsDe } from "./localModels.de";
 import { machiningDe } from "./machining.de";
@@ -23,6 +24,7 @@ export const de: Messages = {
   calibration: calibrationDe,
   machining: machiningDe,
   ed: editor3dDe,
+  files: filesDe,
   rail: {
     profileVersion: (v) => `Profil v${v}`,
     sampleData: "Beispieldaten, nicht kalibriert",

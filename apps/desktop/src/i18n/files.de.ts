@@ -1,0 +1,48 @@
+import type { filesEn } from "./files.en";
+
+/** `.timbr`-Projektdateien (Deutsch, Schweizer Schreibweise). */
+export const filesDe: typeof filesEn = {
+  menu: "Datei",
+  menuFor: (name: string) => `Datei: ${name}`,
+  save: "Sichern",
+  saveAs: "Sichern unter…",
+  download: ".timbr herunterladen",
+  open: "Öffnen…",
+  recent: "Zuletzt geöffnet",
+  noRecent: "Keine zuletzt geöffneten Dateien",
+  showInFinder: "Im Finder zeigen",
+  showInFolder: "Im Ordner zeigen",
+  notSaved: "Nicht als Datei gesichert",
+  notSavedHint: "Nur in timbr gespeichert. Als .timbr-Datei sichern, um das Projekt weiterzugeben oder beim Kundendossier abzulegen.",
+  savedHint: "Wird nach jeder Änderung automatisch in seine Datei gesichert.",
+  browserHint: "Browser-Vorschau: Sichern unter lädt eine .timbr-Datei herunter; Öffnen… liest eine als neues Projekt ein.",
+  status: { saved: "Gesichert", saving: "Wird gesichert…", error: "Nicht gesichert" },
+  savedTo: (name: string) => `In ${name} gesichert`,
+  downloaded: (name: string) => `${name} heruntergeladen`,
+  opened: (name: string) => `${name} geöffnet`,
+  openFailed: (name: string, reason: string) => `${name} konnte nicht geöffnet werden. ${reason}`,
+  saveFailed: (reason: string) => `Sichern nicht möglich. ${reason}`,
+  keepsFile: "Die .timbr-Datei bleibt erhalten.",
+  missing: {
+    badge: "Datei fehlt",
+    title: "Datei nicht gefunden",
+    hint: "Die Datei wurde verschoben, umbenannt oder gelöscht. Suchen Sie sie, um weiterzuarbeiten, oder entfernen Sie das Projekt aus der Liste: Es wird keine Datei gelöscht.",
+    locate: "Suchen…",
+    remove: "Aus der Liste entfernen",
+  },
+  source: {
+    tab: "Vorlage",
+    alt: (name: string) => `Vorlage ${name}`,
+    caption: (name: string) => `Vorlage · ${name}`,
+    unreadable: (name: string) => `${name} kann nicht angezeigt werden.`,
+  },
+  errors: {
+    invalid: "Diese Datei ist kein timbr-Projekt oder sie ist beschädigt.",
+    newer: "Diese Datei wurde mit einer neueren timbr-Version gesichert. Aktualisieren Sie timbr, um sie zu öffnen.",
+    tooLarge: "Diese Datei ist zu gross zum Öffnen.",
+    asset: "Eine Zeichnung in dieser Datei fehlt oder ist beschädigt.",
+    notFound: "Die Datei ist nicht mehr vorhanden.",
+    other: (message: string) => message,
+  },
+  palette: { open: "Projektdatei öffnen…", save: "Projekt sichern", saveAs: "Projekt sichern unter…", recent: "Zuletzt geöffnet" },
+};

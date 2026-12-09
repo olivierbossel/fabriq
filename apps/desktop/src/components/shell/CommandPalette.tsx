@@ -1,7 +1,10 @@
-import { Bot, Building2, FolderClosed, FolderOpen, Library, Monitor, Moon, Plus, Settings, Sun, Target } from "lucide-react";
+import { Bot, Building2, Download, File, FolderClosed, FolderOpen, Library, Monitor, Moon, Plus, Save, SaveAll, Settings, Sun, Target } from "lucide-react";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from "@/components/ui/command";
 import { useI18n } from "../../i18n";
 import { PRICING_UI } from "../../lib/features";
+import { platform } from "../../lib/platform";
+import { FILE_EVENT, fileName, type FileCommand } from "../../lib/project-files";
+import { keys } from "../ProjectFileMenu";
 import { useNav } from "../../lib/nav";
 import { useProjects } from "../../lib/projects-context";
 import type { ThemePreference } from "../../lib/theme";
@@ -15,7 +18,10 @@ const THEME_ICONS: Record<ThemePreference, typeof Sun> = { light: Sun, dark: Moo
 export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { t } = useI18n();
   const nav = useNav();
-  const { projects } = useProjects();
+  const { projects, recent } = useProjects();
+  const onProject = nav.section === "projects" && nav.projectsView.kind === "project";
+  const file = (command: FileCommand) => () => window.dispatchEvent(new CustomEvent(FILE_EVENT, { detail: command }));
+  const native = platform.files.native;
   const theme = useTheme();
   const run = (f: () => void) => () => {
     onOpenChange(false);
@@ -55,6 +61,25 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
             <Plus />
             {t.palette.newProject}
           </CommandItem>
+          <CommandItem value={`action ${t.files.palette.open}`} onSelect={run(nav.openFile)}>
+            <FolderOpen />
+            {t.files.palette.open}
+            <CommandShortcut>{keys("O")}</CommandShortcut>
+          </CommandItem>
+          {onProject && native && (
+            <CommandItem value={`action ${t.files.palette.save}`} onSelect={run(file("save"))}>
+              <Save />
+              {t.files.palette.save}
+              <CommandShortcut>{keys("S")}</CommandShortcut>
+            </CommandItem>
+          )}
+          {onProject && (
+            <CommandItem value={`action ${t.files.palette.saveAs} ${t.files.download}`} onSelect={run(file("saveAs"))}>
+              {native ? <SaveAll /> : <Download />}
+              {native ? t.files.palette.saveAs : t.files.download}
+              <CommandShortcut>{keys("S", native)}</CommandShortcut>
+            </CommandItem>
+          )}
           <CommandItem value={`action ${t.settings.title} ${t.settings.page.models}`} onSelect={run(() => nav.openSettings("models"))}>
             <Bot />
             {t.settings.title} › {t.settings.page.models}
@@ -66,6 +91,16 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
             </CommandItem>
           )}
         </CommandGroup>
+        {recent.some((r) => !r.missing) && (
+          <CommandGroup heading={t.files.palette.recent}>
+            {recent.filter((r) => !r.missing).map((r) => (
+              <CommandItem key={r.path} value={`recent ${r.path}`} onSelect={run(() => nav.openFileAt(r.path))}>
+                <File />
+                <span className="truncate">{fileName(r.path)}</span>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        )}
         <CommandGroup heading={t.palette.theme}>
           {(["light", "dark", "system"] as const).map((p) => {
             const Icon = THEME_ICONS[p];

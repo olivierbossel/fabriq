@@ -1,0 +1,173 @@
+import { createBuild, parseDesign, parseProfile, sampleSwissWorkshop, templateDesign } from "@timbr/engine";
+import { readProjectFile } from "@timbr/project-file";
+import { describe, expect, it, vi } from "vitest";
+import { en } from "../i18n/en";
+import { sampleProject } from "../sample-project";
+import type { ProjectFilesApi } from "./platform";
+import { localProjectStore, memoryAssetBlobs } from "./projects";
+import { thumbnailSvg } from "./thumbnail";
+
+vi.mock("./platform", () => ({ platform: {} }));
+const { fileErrorText, openProjectFile, saveDesign, saveProject, syncWithFile, importProjectFile } = await import("./project-files");
+
+const profile = parseProfile(sampleSwissWorkshop);
+
+function memoryStorage() {
+  const m = new Map<string, string>();
+  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
+}
+
+/** A disk of files by path, the save dialog answering `chosen`, and project links kept beside the browser store. */
+function fakeDesktop(chosen: string | null = "/docs/Kitchen.timbr") {
+  const disk = new Map<string, { bytes: Uint8Array; mtime: number }>();
+  let clock = 1000;
+  const recent: string[] = [];
+  const base = localProjectStore(memoryStorage(), undefined, undefined, memoryAssetBlobs());
+  const links = new Map<string, { path: string | null; modified: string | null }>();
+  const withLink = <T extends { id: string; filePath: string | null; modified: string | null }>(p: T): T => ({ ...p, filePath: links.get(p.id)?.path ?? null, modified: links.get(p.id)?.modified ?? null });
+  const projects = {
+    ...base,
+    get: async (id: string) => { const p = await base.get(id); return p && withLink(p); },
+    update: async (id: string, patch: Parameters<typeof base.update>[1]) => withLink(await base.update(id, patch)),
+    create: async (i: Parameters<typeof base.create>[0]) => withLink(await base.create(i)),
+    findByFile: async (path: string) => {
+      const id = [...links].find(([, l]) => l.path === path)?.[0];
+      return id ? projects.get(id) : null;
+    },
+    linkFile: async (id: string, path: string | null, modified: string | null) => {
+      for (const [k, l] of links) if (l.path === path && k !== id) links.delete(k);
+      links.set(id, { path, modified: path && modified });
+      return (await projects.get(id))!;
+    },
+  };
+  const files: ProjectFilesApi = {
+    native: true,
+    pickOpen: async () => chosen,
+    pickSave: async () => chosen,
+    read: async (p) => { const f = disk.get(p); if (!f) throw new Error(`not_found: ${p}`); return f.bytes; },
+    write: async (p, bytes) => { disk.set(p, { bytes, mtime: ++clock }); return String(clock); },
+    stat: async (p) => (disk.has(p) ? String(disk.get(p)!.mtime) : null),
+    pending: async () => [],
+    onOpen: () => () => {},
+    recent: async () => [],
+    addRecent: async (p) => { recent.unshift(p); },
+    removeRecent: async () => {},
+    download: () => {},
+    upload: async () => null,
+  };
+  return { deps: { projects, files } as never, projects, disk, recent };
+}
+
+const drawing = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]);
+
+describe("project files", () => {
+  it("saves as a file with the design and the source drawing, then autosaves into it", async () => {
+    const { deps, projects, disk, recent } = fakeDesktop();
+    const p = await projects.create({ ...sampleProject, name: "Kitchen" });
+    await projects.addAsset(p.id, { name: "plan.png", mediaType: "image/png", role: "source", bytes: drawing });
+    const r = await saveProject(p.id, profile, {}, deps);
+    expect(r).toMatchObject({ kind: "saved", path: "/docs/Kitchen.timbr" });
+    expect(recent).toEqual(["/docs/Kitchen.timbr"]);
+    const file = await readProjectFile(disk.get("/docs/Kitchen.timbr")!.bytes);
+    expect(file.manifest.name).toBe("Kitchen");
+    expect(file.assets.map((a) => a.name)).toEqual(["plan.png"]);
+    expect((await projects.get(p.id))!.filePath).toBe("/docs/Kitchen.timbr");
+
+    const wider = templateDesign("bookcase");
+    await saveDesign(p.id, wider, profile, deps);
+    const again = await readProjectFile(disk.get("/docs/Kitchen.timbr")!.bytes);
+    expect(again.design).toEqual(parseDesign(wider));
+    expect((await projects.get(p.id))!.modified).toBe(String(disk.get("/docs/Kitchen.timbr")!.mtime));
+  });
+
+  it("keeps a project without a file in the store only", async () => {
+    const { deps, projects, disk } = fakeDesktop();
+    const p = await projects.create({ ...sampleProject, name: "Kitchen" });
+    await saveDesign(p.id, templateDesign("desk"), profile, deps);
+    expect(disk.size).toBe(0);
+  });
+
+  it("cancelling Save as writes nothing", async () => {
+    const { deps, projects, disk } = fakeDesktop(null);
+    const p = await projects.create({ ...sampleProject, name: "Kitchen" });
+    expect(await saveProject(p.id, profile, { as: true }, deps)).toEqual({ kind: "cancelled" });
+    expect(disk.size).toBe(0);
+  });
+
+  it("opens a file into a new project, and into the same project the next time", async () => {
+    const { deps, projects } = fakeDesktop();
+    const p = await projects.create({ ...sampleProject, name: "Kitchen" });
+    await projects.addAsset(p.id, { name: "plan.png", mediaType: "image/png", role: "source", bytes: drawing });
+    await saveProject(p.id, profile, {}, deps);
+    await projects.remove(p.id);
+
+    const opened = await openProjectFile("/docs/Kitchen.timbr", {}, deps);
+    expect(opened.name).toBe("Kitchen");
+    expect(opened.filePath).toBe("/docs/Kitchen.timbr");
+    expect(opened.design).toEqual(parseDesign(sampleProject.design));
+    const assets = await projects.listAssets(opened.id);
+    expect(assets.map((a) => a.name)).toEqual(["plan.png"]);
+    expect(await projects.readAsset(opened.id, assets[0]!.sha256)).toEqual(drawing);
+
+    const twice = await openProjectFile("/docs/Kitchen.timbr", {}, deps);
+    expect(twice.id).toBe(opened.id);
+    expect((await projects.list()).length).toBe(1);
+  });
+
+  it("reads the file again when it changed outside the app, and reports a missing file", async () => {
+    const { deps, projects, disk } = fakeDesktop();
+    const p = await projects.create({ ...sampleProject, name: "Kitchen" });
+    await saveProject(p.id, profile, {}, deps);
+    const linked = (await projects.get(p.id))!;
+    expect((await syncWithFile(linked, deps)).state).toBe("current");
+
+    // Another computer saved a new name into the file.
+    const other = fakeDesktop();
+    const q = await other.projects.create({ ...sampleProject, name: "Kitchen (Anna)" });
+    await saveProject(q.id, profile, {}, other.deps);
+    disk.set("/docs/Kitchen.timbr", { bytes: other.disk.get("/docs/Kitchen.timbr")!.bytes, mtime: 99_999 });
+    const synced = await syncWithFile(linked, deps);
+    expect(synced.project.name).toBe("Kitchen (Anna)");
+    expect(synced.project.id).toBe(p.id);
+
+    disk.clear();
+    expect((await syncWithFile(synced.project, deps)).state).toBe("missing");
+  });
+
+  it("imports an uploaded file in the browser preview", async () => {
+    const { deps, projects, disk } = fakeDesktop();
+    const p = await projects.create({ ...sampleProject, name: "Kitchen" });
+    await saveProject(p.id, profile, {}, deps);
+    const file = new File([disk.get("/docs/Kitchen.timbr")!.bytes as BlobPart], "Kitchen.timbr");
+    const imported = await importProjectFile(file, deps);
+    expect(imported.id).not.toBe(p.id);
+    expect(imported.name).toBe("Kitchen");
+  });
+
+  it("names file errors in the interface language", () => {
+    expect(fileErrorText(en, new Error("newer:2: the file was saved by a newer version"))).toBe(en.files.errors.newer);
+    expect(fileErrorText(en, new Error("invalid: damaged"))).toBe(en.files.errors.invalid);
+    expect(fileErrorText(en, new Error("not_found: /x"))).toBe(en.files.errors.notFound);
+    expect(fileErrorText(en, new Error("disk full"))).toBe("disk full");
+  });
+});
+
+describe("thumbnail", () => {
+  it("draws every cabinet's front elevation with the board colours on a white sheet", () => {
+    const build = createBuild(sampleProject.design, profile, { nesting: false });
+    const { svg, width, height } = thumbnailSvg(build.cabinets, profile.boards)!;
+    expect(Math.max(width, height)).toBe(640);
+    expect(width / height).toBeGreaterThanOrEqual(0.75);
+    expect(width / height).toBeLessThanOrEqual(1.6);
+    expect(svg.startsWith("<svg")).toBe(true);
+    expect(svg).toContain('fill="#ffffff"');
+    const front = profile.boards.find((b) => b.id === "H1145-19")?.color;
+    if (front) expect(svg).toContain(`fill="${front}"`);
+    // Everything inside the sheet.
+    for (const m of svg.matchAll(/ x="(-?[\d.]+)"/g)) expect(Number(m[1])).toBeGreaterThanOrEqual(0);
+  });
+
+  it("draws nothing for no cabinet", () => {
+    expect(thumbnailSvg([], profile.boards)).toBeNull();
+  });
+});

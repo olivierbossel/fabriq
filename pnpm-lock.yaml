@@ -189,6 +189,9 @@ importers:
       '@timbr/engine':
         specifier: workspace:*
         version: link:../../packages/engine
+      '@timbr/project-file':
+        specifier: workspace:*
+        version: link:../../packages/project-file
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1

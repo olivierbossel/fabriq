@@ -1,0 +1,109 @@
+import { ChevronDown, Download, File, FileCheck2, FileWarning, FolderOpen, FolderSearch, History, Save, SaveAll } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub,
+  DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
+import { useI18n } from "../i18n";
+import { useNav } from "../lib/nav";
+import { platform } from "../lib/platform";
+import { fileName } from "../lib/project-files";
+import { useProjects } from "../lib/projects-context";
+
+export const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+export const keys = (k: string, shift = false) => (isMac ? `${shift ? "⇧" : ""}⌘${k}` : `Ctrl+${shift ? "Shift+" : ""}${k}`);
+
+/** Whether the file is written now, waiting, or failed. */
+export type FileSaveState = "saved" | "saving" | { error: string };
+
+/**
+ * The File menu of the project's top bar: the file the project is saved to (or "Not saved as a file") with its save
+ * state, Save, Save as…, Open…, the recent files and Show in Finder. The browser preview downloads and uploads instead.
+ */
+export function ProjectFileMenu({ path, state, onSave, onSaveAs }: {
+  path: string | null;
+  state: FileSaveState;
+  onSave: () => void;
+  onSaveAs: () => void;
+}) {
+  const { t } = useI18n();
+  const f = t.files;
+  const nav = useNav();
+  const { recent } = useProjects();
+  const native = platform.files.native;
+  const error = typeof state === "object" ? state.error : null;
+  const name = path ? fileName(path) : null;
+  const Icon = error ? FileWarning : name ? FileCheck2 : File;
+  const hint = error ? f.saveFailed(error) : !native ? f.browserHint : path ? `${path}\n${f.savedHint}` : f.notSavedHint;
+
+  return (
+    <DropdownMenu modal={false}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" aria-label={f.menuFor(name ?? f.notSaved)}
+              className={cn("min-w-0 shrink gap-1.5 px-2.5 font-normal text-muted-foreground hover:text-foreground", error && "text-foreground")}>
+              <Icon className={cn(name && !error && "text-primary-ink")} />
+              <span className="hidden min-w-0 truncate @[56rem]/top:inline">{name ?? f.notSaved}</span>
+              {name && (
+                <span className="hidden shrink-0 text-2xs text-faint @[68rem]/top:inline" aria-live="polite">
+                  {error ? f.status.error : state === "saving" ? f.status.saving : f.status.saved}
+                </span>
+              )}
+              <ChevronDown className="size-3.5 opacity-60" />
+            </Button>
+          </DropdownMenuTrigger>
+        </TooltipTrigger>
+        <TooltipContent className="max-w-80 whitespace-pre-line break-all">{hint}</TooltipContent>
+      </Tooltip>
+      <DropdownMenuContent align="end" className="min-w-60">
+        {native ? (
+          <>
+            <DropdownMenuItem onSelect={onSave}><Save />{f.save}<DropdownMenuShortcut>{keys("S")}</DropdownMenuShortcut></DropdownMenuItem>
+            <DropdownMenuItem onSelect={onSaveAs}><SaveAll />{f.saveAs}<DropdownMenuShortcut>{keys("S", true)}</DropdownMenuShortcut></DropdownMenuItem>
+          </>
+        ) : (
+          <DropdownMenuItem onSelect={onSaveAs}><Download />{f.download}<DropdownMenuShortcut>{keys("S")}</DropdownMenuShortcut></DropdownMenuItem>
+        )}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={nav.openFile}><FolderOpen />{f.open}<DropdownMenuShortcut>{keys("O")}</DropdownMenuShortcut></DropdownMenuItem>
+        {native && <RecentSub recent={recent} onOpen={nav.openFileAt} />}
+        {native && path && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => void platform.revealFile(path)}><FolderSearch />{isMac ? f.showInFinder : f.showInFolder}</DropdownMenuItem>
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function RecentSub({ recent, onOpen }: { recent: ReturnType<typeof useProjects>["recent"]; onOpen: (path: string) => void }) {
+  const { t } = useI18n();
+  return (
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger><History />{t.files.recent}</DropdownMenuSubTrigger>
+      <DropdownMenuSubContent className="max-w-96">
+        <RecentItems recent={recent} onOpen={onOpen} />
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
+  );
+}
+
+/** The recent files as menu items: name, folder under it; a file no longer there is shown but disabled. */
+export function RecentItems({ recent, onOpen }: { recent: ReturnType<typeof useProjects>["recent"]; onOpen: (path: string) => void }) {
+  const { t } = useI18n();
+  if (recent.length === 0) return <DropdownMenuLabel className="font-normal text-muted-foreground">{t.files.noRecent}</DropdownMenuLabel>;
+  return recent.map((r) => (
+    <DropdownMenuItem key={r.path} disabled={r.missing} onSelect={() => onOpen(r.path)} title={r.path} className="items-start">
+      <File className="mt-0.5" />
+      <span className="grid min-w-0">
+        <span className="truncate">{fileName(r.path)}</span>
+        <span className="truncate text-2xs text-muted-foreground">{r.missing ? t.files.missing.badge : r.path.slice(0, r.path.length - fileName(r.path).length - 1)}</span>
+      </span>
+    </DropdownMenuItem>
+  ));
+}

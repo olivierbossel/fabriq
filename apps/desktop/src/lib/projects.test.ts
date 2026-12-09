@@ -123,3 +123,32 @@ describe("quoteFields", () => {
     expect(quoteFields(JSON.parse(JSON.stringify(q))).gross).toBeNull();
   });
 });
+
+describe("project assets (browser preview store)", () => {
+  it("keeps the same bytes once, copies them with a duplicate and drops them with the last project", async () => {
+    const { localProjectStore: make, memoryAssetBlobs } = await import("./projects");
+    const blobs = memoryAssetBlobs();
+    const s = make(memoryStorage(), undefined, undefined, blobs);
+    const a = await s.create(input("A"));
+    const bytes = new Uint8Array([9, 8, 7]);
+    const x = await s.addAsset(a.id, { name: "plan.png", mediaType: "image/png", role: "source", bytes });
+    await s.addAsset(a.id, { name: "again.png", mediaType: "image/png", role: "source", bytes });
+    expect((await s.listAssets(a.id)).map((f) => f.name)).toEqual(["plan.png"]);
+    expect(x.size).toBe(3);
+    const b = await s.duplicate(a.id, "B");
+    expect(b.filePath).toBeNull();
+    expect(await s.readAsset(b.id, x.sha256)).toEqual(bytes);
+    await s.remove(a.id);
+    expect(await blobs.get(x.sha256)).toEqual(bytes);
+    await s.remove(b.id);
+    expect(await blobs.get(x.sha256)).toBeNull();
+    await expect(s.readAsset(b.id, x.sha256)).rejects.toThrow();
+  });
+
+  it("keeps the thumbnail of a project", async () => {
+    const s = store();
+    const a = await s.create(input("A"));
+    await s.update(a.id, { thumbnail: "data:image/png;base64,AAAA" });
+    expect((await s.list())[0]).toMatchObject({ thumbnail: "data:image/png;base64,AAAA", filePath: null, fileMissing: false });
+  });
+});

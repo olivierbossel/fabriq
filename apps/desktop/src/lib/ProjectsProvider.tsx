@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { sampleProject } from "../sample-project";
-import { platform } from "./platform";
+import { platform, type RecentFile } from "./platform";
 import { ProjectsContext } from "./projects-context";
 import type { ProjectSummary } from "./projects";
 
@@ -17,11 +17,14 @@ function ensureSeeded() {
 /** One project list for the sidebar tree, the Projects screen and the command palette. */
 export function ProjectsProvider({ children }: { children: ReactNode }) {
   const [projects, setProjects] = useState<ProjectSummary[] | undefined>(undefined);
+  const [recent, setRecent] = useState<RecentFile[]>([]);
   const [error, setError] = useState<string | null>(null);
   const reload = useCallback(async () => {
     try {
       await ensureSeeded();
-      setProjects(await platform.projects.list());
+      const [list, files] = await Promise.all([platform.projects.list(), platform.files.recent()]);
+      setProjects(list);
+      setRecent(files);
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -30,6 +33,6 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void reload();
   }, [reload]);
-  const value = useMemo(() => ({ projects, error, reload }), [projects, error, reload]);
+  const value = useMemo(() => ({ projects, recent, error, reload }), [projects, recent, error, reload]);
   return <ProjectsContext.Provider value={value}>{children}</ProjectsContext.Provider>;
 }

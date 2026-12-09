@@ -35,9 +35,9 @@ interface Props {
   profile: CompanyProfile;
   onBack: () => void;
   onOpenModels: () => void;
-  /** Replaces the project's design. */
-  onApply: (design: DesignInput) => Promise<void>;
-  onCreate: (input: ProjectInput) => Promise<void>;
+  /** Replaces the project's design; `source` is the drawing file read, kept with the project. */
+  onApply: (design: DesignInput, source: File) => Promise<void>;
+  onCreate: (input: ProjectInput, source: File) => Promise<void>;
 }
 
 type Stage =
@@ -62,6 +62,8 @@ export function IntakeScreen({ project, profile, onBack, onOpenModels, onApply, 
   const route = resolveRoute(ai.settings, "drawing_intake", (id) => !!ai.keys[id]);
 
   const [opened, setOpened] = useState<OpenedDrawing | null>(null);
+  /** The file chosen, unchanged: kept as the project's source when the proposal is used. */
+  const [source, setSource] = useState<File | null>(null);
   const [drawing, setDrawing] = useState<PreparedDrawing | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -80,6 +82,7 @@ export function IntakeScreen({ project, profile, onBack, onOpenModels, onApply, 
     try {
       const o = await openDrawing(file);
       setOpened(o);
+      setSource(file);
       setDrawing(o.kind === "image" ? o.prepared : await o.render(1));
       setStage({ kind: "pick" });
     } catch (e) {
@@ -143,11 +146,11 @@ export function IntakeScreen({ project, profile, onBack, onOpenModels, onApply, 
   const crumbs = [{ label: t.projects.title, onClick: () => nav.openProjects({ kind: "list" }) }, { label: project.name, onClick: onBack }];
   if (!ai.loaded) return <Screen top={<TopBar crumbs={[...crumbs, { label: t.intake.title }]} />}>{null}</Screen>;
 
-  if (stage.kind === "review" && history && proposal && drawing) {
+  if (stage.kind === "review" && history && proposal && drawing && source) {
     return (
       <Review project={project} profile={profile} drawing={drawing} proposal={proposal}
         history={history} setHistory={setHistory} guessed={guessed} setGuessed={setGuessed}
-        crumbs={crumbs} onDiscard={onBack} onApply={onApply} onCreate={onCreate} />
+        crumbs={crumbs} onDiscard={onBack} onApply={(d) => onApply(d, source)} onCreate={(i) => onCreate(i, source)} />
     );
   }
 

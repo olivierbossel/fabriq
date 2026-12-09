@@ -1,6 +1,7 @@
 import type { Messages } from "./en";
 import { calibrationIt } from "./calibration.it";
 import { editor3dIt } from "./editor3d.it";
+import { filesIt } from "./files.it";
 import { libraryIt } from "./library.it";
 import { localModelsIt } from "./localModels.it";
 import { machiningIt } from "./machining.it";
@@ -23,6 +24,7 @@ export const it: Messages = {
   calibration: calibrationIt,
   machining: machiningIt,
   ed: editor3dIt,
+  files: filesIt,
   rail: {
     profileVersion: (v) => `profilo v${v}`,
     sampleData: "dati di esempio, non calibrati",

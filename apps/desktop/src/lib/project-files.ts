@@ -1,0 +1,162 @@
+import { ENGINE_VERSION, type CompanyProfile, type DesignInput } from "@timbr/engine";
+import { projectFileName, ProjectFileError, readProjectFile, writeProjectFile, type ProjectFileContents } from "@timbr/project-file";
+import { version } from "../../package.json";
+import type { Messages } from "../i18n";
+import { platform, type Platform } from "./platform";
+import type { Project } from "./projects";
+import { pngDataUrl, renderThumbnail, type Thumbnail } from "./thumbnail";
+
+/**
+ * Opening and saving `.timbr` project files. Every open project has a row in the project store; a file-backed row
+ * keeps the file's path and modification time. The file is the document: saving writes all of the project into it
+ * (design, assets, thumbnail), opening copies the file into the row it is linked to (or a new one).
+ */
+
+export const APP = { name: "timbr", version } as const;
+
+/** What the command palette asks of the open project (a `timbr:file` event on the window). */
+export type FileCommand = "save" | "saveAs";
+export const FILE_EVENT = "timbr:file";
+
+type Deps = Pick<Platform, "projects" | "files">;
+
+/** The file's bytes for a project, with the thumbnail drawn for it. */
+export async function buildProjectFile(project: Project, profile: CompanyProfile, deps: Deps = platform, thumbnail?: Thumbnail | null) {
+  const thumb = thumbnail === undefined ? await renderThumbnail(project.design, profile) : thumbnail;
+  const list = await deps.projects.listAssets(project.id);
+  const assets = await Promise.all(list.map(async (a) => ({ name: a.name, mediaType: a.mediaType, role: a.role, bytes: await deps.projects.readAsset(project.id, a.sha256) })));
+  const bytes = await writeProjectFile({
+    name: project.name, customer: project.customer, notes: project.notes, design: project.design, assets,
+    thumbnail: thumb ? { png: thumb.png, width: thumb.width, height: thumb.height } : null,
+    createdAt: project.createdAt, app: APP, engineVersion: ENGINE_VERSION,
+  });
+  return { bytes, thumbnail: thumb };
+}
+
+/** Writes of one project run one after the other, never at the same time. */
+const queues = new Map<string, Promise<unknown>>();
+function queued<T>(id: string, f: () => Promise<T>): Promise<T> {
+  const next = (queues.get(id) ?? Promise.resolve()).catch(() => {}).then(f);
+  queues.set(id, next);
+  void next.finally(() => queues.get(id) === next && queues.delete(id)).catch(() => {});
+  return next;
+}
+
+async function writeTo(project: Project, path: string, profile: CompanyProfile, deps: Deps, thumbnail?: Thumbnail | null): Promise<Project> {
+  const built = await buildProjectFile(project, profile, deps, thumbnail);
+  const modified = await deps.files.write(path, built.bytes);
+  if (built.thumbnail) await deps.projects.update(project.id, { thumbnail: built.thumbnail.dataUrl });
+  return deps.projects.linkFile(project.id, path, modified);
+}
+
+export type SaveOutcome = { kind: "saved"; path: string | null; project: Project } | { kind: "cancelled" };
+
+/**
+ * Saves the project to its file, or asks where (Save as, a project without a file). The browser preview downloads it.
+ */
+export function saveProject(id: string, profile: CompanyProfile, { as = false } = {}, deps: Deps = platform): Promise<SaveOutcome> {
+  return queued(id, async () => {
+    const project = await deps.projects.get(id);
+    if (!project) throw new Error(`no project ${id}`);
+    if (!deps.files.native) {
+      const built = await buildProjectFile(project, profile, deps);
+      deps.files.download(projectFileName(project.name), built.bytes);
+      if (built.thumbnail) await deps.projects.update(id, { thumbnail: built.thumbnail.dataUrl });
+      return { kind: "saved", path: null, project };
+    }
+    const path = !as && project.filePath ? project.filePath : await deps.files.pickSave(projectFileName(project.name), project.filePath);
+    if (!path) return { kind: "cancelled" };
+    const saved = await writeTo(project, path, profile, deps);
+    await deps.files.addRecent(path, project.name);
+    return { kind: "saved", path, project: saved };
+  });
+}
+
+/**
+ * The autosave of a project: the design (with a new thumbnail) into the store, then, for a project with a file, the
+ * whole project into the file.
+ */
+export function saveDesign(id: string, design: DesignInput, profile: CompanyProfile, deps: Deps = platform): Promise<Project> {
+  return queued(id, async () => {
+    const thumbnail = await renderThumbnail(design, profile);
+    const project = await deps.projects.update(id, { design, ...(thumbnail ? { thumbnail: thumbnail.dataUrl } : {}) });
+    if (!project.filePath || !deps.files.native) return project;
+    return writeTo(project, project.filePath, profile, deps, thumbnail);
+  });
+}
+
+/** After a change of name, customer or notes: the file follows. */
+export function saveDetails(id: string, profile: CompanyProfile, deps: Deps = platform): Promise<Project | null> {
+  return queued(id, async () => {
+    const project = await deps.projects.get(id);
+    if (!project?.filePath || !deps.files.native) return project;
+    return writeTo(project, project.filePath, profile, deps);
+  });
+}
+
+/** Copies a file's content into a project row: an existing one (`into`), or a new one. */
+async function importContents(c: ProjectFileContents, into: string | null, deps: Deps): Promise<Project> {
+  const fields = { name: c.manifest.name, customer: c.manifest.customer, notes: c.manifest.notes, design: c.design as DesignInput };
+  let project = into ? await deps.projects.update(into, fields) : await deps.projects.create(fields);
+  if (c.thumbnail) project = await deps.projects.update(project.id, { thumbnail: pngDataUrl(c.thumbnail) });
+  for (const a of c.assets) await deps.projects.addAsset(project.id, { name: a.name, mediaType: a.mediaType, role: a.role, bytes: a.bytes });
+  return project;
+}
+
+/**
+ * Opens a project file: reuses the project linked to it (its content is read again) or creates one. `into` reads the
+ * file into a given project instead (Locate… of a missing file).
+ */
+export async function openProjectFile(path: string, { into = null as string | null } = {}, deps: Deps = platform): Promise<Project> {
+  const bytes = await deps.files.read(path);
+  const contents = await readProjectFile(bytes);
+  const modified = await deps.files.stat(path);
+  const target = into ?? (await deps.projects.findByFile(path))?.id ?? null;
+  const project = await (target ? queued(target, () => importContents(contents, target, deps)) : importContents(contents, null, deps));
+  const linked = await deps.projects.linkFile(project.id, path, modified);
+  await deps.files.addRecent(path, contents.manifest.name);
+  return linked;
+}
+
+/** Browser preview: a `.timbr` chosen in the file picker becomes a new project. */
+export async function importProjectFile(file: File, deps: Deps = platform): Promise<Project> {
+  const contents = await readProjectFile(new Uint8Array(await file.arrayBuffer()));
+  return importContents(contents, null, deps);
+}
+
+export type FileState = "none" | "current" | "missing";
+
+/**
+ * Before a file-backed project is shown: "missing" when its file is not there; when the file changed outside the app
+ * (another modification time), its content is read into the project again.
+ */
+export async function syncWithFile(project: Project, deps: Deps = platform): Promise<{ state: FileState; project: Project }> {
+  if (!project.filePath || !deps.files.native) return { state: "none", project };
+  const modified = await deps.files.stat(project.filePath);
+  if (modified === null) return { state: "missing", project };
+  if (modified === project.modified) return { state: "current", project };
+  return { state: "current", project: await openProjectFile(project.filePath, { into: project.id }, deps) };
+}
+
+/** The file name of a path, for display. */
+export const fileName = (path: string) => path.split(/[\\/]/).pop() ?? path;
+
+/** What went wrong with a project file, in the interface language. */
+export function fileErrorText(t: Messages, e: unknown): string {
+  const f = t.files.errors;
+  if (e instanceof ProjectFileError) {
+    if (e.code === "newer") return f.newer;
+    if (e.code === "too_large") return f.tooLarge;
+    if (e.code === "asset") return f.asset;
+    return f.invalid;
+  }
+  const m = e instanceof Error ? e.message : String(e);
+  const code = /^(invalid|newer|too_large|not_found|not_allowed):/.exec(m)?.[1];
+  switch (code) {
+    case "invalid": return f.invalid;
+    case "newer": return f.newer;
+    case "too_large": return f.tooLarge;
+    case "not_found": return f.notFound;
+    default: return f.other(m);
+  }
+}

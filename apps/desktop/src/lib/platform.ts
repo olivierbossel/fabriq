@@ -1,11 +1,12 @@
 import type { HttpRequest, HttpResponse, ModelSpec, Transport } from "@timbr/ai";
 import type { DesignInput, Quote } from "@timbr/engine";
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { localCalibrationStore, runBody, type CalibrationRun, type CalibrationStore } from "./calibration/store";
 import { currentJob, indexedDbBlobStore, localLibraryStore, type FileAdded, type Job, type JobInput, type LibraryStore } from "./library/store";
 import { localProfileStore, type ProfileDraft, type ProfileStore, type ProfileVersion, type ProfileVersionSummary } from "./profiles";
-import { currentDesign, localProjectStore, type Project, type ProjectStore, type QuoteSummary } from "./projects";
+import { currentDesign, localProjectStore, type Project, type ProjectAsset, type ProjectStore, type QuoteSummary } from "./projects";
 
 /**
  * What the interface needs from the machine: settings files, the OS credential store, a way to reach model providers
@@ -41,6 +42,44 @@ export interface Platform {
   revealFile(path: string): Promise<void>;
   /** Catalogue models downloaded and run by the desktop app (not available in the browser preview). */
   localModels: LocalModelsApi;
+  /** `.timbr` project files on disk (desktop) or by download and upload (browser preview). */
+  files: ProjectFilesApi;
+}
+
+/** A file in the recent files list. */
+export interface RecentFile {
+  path: string;
+  name: string;
+  openedAt: string;
+  missing: boolean;
+}
+
+/**
+ * Project files. On the desktop the Rust shell opens the dialogs, checks every file it reads or writes (structure,
+ * format version, size) and writes atomically; errors start with a code (`invalid:`, `newer:<v>:`, `too_large:`,
+ * `not_found:`, `not_allowed:`). The browser preview has no paths: it downloads and uploads files.
+ */
+export interface ProjectFilesApi {
+  /** Paths and dialogs (desktop); otherwise download and upload. */
+  native: boolean;
+  pickOpen(): Promise<string | null>;
+  pickSave(name: string, near: string | null): Promise<string | null>;
+  read(path: string): Promise<Uint8Array>;
+  /** Writes atomically; returns the file's new modification time. */
+  write(path: string, bytes: Uint8Array): Promise<string>;
+  /** The file's modification time, null when it is not there. */
+  stat(path: string): Promise<string | null>;
+  /** Files the system asked to open before the interface listened (double-click at launch). */
+  pending(): Promise<string[]>;
+  /** Files the system asks to open now (double-click, drop on the window); returns the unsubscribe function. */
+  onOpen(f: (path: string) => void): () => void;
+  recent(): Promise<RecentFile[]>;
+  addRecent(path: string, name: string): Promise<void>;
+  removeRecent(path: string): Promise<void>;
+  /** Browser preview: downloads the file. */
+  download(name: string, bytes: Uint8Array): void;
+  /** Browser preview: the file chosen in a file picker, null when cancelled. */
+  upload(): Promise<File | null>;
 }
 
 /** A model downloaded from the catalogue, as the Rust shell records it. */
@@ -117,6 +156,7 @@ export interface ExportFile {
 /** A project as the Rust store returns it: the design travels as JSON text. */
 type ProjectRow = Omit<Project, "design"> & { designJson: string };
 const fromRow = ({ designJson, ...p }: ProjectRow): Project => ({ ...p, design: currentDesign(JSON.parse(designJson)) });
+const fromRowOrNull = (row: ProjectRow | null) => row && fromRow(row);
 const designJson = (design: DesignInput | undefined) => (design === undefined ? undefined : JSON.stringify(design));
 
 const sqliteProjects: ProjectStore = {
@@ -129,6 +169,14 @@ const sqliteProjects: ProjectStore = {
   update: async (id, { design, ...patch }) => fromRow(await invoke("project_update", { id, patch: { ...patch, designJson: designJson(design) } })),
   remove: (id) => invoke("project_delete", { id }),
   duplicate: async (id, name) => fromRow(await invoke("project_duplicate", { id, name })),
+  findByFile: async (path) => fromRowOrNull(await invoke<ProjectRow | null>("project_find_by_file", { path })),
+  linkFile: async (id, path, modified) => fromRow(await invoke("project_link_file", { id, path, modified })),
+  // The bytes travel as the raw request body, like export_save.
+  addAsset: (projectId, a) => invoke<ProjectAsset>("project_asset_add", a.bytes, {
+    headers: { "x-project-id": encodeURIComponent(projectId), "x-file-name": encodeURIComponent(a.name), "x-media-type": encodeURIComponent(a.mediaType), "x-role": a.role },
+  }),
+  listAssets: (projectId) => invoke("project_asset_list", { projectId }),
+  readAsset: async (projectId, sha256) => new Uint8Array(await invoke<ArrayBuffer>("project_asset_read", { projectId, sha256 })),
   seed: async ({ design, ...input }) => {
     const row = await invoke<ProjectRow | null>("project_seed", { input: { ...input, designJson: designJson(design) } });
     return row && fromRow(row);
@@ -212,6 +260,30 @@ const sqliteCalibration: CalibrationStore = {
   remove: (id) => invoke("calibration_run_delete", { id }),
 };
 
+const nativeFiles: ProjectFilesApi = {
+  native: true,
+  pickOpen: () => invoke("project_file_pick_open"),
+  pickSave: (name, near) => invoke("project_file_pick_save", { name, near }),
+  read: async (path) => new Uint8Array(await invoke<ArrayBuffer>("project_file_read", { path })),
+  write: (path, bytes) => invoke<string>("project_file_write", bytes, { headers: { "x-path": encodeURIComponent(path) } }),
+  stat: (path) => invoke("project_file_stat", { path }),
+  pending: () => invoke("project_file_pending"),
+  onOpen: (f) => {
+    let stop: (() => void) | null = null;
+    let stopped = false;
+    void listen<string>("project-file-open", (e) => f(e.payload)).then((un) => (stopped ? un() : (stop = un)));
+    return () => {
+      stopped = true;
+      stop?.();
+    };
+  },
+  recent: () => invoke("recent_files_list"),
+  addRecent: (path, name) => invoke("recent_file_add", { path, name }),
+  removeRecent: (path) => invoke("recent_file_remove", { path }),
+  download: () => {},
+  upload: async () => null,
+};
+
 const desktop: Platform = {
   kind: "desktop",
   async readSettings(name) {
@@ -234,6 +306,7 @@ const desktop: Platform = {
   }),
   revealFile: (path) => revealItemInDir(path),
   localModels: tauriLocalModels,
+  files: nativeFiles,
 };
 
 const memoryKeys = new Map<string, string>();
@@ -258,6 +331,36 @@ function keyHeader(req: HttpRequest): Record<string, string> {
   }
 }
 
+/** The file picker of the browser preview, for `.timbr` files. */
+function pickFile(accept: string): Promise<File | null> {
+  return new Promise((resolve) => {
+    const input = Object.assign(document.createElement("input"), { type: "file", accept });
+    input.addEventListener("change", () => resolve(input.files?.[0] ?? null), { once: true });
+    input.addEventListener("cancel", () => resolve(null), { once: true });
+    input.click();
+  });
+}
+
+const browserFiles: ProjectFilesApi = {
+  native: false,
+  pickOpen: async () => null,
+  pickSave: async () => null,
+  read: async () => {
+    throw new Error("not_allowed: no file paths in the browser preview");
+  },
+  write: async () => {
+    throw new Error("not_allowed: no file paths in the browser preview");
+  },
+  stat: async () => null,
+  pending: async () => [],
+  onOpen: () => () => {},
+  recent: async () => [],
+  addRecent: async () => {},
+  removeRecent: async () => {},
+  download: (name, bytes) => download(name, new Blob([bytes as BlobPart], { type: "application/x-timbr-project" })),
+  upload: () => pickFile(".timbr,application/x-timbr-project,application/zip"),
+};
+
 const browser: Platform = {
   kind: "browser",
   async readSettings(name) {
@@ -280,7 +383,7 @@ const browser: Platform = {
     const res = await fetch(req.url, { method: req.method, headers: { ...req.headers, ...keyHeader(req) }, body: req.body });
     return { status: res.status, body: await res.text() };
   },
-  projects: localProjectStore(localStorage),
+  projects: localProjectStore(localStorage, undefined, undefined, indexedDbBlobStore("timbr-assets")),
   profiles: localProfileStore(localStorage),
   library: localLibraryStore(localStorage, indexedDbBlobStore()),
   calibration: localCalibrationStore(localStorage),
@@ -294,6 +397,7 @@ const browser: Platform = {
   },
   async revealFile() {},
   localModels: noLocalModels,
+  files: browserFiles,
 };
 
 export const platform: Platform = isTauri() ? desktop : browser;

@@ -1,19 +1,24 @@
 import { type CompanyProfile } from "@timbr/engine";
-import { Copy, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, Copy, FileQuestion, FolderOpen, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { lazy, useCallback, useEffect, useState } from "react";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
+import { toast } from "sonner";
 import { ProjectDialog, type Details } from "../components/ProjectDialog";
-import { Page, Screen, TopBar } from "../components/shell/TopBar";
+import { keys, RecentItems } from "../components/ProjectFileMenu";
+import { Page, Screen, TopBar, type Crumb } from "../components/shell/TopBar";
 import { useI18n } from "../i18n";
 import { useNav, type InspectorTab, type ProjectsView } from "../lib/nav";
 import { platform } from "../lib/platform";
 import { useProjects } from "../lib/projects-context";
-import type { ProjectSummary } from "../lib/projects";
+import { fileErrorText, fileName, openProjectFile, saveDesign, saveDetails, saveProject, syncWithFile, type FileState } from "../lib/project-files";
+import type { Project, ProjectAsset, ProjectSummary } from "../lib/projects";
+import { renderThumbnail } from "../lib/thumbnail";
 import { ProjectScreen } from "./ProjectScreen";
 import { InfoTip } from "../components/InfoTip";
 
@@ -50,9 +55,9 @@ export function ProjectsSection({ view, onView, profile, onOpenModels }: {
 }) {
   switch (view.kind) {
     case "list":
-      return <ProjectList onOpen={(id) => onView({ kind: "project", id })} />;
+      return <ProjectList onOpen={(id) => onView({ kind: "project", id })} profile={profile} />;
     case "project":
-      return <OpenProject key={view.id} id={view.id} tab={view.tab} onView={onView} profile={profile} />;
+      return <OpenProject key={`${view.id}:${view.opened ?? 0}`} id={view.id} tab={view.tab} onView={onView} profile={profile} />;
     case "intake":
       return <Intake key={view.id} id={view.id} onView={onView} profile={profile} onOpenModels={onOpenModels} />;
   }
@@ -76,11 +81,12 @@ function Pending({ error }: { error: string | null }) {
 
 /* Project list ---------------------------------------------------------------------------------- */
 
-function ProjectList({ onOpen }: { onOpen: (id: string) => void }) {
+function ProjectList({ onOpen, profile }: { onOpen: (id: string) => void; profile: CompanyProfile }) {
   const { t } = useI18n();
   const nav = useNav();
-  const { projects, error: loadError, reload } = useProjects();
+  const { projects, recent, error: loadError, reload } = useProjects();
   const [error, setError] = useState<string | null>(null);
+  const native = platform.files.native;
 
   const act = async (f: () => Promise<unknown>) => {
     try {
@@ -95,6 +101,23 @@ function ProjectList({ onOpen }: { onOpen: (id: string) => void }) {
   return (
     <Screen top={
       <TopBar crumbs={[{ label: t.projects.title }]}>
+        <div className="flex shrink-0 items-center">
+          <Button variant="outline" onClick={nav.openFile} title={`${t.files.open} (${keys("O")})`}
+            className={cn("shrink-0", native && "rounded-r-none border-r-0")}>
+            <FolderOpen />{t.files.open}
+          </Button>
+          {native && (
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="icon" aria-label={t.files.recent} className="shrink-0 rounded-l-none"><ChevronDown /></Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="max-w-96 min-w-64">
+                <DropdownMenuLabel className="text-xs text-muted-foreground">{t.files.recent}</DropdownMenuLabel>
+                <RecentItems recent={recent} onOpen={nav.openFileAt} />
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </div>
         <Button onClick={nav.openNewProject} className="shrink-0"><Plus />{t.projects.new}</Button>
       </TopBar>
     }>
@@ -104,7 +127,7 @@ function ProjectList({ onOpen }: { onOpen: (id: string) => void }) {
           <div className="flex items-center gap-2.5 px-6 pt-6 pb-4 xl:px-8">
             <h2 id="projects-h" className="text-base font-semibold">{t.projects.title}</h2>
             {projects && <Badge variant="count">{projects.length}</Badge>}
-            <InfoTip label={t.projects.title}>{t.projects.intro} {platform.kind === "desktop" ? t.projects.storedDesktop : t.projects.storedBrowser}</InfoTip>
+            <InfoTip label={t.projects.title}>{t.projects.intro} {native ? t.projects.storedDesktop : t.projects.storedBrowser}</InfoTip>
           </div>
           {projects === undefined ? null : projects.length === 0 ? (
             <p className="px-6 pb-6 leading-relaxed text-muted-foreground xl:px-8">{t.projects.empty}</p>
@@ -120,8 +143,11 @@ function ProjectList({ onOpen }: { onOpen: (id: string) => void }) {
               </thead>
               <tbody>
                 {projects.map((p) => (
-                  <ProjectRow key={p.id} project={p} onOpen={() => onOpen(p.id)}
-                    onSave={(patch) => act(() => platform.projects.update(p.id, patch))}
+                  <ProjectRow key={p.id} project={p} profile={profile} onOpen={() => onOpen(p.id)}
+                    onSave={(patch) => act(async () => {
+                      await platform.projects.update(p.id, patch);
+                      await saveDetails(p.id, profile);
+                    })}
                     onDuplicate={() => act(() => platform.projects.duplicate(p.id, t.projects.copyName(p.name)))}
                     onDelete={() => act(() => platform.projects.remove(p.id))} />
                 ))}
@@ -134,8 +160,35 @@ function ProjectList({ onOpen }: { onOpen: (id: string) => void }) {
   );
 }
 
-function ProjectRow({ project: p, onOpen, onSave, onDuplicate, onDelete }: {
+/**
+ * The front elevation of a project on its white sheet. Projects stored before thumbnails existed get one drawn from
+ * their design for display (it is stored with their next change).
+ */
+function Thumb({ project, profile }: { project: ProjectSummary; profile: CompanyProfile }) {
+  const [drawn, setDrawn] = useState<string | null>(null);
+  useEffect(() => {
+    if (project.thumbnail) return;
+    let live = true;
+    void (async () => {
+      const full = await platform.projects.get(project.id);
+      const thumb = full && (await renderThumbnail(full.design, profile));
+      if (live && thumb) setDrawn(thumb.dataUrl);
+    })().catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [project.id, project.thumbnail, profile]);
+  const src = project.thumbnail ?? drawn;
+  return (
+    <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-md border bg-white">
+      {src && <img src={src} alt="" className="size-full object-contain" />}
+    </span>
+  );
+}
+
+function ProjectRow({ project: p, profile, onOpen, onSave, onDuplicate, onDelete }: {
   project: ProjectSummary;
+  profile: CompanyProfile;
   onOpen: () => void;
   onSave: (d: Details) => Promise<void>;
   onDuplicate: () => void;
@@ -152,12 +205,23 @@ function ProjectRow({ project: p, onOpen, onSave, onDuplicate, onDelete }: {
 
   return (
     <tr className="group cursor-pointer border-t border-border-soft transition-colors hover:bg-accent" onClick={onOpen}>
-      <td className="min-w-40 py-3 pr-4 pl-6 xl:pl-8">
-        <button type="button" className="text-left font-semibold" aria-label={t.projects.open(p.name)}
-          onClick={(e) => { e.stopPropagation(); onOpen(); }}>{p.name}</button>
+      <td className="min-w-40 py-2 pr-4 pl-6 xl:pl-8">
+        <span className="flex min-w-0 items-center gap-3.5">
+          <Thumb project={p} profile={profile} />
+          <span className="grid min-w-0">
+            <button type="button" className="truncate text-left font-semibold" aria-label={t.projects.open(p.name)}
+              onClick={(e) => { e.stopPropagation(); onOpen(); }}>{p.name}</button>
+            {p.filePath && (
+              <span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground" title={p.filePath}>
+                <span className="truncate">{fileName(p.filePath)}</span>
+                {p.fileMissing && <Badge variant="outline" className="shrink-0 px-1.5 py-0 text-2xs leading-5"><FileQuestion />{t.files.missing.badge}</Badge>}
+              </span>
+            )}
+          </span>
+        </span>
       </td>
-      <td className="px-4 py-3 text-muted-foreground">{p.customer}</td>
-      <td className="hidden px-4 py-3 whitespace-nowrap text-muted-foreground min-[1100px]:table-cell">
+      <td className="px-4 py-2 text-muted-foreground">{p.customer}</td>
+      <td className="hidden px-4 py-2 whitespace-nowrap text-muted-foreground min-[1100px]:table-cell">
         {new Date(p.updatedAt).toLocaleString(intl, { dateStyle: "medium", timeStyle: "short" })}
       </td>
       <td className="py-1.5 pr-4 pl-1 text-right xl:pr-6" onClick={(e) => e.stopPropagation()}>
@@ -184,7 +248,7 @@ function ProjectRow({ project: p, onOpen, onSave, onDuplicate, onDelete }: {
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>{t.dialogs.deleteProject}</AlertDialogTitle>
-              <AlertDialogDescription>{t.projects.confirmDelete} {t.dialogs.deleteHint}</AlertDialogDescription>
+              <AlertDialogDescription>{t.projects.confirmDelete} {p.filePath ? t.files.keepsFile : t.dialogs.deleteHint}</AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel>{t.projects.cancel}</AlertDialogCancel>
@@ -202,19 +266,101 @@ function ProjectRow({ project: p, onOpen, onSave, onDuplicate, onDelete }: {
 function OpenProject({ id, tab, onView, profile }: { id: string; tab: InspectorTab | undefined; onView: (v: ProjectsView) => void; profile: CompanyProfile }) {
   const { t } = useI18n();
   const projects = useProjects();
-  const { data, error } = useLoad(async () => ({ project: await platform.projects.get(id) }), [id]);
+  // A file-backed project is compared with its file first: read again when it changed, "missing" when it is gone.
+  const { data, error, reload } = useLoad(async () => {
+    const stored = await platform.projects.get(id);
+    if (!stored) return { project: null, state: "none" as FileState, assets: [] as ProjectAsset[] };
+    const { state, project } = await syncWithFile(stored);
+    return { project, state, assets: await platform.projects.listAssets(id) };
+  }, [id]);
   const { reload: reloadList } = projects;
   // The list orders projects by their last change: refresh it when leaving a project that may have been edited.
   useEffect(() => () => void reloadList(), [reloadList]);
+  // The file the project is saved to; changes with Save as.
+  const [path, setPath] = useState<string | null | undefined>(undefined);
+  const readAsset = useCallback((sha: string) => platform.projects.readAsset(id, sha), [id]);
 
   if (error || !data) return <Pending error={error} />;
   if (!data.project) return <ProjectGone onBack={() => onView({ kind: "list" })} />;
+  const crumbs = [{ label: t.projects.title, onClick: () => onView({ kind: "list" }) }];
+  if (data.state === "missing") {
+    return <MissingFile project={data.project} crumbs={crumbs} onLocated={() => void reload()} onRemoved={() => onView({ kind: "list" })} />;
+  }
+
+  const save = async (as: boolean) => {
+    try {
+      const r = await saveProject(id, profile, { as });
+      if (r.kind === "cancelled") return;
+      setPath(r.path ?? null);
+      await reloadList();
+      if (r.path === null) toast.success(t.files.downloaded(fileName(`${r.project.name}.timbr`)));
+      else if (as || !data.project?.filePath) toast.success(t.files.savedTo(fileName(r.path)));
+    } catch (e) {
+      toast.error(t.files.saveFailed(fileErrorText(t, e)));
+      throw e;
+    }
+  };
+
   return (
     <ProjectScreen project={data.project} projectId={id} profile={profile}
-      crumbs={[{ label: t.projects.title, onClick: () => onView({ kind: "list" }) }]}
+      crumbs={crumbs}
       initialTab={tab}
-      onSaveDesign={(design) => platform.projects.update(id, { design })}
-      onReadDrawing={() => onView({ kind: "intake", id })} />
+      onSaveDesign={(design) => saveDesign(id, design, profile)}
+      onReadDrawing={() => onView({ kind: "intake", id })}
+      file={{ path: path === undefined ? data.project.filePath : path, onSave: () => save(false), onSaveAs: () => save(true) }}
+      sources={data.assets} readAsset={readAsset} />
+  );
+}
+
+/** A project whose file was moved or deleted: where it was, Locate… and Remove from list. */
+function MissingFile({ project, crumbs, onLocated, onRemoved }: {
+  project: Project;
+  crumbs: Crumb[];
+  onLocated: () => void;
+  onRemoved: () => void;
+}) {
+  const { t } = useI18n();
+  const { reload } = useProjects();
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const run = async (f: () => Promise<boolean>) => {
+    setBusy(true);
+    try {
+      if (await f()) setError(null);
+    } catch (e) {
+      setError(fileErrorText(t, e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const locate = () => run(async () => {
+    const path = await platform.files.pickOpen();
+    if (!path) return false;
+    await openProjectFile(path, { into: project.id });
+    await reload();
+    onLocated();
+    return true;
+  });
+  const remove = () => run(async () => {
+    await platform.projects.remove(project.id);
+    await reload();
+    onRemoved();
+    return true;
+  });
+  return (
+    <Screen top={<TopBar crumbs={[...crumbs, { label: project.name }]} />}>
+      <section className="panel grid max-w-2xl content-start justify-items-start gap-3 px-6 py-6" aria-labelledby="missing-h">
+        <FileQuestion aria-hidden="true" className="size-6 text-muted-foreground" />
+        <h2 id="missing-h" className="text-base font-semibold">{t.files.missing.title}</h2>
+        <p className="max-w-full truncate text-xs text-muted-foreground" title={project.filePath ?? ""}>{project.filePath}</p>
+        <p className="max-w-prose leading-relaxed text-muted-foreground">{t.files.missing.hint}</p>
+        {error && <p className="font-medium text-foreground" role="alert">{error}</p>}
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Button disabled={busy} onClick={() => void locate()}><FolderOpen />{t.files.missing.locate}</Button>
+          <Button variant="outline" disabled={busy} onClick={() => void remove()}>{t.files.missing.remove}</Button>
+        </div>
+      </section>
+    </Screen>
   );
 }
 
@@ -233,17 +379,26 @@ function Intake({ id, onView, profile, onOpenModels }: {
     <IntakeScreen project={data.project} profile={profile}
       onBack={() => onView({ kind: "project", id })}
       onOpenModels={onOpenModels}
-      onApply={async (design) => {
-        await platform.projects.update(id, { design });
+      onApply={async (design, source) => {
+        await keepSource(id, source);
+        await saveDesign(id, design, profile);
         await reloadList();
         onView({ kind: "project", id });
       }}
-      onCreate={async (input) => {
+      onCreate={async (input, source) => {
         const p = await platform.projects.create(input);
+        await keepSource(p.id, source);
+        await saveDesign(p.id, input.design, profile);
         await reloadList();
-        onView({ kind: "project", id: p.id });
+        onView({ kind: "project", id: p.id, tab: "source" });
       }} />
   );
+}
+
+/** Keeps the drawing intake read, unchanged, as the project's source (written into its project file). */
+async function keepSource(projectId: string, source: File) {
+  const mediaType = source.type || (source.name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "application/octet-stream");
+  await platform.projects.addAsset(projectId, { name: source.name, mediaType, role: "source", bytes: new Uint8Array(await source.arrayBuffer()) });
 }
 
 function ProjectGone({ onBack }: { onBack: () => void }) {

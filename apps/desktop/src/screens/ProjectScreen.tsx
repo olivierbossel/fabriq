@@ -1,5 +1,5 @@
 import { boardUse, edgeUse, parseDesign, type Build, type CompanyProfile, type Design, type DesignInput, type EngineMessage, type InputIssue } from "@timbr/engine";
-import { FileScan, LibraryBig, PencilRuler } from "lucide-react";
+import { FileImage, FileScan, LibraryBig, PencilRuler } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -15,6 +15,9 @@ import { ErrorBoundary } from "../components/ErrorBoundary";
 import { ExportMenu } from "../components/ExportMenu";
 import { Segmented } from "../components/Field";
 import { PartsList } from "../components/PartsList";
+import { ProjectFileMenu, type FileSaveState } from "../components/ProjectFileMenu";
+import { SourceView } from "../components/SourceView";
+import { FILE_EVENT, type FileCommand } from "../lib/project-files";
 import { SheetsView } from "../components/SheetsView";
 import { SimilarList } from "../components/SimilarJobs";
 import { useSimilarJobs } from "../lib/library/use-similar-jobs";
@@ -28,7 +31,7 @@ import { useI18n, type Messages } from "../i18n";
 import { issueText, messageText } from "../lib/labels";
 import { useNav, type InspectorTab } from "../lib/nav";
 import { useNesting } from "../lib/nesting";
-import type { ProjectInput } from "../lib/projects";
+import type { ProjectAsset, ProjectInput } from "../lib/projects";
 import { useSession } from "../lib/session";
 
 /** three.js is large: the 3D view is its own chunk, loaded the first time 3D is chosen. */
@@ -88,7 +91,7 @@ function useAutosave(design: DesignInput, valid: boolean, save: ((d: DesignInput
  * build of the design (parts, layout, cutting plan) is shown live; no cost and no price (pricing is out of the
  * interface for now).
  */
-export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesign, onReadDrawing, initialTab }: {
+export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesign, onReadDrawing, initialTab, file, sources, readAsset }: {
   project: ProjectInput;
   /** Stored id of the project: past jobs added to the library point back to it. */
   projectId: string;
@@ -100,6 +103,11 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
   /** Opens drawing intake for this project. */
   onReadDrawing: () => void;
   initialTab?: InspectorTab | undefined;
+  /** The project file: its path (null: not saved as a file), Save and Save as. */
+  file: { path: string | null; onSave: () => Promise<unknown>; onSaveAs: () => Promise<unknown> };
+  /** Source drawings kept by intake (the first is shown in the Source tab). */
+  sources: ProjectAsset[];
+  readAsset: (sha256: string) => Promise<Uint8Array>;
 }) {
   const { t } = useI18n();
   const [board, setBoard] = useState<string | null>(null);
@@ -114,7 +122,8 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
   const session = useSession();
   // "design" is the editing mode (the editor workspace takes the screen); the inspector keeps its other tabs.
   const [editing, setEditing] = useState(initialTab === "design");
-  const [tab, setTab] = useState<InspectorTab>(() => (initialTab && initialTab !== "design" ? initialTab : "parts"));
+  const [tab, setTab] = useState<InspectorTab>(() => (initialTab && initialTab !== "design" && (initialTab !== "source" || sources.length > 0) ? initialTab : "parts"));
+  const source = sources.find((a) => a.role === "source") ?? null;
   const [cabinetIndex, setCabinetIndex] = useState(0);
   const [view, setView] = useState<"2d" | "3d" | "sheets">(() => session.current().canvasView);
   const nesting = useNesting();
@@ -147,6 +156,41 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
     }
   }, [design]);
   if (parsed) lastParsed.current = parsed;
+
+  // Save (⌘S) writes the last change at once; Save as (⇧⌘S) asks where. Autosave writes the file after every change.
+  const [manual, setManual] = useState<FileSaveState>("saved");
+  const fileRef = useRef(file);
+  fileRef.current = file;
+  const saveFile = useCallback(async (command: FileCommand) => {
+    setManual("saving");
+    try {
+      await autosave.flush();
+      await (command === "saveAs" ? fileRef.current.onSaveAs() : fileRef.current.onSave());
+      setManual("saved");
+    } catch (e) {
+      setManual({ error: e instanceof Error ? e.message : String(e) });
+    }
+  }, [autosave.flush]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.key.toLowerCase() !== "s") return;
+      e.preventDefault();
+      // A dialog (width change, colour or handle picker) applies to the design it was opened on.
+      if (document.querySelector("[role=dialog]")) return;
+      void saveFile(e.shiftKey ? "saveAs" : "save");
+    };
+    const onCommand = (e: Event) => void saveFile((e as CustomEvent<FileCommand>).detail);
+    window.addEventListener("keydown", onKey);
+    window.addEventListener(FILE_EVENT, onCommand);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener(FILE_EVENT, onCommand);
+    };
+  }, [saveFile]);
+  const auto = autosave.status;
+  const fileState: FileSaveState = typeof manual === "object" ? manual
+    : typeof auto === "object" ? auto
+    : manual === "saving" || auto === "saving" || auto === "pending" ? "saving" : "saved";
 
   const change = useCallback((next: DesignInput, key: string | null) => setHistory((h) => record(h, next, key, Date.now())), []);
   const doUndo = useCallback(() => setHistory(undo), []);
@@ -220,6 +264,7 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
 
   const top = (
     <TopBar crumbs={[...crumbs, { label: project.name }]} status={status}>
+      <ProjectFileMenu path={file.path} state={fileState} onSave={() => void saveFile("save")} onSaveAs={() => void saveFile("saveAs")} />
       <IconButton label={t.project.readDrawing} hint={t.project.readDrawingHint}
         onClick={async () => { await autosave.flush(); onReadDrawing(); }}>
         <FileScan />
@@ -317,6 +362,7 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
               <TabTrigger value="checks" label={t.inspector.tabs.checks} count={messages.length}
                 tone={blocking ? "block" : attention.length ? "warn" : undefined} />
               <TabTrigger value="similar" label={t.inspector.tabs.similar} count={similar.ranked?.length} icon={<LibraryBig />} />
+              {source && <TabTrigger value="source" label={t.files.source.tab} icon={<FileImage />} />}
             </TabsList>
 
             <TabsContent value="parts" className="flex min-h-0 flex-col">
@@ -340,6 +386,12 @@ export function ProjectScreen({ project, projectId, profile, crumbs, onSaveDesig
                 <MessageList t={t} messages={messages} parts={build.parts} onHover={setHoveredPart} />
               )}
             </TabsContent>
+
+            {source && (
+              <TabsContent value="source" className="flex min-h-0 flex-col">
+                <SourceView asset={source} read={readAsset} />
+              </TabsContent>
+            )}
 
             <TabsContent value="similar" className="min-h-0 overflow-auto px-6 py-4">
               <SimilarList ranked={similar.ranked} loading={similar.loading} model={similar.model} design={current ? design : null} prices={false} />
