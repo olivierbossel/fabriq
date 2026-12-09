@@ -193,7 +193,20 @@ export function ElevationEditor({ cabinet: c, ruler }: { cabinet: ResolvedCabine
     if (drag.moved) {
       api.commit();
       if (drag.after) api.select(drag.after);
-    } else api.preview(null);
+    } else {
+      api.preview(null);
+      // A click on a front's grip (no drag) covers one more niche on that side.
+      const d = drag.drag;
+      const fs = d.kind === "span" ? frontSlots(drag.base, c, d.ref) : null;
+      if (d.kind === "span" && fs) {
+        const first = d.edge === "bottom" ? fs.first - 1 : fs.first;
+        const last = d.edge === "top" ? fs.last + 1 : fs.last;
+        if (first >= 0 && last < fs.slots.length) {
+          const r = setSpan(drag.base, d.ref, first, last, api.profile);
+          api.apply(r.design, r.ref ? { kind: "front", ref: r.ref } : undefined);
+        }
+      }
+    }
     setLive(null);
     // Let the click that follows the pointer-up see the drag, then forget it.
     setTimeout(() => setDrag(null), 0);
@@ -206,10 +219,16 @@ export function ElevationEditor({ cabinet: c, ruler }: { cabinet: ResolvedCabine
   };
 
   /* Exact values ----------------------------------------------------------------------------------------------------- */
-  const typeValue = (e: React.MouseEvent, value: number, label: string, applyValue: (v: number) => void) => {
+  const typeValue = (e: React.MouseEvent | React.KeyboardEvent, value: number, label: string, applyValue: (v: number) => void) => {
     e.stopPropagation();
+    e.preventDefault();
     const r = box.current!.getBoundingClientRect();
-    setExact({ x: e.clientX - r.left, y: e.clientY - r.top, value, label, apply: applyValue });
+    // From the keyboard there is no pointer: the field opens over the label itself.
+    const at = "clientX" in e ? { x: e.clientX, y: e.clientY } : (() => {
+      const b = e.currentTarget.getBoundingClientRect();
+      return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+    })();
+    setExact({ x: at.x - r.left, y: at.y - r.top, value, label, apply: applyValue });
   };
 
   if (s <= 0) return <div ref={box} className="absolute inset-0" />;
@@ -385,7 +404,8 @@ export function ElevationEditor({ cabinet: c, ruler }: { cabinet: ResolvedCabine
       className={cn("absolute z-[5] -translate-1/2 rounded-sm px-1 text-2xs text-muted-foreground tabular-nums", onType && "hover:bg-accent hover:text-foreground", vertical && "-rotate-90")}
       style={{ left: x, top: y }} aria-label={onType ? t.ed.editValue(what) : `${what} ${fig(value)}`}
       onDoubleClick={onType ? (e) => typeValue(e, value, what, onType) : undefined}
-      onKeyDown={onType ? (e) => { if (e.key === "Enter") typeValue(e as unknown as React.MouseEvent, value, what, onType); } : undefined}>
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={onType ? (e) => { if (e.key === "Enter") typeValue(e, value, what, onType); } : undefined}>
       {fig(value)}
     </button>
   );

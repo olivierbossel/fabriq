@@ -49,7 +49,7 @@ export function SidePanel({ cabinet }: { cabinet: ResolvedCabinet }) {
   }
   return (
     <ScrollArea className="min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:block!">
-      <div className="grid gap-0 pb-6">
+      <div className="grid grid-cols-1 gap-0 pb-6">
         {sel.kind === "cabinet"
           ? panel === "menu" ? <CabinetMenu cabinet={cabinet} open={setPanel} /> : <CabinetPanel panel={panel} cabinet={cabinet} back={() => setPanel("menu")} />
           : <Inspector sel={sel} cabinet={cabinet} />}
@@ -83,7 +83,7 @@ function Header({ title, info, onBack, onDelete, deleteReason, after }: {
   );
 }
 
-const Body = ({ children }: { children: ReactNode }) => <div className="grid gap-5 px-5 pt-4">{children}</div>;
+const Body = ({ children }: { children: ReactNode }) => <div className="grid grid-cols-1 gap-5 px-5 pt-4">{children}</div>;
 
 /* Cabinet menu ------------------------------------------------------------------------------------------------------ */
 
@@ -100,8 +100,8 @@ function CabinetMenu({ cabinet, open }: { cabinet: ResolvedCabinet; open: (p: Pa
         <button type="button" onClick={() => open(p)}
           className="flex h-11 w-full min-w-0 items-center gap-3 rounded-md px-3 text-left transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50">
           <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-          <span className="min-w-0 flex-1 truncate">{label}</span>
-          {meta && <span className="max-w-[55%] min-w-0 truncate text-xs text-muted-foreground tabular-nums">{meta}</span>}
+          <span className="shrink-0">{label}</span>
+          {meta ? <span className="min-w-0 flex-1 truncate text-right text-xs text-muted-foreground tabular-nums">{meta}</span> : <span className="flex-1" />}
           <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-faint" />
         </button>
       </li>
@@ -124,10 +124,10 @@ function CabinetMenu({ cabinet, open }: { cabinet: ResolvedCabinet; open: (p: Pa
         )}
         <InfoTip label={m.cabinet}>{t.ed.hint}</InfoTip>
       </div>
-      <nav aria-label={m.cabinet} className="grid gap-4 px-2 pt-3">
+      <nav aria-label={m.cabinet} className="grid grid-cols-1 gap-4 px-2 pt-3">
         <div className="grid gap-1">
           <span className="px-3 text-xs font-medium text-muted-foreground">{m.edit}</span>
-          <ul className="grid">
+          <ul className="grid grid-cols-1">
             {item("dimensions", Move3d, m.dimensions, m.summary(mm(cabinet.width, intl), mm(cabinet.height, intl), mm(cabinet.depth, intl)))}
             {item("top", PanelTop, m.top, cabinet.top.kind === "none" ? t.ed.top.none : t.ed.top.board)}
             {item("base", SquareDashedBottom, m.base, t.ed.base[cabinet.base.kind])}
@@ -136,7 +136,7 @@ function CabinetMenu({ cabinet, open }: { cabinet: ResolvedCabinet; open: (p: Pa
         </div>
         <div className="grid gap-1">
           <span className="px-3 text-xs font-medium text-muted-foreground">{m.finish}</span>
-          <ul className="grid">
+          <ul className="grid grid-cols-1">
             {item("colours", PaintBucket, m.colours)}
             {item("handles", Layers, m.handles)}
           </ul>

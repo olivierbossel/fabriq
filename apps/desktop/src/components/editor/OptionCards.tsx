@@ -43,7 +43,7 @@ export function OptionCards<T extends string>({ label, value, options, onChange,
         <Wrap key={o.value} reason={o.disabled}>
           <ToggleGroupItem value={o.value} aria-disabled={o.disabled ? true : undefined} aria-label={o.label} className={cardClass}>
             <Picture name={o.picture} className="h-8 w-12 shrink-0" />
-            <span className="w-full truncate text-center" title={o.label}>{o.label}</span>
+            <span className="line-clamp-2 w-full text-center text-balance break-words" title={o.label}>{o.label}</span>
           </ToggleGroupItem>
         </Wrap>
       ))}

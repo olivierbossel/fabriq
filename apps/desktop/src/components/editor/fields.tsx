@@ -33,7 +33,11 @@ export function MmField({ label, value, onCommit, min = 1, max = 5000, placehold
   const bad = text !== "" && (v === undefined || Number.isNaN(v) || v < min || v > max);
   const commit = (next = v) => {
     if (next === undefined || Number.isNaN(next) || next < min || next > max) return;
-    if (next !== value) onCommit(Math.round(next * 10) / 10);
+    if (next === value) return;
+    onCommit(Math.round(next * 10) / 10);
+    // The field shows the design's value: the new one when the change is applied, the old one when it is not (a
+    // dialog cancelled, an operation that does not apply).
+    setText(fmt(value));
   };
   return (
     <div className={cn("grid min-w-0 content-start gap-1.5", className)}>

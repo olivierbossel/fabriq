@@ -88,7 +88,7 @@ export default function Preview3D({ layout, boards, cabinets, activePart, onHove
 
   return (
     <div className="@container/preview absolute inset-0" onPointerLeave={() => onHoverPart(null)}>
-      <Canvas flat shadows="soft" frameloop="demand" dpr={[1, 2]} gl={{ antialias: true, alpha: true }} camera={{ fov: FOV }}
+      <Canvas flat shadows="percentage" frameloop="demand" dpr={[1, 2]} gl={{ antialias: true, alpha: true }} camera={{ fov: FOV }}
         role="img" aria-label={t.preview3d.aria(layout.cabinets.length, layout.parts.length)} title={t.preview3d.hint}
         className={onSelectSource ? "cursor-pointer" : "cursor-grab"}>
         <Lights layout={layout} />
@@ -347,7 +347,7 @@ function Parts({ layout, boards, activePart, hideFronts, exploded, open, motions
     const lit = p.partId === activePart;
     const chosen = isSelected?.(p.source) ?? false;
     const glass = glassBoards.has(p.boardId) || p.role === "glass_shelf";
-    const ghosted = litInside && FRONT_ROLES.has(p.role) && !chosen;
+    const ghosted = litInside && FRONT_ROLES.has(p.role);
     const shade = chosen ? mixColor(color, colors.highlight, 0.42) : lit ? mixColor(color, colors.highlight, 0.6) : color;
     const material = materials.get(shade, { glass, ghost: ghosted, ...(finish?.roughness !== undefined ? { roughness: finish.roughness } : {}) });
     const at = position(center, offset, progress.current);

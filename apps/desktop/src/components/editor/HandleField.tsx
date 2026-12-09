@@ -106,7 +106,7 @@ function HandleCatalogue({ current, inherited, scoped, onClose, onApply }: {
   const inUse = usedHandles(api.design, api.cabinetId);
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="grid max-h-[calc(100vh-4rem)] max-w-[min(54rem,calc(100vw-4rem))] grid-rows-[auto_minmax(0,1fr)_auto] gap-5 sm:max-w-[min(54rem,calc(100vw-4rem))]">
+      <DialogContent onOpenAutoFocus={focusChosen} className="grid max-h-[calc(100vh-4rem)] max-w-[min(54rem,calc(100vw-4rem))] grid-rows-[auto_minmax(0,1fr)_auto] gap-5 sm:max-w-[min(54rem,calc(100vw-4rem))]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-1">{h.catalogue}<InfoTip label={h.catalogue}>{h.catalogueHint}</InfoTip></DialogTitle>
           <DialogDescription className="sr-only">{h.catalogueHint}</DialogDescription>
@@ -219,4 +219,14 @@ function usedHandles(design: ReturnType<typeof useEditor>["design"], cabinetId: 
   };
   for (const col of cab.columns) { add(col.handle); visit(col.root); }
   return out.slice(0, 6);
+}
+
+/** Opens a picker on the current choice rather than on the title's info tip. */
+function focusChosen(e: Event) {
+  const root = e.currentTarget as HTMLElement | null;
+  const target = root?.querySelector<HTMLElement>('[aria-checked="true"], [data-state="on"], [data-state="checked"]');
+  if (target) {
+    e.preventDefault();
+    target.focus();
+  }
 }
