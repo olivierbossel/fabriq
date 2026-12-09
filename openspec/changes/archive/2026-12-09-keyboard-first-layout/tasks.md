@@ -46,7 +46,7 @@
 
 ## 7. Documentation and archive
 
-- [ ] 7.1 DESIGN.md: Layout, Project screen, Editor workspace and a Keyboard section; finish review fixes
-- [ ] 7.2 Typecheck, tests, cargo test, `openspec validate --all --strict`, desktop build; keyboard walkthrough and screenshots
-- [ ] 7.3 Commit: `docs(desktop): keyboard-first layout in DESIGN.md`
-- [ ] 7.4 Archive the change, ROADMAP row Done; commit `chore(openspec): archive keyboard-first-layout`
+- [x] 7.1 DESIGN.md: Layout, Project screen, Editor workspace and a Keyboard section; finish review fixes
+- [x] 7.2 Typecheck, tests, cargo test, `openspec validate --all --strict`, desktop build; keyboard walkthrough and screenshots
+- [x] 7.3 Commit: `docs(desktop): keyboard-first layout in DESIGN.md`
+- [x] 7.4 Archive the change, ROADMAP row Done; commit `chore(openspec): archive keyboard-first-layout`

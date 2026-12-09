@@ -6,17 +6,17 @@ Lets a workshop describe any cabinet the engine supports by editing a project's 
 ## Requirements
 
 ### Requirement: Design editing on the project screen
-A stored project's screen SHALL offer an editing mode, opened and closed with the Edit button of the top bar, that replaces the canvas and inspector with the editor workspace:
+A stored project's screen SHALL offer the editor workspace as its Design step (⌘2), replacing the work area:
 - a left column showing the cabinet menu (cabinet choice; dimensions; top; base; options; colours; handles; add cabinet from a template) when the cabinet is selected, and the inspector of the selection otherwise, with a back arrow, an information tip and delete;
 - the 2D front elevation of the selected cabinet as the editing surface, with tabs Interior, Fronts and Back that filter what is shown and what a click on a niche adds;
 - the live 3D preview of the design, or the parts list, with the checks;
-- undo and redo buttons and a Done button that closes the editing mode.
+- undo and redo buttons.
 
-The panes SHALL be resizable. When the workspace is narrower than about 980 px (a window of about 1260 px or less) the 2D and 3D views SHALL take turns in the middle pane with a switch. Choices among a few kinds (door kind, overlay or inset, runners, base, rail kind, top, back, width policy) SHALL be picture cards, not selects. Templates SHALL be wardrobe, bookcase, TV unit, desk, sideboard and free-form.
+The panes SHALL be resizable and collapsible and SHALL keep their sizes; 2, 3 and 0 SHALL show the 2D view only, the 3D view only or both. When the workspace is narrower than about 980 px (a window of about 1260 px or less) the 2D and 3D views SHALL take turns in the middle pane with a switch. Choices among a few kinds (door kind, overlay or inset, runners, base, rail kind, top, back, width policy) SHALL be picture cards, not selects. Templates SHALL be wardrobe, bookcase, TV unit, desk, sideboard and free-form. The selection SHALL be movable by keyboard (Esc to the parent, ↵ to the first child, ← and → between elements of the same level) and the selected niche SHALL take additions by key (shelf, glass shelf, door, drawer, rail, dividers, cut-out, back), each one undo step.
 
 #### Scenario: Opening the editor
-- **WHEN** the user presses Edit on the sample project
-- **THEN** the cabinet menu, the elevation with the Interior tab and the 3D preview are shown side by side, and Done brings back the project view
+- **WHEN** the user presses ⌘2 on the sample project
+- **THEN** the cabinet menu, the elevation with the Interior tab and the 3D preview are shown side by side, and ⌘4 brings back the Build step
 
 #### Scenario: Adding a column
 - **WHEN** the user presses "+" on the second upright of a cabinet with two columns
@@ -45,6 +45,10 @@ The panes SHALL be resizable. When the workspace is narrower than about 980 px (
 #### Scenario: Narrow window
 - **WHEN** the window is 960 px wide
 - **THEN** the elevation fills the middle pane and a 2D | 3D switch shows the 3D preview in its place
+
+#### Scenario: Door by key
+- **WHEN** a niche is selected and the user presses D
+- **THEN** the niche gets a door, the Fronts tab is shown and the door is selected
 
 ### Requirement: Live result while editing
 Every change SHALL be computed by the engine at once: the elevation, 3D view, parts list, checks, cutting plan and build figures SHALL follow the edited design; no price is computed or shown. Engine messages SHALL keep showing in the status pill, part flags and checks list, and SHALL also be shown next to the cabinet, column or section their design path names.

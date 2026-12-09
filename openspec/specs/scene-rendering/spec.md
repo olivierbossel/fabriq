@@ -6,15 +6,15 @@ Shows the furniture in a room for the customer: Present mode with rooms, HDR day
 ## Requirements
 
 ### Requirement: Present mode
-The project screen SHALL offer a Present button in its top bar that opens Present mode in place of the inspector; Present and Edit SHALL be exclusive. Present mode SHALL show a side panel with Room, Light and Camera tabs and a render block, a viewport framed to the output format, and a gallery of the project's renders. Its code and assets SHALL load only when the mode is first opened. Leaving the mode SHALL cancel a running render and release its GPU resources. Without WebGPU the mode SHALL say that it needs WebGPU and offer nothing else.
+Present mode SHALL be the Render step of the project screen (⌘3), exclusive with the other steps. It SHALL show a resizable, collapsible side panel with Room, Light and Camera tabs and a render block, a viewport framed to the output format, and a gallery of the project's renders. Its code and assets SHALL load only when the step is first opened. Leaving the step SHALL cancel a running render and release its GPU resources. Without WebGPU the step SHALL say that it needs WebGPU and offer nothing else.
 
 #### Scenario: Opening Present mode
-- **WHEN** the user opens a project and clicks Present
+- **WHEN** the user opens a project and presses ⌘3
 - **THEN** the furniture is shown in a room, with the Room, Light and Camera tabs, the render block and the gallery
 
 #### Scenario: Leaving during a render
-- **WHEN** a path-traced render is running and the user closes Present mode
-- **THEN** the render stops, nothing is saved and the project screen is shown
+- **WHEN** a path-traced render is running and the user switches to another step
+- **THEN** the render stops, nothing is saved and the other step is shown
 
 ### Requirement: Rooms
 The user SHALL choose a room preset (kitchen, living room, bedroom, office, entrance, studio) and SHALL be able to change the wall colour, the floor (oak parquet, tiles, concrete, carpet), the room's width, depth and height (width and depth automatic when empty), the window, the door opening and the props. Rooms SHALL have skirting and a ceiling, except the studio, which is a floor and a backdrop. The furniture SHALL stand against the back wall with an offset from its middle, with its fronts closed, all open or a chosen set open, and the props SHALL stay clear of the furniture.
