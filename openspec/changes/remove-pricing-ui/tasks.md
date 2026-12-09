@@ -20,5 +20,5 @@
 
 ## 3. Design system
 
-- [ ] 3.1 DESIGN.md: project screen without the cost summary, the build line, pricing hidden
-- [ ] 3.2 Commit: `docs(desktop): project screen without pricing in DESIGN.md`
+- [x] 3.1 DESIGN.md: project screen without the cost summary, the build line, pricing hidden
+- [x] 3.2 Commit: `docs(desktop): project screen without pricing in DESIGN.md`
