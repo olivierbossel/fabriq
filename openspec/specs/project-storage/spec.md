@@ -64,3 +64,14 @@ When the store has never been seeded, the application SHALL add the bundled samp
 #### Scenario: All projects deleted
 - **WHEN** the user deleted every project and restarts the application
 - **THEN** the project list is empty and offers to create a project
+
+### Requirement: Stored designs migrate on load
+Projects and library jobs stored with a version 1 design SHALL be migrated to version 2 when loaded, including the paths of guessed values, and SHALL be saved as version 2. The database schema SHALL NOT change for this.
+
+#### Scenario: Version 1 project
+- **WHEN** a project saved with a version 1 design is opened
+- **THEN** it shows the same parts as before and is saved with schema version 2 at the next change
+
+#### Scenario: Version 1 library job
+- **WHEN** a library job with a version 1 design and guessed paths is loaded
+- **THEN** its design is version 2 and its guessed paths point at the same fields
