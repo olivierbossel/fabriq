@@ -1,8 +1,9 @@
 import type { Board, PartLayout, PlacedPart, ResolvedCabinet } from "@timbr/engine";
+import type { ThreeEvent } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import { BufferAttribute, type Material } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { frontMotions, motionAt, sceneHandles, type FrontMotion } from "../../lib/editor/motion";
+import { motionAt, sceneHandles, type FrontMotion } from "../../lib/editor/motion";
 import { sceneBox, type Vec3 } from "../../lib/preview3d";
 import { HandleMesh } from "../three/HandleMesh";
 import type { MaterialKit } from "./materials";
@@ -10,7 +11,8 @@ import type { MaterialKit } from "./materials";
 /**
  * The furniture as built by the engine, for presentation: every part a box with ~1 mm rounded edges (so its edges catch
  * the light like a real panel), its faces in the board's decor and its narrow faces in the edge band, UVs in mm along
- * the part's length (the grain direction) with a random start per part, doors and drawers closed or open. Parts are
+ * the part's length (the grain direction) with a random start per part, doors and drawers in their resolved (collision-
+ * free) poses, a front clickable when `onFront` is given. Parts are
  * shrunk by 0.1 mm per side so that touching or grooved parts never share a plane (no z-fighting). Scene units mm.
  */
 
@@ -60,16 +62,17 @@ interface Piece {
   glass: boolean;
 }
 
-export function FurnitureModel({ layout, cabinets, boards, kit, open, onReady }: {
+export function FurnitureModel({ layout, cabinets, boards, kit, motions, onFront, onReady }: {
   layout: PartLayout;
   cabinets: readonly ResolvedCabinet[];
   boards: readonly Board[];
   kit: MaterialKit;
-  /** Doors and drawers open. */
-  open: boolean;
+  /** Every moving front in its pose (from `resolveOpenFronts`; closed fronts move by 0). */
+  motions: ReadonlyMap<string, FrontMotion>;
+  /** Clicking a front (not a drag that orbits) gives its source. */
+  onFront?: ((source: string) => void) | undefined;
   onReady: () => void;
 }) {
-  const motions = useMemo(() => frontMotions(cabinets, layout), [cabinets, layout]);
   const handles = useMemo(() => sceneHandles(cabinets, layout), [cabinets, layout]);
 
   const pieces = useMemo(() => layout.parts.map((p: PlacedPart, i): Piece & { source: string } => {
@@ -104,9 +107,21 @@ export function FurnitureModel({ layout, cabinets, boards, kit, open, onReady }:
       {[...groups].map(([source, list]) => {
         const mo: FrontMotion = motions.get(source)!;
         const pivot: Vec3 = mo.kind === "turn" ? mo.pivot : [0, 0, 0];
-        const m = motionAt(mo, open ? 1 : 0);
+        const m = motionAt(mo, 1);
+        const pick = onFront ? {
+          onClick: (e: ThreeEvent<MouseEvent>) => {
+            if (e.delta > 4) return; // a drag that orbits is not a click
+            e.stopPropagation();
+            onFront(source);
+          },
+          onPointerOver: (e: ThreeEvent<PointerEvent>) => {
+            e.stopPropagation();
+            (e.nativeEvent.target as HTMLElement | null)?.style.setProperty("cursor", "pointer");
+          },
+          onPointerOut: (e: ThreeEvent<PointerEvent>) => (e.nativeEvent.target as HTMLElement | null)?.style.removeProperty("cursor"),
+        } : {};
         return (
-          <group key={source} position={[pivot[0] + m.offset[0], pivot[1] + m.offset[1], pivot[2] + m.offset[2]]} rotation={m.rotation}>
+          <group key={source} position={[pivot[0] + m.offset[0], pivot[1] + m.offset[1], pivot[2] + m.offset[2]]} rotation={m.rotation} {...pick}>
             {list.map((x) => mesh(x, pivot))}
             {handles.filter((h) => h.source === source).map((h, j) => <HandleMesh key={j} h={h} pivot={pivot} material={kit.handle(h.finish)} />)}
           </group>

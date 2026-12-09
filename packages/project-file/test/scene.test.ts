@@ -23,8 +23,15 @@ describe("scene schema", () => {
   });
 
   it("shelf styling is on in older scenes and can be turned off", () => {
-    expect(parseScene({ schemaVersion: 1, furniture: { offset: 200 } }).furniture).toEqual({ offset: 200, doorsOpen: false, styling: true });
+    expect(parseScene({ schemaVersion: 1, furniture: { offset: 200 } }).furniture).toEqual({ offset: 200, doorsOpen: false, openFronts: null, styling: true });
     expect(parseScene({ schemaVersion: 1, furniture: { styling: false } }).furniture.styling).toBe(false);
+  });
+
+  it("older scenes open every front when doors are open; a list keeps its order", () => {
+    expect(parseScene({ schemaVersion: 1, furniture: { doorsOpen: true } }).furniture).toMatchObject({ doorsOpen: true, openFronts: null });
+    const list = ["c1/col2/sec0/doorL", "c1/col1/sec0/drawer2"];
+    expect(parseScene({ schemaVersion: 1, furniture: { doorsOpen: true, openFronts: list } }).furniture.openFronts).toEqual(list);
+    expect(SceneSchema.safeParse({ schemaVersion: 1, furniture: { openFronts: [""] } }).success).toBe(false);
   });
 
   it("fills missing fields inside a partial scene", () => {

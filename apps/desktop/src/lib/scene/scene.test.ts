@@ -1,13 +1,30 @@
 import { defaultScene, type Room } from "@timbr/project-file";
 import { describe, expect, it } from "vitest";
 import { aspectRatio, cameraDepth, cameraPose, fieldOfView, fitFrame, FILM_DIAGONAL, focusDistance, outputSize, WALL_CLEARANCE } from "./camera";
-import { BACK_GAP, roomLayout, type Box3 } from "./room";
+import { BACK_GAP, roomLayout, roomObstacles, type Box3 } from "./room";
 import { azimuth, environmentTurn, extractSun, pixelDirection, rotateEquirect, skyPortal, SUN_AZIMUTH, turnAzimuth } from "./sun";
 
 const room = (over: Partial<Room> = {}): Room => ({ ...defaultScene().room, ...over });
-const place = { offset: 0, doorsOpen: false, styling: true };
+const place = { offset: 0, doorsOpen: false, openFronts: null, styling: true };
 // A sideboard 1800 × 800 × 450 built around an arbitrary origin.
 const sideboard: Box3 = { min: [200, 0, -450], max: [2000, 800, 0] };
+
+describe("room obstacles for open fronts", () => {
+  it("are the walls, the ceiling and the footprints of the props on the floor, never the furniture", () => {
+    const r = roomLayout(room({ preset: "living" }), place, sideboard);
+    const obs = roomObstacles(r);
+    expect(obs.some((b) => b.max[0] === -r.width / 2)).toBe(true);
+    expect(obs.some((b) => b.min[0] === r.width / 2)).toBe(true);
+    expect(obs.some((b) => b.min[1] === r.height)).toBe(true);
+    // Props stand clear of the furniture: no footprint overlaps its box.
+    const f = r.furniture;
+    for (const b of obs.slice(4)) {
+      const apart = [0, 1, 2].some((i) => b.max[i]! <= f.min[i]! || b.min[i]! >= f.max[i]!);
+      expect(apart).toBe(true);
+    }
+    expect(roomObstacles(roomLayout(room({ props: false, preset: "studio" }), place, sideboard))).toHaveLength(3);
+  });
+});
 
 describe("room layout", () => {
   it("snaps the furniture to the back wall, on the floor, centred", () => {

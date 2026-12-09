@@ -67,6 +67,11 @@ export const FurniturePlacementSchema = z.object({
   /** Shift along the back wall from its centre, mm (positive to the right). */
   offset: z.number().min(-20000).max(20000).default(0),
   doorsOpen: z.boolean().default(false),
+  /**
+   * With `doorsOpen`: null opens every front; a list opens only those fronts (design paths), in the order the user
+   * opened them (the last one wins when two cannot both open). Ignored while `doorsOpen` is false.
+   */
+  openFronts: z.array(z.string().min(1).max(300)).max(500).nullable().default(null),
   /** Present mode dresses the open shelves (books, ceramics, a plant): pictures only, never the design. */
   styling: z.boolean().default(true),
 });

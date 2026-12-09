@@ -32,6 +32,8 @@ import { ENVIRONMENT_SPECS, hdriPreviewUrl, hdUrl, ROOM_SPECS, WALL_COLOURS } fr
 import { newRenderId } from "../../lib/scene/renders";
 import { NumberField, Segmented, SelectField } from "../Field";
 import { InfoTip } from "../InfoTip";
+import { toggleFront, type ResolvedFronts } from "../../lib/editor/open-fronts";
+import { FrontsControl } from "./FrontsControl";
 import type { RenderProgress } from "./render";
 import { Viewport, type ViewportHandle } from "./Viewport";
 
@@ -96,6 +98,11 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
   const hd = useHdEnvironments();
   const furniture = useMemo(() => ({ layout: build.layout, cabinets: build.cabinets, boards: profile.boards }), [build.layout, build.cabinets, profile.boards]);
   const busy = progress !== null;
+  // The fronts' resolved poses (from the viewport), shown in the Fronts list; a click on a front in Custom toggles it.
+  const [fronts, setFronts] = useState<ResolvedFronts | null>(null);
+  const clickFront = useCallback((source: string, shownOpen: boolean) => update((s) => ({
+    ...s, furniture: { ...s.furniture, openFronts: toggleFront(s.furniture.openFronts ?? [], source, shownOpen) },
+  })), [update]);
 
   const render = async () => {
     if (!view.current || busy) return;
@@ -149,7 +156,8 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
           </TabsList>
         </div>
         <ScrollArea type="always" className="min-h-0 flex-1">
-          <TabsContent value="room" className="grid gap-4 p-3"><RoomPanel settings={settings} set={set} update={update} /></TabsContent>
+          <TabsContent value="room" className="grid gap-4 p-3"><RoomPanel settings={settings} set={set} update={update}
+            fronts={<FrontsControl placement={settings.furniture} onChange={(patch) => set("furniture", patch)} furniture={furniture} resolved={fronts} />} /></TabsContent>
           <TabsContent value="light" className="grid gap-4 p-3"><LightPanel settings={settings} set={set} hd={hd} /></TabsContent>
           <TabsContent value="camera" className="grid gap-4 p-3"><CameraPanel settings={settings} set={set} /></TabsContent>
         </ScrollArea>
@@ -168,7 +176,7 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
           <section aria-label={p.viewport} className="canvas-grid relative min-h-0 flex-1 overflow-hidden">
             {gpu ? (
               <Viewport settings={settings} furniture={furniture} handle={view} busy={busy}
-                onFreeCamera={(pose) => set("camera", { preset: "free", free: pose })} />
+                onFreeCamera={(pose) => set("camera", { preset: "free", free: pose })} onFronts={setFronts} onFrontClick={clickFront} />
             ) : (
               <p className="absolute inset-x-4 top-4 text-sm text-foreground" role="status">{p.unavailable}</p>
             )}
@@ -211,7 +219,7 @@ function SwitchRow({ id, label, hint, checked, onChange }: { id: string; label: 
 
 const chip = "h-8 min-w-0 rounded-md border bg-card px-2 text-xs text-muted-foreground hover:text-foreground data-[state=on]:border-highlight data-[state=on]:bg-primary-soft data-[state=on]:text-primary-ink data-[state=on]:ring-1 data-[state=on]:ring-highlight";
 
-function RoomPanel({ settings, set, update }: { settings: SceneSettings; set: Set; update: (c: (s: SceneSettings) => SceneSettings) => void }) {
+function RoomPanel({ settings, set, update, fronts }: { settings: SceneSettings; set: Set; update: (c: (s: SceneSettings) => SceneSettings) => void; fronts: ReactNode }) {
   const { t } = useI18n();
   const r = t.present.room;
   const room = settings.room;
@@ -265,7 +273,7 @@ function RoomPanel({ settings, set, update }: { settings: SceneSettings; set: Se
         <NumberField label={r.offset} hideLabel unit="mm" integer value={settings.furniture.offset}
           onChange={(v) => v !== undefined && Math.abs(v) <= 20000 && set("furniture", { offset: Math.round(v) })} />
       </Row>
-      <SwitchRow id="present-open" label={r.doorsOpen} checked={settings.furniture.doorsOpen} onChange={(v) => set("furniture", { doorsOpen: v })} />
+      {fronts}
       <SwitchRow id="present-styling" label={r.styling} hint={r.stylingHint} checked={settings.furniture.styling} onChange={(v) => set("furniture", { styling: v })} />
     </>
   );

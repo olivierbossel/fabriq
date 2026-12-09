@@ -6,10 +6,11 @@ import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, 
 import { Color, RectAreaLight, Vector3, type DirectionalLight, type HemisphereLight, type Scene } from "three";
 import { PhysicalCamera } from "three-gpu-pathtracer";
 import { WebGPURenderer } from "three/webgpu";
+import { boxOBB, frontsMode, openRequest, resolveOpenFronts, type ResolvedFronts } from "../../lib/editor/open-fronts";
 import { sceneBounds, type Vec3 } from "../../lib/preview3d";
 import { aspectRatio, cameraDepth, cameraPose, fitFrame, focusDistance, outputSize, type CameraPose } from "../../lib/scene/camera";
 import { ENVIRONMENT_SPECS } from "../../lib/scene/presets";
-import { roomLayout, type RoomLayout } from "../../lib/scene/room";
+import { roomLayout, roomObstacles, type RoomLayout } from "../../lib/scene/room";
 import { ShelfDecor } from "./Decor";
 import { EnvironmentStore, placeEnvironment, type LoadedEnvironment, type PlacedEnvironment } from "./environment";
 import { FurnitureModel } from "./FurnitureModel";
@@ -57,7 +58,14 @@ async function createRenderer(props: unknown) {
   return renderer;
 }
 
-export function Viewport({ settings, furniture, handle, onFreeCamera, busy }: {
+/** What the viewport reports and asks about the fronts: their resolved poses, and a click on one (Custom only). */
+export interface FrontsEvents {
+  onFronts?: ((r: ResolvedFronts) => void) | undefined;
+  /** `shownOpen`: the front is open in the scene (open or limited). */
+  onFrontClick?: ((source: string, shownOpen: boolean) => void) | undefined;
+}
+
+export function Viewport({ settings, furniture, handle, onFreeCamera, busy, onFronts, onFrontClick }: {
   settings: SceneSettings;
   furniture: FurnitureInput;
   handle: Ref<ViewportHandle>;
@@ -65,7 +73,7 @@ export function Viewport({ settings, furniture, handle, onFreeCamera, busy }: {
   onFreeCamera: (pose: { position: Vec3; target: Vec3 }) => void;
   /** A render is under way: the camera stays put. */
   busy: boolean;
-}) {
+} & FrontsEvents) {
   const box = useRef<HTMLDivElement>(null);
   const [space, setSpace] = useState({ width: 0, height: 0 });
   useLayoutEffect(() => {
@@ -91,7 +99,7 @@ export function Viewport({ settings, furniture, handle, onFreeCamera, busy }: {
           <Canvas
             frameloop="demand" shadows="percentage" flat linear dpr={[1, 2]} camera={camera}
             gl={createRenderer}>
-            <Stage settings={settings} furniture={furniture} handle={handle} onFreeCamera={onFreeCamera} busy={busy} />
+            <Stage settings={settings} furniture={furniture} handle={handle} onFreeCamera={onFreeCamera} busy={busy} onFronts={onFronts} onFrontClick={onFrontClick} />
           </Canvas>
         </div>
       )}
@@ -99,13 +107,13 @@ export function Viewport({ settings, furniture, handle, onFreeCamera, busy }: {
   );
 }
 
-function Stage({ settings, furniture, handle, onFreeCamera, busy }: {
+function Stage({ settings, furniture, handle, onFreeCamera, busy, onFronts, onFrontClick }: {
   settings: SceneSettings;
   furniture: FurnitureInput;
   handle: Ref<ViewportHandle>;
   onFreeCamera: (pose: { position: Vec3; target: Vec3 }) => void;
   busy: boolean;
-}) {
+} & FrontsEvents) {
   const gl = useThree((s) => s.gl) as unknown as WebGPURenderer;
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera) as PhysicalCamera;
@@ -124,6 +132,19 @@ function Stage({ settings, furniture, handle, onFreeCamera, busy }: {
     () => roomLayout(room, placement, bounds, cameraDepth({ min: [bounds.min[0], 0, 0], max: [bounds.max[0], bounds.max[1] - bounds.min[1], 0] }, cam)),
     [room, placement, bounds, cam],
   );
+
+  // The open fronts, collision-free against each other, the furniture, the walls, the ceiling and the room objects
+  // (taken into the furniture's own coordinates); the renders use the same poses.
+  const fronts = useMemo(() => {
+    const t = layout.translate;
+    const obstacles = roomObstacles(layout).map((b) => boxOBB([b.min[0] - t[0], b.min[1] - t[1], b.min[2] - t[2]], [b.max[0] - t[0], b.max[1] - t[1], b.max[2] - t[2]]));
+    return resolveOpenFronts({ layout: furniture.layout, cabinets: furniture.cabinets, open: openRequest(placement), obstacles, floor: -t[1] });
+  }, [furniture.layout, furniture.cabinets, layout, placement]);
+  useEffect(() => onFronts?.(fronts), [fronts, onFronts]);
+  const custom = frontsMode(placement) === "custom";
+  const onFront = useMemo(() => (custom && onFrontClick
+    ? (source: string) => onFrontClick(source, fronts.status.get(source) === "open" || fronts.status.get(source) === "limited")
+    : undefined), [custom, onFrontClick, fronts]);
 
   // The environment: read (1k bundled or 4k downloaded), its sun taken out, turned so the sun comes through the window.
   const [loaded, setLoaded] = useState<LoadedEnvironment | null>(null);
@@ -273,7 +294,7 @@ function Stage({ settings, furniture, handle, onFreeCamera, busy }: {
         <RoomModel room={layout} floor={room.floor} wallColor={room.wallColor} kit={kit} onReady={onReady} />
         <Props props={layout.props} kit={kit} ceiling={layout.height} onReady={onReady} />
         <group position={translate}>
-          <FurnitureModel layout={furniture.layout} cabinets={furniture.cabinets} boards={furniture.boards} kit={kit} open={placement.doorsOpen} onReady={onReady} />
+          <FurnitureModel layout={furniture.layout} cabinets={furniture.cabinets} boards={furniture.boards} kit={kit} motions={fronts.motions} onFront={onFront} onReady={onReady} />
           {placement.styling && <ShelfDecor cabinets={furniture.cabinets} placements={furniture.layout.cabinets} kit={kit} onReady={onReady} />}
         </group>
       </group>

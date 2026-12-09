@@ -223,3 +223,45 @@ export function placeProps(kinds: readonly PropKind[], r: { width: number; depth
   }
   return out;
 }
+
+/** Footprint of a prop for collisions: half width (its X), half depth (its Z) about its point, and height. Approximate. */
+const PROP_FOOTPRINT: Partial<Record<PropKind, { hx: number; hz: number; h: number }>> = {
+  sofa: { hx: 1100, hz: 470, h: 860 },
+  coffeeTable: { hx: 550, hz: 300, h: 460 },
+  sideTable: { hx: 260, hz: 260, h: 560 },
+  plant: { hx: FLOOR_PLANT_SPREAD, hz: FLOOR_PLANT_SPREAD, h: 1600 },
+  floorLamp: { hx: 220, hz: 220, h: 1700 },
+  coatRack: { hx: 220, hz: 220, h: 1800 },
+  counter: { hx: COUNTER_LENGTH / 2 + 20, hz: 320, h: 1500 },
+  stool: { hx: 200, hz: 200, h: 760 },
+  bed: { hx: 860, hz: 1080, h: 1050 },
+  nightstand: { hx: 230, hz: 200, h: 560 },
+  desk: { hx: 700, hz: 350, h: 760 },
+  chair: { hx: 230, hz: 230, h: 900 },
+  bench: { hx: 550, hz: 190, h: 520 },
+};
+
+/**
+ * What an open front could hit in the room, in room coordinates: the side walls, the back wall, the ceiling and the
+ * footprints of the props standing on the floor (rugs, lamps on tables and hanging things are left out).
+ */
+export function roomObstacles(r: RoomLayout): Box3[] {
+  const half = r.width / 2;
+  const out: Box3[] = [
+    { min: [-half - r.wall, 0, -r.wall], max: [-half, r.height, r.depth] },
+    { min: [half, 0, -r.wall], max: [half + r.wall, r.height, r.depth] },
+    { min: [-half, 0, -r.wall], max: [half, r.height, 0] },
+  ];
+  if (r.ceiling) out.push({ min: [-half, r.height, -r.wall], max: [half, r.height + r.wall, r.depth] });
+  for (const p of r.props) {
+    const f = PROP_FOOTPRINT[p.kind];
+    if (!f) continue;
+    // Turned a quarter: X and Z swap; other turns (a plant) are round enough for the larger half.
+    const quarter = Math.abs(Math.sin(p.rotation)) > 0.7;
+    const round = Math.abs(Math.sin(2 * p.rotation)) > 0.1;
+    const hx = round ? Math.max(f.hx, f.hz) : quarter ? f.hz : f.hx;
+    const hz = round ? Math.max(f.hx, f.hz) : quarter ? f.hx : f.hz;
+    out.push({ min: [p.position[0] - hx, p.position[1], p.position[2] - hz], max: [p.position[0] + hx, p.position[1] + f.h, p.position[2] + hz] });
+  }
+  return out;
+}
