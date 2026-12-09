@@ -3,6 +3,7 @@ mod appearance;
 mod calibration;
 mod export;
 mod library;
+mod project_files;
 mod local_models;
 mod secrets;
 mod settings;
@@ -24,12 +25,28 @@ pub fn run() {
         // Size, position, maximised and fullscreen; restored by window_session before the window is shown.
         .plugin(window_session::plugin())
         .manage(storage::Storage::default())
+        .manage(project_files::ProjectFiles::default())
         .setup(|app| {
             window_session::open_main_window(app);
+            // Windows and Linux pass the files to open as launch arguments (macOS sends RunEvent::Opened).
+            let launched = project_files::project_paths(std::env::args_os().skip(1).map(std::path::PathBuf::from));
+            if !launched.is_empty() {
+                project_files::request_open(app.handle(), launched);
+            }
             local_models::setup(app.handle())?;
             Ok(())
         })
-        .on_window_event(window_session::on_window_event)
+        .on_window_event(|window, event| {
+            use tauri::Manager as _;
+            // A project file dropped on the window opens it; other files are left to the screen (drawing intake).
+            if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event {
+                let files = project_files::project_paths(paths.iter().cloned());
+                if !files.is_empty() {
+                    project_files::request_open(window.app_handle(), files);
+                }
+            }
+            window_session::on_window_event(window, event);
+        })
         .invoke_handler(tauri::generate_handler![
             secrets::secret_set,
             secrets::secret_delete,
@@ -47,6 +64,21 @@ pub fn run() {
             storage::quote_list,
             storage::quote_get,
             storage::quote_create,
+            project_files::project_file_pick_open,
+            project_files::project_file_pick_save,
+            project_files::project_file_read,
+            project_files::project_file_write,
+            project_files::project_file_stat,
+            project_files::project_file_pending,
+            project_files::project_link_file,
+            project_files::project_find_by_file,
+            project_files::recent_files_list,
+            project_files::recent_file_add,
+            project_files::recent_file_remove,
+            project_files::project_asset_add,
+            project_files::project_asset_list,
+            project_files::project_asset_read,
+            project_files::project_asset_remove,
             storage::profile_seed,
             storage::profile_current,
             storage::profile_versions,
@@ -83,9 +115,18 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {
-            if let tauri::RunEvent::Exit = event {
-                window_session::on_exit(app);
-                local_models::on_exit(app);
+            match event {
+                tauri::RunEvent::Exit => {
+                    window_session::on_exit(app);
+                    local_models::on_exit(app);
+                }
+                // Double-click on a .timbr file, Open With, or a file dropped on the dock icon.
+                #[cfg(target_os = "macos")]
+                tauri::RunEvent::Opened { urls } => {
+                    let paths = urls.iter().filter_map(|u| u.to_file_path().ok());
+                    project_files::request_open(app, project_files::project_paths(paths));
+                }
+                _ => {}
             }
         });
 }

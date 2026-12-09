@@ -125,7 +125,7 @@ mod tests {
     #[test]
     fn migration_4_adds_calibration_runs() {
         let s = Store::open_in_memory().unwrap();
-        assert_eq!(s.schema_version().unwrap(), 4);
+        assert!(s.schema_version().unwrap() >= 4);
         assert!(s.list_calibration_runs().unwrap().is_empty());
     }
 

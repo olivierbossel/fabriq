@@ -36,6 +36,25 @@
     ],
     "externalBin": [
       "binaries/llama-server"
+    ],
+    "fileAssociations": [
+      {
+        "ext": [
+          "timbr"
+        ],
+        "name": "timbr project",
+        "description": "timbr project",
+        "role": "Editor",
+        "rank": "Owner",
+        "mimeType": "application/x-timbr-project",
+        "exportedType": {
+          "identifier": "ch.timbr.project",
+          "conformsTo": [
+            "public.data",
+            "public.zip-archive"
+          ]
+        }
+      }
     ]
   }
 }

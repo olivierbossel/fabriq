@@ -111,6 +111,24 @@ const MIGRATIONS: &[&str] = &[
      );
      CREATE TRIGGER calibration_runs_immutable BEFORE UPDATE ON calibration_runs
      BEGIN SELECT RAISE(ABORT, 'calibration runs cannot be changed'); END;",
+    // 5: project files (.timbr): the file a project is saved to, its thumbnail and the file's modification time as last
+    // read or written; the project's assets (bytes on disk by SHA-256); the recent files
+    "ALTER TABLE projects ADD COLUMN file_path TEXT;
+     ALTER TABLE projects ADD COLUMN thumbnail TEXT;
+     ALTER TABLE projects ADD COLUMN modified TEXT;
+     CREATE UNIQUE INDEX projects_file_path ON projects(file_path) WHERE file_path IS NOT NULL;
+     CREATE TABLE project_assets (
+       project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+       sha256 TEXT NOT NULL,
+       name TEXT NOT NULL,
+       media_type TEXT NOT NULL,
+       size INTEGER NOT NULL,
+       role TEXT NOT NULL CHECK (role IN ('source', 'texture', 'render', 'other')),
+       added_at TEXT NOT NULL,
+       PRIMARY KEY (project_id, sha256)
+     );
+     CREATE INDEX project_assets_sha ON project_assets(sha256);
+     CREATE TABLE recent_files (path TEXT PRIMARY KEY, name TEXT NOT NULL, opened_at TEXT NOT NULL);",
 ];
 
 #[cfg(test)]
@@ -133,6 +151,12 @@ pub struct Project {
     pub design_json: String,
     pub created_at: String,
     pub updated_at: String,
+    /// The `.timbr` file the project is saved to, if any.
+    pub file_path: Option<String>,
+    /// PNG data URL of the front elevation.
+    pub thumbnail: Option<String>,
+    /// The file's modification time (ms since the epoch) as last read or written.
+    pub modified: Option<String>,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -144,7 +168,37 @@ pub struct ProjectSummary {
     pub created_at: String,
     pub updated_at: String,
     pub quote_count: i64,
+    pub file_path: Option<String>,
+    pub thumbnail: Option<String>,
+    /// The project has a file and it is not there (moved or deleted).
+    pub file_missing: bool,
 }
+
+/// An asset of a project (a source drawing for now), stored once per SHA-256.
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectAsset {
+    pub sha256: String,
+    pub name: String,
+    pub media_type: String,
+    pub size: i64,
+    pub role: String,
+    pub added_at: String,
+}
+
+#[derive(Serialize, Debug, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RecentFile {
+    pub path: String,
+    pub name: String,
+    pub opened_at: String,
+    /// The file is not there any more.
+    pub missing: bool,
+}
+
+pub const ASSET_ROLES: &[&str] = &["source", "texture", "render", "other"];
+/// Entries kept in the recent files list.
+pub const RECENT_FILES: i64 = 10;
 
 #[derive(Deserialize, Debug, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -164,6 +218,8 @@ pub struct ProjectPatch {
     pub customer: Option<String>,
     pub notes: Option<String>,
     pub design_json: Option<String>,
+    /// A new thumbnail (PNG data URL); the stored one is kept when absent.
+    pub thumbnail: Option<String>,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -198,6 +254,14 @@ fn check_name(name: &str) -> Result<String, String> {
         return Err("a project needs a name".into());
     }
     Ok(n.to_string())
+}
+
+/// A thumbnail is a PNG data URL, at most 2 MB.
+fn check_thumbnail(t: &str) -> Result<String, String> {
+    if !t.starts_with("data:image/png;base64,") || t.len() > 2 * 1024 * 1024 {
+        return Err("a thumbnail must be a PNG data URL of at most 2 MB".into());
+    }
+    Ok(t.to_string())
 }
 
 pub(crate) fn check_json(json: &str, what: &str) -> Result<Value, String> {
@@ -259,6 +323,8 @@ pub struct Store {
     pub(crate) conn: Connection,
     /// Where library documents are written (`<app data>/library`), one file per SHA-256.
     pub(crate) files_dir: PathBuf,
+    /// Where project assets are written (`<app data>/assets`), one file per SHA-256.
+    pub(crate) assets_dir: PathBuf,
 }
 
 impl Store {
@@ -266,20 +332,20 @@ impl Store {
         crate::library::register_vector_functions();
         let conn = Connection::open(path).map_err(err)?;
         conn.pragma_update(None, "journal_mode", "WAL").map_err(err)?;
-        let files_dir = path.parent().map(|d| d.join("library")).unwrap_or_else(|| PathBuf::from("library"));
-        Store::init(conn, files_dir)
+        let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
+        Store::init(conn, dir.join("library"), dir.join("assets"))
     }
 
     #[cfg(test)]
     pub fn open_in_memory() -> Result<Store, String> {
         crate::library::register_vector_functions();
         let dir = std::env::temp_dir().join(format!("timbr-library-{}-{}", std::process::id(), NEXT_TEST_DIR.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
-        Store::init(Connection::open_in_memory().map_err(err)?, dir)
+        Store::init(Connection::open_in_memory().map_err(err)?, dir.join("library"), dir.join("assets"))
     }
 
-    fn init(conn: Connection, files_dir: PathBuf) -> Result<Store, String> {
+    fn init(conn: Connection, files_dir: PathBuf, assets_dir: PathBuf) -> Result<Store, String> {
         conn.pragma_update(None, "foreign_keys", "ON").map_err(err)?;
-        let mut store = Store { conn, files_dir };
+        let mut store = Store { conn, files_dir, assets_dir };
         store.migrate()?;
         Ok(store)
     }
@@ -321,12 +387,13 @@ impl Store {
             .conn
             .prepare(
                 "SELECT p.id, p.name, p.customer, p.created_at, p.updated_at,
-                        (SELECT COUNT(*) FROM quotes q WHERE q.project_id = p.id)
+                        (SELECT COUNT(*) FROM quotes q WHERE q.project_id = p.id), p.file_path, p.thumbnail
                  FROM projects p ORDER BY p.updated_at DESC, p.rowid DESC",
             )
             .map_err(err)?;
         let rows = st
             .query_map([], |r| {
+                let file_path: Option<String> = r.get(6)?;
                 Ok(ProjectSummary {
                     id: r.get(0)?,
                     name: r.get(1)?,
@@ -334,17 +401,22 @@ impl Store {
                     created_at: r.get(3)?,
                     updated_at: r.get(4)?,
                     quote_count: r.get(5)?,
+                    file_missing: file_path.as_deref().is_some_and(|p| !Path::new(p).is_file()),
+                    file_path,
+                    thumbnail: r.get(7)?,
                 })
             })
             .map_err(err)?;
         rows.collect::<Result<_, _>>().map_err(err)
     }
 
-    pub fn get_project(&self, id: &str) -> Result<Option<Project>, String> {
+    fn project_where(&self, clause: &str, value: &str) -> Result<Option<Project>, String> {
         self.conn
             .query_row(
-                "SELECT id, name, customer, notes, design, created_at, updated_at FROM projects WHERE id = ?1",
-                [id],
+                &format!(
+                    "SELECT id, name, customer, notes, design, created_at, updated_at, file_path, thumbnail, modified FROM projects WHERE {clause} = ?1"
+                ),
+                [value],
                 |r| {
                     Ok(Project {
                         id: r.get(0)?,
@@ -354,11 +426,23 @@ impl Store {
                         design_json: r.get(4)?,
                         created_at: r.get(5)?,
                         updated_at: r.get(6)?,
+                        file_path: r.get(7)?,
+                        thumbnail: r.get(8)?,
+                        modified: r.get(9)?,
                     })
                 },
             )
             .optional()
             .map_err(err)
+    }
+
+    pub fn get_project(&self, id: &str) -> Result<Option<Project>, String> {
+        self.project_where("id", id)
+    }
+
+    /// The project saved to this file, if one is.
+    pub fn find_project_by_file(&self, path: &str) -> Result<Option<Project>, String> {
+        self.project_where("file_path", path)
     }
 
     fn require_project(&self, id: &str) -> Result<Project, String> {
@@ -397,31 +481,56 @@ impl Store {
             check_json(d, "design")?;
             p.design_json = d.clone();
         }
+        if let Some(t) = &patch.thumbnail {
+            p.thumbnail = Some(check_thumbnail(t)?);
+        }
         self.conn
             .execute(
                 &format!(
-                    "UPDATE projects SET name = ?2, customer = ?3, notes = ?4, design = ?5, updated_at = {NOW} WHERE id = ?1"
+                    "UPDATE projects SET name = ?2, customer = ?3, notes = ?4, design = ?5, thumbnail = ?6, updated_at = {NOW} WHERE id = ?1"
                 ),
-                params![id, p.name, p.customer, p.notes, p.design_json],
+                params![id, p.name, p.customer, p.notes, p.design_json, p.thumbnail],
             )
             .map_err(err)?;
         self.require_project(id)
     }
 
-    /// Removes the project and its quotes. Returns false when there was no such project.
-    pub fn delete_project(&mut self, id: &str) -> Result<bool, String> {
-        Ok(self.conn.execute("DELETE FROM projects WHERE id = ?1", [id]).map_err(err)? > 0)
+    /// Links the project to a file (or unlinks it with `None`), with the file's modification time.
+    /// A file can be linked to one project only: linking it again moves the link.
+    pub fn link_project_file(&mut self, id: &str, path: Option<&str>, modified: Option<&str>) -> Result<Project, String> {
+        self.require_project(id)?;
+        let tx = self.conn.transaction().map_err(err)?;
+        if let Some(path) = path {
+            tx.execute("UPDATE projects SET file_path = NULL, modified = NULL WHERE file_path = ?1 AND id <> ?2", params![path, id])
+                .map_err(err)?;
+        }
+        tx.execute("UPDATE projects SET file_path = ?2, modified = ?3 WHERE id = ?1", params![id, path, path.and(modified)])
+            .map_err(err)?;
+        tx.commit().map_err(err)?;
+        self.require_project(id)
     }
 
-    /// Copies customer, notes and design under a new name; the copy starts without quotes.
+    /// Removes the project, its quotes and its assets (bytes no other project uses). Returns false when there was no
+    /// such project. A project file is never touched.
+    pub fn delete_project(&mut self, id: &str) -> Result<bool, String> {
+        let hashes: Vec<String> = self.list_assets(id)?.into_iter().map(|a| a.sha256).collect();
+        let removed = self.conn.execute("DELETE FROM projects WHERE id = ?1", [id]).map_err(err)? > 0;
+        for h in hashes {
+            self.drop_asset_bytes_if_unused(&h)?;
+        }
+        Ok(removed)
+    }
+
+    /// Copies customer, notes, design, thumbnail and assets under a new name; the copy starts without quotes and
+    /// without a file.
     pub fn duplicate_project(&mut self, id: &str, name: &str) -> Result<Project, String> {
         let name = check_name(name)?;
-        let new_id: Option<String> = self
-            .conn
+        let tx = self.conn.transaction().map_err(err)?;
+        let new_id: Option<String> = tx
             .query_row(
                 &format!(
-                    "INSERT INTO projects (id, name, customer, notes, design, created_at, updated_at)
-                     SELECT {NEW_ID}, ?2, customer, notes, design, {NOW}, {NOW} FROM projects WHERE id = ?1
+                    "INSERT INTO projects (id, name, customer, notes, design, thumbnail, created_at, updated_at)
+                     SELECT {NEW_ID}, ?2, customer, notes, design, thumbnail, {NOW}, {NOW} FROM projects WHERE id = ?1
                      RETURNING id"
                 ),
                 params![id, name],
@@ -429,7 +538,136 @@ impl Store {
             )
             .optional()
             .map_err(err)?;
-        self.require_project(&new_id.ok_or_else(|| format!("no project {id}"))?)
+        let new_id = new_id.ok_or_else(|| format!("no project {id}"))?;
+        tx.execute(
+            "INSERT INTO project_assets (project_id, sha256, name, media_type, size, role, added_at)
+             SELECT ?2, sha256, name, media_type, size, role, added_at FROM project_assets WHERE project_id = ?1",
+            params![id, new_id],
+        )
+        .map_err(err)?;
+        tx.commit().map_err(err)?;
+        self.require_project(&new_id)
+    }
+
+    /* Assets ----------------------------------------------------------------------------------------- */
+
+    /// Keeps an asset for a project: the bytes once per SHA-256 under `<app data>/assets`, a row per project. Adding
+    /// the same bytes again to the same project keeps the first row.
+    pub fn add_asset(&mut self, project_id: &str, name: &str, media_type: &str, role: &str, bytes: &[u8]) -> Result<ProjectAsset, String> {
+        if !ASSET_ROLES.contains(&role) {
+            return Err(format!("unknown asset role {role}"));
+        }
+        let name = name.trim();
+        if media_type.trim().is_empty() {
+            return Err("an asset needs a media type".into());
+        }
+        self.require_project(project_id)?;
+        let hash = crate::library::sha256_hex(bytes);
+        std::fs::create_dir_all(&self.assets_dir).map_err(err)?;
+        let path = self.assets_dir.join(&hash);
+        if !path.exists() {
+            // Written under a temporary name first, so a crash never leaves a partial file under the hash.
+            let tmp = self.assets_dir.join(format!("{hash}.part"));
+            std::fs::write(&tmp, bytes).map_err(err)?;
+            std::fs::rename(&tmp, &path).map_err(err)?;
+        }
+        self.conn
+            .execute(
+                &format!(
+                    "INSERT OR IGNORE INTO project_assets (project_id, sha256, name, media_type, size, role, added_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, {NOW})"
+                ),
+                params![project_id, hash, name, media_type.trim(), bytes.len() as i64, role],
+            )
+            .map_err(err)?;
+        self.list_assets(project_id)?
+            .into_iter()
+            .find(|a| a.sha256 == hash)
+            .ok_or_else(|| "the asset was not stored".to_string())
+    }
+
+    /// The project's assets, oldest first.
+    pub fn list_assets(&self, project_id: &str) -> Result<Vec<ProjectAsset>, String> {
+        let mut st = self
+            .conn
+            .prepare(
+                "SELECT sha256, name, media_type, size, role, added_at FROM project_assets WHERE project_id = ?1
+                 ORDER BY added_at, rowid",
+            )
+            .map_err(err)?;
+        let rows = st
+            .query_map([project_id], |r| {
+                Ok(ProjectAsset { sha256: r.get(0)?, name: r.get(1)?, media_type: r.get(2)?, size: r.get(3)?, role: r.get(4)?, added_at: r.get(5)? })
+            })
+            .map_err(err)?;
+        rows.collect::<Result<_, _>>().map_err(err)
+    }
+
+    /// The bytes of one of the project's assets.
+    pub fn read_asset(&self, project_id: &str, sha256: &str) -> Result<Vec<u8>, String> {
+        let known: Option<i64> = self
+            .conn
+            .query_row("SELECT 1 FROM project_assets WHERE project_id = ?1 AND sha256 = ?2", params![project_id, sha256], |r| r.get(0))
+            .optional()
+            .map_err(err)?;
+        if known.is_none() {
+            return Err(format!("no asset {sha256} in project {project_id}"));
+        }
+        std::fs::read(self.assets_dir.join(sha256)).map_err(|e| format!("the asset's file cannot be read: {e}"))
+    }
+
+    /// Removes the project's asset; its bytes go when no other project uses them.
+    pub fn remove_asset(&mut self, project_id: &str, sha256: &str) -> Result<bool, String> {
+        let n = self
+            .conn
+            .execute("DELETE FROM project_assets WHERE project_id = ?1 AND sha256 = ?2", params![project_id, sha256])
+            .map_err(err)?;
+        self.drop_asset_bytes_if_unused(sha256)?;
+        Ok(n > 0)
+    }
+
+    fn drop_asset_bytes_if_unused(&self, sha256: &str) -> Result<(), String> {
+        let used: i64 = self
+            .conn
+            .query_row("SELECT COUNT(*) FROM project_assets WHERE sha256 = ?1", [sha256], |r| r.get(0))
+            .map_err(err)?;
+        if used == 0 {
+            let _ = std::fs::remove_file(self.assets_dir.join(sha256));
+        }
+        Ok(())
+    }
+
+    /* Recent files ----------------------------------------------------------------------------------- */
+
+    /// Puts the file first in the recent files, keeping the last `RECENT_FILES`.
+    pub fn add_recent_file(&mut self, path: &str, name: &str) -> Result<(), String> {
+        // Removed and inserted again, so that the newest has the highest rowid (timestamps can tie).
+        let tx = self.conn.transaction().map_err(err)?;
+        tx.execute("DELETE FROM recent_files WHERE path = ?1", [path]).map_err(err)?;
+        tx.execute(&format!("INSERT INTO recent_files (path, name, opened_at) VALUES (?1, ?2, {NOW})"), params![path, name.trim()])
+            .map_err(err)?;
+        tx.execute("DELETE FROM recent_files WHERE path NOT IN (SELECT path FROM recent_files ORDER BY rowid DESC LIMIT ?1)", [RECENT_FILES])
+            .map_err(err)?;
+        tx.commit().map_err(err)
+    }
+
+    pub fn list_recent_files(&self) -> Result<Vec<RecentFile>, String> {
+        let mut st = self
+            .conn
+            .prepare("SELECT path, name, opened_at FROM recent_files ORDER BY rowid DESC")
+            .map_err(err)?;
+        let rows = st
+            .query_map([], |r| {
+                let path: String = r.get(0)?;
+                Ok(RecentFile { missing: !Path::new(&path).is_file(), path, name: r.get(1)?, opened_at: r.get(2)? })
+            })
+            .map_err(err)?;
+        rows.collect::<Result<_, _>>().map_err(err)
+    }
+
+    pub fn remove_recent_file(&mut self, path: &str) -> Result<(), String> {
+        self.conn.execute("DELETE FROM recent_files WHERE path = ?1", [path]).map_err(err)?;
+        Ok(())
     }
 
     /// Adds the project only if the store was never seeded, then marks it seeded.
@@ -980,6 +1218,11 @@ mod tests {
         let mut s = Store::open(&path).unwrap();
         assert_eq!(s.schema_version().unwrap(), MIGRATIONS.len() as i64);
         assert_eq!(s.list_projects().unwrap()[0].name, "Kept");
+        // Migration 5: projects from before project files have no file and no assets.
+        let kept = s.get_project("p").unwrap().unwrap();
+        assert_eq!((kept.file_path, kept.thumbnail, kept.modified), (None, None, None));
+        assert!(!s.list_projects().unwrap()[0].file_missing);
+        assert!(s.list_assets("p").unwrap().is_empty());
         assert!(s.seed_profile(PROFILE, "").unwrap().is_some());
         // Migration 3: the library is there too.
         assert!(s.list_jobs().unwrap().is_empty());
