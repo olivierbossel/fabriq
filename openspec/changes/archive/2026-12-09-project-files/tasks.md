@@ -34,4 +34,4 @@
 ## 5. Specs and archive
 
 - [x] 5.1 Proposal, design, spec deltas, tasks; ROADMAP row; `openspec validate project-files --strict`
-- [ ] 5.2 Commit: `docs(openspec): project-files change`
+- [x] 5.2 Commit: `docs(openspec): project-files change`

@@ -77,7 +77,7 @@ A successful intake SHALL open a review screen that shows the drawing (with zoom
 - **THEN** the elevation, parts count and checks follow at once
 
 ### Requirement: Applying a proposal
-The review screen SHALL offer Apply to this project, Create new project from it, and Discard. Applying SHALL replace the project's design at once; quotes kept in storage SHALL NOT change. Creating SHALL store a new project with the proposal as its design. Discarding SHALL store nothing. An invalid proposal SHALL NOT be applied or stored.
+The review screen SHALL offer Apply to this project, Create new project from it, and Discard. Applying SHALL replace the project's design at once; quotes kept in storage SHALL NOT change. Creating SHALL store a new project with the proposal as its design. Applying and creating SHALL keep the drawing file that was read, unchanged, as a source asset of the project, shown in the project's Source tab and written into its project file. Discarding SHALL store nothing. An invalid proposal SHALL NOT be applied or stored.
 
 #### Scenario: Apply to a project with stored quotes
 - **WHEN** the project has 2 quotes in storage and the user applies the proposal
@@ -90,6 +90,10 @@ The review screen SHALL offer Apply to this project, Create new project from it,
 #### Scenario: Discard
 - **WHEN** the user discards the proposal
 - **THEN** the project is shown unchanged
+
+#### Scenario: Drawing kept
+- **WHEN** the user applies a proposal read from `wardrobe.pdf` and opens the project's Source tab
+- **THEN** the drawing is shown, and saving the project as a file stores `wardrobe.pdf` in its assets
 
 ### Requirement: Intake benchmark
 The repository SHALL contain a benchmark harness: drawings in `bench/drawings/<name>.(png|jpg|jpeg|webp|pdf)` with an expected design in `<name>.expected.json`, and a command that runs intake on each with a chosen provider and model, scores the proposal against the expected design per field (dimensions within max(5 mm, 1 %), structure, kinds, doors, drawers, shelves) and by engine outcome (identical parts list), and writes a Markdown and a JSON report. Synthetic drawings SHALL be labelled as synthetic.

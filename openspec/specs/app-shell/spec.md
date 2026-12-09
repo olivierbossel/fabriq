@@ -155,11 +155,15 @@ Settings SHALL offer the theme choices Light, Dark and System. The choice SHALL 
 - **THEN** a board's decor chip and the fronts drawn in its decor have the same colour as in the light theme
 
 ### Requirement: Command palette
-The shell SHALL offer a command palette, opened with ⌘K on macOS or Ctrl+K elsewhere and from a search button in the top bar, that finds and runs: opening a stored project, going to a section, creating a project and choosing the theme. It SHALL be fully usable with the keyboard.
+The shell SHALL offer a command palette, opened with ⌘K on macOS or Ctrl+K elsewhere and from a search button in the top bar, that finds and runs: opening a stored project, going to a section, creating a project, opening a project file and the recent files, saving the open project and saving it as a file, and choosing the theme. It SHALL be fully usable with the keyboard.
 
 #### Scenario: Opening a project by name
 - **WHEN** the user presses Ctrl+K, types "sample" and presses Enter on the sample project
 - **THEN** the sample project's screen opens
+
+#### Scenario: Saving from the palette
+- **WHEN** a project is open and the user runs "Save as…" from the command palette
+- **THEN** the save dialog asks where to save the project file
 
 ### Requirement: Window widths
 Every screen SHALL fit windows from 960 px to 1920 px wide and from 600 px high in every interface language without horizontal overflow of the shell, its top bars or its panels. Narrow windows SHALL keep every action reachable, using short labels, icon buttons with tooltips or a collapsed sidebar. On short windows the project screen SHALL keep room for the parts list: the board legend SHALL scroll with the parts table while the guide words and the table head stay visible,. Toasts SHALL NOT cover the inspector.
