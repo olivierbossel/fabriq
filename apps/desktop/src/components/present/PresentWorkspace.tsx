@@ -274,6 +274,7 @@ function RoomPanel({ settings, set, update }: { settings: SceneSettings; set: Se
           onChange={(v) => v !== undefined && Math.abs(v) <= 20000 && set("furniture", { offset: Math.round(v) })} />
       </Row>
       <SwitchRow id="present-open" label={r.doorsOpen} checked={settings.furniture.doorsOpen} onChange={(v) => set("furniture", { doorsOpen: v })} />
+      <SwitchRow id="present-styling" label={r.styling} hint={r.stylingHint} checked={settings.furniture.styling} onChange={(v) => set("furniture", { styling: v })} />
     </>
   );
 }

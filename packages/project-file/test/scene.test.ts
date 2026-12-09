@@ -22,6 +22,11 @@ describe("scene schema", () => {
     expect(s.thumbnailRender).toBeNull();
   });
 
+  it("shelf styling is on in older scenes and can be turned off", () => {
+    expect(parseScene({ schemaVersion: 1, furniture: { offset: 200 } }).furniture).toEqual({ offset: 200, doorsOpen: false, styling: true });
+    expect(parseScene({ schemaVersion: 1, furniture: { styling: false } }).furniture.styling).toBe(false);
+  });
+
   it("fills missing fields inside a partial scene", () => {
     const s = parseScene({ schemaVersion: 1, room: { preset: "kitchen" }, camera: { focalLength: 50 } });
     expect(s.room.preset).toBe("kitchen");

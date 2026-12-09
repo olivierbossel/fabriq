@@ -32,6 +32,8 @@ export const presentIt: typeof presentEn = {
     offset: "Spostamento lungo la parete",
     offsetHint: "Dal centro della parete di fondo; positivo verso destra.",
     doorsOpen: "Ante aperte",
+    styling: "Decoro dei ripiani",
+    stylingHint: "Libri, ceramiche, piante e scatole sui ripiani aperti. Solo nei rendering: la configurazione e le esportazioni restano invariate.",
   },
   light: {
     environment: "Ambiente",

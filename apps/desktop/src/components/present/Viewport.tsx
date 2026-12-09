@@ -10,6 +10,7 @@ import { sceneBounds, type Vec3 } from "../../lib/preview3d";
 import { aspectRatio, cameraDepth, cameraPose, fitFrame, focusDistance, outputSize, type CameraPose } from "../../lib/scene/camera";
 import { ENVIRONMENT_SPECS } from "../../lib/scene/presets";
 import { roomLayout, type RoomLayout } from "../../lib/scene/room";
+import { ShelfDecor } from "./Decor";
 import { EnvironmentStore, placeEnvironment, type LoadedEnvironment, type PlacedEnvironment } from "./environment";
 import { FurnitureModel } from "./FurnitureModel";
 import { MaterialKit } from "./materials";
@@ -273,6 +274,7 @@ function Stage({ settings, furniture, handle, onFreeCamera, busy }: {
         <Props props={layout.props} kit={kit} ceiling={layout.height} onReady={onReady} />
         <group position={translate}>
           <FurnitureModel layout={furniture.layout} cabinets={furniture.cabinets} boards={furniture.boards} kit={kit} open={placement.doorsOpen} onReady={onReady} />
+          {placement.styling && <ShelfDecor cabinets={furniture.cabinets} placements={furniture.layout.cabinets} kit={kit} onReady={onReady} />}
         </group>
       </group>
     </>

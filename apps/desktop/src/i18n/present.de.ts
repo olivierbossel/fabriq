@@ -32,6 +32,8 @@ export const presentDe: typeof presentEn = {
     offset: "Versatz entlang der Wand",
     offsetHint: "Ab der Mitte der Rückwand; positiv nach rechts.",
     doorsOpen: "Türen offen",
+    styling: "Dekor der Tablare",
+    stylingHint: "Bücher, Keramik, Pflanzen und Boxen auf den offenen Tablaren. Nur in den Renderings: Die Konstruktion und ihre Exporte bleiben unverändert.",
   },
   light: {
     environment: "Umgebung",

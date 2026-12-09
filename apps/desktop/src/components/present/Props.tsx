@@ -1,9 +1,10 @@
-import { useEffect, useMemo, type ReactNode } from "react";
-import { Color, LatheGeometry, Vector2, type Material } from "three";
-import type { Vec3 } from "../../lib/preview3d";
+import { useMemo, type ReactNode } from "react";
+import { Color, type Material } from "three";
 import type { PlacedProp } from "../../lib/scene/room";
 import type { MaterialKit } from "./materials";
-import { RBox } from "./shapes";
+import { COUNTER_LENGTH } from "../../lib/scene/room";
+import { FloorPlant, foliageKit, type FoliageKit } from "./Foliage";
+import { Ball, Lathe, RBox, Rod } from "./shapes";
 
 /**
  * The objects that give the room its use and the furniture its scale: sofa, rug, plant, lamps, island and stools,
@@ -23,8 +24,12 @@ interface Kit {
   terracotta: Material;
   stone: Material;
   paint: Material;
-  leaf: Material;
   stem: Material;
+  steel: Material;
+  steelDark: Material;
+  hob: Material;
+  ring: Material;
+  foliage: FoliageKit;
   linen: Material;
   shade: Material;
   mirror: Material;
@@ -44,8 +49,12 @@ function useKit(kit: MaterialKit, onReady: () => void): Kit {
     terracotta: kit.plain({ color: "#b8775a", roughness: 0.85 }, "prop-terracotta"),
     stone: kit.plain({ color: "#ebe8e2", roughness: 0.2, clearcoat: 0.6, clearcoatRoughness: 0.12 }, "prop-stone"),
     paint: kit.plain({ color: "#cdc8be", roughness: 0.45, clearcoat: 0.35, clearcoatRoughness: 0.25 }, "prop-paint"),
-    leaf: kit.plain({ color: "#2f4a24", roughness: 0.32, clearcoat: 0.4, clearcoatRoughness: 0.25, sheen: 0.3, sheenColor: new Color("#6f8f4c") }, "prop-leaf"),
     stem: kit.plain({ color: "#4f5a35", roughness: 0.7 }, "prop-stem"),
+    steel: kit.plain({ color: "#c9ccce", metalness: 1, roughness: 0.22, anisotropy: 0.6 }, "prop-steel"),
+    steelDark: kit.plain({ color: "#8e9294", metalness: 1, roughness: 0.38 }, "prop-steel-dark"),
+    hob: kit.plain({ color: "#0e0f10", roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.03 }, "prop-hob"),
+    ring: kit.plain({ color: "#4a4c4e", roughness: 0.4 }, "prop-hob-ring"),
+    foliage: foliageKit(kit, kit.plain({ color: "#ece8e0", roughness: 0.5, clearcoat: 0.25, clearcoatRoughness: 0.3 }, "prop-pot")),
     linen: kit.textured("prop-linen", { color: new Color("#f3f1ec"), roughness: 1, sheen: 1, sheenRoughness: 0.6, sheenColor: new Color("#ffffff") }, "fabric", ["nor", "rough"], 0.7, onReady),
     shade: kit.plain({ color: "#f1ece2", roughness: 0.9, transmission: 0.35, thickness: 1, sheen: 0.6, sheenColor: new Color("#ffffff") }, "prop-shade"),
     mirror: kit.plain({ color: "#f4f5f6", metalness: 1, roughness: 0.02 }, "prop-mirror"),
@@ -54,60 +63,23 @@ function useKit(kit: MaterialKit, onReady: () => void): Kit {
   }), [kit, onReady]);
 }
 
-/** A lathed (turned) solid from a profile of [radius, height] points, mm. */
-function Lathe({ profile, material, position, segments = 48, castShadow = true }: { profile: Array<[number, number]>; material: Material; position?: Vec3; segments?: number; castShadow?: boolean }) {
-  const key = profile.flat().join(",");
-  const geometry = useMemo(() => new LatheGeometry(profile.map(([r, y]) => new Vector2(r, y)), segments), [key, segments]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => geometry.dispose(), [geometry]);
-  return <mesh geometry={geometry} material={material} position={position} castShadow={castShadow} receiveShadow />;
-}
-
-/** A rod between two points (legs, stems, cords). */
-function Rod({ a, b, r, material }: { a: Vec3; b: Vec3; r: number; material: Material }) {
-  const d: Vec3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-  const len = Math.hypot(...d);
-  const mid: Vec3 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
-  // Turn +Y onto d.
-  const yaw = Math.atan2(d[0], d[2]);
-  const pitch = Math.acos(Math.max(-1, Math.min(1, d[1] / (len || 1))));
-  return (
-    <group position={mid} rotation={[0, yaw, 0]}>
-      <mesh rotation={[pitch, 0, 0]} material={material} castShadow receiveShadow>
-        <cylinderGeometry args={[r, r, len, 16]} />
-      </mesh>
-    </group>
-  );
-}
-
-function Ball({ position, scale, material }: { position: Vec3; scale: Vec3 | number; material: Material }) {
-  return (
-    <mesh position={position} scale={scale} material={material} castShadow receiveShadow>
-      <sphereGeometry args={[1, 32, 20]} />
-    </mesh>
-  );
-}
-
-/** Seeded random numbers, so a plant looks the same from one render to the next. */
-function seeded(seed: number) {
-  let s = seed >>> 0 || 1;
-  return () => {
-    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
-}
-
 function Sofa({ k }: { k: Kit }) {
+  // Proportions of a real three-seater: seat at about 450 mm, arms at 620, back cushions to about 850; oak legs.
   const w = 2200;
   const d = 940;
+  const arm = 150;
+  const inner = w - 2 * arm;
+  const backDepth = 180;
   return (
     <group>
-      <RBox size={[w, 220, d - 40]} position={[0, 290, 0]} material={k.fabric} radius={30} />
-      {[-1, 1].map((s) => <RBox key={s} size={[180, 620, d]} position={[s * (w / 2 - 90), 400, 0]} material={k.fabric} radius={50} />)}
-      <RBox size={[w - 360, 520, 200]} position={[0, 620, -d / 2 + 110]} material={k.fabric} radius={45} />
-      {[-1, 1].map((s) => <RBox key={`c${s}`} size={[(w - 380) / 2, 150, d - 250]} position={[s * ((w - 380) / 4 + 2), 470, 80]} material={k.fabric} radius={55} />)}
-      {[-1, 1].map((s) => <RBox key={`b${s}`} size={[(w - 400) / 2, 420, 170]} position={[s * ((w - 400) / 4 + 4), 690, -d / 2 + 290]} rotation={[-0.16, 0, 0]} material={k.fabric} radius={70} />)}
-      <RBox size={[480, 420, 130]} position={[-w / 2 + 470, 700, -d / 2 + 400]} rotation={[-0.25, 0.2, 0.05]} material={k.fabricDark} radius={60} />
-      {[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([sx, sz]) => <RBox key={`l${sx}${sz}`} size={[40, 180, 40]} position={[sx! * (w / 2 - 70), 90, sz! * (d / 2 - 70)]} material={k.oak} radius={6} />)}
+      {[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([sx, sz]) => <RBox key={`l${sx}${sz}`} size={[34, 110, 34]} position={[sx! * (w / 2 - 60), 55, sz! * (d / 2 - 60)]} material={k.oak} radius={5} />)}
+      <RBox size={[w, 210, d]} position={[0, 215, 0]} material={k.fabric} radius={28} />
+      {[-1, 1].map((s) => <RBox key={s} size={[arm, 510, d]} position={[s * (w / 2 - arm / 2), 365, 0]} material={k.fabric} radius={48} />)}
+      <RBox size={[inner, 470, backDepth]} position={[0, 555, -d / 2 + backDepth / 2]} material={k.fabric} radius={40} />
+      {[-1, 1].map((s) => <RBox key={`c${s}`} size={[inner / 2 - 4, 140, d - backDepth - 10]} position={[s * (inner / 4), 390, (backDepth + 10) / 2 - 5]} material={k.fabric} radius={50} />)}
+      {[-1, 1].map((s) => <RBox key={`b${s}`} size={[inner / 2 - 8, 420, 170]} position={[s * (inner / 4), 650, -d / 2 + backDepth + 70]} rotation={[-0.14, 0, 0]} material={k.fabric} radius={70} />)}
+      <RBox size={[430, 410, 130]} position={[-inner / 2 + 230, 655, -d / 2 + backDepth + 190]} rotation={[-0.28, 0.22, 0.05]} material={k.fabricDark} radius={60} />
+      <RBox size={[400, 390, 120]} position={[inner / 2 - 220, 650, -d / 2 + backDepth + 185]} rotation={[-0.3, -0.18, -0.04]} material={k.linen} radius={60} />
     </group>
   );
 }
@@ -129,47 +101,7 @@ function Rug({ k, size }: { k: Kit; size: [number, number] }) {
 }
 
 function Plant({ k, seed = 7 }: { k: Kit; seed?: number }) {
-  // A rubber plant: a few upright stems, broad leaves alternating up each stem, the lower ones drooping more.
-  const { stems, leaves } = useMemo(() => {
-    const rnd = seeded(seed);
-    const stems: Array<[Vec3, Vec3]> = [];
-    const leaves: Array<{ at: Vec3; yaw: number; pitch: number; roll: number; s: Vec3 }> = [];
-    const n = 5;
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2 + rnd() * 0.8;
-      const lean = 0.08 + rnd() * 0.12;
-      const height = 950 + rnd() * 550;
-      const base: Vec3 = [Math.cos(a) * 30, 360, Math.sin(a) * 30];
-      const top: Vec3 = [base[0] + Math.cos(a) * height * lean, 360 + height, base[2] + Math.sin(a) * height * lean];
-      const count = 9 + Math.floor(rnd() * 4);
-      for (let j = 0; j < count; j++) {
-        const t = 0.12 + (0.86 * j) / (count - 1);
-        const at: Vec3 = [base[0] + (top[0] - base[0]) * t, base[1] + (top[1] - base[1]) * t, base[2] + (top[2] - base[2]) * t];
-        const yaw = a + (j % 2 ? 1 : -1) * (0.9 + rnd() * 0.8) + rnd() * 0.3;
-        const size = 0.75 + 0.35 * (1 - Math.abs(t - 0.7));
-        leaves.push({ at, yaw, pitch: 0.35 + (1 - t) * 0.6 + rnd() * 0.25, roll: (rnd() - 0.5) * 0.5, s: [46 * size, 2.5, 118 * size] });
-      }
-      // The stem ends in its top leaf.
-      stems.push([base, [base[0] + (top[0] - base[0]) * 0.98, base[1] + (top[1] - base[1]) * 0.98, base[2] + (top[2] - base[2]) * 0.98]]);
-    }
-    return { stems, leaves };
-  }, [seed]);
-  return (
-    <group>
-      <Lathe profile={[[0, 0], [130, 0], [150, 20], [175, 380], [182, 400], [168, 400], [160, 380], [0, 380]]} material={k.ceramic} />
-      <Lathe profile={[[0, 350], [160, 350], [160, 352], [0, 352]]} material={k.stem} castShadow={false} />
-      {stems.map(([a, b], i) => <Rod key={i} a={a} b={b} r={5} material={k.stem} />)}
-      {leaves.map((l, i) => (
-        // The leaf's base sits on the stem; it reaches out along its own +Z, drooping by `pitch`.
-        <group key={i} position={l.at} rotation={[0, l.yaw, 0]}>
-          <group rotation={[l.pitch, 0, l.roll]}>
-            <Ball position={[0, 0, l.s[2] * 0.95]} scale={l.s} material={k.leaf} />
-            <Rod a={[0, 0, 0]} b={[0, 0, l.s[2] * 0.2]} r={3} material={k.stem} />
-          </group>
-        </group>
-      ))}
-    </group>
-  );
+  return <FloorPlant k={k.foliage} seed={seed} />;
 }
 
 function FloorLamp({ k }: { k: Kit }) {
@@ -183,16 +115,43 @@ function FloorLamp({ k }: { k: Kit }) {
 }
 
 function Counter({ k }: { k: Kit }) {
-  // A run of base units with a stone worktop, along a wall: its length along local X, its back at −Z.
-  const l = 1400;
+  // A run of base units with a stone worktop and a backsplash, along a wall: its length along local X, its back at −Z.
+  // On the worktop: an inset sink with a tap, a glass-ceramic hob, a utensil crock and a cutting board.
+  const l = COUNTER_LENGTH;
   const d = 620;
+  const top = 900;
+  const back = -d / 2;
+  const sinkX = -l / 2 + 330;
+  const hobX = 200;
   return (
     <group>
       <RBox size={[l, 840, d - 40]} position={[0, 420 + 10, 0]} material={k.paint} radius={2} />
       <RBox size={[l - 20, 100, d - 120]} position={[0, 50, 0]} material={k.black} radius={1} />
-      <RBox size={[l + 40, 30, d + 20]} position={[0, 885, 10]} material={k.stone} radius={3} />
+      <RBox size={[l + 40, 30, d + 20]} position={[0, top - 15, 10]} material={k.stone} radius={3} />
+      <RBox size={[l + 40, 560, 12]} position={[0, top + 280, back + 6]} material={k.stone} radius={2} />
       {[-1, 0, 1].map((s) => <RBox key={s} size={[3, 700, 3]} position={[s * (l / 3), 470, d / 2 - 18]} material={k.black} radius={0.5} />)}
       {[-1, 0, 1].map((s) => <RBox key={`h${s}`} size={[160, 10, 22]} position={[s * (l / 3) + l / 6 - 120, 790, d / 2 - 2]} material={k.black} radius={3} />)}
+      {/* Sink: a steel rim, a darker basin floor, and a gooseneck tap at the back. */}
+      <RBox size={[520, 3, 430]} position={[sinkX, top + 1.5, 20]} material={k.steel} radius={1} />
+      <RBox size={[460, 2, 370]} position={[sinkX, top + 3, 20]} material={k.steelDark} radius={8} castShadow={false} />
+      <Lathe profile={[[0, 0], [28, 0], [26, 30], [0, 30]]} material={k.steel} position={[sinkX, top, back + 75]} />
+      <Rod a={[sinkX, top + 28, back + 75]} b={[sinkX, top + 300, back + 75]} r={11} material={k.steel} />
+      <Rod a={[sinkX, top + 300, back + 75]} b={[sinkX, top + 330, back + 150]} r={11} material={k.steel} />
+      <Rod a={[sinkX, top + 330, back + 150]} b={[sinkX, top + 250, back + 250]} r={11} material={k.steel} />
+      {/* Hob: black glass with four rings. */}
+      <RBox size={[580, 6, 510]} position={[hobX, top + 3, 20]} material={k.hob} radius={2} />
+      {([[-130, -110, 95], [-130, 120, 75], [140, -110, 75], [140, 120, 105]] as const).map(([x, z, r]) => (
+        <Lathe key={`${x}${z}`} profile={[[r - 5, 0], [r, 0], [r, 0.6], [r - 5, 0.6]]} material={k.ring} position={[hobX + x, top + 6.1, 20 + z]} castShadow={false} />
+      ))}
+      {/* A utensil crock with wooden spoons, and a cutting board leaning on the backsplash. */}
+      <Lathe profile={[[0, 0], [52, 0], [58, 150], [54, 150], [48, 12], [0, 12]]} material={k.ceramic} position={[-100, top, back + 90]} />
+      {([[-0.18, 0.1], [0.12, -0.15], [0.05, 0.2]] as const).map(([a, b], i) => (
+        <group key={i} position={[-100, top + 20, back + 90]} rotation={[b, 0, a]}>
+          <Rod a={[0, 0, 0]} b={[0, 280, 0]} r={6} material={k.oak} />
+          <Ball position={[0, 290, 0]} scale={[22, 34, 9]} material={k.oak} />
+        </group>
+      ))}
+      <RBox size={[300, 380, 18]} position={[-330, top + 186, back + 40]} rotation={[-0.12, 0, 0]} material={k.oak} tile={600} radius={6} />
     </group>
   );
 }
@@ -236,17 +195,36 @@ function Bowl({ k }: { k: Kit }) {
 }
 
 function Bed({ k }: { k: Kit }) {
+  // Layered bedding: a fitted sheet on the mattress, a duvet turned back at the head, a throw across the foot, two
+  // pillows and a cushion, in front of an upholstered headboard. Head at −Z (against the wall).
   const w = 1600;
   const l = 2050;
+  const mattress = 520;
+  const duvetFrom = -l / 2 + 560;
   return (
     <group>
-      {/* Head at −Z (against the wall). */}
-      <RBox size={[w + 60, 1000, 60]} position={[0, 500, -l / 2 - 30]} material={k.fabric} radius={20} />
+      <RBox size={[w + 80, 1050, 90]} position={[0, 525, -l / 2 - 45]} material={k.fabric} radius={30} />
       <RBox size={[w + 40, 260, l]} position={[0, 160, 0]} material={k.oak} tile={1830} radius={5} grain={2} />
-      <RBox size={[w, 220, l - 40]} position={[0, 400, 0]} material={k.linen} radius={40} />
-      <RBox size={[w + 40, 90, l * 0.68]} position={[0, 545, l * 0.16]} rotation={[0.01, 0, 0]} material={k.linen} radius={45} />
-      <RBox size={[w + 20, 40, 420]} position={[0, 600, l * 0.36]} material={k.fabricDark} radius={18} />
-      {[-1, 1].map((s) => <RBox key={s} size={[680, 160, 420]} position={[s * 380, 600, -l / 2 + 260]} rotation={[-0.35, 0, 0]} material={k.linen} radius={70} />)}
+      <RBox size={[w, 230, l - 40]} position={[0, mattress - 115, 0]} material={k.linen} radius={40} />
+      <RBox size={[w + 70, 80, l / 2 - duvetFrom + 30]} position={[0, mattress + 30, (duvetFrom + l / 2 + 30) / 2]} material={k.linen} radius={40} />
+      <RBox size={[w + 74, 34, 240]} position={[0, mattress + 82, duvetFrom + 120]} rotation={[0.04, 0, 0]} material={k.linen} radius={16} />
+      <RBox size={[w + 90, 26, 460]} position={[0, mattress + 82, l / 2 - 260]} material={k.fabricDark} radius={12} />
+      {[-1, 1].map((s) => <RBox key={s} size={[700, 170, 460]} position={[s * 385, mattress + 70, -l / 2 + 290]} rotation={[-0.32, s * 0.03, 0]} material={k.linen} radius={75} />)}
+      <RBox size={[480, 360, 140]} position={[-120, mattress + 150, -l / 2 + 490]} rotation={[-0.36, 0.08, 0]} material={k.fabric} radius={60} />
+    </group>
+  );
+}
+
+function SideTable({ k }: { k: Kit }) {
+  // A round side table beside the sofa: oak top on a black stem and base, a mug and a book on it.
+  const h = 540;
+  return (
+    <group>
+      <Lathe profile={[[0, 0], [180, 0], [180, 10], [40, 18], [0, 18]]} material={k.black} />
+      <Rod a={[0, 15, 0]} b={[0, h - 24, 0]} r={20} material={k.black} />
+      <Lathe profile={[[0, h - 24], [250, h - 24], [252, h - 20], [252, h - 4], [248, h], [0, h]]} material={k.oak} segments={64} />
+      <RBox size={[220, 26, 160]} position={[-40, h + 13, -30]} rotation={[0, 0.3, 0]} material={k.fabricDark} radius={3} />
+      <Lathe profile={[[0, 0], [40, 0], [44, 95], [40, 95], [36, 8], [0, 8]]} material={k.ceramic} position={[110, h, 60]} />
     </group>
   );
 }
@@ -345,13 +323,15 @@ export function Props({ props, kit, ceiling, onReady }: { props: readonly Placed
       case "coffeeTable": return <CoffeeTable k={k} />;
       case "rug": return <Rug k={k} size={[2600, 1800]} />;
       case "runner": return <Rug k={k} size={[2200, 800]} />;
-      case "plant": return <Plant k={k} seed={7 + i} />;
+      // Seeded by its rank among the plants, so other props coming and going do not reshape it.
+      case "plant": return <Plant k={k} seed={7 + props.slice(0, i).filter((q) => q.kind === "plant").length} />;
       case "floorLamp": return <FloorLamp k={k} />;
       case "counter": return <Counter k={k} />;
       case "stool": return <Stool k={k} />;
       case "pendant": return <Pendant k={k} drop={Math.max(400, ceiling - 1750)} />;
       case "bowl": return <Bowl k={k} />;
       case "bed": return <Bed k={k} />;
+      case "sideTable": return <SideTable k={k} />;
       case "nightstand": return <Nightstand k={k} />;
       case "tableLamp": return <TableLamp k={k} />;
       case "desk": return <Desk k={k} />;

@@ -67,6 +67,8 @@ export const FurniturePlacementSchema = z.object({
   /** Shift along the back wall from its centre, mm (positive to the right). */
   offset: z.number().min(-20000).max(20000).default(0),
   doorsOpen: z.boolean().default(false),
+  /** Present mode dresses the open shelves (books, ceramics, a plant): pictures only, never the design. */
+  styling: z.boolean().default(true),
 });
 export type FurniturePlacement = z.infer<typeof FurniturePlacementSchema>;
 

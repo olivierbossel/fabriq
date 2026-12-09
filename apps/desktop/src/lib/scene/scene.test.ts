@@ -5,7 +5,7 @@ import { BACK_GAP, roomLayout, type Box3 } from "./room";
 import { azimuth, environmentTurn, extractSun, pixelDirection, rotateEquirect, skyPortal, SUN_AZIMUTH, turnAzimuth } from "./sun";
 
 const room = (over: Partial<Room> = {}): Room => ({ ...defaultScene().room, ...over });
-const place = { offset: 0, doorsOpen: false };
+const place = { offset: 0, doorsOpen: false, styling: true };
 // A sideboard 1800 × 800 × 450 built around an arbitrary origin.
 const sideboard: Box3 = { min: [200, 0, -450], max: [2000, 800, 0] };
 

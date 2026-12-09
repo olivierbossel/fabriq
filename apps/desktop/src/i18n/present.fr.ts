@@ -34,6 +34,8 @@ export const presentFr: typeof presentEn = {
     offset: "Décalage le long du mur",
     offsetHint: "Depuis le milieu du mur du fond ; positif vers la droite.",
     doorsOpen: "Portes ouvertes",
+    styling: "Décor des tablettes",
+    stylingHint: "Livres, céramiques, plantes et boîtes sur les tablettes ouvertes. Seulement dans les rendus : la conception et ses exports ne changent pas.",
   },
   light: {
     environment: "Environnement",

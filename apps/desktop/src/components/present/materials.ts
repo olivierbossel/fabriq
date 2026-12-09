@@ -3,6 +3,7 @@ import {
   CanvasTexture, Color, DataTexture, MeshPhysicalMaterial, NoColorSpace, RepeatWrapping, SRGBColorSpace, TextureLoader,
   type Texture,
 } from "three";
+import { HARDBOARD_ALBEDO, HARDBOARD_SATURATION, plausibleAlbedo } from "../../lib/scene/albedo";
 import { FLOOR_SPECS, textureUrl } from "../../lib/scene/presets";
 import type { FloorKind } from "@timbr/project-file";
 
@@ -182,8 +183,9 @@ export class MaterialKit {
     const wood = (textureId && WOOD_SETS.has(textureId)) || board?.grain === true || kind === "solid" || kind === "plywood";
     const lacquer = kind === "mdf";
     const raw = kind === "hdf";
+    // Raw hardboard reflects 35–45 %: a darker profile colour keeps its hue but not its darkness in a render.
     const face = this.own(new MeshPhysicalMaterial({
-      color: srgb(color),
+      color: srgb(raw ? plausibleAlbedo(color, HARDBOARD_ALBEDO, HARDBOARD_SATURATION) : color),
       roughness: roughness ?? (raw ? 0.85 : lacquer ? 0.42 : wood ? 0.55 : 0.4),
       metalness: 0,
       clearcoat: lacquer ? 0.7 : wood ? 0.12 : 0.05,

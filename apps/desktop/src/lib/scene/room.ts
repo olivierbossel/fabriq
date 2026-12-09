@@ -41,6 +41,10 @@ export interface RoomLayout {
 }
 
 export const WALL = 160;
+/** Length of the kitchen counter prop along its wall (sink, crock and hob side by side). */
+export const COUNTER_LENGTH = 1800;
+/** How far the floor plant's stems and leaves reach from its pot's axis, mm; it stands that far (plus a gap) from the furniture. */
+export const FLOOR_PLANT_SPREAD = 380;
 export const SKIRTING = { height: 70, thickness: 12 } as const;
 /** Space left between the furniture's back and the wall (over the skirting). */
 export const BACK_GAP = SKIRTING.thickness + 3;
@@ -119,7 +123,7 @@ export function placeProps(kinds: readonly PropKind[], r: { width: number; depth
 
   const seen = new Map<PropKind, number>();
   // A short run near the back, so the camera does not cut it at the frame's edge.
-  const counterZ = along(front + 1000, 700);
+  const counterZ = along(front + 1000, COUNTER_LENGTH / 2);
   for (const kind of kinds) {
     const n = seen.get(kind) ?? 0;
     seen.set(kind, n + 1);
@@ -134,6 +138,16 @@ export function placeProps(kinds: readonly PropKind[], r: { width: number; depth
         if (sofa) out.push({ kind, position: [left + 1450, 0, sofa.position[2]], rotation: faceRight });
         break;
       }
+      case "sideTable": {
+        // At the sofa's end towards the back wall, when that keeps it clear of the furniture.
+        const sofa = out.find((p) => p.kind === "sofa");
+        if (!sofa) break;
+        const z = sofa.position[2] - 1100 - 320;
+        const x = left + 400;
+        const clear = z - 260 > front + 150 || x + 260 < f.min[0] - 150;
+        if (clear) out.push({ kind, position: [x, 0, z], rotation: 0 });
+        break;
+      }
       case "rug": {
         const sofa = out.find((p) => p.kind === "sofa" || p.kind === "bed");
         if (sofa?.kind === "bed") out.push({ kind, position: [sofa.position[0] + 300, 0, sofa.position[2] + 500], rotation: 0 });
@@ -145,7 +159,7 @@ export function placeProps(kinds: readonly PropKind[], r: { width: number; depth
         out.push({ kind, position: [(f.min[0] + f.max[0]) / 2, 0, front + 1000], rotation: 0 });
         break;
       case "plant": {
-        const at = beside(260);
+        const at = beside(FLOOR_PLANT_SPREAD);
         if (at) out.push({ kind, position: at, rotation: 0.4 });
         break;
       }
@@ -165,7 +179,8 @@ export function placeProps(kinds: readonly PropKind[], r: { width: number; depth
         out.push({ kind, position: [left + 310, height, counterZ], rotation: 0 });
         break;
       case "bowl":
-        out.push({ kind, position: [left + 300, 900, counterZ - 350], rotation: 0 });
+        // At the counter's far end, past the hob (the counter's +X runs towards −Z here).
+        out.push({ kind, position: [left + 300, 900, counterZ - COUNTER_LENGTH / 2 + 220], rotation: 0 });
         break;
       case "bed": {
         // Head against the back wall, beside the furniture on its left (as in a bedroom with a wardrobe).

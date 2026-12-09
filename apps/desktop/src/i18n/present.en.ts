@@ -30,6 +30,8 @@ export const presentEn = {
     offset: "Offset along the wall",
     offsetHint: "From the middle of the back wall; positive to the right.",
     doorsOpen: "Doors open",
+    styling: "Shelf styling",
+    stylingHint: "Books, ceramics, plants and boxes on the open shelves. Renders only: the design and its exports don't change.",
   },
   light: {
     environment: "Environment",

@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from "react";
-import type { Material } from "three";
+import { LatheGeometry, Vector2, type Material } from "three";
 import type { Vec3 } from "../../lib/preview3d";
 import { partGeometry } from "./FurnitureModel";
 
@@ -28,3 +28,46 @@ export function RBox({ size, position, rotation, material, tile = 1000, radius =
       ref={(m) => { if (m) (m as unknown as { visibleToShadowRays: boolean }).visibleToShadowRays = shadowRays; }} />
   );
 }
+
+/** A lathed (turned) solid from a profile of [radius, height] points, mm. */
+export function Lathe({ profile, material, position, segments = 48, castShadow = true }: { profile: Array<[number, number]>; material: Material; position?: Vec3; segments?: number; castShadow?: boolean }) {
+  const key = profile.flat().join(",");
+  const geometry = useMemo(() => new LatheGeometry(profile.map(([r, y]) => new Vector2(r, y)), segments), [key, segments]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  return <mesh geometry={geometry} material={material} position={position} castShadow={castShadow} receiveShadow />;
+}
+
+/** A rod between two points (legs, stems, cords). */
+export function Rod({ a, b, r, material }: { a: Vec3; b: Vec3; r: number; material: Material }) {
+  const d: Vec3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  const len = Math.hypot(...d);
+  const mid: Vec3 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+  // Turn +Y onto d.
+  const yaw = Math.atan2(d[0], d[2]);
+  const pitch = Math.acos(Math.max(-1, Math.min(1, d[1] / (len || 1))));
+  return (
+    <group position={mid} rotation={[0, yaw, 0]}>
+      <mesh rotation={[pitch, 0, 0]} material={material} castShadow receiveShadow>
+        <cylinderGeometry args={[r, r, len, 16]} />
+      </mesh>
+    </group>
+  );
+}
+
+export function Ball({ position, scale, material }: { position: Vec3; scale: Vec3 | number; material: Material }) {
+  return (
+    <mesh position={position} scale={scale} material={material} castShadow receiveShadow>
+      <sphereGeometry args={[1, 32, 20]} />
+    </mesh>
+  );
+}
+
+/** Seeded random numbers, so a plant looks the same from one render to the next. */
+export function seeded(seed: number) {
+  let s = seed >>> 0 || 1;
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+

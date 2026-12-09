@@ -8,7 +8,7 @@ import type { EnvironmentId, FloorKind, RoomPreset } from "@timbr/project-file";
 export type PropKind =
   | "sofa" | "rug" | "plant" | "floorLamp" | "coffeeTable"
   | "counter" | "stool" | "pendant" | "bowl"
-  | "bed" | "nightstand" | "tableLamp"
+  | "bed" | "nightstand" | "tableLamp" | "sideTable"
   | "desk" | "chair"
   | "bench" | "mirror" | "runner" | "coatRack";
 
@@ -31,7 +31,7 @@ export interface RoomPresetSpec {
 
 export const ROOM_SPECS: Record<RoomPreset, RoomPresetSpec> = {
   kitchen: { width: 4200, depth: 4200, side: 1500, front: 2600, wallColor: "#eeebe5", floor: "tiles", window: true, props: ["counter", "bowl", "plant", "runner"] },
-  living: { width: 5200, depth: 4800, side: 1500, front: 3000, wallColor: "#ebe7e0", floor: "oak", window: true, props: ["sofa", "rug", "coffeeTable", "plant", "floorLamp"] },
+  living: { width: 5200, depth: 4800, side: 1500, front: 3000, wallColor: "#ebe7e0", floor: "oak", window: true, props: ["sofa", "sideTable", "rug", "coffeeTable", "plant", "floorLamp"] },
   bedroom: { width: 5600, depth: 4400, side: 2200, front: 2800, wallColor: "#e9e6e1", floor: "carpet", window: true, props: ["bed", "nightstand", "tableLamp", "rug", "plant"] },
   office: { width: 4200, depth: 4000, side: 1400, front: 2600, wallColor: "#e7e8e4", floor: "oak", window: true, props: ["desk", "chair", "tableLamp", "plant"] },
   entrance: { width: 3600, depth: 3600, side: 1100, front: 2400, wallColor: "#ede9e2", floor: "tiles", window: false, props: ["bench", "mirror", "runner", "coatRack", "plant"] },
