@@ -1,4 +1,4 @@
-import { applyAdjustments, createQuote, ENGINE_VERSION, parseProfile, sampleSwissWorkshop, type DesignInput } from "@timbr/engine";
+import { applyAdjustments, createQuote, ENGINE_VERSION, migrateDesign, parseProfile, sampleSwissWorkshop, type DesignV1Input } from "@timbr/engine";
 import { describe, expect, it } from "vitest";
 import { emptyJob, type Job } from "../library/store";
 import { localProfileStore } from "../profiles";
@@ -15,12 +15,12 @@ const truth = applyAdjustments(sampleSwissWorkshop, [
   { kind: "cost", category: "material", factor: 1.1 },
   { kind: "channel", channel: "pro", factor: 1.7 / 1.8 },
 ]);
-const cab = (width: number, height: number, depth: number, columns: DesignInput["cabinets"][number]["columns"]): DesignInput =>
+const cab = (width: number, height: number, depth: number, columns: DesignV1Input["cabinets"][number]["columns"]): DesignV1Input =>
   ({ schemaVersion: 1, cabinets: [{ id: "c1", width, height, depth, columns }] });
 const door = (shelves = 1) => ({ sections: [{ kind: "door" as const, door: "double" as const, shelves }] });
 const drawers = (n: number) => ({ sections: [{ kind: "drawers" as const, drawers: n }] });
 const open = (shelves: number) => ({ sections: [{ kind: "open" as const, shelves }] });
-const designs: Array<[string, string, DesignInput]> = [
+const designs: Array<[string, string, DesignV1Input]> = [
   ["Sideboard", "2025-02-01", cab(1800, 800, 450, [door(), drawers(3), door()])],
   ["Wardrobe", "2025-05-01", cab(1200, 2200, 600, [door(4), door(2)])],
   ["Bookcase", "2025-08-01", cab(900, 2000, 350, [open(4), open(4)])],
@@ -33,7 +33,7 @@ const designs: Array<[string, string, DesignInput]> = [
 const jobs: Job[] = designs.map(([title, date, design], i) => {
   const q = createQuote(design, truth, { market: "CH", channel: "pro", now: new Date(0) });
   return {
-    ...emptyJob(title), id: `j${i}`, status: "reviewed", date, design, currency: "CHF", tags: i % 2 ? ["white"] : ["oak"], createdAt: "", updatedAt: "", files: [],
+    ...emptyJob(title), id: `j${i}`, status: "reviewed", date, design: migrateDesign(design), currency: "CHF", tags: i % 2 ? ["white"] : ["oak"], createdAt: "", updatedAt: "", files: [],
     actualCost: q.totalCost, actualPrice: q.price!.net,
     engine: { engineVersion: ENGINE_VERSION, profileId: "x", profileVersion: 1, market: "CH", channel: "pro", currency: "CHF", costCurrency: "CHF", partCount: 0, partLines: 0, totalCost: 0, net: 0, computedAt: "" },
   };

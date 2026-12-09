@@ -39,7 +39,7 @@ export const safeName = (s: string) => s.normalize("NFKD").replace(/[̀-ͯ]/g, "
 /** The opposite face's operations as drilled from above after turning the piece over about its length. */
 export function turnOver(ops: Operation[], width: number, thickness: number): Operation[] {
   return ops.flatMap((o): Operation[] => {
-    if (o.side !== "bottom") return [];
+    if (o.side !== "bottom" || o.kind === "cutout") return [];
     if (o.kind === "groove") return [{ ...o, side: "top", y1: r2(width - o.y1), y2: r2(width - o.y2) }];
     return [{ ...o, side: "top", y: r2(width - o.y), z: r2(thickness - o.z) } satisfies Bore];
   });

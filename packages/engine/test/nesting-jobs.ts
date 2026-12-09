@@ -1,4 +1,4 @@
-import { deriveParts, nestingInput, parseProfile, sampleSwissWorkshop, type DesignInput, type NestingInput } from "../src/index.ts";
+import { deriveParts, nestingInput, parseProfile, sampleSwissWorkshop, type AnyDesignInput, type NestingInput } from "../src/index.ts";
 
 /**
  * Benchmark jobs for sheet optimisation, all deterministic: real furniture from the sample profile, and generated
@@ -14,9 +14,9 @@ export function rng(seed: number) {
   return () => (s = (s * 48271) % 2147483647) / 2147483647;
 }
 
-const furniture = (design: DesignInput) => nestingInput(deriveParts(design, profile).parts, profile);
+const furniture = (design: AnyDesignInput) => nestingInput(deriveParts(design, profile).parts, profile);
 
-const kitchen: DesignInput = {
+const kitchen: AnyDesignInput = {
   schemaVersion: 1,
   cabinets: [
     ...[600, 600, 800, 400, 600, 900].map((width, i) => ({
@@ -30,7 +30,7 @@ const kitchen: DesignInput = {
   ],
 };
 
-const wardrobes: DesignInput = {
+const wardrobes: AnyDesignInput = {
   schemaVersion: 1,
   cabinets: [1, 2].map((n) => ({
     id: `wardrobe${n}`, width: 2000, height: 2300, depth: 600,

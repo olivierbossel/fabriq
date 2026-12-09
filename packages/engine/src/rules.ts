@@ -1,5 +1,6 @@
 import type { EngineMessage } from "./messages.ts";
-import type { ResolvedCabinet } from "./normalize.ts";
+import { cabinetNodes, type ResolvedCabinet } from "./normalize.ts";
+import { round1 } from "./units.ts";
 import type { PartLine } from "./parts.ts";
 import type { CompanyProfile, Machine } from "./profile.ts";
 
@@ -61,7 +62,7 @@ export const machineLimits: Rule = ({ parts, profile }) =>
 export const shelfSpan: Rule = ({ parts, profile }) => {
   const max = profile.construction.maxShelfSpan;
   return parts
-    .filter((p) => (p.role === "fixed_shelf" || p.role === "adjustable_shelf") && p.length > max)
+    .filter((p) => (p.role === "fixed_shelf" || p.role === "adjustable_shelf" || p.role === "glass_shelf") && p.length > max)
     .map((p) => partMsg(p, "shelf_span_exceeded", "warning", { span: p.length, max }));
 };
 
@@ -84,16 +85,88 @@ export const drawerFront: Rule = ({ parts, profile }) => {
     .map((p) => partMsg(p, "drawer_front_too_small", "blocking", { height: p.width, min }));
 };
 
-export const backStability: Rule = ({ cabinets, profile }) =>
-  profile.construction.back.type === "none"
-    ? cabinets.map((c): EngineMessage => ({ code: "no_back_stability", level: "info", params: {}, cabinetId: c.id }))
-    : [];
+/**
+ * A cabinet without a full back stands on its carcass joints alone: fix it to the wall. Backs in some compartments
+ * help but do not replace it (`missing`: compartments without one).
+ */
+export const backStability: Rule = ({ cabinets }) =>
+  cabinets.flatMap((c): EngineMessage[] => {
+    if (c.back.kind !== "none") return [];
+    const leaves = cabinetNodes(c).filter((n) => !n.split);
+    const missing = leaves.filter((n) => !n.elements.some((e) => e.type === "back")).length;
+    if (missing === 0) return [];
+    return [{ code: "no_back_stability", level: "info", params: missing < leaves.length ? { missing } : {}, cabinetId: c.id }];
+  });
+
+const isGlass = (profile: CompanyProfile, p: PartLine) => profile.boards.find((b) => b.id === p.boardId)?.kind === "glass";
+
+/** Glass doors: within the glass limits of the profile (`length` is the height, `width` the leaf width). */
+export const glassSize: Rule = ({ parts, profile }) => {
+  const l = profile.construction.limits;
+  return parts.filter((p) => valid(p) && p.role === "door" && isGlass(profile, p)).flatMap((p) => {
+    if (p.length > l.glassMaxHeight || p.width > l.glassMaxWidth) {
+      return [partMsg(p, "glass_too_large", "blocking", { height: p.length, width: p.width, maxHeight: l.glassMaxHeight, maxWidth: l.glassMaxWidth })];
+    }
+    if (p.length < l.glassMinHeight || p.width < l.glassMinWidth) {
+      return [partMsg(p, "glass_too_small", "blocking", { height: p.length, width: p.width, minHeight: l.glassMinHeight, minWidth: l.glassMinWidth })];
+    }
+    return [];
+  });
+};
+
+/** Lift-up doors and drop-down flaps: their mechanisms need a minimum size and carry a maximum one. */
+export const flapSize: Rule = ({ parts, profile }) => {
+  const l = profile.construction.limits;
+  return parts.filter((p) => valid(p) && p.role === "flap").flatMap((p) => {
+    if (p.width < l.flapMinWidth || p.length < l.flapMinHeight) {
+      return [partMsg(p, "flap_too_small", "blocking", { height: p.length, width: p.width, minHeight: l.flapMinHeight, minWidth: l.flapMinWidth })];
+    }
+    if (p.width > l.flapMaxWidth || p.length > l.flapMaxHeight) {
+      return [partMsg(p, "flap_too_large", "warning", { height: p.length, width: p.width, maxHeight: l.flapMaxHeight, maxWidth: l.flapMaxWidth })];
+    }
+    return [];
+  });
+};
+
+/** An open lift-up door rises above its top edge by about its height: say when that is above the cabinet. */
+export const liftUpClearance: Rule = ({ cabinets }) =>
+  cabinets.flatMap((c) => cabinetNodes(c).flatMap((n): EngineMessage[] => {
+    const f = n.front;
+    if (!f || f.kind !== "lift_up") return [];
+    const rise = round1(f.z + 2 * f.height - c.height);
+    return rise > 0 ? [{ code: "lift_up_above_cabinet", level: "info", params: { rise, height: round1(c.height + rise) }, cabinetId: c.id, path: f.path }] : [];
+  }));
+
+/** Cut-outs keep a distance to the edges of the compartment face they are on; one that leaves it cannot be made. */
+export const cutoutDistance: Rule = ({ cabinets, profile }) => {
+  const min = profile.construction.limits.cutoutEdgeDistance;
+  return cabinets.flatMap((c) => cabinetNodes(c).flatMap((n) => n.elements.flatMap((e): EngineMessage[] => {
+    if (e.type !== "cutout" || !e.panelSource) return [];
+    const [w, h] = e.panel === "back" ? [n.width, n.height] : e.panel === "left" || e.panel === "right" ? [n.depth, n.height] : [n.width, n.depth];
+    const hw = e.width / 2;
+    const hh = e.height / 2;
+    const distance = round1(Math.min(e.u - hw, w - e.u - hw, e.v - hh, h - e.v - hh));
+    if (distance >= min) return [];
+    return [{ code: "cutout_too_close", level: distance < 0 ? "blocking" : "warning", params: { distance, min }, cabinetId: c.id, path: e.path }];
+  })));
+};
+
+/** A top that overhangs more than the profile allows needs a support. */
+export const overhang: Rule = ({ cabinets, profile }) => {
+  const max = profile.construction.limits.maxOverhang;
+  return cabinets.flatMap((c) => (["front", "left", "right", "back"] as const)
+    .filter((side) => c.top.kind === "on" && c.top.overhang[side] > max)
+    .map((side): EngineMessage => ({ code: "overhang_exceeded", level: "warning", params: { side, overhang: c.top.overhang[side], max }, cabinetId: c.id, path: `${c.id}/top` })));
+};
 
 /**
- * Rules run after merging, in this order. `no_slide_fits` is emitted during derivation (the drawer box
- * cannot be built without a slide) and `dimensions_overflow`/`dimensions_adjusted` during normalisation.
+ * Rules run after merging, in this order. `no_slide_fits`, `no_glass_board`, `fitting_not_set` and `cutout_no_panel`
+ * are emitted during derivation and `dimensions_overflow`/`dimensions_adjusted` during normalisation.
  */
-export const RULES: Rule[] = [invalidDimension, partExceedsSheet, machineLimits, shelfSpan, doorSize, drawerFront, backStability];
+export const RULES: Rule[] = [
+  invalidDimension, partExceedsSheet, machineLimits, shelfSpan, doorSize, drawerFront, backStability,
+  glassSize, flapSize, liftUpClearance, cutoutDistance, overhang,
+];
 
 export function runRules(ctx: RuleContext): EngineMessage[] {
   return RULES.flatMap((r) => r(ctx));

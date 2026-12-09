@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { deriveParts, hingeCount, parseProfile, selectSlide, type DesignInput, type PartLine } from "../src/index.ts";
+import { deriveParts, hingeCount, parseProfile, selectSlide, type AnyDesignInput, type PartLine } from "../src/index.ts";
 import { profileWith } from "./helpers.ts";
 
 const noBackPlinth = profileWith((p) => { p.construction.back.type = "none"; p.construction.base = { type: "plinth", height: 80 }; });
-const one = (cab: Record<string, unknown>): DesignInput => ({ schemaVersion: 1, cabinets: [{ id: "c1", ...cab } as never] });
+const one = (cab: Record<string, unknown>): AnyDesignInput => ({ schemaVersion: 1, cabinets: [{ id: "c1", ...cab } as never] });
 const byRole = (parts: PartLine[], role: string) => parts.filter((p) => p.role === role);
 const qty = (parts: PartLine[], role: string) => byRole(parts, role).reduce((s, p) => s + p.quantity, 0);
 

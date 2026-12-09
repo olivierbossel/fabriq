@@ -1,4 +1,3 @@
-import type { ResolvedSection } from "./normalize.ts";
 import { MachiningSchema, type CompanyProfile, type Machining } from "./profile.ts";
 
 /**
@@ -19,25 +18,21 @@ export function connectorBores(m: Machining): { face: number; end: number } {
 const round2 = (v: number) => Math.round(v * 100) / 100;
 
 /**
- * Heights (above the floor) of the shelf-pin holes of a section with adjustable shelves, one per hole of a row.
- * "shelves": one hole under each shelf as the layout places it (shelves evenly spaced, the pin's top under the
- * shelf). "rows": a full row every `holePitch` mm from `rowMargin` above the section's bottom to `rowMargin` under its top.
+ * Heights (above the floor) of the shelf-pin holes of an opening with adjustable shelves, one per hole of a row.
+ * `shelves`: the adjustable shelves of the opening, each with the height of its centre and its thickness.
+ * "shelves" layout: one hole under each shelf (the pin's top under the shelf). "rows": a full row every `holePitch` mm
+ * from `rowMargin` above the opening's bottom to `rowMargin` under its top.
  */
-export function shelfPinHeights(sec: Pick<ResolvedSection, "z" | "height" | "shelves" | "kind">, shelfThickness: number, profile: Pick<CompanyProfile, "machining" | "construction">): number[] {
-  if (sec.kind === "drawers" || sec.shelves <= 0) return [];
+export function shelfPinHeights(opening: { z: number; height: number; shelves: ReadonlyArray<{ z: number; thickness: number }> }, profile: Pick<CompanyProfile, "machining" | "construction">): number[] {
+  if (opening.shelves.length === 0) return [];
   const m = machiningOf(profile).shelfPins;
   if (m.layout === "rows") {
     const pitch = profile.construction.adjustableShelf.holePitch;
     const out: number[] = [];
-    for (let z = sec.z + m.rowMargin; z <= sec.z + sec.height - m.rowMargin + 1e-6; z += pitch) out.push(round2(z));
+    for (let z = opening.z + m.rowMargin; z <= opening.z + opening.height - m.rowMargin + 1e-6; z += pitch) out.push(round2(z));
     return out;
   }
-  const out: number[] = [];
-  for (let k = 0; k < sec.shelves; k++) {
-    const mid = sec.z + ((k + 1) * sec.height) / (sec.shelves + 1);
-    out.push(round2(mid - shelfThickness / 2 - m.diameter / 2));
-  }
-  return out;
+  return opening.shelves.map((s) => round2(s.z - s.thickness / 2 - m.diameter / 2));
 }
 
 /** Centres of the hinges along a door of `length` mm: first and last at `endDistance` from the ends, the rest evenly between. */

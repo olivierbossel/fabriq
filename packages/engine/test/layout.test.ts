@@ -1,15 +1,15 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { PROPERTY_TIMEOUT, runs } from "./property.ts";
-import { deriveParts, layoutParts, parseProfile, sampleSwissWorkshop, type CompanyProfileInput, type DesignInput, type PartLayout, type PlacedPart } from "../src/index.ts";
+import { deriveParts, layoutParts, parseProfile, sampleSwissWorkshop, type CompanyProfileInput, type AnyDesignInput, type PartLayout, type PlacedPart } from "../src/index.ts";
 import { profileWith } from "./helpers.ts";
 
 const TOL = 0.1;
 const FRONTS = new Set(["door", "drawer_front"]);
 
-const one = (cab: Record<string, unknown>): DesignInput => ({ schemaVersion: 1, cabinets: [{ id: "c1", ...cab } as never] });
+const one = (cab: Record<string, unknown>): AnyDesignInput => ({ schemaVersion: 1, cabinets: [{ id: "c1", ...cab } as never] });
 
-function run(design: DesignInput, profileInput: CompanyProfileInput = sampleSwissWorkshop) {
+function run(design: AnyDesignInput, profileInput: CompanyProfileInput = sampleSwissWorkshop) {
   const profile = parseProfile(profileInput);
   const result = deriveParts(design, profile);
   return { result, profile, layout: layoutParts(result, profile) };
@@ -77,7 +77,7 @@ function check({ result, profile, layout }: ReturnType<typeof run>) {
   }
 }
 
-const sample: DesignInput = {
+const sample: AnyDesignInput = {
   schemaVersion: 1,
   cabinets: [{
     id: "c1", width: 2400, height: 2000, depth: 420, frontBoardId: "H1145-19",
@@ -95,7 +95,7 @@ describe("part layout", () => {
   it("places every piece of the sample wall unit", () => {
     const r = run(sample);
     check(r);
-    expect(r.layout.cabinets).toEqual([{ cabinetId: "c1", x: 0, y: 0, z: 0, width: 2400, depth: 420, height: 2000 }]);
+    expect(r.layout.cabinets).toEqual([{ cabinetId: "c1", x: 0, y: 0, rotation: 0, z: 0, width: 2400, depth: 420, height: 2000 }]);
   });
 
   it("is deterministic", () => {
@@ -161,7 +161,7 @@ describe("part layout", () => {
 
   it("places drawer boxes inside their opening, behind their front", () => {
     const { layout, result } = run(one({ width: 900, height: 900, depth: 500, columns: [{ sections: [{ kind: "drawers", drawers: 3 }] }] }));
-    const sec = result.cabinets[0]!.columns[0]!.sections[0]!;
+    const sec = result.cabinets[0]!.columns[0]!.root;
     for (let k = 0; k < 3; k++) {
       const pieces = find(layout, `c1/col0/sec0/drawer${k}`);
       expect(pieces.map((p) => p.role).sort()).toEqual(["drawer_bottom", "drawer_box_end", "drawer_box_end", "drawer_front", "drawer_side", "drawer_side"]);
@@ -181,7 +181,7 @@ describe("part layout", () => {
   });
 
   it("stands several cabinets side by side, fronts aligned", () => {
-    const design: DesignInput = { schemaVersion: 1, cabinets: [
+    const design: AnyDesignInput = { schemaVersion: 1, cabinets: [
       { id: "a", width: 600, height: 800, depth: 560, columns: [{ sections: [{ kind: "door", door: "right", shelves: 1 }] }] },
       { id: "b", width: 800, height: 2000, depth: 420, columns: [{ sections: [{ kind: "drawers", drawers: 2 }, { kind: "open", shelves: 3 }] }, { sections: [{ kind: "door", door: "left" }] }] },
     ] };
@@ -211,7 +211,7 @@ describe("part layout", () => {
 
     it("places every piece without overlap, within the envelope", () => {
       fc.assert(fc.property(fc.array(cabinet, { minLength: 1, maxLength: 2 }), profiles, (cabs, profile) => {
-        const design: DesignInput = { schemaVersion: 1, cabinets: cabs.map((c, i) => ({ id: `c${i + 1}`, ...c })) };
+        const design: AnyDesignInput = { schemaVersion: 1, cabinets: cabs.map((c, i) => ({ id: `c${i + 1}`, ...c })) };
         const r = run(design, profile);
         fc.pre(r.result.manufacturable);
         check(r);

@@ -2,9 +2,9 @@ import { deriveParts, EngineInputError, sampleSwissWorkshop, type DesignInput } 
 import { describe, expect, it } from "vitest";
 import { sampleProject } from "../sample-project";
 import {
-  addCabinet, addColumn, addSection, duplicateCabinet, duplicateColumn, editorPaths, fieldPath, issueAt, moveColumn, moveSection,
-  nextCabinetId, parseNumber, removeCabinet, removeColumn, removeSection, selectionOfPath, setSectionKind, updateCabinet,
-  updateColumn, updateSection, withKind,
+  addCabinet, addColumn, addRow, duplicateCabinet, duplicateColumn, editorPaths, fieldPath, issueAt, moveColumn, moveRow, nextCabinetId,
+  parseNumber, removeCabinet, removeColumn, removeRow, rowDrawers, rowFieldPaths, rowHasMore, rowKind, rowShelves, rowsOf, selectionOfPath,
+  setCabinetBoard, setRowKind, updateCabinet, updateColumn, updateRow, withKind,
 } from "./design-edit";
 
 const frozen = <T>(o: T): T => {
@@ -26,12 +26,19 @@ const issues = (d: DesignInput) => {
 };
 
 describe("cabinets", () => {
-  it("adds a cabinet with the next free reference and the selected cabinet's size, without changing the input", () => {
+  it("adds an empty cabinet with the next free reference and the selected cabinet's size, without changing the input", () => {
     const d = sample();
     const { design, index } = addCabinet(d, 0);
     expect(index).toBe(1);
-    expect(design.cabinets[1]).toEqual({ id: "c2", width: 2400, height: 2000, depth: 420, columns: [{ sections: [{ kind: "open", shelves: 0 }] }] });
+    expect(design.cabinets[1]).toMatchObject({ id: "c2", width: 2400, height: 2000, depth: 420 });
+    expect(design.cabinets[1]!.columns.map((c) => c.root)).toEqual([{ id: "sec0" }, { id: "sec0" }]);
     expect(d.cabinets).toHaveLength(1);
+    expect(issues(design)).toEqual([]);
+  });
+
+  it("adds a cabinet from a template", () => {
+    const { design } = addCabinet(sample(), 0, "wardrobe");
+    expect(design.cabinets[1]).toMatchObject({ id: "c2", name: "Wardrobe", height: 2300 });
     expect(issues(design)).toEqual([]);
   });
 
@@ -57,9 +64,17 @@ describe("cabinets", () => {
   });
 
   it("patches fields; undefined removes optional ones", () => {
-    const d = updateCabinet(sample(), 0, { width: 2000, frontBoardId: undefined, carcassBoardId: "H1145-19" });
-    expect(d.cabinets[0]).toMatchObject({ width: 2000, carcassBoardId: "H1145-19" });
-    expect("frontBoardId" in d.cabinets[0]!).toBe(false);
+    const d = updateCabinet(sample(), 0, { width: 2000, name: undefined });
+    expect(d.cabinets[0]).toMatchObject({ width: 2000 });
+    expect("name" in d.cabinets[0]!).toBe(false);
+    expect(updateCabinet(sample(), 0, { id: "k1" }).cabinets[0]!.id).toBe("k1");
+  });
+
+  it("sets the cabinet's carcass and front boards as its materials", () => {
+    const d = setCabinetBoard(sample(), 0, "carcass", "H1145-19");
+    expect(d.cabinets[0]!.materials).toEqual({ carcass: { boardId: "H1145-19" }, front: { boardId: "H1145-19" } });
+    expect(setCabinetBoard(d, 0, "front", undefined).cabinets[0]!.materials).toEqual({ carcass: { boardId: "H1145-19" } });
+    expect(deriveParts(d, sampleSwissWorkshop).parts.find((p) => p.role === "side")!.boardId).toBe("H1145-19");
   });
 
   it("a cleared required field becomes a schema issue at its path", () => {
@@ -69,18 +84,20 @@ describe("cabinets", () => {
 });
 
 describe("columns", () => {
-  it("adds an automatic column to the right of the selected one", () => {
+  it("adds an automatic column with a fresh id to the right of the selected one", () => {
     const { design, index } = addColumn(sample(), 0, 0);
     expect(index).toBe(1);
     expect(design.cabinets[0]!.columns).toHaveLength(4);
-    expect(design.cabinets[0]!.columns[1]).toEqual({ sections: [{ kind: "open", shelves: 0 }] });
+    expect(design.cabinets[0]!.columns[1]).toEqual({ id: "col3", root: { id: "sec0" } });
+    expect(issues(design)).toEqual([]);
   });
 
   it("duplicates, moves and removes columns, keeping the last one", () => {
     const d = sample();
     const dup = duplicateColumn(d, 0, 1);
     expect(dup.index).toBe(2);
-    expect(dup.design.cabinets[0]!.columns[2]).toEqual(d.cabinets[0]!.columns[1]);
+    expect(dup.design.cabinets[0]!.columns[2]).toEqual({ ...d.cabinets[0]!.columns[1], id: "col3" });
+    expect(issues(dup.design)).toEqual([]);
     const moved = moveColumn(d, 0, 1, -1);
     expect(moved.cabinets[0]!.columns[0]!.width).toBe(600);
     expect(moveColumn(d, 0, 0, -1)).toBe(d);
@@ -93,58 +110,99 @@ describe("columns", () => {
 
   it("makes a column width automatic again", () => {
     const d = updateColumn(sample(), 0, 1, { width: undefined });
-    expect(d.cabinets[0]!.columns[1]).toEqual({ sections: sample().cabinets[0]!.columns[1]!.sections });
+    expect(d.cabinets[0]!.columns[1]).toEqual({ id: "col1", root: sample().cabinets[0]!.columns[1]!.root });
   });
 });
 
-describe("sections", () => {
-  it("adds an open section above the selected one, or at the bottom with -1", () => {
-    const above = addSection(sample(), 0, 0, 0);
-    expect(above.index).toBe(1);
-    expect(above.design.cabinets[0]!.columns[0]!.sections.map((s) => s.kind)).toEqual(["door", "open", "open"]);
-    const bottom = addSection(sample(), 0, 0, -1);
-    expect(bottom.index).toBe(0);
-    expect(bottom.design.cabinets[0]!.columns[0]!.sections[0]).toEqual({ kind: "open", shelves: 0 });
-  });
+describe("rows", () => {
+  const kinds = (d: DesignInput, col: number) => rowsOf(d.cabinets[0]!.columns[col]!).map(rowKind);
 
-  it("moves and removes sections, keeping the last one", () => {
+  it("reads the rows of a column: the children of its height split, or its root", () => {
     const d = sample();
-    expect(moveSection(d, 0, 0, 0, 1).cabinets[0]!.columns[0]!.sections.map((s) => s.kind)).toEqual(["open", "door"]);
-    expect(moveSection(d, 0, 0, 0, -1)).toBe(d);
-    const one = removeSection(d, 0, 0, 0);
-    expect(one.cabinets[0]!.columns[0]!.sections).toHaveLength(1);
-    expect(removeSection(one, 0, 0, 0)).toBe(one);
+    expect(kinds(d, 0)).toEqual(["door", "open"]);
+    expect(kinds(d, 1)).toEqual(["drawers", "open"]);
+    const r = rowsOf(d.cabinets[0]!.columns[1]!);
+    expect(rowDrawers(r[0]!)?.count).toBe(3);
+    expect(rowShelves(r[1]!)).toBe(2);
   });
 
-  it("changes kind with sensible fields", () => {
-    expect(withKind({ kind: "open", shelves: 2, height: 500 }, "drawers")).toEqual({ kind: "drawers", shelves: 0, height: 500, drawers: 2 });
-    expect(withKind({ kind: "open", shelves: 2 }, "door")).toEqual({ kind: "door", shelves: 2, door: "left" });
-    expect(withKind({ kind: "door", door: "double", shelves: 1 }, "open")).toEqual({ kind: "open", shelves: 1 });
-    const d = setSectionKind(sample(), 0, 1, 1, "door");
-    expect(d.cabinets[0]!.columns[1]!.sections[1]).toEqual({ kind: "door", shelves: 2, door: "left" });
+  it("adds an open row above the selected one, or at the bottom with -1", () => {
+    const above = addRow(sample(), 0, 0, 0);
+    expect(above.index).toBe(1);
+    expect(kinds(above.design, 0)).toEqual(["door", "open", "open"]);
+    expect(rowsOf(above.design.cabinets[0]!.columns[0]!)[1]).toEqual({ id: "sec2" });
+    const bottom = addRow(sample(), 0, 0, -1);
+    expect(bottom.index).toBe(0);
+    expect(issues(bottom.design)).toEqual([]);
+  });
+
+  it("a single compartment becomes a split when a row is added, and again a single one when removed", () => {
+    const one = removeRow(sample(), 0, 0, 1);
+    expect(one.cabinets[0]!.columns[0]!.root).toMatchObject({ id: "sec0", size: 720, front: { kind: "double" } });
+    const two = addRow(one, 0, 0, 0).design;
+    expect(two.cabinets[0]!.columns[0]!.root.split?.children.map((c) => c.id)).toEqual(["sec0", "sec1"]);
+    expect(two.cabinets[0]!.columns[0]!.root.id).toBe("root0");
+    expect(issues(two)).toEqual([]);
+  });
+
+  it("moves and removes rows, keeping the last one", () => {
+    const d = sample();
+    expect(kinds(moveRow(d, 0, 0, 0, 1), 0)).toEqual(["open", "door"]);
+    expect(moveRow(d, 0, 0, 0, -1)).toBe(d);
+    const one = removeRow(d, 0, 0, 0);
+    expect(rowsOf(one.cabinets[0]!.columns[0]!)).toHaveLength(1);
+    expect(removeRow(one, 0, 0, 0)).toBe(one);
+  });
+
+  it("changes kind with sensible content", () => {
+    expect(withKind({ id: "a", size: 500, elements: [{ id: "shelf0", type: "shelf" }] }, "drawers"))
+      .toEqual({ id: "a", size: 500, elements: [{ id: "drawers0", type: "drawers", count: 2 }] });
+    expect(withKind({ id: "a", elements: [{ id: "shelf0", type: "shelf" }] }, "door"))
+      .toEqual({ id: "a", elements: [{ id: "shelf0", type: "shelf" }], front: { kind: "hinged_left" } });
+    expect(withKind({ id: "a", front: { kind: "double" } }, "open")).toEqual({ id: "a" });
+    const d = setRowKind(sample(), 0, 1, 1, "door");
+    expect(rowsOf(d.cabinets[0]!.columns[1]!)[1]!.front).toEqual({ kind: "hinged_left" });
     expect(issues(d)).toEqual([]);
   });
 
-  it("updates section fields; a drawer count of zero is a schema issue", () => {
-    const d = updateSection(sample(), 0, 1, 0, { drawers: 0 });
-    expect(issueAt(issues(d), fieldPath(0, 1, 0) + ".drawers")).toMatchObject({ code: "too_small" });
+  it("updates height, shelves, front and drawers; a drawer count of zero is a schema issue at its path", () => {
+    let d = updateRow(sample(), 0, 0, 1, { height: 600, shelves: 4 });
+    const row = rowsOf(d.cabinets[0]!.columns[0]!)[1]!;
+    expect(row.size).toBe(600);
+    expect(row.elements!.map((e) => e.id)).toEqual(["shelf0", "shelf1", "shelf2", "shelf3"]);
+    d = updateRow(d, 0, 0, 1, { shelves: 1 });
+    expect(rowShelves(rowsOf(d.cabinets[0]!.columns[0]!)[1]!)).toBe(1);
+    d = updateRow(d, 0, 0, 0, { front: "lift_up" });
+    expect(rowsOf(d.cabinets[0]!.columns[0]!)[0]!.front).toEqual({ kind: "lift_up" });
+    const zero = updateRow(sample(), 0, 1, 0, { drawers: 0 });
+    expect(issueAt(issues(zero), rowFieldPaths(zero, 0, 1, 0).drawers)).toMatchObject({ code: "too_small" });
+  });
+
+  it("says when a row holds more than the form shows, and keeps it", () => {
+    const d = updateRow(sample(), 0, 0, 1, { shelves: 0 });
+    expect(rowHasMore(rowsOf(d.cabinets[0]!.columns[0]!)[1]!)).toBe(false);
+    const glass = { id: "x", elements: [{ id: "g", type: "shelf" as const, glass: true }, { id: "shelf0", type: "shelf" as const }] };
+    expect(rowHasMore(glass)).toBe(true);
+    expect(rowShelves(glass)).toBe(1);
   });
 });
 
 describe("paths and numbers", () => {
-  it("reads selections from design paths and part sources", () => {
+  it("reads selections from design paths and part sources, by ids", () => {
     const d = sample();
     expect(selectionOfPath(d, "c1")).toEqual({ cabinet: 0, column: null, section: null });
     expect(selectionOfPath(d, "c1/col2/sec0/doorL")).toEqual({ cabinet: 0, column: 2, section: 0 });
     expect(selectionOfPath(d, "c1/col1")).toEqual({ cabinet: 0, column: 1, section: null });
+    expect(selectionOfPath(d, "c1/col1/sec1/shelf0")).toEqual({ cabinet: 0, column: 1, section: 1 });
     expect(selectionOfPath(d, "c1/sideL")).toEqual({ cabinet: 0, column: null, section: null });
     expect(selectionOfPath(d, "c9/col0")).toBeNull();
   });
 
   it("lists the paths the editor shows", () => {
     const paths = editorPaths(sample());
-    expect(paths.has("cabinets.0.frontBoardId")).toBe(true);
-    expect(paths.has("cabinets.0.columns.2.sections.1.shelves")).toBe(true);
+    expect(paths.has("cabinets.0.materials.front.boardId")).toBe(true);
+    expect(paths.has("cabinets.0.columns.2.root.split.children.1.elements")).toBe(true);
+    expect(paths.has("cabinets.0.columns.1.root.split.children.0.elements.0.count")).toBe(true);
     expect(paths.has("schemaVersion")).toBe(false);
   });
 

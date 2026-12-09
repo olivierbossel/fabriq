@@ -2,11 +2,11 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   boardUse, computeCost, createBuild, deriveParts, edgeUse, EngineInputError, layoutParts, nestingInput, nestParts, parseProfile, sampleSwissWorkshop,
-  type DesignInput,
+  type AnyDesignInput,
 } from "../src/index.ts";
 import { profileWith } from "./helpers.ts";
 
-const design: DesignInput = { schemaVersion: 1, cabinets: [{ id: "c1", width: 1200, height: 900, depth: 450, columns: [
+const design: AnyDesignInput = { schemaVersion: 1, cabinets: [{ id: "c1", width: 1200, height: 900, depth: 450, columns: [
   { sections: [{ kind: "door", door: "double", shelves: 1 }] }, { sections: [{ kind: "drawers", drawers: 3 }] }] }] };
 const profile = parseProfile(sampleSwissWorkshop);
 
@@ -43,7 +43,7 @@ describe("createBuild", () => {
 
   it("is deterministic for any cabinet size", () => {
     fc.assert(fc.property(fc.integer({ min: 300, max: 2400 }), fc.integer({ min: 300, max: 2400 }), fc.integer({ min: 250, max: 700 }), (w, h, dp) => {
-      const d: DesignInput = { schemaVersion: 1, cabinets: [{ id: "c1", width: w, height: h, depth: dp, columns: [{ sections: [{ kind: "open", shelves: 2 }] }] }] };
+      const d: AnyDesignInput = { schemaVersion: 1, cabinets: [{ id: "c1", width: w, height: h, depth: dp, columns: [{ sections: [{ kind: "open", shelves: 2 }] }] }] };
       expect(createBuild(d, sampleSwissWorkshop, { nesting: false })).toEqual(createBuild(JSON.parse(JSON.stringify(d)), sampleSwissWorkshop, { nesting: false }));
     }), { seed: 4207, numRuns: 40 });
   });

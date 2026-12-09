@@ -1,6 +1,6 @@
 import {
   PROFILE_REFERENCE_KEYS, profileReferences, validateProfile,
-  type Board, type CompanyProfileInput, type DesignInput, type EdgeBand, type Hardware, type InputIssue, type Machine, type Market,
+  type Board, type AnyDesignInput, type CompanyProfileInput, type EdgeBand, type Hardware, type InputIssue, type Machine, type Market,
 } from "@timbr/engine";
 
 /**
@@ -101,7 +101,16 @@ export function updateItem<L extends ItemList>(p: Profile, list: L, index: numbe
   const shared = (code: string) => items.some((x, i) => i !== index && x.id === code);
   if (list !== "machines" && "id" in patch && patch.id !== undefined && patch.id !== item.id && !shared(item.id) && !shared(patch.id)) {
     const c = { ...construction } as Record<string, unknown>;
-    for (const key of PROFILE_REFERENCE_KEYS[REF_KIND[list as keyof typeof REF_KIND]]) if (c[key] === item.id) c[key] = patch.id;
+    for (const key of PROFILE_REFERENCE_KEYS[REF_KIND[list as keyof typeof REF_KIND]]) {
+      // Nested keys (`fittings.rail`) live in a group of their own.
+      const [head, sub] = key.split(".") as [string, string | undefined];
+      if (sub === undefined) {
+        if (c[head] === item.id) c[head] = patch.id;
+      } else {
+        const group = c[head] as Record<string, unknown> | undefined;
+        if (group?.[sub] === item.id) c[head] = { ...group, [sub]: patch.id };
+      }
+    }
     construction = c as ConstructionInput;
   }
   return { ...p, [list]: items.map((x, i) => (i === index ? next : x)), construction };
@@ -114,8 +123,9 @@ export function updateConstruction(p: Profile, patch: Patch<ConstructionInput>):
 }
 
 /** Changes a field of a nested group of the construction standards (back, base, adjustable shelves, drawers). */
-export function updateGroup<G extends "back" | "base" | "adjustableShelf" | "drawer">(p: Profile, group: G, patch: Patch<ConstructionInput[G]>): Profile {
-  return updateConstruction(p, { [group]: patched(p.construction[group] as object, patch as object) } as Patch<ConstructionInput>);
+export function updateGroup<G extends "back" | "base" | "adjustableShelf" | "drawer" | "fittings">(p: Profile, group: G, patch: Patch<NonNullable<ConstructionInput[G]>>): Profile {
+  const next = patched((p.construction[group] ?? {}) as object, patch as object);
+  return updateConstruction(p, { [group]: group === "fittings" && Object.keys(next).length === 0 ? undefined : next } as Patch<ConstructionInput>);
 }
 
 type HingeRow = ConstructionInput["hingeTable"][number];
@@ -282,9 +292,13 @@ export const issuesUnder = (issues: readonly InputIssue[], prefix: string) =>
 
 /* Projects that choose a board ------------------------------------------------------------------ */
 
-/** Names of the projects whose cabinets choose `boardId` as carcass or front board. */
-export function projectsUsingBoard(projects: ReadonlyArray<{ name: string; design: DesignInput }>, boardId: string): string[] {
-  return projects
-    .filter((p) => p.design.cabinets?.some((c) => c.carcassBoardId === boardId || c.frontBoardId === boardId))
-    .map((p) => p.name);
+/** Names of the projects whose design chooses `boardId` anywhere (any material, any level; older designs too). */
+export function projectsUsingBoard(projects: ReadonlyArray<{ name: string; design: AnyDesignInput }>, boardId: string): string[] {
+  // Every `boardId` (v2 materials) and the v1 cabinet fields name a board.
+  const uses = (v: unknown): boolean => {
+    if (Array.isArray(v)) return v.some(uses);
+    if (!v || typeof v !== "object") return false;
+    return Object.entries(v).some(([k, x]) => ((k === "boardId" || k === "carcassBoardId" || k === "frontBoardId") && x === boardId) || uses(x));
+  };
+  return projects.filter((p) => uses(p.design.cabinets)).map((p) => p.name);
 }

@@ -1,7 +1,9 @@
-import type { DesignInput } from "./design.ts";
+import type { AnyDesignInput } from "./design.ts";
 import { deriveCabinet, mergeHardware, mergeParts, type DerivedCabinet } from "./derive.ts";
 import { isManufacturable, type EngineMessage } from "./messages.ts";
-import { parseDesign, parseProfile, resolveCabinet, type ResolvedCabinet } from "./normalize.ts";
+import { EngineInputError } from "./errors.ts";
+import { v1PathOf } from "./migrate.ts";
+import { designReferenceIssues, parseDesign, parseProfile, resolveCabinet, type ResolvedCabinet } from "./normalize.ts";
 import type { HardwareLine, PartLine, RawPart } from "./parts.ts";
 import type { CompanyProfile, CompanyProfileInput } from "./profile.ts";
 import { runRules } from "./rules.ts";
@@ -21,15 +23,21 @@ export interface DeriveResult {
 }
 
 /**
- * Derive the parts list, hardware list and manufacturing messages of a design for one workshop.
+ * Derive the parts list, hardware list and manufacturing messages of a design (version 1 or 2) for one workshop.
  * Throws `EngineInputError` when the design or profile is invalid; returns messages when the design
  * is valid but not (fully) manufacturable.
  */
-export function deriveParts(design: DesignInput | unknown, profileInput: CompanyProfileInput | CompanyProfile): DeriveResult {
+export function deriveParts(design: AnyDesignInput | unknown, profileInput: CompanyProfileInput | CompanyProfile): DeriveResult {
   const profile = parseProfile(profileInput as CompanyProfileInput);
   const d = parseDesign(design);
+  const refs = designReferenceIssues(d, profile);
+  if (refs.length) {
+    // A version 1 design hears about its own fields (drawing intake repairs them).
+    const v1 = (design as { schemaVersion?: unknown } | null)?.schemaVersion === 1;
+    throw new EngineInputError("invalid design", v1 ? refs.map((i) => ({ ...i, path: v1PathOf(i.path) })) : refs);
+  }
   const messages: EngineMessage[] = [];
-  const cabinets = d.cabinets.map((cab, i) => resolveCabinet(cab, profile, messages, i));
+  const cabinets = d.cabinets.map((cab, i) => resolveCabinet(cab, profile, messages, i, d));
   const raw: RawPart[] = [];
   const rawHw: DerivedCabinet["hardware"] = [];
   for (const cab of cabinets) {

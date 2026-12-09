@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FinishSchema } from "./design.ts";
 import { isValidIban } from "./iban.ts";
 
 /**
@@ -34,10 +35,12 @@ export type Machine = z.infer<typeof MachineSchema>;
 export const BoardSchema = z.object({
   id: z.string(),
   name: z.string(),
-  kind: z.enum(["chipboard", "mdf", "plywood", "hdf", "solid", "other"]),
+  kind: z.enum(["chipboard", "mdf", "plywood", "hdf", "solid", "glass", "other"]),
   supplierRef: z.string().optional(),
   /** Decor colour (#rrggbb) shown on the board's chip in the UI. */
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  /** How the board looks in the 3D view (texture, roughness, tint). */
+  finish: FinishSchema.optional(),
   thickness: z.number().positive(),
   sheetLength: z.number().positive(),
   sheetWidth: z.number().positive(),
@@ -81,6 +84,8 @@ export const HardwareSchema = z.object({
   mountHeight: z.number().nonnegative().optional(),
   /** For handles: distance between the two screw holes (mm); without it the handle is a knob with one hole. */
   holeSpacing: z.number().positive().optional(),
+  /** For slides: the runner type, matched with the drawers' `runner` (any slide fits when none matches). */
+  runner: z.enum(["standard", "soft_close", "push"]).optional(),
 });
 export type Hardware = z.infer<typeof HardwareSchema>;
 
@@ -122,6 +127,44 @@ export const ConstructionSchema = z.object({
   connectorsPerJoint: z.number().int().nonnegative().default(2),
   footId: z.string().optional(),
   handleId: z.string().optional(),
+  /** Board of glass shelves and glass doors when the design names none (else the first board of kind glass). */
+  glassBoardId: z.string().optional(),
+  /**
+   * Hardware of the elements that need their own fittings. A fitting that is not set is not listed; the engine says so
+   * with a `fitting_not_set` message.
+   */
+  fittings: z.object({
+    rail: z.string().optional(),
+    railFoldDown: z.string().optional(),
+    railPullOut: z.string().optional(),
+    /** Lift-up door mechanism, one set per door. */
+    liftUpStay: z.string().optional(),
+    /** Drop-down flap stay, one set per flap. */
+    dropDownStay: z.string().optional(),
+    /** Push-to-open latch, one per leaf or drawer. */
+    pushLatch: z.string().optional(),
+    /** Hinge of glass doors (no cup drilled in the glass). */
+    glassHinge: z.string().optional(),
+    /** Wide-opening hinge (165°). */
+    wideHinge: z.string().optional(),
+    /** Clip of a fixed front panel, four per panel. */
+    panelClip: z.string().optional(),
+  }).optional(),
+  /** Limits checked by the manufacturing rules. */
+  limits: z.object({
+    glassMaxWidth: z.number().positive().default(600),
+    glassMaxHeight: z.number().positive().default(1000),
+    glassMinWidth: z.number().nonnegative().default(200),
+    glassMinHeight: z.number().nonnegative().default(300),
+    flapMinWidth: z.number().nonnegative().default(200),
+    flapMinHeight: z.number().nonnegative().default(120),
+    flapMaxWidth: z.number().positive().default(1200),
+    flapMaxHeight: z.number().positive().default(600),
+    /** Largest overhang of a top on any side. */
+    maxOverhang: z.number().nonnegative().default(300),
+    /** Smallest distance from a cut-out to the edges of the compartment's face it is on. */
+    cutoutEdgeDistance: z.number().nonnegative().default(30),
+  }).prefault({}),
   drawer: z.object({
     minFrontHeight: z.number().positive().default(90),
     /** Box width = opening width - this (slide system dependent). */

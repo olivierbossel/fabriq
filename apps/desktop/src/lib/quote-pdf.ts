@@ -1,7 +1,7 @@
 import type { CompanyProfile, Quote, ResolvedCabinet } from "@timbr/engine";
 import type { PDFFont, PDFPage, RGB } from "pdf-lib";
 import type { Messages } from "../i18n";
-import { elevationGeometry } from "./elevation-geometry";
+import { elevationGeometry, resolvedRows, rowSummary } from "./elevation-geometry";
 import { money, percent } from "./format";
 import { billAddress, billAmount, billReference, qrBillFor, qrPayload, type QrBillData, type QrBillResult } from "./qrbill";
 
@@ -179,8 +179,10 @@ export async function quotePdf(doc: QuoteDocument): Promise<{ bytes: Uint8Array;
       { s: `${d.cabinet(i + 1, cab.name ?? "")}`, bold: true },
       { s: d.dims(fig(cab.width), fig(cab.height), fig(cab.depth)) },
       ...cab.columns.map((col) => ({
-        s: d.pair(d.column(col.index + 1, fig(col.width)), [...col.sections].reverse().map((sec) =>
-          sec.kind === "drawers" ? d.drawers(sec.drawers ?? 1) : sec.kind === "door" ? d.door(sec.door ?? "left", sec.shelves) : d.open(sec.shelves)).join(" · ")),
+        s: d.pair(d.column(col.index + 1, fig(col.width)), [...resolvedRows(col.root)].reverse().map((row) => {
+          const r = rowSummary(row);
+          return r.drawers ? d.drawers(r.drawers) : r.front ? d.door(r.front, r.shelves) : d.open(r.shelves);
+        }).join(" · ")),
         indent: 8,
       })),
       { s: d.pair(d.carcass, boardText(cab.carcassBoardId)) },
@@ -292,17 +294,17 @@ export async function quotePdf(doc: QuoteDocument): Promise<{ bytes: Uint8Array;
       const box = (x: number, z: number, wd: number, h: number, fill?: RGB, thickness = 0.6) =>
         page.drawRectangle({ x: X(x), y: Y(z), width: Math.max(0, wd * s), height: Math.max(0, h * s), borderColor: strokeC, borderWidth: thickness, ...(fill ? { color: fill } : {}) });
       for (const r of [...g.carcass, ...g.inner]) box(r.x, r.z, r.w, r.h);
+      for (const k of g.cutouts) box(k.x, k.z, k.w, k.h);
       for (const sh of g.shelves) page.drawLine({ start: { x: X(sh.x1), y: Y(sh.z) }, end: { x: X(sh.x2), y: Y(sh.z) }, thickness: 0.5, color: dimC, dashArray: [2.5, 1.5] });
-      const decor = hexColor(boardOf(cab.frontBoardId)?.color) ?? rgb(0.84, 0.82, 0.79);
       for (const f of g.fronts) {
-        box(f.x, f.z, f.w, f.h, decor, 0.6);
+        box(f.x, f.z, f.w, f.h, hexColor(boardOf(f.boardId ?? cab.frontBoardId)?.color) ?? rgb(0.84, 0.82, 0.79), 0.6);
         if (f.swing) {
           for (let k = 0; k < f.swing.length - 1; k++) {
             const [a, b] = [f.swing[k]!, f.swing[k + 1]!];
             page.drawLine({ start: { x: X(a[0]), y: Y(a[1]) }, end: { x: X(b[0]), y: Y(b[1]) }, thickness: 0.4, color: strokeC, dashArray: [3, 2], opacity: 0.6 });
           }
         }
-        page.drawLine({ start: { x: X(f.handle.x1), y: Y(f.handle.z1) }, end: { x: X(f.handle.x2), y: Y(f.handle.z2) }, thickness: 1.3, color: strokeC, lineCap: LineCapStyle.Round });
+        if (f.handle) page.drawLine({ start: { x: X(f.handle.x1), y: Y(f.handle.z1) }, end: { x: X(f.handle.x2), y: Y(f.handle.z2) }, thickness: 1.3, color: strokeC, lineCap: LineCapStyle.Round });
       }
       // Dimension lines: overall width below, height on the left, column widths above.
       const tick = 2;

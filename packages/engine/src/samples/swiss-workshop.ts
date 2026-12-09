@@ -28,6 +28,10 @@ export const sampleSwissWorkshop: CompanyProfileInput = {
     { id: "H1145-19", name: "Bardolino oak", kind: "chipboard", supplierRef: "H1145 ST10", color: "#b8895a", thickness: 19, sheetLength: 2800, sheetWidth: 2070, sheetPrice: 96, wasteFactor: 0.2, grain: true, densityKgM3: 650 },
     { id: "W1000-16", name: "White, drawer boxes", kind: "chipboard", supplierRef: "W1000 ST9", color: "#f3f1ea", thickness: 16, sheetLength: 2800, sheetWidth: 2070, sheetPrice: 66, wasteFactor: 0.15, grain: false, densityKgM3: 650 },
     { id: "HDF-3", name: "Raw hardboard", kind: "hdf", supplierRef: "HDF raw", color: "#8a6a4c", thickness: 3, sheetLength: 2800, sheetWidth: 2070, sheetPrice: 22, wasteFactor: 0.1, grain: false, densityKgM3: 850 },
+    {
+      id: "GLASS-6", name: "Clear glass, toughened", kind: "glass", supplierRef: "ESG 6 clear", color: "#d7e6e4", thickness: 6, sheetLength: 3210, sheetWidth: 2250,
+      sheetPrice: 180, wasteFactor: 0.2, grain: false, densityKgM3: 2500, finish: { roughness: 0.05, tint: "#e4f0ee" },
+    },
   ],
   edgeBands: [
     { id: "ABS-W1000-1", name: "ABS 1 mm W1000", thickness: 1, pricePerMeter: 0.55 },
@@ -45,6 +49,15 @@ export const sampleSwissWorkshop: CompanyProfileInput = {
     { id: "slide-450", name: "Full-extension slide 450 (pair)", kind: "slide", unitPrice: 42.5, mountMin: 6, slideLength: 450, mountHoles: [37, 229, 389], mountHeight: 9 },
     { id: "slide-500", name: "Full-extension slide 500 (pair)", kind: "slide", unitPrice: 44, mountMin: 6, slideLength: 500, mountHoles: [37, 261, 453], mountHeight: 9 },
     { id: "slide-550", name: "Full-extension slide 550 (pair)", kind: "slide", unitPrice: 46, mountMin: 6, slideLength: 550, mountHoles: [37, 293, 485], mountHeight: 9 },
+    { id: "hinge-165", name: "Concealed hinge 165°, wide opening", kind: "hinge", unitPrice: 9.5, mountMin: 1.5 },
+    { id: "hinge-glass", name: "Glass door hinge, clamp", kind: "hinge", unitPrice: 14, mountMin: 2 },
+    { id: "rail-oval", name: "Wardrobe rail, oval, with supports", kind: "other", unitPrice: 12, mountMin: 4 },
+    { id: "rail-lift", name: "Wardrobe lift (fold-down rail)", kind: "other", unitPrice: 95, mountMin: 15 },
+    { id: "rail-pullout", name: "Pull-out wardrobe rail", kind: "other", unitPrice: 38, mountMin: 8 },
+    { id: "stay-lift", name: "Lift-up door mechanism (set)", kind: "other", unitPrice: 68, mountMin: 12 },
+    { id: "stay-flap", name: "Drop-down flap stay (set)", kind: "other", unitPrice: 24, mountMin: 8 },
+    { id: "latch-push", name: "Push-to-open latch", kind: "other", unitPrice: 5.5, mountMin: 1 },
+    { id: "clip-panel", name: "Front panel clip", kind: "other", unitPrice: 0.9, mountMin: 0.5 },
   ],
   construction: {
     carcassBoardId: "W1000-19",
@@ -71,6 +84,12 @@ export const sampleSwissWorkshop: CompanyProfileInput = {
     connectorId: "cam-dowel",
     connectorsPerJoint: 2,
     handleId: "handle-160",
+    footId: "foot-adj",
+    glassBoardId: "GLASS-6",
+    fittings: {
+      rail: "rail-oval", railFoldDown: "rail-lift", railPullOut: "rail-pullout", liftUpStay: "stay-lift", dropDownStay: "stay-flap",
+      pushLatch: "latch-push", glassHinge: "hinge-glass", wideHinge: "hinge-165", panelClip: "clip-panel",
+    },
     drawer: { minFrontHeight: 90, boxWidthDeduction: 42, boxHeightDeduction: 40, rearClearance: 10, bottomOffset: 10 },
   },
   pricing: {

@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { designJsonSchema, sampleSwissWorkshop, type DesignInput } from "@timbr/engine";
+import { designV1JsonSchema, sampleSwissWorkshop, type DesignV1Input } from "@timbr/engine";
 import { describe, expect, it } from "vitest";
 import {
   DESIGN_DESCRIPTION, extractAnswer, intakeSystemPrompt, KINDS, normalisePath, runIntake,
@@ -10,7 +10,7 @@ const provider: ProviderConfig = { id: "p-ollama", kind: "ollama", name: "Ollama
 const image = { type: "image" as const, mediaType: "image/png" as const, base64: "AAAA" };
 const profile = sampleSwissWorkshop;
 
-const valid: DesignInput = {
+const valid: DesignV1Input = {
   schemaVersion: 1,
   cabinets: [{
     id: "c1", name: "Sideboard", width: 1200, height: 800, depth: 450,
@@ -54,8 +54,9 @@ describe("intake pipeline", () => {
     expect(r.attempts).toHaveLength(1);
     expect(r.design.cabinets[0]!.width).toBe(1200);
     expect(r.notes).toEqual(["Depth not drawn."]);
-    // Normalised, and only paths that exist in the design.
-    expect(r.uncertain).toEqual(["cabinets.0.depth", "cabinets.0.columns.1.sections.0.drawers"]);
+    // Normalised, only paths that exist in the answer, and carried over to the migrated (version 2) design.
+    expect(r.design.schemaVersion).toBe(2);
+    expect(r.uncertain).toEqual(["cabinets.0.depth", "cabinets.0.columns.1.root.elements.0.count"]);
     // One request: image first, JSON format, the schema in the system prompt.
     const body = JSON.parse(t.calls[0]!.body!);
     expect(body.response_format).toEqual({ type: "json_object" });
@@ -166,7 +167,7 @@ describe("prompt and schema", () => {
   it("the design schema matches the snapshot the prompt was written for", () => {
     // If this fails, the design schema changed: update DESIGN_DESCRIPTION in src/intake.ts, then the snapshot.
     const snapshot = JSON.parse(readFileSync(new URL("./design-schema.json", import.meta.url), "utf8"));
-    expect(designJsonSchema()).toEqual(snapshot);
+    expect(designV1JsonSchema()).toEqual(snapshot);
   });
 
   it("the prompt names every property of the schema", () => {
@@ -177,7 +178,7 @@ describe("prompt and schema", () => {
       if (n.properties && typeof n.properties === "object") for (const k of Object.keys(n.properties)) names.add(k);
       for (const v of Object.values(n)) walk(v);
     };
-    walk(designJsonSchema());
+    walk(designV1JsonSchema());
     expect(names.size).toBeGreaterThan(10);
     for (const name of names) expect(DESIGN_DESCRIPTION, name).toContain(`"${name}"`);
   });

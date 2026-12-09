@@ -1,12 +1,12 @@
-import { parseProfile, sampleSwissWorkshop, type DesignInput } from "@timbr/engine";
+import { migrateDesign, parseProfile, sampleSwissWorkshop, type DesignInput, type DesignV1Input } from "@timbr/engine";
 import { describe, expect, it } from "vitest";
 import { designSummary, jobText, textHash } from "./job-text";
 import { filterJobs, priceSanity, searchJobs, similarJobs, words, type Ranked } from "./rank";
 import { emptyJob, type Job } from "./store";
 
 const profile = parseProfile(sampleSwissWorkshop);
-const cab = (width: number, height: number, depth: number, columns: DesignInput["cabinets"][number]["columns"]): DesignInput =>
-  ({ schemaVersion: 1, cabinets: [{ id: "c1", width, height, depth, columns }] });
+const cab = (width: number, height: number, depth: number, columns: DesignV1Input["cabinets"][number]["columns"]): DesignInput =>
+  migrateDesign({ schemaVersion: 1, cabinets: [{ id: "c1", width, height, depth, columns }] });
 const door = (side: "left" | "right" | "double", shelves = 1) => ({ sections: [{ kind: "door" as const, door: side, shelves }] });
 const drawers = (n: number) => ({ sections: [{ kind: "drawers" as const, drawers: n }] });
 

@@ -27,6 +27,13 @@ export function issueText(t: Messages, i: InputIssue): string {
       return e.duplicate_id;
     case "unknown_board":
       return e.unknown_board(String(p.boardId));
+    case "unknown_hardware":
+      return e.unknown_hardware(String(p.hardwareId));
+    case "nested_front":
+    case "elements_on_split":
+    case "drawers_exclusive":
+    case "cutout_height_required":
+      return e[i.code];
     case "unsupported_version":
       return e.unsupported_version(String(p.version));
     default:
@@ -34,7 +41,7 @@ export function issueText(t: Messages, i: InputIssue): string {
   }
 }
 
-/** "Cabinet 1 › Column 2 › Section 1 · Door": where a problem is, in the interface language. */
+/** "Cabinet 1 › Column 2 › Section 1 · Door": where a problem is, in the interface language (design version 2 or 1). */
 export function pathText(t: Messages, path: string): string {
   const parts = path.split(".");
   const out: string[] = [];
@@ -42,6 +49,7 @@ export function pathText(t: Messages, path: string): string {
     width: t.editor.width, height: t.editor.height, depth: t.editor.depth, door: t.editor.door, drawers: t.editor.drawers,
     shelves: t.editor.shelves, kind: t.editor.kind, id: t.editor.reference, name: t.editor.name,
     carcassBoardId: t.editor.carcassBoard, frontBoardId: t.editor.frontBoard, columns: t.editor.columns,
+    size: t.editor.clearHeight, front: t.editor.door,
   };
   for (let i = 0; i < parts.length; i++) {
     const key = parts[i]!;
@@ -50,6 +58,15 @@ export function pathText(t: Messages, path: string): string {
     else if (key === "columns" && Number.isInteger(n)) { out.push(t.editor.column(n + 1)); i++; }
     else if (key === "sections" && Number.isInteger(n)) { out.push(t.intake.sectionN(n + 1)); i++; }
     else if (key === "sections") out.push(t.intake.sectionsWord);
+    // Version 2: the root is the only row, or its split's children are the rows; nested splits stay in that row.
+    else if (key === "root" && parts[i + 1] === "split" && parts[i + 2] === "children" && Number.isInteger(Number(parts[i + 3]))) {
+      out.push(t.intake.sectionN(Number(parts[i + 3]) + 1));
+      i += 3;
+    } else if (key === "root") out.push(t.intake.sectionN(1));
+    else if (key === "split" || key === "children" || Number.isInteger(Number(key))) continue;
+    else if (key === "elements") { out.push(parts.includes("count") ? t.editor.drawers : t.editor.shelves); break; }
+    else if (key === "materials" && (parts[i + 1] === "carcass" || parts[i + 1] === "front")) { out.push(parts[i + 1] === "carcass" ? t.editor.carcassBoard : t.editor.frontBoard); break; }
+    else if (key === "front") { out.push(t.editor.door); break; }
     else if (fields[key]) out.push(fields[key]);
   }
   return out.join(" › ");

@@ -1,7 +1,7 @@
 import type { Board, ResolvedCabinet } from "@timbr/engine";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useI18n } from "../i18n";
-import { elevationGeometry } from "../lib/elevation-geometry";
+import { elevationGeometry, resolvedRows } from "../lib/elevation-geometry";
 
 interface Props {
   cabinet: ResolvedCabinet;
@@ -37,8 +37,7 @@ export function Elevation({ cabinet: c, doorGap, boards, highlight, onHoverSourc
   const oy = M.top + Math.max(0, (size.h - M.top - M.bottom - c.height * s) / 2);
   const X = (x: number) => ox + x * s;
   const Y = (z: number) => oy + (c.height - z) * s;
-  const t = c.thickness;
-  const front = boards.find((b) => b.id === c.frontBoardId)?.color ?? "#d6d2c9";
+  const colorOf = (id: string | null) => boards.find((b) => b.id === id)?.color ?? "#d6d2c9";
 
   const on = (src: string) => highlight.has(src);
   const hov = (src: string) => ({
@@ -66,10 +65,10 @@ export function Elevation({ cabinet: c, doorGap, boards, highlight, onHoverSourc
         className="fill-transparent" data-source={o.path} onClick={() => onSelectSource(o.path)} />);
     }
     const col = selected ? c.columns[selected.column] : undefined;
-    const sec = col && selected?.section !== null && selected?.section !== undefined ? col.sections[selected.section] : undefined;
+    const sec = col && selected?.section !== null && selected?.section !== undefined ? resolvedRows(col.root)[selected.section] : undefined;
     if (col) {
-      const z0 = sec ? sec.z : c.baseHeight + t;
-      const h = sec ? sec.height : c.carcassHeight - 2 * t;
+      const z0 = sec ? sec.z : col.root.z;
+      const h = sec ? sec.height : col.root.height;
       outline = <rect x={X(col.x) + 3} y={Y(z0 + h) + 3} width={Math.max(0, col.width * s - 6)} height={Math.max(0, h * s - 6)}
         className="fill-none stroke-highlight" strokeWidth={2} strokeDasharray="6 4" pointerEvents="none" data-selected="" />;
     }
@@ -77,16 +76,22 @@ export function Elevation({ cabinet: c, doorGap, boards, highlight, onHoverSourc
 
   for (const sh of g.shelves) {
     inner.push(<line key={sh.source} x1={X(sh.x1)} x2={X(sh.x2)} y1={Y(sh.z)} y2={Y(sh.z)}
-      className={on(sh.source) ? "stroke-highlight" : "stroke-dimension"} strokeWidth={on(sh.source) ? 3 : 1.2} strokeDasharray={on(sh.source) ? undefined : "5 3"} {...hov(sh.source)} />);
+      className={on(sh.source) ? "stroke-highlight" : "stroke-dimension"} strokeWidth={on(sh.source) ? 3 : sh.kind === "rail" ? 2.4 : 1.2}
+      strokeDasharray={on(sh.source) || sh.kind === "rail" ? undefined : sh.kind === "glass" ? "2 3" : "5 3"} strokeLinecap="round" {...hov(sh.source)} />);
+  }
+  for (const k of g.cutouts) {
+    inner.push(k.shape === "round"
+      ? <circle key={k.source} cx={X(k.x + k.w / 2)} cy={Y(k.z + k.h / 2)} r={Math.max(1, (k.w / 2) * s)} className={on(k.source) ? "fill-primary-soft stroke-highlight" : "fill-transparent stroke-dimension"} strokeWidth={1.2} {...hov(k.source)} />
+      : rect(k.source, k.x, k.z, k.w, k.h, { className: on(k.source) ? "fill-primary-soft stroke-highlight" : "fill-transparent stroke-dimension" }));
   }
   const fronts = g.fronts.map((f) => (
     <g key={f.source} {...hov(f.source)}>
-      <rect x={X(f.x)} y={Y(f.z + f.h)} width={Math.max(0, f.w * s)} height={Math.max(0, f.h * s)} fill={front}
+      <rect x={X(f.x)} y={Y(f.z + f.h)} width={Math.max(0, f.w * s)} height={Math.max(0, f.h * s)} fill={colorOf(f.boardId)} fillOpacity={f.glass ? 0.45 : 1}
         className={on(f.source) ? "stroke-highlight" : "stroke-drawing"} strokeWidth={on(f.source) ? 3.5 : 1.2} />
       {f.swing && (
         <polyline points={f.swing.map(([x, z]) => `${X(x)},${Y(z)}`).join(" ")} fill="none" className="stroke-drawing/60" strokeWidth={0.9} strokeDasharray="6 4" />
       )}
-      <line x1={X(f.handle.x1)} x2={X(f.handle.x2)} y1={Y(f.handle.z1)} y2={Y(f.handle.z2)} className="stroke-drawing" strokeWidth={2.4} strokeLinecap="round" />
+      {f.handle && <line x1={X(f.handle.x1)} x2={X(f.handle.x2)} y1={Y(f.handle.z1)} y2={Y(f.handle.z2)} className="stroke-drawing" strokeWidth={2.4} strokeLinecap="round" />}
     </g>
   ));
 

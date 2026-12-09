@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { createBuild, machineParts, parseProfile, sampleSwissWorkshop, type Bore, type DesignInput, type Operation, type Build } from "@timbr/engine";
+import { createBuild, machineParts, parseProfile, sampleSwissWorkshop, type Bore, type DesignV1Input, type Operation, type Build } from "@timbr/engine";
 import DxfParser from "dxf-parser";
 import { unzipSync } from "fflate";
 import { describe, expect, it } from "vitest";
@@ -15,7 +15,7 @@ import { programFiles, turnOver, type MachiningSource, type ProgramFile } from "
 
 const profile = parseProfile(sampleSwissWorkshop);
 const build: Build = createBuild(sampleProject.design, profile, { nesting: false });
-const doorAndDrawers: DesignInput = {
+const doorAndDrawers: DesignV1Input = {
   schemaVersion: 1,
   cabinets: [
     { id: "c1", name: "Low cabinet", width: 1000, height: 800, depth: 500, columns: [
@@ -31,6 +31,7 @@ const at = new Date("2026-12-04T10:00:00Z");
 /** The operations a file should hold, as the readers return them. */
 function expected(f: ProgramFile): ReadOp[] {
   return f.operations.map((o: Operation): ReadOp => {
+    if (o.kind === "cutout") throw new Error("no cut-outs in these designs");
     if (o.kind === "groove") return { kind: "groove", x: o.x1, y: o.y1, x2: o.x2, y2: o.y2, z: 0, diameter: o.width, depth: o.depth, name: "" };
     if (o.side === "top") return { kind: "vertical", x: o.x, y: o.y, z: f.program.thickness, diameter: o.diameter, depth: o.depth, name: "" };
     return { kind: "horizontal", side: o.side, x: o.x, y: o.y, z: o.z, diameter: o.diameter, depth: o.depth, name: "" };

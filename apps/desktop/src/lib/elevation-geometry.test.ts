@@ -1,4 +1,4 @@
-import { deriveParts, sampleSwissWorkshop } from "@timbr/engine";
+import { deriveParts, sampleSwissWorkshop, templateDesign } from "@timbr/engine";
 import { describe, expect, it } from "vitest";
 import { sampleProject } from "../sample-project";
 import { elevationGeometry } from "./elevation-geometry";
@@ -23,5 +23,22 @@ describe("elevation geometry", () => {
     expect(r!.swing![1]![0]).toBeCloseTo(r!.x + r!.w);
     const drawers = g.fronts.filter((f) => f.kind === "drawer");
     expect(drawers[1]!.z - (drawers[0]!.z + drawers[0]!.h)).toBeCloseTo(3);
+  });
+
+  it("draws version 2 elements where the engine puts them: flaps, panels, glass, nested compartments, cut-outs", () => {
+    const d = templateDesign("tv_unit");
+    d.cabinets[0]!.columns[0]!.root.front = { kind: "lift_up" };
+    d.cabinets[0]!.columns[2]!.root = { id: "sec0", split: { along: "width", children: [{ id: "a", front: { kind: "panel" } }, { id: "b" }] } };
+    const r = deriveParts(d, sampleSwissWorkshop);
+    const v = elevationGeometry(r.cabinets[0]!);
+    expect(v.fronts.map((f) => [f.kind, f.source])).toEqual([["flap", "c1/col0/sec0/flap"], ["panel", "c1/col2/a/panel"]]);
+    expect(v.fronts[0]!.swing![1]![1]).toBeCloseTo(v.fronts[0]!.z + v.fronts[0]!.h);
+    expect(v.fronts.every((f) => !f.handle)).toBe(true); // push to open, and a fixed panel
+    expect(v.inner.map((x) => x.source)).toEqual(["c1/col2/a/right"]);
+    expect(v.shelves.map((x) => [x.kind, x.source])).toEqual([["shelf", "c1/col0/sec0/shelf0"], ["glass", "c1/col1/sec0/shelf0"]]);
+    expect(v.cutouts).toEqual([expect.objectContaining({ source: "c1/col1/sec0/cutout0", shape: "round", w: 60 })]);
+    expect(v.openings.map((o) => [o.path, o.column, o.section])).toEqual([["c1/col0/sec0", 0, 0], ["c1/col1/sec0", 1, 0], ["c1/col2/a", 2, 0], ["c1/col2/b", 2, 0]]);
+    // Feet: no plinth front.
+    expect(v.carcass.map((x) => x.source)).not.toContain("c1/plinthFront");
   });
 });

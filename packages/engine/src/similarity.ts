@@ -1,4 +1,6 @@
-import type { DesignInput } from "./design.ts";
+import type { AnyDesignInput, Compartment, DesignInput } from "./design.ts";
+import type { DesignV1Input } from "./design-v1.ts";
+import { migrateDesign } from "./migrate.ts";
 import type { CompanyProfile } from "./profile.ts";
 
 /**
@@ -38,26 +40,41 @@ export const SIMILARITY_WEIGHTS = { dimensions: 0.45, structure: 0.4, boards: 0.
 
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 
-/** The features of a design. With a profile, cabinets without board overrides use the profile's construction boards. */
-export function designFeatures(design: DesignInput, profile?: Pick<CompanyProfile, "construction">): DesignFeatures {
+/**
+ * The features of a design (version 2, or version 1 which is migrated first). With a profile, cabinets without board
+ * overrides use the profile's construction boards. Tolerant of drafts: missing values count as zero.
+ */
+export function designFeatures(input: AnyDesignInput, profile?: Pick<CompanyProfile, "construction">): DesignFeatures {
+  const design = (input as { schemaVersion?: unknown }).schemaVersion === 1 ? migrateDesign(input as DesignV1Input) : (input as DesignInput);
   const f: DesignFeatures = { cabinets: 0, width: 0, height: 0, depth: 0, columns: 0, doors: 0, drawers: 0, openSections: 0, shelves: 0, frontArea: 0, boards: [] };
   const boards = new Set<string>();
+  const visit = (n: Compartment | undefined, covered: boolean) => {
+    if (!n) return;
+    if (n.front) f.doors += n.front.kind === "double" ? 2 : 1;
+    const kids = n.split?.children ?? [];
+    if (kids.length) {
+      for (const k of kids) visit(k, covered || !!n.front);
+      return;
+    }
+    let drawers = 0;
+    for (const e of n.elements ?? []) {
+      if (e.type === "shelf") f.shelves++;
+      if (e.type === "drawers") drawers += num(e.count ?? 1);
+    }
+    f.drawers += drawers;
+    if (!n.front && !covered && drawers === 0) f.openSections++;
+  };
   for (const c of design.cabinets ?? []) {
     f.cabinets++;
     f.width += num(c.width);
     f.height = Math.max(f.height, num(c.height));
     f.depth = Math.max(f.depth, num(c.depth));
     f.frontArea += (num(c.width) * num(c.height)) / 1e6;
-    boards.add(`carcass:${c.carcassBoardId ?? profile?.construction.carcassBoardId ?? "*"}`);
-    boards.add(`front:${c.frontBoardId ?? profile?.construction.frontBoardId ?? "*"}`);
+    boards.add(`carcass:${c.materials?.carcass?.boardId ?? profile?.construction.carcassBoardId ?? "*"}`);
+    boards.add(`front:${c.materials?.front?.boardId ?? profile?.construction.frontBoardId ?? "*"}`);
     for (const col of c.columns ?? []) {
       f.columns++;
-      for (const s of col.sections ?? []) {
-        f.shelves += num(s.shelves);
-        if (s.kind === "door") f.doors += s.door === "double" ? 2 : 1;
-        else if (s.kind === "drawers") f.drawers += num(s.drawers);
-        else f.openSections++;
-      }
+      visit(col.root, false);
     }
   }
   f.boards = [...boards].sort();

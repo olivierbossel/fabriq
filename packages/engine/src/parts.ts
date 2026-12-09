@@ -4,11 +4,17 @@ export const PART_ROLES = [
   "top",
   "bottom",
   "upright",
+  "divider",
   "fixed_shelf",
   "adjustable_shelf",
+  "glass_shelf",
+  "pullout_shelf",
   "back",
   "plinth",
+  "filler",
   "door",
+  "front_panel",
+  "flap",
   "drawer_front",
   "drawer_side",
   "drawer_box_end",
@@ -34,6 +40,8 @@ export interface PartOperations {
   hingeCups: number;
   /** Grooves (back panels, drawer bottoms). */
   grooves: number;
+  /** Cut-outs through the part (holes for sockets or cables, the skirting notch); only present when there are any. */
+  cutouts?: number;
 }
 
 /** One physical piece, before merging. */
@@ -48,7 +56,7 @@ export interface RawPart {
   grain: "length" | "none";
   edges: PartEdges;
   operations: PartOperations;
-  /** Design path the part comes from, for example "c1/col0/sec1/door". */
+  /** Design path the part comes from, for example "c1/col0/sec1/door" (cabinet / column / compartment / piece). */
   source: string;
 }
 

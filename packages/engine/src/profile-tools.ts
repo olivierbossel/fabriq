@@ -131,16 +131,25 @@ export function diffProfiles(before: CompanyProfileInput | unknown, after: Compa
 
 export type ProfileItemKind = "board" | "edgeBand" | "hardware";
 
+/** Fittings of the construction standards (`construction.fittings.<key>`), each a hardware reference. */
+export const FITTING_KEYS = ["rail", "railFoldDown", "railPullOut", "liftUpStay", "dropDownStay", "pushLatch", "glassHinge", "wideHinge", "panelClip"] as const;
+
 const USES: Record<ProfileItemKind, readonly string[]> = {
-  board: ["carcassBoardId", "frontBoardId", "backBoardId", "drawerBoxBoardId", "drawerBottomBoardId"],
+  board: ["carcassBoardId", "frontBoardId", "backBoardId", "drawerBoxBoardId", "drawerBottomBoardId", "glassBoardId"],
   edgeBand: ["carcassEdgeId", "frontEdgeId"],
-  hardware: ["hingeId", "shelfPinId", "connectorId", "footId", "handleId"],
+  hardware: ["hingeId", "shelfPinId", "connectorId", "footId", "handleId", ...FITTING_KEYS.map((k) => `fittings.${k}`)],
 };
+
+/** The value at a dotted key of the construction standards (`fittings.rail`). */
+export function constructionValue(construction: unknown, key: string): unknown {
+  let v: unknown = construction;
+  for (const k of key.split(".")) v = v && typeof v === "object" ? (v as Record<string, unknown>)[k] : undefined;
+  return v;
+}
 
 /** The construction settings (`construction.carcassBoardId`, …) that use the board, edge band or hardware item `id`. */
 export function profileReferences(profile: Pick<CompanyProfileInput, "construction">, kind: ProfileItemKind, id: string): string[] {
-  const c = profile.construction as unknown as Record<string, unknown>;
-  return USES[kind].filter((key) => c[key] === id).map((key) => `construction.${key}`);
+  return USES[kind].filter((key) => constructionValue(profile.construction, key) === id).map((key) => `construction.${key}`);
 }
 
 /** The construction setting keys that hold a reference of each kind. */

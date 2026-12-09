@@ -16,7 +16,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { embed, KINDS, PROVIDER_KINDS, runIntake, type HttpRequest, type IntakeResult, type ProviderConfig, type ProviderKind, type Transport } from "@timbr/ai";
-import { ENGINE_VERSION, sampleSwissWorkshop, type DesignInput } from "@timbr/engine";
+import { ENGINE_VERSION, sampleSwissWorkshop, type AnyDesignInput, type DesignV1Input } from "@timbr/engine";
 import { exampleOf, jobText, loadLibrary, pickExamples, queryOf, similarities, type LibraryJob } from "./examples.ts";
 import { DRAWING_EXT, loadDrawing } from "./load.ts";
 import { score, type Score } from "./score.ts";
@@ -78,7 +78,7 @@ interface Row {
   notes?: string[];
   uncertain?: string[];
   score: Score;
-  proposal: DesignInput | null;
+  proposal: AnyDesignInput | null;
   answers: string[];
   examples?: string[];
 }
@@ -97,7 +97,7 @@ if (cases.length === 0) {
 const profile = sampleSwissWorkshop;
 const rows: Row[] = [];
 for (const c of cases) {
-  const expected = JSON.parse(readFileSync(join(dir, `${c.name}.expected.json`), "utf8")) as DesignInput;
+  const expected = JSON.parse(readFileSync(join(dir, `${c.name}.expected.json`), "utf8")) as DesignV1Input;
   const { image, width, height } = await loadDrawing(join(dir, c.file));
   process.stdout.write(`${c.name} (${width}×${height}) … `);
   const picked = await examplesFor(c.name);
@@ -109,7 +109,7 @@ for (const c of cases) {
     ...(values.repairs !== undefined ? { maxRepairs: Number(values.repairs) } : {}),
     onProgress: (p) => p.attempt > 1 && process.stdout.write(`repair ${p.attempt - 1} … `),
   });
-  const proposal = r.status === "ok" ? (r.design as DesignInput) : null;
+  const proposal = r.status === "ok" ? r.design : null;
   const s = score(expected, proposal, profile);
   const row: Row = {
     name: c.name, file: c.file, status: r.status, attempts: r.attempts.length, seconds: Math.round((Date.now() - started) / 100) / 10,

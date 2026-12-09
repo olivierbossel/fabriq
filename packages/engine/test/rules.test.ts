@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { deriveParts, isManufacturable, type DesignInput, type EngineMessage } from "../src/index.ts";
+import { deriveParts, isManufacturable, type AnyDesignInput, type EngineMessage } from "../src/index.ts";
 import { profileWith } from "./helpers.ts";
 
 const flat = profileWith((x) => { x.construction.base = { type: "none", height: 0 }; });
-const one = (cab: Record<string, unknown>): DesignInput => ({ schemaVersion: 1, cabinets: [{ id: "c1", ...cab } as never] });
+const one = (cab: Record<string, unknown>): AnyDesignInput => ({ schemaVersion: 1, cabinets: [{ id: "c1", ...cab } as never] });
 const codes = (m: EngineMessage[]) => m.map((x) => x.code);
 
 describe("message model", () => {

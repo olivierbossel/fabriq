@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cosineSimilarity, MAX_EXAMPLES, type IntakeExample } from "@timbr/ai";
-import { designFeatures, type DesignInput } from "@timbr/engine";
+import { designFeatures, type DesignV1Input } from "@timbr/engine";
 
 /**
  * Past jobs for the `--examples` option: read from a folder of JSON files (`bench/library/`), ranked for a drawing the
@@ -15,7 +15,7 @@ export interface LibraryJob {
   customer: string;
   tags: string[];
   notes: string;
-  design: DesignInput;
+  design: DesignV1Input;
 }
 
 export function loadLibrary(dir: string): LibraryJob[] {
@@ -29,7 +29,7 @@ export function loadLibrary(dir: string): LibraryJob[] {
 }
 
 /** "1 cabinet 1800 × 900 × 450 mm, 3 columns, 2 door leaves, 4 drawers, 2 shelves" (as in the app). */
-export function designSummary(design: DesignInput): string {
+export function designSummary(design: DesignV1Input): string {
   const f = designFeatures(design);
   const n = (k: number, one: string, many = `${one}s`) => `${k} ${k === 1 ? one : many}`;
   return [

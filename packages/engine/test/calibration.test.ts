@@ -4,7 +4,7 @@ import { PROPERTY_TIMEOUT, runs } from "./property.ts";
 import {
   applyAdjustments, cabinetType, calibrateJobs, calibrationMarket, COST_CATEGORIES, createQuote, fitCategoryFactors, fitScale, gapMetrics, gapPairs,
   outlierFlags, parseProfile, sampleSwissWorkshop, suggestCalibration, type Adjustment, type CalibrationJob, type CategoryCosts, type CompanyProfileInput,
-  type DesignInput,
+  type AnyDesignInput,
 } from "../src/index.ts";
 import { profileWith } from "./helpers.ts";
 
@@ -21,12 +21,12 @@ const cabinet = fc.record({
   depth: fc.integer({ min: 350, max: 600 }),
   columns: fc.array(fc.record({ sections: fc.array(section, { minLength: 1, maxLength: 3 }) }), { minLength: 1, maxLength: 3 }),
 });
-const designs: DesignInput[] = fc
+const designs: AnyDesignInput[] = fc
   .sample(fc.array(cabinet, { minLength: 1, maxLength: 2 }), { seed: 42, numRuns: 40 })
   .map((cabs) => ({ schemaVersion: 1, cabinets: cabs.map((c, i) => ({ id: `c${i + 1}`, ...c })) }));
 
 /** Jobs priced by a "true workshop": the actual cost and net are what that profile computes. */
-function jobsFrom(truth: CompanyProfileInput, list: DesignInput[], channel = "pro"): CalibrationJob[] {
+function jobsFrom(truth: CompanyProfileInput, list: AnyDesignInput[], channel = "pro"): CalibrationJob[] {
   const out: CalibrationJob[] = [];
   list.forEach((design, i) => {
     const q = createQuote(design, truth, { market: "CH", channel, now: NOW });
@@ -39,7 +39,7 @@ function jobsFrom(truth: CompanyProfileInput, list: DesignInput[], channel = "pr
 const costsOf = (o: Partial<CategoryCosts>): CategoryCosts => ({ material: 0, edging: 0, machine: 0, hardware: 0, fixed: 0, ...o });
 
 describe("cabinet type", () => {
-  const d = (sections: Array<Record<string, unknown>>): DesignInput => ({ schemaVersion: 1, cabinets: [{ id: "c1", width: 800, height: 800, depth: 400, columns: [{ sections: sections as never }] }] });
+  const d = (sections: Array<Record<string, unknown>>): AnyDesignInput => ({ schemaVersion: 1, cabinets: [{ id: "c1", width: 800, height: 800, depth: 400, columns: [{ sections: sections as never }] }] });
   it("comes from the fronts", () => {
     expect(cabinetType(d([{ kind: "open", shelves: 2 }]))).toBe("open");
     expect(cabinetType(d([{ kind: "door", door: "left" }]))).toBe("doors");
@@ -137,7 +137,7 @@ describe("re-pricing past jobs", () => {
   it("says why a job cannot be priced", () => {
     const base = jobsFrom(sampleSwissWorkshop, designs)[0]!;
     const [bad, eur, gone, unknownChannel] = calibrateJobs([
-      { ...base, id: "bad", design: { schemaVersion: 1, cabinets: [] } as unknown as DesignInput },
+      { ...base, id: "bad", design: { schemaVersion: 1, cabinets: [] } as unknown as AnyDesignInput },
       { ...base, id: "eur", currency: "USD", market: undefined },
       { ...base, id: "gone", market: "XX" },
       { ...base, id: "ch", channel: "nope" },
@@ -157,8 +157,8 @@ describe("re-pricing past jobs", () => {
 });
 
 describe("adjustments", () => {
-  const quoteOf = (p: CompanyProfileInput, d: DesignInput) => createQuote(d, p, { market: "CH", channel: "pro", now: NOW });
-  const cat = (p: CompanyProfileInput, d: DesignInput, c: string) => quoteOf(p, d).costLines.filter((l) => l.category === c).reduce((s, l) => s + l.total, 0);
+  const quoteOf = (p: CompanyProfileInput, d: AnyDesignInput) => createQuote(d, p, { market: "CH", channel: "pro", now: NOW });
+  const cat = (p: CompanyProfileInput, d: AnyDesignInput, c: string) => quoteOf(p, d).costLines.filter((l) => l.category === c).reduce((s, l) => s + l.total, 0);
 
   it("never change the input", () => {
     const input = profileWith();

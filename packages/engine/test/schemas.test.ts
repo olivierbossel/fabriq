@@ -31,11 +31,11 @@ describe("design schema", () => {
     expect(() => parseDesign({ ...bookcase, schemaVersion: 99 })).toThrow(/unsupported schema version 99/);
   });
 
-  it("exports a JSON Schema describing cabinets, columns and sections", () => {
+  it("exports a JSON Schema describing cabinets, columns, compartments and elements", () => {
     const schema = designJsonSchema();
     const text = JSON.stringify(schema);
     expect(schema.type).toBe("object");
-    for (const k of ["cabinets", "columns", "sections", "drawers"]) expect(text).toContain(k);
+    for (const k of ["cabinets", "columns", "root", "split", "elements", "drawers", "front"]) expect(text).toContain(k);
   });
 });
 
@@ -61,7 +61,7 @@ describe("company profile", () => {
   });
 
   it("requires a foot when the base type is feet", () => {
-    const p = profileWith((x) => { x.construction.base = { type: "feet", height: 100 }; });
+    const p = profileWith((x) => { x.construction.base = { type: "feet", height: 100 }; delete x.construction.footId; });
     expect(() => parseProfile(p)).toThrow(/footId/);
   });
 });

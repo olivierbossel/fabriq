@@ -1,4 +1,4 @@
-import type { DesignInput } from "./design.ts";
+import type { AnyDesignInput } from "./design.ts";
 import { deriveParts } from "./engine.ts";
 import { layoutParts, type PartLayout } from "./layout.ts";
 import type { EngineMessage } from "./messages.ts";
@@ -39,7 +39,7 @@ export interface BuildOptions {
 }
 
 /** Design → parts → layout (→ cutting plan). Throws `EngineInputError` when the design or profile is invalid. */
-export function createBuild(design: DesignInput | unknown, profileInput: CompanyProfileInput | CompanyProfile, opts: BuildOptions = {}): Build {
+export function createBuild(design: AnyDesignInput | unknown, profileInput: CompanyProfileInput | CompanyProfile, opts: BuildOptions = {}): Build {
   const profile = parseProfile(profileInput as CompanyProfileInput);
   const d = deriveParts(design, profile);
   const build: Build = {

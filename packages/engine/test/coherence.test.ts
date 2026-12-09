@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { PROPERTY_TIMEOUT, runs, SEED } from "./property.ts";
-import { createQuote, parseProfile, sampleSwissWorkshop, type DesignInput, type Quote } from "../src/index.ts";
+import { createQuote, parseProfile, sampleSwissWorkshop, type AnyDesignInput, type Quote } from "../src/index.ts";
 
 /** Board material from the area estimate: monotone by construction. */
 const profile = parseProfile({ ...sampleSwissWorkshop, nesting: { mode: "area" } });
@@ -21,8 +21,8 @@ const cabinet = fc.record({
   columns: fc.array(fc.record({ sections: fc.array(section, { minLength: 1, maxLength: 3 }) }), { minLength: 1, maxLength: 3 }),
 });
 type Cab = typeof cabinet extends fc.Arbitrary<infer T> ? T : never;
-const design = (c: Cab): DesignInput => ({ schemaVersion: 1, cabinets: [{ id: "c1", ...c }] });
-const quote = (d: DesignInput) => createQuote(d, profile, opts);
+const design = (c: Cab): AnyDesignInput => ({ schemaVersion: 1, cabinets: [{ id: "c1", ...c }] });
+const quote = (d: AnyDesignInput) => createQuote(d, profile, opts);
 
 describe("price coherence (material from the area estimate)", () => {
   it("is deterministic", () => {
@@ -81,7 +81,7 @@ describe("price coherence (material from the area estimate)", () => {
  * never drops by more than the channel coefficient × the offcut credit of one sheet per board.
  */
 describe("price coherence (material from the optimised cutting plan)", () => {
-  const q = (d: DesignInput) => createQuote(d, optimised, opts);
+  const q = (d: AnyDesignInput) => createQuote(d, optimised, opts);
   // Seeded in both modes: the sheet-count bound is measured on this sample, not proven for every input.
   const seeded = { numRuns: 150, seed: SEED };
   const others = (x: Quote) => x.costLines.filter((l) => l.category !== "material").reduce((s, l) => s + l.total, 0);

@@ -1,4 +1,4 @@
-import type { CompanyProfile, DesignInput } from "@timbr/engine";
+import type { CompanyProfile, AnyDesignInput } from "@timbr/engine";
 import { useEffect, useMemo, useState } from "react";
 import { useAiSettings } from "../ai-settings";
 import { similarJobs } from "./rank";
@@ -8,7 +8,7 @@ import { embeddingRoute, useLibraryJobs, vectorSimilarities } from "./service";
  * Reviewed past jobs similar to a design, by structure and, when an embedding model is routed, by meaning of `text`.
  * Informational only: nothing here feeds the engine.
  */
-export function useSimilarJobs(o: { design: DesignInput | null; text: string; profile: CompanyProfile; exclude?: string }) {
+export function useSimilarJobs(o: { design: AnyDesignInput | null; text: string; profile: CompanyProfile; exclude?: string }) {
   const { jobs } = useLibraryJobs();
   const ai = useAiSettings();
   const route = useMemo(() => (ai.loaded ? embeddingRoute(ai.settings, (id) => !!ai.keys[id]) : null), [ai.loaded, ai.settings, ai.keys]);

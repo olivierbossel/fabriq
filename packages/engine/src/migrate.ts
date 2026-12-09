@@ -1,0 +1,160 @@
+import type { AnyDesignInput, Cabinet, Column, Compartment, Design, Element, Front } from "./design.ts";
+import type { CabinetV1, ColumnV1, DesignV1Input, SectionV1 } from "./design-v1.ts";
+
+/**
+ * Version 1 → version 2. Pure and total on the v1 shape: it maps whatever fields are there, without validating them
+ * (`parseDesign` validates v1 first, then the result as v2). Ids are chosen so that every design path of the v1 engine
+ * stays the same: column `col<j>`, section `sec<k>`, shelf `shelf<k>`, so `c1/col0/sec1/shelf0` names the same piece.
+ *
+ * - A column with one section gets that section as its root compartment (a leaf); its given height becomes the root's
+ *   size. A column with several sections gets a root split along the height whose children are the sections.
+ * - Kind `door` becomes a front (`left` → `hinged_left`, `right` → `hinged_right`, `double`); kind `drawers` a drawers
+ *   element (its shelves were ignored by v1 and are dropped); adjustable shelves become shelf elements.
+ * - Cabinet board overrides become the cabinet's `carcass` and `front` materials.
+ */
+export function migrateDesign(input: DesignV1Input): Design {
+  const d = input as Partial<DesignV1Input>;
+  return { schemaVersion: 2, cabinets: (d.cabinets ?? []).map((c) => migrateCabinet(c as CabinetV1)) };
+}
+
+const DOOR: Record<NonNullable<SectionV1["door"]>, Front["kind"]> = { left: "hinged_left", right: "hinged_right", double: "double" };
+
+function migrateSection(s: Partial<SectionV1>, k: number): Compartment {
+  const node: Compartment = { id: `sec${k}` };
+  if (s.height !== undefined) node.size = s.height;
+  const elements: Element[] = [];
+  if (s.kind === "drawers") {
+    const drawers: Element = { id: "drawers", type: "drawers" };
+    if (s.drawers !== undefined) drawers.count = s.drawers;
+    elements.push(drawers);
+  } else {
+    for (let i = 0; i < (s.shelves ?? 0); i++) elements.push({ id: `shelf${i}`, type: "shelf" });
+    if (s.kind === "door" && s.door) node.front = { kind: DOOR[s.door] };
+  }
+  if (elements.length) node.elements = elements;
+  return node;
+}
+
+function migrateColumn(col: Partial<ColumnV1>, j: number): Column {
+  const sections = col.sections ?? [];
+  const root: Compartment = sections.length === 1
+    ? migrateSection(sections[0]!, 0)
+    : { id: "root", split: { along: "height", children: sections.map((s, k) => migrateSection(s, k)) } };
+  const out: Column = { id: `col${j}`, root };
+  if (col.width !== undefined) out.width = col.width;
+  return out;
+}
+
+function migrateCabinet(c: Partial<CabinetV1>): Cabinet {
+  const out: Cabinet = { id: c.id as string, width: c.width as number, height: c.height as number, depth: c.depth as number, columns: (c.columns ?? []).map((col, j) => migrateColumn(col, j)) };
+  if (c.name !== undefined) out.name = c.name;
+  if (c.carcassBoardId !== undefined || c.frontBoardId !== undefined) {
+    out.materials = {};
+    if (c.carcassBoardId !== undefined) out.materials.carcass = { boardId: c.carcassBoardId };
+    if (c.frontBoardId !== undefined) out.materials.front = { boardId: c.frontBoardId };
+  }
+  // Keep the key order of v1 cabinets readable: id, name, sizes, materials, columns.
+  const { columns, ...rest } = out;
+  return { ...rest, columns };
+}
+
+/**
+ * The version 2 path of a version 1 field path (`cabinets.0.columns.1.sections.0.drawers`), in the migrated design.
+ * Used to carry over the paths drawing intake marks as guessed. Paths that have no v2 counterpart map to the nearest
+ * containing value.
+ */
+export function migrateDesignPath(path: string, migrated: Pick<Design, "cabinets">): string {
+  const parts = path.split(".");
+  if (parts[0] !== "cabinets" || parts[1] === undefined) return path;
+  const ci = Number(parts[1]);
+  const cab = migrated.cabinets[ci];
+  const head = `cabinets.${ci}`;
+  const key = parts[2];
+  if (key === undefined) return head;
+  if (key === "carcassBoardId") return `${head}.materials.carcass.boardId`;
+  if (key === "frontBoardId") return `${head}.materials.front.boardId`;
+  if (key !== "columns") return [head, ...parts.slice(2)].join(".");
+  if (parts[3] === undefined) return `${head}.columns`;
+  const col = `${head}.columns.${parts[3]}`;
+  if (parts[4] === undefined) return col;
+  if (parts[4] !== "sections") return [col, ...parts.slice(4)].join(".");
+  const root = `${col}.root`;
+  if (parts[5] === undefined) return root;
+  const node = cab?.columns[Number(parts[3])]?.root.split ? `${root}.split.children.${parts[5]}` : root;
+  const field = parts[6];
+  if (field === undefined || field === "kind") return node;
+  if (field === "height") return `${node}.size`;
+  if (field === "door") return `${node}.front.kind`;
+  if (field === "drawers") return `${node}.elements.0.count`;
+  if (field === "shelves") return `${node}.elements`;
+  return node;
+}
+
+/** The version 1 path of a version 2 path that migration produced from a v1 field (cabinet board overrides). */
+export function v1PathOf(path: string): string {
+  return path
+    .replace(/^(cabinets\.\d+)\.materials\.carcass\.boardId$/, "$1.carcassBoardId")
+    .replace(/^(cabinets\.\d+)\.materials\.front\.boardId$/, "$1.frontBoardId");
+}
+
+const DOOR_V1: Partial<Record<Front["kind"], NonNullable<SectionV1["door"]>>> = { hinged_left: "left", hinged_right: "right", double: "double" };
+
+/**
+ * Version 2 → version 1, for designs that version 1 can describe (drawing intake shows past jobs to the model in the
+ * version 1 shape it answers in). Null when the design uses anything version 1 does not have: nested or width splits,
+ * spanning or other fronts, other elements, construction options, or materials other than cabinet carcass and front.
+ * Finishes, handles and placement do not change the structure and are left out.
+ */
+export function downgradeDesign(input: AnyDesignInput): DesignV1Input | null {
+  if (input.schemaVersion === 1) return input;
+  if (input.defaults?.materials && Object.keys(input.defaults.materials).length) return null;
+  const cabinets: CabinetV1[] = [];
+  for (const c of input.cabinets) {
+    if (c.base || c.top || c.back || c.fillers || c.doubleSided) return null;
+    const m = c.materials ?? {};
+    if (Object.keys(m).some((k) => k !== "carcass" && k !== "front")) return null;
+    const columns: ColumnV1[] = [];
+    for (const col of c.columns) {
+      if (col.materials && Object.keys(col.materials).length) return null;
+      const root = col.root;
+      let leaves: Compartment[];
+      if (!root.split) leaves = [root];
+      else if (root.split.along === "height" && !root.front && !root.split.divider && !root.materials) leaves = root.split.children;
+      else return null;
+      const sections: SectionV1[] = [];
+      for (const n of leaves) {
+        const s = sectionV1(n);
+        if (!s) return null;
+        // A single section keeps the root's size as its height.
+        sections.push(s);
+      }
+      const out: ColumnV1 = { sections };
+      if (col.width !== undefined) out.width = col.width;
+      columns.push(out);
+    }
+    const out: CabinetV1 = { id: c.id, width: c.width, height: c.height, depth: c.depth, columns };
+    if (c.name !== undefined) out.name = c.name;
+    if (m.carcass) out.carcassBoardId = m.carcass.boardId;
+    if (m.front) out.frontBoardId = m.front.boardId;
+    cabinets.push(out);
+  }
+  return { schemaVersion: 1, cabinets };
+}
+
+function sectionV1(n: Compartment): SectionV1 | null {
+  if (n.split || (n.materials && Object.keys(n.materials).length)) return null;
+  const els = n.elements ?? [];
+  const f = n.front;
+  let s: SectionV1;
+  if (els.some((e) => e.type === "drawers")) {
+    const d = els[0]!;
+    if (els.length !== 1 || d.type !== "drawers" || f || d.inner || d.runner || d.material || d.boxMaterial) return null;
+    s = { kind: "drawers", shelves: 0, drawers: d.count ?? 1 };
+  } else {
+    if (!els.every((e) => e.type === "shelf" && e.at === undefined && (e.mount ?? "adjustable") === "adjustable" && !e.depth && !e.glass && !e.material)) return null;
+    if (f && (!DOOR_V1[f.kind] || f.glass || f.position || f.opening || f.material)) return null;
+    s = f ? { kind: "door", shelves: els.length, door: DOOR_V1[f.kind]! } : { kind: "open", shelves: els.length };
+  }
+  if (n.size !== undefined) s.height = n.size;
+  return s;
+}

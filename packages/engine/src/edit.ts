@@ -1,0 +1,685 @@
+import type { Cabinet, Column, Compartment, Design, Element, Front, HandleRef, MaterialRef, MaterialSlot, SplitAxis } from "./design.ts";
+import { elementSlot, frontSlot, slotOfRef } from "./materials.ts";
+import type { EngineMessage } from "./messages.ts";
+import { designStructureIssues, resolveCabinet, resolvedNodes, type ResolvedCabinet, type ResolvedNode } from "./normalize.ts";
+import type { CompanyProfile } from "./profile.ts";
+import { templateCabinet, type TemplateId } from "./templates.ts";
+import { elementIds, findNode, freshId, lookup, mapNode, nodeIds, nodesOf, type DesignRef } from "./tree.ts";
+import { round1 } from "./units.ts";
+
+/**
+ * Pure edit operations on a version 2 design, as the editor makes them. Every function returns a new design and never
+ * changes its input (undo keeps previous designs as they are). An edit that cannot apply (unknown reference, a size
+ * that does not fit, a structure the schema forbids) returns the design unchanged; callers compare by identity.
+ *
+ * Edits that move boards keep every other opening where it was: sizes that were shared are fixed to their resolved
+ * values where needed, so the rest of the cabinet does not move. They take the company profile for those sizes.
+ */
+
+export type Redistribution = "proportional" | "last";
+export type ApplyScope = "element" | "type" | "cabinet";
+
+/** An element without its id (the operation picks a free one). */
+export type NewElement = Element extends infer E ? (E extends Element ? Omit<E, "id"> : never) : never;
+
+export interface EditResult {
+  design: Design;
+  /** What the edit created or now points to (the new element, the compartment holding a front…). */
+  ref?: DesignRef;
+}
+
+const ID_PREFIX: Record<Element["type"], string> = { shelf: "shelf", pullout_shelf: "pullout", rail: "rail", drawers: "drawers", back: "back", cutout: "cutout" };
+
+/* Geometry --------------------------------------------------------------------------------------- */
+
+/** The resolved cabinet `cabinetId` (messages discarded), or undefined when the design does not resolve. */
+export function resolvedCabinetOf(design: Design, cabinetId: string, profile: CompanyProfile): ResolvedCabinet | undefined {
+  const i = design.cabinets.findIndex((c) => c.id === cabinetId);
+  if (i < 0) return undefined;
+  try {
+    const messages: EngineMessage[] = [];
+    return resolveCabinet(design.cabinets[i]!, profile, messages, i, design);
+  } catch {
+    return undefined;
+  }
+}
+
+/** The resolved compartment a reference names. */
+export function resolvedNodeOf(design: Design, ref: DesignRef, profile: CompanyProfile): ResolvedNode | undefined {
+  const cab = resolvedCabinetOf(design, ref.cabinetId, profile);
+  const col = cab?.columns.find((c) => c.id === ref.columnId);
+  return col ? resolvedNodes(col.root).find((n) => n.id === ref.nodeId) : undefined;
+}
+
+/* Plumbing --------------------------------------------------------------------------------------- */
+
+function withCabinet(design: Design, cabinetId: string, f: (c: Cabinet) => Cabinet): Design {
+  let changed = false;
+  const cabinets = design.cabinets.map((c) => {
+    if (c.id !== cabinetId) return c;
+    const next = f(c);
+    if (next !== c) changed = true;
+    return next;
+  });
+  return changed ? { ...design, cabinets } : design;
+}
+
+function withColumn(design: Design, ref: Pick<DesignRef, "cabinetId" | "columnId">, f: (c: Column) => Column): Design {
+  return withCabinet(design, ref.cabinetId, (cab) => {
+    let changed = false;
+    const columns = cab.columns.map((c) => {
+      if (c.id !== ref.columnId) return c;
+      const next = f(c);
+      if (next !== c) changed = true;
+      return next;
+    });
+    return changed ? { ...cab, columns } : cab;
+  });
+}
+
+function withNode(design: Design, ref: DesignRef, f: (n: Compartment) => Compartment): Design {
+  if (ref.nodeId === undefined) return design;
+  return withColumn(design, ref, (col) => {
+    const root = mapNode(col.root, ref.nodeId!, f);
+    return root === col.root ? col : { ...col, root };
+  });
+}
+
+/** The design if it is still structurally valid, else `fallback`. */
+function checked(next: Design, fallback: Design): Design {
+  return designStructureIssues(next).length ? fallback : next;
+}
+
+const without = <T extends object, K extends keyof T>(o: T, key: K): T => {
+  const next = { ...o };
+  delete next[key];
+  return next;
+};
+
+const sizeOrDrop = (n: Compartment, size: number | undefined): Compartment => (size === undefined ? without(n, "size") : { ...n, size: round1(size) });
+
+/* Updates ---------------------------------------------------------------------------------------- */
+
+/** Merge `patch` into the cabinet; keys set to undefined are removed. */
+export function updateCabinet(design: Design, cabinetId: string, patch: { [K in keyof Cabinet]?: Cabinet[K] | undefined }): Design {
+  return withCabinet(design, cabinetId, (c) => patchObject(c, patch));
+}
+
+export function updateColumn(design: Design, ref: DesignRef, patch: { [K in keyof Column]?: Column[K] | undefined }): Design {
+  return withColumn(design, ref, (c) => patchObject(c, patch));
+}
+
+export function updateNode(design: Design, ref: DesignRef, patch: { [K in keyof Compartment]?: Compartment[K] | undefined }): Design {
+  return checked(withNode(design, ref, (n) => patchObject(n, patch)), design);
+}
+
+export function updateElement(design: Design, ref: DesignRef, patch: Record<string, unknown>): Design {
+  if (ref.elementId === undefined) return design;
+  return checked(withNode(design, ref, (n) => ({
+    ...n, elements: (n.elements ?? []).map((e) => (e.id === ref.elementId ? (patchObject(e as Record<string, unknown>, patch) as Element) : e)),
+  })), design);
+}
+
+function patchObject<T extends object>(value: T, patch: object): T {
+  const next = { ...value } as Record<string, unknown>;
+  for (const [k, v] of Object.entries(patch)) {
+    if (v === undefined) delete next[k];
+    else next[k] = v;
+  }
+  return next as T;
+}
+
+/* Elements --------------------------------------------------------------------------------------- */
+
+/**
+ * Add an element to the compartment `ref` (a leaf), at `at` mm above its clear bottom (shelves, rails, pull-outs).
+ * Adjustable shelves snap to the profile's hole pitch. A full-depth fixed shelf splits the compartment at that height
+ * instead (its board is the divider). Drawers fill a compartment: in one that holds shelves or rails, the part below
+ * `at` becomes a new compartment for them.
+ */
+export function addElementAt(design: Design, ref: DesignRef, element: NewElement, at: number | undefined, profile: CompanyProfile): EditResult {
+  const { hit } = lookup(design, ref);
+  if (!hit || hit.node.split) return { design };
+  const node = hit.node;
+  if (element.type === "shelf" && element.mount === "fixed" && (element.depth ?? "full") === "full" && !element.glass && at !== undefined) {
+    return splitAt(design, ref, "height", at, profile);
+  }
+  if (element.type === "drawers") {
+    const crowded = (node.elements ?? []).some((e) => e.type === "shelf" || e.type === "rail" || e.type === "pullout_shelf" || e.type === "drawers");
+    if (crowded && at !== undefined) {
+      const split = splitAt(design, ref, "height", at, profile, { lowerFresh: true });
+      if (split.design === design || !split.ref) return { design };
+      const lower = split.ref;
+      return addElementAt(split.design, lower, element, undefined, profile);
+    }
+  }
+  let value: Element = { ...element, id: freshId(elementIds(node), ID_PREFIX[element.type]) } as Element;
+  if (at !== undefined && (value.type === "shelf" || value.type === "rail" || value.type === "pullout_shelf")) {
+    const pitch = profile.construction.adjustableShelf.holePitch;
+    const snapped = value.type === "shelf" && (value.mount ?? "adjustable") === "adjustable" ? Math.round(at / pitch) * pitch : at;
+    value = { ...value, at: round1(Math.max(0, snapped)) };
+  }
+  const next = checked(withNode(design, ref, (n) => ({ ...n, elements: [...(n.elements ?? []), value] })), design);
+  return next === design ? { design } : { design: next, ref: { ...ref, elementId: value.id } };
+}
+
+/** Remove what `ref` names: an element, a front, a compartment (merged into a neighbour), a column or a cabinet. */
+export function remove(design: Design, ref: DesignRef, profile: CompanyProfile): Design {
+  if (ref.elementId !== undefined) {
+    return withNode(design, ref, (n) => {
+      const elements = (n.elements ?? []).filter((e) => e.id !== ref.elementId);
+      return elements.length ? { ...n, elements } : without(n, "elements");
+    });
+  }
+  if (ref.front) return withNode(design, ref, (n) => without(n, "front"));
+  if (ref.nodeId !== undefined) {
+    const { column, hit } = lookup(design, ref);
+    if (!column || !hit?.parent) return design;
+    const kids = hit.parent.split!.children;
+    const first = hit.index < kids.length - 1 ? hit.node.id : kids[hit.index - 1]!.id;
+    // The removed compartment gives its space to its neighbour; its elements go with it.
+    const cleared = withNode(design, ref, (n) => without(without(without(n, "elements"), "front"), "split"));
+    return merge(cleared, { ...ref, nodeId: first }, profile);
+  }
+  if (ref.columnId !== undefined) {
+    return withCabinet(design, ref.cabinetId, (c) => (c.columns.length <= 1 ? c : { ...c, columns: c.columns.filter((x) => x.id !== ref.columnId) }));
+  }
+  if (design.cabinets.length <= 1) return design;
+  return { ...design, cabinets: design.cabinets.filter((c) => c.id !== ref.cabinetId) };
+}
+
+/**
+ * Move what `ref` names by `delta` mm: a shelf, rail or pull-out up or down (adjustable shelves by whole pitches), or
+ * the board above (height splits) or right of (width splits) a compartment. Openings keep at least 1 mm.
+ */
+export function nudge(design: Design, ref: DesignRef, delta: number, profile: CompanyProfile): Design {
+  const r = resolvedNodeOf(design, ref, profile);
+  if (!r) return design;
+  if (ref.elementId !== undefined) {
+    const el = r.elements.find((e) => e.id === ref.elementId);
+    if (!el || (el.type !== "shelf" && el.type !== "rail" && el.type !== "pullout_shelf")) return design;
+    const pitch = profile.construction.adjustableShelf.holePitch;
+    const step = el.type === "shelf" && el.mount === "adjustable" ? Math.sign(delta) * Math.max(pitch, Math.round(Math.abs(delta) / pitch) * pitch) : delta;
+    const at = round1(Math.min(r.height, Math.max(0, el.z - r.z + step)));
+    return updateElement(design, ref, { at });
+  }
+  return moveBoard(design, ref, delta, profile);
+}
+
+/** Moves the board after compartment `ref` in its parent's split by `delta` mm. */
+function moveBoard(design: Design, ref: DesignRef, delta: number, profile: CompanyProfile): Design {
+  const { hit } = lookup(design, ref);
+  const parentRef = hit?.parent ? { ...ref, nodeId: hit.parent.id } : undefined;
+  const parent = parentRef && resolvedNodeOf(design, parentRef, profile);
+  if (!hit?.parent || !parent?.split) return design;
+  const i = hit.index;
+  const kids = hit.parent.split!.children;
+  if (i >= kids.length - 1) return design;
+  const along = parent.split.along;
+  const sizes = parent.split.children.map((c) => (along === "height" ? c.height : c.width));
+  const a = round1(sizes[i]! + delta);
+  const b = round1(sizes[i + 1]! - delta);
+  if (a < 1 || b < 1) return design;
+  // Shared siblings keep their share: the two changed ones only trade space.
+  return withNode(design, parentRef!, (p) => ({
+    ...p,
+    split: { ...p.split!, children: p.split!.children.map((k, x) => (x === i ? sizeOrDrop(k, a) : x === i + 1 ? sizeOrDrop(k, b) : k)) },
+  }));
+}
+
+/* Splits ----------------------------------------------------------------------------------------- */
+
+/**
+ * Split compartment `ref` along `along` into `count` equal compartments. The compartment keeps its id, front and
+ * elements on the first child (bottom or left); the others are new and empty. In a compartment already split along the
+ * same axis (and without a front), the new compartments are added beside it instead of nesting.
+ */
+export function split(design: Design, ref: DesignRef, along: SplitAxis, count: number, profile: CompanyProfile): EditResult {
+  const r = resolvedNodeOf(design, ref, profile);
+  if (!r || count < 2) return { design };
+  const total = along === "height" ? r.height : r.width;
+  const t = r.split?.thickness ?? boardThickness(profile, r.carcassBoardId);
+  const size = (total - (count - 1) * t) / count;
+  if (size < 1) return { design };
+  // Equal shares: cuts at the centre of each board.
+  const cuts = Array.from({ length: count - 1 }, (_, k) => (k + 1) * size + k * t + t / 2);
+  let result: EditResult = { design };
+  // From the top (or right) down, so earlier cuts keep their position in the remaining first child.
+  for (const at of [...cuts].reverse()) {
+    result = splitAt(result.design, ref, along, at, profile);
+    if (!result.ref) return { design };
+  }
+  return { design: result.design, ref };
+}
+
+/**
+ * Split compartment `ref` with a board whose centre is `at` mm from its bottom (or left). The part below keeps the
+ * compartment's id and the elements below the cut; the part above is new and takes the elements above it.
+ * `lowerFresh`: the new compartment is the lower one (and the old content goes above).
+ */
+export function splitAt(design: Design, ref: DesignRef, along: SplitAxis, at: number, profile: CompanyProfile, opts: { lowerFresh?: boolean } = {}): EditResult {
+  const { column, hit } = lookup(design, ref);
+  const r = resolvedNodeOf(design, ref, profile);
+  if (!column || !hit || !r || hit.node.split) return { design };
+  const t = boardThickness(profile, r.carcassBoardId);
+  const total = along === "height" ? r.height : r.width;
+  const lower = round1(at - t / 2);
+  const upper = round1(total - lower - t);
+  if (lower < 1 || upper < 1) return { design };
+  const ids = nodeIds(column);
+  const freshNode = freshId(ids, "sec");
+  const node = hit.node;
+  // Elements: positioned ones go to the side of the cut they are on, re-measured; the rest stays with the old content.
+  const below: Element[] = [];
+  const above: Element[] = [];
+  for (const e of node.elements ?? []) {
+    const pos = "at" in e ? e.at : undefined;
+    if (along === "height" && pos !== undefined && pos > lower + t / 2) above.push({ ...e, at: round1(pos - lower - t) } as Element);
+    else if (along === "height" && pos !== undefined) below.push(e);
+    else (opts.lowerFresh ? above : below).push(e);
+  }
+  const withElements = (n: Compartment, list: Element[]): Compartment => (list.length ? { ...n, elements: list } : without(n, "elements"));
+  const oldPart = { ...without(without(node, "front"), "size"), id: node.id };
+  const fresh: Compartment = { id: freshNode };
+  const first = opts.lowerFresh ? withElements(fresh, below) : withElements(oldPart, below);
+  const second = opts.lowerFresh ? withElements(oldPart, above) : withElements(fresh, above);
+  const children = [sizeOrDrop(first, lower), sizeOrDrop(second, undefined)];
+
+  const parentAxis = hit.parent?.split?.along;
+  if (hit.parent && parentAxis === along && !node.front) {
+    // Flat: the two parts replace the compartment among its siblings. The other shared siblings keep their share; the
+    // upper part stays shared when the compartment was the only shared one (it takes the rounding).
+    const kids = hit.parent.split!.children;
+    const onlyShared = node.size === undefined && kids.filter((k) => k.size === undefined).length === 1;
+    const parts = [sizeOrDrop(children[0]!, lower), sizeOrDrop(children[1]!, onlyShared ? undefined : upper)];
+    const next = withNode(design, { ...ref, nodeId: hit.parent.id }, (p) => ({
+      ...p, split: { ...p.split!, children: [...kids.slice(0, hit.index), ...parts, ...kids.slice(hit.index + 1)] },
+    }));
+    const out = checked(next, design);
+    return out === design ? { design } : { design: out, ref: { ...ref, nodeId: opts.lowerFresh ? freshNode : node.id } };
+  }
+  // Nested: the compartment becomes the parent (new id), keeping its size and front.
+  const parentId = freshId(new Set([...ids, freshNode]), "sec");
+  const replaced: Compartment = { id: parentId, split: { along, children } };
+  if (node.size !== undefined) replaced.size = node.size;
+  if (node.front) replaced.front = node.front;
+  if (node.materials) replaced.materials = node.materials;
+  if (node.handle) replaced.handle = node.handle;
+  const next = withColumn(design, ref, (col) => ({ ...col, root: mapNode(col.root, node.id, () => replaced) }));
+  const out = checked(next, design);
+  return out === design ? { design } : { design: out, ref: { ...ref, nodeId: opts.lowerFresh ? freshNode : node.id } };
+}
+
+/**
+ * Merge compartment `ref` with its next sibling: the board between them goes, the first keeps its id. Elements of the
+ * second move up by the first's height and the board. When the parent is left with one child, the parent takes it over.
+ */
+export function merge(design: Design, ref: DesignRef, profile: CompanyProfile): Design {
+  const { hit } = lookup(design, ref);
+  if (!hit?.parent) return design;
+  const parentRef = { ...ref, nodeId: hit.parent.id };
+  const parent = resolvedNodeOf(design, parentRef, profile);
+  if (!parent?.split) return design;
+  const i = hit.index;
+  const kids = hit.parent.split!.children;
+  if (i >= kids.length - 1) return design;
+  const a = kids[i]!;
+  const b = kids[i + 1]!;
+  if (a.split || b.split) return design;
+  const along = parent.split.along;
+  const sizes = parent.split.children.map((c) => (along === "height" ? c.height : c.width));
+  const t = parent.split.thickness;
+  const offset = sizes[i]! + t;
+  const moved = (b.elements ?? []).map((e) => {
+    const id = elementIds(a).has(e.id) ? freshId(new Set([...elementIds(a), ...elementIds(b)]), ID_PREFIX[e.type]) : e.id;
+    const pos = "at" in e ? e.at : undefined;
+    return { ...e, id, ...(along === "height" && pos !== undefined ? { at: round1(pos + offset) } : {}) } as Element;
+  });
+  const elements = [...(a.elements ?? []), ...moved];
+  let merged: Compartment = { ...a, ...(elements.length ? { elements } : {}) };
+  if (!merged.front && b.front) merged.front = b.front;
+  const combined = round1(sizes[i]! + t + sizes[i + 1]!);
+  const rest = [...kids.slice(0, i), ...kids.slice(i + 2)];
+  const sharedRest = rest.some((k) => k.size === undefined);
+  merged = sizeOrDrop(merged, a.size === undefined && b.size === undefined && !sharedRest ? undefined : combined);
+  if (rest.length === 0) {
+    // The parent takes over the single child: its content, its front if it has none.
+    const next = withNode(design, parentRef, (p) => {
+      const out: Compartment = { ...without(p, "split"), ...(merged.elements ? { elements: merged.elements } : {}) };
+      if (!out.front && merged.front) out.front = merged.front;
+      return out;
+    });
+    return checked(next, design);
+  }
+  const next = withNode(design, parentRef, (p) => ({
+    ...p, split: { ...p.split!, children: [...kids.slice(0, i), merged, ...kids.slice(i + 2)] },
+  }));
+  return checked(next, design);
+}
+
+/* Fronts and spans ------------------------------------------------------------------------------- */
+
+/** Put a front on compartment `ref` (fronts inside it are removed), or remove it with `undefined`. */
+export function setFront(design: Design, ref: DesignRef, front: Front | undefined): Design {
+  const { hit } = lookup(design, ref);
+  if (!hit) return design;
+  if (!front) return withNode(design, ref, (n) => without(n, "front"));
+  if (hit.ancestors.some((a) => a.front)) return design;
+  const clear = (n: Compartment): Compartment => {
+    const out = n.front ? without(n, "front") : n;
+    return out.split ? { ...out, split: { ...out.split, children: out.split.children.map(clear) } } : out;
+  };
+  return withNode(design, ref, (n) => ({ ...clear(n), front }));
+}
+
+/**
+ * The slots a front on compartment `ref` covers among its parent's children: [first, last]. A front on a wrapper
+ * compartment (split along its parent's axis, as `setSpan` makes them) covers the wrapper's children.
+ */
+export function frontSpan(design: Design, ref: DesignRef): { parent: string; first: number; last: number; slots: number } | null {
+  const { hit } = lookup(design, ref);
+  if (!hit?.node.front) return null;
+  const n = hit.node;
+  const p = hit.parent;
+  if (!p) return n.split ? { parent: n.id, first: 0, last: n.split.children.length - 1, slots: n.split.children.length } : null;
+  const kids = p.split!.children;
+  const flat = kids.flatMap((k) => (k === n && n.split?.along === p.split!.along ? n.split.children : [k]));
+  const first = kids.slice(0, hit.index).length;
+  const span = n.split?.along === p.split!.along ? n.split.children.length : 1;
+  return { parent: p.id, first, last: first + span - 1, slots: flat.length };
+}
+
+/**
+ * Make the front on compartment `ref` cover slots `first` to `last` of its parent (indices as `frontSpan` gives them):
+ * the door edge grips of the editor. Slots are wrapped into a new compartment when the front covers some but not all.
+ * Returns the compartment that now holds the front.
+ */
+export function setSpan(design: Design, ref: DesignRef, first: number, last: number, profile: CompanyProfile): EditResult {
+  const { hit } = lookup(design, ref);
+  const span = frontSpan(design, ref);
+  if (!hit?.node.front || !span) return { design };
+  const front = hit.node.front;
+  const parentRef = { ...ref, nodeId: span.parent };
+  const parent = resolvedNodeOf(design, parentRef, profile);
+  const decl = lookup(design, parentRef).hit?.node;
+  if (!parent?.split || !decl?.split) return { design };
+  const a = Math.max(0, Math.min(first, last));
+  const b = Math.min(span.slots - 1, Math.max(first, last));
+  // Flatten: the slots as a flat list, with resolved sizes for every slot that leaves a wrapper.
+  const along = decl.split.along;
+  const size = (r: ResolvedNode) => (along === "height" ? r.height : r.width);
+  const slots: Compartment[] = [];
+  const slotSizes: number[] = [];
+  decl.split.children.forEach((k, i) => {
+    const rk = parent.split!.children[i]!;
+    const isWrapper = k.id === hit.node.id && hit.parent && k.split?.along === along;
+    if (isWrapper) {
+      k.split!.children.forEach((g, j) => {
+        slots.push(sizeOrDrop(g, size(rk.split!.children[j]!)));
+        slotSizes.push(size(rk.split!.children[j]!));
+      });
+    } else {
+      slots.push(k.id === hit.node.id ? without(k, "front") : k);
+      slotSizes.push(size(rk));
+    }
+  });
+  if (decl === hit.node) {
+    // The front is on the parent itself (it covers every slot).
+    if (a === 0 && b === slots.length - 1) return { design, ref };
+  }
+  const t = parent.split.thickness;
+  const column = lookup(design, ref).column!;
+  let children: Compartment[];
+  let holder: string;
+  if (a === b) {
+    holder = slots[a]!.id;
+    children = slots.map((s, i) => (i === a ? { ...s, front } : s));
+  } else if (a === 0 && b === slots.length - 1) {
+    holder = decl.id;
+    children = slots;
+  } else {
+    holder = freshId(nodeIds(column), "sec");
+    const inner = slots.slice(a, b + 1);
+    const total = round1(slotSizes.slice(a, b + 1).reduce((s, v) => s + v, 0) + (inner.length - 1) * t);
+    const wrapper: Compartment = { id: holder, size: total, front, split: { along, children: inner } };
+    children = [...slots.slice(0, a), wrapper, ...slots.slice(b + 1)];
+  }
+  const next = withNode(design, parentRef, (p) => {
+    const out: Compartment = { ...p, split: { ...p.split!, children } };
+    if (holder === p.id) out.front = front;
+    else if (p.id === hit.node.id) delete out.front;
+    return out;
+  });
+  const out = checked(next, design);
+  return out === design ? { design } : { design: out, ref: { cabinetId: ref.cabinetId, columnId: ref.columnId!, nodeId: holder, front: true } };
+}
+
+/* Columns and widths ----------------------------------------------------------------------------- */
+
+/**
+ * Set the clear width of column `ref` and take the difference from the others: all of them in proportion to their
+ * width, or only the last one (the one before it when the column is the last). The cabinet keeps its width.
+ */
+export function setColumnWidth(design: Design, ref: DesignRef, width: number, policy: Redistribution, profile: CompanyProfile): Design {
+  const cab = resolvedCabinetOf(design, ref.cabinetId, profile);
+  const j = cab?.columns.findIndex((c) => c.id === ref.columnId) ?? -1;
+  if (!cab || j < 0 || cab.columns.length < 2) return design;
+  const widths = cab.columns.map((c) => c.width);
+  const delta = width - widths[j]!;
+  const n = widths.length;
+  const absorber = j === n - 1 ? n - 2 : n - 1;
+  const othersTotal = widths.reduce((s, w, i) => (i === j ? s : s + w), 0);
+  const next = widths.map((w, i) => {
+    if (i === j) return round1(width);
+    if (policy === "last") return i === absorber ? w - delta : w;
+    return round1(w - (delta * w) / othersTotal);
+  });
+  if (next.some((w) => w < 1)) return design;
+  return withCabinet(design, ref.cabinetId, (c) => ({
+    ...c, columns: c.columns.map((col, i) => (i === absorber ? without(col, "width") : { ...col, width: next[i]! })),
+  }));
+}
+
+/** Set a cabinet's outside width; the columns share the change in proportion, or the last column takes it all. */
+export function setCabinetWidth(design: Design, cabinetId: string, width: number, policy: Redistribution, profile: CompanyProfile): Design {
+  const cab = resolvedCabinetOf(design, cabinetId, profile);
+  if (!cab) return design;
+  const widths = cab.columns.map((c) => c.width);
+  const inner = widths.reduce((s, w) => s + w, 0);
+  const delta = width - cab.width;
+  const n = widths.length;
+  const next = widths.map((w, i) => (policy === "last" ? (i === n - 1 ? w + delta : w) : round1(w + (delta * w) / inner)));
+  if (next.some((w) => w < 1)) return design;
+  return withCabinet(design, cabinetId, (c) => ({
+    ...c, width: round1(width),
+    columns: c.columns.map((col, i) => (i === n - 1 ? without(col, "width") : { ...col, width: next[i]! })),
+  }));
+}
+
+/** Equal column widths: every width shared. */
+export function equaliseColumns(design: Design, cabinetId: string): Design {
+  return withCabinet(design, cabinetId, (c) => ({ ...c, columns: c.columns.map((col) => without(col, "width")) }));
+}
+
+/** Move upright `index` (1 = between the first two columns) by `delta` mm: the column left of it grows. */
+export function nudgeUpright(design: Design, cabinetId: string, index: number, delta: number, profile: CompanyProfile): Design {
+  const cab = resolvedCabinetOf(design, cabinetId, profile);
+  if (!cab || index < 1 || index >= cab.columns.length) return design;
+  const widths = cab.columns.map((c) => c.width);
+  const a = round1(widths[index - 1]! + delta);
+  const b = round1(widths[index]! - delta);
+  if (a < 1 || b < 1) return design;
+  const decl = design.cabinets.find((c) => c.id === cabinetId)!;
+  const shared = decl.columns.map((c, i) => (c.width === undefined && i !== index - 1 && i !== index ? i : -1)).filter((i) => i >= 0);
+  return withCabinet(design, cabinetId, (c) => ({
+    ...c,
+    columns: c.columns.map((col, i) => {
+      if (i === index - 1) return { ...col, width: a };
+      if (i === index) return shared.length === 0 && i === c.columns.length - 1 ? without(col, "width") : { ...col, width: b };
+      return shared.length === 1 && i === shared[0] ? col : col.width === undefined ? { ...col, width: widths[i]! } : col;
+    }),
+  }));
+}
+
+/**
+ * The "+" on an upright: split the column right of upright `index` (0 = the left side) into two equal columns. The new
+ * column is empty; the others keep their widths.
+ */
+export function addColumnAt(design: Design, cabinetId: string, index: number, profile: CompanyProfile): EditResult {
+  const cab = resolvedCabinetOf(design, cabinetId, profile);
+  const decl = design.cabinets.find((c) => c.id === cabinetId);
+  if (!cab || !decl || index < 0 || index >= cab.columns.length) return { design };
+  const w = cab.columns[index]!.width;
+  const a = round1((w - cab.thickness) / 2);
+  const b = round1(w - cab.thickness - a);
+  if (a < 1 || b < 1) return { design };
+  const id = freshId(new Set(decl.columns.map((c) => c.id)), "col");
+  const added: Column = { id, width: b, root: { id: "sec0" } };
+  const next = withCabinet(design, cabinetId, (c) => ({
+    ...c,
+    columns: [...c.columns.slice(0, index), { ...c.columns[index]!, width: a }, added, ...c.columns.slice(index + 1)],
+  }));
+  return { design: next, ref: { cabinetId, columnId: id } };
+}
+
+/* Cabinets --------------------------------------------------------------------------------------- */
+
+/** First free cabinet id `c1`, `c2`… */
+export function nextCabinetId(design: Pick<Design, "cabinets">): string {
+  const used = new Set(design.cabinets.map((c) => c.id));
+  let n = 1;
+  while (used.has(`c${n}`)) n++;
+  return `c${n}`;
+}
+
+/** Add a cabinet from a template after cabinet `after` (at the end when omitted). */
+export function addCabinetFromTemplate(design: Design, template: TemplateId, after?: string, name?: string): EditResult {
+  const cabinet = templateCabinet(template, nextCabinetId(design), name);
+  const i = after === undefined ? design.cabinets.length : design.cabinets.findIndex((c) => c.id === after) + 1;
+  const cabinets = [...design.cabinets];
+  cabinets.splice(i <= 0 ? design.cabinets.length : i, 0, cabinet);
+  return { design: { ...design, cabinets }, ref: { cabinetId: cabinet.id } };
+}
+
+/* Materials and handles -------------------------------------------------------------------------- */
+
+const DECOR_SLOTS: MaterialSlot[] = ["carcass", "shelf", "front"];
+
+/** Every place in a cabinet that can set `slot`, cleared. */
+function clearSlot(cab: Cabinet, slots: readonly MaterialSlot[]): Cabinet {
+  const clearMaterials = <T extends { materials?: Cabinet["materials"] }>(o: T): T => {
+    if (!o.materials) return o;
+    const m = { ...o.materials };
+    for (const s of slots) delete m[s];
+    return Object.keys(m).length ? { ...o, materials: m } : without(o, "materials");
+  };
+  const node = (n: Compartment): Compartment => {
+    let out = clearMaterials(n);
+    if (out.front?.material && slots.includes(frontSlot(out.front))) out = { ...out, front: without(out.front, "material") };
+    if (out.split?.divider && slots.includes("carcass")) out = { ...out, split: without(out.split, "divider") };
+    if (out.elements) {
+      out = {
+        ...out,
+        elements: out.elements.map((e) => {
+          let next = e;
+          if ("material" in next && next.material && slots.includes(elementSlot(next))) next = without(next, "material" as never);
+          if (next.type === "drawers" && next.boxMaterial && slots.includes("drawerBox")) next = without(next, "boxMaterial");
+          return next;
+        }),
+      };
+    }
+    return out.split ? { ...out, split: { ...out.split, children: out.split.children.map(node) } } : out;
+  };
+  return clearMaterials({ ...cab, columns: cab.columns.map((col) => clearMaterials({ ...col, root: node(col.root) })) });
+}
+
+/**
+ * Set (or with `undefined` remove) the material of what `ref` names, for one of three scopes:
+ * - `element`: that element, front, compartment, column or cabinet only;
+ * - `type`: every element of the same kind in the cabinet (the cabinet's slot is set, the others' own values cleared);
+ * - `cabinet`: the whole cabinet's decor (carcass, shelves and fronts; glass, backs and drawer boxes keep theirs unless
+ *   the target is one of them).
+ * `slot` defaults to the target's own slot (`carcass` for compartments, columns and cabinets).
+ */
+export function setMaterial(design: Design, ref: DesignRef, material: MaterialRef | undefined, scope: ApplyScope, slot?: MaterialSlot): Design {
+  const { cabinet, column, hit, element } = lookup(design, ref);
+  if (!cabinet) return design;
+  const s = slot ?? slotOfRef(design, ref);
+  if (scope !== "element") {
+    const slots = scope === "type" || !DECOR_SLOTS.includes(s) ? [s] : DECOR_SLOTS;
+    return withCabinet(design, cabinet.id, (c) => {
+      const cleared = clearSlot(c, slots);
+      if (!material) return cleared;
+      const materials = { ...cleared.materials };
+      for (const x of slots) materials[x] = material;
+      return { ...cleared, materials };
+    });
+  }
+  const setIn = <T extends { materials?: Cabinet["materials"] }>(o: T): T => {
+    const materials = { ...o.materials };
+    if (material) materials[s] = material;
+    else delete materials[s];
+    return Object.keys(materials).length ? { ...o, materials } : without(o, "materials");
+  };
+  if (element) {
+    return withNode(design, ref, (n) => ({
+      ...n,
+      elements: (n.elements ?? []).map((e) => (e.id !== element.id ? e
+        : e.type === "drawers" && s === "drawerBox" ? (material ? { ...e, boxMaterial: material } : without(e, "boxMaterial"))
+        : material ? ({ ...e, material } as Element) : without(e, "material" as never))),
+    }));
+  }
+  if (ref.front && hit?.node.front) {
+    return withNode(design, ref, (n) => ({ ...n, front: material ? { ...n.front!, material } : without(n.front!, "material") }));
+  }
+  if (hit) return withNode(design, ref, setIn);
+  if (column) return withColumn(design, ref, setIn);
+  return withCabinet(design, cabinet.id, setIn);
+}
+
+/** What a handle belongs to: hinged doors, flaps or drawers (panels have none). */
+type FrontFamily = "door" | "flap" | "drawers";
+const familyOf = (f: Front): FrontFamily | null => (f.kind === "panel" ? null : f.kind === "lift_up" || f.kind === "drop_down" ? "flap" : "door");
+
+/**
+ * Set (or with `undefined` remove) the handle of a front or a drawers element: on that one (`element`), on every front
+ * of the same family in the cabinet (`type`: doors, flaps or drawers), or for the whole cabinet (`cabinet`, which also
+ * clears every handle set below it).
+ */
+export function setHandle(design: Design, ref: DesignRef, handle: HandleRef | undefined, scope: ApplyScope): Design {
+  const { cabinet, hit, element } = lookup(design, ref);
+  if (!cabinet) return design;
+  const family: FrontFamily | null = element?.type === "drawers" ? "drawers" : ref.front && hit?.node.front ? familyOf(hit.node.front) : null;
+  const put = <T extends { handle?: HandleRef }>(o: T): T => (handle ? { ...o, handle } : without(o, "handle"));
+  if (scope === "element") {
+    if (element?.type === "drawers") return withNode(design, ref, (n) => ({ ...n, elements: (n.elements ?? []).map((e) => (e.id === element.id ? put(e as Extract<Element, { type: "drawers" }>) : e)) }));
+    if (ref.front && hit?.node.front) return withNode(design, ref, (n) => ({ ...n, front: put(n.front!) }));
+    return design;
+  }
+  const node = (n: Compartment, all: boolean): Compartment => {
+    let out = all && n.handle ? without(n, "handle") : n;
+    if (out.front && (all || familyOf(out.front) === family)) out = { ...out, front: all ? without(out.front, "handle") : put(out.front) };
+    if (out.elements && (all || family === "drawers")) {
+      out = { ...out, elements: out.elements.map((e) => (e.type !== "drawers" ? e : all ? without(e, "handle") : put(e))) };
+    }
+    return out.split ? { ...out, split: { ...out.split, children: out.split.children.map((c) => node(c, all)) } } : out;
+  };
+  if (scope === "type") {
+    if (!family) return design;
+    return withCabinet(design, cabinet.id, (c) => ({ ...c, columns: c.columns.map((col) => ({ ...col, root: node(col.root, false) })) }));
+  }
+  return withCabinet(design, cabinet.id, (c) => put({ ...c, columns: c.columns.map((col) => without({ ...col, root: node(col.root, true) }, "handle")) }));
+}
+
+/* Helpers ---------------------------------------------------------------------------------------- */
+
+function boardThickness(profile: CompanyProfile, boardId: string): number {
+  return profile.boards.find((b) => b.id === boardId)?.thickness ?? 0;
+}
+
+/** Every compartment of a cabinet with its column, for callers that list them. */
+export function cabinetCompartments(cab: Cabinet): Array<{ column: Column; node: Compartment }> {
+  return cab.columns.flatMap((column) => nodesOf(column.root).map((node) => ({ column, node })));
+}
+
+export { findNode };

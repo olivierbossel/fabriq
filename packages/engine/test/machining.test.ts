@@ -2,21 +2,21 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { PROPERTY_TIMEOUT, runs } from "./property.ts";
 import {
-  deriveParts, machineParts, operationCounts, parseProfile, sampleSwissWorkshop, sideDirection, toCabinet,
-  type Bore, type CompanyProfileInput, type DesignInput, type MachiningResult, type PieceMachining,
+  deriveParts, machineParts, templateDesign, TEMPLATE_IDS, operationCounts, parseProfile, sampleSwissWorkshop, sideDirection, toCabinet,
+  type Bore, type CompanyProfileInput, type AnyDesignInput, type MachiningResult, type PieceMachining,
 } from "../src/index.ts";
 import { profileWith } from "./helpers.ts";
 
 const TOL = 0.02;
 type V = [number, number, number];
 
-function run(design: DesignInput, profileInput: CompanyProfileInput = sampleSwissWorkshop) {
+function run(design: AnyDesignInput, profileInput: CompanyProfileInput = sampleSwissWorkshop) {
   const profile = parseProfile(profileInput);
   const result = deriveParts(design, profile);
   return { result, profile, machining: machineParts(result, profile) };
 }
 
-const one = (cab: Record<string, unknown>): DesignInput => ({ schemaVersion: 1, cabinets: [{ id: "c1", ...cab } as never] });
+const one = (cab: Record<string, unknown>): AnyDesignInput => ({ schemaVersion: 1, cabinets: [{ id: "c1", ...cab } as never] });
 
 const sizeOf = (pm: PieceMachining) => {
   const p = pm.piece;
@@ -70,6 +70,14 @@ function check({ result, machining }: { result: ReturnType<typeof deriveParts>; 
         expect(o.depth, ol).toBeLessThan(T);
         continue;
       }
+      if (o.kind === "cutout") {
+        // A cut-out goes through the piece and stays inside its face.
+        expect(o.x - o.width / 2, ol).toBeGreaterThanOrEqual(-TOL);
+        expect(o.x + o.width / 2, ol).toBeLessThanOrEqual(L + TOL);
+        expect(o.y - o.height / 2, ol).toBeGreaterThanOrEqual(-TOL);
+        expect(o.y + o.height / 2, ol).toBeLessThanOrEqual(W + TOL);
+        continue;
+      }
       const r = o.diameter / 2;
       // Entry point on the piece, the hole's circle inside the surface it enters, its depth inside the piece.
       const within = (v: number, max: number, margin = 0) => {
@@ -117,7 +125,34 @@ function check({ result, machining }: { result: ReturnType<typeof deriveParts>; 
   }
 }
 
-const sample: DesignInput = {
+/** A version 2 design with every element, front kind, base, top overhang, fillers and cut-outs. */
+const everything: AnyDesignInput = {
+  schemaVersion: 2,
+  cabinets: [{
+    id: "c1", width: 1800, height: 2000, depth: 560,
+    base: { kind: "feet", height: 100, skirting: { height: 90, depth: 16 } }, top: { kind: "board", overhang: { front: 20, left: 50 } },
+    fillers: { left: 40 }, placement: { x: 100, y: 0, rotation: 90 },
+    columns: [
+      { id: "a", root: { id: "r", split: { along: "height", children: [
+        { id: "low", size: 700, front: { kind: "double", position: "inset" }, elements: [{ id: "p0", type: "pullout_shelf" }, { id: "s0", type: "shelf", mount: "fixed" }] },
+        { id: "mid", front: { kind: "hinged_left", glass: true }, elements: [{ id: "g0", type: "shelf", glass: true }, { id: "h0", type: "shelf", depth: "half" }] },
+        { id: "up", size: 400, front: { kind: "lift_up" } },
+      ] } } },
+      { id: "b", root: { id: "r", split: { along: "width", children: [
+        { id: "l", elements: [
+          { id: "rail0", type: "rail", kind: "pull_out" }, { id: "bk", type: "back", position: "middle" },
+          { id: "cut", type: "cutout", panel: "left", shape: "rect", width: 80, height: 40, u: 200, v: 300 },
+          { id: "cut2", type: "cutout", panel: "back", shape: "round", width: 60, u: 100, v: 100 },
+        ] },
+        { id: "r2", front: { kind: "drop_down" }, elements: [{ id: "dr", type: "drawers", count: 2, runner: "push" }] },
+      ] } } },
+      { id: "c", root: { id: "r", front: { kind: "panel" }, elements: [{ id: "rf", type: "rail", kind: "fold_down" }, { id: "t", type: "cutout", panel: "top", shape: "round", width: 60, u: 200, v: 200 }] } },
+      { id: "d", root: { id: "r", front: { kind: "hinged_right", opening: "wide" }, elements: [{ id: "drs", type: "drawers", count: 2 }] } },
+    ],
+  }],
+};
+
+const sample: AnyDesignInput = {
   schemaVersion: 1,
   cabinets: [
     { id: "c1", name: "Wall unit", width: 1200, height: 2000, depth: 560, columns: [
@@ -259,6 +294,11 @@ describe("machining", () => {
     expect(sides).toEqual(new Set(["top", "bottom"]));
   });
 
+  it("follows every rule on the version 2 templates and a design with every element", () => {
+    for (const t of TEMPLATE_IDS) check(run(templateDesign(t)));
+    check(run(everything));
+  });
+
   it("follows every rule on any design", () => {
     const section = fc.oneof(
       fc.record({ kind: fc.constant("open" as const), shelves: fc.integer({ min: 0, max: 3 }) }),
@@ -279,7 +319,7 @@ describe("machining", () => {
       profileWith((p) => { p.machining = { connectors: { dowels: 0 } }; p.construction.connectorsPerJoint = 1; delete p.construction.handleId; }),
     );
     fc.assert(fc.property(fc.array(cabinet, { minLength: 1, maxLength: 2 }), profiles, (cabs, profile) => {
-      const design: DesignInput = { schemaVersion: 1, cabinets: cabs.map((c, i) => ({ id: `c${i + 1}`, ...c })) };
+      const design: AnyDesignInput = { schemaVersion: 1, cabinets: cabs.map((c, i) => ({ id: `c${i + 1}`, ...c })) };
       const r = run(design, profile);
       fc.pre(r.result.manufacturable);
       check(r);

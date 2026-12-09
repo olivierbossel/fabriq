@@ -1,5 +1,5 @@
 import { computeCost, type CostLine } from "./cost.ts";
-import type { DesignInput } from "./design.ts";
+import type { AnyDesignInput } from "./design.ts";
 import { deriveParts } from "./engine.ts";
 import type { EngineMessage } from "./messages.ts";
 import type { ResolvedCabinet } from "./normalize.ts";
@@ -31,7 +31,7 @@ export interface Quote {
   market: Market;
   channel: string;
   coefficient: number;
-  design: DesignInput;
+  design: AnyDesignInput;
   cabinets: ResolvedCabinet[];
   parts: PartLine[];
   hardware: HardwareLine[];
@@ -61,7 +61,7 @@ function deepFreeze<T>(o: T): T {
 }
 
 /** Design → parts → cost → price, as one frozen snapshot. */
-export function createQuote(design: DesignInput | unknown, profileInput: CompanyProfileInput | CompanyProfile, opts: QuoteOptions): Quote {
+export function createQuote(design: AnyDesignInput | unknown, profileInput: CompanyProfileInput | CompanyProfile, opts: QuoteOptions): Quote {
   const profile = parseProfile(profileInput as CompanyProfileInput);
   const market = findMarket(profile, opts.market);
   const coefficient = findChannel(profile, opts.channel);
@@ -80,7 +80,7 @@ export function createQuote(design: DesignInput | unknown, profileInput: Company
     market: structuredCopy(market),
     channel: opts.channel,
     coefficient,
-    design: structuredCopy(design as DesignInput),
+    design: structuredCopy(design as AnyDesignInput),
     cabinets: d.cabinets,
     parts: d.parts,
     hardware: d.hardware,

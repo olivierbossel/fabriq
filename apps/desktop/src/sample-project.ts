@@ -9,7 +9,7 @@ export const sampleProject: ProjectInput = {
   customer: "Sample project",
   notes: "",
   design: {
-    schemaVersion: 1,
+    schemaVersion: 2,
     cabinets: [
       {
         id: "c1",
@@ -17,11 +17,20 @@ export const sampleProject: ProjectInput = {
         width: 2400,
         height: 2000,
         depth: 420,
-        frontBoardId: "H1145-19",
+        materials: { front: { boardId: "H1145-19" } },
         columns: [
-          { sections: [{ kind: "door", door: "double", shelves: 1, height: 720 }, { kind: "open", shelves: 2 }] },
-          { width: 600, sections: [{ kind: "drawers", drawers: 3, height: 720 }, { kind: "open", shelves: 2 }] },
-          { sections: [{ kind: "door", door: "double", shelves: 1, height: 720 }, { kind: "open", shelves: 2 }] },
+          { id: "col0", root: { id: "root", split: { along: "height", children: [
+            { id: "sec0", size: 720, front: { kind: "double" }, elements: [{ id: "shelf0", type: "shelf" }] },
+            { id: "sec1", elements: [{ id: "shelf0", type: "shelf" }, { id: "shelf1", type: "shelf" }] },
+          ] } } },
+          { id: "col1", width: 600, root: { id: "root", split: { along: "height", children: [
+            { id: "sec0", size: 720, elements: [{ id: "drawers", type: "drawers", count: 3 }] },
+            { id: "sec1", elements: [{ id: "shelf0", type: "shelf" }, { id: "shelf1", type: "shelf" }] },
+          ] } } },
+          { id: "col2", root: { id: "root", split: { along: "height", children: [
+            { id: "sec0", size: 720, front: { kind: "double" }, elements: [{ id: "shelf0", type: "shelf" }] },
+            { id: "sec1", elements: [{ id: "shelf0", type: "shelf" }, { id: "shelf1", type: "shelf" }] },
+          ] } } },
         ],
       },
     ],

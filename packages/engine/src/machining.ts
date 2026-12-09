@@ -1,7 +1,7 @@
 import { hingeCount, selectSlide } from "./derive.ts";
 import { connectorStations, hingeCentres, machiningOf, shelfPinHeights } from "./drilling.ts";
 import { layoutParts, type Axis, type PartLayout, type PlacedPart } from "./layout.ts";
-import type { ResolvedCabinet } from "./normalize.ts";
+import { cabinetNodes, type ResolvedCabinet, type ResolvedHandle, type ResolvedShelf } from "./normalize.ts";
 import type { PartLine, PartOperations, PartRole } from "./parts.ts";
 import type { CompanyProfile } from "./profile.ts";
 import { round1 } from "./units.ts";
@@ -60,7 +60,21 @@ export interface Groove {
   purpose: GroovePurpose;
 }
 
-export type Operation = Bore | Groove;
+/** A hole cut through the piece (socket, cable grommet, skirting notch), centred at (x, y) on the face. */
+export interface Cutout {
+  kind: "cutout";
+  side: MachiningFace;
+  shape: "round" | "rect";
+  x: number;
+  y: number;
+  /** Along X (the diameter of a round hole). */
+  width: number;
+  /** Along Y. */
+  height: number;
+  purpose: "cutout" | "skirting";
+}
+
+export type Operation = Bore | Groove | Cutout;
 
 type V = [number, number, number];
 
@@ -162,28 +176,34 @@ export function operationCounts(ops: Operation[]): PartOperations {
   let holes = 0;
   let hingeCups = 0;
   let grooves = 0;
+  let cutouts = 0;
   for (const o of ops) {
     if (o.kind === "groove") grooves++;
+    else if (o.kind === "cutout") cutouts++;
     else if (o.purpose === "hinge_cup") hingeCups++;
     else holes++;
   }
-  return { holes, hingeCups, grooves };
+  return cutouts ? { holes, hingeCups, grooves, cutouts } : { holes, hingeCups, grooves };
 }
+
+/** Carcass boards: the pieces design paths name as panels (joints, pins, plates, cut-outs go into them). */
+const BOARD_ROLES = new Set<PartRole>(["side", "top", "bottom", "upright", "divider", "fixed_shelf", "back"]);
 
 interface CabBore { at: V; dir: V; diameter: number; depth: number; through: boolean; purpose: BorePurpose }
 interface CabGroove { from: V; to: V; dir: V; width: number; depth: number; purpose: GroovePurpose }
+interface CabCutout { at: V; uDir: V; shape: Cutout["shape"]; width: number; height: number; purpose: Cutout["purpose"] }
 
 /** Machining face normal of a piece: its inner face. `group`: the pieces of the same role and source (drawer boxes). */
 function faceNormal(p: PlacedPart, group: PlacedPart[]): V {
   const t = UNIT[p.axes.thickness];
   switch (p.role) {
     case "side": return p.source.endsWith("/sideL") ? t : scale(t, -1);
-    case "upright": return scale(t, -1);
+    case "upright": case "divider": return scale(t, -1);
     case "top": case "fixed_shelf": return scale(t, -1);
-    case "bottom": case "adjustable_shelf": case "drawer_bottom": return t;
+    case "bottom": case "adjustable_shelf": case "glass_shelf": case "pullout_shelf": case "drawer_bottom": return t;
     case "back": return scale(t, -1);
     case "plinth": return p.source.endsWith("/plinthRear") ? scale(t, -1) : t;
-    case "door": case "drawer_front": return t;
+    case "door": case "drawer_front": case "front_panel": case "flap": case "filler": return t;
     case "drawer_side": case "drawer_box_end": {
       const a = p.axes.thickness;
       const centre = group.reduce((s, q) => s + lo(q, a) + ext(q, a) / 2, 0) / group.length;
@@ -195,7 +215,9 @@ function faceNormal(p: PlacedPart, group: PlacedPart[]): V {
 function sortOps(ops: Operation[]): Operation[] {
   const key = (o: Operation) => o.kind === "bore"
     ? `0|${o.side}|${o.purpose}|${o.x.toFixed(2).padStart(10, "0")}|${o.y.toFixed(2).padStart(10, "0")}|${o.z.toFixed(2).padStart(10, "0")}|${o.diameter}|${o.depth}`
-    : `1|${o.side}|${o.purpose}|${o.x1.toFixed(2).padStart(10, "0")}|${o.y1.toFixed(2).padStart(10, "0")}|${o.x2}|${o.y2}|${o.width}|${o.depth}`;
+    : o.kind === "groove"
+      ? `1|${o.side}|${o.purpose}|${o.x1.toFixed(2).padStart(10, "0")}|${o.y1.toFixed(2).padStart(10, "0")}|${o.x2}|${o.y2}|${o.width}|${o.depth}`
+      : `2|${o.side}|${o.purpose}|${o.x.toFixed(2).padStart(10, "0")}|${o.y.toFixed(2).padStart(10, "0")}|${o.width}|${o.height}`;
   return [...ops].sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
 }
 
@@ -227,12 +249,25 @@ function localGroove(f: PieceFrame, g: CabGroove): Groove {
   return { kind: "groove", side, x1: r2(a[0]!), y1: r2(a[1]!), x2: r2(b[0]!), y2: r2(b[1]!), width: r2(g.width), depth: r2(g.depth), purpose: g.purpose };
 }
 
+function localCutout(f: PieceFrame, c: CabCutout): Cutout {
+  const [x, y] = toLocal(f, c.at);
+  // The hole's `width` runs along uDir: along X or Y of the piece.
+  const alongX = Math.abs(dot(c.uDir, f.xDir)) > 0.5;
+  return {
+    kind: "cutout", side: "top", shape: c.shape, x: r2(x), y: r2(y),
+    width: r2(alongX ? c.width : c.height), height: r2(alongX ? c.height : c.width), purpose: c.purpose,
+  };
+}
+
 /**
  * Places every machining operation of a derivation (live result or stored snapshot) in the pieces' frames, and groups
  * the pieces of each parts-list line into programs. Deterministic: same input, same programs.
  */
 export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLine[] }, profile: CompanyProfile): MachiningResult {
-  const layout = layoutParts(input, profile);
+  // Every cabinet in its own frame (origin at its front left bottom corner, not turned): operations are placed from the
+  // resolved compartments, which are in that frame too.
+  const local = input.cabinets.map((cab) => ({ ...cab, placement: { x: 0, y: 0, rotation: 0 as const, against: cab.placement?.against ?? "wall" as const } }));
+  const layout = layoutParts({ ...input, cabinets: local }, profile);
   const m = machiningOf(profile);
   const c = profile.construction;
   const cpj = c.connectorsPerJoint;
@@ -249,6 +284,12 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
     const list = grooves.get(p);
     if (list) list.push(g);
     else grooves.set(p, [g]);
+  };
+  const cutouts = new Map<PlacedPart, CabCutout[]>();
+  const addCutout = (p: PlacedPart, cut: CabCutout) => {
+    const list = cutouts.get(p);
+    if (list) list.push(cut);
+    else cutouts.set(p, [cut]);
   };
 
   const groupOf = (p: PlacedPart) => layout.parts.filter((q) => q.cabinetId === p.cabinetId && q.role === p.role && q.source === p.source);
@@ -314,31 +355,37 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
     const pieces = layout.parts.filter((p) => p.cabinetId === cab.id);
     const find = (role: PartRole, source: string) => pieces.find((p) => p.role === role && p.source === source);
     const findAll = (role: PartRole, source: string) => pieces.filter((p) => p.role === role && p.source === source);
+    /** The carcass board with this source (side, top, bottom, upright, divider, fixed shelf, back). */
+    const board = (source: string | null) => (source === null ? undefined : pieces.find((p) => p.source === source && BOARD_ROLES.has(p.role)));
+    const id = cab.id;
     const n = cab.columns.length;
-    const t = cab.thickness;
-    const sideL = find("side", `${cab.id}/sideL`);
-    const sideR = find("side", `${cab.id}/sideR`);
-    const top = find("top", `${cab.id}/top`);
-    const bottom = find("bottom", `${cab.id}/bottom`);
-    const upright = (i: number) => find("upright", `${cab.id}/upright${i}`);
-    /** The board left of column `i` and the one right of it. */
-    const leftOf = (i: number) => (i === 0 ? sideL : upright(i));
-    const rightOf = (i: number) => (i === n - 1 ? sideR : upright(i + 1));
+    const sideL = board(`${id}/sideL`);
+    const sideR = board(`${id}/sideR`);
+    const top = board(`${id}/top`);
+    const bottom = board(`${id}/bottom`);
+    const upright = (i: number) => board(`${id}/upright${i}`);
     /** A bore in the face of a vertical board that looks into the opening (`isLeft`: the board is left of it). */
     const intoVertical = (v: PlacedPart | undefined, isLeft: boolean, y: number, z: number, diameter: number, depth: number, purpose: BorePurpose) => {
       if (!v) return;
       addBore(v, { at: [isLeft ? hi(v, "x") : lo(v, "x"), y, z], dir: [isLeft ? -1 : 1, 0, 0], diameter, depth, through: false, purpose });
     };
+    /** A bore in the face of a horizontal board that looks into the opening (`isBelow`: the board is under it). */
+    const intoHorizontal = (h: PlacedPart | undefined, isBelow: boolean, x: number, y: number, diameter: number, depth: number, purpose: BorePurpose) => {
+      if (!h) return;
+      addBore(h, { at: [x, y, isBelow ? hi(h, "z") : lo(h, "z")], dir: [0, 0, isBelow ? -1 : 1], diameter, depth, through: false, purpose });
+    };
 
-    const backBoard = profile.boards.find((b) => b.id === c.backBoardId);
-    const bt = backBoard?.thickness ?? 0;
-    const sideDepth = c.back.type === "overlay" ? cab.depth - bt : cab.depth;
-    const innerDepth = c.back.type === "inset" ? cab.depth - c.back.insetFromRear - bt : sideDepth;
+    const bt = cab.back.thickness;
 
     // Carcass joints.
-    joint(sideL, top);
+    if (cab.top.kind === "on") {
+      joint(top, sideL);
+      joint(top, sideR);
+    } else {
+      joint(sideL, top);
+      joint(sideR, top);
+    }
     joint(sideL, bottom);
-    joint(sideR, top);
     joint(sideR, bottom);
     for (let i = 1; i < n; i++) {
       joint(top, upright(i));
@@ -346,109 +393,182 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
     }
 
     // Back grooves in sides, top and bottom.
-    if (c.back.type === "inset") {
+    if (cab.back.kind === "inset") {
       const yc = cab.depth - c.back.insetFromRear - bt / 2;
       for (const p of [sideL, sideR, top, bottom]) grooveAlong(p, yc, bt + m.grooveClearance, c.back.grooveDepth, "back");
     }
 
-    for (const col of cab.columns) {
-      const left = leftOf(col.index);
-      const right = rightOf(col.index);
-      col.sections.forEach((sec, si) => {
-        if (si < col.sections.length - 1) {
-          const shelf = find("fixed_shelf", `${sec.path}/top`);
-          joint(left, shelf);
-          joint(right, shelf);
-        }
+    /**
+     * Handle holes through a front: a vertical bar on doors (horizontal when the door is too short for it), a
+     * horizontal one on drawer fronts and flaps. Holes of a handle longer than its front are pulled inside the front.
+     */
+    const handleBores = (handleRef: ResolvedHandle, p: PlacedPart, x: number, z: number, vertical: boolean) => {
+      if ((handleRef.kind !== "model" && handleRef.kind !== "predrill") || !handleRef.hardwareId) return;
+      const handle = profile.hardware.find((h) => h.id === handleRef.hardwareId);
+      if (!handle) return;
+      const s = handle.holeSpacing;
+      const r = m.handles.diameter / 2;
+      const upright = vertical && (!s || p.dz >= s + 2 * m.handles.edgeDistance);
+      const cx = vertical && !upright ? p.x + p.dx / 2 : x;
+      const at: Array<[number, number]> = !s ? [[cx, z]] : upright ? [[cx, z - s / 2], [cx, z + s / 2]] : [[cx - s / 2, z], [cx + s / 2, z]];
+      const clamp = (v: number, a: number, b: number) => Math.min(b - r, Math.max(a + r, v));
+      for (const [ax, az] of at) {
+        const hx = clamp(ax, lo(p, "x"), hi(p, "x"));
+        const hz = clamp(az, lo(p, "z"), hi(p, "z"));
+        addBore(p, { at: [hx, hi(p, "y"), hz], dir: [0, -1, 0], diameter: m.handles.diameter, depth: p.dy, through: true, purpose: "handle" });
+      }
+    };
+    /** Height of a door handle: middle (default), or near the top or bottom. */
+    const handleZ = (handleRef: ResolvedHandle, p: PlacedPart) => {
+      const pos = handleRef.position ?? "middle";
+      const inset = Math.min(p.dz / 2, 150);
+      return pos === "top" ? p.z + p.dz - inset : pos === "bottom" ? p.z + inset : p.z + p.dz / 2;
+    };
 
-        // Shelf pins: front and rear rows on both boards of the section.
-        const sp = m.shelfPins;
-        for (const z of shelfPinHeights(sec, t, profile)) {
-          for (const y of [sp.frontDistance, innerDepth - sp.rearDistance]) {
-            intoVertical(left, true, y, z, sp.diameter, sp.depth, "shelf_pin");
-            intoVertical(right, false, y, z, sp.diameter, sp.depth, "shelf_pin");
+    for (const node of cabinetNodes(cab)) {
+      const left = board(node.bounds.left);
+      const right = board(node.bounds.right);
+      const below = board(node.bounds.below);
+      const above = board(node.bounds.above);
+
+      if (node.split) {
+        for (const kid of node.split.children.slice(0, -1)) {
+          if (node.split.along === "height") {
+            const shelf = board(`${kid.path}/top`);
+            joint(left, shelf);
+            joint(right, shelf);
+          } else {
+            const divider = board(`${kid.path}/right`);
+            joint(below, divider);
+            joint(above, divider);
           }
         }
+      }
 
-        const handle = c.handleId ? profile.hardware.find((h) => h.id === c.handleId) : undefined;
-        /**
-         * Handle holes through a front: a vertical bar on doors (horizontal when the door is too short for it), a
-         * horizontal one on drawer fronts. Holes of a handle longer than its front are pulled inside the front.
-         */
-        const handleBores = (p: PlacedPart, x: number, z: number, vertical: boolean) => {
-          if (!handle) return;
-          const s = handle.holeSpacing;
-          const r = m.handles.diameter / 2;
-          const upright = vertical && (!s || p.dz >= s + 2 * m.handles.edgeDistance);
-          const cx = vertical && !upright ? p.x + p.dx / 2 : x;
-          const at: Array<[number, number]> = !s ? [[cx, z]] : upright ? [[cx, z - s / 2], [cx, z + s / 2]] : [[cx - s / 2, z], [cx + s / 2, z]];
-          const clamp = (v: number, a: number, b: number) => Math.min(b - r, Math.max(a + r, v));
-          for (const [ax, az] of at) {
-            const hx = clamp(ax, lo(p, "x"), hi(p, "x"));
-            const hz = clamp(az, lo(p, "z"), hi(p, "z"));
-            addBore(p, { at: [hx, hi(p, "y"), hz], dir: [0, -1, 0], diameter: m.handles.diameter, depth: p.dy, through: true, purpose: "handle" });
-          }
-        };
+      // Shelf pins: front and rear rows on both boards of the opening.
+      const sp = m.shelfPins;
+      const adjustable = node.elements.filter((e): e is ResolvedShelf => e.type === "shelf" && e.mount === "adjustable");
+      for (const z of shelfPinHeights({ z: node.z, height: node.height, shelves: adjustable }, profile)) {
+        for (const y of [node.y + sp.frontDistance, node.y + node.depth - sp.rearDistance]) {
+          intoVertical(left, true, y, z, sp.diameter, sp.depth, "shelf_pin");
+          intoVertical(right, false, y, z, sp.diameter, sp.depth, "shelf_pin");
+        }
+      }
 
-        if (sec.kind === "door") {
-          const doors = sec.door === "double" ? [find("door", `${sec.path}/doorL`), find("door", `${sec.path}/doorR`)] : [find("door", `${sec.path}/door`)];
-          const h = m.hinges;
-          for (const door of doors) {
-            if (!door) continue;
-            const hingedOnLeft = sec.door === "left" || door.source.endsWith("/doorL");
+      const f = node.front;
+      if (f && f.kind !== "panel" && f.boardId) {
+        const flap = f.kind === "lift_up" || f.kind === "drop_down";
+        const h = m.hinges;
+        for (const leaf of f.leaves) {
+          const door = find(flap ? "flap" : "door", `${f.path}/${flap ? "flap" : `door${leaf.suffix}`}`);
+          if (!door) continue;
+          if (!flap) {
+            const hingedOnLeft = leaf.hinge === "left";
             const count = hingeCount(profile, door.dz);
             const cupX = hingedOnLeft ? lo(door, "x") + h.cupEdgeDistance : hi(door, "x") - h.cupEdgeDistance;
             const vertical = hingedOnLeft ? left : right;
             for (const zc of hingeCentres(door.dz, count, h.endDistance)) {
               const z = door.z + zc;
-              addBore(door, { at: [cupX, hi(door, "y"), z], dir: [0, -1, 0], diameter: h.cupDiameter, depth: h.cupDepth, through: false, purpose: "hinge_cup" });
+              if (!f.glass) addBore(door, { at: [cupX, hi(door, "y"), z], dir: [0, -1, 0], diameter: h.cupDiameter, depth: h.cupDepth, through: false, purpose: "hinge_cup" });
               const plate = h.plateHoles === 1 ? [z] : h.plateHoles === 2 ? [z - h.plateHoleSpacing / 2, z + h.plateHoleSpacing / 2] : [];
               for (const pz of plate) intoVertical(vertical, hingedOnLeft, h.plateFrontDistance, pz, m.screwHoles.diameter, m.screwHoles.depth, "hinge_plate");
             }
             const hx = hingedOnLeft ? hi(door, "x") - m.handles.edgeDistance : lo(door, "x") + m.handles.edgeDistance;
-            handleBores(door, hx, door.z + door.dz / 2, true);
+            handleBores(f.handle, door, hx, handleZ(f.handle, door), f.handle.orientation !== "horizontal");
+          } else {
+            const atTop = leaf.hinge === "top";
+            const count = hingeCount(profile, round1(door.dx));
+            const cupZ = atTop ? hi(door, "z") - h.cupEdgeDistance : lo(door, "z") + h.cupEdgeDistance;
+            const horizontal = atTop ? above : below;
+            for (const xc of hingeCentres(door.dx, count, h.endDistance)) {
+              const x = door.x + xc;
+              if (!f.glass) addBore(door, { at: [x, hi(door, "y"), cupZ], dir: [0, -1, 0], diameter: h.cupDiameter, depth: h.cupDepth, through: false, purpose: "hinge_cup" });
+              const plate = h.plateHoles === 1 ? [x] : h.plateHoles === 2 ? [x - h.plateHoleSpacing / 2, x + h.plateHoleSpacing / 2] : [];
+              for (const px of plate) intoHorizontal(horizontal, !atTop, px, h.plateFrontDistance, m.screwHoles.diameter, m.screwHoles.depth, "hinge_plate");
+            }
+            // Handle at the free edge.
+            const hz = atTop ? lo(door, "z") + m.handles.edgeDistance : hi(door, "z") - m.handles.edgeDistance;
+            handleBores(f.handle, door, door.x + door.dx / 2, hz, false);
           }
         }
+      }
 
-        if (sec.kind === "drawers") {
-          const count = sec.drawers ?? 1;
-          const available = round1(innerDepth - c.drawer.rearClearance);
-          const slide = selectSlide(profile, available);
-          for (let k = 0; k < count; k++) {
-            const path = `${sec.path}/drawer${k}`;
-            const front = find("drawer_front", path);
-            if (front) handleBores(front, front.x + front.dx / 2, front.z + front.dz / 2, false);
-            const sides = findAll("drawer_side", path).sort((a, b) => a.x - b.x);
-            const ends = findAll("drawer_box_end", path).sort((a, b) => a.y - b.y);
-            if (sides.length < 2) continue;
-            for (const s of sides) for (const e of ends) joint(s, e);
-            const [ls, rs] = sides as [PlacedPart, PlacedPart];
-            // Bottom grooves in the box sides and ends.
-            const bottomPanel = find("drawer_bottom", path);
-            if (bottomPanel) {
-              const zc = bottomPanel.z + bottomPanel.dz / 2;
-              for (const p of [...sides, ...ends]) grooveAlong(p, zc, bottomPanel.dz + m.grooveClearance, c.back.grooveDepth, "drawer_bottom");
-            }
-            // Front fixing: screws through the box's front end into the front.
-            const fe = ends[0];
-            if (front && fe) {
-              const xs = [hi(ls, "x") + m.frontFixingInset, lo(rs, "x") - m.frontFixingInset];
-              const zs = [fe.z + fe.dz / 3, fe.z + (2 * fe.dz) / 3];
-              for (const x of xs) for (const z of zs) {
-                addBore(front, { at: [x, hi(front, "y"), z], dir: [0, -1, 0], diameter: m.screwHoles.diameter, depth: m.screwHoles.depth, through: false, purpose: "front_fixing" });
-              }
-            }
-            // Slide rails on the boards left and right of the opening.
-            if (slide?.mountHoles?.length) {
-              const z = ls.z + (slide.mountHeight ?? 0);
-              for (const y of slide.mountHoles) {
-                intoVertical(left, true, y, z, m.screwHoles.diameter, m.screwHoles.depth, "slide");
-                intoVertical(right, false, y, z, m.screwHoles.diameter, m.screwHoles.depth, "slide");
-              }
+      for (const e of node.elements) {
+        if (e.type === "shelf" && e.mount === "fixed") {
+          const shelf = board(e.path);
+          joint(left, shelf);
+          joint(right, shelf);
+        }
+        if (e.type === "pullout_shelf") {
+          const shelf = find("pullout_shelf", e.path);
+          // The slide derivation chose for the same depth.
+          const slide = shelf ? selectSlide(profile, round1(node.y + node.depth - profile.construction.drawer.rearClearance)) : undefined;
+          if (shelf && slide?.mountHoles?.length) {
+            const z = shelf.z + (slide.mountHeight ?? 0);
+            for (const y of slide.mountHoles) {
+              intoVertical(left, true, node.y + y, z, m.screwHoles.diameter, m.screwHoles.depth, "slide");
+              intoVertical(right, false, node.y + y, z, m.screwHoles.diameter, m.screwHoles.depth, "slide");
             }
           }
         }
-      });
+        if (e.type === "cutout" && e.panelSource) {
+          const panel = pieces.find((p) => p.source === e.panelSource && (BOARD_ROLES.has(p.role)));
+          if (panel) {
+            const at: V = e.panel === "back" ? [node.x + e.u, lo(panel, "y"), node.z + e.v]
+              : e.panel === "left" ? [hi(panel, "x"), node.y + e.u, node.z + e.v]
+              : e.panel === "right" ? [lo(panel, "x"), node.y + e.u, node.z + e.v]
+              : e.panel === "bottom" ? [node.x + e.u, node.y + e.v, hi(panel, "z")]
+              : [node.x + e.u, node.y + e.v, lo(panel, "z")];
+            const uDir: V = e.panel === "left" || e.panel === "right" ? [0, 1, 0] : [1, 0, 0];
+            addCutout(panel, { at, uDir, shape: e.shape, width: e.width, height: e.height, purpose: "cutout" });
+          }
+        }
+        if (e.type !== "drawers") continue;
+        const available = round1(node.y + node.depth - e.boxY - c.drawer.rearClearance);
+        const slide = selectSlide(profile, available, e.runner);
+        for (let k = 0; k < e.count; k++) {
+          const path = `${node.path}/drawer${k}`;
+          const front = find("drawer_front", path);
+          if (front) handleBores(e.handle, front, front.x + front.dx / 2, front.z + front.dz / 2, false);
+          const sides = findAll("drawer_side", path).sort((a, b) => a.x - b.x);
+          const ends = findAll("drawer_box_end", path).sort((a, b) => a.y - b.y);
+          if (sides.length < 2) continue;
+          for (const s of sides) for (const en of ends) joint(s, en);
+          const [ls, rs] = sides as [PlacedPart, PlacedPart];
+          // Bottom grooves in the box sides and ends.
+          const bottomPanel = find("drawer_bottom", path);
+          if (bottomPanel) {
+            const zc = bottomPanel.z + bottomPanel.dz / 2;
+            for (const p of [...sides, ...ends]) grooveAlong(p, zc, bottomPanel.dz + m.grooveClearance, c.back.grooveDepth, "drawer_bottom");
+          }
+          // Front fixing: screws through the box's front end into the front.
+          const fe = ends[0];
+          if (front && fe) {
+            const xs = [hi(ls, "x") + m.frontFixingInset, lo(rs, "x") - m.frontFixingInset];
+            const zs = [fe.z + fe.dz / 3, fe.z + (2 * fe.dz) / 3];
+            for (const x of xs) for (const z of zs) {
+              addBore(front, { at: [x, hi(front, "y"), z], dir: [0, -1, 0], diameter: m.screwHoles.diameter, depth: m.screwHoles.depth, through: false, purpose: "front_fixing" });
+            }
+          }
+          // Slide rails on the boards left and right of the opening.
+          if (slide?.mountHoles?.length) {
+            const z = ls.z + (slide.mountHeight ?? 0);
+            for (const y of slide.mountHoles) {
+              intoVertical(left, true, e.boxY + y, z, m.screwHoles.diameter, m.screwHoles.depth, "slide");
+              intoVertical(right, false, e.boxY + y, z, m.screwHoles.diameter, m.screwHoles.depth, "slide");
+            }
+          }
+        }
+      }
+    }
+
+    // Skirting notches at the back of the sides' bottom.
+    const sk = cab.base.skirting;
+    if (sk) {
+      for (const side of [sideL, sideR]) {
+        if (!side) continue;
+        addCutout(side, { at: [side === sideL ? lo(side, "x") : hi(side, "x"), hi(side, "y") - sk.depth / 2, lo(side, "z") + sk.height / 2], uDir: [0, 1, 0], shape: "rect", width: sk.depth, height: sk.height, purpose: "skirting" });
+      }
     }
   }
 
@@ -457,6 +577,7 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
     const ops: Operation[] = [
       ...(bores.get(p) ?? []).map((b) => localBore(frame, p, b)),
       ...(grooves.get(p) ?? []).map((g) => localGroove(frame, g)),
+      ...(cutouts.get(p) ?? []).map((cut) => localCutout(frame, cut)),
     ];
     return { piece: p, frame, operations: sortOps(ops) };
   });

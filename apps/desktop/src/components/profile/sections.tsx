@@ -1,4 +1,4 @@
-import { isQrIban, isValidIban, MachiningSchema, normalizeIban } from "@timbr/engine";
+import { FITTING_KEYS, isQrIban, isValidIban, MachiningSchema, normalizeIban } from "@timbr/engine";
 import { Plus } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import {
@@ -25,7 +25,7 @@ import { TextField } from "../Field";
 import { ItemTable, ListAction, RowActions } from "./ItemTable";
 
 const MACHINE_KINDS = ["panel_saw", "edge_bander", "cnc", "drill", "assembly", "other"] as const;
-const BOARD_KINDS = ["chipboard", "mdf", "plywood", "hdf", "solid", "other"] as const;
+const BOARD_KINDS = ["chipboard", "mdf", "plywood", "hdf", "solid", "glass", "other"] as const;
 const HARDWARE_KINDS = ["hinge", "slide", "shelf_pin", "foot", "handle", "connector", "other"] as const;
 
 /** Why an item cannot be removed: the construction settings that use it, named in the interface language. */
@@ -515,6 +515,18 @@ export function ConstructionSection() {
         <FieldGrid>
           {(["minFrontHeight", "boxWidthDeduction", "boxHeightDeduction", "rearClearance", "bottomOffset"] as const).map((k) => (
             <Num key={k} path={`construction.drawer.${k}`} decimals={1} value={c.drawer[k] ?? (k === "bottomOffset" ? 10 : undefined)} onChange={(v) => edit((p) => updateGroup(p, "drawer", { [k]: v as number }))} />
+          ))}
+        </FieldGrid>
+      </Group>
+      <Group title={pe.groups.fittings}>
+        <FieldGrid min="11rem">
+          <Pick path="construction.glassBoardId" value={c.glassBoardId ?? ""}
+            choices={[{ value: "", label: pe.none }, ...boardChoices(profile.boards.filter((b) => b.kind === "glass"))]}
+            onChange={(v) => set({ glassBoardId: v || undefined })} />
+          {FITTING_KEYS.map((k) => (
+            <Pick key={k} path={`construction.fittings.${k}`} value={c.fittings?.[k] ?? ""}
+              choices={hw(k === "glassHinge" || k === "wideHinge" ? "hinge" : "other", true)}
+              onChange={(v) => edit((p) => updateGroup(p, "fittings", { [k]: v || undefined }))} />
           ))}
         </FieldGrid>
       </Group>

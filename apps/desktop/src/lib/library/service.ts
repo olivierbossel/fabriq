@@ -1,13 +1,13 @@
 import {
   embed, MAX_EXAMPLES, resolveRoute, runJobExtraction, type AiSettings, type IntakeProgress, type JobExtractionResult, type ProviderConfig, type Route, type RouteStatus,
 } from "@timbr/ai";
-import type { CompanyProfile, DesignInput, Quote } from "@timbr/engine";
+import type { AnyDesignInput, CompanyProfile, Quote } from "@timbr/engine";
 import { useCallback, useEffect, useState } from "react";
 import { baseName } from "../drawing-file";
 import { defaultChannel } from "../evaluate";
 import { platform } from "../platform";
 import { defaultKind, documentFormat, imageOf, readDocument } from "./documents";
-import type { StoredQuote } from "../projects";
+import { currentDesign, type StoredQuote } from "../projects";
 import { engineOfQuote, jobEngine, jobText, textHash } from "./job-text";
 import { searchJobs, SEARCH_MIN_VECTOR, similarJobs } from "./rank";
 import { cleanTags, emptyJob, jobInput, type Job, type JobExtraction, type JobInput, type LibraryFile } from "./store";
@@ -282,9 +282,9 @@ export async function vectorSimilarities(route: EmbeddingRoute, text: string, k 
 /* ---------- from projects and quotes ---------- */
 
 /** A draft job from a project's design: the price actually charged is left to enter. */
-export async function addProjectToLibrary(o: { projectId: string; name: string; customer: string; design: DesignInput; quote: Quote | null; notes: string }): Promise<Job> {
+export async function addProjectToLibrary(o: { projectId: string; name: string; customer: string; design: AnyDesignInput; quote: Quote | null; notes: string }): Promise<Job> {
   const job = await platform.library.create({
-    ...emptyJob(o.name), customer: o.customer, design: o.design, currency: o.quote?.market.currency ?? "", engine: o.quote ? engineOfQuote(o.quote) : null,
+    ...emptyJob(o.name), customer: o.customer, design: currentDesign(o.design), currency: o.quote?.market.currency ?? "", engine: o.quote ? engineOfQuote(o.quote) : null,
     notes: o.notes, sourceProjectId: o.projectId,
   });
   libraryChanged();
@@ -295,7 +295,7 @@ export async function addProjectToLibrary(o: { projectId: string; name: string; 
 export async function addQuoteToLibrary(o: { projectId: string; name: string; customer: string; stored: StoredQuote; notes: string }): Promise<Job> {
   const q = o.stored.quote;
   const job = await platform.library.create({
-    ...emptyJob(o.name), customer: o.customer, date: o.stored.createdAt.slice(0, 10), design: q.design, currency: q.market.currency,
+    ...emptyJob(o.name), customer: o.customer, date: o.stored.createdAt.slice(0, 10), design: currentDesign(q.design), currency: q.market.currency,
     actualPrice: q.price?.net ?? null, engine: engineOfQuote(q), notes: o.notes, sourceProjectId: o.projectId, sourceQuoteId: o.stored.id,
     extraction: { status: "manual", at: new Date().toISOString(), notes: [], designProblems: [], guesses: { fields: ["actualPrice"], design: [] } },
   });

@@ -49,6 +49,7 @@ const STROKE = { vectorEffect: "non-scaling-stroke" } as const;
 
 function describe(t: Messages, o: Operation): string {
   if (o.kind === "groove") return `${t.machining.purpose[`groove_${o.purpose}`]} · ${o.width} × ${o.depth} mm`;
+  if (o.kind === "cutout") return `${t.machining.purpose[o.purpose]} · ${o.shape === "round" ? `Ø ${o.width}` : `${o.width} × ${o.height}`} mm · X ${o.x} Y ${o.y}`;
   return `${t.machining.purpose[o.purpose]} · Ø ${o.diameter} × ${o.depth} mm · X ${o.x} Y ${o.y}${o.side === "top" || o.side === "bottom" ? "" : ` Z ${o.z}`}`;
 }
 
@@ -69,6 +70,11 @@ function ProgramDrawing({ t, program }: { t: Messages; program: MachiningProgram
             <line key={i} x1={o.x1} y1={Y(o.y1)} x2={o.x2} y2={Y(o.y2)} stroke="var(--color-warn-foreground)" strokeWidth={Math.max(o.width, rMin)} strokeOpacity={0.55}
               strokeDasharray={o.side === "bottom" ? `${rMin * 3} ${rMin * 2}` : undefined}>{title}</line>
           );
+        }
+        if (o.kind === "cutout") {
+          return o.shape === "round"
+            ? <circle key={i} cx={o.x} cy={Y(o.y)} r={o.width / 2} fill="var(--color-canvas)" stroke="var(--color-drawing)" strokeWidth={1.25} style={STROKE}>{title}</circle>
+            : <rect key={i} x={o.x - o.width / 2} y={Y(o.y + o.height / 2)} width={o.width} height={o.height} fill="var(--color-canvas)" stroke="var(--color-drawing)" strokeWidth={1.25} style={STROKE}>{title}</rect>;
         }
         if (o.side === "top" || o.side === "bottom") {
           const r = Math.max(o.diameter / 2, rMin);

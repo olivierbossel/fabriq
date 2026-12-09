@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { computePrice, createQuote, EngineInputError, nestingInput, nestingKey, nestParts, parseProfile, sampleSwissWorkshop, type DesignInput } from "../src/index.ts";
+import { computePrice, createQuote, EngineInputError, nestingInput, nestingKey, nestParts, parseProfile, sampleSwissWorkshop, type AnyDesignInput } from "../src/index.ts";
 
 const ch = { code: "CH", name: "Switzerland", currency: "CHF", fxFromCost: 1, vatRate: 0.081, rounding: 0.05 };
-const design: DesignInput = { schemaVersion: 1, cabinets: [{ id: "c1", width: 1200, height: 900, depth: 450, columns: [
+const design: AnyDesignInput = { schemaVersion: 1, cabinets: [{ id: "c1", width: 1200, height: 900, depth: 450, columns: [
   { sections: [{ kind: "door", door: "double", shelves: 1 }] }, { sections: [{ kind: "drawers", drawers: 3 }] }] }] };
 const opts = { market: "CH", channel: "pro", now: "2026-12-04T10:00:00Z" };
 
@@ -40,7 +40,7 @@ describe("quote snapshot", () => {
   });
 
   it("gives no price and requires review for a part longer than its sheet", () => {
-    const tall: DesignInput = { schemaVersion: 1, cabinets: [{ id: "c1", width: 600, height: 3000, depth: 400, columns: [{ sections: [{ kind: "open" }] }] }] };
+    const tall: AnyDesignInput = { schemaVersion: 1, cabinets: [{ id: "c1", width: 600, height: 3000, depth: 400, columns: [{ sections: [{ kind: "open" }] }] }] };
     const q = createQuote(tall, sampleSwissWorkshop, opts);
     expect(q.price).toBeNull();
     expect(q.requiresReview).toBe(true);

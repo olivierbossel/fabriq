@@ -32,7 +32,7 @@ export const machiningFr: typeof machiningEn = {
   purpose: {
     shelf_pin: "Taquet", hinge_cup: "Boîtier de charnière", hinge_plate: "Embase de charnière", cam: "Boîtier d’excentrique", bolt: "Tige d’excentrique",
     connector_edge: "Perçage de chant d’excentrique", dowel: "Tourillon", dowel_edge: "Perçage de chant de tourillon", slide: "Coulisse", handle: "Poignée",
-    front_fixing: "Fixation de façade", groove_back: "Rainure de dos", groove_drawer_bottom: "Rainure de fond de tiroir",
+    cutout: "Découpe", skirting: "Entaille de plinthe", front_fixing: "Fixation de façade", groove_back: "Rainure de dos", groove_drawer_bottom: "Rainure de fond de tiroir",
   },
   files: {
     board: "Panneau",

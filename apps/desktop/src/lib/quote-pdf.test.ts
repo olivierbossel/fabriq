@@ -67,7 +67,7 @@ describe("quote PDF", () => {
   });
 
   it("puts the QR-bill on a page of its own when the last page is full", async () => {
-    const many = createQuote({ schemaVersion: 1, cabinets: Array.from({ length: 6 }, (_, i) => ({ ...sampleProject.design.cabinets[0]!, id: `c${i + 1}` })) }, profile,
+    const many = createQuote({ schemaVersion: 2, cabinets: Array.from({ length: 6 }, (_, i) => ({ ...sampleProject.design.cabinets[0]!, id: `c${i + 1}` })) }, profile,
       { market: "CH", channel: "pro", now: "2026-12-04T10:00:00Z" });
     const pages = await pagesText((await quotePdf({ ...base, quote: many })).bytes);
     expect(pages.length).toBeGreaterThan(1);

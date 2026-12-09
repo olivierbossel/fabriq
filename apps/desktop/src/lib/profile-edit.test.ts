@@ -1,4 +1,4 @@
-import { parseProfile, sampleSwissWorkshop, validateProfile, type DesignInput } from "@timbr/engine";
+import { parseProfile, sampleSwissWorkshop, validateProfile, type DesignV1Input } from "@timbr/engine";
 import { describe, expect, it } from "vitest";
 import {
   addChannel, addHingeRow, addItem, addMarket, duplicateItem, duplicateMarket, freeCode, itemReferences, profileProblems, projectsUsingBoard,
@@ -18,8 +18,8 @@ describe("profile edits", () => {
 
   it("adds and duplicates items with free codes, without changing the input", () => {
     const added = addItem(p, "boards");
-    expect(added.boards).toHaveLength(5);
-    expect(added.boards[4]!.id).toBe("board-5");
+    expect(added.boards).toHaveLength(6);
+    expect(added.boards[5]!.id).toBe("board-6");
     const dup = duplicateItem(p, "hardware", 0);
     expect(dup.hardware[1]).toMatchObject({ id: "hinge-110-2", name: p.hardware[0]!.name, unitPrice: 4.8 });
     expect(p.hardware[1]!.id).toBe("pin-5");
@@ -30,7 +30,8 @@ describe("profile edits", () => {
     expect(itemReferences(p, "boards", 0)).toEqual(["construction.carcassBoardId", "construction.frontBoardId"]);
     expect(removeItem(p, "boards", 0)).toBe(p);
     const r = removeItem(p, "boards", 1);
-    expect(r.boards.map((b) => b.id)).toEqual(["W1000-19", "W1000-16", "HDF-3"]);
+    expect(r.boards.map((b) => b.id)).toEqual(["W1000-19", "W1000-16", "HDF-3", "GLASS-6"]);
+    expect(itemReferences(p, "boards", 4)).toEqual(["construction.glassBoardId"]);
     expect(itemReferences(p, "machines", 0)).toEqual([]);
   });
 
@@ -91,14 +92,14 @@ describe("profileProblems", () => {
     const r = profileProblems(updateItem(addItem(p, "boards"), "boards", 0, { sheetPrice: Number.NaN }));
     expect(r.map((i) => [i.path, i.code])).toEqual([
       ["boards.0.sheetPrice", "invalid_type"],
-      ["boards.4.name", "required"],
+      ["boards.5.name", "required"],
     ]);
   });
 });
 
 describe("projectsUsingBoard", () => {
   it("names the projects whose cabinets choose the board", () => {
-    const design = (front?: string): DesignInput => ({
+    const design = (front?: string): DesignV1Input => ({
       schemaVersion: 1,
       cabinets: [{ id: "c1", width: 600, height: 720, depth: 560, ...(front ? { frontBoardId: front } : {}), columns: [{ sections: [{ kind: "open", shelves: 0 }] }] }],
     });

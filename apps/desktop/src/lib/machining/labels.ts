@@ -2,7 +2,7 @@ import type { BorePurpose, GroovePurpose } from "@timbr/engine";
 
 /** Text written into the machine files and the README, in the interface language (made ASCII in MPR and CIX). */
 export interface MachiningFileLabels {
-  purpose: Record<BorePurpose | `groove_${GroovePurpose}`, string>;
+  purpose: Record<BorePurpose | `groove_${GroovePurpose}` | "cutout" | "skirting", string>;
   board: string;
   qty: string;
   cabinet: string;

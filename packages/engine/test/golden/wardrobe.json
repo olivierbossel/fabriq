@@ -1,5 +1,5 @@
 {
-  "engineVersion": "0.3.0",
+  "engineVersion": "0.4.0",
   "profileId": "atelier-demo",
   "profileVersion": 1,
   "cabinets": [
@@ -13,47 +13,283 @@
       "thickness": 19,
       "carcassBoardId": "W1000-19",
       "frontBoardId": "W1000-19",
+      "base": {
+        "kind": "plinth",
+        "height": 80,
+        "setback": 0
+      },
+      "top": {
+        "kind": "between",
+        "overhang": {
+          "front": 0,
+          "left": 0,
+          "right": 0,
+          "back": 0
+        }
+      },
+      "back": {
+        "kind": "inset",
+        "boardId": "HDF-3",
+        "thickness": 3
+      },
+      "sideDepth": 600,
+      "innerDepth": 587,
+      "fillers": {
+        "left": 0,
+        "right": 0
+      },
+      "doubleSided": false,
       "columns": [
         {
           "index": 0,
+          "id": "col0",
+          "path": "wardrobe/col0",
           "width": 971.5,
           "x": 19,
-          "sections": [
-            {
-              "index": 0,
+          "root": {
+            "id": "sec0",
+            "path": "wardrobe/col0/sec0",
+            "columnId": "col0",
+            "x": 19,
+            "z": 99,
+            "width": 971.5,
+            "height": 2182,
+            "y": 0,
+            "depth": 587,
+            "bounds": {
+              "left": "wardrobe/sideL",
+              "right": "wardrobe/upright1",
+              "below": "wardrobe/bottom",
+              "above": "wardrobe/top"
+            },
+            "carcassBoardId": "W1000-19",
+            "elements": [
+              {
+                "type": "shelf",
+                "id": "shelf0",
+                "path": "wardrobe/col0/sec0/shelf0",
+                "z": 644.5,
+                "mount": "adjustable",
+                "depth": "full",
+                "glass": false,
+                "boardId": "W1000-19",
+                "thickness": 19
+              },
+              {
+                "type": "shelf",
+                "id": "shelf1",
+                "path": "wardrobe/col0/sec0/shelf1",
+                "z": 1190,
+                "mount": "adjustable",
+                "depth": "full",
+                "glass": false,
+                "boardId": "W1000-19",
+                "thickness": 19
+              },
+              {
+                "type": "shelf",
+                "id": "shelf2",
+                "path": "wardrobe/col0/sec0/shelf2",
+                "z": 1735.5,
+                "mount": "adjustable",
+                "depth": "full",
+                "glass": false,
+                "boardId": "W1000-19",
+                "thickness": 19
+              }
+            ],
+            "front": {
               "path": "wardrobe/col0/sec0",
-              "kind": "door",
-              "height": 2182,
-              "z": 99,
-              "shelves": 3,
-              "door": "double"
-            }
-          ]
+              "kind": "double",
+              "glass": false,
+              "position": "overlay",
+              "opening": "standard",
+              "boardId": "W1000-19",
+              "thickness": 19,
+              "handle": {
+                "kind": "model",
+                "hardwareId": "handle-160"
+              },
+              "x": 11,
+              "z": 91,
+              "width": 987.5,
+              "height": 2198,
+              "y": -19,
+              "leaves": [
+                {
+                  "suffix": "L",
+                  "x": 11,
+                  "width": 492.25,
+                  "hinge": "left"
+                },
+                {
+                  "suffix": "R",
+                  "x": 506.25,
+                  "width": 492.25,
+                  "hinge": "right"
+                }
+              ]
+            },
+            "coveredBy": "wardrobe/col0/sec0"
+          }
         },
         {
           "index": 1,
+          "id": "col1",
+          "path": "wardrobe/col1",
           "width": 971.5,
           "x": 1009.5,
-          "sections": [
-            {
-              "index": 0,
-              "path": "wardrobe/col1/sec0",
-              "kind": "drawers",
-              "height": 400,
-              "z": 99,
-              "shelves": 0,
-              "drawers": 2
+          "root": {
+            "id": "root",
+            "path": "wardrobe/col1/root",
+            "columnId": "col1",
+            "x": 1009.5,
+            "z": 99,
+            "width": 971.5,
+            "height": 2182,
+            "y": 0,
+            "depth": 587,
+            "bounds": {
+              "left": "wardrobe/upright1",
+              "right": "wardrobe/sideR",
+              "below": "wardrobe/bottom",
+              "above": "wardrobe/top"
             },
-            {
-              "index": 1,
-              "path": "wardrobe/col1/sec1",
-              "kind": "door",
-              "height": 1763,
-              "z": 518,
-              "shelves": 2,
-              "door": "double"
+            "carcassBoardId": "W1000-19",
+            "elements": [],
+            "split": {
+              "along": "height",
+              "boardId": "W1000-19",
+              "thickness": 19,
+              "children": [
+                {
+                  "id": "sec0",
+                  "path": "wardrobe/col1/sec0",
+                  "columnId": "col1",
+                  "x": 1009.5,
+                  "z": 99,
+                  "width": 971.5,
+                  "height": 400,
+                  "y": 0,
+                  "depth": 587,
+                  "bounds": {
+                    "left": "wardrobe/upright1",
+                    "right": "wardrobe/sideR",
+                    "below": "wardrobe/bottom",
+                    "above": "wardrobe/col1/sec0/top"
+                  },
+                  "carcassBoardId": "W1000-19",
+                  "elements": [
+                    {
+                      "type": "drawers",
+                      "id": "drawers",
+                      "path": "wardrobe/col1/sec0",
+                      "count": 2,
+                      "inner": false,
+                      "boardId": "W1000-19",
+                      "thickness": 19,
+                      "boxBoardId": "W1000-16",
+                      "handle": {
+                        "kind": "model",
+                        "hardwareId": "handle-160"
+                      },
+                      "fronts": [
+                        {
+                          "x": 1001.5,
+                          "z": 91,
+                          "width": 987.5,
+                          "height": 206.5
+                        },
+                        {
+                          "x": 1001.5,
+                          "z": 300.5,
+                          "width": 987.5,
+                          "height": 206.5
+                        }
+                      ],
+                      "frontY": -19,
+                      "boxY": 0
+                    }
+                  ]
+                },
+                {
+                  "id": "sec1",
+                  "path": "wardrobe/col1/sec1",
+                  "columnId": "col1",
+                  "x": 1009.5,
+                  "z": 518,
+                  "width": 971.5,
+                  "height": 1763,
+                  "y": 0,
+                  "depth": 587,
+                  "bounds": {
+                    "left": "wardrobe/upright1",
+                    "right": "wardrobe/sideR",
+                    "below": "wardrobe/col1/sec0/top",
+                    "above": "wardrobe/top"
+                  },
+                  "carcassBoardId": "W1000-19",
+                  "elements": [
+                    {
+                      "type": "shelf",
+                      "id": "shelf0",
+                      "path": "wardrobe/col1/sec1/shelf0",
+                      "z": 1105.6666666666665,
+                      "mount": "adjustable",
+                      "depth": "full",
+                      "glass": false,
+                      "boardId": "W1000-19",
+                      "thickness": 19
+                    },
+                    {
+                      "type": "shelf",
+                      "id": "shelf1",
+                      "path": "wardrobe/col1/sec1/shelf1",
+                      "z": 1693.3333333333333,
+                      "mount": "adjustable",
+                      "depth": "full",
+                      "glass": false,
+                      "boardId": "W1000-19",
+                      "thickness": 19
+                    }
+                  ],
+                  "front": {
+                    "path": "wardrobe/col1/sec1",
+                    "kind": "double",
+                    "glass": false,
+                    "position": "overlay",
+                    "opening": "standard",
+                    "boardId": "W1000-19",
+                    "thickness": 19,
+                    "handle": {
+                      "kind": "model",
+                      "hardwareId": "handle-160"
+                    },
+                    "x": 1001.5,
+                    "z": 510,
+                    "width": 987.5,
+                    "height": 1779,
+                    "y": -19,
+                    "leaves": [
+                      {
+                        "suffix": "L",
+                        "x": 1001.5,
+                        "width": 492.25,
+                        "hinge": "left"
+                      },
+                      {
+                        "suffix": "R",
+                        "x": 1496.75,
+                        "width": 492.25,
+                        "hinge": "right"
+                      }
+                    ]
+                  },
+                  "coveredBy": "wardrobe/col1/sec1"
+                }
+              ]
             }
-          ]
+          }
         }
       ]
     }

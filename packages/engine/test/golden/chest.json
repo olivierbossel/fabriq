@@ -1,5 +1,5 @@
 {
-  "engineVersion": "0.3.0",
+  "engineVersion": "0.4.0",
   "profileId": "atelier-demo",
   "profileVersion": 1,
   "cabinets": [
@@ -13,22 +13,101 @@
       "thickness": 19,
       "carcassBoardId": "W1000-19",
       "frontBoardId": "W1000-19",
+      "base": {
+        "kind": "plinth",
+        "height": 80,
+        "setback": 0
+      },
+      "top": {
+        "kind": "between",
+        "overhang": {
+          "front": 0,
+          "left": 0,
+          "right": 0,
+          "back": 0
+        }
+      },
+      "back": {
+        "kind": "inset",
+        "boardId": "HDF-3",
+        "thickness": 3
+      },
+      "sideDepth": 500,
+      "innerDepth": 487,
+      "fillers": {
+        "left": 0,
+        "right": 0
+      },
+      "doubleSided": false,
       "columns": [
         {
           "index": 0,
+          "id": "col0",
+          "path": "chest/col0",
           "width": 862,
           "x": 19,
-          "sections": [
-            {
-              "index": 0,
-              "path": "chest/col0/sec0",
-              "kind": "drawers",
-              "height": 782,
-              "z": 99,
-              "shelves": 0,
-              "drawers": 4
-            }
-          ]
+          "root": {
+            "id": "sec0",
+            "path": "chest/col0/sec0",
+            "columnId": "col0",
+            "x": 19,
+            "z": 99,
+            "width": 862,
+            "height": 782,
+            "y": 0,
+            "depth": 487,
+            "bounds": {
+              "left": "chest/sideL",
+              "right": "chest/sideR",
+              "below": "chest/bottom",
+              "above": "chest/top"
+            },
+            "carcassBoardId": "W1000-19",
+            "elements": [
+              {
+                "type": "drawers",
+                "id": "drawers",
+                "path": "chest/col0/sec0",
+                "count": 4,
+                "inner": false,
+                "boardId": "W1000-19",
+                "thickness": 19,
+                "boxBoardId": "W1000-16",
+                "handle": {
+                  "kind": "model",
+                  "hardwareId": "handle-160"
+                },
+                "fronts": [
+                  {
+                    "x": 11,
+                    "z": 91,
+                    "width": 878,
+                    "height": 197.25
+                  },
+                  {
+                    "x": 11,
+                    "z": 291.25,
+                    "width": 878,
+                    "height": 197.25
+                  },
+                  {
+                    "x": 11,
+                    "z": 491.5,
+                    "width": 878,
+                    "height": 197.25
+                  },
+                  {
+                    "x": 11,
+                    "z": 691.75,
+                    "width": 878,
+                    "height": 197.25
+                  }
+                ],
+                "frontY": -19,
+                "boxY": 0
+              }
+            ]
+          }
         }
       ]
     }

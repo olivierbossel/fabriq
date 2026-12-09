@@ -1,14 +1,15 @@
-import type { Board, DesignInput, EngineMessage, InputIssue, ResolvedCabinet } from "@timbr/engine";
+import { FRONT_KINDS, TEMPLATE_IDS, type Board, type DesignInput, type EngineMessage, type FrontKind, type InputIssue, type ResolvedCabinet, type TemplateId } from "@timbr/engine";
 import { ArrowDown, ArrowUp, Check, Copy, Plus, Redo2, Trash2, Undo2, X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { useI18n } from "../i18n";
 import {
-  addCabinet, addColumn, addSection, duplicateCabinet, duplicateColumn, editorPaths, fieldPath, issueAt, moveColumn, moveSection,
-  removeCabinet, removeColumn, removeSection, setSectionKind, updateCabinet, updateColumn, updateSection,
-  type CabinetInput, type Selection, type SectionKind,
+  addCabinet, addColumn, addRow, duplicateCabinet, duplicateColumn, editorPaths, fieldPath, issueAt, moveColumn, moveRow,
+  removeCabinet, removeColumn, removeRow, rowDrawers, rowFieldPaths, rowHasMore, rowKind, rowShelves, rowsOf, setCabinetBoard, setRowKind,
+  updateCabinet, updateColumn, updateRow, type CabinetInput, type RowKind, type Selection,
 } from "../lib/design-edit";
 import { mm } from "../lib/format";
 import { issueText, messageText } from "../lib/labels";
@@ -99,7 +100,8 @@ export function DesignEditor({ design, resolved, messages, issues, boards, defau
   const cab = design.cabinets[ci]!;
   const col = Math.min(selection.column, cab.columns.length - 1);
   const column = cab.columns[col]!;
-  const si = selection.section === null ? null : Math.min(selection.section, column.sections.length - 1);
+  const rows = rowsOf(column);
+  const si = selection.section === null ? null : Math.min(selection.section, rows.length - 1);
   const rCab = resolved?.[ci];
 
   // A section selected in the drawing scrolls into view; one selected here does not move under the pointer.
@@ -132,16 +134,22 @@ export function DesignEditor({ design, resolved, messages, issues, boards, defau
   // Messages: the cabinet's own, its width overflow under the columns, then per column and per section.
   const cabMsgs = messages.filter((m) => m.cabinetId === cab.id && !m.partId && (m.path === undefined || m.path === cab.id) && m.params.axis !== "width");
   const widthMsgs = messages.filter((m) => m.path === cab.id && m.params.axis === "width");
-  const colMsgs = messages.filter((m) => m.path === `${cab.id}/col${col}`);
-  const secMsgs = (k: number) => messages.filter((m) => m.path === `${cab.id}/col${col}/sec${k}`);
+  const colMsgs = messages.filter((m) => m.path === `${cab.id}/${column.id}`);
+  // A row's messages: its own and those of what is inside it (elements, fronts, nested compartments).
+  const secMsgs = (k: number) => {
+    const p = `${cab.id}/${column.id}/${rows[k]!.id}`;
+    return messages.filter((m) => m.path !== undefined && (m.path === p || m.path.startsWith(`${p}/`)) && !m.partId);
+  };
 
-  const boardField = (key: "carcassBoardId" | "frontBoardId", label: string) => {
-    const value = cab[key];
+  const boardField = (slot: "carcass" | "front", label: string) => {
+    const key = slot === "carcass" ? "carcassBoardId" : "frontBoardId";
+    const path = `${fieldPath(ci)}.materials.${slot}.boardId`;
+    const value = cab.materials?.[slot]?.boardId;
     const effective = board(value ?? defaults[key]);
     const def = board(defaults[key]);
     return (
-      <SelectField label={label} value={value ?? ""} error={err(`${fieldPath(ci)}.${key}`)} guess={guess(`${fieldPath(ci)}.${key}`, label)}
-        onChange={(v) => cabinetPatch(key, { [key]: v === "" ? undefined : v })}
+      <SelectField label={label} value={value ?? ""} error={err(path)} guess={guess(path, label)}
+        onChange={(v) => { touch(path); onChange(setCabinetBoard(design, ci, slot, v === "" ? undefined : v), `${ci}.${slot}`); }}
         choices={[
           { value: "", label: t.editor.workshopDefault(def ? boardLabel(def) : defaults[key]), before: <Chip color={def?.color} /> },
           ...boards.map((b) => ({ value: b.id, label: `${boardLabel(b)} · ${b.name}`, before: <Chip color={b.color} /> })),
@@ -157,8 +165,13 @@ export function DesignEditor({ design, resolved, messages, issues, boards, defau
     : status === "draft" ? t.editor.status.draft
     : t.editor.status.error(status.error);
 
-  // Sections are stored bottom to top; the list shows them top to bottom, as drawn.
-  const order = column.sections.map((_, k) => k).reverse();
+  // Rows are stored bottom to top; the list shows them top to bottom, as drawn.
+  const order = rows.map((_, k) => k).reverse();
+  const addFrom = (template: TemplateId) => {
+    const r = addCabinet(design, ci, template);
+    onChange(r.design, null);
+    select({ cabinet: r.index, column: 0, section: null });
+  };
 
   return (
     <>
@@ -197,11 +210,12 @@ export function DesignEditor({ design, resolved, messages, issues, boards, defau
             )}
             <span className="flex-1" />
             <span className="-mr-2 flex flex-wrap">
-              <Quiet icon={<Plus />} onClick={() => {
-                const r = addCabinet(design, ci);
-                onChange(r.design, null);
-                select({ cabinet: r.index, column: 0, section: null });
-              }}>{t.editor.addCabinet}</Quiet>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild><Quiet icon={<Plus />}>{t.editor.addCabinet}</Quiet></DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {TEMPLATE_IDS.map((id) => <DropdownMenuItem key={id} onSelect={() => addFrom(id)}>{t.editor.templates[id]}</DropdownMenuItem>)}
+                </DropdownMenuContent>
+              </DropdownMenu>
               <Quiet icon={<Copy />} onClick={() => {
                 const r = duplicateCabinet(design, ci, cab.name ? t.editor.copyName(cab.name) : undefined);
                 onChange(r.design, null);
@@ -227,8 +241,8 @@ export function DesignEditor({ design, resolved, messages, issues, boards, defau
             ))}
           </div>
           <div className="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-3">
-            {boardField("carcassBoardId", t.editor.carcassBoard)}
-            {boardField("frontBoardId", t.editor.frontBoard)}
+            {boardField("carcass", t.editor.carcassBoard)}
+            {boardField("front", t.editor.frontBoard)}
           </div>
           <Messages list={cabMsgs} />
         </section>
@@ -295,66 +309,68 @@ export function DesignEditor({ design, resolved, messages, issues, boards, defau
         <section aria-labelledby="ed-sections-h" className="grid gap-3 px-6 py-5">
           <div className="flex items-center gap-3">
             <h2 id="ed-sections-h" className={heading}>{t.editor.sections(col + 1)}</h2>
-            {tag(`${fieldPath(ci, col)}.sections`, t.editor.sections(col + 1))}
+            {tag(`${fieldPath(ci, col)}.root`, t.editor.sections(col + 1))}
             <span className="flex-1" />
             <span className="-mr-2">
               <Quiet icon={<Plus />} onClick={() => {
-                const r = addSection(design, ci, col, si ?? column.sections.length - 1);
+                const r = addRow(design, ci, col, si ?? rows.length - 1);
                 onChange(r.design, null);
                 select({ section: r.index });
               }}>{t.editor.addSection}</Quiet>
             </span>
           </div>
           {order.map((k) => {
-            const s = column.sections[k]!;
-            const rs = rCol?.sections[k];
-            const path = fieldPath(ci, col, k);
+            const s = rows[k]!;
+            const rs = rCol && (rCol.root.split?.along === "height" && !rCol.root.front ? rCol.root.split.children[k] : rCol.root);
+            const f = rowFieldPaths(design, ci, col, k);
+            const path = f.path;
             const on = k === si;
-            const key = (f: string) => `${ci}.${col}.${k}.${f}`;
-            const patch = (f: string, p: Parameters<typeof updateSection>[4]) => {
-              touch(`${path}.${f}`);
-              onChange(updateSection(design, ci, col, k, p), key(f));
+            const key = (name: string) => `${ci}.${col}.${k}.${name}`;
+            const patch = (name: string, at: string, p: Parameters<typeof updateRow>[4]) => {
+              touch(at);
+              onChange(updateRow(design, ci, col, k, p), key(name));
             };
-            const sectionName = t.editor.section(k + 1, column.sections.length);
+            const kind = rowKind(s);
+            const drawers = rowDrawers(s);
+            const sectionName = t.editor.section(k + 1, rows.length);
             return (
-              <div key={k} ref={on ? selectedCard : undefined} role="group" aria-label={t.editor.section(k + 1, column.sections.length)}
+              <div key={s.id} ref={on ? selectedCard : undefined} role="group" aria-label={sectionName}
                 onFocusCapture={() => !on && select({ section: k })} onClick={() => !on && select({ section: k })}
                 className={cn("grid gap-3 rounded-lg border px-4 py-3.5 transition-colors", on ? "border-highlight ring-1 ring-highlight" : "hover:border-input", markedUnder(path) && "border-dashed", markedUnder(path) && !on && "border-faint")}>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Segmented<SectionKind> label={t.editor.kind} value={s.kind}
+                  <Segmented<RowKind> label={t.editor.kind} value={kind}
                     options={(["open", "door", "drawers"] as const).map((v) => ({ value: v, label: t.editor.kinds[v] }))}
-                    onChange={(v) => { touch(path, `${path}.kind`); onChange(setSectionKind(design, ci, col, k, v), null); }} />
+                    onChange={(v) => { touch(path, f.door, f.drawers, f.shelves); onChange(setRowKind(design, ci, col, k, v), null); }} />
                   {tag(path, sectionName)}
-                  {tag(`${path}.kind`, t.editor.kind)}
                   <span className="flex-1" />
                   <span className="-mr-1.5 flex">
-                    <IconButton label={t.editor.moveUp} size="icon-xs" disabled={k === column.sections.length - 1}
-                      onClick={(e) => { e.stopPropagation(); onChange(moveSection(design, ci, col, k, 1), null); select({ section: k + 1 }); }}><ArrowUp /></IconButton>
+                    <IconButton label={t.editor.moveUp} size="icon-xs" disabled={k === rows.length - 1}
+                      onClick={(e) => { e.stopPropagation(); onChange(moveRow(design, ci, col, k, 1), null); select({ section: k + 1 }); }}><ArrowUp /></IconButton>
                     <IconButton label={t.editor.moveDown} size="icon-xs" disabled={k === 0}
-                      onClick={(e) => { e.stopPropagation(); onChange(moveSection(design, ci, col, k, -1), null); select({ section: k - 1 }); }}><ArrowDown /></IconButton>
-                    <IconButton label={t.editor.remove} size="icon-xs" disabled={column.sections.length <= 1}
-                      onClick={(e) => { e.stopPropagation(); onChange(removeSection(design, ci, col, k), null); select({ section: null }); }}><X /></IconButton>
+                      onClick={(e) => { e.stopPropagation(); onChange(moveRow(design, ci, col, k, -1), null); select({ section: k - 1 }); }}><ArrowDown /></IconButton>
+                    <IconButton label={t.editor.remove} size="icon-xs" disabled={rows.length <= 1}
+                      onClick={(e) => { e.stopPropagation(); onChange(removeRow(design, ci, col, k), null); select({ section: null }); }}><X /></IconButton>
                   </span>
                 </div>
                 <div className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-3">
-                  <NumberField label={t.editor.clearHeight} unit={t.editor.mm} value={s.height}
-                    placeholder={rs ? t.editor.auto(mm(rs.height, intl)) : t.editor.autoUnknown} error={err(`${path}.height`)}
-                    guess={guess(`${path}.height`, t.editor.clearHeight)}
-                    onChange={(v) => patch("height", { height: v })} />
-                  {s.kind === "door" && (
-                    <SelectField label={t.editor.door} value={s.door ?? ""} error={err(`${path}.door`)} guess={guess(`${path}.door`, t.editor.door)}
-                      onChange={(v) => patch("door", { door: v === "" ? undefined : (v as "left" | "right" | "double") })}
-                      choices={(["left", "right", "double"] as const).map((d) => ({ value: d, label: t.editor.doors[d] }))} />
+                  <NumberField label={t.editor.clearHeight} unit={t.editor.mm} value={s.size}
+                    placeholder={rs ? t.editor.auto(mm(rs.height, intl)) : t.editor.autoUnknown} error={err(f.height)}
+                    guess={guess(f.height, t.editor.clearHeight)}
+                    onChange={(v) => patch("height", f.height, { height: v })} />
+                  {kind === "door" && (
+                    <SelectField label={t.editor.door} value={s.front?.kind ?? ""} error={err(f.door)} guess={guess(f.door, t.editor.door)}
+                      onChange={(v) => patch("door", f.door, { front: v === "" ? undefined : (v as FrontKind) })}
+                      choices={FRONT_KINDS.map((d) => ({ value: d, label: t.editor.doors[d] }))} />
                   )}
-                  {s.kind === "drawers" ? (
-                    <NumberField label={t.editor.drawers} integer value={s.drawers} error={err(`${path}.drawers`)} guess={guess(`${path}.drawers`, t.editor.drawers)}
-                      onChange={(v) => patch("drawers", { drawers: v })} />
+                  {kind === "drawers" ? (
+                    <NumberField label={t.editor.drawers} integer value={drawers?.count} error={err(f.drawers)} guess={guess(f.drawers, t.editor.drawers)}
+                      onChange={(v) => patch("drawers", f.drawers, { drawers: v })} />
                   ) : (
-                    <NumberField label={t.editor.shelves} integer value={s.shelves} error={err(`${path}.shelves`)} guess={guess(`${path}.shelves`, t.editor.shelves)}
-                      onChange={(v) => patch("shelves", { shelves: v })} />
+                    <NumberField label={t.editor.shelves} integer value={rowShelves(s)} error={err(f.shelves)} guess={guess(f.shelves, t.editor.shelves)}
+                      onChange={(v) => patch("shelves", f.shelves, { shelves: v })} />
                   )}
                 </div>
-                {err(`${path}.kind`) && <p className="text-xs font-medium text-foreground">{err(`${path}.kind`)}</p>}
+                {rowHasMore(s) && <p className="text-xs text-muted-foreground">{t.editor.moreInside}</p>}
                 <Messages list={secMsgs(k)} />
               </div>
             );

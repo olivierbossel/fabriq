@@ -227,6 +227,7 @@ export function layerName(template: string, v: { d?: number; t?: number; w?: num
 
 /** The layer of one operation under the profile's convention. */
 export function operationLayer(o: Operation, layers: Machining["dxfLayers"]): string {
+  if (o.kind === "cutout") return "CUTOUT";
   if (o.kind === "groove") return layerName(o.side === "top" ? layers.groove : layers.grooveBack, { w: o.width, t: o.depth });
   if (o.side === "top") return layerName(layers.bore, { d: o.diameter, t: o.depth });
   if (o.side === "bottom") return layerName(layers.boreBack, { d: o.diameter, t: o.depth });
@@ -248,7 +249,7 @@ export function machiningDxf(file: { length: number; width: number; operations: 
   const used = new Map<string, number>();
   const outline = layerName(layers.outline, {});
   used.set(outline, 7);
-  const colour = (o: Operation) => (o.kind === "groove" ? 4 : o.side === "top" ? 1 : o.side === "bottom" ? 6 : 3);
+  const colour = (o: Operation) => (o.kind === "cutout" ? 2 : o.kind === "groove" ? 4 : o.side === "top" ? 1 : o.side === "bottom" ? 6 : 3);
 
   g(0, "POLYLINE"); g(8, outline); g(66, 1); g(10, 0); g(20, 0); g(30, 0); g(70, 1);
   for (const [x, y] of [[0, 0], [L, 0], [L, W], [0, W]] as const) {
@@ -259,7 +260,19 @@ export function machiningDxf(file: { length: number; width: number; operations: 
   for (const o of file.operations) {
     const layer = operationLayer(o, layers);
     if (!used.has(layer)) used.set(layer, colour(o));
-    if (o.kind === "groove") {
+    if (o.kind === "cutout") {
+      // A through cut-out: its outline (a circle, or a closed rectangle).
+      if (o.shape === "round") {
+        g(0, "CIRCLE"); g(8, layer); g(10, o.x); g(20, o.y); g(30, 0); g(40, o.width / 2);
+      } else {
+        const [x0, y0, x1, y1] = [o.x - o.width / 2, o.y - o.height / 2, o.x + o.width / 2, o.y + o.height / 2];
+        g(0, "POLYLINE"); g(8, layer); g(66, 1); g(10, 0); g(20, 0); g(30, 0); g(70, 1);
+        for (const [x, y] of [[x0, y0], [x1, y0], [x1, y1], [x0, y1]] as const) {
+          g(0, "VERTEX"); g(8, layer); g(10, x); g(20, y); g(30, 0);
+        }
+        g(0, "SEQEND"); g(8, layer);
+      }
+    } else if (o.kind === "groove") {
       g(0, "LINE"); g(8, layer); g(10, o.x1); g(20, o.y1); g(30, 0); g(11, o.x2); g(21, o.y2); g(31, 0);
     } else if (o.side === "top" || o.side === "bottom") {
       g(0, "CIRCLE"); g(8, layer); g(10, o.x); g(20, o.y); g(30, 0); g(40, o.diameter / 2);

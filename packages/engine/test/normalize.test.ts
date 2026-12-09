@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { parseProfile, resolveCabinet, type EngineMessage } from "../src/index.ts";
+import { migrateDesign, parseProfile, resolveCabinet as resolveV2, type CabinetV1, type CompanyProfile, type EngineMessage } from "../src/index.ts";
 import { profileWith } from "./helpers.ts";
+
+/** Resolves a version 1 cabinet through the migration, as the engine does. */
+const resolveCabinet = (c: CabinetV1 | Record<string, unknown>, p: CompanyProfile, msgs: EngineMessage[]) =>
+  resolveV2(migrateDesign({ schemaVersion: 1, cabinets: [c as CabinetV1] }).cabinets[0]!, p, msgs);
 
 const profile = parseProfile(profileWith((p) => { p.construction.base = { type: "none", height: 0 }; }));
 const cab = (cols: Array<number | undefined>, width = 1000) => ({
@@ -40,7 +44,7 @@ describe("sharing omitted dimensions", () => {
 
   it("stacks sections from the bottom with z positions", () => {
     const r = resolveCabinet({ id: "c1", width: 600, height: 1000, depth: 400, columns: [{ sections: [{ kind: "open", shelves: 0, height: 300 }, { kind: "open", shelves: 0 }] }] }, profile, []);
-    const [a, b] = r.columns[0]!.sections;
+    const [a, b] = r.columns[0]!.root.split!.children;
     expect(a!.z).toBe(19);
     expect(b!.z).toBe(19 + 300 + 19);
     expect(b!.height).toBe(1000 - 3 * 19 - 300);

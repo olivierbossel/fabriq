@@ -1,19 +1,20 @@
 import type { EngineMessage } from "./messages.ts";
-import type { ResolvedCabinet, ResolvedSection } from "./normalize.ts";
+import { cabinetNodes, type ResolvedCabinet, type ResolvedFront, type ResolvedHandle, type ResolvedNode, type ResolvedShelf } from "./normalize.ts";
 import { HARDWARE_ORDER, PART_ROLES, type HardwareLine, type PartEdges, type PartLine, type PartOperations, type PartRole, type RawPart } from "./parts.ts";
-import type { Board, CompanyProfile, Hardware } from "./profile.ts";
+import type { Board, CompanyProfile, Construction, Hardware } from "./profile.ts";
 import { connectorBores, machiningOf, shelfPinHeights } from "./drilling.ts";
 import { round1 } from "./units.ts";
 
 /**
  * Operation counts, per piece. They follow the placed operations of machining.ts (a test checks that every piece's
- * operations give these counts): shelf pins front and rear rows on both sides of a section, the profile's plate holes
+ * operations give these counts): shelf pins front and rear rows on both boards of an opening, the profile's plate holes
  * per hinge, the slide's mounting holes, one or two holes per handle, four fixing holes per drawer front with a box,
  * and per connector a bolt bore plus its dowels on the face part and a cam housing, an edge bore and the dowels' edge
  * bores on the end part.
  */
 const PINS_PER_SHELF = 4;
 const FRONT_FIXING_HOLES = 4;
+const PANEL_CLIPS = 4;
 
 export interface DerivedCabinet {
   parts: RawPart[];
@@ -36,11 +37,30 @@ export function hingeCount(profile: CompanyProfile, leafHeight: number): number 
   return row?.count ?? 0;
 }
 
-/** Longest slide that fits in `available` mm, or undefined. */
-export function selectSlide(profile: CompanyProfile, available: number): Hardware | undefined {
-  return profile.hardware
+/** Longest slide that fits in `available` mm, or undefined. With a runner type, slides of that type first. */
+export function selectSlide(profile: CompanyProfile, available: number, runner?: Hardware["runner"]): Hardware | undefined {
+  const fitting = profile.hardware
     .filter((h) => h.kind === "slide" && h.slideLength !== undefined && h.slideLength <= available)
-    .sort((a, b) => (b.slideLength ?? 0) - (a.slideLength ?? 0) || a.id.localeCompare(b.id))[0];
+    .sort((a, b) => (b.slideLength ?? 0) - (a.slideLength ?? 0) || a.id.localeCompare(b.id));
+  return (runner ? fitting.find((h) => h.runner === runner) : undefined) ?? fitting[0];
+}
+
+/** Holes a handle puts through its front: two for a bar (hole spacing), one for a knob, none for push or nothing. */
+export function handleHoleCount(profile: CompanyProfile, h: ResolvedHandle): number {
+  if ((h.kind !== "model" && h.kind !== "predrill") || !h.hardwareId) return 0;
+  const item = profile.hardware.find((x) => x.id === h.hardwareId);
+  return item ? (item.holeSpacing ? 2 : 1) : 0;
+}
+
+/** The fitting of the profile that a piece needs, by key of `construction.fittings`. */
+export type FittingKey = keyof NonNullable<Construction["fittings"]>;
+
+/** Hinge hardware of a front: glass doors and wide openings use their own fittings, falling back to the standard hinge. */
+export function hingeOf(c: Construction, f: Pick<ResolvedFront, "glass" | "opening">): { id: string; fitting?: FittingKey; missing: boolean } {
+  const key: FittingKey | undefined = f.glass ? "glassHinge" : f.opening === "wide" ? "wideHinge" : undefined;
+  if (!key) return { id: c.hingeId, missing: false };
+  const id = c.fittings?.[key];
+  return id ? { id, fitting: key, missing: false } : { id: c.hingeId, fitting: key, missing: true };
 }
 
 /** Turn one resolved cabinet into raw parts and hardware, applying the workshop's construction standards. */
@@ -48,22 +68,30 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
   const c = profile.construction;
   const t = cab.thickness;
   const carcass = boardOf(profile, cab.carcassBoardId);
-  const front = boardOf(profile, cab.frontBoardId);
-  const back = boardOf(profile, c.backBoardId);
-  const boxBoard = boardOf(profile, c.drawerBoxBoardId);
+  const back = boardOf(profile, cab.back.boardId);
   const bottomBoard = boardOf(profile, c.drawerBottomBoardId);
   const ce = c.carcassEdgeId;
   const fe = c.frontEdgeId;
   const cpj = c.connectorsPerJoint;
   const mach = machiningOf(profile);
   const per = connectorBores(mach);
-  const handle = c.handleId ? profile.hardware.find((h) => h.id === c.handleId) : undefined;
-  const handleHoles = handle ? (handle.holeSpacing ? 2 : 1) : 0;
   const parts: RawPart[] = [];
   const hardware: DerivedCabinet["hardware"] = [];
   const hw = (hardwareId: string | undefined, quantity: number, source: string) => {
     if (hardwareId && quantity > 0) hardware.push({ cabinetId: cab.id, hardwareId, quantity, source });
   };
+  const fitting = (key: FittingKey | "foot", quantity: number, source: string) => {
+    const id = key === "foot" ? c.footId : c.fittings?.[key];
+    if (id) hw(id, quantity, source);
+    else messages.push({ code: "fitting_not_set", level: "info", cabinetId: cab.id, path: source, params: { fitting: key } });
+  };
+  /** Holes and cut-outs of carcass boards, by part source, added when the parts are emitted at the end. */
+  const holes = new Map<string, number>();
+  const cuts = new Map<string, number>();
+  const add = (map: Map<string, number>, source: string | null, n: number) => {
+    if (source && n) map.set(source, (map.get(source) ?? 0) + n);
+  };
+  const boards: Array<Omit<RawPart, "cabinetId" | "thickness" | "grain" | "boardId"> & { board: Board }> = [];
   const part = (role: PartRole, board: Board, length: number, width: number, edges: PartEdges, operations: PartOperations, source: string) => {
     parts.push({
       cabinetId: cab.id, role, boardId: board.id,
@@ -71,129 +99,241 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
       grain: board.grain ? "length" : "none", edges, operations, source,
     });
   };
-
-  // Depths by back type.
-  const backType = c.back.type;
-  const sideDepth = backType === "overlay" ? cab.depth - back.thickness : cab.depth;
-  const innerDepth = backType === "inset" ? cab.depth - c.back.insetFromRear - back.thickness : sideDepth;
-  const carcassGrooves = backType === "inset" ? 1 : 0;
-
-  // Holes accumulated on verticals: index 0 = left side, n = right side, 1..n-1 = uprights.
-  const n = cab.columns.length;
-  const vHoles = new Array<number>(n + 1).fill(0);
+  /** A carcass board: its holes and cut-outs are completed from the maps when all joints are known. */
+  const board = (role: PartRole, b: Board, length: number, width: number, edges: PartEdges, operations: PartOperations, source: string) => {
+    boards.push({ role, board: b, length, width, edges, operations, source });
+  };
   let joints = 0;
-  // Top and bottom joined to each side (the side's face takes the bolts, the top's and bottom's ends the cams).
-  vHoles[0]! += 2 * cpj * per.face;
-  vHoles[n]! += 2 * cpj * per.face;
-  joints += 4;
-  // Uprights joined to top and bottom (the upright's ends carry the cams).
-  for (let i = 1; i < n; i++) vHoles[i]! += 2 * cpj * per.end;
-  joints += 2 * (n - 1);
-  const topBottomHoles = 2 * cpj * per.end + (n - 1) * cpj * per.face;
+  /** A connector joint: bolts in the face of `face`, cams in the end of `end`. */
+  const joint = (face: string | null, end: string | null) => {
+    if (!face || !end) return;
+    add(holes, face, cpj * per.face);
+    add(holes, end, cpj * per.end);
+    joints++;
+  };
+  /** Carcass edges: the visible front edge, and the rear one too on double-sided cabinets. */
+  const carcassEdges = (): PartEdges => ({ ...noEdges(), length1: ce, ...(cab.doubleSided ? { length2: ce } : {}) });
+  const frontEdges = (): PartEdges => ({ length1: fe, length2: fe, width1: fe, width2: fe });
 
-  for (const col of cab.columns) {
-    const left = col.index;
-    const right = col.index + 1;
-    col.sections.forEach((sec, si) => {
-      // Fixed shelf above every section but the last.
-      if (si < col.sections.length - 1) {
-        part("fixed_shelf", carcass, col.width, innerDepth, { ...noEdges(), length1: ce }, ops({ holes: 2 * cpj * per.end }), `${sec.path}/top`);
-        vHoles[left]! += cpj * per.face;
-        vHoles[right]! += cpj * per.face;
-        joints += 2;
-      }
-      // Adjustable shelves (not in drawer sections).
-      if (sec.kind !== "drawers" && sec.shelves > 0) {
-        for (let k = 0; k < sec.shelves; k++) {
-          part("adjustable_shelf", carcass, col.width - c.adjustableShelf.widthClearance, innerDepth - c.adjustableShelf.frontSetback,
-            { ...noEdges(), length1: ce }, ops(), `${sec.path}/shelf${k}`);
-        }
-        hw(c.shelfPinId, PINS_PER_SHELF * sec.shelves, sec.path);
-        // Front and rear rows.
-        const pins = 2 * shelfPinHeights(sec, t, profile).length;
-        vHoles[left]! += pins;
-        vHoles[right]! += pins;
-      }
-      if (sec.kind === "door") deriveDoor(sec, col.width, left, right);
-      if (sec.kind === "drawers") deriveDrawers(sec, col.width, left, right);
-    });
+  const n = cab.columns.length;
+  const id = cab.id;
+  const top = cab.top.kind === "none" ? null : `${id}/top`;
+  if (cab.top.kind === "on") {
+    joint(top, `${id}/sideL`);
+    joint(top, `${id}/sideR`);
+  } else {
+    joint(`${id}/sideL`, top);
+    joint(`${id}/sideR`, top);
   }
-
-  function deriveDoor(sec: ResolvedSection, openingWidth: number, left: number, right: number) {
-    const single = openingWidth + t - c.doorGap;
-    const height = sec.height + t - c.doorGap;
-    const leaves = sec.door === "double" ? 2 : 1;
-    const leafWidth = leaves === 2 ? (single - c.doorGap) / 2 : single;
-    const hinges = hingeCount(profile, round1(height));
-    const allEdges: PartEdges = { length1: fe, length2: fe, width1: fe, width2: fe };
-    for (let k = 0; k < leaves; k++) {
-      const hingedOnLeft = sec.door === "left" || (sec.door === "double" && k === 0);
-      part("door", front, height, leafWidth, allEdges, ops({ hingeCups: hinges, holes: handleHoles }), `${sec.path}/door${leaves === 2 ? (k === 0 ? "L" : "R") : ""}`);
-      vHoles[hingedOnLeft ? left : right]! += mach.hinges.plateHoles * hinges;
-      hw(c.hingeId, hinges, sec.path);
-      hw(c.handleId, 1, sec.path);
-    }
-  }
-
-  function deriveDrawers(sec: ResolvedSection, openingWidth: number, left: number, right: number) {
-    const count = sec.drawers ?? 1;
-    const frontHeight = (sec.height + t) / count - c.doorGap;
-    const frontWidth = openingWidth + t - c.doorGap;
-    const available = round1(innerDepth - c.drawer.rearClearance);
-    const slide = selectSlide(profile, available);
-    if (!slide) {
-      const shortest = profile.hardware.filter((h) => h.kind === "slide").map((h) => h.slideLength ?? 0).sort((a, b) => a - b)[0];
-      messages.push({ code: "no_slide_fits", level: "blocking", cabinetId: cab.id, path: sec.path, params: { available, shortest: shortest ?? 0 } });
-    }
-    const boxWidth = openingWidth - c.drawer.boxWidthDeduction;
-    const boxHeight = frontHeight - c.drawer.boxHeightDeduction;
-    const bt = boxBoard.thickness;
-    const gd = c.back.grooveDepth;
-    for (let k = 0; k < count; k++) {
-      const path = `${sec.path}/drawer${k}`;
-      part("drawer_front", front, frontWidth, frontHeight, { length1: fe, length2: fe, width1: fe, width2: fe },
-        ops({ holes: handleHoles + (slide ? FRONT_FIXING_HOLES : 0) }), path);
-      hw(c.handleId, 1, path);
-      if (!slide) continue;
-      const len = slide.slideLength as number;
-      for (let s = 0; s < 2; s++) part("drawer_side", boxBoard, len, boxHeight, { ...noEdges(), length1: ce }, ops({ grooves: 1, holes: 2 * cpj * per.face }), path);
-      for (let s = 0; s < 2; s++) part("drawer_box_end", boxBoard, boxWidth - 2 * bt, boxHeight, { ...noEdges(), length1: ce }, ops({ grooves: 1, holes: 2 * cpj * per.end }), path);
-      part("drawer_bottom", bottomBoard, boxWidth - 2 * bt + 2 * gd, len - 2 * bt + 2 * gd, noEdges(), ops(), path);
-      hw(slide.id, 1, path);
-      hw(c.connectorId, 4 * cpj, path);
-      const railHoles = slide.mountHoles?.length ?? 0;
-      vHoles[left]! += railHoles;
-      vHoles[right]! += railHoles;
-    }
-  }
-
-  // Carcass, emitted after the sections so that hole counts are complete.
-  const sideEdges: PartEdges = { ...noEdges(), length1: ce };
-  part("side", carcass, cab.carcassHeight, sideDepth, sideEdges, ops({ holes: vHoles[0]!, grooves: carcassGrooves }), `${cab.id}/sideL`);
-  part("side", carcass, cab.carcassHeight, sideDepth, sideEdges, ops({ holes: vHoles[n]!, grooves: carcassGrooves }), `${cab.id}/sideR`);
-  part("top", carcass, cab.width - 2 * t, sideDepth, sideEdges, ops({ holes: topBottomHoles, grooves: carcassGrooves }), `${cab.id}/top`);
-  part("bottom", carcass, cab.width - 2 * t, sideDepth, sideEdges, ops({ holes: topBottomHoles, grooves: carcassGrooves }), `${cab.id}/bottom`);
+  joint(`${id}/sideL`, `${id}/bottom`);
+  joint(`${id}/sideR`, `${id}/bottom`);
   for (let i = 1; i < n; i++) {
-    part("upright", carcass, cab.carcassHeight - 2 * t, innerDepth, sideEdges, ops({ holes: vHoles[i]! }), `${cab.id}/upright${i}`);
+    joint(top, `${id}/upright${i}`);
+    joint(`${id}/bottom`, `${id}/upright${i}`);
   }
-  hw(c.connectorId, joints * cpj, cab.id);
 
-  if (backType === "inset") {
+  const nodes = cabinetNodes(cab);
+  // Cut-outs first, so that every board knows its count.
+  for (const node of nodes) {
+    for (const e of node.elements) {
+      if (e.type !== "cutout") continue;
+      if (e.panelSource) add(cuts, e.panelSource, 1);
+      else messages.push({ code: "cutout_no_panel", level: "warning", cabinetId: id, path: e.path, params: { panel: e.panel } });
+    }
+  }
+  if (cab.base.skirting && cab.baseHeight >= 0) {
+    add(cuts, `${id}/sideL`, 1);
+    add(cuts, `${id}/sideR`, 1);
+  }
+
+  /** Handle of a front: hardware, holes through it, or a push latch. */
+  const handleOf = (h: ResolvedHandle, source: string): number => {
+    if (h.kind === "model") hw(h.hardwareId, 1, source);
+    if (h.kind === "push") fitting("pushLatch", 1, source);
+    return handleHoleCount(profile, h);
+  };
+
+  for (const node of nodes) {
+    if (node.split) {
+      const dividerBoard = boardOf(profile, node.split.boardId);
+      node.split.children.slice(0, -1).forEach((kid) => {
+        if (node.split!.along === "height") {
+          const src = `${kid.path}/top`;
+          board("fixed_shelf", dividerBoard, node.width, node.depth, carcassEdges(), ops(), src);
+          joint(node.bounds.left, src);
+          joint(node.bounds.right, src);
+        } else {
+          const src = `${kid.path}/right`;
+          board("divider", dividerBoard, node.height, node.depth, carcassEdges(), ops(), src);
+          joint(node.bounds.below, src);
+          joint(node.bounds.above, src);
+        }
+      });
+    }
+    if (node.front) deriveFront(node.front, node);
+    deriveElements(node);
+  }
+
+  function deriveFront(f: ResolvedFront, node: ResolvedNode) {
+    if (!f.boardId) {
+      messages.push({ code: "no_glass_board", level: "blocking", cabinetId: id, path: f.path, params: {} });
+      return;
+    }
+    const b = boardOf(profile, f.boardId);
+    const edges = f.glass ? noEdges() : frontEdges();
+    if (f.kind === "panel") {
+      part("front_panel", b, f.height, f.width, edges, ops(), `${f.path}/panel`);
+      fitting("panelClip", PANEL_CLIPS, f.path);
+      return;
+    }
+    const flap = f.kind === "lift_up" || f.kind === "drop_down";
+    const hinge = hingeOf(c, f);
+    if (hinge.missing) messages.push({ code: "fitting_not_set", level: "info", cabinetId: id, path: f.path, params: { fitting: hinge.fitting! } });
+    for (const leaf of f.leaves) {
+      // Hinges along the hinge edge: the height of a door, the width of a flap.
+      const hinges = hingeCount(profile, round1(flap ? leaf.width : f.height));
+      const handleHoles = handleOf(f.handle, f.path);
+      const plateBoard = leaf.hinge === "left" ? node.bounds.left : leaf.hinge === "right" ? node.bounds.right : leaf.hinge === "top" ? node.bounds.above : node.bounds.below;
+      part(flap ? "flap" : "door", b, f.height, leaf.width, edges, ops({ hingeCups: f.glass ? 0 : hinges, holes: handleHoles }), `${f.path}/${flap ? "flap" : `door${leaf.suffix}`}`);
+      add(holes, plateBoard, mach.hinges.plateHoles * hinges);
+      hw(hinge.id, hinges, f.path);
+    }
+    if (f.kind === "lift_up") fitting("liftUpStay", 1, f.path);
+    if (f.kind === "drop_down") fitting("dropDownStay", 1, f.path);
+  }
+
+  function deriveElements(node: ResolvedNode) {
+    const adjustable = node.elements.filter((e): e is ResolvedShelf => e.type === "shelf" && e.mount === "adjustable");
+    for (const e of node.elements) {
+      switch (e.type) {
+        case "shelf": {
+          if (!e.boardId) {
+            messages.push({ code: "no_glass_board", level: "blocking", cabinetId: id, path: e.path, params: {} });
+            break;
+          }
+          const b = boardOf(profile, e.boardId);
+          if (e.mount === "fixed") {
+            board("fixed_shelf", b, node.width, e.depth === "half" ? node.depth / 2 : node.depth, carcassEdges(), ops(), e.path);
+            joint(node.bounds.left, e.path);
+            joint(node.bounds.right, e.path);
+          } else {
+            const full = node.depth - c.adjustableShelf.frontSetback;
+            part(e.glass ? "glass_shelf" : "adjustable_shelf", b, node.width - c.adjustableShelf.widthClearance, e.depth === "half" ? node.depth / 2 : full,
+              e.glass ? noEdges() : { ...noEdges(), length1: ce }, ops(), e.path);
+          }
+          break;
+        }
+        case "pullout_shelf": {
+          const available = round1(node.y + node.depth - c.drawer.rearClearance);
+          const slide = selectSlide(profile, available);
+          if (!slide) {
+            messages.push({ code: "no_slide_fits", level: "blocking", cabinetId: id, path: e.path, params: { available, shortest: shortestSlide(profile) } });
+            break;
+          }
+          part("pullout_shelf", boardOf(profile, e.boardId), node.width - c.drawer.boxWidthDeduction, slide.slideLength as number, { ...noEdges(), length1: ce }, ops(), e.path);
+          hw(slide.id, 1, e.path);
+          add(holes, node.bounds.left, slide.mountHoles?.length ?? 0);
+          add(holes, node.bounds.right, slide.mountHoles?.length ?? 0);
+          break;
+        }
+        case "rail":
+          fitting(e.kind === "fold_down" ? "railFoldDown" : e.kind === "pull_out" ? "railPullOut" : "rail", 1, e.path);
+          break;
+        case "drawers": {
+          const available = round1(node.y + node.depth - e.boxY - c.drawer.rearClearance);
+          const slide = selectSlide(profile, available, e.runner);
+          if (!slide) {
+            messages.push({ code: "no_slide_fits", level: "blocking", cabinetId: id, path: node.path, params: { available, shortest: shortestSlide(profile) } });
+          }
+          const front = boardOf(profile, e.boardId);
+          const boxBoard = boardOf(profile, e.boxBoardId);
+          const bt = boxBoard.thickness;
+          const gd = c.back.grooveDepth;
+          const boxWidth = node.width - c.drawer.boxWidthDeduction;
+          e.fronts.forEach((fr, k) => {
+            const path = `${node.path}/drawer${k}`;
+            const handleHoles = handleOf(e.handle, path);
+            part("drawer_front", front, fr.width, fr.height, frontEdges(), ops({ holes: handleHoles + (slide ? FRONT_FIXING_HOLES : 0) }), path);
+            if (!slide) return;
+            const len = slide.slideLength as number;
+            const boxHeight = fr.height - c.drawer.boxHeightDeduction;
+            for (let s = 0; s < 2; s++) part("drawer_side", boxBoard, len, boxHeight, { ...noEdges(), length1: ce }, ops({ grooves: 1, holes: 2 * cpj * per.face }), path);
+            for (let s = 0; s < 2; s++) part("drawer_box_end", boxBoard, boxWidth - 2 * bt, boxHeight, { ...noEdges(), length1: ce }, ops({ grooves: 1, holes: 2 * cpj * per.end }), path);
+            part("drawer_bottom", bottomBoard, boxWidth - 2 * bt + 2 * gd, len - 2 * bt + 2 * gd, noEdges(), ops(), path);
+            hw(slide.id, 1, path);
+            hw(c.connectorId, 4 * cpj, path);
+            const railHoles = slide.mountHoles?.length ?? 0;
+            add(holes, node.bounds.left, railHoles);
+            add(holes, node.bounds.right, railHoles);
+          });
+          break;
+        }
+        case "back":
+          board("back", boardOf(profile, e.boardId), node.width, node.height, noEdges(), ops(), e.path);
+          break;
+        case "cutout":
+          break;
+      }
+    }
+    if (adjustable.length > 0) {
+      hw(c.shelfPinId, PINS_PER_SHELF * adjustable.length, node.path);
+      // Front and rear rows.
+      const pins = 2 * shelfPinHeights({ z: node.z, height: node.height, shelves: adjustable.map((s) => ({ z: s.z, thickness: s.thickness })) }, profile).length;
+      add(holes, node.bounds.left, pins);
+      add(holes, node.bounds.right, pins);
+    }
+  }
+
+  // Carcass, emitted after the compartments so that hole counts are complete.
+  const grooves = cab.back.kind === "inset" ? 1 : 0;
+  const sideLength = cab.top.kind === "on" ? cab.carcassHeight - t : cab.carcassHeight;
+  board("side", carcass, sideLength, cab.sideDepth, carcassEdges(), ops({ grooves }), `${id}/sideL`);
+  board("side", carcass, sideLength, cab.sideDepth, carcassEdges(), ops({ grooves }), `${id}/sideR`);
+  if (cab.top.kind === "between") {
+    board("top", carcass, cab.width - 2 * t, cab.sideDepth, carcassEdges(), ops({ grooves }), `${id}/top`);
+  } else if (cab.top.kind === "on") {
+    const o = cab.top.overhang;
+    const edges: PartEdges = { length1: ce, length2: o.back > 0 || cab.doubleSided ? ce : null, width1: o.left > 0 ? ce : null, width2: o.right > 0 ? ce : null };
+    board("top", carcass, cab.width + o.left + o.right, cab.sideDepth + o.front + o.back, edges, ops({ grooves }), `${id}/top`);
+  }
+  board("bottom", carcass, cab.width - 2 * t, cab.sideDepth, carcassEdges(), ops({ grooves }), `${id}/bottom`);
+  const uprightLength = cab.top.kind === "none" ? cab.carcassHeight - t : cab.carcassHeight - 2 * t;
+  for (let i = 1; i < n; i++) {
+    board("upright", carcass, uprightLength, cab.innerDepth, carcassEdges(), ops(), `${id}/upright${i}`);
+  }
+  hw(c.connectorId, joints * cpj, id);
+
+  if (cab.back.kind === "inset") {
     const gd = c.back.grooveDepth;
-    part("back", back, cab.width - 2 * t + 2 * gd, cab.carcassHeight - 2 * t + 2 * gd, noEdges(), ops(), `${cab.id}/back`);
-  } else if (backType === "overlay") {
-    part("back", back, cab.width, cab.carcassHeight, noEdges(), ops(), `${cab.id}/back`);
+    const height = cab.top.kind === "none" ? cab.carcassHeight - t + gd : cab.carcassHeight - 2 * t + 2 * gd;
+    board("back", back, cab.width - 2 * t + 2 * gd, height, noEdges(), ops(), `${id}/back`);
+  } else if (cab.back.kind === "overlay") {
+    board("back", back, cab.width, cab.carcassHeight, noEdges(), ops(), `${id}/back`);
   }
 
-  if (c.base.type === "plinth" && cab.baseHeight > 0) {
+  if (cab.base.kind === "plinth" && cab.baseHeight > 0) {
     // Plinth boards are fixed with brackets on assembly: no machining.
-    part("plinth", carcass, cab.width, cab.baseHeight, { ...noEdges(), length1: ce }, ops(), `${cab.id}/plinthFront`);
-    part("plinth", carcass, cab.width, cab.baseHeight, noEdges(), ops(), `${cab.id}/plinthRear`);
-  } else if (c.base.type === "feet") {
-    hw(c.footId, 4 + 2 * (n - 1), cab.id);
+    part("plinth", carcass, cab.width, cab.baseHeight, { ...noEdges(), length1: ce }, ops(), `${id}/plinthFront`);
+    part("plinth", carcass, cab.width, cab.baseHeight, noEdges(), ops(), `${id}/plinthRear`);
+  } else if (cab.base.kind === "feet") {
+    fitting("foot", 4 + 2 * (n - 1), id);
   }
 
+  const front = boardOf(profile, cab.frontBoardId);
+  if (cab.fillers.left > 0) part("filler", front, cab.carcassHeight, cab.fillers.left, frontEdges(), ops(), `${id}/fillerL`);
+  if (cab.fillers.right > 0) part("filler", front, cab.carcassHeight, cab.fillers.right, frontEdges(), ops(), `${id}/fillerR`);
+
+  for (const b of boards) {
+    const o: PartOperations = { ...b.operations, holes: b.operations.holes + (holes.get(b.source) ?? 0) };
+    const cut = cuts.get(b.source) ?? 0;
+    if (cut > 0) o.cutouts = cut;
+    part(b.role, b.board, b.length, b.width, b.edges, o, b.source);
+  }
   return { parts, hardware };
+}
+
+function shortestSlide(profile: CompanyProfile): number {
+  return profile.hardware.filter((h) => h.kind === "slide").map((h) => h.slideLength ?? 0).sort((a, b) => a - b)[0] ?? 0;
 }
 
 const roleRank = new Map<PartRole, number>(PART_ROLES.map((r, i) => [r, i]));
@@ -201,7 +341,7 @@ const roleRank = new Map<PartRole, number>(PART_ROLES.map((r, i) => [r, i]));
 function partKey(p: RawPart): string {
   const e = p.edges;
   const o = p.operations;
-  return [p.cabinetId, p.role, p.boardId, p.length, p.width, p.thickness, p.grain, e.length1, e.length2, e.width1, e.width2, o.holes, o.hingeCups, o.grooves].join("|");
+  return [p.cabinetId, p.role, p.boardId, p.length, p.width, p.thickness, p.grain, e.length1, e.length2, e.width1, e.width2, o.holes, o.hingeCups, o.grooves, ...(o.cutouts ? [o.cutouts] : [])].join("|");
 }
 
 /**

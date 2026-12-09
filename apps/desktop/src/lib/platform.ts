@@ -3,9 +3,9 @@ import type { DesignInput, Quote } from "@timbr/engine";
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { localCalibrationStore, runBody, type CalibrationRun, type CalibrationStore } from "./calibration/store";
-import { indexedDbBlobStore, localLibraryStore, type FileAdded, type Job, type JobInput, type LibraryStore } from "./library/store";
+import { currentJob, indexedDbBlobStore, localLibraryStore, type FileAdded, type Job, type JobInput, type LibraryStore } from "./library/store";
 import { localProfileStore, type ProfileDraft, type ProfileStore, type ProfileVersion, type ProfileVersionSummary } from "./profiles";
-import { localProjectStore, type Project, type ProjectStore, type QuoteSummary } from "./projects";
+import { currentDesign, localProjectStore, type Project, type ProjectStore, type QuoteSummary } from "./projects";
 
 /**
  * What the interface needs from the machine: settings files, the OS credential store, a way to reach model providers
@@ -116,7 +116,7 @@ export interface ExportFile {
 
 /** A project as the Rust store returns it: the design travels as JSON text. */
 type ProjectRow = Omit<Project, "design"> & { designJson: string };
-const fromRow = ({ designJson, ...p }: ProjectRow): Project => ({ ...p, design: JSON.parse(designJson) as DesignInput });
+const fromRow = ({ designJson, ...p }: ProjectRow): Project => ({ ...p, design: currentDesign(JSON.parse(designJson)) });
 const designJson = (design: DesignInput | undefined) => (design === undefined ? undefined : JSON.stringify(design));
 
 const sqliteProjects: ProjectStore = {
@@ -169,7 +169,7 @@ const sqliteProfiles: ProfileStore = {
 /** A job as the Rust store returns it: design, engine result and extraction travel as JSON text. */
 type JobRow = Omit<Job, "design" | "engine" | "extraction"> & { designJson: string | null; engineJson: string | null; extractionJson: string | null };
 const parse = <T>(json: string | null): T | null => (json === null ? null : (JSON.parse(json) as T));
-const fromJob = ({ designJson, engineJson, extractionJson, ...j }: JobRow): Job => ({ ...j, design: parse(designJson), engine: parse(engineJson), extraction: parse(extractionJson) });
+const fromJob = ({ designJson, engineJson, extractionJson, ...j }: JobRow): Job => currentJob({ ...j, design: parse(designJson), engine: parse(engineJson), extraction: parse(extractionJson) });
 const toJobRow = ({ design, engine, extraction, ...i }: JobInput) => ({
   ...i,
   designJson: design === null ? null : JSON.stringify(design),

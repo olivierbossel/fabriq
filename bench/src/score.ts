@@ -1,4 +1,4 @@
-import { deriveParts, type CompanyProfileInput, type DesignInput, type PartLine, type ResolvedCabinet } from "@timbr/engine";
+import { deriveParts, type AnyDesignInput, type CompanyProfileInput, type PartLine, type ResolvedCabinet, type ResolvedColumn } from "@timbr/engine";
 
 /**
  * Scores a proposed design against the expected one, on the geometry the engine resolves (so an omitted width and the
@@ -28,9 +28,26 @@ export interface Score {
   partLines: { matched: number; expected: number; proposed: number };
 }
 
+/** A column's rows bottom to top, described as drawing intake writes sections (kind, door, drawers, shelves). */
+export function sections(col: ResolvedColumn) {
+  const r = col.root;
+  const rows = r.split?.along === "height" && !r.front ? r.split.children : [r];
+  const DOOR = { hinged_left: "left", hinged_right: "right", double: "double" } as Record<string, string>;
+  return rows.map((n) => {
+    const drawers = n.elements.find((e) => e.type === "drawers");
+    const kind = n.front ? "door" : drawers ? "drawers" : "open";
+    return {
+      z: n.z, height: n.height, kind,
+      door: n.front ? (DOOR[n.front.kind] ?? n.front.kind) : undefined,
+      drawers: drawers?.type === "drawers" ? drawers.count : undefined,
+      shelves: n.elements.filter((e) => e.type === "shelf").length,
+    };
+  });
+}
+
 const lineKey = (p: PartLine) => `${p.role}|${p.boardId}|${p.length}|${p.width}|${p.quantity}`;
 
-export function score(expected: DesignInput, proposed: DesignInput | null, profile: CompanyProfileInput): Score {
+export function score(expected: AnyDesignInput, proposed: AnyDesignInput | null, profile: CompanyProfileInput): Score {
   const exp = deriveParts(expected, profile);
   let got: ReturnType<typeof deriveParts> | null = null;
   try {
@@ -58,10 +75,12 @@ export function score(expected: DesignInput, proposed: DesignInput | null, profi
       const gcol = colsMatch ? gc?.columns[k] : undefined;
       const cp = `${p}.columns.${k}`;
       dim(`${cp}.width`, ecol.width, gcol?.width);
-      same(`${cp}.sections.length`, ecol.sections.length, gcol?.sections.length);
-      const secsMatch = gcol?.sections.length === ecol.sections.length;
-      ecol.sections.forEach((es, j) => {
-        const gs = secsMatch ? gcol?.sections[j] : undefined;
+      const es0 = sections(ecol);
+      const gs0 = gcol ? sections(gcol) : undefined;
+      same(`${cp}.sections.length`, es0.length, gs0?.length);
+      const secsMatch = gs0?.length === es0.length;
+      es0.forEach((es, j) => {
+        const gs = secsMatch ? gs0?.[j] : undefined;
         const sp = `${cp}.sections.${j}`;
         dim(`${sp}.height`, es.height, gs?.height);
         same(`${sp}.kind`, es.kind, gs?.kind);

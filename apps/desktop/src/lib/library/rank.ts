@@ -1,4 +1,4 @@
-import { designFeatures, designSimilarity, type CompanyProfile, type DesignInput } from "@timbr/engine";
+import { designFeatures, designSimilarity, type CompanyProfile, type AnyDesignInput } from "@timbr/engine";
 import type { Job, JobStatus } from "./store";
 
 /**
@@ -54,7 +54,7 @@ export function wordScore(query: readonly string[], job: Job): number {
 /** Reviewed past jobs similar to a design and/or an embedding, best first. `vectors` holds similarity (1 − distance) by job id. */
 export function similarJobs(o: {
   jobs: readonly Job[];
-  design?: DesignInput | null;
+  design?: AnyDesignInput | null;
   vectors?: ReadonlyMap<string, number>;
   profile?: Pick<CompanyProfile, "construction">;
   exclude?: ReadonlySet<string>;
@@ -123,13 +123,13 @@ const median = (xs: number[]) => {
   return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
 };
 
-const frontArea = (d: DesignInput) => designFeatures(d).frontArea;
+const frontArea = (d: AnyDesignInput) => designFeatures(d).frontArea;
 
 /**
  * Whether a quote's net price is far from comparable past jobs, by price per m² of front area.
  * Null when there are fewer than two comparable jobs or the price is within the threshold.
  */
-export function priceSanity(quote: { net: number; currency: string; design: DesignInput }, similar: readonly Ranked[]): PriceSanity | null {
+export function priceSanity(quote: { net: number; currency: string; design: AnyDesignInput }, similar: readonly Ranked[]): PriceSanity | null {
   const area = frontArea(quote.design);
   if (area <= 0) return null;
   const rates = similar

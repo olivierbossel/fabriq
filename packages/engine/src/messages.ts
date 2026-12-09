@@ -11,7 +11,17 @@ export type MessageCode =
   | "door_too_tall"
   | "drawer_front_too_small"
   | "no_slide_fits"
-  | "no_back_stability";
+  | "no_back_stability"
+  | "glass_too_large"
+  | "glass_too_small"
+  | "flap_too_small"
+  | "flap_too_large"
+  | "lift_up_above_cabinet"
+  | "cutout_too_close"
+  | "cutout_no_panel"
+  | "overhang_exceeded"
+  | "no_glass_board"
+  | "fitting_not_set";
 
 export type MessageLevel = "info" | "warning" | "blocking";
 

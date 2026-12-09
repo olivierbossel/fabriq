@@ -67,6 +67,8 @@ export function toMpr(file: ProgramFile, labels: MachiningFileLabels, project: s
   out.push("");
 
   for (const o of file.operations) {
+    // Cut-outs go through the piece: they are cut with a contour of the operator's choice, not written here.
+    if (o.kind === "cutout") continue;
     if (o.kind === "groove") groove(o);
     else if (o.side === "top") vertical(o);
     else horizontal(o);

@@ -1,7 +1,7 @@
-import { parseProfile, SUPPORTED_SCHEMA_VERSION, type CompanyProfile, type CompanyProfileInput, type Design } from "@timbr/engine";
+import { DESIGN_V1_VERSION, parseProfile, type CompanyProfile, type CompanyProfileInput, type Design } from "@timbr/engine";
 import { complete } from "./adapters.ts";
 import {
-  abortable, boardsText, Cancelled, DEFAULT_MAX_REPAIRS, DESIGN_DESCRIPTION, normalisePath, pathExists, problemLines, RULES, validateProposal,
+  abortable, boardsText, Cancelled, DEFAULT_MAX_REPAIRS, DESIGN_DESCRIPTION, normalisePath, problemLines, uncertainPaths, RULES, validateProposal,
   type DrawingImage, type IntakeAttempt, type IntakeProblem, type IntakeProgress,
 } from "./intake.ts";
 import { ProviderError, type ContentPart, type ProviderConfig, type Transport } from "./types.ts";
@@ -234,7 +234,7 @@ export async function runJobExtraction(o: JobExtractionOptions): Promise<JobExtr
   const system = jobSystemPrompt(profile);
   const content: ContentPart[] = [...(o.images ?? []).slice(0, 1), { type: "text", text: jobUserText(o.fileNames, o.text) }];
 
-  type Value = { job: JobProposal; design: Design | null; notes: string[]; uncertain: string[] };
+  type Value = { job: JobProposal; design: Design | null; answer: unknown; notes: string[]; uncertain: string[] };
   const r = await repairLoop<Value>(o, system, content, (data) => {
     const d = data as Record<string, unknown>;
     const kind = (JOB_DOCUMENT_KINDS as readonly string[]).includes(String(d.kind)) ? (d.kind as JobDocumentKind) : "other";
@@ -256,12 +256,12 @@ export async function runJobExtraction(o: JobExtractionOptions): Promise<JobExtr
     const notes = strings(d.notes);
     const uncertain = strings(d.uncertain, 100).map((p) => p.trim());
     let design: unknown = d.design ?? null;
-    if (isObject(design) && !("schemaVersion" in design) && "cabinets" in design) design = { schemaVersion: SUPPORTED_SCHEMA_VERSION, ...design };
-    if (design === null || !isObject(design)) return { ok: true, value: { job, design: null, notes, uncertain } };
+    if (isObject(design) && !("schemaVersion" in design) && "cabinets" in design) design = { schemaVersion: DESIGN_V1_VERSION, ...design };
+    if (design === null || !isObject(design)) return { ok: true, value: { job, design: null, answer: null, notes, uncertain } };
     const v = validateProposal(design, profile);
-    if (v.design) return { ok: true, value: { job, design: v.design, notes, uncertain } };
+    if (v.design) return { ok: true, value: { job, design: v.design, answer: design, notes, uncertain } };
     const problems = v.problems.map((p) => ({ ...p, path: p.path ? `design.${p.path}` : "design" }));
-    return { ok: false, problems, partial: { job, design: null, notes, uncertain } };
+    return { ok: false, problems, partial: { job, design: null, answer: null, notes, uncertain } };
   });
 
   if (r.status === "provider_error" || r.status === "cancelled") return r;
@@ -270,7 +270,7 @@ export async function runJobExtraction(o: JobExtractionOptions): Promise<JobExtr
   const designProblems = r.status === "invalid" ? r.problems : [];
   const uncertainFields = [...new Set(value.uncertain.filter((p): p is JobField => (JOB_FIELDS as readonly string[]).includes(p)))];
   const uncertainDesign = value.design
-    ? [...new Set(value.uncertain.filter((p) => DESIGN_PREFIX.test(p) || p.startsWith("cabinets")).map((p) => normalisePath(p.replace(DESIGN_PREFIX, ""))))].filter((p) => pathExists(value.design, p))
+    ? uncertainPaths(value.answer, value.design, value.uncertain.filter((p) => DESIGN_PREFIX.test(p) || p.startsWith("cabinets")).map((p) => normalisePath(p.replace(DESIGN_PREFIX, ""))))
     : [];
   return { status: "ok", job: value.job, design: value.design, designProblems, notes: value.notes, uncertainFields, uncertainDesign, attempts: r.attempts };
 }

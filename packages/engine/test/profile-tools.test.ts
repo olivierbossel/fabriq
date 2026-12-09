@@ -23,7 +23,7 @@ describe("validateProfile", () => {
     expect(issuesOf((p) => { p.construction.hingeId = "pin-5"; })[0]).toMatchObject({
       path: "construction.hingeId", code: "wrong_hardware_kind", params: { hardwareId: "pin-5", kind: "shelf_pin", expected: "hinge" },
     });
-    expect(issuesOf((p) => { p.construction.base = { type: "feet", height: 100 }; })[0]).toMatchObject({ path: "construction.footId", code: "foot_required" });
+    expect(issuesOf((p) => { p.construction.base = { type: "feet", height: 100 }; delete p.construction.footId; })[0]).toMatchObject({ path: "construction.footId", code: "foot_required" });
     expect(issuesOf((p) => { p.construction.hingeTable = []; })[0]).toMatchObject({ path: "construction.hingeTable", code: "hinge_table_empty" });
   });
 
@@ -35,7 +35,7 @@ describe("validateProfile", () => {
     });
     expect(issues).toEqual([
       expect.objectContaining({ path: "machines.4.id", code: "duplicate_id", params: { id: "cnc" } }),
-      expect.objectContaining({ path: "boards.4.id", code: "duplicate_id", params: { id: "W1000-19" } }),
+      expect.objectContaining({ path: "boards.5.id", code: "duplicate_id", params: { id: "W1000-19" } }),
       expect.objectContaining({ path: "pricing.markets.3.code", code: "duplicate_market", params: { code: "CH" } }),
     ]);
     expect(() => parseProfile(profileWith((p) => { p.edgeBands.push({ ...p.edgeBands[0]! }); }))).toThrow(EngineInputError);

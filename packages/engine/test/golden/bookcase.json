@@ -1,5 +1,5 @@
 {
-  "engineVersion": "0.3.0",
+  "engineVersion": "0.4.0",
   "profileId": "atelier-demo",
   "profileVersion": 1,
   "cabinets": [
@@ -13,36 +13,174 @@
       "thickness": 19,
       "carcassBoardId": "W1000-19",
       "frontBoardId": "W1000-19",
+      "base": {
+        "kind": "plinth",
+        "height": 80,
+        "setback": 0
+      },
+      "top": {
+        "kind": "between",
+        "overhang": {
+          "front": 0,
+          "left": 0,
+          "right": 0,
+          "back": 0
+        }
+      },
+      "back": {
+        "kind": "inset",
+        "boardId": "HDF-3",
+        "thickness": 3
+      },
+      "sideDepth": 400,
+      "innerDepth": 387,
+      "fillers": {
+        "left": 0,
+        "right": 0
+      },
+      "doubleSided": false,
       "columns": [
         {
           "index": 0,
+          "id": "col0",
+          "path": "bookcase/col0",
           "width": 771.5,
           "x": 19,
-          "sections": [
-            {
-              "index": 0,
-              "path": "bookcase/col0/sec0",
-              "kind": "open",
-              "height": 1882,
-              "z": 99,
-              "shelves": 4
-            }
-          ]
+          "root": {
+            "id": "sec0",
+            "path": "bookcase/col0/sec0",
+            "columnId": "col0",
+            "x": 19,
+            "z": 99,
+            "width": 771.5,
+            "height": 1882,
+            "y": 0,
+            "depth": 387,
+            "bounds": {
+              "left": "bookcase/sideL",
+              "right": "bookcase/upright1",
+              "below": "bookcase/bottom",
+              "above": "bookcase/top"
+            },
+            "carcassBoardId": "W1000-19",
+            "elements": [
+              {
+                "type": "shelf",
+                "id": "shelf0",
+                "path": "bookcase/col0/sec0/shelf0",
+                "z": 475.4,
+                "mount": "adjustable",
+                "depth": "full",
+                "glass": false,
+                "boardId": "W1000-19",
+                "thickness": 19
+              },
+              {
+                "type": "shelf",
+                "id": "shelf1",
+                "path": "bookcase/col0/sec0/shelf1",
+                "z": 851.8,
+                "mount": "adjustable",
+                "depth": "full",
+                "glass": false,
+                "boardId": "W1000-19",
+                "thickness": 19
+              },
+              {
+                "type": "shelf",
+                "id": "shelf2",
+                "path": "bookcase/col0/sec0/shelf2",
+                "z": 1228.2,
+                "mount": "adjustable",
+                "depth": "full",
+                "glass": false,
+                "boardId": "W1000-19",
+                "thickness": 19
+              },
+              {
+                "type": "shelf",
+                "id": "shelf3",
+                "path": "bookcase/col0/sec0/shelf3",
+                "z": 1604.6,
+                "mount": "adjustable",
+                "depth": "full",
+                "glass": false,
+                "boardId": "W1000-19",
+                "thickness": 19
+              }
+            ]
+          }
         },
         {
           "index": 1,
+          "id": "col1",
+          "path": "bookcase/col1",
           "width": 771.5,
           "x": 809.5,
-          "sections": [
-            {
-              "index": 0,
-              "path": "bookcase/col1/sec0",
-              "kind": "open",
-              "height": 1882,
-              "z": 99,
-              "shelves": 4
-            }
-          ]
+          "root": {
+            "id": "sec0",
+            "path": "bookcase/col1/sec0",
+            "columnId": "col1",
+            "x": 809.5,
+            "z": 99,
+            "width": 771.5,
+            "height": 1882,
+            "y": 0,
+            "depth": 387,
+            "bounds": {
+              "left": "bookcase/upright1",
+              "right": "bookcase/sideR",
+              "below": "bookcase/bottom",
+              "above": "bookcase/top"
+            },
+            "carcassBoardId": "W1000-19",
+            "elements": [
+              {
+                "type": "shelf",
+                "id": "shelf0",
+                "path": "bookcase/col1/sec0/shelf0",
+                "z": 475.4,
+                "mount": "adjustable",
+                "depth": "full",
+                "glass": false,
+                "boardId": "W1000-19",
+                "thickness": 19
+              },
+              {
+                "type": "shelf",
+                "id": "shelf1",
+                "path": "bookcase/col1/sec0/shelf1",
+                "z": 851.8,
+                "mount": "adjustable",
+                "depth": "full",
+                "glass": false,
+                "boardId": "W1000-19",
+                "thickness": 19
+              },
+              {
+                "type": "shelf",
+                "id": "shelf2",
+                "path": "bookcase/col1/sec0/shelf2",
+                "z": 1228.2,
+                "mount": "adjustable",
+                "depth": "full",
+                "glass": false,
+                "boardId": "W1000-19",
+                "thickness": 19
+              },
+              {
+                "type": "shelf",
+                "id": "shelf3",
+                "path": "bookcase/col1/sec0/shelf3",
+                "z": 1604.6,
+                "mount": "adjustable",
+                "depth": "full",
+                "glass": false,
+                "boardId": "W1000-19",
+                "thickness": 19
+              }
+            ]
+          }
         }
       ]
     }

@@ -1,0 +1,248 @@
+import { describe, expect, it } from "vitest";
+import {
+  addCabinetFromTemplate, addColumnAt, addElementAt, deriveParts, equaliseColumns, frontSpan, lookup, merge, nudge, nudgeUpright, parseDesign,
+  parseProfile, remove, resolveHandle, resolveMaterial, resolvedCabinetOf, resolvedNodeOf, sampleSwissWorkshop, setCabinetWidth, setColumnWidth,
+  setFront, setHandle, setMaterial, setSpan, split, splitAt, templateDesign, type Design, type DesignRef,
+} from "../src/index.ts";
+
+const profile = parseProfile(sampleSwissWorkshop);
+const OAK = { boardId: "H1145-19" };
+
+/** Two columns: `a` split in three (bottom, middle, top), `b` one compartment with two shelves. */
+function base(): Design {
+  return parseDesign({
+    schemaVersion: 2,
+    cabinets: [{
+      id: "c1", width: 1000, height: 2000, depth: 500,
+      columns: [
+        { id: "a", root: { id: "r", split: { along: "height", children: [
+          { id: "lo", size: 600, front: { kind: "hinged_left" } },
+          { id: "mid", elements: [{ id: "shelf0", type: "shelf" }] },
+          { id: "up", size: 400 },
+        ] } } },
+        { id: "b", root: { id: "r", elements: [{ id: "shelf0", type: "shelf" }, { id: "shelf1", type: "shelf" }] } },
+      ],
+    }],
+  });
+}
+const ref = (columnId: string, nodeId?: string, extra: Partial<DesignRef> = {}): DesignRef => ({ cabinetId: "c1", columnId, ...(nodeId ? { nodeId } : {}), ...extra });
+const node = (d: Design, r: DesignRef) => resolvedNodeOf(d, r, profile)!;
+/** The design stays valid and derives. */
+const valid = (d: Design) => {
+  expect(parseDesign(d)).toEqual(d);
+  expect(() => deriveParts(d, profile)).not.toThrow();
+};
+
+describe("elements", () => {
+  it("adds an adjustable shelf snapped to the hole pitch", () => {
+    const d = base();
+    const r = addElementAt(d, ref("b", "r"), { type: "shelf" }, 500, profile);
+    expect(r.ref).toEqual(ref("b", "r", { elementId: "shelf2" }));
+    expect(lookup(r.design, r.ref!).element).toMatchObject({ type: "shelf", at: 512 });
+    expect(d.cabinets[0]!.columns[1]!.root.elements).toHaveLength(2); // input untouched
+    valid(r.design);
+  });
+
+  it("a full-depth fixed shelf splits the compartment instead", () => {
+    const r = addElementAt(base(), ref("b", "r"), { type: "shelf", mount: "fixed" }, 900, profile);
+    const col = r.design.cabinets[0]!.columns[1]!;
+    expect(col.root.split?.along).toBe("height");
+    expect(col.root.split!.children.map((c) => c.size)).toEqual([890.5, undefined]);
+    valid(r.design);
+  });
+
+  it("drawers added below shelves get their own compartment", () => {
+    const r = addElementAt(base(), ref("b", "r"), { type: "drawers", count: 2 }, 600, profile);
+    const hit = lookup(r.design, r.ref!);
+    expect(hit.element?.type).toBe("drawers");
+    expect(hit.hit!.node.elements).toHaveLength(1);
+    expect(hit.hit!.parent!.split!.children[1]!.elements!.map((e) => e.id)).toEqual(["shelf0", "shelf1"]);
+    valid(r.design);
+  });
+
+  it("nudges adjustable shelves by whole pitches and keeps them inside", () => {
+    let d = addElementAt(base(), ref("b", "r"), { type: "shelf" }, 320, profile).design;
+    d = nudge(d, ref("b", "r", { elementId: "shelf2" }), 10, profile);
+    expect(lookup(d, ref("b", "r", { elementId: "shelf2" })).element).toMatchObject({ at: 352 });
+    d = nudge(d, ref("b", "r", { elementId: "shelf2" }), -5000, profile);
+    expect(lookup(d, ref("b", "r", { elementId: "shelf2" })).element).toMatchObject({ at: 0 });
+  });
+
+  it("removes an element, a front, a compartment, a column and a cabinet", () => {
+    const d = base();
+    expect(lookup(remove(d, ref("b", "r", { elementId: "shelf0" }), profile), ref("b", "r")).hit!.node.elements!.map((e) => e.id)).toEqual(["shelf1"]);
+    expect(lookup(remove(d, ref("a", "lo", { front: true }), profile), ref("a", "lo")).hit!.node.front).toBeUndefined();
+    const merged = remove(d, ref("a", "mid"), profile);
+    expect(merged.cabinets[0]!.columns[0]!.root.split!.children.map((c) => c.id)).toEqual(["lo", "mid"]);
+    expect(remove(d, ref("a"), profile).cabinets[0]!.columns.map((c) => c.id)).toEqual(["b"]);
+    expect(remove(d, { cabinetId: "c1" }, profile)).toBe(d); // the last cabinet stays
+    valid(merged);
+  });
+});
+
+describe("splits and merges", () => {
+  it("splits in equal parts and keeps the content on the first", () => {
+    const d = base();
+    const r = split(d, ref("b", "r"), "width", 3, profile);
+    const root = r.design.cabinets[0]!.columns[1]!.root;
+    const kids = root.split!.children;
+    expect(kids).toHaveLength(3);
+    const widths = node(r.design, ref("b", root.id)).split!.children.map((c) => c.width);
+    expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(0.2);
+    valid(r.design);
+  });
+
+  it("splitting inside a split along the same axis adds siblings and keeps the others where they are", () => {
+    const d = base();
+    const before = node(d, ref("a", "lo"));
+    const r = splitAt(d, ref("a", "mid"), "height", 300, profile);
+    const kids = r.design.cabinets[0]!.columns[0]!.root.split!.children;
+    expect(kids.map((c) => c.id)).toEqual(["lo", "mid", "sec0", "up"]);
+    expect(node(r.design, ref("a", "lo")).height).toBe(before.height);
+    expect(node(r.design, ref("a", "up")).height).toBe(node(d, ref("a", "up")).height);
+    expect(node(r.design, ref("a", "mid")).height).toBe(290.5);
+    valid(r.design);
+  });
+
+  it("merge undoes a split and moves the elements of the upper part up", () => {
+    const d = base();
+    const s = splitAt(d, ref("b", "r"), "height", 1000, profile);
+    const m = merge(s.design, ref("b", "r"), profile);
+    expect(m.cabinets[0]!.columns[1]!.root.split).toBeUndefined();
+    expect(resolvedCabinetOf(m, "c1", profile)!.columns[1]!.root.height).toBe(resolvedCabinetOf(d, "c1", profile)!.columns[1]!.root.height);
+    valid(m);
+  });
+
+  it("rejects sizes that do not fit", () => {
+    const d = base();
+    expect(splitAt(d, ref("a", "up"), "height", 5, profile).design).toBe(d);
+    expect(split(d, ref("a", "up"), "height", 1000, profile).design).toBe(d);
+  });
+
+  it("moves the board between two compartments", () => {
+    const d = nudge(base(), ref("a", "lo"), 50, profile);
+    expect(node(d, ref("a", "lo")).height).toBe(node(base(), ref("a", "lo")).height + 50);
+    expect(node(d, ref("a", "up")).height).toBe(node(base(), ref("a", "up")).height);
+  });
+});
+
+describe("fronts and spans", () => {
+  it("sets a front and clears fronts below it", () => {
+    const d = setFront(base(), ref("a", "r"), { kind: "double" });
+    expect(lookup(d, ref("a", "lo")).hit!.node.front).toBeUndefined();
+    expect(lookup(d, ref("a", "r")).hit!.node.front?.kind).toBe("double");
+    // A front inside a compartment that has one is refused.
+    expect(setFront(d, ref("a", "mid"), { kind: "panel" })).toBe(d);
+    valid(d);
+  });
+
+  it("stretches a door over its neighbours and back", () => {
+    const d = base();
+    expect(frontSpan(d, ref("a", "lo", { front: true }))).toEqual({ parent: "r", first: 0, last: 0, slots: 3 });
+    const two = setSpan(d, ref("a", "lo", { front: true }), 0, 1, profile);
+    expect(frontSpan(two.design, two.ref!)).toMatchObject({ first: 0, last: 1, slots: 3 });
+    const door = deriveParts(two.design, profile).parts.find((p) => p.role === "door")!;
+    expect(door.length).toBeGreaterThan(node(d, ref("a", "lo")).height + node(d, ref("a", "mid")).height);
+    // Every opening keeps its height.
+    for (const id of ["lo", "mid", "up"]) expect(node(two.design, ref("a", id)).height).toBe(node(d, ref("a", id)).height);
+    const all = setSpan(two.design, two.ref!, 0, 2, profile);
+    expect(lookup(all.design, ref("a", "r")).hit!.node.front?.kind).toBe("hinged_left");
+    const back = setSpan(all.design, all.ref!, 2, 2, profile);
+    expect(lookup(back.design, ref("a", "up")).hit!.node.front?.kind).toBe("hinged_left");
+    valid(two.design);
+    valid(back.design);
+  });
+});
+
+describe("columns and widths", () => {
+  const widths = (d: Design) => resolvedCabinetOf(d, "c1", profile)!.columns.map((c) => c.width);
+
+  it("sets a column width in proportion or on the last column; the cabinet keeps its width", () => {
+    const d = base();
+    const p = setColumnWidth(d, ref("a"), 400, "proportional", profile);
+    expect(widths(p)).toEqual([400, 1000 - 57 - 400]);
+    const three = addColumnAt(d, "c1", 1, profile).design;
+    const last = setColumnWidth(three, ref("a"), 300, "last", profile);
+    const [w0, w1, w2] = widths(three);
+    const got = widths(last);
+    expect(got.slice(0, 2)).toEqual([300, w1]);
+    expect(got[2]).toBeCloseTo(w2! + w0! - 300, 5);
+    expect(resolvedCabinetOf(last, "c1", profile)!.width).toBe(1000);
+  });
+
+  it("changes the cabinet width", () => {
+    const d = setCabinetWidth(base(), "c1", 1200, "last", profile);
+    expect(widths(d)).toEqual([471.5, 671.5]);
+    expect(widths(setCabinetWidth(base(), "c1", 1200, "proportional", profile))).toEqual([571.5, 571.5]);
+  });
+
+  it("moves an upright and equalises", () => {
+    const d = nudgeUpright(base(), "c1", 1, 100, profile);
+    expect(widths(d)).toEqual([571.5, 371.5]);
+    expect(widths(equaliseColumns(d, "c1"))).toEqual([471.5, 471.5]);
+  });
+
+  it("the + on an upright splits the column to its right", () => {
+    const r = addColumnAt(base(), "c1", 1, profile);
+    expect(r.ref).toEqual({ cabinetId: "c1", columnId: "col0" });
+    expect(r.design.cabinets[0]!.columns.map((c) => c.id)).toEqual(["a", "b", "col0"]);
+    const w = widths(r.design);
+    expect(w[0]).toBe(471.5);
+    expect(w[1]! + w[2]! + 19).toBeCloseTo(471.5, 5);
+    valid(r.design);
+  });
+
+  it("adds a cabinet from a template", () => {
+    const r = addCabinetFromTemplate(base(), "bookcase");
+    expect(r.design.cabinets.map((c) => c.id)).toEqual(["c1", "c2"]);
+    valid(r.design);
+  });
+});
+
+describe("materials and handles", () => {
+  it("resolves along element, compartment, column, cabinet, design and profile, with the source", () => {
+    let d = base();
+    const shelf = ref("b", "r", { elementId: "shelf0" });
+    expect(resolveMaterial(d, shelf, profile)).toMatchObject({ boardId: "W1000-19", source: { level: "profile" }, inherited: true });
+    d = { ...d, defaults: { materials: { carcass: OAK } } };
+    expect(resolveMaterial(d, shelf, profile)).toMatchObject({ boardId: "H1145-19", source: { level: "design", slot: "carcass" } });
+    d = setMaterial(d, ref("b"), { boardId: "W1000-19" }, "element", "shelf");
+    expect(resolveMaterial(d, shelf, profile)).toMatchObject({ boardId: "W1000-19", source: { level: "column", id: "b", slot: "shelf" } });
+    d = setMaterial(d, shelf, { boardId: "H1145-19", finish: { tint: "#aa8855" } }, "element");
+    expect(resolveMaterial(d, shelf, profile)).toEqual({ boardId: "H1145-19", finish: { tint: "#aa8855" }, source: { level: "element", id: "shelf0", slot: "shelf" }, inherited: false });
+    // The derived part follows the resolved board.
+    expect(deriveParts(d, profile).parts.find((p) => p.sources.includes("c1/b/r/shelf0"))!.boardId).toBe("H1145-19");
+  });
+
+  it("applies to one, to every one of the type, or to the whole cabinet", () => {
+    const d = setMaterial(base(), ref("b", "r", { elementId: "shelf0" }), OAK, "element");
+    const type = setMaterial(d, ref("b", "r", { elementId: "shelf1" }), { boardId: "W1000-19" }, "type");
+    // Type: the cabinet's shelf slot, own values cleared.
+    expect(lookup(type, ref("b", "r", { elementId: "shelf0" })).element).not.toHaveProperty("material");
+    expect(type.cabinets[0]!.materials).toEqual({ shelf: { boardId: "W1000-19" } });
+    const cab = setMaterial(d, ref("a", "lo", { front: true }), OAK, "cabinet");
+    expect(cab.cabinets[0]!.materials).toEqual({ carcass: OAK, shelf: OAK, front: OAK });
+    const parts = deriveParts(cab, profile).parts;
+    expect(parts.filter((p) => ["side", "door", "adjustable_shelf"].includes(p.role)).every((p) => p.boardId === "H1145-19")).toBe(true);
+    expect(parts.find((p) => p.role === "back")!.boardId).toBe("HDF-3");
+  });
+
+  it("handles: one front, a family, or the cabinet", () => {
+    let d = setFront(base(), ref("b", "r"), { kind: "hinged_right" });
+    d = setHandle(d, ref("a", "lo", { front: true }), { kind: "push" }, "element");
+    expect(resolveHandle(d, ref("a", "lo", { front: true }), profile)).toMatchObject({ handle: { kind: "push" }, inherited: false });
+    expect(resolveHandle(d, ref("b", "r", { front: true }), profile)!.handle.kind).toBe("model");
+    const fam = setHandle(d, ref("a", "lo", { front: true }), { kind: "none" }, "type");
+    expect(resolveHandle(fam, ref("b", "r", { front: true }), profile)!.handle.kind).toBe("none");
+    const all = setHandle(d, ref("a", "lo", { front: true }), { kind: "predrill" }, "cabinet");
+    expect(resolveHandle(all, ref("a", "lo", { front: true }), profile)).toMatchObject({ handle: { kind: "predrill" }, source: { level: "cabinet" } });
+    const hw = deriveParts(all, profile).hardware;
+    expect(hw.find((h) => h.hardwareId === "handle-160")).toBeUndefined();
+  });
+});
+
+describe("templates", () => {
+  it("a template design has one cabinet c1", () => {
+    expect(templateDesign("wardrobe").cabinets.map((c) => c.id)).toEqual(["c1"]);
+  });
+});

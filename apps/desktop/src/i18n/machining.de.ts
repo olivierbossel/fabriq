@@ -30,7 +30,7 @@ export const machiningDe: typeof machiningEn = {
   purpose: {
     shelf_pin: "Bodenträger", hinge_cup: "Topfbohrung", hinge_plate: "Montageplatte", cam: "Exzenter", bolt: "Verbindungsbolzen",
     connector_edge: "Kantenbohrung Exzenter", dowel: "Dübel", dowel_edge: "Kantenbohrung Dübel", slide: "Auszugsschiene", handle: "Griff",
-    front_fixing: "Frontbefestigung", groove_back: "Rückwandnut", groove_drawer_bottom: "Schubladenbodennut",
+    cutout: "Ausschnitt", skirting: "Sockelleistenausschnitt", front_fixing: "Frontbefestigung", groove_back: "Rückwandnut", groove_drawer_bottom: "Schubladenbodennut",
   },
   files: {
     board: "Platte",

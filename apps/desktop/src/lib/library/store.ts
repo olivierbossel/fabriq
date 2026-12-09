@@ -1,4 +1,4 @@
-import type { DesignInput } from "@timbr/engine";
+import { migrateDesign, migrateDesignPath, type AnyDesignInput, type DesignInput } from "@timbr/engine";
 
 /**
  * The library of past jobs. On the desktop it lives in SQLite in the Rust shell (documents as files in the app data
@@ -62,6 +62,7 @@ export interface JobInput {
   /** YYYY-MM-DD or empty. */
   date: string;
   status: JobStatus;
+  /** The current design version once loaded (see `currentJob`). */
   design: DesignInput | null;
   engine: JobEngine | null;
   /** Net price actually charged, excluding VAT, in `currency`. */
@@ -117,6 +118,21 @@ export interface LibraryStore {
   vectorSearch(model: string, vector: number[], k: number): Promise<VectorHit[]>;
   /** Reviewed jobs with a design and an actual price or cost, oldest first: the set calibration compares with. */
   calibrationSet(): Promise<Job[]>;
+}
+
+/**
+ * A stored job with its design in the current version: a version 1 design is migrated, and the design paths the
+ * reading marked as guessed follow it.
+ */
+export function currentJob<J extends Pick<JobInput, "design" | "extraction">>(j: J): J {
+  const d = j.design as AnyDesignInput | null;
+  if (!d || d.schemaVersion !== 1) return j;
+  const design = migrateDesign(d);
+  const extraction = j.extraction && {
+    ...j.extraction,
+    guesses: { ...j.extraction.guesses, design: [...new Set(j.extraction.guesses.design.map((p) => migrateDesignPath(p, design)))] },
+  };
+  return { ...j, design, extraction };
 }
 
 export const emptyJob = (title: string): JobInput => ({
@@ -248,7 +264,7 @@ export function localLibraryStore(
   };
   const write = (doc: Doc) => storage.setItem(KEY, JSON.stringify(doc));
   const toFile = ({ text, ...f }: FileRow): LibraryFile => ({ ...f, hasText: text !== null });
-  const toJob = (doc: Doc, j: JobRow): Job => structuredClone({ ...j, files: doc.files.filter((f) => f.jobId === j.id).map(toFile) });
+  const toJob = (doc: Doc, j: JobRow): Job => currentJob(structuredClone({ ...j, files: doc.files.filter((f) => f.jobId === j.id).map(toFile) }));
   const findJob = (doc: Doc, id: string) => {
     const j = doc.jobs.find((x) => x.id === id);
     if (!j) throw new Error(`no job ${id}`);

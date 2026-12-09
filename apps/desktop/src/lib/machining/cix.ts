@@ -43,6 +43,8 @@ export function toCix(file: ProgramFile, labels: MachiningFileLabels): string {
 
   for (const o of file.operations) {
     n++;
+    // Cut-outs go through the piece: they are cut with a contour of the operator's choice, not written here.
+    if (o.kind === "cutout") continue;
     if (o.kind === "groove") groove(o);
     else if (o.side === "top") bore("BV", o, 0, o.x, o.y);
     else if (o.side !== "bottom") bore("BH", o, CIX_SIDE[o.side], o.side === "x0" || o.side === "xL" ? o.y : o.x, o.z);

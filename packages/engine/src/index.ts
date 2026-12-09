@@ -1,13 +1,23 @@
 export { ENGINE_VERSION } from "./version.ts";
 export * from "./design.ts";
+export { DESIGN_V1_VERSION, DesignV1Schema, CabinetV1Schema, ColumnV1Schema, SectionV1Schema, designV1JsonSchema, type DesignV1, type DesignV1Input, type CabinetV1, type ColumnV1, type SectionV1 } from "./design-v1.ts";
+export { migrateDesign, migrateDesignPath, v1PathOf, downgradeDesign } from "./migrate.ts";
+export * from "./tree.ts";
+export {
+  resolveMaterial, resolveHandle, resolveSlot, resolveHandleAlong, chainOf, elementSlot, frontSlot, slotOfRef, profileBoardOf,
+  type MaterialLevel, type ValueSource, type ResolvedMaterial, type MaterialLevelEntry,
+} from "./materials.ts";
 export * from "./profile.ts";
 export * from "./errors.ts";
 export * from "./messages.ts";
-export { parseDesign, parseProfile, resolveCabinet } from "./normalize.ts";
-export type { ResolvedCabinet, ResolvedColumn, ResolvedSection } from "./normalize.ts";
+export { parseDesign, parseProfile, resolveCabinet, designStructureIssues, designReferenceIssues, resolvedNodes, cabinetNodes } from "./normalize.ts";
+export type {
+  ResolvedCabinet, ResolvedColumn, ResolvedNode, ResolvedElement, ResolvedFront, ResolvedLeaf, ResolvedHandle, ResolvedShelf, ResolvedPulloutShelf,
+  ResolvedRail, ResolvedDrawers, ResolvedDrawerFront, ResolvedBack, ResolvedCutout,
+} from "./normalize.ts";
 export { sampleSwissWorkshop } from "./samples/swiss-workshop.ts";
 export * from "./parts.ts";
-export { hingeCount, selectSlide } from "./derive.ts";
+export { hingeCount, selectSlide, handleHoleCount, hingeOf, type FittingKey } from "./derive.ts";
 export { deriveParts, type DeriveResult } from "./engine.ts";
 export * from "./money.ts";
 export { computeCost, type CostLine, type CostResult, type CostCategory, type CostUnit } from "./cost.ts";
@@ -21,7 +31,7 @@ export { createQuote, type Quote, type QuoteOptions } from "./quote.ts";
 export { createBuild, boardUse, edgeUse, type Build, type BuildOptions, type BoardUse, type EdgeUse } from "./build.ts";
 export { layoutParts, type Axis, type PlacedPart, type PartLayout, type CabinetPlacement } from "./layout.ts";
 export { profileReferenceIssues } from "./normalize.ts";
-export { validateProfile, diffProfiles, profileReferences, PROFILE_REFERENCE_KEYS, type ProfileChange, type ProfileChangeKind, type ProfileItemKind } from "./profile-tools.ts";
+export { validateProfile, diffProfiles, profileReferences, constructionValue, PROFILE_REFERENCE_KEYS, FITTING_KEYS, type ProfileChange, type ProfileChangeKind, type ProfileItemKind } from "./profile-tools.ts";
 export {
   normalizeIban, isValidIban, formatIban, isQrIban, mod10Recursive, qrReference, isValidQrReference, creditorReference, isValidCreditorReference,
 } from "./iban.ts";
@@ -36,6 +46,13 @@ export {
 export { connectorBores, connectorStations, hingeCentres, machiningOf, shelfPinHeights } from "./drilling.ts";
 export {
   machineParts, machiningFrame, operationCounts, sideDirection, toCabinet, toLocal,
-  type Bore, type BorePurpose, type Groove, type GroovePurpose, type MachiningEdge, type MachiningFace, type MachiningProgram, type MachiningResult,
+  type Bore, type BorePurpose, type Cutout, type Groove, type GroovePurpose, type MachiningEdge, type MachiningFace, type MachiningProgram, type MachiningResult,
   type Operation, type PieceFrame, type PieceMachining,
 } from "./machining.ts";
+export { TEMPLATE_IDS, templateCabinet, templateDesign, type TemplateId } from "./templates.ts";
+export {
+  resolvedCabinetOf, resolvedNodeOf, updateCabinet, updateColumn, updateNode, updateElement, addElementAt, remove, nudge, split, splitAt, merge,
+  setFront, frontSpan, setSpan, setColumnWidth, setCabinetWidth, equaliseColumns, nudgeUpright, addColumnAt, nextCabinetId, addCabinetFromTemplate,
+  setMaterial, setHandle, cabinetCompartments,
+  type Redistribution, type ApplyScope, type NewElement, type EditResult,
+} from "./edit.ts";

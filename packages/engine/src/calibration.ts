@@ -1,5 +1,5 @@
 import type { CostCategory } from "./cost.ts";
-import type { DesignInput } from "./design.ts";
+import type { AnyDesignInput } from "./design.ts";
 import { EngineInputError } from "./errors.ts";
 import { parseProfile } from "./normalize.ts";
 import {
@@ -28,7 +28,7 @@ export const MIN_FIT_JOBS = 3;
 /** What the fronts of a design are: only open sections, doors, drawers, or doors and drawers. */
 export type CabinetType = "open" | "doors" | "drawers" | "mixed";
 
-export function cabinetType(design: DesignInput): CabinetType {
+export function cabinetType(design: AnyDesignInput): CabinetType {
   const f = designFeatures(design);
   if (f.doors > 0 && f.drawers > 0) return "mixed";
   if (f.drawers > 0) return "drawers";
@@ -43,7 +43,7 @@ export interface CalibrationJob {
   /** YYYY-MM-DD or empty. */
   date: string;
   tags: string[];
-  design: DesignInput;
+  design: AnyDesignInput;
   currency: string;
   actualCost: number | null;
   actualPrice: number | null;

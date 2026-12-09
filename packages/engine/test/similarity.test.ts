@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { designFeatures, designSimilarity, parseProfile, sampleSwissWorkshop, SIMILARITY_WEIGHTS, type DesignInput } from "../src/index.ts";
+import { designFeatures, designSimilarity, parseProfile, sampleSwissWorkshop, SIMILARITY_WEIGHTS, type AnyDesignInput } from "../src/index.ts";
 
 const profile = parseProfile(sampleSwissWorkshop);
 
-const sideboard: DesignInput = {
+const sideboard: AnyDesignInput = {
   schemaVersion: 1,
   cabinets: [{ id: "c1", width: 1800, height: 900, depth: 450, columns: [
     { sections: [{ kind: "door", door: "left", shelves: 1 }] },
@@ -11,7 +11,7 @@ const sideboard: DesignInput = {
     { sections: [{ kind: "door", door: "right", shelves: 1 }] },
   ] }],
 };
-const wardrobe: DesignInput = {
+const wardrobe: AnyDesignInput = {
   schemaVersion: 1,
   cabinets: [{ id: "c1", width: 1000, height: 2200, depth: 600, frontBoardId: "H1145-19", columns: [
     { sections: [{ kind: "door", door: "left", shelves: 4 }] },
@@ -28,7 +28,7 @@ describe("design features", () => {
   });
 
   it("fills in the profile's boards, counts double doors twice and adds cabinet widths", () => {
-    const two: DesignInput = { schemaVersion: 1, cabinets: [
+    const two: AnyDesignInput = { schemaVersion: 1, cabinets: [
       { id: "a", width: 600, height: 720, depth: 560, columns: [{ sections: [{ kind: "door", door: "double" }, { kind: "open", shelves: 2 }] }] },
       { id: "b", width: 400, height: 2000, depth: 600, frontBoardId: "H1145-19", columns: [{ sections: [{ kind: "open" }] }] },
     ] };
@@ -39,7 +39,7 @@ describe("design features", () => {
 });
 
 describe("design similarity", () => {
-  const f = (d: DesignInput) => designFeatures(d, profile);
+  const f = (d: AnyDesignInput) => designFeatures(d, profile);
 
   it("is 1 for the same design and symmetric", () => {
     expect(designSimilarity(f(sideboard), f(sideboard))).toEqual({ score: 1, dimensions: 1, structure: 1, boards: 1 });

@@ -64,7 +64,7 @@ describe("cutting plan PDF", () => {
   });
 
   it("continues long tables on further pages", async () => {
-    const many = createBuild({ schemaVersion: 1, cabinets: Array.from({ length: 5 }, (_, i) => ({ ...sampleProject.design.cabinets[0]!, id: `c${i + 1}` })) }, profile);
+    const many = createBuild({ schemaVersion: 2, cabinets: Array.from({ length: 5 }, (_, i) => ({ ...sampleProject.design.cabinets[0]!, id: `c${i + 1}` })) }, profile);
     const pages = await pagesText(await cuttingPlanPdf({ ...base, build: { parts: many.parts, nesting: many.nesting! } }));
     const groups = many.nesting!.boards.reduce((n, b) => n + sheetGroups(b).length, 0);
     expect(pages.length).toBeGreaterThan(1 + groups);

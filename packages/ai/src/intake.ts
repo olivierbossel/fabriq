@@ -1,13 +1,15 @@
 import {
-  deriveParts, EngineInputError, parseDesign, parseProfile, SUPPORTED_SCHEMA_VERSION,
-  type CompanyProfile, type CompanyProfileInput, type Design, type DesignInput, type InputIssue,
+  deriveParts, DESIGN_V1_VERSION, downgradeDesign, EngineInputError, migrateDesignPath, parseDesign, parseProfile,
+  type AnyDesignInput, type CompanyProfile, type CompanyProfileInput, type Design, type InputIssue,
 } from "@timbr/engine";
 import { complete } from "./adapters.ts";
 import { ProviderError, type ContentPart, type ProviderConfig, type Transport } from "./types.ts";
 
 /**
- * Drawing intake: a drawing image goes to a vision model, which proposes a design (`DesignInput`).
- * The engine validates the proposal; its issues go back to the model for a corrected answer, a limited number of times.
+ * Drawing intake: a drawing image goes to a vision model, which proposes a design.
+ * The model answers in the simple version 1 shape (columns of stacked sections), which models read reliably from a
+ * drawing; the engine validates it (issues name version 1 paths, which the model knows) and migrates it to version 2.
+ * Its issues go back to the model for a corrected answer, a limited number of times.
  * The model never produces parts or prices: only the design, notes for the reviewer and the paths it guessed are kept.
  */
 
@@ -63,7 +65,8 @@ export interface IntakeOptions {
 /** A past job of the workshop, read and checked by a person: a short description and its design. */
 export interface IntakeExample {
   description: string;
-  design: DesignInput;
+  /** Any version; shown in the version 1 shape, and left out when version 1 cannot describe it. */
+  design: AnyDesignInput;
 }
 
 /** At most this many examples go into the prompt: more cost tokens and pull the model towards copying. */
@@ -83,7 +86,7 @@ const REPAIR_TEMPERATURE = 0.3;
  */
 export const DESIGN_DESCRIPTION = `The design object (JSON):
 {
-  "schemaVersion": ${SUPPORTED_SCHEMA_VERSION},          // always ${SUPPORTED_SCHEMA_VERSION}
+  "schemaVersion": ${DESIGN_V1_VERSION},          // always ${DESIGN_V1_VERSION}
   "cabinets": [                  // one entry per cabinet (carcass) drawn; at least one
     {
       "id": "c1",                // short unique reference: "c1", "c2", …
@@ -140,7 +143,10 @@ export const EXAMPLES_HEADING = "Examples of furniture this workshop has built (
 
 /** The examples block of the prompt, or an empty string without examples. */
 export function examplesText(examples: readonly IntakeExample[] = []): string {
-  const used = examples.slice(0, MAX_EXAMPLES);
+  const used = examples
+    .map((e) => ({ description: e.description, design: downgradeDesign(e.design) }))
+    .filter((e) => e.design !== null)
+    .slice(0, MAX_EXAMPLES);
   if (!used.length) return "";
   return [
     `${EXAMPLES_HEADING} They show how this workshop's furniture is usually built and described. Their drawings are not shown. Read every dimension and the structure from THE DRAWING YOU ARE GIVEN; never copy an example's values.`,
@@ -210,7 +216,7 @@ export function extractAnswer(data: unknown): { design: unknown; notes: string[]
   // A model may answer with the design itself.
   let design: unknown = "design" in o ? o.design : "cabinets" in o ? o : undefined;
   if (design && typeof design === "object" && !Array.isArray(design) && !("schemaVersion" in design)) {
-    design = { schemaVersion: SUPPORTED_SCHEMA_VERSION, ...(design as object) };
+    design = { schemaVersion: DESIGN_V1_VERSION, ...(design as object) };
   }
   return { design, notes: strings(o.notes), uncertain: strings(o.uncertain).map(normalisePath) };
 }
@@ -224,6 +230,15 @@ export function pathExists(design: unknown, path: string): boolean {
     v = (v as Record<string, unknown>)[key];
   }
   return true;
+}
+
+/**
+ * The guessed paths of an answer that name something in it, as paths of the parsed (version 2) design. Paths of a
+ * version 1 answer are carried over to the migrated design.
+ */
+export function uncertainPaths(answer: unknown, parsed: Design, paths: readonly string[]): string[] {
+  const v1 = (answer as { schemaVersion?: unknown } | null)?.schemaVersion === DESIGN_V1_VERSION;
+  return [...new Set(paths.filter((p) => pathExists(answer, p)).map((p) => (v1 ? migrateDesignPath(p, parsed) : p)))];
 }
 
 /** Engine path of an overflow message (`c1/col0`) as a design path (`cabinets.0.columns.0.sections`). */
@@ -242,15 +257,16 @@ function problemOfIssue(i: InputIssue): IntakeProblem {
 }
 
 /**
- * The engine's verdict on a proposed design: the parsed design (unknown keys such as a price dropped, defaults applied),
- * or the problems to repair. Problems are input issues and `dimensions_overflow` (given sizes that do not fit); other
+ * The engine's verdict on a proposed design: the parsed design (unknown keys such as a price dropped, defaults applied,
+ * version 1 migrated to version 2), or the problems to repair, named by paths of the design as proposed. Problems are input issues and `dimensions_overflow` (given sizes that do not fit); other
  * engine messages are facts about the furniture, shown to the reviewer, not reading errors.
  */
 export function validateProposal(design: unknown, profileInput: CompanyProfileInput | CompanyProfile): { design: Design; problems: [] } | { design: null; problems: IntakeProblem[] } {
   if (design === undefined || design === null) return { design: null, problems: [{ path: "design", code: "missing", message: "the answer has no design object" }] };
   try {
     const parsed = parseDesign(design);
-    const result = deriveParts(parsed, profileInput);
+    // The proposal itself, so that issues name its own (version 1) fields.
+    const result = deriveParts(design, profileInput);
     const overflow = result.messages.filter((m) => m.code === "dimensions_overflow");
     if (overflow.length) {
       return {
@@ -329,7 +345,7 @@ export async function runIntake(o: IntakeOptions): Promise<IntakeResult> {
       const a = extractAnswer(answer.data);
       const v = validateProposal(a.design, profile);
       if (v.design) {
-        const uncertain = [...new Set(a.uncertain.filter((p) => pathExists(v.design, p)))];
+        const uncertain = uncertainPaths(a.design, v.design, a.uncertain);
         return { status: "ok", design: v.design, notes: a.notes, uncertain, attempts };
       }
       problems = v.problems;

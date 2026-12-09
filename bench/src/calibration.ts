@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { applyAdjustments, createQuote, sampleSwissWorkshop, type Adjustment, type CalibrationJob, type DesignInput } from "@timbr/engine";
+import { applyAdjustments, createQuote, sampleSwissWorkshop, type Adjustment, type CalibrationJob, type DesignV1Input } from "@timbr/engine";
 
 /**
  * SYNTHETIC actual costs and prices for calibration. They are not real orders: they come from a deliberately different
@@ -26,7 +26,7 @@ export interface SyntheticJob {
   actualCost?: number | null;
   tags: string[];
   notes: string;
-  design: DesignInput;
+  design: DesignV1Input;
 }
 
 export interface SyntheticFile {

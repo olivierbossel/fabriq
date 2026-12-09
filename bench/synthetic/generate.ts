@@ -12,7 +12,8 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { deriveParts, sampleSwissWorkshop, type DesignInput, type ResolvedCabinet } from "@timbr/engine";
+import { deriveParts, sampleSwissWorkshop, type DesignV1Input, type ResolvedCabinet } from "@timbr/engine";
+import { sections } from "../src/score.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const out = join(here, "..", "drawings");
@@ -24,7 +25,7 @@ interface Sample {
   /** Which sizes the drawing states; the expected design gives exactly those. */
   showColumnWidths: boolean;
   showSectionHeights: boolean;
-  design: DesignInput;
+  design: DesignV1Input;
 }
 
 export const SAMPLES: Sample[] = [
@@ -132,7 +133,7 @@ export function drawingSvg(c: ResolvedCabinet, sample: Sample, doorGap: number):
 
   const g = doorGap;
   for (const col of c.columns) {
-    col.sections.forEach((sec, k) => {
+    sections(col).forEach((sec, k) => {
       if (k > 0) rect(col.x, sec.z - t, col.width, t);
       const x0 = col.x;
       const z0 = sec.z;
@@ -184,11 +185,11 @@ export function drawingSvg(c: ResolvedCabinet, sample: Sample, doorGap: number):
   if (sample.showSectionHeights) {
     const col = c.columns[c.columns.length - 1]!;
     const right = X(c.width);
-    col.sections.forEach((sec, k) => {
+    sections(col).forEach((sec, k) => {
       const given = sample.design.cabinets[0]!.columns[c.columns.length - 1]!.sections[k]!.height;
       if (given !== undefined) vdim(Y(sec.z + sec.height), Y(sec.z), right + 60, sec.height, [right + 10, right + 10]);
     });
-    const first = col.sections.find((_, k) => sample.design.cabinets[0]!.columns[c.columns.length - 1]!.sections[k]!.height !== undefined);
+    const first = sections(col).find((_, k) => sample.design.cabinets[0]!.columns[c.columns.length - 1]!.sections[k]!.height !== undefined);
     if (first) text(right + 75, Y(first.z + first.height / 2) + 40, "clear height", false, "start", "n");
   }
 

@@ -1,4 +1,4 @@
-import { createQuote, sampleSwissWorkshop, type DesignInput, type Quote } from "@timbr/engine";
+import { createQuote, sampleSwissWorkshop, type DesignV1Input, type Quote } from "@timbr/engine";
 import { describe, expect, it } from "vitest";
 import { sampleProject } from "../sample-project";
 import { localProjectStore, quoteFields } from "./projects";
@@ -117,7 +117,7 @@ describe("browser project store", () => {
 
 describe("quoteFields", () => {
   it("reads a quote without price", () => {
-    const blocked: DesignInput = { schemaVersion: 1, cabinets: [{ id: "c1", width: 9000, height: 2000, depth: 600, columns: [{ sections: [{ kind: "open", shelves: 0 }] }] }] };
+    const blocked: DesignV1Input = { schemaVersion: 1, cabinets: [{ id: "c1", width: 9000, height: 2000, depth: 600, columns: [{ sections: [{ kind: "open", shelves: 0 }] }] }] };
     const q = createQuote(blocked, sampleSwissWorkshop, { market: "CH", channel: "pro", now: "2026-12-04T10:00:00Z" });
     expect(q.price).toBeNull();
     expect(quoteFields(JSON.parse(JSON.stringify(q))).gross).toBeNull();

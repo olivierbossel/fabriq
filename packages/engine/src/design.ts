@@ -1,66 +1,328 @@
 import { z } from "zod";
+import type { DesignV1Input } from "./design-v1.ts";
 
 /**
- * Furniture description: what the customer wants, independent of how a workshop builds it.
- * It is also the schema the AI fills when reading a drawing, so keep it small and explicit.
- * All lengths are in mm.
+ * Furniture description, version 2: what the customer wants, independent of how a workshop builds it.
+ *
+ * A design holds cabinets. Each cabinet has columns left to right, separated by full-height uprights, and each column
+ * holds a tree of compartments: a compartment is a leaf (an opening that holds elements) or is split along the height
+ * (children bottom to top, separated by fixed shelves) or along the width (children left to right, separated by
+ * vertical dividers). A front (door, flap, panel) sits on any compartment and covers all of it, so a door spans several
+ * slots by sitting on the compartment that holds them.
+ *
+ * Every column, compartment and element has an id, stable across edits: parts, messages and the editor's selection
+ * point to them through design paths such as `c1/col0/sec1/shelf0` (cabinet id / column id / compartment id / element
+ * id). Ids are unique among their siblings' kind: columns within a cabinet, compartments within a column, elements
+ * within a compartment.
+ *
+ * Materials and handles are optional at every level (design defaults, cabinet, column, compartment, element or front)
+ * and fall back to the level above, then to the company profile.
+ *
+ * All lengths are in mm. Version 1 designs (`design-v1.ts`) are migrated by `migrateDesign`.
  */
 
-export const SUPPORTED_SCHEMA_VERSION = 1 as const;
+export const SUPPORTED_SCHEMA_VERSION = 2 as const;
 
-export const SectionSchema = z
-  .object({
-    /** Clear height of the section (between boards). Omitted: shared equally. */
-    height: z.number().positive().optional(),
-    kind: z.enum(["open", "door", "drawers"]),
-    /** Adjustable shelves inside the section (open or behind a door). */
-    shelves: z.number().int().min(0).default(0),
-    /** Required when kind = "door". */
-    door: z.enum(["left", "right", "double"]).optional(),
-    /** Required when kind = "drawers": number of stacked drawers. */
-    drawers: z.number().int().min(1).optional(),
-  })
-  .superRefine((s, ctx) => {
-    if (s.kind === "door" && !s.door) {
-      ctx.addIssue({ code: "custom", message: "a door section needs a door type (left, right or double)", path: ["door"], params: { code: "door_required" } });
-    }
-    if (s.kind === "drawers" && !s.drawers) {
-      ctx.addIssue({ code: "custom", message: "a drawers section needs a drawer count", path: ["drawers"], params: { code: "drawers_required" } });
-    }
-  });
-export type Section = z.infer<typeof SectionSchema>;
+/** Ids end up in design paths, which use "/" as separator. */
+const IdSchema = z.string().min(1).regex(/^[^/]+$/, { message: "may not contain /" });
+
+/* Materials and handles ------------------------------------------------------------------------- */
+
+/** How a board looks in the 3D view: a texture, its roughness and a tint. */
+export const FinishSchema = z.object({
+  /** Texture of the app's material library (for example a wood or stone texture). */
+  textureId: z.string().min(1).optional(),
+  /** PBR roughness, 0 (mirror) to 1 (matt). */
+  roughness: z.number().min(0).max(1).optional(),
+  /** Colour multiplied with the texture, #rrggbb. */
+  tint: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+});
+export type Finish = z.infer<typeof FinishSchema>;
+
+/** A board of the company profile, optionally with a finish that overrides the board's own for display. */
+export const MaterialRefSchema = z.object({
+  boardId: z.string().min(1),
+  finish: FinishSchema.optional(),
+});
+export type MaterialRef = z.infer<typeof MaterialRefSchema>;
+
+/** What a material applies to. */
+export const MATERIAL_SLOTS = ["carcass", "shelf", "front", "back", "drawerBox", "glass"] as const;
+export type MaterialSlot = (typeof MATERIAL_SLOTS)[number];
+
+/**
+ * Materials set at one level, by slot. `carcass`: sides, top, bottom, uprights, dividers, fixed shelves, plinth;
+ * `shelf`: adjustable and pull-out shelves (falls back to `carcass` at the same level); `front`: doors, flaps, panels,
+ * drawer fronts, fillers; `back`: backs; `drawerBox`: drawer box sides and ends; `glass`: glass shelves and doors.
+ */
+export const MaterialsSchema = z.object({
+  carcass: MaterialRefSchema.optional(),
+  shelf: MaterialRefSchema.optional(),
+  front: MaterialRefSchema.optional(),
+  back: MaterialRefSchema.optional(),
+  drawerBox: MaterialRefSchema.optional(),
+  glass: MaterialRefSchema.optional(),
+});
+export type Materials = z.infer<typeof MaterialsSchema>;
+
+/**
+ * What opens a front: a handle model (a `handle` hardware of the profile, the profile's default when omitted), push to
+ * open (a latch, no handle), pre-drilled holes only (the customer fits the handle) or nothing.
+ */
+export const HandleRefSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("model"),
+    hardwareId: z.string().min(1).optional(),
+    /** Finish of the handle model (display only). */
+    finish: z.string().min(1).optional(),
+    /** Direction of a bar handle. Default: vertical on doors, horizontal on drawers and flaps. */
+    orientation: z.enum(["vertical", "horizontal"]).optional(),
+    /** Where on the front. Default: middle on doors, top on drawers. */
+    position: z.enum(["top", "middle", "bottom"]).optional(),
+  }),
+  z.object({ kind: z.literal("push") }),
+  z.object({ kind: z.literal("predrill"), hardwareId: z.string().min(1).optional() }),
+  z.object({ kind: z.literal("none") }),
+]);
+export type HandleRef = z.infer<typeof HandleRefSchema>;
+
+/* Elements -------------------------------------------------------------------------------------- */
+
+const at = z.number().nonnegative().optional();
+
+/**
+ * A shelf. `at`: height of its centre above the compartment's clear bottom; shelves without one are spread evenly over
+ * the compartment. Adjustable shelves rest on pins; fixed ones are joined to the boards left and right of them.
+ */
+export const ShelfElementSchema = z.object({
+  id: IdSchema,
+  type: z.literal("shelf"),
+  at,
+  mount: z.enum(["adjustable", "fixed"]).optional(),
+  /** Half: half the depth, at the back. */
+  depth: z.enum(["full", "half"]).optional(),
+  glass: z.boolean().optional(),
+  material: MaterialRefSchema.optional(),
+});
+
+/** A shelf on drawer slides. */
+export const PulloutShelfElementSchema = z.object({
+  id: IdSchema,
+  type: z.literal("pullout_shelf"),
+  at,
+  material: MaterialRefSchema.optional(),
+});
+
+/** A clothes rail: fixed, fold-down (wardrobe lift) or pull-out. `at`: height above the compartment's bottom. */
+export const RailElementSchema = z.object({
+  id: IdSchema,
+  type: z.literal("rail"),
+  kind: z.enum(["fixed", "fold_down", "pull_out"]).optional(),
+  at,
+});
+
+/**
+ * Drawers stacked in the whole compartment, with equal fronts. `inner`: the fronts sit inside the opening (inset); a
+ * drawer covered by a door is always inner. `runner`: the slide type, matched with the profile's slides.
+ */
+export const DrawersElementSchema = z.object({
+  id: IdSchema,
+  type: z.literal("drawers"),
+  count: z.number().int().min(1).max(12).optional(),
+  runner: z.enum(["standard", "soft_close", "push"]).optional(),
+  inner: z.boolean().optional(),
+  /** Front material (slot `front`). */
+  material: MaterialRefSchema.optional(),
+  boxMaterial: MaterialRefSchema.optional(),
+  handle: HandleRefSchema.optional(),
+});
+
+/** A back panel in this compartment only, at the rear, in the middle of the depth or at the front. */
+export const BackElementSchema = z.object({
+  id: IdSchema,
+  type: z.literal("back"),
+  position: z.enum(["rear", "middle", "front"]).optional(),
+  material: MaterialRefSchema.optional(),
+});
+
+/**
+ * A hole through one of the panels around the compartment. `u`, `v`: centre of the hole on that panel's face, from the
+ * compartment's corner: for `back`, from its left (u) and bottom (v); for `left` and `right`, from its front (u) and
+ * bottom (v); for `top` and `bottom`, from its left (u) and front (v). `width` is the diameter of a round hole.
+ */
+export const CutoutElementSchema = z.object({
+  id: IdSchema,
+  type: z.literal("cutout"),
+  panel: z.enum(["back", "left", "right", "top", "bottom"]),
+  shape: z.enum(["round", "rect"]),
+  width: z.number().positive(),
+  /** Required for rectangles. */
+  height: z.number().positive().optional(),
+  u: z.number(),
+  v: z.number(),
+});
+
+export const ElementSchema = z.discriminatedUnion("type", [
+  ShelfElementSchema, PulloutShelfElementSchema, RailElementSchema, DrawersElementSchema, BackElementSchema, CutoutElementSchema,
+]);
+export type Element = z.infer<typeof ElementSchema>;
+export type ElementType = Element["type"];
+export type ShelfElement = z.infer<typeof ShelfElementSchema>;
+export type PulloutShelfElement = z.infer<typeof PulloutShelfElementSchema>;
+export type RailElement = z.infer<typeof RailElementSchema>;
+export type DrawersElement = z.infer<typeof DrawersElementSchema>;
+export type BackElement = z.infer<typeof BackElementSchema>;
+export type CutoutElement = z.infer<typeof CutoutElementSchema>;
+
+/* Fronts ---------------------------------------------------------------------------------------- */
+
+export const FRONT_KINDS = ["hinged_left", "hinged_right", "double", "panel", "lift_up", "drop_down"] as const;
+export type FrontKind = (typeof FRONT_KINDS)[number];
+
+/**
+ * A front covering the whole compartment it sits on. Hinged doors (left or right hinges, or a pair), a fixed panel
+ * (clipped on), a lift-up door or a drop-down flap; `glass` makes it a glass door (single or double). Overlay fronts
+ * cover half of the boards around the opening; inset fronts sit inside it. `opening`: standard (110°) or wide (165°)
+ * hinges.
+ */
+export const FrontSchema = z.object({
+  kind: z.enum(FRONT_KINDS),
+  glass: z.boolean().optional(),
+  position: z.enum(["overlay", "inset"]).optional(),
+  opening: z.enum(["standard", "wide"]).optional(),
+  material: MaterialRefSchema.optional(),
+  handle: HandleRefSchema.optional(),
+});
+export type Front = z.infer<typeof FrontSchema>;
+
+/* Compartment tree ------------------------------------------------------------------------------ */
+
+export type SplitAxis = "height" | "width";
+
+export interface Compartment {
+  id: string;
+  /** Clear size along the parent's split axis (between boards). Omitted: shares the remaining space equally. */
+  size?: number;
+  /** Children bottom to top (`height`) or left to right (`width`); at least two. */
+  split?: {
+    along: SplitAxis;
+    children: Compartment[];
+    /** Material of the boards between the children (slot `carcass` when omitted). */
+    divider?: MaterialRef;
+  };
+  /** Only on leaves. */
+  elements?: Element[];
+  front?: Front;
+  materials?: Materials;
+  handle?: HandleRef;
+}
+
+export const CompartmentSchema: z.ZodType<Compartment, Compartment> = z.lazy(() =>
+  z.object({
+    id: IdSchema,
+    size: z.number().positive().optional(),
+    split: z.object({
+      along: z.enum(["height", "width"]),
+      children: z.array(CompartmentSchema).min(2),
+      divider: MaterialRefSchema.optional(),
+    }).optional(),
+    elements: z.array(ElementSchema).optional(),
+    front: FrontSchema.optional(),
+    materials: MaterialsSchema.optional(),
+    handle: HandleRefSchema.optional(),
+  }),
+);
 
 export const ColumnSchema = z.object({
+  id: IdSchema,
   /** Clear width of the column (between boards). Omitted: shared equally. */
   width: z.number().positive().optional(),
-  /** Sections from bottom to top, separated by fixed shelves. */
-  sections: z.array(SectionSchema).min(1),
+  materials: MaterialsSchema.optional(),
+  handle: HandleRefSchema.optional(),
+  root: CompartmentSchema,
 });
 export type Column = z.infer<typeof ColumnSchema>;
 
+/* Cabinet --------------------------------------------------------------------------------------- */
+
+/**
+ * Where a cabinet stands in the room: its left, front, floor corner at (x, y) in mm (x to the right, y towards the
+ * wall), turned by `rotation` degrees about that corner (counter-clockwise seen from above). Without a placement,
+ * cabinets stand side by side in design order.
+ */
+export const PlacementSchema = z.object({
+  x: z.number(),
+  y: z.number(),
+  rotation: z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]).optional(),
+  against: z.enum(["wall", "free"]).optional(),
+});
+export type Placement = z.infer<typeof PlacementSchema>;
+
+/** The base: plinth boards (front one set back), feet, or none (sides to the floor). Omitted: the profile's. */
+export const BaseSpecSchema = z.object({
+  kind: z.enum(["plinth", "feet", "none"]),
+  height: z.number().nonnegative().optional(),
+  /** Plinth: front board set back from the carcass front. */
+  setback: z.number().nonnegative().optional(),
+  /** A notch at the back of the sides' bottom for a skirting board. */
+  skirting: z.object({ height: z.number().positive(), depth: z.number().positive() }).optional(),
+});
+export type BaseSpec = z.infer<typeof BaseSpecSchema>;
+
+/**
+ * The top: a board between the sides (default), no top, or a board on the sides that overhangs them (any overhang
+ * given).
+ */
+export const TopSpecSchema = z.object({
+  kind: z.enum(["board", "none"]),
+  overhang: z.object({
+    front: z.number().nonnegative().optional(),
+    left: z.number().nonnegative().optional(),
+    right: z.number().nonnegative().optional(),
+    back: z.number().nonnegative().optional(),
+  }).optional(),
+});
+export type TopSpec = z.infer<typeof TopSpecSchema>;
+
+/** The full back of the cabinet: in a groove (inset), nailed on the back edges (overlay) or none. Omitted: the profile's. */
+export const BackSpecSchema = z.object({ kind: z.enum(["inset", "overlay", "none"]) });
+export type BackSpec = z.infer<typeof BackSpecSchema>;
+
 export const CabinetSchema = z.object({
-  id: z.string().min(1),
+  id: z.string().min(1).regex(/^[^/]+$/, { message: "may not contain /" }),
   name: z.string().optional(),
-  /** Overall outside dimensions: base included, doors excluded. */
+  /** Overall outside dimensions of the carcass: base included, fronts, fillers and overhangs excluded. */
   width: z.number(),
   height: z.number(),
   depth: z.number(),
-  /** Columns from left to right, separated by full-height uprights. */
+  placement: PlacementSchema.optional(),
+  base: BaseSpecSchema.optional(),
+  top: TopSpecSchema.optional(),
+  back: BackSpecSchema.optional(),
+  /** Filler strips in the front plane, left and right of the carcass (for example to close a gap to a wall). */
+  fillers: z.object({ left: z.number().positive().optional(), right: z.number().positive().optional() }).optional(),
+  /** Used from both sides (room divider): no back, rear edges banded. */
+  doubleSided: z.boolean().optional(),
+  materials: MaterialsSchema.optional(),
+  handle: HandleRefSchema.optional(),
+  /** Columns from left to right. */
   columns: z.array(ColumnSchema).min(1),
-  /** Optional overrides of the company defaults. */
-  carcassBoardId: z.string().optional(),
-  frontBoardId: z.string().optional(),
 });
 export type Cabinet = z.infer<typeof CabinetSchema>;
 
 export const DesignSchema = z.object({
   schemaVersion: z.literal(SUPPORTED_SCHEMA_VERSION),
+  /** Defaults of this design, between the cabinets and the company profile. */
+  defaults: z.object({ materials: MaterialsSchema.optional(), handle: HandleRefSchema.optional() }).optional(),
   cabinets: z.array(CabinetSchema).min(1),
 });
 export type Design = z.infer<typeof DesignSchema>;
+/** The same shape as `Design` (version 2 has no defaults filled in by the schema); kept for drafts being edited. */
 export type DesignInput = z.input<typeof DesignSchema>;
+/** A design of any version the engine reads (older ones are migrated when parsed). */
+export type AnyDesignInput = DesignInput | DesignV1Input;
 
-/** JSON Schema of the design, used to constrain external producers (UI, AI models). */
+/** JSON Schema of the design (version 2), used to constrain external producers (UI, AI models). */
 export function designJsonSchema(): Record<string, unknown> {
   return z.toJSONSchema(DesignSchema, { io: "input" }) as Record<string, unknown>;
 }

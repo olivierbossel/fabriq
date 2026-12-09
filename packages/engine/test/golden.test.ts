@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { deriveParts, machineParts, parseProfile, sampleSwissWorkshop, type DesignInput } from "../src/index.ts";
+import { deriveParts, machineParts, parseProfile, sampleSwissWorkshop, type AnyDesignInput } from "../src/index.ts";
 
 /** Reference cabinets against the sample profile. Review diffs of the golden files by hand. */
-const references: Record<string, DesignInput> = {
+const references: Record<string, AnyDesignInput> = {
   bookcase: { schemaVersion: 1, cabinets: [{ id: "bookcase", width: 1600, height: 2000, depth: 400, columns: [
     { sections: [{ kind: "open", shelves: 4 }] },
     { sections: [{ kind: "open", shelves: 4 }] },

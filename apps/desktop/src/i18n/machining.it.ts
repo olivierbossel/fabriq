@@ -30,7 +30,7 @@ export const machiningIt: typeof machiningEn = {
   purpose: {
     shelf_pin: "Reggiripiano", hinge_cup: "Foro per cerniera", hinge_plate: "Basetta della cerniera", cam: "Eccentrico", bolt: "Perno dell’eccentrico",
     connector_edge: "Foro sul bordo per eccentrico", dowel: "Spina", dowel_edge: "Foro sul bordo per spina", slide: "Guida", handle: "Maniglia",
-    front_fixing: "Fissaggio del frontale", groove_back: "Scanalatura dello schienale", groove_drawer_bottom: "Scanalatura del fondo cassetto",
+    cutout: "Ritaglio", skirting: "Intaglio per zoccolino", front_fixing: "Fissaggio del frontale", groove_back: "Scanalatura dello schienale", groove_drawer_bottom: "Scanalatura del fondo cassetto",
   },
   files: {
     board: "Pannello",

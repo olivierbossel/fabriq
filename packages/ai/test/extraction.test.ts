@@ -1,4 +1,4 @@
-import { sampleSwissWorkshop, type DesignInput } from "@timbr/engine";
+import { migrateDesign, sampleSwissWorkshop, templateDesign, type DesignV1Input } from "@timbr/engine";
 import { describe, expect, it } from "vitest";
 import {
   EXAMPLES_HEADING, intakeSystemPrompt, jobUserText, KINDS, MAX_TEXT, parseAmount, parseDate, priceItem, runIntake, runJobExtraction, runPriceListExtraction,
@@ -24,7 +24,7 @@ function scripted(...answers: HttpResponse[]) {
   return { calls, transport, user, system };
 }
 
-const design: DesignInput = {
+const design: DesignV1Input = {
   schemaVersion: 1,
   cabinets: [{ id: "c1", width: 1800, height: 900, depth: 450, columns: [
     { sections: [{ kind: "door", door: "left", shelves: 1 }] },
@@ -201,6 +201,19 @@ describe("intake examples", () => {
     expect(prompt).not.toContain("Third, never used");
     expect(prompt.indexOf(EXAMPLES_HEADING)).toBeLessThan(prompt.indexOf("Answer with ONE JSON object"));
     expect(prompt).toContain(JSON.stringify(design));
+  });
+
+  it("shows version 2 examples in the version 1 shape and leaves out those it cannot describe", () => {
+    const glass = templateDesign("sideboard");
+    const prompt = intakeSystemPrompt(profile, [
+      { description: "Migrated", design: migrateDesign(design) },
+      { description: "Glass doors", design: glass },
+      { description: "Bookcase", design: templateDesign("bookcase") },
+    ]);
+    expect(prompt).toContain("Example 1: Migrated");
+    expect(prompt).toContain('{"schemaVersion":1,"cabinets":[{"id":"c1","width":1800');
+    expect(prompt).toContain("Example 2: Bookcase");
+    expect(prompt).not.toContain("Glass doors");
   });
 
   it("no examples: no heading", () => {

@@ -1,5 +1,6 @@
+import { migrateDesign } from "@timbr/engine";
 import { describe, expect, it } from "vitest";
-import { emptyJob, localLibraryStore, memoryBlobStore, sha256Hex, type JobInput } from "./store";
+import { currentJob, emptyJob, localLibraryStore, memoryBlobStore, sha256Hex, type JobInput } from "./store";
 
 function memoryStorage() {
   const m = new Map<string, string>();
@@ -11,7 +12,8 @@ function store() {
   const blobs = memoryBlobStore();
   return { blobs, s: localLibraryStore(memoryStorage(), blobs, () => new Date((t += 1000)), () => `id${++n}`) };
 }
-const design = { schemaVersion: 1 as const, cabinets: [{ id: "c1", width: 1800, height: 900, depth: 450, columns: [{ sections: [{ kind: "open" as const }] }] }] };
+const v1 = { schemaVersion: 1 as const, cabinets: [{ id: "c1", width: 1800, height: 900, depth: 450, columns: [{ sections: [{ kind: "open" as const, shelves: 2 }] }] }] };
+const design = migrateDesign(v1);
 const job = (title: string, o: Partial<JobInput> = {}): JobInput => ({ ...emptyJob(title), customer: " Muller ", currency: "chf", tags: ["Oak", "oak", " sideboard "], ...o });
 const bytes = (s: string) => new TextEncoder().encode(s);
 
@@ -75,6 +77,16 @@ describe("browser library store", () => {
     expect(await s.vectorSearch("m1", [1, 0, 0], 3)).toEqual([]);
     expect(await s.embeddingHashes("m1")).toMatchObject({ [ids[2]!]: "h2" });
     await expect(s.setEmbedding(ids[0]!, "m1", [], "h")).rejects.toThrow();
+  });
+
+  it("loads a job stored with a version 1 design as version 2, guessed paths included", () => {
+    const stored = { ...emptyJob("Old"), design: v1 as never, extraction: {
+      status: "ok" as const, at: "", notes: [], designProblems: [], guesses: { fields: [], design: ["cabinets.0.depth", "cabinets.0.columns.0.sections.0.shelves"] },
+    } };
+    const job = currentJob(stored);
+    expect(job.design).toEqual(design);
+    expect(job.extraction!.guesses.design).toEqual(["cabinets.0.depth", "cabinets.0.columns.0.root.elements"]);
+    expect(currentJob(job)).toBe(job);
   });
 
   it("calibration set: reviewed jobs with a design and a price or cost", async () => {

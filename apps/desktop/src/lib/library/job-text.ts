@@ -1,4 +1,4 @@
-import { createQuote, designFeatures, ENGINE_VERSION, type CompanyProfile, type DesignInput, type Quote } from "@timbr/engine";
+import { createQuote, designFeatures, ENGINE_VERSION, type CompanyProfile, type AnyDesignInput, type Quote } from "@timbr/engine";
 import type { IntakeExample } from "@timbr/ai";
 import type { Job, JobEngine } from "./store";
 
@@ -8,7 +8,7 @@ import type { Job, JobEngine } from "./store";
  */
 
 /** "1 cabinet 1800 × 900 × 450 mm, 3 columns, 2 doors, 4 drawers, 2 shelves". */
-export function designSummary(design: DesignInput): string {
+export function designSummary(design: AnyDesignInput): string {
   const f = designFeatures(design);
   const n = (k: number, one: string, many = `${one}s`) => `${k} ${k === 1 ? one : many}`;
   const parts = [
@@ -61,7 +61,7 @@ export function engineOfQuote(q: Quote): JobEngine {
 }
 
 /** The engine's result for a job's design under a profile (first market, default channel), or null when it cannot run. */
-export function jobEngine(design: DesignInput, profile: CompanyProfile, market: string, channel: string, now: Date): JobEngine | null {
+export function jobEngine(design: AnyDesignInput, profile: CompanyProfile, market: string, channel: string, now: Date): JobEngine | null {
   try {
     return engineOfQuote(createQuote(design, profile, { market, channel, now }));
   } catch {

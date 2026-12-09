@@ -11,8 +11,8 @@ design (JSON) ──parseDesign──▶ normalize ──▶ derive ──▶ me
 profile ──parseProfile──────────┘
 ```
 
-1. **normalize**: validates the design and the profile, checks every reference, and resolves omitted column widths and section heights (shared equally, 0.1 mm rounding, remainder on the last omitted element).
-2. **derive**: applies the profile's construction standards: carcass (sides, top/bottom between the sides, uprights, fixed shelves), back (`inset`, `overlay`, `none`), base (`plinth`, `feet`, `none`), adjustable shelves, full-overlay doors and drawer fronts, drawer boxes with slide selection, and hardware.
+1. **normalize**: validates the design and the profile (a version 1 design is validated as such, then migrated), checks every reference, and resolves omitted column widths and compartment sizes (shared equally, 0.1 mm rounding, remainder on the last omitted element), materials and handles along their inheritance chain, and every front's outline.
+2. **derive**: applies the profile's construction standards: carcass (sides, top between or on the sides, bottom, uprights, dividers, fixed shelves, fillers), backs (cabinet `inset`, `overlay`, `none`, or per compartment), base (`plinth`, `feet`, `none`, skirting notch), adjustable, half-depth, glass and pull-out shelves, rails, overlay and inset doors, flaps and fixed panels, drawers with slide selection, cut-outs, and hardware.
 3. **merge**: identical parts in a cabinet become one line with a quantity and the list of design paths they come from. Lines are numbered `P01`, `P02`... in a stable order.
 4. **rules**: coded, levelled messages (`info`, `warning`, `blocking`). `manufacturable` is false when any message is blocking. Messages carry codes and parameters only; the UI translates them.
 
@@ -25,15 +25,15 @@ import { deriveParts, sampleSwissWorkshop } from "@timbr/engine";
 
 const result = deriveParts(
   {
-    schemaVersion: 1,
+    schemaVersion: 2,
     cabinets: [
       {
         id: "c1",
         name: "Hall cabinet",
         width: 1200, height: 900, depth: 450,
         columns: [
-          { sections: [{ kind: "door", door: "left", shelves: 1 }] },
-          { width: 500, sections: [{ kind: "drawers", drawers: 3 }] },
+          { id: "left", root: { id: "n", front: { kind: "hinged_left" }, elements: [{ id: "s", type: "shelf" }] } },
+          { id: "right", width: 500, root: { id: "n", elements: [{ id: "d", type: "drawers", count: 3 }] } },
         ],
       },
     ],
@@ -47,6 +47,14 @@ for (const p of result.parts) {
 console.log(result.hardware.map((h) => `${h.quantity} × ${h.hardwareId}`).join(", "));
 console.log(result.manufacturable ? "manufacturable" : result.messages.filter((m) => m.level === "blocking"));
 ```
+
+## Design version 2
+
+A design is `{ schemaVersion: 2, defaults?, cabinets }`. Each cabinet has outside sizes, an optional `placement` (x, y, rotation), `base`, `top` (with overhang), `back`, `fillers`, `doubleSided`, `materials` and `handle`, and columns left to right. A column has a stable `id`, an optional clear `width` and a `root` compartment. A compartment (`id`, optional `size`) either splits along the `height` or the `width` into two or more compartments (the boards between them are dividers), or holds elements: `shelf` (adjustable or fixed, at a height, full or half depth, glass), `pullout_shelf`, `rail` (fixed, fold-down, pull-out), `drawers` (count, runner, inner), `back` (rear, middle, front) and `cutout` (in the back, a side, the top or the bottom). A `front` on a compartment covers it and every compartment inside it: `hinged_left`, `hinged_right`, `double`, `panel`, `lift_up`, `drop_down`, overlay or inset, glass, wide opening.
+
+Materials (`carcass`, `shelf`, `front`, `back`, `drawerBox`, `glass`, each a board with an optional finish) and handles (`model`, `push`, `predrill`, `none`) are looked up from the element to its compartments, column, cabinet, the design's defaults and the profile; `resolveMaterial(design, ref, profile)` says which level gave the value. Design paths use the ids: `c1/col0/sec1/shelf0`.
+
+`parseDesign` accepts version 1 and returns version 2 (`migrateDesign`, ids `col<j>`, `sec<k>`, `shelf<k>`, so every v1 path stays the same; `migrateDesignPath` maps v1 field paths); it rejects newer versions. `downgradeDesign` gives the version 1 shape of a design that version 1 can describe. Pure edit operations for editors (`addElementAt`, `split`, `merge`, `remove`, `nudge`, `setSpan`, `setColumnWidth`, `addColumnAt`, `setMaterial`, `setHandle`…) and templates (`templateDesign("wardrobe")`, bookcase, TV unit, desk, sideboard, free-form) are in `src/edit.ts` and `src/templates.ts`.
 
 ## Cost and price
 

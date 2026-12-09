@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { createBuild, parseProfile, sampleSwissWorkshop, type DesignInput, type Build } from "@timbr/engine";
+import { createBuild, parseProfile, sampleSwissWorkshop, type DesignV1Input, type Build } from "@timbr/engine";
 import DxfParser from "dxf-parser";
 import { unzipSync } from "fflate";
 import { validateBytes } from "gltf-validator";
@@ -19,7 +19,7 @@ import { real, str, toStep } from "./step";
 
 const profile = parseProfile(sampleSwissWorkshop);
 const build: Build = createBuild(sampleProject.design, profile, { nesting: false });
-const two: DesignInput = {
+const two: DesignV1Input = {
   schemaVersion: 1,
   cabinets: [
     { id: "c1", name: "Low cabinet", width: 600, height: 800, depth: 500, columns: [{ sections: [{ kind: "door", door: "left", shelves: 1 }] }] },

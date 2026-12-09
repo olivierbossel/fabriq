@@ -1,4 +1,4 @@
-import type { DesignInput, Quote } from "@timbr/engine";
+import { migrateDesign, type DesignInput, type DesignV1Input, type Quote } from "@timbr/engine";
 
 /**
  * Projects and their stored quotes. On the desktop they live in SQLite in the Rust shell;
@@ -6,11 +6,20 @@ import type { DesignInput, Quote } from "@timbr/engine";
  * a quote's JSON is kept exactly as stored and numbered within its project; it is never changed.
  */
 
+/**
+ * A stored design in the current version: an older one (version 1) is migrated when a project is loaded and saved
+ * as version 2 with the next change. Migration is total, so a design that was being edited (possibly invalid) loads
+ * too; the engine then names what to fix.
+ */
+export function currentDesign(stored: unknown): DesignInput {
+  return (stored as { schemaVersion?: unknown } | null)?.schemaVersion === 1 ? migrateDesign(stored as DesignV1Input) : (stored as DesignInput);
+}
+
 export interface ProjectInput {
   name: string;
   customer: string;
   notes: string;
-  /** Opaque to storage; the engine validates it when quoting. */
+  /** Opaque to storage (the engine validates it when quoting); always the current version once loaded. */
   design: DesignInput;
 }
 
@@ -124,7 +133,7 @@ interface Doc {
 
 const toProject = (r: ProjectRow): Project => ({
   id: r.id, name: r.name, customer: r.customer, notes: r.notes,
-  design: JSON.parse(r.designJson) as DesignInput, createdAt: r.createdAt, updatedAt: r.updatedAt,
+  design: currentDesign(JSON.parse(r.designJson)), createdAt: r.createdAt, updatedAt: r.updatedAt,
 });
 const toSummary = ({ quoteJson: _, ...s }: QuoteRow): QuoteSummary => s;
 
