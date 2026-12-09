@@ -22,7 +22,7 @@ import { ProjectFileMenu, type FileSaveState } from "../components/ProjectFileMe
 import { SourceView } from "../components/SourceView";
 import { type FileCommand } from "../lib/project-files";
 import { platform } from "../lib/platform";
-import { KEYMAP, useShortcuts } from "../lib/shortcuts";
+import { ariaKeys, KEYMAP, useShortcuts, type Keys } from "../lib/shortcuts";
 import { SheetsView } from "../components/SheetsView";
 import { SimilarList } from "../components/SimilarJobs";
 import { useSimilarJobs } from "../lib/library/use-similar-jobs";
@@ -264,9 +264,23 @@ function ProjectBody({ project, projectId, profile, crumbs, onSaveDesign, initia
     { id: "redo", keys: KEYMAP.design.redo, label: t.keys.a.redo, group: "edit", inFields: false, run: doRedo },
   ] : null, t.keys.steps.design);
 
-  // Build: ⌘\ folds the inspector.
+  // Build: ⌘\ folds the inspector; 2, 3 and S switch the view; ⌥1–4 the inspector's tabs.
   const inspectorRef = usePanelRef();
   usePanelKeys(t.keys.steps.build, step === "build" ? { ref: inspectorRef, size: 460 } : null);
+  const kb = KEYMAP.build;
+  const showTab = (next: InspectorTab) => () => {
+    if (inspectorRef.current?.isCollapsed()) inspectorRef.current.expand();
+    setTab(next);
+  };
+  useShortcuts("step", step === "build" && build ? [
+    { id: "view.2d", keys: kb.view2d, label: t.preview3d.twoD, group: "view", run: () => setView("2d") },
+    { id: "view.3d", keys: kb.view3d, label: t.preview3d.threeD, group: "view", run: () => setView("3d") },
+    { id: "view.sheets", keys: kb.sheets, label: t.sheets.mode, group: "view", run: () => setView("sheets") },
+    { id: "tab.parts", keys: kb.parts, label: t.inspector.tabs.parts, group: "view", run: showTab("parts") },
+    { id: "tab.checks", keys: kb.checks, label: t.inspector.tabs.checks, group: "view", run: showTab("checks") },
+    { id: "tab.similar", keys: kb.similar, label: t.inspector.tabs.similar, group: "view", run: showTab("similar") },
+    ...(source ? [{ id: "tab.source", keys: kb.source, label: t.files.source.tab, group: "view" as const, run: showTab("source") }] : []),
+  ] : null, t.keys.steps.build);
 
   const similarText = useMemo(() => jobText({ title: project.name, customer: project.customer, tags: [], notes: project.notes, design }), [project.name, project.customer, project.notes, design]);
   const similar = useSimilarJobs({ design: current ? design : null, text: similarText, profile });
@@ -382,7 +396,7 @@ function ProjectBody({ project, projectId, profile, crumbs, onSaveDesign, initia
             ) : view === "3d" ? (
               <ErrorBoundary fallback={<p className="absolute inset-x-4 top-16 text-xs text-foreground" role="status">{t.preview3d.unavailable}</p>}>
                 <Suspense fallback={<p className="absolute inset-x-4 top-16 text-xs text-muted-foreground" role="status">{t.preview3d.loading}</p>}>
-                  <Preview3D layout={build.layout} cabinets={build.cabinets} boards={profile.boards} activePart={activePart} onHoverPart={setHoveredPart} />
+                  <Preview3D keys="build" layout={build.layout} cabinets={build.cabinets} boards={profile.boards} activePart={activePart} onHoverPart={setHoveredPart} />
                 </Suspense>
               </ErrorBoundary>
             ) : (
@@ -394,7 +408,7 @@ function ProjectBody({ project, projectId, profile, crumbs, onSaveDesign, initia
 
           <div className="floating absolute top-3 left-3 flex max-w-[calc(100%-1.5rem)] items-center gap-1 p-1">
             <Segmented label={t.preview3d.view} value={view} onChange={setView} className="border-0"
-              options={[{ value: "2d", label: t.preview3d.twoD }, { value: "3d", label: t.preview3d.threeD }, { value: "sheets", label: t.sheets.mode }]} />
+              options={[{ value: "2d", label: t.preview3d.twoD, keys: kb.view2d }, { value: "3d", label: t.preview3d.threeD, keys: kb.view3d }, { value: "sheets", label: t.sheets.mode, keys: kb.sheets }]} />
             {view === "2d" && build.cabinets.length > 1 && (
               <Select value={String(cabIndex)} onValueChange={(v) => setCabinetIndex(Number(v))}>
                 <SelectTrigger size="sm" aria-label={t.editor.cabinet} className="min-w-0 border-0 shadow-none dark:bg-transparent"><SelectValue /></SelectTrigger>
@@ -433,11 +447,11 @@ function ProjectBody({ project, projectId, profile, crumbs, onSaveDesign, initia
 
           <Tabs value={tab} onValueChange={(v) => setTab(v as InspectorTab)} className="min-h-0 flex-1 gap-0">
             <TabsList variant="line" className="h-11! w-full shrink-0 justify-start gap-0 border-b px-2 py-0 short:h-10! @[440px]:gap-1 @[440px]:px-4">
-              <TabTrigger value="parts" label={t.inspector.tabs.parts} count={build.parts.length} />
-              <TabTrigger value="checks" label={t.inspector.tabs.checks} count={messages.length}
+              <TabTrigger value="parts" keys={kb.parts} label={t.inspector.tabs.parts} count={build.parts.length} />
+              <TabTrigger value="checks" keys={kb.checks} label={t.inspector.tabs.checks} count={messages.length}
                 tone={blocking ? "block" : attention.length ? "warn" : undefined} />
-              <TabTrigger value="similar" label={t.inspector.tabs.similar} count={similar.ranked?.length} icon={<LibraryBig />} />
-              {source && <TabTrigger value="source" label={t.files.source.tab} icon={<FileImage />} />}
+              <TabTrigger value="similar" keys={kb.similar} label={t.inspector.tabs.similar} count={similar.ranked?.length} icon={<LibraryBig />} />
+              {source && <TabTrigger value="source" keys={kb.source} label={t.files.source.tab} icon={<FileImage />} />}
             </TabsList>
 
             <TabsContent value="parts" className="flex min-h-0 flex-col">
@@ -512,22 +526,32 @@ function BuildSummary({ build, use, current, pending, profile }: {
   );
 }
 
-function TabTrigger({ value, label, count, tone, icon }: {
+function TabTrigger({ value, label, count, tone, icon, keys }: {
   value: InspectorTab;
   label: string;
   count?: number | undefined;
   tone?: "warn" | "block" | undefined;
   /** Shown instead of the label while the inspector is narrow (the label stays for screen readers and the tooltip). */
   icon?: ReactNode;
+  /** The tab's shortcut, with its name in a tooltip. */
+  keys: Keys;
 }) {
   return (
-    <TabsTrigger value={value} title={icon ? label : undefined} className="h-full min-w-0 flex-[0_1_auto] gap-1 px-1 text-xs after:bottom-[-1px]! @[440px]:gap-1.5 @[440px]:px-1.5 @[500px]:px-2">
-      {icon && <span aria-hidden="true" className="@[500px]:hidden">{icon}</span>}
-      {/* Shrinks with an ellipsis rather than pushing the last tab out of a narrow inspector with long labels. */}
-      <span className={cn("min-w-0 truncate", icon && "sr-only @[500px]:not-sr-only")}>{label}</span>
-      {count !== undefined && count > 0 && (
-        <Badge variant={tone ?? "count"} className={cn("min-w-5 px-1.5 text-2xs leading-5 tabular-nums", tone && "py-0", icon && "hidden @[500px]:inline-flex")}>{count}</Badge>
-      )}
+    <TabsTrigger value={value} aria-keyshortcuts={ariaKeys(keys)} className="h-full min-w-0 flex-[0_1_auto] gap-1 px-1 text-xs after:bottom-[-1px]! @[440px]:gap-1.5 @[440px]:px-1.5 @[500px]:px-2">
+      <Tooltip>
+        {/* On the content: the trigger keeps its own state attributes. */}
+        <TooltipTrigger asChild>
+          <span className="flex min-w-0 items-center gap-1 @[440px]:gap-1.5">
+            {icon && <span aria-hidden="true" className="@[500px]:hidden">{icon}</span>}
+            {/* Shrinks with an ellipsis rather than pushing the last tab out of a narrow inspector with long labels. */}
+            <span className={cn("min-w-0 truncate", icon && "sr-only @[500px]:not-sr-only")}>{label}</span>
+            {count !== undefined && count > 0 && (
+              <Badge variant={tone ?? "count"} className={cn("min-w-5 px-1.5 text-2xs leading-5 tabular-nums", tone && "py-0", icon && "hidden @[500px]:inline-flex")}>{count}</Badge>
+            )}
+          </span>
+        </TooltipTrigger>
+        <TooltipContent><TipWithKeys label={label} keys={keys} /></TooltipContent>
+      </Tooltip>
     </TabsTrigger>
   );
 }

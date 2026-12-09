@@ -1,5 +1,5 @@
 import type { Build, CompanyProfile, Design, HandleRef, MaterialRef, Redistribution } from "@timbr/engine";
-import { setCabinetWidth } from "@timbr/engine";
+import { addElementAt, equaliseColumns, lookup, setCabinetWidth, setFront, split, type NewElement } from "@timbr/engine";
 import { Redo2, Undo2 } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -7,20 +7,21 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { ResizableHandle, ResizablePanel } from "@/components/ui/resizable";
 import { usePanelRef } from "react-resizable-panels";
 import { usePanelKeys, WorkPanels } from "../shell/WorkPanels";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsList } from "@/components/ui/tabs";
 import { Toggle } from "@/components/ui/toggle";
 import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n";
 import { deleteSelection, settle } from "../../lib/editor/actions";
 import { pushRecent, sameHandle } from "../../lib/editor/finish";
-import { parentSelection, selectionMatcher, selectionMemory, selectionOfPath, type Selection } from "../../lib/editor/selection";
+import { cabinetSelection, childSelection, parentSelection, selectionMatcher, selectionMemory, selectionOfPath, siblingSelection, type Selection } from "../../lib/editor/selection";
+import { duplicateCabinet } from "../../lib/design-edit";
 import { evaluate } from "../../lib/evaluate";
 import { mm } from "../../lib/format";
 import { KEYMAP, useShortcuts } from "../../lib/shortcuts";
 import { ErrorBoundary } from "../ErrorBoundary";
 import { InfoTip } from "../InfoTip";
 import { Segmented } from "../Field";
-import { TipWithKeys } from "../shell/Keys";
+import { KeyTab, TipWithKeys } from "../shell/Keys";
 import { IconButton } from "../shell/TopBar";
 import { EditorContext, type EditorApi, type EditorTab } from "./context";
 import { ElevationEditor } from "./ElevationEditor";
@@ -153,10 +154,91 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
     dragging,
   }), [shown, profile, shownBuild, cabinetId, sel, apply, commit, tab, setTab, changeWidth, recentBoards, recentHandles]);
 
+  // The selected niche (a compartment without parts of its own) takes the quick-add keys.
+  const niche = sel.kind === "compartment" && !lookup(design, sel.ref).hit?.node.split ? sel.ref : null;
+  const add = (e: NewElement) => () => {
+    if (!niche) return false;
+    const r = addElementAt(design, niche, e, undefined, profile);
+    if (r.design === design) return false;
+    apply(r.design, r.ref ? { kind: r.ref.elementId ? "element" : "compartment", ref: r.ref } : undefined);
+  };
+  const divide = (along: "width" | "height") => () => {
+    if (!niche) return false;
+    const r = split(design, niche, along, 2, profile);
+    if (r.design === design) return false;
+    apply(r.design, { kind: "compartment", ref: niche });
+  };
+  // Panes: 2D only, 3D only, both, and the right pane's 3D or parts.
+  const panes = (mode: "2d" | "3d" | "both") => () => {
+    if (compact) {
+      setSingle(mode === "3d" ? "3d" : "2d");
+      return;
+    }
+    const p = previewRef.current;
+    if (mode === "2d") p?.collapse();
+    else {
+      if (p?.isCollapsed()) p.expand();
+      if (mode === "3d") setRight("3d");
+    }
+  };
+
   // Escape goes up one level and Delete removes the selection (outside text fields, dialogs and drags: a drag takes
-  // Escape in the tool scope, above this one).
+  // Escape in the tool scope, above this one). Letters work outside text fields.
   const k = KEYMAP.design;
+  const ka = t.keys.a;
   useShortcuts("step", [
+    { id: "tab.interior", keys: k.interior, label: ka.interior, group: "view", run: () => setTab("interior") },
+    { id: "tab.fronts", keys: k.fronts, label: ka.fronts, group: "view", run: () => setTab("fronts") },
+    { id: "tab.back", keys: k.back, label: ka.back, group: "view", run: () => setTab("back") },
+    { id: "only2d", keys: k.only2d, label: ka.only2d, group: "view", run: panes("2d") },
+    { id: "only3d", keys: k.only3d, label: ka.only3d, group: "view", run: panes("3d") },
+    ...(compact ? [] : [
+      { id: "both", keys: k.both, label: ka.both, group: "view" as const, run: panes("both") },
+      { id: "preview", keys: k.preview, label: ka.preview, group: "view" as const, run: () => {
+        const p = previewRef.current;
+        if (p?.isCollapsed()) p.expand();
+        setRight((r) => (r === "3d" ? "parts" : "3d"));
+      } },
+    ]),
+    { id: "child", keys: k.child, label: ka.child, group: "selection", run: () => {
+      const down = childSelection(design, sel);
+      if (!down) return false;
+      setSelection(down);
+    } },
+    { id: "previous", keys: k.previous, label: ka.previous, group: "selection", run: () => {
+      const s = siblingSelection(design, sel, -1);
+      if (!s) return false;
+      setSelection(s);
+    } },
+    { id: "next", keys: k.next, label: ka.next, group: "selection", run: () => {
+      const s = siblingSelection(design, sel, 1);
+      if (!s) return false;
+      setSelection(s);
+    } },
+    { id: "duplicate", keys: k.duplicate, label: ka.duplicate, group: "edit", inFields: false, run: () => {
+      const i = design.cabinets.findIndex((c) => c.id === cabinetId);
+      const name = design.cabinets[i]?.name;
+      const r = duplicateCabinet(design, i, name ? t.editor.copyName(name) : undefined);
+      apply(r.design as Design, cabinetSelection(r.design.cabinets[r.index]!.id));
+    } },
+    { id: "equalise", keys: k.equalise, label: ka.equalise, group: "edit", run: () => {
+      const next = equaliseColumns(design, cabinetId);
+      if (next === design) return false;
+      apply(next);
+    } },
+    { id: "add.shelf", keys: k.shelf, label: ka.shelf, group: "add", run: add({ type: "shelf" }) },
+    ...(api.hasGlass ? [{ id: "add.glassShelf", keys: k.glassShelf, label: ka.glassShelf, group: "add" as const, run: add({ type: "shelf", glass: true }) }] : []),
+    { id: "add.drawer", keys: k.drawer, label: ka.drawer, group: "add", run: add({ type: "drawers", count: 1 }) },
+    { id: "add.rail", keys: k.rail, label: ka.rail, group: "add", run: add({ type: "rail", kind: "fixed" }) },
+    { id: "add.back", keys: k.backPanel, label: ka.backPanel, group: "add", run: add({ type: "back" }) },
+    { id: "add.door", keys: k.door, label: ka.door, group: "add", run: () => {
+      if (!niche) return false;
+      const next = setFront(design, niche, { kind: "hinged_left" });
+      if (next === design) return false;
+      apply(next, { kind: "front", ref: { ...niche, front: true } });
+    } },
+    { id: "divideAcross", keys: k.divideAcross, label: ka.divideAcross, group: "add", run: divide("width") },
+    { id: "divideHeight", keys: k.divideHeight, label: ka.divideHeight, group: "add", run: divide("height") },
     { id: "parent", keys: k.parent, label: t.keys.a.parent, group: "selection", run: () => {
       const up = parentSelection(design, sel);
       if (!up) return false;
@@ -179,7 +261,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
   const preview3d = (
     <ErrorBoundary fallback={<p className="absolute inset-x-4 top-16 text-xs text-foreground" role="status">{t.preview3d.unavailable}</p>}>
       <Suspense fallback={<p className="absolute inset-x-4 top-16 text-xs text-muted-foreground" role="status">{t.preview3d.loading}</p>}>
-        <Preview3D layout={shownBuild.layout} cabinets={shownBuild.cabinets} boards={profile.boards} activePart={hovered} onHoverPart={setHovered}
+        <Preview3D keys="design" layout={shownBuild.layout} cabinets={shownBuild.cabinets} boards={profile.boards} activePart={hovered} onHoverPart={setHovered}
           onSelectSource={selectSource} isSelected={isSelected} focus={cabinetId} open={open} onOpenChange={setOpen}>
           <WarningsPanel design={design} build={build} onSelect={setSelection} />
         </Preview3D>
@@ -192,15 +274,15 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
       <div className="flex shrink-0 items-center gap-2 px-3 pt-3">
         <Tabs value={tab} onValueChange={(v) => setTab(v as EditorTab)} className="min-w-0">
           <TabsList aria-label={t.ed.tabs.label} className="floating h-9">
-            <TabsTrigger value="interior">{t.ed.tabs.interior}</TabsTrigger>
-            <TabsTrigger value="fronts">{t.ed.tabs.fronts}</TabsTrigger>
-            <TabsTrigger value="back">{t.ed.tabs.back}</TabsTrigger>
+            <KeyTab value="interior" label={t.ed.tabs.interior} keys={k.interior} />
+            <KeyTab value="fronts" label={t.ed.tabs.fronts} keys={k.fronts} />
+            <KeyTab value="back" label={t.ed.tabs.back} keys={k.back} />
           </TabsList>
         </Tabs>
         <div className="flex-1" />
         {compact && (
           <Segmented label={t.ed.panes.label} value={single} onChange={setSingle} className="floating"
-            options={[{ value: "2d", label: t.ed.panes.view2d }, { value: "3d", label: t.ed.panes.view3d }]} />
+            options={[{ value: "2d", label: t.ed.panes.view2d, keys: k.only2d }, { value: "3d", label: t.ed.panes.view3d, keys: k.only3d }]} />
         )}
         <Toggle pressed={ruler} onPressedChange={setRuler} size="sm" className="floating h-9 px-2.5 text-muted-foreground data-[state=on]:text-foreground">
           {t.ed.view.ruler}
@@ -241,7 +323,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
                   {preview3d}
                   <div className="absolute top-3 right-44">
                     <Segmented label={t.ed.panes.label} value={single} onChange={setSingle} className="floating"
-                      options={[{ value: "2d", label: t.ed.panes.view2d }, { value: "3d", label: t.ed.panes.view3d }]} />
+                      options={[{ value: "2d", label: t.ed.panes.view2d, keys: k.only2d }, { value: "3d", label: t.ed.panes.view3d, keys: k.only3d }]} />
                   </div>
                 </div>
               )}
@@ -253,7 +335,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
               <ResizablePanel id="preview" panelRef={previewRef} defaultSize="38" minSize={300} collapsible collapsedSize={0} className="relative flex min-h-0 flex-col">
                 <div className="flex shrink-0 items-center gap-2 border-b border-border-soft px-3 py-1.5">
                   <Segmented label={t.ed.panes.label} value={right} onChange={setRight}
-                    options={[{ value: "3d", label: t.ed.panes.view3d }, { value: "parts", label: t.ed.panes.parts }]} />
+                    options={[{ value: "3d", label: t.ed.panes.view3d, keys: k.preview }, { value: "parts", label: t.ed.panes.parts, keys: k.preview }]} />
                   <p className="min-w-0 flex-1 truncate text-right text-xs text-muted-foreground tabular-nums">
                     {mm(cabinet.width, intl)} × {mm(cabinet.height, intl)} × {mm(cabinet.depth, intl)}
                   </p>

@@ -8,6 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useI18n } from "../../i18n";
 import { frontList, frontsMode, toggleFront, type FrontInfo, type FrontsMode, type ResolvedFronts } from "../../lib/editor/open-fronts";
 import { Segmented } from "../Field";
+import { KEYMAP } from "../../lib/shortcuts";
 import { InfoTip } from "../InfoTip";
 
 type Placement = SceneSettings["furniture"];
@@ -73,7 +74,7 @@ export function FrontsControl({ placement, onChange, furniture, resolved }: {
         )}
       </div>
       <Segmented label={r.fronts} value={mode} onChange={setMode} className="w-full [&>*]:flex-1"
-        options={(["closed", "open", "custom"] as const).map((m) => ({ value: m, label: r.frontsModes[m] }))} />
+        options={(["closed", "open", "custom"] as const).map((m) => ({ value: m, label: r.frontsModes[m], keys: KEYMAP.render.cycleFronts }))} />
       {mode === "custom" && (
         <div className="grid gap-2 rounded-md bg-muted/60 p-2">
           <div className="flex items-center gap-1">

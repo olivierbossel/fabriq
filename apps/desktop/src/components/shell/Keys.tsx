@@ -1,6 +1,8 @@
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
+import { TabsTrigger } from "@/components/ui/tabs";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { keyParts, type Keys as KeySpec } from "../../lib/shortcuts";
+import { ariaKeys, keyParts, type Keys as KeySpec } from "../../lib/shortcuts";
 
 /** A shortcut as key caps (⇧ ⌘ S); nothing for a command without a key. */
 export function Keys({ keys, className }: { keys: KeySpec; className?: string }) {
@@ -20,5 +22,17 @@ export function TipWithKeys({ label, keys }: { label: string; keys: KeySpec }) {
       <span>{label}</span>
       <Keys keys={keys} />
     </span>
+  );
+}
+
+/** A tab with its name and key in a tooltip (on the label: the trigger keeps its own state attributes). */
+export function KeyTab({ value, label, keys }: { value: string; label: string; keys: KeySpec }) {
+  return (
+    <TabsTrigger value={value} aria-keyshortcuts={ariaKeys(keys)}>
+      <Tooltip>
+        <TooltipTrigger asChild><span>{label}</span></TooltipTrigger>
+        <TooltipContent><TipWithKeys label={label} keys={keys} /></TooltipContent>
+      </Tooltip>
+    </TabsTrigger>
   );
 }

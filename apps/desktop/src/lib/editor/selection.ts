@@ -69,6 +69,72 @@ export function parentSelection(design: Pick<Design, "cabinets">, sel: Selection
   }
 }
 
+/**
+ * One level down (Enter): a cabinet to its first column, a column to its compartment, a split compartment to its first
+ * part, a niche to its front or else its first element. Null at the bottom.
+ */
+export function childSelection(design: Pick<Design, "cabinets">, sel: Selection): Selection | null {
+  const r = sel.ref;
+  const { cabinet, column, hit } = lookup(design, r);
+  switch (sel.kind) {
+    case "cabinet": {
+      const first = cabinet?.columns[0];
+      return first ? { kind: "column", ref: { cabinetId: r.cabinetId, columnId: first.id } } : null;
+    }
+    case "column":
+      return column ? { kind: "compartment", ref: { cabinetId: r.cabinetId, columnId: column.id, nodeId: column.root.id } } : null;
+    case "compartment": {
+      const node = hit?.node;
+      if (!node) return null;
+      const base = { cabinetId: r.cabinetId, columnId: r.columnId!, nodeId: node.id };
+      const first = node.split?.children[0];
+      if (first) return { kind: "compartment", ref: { ...base, nodeId: first.id } };
+      if (node.front) return { kind: "front", ref: { ...base, front: true } };
+      const el = node.elements?.[0];
+      return el ? { kind: "element", ref: { ...base, elementId: el.id } } : null;
+    }
+    default:
+      return null;
+  }
+}
+
+/**
+ * The next (`+1`) or previous (`-1`) selection at the same level (arrows): cabinets, columns, the parts of a split,
+ * the elements of a niche. Null at either end or where a level has no order (a front, a board).
+ */
+export function siblingSelection(design: Pick<Design, "cabinets">, sel: Selection, step: 1 | -1): Selection | null {
+  const r = sel.ref;
+  const { cabinet, column, hit } = lookup(design, r);
+  const pick = <T,>(list: readonly T[], i: number) => (i < 0 ? undefined : list[i + step]);
+  switch (sel.kind) {
+    case "cabinet": {
+      const next = pick(design.cabinets, design.cabinets.findIndex((c) => c.id === r.cabinetId));
+      return next ? cabinetSelection(next.id) : null;
+    }
+    case "column": {
+      const cols = cabinet?.columns ?? [];
+      const next = pick(cols, cols.findIndex((c) => c.id === r.columnId));
+      return next ? { kind: "column", ref: { cabinetId: r.cabinetId, columnId: next.id } } : null;
+    }
+    case "compartment": {
+      if (!hit?.parent || !column) return null;
+      const next = pick(hit.parent.split!.children, hit.index);
+      return next ? { kind: "compartment", ref: { ...r, nodeId: next.id } } : null;
+    }
+    case "element": {
+      const els = hit?.node.elements ?? [];
+      const next = pick(els, els.findIndex((e) => e.id === r.elementId));
+      return next ? { kind: "element", ref: { ...r, elementId: next.id } } : null;
+    }
+    case "upright": {
+      const index = sel.index + step;
+      return cabinet && index >= 1 && index < cabinet.columns.length ? { kind: "upright", ref: r, index } : null;
+    }
+    default:
+      return null;
+  }
+}
+
 /** Whether the selection still names something in the design (after an undo, a removal…). */
 export function selectionExists(design: Pick<Design, "cabinets">, sel: Selection): boolean {
   const { cabinet, column, hit, element } = lookup(design, sel.ref);

@@ -38,11 +38,11 @@
 
 ## 6. Shortcut map per step
 
-- [ ] 6.1 Design: tabs, panes, preview, selection moves, add by key, add menu, colours, handles, equalise, exact size, duplicate, 3D tools
-- [ ] 6.2 Render: render, stop, quality, tabs, rooms, light, camera view, engine, gallery
-- [ ] 6.3 Build: views, inspector tabs, parts filter, 3D tools; Drawing: read, apply; projects list
-- [ ] 6.4 Keys in every tooltip of a button with a shortcut
-- [ ] 6.5 Commit: `feat(desktop): shortcut map for every step`
+- [x] 6.1 Design: tabs, panes, preview, selection moves, add by key (selected niche), equalise, duplicate, 3D tools (pickers stay on the pointer: see design.md)
+- [x] 6.2 Render: render, stop, quality, tabs, rooms, light, camera view, engine, open fronts, gallery
+- [x] 6.3 Build: views, inspector tabs, 3D tools; Drawing: read, apply; projects list
+- [x] 6.4 Keys in every tooltip of a button with a shortcut
+- [x] 6.5 Commit: `feat(desktop): shortcut map for every step`
 
 ## 7. Documentation and archive
 

@@ -25,6 +25,8 @@ import { ENVIRONMENT_SPECS, hdriUrl } from "../lib/scene/presets";
 import { useTheme } from "../theme";
 import { FINISH_COLORS } from "./editor/HandleField";
 import { IconButton } from "./shell/TopBar";
+import { TipWithKeys } from "./shell/Keys";
+import { ariaKeys, KEYMAP, useShortcuts, type Keys } from "../lib/shortcuts";
 import { HandleMesh, unitBox } from "./three/HandleMesh";
 
 /**
@@ -66,6 +68,20 @@ interface Props {
   onOpenChange?: ((open: boolean) => void) | undefined;
   /** Extra floating controls (the editor's checks and undo). */
   children?: ReactNode;
+  /** The step whose keys drive the view (O, X, Y, ., and ⌥1–4 for the camera in Design); none without it. */
+  keys?: "design" | "build" | undefined;
+}
+
+/** A toolbar toggle with its name and key in a tooltip. */
+function ToolToggle({ label, keys, children, ...props }: React.ComponentProps<typeof Toggle> & { label: string; keys: Keys | undefined }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Toggle aria-label={label} aria-keyshortcuts={keys ? ariaKeys(keys) : undefined} {...props}>{children}</Toggle>
+      </TooltipTrigger>
+      <TooltipContent>{keys ? <TipWithKeys label={label} keys={keys} /> : label}</TooltipContent>
+    </Tooltip>
+  );
 }
 
 const tool = "h-8 gap-1.5 px-2.5 text-xs text-muted-foreground hover:text-foreground data-[state=on]:bg-primary-soft data-[state=on]:text-primary-ink";
@@ -94,7 +110,7 @@ function useReducedMotion(): boolean {
 }
 
 /** 3D view of the placed parts. Loaded on demand (three.js is a separate chunk). */
-export default function Preview3D({ layout, boards, cabinets, activePart, onHoverPart, onSelectSource, isSelected, focus, open: openProp, onOpenChange, children }: Props) {
+export default function Preview3D({ layout, boards, cabinets, activePart, onHoverPart, onSelectSource, isSelected, focus, open: openProp, onOpenChange, children, keys: keyStep }: Props) {
   const { t } = useI18n();
   const [hideFronts, setHideFronts] = useState(false);
   const [exploded, setExploded] = useState(false);
@@ -115,6 +131,23 @@ export default function Preview3D({ layout, boards, cabinets, activePart, onHove
     return resolveOpenFronts({ layout, cabinets, motions: frontMotions(cabinets, layout), handles, open: "all" }).motions;
   }, [cabinets, layout, handles]);
   const hasFronts = motions.size > 0;
+
+  const km = keyStep === "design" ? KEYMAP.design3d : keyStep === "build" ? KEYMAP.build3d : null;
+  const a = t.keys.a;
+  const preset = (p: ViewPreset) => () => setView((x) => ({ preset: p, n: x.n + 1 }));
+  useShortcuts("step", km && gl ? [
+    ...(hasFronts ? [{ id: "3d.open", keys: km.open, label: a.openFronts, group: "view" as const, run: () => setOpen(!open) }] : []),
+    { id: "3d.hideFronts", keys: [], label: a.hideFronts, group: "view", run: () => setHideFronts((v) => !v) },
+    { id: "3d.exploded", keys: km.exploded, label: a.exploded, group: "view", run: () => setExploded((v) => !v) },
+    { id: "3d.dimensions", keys: km.dimensions, label: a.dimensions, group: "view", run: () => setDimensions((v) => !v) },
+    { id: "3d.fit", keys: km.fit, label: a.fit, group: "view", run: () => setView((x) => ({ ...x, n: x.n + 1 })) },
+    ...(keyStep === "design" ? [
+      { id: "3d.front", keys: KEYMAP.design3d.front, label: a.frontView, group: "view" as const, run: preset("front") },
+      { id: "3d.side", keys: KEYMAP.design3d.side, label: a.sideView, group: "view" as const, run: preset("side") },
+      { id: "3d.top", keys: KEYMAP.design3d.top, label: a.topView, group: "view" as const, run: preset("top") },
+      { id: "3d.threeQuarter", keys: KEYMAP.design3d.threeQuarter, label: a.threeQuarterView, group: "view" as const, run: preset("threeQuarter") },
+    ] : []),
+  ] : null, keyStep ? t.keys.steps[keyStep] : undefined);
 
   if (!gl) return <p className="absolute inset-x-4 top-16 text-xs text-foreground" role="status">{t.preview3d.unavailable}</p>;
 
@@ -148,15 +181,15 @@ export default function Preview3D({ layout, boards, cabinets, activePart, onHove
         </DropdownMenu>
         <Separator orientation="vertical" className="mx-0.5 h-4!" />
         <IconButton label={t.ed.view.zoomOut} size="icon-sm" onClick={() => setZoom((z) => ({ n: z.n + 1, factor: 1.25 }))}><Minus /></IconButton>
-        <IconButton label={t.ed.view.fit} size="icon-sm" onClick={() => setView((x) => ({ ...x, n: x.n + 1 }))}><Maximize /></IconButton>
+        <IconButton label={t.ed.view.fit} hint={km ? <TipWithKeys label={t.ed.view.fit} keys={km.fit} /> : undefined} size="icon-sm" onClick={() => setView((x) => ({ ...x, n: x.n + 1 }))}><Maximize /></IconButton>
         <IconButton label={t.ed.view.zoomIn} size="icon-sm" onClick={() => setZoom((z) => ({ n: z.n + 1, factor: 0.8 }))}><Plus /></IconButton>
       </div>
 
       <div role="toolbar" aria-label={t.ed.view.tools} className="floating absolute bottom-3 left-3 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-0.5 p-1">
-        {hasFronts && <Toggle pressed={open} onPressedChange={setOpen} className={tool} aria-label={t.ed.view.open}><DoorOpen /><span className="hidden @[520px]/preview:inline">{t.ed.view.open}</span></Toggle>}
-        <Toggle pressed={hideFronts} onPressedChange={setHideFronts} className={tool} aria-label={t.preview3d.hideFronts}><PanelTopOpen /><span className="hidden @[520px]/preview:inline">{t.preview3d.hideFronts}</span></Toggle>
-        <Toggle pressed={exploded} onPressedChange={setExploded} className={tool} aria-label={t.preview3d.exploded}><Boxes /><span className="hidden @[520px]/preview:inline">{t.preview3d.exploded}</span></Toggle>
-        <Toggle pressed={dimensions} onPressedChange={setDimensions} className={tool} aria-label={t.ed.view.dimensions}><Ruler /><span className="hidden @[620px]/preview:inline">{t.ed.view.dimensions}</span></Toggle>
+        {hasFronts && <ToolToggle pressed={open} onPressedChange={setOpen} className={tool} label={t.ed.view.open} keys={km?.open}><DoorOpen /><span className="hidden @[520px]/preview:inline">{t.ed.view.open}</span></ToolToggle>}
+        <ToolToggle pressed={hideFronts} onPressedChange={setHideFronts} className={tool} label={t.preview3d.hideFronts} keys={undefined}><PanelTopOpen /><span className="hidden @[520px]/preview:inline">{t.preview3d.hideFronts}</span></ToolToggle>
+        <ToolToggle pressed={exploded} onPressedChange={setExploded} className={tool} label={t.preview3d.exploded} keys={km?.exploded}><Boxes /><span className="hidden @[520px]/preview:inline">{t.preview3d.exploded}</span></ToolToggle>
+        <ToolToggle pressed={dimensions} onPressedChange={setDimensions} className={tool} label={t.ed.view.dimensions} keys={km?.dimensions}><Ruler /><span className="hidden @[620px]/preview:inline">{t.ed.view.dimensions}</span></ToolToggle>
       </div>
       {children}
     </div>

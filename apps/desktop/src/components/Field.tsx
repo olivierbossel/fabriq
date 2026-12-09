@@ -3,9 +3,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useI18n } from "../i18n";
 import { parseNumber } from "../lib/design-edit";
+import { ariaKeys, type Keys } from "../lib/shortcuts";
+import { TipWithKeys } from "./shell/Keys";
 
 /** Dashed border of a field whose value the AI guessed (DESIGN.md: guess mark). */
 const guessedClass = "border-dashed border-faint";
@@ -169,7 +172,8 @@ export function SelectField({ label, value, onChange, error, choices, placeholde
 export function Segmented<T extends string>({ label, value, options, onChange, className, size = "sm" }: {
   label: string;
   value: T;
-  options: ReadonlyArray<{ value: T; label: ReactNode; title?: string }>;
+  /** `keys`: the option's shortcut, shown with its name in a tooltip. */
+  options: ReadonlyArray<{ value: T; label: ReactNode; title?: string; keys?: Keys }>;
   onChange: (value: T) => void;
   className?: string;
   size?: "sm" | "default";
@@ -179,12 +183,22 @@ export function Segmented<T extends string>({ label, value, options, onChange, c
       // A single toggle group can be emptied by clicking the pressed item: keep one chosen.
       onValueChange={(v) => v && onChange(v as T)}
       className={cn("shrink-0 gap-0.5 rounded-lg border bg-muted p-0.5", className)}>
-      {options.map((o) => (
-        <ToggleGroupItem key={o.value} value={o.value} title={o.title}
-          className="rounded-md! px-3 text-xs text-muted-foreground hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs dark:data-[state=on]:bg-accent">
-          {o.label}
-        </ToggleGroupItem>
-      ))}
+      {options.map((o) => {
+        // aria-checked marks the chosen option: a tooltip trigger overrides the item's data-state.
+        const item = (
+          <ToggleGroupItem key={o.value} value={o.value} title={o.keys ? undefined : o.title} aria-keyshortcuts={o.keys ? ariaKeys(o.keys) : undefined}
+            className="rounded-md! px-3 text-xs text-muted-foreground hover:bg-transparent hover:text-foreground aria-checked:bg-card aria-checked:text-foreground aria-checked:shadow-xs dark:aria-checked:bg-input">
+            {o.label}
+          </ToggleGroupItem>
+        );
+        if (!o.keys) return item;
+        return (
+          <Tooltip key={o.value}>
+            <TooltipTrigger asChild>{item}</TooltipTrigger>
+            <TooltipContent><TipWithKeys label={o.title ?? (typeof o.label === "string" ? o.label : "")} keys={o.keys} /></TooltipContent>
+          </Tooltip>
+        );
+      })}
     </ToggleGroup>
   );
 }

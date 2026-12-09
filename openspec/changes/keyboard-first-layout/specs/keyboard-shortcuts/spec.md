@@ -49,7 +49,7 @@ Every active shortcut SHALL be a command of the command palette with its key sho
 - **THEN** its tooltip reads the step's name and ⌘2
 
 ### Requirement: Shortcut map per screen and step
-The application SHALL offer the shortcut map recorded in the change's design: global navigation (palette, shortcuts, sidebar, new project, open, settings, projects, library); on a project the steps ⌘1–⌘4, save, save as, export, side panels and focus mode; on the projects list moving, opening, creating and searching; in Drawing reading and applying; in Design the tabs, panes, preview, selection moves, delete, duplicate, adding shelves, doors, drawers, rails, dividers, cut-outs and backs, colours, handles, equal widths, exact sizes, undo, redo and the 3D tools; in Render render, stop, quality, panel tabs, rooms, light, camera view, engine and gallery; in Build the views, the inspector tabs and the parts filter.
+The application SHALL offer the shortcut map recorded in the change's design: global navigation (palette, shortcuts, sidebar, new project, open, settings, projects, library); on a project the steps ⌘1–⌘4, save, save as, export, side panels and focus mode; on the projects list moving, opening, creating and searching; in Drawing reading and applying; in Design the tabs, panes, preview, selection moves, delete, duplicate, adding shelves, doors, drawers, rails, dividers and backs to the selected niche, equal widths, undo, redo and the 3D tools; in Render render, stop, quality, panel tabs, rooms, light, camera view, engine, the open fronts and, in the render viewer, the gallery; in Build the views, the inspector tabs and the 3D tools.
 
 #### Scenario: Add a shelf by key
 - **WHEN** a niche is selected on the Design step and the user presses S

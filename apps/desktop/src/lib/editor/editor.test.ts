@@ -4,7 +4,7 @@ import { boardsForSlot, handleRef, hasGlassBoard, pushRecent, slotsOf, slotValue
 import { editorTargets, frontSlots, nearestSlot, openingAt } from "./hits";
 import { frontMotions, motionAt, sceneHandles } from "./motion";
 import { openPoint, sceneBounds } from "../preview3d";
-import { cabinetSelection, parentSelection, selectionExists, selectionKey, selectionMatcher, selectionMemory, selectionOfPath, type Selection } from "./selection";
+import { cabinetSelection, childSelection, parentSelection, siblingSelection, selectionExists, selectionKey, selectionMatcher, selectionMemory, selectionOfPath, type Selection } from "./selection";
 import { initHistory, record, redo, undo } from "../history";
 import { equalBoardCentres, evenShelfHeights, snapPair, snapValue } from "./snap";
 
@@ -53,6 +53,21 @@ describe("selection", () => {
     expect(kinds).toEqual(["compartment", "compartment:w", "compartment:r", "column:a", "cabinet:c1"]);
     s = selectionOfPath(d, "c1/a/up/shelf0")!;
     expect(parentSelection(d, s)).toEqual({ kind: "compartment", ref: { cabinetId: "c1", columnId: "a", nodeId: "up" } });
+  });
+
+  it("goes down and sideways by key", () => {
+    const d = design();
+    const path = (x: Selection | null) => x && `${x.kind}:${x.ref.elementId ?? x.ref.nodeId ?? x.ref.columnId ?? x.ref.cabinetId}${x.ref.front ? "#front" : ""}`;
+    const downs: Array<string | null> = [];
+    for (let s: Selection | null = cabinetSelection("c1"); s; s = childSelection(d, s)) downs.push(path(s));
+    expect(downs).toEqual(["cabinet:c1", "column:a", "compartment:r", "compartment:w", "compartment:lo"]);
+    expect(path(childSelection(d, selectionOfPath(d, "c1/b/s")!))).toBe("element:shelf0");
+    expect(path(childSelection(d, { kind: "compartment", ref: { cabinetId: "c1", columnId: "a", nodeId: "w" } }))).toBe("compartment:lo");
+    expect(path(siblingSelection(d, { kind: "column", ref: { cabinetId: "c1", columnId: "a" } }, 1))).toBe("column:b");
+    expect(siblingSelection(d, { kind: "column", ref: { cabinetId: "c1", columnId: "b" } }, 1)).toBeNull();
+    expect(path(siblingSelection(d, selectionOfPath(d, "c1/a/up")!, -1))).toBe("compartment:w");
+    expect(path(siblingSelection(d, selectionOfPath(d, "c1/b/s/shelf0")!, 1))).toBe("element:rail0");
+    expect(siblingSelection(d, cabinetSelection("c1"), -1)).toBeNull();
   });
 
   it("knows when the selection is gone", () => {

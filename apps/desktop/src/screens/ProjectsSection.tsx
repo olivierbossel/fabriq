@@ -13,7 +13,7 @@ import { toast } from "sonner";
 import { ProjectDialog, type Details } from "../components/ProjectDialog";
 import { RecentItems } from "../components/ProjectFileMenu";
 import { TipWithKeys } from "../components/shell/Keys";
-import { KEYMAP } from "../lib/shortcuts";
+import { KEYMAP, useShortcuts } from "../lib/shortcuts";
 import { Page, Screen, TopBar, type Crumb } from "../components/shell/TopBar";
 import { useI18n } from "../i18n";
 import { useNav, type InspectorTab, type ProjectsView } from "../lib/nav";
@@ -91,6 +91,29 @@ function ProjectList({ onOpen, profile }: { onOpen: (id: string) => void; profil
   const [error, setError] = useState<string | null>(null);
   const native = platform.files.native;
 
+  // ↑ and ↓ move between the projects (from anywhere on the list), ↵ opens the one in focus (or the first), N starts a
+  // new one, / searches.
+  const kp = KEYMAP.projects;
+  const a = t.keys.a;
+  const rows = () => [...document.querySelectorAll<HTMLButtonElement>("[data-project-open]")];
+  const move = (by: 1 | -1) => () => {
+    const list = rows();
+    if (!list.length) return false;
+    const i = list.indexOf(document.activeElement as HTMLButtonElement);
+    list[i < 0 ? (by > 0 ? 0 : list.length - 1) : Math.max(0, Math.min(list.length - 1, i + by))]!.focus();
+  };
+  useShortcuts("screen", [
+    { id: "projects.previous", keys: kp.previous, label: a.previousProject, group: "selection", onControls: true, noPalette: true, run: move(-1) },
+    { id: "projects.next", keys: kp.next, label: a.nextProject, group: "selection", onControls: true, noPalette: true, run: move(1) },
+    { id: "projects.open", keys: kp.open, label: a.openProject, group: "selection", noPalette: true, run: () => {
+      const first = projects?.[0];
+      if (!first) return false;
+      onOpen(first.id);
+    } },
+    { id: "projects.create", keys: kp.create, label: a.newProject, group: "file", noPalette: true, run: nav.openNewProject },
+    { id: "projects.search", keys: kp.search, label: a.searchProjects, group: "general", noPalette: true, run: nav.openPalette },
+  ], t.keys.screens.projects);
+
   const act = async (f: () => Promise<unknown>) => {
     try {
       await f();
@@ -125,7 +148,12 @@ function ProjectList({ onOpen, profile }: { onOpen: (id: string) => void; profil
             </DropdownMenu>
           )}
         </div>
-        <Button onClick={nav.openNewProject} className="shrink-0"><Plus />{t.projects.new}</Button>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button onClick={nav.openNewProject} className="shrink-0"><Plus />{t.projects.new}</Button>
+          </TooltipTrigger>
+          <TooltipContent><TipWithKeys label={t.projects.new} keys={KEYMAP.global.newProject} /></TooltipContent>
+        </Tooltip>
       </TopBar>
     }>
       <Page className="grid content-start gap-4">
@@ -211,12 +239,12 @@ function ProjectRow({ project: p, profile, onOpen, onSave, onDuplicate, onDelete
   };
 
   return (
-    <tr className="group cursor-pointer border-t border-border-soft transition-colors hover:bg-accent" onClick={onOpen}>
+    <tr className="group cursor-pointer border-t border-border-soft transition-colors hover:bg-accent has-[[data-project-open]:focus-visible]:bg-accent" onClick={onOpen}>
       <td className="min-w-40 py-2 pr-4 pl-6 xl:pl-8">
         <span className="flex min-w-0 items-center gap-3.5">
           <Thumb project={p} profile={profile} />
           <span className="grid min-w-0">
-            <button type="button" className="truncate text-left font-semibold" aria-label={t.projects.open(p.name)}
+            <button type="button" data-project-open className="truncate rounded-sm text-left font-semibold outline-hidden focus-visible:underline focus-visible:decoration-2 focus-visible:underline-offset-4" aria-label={t.projects.open(p.name)}
               onClick={(e) => { e.stopPropagation(); onOpen(); }}>{p.name}</button>
             {p.filePath && (
               <span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground" title={p.filePath}>

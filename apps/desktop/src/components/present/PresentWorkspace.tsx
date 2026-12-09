@@ -21,7 +21,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -34,7 +34,9 @@ import { ENVIRONMENT_SPECS, hdriPreviewUrl, hdUrl, ROOM_SPECS, WALL_COLOURS } fr
 import { newRenderId } from "../../lib/scene/renders";
 import { NumberField, Segmented, SelectField } from "../Field";
 import { InfoTip } from "../InfoTip";
-import { toggleFront, type ResolvedFronts } from "../../lib/editor/open-fronts";
+import { frontList, frontsMode, toggleFront, type ResolvedFronts } from "../../lib/editor/open-fronts";
+import { KEYMAP, useShortcuts, type ShortcutDef } from "../../lib/shortcuts";
+import { KeyTab, TipWithKeys } from "../shell/Keys";
 import { FrontsControl } from "./FrontsControl";
 import type { RenderProgress } from "./render";
 import { Viewport, type ViewportHandle } from "./Viewport";
@@ -109,6 +111,54 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
     ...s, furniture: { ...s.furniture, openFronts: toggleFront(s.furniture.openFronts ?? [], source, shownOpen) },
   })), [update]);
 
+  // Render keys: ⌘↵ renders, Esc stops (keeping the image so far), 1–4 the quality, R/L/C the tabs, [ ] the room,
+  // , . the light, V the camera view, F the engine, O the fronts (closed, open, custom).
+  const [panel, setPanel] = useState<"room" | "light" | "camera">("room");
+  const kr = KEYMAP.render;
+  const a = t.keys.a;
+  const cycle = <T,>(list: readonly T[], value: T, step: 1 | -1) => list[(list.indexOf(value) + step + list.length) % list.length]!;
+  const room = (step: 1 | -1) => () => {
+    const preset = cycle(ROOM_PRESETS, settings.room.preset, step);
+    const spec = ROOM_SPECS[preset];
+    update((s) => ({ ...s, room: { ...s.room, preset, wallColor: spec.wallColor, floor: spec.floor, window: spec.window, width: null, depth: null } }));
+  };
+  const light = (step: 1 | -1) => () => set("environment", { id: cycle(ENVIRONMENTS, settings.environment.id, step) });
+  const traced = settings.render.engine === "pathtraced";
+  const cycleFronts = () => {
+    const mode = frontsMode(settings.furniture);
+    if (mode === "closed") set("furniture", { doorsOpen: true, openFronts: null });
+    else if (mode === "open") set("furniture", { doorsOpen: true, openFronts: frontList(furniture.cabinets, furniture.layout).map((f) => f.source) });
+    else set("furniture", { doorsOpen: false });
+  };
+  const renderKeys: ShortcutDef[] = [
+    { id: "render", keys: kr.render, label: a.render, group: "render", run: () => {
+      if (busy || !gpu) return false;
+      void render();
+    } },
+    { id: "stop", keys: kr.stop, label: a.stop, group: "render", when: () => busy, run: () => {
+      if (traced && progress?.stage === "rendering") view.current?.stop();
+      else view.current?.cancel();
+    } },
+    ...(traced ? SAMPLE_COUNTS.map((n, i) => ({
+      id: `quality.${n}`, keys: [kr.draft, kr.standard, kr.high, kr.best][i]!, label: a.quality(p.render.qualities[n]!), group: "render" as const,
+      run: () => set("render", { samples: n }),
+    })) : []),
+    { id: "tab.room", keys: kr.room, label: a.roomTab, group: "view", run: () => setPanel("room") },
+    { id: "tab.light", keys: kr.light, label: a.lightTab, group: "view", run: () => setPanel("light") },
+    { id: "tab.camera", keys: kr.camera, label: a.cameraTab, group: "view", run: () => setPanel("camera") },
+    { id: "room.previous", keys: kr.previousRoom, label: a.previousRoom, group: "render", run: room(-1) },
+    { id: "room.next", keys: kr.nextRoom, label: a.nextRoom, group: "render", run: room(1) },
+    { id: "light.previous", keys: kr.previousLight, label: a.previousLight, group: "render", run: light(-1) },
+    { id: "light.next", keys: kr.nextLight, label: a.nextLight, group: "render", run: light(1) },
+    { id: "view.next", keys: kr.nextView, label: a.nextView, group: "render", run: () => {
+      const views = CAMERA_PRESETS.filter((x) => x !== "free" || settings.camera.free);
+      set("camera", { preset: cycle(views, settings.camera.preset, 1) });
+    } },
+    { id: "engine", keys: kr.engine, label: a.engine, group: "render", run: () => set("render", { engine: traced ? "fast" : "pathtraced" }) },
+    ...(frontList(furniture.cabinets, furniture.layout).length ? [{ id: "fronts", keys: kr.cycleFronts, label: a.cycleFronts, group: "render" as const, run: cycleFronts }] : []),
+  ];
+  useShortcuts("step", renderKeys, t.keys.steps.render);
+
   const render = async () => {
     if (!view.current || busy) return;
     setError(null);
@@ -152,12 +202,12 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
       <div className="flex shrink-0 items-center gap-1 border-b border-border-soft px-5 py-1.5">
         <h2 className="flex items-center gap-1.5 text-base font-semibold"><Aperture className="size-4 text-muted-foreground" />{p.title}</h2>
       </div>
-      <Tabs defaultValue="room" className="flex min-h-0 flex-1 flex-col gap-0">
+      <Tabs value={panel} onValueChange={(v) => setPanel(v as typeof panel)} className="flex min-h-0 flex-1 flex-col gap-0">
         <div className="shrink-0 px-5 pt-3">
           <TabsList aria-label={p.tabs.label} className="w-full">
-            <TabsTrigger value="room">{p.tabs.room}</TabsTrigger>
-            <TabsTrigger value="light">{p.tabs.light}</TabsTrigger>
-            <TabsTrigger value="camera">{p.tabs.camera}</TabsTrigger>
+            <KeyTab value="room" label={p.tabs.room} keys={kr.room} />
+            <KeyTab value="light" label={p.tabs.light} keys={kr.light} />
+            <KeyTab value="camera" label={p.tabs.camera} keys={kr.camera} />
           </TabsList>
         </div>
         <ScrollArea type="always" className="min-h-0 flex-1">
@@ -446,7 +496,7 @@ function RenderPanel({ settings, set, progress, error, disabled, onRender, onSto
     <div className="grid shrink-0 gap-3 border-t border-border-soft px-5 py-3">
       <div className="flex min-w-0 items-center gap-1">
         <Segmented label={r.engine} value={s.engine} onChange={(v) => set("render", { engine: v })} className="flex-1 [&>*]:flex-1"
-          options={(["pathtraced", "fast"] as const).map((e) => ({ value: e, label: r.engines[e] }))} />
+          options={(["pathtraced", "fast"] as const).map((e) => ({ value: e, label: r.engines[e], keys: KEYMAP.render.engine }))} />
         <InfoTip label={r.engine}>{r.engineHint}</InfoTip>
       </div>
       <div className="grid grid-cols-2 gap-2">
@@ -473,17 +523,22 @@ function RenderPanel({ settings, set, progress, error, disabled, onRender, onSto
                 <TooltipTrigger asChild>
                   <Button type="button" variant="outline" onClick={onStop} disabled={progress.stage !== "rendering"}><Square />{r.stop}</Button>
                 </TooltipTrigger>
-                <TooltipContent>{r.stopHint}</TooltipContent>
+                <TooltipContent className="grid max-w-64 gap-1"><span>{r.stopHint}</span><TipWithKeys label={r.stop} keys={KEYMAP.render.stop} /></TooltipContent>
               </Tooltip>
             )}
             <Button type="button" variant="ghost" onClick={onCancel} className={cn(!traced && "col-span-2")}>{r.cancel}</Button>
           </div>
         </div>
       ) : (
-        <Button type="button" onClick={onRender} disabled={disabled} className="w-full">
-          <Aperture />{r.start}
-          <span className="ml-auto text-xs font-normal text-primary-foreground/90 tabular-nums">{size.width} × {size.height}</span>
-        </Button>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button type="button" onClick={onRender} disabled={disabled} className="w-full">
+              <Aperture />{r.start}
+              <span className="ml-auto text-xs font-normal text-primary-foreground/90 tabular-nums">{size.width} × {size.height}</span>
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent><TipWithKeys label={r.start} keys={KEYMAP.render.render} /></TooltipContent>
+        </Tooltip>
       )}
       {error && !progress && <p className="text-xs text-foreground" role="alert">{r.failed(error)}</p>}
     </div>
@@ -526,6 +581,17 @@ function Gallery({ projectId, projectName, renders, thumbnail, intl, onDelete, o
   const [confirm, setConfirm] = useState<string | null>(null);
   const shown = renders.find((r) => r.id === open) ?? null;
   const index = (id: string) => renders.length - renders.findIndex((r) => r.id === id);
+  // In the viewer, ← and → step through the renders (newest first).
+  const step = (by: 1 | -1) => () => {
+    const i = renders.findIndex((r) => r.id === open);
+    const next = renders[i + by];
+    if (!next) return false;
+    setOpen(next.id);
+  };
+  useShortcuts("tool", shown ? [
+    { id: "render.previous", keys: KEYMAP.tool.previousRender, label: t.keys.a.previousRender, group: "view", run: step(-1) },
+    { id: "render.next", keys: KEYMAP.tool.nextRender, label: t.keys.a.nextRender, group: "view", run: step(1) },
+  ] : null, g.label);
   const samples = (r: RenderRecord) => (r.engine === "fast" ? g.fast : `${t.present.render.samples(new Intl.NumberFormat(intl).format(r.samples))}${r.denoised ? `, ${g.denoised}` : ""}`);
 
   const exportImage = async (r: RenderRecord, type: "png" | "jpeg") => {

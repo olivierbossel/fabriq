@@ -1,6 +1,7 @@
 import type { Build, CompanyProfile } from "@timbr/engine";
 import type { RenderRecord } from "@timbr/project-file";
 import { Box, Download, Drill, FileImage, FileSpreadsheet, FileText, LayoutPanelLeft, Layers, Shapes } from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -10,6 +11,8 @@ import type { CadFormat } from "../lib/cad/export";
 import { MACHINE_FORMATS, type MachineFormat, type MachiningSource } from "../lib/machining/programs";
 import { cutListSheets, loadCsvFormat, toCsv, toXlsx } from "../lib/cutlist";
 import { exportName, saveDocument } from "../lib/export-file";
+import { ariaKeys, KEYMAP, useShortcuts } from "../lib/shortcuts";
+import { TipWithKeys } from "./shell/Keys";
 
 /**
  * The Export menu of the project screen's top bar: the cut list as CSV or Excel, the furniture as STEP, DXF per panel
@@ -101,18 +104,23 @@ export function ExportMenu({ project, build, profile, disabled, planReason, shee
     }
   };
   const sheetCount = Math.min(3, sheet.renders.length);
+  // ⌘E opens the menu; its items then take the arrows and Enter.
+  const [open, setOpen] = useState(false);
+  useShortcuts("screen", [
+    { id: "export", keys: KEYMAP.project.export, label: e.menu, group: "file", run: () => setOpen(true) },
+  ], t.keys.screens.project);
 
   return (
-    <DropdownMenu modal={false}>
+    <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" aria-label={e.menu} className="shrink-0 text-muted-foreground hover:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground">
+            <Button variant="ghost" size="icon" aria-label={e.menu} aria-keyshortcuts={ariaKeys(KEYMAP.project.export)} className="shrink-0 text-muted-foreground hover:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground">
               <Download />
             </Button>
           </DropdownMenuTrigger>
         </TooltipTrigger>
-        <TooltipContent>{e.menu}</TooltipContent>
+        <TooltipContent><TipWithKeys label={e.menu} keys={KEYMAP.project.export} /></TooltipContent>
       </Tooltip>
       <DropdownMenuContent align="end" className="min-w-56">
         <DropdownMenuItem disabled={!!disabled} onSelect={() => void clientSheet()}>

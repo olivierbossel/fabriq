@@ -52,18 +52,15 @@ macOS symbols; Ctrl replaces ⌘ elsewhere. Letters only work outside fields.
 | | ← / → | Previous / next at the same level |
 | | ⌫ (Delete) | Delete |
 | | ⌘D | Duplicate the cabinet |
-| | S / G | Shelf / glass shelf |
-| | D / ⇧D | Door / door types |
-| | W / ⇧W | Drawer / drawer counts |
-| | R | Hanging rail |
-| | V / H | Divide across / divide in height |
-| | C / K | Cut-out / back panel |
-| | A | Add menu |
-| | M / L | Colours / handles of the selection |
+| | S / G | Shelf / glass shelf (selected niche) |
+| | D | Door, hinged left (selected niche) |
+| | W | One drawer (selected niche) |
+| | R | Hanging rail (selected niche) |
+| | V / H | Divide across / divide in height (selected niche) |
+| | K | Back panel (selected niche) |
 | | E | Equal column widths |
-| | = | Type an exact size |
 | | ⌘Z / ⇧⌘Z | Undo / redo |
-| Design 3D | O / X / Y | Open fronts / exploded / dimensions (with the 2D ruler) |
+| Design 3D | O / X / Y | Open fronts / exploded / dimensions |
 | | . | Fit |
 | | ⌥1 – ⌥4 | Front / side / top / ¾ camera |
 | Render | ⌘↵ | Render |
@@ -74,10 +71,9 @@ macOS symbols; Ctrl replaces ⌘ elsewhere. Letters only work outside fields.
 | | , / . | Previous / next light |
 | | V | Next camera view |
 | | F | Fast preview or path traced |
-| | ← / → | Previous / next render |
+| | O | Fronts: closed → open → custom (open-fronts control) |
 | Build | 2 / 3 / S | 2D / 3D / Sheets |
 | | ⌥1 – ⌥4 | Parts / Checks / Similar / Source |
-| | / | Filter the parts |
 | Build 3D | O / X / Y / . | Open fronts / exploded / dimensions / fit |
 | Tool | Esc | Cancel the drag |
 | | ← / → | Previous / next render (render viewer) |
@@ -86,8 +82,10 @@ Changes from the plan's proposal, after checking the real actions:
 - Tab / ⇧Tab for siblings became ← / →: Tab must keep moving the focus (WCAG 2.1.1); arrows are free outside controls.
 - Render tabs R / L / C instead of T / G / C (mnemonic; no clash inside Render). Camera presets: V (view) cycles them; Q dropped.
 - F in Render toggles fast preview and path tracing (the engine choice); the render still starts with ⌘↵.
-- ⇧ + letter opens the add menu for doors (⇧D, door types) and drawers (⇧W, counts); A opens the whole add menu. Other ⇧ variants had no picker of their own.
-- Y drives both the 2D ruler and the 3D dimensions in Design, so one key shows dimensions everywhere.
+- The quick-add letters act on the selected niche (a compartment without parts of its own) and do nothing elsewhere, so Enter / arrows first, then a letter. The pickers planned behind ⇧D, ⇧W, A, C, M, L and = (door types, drawer counts, the add menu, cut-outs, colours, handles, exact size) need the elevation's add popover or the side panel's pages to open from the keyboard; they stay on the pointer for now and have no key, rather than a dead one.
+- Y shows the 3D dimensions; the 2D ruler keeps its own toggle.
+- `/` in Build had no parts filter field to focus; dropped. Render's ← / → for the gallery live in the render viewer (tool scope).
+- O in Render cycles the open-fronts control (Closed, Open, Custom: Custom starts with every front open); it does not clash with Design's O (open fronts in the 3D preview), another step.
 - ⌘D duplicates the cabinet of the selection (the engine has no element duplicate).
 - `/` on the projects list opens the palette (it lists every project) instead of adding a second search field.
 - Hide fronts is a palette command without a key (H divides in height).
