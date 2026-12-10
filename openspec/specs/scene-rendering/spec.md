@@ -182,3 +182,10 @@ In Present, a front the user asks open (a click in the scene, a drag, a switch o
 #### Scenario: Switched on in the list
 - **WHEN** the user switches on a front that cannot open
 - **THEN** the switch stays off, the row shows "Can't open" and the toast explains why
+
+### Requirement: Shaped pieces in renders and documents
+Renders SHALL draw shaped pieces as their true solids with the boards' textures, and the client sheet, the quote's drawing and project thumbnails SHALL draw them as their outlines.
+
+#### Scenario: Render of a sloped unit
+- **WHEN** a sloped unit is rendered in a room
+- **THEN** the render shows the sloped top and trapezoid doors with their textures

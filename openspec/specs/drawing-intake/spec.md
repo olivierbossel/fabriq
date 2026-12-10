@@ -138,3 +138,10 @@ The intake prompt SHALL describe a column's optional outside `height` and `depth
 #### Scenario: Column taller than its cabinet
 - **WHEN** the model gives a column a height of 950 mm in an 800 mm cabinet
 - **THEN** the repair request names `cabinets.0.columns.1.height` with `column_exceeds_cabinet` and explains that column sizes are outside sizes at most the cabinet's
+
+### Requirement: Sloped tops in intake
+The intake schema and its description SHALL include the sloped top (`slope: { low, height }` on a version 1 cabinet), and the repair loop SHALL treat a refused slope height as a problem at the slope's height path, with a hint giving the allowed range.
+
+#### Scenario: Under the stairs
+- **WHEN** a drawing shows a unit 2000 mm high on the right and 1400 mm on the left
+- **THEN** the proposal has `slope: { low: "left", height: 1400 }` and derives a sloped unit
