@@ -1,0 +1,237 @@
+import { columnRuns, columnSize, runBack, uprightOf } from "./carcass.ts";
+import type { ResolvedCabinet, ResolvedNode } from "./normalize.ts";
+import type { PartLine, PartRole } from "../../src/parts.ts";
+import type { CompanyProfile } from "../../src/profile.ts";
+
+/**
+ * Part layout: where every piece of the parts list sits, in millimetres.
+ *
+ * Coordinates (right-handed, the engine's own names: a section's `z` is already its height above the floor):
+ * - x: width, from the left outer face of the first cabinet to the right;
+ * - y: depth, from the front face of the carcass (0) towards the wall; fronts sit at negative y;
+ * - z: height, from the floor (0) up.
+ *
+ * Sizes always come from the part lines; positions follow the construction standards the parts were derived with
+ * (same formulas as `derive.ts` and the front elevation). A cabinet with a placement stands where it says, turned
+ * about its origin; the others stand side by side after the previous cabinet, front faces aligned.
+ */
+export type Axis = "x" | "y" | "z";
+
+export interface PlacedPart {
+  /** Parts-list line id ("P01"). */
+  partId: string;
+  role: PartRole;
+  cabinetId: string;
+  boardId: string;
+  /** Design path the piece comes from (one of the line's sources). */
+  source: string;
+  /** Lower corner. */
+  x: number;
+  y: number;
+  z: number;
+  /** Extent along each axis: the line's length, width and thickness, oriented by `axes`. */
+  dx: number;
+  dy: number;
+  dz: number;
+  /** Axis carrying the part's length (grain direction when the board has one), width and thickness. */
+  axes: { length: Axis; width: Axis; thickness: Axis };
+}
+
+export interface CabinetPlacement {
+  cabinetId: string;
+  /** Origin of the cabinet: its left outer face, carcass front face, floor. */
+  x: number;
+  y: number;
+  z: number;
+  /** Turn about the origin, degrees counter-clockwise seen from above (the design's placement). */
+  rotation: 0 | 90 | 180 | 270;
+  /** Outside envelope (base included, fronts excluded). */
+  width: number;
+  depth: number;
+  height: number;
+}
+
+export interface PartLayout {
+  cabinets: CabinetPlacement[];
+  parts: PlacedPart[];
+}
+
+type Axes = PlacedPart["axes"];
+type Size = Record<Axis, number>;
+
+const along = (length: Axis, width: Axis, thickness: Axis): Axes => ({ length, width, thickness });
+/** Panels standing on edge, left to right (sides, uprights). */
+const VERTICAL_X = along("z", "y", "x");
+/** Lying panels (top, bottom, shelves). */
+const HORIZONTAL = along("x", "y", "z");
+/** Panels facing the front (back, plinth boards, drawer fronts, drawer box ends). */
+const FACING = along("x", "z", "y");
+/** Drawer box sides: length is the slide length, along the depth. */
+const DRAWER_SIDE = along("y", "z", "x");
+/** Doors: length is the height. */
+const DOOR = along("z", "x", "y");
+
+/**
+ * Place every piece of `parts` (the merged lines of one derivation) for the resolved `cabinets`.
+ * Deterministic: same input, same layout.
+ */
+export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLine[] }, profile: CompanyProfile): PartLayout {
+  const c = profile.construction;
+
+  // One entry per piece: a line lists its source once per piece, so taking entries consumes the quantity exactly.
+  const pool = new Map<string, PartLine[]>();
+  const key = (cabinetId: string, role: PartRole, source: string) => `${cabinetId}|${role}|${source}`;
+  for (const line of input.parts) {
+    for (const source of line.sources) {
+      const k = key(line.cabinetId, line.role, source);
+      const list = pool.get(k);
+      if (list) list.push(line);
+      else pool.set(k, [line]);
+    }
+  }
+
+  const cabinets: CabinetPlacement[] = [];
+  const parts: PlacedPart[] = [];
+  let cursor = 0;
+
+  for (const cab of input.cabinets) {
+    const t = cab.thickness;
+    const W = cab.width;
+    const H = cab.height;
+    const D = cab.depth;
+    const B = cab.baseHeight;
+    const gd = c.back.grooveDepth;
+    const ox = cab.placement ? cab.placement.x : cursor + cab.fillers.left;
+    const oy = cab.placement ? cab.placement.y : 0;
+    const rotation = cab.placement?.rotation ?? 0;
+    if (!cab.placement || rotation === 0) cursor = ox + W + cab.fillers.right;
+
+    const peek = (role: PartRole, source: string) => pool.get(key(cab.id, role, source))?.[0];
+    /** Takes the next piece of `role` from `source` and places it; `at` gets the oriented size. */
+    const place = (role: PartRole, source: string, axes: Axes, at: (s: Size) => [number, number, number]) => {
+      const line = pool.get(key(cab.id, role, source))?.shift();
+      if (!line) return;
+      const s = { x: 0, y: 0, z: 0 } as Size;
+      s[axes.length] = line.length;
+      s[axes.width] = line.width;
+      s[axes.thickness] = line.thickness;
+      const [x, y, z] = at(s);
+      parts.push(turned({
+        partId: line.id, role, cabinetId: cab.id, boardId: line.boardId, source,
+        x: ox + x, y: oy === 0 ? y : oy + y, z, dx: s.x, dy: s.y, dz: s.z, axes,
+      }, ox, oy, rotation));
+    };
+
+    // Carcass, by runs of columns of the same size (carcass.ts; one run for the whole cabinet).
+    const runs = columnRuns(cab);
+    place("side", `${cab.id}/sideL`, VERTICAL_X, () => [0, 0, B]);
+    place("side", `${cab.id}/sideR`, VERTICAL_X, (s) => [W - s.x, 0, B]);
+    if (cab.top.kind === "on") place("top", `${cab.id}/top`, HORIZONTAL, (s) => [-cab.top.overhang.left, -cab.top.overhang.front, H - s.z]);
+    for (const r of runs) {
+      if (r.top !== null && cab.top.kind !== "on") place("top", r.top, HORIZONTAL, (s) => [r.x, 0, r.height - s.z]);
+      place("bottom", r.bottom, HORIZONTAL, () => [r.x, 0, B]);
+    }
+    for (const col of cab.columns.slice(1)) {
+      const u = uprightOf(cab, runs, col.index);
+      place("upright", `${cab.id}/upright${col.index}`, VERTICAL_X, () => [col.x - t, 0, u.z]);
+    }
+    runs.forEach((r, k) => {
+      const b = runBack(cab, runs, k, c.back);
+      if (b && r.back) place("back", r.back, FACING, (s) => [b.x, cab.back.kind === "inset" ? r.depth - c.back.insetFromRear - s.y : r.depth - s.y, b.z]);
+    });
+    place("plinth", `${cab.id}/plinthFront`, FACING, () => [0, cab.base.setback, 0]);
+    // The rear plinth board stands under the back of the shallowest column.
+    const rear = Math.min(...cab.columns.map((col) => columnSize(cab, col).depth));
+    place("plinth", `${cab.id}/plinthRear`, FACING, (s) => [0, rear - s.y, 0]);
+    place("filler", `${cab.id}/fillerL`, DOOR, (s) => [-s.x, -s.y, B]);
+    place("filler", `${cab.id}/fillerR`, DOOR, (s) => [W, -s.y, B]);
+
+    // Compartments in v1 order: each child after the board above (or right of) it; in a leaf, shelves, the front, then drawers.
+    const placeNode = (node: ResolvedNode) => {
+      if (node.split) {
+        const kids = node.split.children;
+        kids.forEach((kid, i) => {
+          if (i < kids.length - 1) {
+            if (node.split!.along === "height") place("fixed_shelf", `${kid.path}/top`, HORIZONTAL, () => [node.x, node.y, kid.z + kid.height]);
+            else place("divider", `${kid.path}/right`, VERTICAL_X, () => [kid.x + kid.width, node.y, node.z]);
+          }
+          placeNode(kid);
+        });
+      }
+      for (const e of node.elements) {
+        const back = node.y + node.depth;
+        if (e.type === "shelf") {
+          if (e.mount === "fixed") {
+            place("fixed_shelf", e.path, HORIZONTAL, (s) => [node.x, e.depth === "half" ? back - s.y : node.y, e.z - s.z / 2]);
+          } else {
+            // Centred in the width, flush with the back.
+            place(e.glass ? "glass_shelf" : "adjustable_shelf", e.path, HORIZONTAL, (s) => [node.x + (node.width - s.x) / 2, back - s.y, e.z - s.z / 2]);
+          }
+        } else if (e.type === "pullout_shelf") {
+          place("pullout_shelf", e.path, HORIZONTAL, (s) => [node.x + (node.width - s.x) / 2, node.y, e.z - s.z / 2]);
+        } else if (e.type === "back") {
+          place("back", e.path, FACING, () => [node.x, e.y, node.z]);
+        }
+      }
+      const f = node.front;
+      if (f) {
+        const role: PartRole = f.kind === "panel" ? "front_panel" : f.kind === "lift_up" || f.kind === "drop_down" ? "flap" : "door";
+        const name = role === "front_panel" ? "panel" : role === "flap" ? "flap" : "door";
+        for (const leaf of f.leaves) {
+          place(role, `${f.path}/${name}${role === "door" ? leaf.suffix : ""}`, DOOR, (s) => [leaf.x, f.position === "overlay" ? -s.y : 0, f.z]);
+        }
+      }
+      for (const e of node.elements) {
+        if (e.type !== "drawers") continue;
+        e.fronts.forEach((fr, k) => {
+          const path = `${node.path}/drawer${k}`;
+          place("drawer_front", path, FACING, (s) => [fr.x, e.inner ? e.frontY : -s.y, fr.z]);
+          const side = peek("drawer_side", path);
+          if (!side) return; // no slide fits: the engine derived no box
+          const len = side.length;
+          const boxH = side.width;
+          const st = side.thickness;
+          const boxW = node.width - 2 * (e.spacer ?? 0) - c.drawer.boxWidthDeduction;
+          const x0 = node.x + (e.spacer ?? 0) + c.drawer.boxWidthDeduction / 2;
+          const y0 = e.boxY;
+          // Centred on its front, kept inside the opening.
+          const z0 = Math.min(Math.max(fr.z + (fr.height - boxH) / 2, node.z), node.z + node.height - boxH);
+          place("drawer_side", path, DRAWER_SIDE, () => [x0, y0, z0]);
+          place("drawer_side", path, DRAWER_SIDE, (s) => [x0 + boxW - s.x, y0, z0]);
+          place("drawer_box_end", path, FACING, () => [x0 + st, y0, z0]);
+          place("drawer_box_end", path, FACING, (s) => [x0 + st, y0 + len - s.y, z0]);
+          place("drawer_bottom", path, HORIZONTAL, (s) => [x0 + st - gd, y0 + st - gd, z0 + Math.min(c.drawer.bottomOffset ?? 10, Math.max(0, boxH - s.z))]);
+        });
+      }
+    };
+    for (const col of cab.columns) placeNode(col.root);
+
+    cabinets.push({ cabinetId: cab.id, x: ox, y: oy, z: 0, rotation, width: W, depth: D, height: H });
+  }
+
+  return { cabinets, parts };
+}
+
+/** A placed piece turned by `rotation` degrees (counter-clockwise from above) about the cabinet origin (ox, oy). */
+function turned(p: PlacedPart, ox: number, oy: number, rotation: 0 | 90 | 180 | 270): PlacedPart {
+  if (rotation === 0) return p;
+  const swap = (a: Axis): Axis => (a === "x" ? "y" : a === "y" ? "x" : a);
+  const lx0 = p.x - ox;
+  const ly0 = p.y - oy;
+  const lx1 = lx0 + p.dx;
+  const ly1 = ly0 + p.dy;
+  let x: number; let y: number; let dx = p.dx; let dy = p.dy;
+  let axes = p.axes;
+  if (rotation === 90) {
+    x = ox - ly1; y = oy + lx0; dx = p.dy; dy = p.dx;
+    axes = { length: swap(axes.length), width: swap(axes.width), thickness: swap(axes.thickness) };
+  } else if (rotation === 180) {
+    x = ox - lx1; y = oy - ly1;
+  } else {
+    x = ox + ly0; y = oy - lx1; dx = p.dy; dy = p.dx;
+    axes = { length: swap(axes.length), width: swap(axes.width), thickness: swap(axes.thickness) };
+  }
+  return { ...p, x: round(x), y: round(y), dx, dy, axes };
+}
+
+const round = (v: number) => Math.round(v * 1e6) / 1e6;

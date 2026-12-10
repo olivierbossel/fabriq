@@ -12,6 +12,7 @@ import type { CabinetV1, ColumnV1, DesignV1Input, SectionV1 } from "./design-v1.
  *   element (its shelves were ignored by v1 and are dropped); adjustable shelves become shelf elements.
  * - Cabinet board overrides become the cabinet's `carcass` and `front` materials.
  * - A column's own outside height and depth (lower or shallower than the cabinet) are kept as they are.
+ * - A sloped top becomes the slope of a top board between the sides.
  */
 export function migrateDesign(input: DesignV1Input): Design {
   const d = input as Partial<DesignV1Input>;
@@ -56,6 +57,7 @@ function migrateCabinet(c: Partial<CabinetV1>): Cabinet {
     if (c.carcassBoardId !== undefined) out.materials.carcass = { boardId: c.carcassBoardId };
     if (c.frontBoardId !== undefined) out.materials.front = { boardId: c.frontBoardId };
   }
+  if (c.slope !== undefined) out.top = { kind: "board", slope: { ...c.slope } };
   // Keep the key order of v1 cabinets readable: id, name, sizes, materials, columns.
   const { columns, ...rest } = out;
   return { ...rest, columns };
@@ -76,6 +78,7 @@ export function migrateDesignPath(path: string, migrated: Pick<Design, "cabinets
   if (key === undefined) return head;
   if (key === "carcassBoardId") return `${head}.materials.carcass.boardId`;
   if (key === "frontBoardId") return `${head}.materials.front.boardId`;
+  if (key === "slope") return [`${head}.top.slope`, ...parts.slice(3)].join(".");
   if (key !== "columns") return [head, ...parts.slice(2)].join(".");
   if (parts[3] === undefined) return `${head}.columns`;
   const col = `${head}.columns.${parts[3]}`;
@@ -110,6 +113,7 @@ export function downgradeDesignPath(path: string, design: Pick<Design, "cabinets
     if (parts[3] === "front" && parts[4] === "boardId") return `${head}.frontBoardId`;
     return head;
   }
+  if (key === "top" && parts[3] === "slope") return [`${head}.slope`, ...parts.slice(4)].join(".");
   if (key !== "columns") return ["width", "height", "depth", "name", "id"].includes(key) ? `${head}.${key}` : head;
   if (parts[3] === undefined) return `${head}.columns`;
   const j = Number(parts[3]);
@@ -160,7 +164,10 @@ export function downgradeDesign(input: AnyDesignInput): DesignV1Input | null {
   if (input.defaults?.materials && Object.keys(input.defaults.materials).length) return null;
   const cabinets: CabinetV1[] = [];
   for (const c of input.cabinets) {
-    if (c.base || c.top || c.back || c.fillers || c.doubleSided) return null;
+    // A top is version 1's only as a level or sloped board between the sides.
+    const top = c.top;
+    if (top && (top.kind !== "board" || top.overhang !== undefined || Object.keys(top).some((k) => k !== "kind" && k !== "slope"))) return null;
+    if (c.base || c.back || c.fillers || c.doubleSided) return null;
     const m = c.materials ?? {};
     if (Object.keys(m).some((k) => k !== "carcass" && k !== "front")) return null;
     const columns: ColumnV1[] = [];
@@ -186,6 +193,7 @@ export function downgradeDesign(input: AnyDesignInput): DesignV1Input | null {
     }
     const out: CabinetV1 = { id: c.id, width: c.width, height: c.height, depth: c.depth, columns };
     if (c.name !== undefined) out.name = c.name;
+    if (top?.slope) out.slope = { ...top.slope };
     if (m.carcass) out.carcassBoardId = m.carcass.boardId;
     if (m.front) out.frontBoardId = m.front.boardId;
     cabinets.push(out);

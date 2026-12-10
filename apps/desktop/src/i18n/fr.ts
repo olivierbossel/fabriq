@@ -1,3 +1,4 @@
+import type { AngledCut } from "@timbr/engine";
 import type { Messages } from "./en";
 import { calibrationFr } from "./calibration.fr";
 import { editor3dFr } from "./editor3d.fr";
@@ -16,6 +17,10 @@ const plural = (n: number, one: string, many: string) => `${n} ${n < 2 ? one : m
 const _ = " ";
 
 /** French UI text (Swiss workshop vocabulary). */
+
+/** An angle or a length to 0.1, in the interface's number style. */
+const deg = (v: number, locale: string) => new Intl.NumberFormat(locale, { maximumFractionDigits: 1, useGrouping: false }).format(v);
+
 export const fr: Messages = {
   nav: {
     label: "Principal",
@@ -151,10 +156,11 @@ export const fr: Messages = {
       part: "Pièce", role: "Désignation", cabinet: "Caisson", board: "Panneau", boardName: "Nom du panneau", thickness: "Épaisseur (mm)",
       length: "Longueur (mm)", width: "Largeur (mm)", qty: "Qté", grain: "Fil",
       l1: "Chant L1", l2: "Chant L2", w1: "Chant l1", w2: "Chant l2",
-      holes: "Perçages", hingeCups: "Boîtiers de charnière", grooves: "Rainures", notes: "Remarques",
+      holes: "Perçages", hingeCups: "Boîtiers de charnière", grooves: "Rainures", cuts: "Coupes d’angle", notes: "Remarques",
       band: "Chant", code: "Code", name: "Nom", kind: "Type", edges: "Chants posés", metres: "Mètres", parts: "Pièces", netArea: "Surface nette (m²)", sheets: "Panneaux entiers",
     },
     grainAlong: "dans la longueur",
+    cut: (c: AngledCut) => `${c.kind === "bevel" ? "Biseau" : "Coupe d’angle"} ${deg(c.angle, "fr-CH")}°, ${c.at === "end" ? "une extrémité" : c.at === "ends" ? "deux extrémités" : "un chant"}, côté court ${deg(c.short, "fr-CH")}`,
     csv: {
       title: "Liste de débit en CSV",
       hint: "Comment les tableurs de cet ordinateur lisent les nombres. Excel en Suisse et dans la plupart de l’Europe attend un point-virgule.",
@@ -395,6 +401,8 @@ export const fr: Messages = {
   },
 
   parts: {
+    /** A part cut at an angle (under a sloped top). */
+    angled: (angle: number) => `∠ ${deg(angle, "fr-CH")}°`,
     none: "Aucune pièce",
     lines: (n) => plural(n, "ligne", "lignes"),
     linesOf: (shown, total) => `${shown} sur ${total} lignes`,
@@ -451,6 +459,13 @@ export const fr: Messages = {
     column_exceeds_cabinet: (p) => `${p.axis === "depth" ? "Profondeur" : "Hauteur"} de colonne de ${p.size}${_}mm au-delà des ${p.max}${_}mm du caisson`,
     column_sizes_with_overhang: () => `Colonnes de taille propre${_}: dessus entre les côtés, sans porte-à-faux`,
     column_depth_step_too_small: (p) => `Écart de profondeur de ${p.step}${_}mm entre colonnes${_}: au moins ${p.min}${_}mm pour la rainure du dos`,
+    sloped_top_unsupported: (p) => p.with === "overhang" ? `Un dessus incliné ne peut pas déborder${_}: mettez-le entre les côtés`
+      : p.with === "column_sizes" ? "Un dessus incliné demande des colonnes à la taille du caisson"
+      : p.with === "flap" ? `Les abattants ne suivent pas un dessus incliné${_}: utilisez une porte`
+      : `Les tiroirs n’atteignent pas un dessus incliné${_}: ajoutez un rayon fixe au-dessus, ou une porte`,
+    sloped_top_height: (p) => `Côté bas du dessus incliné de ${p.height}${_}mm${_}: de ${p.min} à moins de ${p.max}${_}mm`,
+    sloped_top_too_steep: (p) => `Dessus incliné à ${p.angle}°${_}: au plus ${p.max}° pour la scie`,
+    sloped_top_joints: (p) => `${p.joints} assemblages au dessus incliné${_}: montés à la main, sans perçage`,
     fitting_not_set: (p): string => {
       const label = (fr.profileEditor.field as Record<string, unknown>)[p.fitting === "foot" ? "footId" : String(p.fitting)];
       return typeof label === "string" ? `${label}${_}: aucun modèle choisi dans le profil de l’entreprise` : "Une ferrure n’est pas choisie dans le profil de l’entreprise";
@@ -482,6 +497,10 @@ export const fr: Messages = {
     column_exceeds_cabinet: "hors caisson",
     column_sizes_with_overhang: "porte-à-faux",
     column_depth_step_too_small: "écart de profondeur",
+    sloped_top_unsupported: "dessus incliné",
+    sloped_top_height: "côté bas",
+    sloped_top_too_steep: "trop raide",
+    sloped_top_joints: "assemblage manuel",
     fitting_not_set: "ferrure",
   },
 

@@ -154,6 +154,18 @@ describe("intake pipeline", () => {
     expect(t.userText(1)).toContain("OUTSIDE size and at most the cabinet's");
   });
 
+  it("reads a sloped top, and repairs a low side as high as the cabinet, with a hint", async () => {
+    const sloped = { ...valid, cabinets: [{ ...valid.cabinets[0]!, slope: { low: "left", height: 600 } }] };
+    const flat = { ...valid, cabinets: [{ ...valid.cabinets[0]!, slope: { low: "left", height: valid.cabinets[0]!.height } }] };
+    const t = scripted(answer({ design: flat }), answer({ design: sloped }));
+    const r = await run(t.transport);
+    expect(r.status).toBe("ok");
+    if (r.status !== "ok") return;
+    expect(r.design.cabinets[0]!.top).toEqual({ kind: "board", slope: { low: "left", height: 600 } });
+    expect(r.attempts[0]!.problems).toEqual([expect.objectContaining({ path: "cabinets.0.slope.height", code: "sloped_top_height" })]);
+    expect(t.userText(1)).toContain("OUTSIDE height at the LOWER side");
+  });
+
   it("asks again for a board that is not in the profile", async () => {
     const unknown = { ...valid, cabinets: [{ ...valid.cabinets[0]!, frontBoardId: "U999" }] };
     const t = scripted(answer({ design: unknown }), answer({ design: valid }));

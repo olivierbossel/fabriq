@@ -1,3 +1,4 @@
+import type { AngledCut } from "@timbr/engine";
 import type { Messages } from "./en";
 import { calibrationDe } from "./calibration.de";
 import { editor3dDe } from "./editor3d.de";
@@ -15,6 +16,10 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 const _ = " ";
 
 /** German UI text (Swiss workshop vocabulary, Swiss spelling: ss, Offerte, Tablar). */
+
+/** An angle or a length to 0.1, in the interface's number style. */
+const deg = (v: number, locale: string) => new Intl.NumberFormat(locale, { maximumFractionDigits: 1, useGrouping: false }).format(v);
+
 export const de: Messages = {
   nav: {
     label: "Hauptnavigation",
@@ -150,10 +155,11 @@ export const de: Messages = {
       part: "Teil", role: "Bezeichnung", cabinet: "Korpus", board: "Platte", boardName: "Plattenname", thickness: "Dicke (mm)",
       length: "Länge (mm)", width: "Breite (mm)", qty: "Anz.", grain: "Faser",
       l1: "Kante L1", l2: "Kante L2", w1: "Kante B1", w2: "Kante B2",
-      holes: "Bohrungen", hingeCups: "Topfbohrungen", grooves: "Nuten", notes: "Bemerkungen",
+      holes: "Bohrungen", hingeCups: "Topfbohrungen", grooves: "Nuten", cuts: "Winkelschnitte", notes: "Bemerkungen",
       band: "Kante", code: "Code", name: "Name", kind: "Art", edges: "Kanten", metres: "Meter", parts: "Teile", netArea: "Nettofläche (m²)", sheets: "Ganze Platten",
     },
     grainAlong: "längs",
+    cut: (c: AngledCut) => `${c.kind === "bevel" ? "Gehrung" : "Schrägschnitt"} ${deg(c.angle, "de-CH")}°, ${c.at === "end" ? "ein Ende" : c.at === "ends" ? "beide Enden" : "eine Kante"}, kurze Seite ${deg(c.short, "de-CH")}`,
     csv: {
       title: "Zuschnittliste als CSV",
       hint: "Wie Tabellenprogramme auf diesem Computer Zahlen lesen. Excel in der Schweiz und in den meisten Ländern Europas erwartet ein Semikolon.",
@@ -394,6 +400,8 @@ export const de: Messages = {
   },
 
   parts: {
+    /** A part cut at an angle (under a sloped top). */
+    angled: (angle: number) => `∠ ${deg(angle, "de-CH")}°`,
     none: "Keine Teile",
     lines: (n) => plural(n, "Zeile", "Zeilen"),
     linesOf: (shown, total) => `${shown} von ${total} Zeilen`,
@@ -450,6 +458,13 @@ export const de: Messages = {
     column_exceeds_cabinet: (p) => `Spalten${p.axis === "depth" ? "tiefe" : "höhe"} ${p.size} mm über den ${p.max} mm des Korpus`,
     column_sizes_with_overhang: () => "Spalten mit eigener Grösse brauchen eine Deckplatte zwischen den Seiten, ohne Überstand",
     column_depth_step_too_small: (p) => `Tiefenunterschied der Spalten ${p.step} mm: mindestens ${p.min} mm für die Rückwandnut`,
+    sloped_top_unsupported: (p) => p.with === "overhang" ? "Eine schräge Deckplatte kann nicht überstehen: zwischen die Seiten setzen"
+      : p.with === "column_sizes" ? "Eine schräge Deckplatte braucht Spalten in Korpusgrösse"
+      : p.with === "flap" ? "Klappen folgen keiner Schräge: eine Tür verwenden"
+      : "Schubladen erreichen keine schräge Deckplatte: Fachboden darüber oder eine Tür",
+    sloped_top_height: (p) => `Tiefe Seite der Schräge ${p.height} mm: von ${p.min} bis unter ${p.max} mm`,
+    sloped_top_too_steep: (p) => `Schräge von ${p.angle}°: höchstens ${p.max}° für die Säge`,
+    sloped_top_joints: (p) => `${p.joints} Verbindungen an der Schräge: von Hand montiert, nicht gebohrt`,
     fitting_not_set: (p): string => {
       const label = (de.profileEditor.field as Record<string, unknown>)[p.fitting === "foot" ? "footId" : String(p.fitting)];
       return typeof label === "string" ? `${label} im Firmenprofil nicht gewählt` : "Ein Beschlag ist im Firmenprofil nicht gewählt";
@@ -481,6 +496,10 @@ export const de: Messages = {
     column_exceeds_cabinet: "über Korpus",
     column_sizes_with_overhang: "Überstand",
     column_depth_step_too_small: "Tiefenstufe",
+    sloped_top_unsupported: "Schräge",
+    sloped_top_height: "tiefe Seite",
+    sloped_top_too_steep: "zu steil",
+    sloped_top_joints: "Handmontage",
     fitting_not_set: "Beschlag",
   },
 

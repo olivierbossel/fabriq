@@ -2,6 +2,7 @@ import { columnRuns, columnSize, runBack, uprightOf } from "./carcass.ts";
 import type { ResolvedCabinet, ResolvedNode } from "./normalize.ts";
 import type { PartLine, PartRole } from "./parts.ts";
 import type { CompanyProfile } from "./profile.ts";
+import { ceilingAt, leafEdges, slopedBackEdges, slopeOf, topAt } from "./slope.ts";
 
 /**
  * Part layout: where every piece of the parts list sits, in millimetres.
@@ -35,6 +36,25 @@ export interface PlacedPart {
   dz: number;
   /** Axis carrying the part's length (grain direction when the board has one), width and thickness. */
   axes: { length: Axis; width: Axis; thickness: Axis };
+  /**
+   * A shaped piece (under a sloped top): its true outline, a polygon in the plane across `along` (points (x, z) along
+   * y, (y, z) along x, in layout coordinates), extruded over the box's extent along `along`. The box is its bounding
+   * box. Absent on rectangular pieces.
+   */
+  outline?: { along: Axis; points: Array<[number, number]> };
+  /**
+   * A tilted piece (a sloped top): its length axis rises by `tilt` degrees towards the positive end of that axis (the
+   * box's own length runs along `axes.length`). Its size is the part line's; the box is its bounding box.
+   */
+  tilt?: number;
+}
+
+/** What a shaped piece adds to its placement (cabinet coordinates before the cabinet's offset and turn). */
+interface Shape {
+  outline: Array<[number, number]>;
+  /** Bounding box in x and z, for a tilted piece whose box is not its part line's size. */
+  box?: { x: number; z: number; dx: number; dz: number };
+  tilt?: number;
 }
 
 export interface CabinetPlacement {
@@ -108,36 +128,68 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
 
     const peek = (role: PartRole, source: string) => pool.get(key(cab.id, role, source))?.[0];
     /** Takes the next piece of `role` from `source` and places it; `at` gets the oriented size. */
-    const place = (role: PartRole, source: string, axes: Axes, at: (s: Size) => [number, number, number]) => {
+    const place = (role: PartRole, source: string, axes: Axes, at: (s: Size) => [number, number, number], shape?: Shape) => {
       const line = pool.get(key(cab.id, role, source))?.shift();
       if (!line) return;
       const s = { x: 0, y: 0, z: 0 } as Size;
       s[axes.length] = line.length;
       s[axes.width] = line.width;
       s[axes.thickness] = line.thickness;
-      const [x, y, z] = at(s);
-      parts.push(turned({
+      let [x, y, z] = at(s);
+      if (shape?.box) {
+        x = shape.box.x;
+        z = shape.box.z;
+        s.x = shape.box.dx;
+        s.z = shape.box.dz;
+      }
+      const p: PlacedPart = {
         partId: line.id, role, cabinetId: cab.id, boardId: line.boardId, source,
         x: ox + x, y: oy === 0 ? y : oy + y, z, dx: s.x, dy: s.y, dz: s.z, axes,
-      }, ox, oy, rotation));
+      };
+      if (shape) {
+        p.outline = { along: "y", points: shape.outline.map(([px, pz]) => [ox + px, pz]) };
+        if (shape.tilt !== undefined) p.tilt = shape.tilt;
+      }
+      parts.push(turned(p, ox, oy, rotation));
     };
+    // A sloped top (slope.ts): the pieces it reaches get their outline seen from the front.
+    const g = slopeOf(cab);
+    const ceil = (x: number) => ceilingAt(g!, x);
+    /** A board standing front to back from `z0`, between x0 and x1, up to `top`. */
+    const standing = (x0: number, z0: number, top: (x: number) => number, th: number): Shape => ({ outline: [[x0, z0], [x0 + th, z0], [x0 + th, top(x0 + th)], [x0, top(x0)]] });
+    /** A piece across the cabinet from x0 to x1, from `z0`, `left` and `right` high at its ends. */
+    const across = (x0: number, x1: number, z0: number, left: number, right: number): Shape => ({ outline: [[x0, z0], [x1, z0], [x1, z0 + right], [x0, z0 + left]] });
 
     // Carcass, by runs of columns of the same size (carcass.ts; one run for the whole cabinet).
     const runs = columnRuns(cab);
-    place("side", `${cab.id}/sideL`, VERTICAL_X, () => [0, 0, B]);
-    place("side", `${cab.id}/sideR`, VERTICAL_X, (s) => [W - s.x, 0, B]);
+    const outer = (x: number) => topAt(g!, x);
+    place("side", `${cab.id}/sideL`, VERTICAL_X, () => [0, 0, B], g ? standing(0, B, outer, t) : undefined);
+    place("side", `${cab.id}/sideR`, VERTICAL_X, (s) => [W - s.x, 0, B], g ? standing(W - t, B, outer, t) : undefined);
     if (cab.top.kind === "on") place("top", `${cab.id}/top`, HORIZONTAL, (s) => [-cab.top.overhang.left, -cab.top.overhang.front, H - s.z]);
     for (const r of runs) {
-      if (r.top !== null && cab.top.kind !== "on") place("top", r.top, HORIZONTAL, (s) => [r.x, 0, r.height - s.z]);
+      if (r.top !== null && cab.top.kind !== "on") {
+        let shape: Shape | undefined;
+        if (g) {
+          // Along the slope between the sides: a parallelogram seen from the front.
+          const x0 = r.x;
+          const x1 = r.x + r.width;
+          const lo = Math.min(ceil(x0), ceil(x1));
+          const hi = Math.max(outer(x0), outer(x1));
+          shape = { outline: [[x0, ceil(x0)], [x1, ceil(x1)], [x1, outer(x1)], [x0, outer(x0)]], box: { x: x0, z: lo, dx: r.width, dz: hi - lo }, tilt: Math.sign(g.grade) * g.angle };
+        }
+        place("top", r.top, HORIZONTAL, (s) => [r.x, 0, r.height - s.z], shape);
+      }
       place("bottom", r.bottom, HORIZONTAL, () => [r.x, 0, B]);
     }
     for (const col of cab.columns.slice(1)) {
       const u = uprightOf(cab, runs, col.index);
-      place("upright", `${cab.id}/upright${col.index}`, VERTICAL_X, () => [col.x - t, 0, u.z]);
+      place("upright", `${cab.id}/upright${col.index}`, VERTICAL_X, () => [col.x - t, 0, u.z], g ? standing(col.x - t, u.z, ceil, t) : undefined);
     }
     runs.forEach((r, k) => {
       const b = runBack(cab, runs, k, c.back);
-      if (b && r.back) place("back", r.back, FACING, (s) => [b.x, cab.back.kind === "inset" ? r.depth - c.back.insetFromRear - s.y : r.depth - s.y, b.z]);
+      if (!b || !r.back) return;
+      const e = g ? slopedBackEdges(cab, b, c.back.grooveDepth) : null;
+      place("back", r.back, FACING, (s) => [b.x, cab.back.kind === "inset" ? r.depth - c.back.insetFromRear - s.y : r.depth - s.y, b.z], e ? across(b.x, b.x + b.width, b.z, e.left, e.right) : undefined);
     });
     place("plinth", `${cab.id}/plinthFront`, FACING, () => [0, cab.base.setback, 0]);
     // The rear plinth board stands under the back of the shallowest column.
@@ -153,7 +205,7 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
         kids.forEach((kid, i) => {
           if (i < kids.length - 1) {
             if (node.split!.along === "height") place("fixed_shelf", `${kid.path}/top`, HORIZONTAL, () => [node.x, node.y, kid.z + kid.height]);
-            else place("divider", `${kid.path}/right`, VERTICAL_X, () => [kid.x + kid.width, node.y, node.z]);
+            else place("divider", `${kid.path}/right`, VERTICAL_X, () => [kid.x + kid.width, node.y, node.z], g && node.rise ? standing(kid.x + kid.width, node.z, ceil, node.split!.thickness) : undefined);
           }
           placeNode(kid);
         });
@@ -170,7 +222,8 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
         } else if (e.type === "pullout_shelf") {
           place("pullout_shelf", e.path, HORIZONTAL, (s) => [node.x + (node.width - s.x) / 2, node.y, e.z - s.z / 2]);
         } else if (e.type === "back") {
-          place("back", e.path, FACING, () => [node.x, e.y, node.z]);
+          const rise = g ? node.rise : undefined;
+          place("back", e.path, FACING, () => [node.x, e.y, node.z], rise ? across(node.x, node.x + node.width, node.z, node.height + rise.left, node.height + rise.right) : undefined);
         }
       }
       const f = node.front;
@@ -178,7 +231,8 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
         const role: PartRole = f.kind === "panel" ? "front_panel" : f.kind === "lift_up" || f.kind === "drop_down" ? "flap" : "door";
         const name = role === "front_panel" ? "panel" : role === "flap" ? "flap" : "door";
         for (const leaf of f.leaves) {
-          place(role, `${f.path}/${name}${role === "door" ? leaf.suffix : ""}`, DOOR, (s) => [leaf.x, f.position === "overlay" ? -s.y : 0, f.z]);
+          const e = g && f.rise ? leafEdges(f, leaf) : null;
+          place(role, `${f.path}/${name}${role === "door" ? leaf.suffix : ""}`, DOOR, (s) => [leaf.x, f.position === "overlay" ? -s.y : 0, f.z], e ? across(leaf.x, leaf.x + leaf.width, f.z, e.left, e.right) : undefined);
         }
       }
       for (const e of node.elements) {
@@ -231,7 +285,26 @@ function turned(p: PlacedPart, ox: number, oy: number, rotation: 0 | 90 | 180 | 
     x = ox + ly0; y = oy - lx1; dx = p.dy; dy = p.dx;
     axes = { length: swap(axes.length), width: swap(axes.width), thickness: swap(axes.thickness) };
   }
-  return { ...p, x: round(x), y: round(y), dx, dy, axes };
+  const out: PlacedPart = { ...p, x: round(x), y: round(y), dx, dy, axes };
+  if (p.outline) out.outline = turnedOutline(p.outline, ox, oy, rotation);
+  if (p.tilt !== undefined && (rotation === 180 || rotation === 270)) out.tilt = -p.tilt;
+  return out;
+}
+
+/** An outline turned like its piece: across y it becomes across x for a quarter turn (and the reverse). */
+function turnedOutline(o: NonNullable<PlacedPart["outline"]>, ox: number, oy: number, rotation: 90 | 180 | 270): NonNullable<PlacedPart["outline"]> {
+  if (o.along === "z") return o;
+  const map = (u: number): number => {
+    // u is x (along y) or y (along x), in layout coordinates.
+    if (o.along === "y") {
+      const lx = u - ox;
+      return rotation === 90 ? oy + lx : rotation === 180 ? ox - lx : oy - lx;
+    }
+    const ly = u - oy;
+    return rotation === 90 ? ox - ly : rotation === 180 ? oy - ly : ox + ly;
+  };
+  const along: Axis = rotation === 180 ? o.along : o.along === "y" ? "x" : "y";
+  return { along, points: o.points.map(([u, z]) => [round(map(u)), z]) };
 }
 
 const round = (v: number) => Math.round(v * 1e6) / 1e6;

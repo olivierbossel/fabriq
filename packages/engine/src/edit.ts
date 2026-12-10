@@ -1,4 +1,5 @@
-import type { Cabinet, Column, Compartment, Design, Element, Front, HandleRef, MaterialRef, MaterialSlot, SplitAxis } from "./design.ts";
+import type { Cabinet, Column, Compartment, Design, Element, Front, HandleRef, MaterialRef, MaterialSlot, SplitAxis, TopSlope } from "./design.ts";
+import { slopeHeightRange } from "./limits.ts";
 import { elementSlot, frontSlot, slotOfRef } from "./materials.ts";
 import type { EngineMessage } from "./messages.ts";
 import { designStructureIssues, resolveCabinet, resolvedNodes, type ResolvedCabinet, type ResolvedNode } from "./normalize.ts";
@@ -596,10 +597,41 @@ export function setColumnSize(design: Design, ref: Pick<DesignRef, "cabinetId" |
 export function setCabinetSize(design: Design, cabinetId: string, axis: "height" | "depth", value: number): Design {
   if (!(value > 0)) return design;
   const v = round1(value);
-  return withCabinet(design, cabinetId, (c) => ({
-    ...c, [axis]: v,
-    columns: c.columns.map((col) => (col[axis] !== undefined && col[axis]! >= v ? without(col, axis) : col)),
-  }));
+  return withCabinet(design, cabinetId, (c) => {
+    const out: Cabinet = {
+      ...c, [axis]: v,
+      columns: c.columns.map((col) => (col[axis] !== undefined && col[axis]! >= v ? without(col, axis) : col)),
+    };
+    // A sloped top whose low side is no longer lower than the cabinet levels out.
+    if (axis === "height" && c.top?.slope && c.top.slope.height >= v) return withTop(out, without(c.top, "slope"));
+    return out;
+  });
+}
+
+/** A cabinet with `top`, or without one when it is the default (a level board between the sides). */
+function withTop(c: Cabinet, top: NonNullable<Cabinet["top"]>): Cabinet {
+  const plain = top.kind === "board" && top.overhang === undefined && top.slope === undefined;
+  return plain ? without(c, "top") : { ...c, top };
+}
+
+/**
+ * Slope the cabinet's top (shaped-units): its `low` side down to `height` (outside, from the floor), kept within
+ * `slopeHeightRange`; or level it (null). A sloped top needs a top between the sides (or none) and columns of the
+ * cabinet's size: the checks refuse the other combinations, the editor does not offer them.
+ */
+export function setTopSlope(design: Design, cabinetId: string, slope: TopSlope | null, profile: CompanyProfile): Design {
+  const decl = design.cabinets.find((c) => c.id === cabinetId);
+  if (!decl) return design;
+  const top: NonNullable<Cabinet["top"]> = { ...(decl.top ?? { kind: "board" }) };
+  if (!slope) {
+    if (!top.slope) return design;
+    delete top.slope;
+  } else {
+    const range = slopeHeightRange(design, cabinetId, profile);
+    if (range.max <= 0 || range.min > range.max) return design;
+    top.slope = { low: slope.low, height: Math.min(range.max, Math.max(range.min, round1(slope.height))) };
+  }
+  return withCabinet(design, cabinetId, (c) => withTop(c, top));
 }
 
 /**
@@ -693,6 +725,7 @@ export function mirrorCabinet(design: Design, cabinetId: string, profile: Compan
       if (c.top.overhang.left !== undefined) o.right = c.top.overhang.left;
       out.top = { ...c.top, overhang: o };
     }
+    if (c.top?.slope) out.top = { ...(out.top ?? c.top), slope: { ...c.top.slope, low: c.top.slope.low === "left" ? "right" : "left" } };
     return out;
   });
 }

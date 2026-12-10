@@ -290,7 +290,7 @@ export type BaseSpec = z.infer<typeof BaseSpecSchema>;
 
 /**
  * The top: a board between the sides (default), no top, or a board on the sides that overhangs them (any overhang
- * given).
+ * given). A top between the sides, or no top, can slope from one side to the other.
  */
 export const TopSpecSchema = z.object({
   kind: z.enum(["board", "none"]),
@@ -300,8 +300,15 @@ export const TopSpecSchema = z.object({
     right: z.number().nonnegative().optional(),
     back: z.number().nonnegative().optional(),
   }).optional(),
+  /**
+   * A sloped top, for example under a roof slope: the top falls from the cabinet's height on one side to `height` on
+   * the other. `low`: the lower side, seen from the front. `height`: the outside height from the floor at that side's
+   * outer face, base included, lower than the cabinet's. Omitted: a level top.
+   */
+  slope: z.object({ low: z.enum(["left", "right"]), height: z.number().positive() }).optional(),
 });
 export type TopSpec = z.infer<typeof TopSpecSchema>;
+export type TopSlope = NonNullable<TopSpec["slope"]>;
 
 /** The full back of the cabinet: in a groove (inset), nailed on the back edges (overlay) or none. Omitted: the profile's. */
 export const BackSpecSchema = z.object({ kind: z.enum(["inset", "overlay", "none"]) });

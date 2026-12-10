@@ -3,6 +3,7 @@ import { machiningOf } from "./drilling.ts";
 import type { EngineMessage } from "./messages.ts";
 import { cabinetNodes, type ResolvedCabinet } from "./normalize.ts";
 import { round1 } from "./units.ts";
+import { MAX_SLOPE_ANGLE, roundAngle, slopeOf } from "./slope.ts";
 import type { PartLine } from "./parts.ts";
 import type { CompanyProfile, Machine } from "./profile.ts";
 
@@ -179,14 +180,23 @@ export const columnDepthStep: Rule = ({ cabinets, profile }) => {
   });
 };
 
+/** A sloped top steeper than a panel saw can bevel (45°) cannot be cut. */
+export const slopeAngle: Rule = ({ cabinets }) =>
+  cabinets.flatMap((c): EngineMessage[] => {
+    const g = slopeOf(c);
+    if (!g || roundAngle(g.angle) <= MAX_SLOPE_ANGLE) return [];
+    return [{ code: "sloped_top_too_steep", level: "blocking", params: { angle: roundAngle(g.angle), max: MAX_SLOPE_ANGLE }, cabinetId: c.id, path: `${c.id}/top` }];
+  });
+
 /**
  * Rules run after merging, in this order. `no_slide_fits`, `no_glass_board`, `fitting_not_set` and `cutout_no_panel`
- * are emitted during derivation and `dimensions_overflow`/`dimensions_adjusted`, `column_exceeds_cabinet` and
- * `column_sizes_with_overhang` during normalisation.
+ * (and `sloped_top_joints`) are emitted during derivation and `dimensions_overflow`/`dimensions_adjusted`,
+ * `column_exceeds_cabinet`, `column_sizes_with_overhang`, `sloped_top_unsupported` and `sloped_top_height` during
+ * normalisation.
  */
 export const RULES: Rule[] = [
   invalidDimension, partExceedsSheet, machineLimits, shelfSpan, doorSize, drawerFront, backStability,
-  glassSize, flapSize, liftUpClearance, cutoutDistance, overhang, columnDepthStep,
+  glassSize, flapSize, liftUpClearance, cutoutDistance, overhang, columnDepthStep, slopeAngle,
 ];
 
 export function runRules(ctx: RuleContext): EngineMessage[] {

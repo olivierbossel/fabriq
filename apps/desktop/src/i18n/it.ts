@@ -1,3 +1,4 @@
+import type { AngledCut } from "@timbr/engine";
 import type { Messages } from "./en";
 import { calibrationIt } from "./calibration.it";
 import { editor3dIt } from "./editor3d.it";
@@ -15,6 +16,10 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 const _ = " ";
 
 /** Italian UI text (Swiss Italian workshop vocabulary: offerta, IVA). */
+
+/** An angle or a length to 0.1, in the interface's number style. */
+const deg = (v: number, locale: string) => new Intl.NumberFormat(locale, { maximumFractionDigits: 1, useGrouping: false }).format(v);
+
 export const it: Messages = {
   nav: {
     label: "Navigazione principale",
@@ -150,10 +155,11 @@ export const it: Messages = {
       part: "Pezzo", role: "Descrizione", cabinet: "Modulo", board: "Pannello", boardName: "Nome pannello", thickness: "Spessore (mm)",
       length: "Lunghezza (mm)", width: "Larghezza (mm)", qty: "Q.tà", grain: "Venatura",
       l1: "Bordo L1", l2: "Bordo L2", w1: "Bordo La1", w2: "Bordo La2",
-      holes: "Fori", hingeCups: "Sedi cerniera", grooves: "Scanalature", notes: "Note",
+      holes: "Fori", hingeCups: "Sedi cerniera", grooves: "Scanalature", cuts: "Tagli inclinati", notes: "Note",
       band: "Bordo", code: "Codice", name: "Nome", kind: "Tipo", edges: "Bordi", metres: "Metri", parts: "Pezzi", netArea: "Superficie netta (m²)", sheets: "Pannelli interi",
     },
     grainAlong: "nel senso della lunghezza",
+    cut: (c: AngledCut) => `${c.kind === "bevel" ? "Smusso" : "Taglio inclinato"} ${deg(c.angle, "it-CH")}°, ${c.at === "end" ? "un'estremità" : c.at === "ends" ? "due estremità" : "un bordo"}, lato corto ${deg(c.short, "it-CH")}`,
     csv: {
       title: "Distinta di taglio in CSV",
       hint: "Come i fogli di calcolo di questo computer leggono i numeri. Excel in Svizzera e in gran parte d’Europa si aspetta un punto e virgola.",
@@ -394,6 +400,8 @@ export const it: Messages = {
   },
 
   parts: {
+    /** A part cut at an angle (under a sloped top). */
+    angled: (angle: number) => `∠ ${deg(angle, "it-CH")}°`,
     none: "Nessun pezzo",
     lines: (n) => plural(n, "riga", "righe"),
     linesOf: (shown, total) => `${shown} di ${total} righe`,
@@ -450,6 +458,13 @@ export const it: Messages = {
     column_exceeds_cabinet: (p) => `${p.axis === "depth" ? "Profondità" : "Altezza"} della colonna ${p.size} mm oltre i ${p.max} mm del modulo`,
     column_sizes_with_overhang: () => "Colonne di misura propria: piano tra i fianchi, senza sporgenza",
     column_depth_step_too_small: (p) => `Colonne con ${p.step} mm di differenza in profondità: almeno ${p.min} mm per la scanalatura dello schienale`,
+    sloped_top_unsupported: (p) => p.with === "overhang" ? "Un piano inclinato non può sporgere: mettilo tra i fianchi"
+      : p.with === "column_sizes" ? "Un piano inclinato richiede colonne della misura del modulo"
+      : p.with === "flap" ? "Le ribalte non seguono un piano inclinato: usa un'anta"
+      : "I cassetti non arrivano a un piano inclinato: aggiungi un ripiano fisso sopra, o un'anta",
+    sloped_top_height: (p) => `Lato basso del piano inclinato ${p.height} mm: da ${p.min} a meno di ${p.max} mm`,
+    sloped_top_too_steep: (p) => `Piano inclinato a ${p.angle}°: al massimo ${p.max}° per la sega`,
+    sloped_top_joints: (p) => `${p.joints} giunzioni al piano inclinato: montate a mano, senza foratura`,
     fitting_not_set: (p): string => {
       const label = (it.profileEditor.field as Record<string, unknown>)[p.fitting === "foot" ? "footId" : String(p.fitting)];
       return typeof label === "string" ? `${label}: nessun modello scelto nel profilo aziendale` : "Una ferramenta non è scelta nel profilo aziendale";
@@ -481,6 +496,10 @@ export const it: Messages = {
     column_exceeds_cabinet: "oltre il modulo",
     column_sizes_with_overhang: "sporgenza",
     column_depth_step_too_small: "gradino di profondità",
+    sloped_top_unsupported: "piano inclinato",
+    sloped_top_height: "lato basso",
+    sloped_top_too_steep: "troppo ripido",
+    sloped_top_joints: "montaggio a mano",
     fitting_not_set: "ferramenta",
   },
 

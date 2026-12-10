@@ -44,6 +44,23 @@ export interface PartOperations {
   cutouts?: number;
 }
 
+/**
+ * A cut at an angle instead of square (shaped-units). The piece's `length` and `width` stay its long-point sizes: the
+ * rectangle it is cut from.
+ * - `at`: across the length at one end (`end`), at both ends, parallel (`ends`), or along one long edge (`edge`);
+ * - `kind`: `face`, the edge runs at the angle across the face (the piece is a trapezoid); `bevel`, the edge is tilted
+ *   through the thickness (the faces stay rectangles);
+ * - `angle`: degrees off square, to 0.1°;
+ * - `short`: the size left at the short side of the cut: the length along the shorter long edge (a face cut at an end),
+ *   the width at the shorter end (a face cut along an edge), or the length of the shorter face (a bevel).
+ */
+export interface AngledCut {
+  at: "end" | "ends" | "edge";
+  kind: "face" | "bevel";
+  angle: number;
+  short: number;
+}
+
 /** One physical piece, before merging. */
 export interface RawPart {
   cabinetId: string;
@@ -56,6 +73,8 @@ export interface RawPart {
   grain: "length" | "none";
   edges: PartEdges;
   operations: PartOperations;
+  /** Cuts at an angle (a piece under a sloped top); absent on rectangular pieces. */
+  cuts?: AngledCut[];
   /** Design path the part comes from, for example "c1/col0/sec1/door" (cabinet / column / compartment / piece). */
   source: string;
 }

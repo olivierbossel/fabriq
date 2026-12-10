@@ -96,6 +96,10 @@ export const DESIGN_DESCRIPTION = `The design object (JSON):
       "depth": 450,              // overall OUTSIDE depth in mm, doors EXCLUDED (often in a side view or a note)
       "carcassBoardId": "…",     // optional, see boards below; omit to use the workshop default
       "frontBoardId": "…",       // optional, see boards below; omit to use the workshop default
+      "slope": {                 // optional: a SLOPED top (under a roof slope, one side lower than the other in the front view); omit for a level top
+        "low": "left",           // the LOWER side as seen from the front: "left" or "right"
+        "height": 1400           // OUTSIDE height from the floor at that lower side, base INCLUDED; the cabinet's "height" is the higher side
+      },
       "columns": [               // LEFT TO RIGHT as seen from the front, separated by full-height uprights; at least one
         {
           "width": 600,          // optional: CLEAR width between boards in mm; omit when not given, the space is shared equally
@@ -124,6 +128,7 @@ export const RULES = `Rules:
 - Column "width" and section "height" are CLEAR sizes between boards, always smaller than the outside sizes. Give one only when the drawing states that clear size (for example a dimension chain between the boards). When in doubt, OMIT it: the software then shares the space equally, which is usually right.
 - Never put the cabinet's outside width into a column width.
 - Give a column "height" or "depth" only when that column is visibly lower or shallower than the rest of the cabinet (a stepped top in the front view, a shallower part in the side or top view). They are OUTSIDE sizes like the cabinet's, never larger: the cabinet's "height" and "depth" are those of its tallest and deepest column.
+- Give a cabinet "slope" only when its top visibly runs at an angle in the front view (one side lower than the other, as under a roof). The cabinet's "height" is then its HIGHER side and the slope's "height" its lower side. Do not combine a slope with column heights or depths.
 - If the drawing shows several separate cabinets, describe each one as its own cabinet.
 - Do not compute parts, materials, hardware or prices. Only describe the furniture.
 - If a value is not readable, give your best guess and list its path in "uncertain".`;
@@ -176,6 +181,9 @@ export const INTAKE_INSTRUCTION = "Read this drawing and describe the furniture 
 function hint(p: IntakeProblem): string {
   if (p.code === "dimensions_overflow") {
     return `The ${p.params?.axis === "width" ? "column widths" : "section heights"} you gave are larger than the space inside the cabinet. They are CLEAR sizes between boards, not outside sizes. Remove them (the software then shares the space equally) unless the drawing states them.`;
+  }
+  if (p.code === "sloped_top_height") {
+    return `The slope's "height" is the OUTSIDE height at the LOWER side, from the floor: lower than the cabinet's "height" (the higher side) and at least ${p.params?.min ?? "the base plus two boards"} mm. Fix it, or omit "slope" when the top is level.`;
   }
   if (p.code === "column_exceeds_cabinet") {
     return `A column's ${p.params?.axis === "depth" ? "depth" : "height"} is an OUTSIDE size and at most the cabinet's: the cabinet's ${p.params?.axis === "depth" ? "depth" : "height"} is that of its ${p.params?.axis === "depth" ? "deepest" : "tallest"} column. Fix the cabinet's size, or omit the column's when it is as large as the cabinet.`;
@@ -272,7 +280,7 @@ function problemOfIssue(i: InputIssue): IntakeProblem {
 
 /**
  * The engine's verdict on a proposed design: the parsed design (unknown keys such as a price dropped, defaults applied,
- * version 1 migrated to version 2), or the problems to repair, named by paths of the design as proposed. Problems are input issues, `dimensions_overflow` (given sizes that do not fit) and `column_exceeds_cabinet` (a column larger than its cabinet); other
+ * version 1 migrated to version 2), or the problems to repair, named by paths of the design as proposed. Problems are input issues, `dimensions_overflow` (given sizes that do not fit), `column_exceeds_cabinet` (a column larger than its cabinet) and `sloped_top_height` (a slope's low side out of range); other
  * engine messages are facts about the furniture, shown to the reviewer, not reading errors.
  */
 export function validateProposal(design: unknown, profileInput: CompanyProfileInput | CompanyProfile): { design: Design; problems: [] } | { design: null; problems: IntakeProblem[] } {
@@ -281,11 +289,19 @@ export function validateProposal(design: unknown, profileInput: CompanyProfileIn
     const parsed = parseDesign(design);
     // The proposal itself, so that issues name its own (version 1) fields.
     const result = deriveParts(design, profileInput);
-    const overflow = result.messages.filter((m) => m.code === "dimensions_overflow" || m.code === "column_exceeds_cabinet");
+    const overflow = result.messages.filter((m) => m.code === "dimensions_overflow" || m.code === "column_exceeds_cabinet" || m.code === "sloped_top_height");
+    const v1 = (design as { schemaVersion?: unknown }).schemaVersion === DESIGN_V1_VERSION;
     if (overflow.length) {
       return {
         design: null,
-        problems: overflow.map((m) => (m.code === "column_exceeds_cabinet"
+        problems: overflow.map((m) => (m.code === "sloped_top_height"
+          ? {
+            path: `cabinets.${Math.max(0, parsed.cabinets.findIndex((c) => c.id === m.cabinetId))}.${v1 ? "slope" : "top.slope"}.height`,
+            code: m.code,
+            message: `the slope's low height ${m.params.height} mm must be lower than the cabinet's ${m.params.max} mm and at least ${m.params.min} mm`,
+            params: m.params,
+          }
+          : m.code === "column_exceeds_cabinet"
           ? {
             path: `${columnPath(parsed, m.path)}.${m.params.axis}`,
             code: m.code,

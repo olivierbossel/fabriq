@@ -1,6 +1,7 @@
 import type { Column, Design } from "./design.ts";
 import type { CompanyProfile } from "./profile.ts";
 import { nodesOf } from "./tree.ts";
+import { MAX_SLOPE_ANGLE } from "./slope.ts";
 
 /**
  * Size limits of a design that follow from the company profile, for the editor's fields and drags. Pure. Lengths in mm.
@@ -105,4 +106,33 @@ export function columnSizeRange(design: Design, ref: { cabinetId: string; column
   }
   const max = cab[axis];
   return { min: Math.min(max, Math.ceil(min - 1e-9)), max };
+}
+
+/**
+ * The lowest outside height of a sloped top's low side (shaped-units): the base, the bottom and the top (none without
+ * a top) and a clear height that is the largest of two carcass boards and the machines' smallest part width. Not
+ * rounded.
+ */
+export function slopeMinHeight(profile: CompanyProfile, base: number, thickness: number, noTop: boolean): number {
+  const machineMin = Math.max(0, ...profile.machines.map((m) => m.minPartWidth ?? 0));
+  return base + (noTop ? thickness : 2 * thickness) + Math.max(2 * thickness, machineMin);
+}
+
+/**
+ * The range of a sloped top's low height (outside, from the floor): at least `slopeMinHeight` and no steeper than
+ * `MAX_SLOPE_ANGLE` (the cabinet's height less its width at 45°), at most 1 mm under the cabinet's height. Rounded up to
+ * the next whole mm. Both 0 when the cabinet does not exist.
+ */
+export function slopeHeightRange(design: Design, cabinetId: string, profile: CompanyProfile): { min: number; max: number } {
+  const cab = design.cabinets.find((c) => c.id === cabinetId);
+  if (!cab) return { min: 0, max: 0 };
+  const c = profile.construction;
+  const carcass = cab.materials?.carcass?.boardId ?? design.defaults?.materials?.carcass?.boardId ?? c.carcassBoardId;
+  const t = boardThickness(profile, carcass);
+  const baseKind = cab.base?.kind ?? c.base.type;
+  const base = baseKind === "none" ? 0 : cab.base?.height ?? c.base.height;
+  const structural = slopeMinHeight(profile, base, t, cab.top?.kind === "none");
+  const steepest = cab.height - cab.width * Math.tan((MAX_SLOPE_ANGLE * Math.PI) / 180);
+  const max = Math.max(0, cab.height - 1);
+  return { min: Math.min(max, Math.ceil(Math.max(structural, steepest) - 1e-9)), max };
 }

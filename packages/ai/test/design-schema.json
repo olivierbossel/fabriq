@@ -28,6 +28,26 @@
           "depth": {
             "type": "number"
           },
+          "slope": {
+            "type": "object",
+            "properties": {
+              "low": {
+                "type": "string",
+                "enum": [
+                  "left",
+                  "right"
+                ]
+              },
+              "height": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            },
+            "required": [
+              "low",
+              "height"
+            ]
+          },
           "columns": {
             "minItems": 1,
             "type": "array",

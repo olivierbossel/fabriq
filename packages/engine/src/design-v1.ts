@@ -49,6 +49,11 @@ export const CabinetV1Schema = z.object({
   width: z.number(),
   height: z.number(),
   depth: z.number(),
+  /**
+   * A sloped top (under a roof slope): the top falls from the cabinet's height to `height` (outside, from the floor) at
+   * the `low` side, seen from the front. Omitted: a level top.
+   */
+  slope: z.object({ low: z.enum(["left", "right"]), height: z.number().positive() }).optional(),
   /** Columns from left to right, separated by full-height uprights. */
   columns: z.array(ColumnV1Schema).min(1),
   /** Optional overrides of the company defaults. */

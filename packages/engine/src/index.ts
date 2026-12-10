@@ -54,11 +54,14 @@ export {
 export { TEMPLATE_IDS, templateCabinet, templateDesign, withoutGlass, type TemplateId, type TemplateOptions } from "./templates.ts";
 export {
   resolvedCabinetOf, resolvedNodeOf, updateCabinet, updateColumn, updateNode, updateElement, addElementAt, remove, nudge, split, splitAt, merge,
-  setFront, frontSpan, setSpan, setNodeSize, mirrorCabinet, setColumnWidth, setCabinetWidth, setColumnSize, setCabinetSize, equaliseColumns, nudgeUpright, addColumnAt, nextCabinetId, addCabinetFromTemplate,
+  setFront, frontSpan, setSpan, setNodeSize, mirrorCabinet, setColumnWidth, setCabinetWidth, setColumnSize, setCabinetSize, setTopSlope, equaliseColumns, nudgeUpright, addColumnAt, nextCabinetId, addCabinetFromTemplate,
   setMaterial, setHandle, cabinetCompartments,
   type Redistribution, type ApplyScope, type NewElement, type EditResult,
 } from "./edit.ts";
-export { minColumnWidth, columnContent, columnMinWidth, columnSizeRange, type ColumnContent } from "./limits.ts";
+export { minColumnWidth, columnContent, columnMinWidth, columnSizeRange, slopeHeightRange, slopeMinHeight, type ColumnContent } from "./limits.ts";
+export {
+  MAX_SLOPE_ANGLE, slopeOf, topAt, ceilingAt, frontHeightAt, leafEdges, leafHingeHeight, slopedBackEdges, type SlopeGeometry,
+} from "./slope.ts";
 export { columnRuns, columnSize, runOf, runBack, uprightOf, type ColumnRun } from "./carcass.ts";
 export {
   PROJECT_SCHEMA_VERSION, LEGACY_MEUBLE_ID, MAX_MEUBLES, MEUBLE_GAP, MeubleSchema, ProjectDesignSchema, isProjectDesign, migrateProjectDesign, meubleName,

@@ -6,6 +6,7 @@ import { cabinetNodes, type ResolvedCabinet, type ResolvedHandle, type ResolvedS
 import type { PartLine, PartOperations, PartRole } from "./parts.ts";
 import type { CompanyProfile } from "./profile.ts";
 import { round1 } from "./units.ts";
+import { leafEdges, leafHingeHeight, radians } from "./slope.ts";
 
 /**
  * Machining: every drilled hole and groove of every piece, placed in the piece's own coordinate system.
@@ -194,8 +195,32 @@ interface CabBore { at: V; dir: V; diameter: number; depth: number; through: boo
 interface CabGroove { from: V; to: V; dir: V; width: number; depth: number; purpose: GroovePurpose }
 interface CabCutout { at: V; uDir: V; shape: Cutout["shape"]; width: number; height: number; purpose: Cutout["purpose"] }
 
+/** The inner (lower) face normal of a tilted top (a sloped top, length along x, rising by its tilt towards +x). */
+function tiltedNormal(p: PlacedPart): V {
+  const a = radians(p.tilt ?? 0);
+  return [Math.sin(a), 0, -Math.cos(a)];
+}
+
+/**
+ * The frame of a tilted piece (a sloped top): X along its length (the slope), Y along its width, Z through its thickness
+ * towards its machining face. The origin is the corner where every point of the piece has X, Y and Z ≥ 0.
+ */
+function tiltedFrame(p: PlacedPart, normal: V): PieceFrame {
+  const yDir = UNIT[p.axes.width];
+  const zDir: V = [normal[0] + 0, normal[1] + 0, normal[2] + 0];
+  const xDir = cross(yDir, zDir).map((v) => v + 0) as V;
+  const corners: V[] = (p.outline?.points ?? []).flatMap(([x, z]) => [[x, p.y, z] as V, [x, p.y + p.dy, z] as V]);
+  const origin: V = [0, 0, 0];
+  for (const d of [xDir, yDir, zDir]) {
+    const min = Math.min(...corners.map((q) => dot(q, d)));
+    for (let i = 0; i < 3; i++) origin[i] = origin[i]! + min * d[i]!;
+  }
+  return { origin, xDir, yDir, zDir };
+}
+
 /** Machining face normal of a piece: its inner face. `group`: the pieces of the same role and source (drawer boxes). */
 function faceNormal(p: PlacedPart, group: PlacedPart[]): V {
+  if (p.tilt !== undefined) return tiltedNormal(p);
   const t = UNIT[p.axes.thickness];
   switch (p.role) {
     case "side": return p.source.endsWith("/sideL") ? t : scale(t, -1);
@@ -260,6 +285,12 @@ function localCutout(f: PieceFrame, c: CabCutout): Cutout {
   };
 }
 
+/** Height of a tilted top's lower face at x (its outline's first edge). */
+function underFaceAt(p: PlacedPart, x: number): number {
+  const [[x0, z0], [x1, z1]] = p.outline!.points as [[number, number], [number, number]];
+  return z0 + ((z1 - z0) * (x - x0)) / (x1 - x0);
+}
+
 /**
  * Places every machining operation of a derivation (live result or stored snapshot) in the pieces' frames, and groups
  * the pieces of each parts-list line into programs. Deterministic: same input, same programs.
@@ -300,6 +331,8 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
   /** A joint where the end of `end` meets the face of `face`: cams in `end`, bolts in `face`, dowels in both. */
   const joint = (face: PlacedPart | undefined, end: PlacedPart | undefined) => {
     if (!face || !end) return;
+    // A sloped top meets the boards at an angle: those joints are assembled by hand (derive.ts counts none).
+    if (face.tilt !== undefined || end.tilt !== undefined) return;
     const a = end.axes.length;
     const th = end.axes.thickness;
     const run = AXES.find((x) => x !== a && x !== th)!;
@@ -342,6 +375,12 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
    */
   const grooveAlong = (p: PlacedPart | undefined, cross: number, width: number, depth: number, purpose: GroovePurpose, face?: V, to?: number) => {
     if (!p) return;
+    if (p.tilt !== undefined && p.outline) {
+      // A sloped top: along its lower face, from end to end.
+      const [[x0, z0], [x1, z1]] = p.outline.points as [[number, number], [number, number]];
+      addGroove(p, { from: [x0, cross, z0], to: [x1, cross, z1], dir: scale(tiltedNormal(p), -1), width, depth, purpose });
+      return;
+    }
     const n = face ?? normalOf(p);
     const th = p.axes.thickness;
     const faceAt = dot(n, UNIT[th]) > 0 ? hi(p, th) : lo(p, th);
@@ -426,27 +465,27 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
      * Handle holes through a front: a vertical bar on doors (horizontal when the door is too short for it), a
      * horizontal one on drawer fronts and flaps. Holes of a handle longer than its front are pulled inside the front.
      */
-    const handleBores = (handleRef: ResolvedHandle, p: PlacedPart, x: number, z: number, vertical: boolean) => {
+    const handleBores = (handleRef: ResolvedHandle, p: PlacedPart, x: number, z: number, vertical: boolean, zTop?: number) => {
       if ((handleRef.kind !== "model" && handleRef.kind !== "predrill") || !handleRef.hardwareId) return;
       const handle = profile.hardware.find((h) => h.id === handleRef.hardwareId);
       if (!handle) return;
       const s = handle.holeSpacing;
       const r = m.handles.diameter / 2;
-      const upright = vertical && (!s || p.dz >= s + 2 * m.handles.edgeDistance);
+      const upright = vertical && (!s || (zTop === undefined ? p.dz : zTop - p.z) >= s + 2 * m.handles.edgeDistance);
       const cx = vertical && !upright ? p.x + p.dx / 2 : x;
       const at: Array<[number, number]> = !s ? [[cx, z]] : upright ? [[cx, z - s / 2], [cx, z + s / 2]] : [[cx - s / 2, z], [cx + s / 2, z]];
       const clamp = (v: number, a: number, b: number) => Math.min(b - r, Math.max(a + r, v));
       for (const [ax, az] of at) {
         const hx = clamp(ax, lo(p, "x"), hi(p, "x"));
-        const hz = clamp(az, lo(p, "z"), hi(p, "z"));
+        const hz = clamp(az, lo(p, "z"), zTop ?? hi(p, "z"));
         addBore(p, { at: [hx, hi(p, "y"), hz], dir: [0, -1, 0], diameter: m.handles.diameter, depth: p.dy, through: true, purpose: "handle" });
       }
     };
-    /** Height of a door handle: middle (default), or near the top or bottom. */
-    const handleZ = (handleRef: ResolvedHandle, p: PlacedPart) => {
+    /** Height of a door handle: middle (default), or near the top or bottom of its edge (`dz` high). */
+    const handleZ = (handleRef: ResolvedHandle, p: PlacedPart, dz = p.dz) => {
       const pos = handleRef.position ?? "middle";
-      const inset = Math.min(p.dz / 2, 150);
-      return pos === "top" ? p.z + p.dz - inset : pos === "bottom" ? p.z + inset : p.z + p.dz / 2;
+      const inset = Math.min(dz / 2, 150);
+      return pos === "top" ? p.z + dz - inset : pos === "bottom" ? p.z + inset : p.z + dz / 2;
     };
 
     for (const node of cabinetNodes(cab)) {
@@ -488,17 +527,21 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
           if (!door) continue;
           if (!flap) {
             const hingedOnLeft = leaf.hinge === "left";
-            const count = hingeCount(profile, door.dz);
+            // Under a sloped top: the hinges along the hinge edge, the handle on the free edge (slope.ts).
+            const edges = f.rise ? leafEdges(f, leaf) : null;
+            const hingeLength = edges ? round1(leafHingeHeight(f, leaf)) : door.dz;
+            const freeLength = edges ? (hingedOnLeft ? edges.right : edges.left) : door.dz;
+            const count = hingeCount(profile, hingeLength);
             const cupX = hingedOnLeft ? lo(door, "x") + h.cupEdgeDistance : hi(door, "x") - h.cupEdgeDistance;
             const vertical = hingedOnLeft ? left : right;
-            for (const zc of hingeCentres(door.dz, count, h.endDistance)) {
+            for (const zc of hingeCentres(hingeLength, count, h.endDistance)) {
               const z = door.z + zc;
               if (!f.glass) addBore(door, { at: [cupX, hi(door, "y"), z], dir: [0, -1, 0], diameter: h.cupDiameter, depth: h.cupDepth, through: false, purpose: "hinge_cup" });
               const plate = h.plateHoles === 1 ? [z] : h.plateHoles === 2 ? [z - h.plateHoleSpacing / 2, z + h.plateHoleSpacing / 2] : [];
               for (const pz of plate) intoVertical(vertical, hingedOnLeft, h.plateFrontDistance, pz, m.screwHoles.diameter, m.screwHoles.depth, "hinge_plate");
             }
             const hx = hingedOnLeft ? hi(door, "x") - m.handles.edgeDistance : lo(door, "x") + m.handles.edgeDistance;
-            handleBores(f.handle, door, hx, handleZ(f.handle, door), f.handle.orientation !== "horizontal");
+            handleBores(f.handle, door, hx, handleZ(f.handle, door, freeLength), f.handle.orientation !== "horizontal", edges ? door.z + freeLength : undefined);
           } else {
             const atTop = leaf.hinge === "top";
             const count = hingeCount(profile, round1(door.dx));
@@ -542,7 +585,7 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
               : e.panel === "left" ? [hi(panel, "x"), node.y + e.u, node.z + e.v]
               : e.panel === "right" ? [lo(panel, "x"), node.y + e.u, node.z + e.v]
               : e.panel === "bottom" ? [node.x + e.u, node.y + e.v, hi(panel, "z")]
-              : [node.x + e.u, node.y + e.v, lo(panel, "z")];
+              : [node.x + e.u, node.y + e.v, panel.tilt !== undefined ? underFaceAt(panel, node.x + e.u) : lo(panel, "z")];
             const uDir: V = e.panel === "left" || e.panel === "right" ? [0, 1, 0] : [1, 0, 0];
             addCutout(panel, { at, uDir, shape: e.shape, width: e.width, height: e.height, purpose: "cutout" });
           }
@@ -597,7 +640,7 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
   }
 
   const pieces: PieceMachining[] = layout.parts.map((p) => {
-    const frame = machiningFrame(p, normalOf(p));
+    const frame = p.tilt !== undefined && p.outline ? tiltedFrame(p, normalOf(p)) : machiningFrame(p, normalOf(p));
     const ops: Operation[] = [
       ...(bores.get(p) ?? []).map((b) => localBore(frame, p, b)),
       ...(grooves.get(p) ?? []).map((g) => localGroove(frame, g)),

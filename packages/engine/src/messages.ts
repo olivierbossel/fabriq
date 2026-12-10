@@ -24,7 +24,11 @@ export type MessageCode =
   | "fitting_not_set"
   | "column_exceeds_cabinet"
   | "column_sizes_with_overhang"
-  | "column_depth_step_too_small";
+  | "column_depth_step_too_small"
+  | "sloped_top_unsupported"
+  | "sloped_top_height"
+  | "sloped_top_too_steep"
+  | "sloped_top_joints";
 
 export type MessageLevel = "info" | "warning" | "blocking";
 

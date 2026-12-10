@@ -1,4 +1,4 @@
-import type { EngineMessage, FrontKind, PartRole } from "@timbr/engine";
+import type { AngledCut, EngineMessage, FrontKind, PartRole } from "@timbr/engine";
 import { calibrationEn } from "./calibration.en";
 import { editor3dEn } from "./editor3d.en";
 import { filesEn } from "./files.en";
@@ -20,6 +20,10 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
  * English UI text: the reference dictionary. Every other language must provide the same keys
  * (the `Messages` type enforces it). Engine codes are translated here; the engine never returns text.
  */
+
+/** An angle or a length to 0.1, in the interface's number style. */
+const deg = (v: number, locale: string) => new Intl.NumberFormat(locale, { maximumFractionDigits: 1, useGrouping: false }).format(v);
+
 export const en = {
   nav: {
     label: "Main",
@@ -156,10 +160,11 @@ export const en = {
       part: "Part", role: "Role", cabinet: "Cabinet", board: "Board", boardName: "Board name", thickness: "Thickness (mm)",
       length: "Length (mm)", width: "Width (mm)", qty: "Qty", grain: "Grain",
       l1: "Edge L1", l2: "Edge L2", w1: "Edge W1", w2: "Edge W2",
-      holes: "Holes", hingeCups: "Hinge cups", grooves: "Grooves", notes: "Notes",
+      holes: "Holes", hingeCups: "Hinge cups", grooves: "Grooves", cuts: "Angled cuts", notes: "Notes",
       band: "Edge band", code: "Code", name: "Name", kind: "Kind", edges: "Edges", metres: "Metres", parts: "Parts", netArea: "Net area (m²)", sheets: "Sheets",
     },
     grainAlong: "along length",
+    cut: (c: AngledCut) => `${c.kind === "bevel" ? "Bevel" : "Angle"} ${deg(c.angle, "en-GB")}°, ${c.at === "end" ? "one end" : c.at === "ends" ? "both ends" : "one edge"}, short side ${deg(c.short, "en-GB")}`,
     csv: {
       title: "Cut list as CSV",
       hint: "How spreadsheet programs on this computer read numbers. Excel in Switzerland and most of Europe expects a semicolon.",
@@ -400,6 +405,8 @@ export const en = {
   },
 
   parts: {
+    /** A part cut at an angle (under a sloped top). */
+    angled: (angle: number) => `∠ ${deg(angle, "en-GB")}°`,
     none: "No parts",
     lines: (n: number) => `${n} lines`,
     linesOf: (shown: number, total: number) => `${shown} of ${total} lines`,
@@ -458,6 +465,13 @@ export const en = {
     column_exceeds_cabinet: (p) => `Column ${p.axis === "depth" ? "depth" : "height"} ${p.size} mm over the cabinet's ${p.max} mm`,
     column_sizes_with_overhang: () => "Columns of their own size need a top between the sides, without overhang",
     column_depth_step_too_small: (p) => `Columns ${p.step} mm apart in depth: at least ${p.min} mm for the back groove`,
+    sloped_top_unsupported: (p) => p.with === "overhang" ? "A sloped top can't overhang: set it between the sides"
+      : p.with === "column_sizes" ? "A sloped top needs columns of the cabinet's size"
+      : p.with === "flap" ? "Flaps can't follow a sloped top: use a door"
+      : "Drawers can't reach a sloped top: add a fixed shelf above them, or a door",
+    sloped_top_height: (p) => `Sloped top's low side ${p.height} mm: from ${p.min} to under ${p.max} mm`,
+    sloped_top_too_steep: (p) => `Sloped top at ${p.angle}°: at most ${p.max}° for the saw`,
+    sloped_top_joints: (p) => `${p.joints} joints at the sloped top: assembled by hand, not drilled`,
     fitting_not_set: (p): string => {
       const label = (en.profileEditor.field as Record<string, unknown>)[p.fitting === "foot" ? "footId" : String(p.fitting)];
       return typeof label === "string" ? `${label} not chosen in the company profile` : "A fitting is not chosen in the company profile";
@@ -490,6 +504,10 @@ export const en = {
     column_exceeds_cabinet: "over cabinet",
     column_sizes_with_overhang: "overhang",
     column_depth_step_too_small: "depth step",
+    sloped_top_unsupported: "sloped top",
+    sloped_top_height: "low side",
+    sloped_top_too_steep: "too steep",
+    sloped_top_joints: "hand joints",
     fitting_not_set: "fitting",
   } satisfies Record<Code, string> as Record<Code, string>,
 

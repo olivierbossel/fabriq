@@ -9,6 +9,8 @@ import type { EngineMessage } from "./messages.ts";
 import { migrateDesign } from "./migrate.ts";
 import { CompanyProfileSchema, type Board, type CompanyProfile, type CompanyProfileInput } from "./profile.ts";
 import { round1 } from "./units.ts";
+import { slopeMinHeight } from "./limits.ts";
+import { ceilingAt, nodeRiseAt, slopeOf, type SlopeGeometry } from "./slope.ts";
 
 /* Resolved design ------------------------------------------------------------------------------------ */
 
@@ -53,6 +55,11 @@ export interface ResolvedFront {
   /** Front face plane: overlay fronts stand in front of the carcass (y = −thickness), inset ones inside it (y = 0). */
   y: number;
   leaves: ResolvedLeaf[];
+  /**
+   * Under a sloped top: how much higher the front's top edge is than `z + height` at its left and right edges (can be
+   * negative where an overlay front reaches past the compartment's lower corner). See `leafEdges` in slope.ts.
+   */
+  rise?: { left: number; right: number };
 }
 
 export interface ResolvedShelf {
@@ -166,6 +173,11 @@ export interface ResolvedNode {
   coveredBy?: string;
   /** Carcass board of this compartment (its dividers and fixed shelves). */
   carcassBoardId: string;
+  /**
+   * Under a sloped top: the compartment is the rectangle under its lower corner, and the slope is `left` and `right` mm
+   * higher than its top at its left and right edges (slope.ts).
+   */
+  rise?: { left: number; right: number };
 }
 
 export interface ResolvedColumn {
@@ -203,7 +215,12 @@ export interface ResolvedCabinet {
   frontBoardId: string;
   base: { kind: "plinth" | "feet" | "none"; height: number; setback: number; skirting?: { height: number; depth: number } };
   /** `between`: a top between the sides; `on`: on the sides, overhanging; `none`: no top. */
-  top: { kind: "between" | "on" | "none"; overhang: { front: number; left: number; right: number; back: number } };
+  top: {
+    kind: "between" | "on" | "none";
+    overhang: { front: number; left: number; right: number; back: number };
+    /** A sloped top (between the sides or none): the outside height at the low side. Absent when level (slope.ts). */
+    slope?: { low: "left" | "right"; height: number };
+  };
   back: { kind: "inset" | "overlay" | "none"; boardId: string; thickness: number };
   /** Depth of the sides, and depth in front of the back (the usable depth). */
   sideDepth: number;
@@ -685,6 +702,27 @@ function resolveNode(n: Compartment, rect: { x: number; z: number; width: number
   return node;
 }
 
+/**
+ * Compartments touching a sloped top get their rise, and so do their fronts. Drawers that are not behind a door and
+ * flaps cannot follow the slope: they need a fixed shelf above them.
+ */
+function underSlope(cab: ResolvedCabinet, g: SlopeGeometry, messages: EngineMessage[]): void {
+  const top = cab.top.kind === "none" ? null : `${cab.id}/top`;
+  for (const node of cabinetNodes(cab)) {
+    if (node.bounds.above !== top) continue;
+    const rise = (x: number) => round1(nodeRiseAt(g, node, x)) + 0;
+    node.rise = { left: rise(node.x), right: rise(node.x + node.width) };
+    const f = node.front;
+    if (f) {
+      f.rise = { left: rise(f.x), right: rise(f.x + f.width) };
+      if (isFlap(f.kind)) messages.push({ code: "sloped_top_unsupported", level: "blocking", cabinetId: cab.id, path: f.path, params: { with: "flap" } });
+    }
+    if (!node.coveredBy && node.elements.some((e) => e.type === "drawers")) {
+      messages.push({ code: "sloped_top_unsupported", level: "blocking", cabinetId: cab.id, path: node.path, params: { with: "drawers" } });
+    }
+  }
+}
+
 /** `index` is the cabinet's position in the design, used in the path of input issues. */
 export function resolveCabinet(cab: Cabinet, profile: CompanyProfile, messages: EngineMessage[], index = 0, design: Pick<Design, "defaults"> = {}): ResolvedCabinet {
   const c = profile.construction;
@@ -729,6 +767,23 @@ export function resolveCabinet(cab: Cabinet, profile: CompanyProfile, messages: 
     heights = heights.map(() => cab.height);
     depths = depths.map(() => cab.depth);
   }
+  // A sloped top (slope.ts): between the sides or without a top, on columns of the cabinet's size.
+  let slope: ResolvedCabinet["top"]["slope"];
+  const sl = cab.top?.slope;
+  if (sl) {
+    const topPath = `${cab.id}/top`;
+    const min = slopeMinHeight(profile, baseHeight, t, topKind === "none");
+    if (topKind === "on") {
+      messages.push({ code: "sloped_top_unsupported", level: "blocking", cabinetId: cab.id, path: topPath, params: { with: "overhang" } });
+    } else if (heights.some((h) => h !== cab.height) || depths.some((d) => d !== cab.depth)) {
+      messages.push({ code: "sloped_top_unsupported", level: "blocking", cabinetId: cab.id, path: topPath, params: { with: "column_sizes" } });
+    } else if (sl.height >= cab.height || sl.height < min) {
+      messages.push({ code: "sloped_top_height", level: "blocking", cabinetId: cab.id, path: topPath, params: { height: sl.height, min, max: cab.height } });
+    } else {
+      slope = { low: sl.low, height: sl.height };
+    }
+  }
+  const g = slope ? slopeOf({ top: { kind: topKind, overhang, slope }, width: cab.width, height: cab.height, thickness: t } as ResolvedCabinet) : null;
   const sideDepthOf = (d: number) => (backKind === "overlay" ? d - bt : d);
   const innerDepthOf = (d: number) => (backKind === "inset" ? d - c.back.insetFromRear - bt : sideDepthOf(d));
   // Runs of columns of the same size share a top, a bottom and a back (one run: the cabinet's).
@@ -756,7 +811,10 @@ export function resolveCabinet(cab: Cabinet, profile: CompanyProfile, messages: 
     const run = stepped ? String(runFirst[ci]) : "";
     // Inner height of a column: between bottom and top, or up to the top of the sides without a top.
     const colCarcassHeight = round1(colHeight - baseHeight);
-    const innerHeight = topKind === "none" ? colCarcassHeight - t : colCarcassHeight - 2 * t;
+    // Under a sloped top: up to the slope at the column's lower edge.
+    const innerHeight = g
+      ? round1(ceilingAt(g, g.low === "left" ? x : x + width) - (baseHeight + t))
+      : topKind === "none" ? colCarcassHeight - t : colCarcassHeight - 2 * t;
     const ctx: Ctx = { cab, design, profile, messages, col, colPath, t, gap: c.doorGap, innerDepth: colInnerDepth, cabinetBack: backKind === "none" ? null : `${cab.id}/back${run}` };
     // The root stacks alone along the column's height: a given size is checked like a section height.
     let height = innerHeight;
@@ -785,13 +843,14 @@ export function resolveCabinet(cab: Cabinet, profile: CompanyProfile, messages: 
     id: cab.id, width: cab.width, height: cab.height, depth: cab.depth, baseHeight, carcassHeight, thickness: t,
     carcassBoardId: board.id, frontBoardId: frontBoard.id,
     base: { kind: baseKind, height: baseHeight, setback: cab.base?.setback ?? 0 },
-    top: { kind: topKind, overhang },
+    top: slope ? { kind: topKind, overhang, slope } : { kind: topKind, overhang },
     back: { kind: backKind, boardId: backBoard.id, thickness: bt },
     sideDepth, innerDepth,
     fillers: { left: cab.fillers?.left ?? 0, right: cab.fillers?.right ?? 0 },
     doubleSided,
     columns,
   };
+  if (g) underSlope(r, g, messages);
   if (cab.base?.skirting) r.base.skirting = cab.base.skirting;
   if (cab.placement) r.placement = { x: cab.placement.x, y: cab.placement.y, rotation: cab.placement.rotation ?? 0, against: cab.placement.against ?? "wall" };
   if (cab.name !== undefined) r.name = cab.name;
