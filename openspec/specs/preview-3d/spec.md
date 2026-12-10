@@ -21,9 +21,9 @@ The project screen SHALL offer a 3D view of the design built from the engine's p
 - **THEN** the camera looks straight at the fronts, fitted to the cabinet
 
 ### Requirement: Fronts and exploded view
-The 3D view SHALL offer toggles to open the fronts (doors turn on their hinges, flaps on their edge, drawers, inner drawers and pull-outs slide out, animated), to hide doors and drawer fronts, to show an exploded view, and to show the overall dimensions. When the system asks for reduced motion, opening and the exploded view SHALL appear without animation. In the editor, the Interior tab SHALL open the fronts and the Fronts tab SHALL close them. Open fronts SHALL open as far as their hardware allows (hinge angle from the design: 110° standard, 165° wide; drawers, inner drawers and pull-outs to their runner length) and SHALL NOT intersect each other, the furniture's other parts, closed fronts, handles or the floor, at any step of the opening. A colliding door or flap SHALL open less (down to 60°) before a drawer is pulled out less (down to 40 % of its runner); a front that still collides SHALL stay closed, the lower priority one first (doors before drawers, then a fixed order). A drawer or pull-out behind a door SHALL only come out when that door is open far enough to clear it; a door with a drawer out behind it SHALL NOT open less for another front, and a drawer that meets its own door SHALL come out less or stay in.
+The 3D view SHALL offer toggles to open the fronts (doors turn on their hinges, flaps on their edge, drawers, inner drawers and pull-outs slide out, animated), to hide doors and drawer fronts, to show an exploded view, and to show the overall dimensions. When the system asks for reduced motion, opening and the exploded view SHALL appear without animation. In the editor, the Interior tab SHALL open the fronts and the Fronts tab SHALL close them. Open fronts SHALL open as far as their hardware allows (hinge angle from the design: 110° standard, 165° wide; drawers, inner drawers and pull-outs to their runner length) and SHALL NOT intersect each other, the furniture's other parts, closed fronts, handles or the floor, at any step of the opening. A colliding door or flap SHALL open less (down to 60°) before a drawer is pulled out less (down to 40 % of its runner); a front that still collides SHALL stay closed, the lower priority one first (doors before drawers, then a fixed order). A drawer or pull-out behind a door SHALL only come out when that door is open far enough to clear it; a door with a drawer out behind it SHALL NOT open less for another front unless that front is the user's last action, and then only as far as the drawer still clears it; a drawer that meets its own door SHALL come out less or stay in.
 
-Every change of pose SHALL be a transition of each front's own opening (its hinge angle or its runner extension, never a blend of matrices), eased out without bounce: about 0.45 s for doors and flaps, 0.36 s for drawers and pull-outs. Drawers and pull-outs going in SHALL move first, then doors and flaps, then drawers and pull-outs coming out, with a stagger of about 50 ms between fronts of the same step (0.3 s at most); a front that would pass through another on the way SHALL wait until that one has stopped. A new target during a transition SHALL continue from the current pose without a jump. The view SHALL render only while something moves. While the fronts are open, clicking a front SHALL open or shut it with its transition (a drawer behind a door opens that door with it; shutting a door puts the drawers behind it in), and pressing and dragging a front SHALL set how far it opens: a door or flap follows the pointer about its hinge, a drawer or pull-out along its runners, stopping against any part, front or floor in its way. A movement of under 4 px SHALL count as a click; the camera SHALL NOT orbit while a front is held; movable fronts SHALL show a grab cursor.
+Every change of pose SHALL be a transition of each front's own opening (its hinge angle or its runner extension, never a blend of matrices), eased out without bounce: about 0.45 s for doors and flaps, 0.36 s for drawers and pull-outs. Drawers and pull-outs going in SHALL move first, then doors and flaps, then drawers and pull-outs coming out, with a stagger of about 50 ms between fronts of the same step (0.3 s at most); a front that would pass through another on the way SHALL wait until that one has stopped. A new target during a transition SHALL continue from the current pose without a jump. The view SHALL render only while something moves. While the fronts are open, clicking a front SHALL open or shut it with its transition (a drawer behind a door opens that door with it; shutting a door puts the drawers behind it in), and pressing and dragging a front SHALL set how far it opens: a door or flap follows the pointer about its hinge, a drawer or pull-out along its runners, within the opening the resolution gives it as the user's last action: the fronts in its way move aside as it goes, it waits while one is still in its way, and released it stays where it was let go. A movement of under 4 px SHALL count as a click; the camera SHALL NOT orbit while a front is held; movable fronts SHALL show a grab cursor.
 
 #### Scenario: Hiding the fronts
 - **WHEN** the user turns the fronts off
@@ -59,7 +59,7 @@ Every change of pose SHALL be a transition of each front's own opening (its hing
 
 #### Scenario: Dragging a door ajar
 - **WHEN** the fronts are open and the user drags a door toward its closed position
-- **THEN** the door follows the pointer about its hinge and stays where it is released; a door with a drawer out behind it stops against the drawer
+- **THEN** the door follows the pointer about its hinge and stays where it is released; a drawer out behind it slides in ahead of it
 
 #### Scenario: Clicking a front in the editor
 - **WHEN** the fronts are open and the user clicks an open drawer
@@ -82,3 +82,22 @@ The 3D library SHALL be loaded only when the 3D view is first opened, so that st
 #### Scenario: Start without 3D
 - **WHEN** the application starts and a project opens in 2D
 - **THEN** the 3D library has not been loaded
+
+### Requirement: The user's last action on a front
+In the editor 3D view and in Present, what the user does last to a front (a click, a drag, a switch) SHALL be satisfied first and SHALL never be undone by the resolution: the fronts in its way SHALL give way (turn less, come in, or close), the doors in front of a drawer asked for SHALL open as far as their hinge allows even if the user set them ajar before (and go back to that opening if the drawer cannot come out anyway), and only a still obstacle or its own door turning no further SHALL limit it. A front that would be limited to nothing SHALL NOT move at all (no opening and shutting again); the view SHALL show a no-go cursor over it and say why. The opening shown while dragging SHALL be the one kept at the release.
+
+#### Scenario: The reported scene
+- **WHEN** a pair of doors over three inner drawers stands open at about 90°, a drawer of the next column half out, and the user drags or clicks an inner drawer
+- **THEN** the inner drawer comes out as far as asked and stays there; the drawer beside stays half out
+
+#### Scenario: A door set ajar before
+- **WHEN** the user set both doors at 45° and then clicks an inner drawer behind them
+- **THEN** the doors open further and the drawer slides out fully
+
+#### Scenario: A door shut on its drawer
+- **WHEN** an inner drawer is out and the user drags its door toward closed
+- **THEN** the drawer slides in ahead of the door, which waits until the drawer is clear and stays where it is released
+
+#### Scenario: Cannot open
+- **WHEN** the user clicks a drawer whose doors cannot open far enough because of a room object
+- **THEN** nothing moves, the cursor shows no-go and a message names the front and the reason
