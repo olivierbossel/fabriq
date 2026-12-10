@@ -1,6 +1,7 @@
 mod ai;
 mod appearance;
 mod calibration;
+mod downloads_watch;
 mod dropped_files;
 mod export;
 mod library;
@@ -12,6 +13,7 @@ mod settings;
 pub mod spaces;
 mod storage;
 mod textures;
+mod texture_browser;
 mod window_session;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -31,6 +33,8 @@ pub fn run() {
         .manage(project_files::ProjectFiles::default())
         .manage(dropped_files::DroppedFiles::default())
         .manage(textures::TextureImports::default())
+        .manage(texture_browser::TextureBrowser::default())
+        .manage(downloads_watch::DownloadsWatch::default())
         .setup(|app| {
             window_session::open_main_window(app);
             // Windows and Linux pass the files to open as launch arguments (macOS sends RunEvent::Opened).
@@ -39,6 +43,7 @@ pub fn run() {
                 project_files::request_open(app.handle(), launched);
             }
             local_models::setup(app.handle())?;
+            texture_browser::setup(app.handle());
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -120,6 +125,10 @@ pub fn run() {
             textures::texture_import_archive,
             textures::texture_import_entry,
             textures::texture_import_file,
+            texture_browser::texture_browser_open,
+            texture_browser::texture_browser_close,
+            texture_browser::texture_download_discard,
+            downloads_watch::downloads_watch_set,
             calibration::calibration_run_list,
             calibration::calibration_run_create,
             calibration::calibration_run_delete,

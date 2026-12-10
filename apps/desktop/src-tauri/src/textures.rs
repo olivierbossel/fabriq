@@ -391,8 +391,6 @@ pub struct TextureImports {
 }
 
 impl TextureImports {
-    // Used by the file picker of a later change.
-    #[cfg_attr(not(test), allow(dead_code))]
     pub fn allow(&self, path: &Path) {
         if let Ok(mut a) = self.allowed.lock() {
             a.insert(path.to_path_buf());
