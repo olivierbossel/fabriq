@@ -10,9 +10,9 @@ Groups 1–3 do not depend on `multi-furniture`. Groups 4–7 start after `multi
 
 ## 2. AI: rework rounds
 
-- [ ] 2.1 `intake.ts`: pull the attempt, validation and repair loop into `askDesign`; existing `runIntake` tests pass unchanged
-- [ ] 2.2 `reworkText(current, feedback, pointed, locked, earlier)` and `runRework` (v1 shape with v1 paths, v2 fallback; locks written back and checked again; `conflicts`); tests with a fake transport: request content, lock kept and reported, non-JSON repaired, cancel, v2 fallback accepted
-- [ ] 2.3 Commit: `feat(ai): rework a drawing intake with feedback`
+- [x] 2.1 `intake.ts`: pull the attempt, validation and repair loop into `askDesign`; existing `runIntake` tests pass unchanged
+- [x] 2.2 `reworkText(current, feedback, pointed, locked, earlier)` and `runRework` (v1 shape with v1 paths, v2 fallback; locks written back and checked again; `conflicts`); tests with a fake transport: request content, lock kept and reported, non-JSON repaired, cancel, v2 fallback accepted
+- [x] 2.3 Commit: `feat(ai): rework a drawing intake with feedback`
 
 ## 3. Drop routing with a fallback zone
 

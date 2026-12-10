@@ -1,6 +1,6 @@
 import {
-  deriveParts, DESIGN_V1_VERSION, downgradeDesign, EngineInputError, migrateDesignPath, parseDesign, parseProfile,
-  type AnyDesignInput, type CompanyProfile, type CompanyProfileInput, type Design, type InputIssue,
+  deriveParts, DESIGN_V1_VERSION, downgradeDesign, downgradeDesignPath, EngineInputError, migrateDesignPath, parseDesign, parseProfile,
+  valueAtPath, withValueAtPath, type AnyDesignInput, type CompanyProfile, type CompanyProfileInput, type Design, type InputIssue,
 } from "@timbr/engine";
 import { complete } from "./adapters.ts";
 import { ProviderError, type ContentPart, type ProviderConfig, type Transport } from "./types.ts";
@@ -306,10 +306,12 @@ export function abortable<T>(p: Promise<T>, signal?: AbortSignal): Promise<T> {
 
 const NOT_JSON: IntakeProblem = { path: "", code: "not_json", message: "the answer is not a JSON object" };
 
-/** Reads a drawing into a validated design proposal, repairing rejected answers up to `maxRepairs` times. */
-export async function runIntake(o: IntakeOptions): Promise<IntakeResult> {
+/**
+ * Asks the model for a design: the first request carries `firstText`, then every rejected answer goes back with its
+ * problems, up to `maxRepairs` times. Shared by the first reading and by rework rounds.
+ */
+async function askDesign(o: IntakeOptions, system: string, firstText: string): Promise<IntakeResult> {
   const profile = parseProfile(o.profile as CompanyProfileInput);
-  const system = intakeSystemPrompt(profile, o.examples);
   const maxAttempts = 1 + Math.max(0, o.maxRepairs ?? DEFAULT_MAX_REPAIRS);
   const now = o.now ?? (() => Date.now());
   const attempts: IntakeAttempt[] = [];
@@ -319,7 +321,7 @@ export async function runIntake(o: IntakeOptions): Promise<IntakeResult> {
   for (let n = 1; n <= maxAttempts; n++) {
     if (o.signal?.aborted) return { status: "cancelled", attempts };
     o.onProgress?.({ attempt: n, maxAttempts, correcting: problems });
-    const text = n === 1 ? INTAKE_INSTRUCTION : repairText(previous, problems);
+    const text = n === 1 ? firstText : repairText(previous, problems);
     const started = now();
     let answer: { text: string; data?: unknown };
     try {
@@ -354,4 +356,108 @@ export async function runIntake(o: IntakeOptions): Promise<IntakeResult> {
     previous = answer.text;
   }
   return { status: "invalid", problems, attempts };
+}
+
+/** Reads a drawing into a validated design proposal, repairing rejected answers up to `maxRepairs` times. */
+export async function runIntake(o: IntakeOptions): Promise<IntakeResult> {
+  return askDesign(o, intakeSystemPrompt(o.profile, o.examples), INTAKE_INSTRUCTION);
+}
+
+/* ---------- rework ---------- */
+
+/** A part the person pointed at: a version 2 path of the current design and a short description. */
+export interface ReworkPart {
+  path: string;
+  label: string;
+}
+
+/** A value the person set by hand: a version 2 path of the current design and its value, to keep exactly. */
+export interface KeptValue {
+  path: string;
+  value: unknown;
+}
+
+export interface ReworkOptions extends IntakeOptions {
+  /** The version being reworked (version 2). */
+  current: Design | AnyDesignInput;
+  feedback: string;
+  pointed?: readonly ReworkPart[];
+  keep?: readonly KeptValue[];
+  /** Feedback of the earlier rounds, oldest first; the last three are sent. */
+  earlier?: readonly string[];
+}
+
+/** A kept value the model's answer did not have: `kept` says whether it was written back. */
+export interface KeptConflict {
+  path: string;
+  value: unknown;
+  proposed: unknown;
+  kept: boolean;
+}
+
+export type ReworkResult =
+  | (Extract<IntakeResult, { status: "ok" }> & { conflicts: KeptConflict[] })
+  | Exclude<IntakeResult, { status: "ok" }>;
+
+export const MAX_EARLIER = 3;
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * User-turn text of a rework round. The current design is shown in the version 1 shape the model knows, with paths in
+ * that shape, when version 1 can describe it; otherwise in version 2, and the model is asked to keep that shape.
+ */
+export function reworkText(current: Design | AnyDesignInput, feedback: string, pointed: readonly ReworkPart[] = [], keep: readonly KeptValue[] = [], earlier: readonly string[] = []): string {
+  const v2 = (current.schemaVersion === DESIGN_V1_VERSION ? parseDesign(current) : current) as Design;
+  const v1 = downgradeDesign(v2);
+  const path = (p: string) => (v1 ? downgradeDesignPath(p, v2) : p);
+  const shown = (k: KeptValue) => {
+    if (!v1) return k.value;
+    const v = valueAtPath(v1, path(k.path));
+    return v === undefined ? k.value : v;
+  };
+  const lines: string[] = [
+    "You already read this drawing. A person checked your reading against the drawing and asks for a correction.",
+    v1
+      ? `Current design:\n${JSON.stringify(v1)}`
+      : `Current design (an extended shape, "schemaVersion": 2, because it has details the simple shape cannot describe; answer in this same shape and keep every part the feedback does not mention):\n${JSON.stringify(v2)}`,
+  ];
+  const past = earlier.filter((e) => e.trim()).slice(-MAX_EARLIER);
+  if (past.length) lines.push(`Earlier corrections, already applied (do not undo them):\n${past.map((e) => `- ${e.trim()}`).join("\n")}`);
+  lines.push(`Correction asked now:\n${feedback.trim()}`);
+  if (pointed.length) lines.push(`Parts the person pointed at:\n${pointed.map((p) => `- ${path(p.path)}: ${p.label}`).join("\n")}`);
+  if (keep.length) lines.push(`Values the person set by hand: keep them exactly.\n${keep.map((k) => `- ${path(k.path)} = ${JSON.stringify(shown(k))}`).join("\n")}`);
+  lines.push("Look at the drawing again, apply the correction, and return the complete corrected JSON object (design, notes, uncertain). Change only what the correction needs.");
+  return lines.join("\n\n");
+}
+
+/**
+ * Writes the kept values back into a valid answer. A value whose container is gone, or that would make the design
+ * invalid, is not written and is reported with `kept: false`.
+ */
+export function enforceKept(design: Design, keep: readonly KeptValue[], profileInput: CompanyProfileInput | CompanyProfile): { design: Design; conflicts: KeptConflict[] } {
+  let out = design;
+  const conflicts: KeptConflict[] = [];
+  for (const k of keep) {
+    const proposed = valueAtPath(out, k.path);
+    if (same(proposed, k.value)) continue;
+    const next = withValueAtPath(out, k.path, k.value);
+    const checked = next ? validateProposal(next, profileInput) : null;
+    if (checked?.design) {
+      out = checked.design;
+      conflicts.push({ path: k.path, value: k.value, proposed, kept: true });
+    } else {
+      conflicts.push({ path: k.path, value: k.value, proposed, kept: false });
+    }
+  }
+  return { design: out, conflicts };
+}
+
+/** Reworks a design from the person's feedback: same validation and repair as the first reading, then kept values. */
+export async function runRework(o: ReworkOptions): Promise<ReworkResult> {
+  const text = reworkText(o.current, o.feedback, o.pointed, o.keep, o.earlier);
+  const r = await askDesign(o, intakeSystemPrompt(o.profile, o.examples), text);
+  if (r.status !== "ok") return r;
+  const { design, conflicts } = enforceKept(r.design, o.keep ?? [], o.profile);
+  return { ...r, design, uncertain: r.uncertain.filter((p) => pathExists(design, p)), conflicts };
 }

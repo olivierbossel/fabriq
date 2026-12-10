@@ -4,8 +4,10 @@ export { complete, listModels, completionRequest, completionText, cleanAnswer, p
 export { checkModel, resolveRoute, RED_PNG_BASE64, type RouteProblem, type RouteStatus } from "./probes.ts";
 export {
   runIntake, validateProposal, extractAnswer, normalisePath, pathExists, uncertainPaths, intakeSystemPrompt, repairText, examplesText,
+  runRework, reworkText, enforceKept, MAX_EARLIER,
   DESIGN_DESCRIPTION, INTAKE_INSTRUCTION, DEFAULT_MAX_REPAIRS, EXAMPLES_HEADING, MAX_EXAMPLES,
   type DrawingImage, type IntakeAttempt, type IntakeExample, type IntakeOptions, type IntakeProblem, type IntakeProgress, type IntakeResult,
+  type ReworkOptions, type ReworkPart, type KeptValue, type KeptConflict, type ReworkResult,
 } from "./intake.ts";
 export { embed, embeddingRequest, embeddingVectors, probeEmbedding, hasEmbeddings, cosineSimilarity } from "./embeddings.ts";
 export {
