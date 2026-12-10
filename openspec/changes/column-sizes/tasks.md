@@ -21,5 +21,5 @@
 
 ## 3. Docs
 
-- [ ] 3.1 DESIGN.md (Editor workspace, Side panel, Elevation editor, Keyboard); ROADMAP row 37 Done
-- [ ] 3.2 Commit: `docs(desktop): column-sizes in DESIGN.md and the roadmap`
+- [x] 3.1 DESIGN.md (Editor workspace, Side panel, Elevation editor, Keyboard); ROADMAP row 37 Done
+- [x] 3.2 Commit: `docs(desktop): column-sizes in DESIGN.md and the roadmap`
