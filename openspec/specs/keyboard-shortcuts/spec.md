@@ -6,7 +6,7 @@ Every frequent action of timbr can be reached from the keyboard through one regi
 ## Requirements
 
 ### Requirement: Shortcut registry
-Every keyboard shortcut of the application SHALL be declared in one registry with an identifier, one or more keys, a translated label, a group and a scope (global, screen, step or tool), and SHALL be dispatched by a single listener. `mod` SHALL mean ⌘ on macOS and Ctrl elsewhere, and keys SHALL be displayed with ⌘ ⇧ ⌥ ⌃ symbols on macOS and as `Ctrl+Shift+…` elsewhere. When several shortcuts take the same key, the most specific scope SHALL win (tool, step, screen, global). A shortcut without ⌘ or Ctrl SHALL NOT fire while the focus is in a text field, a select, an editable area, a menu or a list box; ⌘ shortcuts SHALL, except undo and redo, which text fields keep. While a dialog, sheet or popover is open, only the tool's shortcuts and ⌘K, ⌘? and ⌘B SHALL run.
+Every keyboard shortcut of the application SHALL be declared in one registry with an identifier, one or more keys, a translated label, a group and a scope (global, screen, step, overlay or tool), and SHALL be dispatched by a single listener. `mod` SHALL mean ⌘ on macOS and Ctrl elsewhere, and keys SHALL be displayed with ⌘ ⇧ ⌥ ⌃ symbols on macOS and as `Ctrl+Shift+…` elsewhere. When several shortcuts take the same key, the most specific scope SHALL win (tool, overlay, step, screen, global). A shortcut without ⌘ or Ctrl SHALL NOT fire while the focus is in a text field, a select, an editable area, a menu or a list box; ⌘ shortcuts SHALL, except undo and redo, which text fields keep. While a dialog, sheet or popover is open, only the tool's shortcuts, the shortcuts marked for dialogs (⌘K, ⌘?, the overlay tab keys) and, while the overlay is the topmost dialog, the overlay's shortcuts SHALL run. A screen shown in an overlay tab SHALL register its screen shortcuts in the overlay scope, only while its tab is active. While the overlay is open, the project's screen and step shortcuts SHALL be neither run nor listed.
 
 #### Scenario: Letters while typing
 - **WHEN** the user types "s" in a dimension field of the design editor
@@ -20,6 +20,14 @@ Every keyboard shortcut of the application SHALL be declared in one registry wit
 - **WHEN** the colour picker dialog is open and the user presses D
 - **THEN** no door is added
 
+#### Scenario: Projects list in the overlay
+- **WHEN** the overlay shows Projects and the user presses ↓ and ↵
+- **THEN** the focus moves to the next project and that project opens
+
+#### Scenario: Project keys behind the overlay
+- **WHEN** a project is on the Design step, the overlay is open and the user presses S
+- **THEN** no shelf is added and ⌘? does not list Shelf
+
 #### Scenario: Other platforms
 - **WHEN** the application runs on Windows
 - **THEN** the save shortcut is shown and works as Ctrl+S
@@ -32,11 +40,15 @@ No two shortcuts that can be active at the same time SHALL share a key, in any c
 - **THEN** the key map test fails and names both shortcuts
 
 ### Requirement: Shortcuts dialog
-⌘? (also ⇧⌘/) SHALL open a dialog that lists only the shortcuts active on the current screen and step, grouped by scope and group, each with its label and key caps, with the names of the screen and step in the heading and a filter field. The dialog SHALL also open from the command palette and from a `?` button in the top bar.
+⌘? (also ⇧⌘/) SHALL open a dialog that lists only the shortcuts active on the current screen and step, or in the overlay's active tab while the overlay is open, grouped by scope and group, each with its label and key caps, with the names of the screen, tab and step in the heading and a filter field. The dialog SHALL also open from the command palette and from a `?` button in the top bar.
 
 #### Scenario: Lists change with the step
 - **WHEN** the user opens the dialog on the Design step and then on the Render step
 - **THEN** the first lists Shelf (S) and Undo (⌘Z) and not Render (⌘↵); the second lists Render (⌘↵) and Room tab (R) and not Shelf
+
+#### Scenario: Overlay keys
+- **WHEN** the overlay shows Projects and the user presses ⌘?
+- **THEN** the dialog lists Next project (↓), Close (Esc) and Next tab (⌃⇥), and no project step key
 
 #### Scenario: Filter
 - **WHEN** the user types "door" in the dialog's filter
@@ -54,7 +66,7 @@ Every active shortcut SHALL be a command of the command palette with its key sho
 - **THEN** its tooltip reads the step's name and ⌘2
 
 ### Requirement: Shortcut map per screen and step
-The application SHALL offer the shortcut map recorded in the change's design: global navigation (palette, shortcuts, sidebar, new project, open, settings, projects, library); on a project the steps ⌘1–⌘4, save, save as, export, side panels and focus mode; on the projects list moving, opening, creating and searching; in Drawing reading and applying; in Design the tabs, panes, preview, selection moves, delete, duplicate, adding shelves, doors, drawers, rails, dividers and backs to the selected niche, equal widths, undo, redo and the 3D tools; in Render render, stop, quality, panel tabs, rooms, light, camera view, engine, the open fronts and, in the render viewer, the gallery; in Build the views, the inspector tabs and the 3D tools.
+The application SHALL offer the shortcut map recorded in the change's design: global navigation (palette, shortcuts, new project, open, and the overlay tabs Projects ⇧⌘P, Library ⇧⌘L, Textures ⇧⌘T, mtextur ⌥⌘T, Profile ⇧⌘U, Settings ⌘,, each opening its tab, switching to it, or closing the overlay when it already shows that tab); in the overlay Esc to close and ⌃⇥ / ⌃⇧⇥ to cycle the tabs; on a project the steps ⌘1–⌘4, save, save as, export, side panels and focus mode; on the projects list moving, opening, creating and searching; in Drawing reading and applying; in Design the tabs, panes, preview, selection moves, delete, duplicate, adding shelves, doors, drawers, rails, dividers and backs to the selected niche, equal widths, undo, redo and the 3D tools; in Render render, stop, quality, panel tabs, rooms, light, camera view, engine, the open fronts and, in the render viewer, the gallery; in Build the views, the inspector tabs and the 3D tools. There SHALL be no sidebar key.
 
 #### Scenario: Add a shelf by key
 - **WHEN** a niche is selected on the Design step and the user presses S
@@ -72,16 +84,24 @@ The application SHALL offer the shortcut map recorded in the change's design: gl
 - **WHEN** the user presses S on the Build step
 - **THEN** the canvas shows the cutting plan
 
+#### Scenario: Tab key toggles
+- **WHEN** a project is open and the user presses ⇧⌘U twice
+- **THEN** the overlay opens on the Company profile, then closes
+
+#### Scenario: Cycle tabs
+- **WHEN** the overlay shows Settings and the user presses ⌃⇥
+- **THEN** the overlay shows Projects
+
 ### Requirement: Texture shortcuts
-⇧⌘T SHALL open Library › Textures and ⇧⌘I SHALL start Import texture…, from anywhere, both in the command palette and with their keys in the tooltips of their buttons, without conflicting with any other key active at the same time.
+⇧⌘T SHALL open the Textures tab of the overlay and ⇧⌘I SHALL start Import texture…, from anywhere, both in the command palette and with their keys in the tooltips of their buttons and tab, without conflicting with any other key active at the same time.
 
 #### Scenario: Open the textures
 - **WHEN** the user presses ⇧⌘T on the project screen
-- **THEN** Library › Textures opens
+- **THEN** the overlay opens on Textures
 
 ### Requirement: Browse mtextur shortcut
-⌥⌘T SHALL open the mtextur window from anywhere in the desktop app, as a palette command and with its key in the tooltips of the Browse mtextur buttons, without conflicting with any other key active at the same time. While the mtextur browser is not enabled, the command SHALL open the terms dialog instead.
+⌥⌘T SHALL open the mtextur tab of the overlay from anywhere, as a palette command and with its key in the tooltips of the tab and the Browse mtextur buttons, without conflicting with any other key active at the same time. While the mtextur browser is not enabled, the tab SHALL show the terms.
 
 #### Scenario: Open the mtextur window
 - **WHEN** the mtextur browser is enabled and the user presses ⌥⌘T
-- **THEN** the mtextur window opens, or comes to the front when it is already open
+- **THEN** the overlay opens on the mtextur tab with the site as it was left

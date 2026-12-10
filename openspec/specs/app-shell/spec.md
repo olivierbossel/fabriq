@@ -19,41 +19,6 @@ The application SHALL start and display its shell without any network connection
 - **WHEN** the application is launched on a machine with networking disabled
 - **THEN** the shell and all navigation sections are displayed without error
 
-### Requirement: Main navigation
-The shell SHALL provide a sidebar with the sections Projects, Library, Company profile and Settings, each with an icon and a label. The stored projects SHALL be nested under Projects, most recently changed first, followed by a "New project" item. The sidebar SHALL be hidden by default and SHALL open over the work area with ⌘B (Ctrl+B elsewhere), from the menu button of the top bar or from the command palette; choosing an item SHALL open it, mark it as active and close the sidebar, and closing it SHALL give the space back. Every screen SHALL have a top bar of 56 px (48 px on short windows) with the breadcrumb, the screen's actions, a shortcuts button and the search button, and the work area SHALL sit edge to edge under it without outer gutters. On macOS the top bar SHALL be the window's title bar and drag region, with room for the window buttons. Sections without features yet SHALL show an explanatory empty state. Settings SHALL have its own list of pages, General, AI models and About; the AI models page SHALL show the local model catalogue, the cloud services and external local servers with their model checks, and the task routing. Every link that opens AI models SHALL open Settings › AI models.
-
-#### Scenario: Switching sections
-- **WHEN** the user opens the sidebar and selects "Company profile"
-- **THEN** the content area shows the Company profile section, the sidebar closes, and the next time it opens it marks Company profile as active
-
-#### Scenario: Default section
-- **WHEN** the application starts
-- **THEN** the Projects section is active and the sidebar is hidden
-
-#### Scenario: AI models section
-- **WHEN** the user opens Settings › AI models with no provider configured
-- **THEN** the page explains what models are used for, shows the local models that can be downloaded, and offers to add a cloud service
-
-#### Scenario: Open AI models from a task
-- **WHEN** drawing intake has no usable model and the user clicks "Open AI models"
-- **THEN** Settings opens on the AI models page
-
-#### Scenario: Project from the sidebar
-- **WHEN** the user presses ⌘B and selects the sample project under Projects
-- **THEN** the project screen of the sample project opens and the sidebar closes
-
-#### Scenario: Collapsed sidebar
-- **WHEN** the user closes the sidebar with ⌘B or Esc
-- **THEN** no rail remains and the work area takes the full width of the window
-
-#### Scenario: Work area height
-- **WHEN** a project is open on the Build step in a 1280 × 800 window
-- **THEN** the work area under the top bar is at least 88 % of the window height
-
-#### Scenario: Library section
-- **WHEN** the user selects "Library"
-- **THEN** the list of past jobs opens with its search box and filters, and the navigation marks Library as active
-
 ### Requirement: Engine version visibility
 The Settings section SHALL display the version of the calculation engine in use, so that results can be related to an engine version.
 
@@ -167,15 +132,19 @@ Settings SHALL offer the theme choices Light, Dark and System. The choice SHALL 
 - **THEN** a board's decor chip and the fronts drawn in its decor have the same colour as in the light theme
 
 ### Requirement: Command palette
-The shell SHALL offer a command palette, opened with ⌘K on macOS or Ctrl+K elsewhere and from a search button in the top bar, that finds and runs: opening a stored project, going to a section, creating a project, opening a project file and the recent files, saving the open project and saving it as a file, and choosing the theme. It SHALL be fully usable with the keyboard.
+The shell SHALL offer a command palette, opened with ⌘K on macOS or Ctrl+K elsewhere and from a search button in the top bar, also over the overlay, that finds and runs: opening a stored project (always listed), opening each overlay tab, creating a project, opening a project file and the recent files, saving the open project and saving it as a file, and choosing the theme. It SHALL be fully usable with the keyboard.
 
 #### Scenario: Opening a project by name
 - **WHEN** the user presses Ctrl+K, types "sample" and presses Enter on the sample project
-- **THEN** the sample project's screen opens
+- **THEN** the sample project opens in the main window and the overlay, if open, closes
 
 #### Scenario: Saving from the palette
 - **WHEN** a project is open and the user runs "Save as…" from the command palette
 - **THEN** the save dialog asks where to save the project file
+
+#### Scenario: Palette over the overlay
+- **WHEN** the overlay shows the Library and the user presses ⌘K and chooses Settings
+- **THEN** the overlay switches to the Settings tab
 
 ### Requirement: Window widths
 Every screen SHALL fit windows from 960 px to 1920 px wide and from 600 px high in every interface language without horizontal overflow of the shell, its top bars or its panels. Narrow windows SHALL keep every action reachable, using short labels, icon buttons with tooltips or a collapsed sidebar. On short windows the project screen SHALL keep room for the parts list: the board legend SHALL scroll with the parts table while the guide words and the table head stay visible,. Toasts SHALL NOT cover the inspector.
@@ -197,15 +166,15 @@ Every screen SHALL fit windows from 960 px to 1920 px wide and from 600 px high 
 - **THEN** the "Saved" toast appears over the canvas and the inspector stays uncovered
 
 ### Requirement: Profile in use
-Projects, quotes, drawing intake and the 3D view SHALL use the latest published version of the stored company profile, not a profile built into the interface. The sidebar footer SHALL show the profile's name and version, and SHALL say "sample data, uncalibrated" while the sample profile is in use. A stored quote SHALL show board names and colours from the profile version it was priced with when that version is stored.
+Projects, quotes, drawing intake and the 3D view SHALL use the latest published version of the stored company profile, not a profile built into the interface. The Profile tab's tooltip SHALL show the profile's name and version and SHALL say "sample data, uncalibrated" while the sample profile is in use; the Company profile's status SHALL show the published version. A stored quote SHALL show board names and colours from the profile version it was priced with when that version is stored.
 
 #### Scenario: New version in use
 - **WHEN** the user publishes version 2 with a higher hourly rate and opens a project
-- **THEN** the project's live price uses version 2, a new quote records version 2, and the sidebar footer shows "profile v2"
+- **THEN** the project's live price uses version 2, a new quote records version 2, and the Profile tab's tooltip shows "profile v2"
 
 #### Scenario: Sample flagged
 - **WHEN** the sample profile is in use
-- **THEN** the sidebar footer says "sample data, uncalibrated"
+- **THEN** the Profile tab's tooltip says "sample data, uncalibrated"
 
 ### Requirement: Loading on demand
 The interface SHALL load at start only what the Projects section needs in the interface language. Other sections (Library and its screens, Company profile, AI models, Settings), drawing intake, the other languages' texts, the 3D view, PDF reading and writing and the file exporters SHALL load when first used, without a visible change in behaviour. The start-up chunk of the application's own code SHALL stay under 500 kB.
@@ -243,3 +212,46 @@ Screens SHALL show labels rather than sentences: titles, field labels, buttons, 
 #### Scenario: Empty projects list
 - **WHEN** there is no project
 - **THEN** the list shows one short line and New project stays the primary action in the top bar
+
+### Requirement: Project window and overlay
+The main window SHALL show the open project, or a quiet welcome canvas (the app mark, "No project open" and the ⌘N, ⌘O and ⇧⌘P keys) when none is open; there SHALL be no sidebar. Projects, Library, Textures, mtextur, Company profile and Settings SHALL open as tabs of one near-fullscreen overlay over the project: a panel inset 24 px from the window (16 px under 1100 px wide) below the 56 px title bar, with the project dimmed behind, a header with the tab list (each tab's key in its tooltip), the active tab's actions and a close button. Esc, the close button or a click in the margin SHALL close the overlay, inner sheets, menus and popovers closing first; focus SHALL return to the project. While no project is open the overlay SHALL show Projects and SHALL NOT be dismissible. Opening a project (from Projects, ⌘O, a file the system asks to open, New project or the palette) SHALL show it in the main window and close the overlay; deleting or closing the open project SHALL open Projects. Each tab SHALL load on its first visit and keep its state (search, scroll) while the overlay stays open. The project's top bar of 56 px (48 px on short windows) SHALL show the project name as a button that opens Projects, the step tabs, the shortcuts button and the search button, and the work area SHALL sit edge to edge under it without outer gutters. On macOS the top bar SHALL be the window's title bar and drag region, with room for the window buttons, and the title bar SHALL stay draggable while the overlay is open. Settings SHALL have its own list of pages, General, AI models and About; the AI models page SHALL show the local model catalogue, the cloud services and external local servers with their model checks, and the task routing. Every link that opens AI models SHALL open Settings › AI models.
+
+#### Scenario: Switching tabs
+- **WHEN** the overlay shows Projects and the user selects the Company profile tab
+- **THEN** the Company profile shows in the overlay, with its status and Publish in the overlay's header
+
+#### Scenario: Default at first start
+- **WHEN** the application starts with no project to reopen
+- **THEN** the Projects tab shows over the welcome canvas, and Esc does not close it
+
+#### Scenario: Close with Esc
+- **WHEN** a project is open, the user opens the Library with ⇧⌘L and presses Esc
+- **THEN** the overlay closes and the project shows on the step and with the panel sizes it had
+
+#### Scenario: Inner layer first
+- **WHEN** a texture's sheet is open in the Textures tab and the user presses Esc twice
+- **THEN** the first Esc closes the sheet and the second closes the overlay
+
+#### Scenario: AI models section
+- **WHEN** the user opens Settings › AI models with no provider configured
+- **THEN** the page explains what models are used for, shows the local models that can be downloaded, and offers to add a cloud service
+
+#### Scenario: Open AI models from a task
+- **WHEN** drawing intake has no usable model and the user clicks "Open AI models"
+- **THEN** the overlay opens on Settings › AI models
+
+#### Scenario: Open a project from Projects
+- **WHEN** the overlay shows Projects and the user presses ↓ then ↵
+- **THEN** the project in focus opens in the main window and the overlay closes
+
+#### Scenario: Project name opens Projects
+- **WHEN** the user clicks the project name in the top bar
+- **THEN** the overlay opens on Projects
+
+#### Scenario: Work area height
+- **WHEN** a project is open on the Build step in a 1280 × 800 window
+- **THEN** the work area under the top bar is at least 88 % of the window height
+
+#### Scenario: Library tab
+- **WHEN** the user selects the Library tab
+- **THEN** the list of past jobs shows with its search box and filters, and a job opened from it shows a back link to the Library
