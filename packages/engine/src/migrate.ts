@@ -90,6 +90,53 @@ export function migrateDesignPath(path: string, migrated: Pick<Design, "cabinets
   return node;
 }
 
+/**
+ * The version 1 path of a version 2 path in `design` (the inverse of `migrateDesignPath`), for designs that version 1
+ * can describe: drawing intake names pointed parts and kept values to a model that reads version 1. A path with no
+ * version 1 field maps to the nearest containing section, column or cabinet.
+ */
+export function downgradeDesignPath(path: string, design: Pick<Design, "cabinets">): string {
+  const parts = path.split(".");
+  if (parts[0] !== "cabinets" || parts[1] === undefined) return path;
+  const ci = Number(parts[1]);
+  const head = `cabinets.${ci}`;
+  const key = parts[2];
+  if (key === undefined) return head;
+  if (key === "materials") {
+    if (parts[3] === "carcass" && parts[4] === "boardId") return `${head}.carcassBoardId`;
+    if (parts[3] === "front" && parts[4] === "boardId") return `${head}.frontBoardId`;
+    return head;
+  }
+  if (key !== "columns") return ["width", "height", "depth", "name", "id"].includes(key) ? `${head}.${key}` : head;
+  if (parts[3] === undefined) return `${head}.columns`;
+  const j = Number(parts[3]);
+  const col = `${head}.columns.${j}`;
+  if (parts[4] === undefined) return col;
+  if (parts[4] !== "root") return parts[4] === "width" ? `${col}.width` : col;
+  const root = design.cabinets[ci]?.columns[j]?.root;
+  let section: string;
+  let rest: string[];
+  if (root?.split) {
+    if (parts[5] !== "split" || parts[6] !== "children" || parts[7] === undefined) return `${col}.sections`;
+    section = `${col}.sections.${parts[7]}`;
+    rest = parts.slice(8);
+  } else {
+    section = `${col}.sections.0`;
+    rest = parts.slice(5);
+  }
+  const field = rest[0];
+  if (field === undefined) return section;
+  if (field === "size") return `${section}.height`;
+  if (field === "front") return `${section}.door`;
+  if (field === "elements") {
+    const node = root?.split ? root.split.children[Number(parts[7])] : root;
+    const el = rest[1] === undefined ? undefined : node?.elements?.[Number(rest[1])];
+    if (el?.type === "drawers" || (rest[1] === undefined && node?.elements?.some((e) => e.type === "drawers"))) return `${section}.drawers`;
+    return `${section}.shelves`;
+  }
+  return section;
+}
+
 /** The version 1 path of a version 2 path that migration produced from a v1 field (cabinet board overrides). */
 export function v1PathOf(path: string): string {
   return path
