@@ -12,9 +12,9 @@
 
 ## 3. Import
 
-- [ ] 3.1 `detectMaps`, tile size from names and metadata, zip reading with limits, glb/gltf maps (tests)
-- [ ] 3.2 Thumbnails, image decoding, `importTexture` service; project files carry and restore textures (tests)
-- [ ] 3.3 Commit: `feat(desktop): import textures from zips, images and glTF`
+- [x] 3.1 `detectMaps`, tile size from names and metadata, zip reading with limits, glb/gltf maps (tests)
+- [x] 3.2 Thumbnails, image decoding, `importTexture` service; project files carry and restore textures (tests)
+- [x] 3.3 Commit: `feat(desktop): import textures from zips, images and glTF`
 
 ## 4. Rendering
 

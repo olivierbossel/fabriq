@@ -1,10 +1,11 @@
-import { ENGINE_VERSION, type CompanyProfile, type DesignInput } from "@timbr/engine";
+import { createBuild, ENGINE_VERSION, textureMaps, texturesUsed, type CompanyProfile, type Design, type DesignInput, type Texture } from "@timbr/engine";
 import { projectFileName, ProjectFileError, readProjectFile, writeProjectFile, type ProjectFileContents, type RenderRecord, type Scene } from "@timbr/project-file";
 import { version } from "../../package.json";
 import type { Messages } from "../i18n";
 import { platform, type Platform } from "./platform";
 import type { Project } from "./projects";
 import { thumbnailRender, withoutRender, withRender, withThumbnail } from "./scene/renders";
+import { textureThumbnail } from "./textures/thumbnail";
 import { imageThumbnail, pngDataUrl, renderThumbnail, type Thumbnail } from "./thumbnail";
 
 /**
@@ -19,7 +20,7 @@ export const APP = { name: "timbr", version } as const;
 export type FileCommand = "save" | "saveAs";
 export const FILE_EVENT = "timbr:file";
 
-type Deps = Pick<Platform, "projects" | "files">;
+type Deps = Pick<Platform, "projects" | "files"> & Partial<Pick<Platform, "textures">>;
 
 /** Thumbnails made from renders, by image SHA-256 (a render never changes). */
 const renderThumbnails = new Map<string, Thumbnail>();
@@ -45,13 +46,46 @@ export async function projectThumbnail(project: Pick<Project, "id" | "scene">, d
   return renderThumbnail(design, profile);
 }
 
+const MAP_MEDIA: Record<string, string> = { jpg: "image/jpeg", png: "image/png", webp: "image/webp", tif: "image/tiff" };
+
+/**
+ * The library textures a project uses (its design's finishes and the finishes of the profile boards its parts use) with
+ * their maps as assets. A texture missing from the library is left out (the furniture then shows the board colour).
+ */
+export async function projectTextures(design: DesignInput, profile: CompanyProfile, deps: Deps = platform): Promise<{ textures: Texture[]; assets: Array<{ name: string; mediaType: string; role: "texture"; bytes: Uint8Array }> }> {
+  const store = deps.textures;
+  if (!store) return { textures: [], assets: [] };
+  let boardIds: string[] | undefined;
+  try {
+    boardIds = createBuild(design, profile).parts.map((p) => p.boardId);
+  } catch {
+    boardIds = undefined;
+  }
+  const textures: Texture[] = [];
+  const assets: Array<{ name: string; mediaType: string; role: "texture"; bytes: Uint8Array }> = [];
+  for (const id of texturesUsed(design as Design, profile, boardIds)) {
+    const stored = await store.get(id).catch(() => null);
+    if (!stored) continue;
+    try {
+      const maps = await Promise.all(textureMaps(stored.texture).map(async (m) => ({ m, bytes: await store.readMap(m.sha256) })));
+      for (const { m, bytes } of maps) assets.push({ name: `${stored.texture.name} ${m.role}.${m.ext}`, mediaType: MAP_MEDIA[m.ext] ?? "application/octet-stream", role: "texture", bytes });
+      textures.push(stored.texture);
+    } catch {
+      // a map is unreadable: the texture stays out of the file
+    }
+  }
+  return { textures, assets };
+}
+
 /** The file's bytes for a project, with the thumbnail drawn for it. */
 export async function buildProjectFile(project: Project, profile: CompanyProfile, deps: Deps = platform, thumbnail?: Thumbnail | null) {
   const thumb = thumbnail === undefined ? await projectThumbnail(project, project.design, profile, deps) : thumbnail;
   const list = await deps.projects.listAssets(project.id);
   const assets = await Promise.all(list.map(async (a) => ({ name: a.name, mediaType: a.mediaType, role: a.role, bytes: await deps.projects.readAsset(project.id, a.sha256) })));
+  const carried = await projectTextures(project.design, profile, deps);
   const bytes = await writeProjectFile({
-    name: project.name, customer: project.customer, notes: project.notes, design: project.design, scene: project.scene, assets,
+    name: project.name, customer: project.customer, notes: project.notes, design: project.design, scene: project.scene,
+    assets: [...assets, ...carried.assets], textures: carried.textures,
     thumbnail: thumb ? { png: thumb.png, width: thumb.width, height: thumb.height } : null,
     createdAt: project.createdAt, app: APP, engineVersion: ENGINE_VERSION,
   });
@@ -167,8 +201,38 @@ async function importContents(c: ProjectFileContents, into: string | null, deps:
   let project = into ? await deps.projects.update(into, fields) : await deps.projects.create(fields);
   project = await deps.projects.update(project.id, { scene: c.scene });
   if (c.thumbnail) project = await deps.projects.update(project.id, { thumbnail: pngDataUrl(c.thumbnail) });
-  for (const a of c.assets) await deps.projects.addAsset(project.id, { name: a.name, mediaType: a.mediaType, role: a.role, bytes: a.bytes });
+  // Texture maps go to the library, not to the project's own assets.
+  const maps = new Set(c.textures.flatMap((t) => textureMaps(t).map((m) => m.sha256)));
+  for (const a of c.assets) {
+    if (a.role === "texture" && maps.has(a.sha256)) continue;
+    await deps.projects.addAsset(project.id, { name: a.name, mediaType: a.mediaType, role: a.role, bytes: a.bytes });
+  }
+  await restoreTextures(c, deps);
   return project;
+}
+
+/** Adds the textures a project file carries that the library does not have, marked as coming from a project. */
+export async function restoreTextures(c: Pick<ProjectFileContents, "textures" | "assets">, deps: Deps = platform): Promise<string[]> {
+  const store = deps.textures;
+  if (!store) return [];
+  const added: string[] = [];
+  for (const t of c.textures) {
+    if (await store.get(t.id).catch(() => null)) continue;
+    try {
+      for (const m of textureMaps(t)) {
+        const a = c.assets.find((x) => x.sha256 === m.sha256);
+        if (a) await store.addMap(a.bytes);
+      }
+      const albedo = c.assets.find((x) => x.sha256 === t.maps.albedo.sha256);
+      let thumb: string | null = null;
+      if (albedo && typeof createImageBitmap === "function") thumb = await textureThumbnail(albedo.bytes, `a.${t.maps.albedo.ext}`).catch(() => null);
+      await store.put({ ...t, fromProject: true }, thumb);
+      added.push(t.id);
+    } catch {
+      // a texture that cannot be stored is left out; the furniture shows the board colour
+    }
+  }
+  return added;
 }
 
 /**

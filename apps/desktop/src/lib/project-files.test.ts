@@ -6,6 +6,9 @@ import { sampleProject } from "../sample-project";
 import type { ProjectFilesApi } from "./platform";
 import { localProjectStore, memoryAssetBlobs } from "./projects";
 import { thumbnailSvg } from "./thumbnail";
+import { memoryBlobStore } from "./library/store";
+import { localTextureStore } from "./textures/store";
+import { commitImport } from "./textures/import";
 
 vi.mock("./platform", () => ({ platform: {} }));
 const { fileErrorText, openProjectFile, saveDesign, saveProject, syncWithFile, importProjectFile } = await import("./project-files");
@@ -216,5 +219,30 @@ describe("renders in the project", () => {
     expect((await projects.listAssets(p.id)).filter((a) => a.role === "render")).toEqual([]);
     const file = await readProjectFile(disk.get("/docs/Kitchen.timbr")!.bytes);
     expect(file.assets.filter((a) => a.role === "render")).toEqual([]);
+  });
+
+  it("carries the textures a project uses and restores them in a fresh library", async () => {
+    const { deps, projects, disk } = fakeDesktop();
+    const textures = localTextureStore(memoryStorage(), memoryBlobStore(), async () => []);
+    const albedo = new Uint8Array([9, 8, 7, 6]);
+    const saved = await commitImport({ name: "Halifax Oak", maps: { albedo: { name: "oak.png", bytes: albedo } }, normalConvention: "gl", roughnessFrom: "roughness",
+      tile: { width: 2800, height: 2070 }, grain: "horizontal", source: { kind: "file" } }, textures, async () => null);
+    const design = templateDesign("bookcase");
+    design.cabinets[0]!.materials = { front: { boardId: "H1145-19", finish: { textureId: saved.texture.id } } };
+    const p = await projects.create({ ...sampleProject, name: "Kitchen", design });
+    await saveProject(p.id, profile, {}, { ...(deps as object), textures } as never);
+    const file = await readProjectFile(disk.get("/docs/Kitchen.timbr")!.bytes);
+    expect(file.textures.map((t) => t.id)).toEqual([saved.texture.id]);
+
+    // Another machine: an empty library and no project.
+    const other = fakeDesktop();
+    other.disk.set("/docs/Kitchen.timbr", disk.get("/docs/Kitchen.timbr")!);
+    const fresh = localTextureStore(memoryStorage(), memoryBlobStore(), async () => []);
+    const opened = await openProjectFile("/docs/Kitchen.timbr", {}, { ...(other.deps as object), textures: fresh } as never);
+    const back = await fresh.get(saved.texture.id);
+    expect(back?.texture).toMatchObject({ name: "Halifax Oak", fromProject: true });
+    expect(await fresh.readMap(saved.texture.maps.albedo.sha256)).toEqual(albedo);
+    // Maps are library data, not the project's own assets.
+    expect(await other.projects.listAssets(opened.id)).toEqual([]);
   });
 });
