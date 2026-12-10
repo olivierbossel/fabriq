@@ -59,3 +59,9 @@ export {
   type Redistribution, type ApplyScope, type NewElement, type EditResult,
 } from "./edit.ts";
 export { minColumnWidth, columnContent, columnMinWidth, type ColumnContent } from "./limits.ts";
+export {
+  PROJECT_SCHEMA_VERSION, LEGACY_MEUBLE_ID, MAX_MEUBLES, MEUBLE_GAP, MeubleSchema, ProjectDesignSchema, isProjectDesign, migrateProjectDesign, meubleName,
+  meubleDesign, meubleOf, meublePath, splitMeublePath, withMeubleDesign, newMeubleId, freeMeubleName, projectOf, addMeuble, duplicateMeuble, renameMeuble,
+  removeMeuble, moveMeuble, parseProjectDesign, flatCabinetId, flattenProject, meubleOfCabinet, createProjectBuild, createProjectQuote, quoteLines, sumPrices,
+  type Meuble, type MeubleInput, type ProjectDesign, type ProjectDesignInput, type MeubleBuild, type ProjectBuild, type QuoteLine, type ProjectQuote,
+} from "./project.ts";
