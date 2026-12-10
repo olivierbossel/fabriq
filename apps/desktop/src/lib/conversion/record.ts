@@ -91,3 +91,20 @@ export function sessionFromRecord(r: ConversionRecord, design: DesignInput | nul
   };
   return { ...restored, versions: [...restored.versions, v], current: v.n };
 }
+
+/**
+ * The values of the kept version still to check in the meuble (DESIGN.md: Values to check in Design): the model's
+ * unsure paths that still exist and that were not changed since the conversion.
+ */
+export function toCheck(r: ConversionRecord, design: DesignInput): string[] {
+  const changed = new Set(editedSince(r, design).map((c) => c.path));
+  return keptVersion(r).uncertain.filter((p) => !changed.has(p) && valueAtPath(design, p) !== undefined);
+}
+
+/** The record with these paths of the kept version confirmed (no longer to check). Unchanged when none was. */
+export function withConfirmed(r: ConversionRecord, paths: readonly string[]): ConversionRecord {
+  const gone = new Set(paths);
+  const kept = keptVersion(r);
+  if (!kept.uncertain.some((p) => gone.has(p))) return r;
+  return { ...r, versions: r.versions.map((v) => (v.n === r.kept ? { ...v, uncertain: v.uncertain.filter((p) => !gone.has(p)) } : v)) };
+}
