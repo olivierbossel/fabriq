@@ -245,4 +245,17 @@ describe("renders in the project", () => {
     // Maps are library data, not the project's own assets.
     expect(await other.projects.listAssets(opened.id)).toEqual([]);
   });
+
+  it("carries a texture only the room uses", async () => {
+    const { deps, projects, disk } = fakeDesktop();
+    const textures = localTextureStore(memoryStorage(), memoryBlobStore(), async () => []);
+    const saved = await commitImport({ name: "Stone tile", maps: { albedo: { name: "stone.png", bytes: new Uint8Array([1, 2, 3, 4]) } }, normalConvention: "gl", roughnessFrom: "roughness",
+      tile: { width: 600, height: 600 }, grain: "horizontal", source: { kind: "file" } }, textures, async () => null);
+    const p = await projects.create({ ...sampleProject, name: "Kitchen", design: projectOf(templateDesign("bookcase"), "Kitchen") });
+    await projects.update(p.id, { scene: { ...p.scene, room: { ...p.scene.room, floorTexture: { textureId: saved.texture.id, rotation: 90, scale: 1 } } } });
+    await saveProject(p.id, profile, {}, { ...(deps as object), textures } as never);
+    const file = await readProjectFile(disk.get("/docs/Kitchen.timbr")!.bytes);
+    expect(file.textures.map((t) => t.id)).toEqual([saved.texture.id]);
+    expect(file.scene.room.floorTexture).toEqual({ textureId: saved.texture.id, rotation: 90, scale: 1 });
+  });
 });

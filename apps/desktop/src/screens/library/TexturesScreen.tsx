@@ -1,3 +1,4 @@
+import { sceneTextures } from "@timbr/project-file";
 import { MAP_ROLES, texturesUsed, type Design, type MapRole, type Texture } from "@timbr/engine";
 import { ExternalLink, FileImage, Plus, Search, Trash2, X } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
@@ -123,7 +124,7 @@ export function TexturesScreen({ openId, onView }: { openId: string | undefined;
   );
 }
 
-/** Where a texture is used: profile boards whose finish names it, and projects whose design does. */
+/** Where a texture is used: profile boards whose finish names it, and projects whose design or room does. */
 function useUsedBy(id: string) {
   const { profile } = useProfile();
   const boards = (profile?.boards ?? []).filter((b) => b.finish?.textureId === id).map((b) => b.name || b.id);
@@ -135,7 +136,7 @@ function useUsedBy(id: string) {
         const names: string[] = [];
         for (const s of await platform.projects.list()) {
           const p = await platform.projects.get(s.id);
-          if (p && texturesUsed(p.design as unknown as Design).includes(id)) names.push(p.name);
+          if (p && (texturesUsed(p.design as unknown as Design).includes(id) || sceneTextures(p.scene).includes(id))) names.push(p.name);
         }
         if (live) setProjects(names);
       } catch {

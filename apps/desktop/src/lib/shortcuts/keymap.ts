@@ -132,6 +132,9 @@ export const KEYMAP = {
     room: "r",
     light: "l",
     camera: "c",
+    /** The room's floor and walls texture pickers (G for ground). */
+    floorTexture: "g",
+    wallTexture: "shift+g",
     previousRoom: "[",
     nextRoom: "]",
     previousLight: ",",

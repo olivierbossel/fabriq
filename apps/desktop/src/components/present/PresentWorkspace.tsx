@@ -1,7 +1,7 @@
 import { meubleDesign, type CompanyProfile, type DesignInput, type ProjectDesignInput } from "@timbr/engine";
 import { finishOfDesign } from "../../lib/textures/service";
 import {
-  ASPECTS, BACKGROUNDS, CAMERA_PRESETS, ENVIRONMENTS, FLOORS, OUTPUT_SIZES, placementOf, ROOM_PRESETS, SAMPLE_COUNTS, sceneSettings,
+  ASPECTS, BACKGROUNDS, CAMERA_PRESETS, ENVIRONMENTS, OUTPUT_SIZES, placementOf, ROOM_PRESETS, SAMPLE_COUNTS, sceneSettings,
   type Aspect, type CameraPreset, type EnvironmentId, type MeublePlacement, type RenderRecord, type RoomPreset, type Scene, type SceneSettings,
 } from "@timbr/project-file";
 import { Aperture, Check, Download, Eye, EyeOff, ImageIcon, RotateCcw, RotateCw, ScanSearch, Square, Star, Trash2 } from "lucide-react";
@@ -18,7 +18,6 @@ import { ResizableHandle, ResizablePanel } from "@/components/ui/resizable";
 import { usePanelRef } from "react-resizable-panels";
 import { usePanelKeys, WorkPanels } from "../shell/WorkPanels";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
@@ -39,6 +38,7 @@ import { customBase, frontList, frontsMode, openAllEntries, refusalOf, setFrontA
 import { ariaKeys, KEYMAP, useShortcuts, type ShortcutDef } from "../../lib/shortcuts";
 import { KeyTab, TipWithKeys } from "../shell/Keys";
 import { FrontsControl, refusalToast } from "./FrontsControl";
+import { SurfaceButton, SurfacePickerDialog, type Surface } from "./SurfacePicker";
 import type { RenderProgress } from "./render";
 import { evaluate } from "../../lib/evaluate";
 import { obbOverlap } from "../../lib/editor/open-fronts";
@@ -234,6 +234,12 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
   // Render keys: ⌘↵ renders, Esc stops (keeping the image so far), 1–4 the quality, R/L/C the tabs, [ ] the room,
   // , . the light, V the camera view, F the engine, O the fronts (closed, open, custom).
   const [panel, setPanel] = useState<"room" | "meubles" | "light" | "camera">("room");
+  // The floor's or the walls' texture picker (G, ⇧G).
+  const [surface, setSurface] = useState<Surface | null>(null);
+  const openSurface = (which: Surface) => {
+    setPanel("room");
+    setSurface(which);
+  };
   const panelRef = useRef(panel);
   panelRef.current = panel;
   const kr = KEYMAP.render;
@@ -242,7 +248,7 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
   const room = (step: 1 | -1) => () => {
     const preset = cycle(ROOM_PRESETS, settings.room.preset, step);
     const spec = ROOM_SPECS[preset];
-    update((s) => ({ ...s, room: { ...s.room, preset, wallColor: spec.wallColor, floor: spec.floor, window: spec.window, width: null, depth: null } }));
+    update((s) => ({ ...s, room: { ...s.room, preset, wallColor: spec.wallColor, floor: spec.floor, floorTexture: null, wallTexture: null, window: spec.window, width: null, depth: null } }));
   };
   const light = (step: 1 | -1) => () => set("environment", { id: cycle(ENVIRONMENTS, settings.environment.id, step) });
   const traced = settings.render.engine === "pathtraced";
@@ -277,6 +283,8 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
       { id: "meuble.wall", keys: kr.wallMeuble, label: tm.reset, group: "render" as const, run: () => (busy || !placement.visible ? false : placeSelected({ x: null, y: null, rotation: 0 })) },
       { id: "meuble.focus", keys: kr.focusMeuble, label: tm.focus, group: "render" as const, run: () => (busy || !placement.visible ? false : frameSelected()) },
     ] : []),
+    { id: "room.floor", keys: kr.floorTexture, label: p.room.chooseFloor, group: "render", run: () => (busy ? false : openSurface("floor")) },
+    { id: "room.walls", keys: kr.wallTexture, label: p.room.chooseWalls, group: "render", run: () => (busy ? false : openSurface("walls")) },
     { id: "room.previous", keys: kr.previousRoom, label: a.previousRoom, group: "render", run: room(-1) },
     { id: "room.next", keys: kr.nextRoom, label: a.nextRoom, group: "render", run: room(1) },
     { id: "light.previous", keys: kr.previousLight, label: a.previousLight, group: "render", run: light(-1) },
@@ -347,7 +355,7 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
           </TabsList>
         </div>
         <ScrollArea type="always" className="min-h-0 flex-1">
-          <TabsContent value="room" className="grid gap-4 px-5 pt-3 pb-6"><RoomPanel settings={settings} set={set} update={update} /></TabsContent>
+          <TabsContent value="room" className="grid gap-4 px-5 pt-3 pb-6"><RoomPanel settings={settings} set={set} update={update} onSurface={openSurface} disabled={busy} /></TabsContent>
           <TabsContent value="meubles" className="grid gap-4 px-5 pt-3 pb-6">
             <MeublesPanel meubles={meubles} selected={selId} onSelect={onSelect} settings={settings} placed={placed} blocked={blocked} disabled={busy}
               onToggle={toggleVisible} onFocus={(id) => { onSelect(id); const pose = view.current?.frame(id); if (pose) set("camera", { preset: "free", free: pose }); }}
@@ -388,6 +396,7 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
             onUseSettings={(s) => update(() => s)} />
         </ResizablePanel>
       </WorkPanels>
+      {surface && <SurfacePickerDialog surface={surface} room={settings.room} onClose={() => setSurface(null)} onChange={(patch) => set("room", patch)} />}
     </div>
   );
 }
@@ -420,14 +429,20 @@ function SwitchRow({ id, label, hint, checked, onChange }: { id: string; label: 
 
 const chip = "h-8 min-w-0 rounded-md border bg-card px-2 text-xs text-muted-foreground hover:text-foreground data-[state=on]:border-highlight data-[state=on]:bg-primary-soft data-[state=on]:text-primary-ink data-[state=on]:ring-1 data-[state=on]:ring-highlight";
 
-function RoomPanel({ settings, set, update }: { settings: SceneSettings; set: Set; update: (c: (s: SceneSettings) => SceneSettings) => void }) {
+function RoomPanel({ settings, set, update, onSurface, disabled }: {
+  settings: SceneSettings;
+  set: Set;
+  update: (c: (s: SceneSettings) => SceneSettings) => void;
+  onSurface: (which: Surface) => void;
+  disabled: boolean;
+}) {
   const { t } = useI18n();
   const r = t.present.room;
   const room = settings.room;
   const choosePreset = (preset: RoomPreset) => {
     const spec = ROOM_SPECS[preset];
     // A preset brings its walls, floor and window; the sizes go back to automatic.
-    update((s) => ({ ...s, room: { ...s.room, preset, wallColor: spec.wallColor, floor: spec.floor, window: spec.window, width: null, depth: null } }));
+    update((s) => ({ ...s, room: { ...s.room, preset, wallColor: spec.wallColor, floor: spec.floor, floorTexture: null, wallTexture: null, window: spec.window, width: null, depth: null } }));
   };
   return (
     <>
@@ -437,19 +452,19 @@ function RoomPanel({ settings, set, update }: { settings: SceneSettings; set: Se
         </ToggleGroup>
       </Row>
       <Row label={r.walls}>
-        <ToggleGroup type="single" value={room.wallColor} aria-label={r.walls} spacing={1} onValueChange={(v) => v && set("room", { wallColor: v })} className="flex flex-wrap gap-1.5">
+        <div className="grid gap-2">
+        <SurfaceButton surface="walls" room={room} keys={KEYMAP.render.wallTexture} disabled={disabled} onOpen={() => onSurface("walls")} />
+        {!room.wallTexture && <ToggleGroup type="single" value={room.wallColor} aria-label={r.walls} spacing={1} onValueChange={(v) => v && set("room", { wallColor: v })} className="flex flex-wrap gap-1.5">
           {WALL_COLOURS.map((c) => (
             <ToggleGroupItem key={c} value={c} aria-label={r.wallColour(c)} title={c}
               className="size-7 min-w-0 rounded-full border p-0 data-[state=on]:ring-2 data-[state=on]:ring-highlight data-[state=on]:ring-offset-2 data-[state=on]:ring-offset-card"
               style={{ background: c }} />
           ))}
-        </ToggleGroup>
+        </ToggleGroup>}
+        </div>
       </Row>
-      <Row label={r.floor} htmlFor="present-floor">
-        <Select value={room.floor} onValueChange={(v) => set("room", { floor: v as SceneSettings["room"]["floor"] })}>
-          <SelectTrigger id="present-floor" className="w-full"><SelectValue /></SelectTrigger>
-          <SelectContent>{FLOORS.map((f) => <SelectItem key={f} value={f}>{r.floors[f]}</SelectItem>)}</SelectContent>
-        </Select>
+      <Row label={r.floor}>
+        <SurfaceButton surface="floor" room={room} keys={KEYMAP.render.floorTexture} disabled={disabled} onOpen={() => onSurface("floor")} />
       </Row>
       <Row label={r.size} hint={r.sizeHint}>
         <div className="grid grid-cols-2 gap-2">

@@ -34,7 +34,7 @@ interface Option {
  * imported texture is chosen at once). `aside` adds controls under the preview (the editor's scope); `onReset` shows
  * a reset button on the left.
  */
-export function TexturePickerDialog({ title, current, onClose, onPick, onReset, resetLabel, aside, target, boardColor }: {
+export function TexturePickerDialog({ title, current, onClose, onPick, onReset, resetLabel, aside, target, boardColor, extra, noneLabel, allowNone = true }: {
   title: string;
   /** The board's colour, shown for "no texture". */
   boardColor?: string | undefined;
@@ -46,6 +46,12 @@ export function TexturePickerDialog({ title, current, onClose, onPick, onReset, 
   aside?: ReactNode;
   /** What an imported texture is applied to (the dialog's label). */
   target: string;
+  /** Options shown first, before the built-in veneers (the room's built-in floors). */
+  extra?: { label: string; options: ReadonlyArray<{ id: string; name: string; thumb: string | null }> } | undefined;
+  /** The "no texture" tile's name (default: the board colour's). */
+  noneLabel?: string | undefined;
+  /** False: no "no texture" tile (a floor is always one of the options). */
+  allowNone?: boolean;
 }) {
   const { t, intl } = useI18n();
   const x = t.textures;
@@ -65,7 +71,8 @@ export function TexturePickerDialog({ title, current, onClose, onPick, onReset, 
   })), [list, x]); // eslint-disable-line react-hooks/exhaustive-deps
   const q = query.trim().toLowerCase();
   const match = (o: Option) => !q || `${o.name} ${o.detail}`.toLowerCase().includes(q);
-  const all = [...builtins, ...library];
+  const extras: Option[] = (extra?.options ?? []).map((o) => ({ ...o, detail: extra!.label }));
+  const all = [...extras, ...builtins, ...library];
   const chosen = all.find((o) => o.id === pick);
 
   // An imported or downloaded texture goes straight to this slot.
@@ -115,6 +122,7 @@ export function TexturePickerDialog({ title, current, onClose, onPick, onReset, 
     </button>
   );
   const shownBuiltins = builtins.filter(match);
+  const shownExtras = extras.filter(match);
   const shownLibrary = library.filter(match);
 
   return (
@@ -147,16 +155,22 @@ export function TexturePickerDialog({ title, current, onClose, onPick, onReset, 
         </div>
         <div className="grid min-h-0 grid-cols-[minmax(0,1fr)_15rem] gap-6">
           <div className="min-h-0 overflow-auto p-1" role="radiogroup" aria-label={x.finish.texture} onKeyDown={onGridKey}>
-            {!q && (
+            {!q && allowNone && (
               <section className="mb-4 grid gap-2">
                 <div className="grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-2">
                   <button type="button" role="radio" data-id="" tabIndex={pick === undefined ? 0 : -1} aria-checked={pick === undefined} onClick={() => setPick(undefined)} onDoubleClick={() => apply(undefined)}
                     className={cn("grid content-start gap-1.5 rounded-lg border p-1.5 text-left transition-colors hover:border-input hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50",
                       pick === undefined && "border-highlight bg-primary-soft ring-1 ring-highlight")}>
                     <span className="block aspect-[3/2] rounded-md border border-chip-border bg-muted" style={boardColor ? { backgroundColor: boardColor } : undefined} aria-hidden="true" />
-                    <span className="text-xs leading-tight">{x.finish.none}</span>
+                    <span className="text-xs leading-tight">{noneLabel ?? x.finish.none}</span>
                   </button>
                 </div>
+              </section>
+            )}
+            {extra && shownExtras.length > 0 && (
+              <section className="mb-4 grid gap-2" aria-label={extra.label}>
+                <h3 className="text-xs font-medium text-muted-foreground">{extra.label}</h3>
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-2">{shownExtras.map(tile)}</div>
               </section>
             )}
             {shownBuiltins.length > 0 && (
@@ -180,7 +194,7 @@ export function TexturePickerDialog({ title, current, onClose, onPick, onReset, 
             <span className="block aspect-[3/2] rounded-lg border border-chip-border bg-muted bg-cover bg-center" aria-hidden="true"
               style={chosen?.thumb ? { backgroundImage: `url("${chosen.thumb}")` } : !chosen && boardColor ? { backgroundColor: boardColor } : undefined} />
             <div className="grid gap-0.5">
-              <span className="font-semibold">{chosen?.name ?? x.finish.none}</span>
+              <span className="font-semibold">{chosen?.name ?? noneLabel ?? x.finish.none}</span>
               {chosen && <span className="text-xs text-muted-foreground">{chosen.detail}</span>}
             </div>
             {aside}

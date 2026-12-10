@@ -12,11 +12,11 @@
 
 ## 3. Room tab, keys, files
 
-- [ ] 3.1 `TexturePickerDialog`: an extra section first (built-in floors), a "none" label and colour, no "none" for the floor; quarter turn and scale in the aside
-- [ ] 3.2 Room tab: Floor and Walls as texture buttons opening the picker (Walls keeps its colour swatches while painted); a preset clears room textures; G and ⇧G open them (palette commands, key in the tooltips); i18n en, fr, de, it
-- [ ] 3.3 `.timbr`: `projectTextures` adds the room's textures; the texture sheet's Used by checks rooms; test that a saved file carries a room-only texture
-- [ ] 3.4 Check headless: pick a library texture and a built-in veneer for floor and walls, quarter turn and scale, render; screenshots light and dark
-- [ ] 3.5 Commit: `feat(desktop): choose room floor and wall textures in the Room tab`
+- [x] 3.1 `TexturePickerDialog`: an extra section first (built-in floors), a "none" label and colour, no "none" for the floor; quarter turn and scale in the aside
+- [x] 3.2 Room tab: Floor and Walls as texture buttons opening the picker (Walls keeps its colour swatches while painted); a preset clears room textures; G and ⇧G open them (palette commands, key in the tooltips); i18n en, fr, de, it
+- [x] 3.3 `.timbr`: `projectTextures` adds the room's textures; the texture sheet's Used by checks rooms; test that a saved file carries a room-only texture
+- [x] 3.4 Check headless: pick a library texture and a built-in veneer for floor and walls, quarter turn and scale, render; screenshots light and dark
+- [x] 3.5 Commit: `feat(desktop): choose room floor and wall textures in the Room tab`
 
 ## 4. Docs
 

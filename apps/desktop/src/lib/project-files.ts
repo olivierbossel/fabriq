@@ -1,5 +1,5 @@
 import { createBuild, ENGINE_VERSION, flattenProject, textureMaps, texturesUsed, type CompanyProfile, type Design, type DesignInput, type ProjectDesignInput, type Texture } from "@timbr/engine";
-import { projectFileName, ProjectFileError, readProjectFile, writeProjectFile, type ProjectFileContents, type RenderRecord, type Scene } from "@timbr/project-file";
+import { projectFileName, ProjectFileError, readProjectFile, sceneTextures, writeProjectFile, type ProjectFileContents, type RenderRecord, type Scene } from "@timbr/project-file";
 import { version } from "../../package.json";
 import type { Messages } from "../i18n";
 import { platform, type Platform } from "./platform";
@@ -49,10 +49,11 @@ export async function projectThumbnail(project: Pick<Project, "id" | "scene">, d
 const MAP_MEDIA: Record<string, string> = { jpg: "image/jpeg", png: "image/png", webp: "image/webp", tif: "image/tiff" };
 
 /**
- * The library textures a project uses (its meubles' finishes and the finishes of the profile boards their parts use)
- * with their maps as assets. A texture missing from the library is left out (the furniture then shows the board colour).
+ * The library textures a project uses (its meubles' finishes, the finishes of the profile boards their parts use and its
+ * room's floor and walls) with their maps as assets. A texture missing from the library is left out (the furniture then
+ * shows the board colour, the room its built-in floor or paint).
  */
-export async function projectTextures(project: ProjectDesignInput, profile: CompanyProfile, deps: Deps = platform): Promise<{ textures: Texture[]; assets: Array<{ name: string; mediaType: string; role: "texture"; bytes: Uint8Array }> }> {
+export async function projectTextures(project: ProjectDesignInput, profile: CompanyProfile, deps: Deps = platform, scene?: Pick<Scene, "room">): Promise<{ textures: Texture[]; assets: Array<{ name: string; mediaType: string; role: "texture"; bytes: Uint8Array }> }> {
   const store = deps.textures;
   if (!store) return { textures: [], assets: [] };
   const design: DesignInput = flattenProject(project);
@@ -64,7 +65,8 @@ export async function projectTextures(project: ProjectDesignInput, profile: Comp
   }
   const textures: Texture[] = [];
   const assets: Array<{ name: string; mediaType: string; role: "texture"; bytes: Uint8Array }> = [];
-  for (const id of texturesUsed(design as Design, profile, boardIds)) {
+  const used = new Set([...texturesUsed(design as Design, profile, boardIds), ...(scene ? sceneTextures(scene) : [])]);
+  for (const id of used) {
     const stored = await store.get(id).catch(() => null);
     if (!stored) continue;
     try {
@@ -83,7 +85,7 @@ export async function buildProjectFile(project: Project, profile: CompanyProfile
   const thumb = thumbnail === undefined ? await projectThumbnail(project, project.design, profile, deps) : thumbnail;
   const list = await deps.projects.listAssets(project.id);
   const assets = await Promise.all(list.map(async (a) => ({ name: a.name, mediaType: a.mediaType, role: a.role, bytes: await deps.projects.readAsset(project.id, a.sha256), meuble: a.meubleId ?? null })));
-  const carried = await projectTextures(project.design, profile, deps);
+  const carried = await projectTextures(project.design, profile, deps, project.scene);
   const bytes = await writeProjectFile({
     name: project.name, customer: project.customer, notes: project.notes, design: project.design, scene: project.scene,
     assets: [...assets, ...carried.assets], textures: carried.textures,
