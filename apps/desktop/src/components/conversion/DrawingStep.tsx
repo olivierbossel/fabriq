@@ -68,7 +68,7 @@ export function DrawingStep({ origin, design, profile, source, record, readAsset
       <Tooltip>
         <TooltipTrigger asChild>
           <Button variant="outline" className="shrink-0" onClick={() => void rework()} aria-keyshortcuts={ariaKeys(KEYMAP.drawing.read)} aria-label={ts.reworkAi}>
-            <Sparkles /><span className="hidden @[72rem]/top:inline">{ts.reworkAi}</span>
+            <Sparkles /><span className="hidden @[84rem]/top:inline">{ts.reworkAi}</span>
           </Button>
         </TooltipTrigger>
         <TooltipContent><TipWithKeys label={ts.reworkAiHint} keys={KEYMAP.drawing.read} /></TooltipContent>
@@ -148,7 +148,7 @@ export function DrawingStep({ origin, design, profile, source, record, readAsset
                       {v.feedback && <span className="text-sm text-foreground">{v.feedback}</span>}
                       {v.pointed && v.pointed.length > 0 && (
                         <span className="flex min-w-0 flex-wrap gap-1">
-                          {v.pointed.map((p) => <Badge key={p.path} variant="outline" className="max-w-full truncate font-normal"><Crosshair />{p.label}</Badge>)}
+                          {v.pointed.map((p) => <Badge key={p.path} variant="outline" className="max-w-full truncate font-normal"><Crosshair className="shrink-0" /><span className="truncate">{p.label}</span></Badge>)}
                         </span>
                       )}
                     </li>

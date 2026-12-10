@@ -34,7 +34,8 @@ export function ValidateDialog({ open, onOpenChange, unitName, fileBase, origin,
   const { t } = useI18n();
   const d = t.conversion.dialog;
   const id = useId();
-  const first: Choice = origin ? "update" : openProject ? "open" : projects.length ? "other" : "new";
+  // With no project open, a new project is the choice that is ready at once (another project needs a pick).
+  const first: Choice = origin ? "update" : openProject ? "open" : "new";
   const [choice, setChoice] = useState<Choice>(first);
   const [name, setName] = useState(unitName);
   const [other, setOther] = useState<string | null>(null);

@@ -654,19 +654,21 @@ function Thread({ s, examples, onOpen }: { s: ReturnType<typeof conversionReduce
   const text = useValueText();
   const end = useRef<HTMLLIElement>(null);
   const count = s.versions.length;
-  useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [count]);
+  // While a round runs, the feedback sent shows as the next version, pending.
+  const pending = s.stage.kind === "reading" && s.stage.rework ? s.draft : null;
+  useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [count, !!pending]);
   const time = new Intl.DateTimeFormat(intl, { hour: "2-digit", minute: "2-digit" });
   if (count === 0) return <div className="min-h-0 flex-1" />;
   return (
-    <ol aria-label={tc.versions} className="grid min-h-0 flex-1 content-start gap-2 overflow-auto px-4 py-4">
+    <ol aria-label={tc.versions} className="grid min-h-0 flex-1 grid-cols-1 content-start gap-2 overflow-auto px-4 py-4">
       {s.versions.map((v) => {
         const from = versionOf(s, v.basedOn);
         const n = from ? diffDesigns(from.design, v.design).length : null;
         const shown = v.n === s.current;
         return (
-          <li key={v.n}>
+          <li key={v.n} className="min-w-0">
             <button type="button" onClick={() => onOpen(v.n)} aria-current={shown || undefined}
-              className={cn("grid w-full gap-2 rounded-lg border px-3.5 py-3 text-left outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+              className={cn("grid w-full min-w-0 gap-2 rounded-lg border px-3.5 py-3 text-left outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring",
                 shown ? "border-highlight bg-primary-soft/60 ring-1 ring-highlight" : "border-transparent hover:bg-accent")}>
               <span className="flex items-center gap-2">
                 <span className={cn("text-sm font-semibold tabular-nums", shown && "text-primary-ink")}>v{v.n}</span>
@@ -675,8 +677,8 @@ function Thread({ s, examples, onOpen }: { s: ReturnType<typeof conversionReduce
               </span>
               {v.feedback && <span className="text-sm whitespace-pre-wrap text-foreground">{v.feedback}</span>}
               {v.pointed && v.pointed.length > 0 && (
-                <span className="flex flex-wrap gap-1">
-                  {v.pointed.map((p) => <Badge key={p.path} variant="outline" className="max-w-full truncate font-normal"><Crosshair />{p.label}</Badge>)}
+                <span className="flex min-w-0 flex-wrap gap-1">
+                  {v.pointed.map((p) => <Badge key={p.path} variant="outline" className="max-w-full truncate font-normal"><Crosshair className="shrink-0" /><span className="truncate">{p.label}</span></Badge>)}
                 </span>
               )}
               {v.notes.length > 0 && (
@@ -701,6 +703,20 @@ function Thread({ s, examples, onOpen }: { s: ReturnType<typeof conversionReduce
           </li>
         );
       })}
+      {pending && (
+        <li aria-busy="true" className="grid min-w-0 gap-2 rounded-lg border border-dashed border-faint px-3.5 py-3">
+          <span className="flex items-center gap-2">
+            <span className="text-sm font-semibold text-muted-foreground tabular-nums">v{Math.max(0, ...s.versions.map((v) => v.n)) + 1}</span>
+            <span className="text-xs text-muted-foreground">{tc.by.rework}{s.current ? ` · v${s.current}` : ""}</span>
+          </span>
+          {pending.feedback.trim() && <span className="text-sm whitespace-pre-wrap text-foreground">{pending.feedback.trim()}</span>}
+          {pending.pointed.length > 0 && (
+            <span className="flex min-w-0 flex-wrap gap-1">
+              {pending.pointed.map((p) => <Badge key={p.path} variant="outline" className="max-w-full truncate font-normal"><Crosshair className="shrink-0" /><span className="truncate">{p.label}</span></Badge>)}
+            </span>
+          )}
+        </li>
+      )}
       <li ref={end} aria-hidden="true" />
     </ol>
   );
