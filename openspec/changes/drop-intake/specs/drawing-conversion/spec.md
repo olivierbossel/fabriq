@@ -119,3 +119,15 @@ The project's Drawing step (⌘1) SHALL show the selected meuble. When the meubl
 #### Scenario: Meuble without drawing
 - **WHEN** a meuble was added by hand
 - **THEN** the step shows the hint and the drawing is added only by dropping or choosing a file
+
+### Requirement: Values to check in Design
+In the Design step, the values the model was unsure of in a meuble's kept version SHALL stay marked as to check, in the design editor and with a count in the top bar, until the user edits or confirms each one. Editing a marked value or confirming it SHALL remove its mark, and the change SHALL be kept in the meuble's conversion record, so the Drawing step and a later Rework with AI show the same values to check. A meuble without a record SHALL show no marks.
+
+#### Scenario: Marks survive the workspace
+- **WHEN** a meuble is validated with the depth and one drawer count still to check and the Design step opens
+- **THEN** both fields are marked and the top bar says 2 values to check
+
+#### Scenario: Edit or confirm
+- **WHEN** the user changes the marked depth and confirms the drawer count
+- **THEN** no mark remains, and the Drawing step shows no value to check after the project is reopened
+

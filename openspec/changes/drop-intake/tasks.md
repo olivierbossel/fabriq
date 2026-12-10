@@ -39,8 +39,9 @@ Groups 1–3 do not depend on `multi-furniture`. Groups 4–7 start after `multi
 ## 6. Drawing step
 
 - [ ] 6.1 `DrawingStep` rewritten: the meuble's drawing, a small front view, the record timeline, values to check, Edited since; Rework with AI (R), Replace drawing…, Open in Design; compact hint without a drawing; check in the app with a converted meuble and a hand-made one
-- [ ] 6.2 Remove the `reading` state, `IntakeFrame`, the `intake` callback in `ProjectHost`, and `IntakeScreen.tsx`; typecheck and tests pass
-- [ ] 6.3 Commit: `feat(desktop): Drawing step shows the meuble's drawing and conversion record`
+- [ ] 6.2 Design step: marks from the kept version's to-check paths in `DesignEditor` (`guesses`) and the top-bar count; edit or confirm removes the mark and rewrites the record asset; test of the record update (`record.ts`: `withConfirmed`) and check in the app
+- [ ] 6.3 Remove the `reading` state, `IntakeFrame`, the `intake` callback in `ProjectHost`, and `IntakeScreen.tsx`; typecheck and tests pass
+- [ ] 6.4 Commit: `feat(desktop): Drawing step shows the meuble's drawing and conversion record; guesses stay marked in Design`
 
 ## 7. Docs and verification
 

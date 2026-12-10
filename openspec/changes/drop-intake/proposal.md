@@ -11,6 +11,7 @@ A drawing can only enter timbr through a project's Drawing step, which is one la
 - **Validate**: choose Add to the open project (a new meuble), Add to another project, or New project; name the meuble. When reopened from a meuble: Update that meuble.
 - **Conversion record**: the versions, feedback and model are kept per meuble as a project asset (travels in `.timbr` files).
 - **Drawing step** (the project's plan step): no drop zone any more; it shows the selected meuble's drawing beside its front view and conversion record (versions, values still to check, edited since), with Rework with AI (R), Replace drawing… and Open in Design. A meuble without drawing shows a compact hint.
+- **Guesses stay marked in Design**: the values to check of the kept version stay marked in the Design step until edited or confirmed; the record follows.
 - **BREAKING** (UI only): the intake review screen inside the Drawing step is replaced by the workspace; "Apply to this project" (replace the whole design) becomes "Add to project" (new meuble) or "Update <meuble>".
 - AI package: `runRework`; engine: `diffDesigns`, `downgradeDesignPath`.
 
