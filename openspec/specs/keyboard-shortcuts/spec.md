@@ -71,3 +71,10 @@ The application SHALL offer the shortcut map recorded in the change's design: gl
 #### Scenario: Build view by key
 - **WHEN** the user presses S on the Build step
 - **THEN** the canvas shows the cutting plan
+
+### Requirement: Texture shortcuts
+⇧⌘T SHALL open Library › Textures and ⇧⌘I SHALL start Import texture…, from anywhere, both in the command palette and with their keys in the tooltips of their buttons, without conflicting with any other key active at the same time.
+
+#### Scenario: Open the textures
+- **WHEN** the user presses ⇧⌘T on the project screen
+- **THEN** Library › Textures opens
