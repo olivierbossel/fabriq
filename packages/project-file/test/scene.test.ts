@@ -4,7 +4,7 @@ import fc from "fast-check";
 import { LEGACY_MEUBLE_ID } from "@timbr/engine";
 import { describe, expect, it } from "vitest";
 import {
-  defaultPlacement, defaultScene, parseScene, placementOf, readProjectFile, SceneSchema, sceneSettings, sha256Hex, writeProjectFile, type ProjectFileInput, type RenderRecord, type Scene,
+  defaultPlacement, defaultScene, parseScene, placementOf, readProjectFile, SceneSchema, sceneSettings, sceneTextures, sha256Hex, writeProjectFile, type ProjectFileInput, type RenderRecord, type Scene,
 } from "../src/index.ts";
 
 const sha = "a".repeat(64);
@@ -106,6 +106,59 @@ describe("scene schema", () => {
   it("keeps a render's settings", () => {
     const s = parseScene({ schemaVersion: 1, renders: [record({ settings: { ...sceneSettings(defaultScene()), room: { ...defaultScene().room, preset: "bedroom" } } })] });
     expect(s.renders[0]!.settings.room.preset).toBe("bedroom");
+  });
+});
+
+describe("room surface textures", () => {
+  const surface = fc.record({
+    textureId: fc.oneof(fc.constantFrom("oak", "walnut"), fc.stringMatching(/^[0-9a-f]{12}$/).map((h) => `tex_${h}`)),
+    rotation: fc.constantFrom(0 as const, 90 as const),
+    scale: fc.double({ min: 0.1, max: 10, noNaN: true }),
+  });
+  const room = fc.record({
+    preset: fc.constantFrom("kitchen", "living", "bedroom", "office", "entrance", "studio"),
+    floor: fc.constantFrom("oak", "tiles", "concrete", "carpet"),
+    wallColor: fc.constantFrom("#ebe7e0", "#ffffff", "#d9d4ca"),
+    height: fc.integer({ min: 2200, max: 5000 }),
+    window: fc.boolean(),
+  }, { requiredKeys: [] });
+
+  it("reads scenes saved before room textures unchanged, with no textures (property)", () => {
+    fc.assert(fc.property(fc.constantFrom(1, 2), room, (schemaVersion, r) => {
+      const s = parseScene({ schemaVersion, room: r });
+      expect(s.room.floorTexture).toBeNull();
+      expect(s.room.wallTexture).toBeNull();
+      expect(s.room).toEqual({ ...defaultScene().room, ...r });
+      expect(sceneTextures(s)).toEqual([]);
+    }));
+  });
+
+  it("keeps floor and wall textures through a project file (property)", async () => {
+    await fc.assert(fc.asyncProperty(fc.option(surface, { nil: null }), fc.option(surface, { nil: null }), async (floorTexture, wallTexture) => {
+      const file = await writeProjectFile({
+        name: "Room", customer: "", notes: "", design: templateDesign("bookcase"),
+        scene: { schemaVersion: 2, room: { floorTexture, wallTexture } }, assets: [], thumbnail: null,
+        app: { name: "timbr", version: "0.1.0" }, engineVersion: "0.4.0",
+      });
+      const back = await readProjectFile(file);
+      expect(back.scene.room.floorTexture).toEqual(floorTexture);
+      expect(back.scene.room.wallTexture).toEqual(wallTexture);
+    }), { numRuns: 25 });
+  });
+
+  it("fills a texture's turn and scale, and drops a texture it cannot read without losing the scene", () => {
+    expect(parseScene({ schemaVersion: 2, room: { floorTexture: { textureId: "oak" } } }).room.floorTexture).toEqual({ textureId: "oak", rotation: 0, scale: 1 });
+    const s = parseScene({ schemaVersion: 2, room: { preset: "kitchen", floorTexture: { textureId: "" }, wallTexture: { textureId: "walnut", scale: 99 } } });
+    expect(s.room.preset).toBe("kitchen");
+    expect(s.room.floorTexture).toBeNull();
+    expect(s.room.wallTexture).toBeNull();
+  });
+
+  it("lists the library textures the room uses, once", () => {
+    const tex = "tex_0123456789ab";
+    const s = parseScene({ schemaVersion: 2, room: { floorTexture: { textureId: tex }, wallTexture: { textureId: tex } } });
+    expect(sceneTextures(s)).toEqual([tex]);
+    expect(sceneTextures(parseScene({ schemaVersion: 2, room: { floorTexture: { textureId: "oak" } } }))).toEqual([]);
   });
 });
 

@@ -1,4 +1,4 @@
-import { LEGACY_MEUBLE_ID } from "@timbr/engine";
+import { isLibraryTextureId, LEGACY_MEUBLE_ID } from "@timbr/engine";
 import { z } from "zod";
 
 /**
@@ -40,6 +40,23 @@ export type RenderEngine = (typeof RENDER_ENGINES)[number];
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const vec3 = z.tuple([z.number(), z.number(), z.number()]);
 
+/**
+ * A texture on a room surface (the floor, or every wall): a built-in veneer (`oak`, `walnut`) or a library texture
+ * (`tex_…`), shown at its real size, turned a quarter and scaled like a board's finish.
+ */
+export const SurfaceTextureSchema = z.object({
+  textureId: z.string().min(1).max(64),
+  rotation: z.union([z.literal(0), z.literal(90)]).default(0),
+  scale: z.number().min(0.1).max(10).default(1),
+});
+export type SurfaceTexture = z.infer<typeof SurfaceTextureSchema>;
+
+/**
+ * A room surface's texture, or null (the built-in floor, painted walls). Absent in scenes saved before room textures;
+ * a value this version cannot read is dropped rather than failing the whole scene.
+ */
+const surfaceTexture = SurfaceTextureSchema.nullable().default(null).catch(null);
+
 export const RoomSchema = z.object({
   preset: z.enum(ROOM_PRESETS).default("living"),
   /** Inside width and depth; null: sized to the furniture and the preset. */
@@ -48,6 +65,10 @@ export const RoomSchema = z.object({
   height: z.number().min(2200).max(5000).default(2600),
   wallColor: hex.default("#ebe7e0"),
   floor: z.enum(FLOORS).default("oak"),
+  /** A texture over the floor; `floor` stays the fallback when the texture is missing from the library. */
+  floorTexture: surfaceTexture,
+  /** A texture on every wall instead of the painted `wallColor`. */
+  wallTexture: surfaceTexture,
   window: z.boolean().default(true),
   door: z.boolean().default(false),
   /** Furniture and objects of the preset that give the scale (sofa, stools, plant…). */
@@ -226,4 +247,10 @@ export function parseScene(raw: unknown): Scene {
 /** The settings part of a scene (what a render keeps). */
 export function sceneSettings(s: Scene): SceneSettings {
   return { room: s.room, environment: s.environment, placements: s.placements, camera: s.camera, render: s.render };
+}
+
+/** The library textures the room uses (floor and walls), for project files and "Used by". */
+export function sceneTextures(s: Pick<SceneSettings, "room">): string[] {
+  const ids = [s.room.floorTexture?.textureId, s.room.wallTexture?.textureId].filter((id): id is string => !!id && isLibraryTextureId(id));
+  return [...new Set(ids)];
 }
