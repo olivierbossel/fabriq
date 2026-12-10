@@ -78,3 +78,10 @@ The application SHALL offer the shortcut map recorded in the change's design: gl
 #### Scenario: Open the textures
 - **WHEN** the user presses ⇧⌘T on the project screen
 - **THEN** Library › Textures opens
+
+### Requirement: Browse mtextur shortcut
+⌥⌘T SHALL open the mtextur window from anywhere in the desktop app, as a palette command and with its key in the tooltips of the Browse mtextur buttons, without conflicting with any other key active at the same time. While the mtextur browser is not enabled, the command SHALL open the terms dialog instead.
+
+#### Scenario: Open the mtextur window
+- **WHEN** the mtextur browser is enabled and the user presses ⌥⌘T
+- **THEN** the mtextur window opens, or comes to the front when it is already open
