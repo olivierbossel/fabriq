@@ -1,26 +1,28 @@
-//! The mtextur window: https://www.mtextur.com in a separate window that hands each texture download to the main
-//! window's import dialog.
+//! The mtextur tab: https://www.mtextur.com in a child webview of the main window, placed by the front end over the
+//! overlay's mtextur tab, that hands each texture download to the main webview's import dialog.
 //!
 //! What the site can do is kept small on purpose:
-//! - the window belongs to no capability (`capabilities/default.json` lists `main` only), so its pages have no IPC;
+//! - the webview belongs to no capability (`capabilities/default.json` targets the `main` webview only, not the main
+//!   window, whose pattern would also match its child webviews), so its pages have no IPC (tested below);
 //! - timbr injects no script and never reads the pages: it only sees the URLs it is asked to navigate to and the
 //!   downloads the user starts;
 //! - navigation stays on the hosts of `ALLOWED_HOSTS` (and their subdomains); other links open in the system browser.
 //!
-//! Its website data (the user's mtextur login) lives in its own persistent store. Downloads go to
+//! It is hidden, not destroyed, when the tab or the overlay closes, so the page and the login stay; it is destroyed when
+//! the browser is turned off. Its website data (the user's mtextur login) lives in its own persistent store. Downloads go to
 //! `<app data>/downloads/textures/<random>.<ext>` (the only folder `textures.rs` reads without a drop or a dialog) and
 //! are announced to `main` with `texture-downloaded`. Files are deleted once their import is done
 //! (`texture_download_discard`), and any left after 7 days when the app starts.
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use tauri::webview::{DownloadEvent, NewWindowResponse};
-use tauri::{AppHandle, Emitter, Manager, Runtime, Url, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Rect, Runtime, Url, WebviewBuilder, WebviewUrl};
 use tauri_plugin_opener::OpenerExt;
 
 pub const LABEL: &str = "texture-browser";
@@ -58,10 +60,24 @@ pub struct TextureDownloadRefused {
     pub reason: String,
 }
 
-/// Downloads under way: their URL → where they go and their name.
+/// Downloads under way: their URL → where they go and their name; whether the webview is shown.
 #[derive(Default)]
 pub struct TextureBrowser {
     pending: Mutex<HashMap<String, (PathBuf, String)>>,
+    shown: AtomicBool,
+}
+
+impl TextureBrowser {
+    /// The webview is shown over the overlay's mtextur tab (the menu's overlay items are enabled then).
+    pub fn shown(&self) -> bool {
+        self.shown.load(Ordering::Relaxed)
+    }
+}
+
+/// A box of the main window in logical pixels, as the front end measures it; `None` when not drawable.
+pub fn view_rect(x: f64, y: f64, width: f64, height: f64) -> Option<(LogicalPosition<f64>, LogicalSize<f64>)> {
+    let ok = [x, y, width, height].iter().all(|v| v.is_finite()) && width >= 1.0 && height >= 1.0;
+    ok.then(|| (LogicalPosition::new(x.round(), y.round()), LogicalSize::new(width.round(), height.round())))
 }
 
 /// A host is allowed when it is one of `allowed` or a subdomain of one.
@@ -139,7 +155,7 @@ pub fn sweep(dir: &Path, keep: Duration, now: SystemTime) -> usize {
     n
 }
 
-/// The page the window opens: mtextur in the app's language, or (debug builds) `TIMBR_TEXTURE_BROWSER_URL`, a local
+/// The page the webview opens: mtextur in the app's language, or (debug builds) `TIMBR_TEXTURE_BROWSER_URL`, a local
 /// stand-in page for tests.
 fn start_url(locale: &str) -> (Url, Option<String>) {
     #[cfg(debug_assertions)]
@@ -159,14 +175,25 @@ fn open_external<R: Runtime>(app: &AppHandle<R>, url: &Url) {
     let _ = app.opener().open_url(url.as_str(), None::<&str>);
 }
 
-/// Opens the window, or brings it to the front.
-#[tauri::command]
-pub fn texture_browser_open<R: Runtime>(app: AppHandle<R>, locale: String, title: String) -> Result<(), String> {
-    if let Some(w) = app.get_webview_window(LABEL) {
-        let _ = w.unminimize();
-        w.show().map_err(|e| e.to_string())?;
-        return w.set_focus().map_err(|e| e.to_string());
+fn set_shown<R: Runtime>(app: &AppHandle<R>, shown: bool) {
+    if let Some(state) = app.try_state::<TextureBrowser>() {
+        state.shown.store(shown, Ordering::Relaxed);
     }
+    crate::menu::refresh(app);
+}
+
+/// Shows mtextur over the given box of the main window: creates the child webview the first time, else moves it there
+/// and shows it again (its page and login kept).
+#[tauri::command]
+pub fn texture_browser_open<R: Runtime>(app: AppHandle<R>, locale: String, x: f64, y: f64, width: f64, height: f64) -> Result<(), String> {
+    let (position, size) = view_rect(x, y, width, height).ok_or("invalid: empty box")?;
+    if let Some(w) = app.get_webview(LABEL) {
+        w.set_bounds(Rect { position: position.into(), size: size.into() }).map_err(|e| e.to_string())?;
+        w.show().map_err(|e| e.to_string())?;
+        set_shown(&app, true);
+        return Ok(());
+    }
+    let main = app.get_window(crate::window_session::MAIN).ok_or("not_found: main window")?;
     let (url, http_host) = start_url(&locale);
     let dir = downloads_dir(&app)?;
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -176,10 +203,7 @@ pub fn texture_browser_open<R: Runtime>(app: AppHandle<R>, locale: String, title
     let new_app = app.clone();
     let new_host = http_host.clone();
     let dl_app = app.clone();
-    let builder = WebviewWindowBuilder::new(&app, LABEL, WebviewUrl::External(url))
-        .title(title)
-        .inner_size(1200.0, 800.0)
-        .min_inner_size(720.0, 480.0)
+    let builder = WebviewBuilder::new(LABEL, WebviewUrl::External(url))
         .on_navigation(move |u| match navigation(u, ALLOWED_HOSTS, nav_host.as_deref()) {
             Navigation::Stay => true,
             Navigation::External => {
@@ -191,7 +215,7 @@ pub fn texture_browser_open<R: Runtime>(app: AppHandle<R>, locale: String, title
         .on_new_window(move |u, _features| {
             match navigation(&u, ALLOWED_HOSTS, new_host.as_deref()) {
                 Navigation::Stay => {
-                    if let Some(w) = new_app.get_webview_window(LABEL) {
+                    if let Some(w) = new_app.get_webview(LABEL) {
                         let _ = w.navigate(u);
                     }
                 }
@@ -205,14 +229,40 @@ pub fn texture_browser_open<R: Runtime>(app: AppHandle<R>, locale: String, title
     let builder = builder.profile_identifier(DATA_STORE);
     #[cfg(not(target_os = "macos"))]
     let builder = builder.data_directory(downloads_dir(&app)?.parent().map(|p| p.join("mtextur-webview")).unwrap_or_default());
-    builder.build().map(|_| ()).map_err(|e| e.to_string())
+    main.add_child(builder, position, size).map_err(|e| e.to_string())?;
+    set_shown(&app, true);
+    Ok(())
 }
 
+/// Moves and sizes the webview over the tab's box (the window or the overlay changed size).
+#[tauri::command]
+pub fn texture_browser_bounds<R: Runtime>(app: AppHandle<R>, x: f64, y: f64, width: f64, height: f64) -> Result<(), String> {
+    let (Some(w), Some((position, size))) = (app.get_webview(LABEL), view_rect(x, y, width, height)) else { return Ok(()) };
+    w.set_bounds(Rect { position: position.into(), size: size.into() }).map_err(|e| e.to_string())
+}
+
+/// Hides the webview (another tab, the overlay closed, a dialog over it), keeping its page and login, and gives the
+/// keyboard back to the main webview.
+#[tauri::command]
+pub fn texture_browser_hide<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
+    let was_shown = app.try_state::<TextureBrowser>().is_some_and(|s| s.shown());
+    if let Some(w) = app.get_webview(LABEL) {
+        w.hide().map_err(|e| e.to_string())?;
+    }
+    set_shown(&app, false);
+    if was_shown && let Some(main) = app.get_webview(crate::window_session::MAIN) {
+        let _ = main.set_focus();
+    }
+    Ok(())
+}
+
+/// Destroys the webview (the browser turned off).
 #[tauri::command]
 pub fn texture_browser_close<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
-    if let Some(w) = app.get_webview_window(LABEL) {
+    if let Some(w) = app.get_webview(LABEL) {
         w.close().map_err(|e| e.to_string())?;
     }
+    set_shown(&app, false);
     Ok(())
 }
 
@@ -348,6 +398,47 @@ mod tests {
             assert_eq!(host, None);
             assert_eq!(start_url("de\"><x").0.as_str(), "https://www.mtextur.com/?locale=dex");
         }
+    }
+
+    /// Tauri's rule: a capability applies to a webview when one of its `windows` patterns matches the webview's window
+    /// label or one of its `webviews` patterns matches the webview's label (`*` matches any run of characters).
+    fn capability_applies(cap: &serde_json::Value, window: &str, webview: &str) -> bool {
+        fn glob(p: &str, s: &str) -> bool {
+            match p.split_once('*') {
+                None => p == s,
+                Some((head, tail)) => s.starts_with(head) && (0..=s.len() - head.len()).any(|i| glob(tail, &s[head.len() + i..])),
+            }
+        }
+        let any = |key: &str, label: &str| cap[key].as_array().is_some_and(|ps| ps.iter().filter_map(|p| p.as_str()).any(|p| glob(p, label)));
+        any("windows", window) || any("webviews", webview)
+    }
+
+    #[test]
+    fn the_mtextur_webview_gets_no_capability() {
+        let cap: serde_json::Value = serde_json::from_str(include_str!("../capabilities/default.json")).unwrap();
+        // The main webview keeps its IPC; the child webview of the same window has none.
+        assert!(capability_applies(&cap, "main", "main"));
+        assert!(!capability_applies(&cap, "main", LABEL));
+        // The rule itself: a window pattern would have matched the child.
+        let by_window = serde_json::json!({ "windows": ["main"] });
+        assert!(capability_applies(&by_window, "main", LABEL));
+        assert!(capability_applies(&serde_json::json!({ "webviews": ["ma*"] }), "x", "main"));
+        assert!(!capability_applies(&serde_json::json!({ "webviews": ["ma*n"] }), "x", "texture-browser"));
+        // Nothing else in the folder grants it either.
+        for entry in std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/capabilities")).unwrap().flatten() {
+            let text = std::fs::read_to_string(entry.path()).unwrap();
+            let other: serde_json::Value = serde_json::from_str(&text).unwrap();
+            assert!(!capability_applies(&other, "main", LABEL), "{} grants the mtextur webview", entry.path().display());
+        }
+    }
+
+    #[test]
+    fn view_rects_must_be_drawable() {
+        let (p, s) = view_rect(24.4, 112.6, 1231.5, 600.0).unwrap();
+        assert_eq!((p.x, p.y, s.width, s.height), (24.0, 113.0, 1232.0, 600.0));
+        assert!(view_rect(0.0, 0.0, 0.0, 100.0).is_none());
+        assert!(view_rect(f64::NAN, 0.0, 10.0, 10.0).is_none());
+        assert!(view_rect(0.0, 0.0, 10.0, f64::INFINITY).is_none());
     }
 
     #[test]

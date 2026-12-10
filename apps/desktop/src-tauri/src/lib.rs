@@ -8,6 +8,7 @@ mod library;
 mod project_files;
 mod scene_assets;
 mod local_models;
+mod menu;
 mod secrets;
 mod settings;
 pub mod spaces;
@@ -23,7 +24,11 @@ pub fn run() {
     // make macOS switch to the app's desktop while the developer works on another one. Release builds activate.
     #[cfg(target_os = "macos")]
     let builder = builder.activate_ignoring_other_apps(!cfg!(debug_assertions));
+    // The default macOS menu with the overlay's items (Close panel, its tabs) and File › Close (⌘W).
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(menu::build);
     builder
+        .on_menu_event(|app, event| menu::on_event(app, event.id().as_ref()))
         .plugin(tauri_plugin_opener::init())
         // Used from Rust only (export_save): the webview has no dialog permission.
         .plugin(tauri_plugin_dialog::init())
@@ -35,6 +40,7 @@ pub fn run() {
         .manage(textures::TextureImports::default())
         .manage(texture_browser::TextureBrowser::default())
         .manage(downloads_watch::DownloadsWatch::default())
+        .manage(menu::OverlayState::default())
         .setup(|app| {
             window_session::open_main_window(app);
             // Windows and Linux pass the files to open as launch arguments (macOS sends RunEvent::Opened).
@@ -126,7 +132,10 @@ pub fn run() {
             textures::texture_import_entry,
             textures::texture_import_file,
             texture_browser::texture_browser_open,
+            texture_browser::texture_browser_bounds,
+            texture_browser::texture_browser_hide,
             texture_browser::texture_browser_close,
+            menu::overlay_state,
             texture_browser::texture_download_discard,
             downloads_watch::downloads_watch_set,
             calibration::calibration_run_list,

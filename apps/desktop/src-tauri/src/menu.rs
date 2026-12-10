@@ -1,0 +1,260 @@
+//! The app menu (macOS): Tauri's default menu, with a View › panel group for the overlay and File › Close (⌘W).
+//!
+//! Keys pressed while the mtextur webview has the focus never reach the main webview's JavaScript, so the overlay's keys
+//! are also menu items there: Close panel (Esc) and its six tabs. They are enabled only while the mtextur webview is
+//! shown, and send `overlay-command` to `main`. A child WKWebView passes ⌘ keys on to the menu (wry), and an Esc the
+//! page does not handle reaches the menu through wry's parent view; File › Close (⌘W) closes the overlay when it is
+//! open, else the window, and is the sure way out of the mtextur tab.
+//!
+//! Windows and Linux keep no menu (Tauri sets none there): the overlay's keys work in the main webview only.
+use std::sync::Mutex;
+
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Emitter, Manager, Runtime};
+
+/// The overlay's tabs, with their menu ids and accelerators (the same keys as the front end's key map).
+pub const TABS: [(&str, &str); 6] = [
+    ("projects", "CmdOrCtrl+Shift+P"),
+    ("library", "CmdOrCtrl+Shift+L"),
+    ("textures", "CmdOrCtrl+Shift+T"),
+    ("mtextur", "CmdOrCtrl+Alt+T"),
+    ("profile", "CmdOrCtrl+Shift+U"),
+    ("settings", "CmdOrCtrl+Comma"),
+];
+pub const CLOSE_PANEL: &str = "overlay.close";
+pub const CLOSE: &str = "file.close";
+const TAB_PREFIX: &str = "overlay.tab.";
+
+/// What the front end sends to `main` from the menu.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(tag = "action", rename_all = "camelCase")]
+pub enum OverlayCommand {
+    Close,
+    Tab { tab: String },
+}
+
+/// The overlay as the front end last told it: open, and closable (a project is open).
+#[derive(Default)]
+pub struct OverlayState {
+    state: Mutex<(bool, bool)>,
+    #[cfg(target_os = "macos")]
+    items: Mutex<Option<Items<tauri::Wry>>>,
+}
+
+#[cfg(target_os = "macos")]
+struct Items<R: Runtime> {
+    close_panel: tauri::menu::MenuItem<R>,
+    close: tauri::menu::MenuItem<R>,
+    tabs: Vec<tauri::menu::MenuItem<R>>,
+}
+
+/// Menu labels in the app's language, sent by the front end.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MenuLabels {
+    pub close_panel: String,
+    pub close: String,
+    /// In the order of `TABS`.
+    pub tabs: Vec<String>,
+}
+
+/// What a menu item does: a command for the front end, closing the window, or nothing (`None`).
+#[derive(Debug, PartialEq, Eq)]
+pub enum MenuAction {
+    Command(OverlayCommandKind),
+    CloseWindow,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum OverlayCommandKind {
+    Close,
+    Tab(&'static str),
+}
+
+/// The action of a menu item, given the overlay's state (open, closable).
+pub fn action(id: &str, open: bool, dismissible: bool) -> Option<MenuAction> {
+    if id == CLOSE_PANEL {
+        return (open && dismissible).then_some(MenuAction::Command(OverlayCommandKind::Close));
+    }
+    if id == CLOSE {
+        return match (open, dismissible) {
+            (true, true) => Some(MenuAction::Command(OverlayCommandKind::Close)),
+            (true, false) => None,
+            (false, _) => Some(MenuAction::CloseWindow),
+        };
+    }
+    let tab = id.strip_prefix(TAB_PREFIX)?;
+    TABS.iter().find(|(t, _)| *t == tab).map(|(t, _)| MenuAction::Command(OverlayCommandKind::Tab(t)))
+}
+
+/// The menu, built once at start (macOS).
+#[cfg(target_os = "macos")]
+pub fn build(app: &AppHandle<tauri::Wry>) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+    use tauri::menu::{AboutMetadata, Menu, MenuItem, PredefinedMenuItem, Submenu};
+    let pkg = app.package_info();
+    let about = AboutMetadata { name: Some(pkg.name.clone()), version: Some(pkg.version.to_string()), ..Default::default() };
+    let close_panel = MenuItem::with_id(app, CLOSE_PANEL, "Close panel", false, Some("Escape"))?;
+    let close = MenuItem::with_id(app, CLOSE, "Close", true, Some("CmdOrCtrl+W"))?;
+    let names = ["Projects", "Library", "Textures", "mtextur", "Company profile", "Settings"];
+    let tabs = TABS
+        .iter()
+        .zip(names)
+        .map(|((id, keys), name)| MenuItem::with_id(app, format!("{TAB_PREFIX}{id}"), name, false, Some(*keys)))
+        .collect::<tauri::Result<Vec<_>>>()?;
+    let mut view: Vec<&dyn tauri::menu::IsMenuItem<tauri::Wry>> = Vec::new();
+    let fullscreen = PredefinedMenuItem::fullscreen(app, None)?;
+    let sep1 = PredefinedMenuItem::separator(app)?;
+    let sep2 = PredefinedMenuItem::separator(app)?;
+    view.push(&fullscreen);
+    view.push(&sep1);
+    view.push(&close_panel);
+    view.push(&sep2);
+    for t in &tabs {
+        view.push(t);
+    }
+    let menu = Menu::with_items(
+        app,
+        &[
+            &Submenu::with_items(
+                app,
+                pkg.name.clone(),
+                true,
+                &[
+                    &PredefinedMenuItem::about(app, None, Some(about))?,
+                    &PredefinedMenuItem::separator(app)?,
+                    &PredefinedMenuItem::services(app, None)?,
+                    &PredefinedMenuItem::separator(app)?,
+                    &PredefinedMenuItem::hide(app, None)?,
+                    &PredefinedMenuItem::hide_others(app, None)?,
+                    &PredefinedMenuItem::separator(app)?,
+                    &PredefinedMenuItem::quit(app, None)?,
+                ],
+            )?,
+            &Submenu::with_items(app, "File", true, &[&close])?,
+            &Submenu::with_items(
+                app,
+                "Edit",
+                true,
+                &[
+                    &PredefinedMenuItem::undo(app, None)?,
+                    &PredefinedMenuItem::redo(app, None)?,
+                    &PredefinedMenuItem::separator(app)?,
+                    &PredefinedMenuItem::cut(app, None)?,
+                    &PredefinedMenuItem::copy(app, None)?,
+                    &PredefinedMenuItem::paste(app, None)?,
+                    &PredefinedMenuItem::select_all(app, None)?,
+                ],
+            )?,
+            &Submenu::with_items(app, "View", true, &view)?,
+            &Submenu::with_items(
+                app,
+                "Window",
+                true,
+                &[&PredefinedMenuItem::minimize(app, None)?, &PredefinedMenuItem::maximize(app, None)?],
+            )?,
+        ],
+    )?;
+    if let Some(state) = app.try_state::<OverlayState>()
+        && let Ok(mut items) = state.items.lock()
+    {
+        *items = Some(Items { close_panel, close, tabs });
+    }
+    Ok(menu)
+}
+
+/// A menu item was chosen (or its key pressed).
+pub fn on_event<R: Runtime>(app: &AppHandle<R>, id: &str) {
+    let (open, dismissible) = app.try_state::<OverlayState>().and_then(|s| s.state.lock().ok().map(|g| *g)).unwrap_or((false, false));
+    match action(id, open, dismissible) {
+        Some(MenuAction::Command(OverlayCommandKind::Close)) => {
+            let _ = app.emit_to(crate::window_session::MAIN, "overlay-command", OverlayCommand::Close);
+        }
+        Some(MenuAction::Command(OverlayCommandKind::Tab(tab))) => {
+            let _ = app.emit_to(crate::window_session::MAIN, "overlay-command", OverlayCommand::Tab { tab: tab.into() });
+        }
+        Some(MenuAction::CloseWindow) => {
+            if let Some(w) = app.get_window(crate::window_session::MAIN) {
+                let _ = w.close();
+            }
+        }
+        None => {}
+    }
+}
+
+/// Enables the overlay items while the mtextur webview is shown (Close panel only when the overlay can close).
+pub fn refresh<R: Runtime>(app: &AppHandle<R>) {
+    #[cfg(target_os = "macos")]
+    {
+        let shown = app.try_state::<crate::texture_browser::TextureBrowser>().is_some_and(|s| s.shown());
+        let Some(state) = app.try_state::<OverlayState>() else { return };
+        let (open, dismissible) = state.state.lock().map(|g| *g).unwrap_or((false, false));
+        if let Ok(items) = state.items.lock()
+            && let Some(items) = items.as_ref()
+        {
+            let _ = items.close_panel.set_enabled(shown && open && dismissible);
+            for t in &items.tabs {
+                let _ = t.set_enabled(shown);
+            }
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = app;
+}
+
+/// The front end's overlay state, and the menu labels in the app's language.
+#[tauri::command]
+pub fn overlay_state<R: Runtime>(app: AppHandle<R>, open: bool, dismissible: bool, labels: Option<MenuLabels>) -> Result<(), String> {
+    if let Some(state) = app.try_state::<OverlayState>()
+        && let Ok(mut s) = state.state.lock()
+    {
+        *s = (open, dismissible);
+    }
+    #[cfg(target_os = "macos")]
+    if let (Some(labels), Some(state)) = (labels, app.try_state::<OverlayState>())
+        && let Ok(items) = state.items.lock()
+        && let Some(items) = items.as_ref()
+    {
+        let _ = items.close_panel.set_text(&labels.close_panel);
+        let _ = items.close.set_text(&labels.close);
+        for (item, text) in items.tabs.iter().zip(&labels.tabs) {
+            let _ = item.set_text(text);
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = labels;
+    refresh(&app);
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn close_panel_only_when_the_overlay_can_close() {
+        assert_eq!(action(CLOSE_PANEL, true, true), Some(MenuAction::Command(OverlayCommandKind::Close)));
+        assert_eq!(action(CLOSE_PANEL, true, false), None);
+        assert_eq!(action(CLOSE_PANEL, false, true), None);
+    }
+
+    #[test]
+    fn close_closes_the_overlay_first_then_the_window() {
+        assert_eq!(action(CLOSE, true, true), Some(MenuAction::Command(OverlayCommandKind::Close)));
+        assert_eq!(action(CLOSE, true, false), None);
+        assert_eq!(action(CLOSE, false, false), Some(MenuAction::CloseWindow));
+    }
+
+    #[test]
+    fn tab_items_name_their_tab() {
+        assert_eq!(action("overlay.tab.library", true, true), Some(MenuAction::Command(OverlayCommandKind::Tab("library"))));
+        assert_eq!(action("overlay.tab.mtextur", false, false), Some(MenuAction::Command(OverlayCommandKind::Tab("mtextur"))));
+        assert_eq!(action("overlay.tab.nowhere", true, true), None);
+        assert_eq!(action("something.else", true, true), None);
+    }
+
+    #[test]
+    fn command_payload() {
+        assert_eq!(serde_json::to_value(OverlayCommand::Close).unwrap(), serde_json::json!({ "action": "close" }));
+        assert_eq!(serde_json::to_value(OverlayCommand::Tab { tab: "library".into() }).unwrap(), serde_json::json!({ "action": "tab", "tab": "library" }));
+    }
+}
