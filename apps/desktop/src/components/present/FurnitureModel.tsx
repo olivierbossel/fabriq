@@ -37,7 +37,7 @@ function hash(s: string): number {
  * one image covers the texture's tile, turned by its grain and the finish's rotation. `seed` moves the start so that
  * pieces of one board do not repeat the same patch.
  */
-export function writeUvs<G extends BoxLike>(g: G, size: Vec3, grainAxis: number, mapping: TextureMapping | number, seed: number): G {
+export function writeUvs<G extends BoxLike>(g: G, size: Vec3, grainAxis: number, mapping: TextureMapping | number, seed: number, origin?: Vec3): G {
   const m: TextureMapping = typeof mapping === "number" ? { tileU: mapping, tileV: mapping, swap: false } : mapping;
   const pos = g.getAttribute("position");
   const uv = new Float32Array(pos.count * 2);
@@ -52,7 +52,8 @@ export function writeUvs<G extends BoxLike>(g: G, size: Vec3, grainAxis: number,
     const index = g.index;
     for (let k = group.start; k < group.start + group.count; k++) {
       const i = index ? index.getX(k) : k;
-      const [a, b] = faceUv(pos.getComponent(i, u) + 50000, pos.getComponent(i, v) + 50000, m);
+      // With an origin (the box's place) the coordinates are the room's, so neighbouring boxes continue the texture.
+      const [a, b] = faceUv(pos.getComponent(i, u) + (origin?.[u] ?? 0) + 50000, pos.getComponent(i, v) + (origin?.[v] ?? 0) + 50000, m);
       uv[i * 2] = a + du;
       uv[i * 2 + 1] = b + dv;
     }
@@ -64,10 +65,10 @@ export function writeUvs<G extends BoxLike>(g: G, size: Vec3, grainAxis: number,
 type BoxLike = Pick<RoundedBoxGeometry, "getAttribute" | "setAttribute" | "groups" | "index">;
 
 /** A rounded box of the part's size whose UVs are in mm (see `writeUvs`). */
-export function partGeometry(size: Vec3, grainAxis: number, mapping: TextureMapping | number, seed: number, radius = BEVEL, shrink = SHRINK, segments = 2): RoundedBoxGeometry {
+export function partGeometry(size: Vec3, grainAxis: number, mapping: TextureMapping | number, seed: number, radius = BEVEL, shrink = SHRINK, segments = 2, origin?: Vec3): RoundedBoxGeometry {
   const s: Vec3 = [Math.max(0.5, size[0] - 2 * shrink), Math.max(0.5, size[1] - 2 * shrink), Math.max(0.5, size[2] - 2 * shrink)];
   const g = new RoundedBoxGeometry(s[0], s[1], s[2], segments, Math.min(radius, Math.min(...s) / 2.5));
-  return writeUvs(g, s, grainAxis, mapping, seed);
+  return writeUvs(g, s, grainAxis, mapping, seed, origin);
 }
 
 interface Piece {

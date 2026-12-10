@@ -389,6 +389,26 @@ export class MaterialKit {
     return m;
   }
 
+  /**
+   * A room surface (the floor, the walls) in a built-in veneer or a library texture, at real size: the board path with
+   * a white board, so the texture shows its own colour. Null while a library record is not known yet or when the
+   * texture is not in the library (the room then keeps its built-in floor or painted walls).
+   */
+  surface(textureId: string, place: { rotation: 0 | 90; scale: number }, onReady: () => void): { material: MeshPhysicalMaterial; mapping: TextureMapping } | null {
+    const library = isLibraryTextureId(textureId);
+    if (library) {
+      const known = peekTexture(textureId);
+      if (known === undefined) this.jobs.push(loadTexture(textureId).then(onReady));
+      if (!known) return null;
+    } else if (!WOOD_SETS.has(textureId)) return null;
+    const wood = !library;
+    const board = { id: `room|${textureId}`, name: "", kind: wood ? "solid" : "chipboard", color: "#ffffff", thickness: 19, sheetLength: 2800, sheetWidth: 2070, sheetTrim: 0, sheetPrice: 0, wasteFactor: 0, chargeFullSheets: false, grain: wood } as Board;
+    const look = this.board(board, { textureId, rotation: place.rotation, scale: place.scale }, onReady);
+    // The built-in veneers are 1830 mm square scans; a library texture brings its own size.
+    const mapping = library ? look.mapping : { ...VENEER_MAPPING, tileU: VENEER_TILE * place.scale, tileV: VENEER_TILE * place.scale, swap: place.rotation === 90 };
+    return { material: look.face, mapping };
+  }
+
   /** The floor: parquet with a satin lacquer, tiles with grout, polished concrete or carpet. */
   floor(kind: FloorKind, onReady: () => void): { material: MeshPhysicalMaterial; tile: number } {
     const spec = FLOOR_SPECS[kind];

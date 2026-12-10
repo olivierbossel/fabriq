@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from "react";
+import type { TextureMapping } from "@timbr/engine";
 import { LatheGeometry, Vector2, type Material } from "three";
 import type { Vec3 } from "../../lib/preview3d";
 import { partGeometry } from "./FurnitureModel";
@@ -7,12 +8,15 @@ import { partGeometry } from "./FurnitureModel";
  * A box with rounded edges and UVs in mm (one texture tile per `tile` mm, u along X unless `grain` says otherwise):
  * the building block of the room and of the props. Disposes its geometry when it goes.
  */
-export function RBox({ size, position, rotation, material, tile = 1000, radius = 2, grain = 0, seed = 0, castShadow = true, receiveShadow = true, shadowRays = true }: {
+export function RBox({ size, position, rotation, material, tile = 1000, radius = 2, grain = 0, seed = 0, castShadow = true, receiveShadow = true, shadowRays = true, continuous = false }: {
   size: Vec3;
   position?: Vec3;
   rotation?: Vec3;
   material: Material | Material[];
-  tile?: number;
+  /** mm per image (square), or a texture's real-size mapping. */
+  tile?: number | TextureMapping;
+  /** Texture coordinates from the box's place (boxes side by side continue one texture: a wall around a window). */
+  continuous?: boolean;
   radius?: number;
   grain?: number;
   seed?: number;
@@ -21,7 +25,10 @@ export function RBox({ size, position, rotation, material, tile = 1000, radius =
   /** False: the path tracer's light rays pass through it (window glass lets the sun in). */
   shadowRays?: boolean;
 }) {
-  const geometry = useMemo(() => partGeometry(size, grain, tile, seed, radius, 0, radius > 4 ? 4 : 2), [size[0], size[1], size[2], grain, tile, seed, radius]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tileKey = typeof tile === "number" ? tile : `${tile.tileU}|${tile.tileV}|${tile.swap}`;
+  const origin = continuous ? position : undefined;
+  const geometry = useMemo(() => partGeometry(size, grain, tile, seed, radius, 0, radius > 4 ? 4 : 2, origin),
+    [size[0], size[1], size[2], grain, tileKey, seed, radius, origin?.[0], origin?.[1], origin?.[2]]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => geometry.dispose(), [geometry]);
   return (
     <mesh geometry={geometry} material={material} position={position} rotation={rotation} castShadow={castShadow} receiveShadow={receiveShadow}

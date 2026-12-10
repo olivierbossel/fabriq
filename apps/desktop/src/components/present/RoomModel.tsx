@@ -1,4 +1,5 @@
-import type { FloorKind } from "@timbr/project-file";
+import type { FloorKind, SurfaceTexture } from "@timbr/project-file";
+import { useTexturesVersion } from "../../lib/textures/service";
 import { useMemo } from "react";
 import type { Vec3 } from "../../lib/preview3d";
 import type { RoomLayout } from "../../lib/scene/room";
@@ -7,7 +8,7 @@ import { RBox } from "./shapes";
 
 /**
  * The room around the furniture, in mm (room coordinates, see lib/scene/room.ts): floor, back and side walls in painted
- * plaster, a ceiling, a closed wall behind the camera (so the light comes in through the window, as in a real room),
+ * plaster (or a texture at real size, continuous across the boxes of a wall), a ceiling, a closed wall behind the camera (so the light comes in through the window, as in a real room),
  * skirting, a window with its frame, sill and glass in the right wall, and a door opening in the left wall. The studio
  * is a floor and a wide backdrop only.
  */
@@ -16,16 +17,27 @@ const FRAME = 68;
 const FRAME_DEPTH = 70;
 const PLASTER_TILE = 1000;
 
-export function RoomModel({ room, floor, wallColor, kit, onReady }: {
+export function RoomModel({ room, floor, wallColor, floorTexture = null, wallTexture = null, kit, onReady }: {
   room: RoomLayout;
   floor: FloorKind;
   wallColor: string;
+  /** A texture over the floor (null: the built-in floor). */
+  floorTexture?: SurfaceTexture | null;
+  /** A texture on the walls (null: painted in `wallColor`). */
+  wallTexture?: SurfaceTexture | null;
   kit: MaterialKit;
   onReady: () => void;
 }) {
+  // Library records arrive after the first draw: draw again with them.
+  useTexturesVersion();
   const { width: W, depth: D, height: H, wall: T } = room;
-  const wall = kit.wall(wallColor, onReady);
-  const flooring = kit.floor(floor, onReady);
+  const wallSurface = wallTexture ? kit.surface(wallTexture.textureId, wallTexture, onReady) : null;
+  const floorSurface = floorTexture ? kit.surface(floorTexture.textureId, floorTexture, onReady) : null;
+  const wall = wallSurface?.material ?? kit.wall(wallColor, onReady);
+  const wallTile = wallSurface?.mapping ?? PLASTER_TILE;
+  const builtinFloor = kit.floor(floor, onReady);
+  const flooring = floorSurface ? { material: floorSurface.material, tile: floorSurface.mapping } : builtinFloor;
+  const textured = !!wallSurface;
   const ceiling = useMemo(() => kit.textured("ceiling", { color: "#f6f5f2", roughness: 0.95 }, "plaster", ["nor", "rough"], 0.2, onReady), [kit, onReady]);
   const skirting = kit.plain({ color: "#f3f1ec", roughness: 0.35, clearcoat: 0.3, clearcoatRoughness: 0.3 }, "skirting");
   const frame = kit.plain({ color: "#f2f1ee", roughness: 0.3, clearcoat: 0.4, clearcoatRoughness: 0.2 }, "window-frame");
@@ -37,7 +49,7 @@ export function RoomModel({ room, floor, wallColor, kit, onReady }: {
     return (
       <group>
         <RBox size={[span, 40, D + 6000]} position={[0, -20, (D + 6000) / 2 - T]} material={flooring.material} tile={flooring.tile} radius={1} />
-        <RBox size={[span, H + 1500, T]} position={[0, (H + 1500) / 2, -T / 2]} material={wall} tile={PLASTER_TILE} radius={1} />
+        <RBox size={[span, H + 1500, T]} position={[0, (H + 1500) / 2, -T / 2]} material={wall} tile={wallTile} radius={1} continuous={textured} />
       </group>
     );
   }
@@ -83,8 +95,12 @@ export function RoomModel({ room, floor, wallColor, kit, onReady }: {
 
   return (
     <group>
-      <RBox size={[W + 2 * T, 40, D + 2 * T]} position={[0, -20, D / 2]} material={flooring.material} tile={flooring.tile} radius={0.01} seed={0.37} />
-      {blocks.map((b, i) => <RBox key={i} size={b.size} position={b.position} material={wall} tile={PLASTER_TILE} radius={0.01} seed={i * 0.13} />)}
+      <RBox size={[W + 2 * T, 40, D + 2 * T]} position={[0, -20, D / 2]} material={flooring.material} tile={flooring.tile} radius={0.01} seed={floorSurface ? 0 : 0.37} continuous={!!floorSurface} />
+      {/* A textured wall runs along its length (X for the back and front walls, Z for the sides) and continues around openings. */}
+      {blocks.map((b, i) => (
+        <RBox key={i} size={b.size} position={b.position} material={wall} tile={wallTile} radius={0.01} seed={textured ? 0 : i * 0.13}
+          grain={textured && b.size[2] > b.size[0] ? 2 : 0} continuous={textured} />
+      ))}
       {room.ceiling && <RBox size={[W + 2 * T, 60, D + 2 * T]} position={[0, H + 30, D / 2]} material={ceiling} tile={PLASTER_TILE} radius={0.01} />}
       {runs.map((r, i) => <RBox key={`k${i}`} size={r.size} position={r.position} material={skirting} radius={1.5} />)}
       {win && <Window x={xr} win={win} wallThickness={T} frame={frame} sill={sill} glass={glass} />}

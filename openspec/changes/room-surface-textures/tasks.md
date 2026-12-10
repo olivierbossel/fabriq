@@ -6,9 +6,9 @@
 
 ## 2. Rendering
 
-- [ ] 2.1 `RBox` takes a texture mapping; `MaterialKit.surface(textureId, place, onReady)` from the board path (library and built-in veneers; `null` when missing)
-- [ ] 2.2 `RoomModel` uses the floor and wall textures (floor across the room, walls along their length, studio backdrop too), falling back to the built-in floor and painted walls; Present passes them and the render waits for their maps
-- [ ] 2.3 Commit: `feat(desktop): room floors and walls in library and built-in textures at real size`
+- [x] 2.1 `RBox` takes a texture mapping; `MaterialKit.surface(textureId, place, onReady)` from the board path (library and built-in veneers; `null` when missing)
+- [x] 2.2 `RoomModel` uses the floor and wall textures (floor across the room, walls along their length, studio backdrop too), falling back to the built-in floor and painted walls; Present passes them and the render waits for their maps
+- [x] 2.3 Commit: `feat(desktop): room floors and walls in library and built-in textures at real size`
 
 ## 3. Room tab, keys, files
 

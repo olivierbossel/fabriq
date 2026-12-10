@@ -497,7 +497,7 @@ function Stage({ settings, meubles, handle, onFreeCamera, busy, onFronts, onFron
       <directionalLight ref={sun} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0003} shadow-normalBias={0.02} shadow-radius={3}
         shadow-camera-left={-7} shadow-camera-right={7} shadow-camera-top={7} shadow-camera-bottom={-7} shadow-camera-near={1} shadow-camera-far={30} />
       <group scale={0.001}>
-        <RoomModel room={layout} floor={room.floor} wallColor={room.wallColor} kit={kit} onReady={onReady} />
+        <RoomModel room={layout} floor={room.floor} wallColor={room.wallColor} floorTexture={room.floorTexture} wallTexture={room.wallTexture} kit={kit} onReady={onReady} />
         <Props props={rest.props} kit={kit} ceiling={layout.height} onReady={onReady} />
         {shown.map((m) => {
           const at = layout.meubles.find((x) => x.id === m.id);
