@@ -22,8 +22,8 @@ Groups 1–3 do not depend on `multi-furniture`. Groups 4–7 start after `multi
 
 ## 4. Conversion session and record (after multi-furniture)
 
-- [ ] 4.1 `lib/conversion/session.ts`: reducer (open, reading, version from AI, edit version, open version, compare, point and unpoint, draft, discard, start over) with locks from `diffDesigns`; tests for each transition, including inherited locks and "based on an earlier version"
-- [ ] 4.2 `lib/conversion/record.ts`: zod schema v1, `toRecord(session, kept)`, `sessionFromRecord(record, drawing, currentDesign)` (adds an edit version when the design changed); tests, including an unknown schema → `null`
+- [x] 4.1 `lib/conversion/session.ts`: reducer (open, reading, version from AI, edit version, open version, compare, point and unpoint, draft, discard, start over) with locks from `diffDesigns`; tests for each transition, including inherited locks and "based on an earlier version"
+- [x] 4.2 `lib/conversion/record.ts`: zod schema v1, `toRecord(session, kept)`, `sessionFromRecord(record, drawing, currentDesign)` (adds an edit version when the design changed); tests, including an unknown schema → `null`
 - [ ] 4.3 `lib/conversion/commit.ts`: add to a project as a new meuble, update a meuble, new project; source and record assets with `meubleId`; previous record replaced; assets removed on failure; tests with the in-memory store and `memoryAssetBlobs`
 - [ ] 4.4 Commit: `feat(desktop): conversion sessions, records and commit to a project`
 
