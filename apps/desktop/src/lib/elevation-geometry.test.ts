@@ -42,3 +42,25 @@ describe("elevation geometry", () => {
     expect(v.carcass.map((x) => x.source)).not.toContain("c1/plinthFront");
   });
 });
+
+describe("elevation geometry of columns of their own size", () => {
+  it("draws a lower column's own top, bottom and the step upright from the base", () => {
+    const d = structuredClone(sampleDesign);
+    const cabinet = d.cabinets[0]!;
+    cabinet.columns[2]!.height = cabinet.height - 400;
+    const cab = deriveParts(d, sampleSwissWorkshop).cabinets[0]!;
+    const g = elevationGeometry(cab);
+    const src = g.carcass.map((r) => r.source);
+    expect(src).toContain("c1/top0");
+    expect(src).toContain("c1/top2");
+    expect(src).not.toContain("c1/top");
+    const right = g.carcass.find((r) => r.source === "c1/sideR")!;
+    const left = g.carcass.find((r) => r.source === "c1/sideL")!;
+    expect(left.h - right.h).toBeCloseTo(400);
+    const step = g.carcass.find((r) => r.source === "c1/upright2")!;
+    expect(step.z).toBeCloseTo(cab.baseHeight);
+    expect(step.z + step.h).toBeCloseTo(cabinet.height);
+    const t2 = g.carcass.find((r) => r.source === "c1/top2")!;
+    expect(t2.z + t2.h).toBeCloseTo(cabinet.height - 400);
+  });
+});

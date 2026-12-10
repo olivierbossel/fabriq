@@ -1,4 +1,4 @@
-import type { FrontKind, ResolvedCabinet, ResolvedNode } from "@timbr/engine";
+import { columnRuns, uprightOf, type FrontKind, type ResolvedCabinet, type ResolvedNode } from "@timbr/engine";
 
 /**
  * The front elevation of a resolved cabinet as shapes in mm (x from the left outer face, z up from the floor): what the
@@ -124,17 +124,27 @@ export function rowSummary(row: ResolvedNode): { front: FrontKind | null; drawer
 export function elevationGeometry(c: ResolvedCabinet, _doorGap?: number): ElevationGeometry {
   const t = c.thickness;
   const B = c.baseHeight;
-  const topZ = c.top.kind === "none" ? c.height : c.height - t;
+  // Columns of the same size form runs, each with its top and bottom; a column lower than its neighbour has its own top
+  // and the upright beside it rises from the base to the taller top (engine: carcass.ts).
+  const runs = columnRuns(c);
+  const first = runs[0]!;
+  const last = runs[runs.length - 1]!;
+  const on = c.top.kind === "on";
   const carcass: ElevationRect[] = [
-    { source: `${c.id}/sideL`, x: 0, z: B, w: t, h: c.top.kind === "on" ? c.carcassHeight - t : c.carcassHeight },
-    { source: `${c.id}/sideR`, x: c.width - t, z: B, w: t, h: c.top.kind === "on" ? c.carcassHeight - t : c.carcassHeight },
-    ...(c.top.kind === "between" ? [{ source: `${c.id}/top`, x: t, z: c.height - t, w: c.width - 2 * t, h: t }] : []),
-    ...(c.top.kind === "on" ? [{ source: `${c.id}/top`, x: -c.top.overhang.left, z: c.height - t, w: c.width + c.top.overhang.left + c.top.overhang.right, h: t }] : []),
-    { source: `${c.id}/bottom`, x: t, z: B, w: c.width - 2 * t, h: t },
-    ...c.columns.slice(1).map((col, i) => ({ source: `${c.id}/upright${i + 1}`, x: col.x - t, z: B + t, w: t, h: topZ - B - t })),
+    { source: `${c.id}/sideL`, x: 0, z: B, w: t, h: on ? c.carcassHeight - t : first.carcassHeight },
+    { source: `${c.id}/sideR`, x: c.width - t, z: B, w: t, h: on ? c.carcassHeight - t : last.carcassHeight },
+    ...(on ? [{ source: `${c.id}/top`, x: -c.top.overhang.left, z: c.height - t, w: c.width + c.top.overhang.left + c.top.overhang.right, h: t }] : []),
+    ...runs.flatMap((r) => [
+      ...(r.top !== null && !on ? [{ source: r.top, x: r.x, z: r.height - t, w: r.width, h: t }] : []),
+      { source: r.bottom, x: r.x, z: B, w: r.width, h: t },
+    ]),
+    ...c.columns.slice(1).map((col) => {
+      const u = uprightOf(c, runs, col.index);
+      return { source: `${c.id}/upright${col.index}`, x: col.x - t, z: u.z, w: t, h: u.length };
+    }),
     ...(c.base.kind === "plinth" && B > 0 ? [{ source: `${c.id}/plinthFront`, x: 0, z: 0, w: c.width, h: B }] : []),
-    ...(c.fillers.left > 0 ? [{ source: `${c.id}/fillerL`, x: -c.fillers.left, z: B, w: c.fillers.left, h: c.carcassHeight }] : []),
-    ...(c.fillers.right > 0 ? [{ source: `${c.id}/fillerR`, x: c.width, z: B, w: c.fillers.right, h: c.carcassHeight }] : []),
+    ...(c.fillers.left > 0 ? [{ source: `${c.id}/fillerL`, x: -c.fillers.left, z: B, w: c.fillers.left, h: first.carcassHeight }] : []),
+    ...(c.fillers.right > 0 ? [{ source: `${c.id}/fillerR`, x: c.width, z: B, w: c.fillers.right, h: last.carcassHeight }] : []),
   ];
 
   const inner: ElevationRect[] = [];

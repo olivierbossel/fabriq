@@ -1,5 +1,5 @@
 import {
-  addColumnAt, columnMinWidth, equaliseColumns, lookup, merge, mirrorCabinet, nudgeUpright, remove, resolvedNodeOf, setColumnWidth, setFront, setNodeSize, split,
+  addColumnAt, columnMinWidth, columnSizeRange, equaliseColumns, setCabinetSize, setColumnSize, lookup, merge, mirrorCabinet, nudgeUpright, remove, resolvedNodeOf, setColumnWidth, setFront, setNodeSize, split,
   TEMPLATE_IDS, updateCabinet, updateElement, type Design, type DesignRef, type Element, type Front, type FrontKind, type MaterialSlot,
   type ResolvedCabinet, type TemplateId,
 } from "@timbr/engine";
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
@@ -23,7 +24,9 @@ import { cabinetSelection, parentSelection, type Selection } from "../../lib/edi
 import { mm } from "../../lib/format";
 import { Chip } from "../Chip";
 import { InfoTip } from "../InfoTip";
+import { Keys, TipWithKeys } from "../shell/Keys";
 import { IconButton } from "../shell/TopBar";
+import { ariaKeys, KEYMAP } from "../../lib/shortcuts";
 import { ColourField } from "./ColourField";
 import { useEditor } from "./context";
 import { HandleField } from "./HandleField";
@@ -204,8 +207,8 @@ function CabinetPanel({ panel, cabinet, back }: { panel: Exclude<Panel, "menu">;
       <>
         <div className="grid grid-cols-2 gap-3">
           <MmField label={t.ed.fields.width} value={cab.width} min={200} max={6000} guess={cp && `${cp}.width`} onCommit={(v) => api.changeWidth(cab.id, v)} />
-          <MmField label={t.ed.fields.height} value={cab.height} min={150} max={3000} guess={cp && `${cp}.height`} onCommit={(v) => set({ height: v })} />
-          <MmField label={t.ed.fields.depth} value={cab.depth} min={100} max={1200} guess={cp && `${cp}.depth`} onCommit={(v) => set({ depth: v })} />
+          <MmField label={t.ed.fields.height} value={cab.height} min={150} max={3000} guess={cp && `${cp}.height`} onCommit={(v) => api.apply(setCabinetSize(api.design, cab.id, "height", v))} />
+          <MmField label={t.ed.fields.depth} value={cab.depth} min={100} max={1200} guess={cp && `${cp}.depth`} onCommit={(v) => api.apply(setCabinetSize(api.design, cab.id, "depth", v))} />
           <Stepper label={t.ed.dims.columns} value={cab.columns.length} min={1} max={12} onChange={(n) => {
             if (n > cab.columns.length) {
               const r = addColumnAt(api.design, cab.id, cab.columns.length - 1, api.profile);
@@ -396,12 +399,44 @@ function Inspector({ sel, cabinet }: { sel: Selection; cabinet: ResolvedCabinet 
           <MmField label={f.clearWidth} value={rc?.width} min={columnMinWidth(d, sel.ref, p)} max={cabinet.width} readOnly={cabinet.columns.length < 2}
             guess={schemaPathOf(d, sel.ref) && `${schemaPathOf(d, sel.ref)}.width`}
             onCommit={(v) => api.apply(setColumnWidth(d, sel.ref, v, "last", p))} />
+          <div className="grid grid-cols-2 gap-3">
+            {(["height", "depth"] as const).map((axis) => {
+              const range = columnSizeRange(d, sel.ref, axis, p);
+              return (
+                <MmField key={axis} name={`column-${axis}`} label={f[axis]} value={rc?.[axis]} min={range.min} max={range.max}
+                  guess={schemaPathOf(d, sel.ref) && `${schemaPathOf(d, sel.ref)}.${axis}`}
+                  info={axis === "height" ? (
+                    <span className="-my-1 inline-flex"><InfoTip label={f.height}>
+                      <span className="grid gap-2">
+                        <span>{f.columnSizes}</span>
+                        <TipWithKeys label={t.keys.a.columnHeight} keys={KEYMAP.design.columnHeight} />
+                        <TipWithKeys label={t.keys.a.columnDepth} keys={KEYMAP.design.columnDepth} />
+                        <span className="flex items-center gap-2">
+                          <span>{t.keys.a.columnTaller} · {t.keys.a.columnLower}</span>
+                          <Keys keys={KEYMAP.design.columnTaller} /><Keys keys={KEYMAP.design.columnLower} />
+                        </span>
+                      </span>
+                    </InfoTip></span>
+                  ) : undefined}
+                  onCommit={(v) => api.apply(setColumnSize(d, sel.ref, axis, v))} />
+              );
+            })}
+          </div>
           <div className="flex flex-wrap gap-1">
             <Button type="button" variant="outline" size="sm" onClick={() => {
               const r = addColumnAt(d, sel.ref.cabinetId, rc?.index ?? 0, p);
               api.apply(r.design, r.ref ? { kind: "column", ref: r.ref } : undefined);
             }}><Plus />{f.addColumn}</Button>
             <Button type="button" variant="ghost" size="sm" onClick={() => api.apply(equaliseColumns(d, sel.ref.cabinetId))}>{f.equalise}</Button>
+            {column && (column.height !== undefined || column.depth !== undefined) && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button type="button" variant="ghost" size="sm" aria-keyshortcuts={ariaKeys(KEYMAP.design.columnFullSize)}
+                    onClick={() => api.apply(setColumnSize(setColumnSize(d, sel.ref, "height", cabinet.height), sel.ref, "depth", cabinet.depth))}>{f.fullSize}</Button>
+                </TooltipTrigger>
+                <TooltipContent><TipWithKeys label={t.keys.a.columnFullSize} keys={KEYMAP.design.columnFullSize} /></TooltipContent>
+              </Tooltip>
+            )}
           </div>
           {colours}
         </>

@@ -108,6 +108,12 @@ export const KEYMAP = {
     divideHeight: "h",
     backPanel: "k",
     equalise: "e",
+    /** The column of the selection: its Height and Depth fields, back to the cabinet's size, its top up or down 10 mm. */
+    columnHeight: "shift+h",
+    columnDepth: "shift+d",
+    columnFullSize: "shift+e",
+    columnTaller: "shift+arrowup",
+    columnLower: "shift+arrowdown",
     undo: "mod+z",
     redo: ["mod+shift+z", "mod+y"],
   },

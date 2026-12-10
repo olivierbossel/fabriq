@@ -1,4 +1,4 @@
-import { frontSpan, resolvedNodes, type DesignInput, type DesignRef, type ResolvedCabinet, type ResolvedNode } from "@timbr/engine";
+import { columnRuns, frontSpan, resolvedNodes, uprightOf, type DesignInput, type DesignRef, type ResolvedCabinet, type ResolvedNode } from "@timbr/engine";
 
 /**
  * What the 2D editor can click and drag on a resolved cabinet, in mm (x from the cabinet's left outer face, z up from
@@ -20,7 +20,7 @@ export interface OpeningTarget {
   filled: boolean;
 }
 
-/** A full-height upright between columns `index - 1` and `index`. */
+/** An upright between columns `index - 1` and `index` (from the base to the taller top between columns of their own height). */
 export interface UprightTarget {
   index: number;
   /** Centre line of the board. */
@@ -80,11 +80,12 @@ export interface EditorTargets {
 
 export function editorTargets(c: ResolvedCabinet): EditorTargets {
   const t = c.thickness;
-  const topZ = c.top.kind === "none" ? c.height : c.height - t;
+  const runs = columnRuns(c);
   const widths = c.columns.map((col) => col.width);
-  const uprights: UprightTarget[] = c.columns.slice(1).map((col, i) => ({
-    index: i + 1, x: col.x - t / 2, z0: c.baseHeight + t, z1: topZ, thickness: t, left: widths[i]!, right: widths[i + 1]!, widths,
-  }));
+  const uprights: UprightTarget[] = c.columns.slice(1).map((col, i) => {
+    const u = uprightOf(c, runs, i + 1);
+    return { index: i + 1, x: col.x - t / 2, z0: u.z, z1: u.z + u.length, thickness: t, left: widths[i]!, right: widths[i + 1]!, widths };
+  });
   const openings: OpeningTarget[] = [];
   const boards: BoardTarget[] = [];
   const positioned: PositionedTarget[] = [];

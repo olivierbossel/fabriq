@@ -11,13 +11,13 @@
 
 ## 2. Editor
 
-- [ ] 2.1 `elevationGeometry` and `editorTargets` by runs (tops, bottoms, step uprights, backs in the Back tab); thumbnails, quote and client-sheet drawings follow
-- [ ] 2.2 Column inspector: Height and Depth fields with the engine's range and an InfoTip, Full size; the cabinet's Height and Depth through `setCabinetSize`
-- [ ] 2.3 Elevation: top grip of the selected column (snap to neighbours and the cabinet, range, Alt free, live label), nudges, height and depth labels, double-click to type the height
-- [ ] 2.4 Keys ⇧H, ⇧D, ⇧E, ⇧↑, ⇧↓ in the keymap, the palette and the tooltips; i18n en, fr, de, it
-- [ ] 2.5 Tests: geometry by runs, targets, keymap conflicts
-- [ ] 2.6 Check headless: stepped columns in the elevation (selected column, grips), the inspector fields, the 3D view; light and dark, EN and FR
-- [ ] 2.7 Commit: `feat(desktop): set column heights and depths in the editor`
+- [x] 2.1 `elevationGeometry` and `editorTargets` by runs (tops, bottoms, step uprights, backs in the Back tab); thumbnails, quote and client-sheet drawings follow
+- [x] 2.2 Column inspector: Height and Depth fields with the engine's range and an InfoTip, Full size; the cabinet's Height and Depth through `setCabinetSize`
+- [x] 2.3 Elevation: top grip of the selected column (snap to neighbours and the cabinet, range, Alt free, live label), nudges, height and depth labels, double-click to type the height
+- [x] 2.4 Keys ⇧H, ⇧D, ⇧E, ⇧↑, ⇧↓ in the keymap, the palette and the tooltips; i18n en, fr, de, it
+- [x] 2.5 Tests: geometry by runs, targets, keymap conflicts
+- [x] 2.6 Check headless: stepped columns in the elevation (selected column, grips), the inspector fields, the 3D view; light and dark, EN and FR
+- [x] 2.7 Commit: `feat(desktop): set column heights and depths in the editor`
 
 ## 3. Docs
 

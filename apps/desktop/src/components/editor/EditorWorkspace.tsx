@@ -1,5 +1,5 @@
 import type { Build, CompanyProfile, Design, HandleRef, MaterialRef, Redistribution } from "@timbr/engine";
-import { addElementAt, equaliseColumns, lookup, setCabinetWidth, setFront, split, type NewElement } from "@timbr/engine";
+import { addElementAt, equaliseColumns, lookup, columnSizeRange, setCabinetWidth, setColumnSize, setFront, split, type NewElement } from "@timbr/engine";
 import { Redo2, Undo2 } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,7 @@ import { duplicateCabinet } from "../../lib/design-edit";
 import { evaluate } from "../../lib/evaluate";
 import { mm } from "../../lib/format";
 import { KEYMAP, useShortcuts } from "../../lib/shortcuts";
+import { focusField, selectionColumn } from "../../lib/editor/column-size";
 import { ErrorBoundary } from "../ErrorBoundary";
 import { InfoTip } from "../InfoTip";
 import { Segmented } from "../Field";
@@ -186,6 +187,27 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
     }
   };
 
+  // The column of the selection: its size fields, back to the cabinet's size, its top up or down.
+  const column = selectionColumn(sel);
+  const focusColumn = (name: "column-height" | "column-depth") => () => {
+    if (!column) return false;
+    if (sel.kind !== "column") setSelection({ kind: "column", ref: column });
+    focusField(name);
+  };
+  const resizeColumn = (f: (h: number, d: number) => [number, number]) => () => {
+    const cab = design.cabinets.find((c) => c.id === column?.cabinetId);
+    const col = cab?.columns.find((c) => c.id === column?.columnId);
+    if (!column || !cab || !col) return false;
+    const [h0, d0] = f(col.height ?? cab.height, col.depth ?? cab.depth);
+    // Never under what the profile allows (the engine clamps to the cabinet above).
+    const h = Math.max(h0, columnSizeRange(design, column, "height", profile).min);
+    const d = Math.max(d0, columnSizeRange(design, column, "depth", profile).min);
+    const next = setColumnSize(setColumnSize(design, column, "height", h), column, "depth", d);
+    if (JSON.stringify(next) === JSON.stringify(design)) return false;
+    apply(next);
+  };
+  const fullHeight = design.cabinets.find((c) => c.id === column?.cabinetId);
+
   // Escape goes up one level and Delete removes the selection (outside text fields, dialogs and drags: a drag takes
   // Escape in the tool scope, above this one). Letters work outside text fields.
   const k = KEYMAP.design;
@@ -230,6 +252,11 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
       if (next === design) return false;
       apply(next);
     } },
+    { id: "column.height", keys: k.columnHeight, label: ka.columnHeight, group: "edit", run: focusColumn("column-height") },
+    { id: "column.depth", keys: k.columnDepth, label: ka.columnDepth, group: "edit", run: focusColumn("column-depth") },
+    { id: "column.fullSize", keys: k.columnFullSize, label: ka.columnFullSize, group: "edit", run: resizeColumn(() => [fullHeight?.height ?? 0, fullHeight?.depth ?? 0]) },
+    { id: "column.taller", keys: k.columnTaller, label: ka.columnTaller, group: "edit", run: resizeColumn((h, d) => [h + 10, d]) },
+    { id: "column.lower", keys: k.columnLower, label: ka.columnLower, group: "edit", run: resizeColumn((h, d) => [h - 10, d]) },
     { id: "add.shelf", keys: k.shelf, label: ka.shelf, group: "add", run: add({ type: "shelf" }) },
     ...(api.hasGlass ? [{ id: "add.glassShelf", keys: k.glassShelf, label: ka.glassShelf, group: "add" as const, run: add({ type: "shelf", glass: true }) }] : []),
     { id: "add.drawer", keys: k.drawer, label: ka.drawer, group: "add", run: add({ type: "drawers", count: 1 }) },

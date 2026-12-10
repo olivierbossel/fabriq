@@ -13,8 +13,10 @@ import { useGuess } from "./context";
  * A length in mm typed in the inspector: applied on Enter or when the field is left (not on every key, so a width is
  * not applied half typed). Arrow keys step by 1 mm, Shift by 10 mm. Out-of-range values show the range under the field.
  */
-export function MmField({ label, value, onCommit, min = 1, max = 5000, placeholder, readOnly = false, info, className, unit, guess }: {
+export function MmField({ label, value, onCommit, min = 1, max = 5000, placeholder, readOnly = false, info, className, unit, guess, name }: {
   label: string;
+  /** Name of the input, for keys that focus it (`column-height`). */
+  name?: string;
   /** Schema path: marked while a drawing conversion's guess there is still to check. */
   guess?: string | null | undefined;
   value: number | undefined;
@@ -52,7 +54,7 @@ export function MmField({ label, value, onCommit, min = 1, max = 5000, placehold
         {g.marked && <span className="ml-auto"><GuessTag what={label} onConfirm={g.confirm} /></span>}
       </span>
       <span className="relative">
-        <Input id={id} type="text" inputMode="decimal" autoComplete="off" spellCheck={false} readOnly={readOnly}
+        <Input id={id} name={name} type="text" inputMode="decimal" autoComplete="off" spellCheck={false} readOnly={readOnly}
           className={cn("pr-10 text-right tabular-nums", readOnly && "border-dashed bg-muted/50 text-muted-foreground", g.marked && "border-dashed border-faint")}
           value={text} placeholder={placeholder} aria-invalid={bad || undefined} aria-describedby={bad ? hintId : undefined}
           onChange={(e) => setText(e.target.value)}

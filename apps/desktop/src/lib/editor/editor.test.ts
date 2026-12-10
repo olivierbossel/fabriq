@@ -1,6 +1,7 @@
 import { createBuild, parseDesign, parseProfile, resolvedCabinetOf, sampleSwissWorkshop, type Design } from "@timbr/engine";
 import { describe, expect, it } from "vitest";
 import { boardsForSlot, handleRef, hasGlassBoard, pushRecent, slotsOf, slotValue } from "./finish";
+import { selectionColumn } from "./column-size";
 import { editorTargets, frontSlots, nearestSlot, openingAt } from "./hits";
 import { frontMotions, motionAt, sceneHandles } from "./motion";
 import { openPoint, sceneBounds } from "../preview3d";
@@ -234,5 +235,23 @@ describe("colours and handles", () => {
   it("keeps recent choices unique and short", () => {
     expect(pushRecent(["a", "b", "c"], "b", 3)).toEqual(["b", "a", "c"]);
     expect(pushRecent(["a", "b", "c"], "d", 3)).toEqual(["d", "a", "b"]);
+  });
+});
+
+describe("hit areas of columns of their own size", () => {
+  it("a step upright stands on the base and rises to the taller column's top, like a side", () => {
+    const d = design();
+    d.cabinets[0]!.columns[1]!.height = d.cabinets[0]!.height - 300;
+    const c = resolvedCabinetOf(d, "c1", profile)!;
+    const u = editorTargets(c).uprights[0]!;
+    expect(u.z0).toBeCloseTo(c.baseHeight);
+    expect(u.z1).toBeCloseTo(c.height);
+  });
+});
+
+describe("column of a selection", () => {
+  it("finds the column of a niche, an element or a front; none for the cabinet or an upright", () => {
+    expect(selectionColumn({ kind: "compartment", ref: { cabinetId: "c1", columnId: "a", nodeId: "lo" } } as Selection)).toEqual({ cabinetId: "c1", columnId: "a" });
+    expect(selectionColumn({ kind: "cabinet", ref: { cabinetId: "c1" } } as Selection)).toBeNull();
   });
 });

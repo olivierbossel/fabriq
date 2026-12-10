@@ -1,6 +1,6 @@
 import {
-  addColumnAt, columnMinWidth, merge, nudge, nudgeUpright, remove, setColumnWidth, setNodeSize, setSpan, updateCabinet, updateElement, type Design, type DesignRef,
-  type ResolvedCabinet,
+  addColumnAt, columnMinWidth, columnRuns, columnSizeRange, merge, nudge, nudgeUpright, remove, setCabinetSize, setColumnSize, setColumnWidth, setNodeSize, setSpan,
+  updateElement, type Design, type DesignRef, type ResolvedCabinet, type ResolvedColumn,
 } from "@timbr/engine";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Plus, Trash2 } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
@@ -28,7 +28,8 @@ type Drag =
   | { kind: "upright"; t: UprightTarget }
   | { kind: "board"; t: BoardTarget }
   | { kind: "shelf"; t: PositionedTarget }
-  | { kind: "span"; edge: "top" | "bottom"; ref: DesignRef };
+  | { kind: "span"; edge: "top" | "bottom"; ref: DesignRef }
+  | { kind: "columnTop"; col: ResolvedColumn };
 
 interface DragState {
   drag: Drag;
@@ -174,6 +175,14 @@ export function ElevationEditor({ cabinet: c, ruler }: { cabinet: ResolvedCabine
       const v = snapValue(raw, { min: 0, max: d.t.height, pitch: d.t.adjustable ? api.profile.construction.adjustableShelf.holePitch : undefined, targets: targetsAt, tolerance: tol, free });
       next = updateElement(base, d.t.ref, { at: v.value });
       text = `${fig(d.t.height - v.value)}\n${fig(v.value)}`;
+    } else if (d.kind === "columnTop") {
+      // The column's outside height: the other columns' heights and the cabinet's attract it, the profile bounds it.
+      const ref = { cabinetId: c.id, columnId: d.col.id };
+      const range = columnSizeRange(base, ref, "height", api.profile);
+      const targets = c.columns.filter((x) => x.id !== d.col.id).map((x) => x.height);
+      const v = snapValue(d.col.height - dyPx / s, { min: range.min, max: range.max, targets: [...targets, c.height], tolerance: tol, free });
+      next = setColumnSize(base, ref, "height", v.value);
+      text = fig(v.value);
     } else {
       const fs = frontSlots(base, c, d.ref);
       if (fs) {
@@ -297,7 +306,13 @@ export function ElevationEditor({ cabinet: c, ruler }: { cabinet: ResolvedCabine
   const backs: ReactNode[] = [];
   if (tab === "back") {
     const dots = "url(#ed-dots)";
-    if (c.back.kind !== "none") backs.push(<rect key="back" x={X(c.thickness)} y={Y(c.height - c.thickness)} width={(c.width - 2 * c.thickness) * s} height={(c.carcassHeight - 2 * c.thickness) * s} fill={dots} pointerEvents="none" />);
+    // One back per run of columns of the same size, between its boards.
+    if (c.back.kind !== "none") {
+      for (const r of columnRuns(c)) {
+        const top = r.top === null ? r.height : r.height - c.thickness;
+        backs.push(<rect key={r.back ?? r.first} x={X(r.x)} y={Y(top)} width={r.width * s} height={Math.max(0, (top - c.baseHeight - c.thickness) * s)} fill={dots} pointerEvents="none" />);
+      }
+    }
     for (const col of c.columns) {
       const visit = (n: ResolvedCabinet["columns"][number]["root"]) => {
         for (const e of n.elements) if (e.type === "back") {
@@ -412,6 +427,17 @@ export function ElevationEditor({ cabinet: c, ruler }: { cabinet: ResolvedCabine
     const col = c.columns.find((x) => x.id === sel.ref.columnId);
     const n = sel.kind === "column" ? col?.root : col && findResolved(col.root, sel.ref.nodeId!);
     if (n) overlay.push(<rect key="n-out" x={X(n.x) + 2} y={Y(n.z + n.height) + 2} width={Math.max(0, n.width * s - 4)} height={Math.max(0, n.height * s - 4)} className="fill-highlight/10 stroke-highlight" strokeWidth={2} strokeDasharray="6 4" pointerEvents="none" />);
+    if (sel.kind === "column" && col) {
+      // The column's top edge: drag it to set the column's height; the chevrons nudge it.
+      const cx = X(col.x + col.width / 2);
+      const gy = Y(col.height);
+      const ref = { cabinetId: c.id, columnId: col.id };
+      overlay.push(grip("c-top", cx, gy, "y", startDrag({ kind: "columnTop", col }), t.keys.a.columnHeight));
+      const by = (e: React.MouseEvent, sign: number) => api.apply(setColumnSize(api.design, ref, "height", Math.max(columnSizeRange(api.design, ref, "height", api.profile).min, col.height + sign * step(e, 1))));
+      const ex = X(col.x + col.width) + 18;
+      controls.push(ctl("c-up", ex, gy - 13, t.ed.nudgeUp, <ChevronUp />, (e) => by(e, 1), { disabled: col.height >= c.height }));
+      controls.push(ctl("c-dn", ex, gy + 13, t.ed.nudgeDown, <ChevronDown />, (e) => by(e, -1)));
+    }
   }
 
   /* Dimensions --------------------------------------------------------------------------------------------------------- */
@@ -430,10 +456,36 @@ export function ElevationEditor({ cabinet: c, ruler }: { cabinet: ResolvedCabine
   );
   const dims: ReactNode[] = [
     label("w", (X(0) + X(c.width)) / 2, dimY + 12, c.width, t.ed.fields.width, (v) => api.changeWidth(c.id, v)),
-    label("h", dimX - 10, (Y(0) + Y(c.height)) / 2, c.height, t.ed.fields.height, (v) => api.apply(updateCabinet(api.design, c.id, { height: v })), true),
+    label("h", dimX - 10, (Y(0) + Y(c.height)) / 2, c.height, t.ed.fields.height, (v) => api.apply(setCabinetSize(api.design, c.id, "height", v)), true),
     ...c.columns.map((col) => label(`c${col.id}`, (X(col.x) + X(col.x + col.width)) / 2, colDimY - 10, col.width, t.ed.fields.clearWidth,
       c.columns.length > 1 ? (v) => api.apply(setColumnWidth(api.design, { cabinetId: c.id, columnId: col.id }, v, "last", api.profile)) : null)),
   ];
+  // Columns of their own size: the height over the column's top (typed by double-click), the depth beside it. Above a
+  // lower column there is room; a full-height one (selected, or only shallower) shows them just under its top.
+  for (const col of c.columns) {
+    const ownHeight = col.height !== c.height;
+    const ownDepth = col.depth !== c.depth;
+    const inSel = sel.kind === "column" && sel.ref.columnId === col.id;
+    if (!ownHeight && !ownDepth && !inSel) continue;
+    const ref = { cabinetId: c.id, columnId: col.id };
+    // One row at the column's left: the height, then the depth; the top's grip and chevrons keep the middle and right.
+    const y = ownHeight ? Y(col.height) - 16 : Y(col.height) + 16;
+    if (ownHeight || inSel) {
+      dims.push(label(`ch${col.id}`, X(col.x) + 24, y, col.height, t.ed.fields.height, (v) => api.apply(setColumnSize(api.design, ref, "height", v))));
+    }
+    if (ownDepth || inSel) {
+      dims.push(
+        <button key={`cd${col.id}`} type="button" title={t.ed.doubleClickToType}
+          className="absolute z-[5] -translate-y-1/2 rounded-sm bg-card/85 px-1 text-2xs whitespace-nowrap text-muted-foreground tabular-nums hover:bg-accent hover:text-foreground"
+          style={{ left: X(col.x) + (ownHeight || inSel ? 46 : 6), top: y }} aria-label={t.ed.editValue(t.ed.fields.depth)}
+          onDoubleClick={(e) => typeValue(e, col.depth, t.ed.fields.depth, (v) => api.apply(setColumnSize(api.design, ref, "depth", v)))}
+          onClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => { if (e.key === "Enter") typeValue(e, col.depth, t.ed.fields.depth, (v) => api.apply(setColumnSize(api.design, ref, "depth", v))); }}>
+          {t.ed.fields.depthChip(fig(col.depth))}
+        </button>,
+      );
+    }
+  }
   // Niche heights: every niche with the ruler, else the selected column's.
   for (const o of targets.openings) {
     const inSel = sel.ref.columnId === o.ref.columnId && sel.kind !== "cabinet" && sel.kind !== "upright";
