@@ -20,5 +20,5 @@
 
 ## 4. Docs
 
-- [ ] 4.1 DESIGN.md (Render: Room tab, keyboard map); ROADMAP row 36
-- [ ] 4.2 Commit: `docs(desktop): room-surface-textures in DESIGN.md and the roadmap`
+- [x] 4.1 DESIGN.md (Render: Room tab, keyboard map); ROADMAP row 36
+- [x] 4.2 Commit: `docs(desktop): room-surface-textures in DESIGN.md and the roadmap`
