@@ -23,6 +23,8 @@ pub const TABS: [(&str, &str); 6] = [
 ];
 pub const CLOSE_PANEL: &str = "overlay.close";
 pub const CLOSE: &str = "file.close";
+/// File › Convert a drawing… (⇧⌘O): always enabled, sent to the front end.
+pub const CONVERT: &str = "file.convert";
 const TAB_PREFIX: &str = "overlay.tab.";
 
 /// What the front end sends to `main` from the menu.
@@ -30,6 +32,7 @@ const TAB_PREFIX: &str = "overlay.tab.";
 #[serde(tag = "action", rename_all = "camelCase")]
 pub enum OverlayCommand {
     Close,
+    Convert,
     Tab { tab: String },
 }
 
@@ -45,6 +48,7 @@ pub struct OverlayState {
 struct Items<R: Runtime> {
     close_panel: tauri::menu::MenuItem<R>,
     close: tauri::menu::MenuItem<R>,
+    convert: tauri::menu::MenuItem<R>,
     tabs: Vec<tauri::menu::MenuItem<R>>,
 }
 
@@ -54,6 +58,9 @@ struct Items<R: Runtime> {
 pub struct MenuLabels {
     pub close_panel: String,
     pub close: String,
+    /// File › Convert a drawing… (absent from older front ends).
+    #[serde(default)]
+    pub convert: Option<String>,
     /// In the order of `TABS`.
     pub tabs: Vec<String>,
 }
@@ -68,11 +75,15 @@ pub enum MenuAction {
 #[derive(Debug, PartialEq, Eq)]
 pub enum OverlayCommandKind {
     Close,
+    Convert,
     Tab(&'static str),
 }
 
 /// The action of a menu item, given the overlay's state (open, closable).
 pub fn action(id: &str, open: bool, dismissible: bool) -> Option<MenuAction> {
+    if id == CONVERT {
+        return Some(MenuAction::Command(OverlayCommandKind::Convert));
+    }
     if id == CLOSE_PANEL {
         return (open && dismissible).then_some(MenuAction::Command(OverlayCommandKind::Close));
     }
@@ -95,6 +106,7 @@ pub fn build(app: &AppHandle<tauri::Wry>) -> tauri::Result<tauri::menu::Menu<tau
     let about = AboutMetadata { name: Some(pkg.name.clone()), version: Some(pkg.version.to_string()), ..Default::default() };
     let close_panel = MenuItem::with_id(app, CLOSE_PANEL, "Close panel", false, Some("Escape"))?;
     let close = MenuItem::with_id(app, CLOSE, "Close", true, Some("CmdOrCtrl+W"))?;
+    let convert = MenuItem::with_id(app, CONVERT, "Convert a drawing…", true, Some("CmdOrCtrl+Shift+O"))?;
     let names = ["Projects", "Library", "Textures", "mtextur", "Company profile", "Settings"];
     let tabs = TABS
         .iter()
@@ -130,7 +142,7 @@ pub fn build(app: &AppHandle<tauri::Wry>) -> tauri::Result<tauri::menu::Menu<tau
                     &PredefinedMenuItem::quit(app, None)?,
                 ],
             )?,
-            &Submenu::with_items(app, "File", true, &[&close])?,
+            &Submenu::with_items(app, "File", true, &[&convert, &PredefinedMenuItem::separator(app)?, &close])?,
             &Submenu::with_items(
                 app,
                 "Edit",
@@ -157,7 +169,7 @@ pub fn build(app: &AppHandle<tauri::Wry>) -> tauri::Result<tauri::menu::Menu<tau
     if let Some(state) = app.try_state::<OverlayState>()
         && let Ok(mut items) = state.items.lock()
     {
-        *items = Some(Items { close_panel, close, tabs });
+        *items = Some(Items { close_panel, close, convert, tabs });
     }
     Ok(menu)
 }
@@ -168,6 +180,9 @@ pub fn on_event<R: Runtime>(app: &AppHandle<R>, id: &str) {
     match action(id, open, dismissible) {
         Some(MenuAction::Command(OverlayCommandKind::Close)) => {
             let _ = app.emit_to(crate::window_session::MAIN, "overlay-command", OverlayCommand::Close);
+        }
+        Some(MenuAction::Command(OverlayCommandKind::Convert)) => {
+            let _ = app.emit_to(crate::window_session::MAIN, "overlay-command", OverlayCommand::Convert);
         }
         Some(MenuAction::Command(OverlayCommandKind::Tab(tab))) => {
             let _ = app.emit_to(crate::window_session::MAIN, "overlay-command", OverlayCommand::Tab { tab: tab.into() });
@@ -216,6 +231,9 @@ pub fn overlay_state<R: Runtime>(app: AppHandle<R>, open: bool, dismissible: boo
     {
         let _ = items.close_panel.set_text(&labels.close_panel);
         let _ = items.close.set_text(&labels.close);
+        if let Some(convert) = &labels.convert {
+            let _ = items.convert.set_text(convert);
+        }
         for (item, text) in items.tabs.iter().zip(&labels.tabs) {
             let _ = item.set_text(text);
         }
@@ -250,6 +268,13 @@ mod tests {
         assert_eq!(action("overlay.tab.mtextur", false, false), Some(MenuAction::Command(OverlayCommandKind::Tab("mtextur"))));
         assert_eq!(action("overlay.tab.nowhere", true, true), None);
         assert_eq!(action("something.else", true, true), None);
+    }
+
+    #[test]
+    fn convert_is_always_sent() {
+        assert_eq!(action(CONVERT, false, false), Some(MenuAction::Command(OverlayCommandKind::Convert)));
+        assert_eq!(action(CONVERT, true, true), Some(MenuAction::Command(OverlayCommandKind::Convert)));
+        assert_eq!(serde_json::to_value(OverlayCommand::Convert).unwrap(), serde_json::json!({ "action": "convert" }));
     }
 
     #[test]

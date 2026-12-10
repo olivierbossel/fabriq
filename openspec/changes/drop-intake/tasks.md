@@ -29,12 +29,12 @@ Groups 1–3 do not depend on `multi-furniture`. Groups 4–7 start after `multi
 
 ## 5. Conversion workspace and validate dialog
 
-- [ ] 5.1 Move `Reading`, `Failed`, `Notes`, `FileFacts` and `NoModel` from `IntakeScreen.tsx` to `components/conversion/`
-- [ ] 5.2 `ConversionProvider` + `ConversionWorkspace` layer in `App.tsx`: top bar (file, version chips ⌥←/⌥→, Compare C, Discard, Validate ⌘↵), drawing pane with the PDF page select, centre 3D/Front (V) with point mode (P, ⌥-click) and compare highlights with the list of changes, rail Rework (thread + composer ↵/⇧↵, progress, Cancel) and Values (`DesignEditor`, guesses, parts and checks); reading on open; `pickExamples` kept
-- [ ] 5.3 `useGlobalDrawingDrop` mounted in `RestoredShell`, veil, the "Start over with <file>?" AlertDialog; Convert a drawing… (⌘⇧O) in the File menu (`menu.rs` item + i18n) and the palette
-- [ ] 5.4 `ValidateDialog`: meuble name, Add to open project / another project (searchable `Command` list) / New project (name, customer) / Update <meuble>; commit, navigate to Design on the new meuble, toast
-- [ ] 5.5 Keymap entries (no conflicts: the keymap conflict test passes) and the en/fr/de/it strings
-- [ ] 5.6 Commit: `feat(desktop): drop a drawing anywhere to convert it in an interactive workspace`
+- [x] 5.1 Move `Reading`, `Failed`, `Notes`, `FileFacts` and `NoModel` from `IntakeScreen.tsx` to `components/conversion/`
+- [x] 5.2 `ConversionProvider` + `ConversionWorkspace` layer in `App.tsx`: top bar (file, version chips ⌥←/⌥→, Compare C, Discard, Validate ⌘↵), drawing pane with the PDF page select, centre 3D/Front (V) with point mode (P, ⌥-click) and compare highlights with the list of changes, rail Rework (thread + composer ↵/⇧↵, progress, Cancel) and Values (`DesignEditor`, guesses, parts and checks); reading on open; `pickExamples` kept
+- [x] 5.3 `useGlobalDrawingDrop` mounted in `RestoredShell`, veil, the "Start over with <file>?" AlertDialog; Convert a drawing… (⌘⇧O) in the File menu (`menu.rs` item + i18n) and the palette
+- [x] 5.4 `ValidateDialog`: meuble name, Add to open project / another project (searchable `Command` list) / New project (name, customer) / Update <meuble>; commit, navigate to Design on the new meuble, toast
+- [x] 5.5 Keymap entries (no conflicts: the keymap conflict test passes) and the en/fr/de/it strings
+- [x] 5.6 Commit: `feat(desktop): drop a drawing anywhere to convert it in an interactive workspace`
 
 ## 6. Drawing step
 

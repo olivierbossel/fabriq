@@ -1,0 +1,757 @@
+import { resolveRoute, runIntake, runRework, type IntakeExample } from "@timbr/ai";
+import { diffDesigns, type Build, type CompanyProfile, type DesignChange, type DesignInput } from "@timbr/engine";
+import { ChevronLeft, ChevronRight, Crosshair, FileImage, GitCompareArrows, PencilLine, Send, X } from "lucide-react";
+import { Dialog as DialogPrimitive } from "radix-ui";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
+import { toast } from "sonner";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
+import { Toggle } from "@/components/ui/toggle";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useTitleBarInset } from "@/hooks/use-title-bar-inset";
+import { cn } from "@/lib/utils";
+import { useI18n } from "../../i18n";
+import { useAiSettings } from "../../lib/ai-settings";
+import { commitConversion, type ConversionTarget } from "../../lib/conversion/commit";
+import type { ConversionStart } from "../../lib/conversion/context";
+import { isChanged, isPointed, pointOfSource, rowContent, rowOf, type PointTarget } from "../../lib/conversion/pointing";
+import {
+  canSend, compareBase, conversionReducer, currentVersion, earlierFeedback, initialConversion, versionOf, type Version,
+} from "../../lib/conversion/session";
+import type { Selection } from "../../lib/design-edit";
+import { baseName, DrawingFileError, openDrawing, type OpenedDrawing, type PreparedDrawing } from "../../lib/drawing-file";
+import { evaluate } from "../../lib/evaluate";
+import { initHistory, canRedo, canUndo, record, redo, undo, type History } from "../../lib/history";
+import { messageText, pathText } from "../../lib/labels";
+import { exampleOf } from "../../lib/library/job-text";
+import { pickExamples } from "../../lib/library/service";
+import { useNav } from "../../lib/nav";
+import { platform } from "../../lib/platform";
+import { saveDesign } from "../../lib/project-files";
+import { useProjects } from "../../lib/projects-context";
+import { ariaKeys, KEYMAP, useShortcuts, type ShortcutDef } from "../../lib/shortcuts";
+import { DesignEditor } from "../DesignEditor";
+import { Elevation } from "../Elevation";
+import { ErrorBoundary } from "../ErrorBoundary";
+import { Segmented } from "../Field";
+import { InfoTip } from "../InfoTip";
+import { ScanViewer } from "../ScanViewer";
+import { Keys, TipWithKeys } from "../shell/Keys";
+import { Failed, NoModel, PageSelect, Reading, type FailedReading } from "./parts";
+import { ValidateDialog } from "./ValidateDialog";
+
+const Preview3D = lazy(() => import("../Preview3D"));
+
+/** Open dialogs and alert dialogs, in the order they were opened (portals append to the body). */
+const OPEN_DIALOGS = "[role=dialog][data-state=open],[role=alertdialog][data-state=open]";
+/** The workspace is the topmost layer: its keys work (not under its own dialogs, the palette or a menu). */
+const onTop = () => {
+  const open = document.querySelectorAll(OPEN_DIALOGS);
+  return !!open[open.length - 1]?.hasAttribute("data-conversion") && !document.querySelector("[role=listbox][data-state=open],[role=menu][data-state=open]");
+};
+
+const mediaTypeOf = (f: File) => f.type || (f.name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "application/octet-stream");
+
+/**
+ * The conversion workspace (DESIGN.md: Conversion workspace): a full-window layer with the drawing, the shown version as
+ * a 3D model or a front view, and a rail to rework it with feedback (Rework) or by hand (Values). Every reading, round
+ * and hand edit is a numbered version; Validate… stores the shown one into a project. Nothing is stored before.
+ */
+export default function ConversionWorkspace({ start, profile, onOpenModels, onVersions, flushOpenProject, onClose }: {
+  start: ConversionStart;
+  profile: CompanyProfile;
+  onOpenModels: () => void;
+  /** The number of versions, for "Start over?" when another drawing comes. */
+  onVersions: (n: number) => void;
+  /** Writes the open project's last change (before validating into it). */
+  flushOpenProject: () => Promise<void>;
+  onClose: () => void;
+}) {
+  const { t } = useI18n();
+  const tc = t.conversion;
+  const ai = useAiSettings();
+  const route = resolveRoute(ai.settings, "drawing_intake", (id) => !!ai.keys[id]);
+  const nav = useNav();
+  const projects = useProjects();
+  const inset = useTitleBarInset();
+
+  const [s, dispatch] = useReducer(conversionReducer, start.restored ?? initialConversion);
+  useEffect(() => onVersions(s.versions.length), [s.versions.length, onVersions]);
+  const cur = currentVersion(s);
+  const base = compareBase(s);
+
+  /* The drawing ----------------------------------------------------------------------------------- */
+  const [opened, setOpened] = useState<OpenedDrawing | null>(null);
+  const [drawing, setDrawing] = useState<PreparedDrawing | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const abort = useRef<AbortController | null>(null);
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      try {
+        const o = await openDrawing(start.file);
+        if (!live) return;
+        setOpened(o);
+        const d = o.kind === "image" ? o.prepared : await o.render(Math.min(start.page ?? 1, o.pages));
+        if (live) setDrawing(d);
+      } catch (e) {
+        if (live) setFileError(e instanceof DrawingFileError && e.code === "unsupported" ? t.intake.unsupported(start.file.name) : t.intake.unreadable(start.file.name));
+      } finally {
+        if (live) setLoading(false);
+      }
+    })();
+    return () => {
+      live = false;
+      abort.current?.abort();
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const choosePage = async (page: number) => {
+    if (opened?.kind !== "pdf") return;
+    setLoading(true);
+    try {
+      setDrawing(await opened.render(page));
+    } catch {
+      setFileError(t.intake.unreadable(opened.fileName));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  /* Reading and rework rounds --------------------------------------------------------------------- */
+  const [failure, setFailure] = useState<FailedReading | null>(null);
+  const examples = useRef<{ list: IntakeExample[]; titles: string[] | null } | null>(null);
+  const loadExamples = async () => {
+    if (examples.current) return examples.current;
+    let out: { list: IntakeExample[]; titles: string[] | null } = { list: [], titles: null };
+    if (ai.settings.intakeExamples) {
+      try {
+        const jobs = await pickExamples(ai.settings, (id) => !!ai.keys[id], [start.origin?.projectName ?? "", baseName(start.file.name)].join(" "));
+        const picked = jobs.flatMap((j) => { const e = exampleOf(j); return e ? [{ e, title: j.title }] : []; });
+        out = { list: picked.map((x) => x.e), titles: picked.map((x) => x.title) };
+      } catch {
+        out = { list: [], titles: [] };
+      }
+    }
+    examples.current = out;
+    return out;
+  };
+  const reading = s.stage.kind === "reading";
+  const ready = ai.loaded && route.ok && !!drawing && !loading;
+
+  const read = async () => {
+    if (!route.ok || !drawing || reading) return;
+    const controller = new AbortController();
+    abort.current = controller;
+    const started = Date.now();
+    setFailure(null);
+    dispatch({ type: "reading", started, rework: false });
+    const ex = await loadExamples();
+    const r = await runIntake({
+      ...(ex.list.length ? { examples: ex.list } : {}),
+      transport: platform.transport, provider: route.provider, model: route.route.model, image: drawing.image, profile, signal: controller.signal,
+      onProgress: (progress) => !controller.signal.aborted && dispatch({ type: "progress", progress }),
+    });
+    if (abort.current !== controller) return;
+    abort.current = null;
+    if (r.status === "ok") {
+      dispatch({ type: "read", design: r.design, notes: r.notes, uncertain: r.uncertain, model: route.route.model, ms: Date.now() - started, at: Date.now() });
+    } else {
+      setFailure({ status: r.status, attempts: r.attempts.length, error: r.status === "provider_error" ? r.error : undefined, problems: r.status === "invalid" ? r.problems : undefined });
+      dispatch(r.status === "cancelled" ? { type: "cancelled" } : { type: "failed", ...(r.status === "provider_error" ? { error: r.error } : { problems: r.problems }) });
+    }
+  };
+
+  const send = async () => {
+    const v = currentVersion(s);
+    if (!route.ok || !drawing || !v || !canSend(s)) return;
+    const controller = new AbortController();
+    abort.current = controller;
+    const started = Date.now();
+    setFailure(null);
+    dispatch({ type: "reading", started, rework: true });
+    const ex = await loadExamples();
+    const r = await runRework({
+      ...(ex.list.length ? { examples: ex.list } : {}),
+      transport: platform.transport, provider: route.provider, model: route.route.model, image: drawing.image, profile, signal: controller.signal,
+      onProgress: (progress) => !controller.signal.aborted && dispatch({ type: "progress", progress }),
+      current: v.design, feedback: s.draft.feedback, pointed: s.draft.pointed, keep: v.locked, earlier: earlierFeedback(s),
+    });
+    if (abort.current !== controller) return;
+    abort.current = null;
+    if (r.status === "ok") {
+      dispatch({ type: "read", design: r.design, notes: r.notes, uncertain: r.uncertain, conflicts: r.conflicts, model: route.route.model, ms: Date.now() - started, at: Date.now() });
+    } else {
+      setFailure({ status: r.status, attempts: r.attempts.length, error: r.status === "provider_error" ? r.error : undefined, problems: r.status === "invalid" ? r.problems : undefined });
+      dispatch(r.status === "cancelled" ? { type: "cancelled" } : { type: "failed", ...(r.status === "provider_error" ? { error: r.error } : { problems: r.problems }) });
+    }
+  };
+
+  const cancel = () => {
+    abort.current?.abort();
+    abort.current = null;
+    setFailure({ status: "cancelled", attempts: 0 });
+    dispatch({ type: "cancelled" });
+  };
+
+  // The first reading starts when the drawing is ready (a PDF of several pages waits for its page).
+  const autoRead = useRef(s.versions.length > 0);
+  const readRef = useRef(read);
+  readRef.current = read;
+  const multiPage = opened?.kind === "pdf" && opened.pages > 1;
+  useEffect(() => {
+    if (autoRead.current || !ready || multiPage) return;
+    autoRead.current = true;
+    void readRef.current();
+  }, [ready, multiPage]);
+
+  /* The shown version: hand edits, with undo inside the edit version -------------------------------- */
+  const [hist, setHist] = useState<History<DesignInput> | null>(null);
+  const history = hist && cur && hist.present === cur.design ? hist : cur ? initHistory(cur.design) : null;
+  const edit = useCallback((next: DesignInput, h: History<DesignInput>) => {
+    setHist(h);
+    dispatch({ type: "edit", design: next, at: Date.now() });
+  }, []);
+  const result = useMemo(() => (cur ? evaluate(cur.design, profile, false) : null), [cur, profile]);
+  const lastValid = useRef<Build | null>(null);
+  if (result?.build) lastValid.current = result.build;
+  const build = result?.build ?? lastValid.current;
+  const valid = !!result?.build;
+
+  /* Model pane: view, pointing, compare ----------------------------------------------------------- */
+  const [view, setView] = useState<"3d" | "front">("3d");
+  const [selection, setSelection] = useState<Selection>({ cabinet: 0, column: 0, section: null });
+  const [rail, setRail] = useState<"rework" | "values">("rework");
+  const alt = useRef(false);
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => { alt.current = e.altKey; };
+    window.addEventListener("keydown", on);
+    window.addEventListener("keyup", on);
+    window.addEventListener("pointerdown", on as unknown as EventListener);
+    return () => {
+      window.removeEventListener("keydown", on);
+      window.removeEventListener("keyup", on);
+      window.removeEventListener("pointerdown", on as unknown as EventListener);
+    };
+  }, []);
+  const changes: DesignChange[] = useMemo(() => (cur && base ? diffDesigns(base.design, cur.design) : []), [cur, base]);
+  const changed = useMemo(() => (s.compare ? changes.map((c) => c.path) : []), [s.compare, changes]);
+  const pointedPaths = useMemo(() => s.draft.pointed.map((p) => p.path), [s.draft.pointed]);
+
+  const pointLabel = (target: PointTarget): string => {
+    const d = cur!.design;
+    const cab = d.cabinets[target.cabinet]!;
+    const name = cab.name || `${tc.cabinet} ${target.cabinet + 1}`;
+    const rcab = build?.cabinets[target.cabinet];
+    if (target.column === null) return tc.pointLabel.cabinet(name, cab.width, cab.height, cab.depth);
+    const width = Math.round(rcab?.columns[target.column]?.width ?? 0);
+    if (target.section === null) return tc.pointLabel.column(target.column + 1, name, width);
+    const row = rowOf(d, target);
+    const c = row ? rowContent(row) : null;
+    const what = !c ? "" : [
+      c.front ? tc.pointLabel.door : "",
+      c.drawers ? tc.pointLabel.drawers(c.drawers) : "",
+      c.shelves ? tc.pointLabel.shelves(c.shelves) : "",
+      c.split ? tc.pointLabel.divided : "",
+    ].filter(Boolean).join(", ") || tc.pointLabel.open;
+    return tc.pointLabel.section(target.section + 1, target.column + 1, name, what);
+  };
+  const onSource = (src: string) => {
+    if (!cur || !valid) return;
+    const target = pointOfSource(cur.design, src);
+    if (!target) return;
+    if (s.pointMode || alt.current) {
+      dispatch({ type: "point", part: { path: target.path, label: pointLabel(target) } });
+      setRail("rework");
+    } else {
+      setSelection({ cabinet: target.cabinet, column: target.column ?? 0, section: target.column === null ? null : target.section });
+    }
+  };
+  const isLit = (src: string) => !!cur && (isPointed(cur.design, src, pointedPaths) || isChanged(cur.design, src, changed));
+
+  /* Discard and validate ------------------------------------------------------------------------- */
+  const [discarding, setDiscarding] = useState(false);
+  const [validating, setValidating] = useState(false);
+  const discard = () => {
+    if (s.versions.length === 0) return onClose();
+    setDiscarding(true);
+  };
+  const canValidate = !!cur && valid && !reading;
+  const askValidate = () => {
+    if (!canValidate) return;
+    setValidating(true);
+  };
+  const openId = nav.project?.id ?? null;
+  const openSummary = openId ? projects.projects?.find((p) => p.id === openId) ?? null : null;
+  const commit = async (target: ConversionTarget, unitName: string) => {
+    if (!cur) return;
+    const into = target.kind === "new" ? null : target.projectId;
+    if (into && into === openId) await flushOpenProject();
+    const r = await commitConversion(
+      { store: platform.projects, save: (id, design) => saveDesign(id, design, profile) },
+      {
+        target: target.kind === "new" ? { ...target, notes: tc.newNotes(start.file.name, cur.model ?? route.route?.model ?? "") } : target,
+        session: s, kept: cur.n, page: drawing?.page,
+        drawing: { name: start.file.name, mediaType: mediaTypeOf(start.file), bytes: new Uint8Array(await start.file.arrayBuffer()) },
+        meubleName: unitName || baseName(start.file.name),
+      },
+    );
+    await projects.reload();
+    toast.success(target.kind === "update" ? tc.toast.updated(r.meubleName) : target.kind === "new" ? tc.toast.created(r.projectName) : tc.toast.added(r.meubleName, r.projectName));
+    nav.openProject({ id: r.projectId, step: "design", meuble: r.meubleId, opened: Date.now() });
+    onClose();
+  };
+
+  /* Keys ------------------------------------------------------------------------------------------- */
+  const km = KEYMAP.conversion;
+  const keys: ShortcutDef[] = [
+    { id: "conversion.validate", keys: km.validate, label: tc.keys.validate, group: "file", when: () => onTop() && canValidate, run: askValidate },
+    { id: "conversion.compare", keys: km.compare, label: tc.keys.compare, group: "view", when: () => onTop() && !!cur, run: () => dispatch({ type: "compare" }) },
+    { id: "conversion.point", keys: km.point, label: tc.keys.point, group: "tools", when: () => onTop() && !!cur, run: () => dispatch({ type: "pointMode" }) },
+    { id: "conversion.view", keys: km.view, label: tc.keys.view, group: "view", when: onTop, run: () => setView((v) => (v === "3d" ? "front" : "3d")) },
+    { id: "conversion.previous", keys: km.previous, label: tc.keys.previous, group: "view", onControls: true, when: () => onTop() && !reading, run: () => dispatch({ type: "step", by: -1 }) },
+    { id: "conversion.next", keys: km.next, label: tc.keys.next, group: "view", onControls: true, when: () => onTop() && !reading, run: () => dispatch({ type: "step", by: 1 }) },
+    { id: "conversion.rework", keys: km.reworkTab, label: tc.rework, group: "view", when: onTop, run: () => setRail("rework") },
+    { id: "conversion.values", keys: km.valuesTab, label: tc.values, group: "view", when: onTop, run: () => setRail("values") },
+    { id: "conversion.discard", keys: km.discard, label: tc.keys.discard, group: "file", when: onTop, run: discard },
+  ];
+  useShortcuts("tool", keys, tc.keys.scope);
+
+  const fileBase = baseName(start.file.name);
+  const unitName = cur?.design.cabinets[0]?.name?.trim() || fileBase;
+
+  /* Layout ----------------------------------------------------------------------------------------- */
+  const versionChips = (
+    <div className="flex min-w-0 items-center gap-1">
+      <IconTip label={tc.previousVersion} keys={km.previous}>
+        <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={tc.previousVersion} aria-keyshortcuts={ariaKeys(km.previous)}
+          disabled={reading || !cur || s.versions[0]?.n === cur.n} onClick={() => dispatch({ type: "step", by: -1 })}><ChevronLeft /></Button>
+      </IconTip>
+      <div role="group" aria-label={tc.versions} className="flex h-9 min-w-0 items-center gap-0.5 overflow-x-auto rounded-lg bg-muted p-0.5 short:h-8">
+        {s.versions.length === 0 && <span className="px-3 text-xs text-muted-foreground">{tc.noVersion}</span>}
+        {s.versions.map((v) => (
+          <Tooltip key={v.n}>
+            <TooltipTrigger asChild>
+              <button type="button" aria-pressed={v.n === s.current} disabled={reading} onClick={() => dispatch({ type: "open", n: v.n })}
+                className={cn("flex h-8 shrink-0 items-center gap-1 rounded-md px-2.5 text-sm tabular-nums outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring short:h-7",
+                  v.n === s.current ? "bg-card font-semibold text-foreground shadow-xs dark:bg-input" : "text-muted-foreground hover:text-foreground disabled:opacity-60")}>
+                {v.by === "edit" && <PencilLine aria-hidden="true" className="size-3.5" />}v{v.n}
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>{tc.versionTip(v.n, versionBy(v, tc))}</TooltipContent>
+          </Tooltip>
+        ))}
+      </div>
+      <IconTip label={tc.nextVersion} keys={km.next}>
+        <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={tc.nextVersion} aria-keyshortcuts={ariaKeys(km.next)}
+          disabled={reading || !cur || s.versions[s.versions.length - 1]?.n === cur.n} onClick={() => dispatch({ type: "step", by: 1 })}><ChevronRight /></Button>
+      </IconTip>
+    </div>
+  );
+
+  const top = (
+    <header data-tauri-drag-region="deep"
+      className={cn("grid h-14 shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)] items-center gap-4 border-b bg-card pr-5 select-none short:h-12",
+        inset ? "pl-[84px]" : "pl-5",
+        "[&_[data-slot=button][data-size=default]]:h-9 [&_[data-slot=button][data-size=default]]:px-3.5 short:[&_[data-slot=button][data-size=default]]:h-8")}>
+      <div className="flex min-w-0 items-center gap-2.5">
+        <FileImage aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+        <DialogPrimitive.Title className="min-w-0 truncate text-lg font-semibold" title={start.file.name}>{start.file.name}</DialogPrimitive.Title>
+        {start.origin && <Badge variant="outline" className="shrink-0 text-muted-foreground max-[1180px]:hidden">{tc.updating(start.origin.meubleName)}</Badge>}
+      </div>
+      {versionChips}
+      <div className="flex items-center justify-end gap-2">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Toggle variant="outline" size="sm" pressed={s.compare} disabled={!cur} onPressedChange={(on) => dispatch({ type: "compare", on })}
+              aria-keyshortcuts={ariaKeys(km.compare)} className="h-9 shrink-0 px-3 data-[state=on]:border-highlight data-[state=on]:bg-primary-soft data-[state=on]:text-primary short:h-8">
+              <GitCompareArrows />{tc.compare}
+            </Toggle>
+          </TooltipTrigger>
+          <TooltipContent><TipWithKeys label={tc.compareHint} keys={km.compare} /></TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button variant="ghost" className="shrink-0 text-muted-foreground" onClick={discard}>{tc.discard}</Button>
+          </TooltipTrigger>
+          <TooltipContent><TipWithKeys label={tc.discardHint} keys={km.discard} /></TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button className="shrink-0" aria-disabled={!canValidate || undefined} aria-keyshortcuts={ariaKeys(km.validate)} onClick={askValidate}
+              data-disabled={!canValidate || undefined} >
+              {tc.validate}
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent className="max-w-72">
+            <TipWithKeys label={canValidate ? tc.validateHint : reading ? tc.validateWait : cur ? tc.validateBlocked : tc.noVersion} keys={km.validate} />
+          </TooltipContent>
+        </Tooltip>
+      </div>
+    </header>
+  );
+
+  const drawingPane = (
+    <section aria-label={t.intake.scan} className="canvas-grid relative min-h-0 min-w-0 flex-1 overflow-hidden">
+      {drawing ? (
+        <>
+          <div className="absolute inset-0"><ScanViewer src={drawing.url} width={drawing.width} height={drawing.height} alt={t.intake.scanAlt(drawing.fileName)} /></div>
+          <p className="pointer-events-none absolute bottom-2.5 left-4 max-w-[calc(100%-2rem)] truncate text-2xs text-muted-foreground">{t.intake.pixels(drawing.width, drawing.height)}</p>
+        </>
+      ) : (
+        <p className="absolute inset-x-4 top-1/2 text-center text-muted-foreground" role="status">{fileError ?? t.intake.opening}</p>
+      )}
+      {multiPage && opened?.kind === "pdf" && (
+        <div className="floating absolute top-3 left-3 px-2.5 py-1.5">
+          <PageSelect pages={opened.pages} page={drawing?.page ?? 1} disabled={loading || reading} onPage={(p) => void choosePage(p)} />
+        </div>
+      )}
+    </section>
+  );
+
+  const pointToggle = (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Toggle size="sm" pressed={s.pointMode} disabled={!cur || !valid} onPressedChange={(on) => dispatch({ type: "pointMode", on })}
+          aria-keyshortcuts={ariaKeys(km.point)} className="shrink-0 text-muted-foreground data-[state=on]:bg-primary-soft data-[state=on]:text-primary">
+          <Crosshair />{tc.point}
+        </Toggle>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-72"><TipWithKeys label={tc.pointHint} keys={km.point} /></TooltipContent>
+    </Tooltip>
+  );
+  const cabIndex = Math.min(selection.cabinet, Math.max(0, (build?.cabinets.length ?? 1) - 1));
+  const frontSources = useMemo(() => new Set(build ? build.parts.flatMap((p) => p.sources) : []), [build]);
+  const lit = useMemo(() => new Set([...frontSources].filter((src) => isLit(src))), [frontSources, pointedPaths, changed, cur]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const modelPane = (
+    <section aria-label={tc.model} className={cn("@container/model canvas-grid relative min-h-0 min-w-0 flex-1 overflow-hidden border-l", s.pointMode && "cursor-crosshair [&_canvas]:cursor-crosshair")}>
+      {build && cur ? (
+        <div className={cn("absolute inset-0", !valid && "opacity-50")}>
+          {view === "3d" ? (
+            <ErrorBoundary fallback={<p className="absolute inset-x-4 top-16 text-xs text-foreground" role="status">{t.preview3d.unavailable}</p>}>
+              <Suspense fallback={<p className="absolute inset-x-4 top-16 text-xs text-muted-foreground" role="status">{t.preview3d.loading}</p>}>
+                <Preview3D layout={build.layout} cabinets={build.cabinets} boards={profile.boards} activePart={null} onHoverPart={() => {}}
+                  onSelectSource={valid ? onSource : undefined} isSelected={isLit} />
+              </Suspense>
+            </ErrorBoundary>
+          ) : build.cabinets[cabIndex] ? (
+            <div className="absolute inset-x-3 top-14 bottom-8">
+              <Elevation cabinet={build.cabinets[cabIndex]!} doorGap={profile.construction.doorGap} boards={profile.boards} highlight={lit} onHoverSource={() => {}}
+                onSelectSource={valid ? onSource : undefined}
+                selected={s.pointMode || rail !== "values" ? null : { column: selection.column, section: selection.section }} />
+            </div>
+          ) : null}
+        </div>
+      ) : (
+        <p className="absolute inset-x-4 top-1/2 text-center text-muted-foreground" role="status">
+          {reading ? t.intake.reading(s.stage.kind === "reading" ? s.stage.progress?.attempt ?? 1 : 1, 3) : tc.noVersion}
+        </p>
+      )}
+      <div className="floating absolute top-3 left-3 flex max-w-[calc(100%-1.5rem)] items-center gap-1 p-1">
+        <Segmented label={tc.view} value={view} onChange={setView} className="border-0"
+          options={[{ value: "3d", label: tc.threeD, keys: km.view }, { value: "front", label: tc.front, keys: km.view }]} />
+        {pointToggle}
+        {view === "front" && build && build.cabinets.length > 1 && (
+          <Select value={String(cabIndex)} onValueChange={(v) => setSelection({ cabinet: Number(v), column: 0, section: null })}>
+            <SelectTrigger size="sm" aria-label={t.editor.cabinet} className="min-w-0 border-0 shadow-none dark:bg-transparent"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {build.cabinets.map((c, k) => <SelectItem key={c.id} value={String(k)}>{t.editor.cabinetOption(k + 1, c.name || c.id)}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        )}
+      </div>
+      {s.pointMode && <p role="status" className="floating pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1.5 text-xs font-medium whitespace-nowrap text-primary">{tc.pointing}</p>}
+      {s.compare && cur && <ChangeList base={base} changes={changes} />}
+      {cur && !valid && <p className="absolute bottom-2.5 left-4 max-w-[calc(100%-2rem)] truncate text-2xs font-medium text-foreground">{tc.lastValid}</p>}
+      {cur && valid && view === "front" && !s.compare && !s.pointMode && <p className="absolute bottom-2.5 left-4 text-2xs text-muted-foreground">{tc.frontCaption}</p>}
+    </section>
+  );
+
+  const attention = valid && result?.build ? result.build.messages.filter((m) => m.level !== "info") : [];
+  const blocking = attention.filter((m) => m.level === "blocking").length;
+  const partCount = build ? build.parts.reduce((n, p) => n + p.quantity, 0) : 0;
+  const footer = cur && (
+    <section aria-label={t.project.build} className="flex items-center gap-2 border-t px-6 py-3">
+      {!valid ? <p className="text-xs font-medium text-foreground">{tc.invalid}</p> : (
+        <>
+          <span className="mr-auto text-xs font-semibold text-muted-foreground">{tc.parts(partCount)}</span>
+          <Badge variant={blocking ? "block" : attention.length ? "warn" : "outline"} className={cn(!attention.length && "text-muted-foreground")}
+            title={attention.map((m) => messageText(t, m)).join("\n")}>
+            {blocking ? t.project.blocking(blocking) : attention.length ? t.project.warnings(attention.length) : t.project.noWarnings}
+          </Badge>
+        </>
+      )}
+    </section>
+  );
+
+  const railPane = (
+    <aside aria-label={tc.rework} className="@container flex min-h-0 w-[clamp(320px,30vw,460px)] shrink-0 flex-col overflow-hidden border-l bg-card">
+      <Tabs value={rail} onValueChange={(v) => setRail(v as typeof rail)} className="min-h-0 flex-1 gap-0">
+        <TabsList variant="line" className="h-11! w-full shrink-0 justify-start gap-1 border-b px-4 py-0 short:h-10!">
+          <RailTab value="rework" label={tc.rework} keys={km.reworkTab} />
+          <RailTab value="values" label={tc.values} keys={km.valuesTab} count={cur?.uncertain.length || undefined} />
+        </TabsList>
+        <TabsContent value="rework" className="flex min-h-0 flex-col">
+          <Thread s={s} examples={examples.current?.titles ?? null} onOpen={(n) => !reading && dispatch({ type: "open", n })} />
+          <div className="grid shrink-0 gap-3 border-t bg-card px-5 py-4">
+            {!ai.loaded ? null : !route.ok ? (
+              <NoModel reason={route} provider={ai.settings.providers.find((p) => p.id === route.route?.providerId)} onOpenModels={onOpenModels} />
+            ) : reading && s.stage.kind === "reading" ? (
+              <Reading progress={s.stage.progress} started={s.stage.started} onCancel={cancel} compact={s.stage.rework} />
+            ) : (
+              <>
+                {failure && <Failed result={failure} title={failure.status === "cancelled" ? undefined : cur ? tc.roundFailed : tc.firstFailed} />}
+                {!cur ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button onClick={() => void read()} disabled={!ready} variant="outline">{multiPage && !failure ? tc.readPage : tc.readAgain}</Button>
+                    {multiPage && <InfoTip label={tc.readPage}>{tc.readPageHint}</InfoTip>}
+                  </div>
+                ) : (
+                  <Composer s={s} disabled={!ready} onText={(text) => dispatch({ type: "feedback", text })}
+                    onUnpoint={(path) => dispatch({ type: "unpoint", path })} onSend={() => void send()} pointToggle={pointToggle} />
+                )}
+              </>
+            )}
+          </div>
+        </TabsContent>
+        <TabsContent value="values" className="flex min-h-0 flex-col">
+          {cur && history ? (
+            <DesignEditor design={cur.design} resolved={valid && result?.build ? result.build.cabinets : null} messages={valid && result?.build ? result.build.messages : []}
+              issues={result?.issues ?? []} boards={profile.boards} defaults={profile.construction} selection={{ ...selection, cabinet: cabIndex }} onSelect={setSelection}
+              onChange={(next, key) => edit(next, record(history, next, key, Date.now()))} status="draft"
+              undo={{
+                canUndo: canUndo(history), canRedo: canRedo(history),
+                onUndo: () => { const h = undo(history); if (h !== history) edit(h.present, h); },
+                onRedo: () => { const h = redo(history); if (h !== history) edit(h.present, h); },
+              }}
+              guesses={{ paths: new Set(cur.uncertain), onConfirm: (path) => dispatch({ type: "confirm", path }) }} />
+          ) : (
+            <p className="px-6 py-4 text-xs text-muted-foreground">{tc.noVersion}</p>
+          )}
+        </TabsContent>
+      </Tabs>
+      {footer}
+    </aside>
+  );
+
+  return (
+    <DialogPrimitive.Root open modal>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Content data-conversion aria-describedby={undefined} onOpenAutoFocus={(e) => e.preventDefault()}
+          // Esc is the workspace's own key (Discard), so typing and inner layers keep it.
+          onEscapeKeyDown={(e) => e.preventDefault()}
+          onPointerDownOutside={(e) => e.preventDefault()} onInteractOutside={(e) => e.preventDefault()}
+          className="fixed inset-0 z-50 flex flex-col bg-background outline-none duration-150 ease-out data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none">
+          {top}
+          <div className="flex min-h-0 flex-1">
+            {drawingPane}
+            {modelPane}
+            {railPane}
+          </div>
+          <AlertDialog open={discarding} onOpenChange={setDiscarding}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{tc.discardTitle}</AlertDialogTitle>
+                <AlertDialogDescription>{tc.discardText(s.versions.length)}</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>{tc.keepWorking}</AlertDialogCancel>
+                <AlertDialogAction variant="destructive" onClick={() => { abort.current?.abort(); onClose(); }}>{tc.discard}</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+          <ValidateDialog open={validating} onOpenChange={setValidating} unitName={unitName} fileBase={fileBase} origin={start.origin}
+            openProject={openSummary ? { id: openSummary.id, name: openSummary.name, customer: openSummary.customer } : null}
+            projects={projects.projects ?? []} onConfirm={commit} />
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
+  );
+}
+
+function versionBy(v: Version, tc: ReturnType<typeof useI18n>["t"]["conversion"]): string {
+  return v.by === "edit" ? tc.by.edit : v.basedOn === null ? tc.by.read : tc.by.rework;
+}
+
+function IconTip({ label, keys, children }: { label: string; keys: Parameters<typeof Keys>[0]["keys"]; children: ReactNode }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent><TipWithKeys label={label} keys={keys} /></TooltipContent>
+    </Tooltip>
+  );
+}
+
+function RailTab({ value, label, keys, count }: { value: string; label: string; keys: Parameters<typeof Keys>[0]["keys"]; count?: number | undefined }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <TabsTrigger value={value} aria-keyshortcuts={ariaKeys(keys)} className="h-full flex-none gap-1.5 px-2 text-sm after:bottom-[-1px]!">
+          {label}
+          {count ? <span className="rounded-full bg-muted px-1.5 text-2xs leading-5 font-medium text-muted-foreground tabular-nums">{count}</span> : null}
+        </TabsTrigger>
+      </TooltipTrigger>
+      <TooltipContent><TipWithKeys label={label} keys={keys} /></TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** A value of the design for a list of changes. */
+function useValueText() {
+  const { t, intl } = useI18n();
+  return (v: unknown): string => {
+    if (v === undefined || v === null) return "–";
+    if (typeof v === "number") return new Intl.NumberFormat(intl, { maximumFractionDigits: 1 }).format(v);
+    if (typeof v === "boolean") return v ? "✓" : "–";
+    if (typeof v === "string") return v;
+    if (Array.isArray(v)) return `[${v.length}]`;
+    return t.conversion.added;
+  };
+}
+
+/** Compare: the changes from the version the shown one was made from. */
+function ChangeList({ base, changes }: { base: Version | null; changes: DesignChange[] }) {
+  const { t } = useI18n();
+  const tc = t.conversion;
+  const text = useValueText();
+  return (
+    <section aria-label={base ? tc.changesFrom(base.n) : tc.compare}
+      className="floating absolute bottom-3 left-3 grid max-h-[45%] w-[min(380px,calc(100%-1.5rem))] grid-rows-[auto_minmax(0,1fr)] overflow-hidden">
+      <header className="flex items-center gap-2 border-b border-border-soft px-4 py-2.5">
+        <GitCompareArrows aria-hidden="true" className="size-4 text-primary" />
+        <h3 className="text-sm font-semibold">{base ? tc.changesFrom(base.n) : tc.firstVersion}</h3>
+        {base && <span className="ml-auto text-xs text-muted-foreground tabular-nums">{tc.changes(changes.length)}</span>}
+      </header>
+      {base && (
+        <ul className="overflow-auto px-4 py-2 text-xs">
+          {changes.length === 0 && <li className="py-1 text-muted-foreground">{tc.noChange}</li>}
+          {changes.map((c) => (
+            <li key={c.path + c.kind} className="grid gap-0.5 border-b border-border-soft py-1.5 last:border-b-0">
+              <span className="truncate text-muted-foreground" title={c.path}>{pathText(t, c.path) || c.path}</span>
+              <span className="font-medium tabular-nums">
+                {c.kind === "added" ? tc.added : c.kind === "removed" ? tc.removed : <>{text(c.before)} <span className="text-faint">→</span> {text(c.after)}</>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** The Rework tab's thread: every version, its feedback and pointed parts, the model's notes and what it changed. */
+function Thread({ s, examples, onOpen }: { s: ReturnType<typeof conversionReducer>; examples: string[] | null; onOpen: (n: number) => void }) {
+  const { t, intl } = useI18n();
+  const tc = t.conversion;
+  const text = useValueText();
+  const end = useRef<HTMLLIElement>(null);
+  const count = s.versions.length;
+  useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [count]);
+  const time = new Intl.DateTimeFormat(intl, { hour: "2-digit", minute: "2-digit" });
+  if (count === 0) return <div className="min-h-0 flex-1" />;
+  return (
+    <ol aria-label={tc.versions} className="grid min-h-0 flex-1 content-start gap-2 overflow-auto px-4 py-4">
+      {s.versions.map((v) => {
+        const from = versionOf(s, v.basedOn);
+        const n = from ? diffDesigns(from.design, v.design).length : null;
+        const shown = v.n === s.current;
+        return (
+          <li key={v.n}>
+            <button type="button" onClick={() => onOpen(v.n)} aria-current={shown || undefined}
+              className={cn("grid w-full gap-2 rounded-lg border px-3.5 py-3 text-left outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+                shown ? "border-highlight bg-primary-soft/60 ring-1 ring-highlight" : "border-transparent hover:bg-accent")}>
+              <span className="flex items-center gap-2">
+                <span className={cn("text-sm font-semibold tabular-nums", shown && "text-primary-ink")}>v{v.n}</span>
+                <span className="text-xs text-muted-foreground">{versionBy(v, tc)}{from ? ` · v${from.n}` : ""}</span>
+                <span className="ml-auto text-2xs text-muted-foreground tabular-nums">{time.format(v.at)}</span>
+              </span>
+              {v.feedback && <span className="text-sm whitespace-pre-wrap text-foreground">{v.feedback}</span>}
+              {v.pointed && v.pointed.length > 0 && (
+                <span className="flex flex-wrap gap-1">
+                  {v.pointed.map((p) => <Badge key={p.path} variant="outline" className="max-w-full truncate font-normal"><Crosshair />{p.label}</Badge>)}
+                </span>
+              )}
+              {v.notes.length > 0 && (
+                <ul className="grid list-disc gap-0.5 pl-4 text-xs text-muted-foreground">{v.notes.map((x, i) => <li key={i}>{x}</li>)}</ul>
+              )}
+              {v.conflicts && v.conflicts.length > 0 && (
+                <ul className="grid gap-0.5 text-xs text-foreground">
+                  {v.conflicts.map((c) => (
+                    <li key={c.path}>{c.kept ? tc.kept(pathText(t, c.path), text(c.value), text(c.proposed)) : tc.notKept(pathText(t, c.path), text(c.value))}</li>
+                  ))}
+                </ul>
+              )}
+              <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                {n !== null && <span className="tabular-nums">{tc.changes(n)}</span>}
+                {v.uncertain.length > 0 && <span className="rounded-sm border border-dashed border-faint px-1.5 text-foreground">{tc.toCheck(v.uncertain.length)}</span>}
+                {v.model && v.ms !== undefined && <span className="truncate">{tc.modelBy(v.model, Math.round(v.ms / 1000))}</span>}
+              </span>
+              {v.n === 1 && v.by === "ai" && examples && (
+                <span className="text-2xs text-muted-foreground">{examples.length ? tc.examples(examples.join(", ")) : tc.noExamples}</span>
+              )}
+            </button>
+          </li>
+        );
+      })}
+      <li ref={end} aria-hidden="true" />
+    </ol>
+  );
+}
+
+/** Feedback for the next round: the pointed parts as chips, the text (↵ sends, ⇧↵ a new line), Send. */
+function Composer({ s, disabled, onText, onUnpoint, onSend, pointToggle }: {
+  s: ReturnType<typeof conversionReducer>;
+  disabled: boolean;
+  onText: (text: string) => void;
+  onUnpoint: (path: string) => void;
+  onSend: () => void;
+  pointToggle: ReactNode;
+}) {
+  const { t } = useI18n();
+  const tc = t.conversion;
+  const ok = canSend(s) && !disabled;
+  return (
+    <div className="grid gap-2">
+      <label htmlFor="conversion-feedback" className="sr-only">{tc.feedback}</label>
+      {s.draft.pointed.length > 0 && (
+        <ul className="flex flex-wrap gap-1" aria-label={tc.point}>
+          {s.draft.pointed.map((p) => (
+            <li key={p.path}>
+              <Badge variant="outline" className="max-w-full gap-1 border-highlight bg-primary-soft pr-0.5 font-normal text-primary-ink">
+                <Crosshair /><span className="truncate">{p.label}</span>
+                <button type="button" aria-label={tc.unpoint(p.label)} onClick={() => onUnpoint(p.path)}
+                  className="grid size-5 place-items-center rounded-full hover:bg-primary/15"><X className="size-3" /></button>
+              </Badge>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Textarea id="conversion-feedback" rows={3} value={s.draft.feedback} placeholder={tc.feedbackPlaceholder} className="min-h-20 resize-none text-sm"
+        onChange={(e) => onText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            if (ok) onSend();
+          }
+        }} />
+      <div className="flex items-center gap-2">
+        {pointToggle}
+        <span className="ml-auto truncate text-2xs text-muted-foreground max-[1180px]:hidden">{tc.feedbackKeys}</span>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button variant="outline" size="sm" disabled={!ok} onClick={onSend} className="shrink-0"><Send />{tc.send}</Button>
+          </TooltipTrigger>
+          <TooltipContent><TipWithKeys label={tc.sendHint} keys="enter" /></TooltipContent>
+        </Tooltip>
+      </div>
+    </div>
+  );
+}

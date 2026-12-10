@@ -18,6 +18,8 @@ export const KEYMAP = {
     importTexture: "mod+shift+i",
     browseMtextur: "mod+alt+t",
     profile: "mod+shift+u",
+    /** Convert a drawing… (DESIGN.md: Drop anywhere). */
+    convert: "mod+shift+o",
   },
   /** The overlay over the project, while nothing covers it (Esc itself is Radix's: inner layers close first). */
   overlay: {
@@ -66,9 +68,22 @@ export const KEYMAP = {
     create: "n",
     search: "/",
   },
+  /** The Drawing step: Rework with AI. */
   drawing: {
     read: "r",
     apply: "mod+enter",
+  },
+  /** The conversion workspace over the window (DESIGN.md: Conversion workspace). */
+  conversion: {
+    validate: "mod+enter",
+    compare: "c",
+    point: "p",
+    view: "v",
+    previous: "alt+arrowleft",
+    next: "alt+arrowright",
+    reworkTab: "alt+1",
+    valuesTab: "alt+2",
+    discard: "escape",
   },
   design: {
     interior: "i",
@@ -163,6 +178,12 @@ export const KEYMAP = {
 
 export type KeymapScope = keyof typeof KEYMAP;
 
+/**
+ * Text-editing keys bound outside text fields only: ⌥← / ⌥→ step between a conversion's versions. They are named keys,
+ * which never fire while a field has the focus, so the word moves of a field are left alone.
+ */
+export const OUTSIDE_FIELDS: ReadonlySet<string> = new Set(["conversion.previous", "conversion.next"]);
+
 /** Shortcuts that give way to any more specific one on the same key (not conflicts). */
 export const FALLBACKS: ReadonlySet<string> = new Set(["project.leaveFocus"]);
 
@@ -177,6 +198,7 @@ export const ACTIVE_TOGETHER: ReadonlyArray<readonly KeymapScope[]> = [
   ["global", "project", "render"],
   ["global", "project", "build", "build3d"],
   ["global", "tool"],
+  ["global", "conversion"],
   ["global", "textures"],
   ["global", "overlay"],
   ["global", "overlay", "projects"],

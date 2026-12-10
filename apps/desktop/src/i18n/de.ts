@@ -4,6 +4,7 @@ import { editor3dDe } from "./editor3d.de";
 import { filesDe } from "./files.de";
 import { presentDe } from "./present.de";
 import { meublesDe } from "./meubles.de";
+import { conversionDe } from "./conversion.de";
 import { shortcutsDe } from "./shortcuts.de";
 import { libraryDe } from "./library.de";
 import { texturesDe } from "./textures.de";
@@ -32,6 +33,7 @@ export const de: Messages = {
   files: filesDe,
   present: presentDe,
   meubles: meublesDe,
+  conversion: conversionDe,
   keys: shortcutsDe,
   rail: {
     profileVersion: (v) => `Profil v${v}`,

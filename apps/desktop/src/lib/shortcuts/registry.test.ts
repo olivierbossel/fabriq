@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { ACTIVE_TOGETHER, FALLBACKS, KEYMAP } from "./keymap";
-import { canonical, conflicts, controlTakes, formatKey, isReserved, isTyping, keyCaps, keyList, matchKey, parseKey, type FocusTarget, type KeyInput } from "./registry";
+import { ACTIVE_TOGETHER, FALLBACKS, KEYMAP, OUTSIDE_FIELDS } from "./keymap";
+import { canonical, conflicts, controlTakes, formatKey, isReserved, isTyping, keyCaps, keyList, matchKey, parseKey, type FocusTarget, type KeyInput, type Keys } from "./registry";
 import { createShortcutStore, type ShortcutDef } from "./store";
 
 const ev = (key: string, o: Partial<KeyInput> = {}): KeyInput => ({
@@ -227,10 +227,15 @@ describe("the key map", () => {
   });
 
   it("uses no key macOS or text editing reserves", () => {
-    const bad = (Object.keys(KEYMAP) as Array<keyof typeof KEYMAP>).flatMap(defsOf).flatMap((d) => keyList(d.keys).filter(isReserved).map((k) => `${d.id}: ${k}`));
+    const bad = (Object.keys(KEYMAP) as Array<keyof typeof KEYMAP>).flatMap(defsOf).filter((d) => !OUTSIDE_FIELDS.has(d.id)).flatMap((d) => keyList(d.keys).filter(isReserved).map((k) => `${d.id}: ${k}`));
     expect(bad).toEqual([]);
     expect(isReserved("mod+q")).toBe(true);
     expect(isReserved("mod+shift+s")).toBe(false);
+    // Only named keys (never run in a field) may be text-editing keys bound outside fields.
+    for (const id of OUTSIDE_FIELDS) {
+      const [scope, name] = id.split(".") as [keyof typeof KEYMAP, string];
+      expect(keyList((KEYMAP[scope] as Record<string, Keys>)[name]!).every((k) => !/mod|ctrl/.test(k))).toBe(true);
+    }
   });
 
   it("binds no sidebar key, and ⇧⌘U (Company profile) is free", () => {

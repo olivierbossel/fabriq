@@ -26,6 +26,7 @@ import { KEYMAP, ShortcutsProvider, useShortcuts, type ShortcutDef } from "./lib
 import { sampleDesign } from "./sample-project";
 import { projectOf } from "@timbr/engine";
 import { ProjectHost } from "./screens/ProjectHost";
+import { ConversionProvider } from "./components/conversion/ConversionProvider";
 
 // Overlay tabs load on first use, each in a chunk of its own (start-up bundle).
 const ProjectList = lazy(() => import("./screens/ProjectsSection").then((m) => ({ default: m.ProjectList })));
@@ -173,6 +174,7 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
   overlayRef.current = overlay;
   useEffect(() => platform.textureBrowser.onOverlayCommand((c) => {
     if (c.action === "close") closeOverlay();
+    else if (c.action === "convert") return; // the conversion provider's
     else if (c.tab === "mtextur" && overlayRef.current !== "mtextur") textureBrowser.show();
     else toggleOverlay(c.tab);
   }), [closeOverlay, toggleOverlay, textureBrowser]);
@@ -180,6 +182,7 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
     closePanel: t.overlay.closePanel,
     close: t.overlay.close,
     tabs: [t.keys.a.projects, t.keys.a.library, t.keys.a.textures, t.keys.a.browseMtextur, t.keys.a.profile, t.keys.a.settings],
+    convert: t.conversion.convert,
   }), [t]);
   useEffect(() => {
     void platform.textureBrowser.overlayState(overlay !== null, hasProject, menuLabels).catch(() => {});
@@ -293,6 +296,7 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
   return (
     <SessionContext.Provider value={saver}>
     <NavContext.Provider value={nav}>
+    <ConversionProvider profile={profile ?? null} onOpenModels={openModels}>
       <div className="flex h-svh min-h-0 min-w-0 flex-col overflow-hidden">
         <Suspense fallback={<ScreenLoading />}>
           {profileError ? (
@@ -322,6 +326,7 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
           its footer row (the site is a native view: anything over it is hidden). */}
       <Toaster position={onCanvas ? "bottom-left" : "bottom-center"}
         offset={onCanvas ? { left: 16, bottom: 68 } : overlay === "mtextur" ? { bottom: 16 } : undefined} />
+    </ConversionProvider>
     </NavContext.Provider>
     </SessionContext.Provider>
   );
