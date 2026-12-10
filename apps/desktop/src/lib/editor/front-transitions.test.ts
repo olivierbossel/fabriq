@@ -184,6 +184,21 @@ describe("animator", () => {
     expect(a.value("door")).toBe(0.4);
     expect(a.busy).toBe(false);
   });
+
+  it("a front making way during a drag heads for its new target at once, on its spring", () => {
+    const a = new FrontAnimator();
+    a.retarget(targets([["inner", "slide", 1], ["door", "turn", 1, 1]]));
+    // A pending choreographed target is replaced: no delay.
+    a.retarget(targets([["inner", "slide", 0], ["door", "turn", 0, 1]]));
+    a.head("door", 0.8);
+    expect(a.targets().get("door")).toBe(0.8);
+    run(a, 0.1);
+    expect(a.value("door")).toBeLessThan(1);
+    expect(a.value("door")).toBeGreaterThan(0.8);
+    run(a, 1);
+    expect(a.value("door")).toBe(0.8);
+    expect(a.busy).toBe(false);
+  });
 });
 
 describe("dragging a front", () => {

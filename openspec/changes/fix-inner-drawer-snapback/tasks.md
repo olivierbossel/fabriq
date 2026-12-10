@@ -12,4 +12,4 @@
 - [x] 2.3 Drags planned by the resolver (`requestFront`, `FrontAnimator.head`, `meetsOthers`); `frontRange` and `COVER_TOLERANCE` removed
 - [x] 2.4 Refusal: no-go cursor, toast, "Can't open" row mark with InfoTip; i18n en/fr/de/it
 - [x] 2.5 Headless captures before and after (click, drag, release), editor 3D view, refusal EN and FR dark at 960; washed-out frame investigated
-- [ ] 2.6 Commit: `fix(desktop): never undo the user's last front action`
+- [x] 2.6 Commit: `fix(desktop): never undo the user's last front action`

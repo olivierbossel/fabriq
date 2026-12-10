@@ -18,7 +18,7 @@ import { useI18n } from "../i18n";
 import { resolveCssColor } from "../lib/css-color";
 import { frontMotions, motionAt, sceneHandles, type FrontMotion, type SceneHandle } from "../lib/editor/motion";
 import {
-  frontList, frontScene, resolveOpenFronts, shownEntries, setFrontAmount, toggleFront, type FrontInfo, type FrontScene, type OpenEntry,
+  frontList, frontScene, refusalOf, requestFront, resolveOpenFronts, shownEntries, setFrontAmount, toggleFront, type FrontInfo, type FrontScene, type OpenEntry,
 } from "../lib/editor/open-fronts";
 import { useReducedMotion } from "../lib/use-reduced-motion";
 import { useFrontTransitions, type FrontInteraction } from "./three/useFrontTransitions";
@@ -28,6 +28,7 @@ import {
 import { ENVIRONMENT_SPECS, hdriUrl } from "../lib/scene/presets";
 import { useTheme } from "../theme";
 import { FINISH_COLORS } from "./editor/HandleField";
+import { refusalToast } from "./present/FrontsControl";
 import { IconButton } from "./shell/TopBar";
 import { TipWithKeys } from "./shell/Keys";
 import { ariaKeys, KEYMAP, useShortcuts, type Keys } from "../lib/shortcuts";
@@ -126,11 +127,18 @@ export default function Preview3D({ layout, boards, cabinets, activePart, onHove
   }, [cabinets, layout, full, handles, open, chosen]);
   const motions = resolved?.motions ?? full;
   const hasFronts = full.size > 0;
-  const interact: FrontInteraction | null = useMemo(() => (open ? {
+  const interact: FrontInteraction | null = useMemo(() => (open && cabinets ? {
     onToggle: (source, shownOpen) => setChosen((c) => toggleFront(c ?? shownEntries(info, resolved?.amounts ?? EMPTY), source, shownOpen, info)),
     onDrag: (source, k) => setChosen((c) => setFrontAmount(c ?? shownEntries(info, resolved?.amounts ?? EMPTY), source, k)),
     onDragStart: () => onHoverPart(null),
-  } : null), [open, info, n, resolved]); // eslint-disable-line react-hooks/exhaustive-deps
+    // The user's action is planned from the same list it commits to (see `useFrontTransitions`).
+    plan: (source, k) => requestFront((list) => resolveOpenFronts({ layout, cabinets, motions: full, handles, open: list }), chosen ?? shownEntries(info, resolved?.amounts ?? EMPTY), source, k),
+    onRefuse: (source, r) => {
+      const f = info.find((x) => x.source === source);
+      const why = refusalOf(r, source);
+      if (f && why) refusalToast(t, f, why);
+    },
+  } : null), [open, info, n, resolved, chosen, cabinets, layout, full, handles, t]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const km = keyStep === "design" ? KEYMAP.design3d : keyStep === "build" ? KEYMAP.build3d : null;
   const a = t.keys.a;

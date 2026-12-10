@@ -167,6 +167,15 @@ export class FrontAnimator {
     if (t) Object.assign(t, { value: v, velocity: 0, target: v, lo: v, hi: v, next: null });
   }
 
+  /** Heads a front for `target` now, on its spring (no plan, no delay): the fronts making way during a drag. */
+  head(source: string, target: number): void {
+    const t = this.tracks.get(source);
+    const to = Math.min(1, Math.max(0, target));
+    if (!t || (Math.abs((t.next?.target ?? t.target) - to) <= EPS && !t.next)) return;
+    t.next = null;
+    this.aim(t, to);
+  }
+
   /** Every front at its final opening at once (before a render). */
   settle(): void {
     for (const t of this.tracks.values()) {

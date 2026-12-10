@@ -277,6 +277,17 @@ const posed = (m: Mover, k: number): Placed[] => m.boxes.map((o) => place(poseOB
 const floorBox = (y: number): OBB => boxOBB([-1e6, y - 1000, -1e6], [1e6, y, 1e6]);
 
 export function resolveOpenFronts(input: ResolveInput): ResolvedFronts {
+  // A door the user set ajar before asking for a drawer behind it opens fully for that drawer. If the drawer stays in
+  // anyway, the door goes back to what the user asked (bounded: one lift dropped per pass).
+  const dropped = new Set<string>();
+  for (;;) {
+    const r = resolveWith(input, dropped);
+    if (!r.idleLift) return r.out;
+    dropped.add(r.idleLift);
+  }
+}
+
+function resolveWith(input: ResolveInput, dropped: ReadonlySet<string>): { out: ResolvedFronts; idleLift: string | null } {
   const { layout, cabinets } = input;
   const full = input.motions ?? frontMotions(cabinets, layout);
   const handles = input.handles ?? sceneHandles(cabinets, layout);
@@ -295,16 +306,24 @@ export function resolveOpenFronts(input: ResolveInput): ResolvedFronts {
     lastIndex.set(e.source, i);
     cap.set(e.source, Math.min(1, e.amount));
   });
-  const capOf = (source: string) => cap.get(source) ?? 1;
-  // A drawer or pull-out asked for opens the doors in front of it, just above it in priority.
+  // A drawer or pull-out asked for opens the doors in front of it, just above it in priority. A door the user set
+  // before asking for the drawer opens as far as its hinge allows (its cap is lifted).
   const auto = new Set<string>();
   const lifted = new Map<string, number>();
+  const liftedBy = new Map<string, string[]>();
   for (const s of new Set(explicit)) {
     for (const d of behind.get(s) ?? []) {
       if (!lastIndex.has(d)) auto.add(d);
+      else if (lastIndex.get(d)! < lastIndex.get(s)! && !dropped.has(d)) liftedBy.set(d, [...(liftedBy.get(d) ?? []), s]);
       lifted.set(d, Math.max(lifted.get(d) ?? -Infinity, 1000 + lastIndex.get(s)! + 0.5));
     }
   }
+  const capOf = (source: string) => (liftedBy.has(source) ? 1 : cap.get(source) ?? 1);
+  // The user's last action (the last entry) is firm: it is never undone for another front. The fronts in its way give
+  // way to it (the doors in front of a drawer asked for open with it), down to closed; only a still obstacle (the
+  // carcass, a closed front, the room) or its own door turning no further limits it.
+  const top = entries.length ? entries[entries.length - 1]!.source : null;
+  const firm = new Set(top ? [top, ...(behind.get(top) ?? [])] : []);
   const requested = input.open === "all" ? [...full.keys()] : [...new Set([...explicit, ...auto])];
   const covering = (door: string, slide: string) => behind.get(slide)?.includes(door) ?? false;
   const movers: Mover[] = requested.map((source) => {
@@ -326,6 +345,25 @@ export function resolveOpenFronts(input: ResolveInput): ResolvedFronts {
   const stillPlaced = [...still, ...(input.obstacles ?? []), ...(input.floor === null ? [] : [floorBox(input.floor ?? 0)])].map(place);
   const closedOf = new Map([...fronts].map(([s, list]) => [s, list.map(place)]));
   const room = (m: Mover, v: number) => v - m.step >= m.min - 1e-9;
+  // The doors in front of the drawer the user asked for last turn less for another front, but only as far as that
+  // drawer still slides out past them (checked along its whole travel).
+  const need = new Map<string, number>();
+  const topMover = movers.find((m) => m.source === top);
+  if (topMover && !topMover.turn) {
+    for (const d of behind.get(topMover.source) ?? []) {
+      const door = movers.find((m) => m.source === d);
+      if (!door) continue;
+      const clear = (v: number) => {
+        const at = posed(door, v);
+        for (let s = 1; s <= SWEEP_STEPS; s++) if (hits(posed(topMover, (capOf(topMover.source) * s) / SWEEP_STEPS), at)) return false;
+        return true;
+      };
+      let v = capOf(d);
+      if (!clear(v)) continue;
+      while (v - door.step >= door.min - 1e-9 && clear(v - door.step)) v -= door.step;
+      need.set(d, v);
+    }
+  }
   // Fronts kept closed only grow: each time one is added, the others start again from fully open, so a door that gave
   // way to a drawer now closed opens fully again. Within a round every step reduces an opening, so both loops end.
   const closed = new Set<string>();
@@ -379,6 +417,22 @@ export function resolveOpenFronts(input: ResolveInput): ResolvedFronts {
         }
         continue;
       }
+      // The user's last action meets another front: that one gives way, whatever its kind (a door holding drawers out
+      // turns less too; the drawers then come in as far as it needs).
+      const other = firm.has(hi.source) && !firm.has(lo.source) ? lo : firm.has(lo.source) && !firm.has(hi.source) ? hi : null;
+      const leaf = other === lo ? hi : lo;
+      if (other && need.has(leaf.source) && k.get(leaf.source)! - leaf.step >= need.get(leaf.source)! - 1e-9) {
+        k.set(leaf.source, k.get(leaf.source)! - leaf.step);
+        continue;
+      }
+      if (other) {
+        if (room(other, k.get(other.source)!)) k.set(other.source, k.get(other.source)! - other.step);
+        else {
+          closed.add(other.source);
+          closedOne = true;
+        }
+        continue;
+      }
       // A door opens less, then a drawer comes out less, then the lower one stays closed, unless the higher one
       // could not stay open in front of it (a pull-out behind its door): then the higher one does. A door with a
       // drawer out behind it does not open less (the drawer would meet it): the other front gives way.
@@ -408,7 +462,8 @@ export function resolveOpenFronts(input: ResolveInput): ResolvedFronts {
   }
   const byDoor = new Set([...status].filter(([s, st]) => st === "closed" && (behind.get(s) ?? []).some((d) => (k.get(d) ?? 0) < 1 - 1e-9)).map(([s]) => s));
   const amounts = new Map([...full.keys()].map((s) => [s, k.get(s) ?? 0] as const));
-  return { motions, amounts, status, auto: new Set([...auto].filter((s) => k.get(s)! > 0)), byDoor };
+  const idleLift = [...liftedBy].find(([, slides]) => slides.every((s) => (k.get(s) ?? 0) <= 0))?.[0] ?? null;
+  return { out: { motions, amounts, status, auto: new Set([...auto].filter((s) => k.get(s)! > 0)), byDoor }, idleLift };
 }
 
 /**
@@ -478,6 +533,21 @@ export function setFrontAmount(list: readonly OpenEntry[], source: string, amoun
 }
 
 /**
+ * What the user's request gives: the list with `source` set to `k` (0–1) as the last action, resolved. A drag and its
+ * release, a click and the switch of a list row all go through it, so what is shown while dragging is what stays.
+ */
+export function requestFront(resolve: (open: readonly OpenEntry[]) => ResolvedFronts, base: readonly OpenEntry[], source: string, k: number): ResolvedFronts {
+  return resolve(setFrontAmount(base, source, k));
+}
+
+/** Why a front asked open stays shut even as the last action (every other front gives way to it): null when it opens. */
+export type Refusal = "door" | "blocked";
+export function refusalOf(r: ResolvedFronts, source: string): Refusal | null {
+  if ((r.amounts.get(source) ?? 0) > 0) return null;
+  return r.byDoor.has(source) ? "door" : "blocked";
+}
+
+/**
  * The scene of the moving fronts for live checks (a drag, a transition): every front's closed boxes, the full
  * motions and the still obstacles (parts, room, floor).
  */
@@ -485,26 +555,15 @@ export interface FrontScene {
   full: ReadonlyMap<string, FrontMotion>;
   boxes: ReadonlyMap<string, readonly OBB[]>;
   still: readonly Placed[];
-  /** Drawers and pull-outs → the doors in front of them. */
-  covers: ReadonlyMap<string, readonly string[]>;
 }
-
-/**
- * Live checks between a drawer and the door in front of it allow this much per side: the hinge turns about the door's
- * outer edge, so a leaf open past 90° cuts a few millimetres into the opening that a real cup hinge swings clear of.
- */
-export const COVER_TOLERANCE = 6;
 
 export function frontScene(input: Omit<ResolveInput, "open">): FrontScene {
   const full = input.motions ?? frontMotions(input.cabinets, input.layout);
   const handles = input.handles ?? sceneHandles(input.cabinets, input.layout);
   const { fronts, still } = furnitureBoxes(input.layout, full, handles);
   const stillPlaced = [...still, ...(input.obstacles ?? []), ...(input.floor === null ? [] : [floorBox(input.floor ?? 0)])].map(place);
-  return { full, boxes: fronts, still: stillPlaced, covers: frontCovers(input.layout, full, handles) };
+  return { full, boxes: fronts, still: stillPlaced };
 }
-
-const pairTolerance = (scene: FrontScene, a: string, b: string) =>
-  (scene.covers.get(a)?.includes(b) || scene.covers.get(b)?.includes(a) ? COVER_TOLERANCE : TOLERANCE);
 
 const posedAt = (scene: FrontScene, source: string, k: number): Placed[] => {
   const m = scene.full.get(source);
@@ -513,31 +572,16 @@ const posedAt = (scene: FrontScene, source: string, k: number): Placed[] => {
 };
 
 /**
- * How far a front can be dragged with the others where they are: from `k` (its opening now, 0–1) it opens or closes
- * step by step (1° or 0.5 % of the runner) until it would meet a still part, the room, the floor or another front in
- * its current pose. Returns the reachable range [lo, hi] around `k`.
+ * Whether a front at opening `k` meets another front where it is now (`values`: every front's opening). A dragged front
+ * waits while the fronts making way for it are still in its way.
  */
-export function frontRange(scene: FrontScene, source: string, amounts: ReadonlyMap<string, number>): [number, number] {
-  const m = scene.full.get(source);
-  if (!m) return [0, 0];
-  const k = Math.min(1, Math.max(0, amounts.get(source) ?? 0));
-  const near: Placed[] = [...scene.still];
-  const covering: Placed[] = [];
+export function meetsOthers(scene: FrontScene, source: string, k: number, values: ReadonlyMap<string, number>): boolean {
+  if (!scene.full.has(source)) return false;
+  const at = posedAt(scene, source, k);
   for (const s of scene.boxes.keys()) {
-    if (s === source) continue;
-    (pairTolerance(scene, s, source) > TOLERANCE ? covering : near).push(...posedAt(scene, s, amounts.get(s) ?? 0));
+    if (s !== source && hits(at, posedAt(scene, s, values.get(s) ?? 0))) return true;
   }
-  const step = m.kind === "turn" ? 1 / Math.max(1, Math.abs(m.angle) / DEG) : 0.005;
-  const free = (v: number) => {
-    if (v <= 0) return true;
-    const at = posedAt(scene, source, v);
-    return !hits(at, near) && !hits(at, covering, COVER_TOLERANCE);
-  };
-  let hi = k;
-  while (hi < 1 && free(Math.min(1, hi + step))) hi = Math.min(1, hi + step);
-  let lo = k;
-  while (lo > 0 && free(Math.max(0, lo - step))) lo = Math.max(0, lo - step);
-  return [lo, hi];
+  return false;
 }
 
 /** Two open fronts that overlap at these openings (0–1), or null. Closed fronts are left out (they only move out). */
@@ -545,7 +589,7 @@ export function overlapAt(scene: FrontScene, amounts: ReadonlyMap<string, number
   const open = [...amounts].filter(([s, k]) => k > 1e-4 && scene.full.has(s)).map(([s, k]) => [s, posedAt(scene, s, k)] as const);
   for (let i = 0; i < open.length; i++) {
     for (let j = i + 1; j < open.length; j++) {
-      if (hits(open[i]![1], open[j]![1], pairTolerance(scene, open[i]![0], open[j]![0]))) return [open[i]![0], open[j]![0]];
+      if (hits(open[i]![1], open[j]![1])) return [open[i]![0], open[j]![0]];
     }
   }
   return null;

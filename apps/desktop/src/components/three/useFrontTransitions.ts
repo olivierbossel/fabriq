@@ -4,14 +4,19 @@ import { Vector3, type Group, type Object3D } from "three";
 import { closedPoint, DRAG_THRESHOLD_PX, dragAmount } from "../../lib/editor/front-drag";
 import { FrontAnimator, type Retarget } from "../../lib/editor/front-transitions";
 import { motionAt, type FrontMotion } from "../../lib/editor/motion";
-import { frontRange, overlapAt, type FrontInfo, type FrontScene } from "../../lib/editor/open-fronts";
+import { meetsOthers, overlapAt, refusalOf, type FrontInfo, type FrontScene, type ResolvedFronts } from "../../lib/editor/open-fronts";
 import type { Vec3 } from "../../lib/preview3d";
 
 /**
  * The fronts of a 3D view in motion: each front's group follows its opening `k` (0–1 of its full motion), which a
  * `FrontAnimator` carries to the resolved pose whenever it changes (see `lib/editor/front-transitions.ts`). Frames are
  * asked for only while something moves (the canvases render on demand). With `interact`, a front can be clicked (open
- * or shut) or dragged (opened by hand, stopping against what is in its way); the camera does not orbit meanwhile.
+ * or shut) or dragged (opened by hand); the camera does not orbit meanwhile.
+ *
+ * Whatever the user does with a front is their last action: the resolver satisfies it first (`interact.plan`) and the
+ * fronts in its way make way. A drag follows that plan live (the others move aside as it goes, the dragged front waits
+ * while one is still in its way), so the release keeps the front where it was let go. A front that cannot open at all,
+ * even with every other front out of its way, does not move: the view shows a no-go cursor and `onRefuse` says why.
  */
 
 export interface FrontInteraction {
@@ -21,6 +26,10 @@ export interface FrontInteraction {
   onDrag: (source: string, k: number) => void;
   /** A press became a drag. */
   onDragStart?: (() => void) | undefined;
+  /** Every front's resolved pose if `source` were left open by `k` (0–1) as the user's last action. */
+  plan: (source: string, k: number) => ResolvedFronts;
+  /** A front asked open stays shut even with every other front out of its way (`r`: the plan that says why). */
+  onRefuse: (source: string, r: ResolvedFronts) => void;
 }
 
 export interface FrontTransitions {
@@ -94,14 +103,32 @@ export function useFrontTransitions({ full, amounts, info, scene, reduced, root,
     invalidate();
   }, [animator, full, amounts, info, scene, reduced, apply, invalidate]);
 
+  // Dragging: the grabbed point (front closed, furniture mm) follows the pointer on screen.
+  const drag = useRef<{
+    source: string; pointerId: number; start: [number, number]; grab: Vec3; hi: number; moved: boolean; controls: boolean;
+    /** The opening asked by the pointer (what the release commits), and the one waiting for a front still in the way. */
+    want: number | null; waiting: number | null; refused: boolean;
+  } | null>(null);
+  /** Moves the dragged front to `k` unless a front making way for it is still there; then it waits. */
+  const follow = useCallback(() => {
+    const d = drag.current;
+    const sc = latest.current.scene;
+    if (!d || d.waiting === null) return;
+    if (sc && meetsOthers(sc, d.source, d.waiting, animator.values())) return;
+    animator.set(d.source, d.waiting);
+    d.waiting = null;
+  }, [animator]);
+
   // With rendering on demand, the first frame after a pause gets the whole pause as dt: it counts as one frame.
   const running = useRef(false);
   useFrame((_, rawDt) => {
     const dt = running.current ? Math.min(rawDt, 0.05) : 1 / 60;
     const busy = animator.busy && animator.step(dt);
+    follow();
     apply();
-    running.current = busy;
-    if (busy) invalidate();
+    const waiting = drag.current?.waiting != null;
+    running.current = busy || waiting;
+    if (busy || waiting) invalidate();
   });
 
   const register = useCallback((source: string) => (g: Group | null) => {
@@ -119,8 +146,6 @@ export function useFrontTransitions({ full, amounts, info, scene, reduced, root,
     apply();
   }, [animator, apply]);
 
-  // Dragging: the grabbed point (front closed, furniture mm) follows the pointer on screen.
-  const drag = useRef<{ source: string; pointerId: number; start: [number, number]; grab: Vec3; range: [number, number] | null; moved: boolean; controls: boolean } | null>(null);
   const pixel = useCallback((e: ThreeEvent<PointerEvent>): [number, number] => {
     const r = gl.domElement.getBoundingClientRect();
     return [e.nativeEvent.clientX - r.left, e.nativeEvent.clientY - r.top];
@@ -137,17 +162,36 @@ export function useFrontTransitions({ full, amounts, info, scene, reduced, root,
     if (c) gl.domElement.style.cursor = c;
     else gl.domElement.style.removeProperty("cursor");
   }, [gl]);
+  // A front that cannot open shows a no-go cursor for a moment (and while the pointer stays on it).
+  const refusedAt = useRef<string | null>(null);
+  const refuse = useCallback((source: string, r: ResolvedFronts) => {
+    refusedAt.current = source;
+    cursor("not-allowed");
+    latest.current.interact?.onRefuse(source, r);
+  }, [cursor]);
   const end = useCallback((commit: boolean) => {
     const d = drag.current;
     if (!d) return;
     drag.current = null;
     if (controls) controls.enabled = d.controls;
-    cursor("grab");
+    if (!d.refused) cursor("grab");
     const it = latest.current.interact;
-    if (!commit || !it) return;
-    if (d.moved) it.onDrag(d.source, animator.value(d.source));
-    else it.onToggle(d.source, (animator.targets().get(d.source) ?? 0) > 1e-3);
-  }, [animator, controls, cursor]);
+    if (!commit || !it || d.refused) return;
+    if (d.moved) {
+      if (d.want !== null) it.onDrag(d.source, d.want);
+      return;
+    }
+    const shownOpen = (animator.targets().get(d.source) ?? 0) > 1e-3;
+    if (!shownOpen) {
+      // Asked open: refused at once when it cannot open at all, instead of opening and shutting again.
+      const r = it.plan(d.source, 1);
+      if (refusalOf(r, d.source)) {
+        refuse(d.source, r);
+        return;
+      }
+    }
+    it.onToggle(d.source, shownOpen);
+  }, [animator, controls, cursor, refuse]);
   // A view that stops being interactive (a render starts) drops a drag under way.
   useEffect(() => {
     if (!interact) end(false);
@@ -165,7 +209,7 @@ export function useFrontTransitions({ full, amounts, info, scene, reduced, root,
         (e.target as unknown as Element).setPointerCapture(e.pointerId);
         const local = o.worldToLocal(e.point.clone());
         const grab = closedPoint(m, [local.x, local.y, local.z], animator.value(source));
-        drag.current = { source, pointerId: e.pointerId, start: pixel(e), grab, range: null, moved: false, controls: controls?.enabled ?? true };
+        drag.current = { source, pointerId: e.pointerId, start: pixel(e), grab, hi: 1, moved: false, controls: controls?.enabled ?? true, want: null, waiting: null, refused: false };
         // The camera does not orbit while a front is held.
         if (controls) controls.enabled = false;
       },
@@ -177,18 +221,29 @@ export function useFrontTransitions({ full, amounts, info, scene, reduced, root,
         if (!d.moved && Math.hypot(at[0] - d.start[0], at[1] - d.start[1]) < DRAG_THRESHOLD_PX) return;
         const m = latest.current.full.get(source);
         if (!m) return;
+        const it = latest.current.interact;
+        if (!it || d.refused) return;
         if (!d.moved) {
           d.moved = true;
+          it.onDragStart?.();
+          // As far as the resolver lets it open as the user's last action (the others making way).
+          const r = it.plan(source, 1);
+          d.hi = r.amounts.get(source) ?? 0;
+          if (d.hi <= 1e-3 && animator.value(source) <= 1e-3) {
+            d.refused = true;
+            refuse(source, r);
+            return;
+          }
           cursor("grabbing");
-          latest.current.interact?.onDragStart?.();
-          // This front goes as far as nothing is in its way, the others where they are heading.
-          const sc = latest.current.scene;
-          const others = animator.targets();
-          others.set(source, animator.value(source));
-          d.range = sc ? frontRange(sc, source, others) : [0, 1];
         }
-        const k = dragAmount({ full: m, grab: d.grab, project, pointer: at, range: d.range ?? [0, 1], prev: animator.value(source) });
-        animator.set(source, k);
+        const k = dragAmount({ full: m, grab: d.grab, project, pointer: at, range: [0, d.hi], prev: d.want ?? animator.value(source) });
+        if (d.want !== null && Math.abs(k - d.want) < 5e-4) return;
+        // The plan for this opening: the others head where it puts them, the dragged front follows when it is free.
+        const plan = it.plan(source, k);
+        for (const [s, v] of plan.amounts) if (s !== source) animator.head(s, v);
+        d.want = k;
+        d.waiting = plan.amounts.get(source) ?? k;
+        follow();
         apply();
         invalidate();
       },
@@ -202,13 +257,14 @@ export function useFrontTransitions({ full, amounts, info, scene, reduced, root,
       onPointerCancel: () => end(false),
       onPointerOver: (e) => {
         e.stopPropagation();
-        if (!drag.current) cursor("grab");
+        if (!drag.current) cursor(refusedAt.current === source ? "not-allowed" : "grab");
       },
       onPointerOut: () => {
+        refusedAt.current = null;
         if (!drag.current) cursor(null);
       },
     };
-  }, [interact, animator, root, pixel, controls, cursor, project, apply, invalidate, end]);
+  }, [interact, animator, root, pixel, controls, cursor, project, apply, invalidate, end, follow, refuse]);
 
   const still = useMemo(() => (interact ? { onPointerDown: (e: ThreeEvent<PointerEvent>) => e.stopPropagation() } : {}), [interact]);
   const dragging = useCallback(() => drag.current?.moved ?? false, []);

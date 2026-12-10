@@ -34,7 +34,7 @@ A pure rotation cannot model a cup hinge. With the pivot inside the leaf's thick
 - ~1 ms a resolve on the fixture (10 fronts), 2.7 ms for "all": fine per pointer move.
 
 ### 5. Refusal
-- A click or switch that asks a front open, or a drag of a closed front whose range is 0, is checked with the plan first. When the plan keeps the front shut (`refusalOf`: "door" when its door cannot open far enough, else "blocked"), nothing is committed and nothing moves: the cursor turns `not-allowed` over that front until the pointer leaves it, and a toast names the front and the reason. In Present, its row in Custom shows "Can't open" (destructive text) with an InfoTip until the fronts change.
+- A click or switch that asks a front open, or a drag of a closed front whose range is 0, is checked with the plan first. When the plan keeps the front shut (`refusalOf`: "door" when its door cannot open far enough, else "blocked"), nothing is committed and nothing moves: the cursor turns `not-allowed` over that front until the pointer leaves it, and a toast names the front and the reason. In Present, its row in Custom shows "Can't open" (amber warning text, as the engine's warnings; destructive is reserved for alert dialogs) with an InfoTip until the fronts change.
 - No shake: a shake that opens and shuts a closed front is the very motion the user complained about.
 - Strings in en, fr, de, it (`present.room.cannotOpen`, `refused`, `refusedDoor`, `refusedBlocked`), French with a non-breaking space before the colon.
 

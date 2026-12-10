@@ -34,10 +34,10 @@ import { ENVIRONMENT_SPECS, hdriPreviewUrl, hdUrl, ROOM_SPECS, WALL_COLOURS } fr
 import { newRenderId } from "../../lib/scene/renders";
 import { NumberField, Segmented, SelectField } from "../Field";
 import { InfoTip } from "../InfoTip";
-import { customBase, frontList, frontsMode, openAllEntries, setFrontAmount, toggleFront, type ResolvedFronts } from "../../lib/editor/open-fronts";
+import { customBase, frontList, frontsMode, openAllEntries, refusalOf, setFrontAmount, toggleFront, type OpenEntry, type Refusal, type ResolvedFronts } from "../../lib/editor/open-fronts";
 import { KEYMAP, useShortcuts, type ShortcutDef } from "../../lib/shortcuts";
 import { KeyTab, TipWithKeys } from "../shell/Keys";
-import { FrontsControl } from "./FrontsControl";
+import { FrontsControl, refusalToast } from "./FrontsControl";
 import type { RenderProgress } from "./render";
 import { Viewport, type ViewportHandle } from "./Viewport";
 
@@ -107,7 +107,23 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
   const busy = progress !== null;
   // The fronts' resolved poses (from the viewport), shown in the Fronts list; a click on a front in Custom toggles it.
   const [fronts, setFronts] = useState<ResolvedFronts | null>(null);
+  const resolveRef = useRef<((open: readonly OpenEntry[]) => ResolvedFronts) | null>(null);
+  const onFronts = useCallback((r: ResolvedFronts, resolve: (open: readonly OpenEntry[]) => ResolvedFronts) => {
+    resolveRef.current = resolve;
+    setFronts(r);
+  }, []);
   const frontInfo = useMemo(() => frontList(furniture.cabinets, furniture.layout), [furniture.cabinets, furniture.layout]);
+  // A front asked open that cannot open at all, even with every other front out of its way: nothing moves, a toast
+  // says why and its row is marked until the fronts change.
+  const [refused, setRefused] = useState<{ source: string; why: Refusal } | null>(null);
+  useEffect(() => setRefused(null), [settings.furniture.doorsOpen, settings.furniture.openFronts]);
+  const refuseFront = useCallback((source: string, r: ResolvedFronts) => {
+    const f = frontInfo.find((x) => x.source === source);
+    const why = refusalOf(r, source);
+    if (!f || !why) return;
+    setRefused({ source, why });
+    refusalToast(t, f, why);
+  }, [frontInfo, t]);
   // A click or a drag in the scene sets that front in every mode: the list starts from what is shown (Custom).
   const clickFront = useCallback((source: string, shownOpen: boolean) => update((s) => ({
     ...s, furniture: { ...s.furniture, doorsOpen: true, openFronts: toggleFront(customBase(s.furniture, frontInfo, fronts?.amounts), source, shownOpen, frontInfo) },
@@ -221,7 +237,8 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
         </div>
         <ScrollArea type="always" className="min-h-0 flex-1">
           <TabsContent value="room" className="grid gap-4 px-5 pt-3 pb-6"><RoomPanel settings={settings} set={set} update={update}
-            fronts={<FrontsControl placement={settings.furniture} onChange={(patch) => set("furniture", patch)} furniture={furniture} resolved={fronts} disabled={busy} />} /></TabsContent>
+            fronts={<FrontsControl placement={settings.furniture} onChange={(patch) => set("furniture", patch)} furniture={furniture} resolved={fronts} disabled={busy}
+              resolve={(open) => resolveRef.current?.(open) ?? null} refused={refused} onRefuse={refuseFront} />} /></TabsContent>
           <TabsContent value="light" className="grid gap-4 px-5 pt-3 pb-6"><LightPanel settings={settings} set={set} hd={hd} /></TabsContent>
           <TabsContent value="camera" className="grid gap-4 px-5 pt-3 pb-6"><CameraPanel settings={settings} set={set} /></TabsContent>
         </ScrollArea>
@@ -240,7 +257,7 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
           <section aria-label={p.viewport} className="canvas-grid relative min-h-0 flex-1 overflow-hidden">
             {gpu ? (
               <Viewport settings={settings} furniture={furniture} handle={view} busy={busy}
-                onFreeCamera={(pose) => set("camera", { preset: "free", free: pose })} onFronts={setFronts} onFrontClick={clickFront} onFrontDrag={dragFront} />
+                onFreeCamera={(pose) => set("camera", { preset: "free", free: pose })} onFronts={onFronts} onFrontClick={clickFront} onFrontDrag={dragFront} onFrontRefuse={refuseFront} />
             ) : (
               <p className="absolute inset-x-4 top-4 text-sm text-foreground" role="status">{p.unavailable}</p>
             )}

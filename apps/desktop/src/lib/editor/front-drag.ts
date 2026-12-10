@@ -4,7 +4,7 @@ import { scaleMotion } from "./open-fronts";
 
 /**
  * Dragging a front open or shut. The point grabbed on the front is followed on screen: the opening chosen is the one
- * that brings that point closest to the pointer, within the range the front can reach (`frontRange`). A door turns about
+ * that brings that point closest to the pointer, within the range the front can reach (from the resolver, as the user's last action). A door turns about
  * its hinge, a flap about its edge, a drawer or pull-out slides along its runners. Pure: the 3D view gives the
  * projection (scene mm to screen px).
  */

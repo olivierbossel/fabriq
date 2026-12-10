@@ -7,7 +7,7 @@ import { Color, RectAreaLight, Vector3, type DirectionalLight, type Group, type 
 import { PhysicalCamera } from "three-gpu-pathtracer";
 import { WebGPURenderer } from "three/webgpu";
 import { frontMotions, sceneHandles } from "../../lib/editor/motion";
-import { boxOBB, frontList, frontScene, openRequest, resolveOpenFronts, type ResolvedFronts } from "../../lib/editor/open-fronts";
+import { boxOBB, customBase, frontList, frontScene, openRequest, requestFront, resolveOpenFronts, type OpenEntry, type ResolvedFronts } from "../../lib/editor/open-fronts";
 import { useReducedMotion } from "../../lib/use-reduced-motion";
 import { useFrontTransitions, type FrontInteraction } from "../three/useFrontTransitions";
 import { sceneBounds, type Vec3 } from "../../lib/preview3d";
@@ -63,14 +63,17 @@ async function createRenderer(props: unknown) {
 
 /** What the viewport reports and asks about the fronts: their resolved poses, a click on one, a drag of one. */
 export interface FrontsEvents {
-  onFronts?: ((r: ResolvedFronts) => void) | undefined;
+  /** The resolved poses, and the resolver of this scene (room obstacles included) for a list the user asks for. */
+  onFronts?: ((r: ResolvedFronts, resolve: (open: readonly OpenEntry[]) => ResolvedFronts) => void) | undefined;
   /** `shownOpen`: the front is open in the scene (open or limited). */
   onFrontClick?: ((source: string, shownOpen: boolean) => void) | undefined;
   /** A front dragged open by `amount` (0–1 of its full opening). */
   onFrontDrag?: ((source: string, amount: number) => void) | undefined;
+  /** A front asked open that cannot open at all (`r` says why). */
+  onFrontRefuse?: ((source: string, r: ResolvedFronts) => void) | undefined;
 }
 
-export function Viewport({ settings, furniture, handle, onFreeCamera, busy, onFronts, onFrontClick, onFrontDrag }: {
+export function Viewport({ settings, furniture, handle, onFreeCamera, busy, onFronts, onFrontClick, onFrontDrag, onFrontRefuse }: {
   settings: SceneSettings;
   furniture: FurnitureInput;
   handle: Ref<ViewportHandle>;
@@ -104,7 +107,7 @@ export function Viewport({ settings, furniture, handle, onFreeCamera, busy, onFr
           <Canvas
             frameloop="demand" shadows="percentage" flat linear dpr={[1, 2]} camera={camera}
             gl={createRenderer}>
-            <Stage settings={settings} furniture={furniture} handle={handle} onFreeCamera={onFreeCamera} busy={busy} onFronts={onFronts} onFrontClick={onFrontClick} onFrontDrag={onFrontDrag} />
+            <Stage settings={settings} furniture={furniture} handle={handle} onFreeCamera={onFreeCamera} busy={busy} onFronts={onFronts} onFrontClick={onFrontClick} onFrontDrag={onFrontDrag} onFrontRefuse={onFrontRefuse} />
           </Canvas>
         </div>
       )}
@@ -112,7 +115,7 @@ export function Viewport({ settings, furniture, handle, onFreeCamera, busy, onFr
   );
 }
 
-function Stage({ settings, furniture, handle, onFreeCamera, busy, onFronts, onFrontClick, onFrontDrag }: {
+function Stage({ settings, furniture, handle, onFreeCamera, busy, onFronts, onFrontClick, onFrontDrag, onFrontRefuse }: {
   settings: SceneSettings;
   furniture: FurnitureInput;
   handle: Ref<ViewportHandle>;
@@ -150,9 +153,14 @@ function Stage({ settings, furniture, handle, onFreeCamera, busy, onFronts, onFr
   }, [furniture.layout, furniture.cabinets, full, handles, layout]);
   const fronts = useMemo(() => resolveOpenFronts({ ...around, open: openRequest(placement) }), [around, placement]);
   const frontsScene = useMemo(() => frontScene(around), [around]);
-  useEffect(() => onFronts?.(fronts), [fronts, onFronts]);
-  // A front can be clicked (open or shut) or dragged (set ajar) in every mode, but not while a render runs.
-  const interact: FrontInteraction | null = useMemo(() => (!busy && onFrontClick && onFrontDrag ? { onToggle: onFrontClick, onDrag: onFrontDrag } : null), [busy, onFrontClick, onFrontDrag]);
+  const resolve = useCallback((open: readonly OpenEntry[]) => resolveOpenFronts({ ...around, open }), [around]);
+  useEffect(() => onFronts?.(fronts, resolve), [fronts, resolve, onFronts]);
+  // A front can be clicked (open or shut) or dragged (set ajar) in every mode, but not while a render runs. What the
+  // user does is planned from the fronts as shown (the same base the workspace commits to).
+  const interact: FrontInteraction | null = useMemo(() => (!busy && onFrontClick && onFrontDrag ? {
+    onToggle: onFrontClick, onDrag: onFrontDrag, onRefuse: (source, r) => onFrontRefuse?.(source, r),
+    plan: (source, k) => requestFront(resolve, customBase(placement, info, fronts.amounts), source, k),
+  } : null), [busy, onFrontClick, onFrontDrag, onFrontRefuse, resolve, placement, info, fronts]);
   const reduced = useReducedMotion();
   const furnitureRoot = useRef<Group>(null);
   const moving = useFrontTransitions({ full, amounts: fronts.amounts, info, scene: frontsScene, reduced, root: furnitureRoot, interact });
