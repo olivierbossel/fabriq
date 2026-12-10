@@ -90,7 +90,7 @@ export const sampleSwissWorkshop: CompanyProfileInput = {
       rail: "rail-oval", railFoldDown: "rail-lift", railPullOut: "rail-pullout", liftUpStay: "stay-lift", dropDownStay: "stay-flap",
       pushLatch: "latch-push", glassHinge: "hinge-glass", wideHinge: "hinge-165", panelClip: "clip-panel",
     },
-    drawer: { minFrontHeight: 90, boxWidthDeduction: 42, boxHeightDeduction: 40, rearClearance: 10, bottomOffset: 10 },
+    drawer: { minFrontHeight: 90, boxWidthDeduction: 42, boxHeightDeduction: 40, rearClearance: 10, bottomOffset: 10, innerSpacer: 16 },
   },
   pricing: {
     costCurrency: "CHF",

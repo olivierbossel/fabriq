@@ -175,6 +175,11 @@ export const ConstructionSchema = z.object({
     rearClearance: z.number().nonnegative().default(10),
     /** Distance from the bottom edge of the box sides and ends to the bottom panel (its groove). */
     bottomOffset: z.number().nonnegative().default(10),
+    /**
+     * Inner drawers behind hinged doors: spacer on each side of the opening (the runners are screwed to it), so that the
+     * fronts and boxes clear the hinges and the open door. Widened by the engine when the door's protrusion needs more.
+     */
+    innerSpacer: z.number().nonnegative().default(16),
   }),
 });
 export type Construction = z.infer<typeof ConstructionSchema>;

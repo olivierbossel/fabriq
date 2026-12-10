@@ -249,7 +249,7 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
           const boxBoard = boardOf(profile, e.boxBoardId);
           const bt = boxBoard.thickness;
           const gd = c.back.grooveDepth;
-          const boxWidth = node.width - c.drawer.boxWidthDeduction;
+          const boxWidth = node.width - 2 * (e.spacer ?? 0) - c.drawer.boxWidthDeduction;
           e.fronts.forEach((fr, k) => {
             const path = `${node.path}/drawer${k}`;
             const handleHoles = handleOf(e.handle, path);

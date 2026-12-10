@@ -112,6 +112,8 @@ export interface ResolvedDrawers {
   /** Front face plane of the fronts and depth where the boxes start. */
   frontY: number;
   boxY: number;
+  /** Behind hinged doors: spacer on each side of the opening that fronts and boxes keep clear of (mm). */
+  spacer?: number;
 }
 
 export interface ResolvedBack {
@@ -471,9 +473,22 @@ interface Ctx {
 }
 
 /** The covering front of a compartment and what it means for the space behind it. */
-interface Cover { path: string; inset: boolean; thickness: number }
+interface Cover { path: string; inset: boolean; thickness: number; hinged: boolean }
 
 const isFlap = (k: FrontKind) => k === "lift_up" || k === "drop_down";
+
+/**
+ * Spacer on each side of an opening behind a hinged door, for inner drawers: the profile's, or more when the door would
+ * reach further into the opening. A leaf turns about its outer front edge (see the 3D view): open 90° or more, it
+ * reaches its thickness less its overlay past the hinge-side board (overlay: half the board less half the gap); an
+ * inset leaf reaches its thickness plus the gap. 1 mm is kept clear.
+ */
+function innerSpacer(cover: Cover, ctx: Ctx): number {
+  const { t, gap, profile } = ctx;
+  const protrusion = cover.inset ? cover.thickness + gap : cover.thickness - (t - gap) / 2;
+  const base = profile.construction.drawer.innerSpacer ?? 16;
+  return cover.inset ? Math.max(base + cover.thickness, protrusion + 1) : Math.max(base, protrusion + 1);
+}
 
 function resolveFront(f: Front, path: string, x: number, z: number, width: number, height: number, chain: MaterialLevelEntry[], ctx: Ctx): ResolvedFront {
   const { t, gap, profile } = ctx;
@@ -559,9 +574,12 @@ function resolveElements(n: Compartment, path: string, node: Omit<ResolvedNode, 
         const boxBoardId = resolveSlot([e.boxMaterial ? { level: "element", materials: { drawerBox: e.boxMaterial } } : { level: "element" }, ...chain], "drawerBox", profile)!.boardId;
         const inner = !!cover || (e.inner ?? false);
         const fronts: ResolvedDrawerFront[] = [];
+        // Behind a hinged door, the drawers keep clear of the hinges and of the door turning past 90° (see `innerSpacer`).
+        const spacer = cover?.hinged ? innerSpacer(cover, ctx) : 0;
         if (inner) {
+          const side = Math.max(gap, spacer);
           const fh = (node.height - (count + 1) * gap) / count;
-          for (let k = 0; k < count; k++) fronts.push({ x: node.x + gap, z: node.z + gap + k * (fh + gap), width: node.width - 2 * gap, height: fh });
+          for (let k = 0; k < count; k++) fronts.push({ x: node.x + side, z: node.z + gap + k * (fh + gap), width: node.width - 2 * side, height: fh });
         } else {
           // Overlay, as v1: the stack covers half the boards around the opening.
           const fh = (node.height + t) / count - gap;
@@ -576,6 +594,7 @@ function resolveElements(n: Compartment, path: string, node: Omit<ResolvedNode, 
           handle: resolveHandleRef(resolveHandleAlong(levels, profile).handle, profile), fronts, frontY, boxY: inner ? frontY + thickness : 0,
         };
         if (e.runner) r.runner = e.runner;
+        if (spacer > 0) r.spacer = spacer;
         out.push(r);
         break;
       }
@@ -609,7 +628,9 @@ function resolveNode(n: Compartment, rect: { x: number; z: number; width: number
   const chain = chainOf(ctx.design, cab, col, [n, ...[...ancestors].reverse()]);
   const carcassBoardId = resolveSlot(chain, "carcass", profile)!.boardId;
   const front = n.front ? resolveFront(n.front, path, rect.x, rect.z, rect.width, rect.height, chain, ctx) : undefined;
-  const covering: Cover | null = front ? { path, inset: front.position === "inset", thickness: front.thickness } : cover;
+  const covering: Cover | null = front
+    ? { path, inset: front.position === "inset", thickness: front.thickness, hinged: front.leaves.some((l) => l.hinge === "left" || l.hinge === "right") }
+    : cover;
   const y = covering?.inset ? covering.thickness : 0;
   const base: Omit<ResolvedNode, "elements"> = {
     id: n.id, path, columnId: col.id, x: rect.x, z: rect.z, width: rect.width, height: rect.height, y, depth: ctx.innerDepth - y, bounds, carcassBoardId,

@@ -692,6 +692,7 @@ export const de: Messages = {
       boxWidthDeduction: "Abzug Zargenbreite",
       boxHeightDeduction: "Abzug Zargenhöhe",
       rearClearance: "Spiel hinten",
+      innerSpacer: "Distanzleiste Innenschublade",
       costCurrency: "Kostenwährung",
       perOrderFixed: "Fixkosten pro Auftrag",
       perCabinetFixed: "Fixkosten pro Möbel",

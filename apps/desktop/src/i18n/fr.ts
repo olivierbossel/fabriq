@@ -693,6 +693,7 @@ export const fr: Messages = {
       boxWidthDeduction: "Déduction en largeur du caisson",
       boxHeightDeduction: "Déduction en hauteur du caisson",
       rearClearance: "Jeu arrière",
+      innerSpacer: "Fourrure tiroir intérieur",
       costCurrency: "Devise des coûts",
       perOrderFixed: "Frais fixes par commande",
       perCabinetFixed: "Frais fixes par meuble",

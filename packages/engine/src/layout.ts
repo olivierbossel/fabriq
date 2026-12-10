@@ -185,8 +185,8 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
           const len = side.length;
           const boxH = side.width;
           const st = side.thickness;
-          const boxW = node.width - c.drawer.boxWidthDeduction;
-          const x0 = node.x + c.drawer.boxWidthDeduction / 2;
+          const boxW = node.width - 2 * (e.spacer ?? 0) - c.drawer.boxWidthDeduction;
+          const x0 = node.x + (e.spacer ?? 0) + c.drawer.boxWidthDeduction / 2;
           const y0 = e.boxY;
           // Centred on its front, kept inside the opening.
           const z0 = Math.min(Math.max(fr.z + (fr.height - boxH) / 2, node.z), node.z + node.height - boxH);

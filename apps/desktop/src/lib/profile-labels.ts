@@ -9,7 +9,7 @@ export const PERCENT_FIELDS = new Set(["wasteFactor", "vatRate", "offcutCredit"]
 const MM_FIELDS = new Set([
   "maxPartLength", "maxPartWidth", "minPartLength", "minPartWidth", "thickness", "sheetLength", "sheetWidth", "sheetTrim", "slideLength",
   "grooveDepth", "insetFromRear", "height", "doorGap", "widthClearance", "frontSetback", "holePitch", "maxShelfSpan", "maxDoorWidth",
-  "maxDoorHeight", "minFrontHeight", "boxWidthDeduction", "boxHeightDeduction", "rearClearance", "kerf", "minOffcutLength", "minOffcutWidth",
+  "maxDoorHeight", "minFrontHeight", "boxWidthDeduction", "boxHeightDeduction", "rearClearance", "innerSpacer", "kerf", "minOffcutLength", "minOffcutWidth",
   "mountHeight", "holeSpacing", "bottomOffset", "diameter", "depth", "frontDistance", "rearDistance", "rowMargin", "cupDiameter", "cupDepth",
   "cupEdgeDistance", "endDistance", "plateHoleSpacing", "plateFrontDistance", "edgeDistance", "camDiameter", "camDepth", "camDistance",
   "boltDiameter", "boltDepth", "edgeBoreDiameter", "edgeBoreDepth", "dowelSpacing", "dowelDiameter", "dowelFaceDepth", "dowelEdgeDepth",

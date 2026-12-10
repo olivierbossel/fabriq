@@ -701,6 +701,7 @@ export const en = {
       boxWidthDeduction: "Box width deduction",
       boxHeightDeduction: "Box height deduction",
       rearClearance: "Rear clearance",
+      innerSpacer: "Inner drawer spacer",
       costCurrency: "Cost currency",
       perOrderFixed: "Fixed cost per order",
       perCabinetFixed: "Fixed cost per cabinet",

@@ -513,8 +513,8 @@ export function ConstructionSection() {
       </div>
       <Group title={pe.groups.drawers}>
         <FieldGrid>
-          {(["minFrontHeight", "boxWidthDeduction", "boxHeightDeduction", "rearClearance", "bottomOffset"] as const).map((k) => (
-            <Num key={k} path={`construction.drawer.${k}`} decimals={1} value={c.drawer[k] ?? (k === "bottomOffset" ? 10 : undefined)} onChange={(v) => edit((p) => updateGroup(p, "drawer", { [k]: v as number }))} />
+          {(["minFrontHeight", "boxWidthDeduction", "boxHeightDeduction", "rearClearance", "bottomOffset", "innerSpacer"] as const).map((k) => (
+            <Num key={k} path={`construction.drawer.${k}`} decimals={1} value={c.drawer[k] ?? (k === "bottomOffset" ? 10 : k === "innerSpacer" ? 16 : undefined)} onChange={(v) => edit((p) => updateGroup(p, "drawer", { [k]: v as number }))} />
           ))}
         </FieldGrid>
       </Group>

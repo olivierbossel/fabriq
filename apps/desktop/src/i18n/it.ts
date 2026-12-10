@@ -692,6 +692,7 @@ export const it: Messages = {
       boxWidthDeduction: "Detrazione larghezza cassetto",
       boxHeightDeduction: "Detrazione altezza cassetto",
       rearClearance: "Gioco posteriore",
+      innerSpacer: "Distanziale cassetto interno",
       costCurrency: "Valuta dei costi",
       perOrderFixed: "Costo fisso per ordine",
       perCabinetFixed: "Costo fisso per mobile",

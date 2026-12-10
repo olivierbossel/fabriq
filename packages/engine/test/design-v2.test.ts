@@ -104,6 +104,35 @@ describe("pull-out shelves, rails and drawers", () => {
     expect(hw(push, "handle-160")).toBe(0);
     consistent(inner);
   });
+
+  it("inner drawers behind hinged doors keep clear of the hinges: fronts and boxes narrowed by the spacer on each side", () => {
+    // Opening 800 − 2 × 19 = 762. The sample spacer is 16 mm a side (runners on spacers, like a real inner drawer).
+    const spacer = profile.construction.drawer.innerSpacer;
+    expect(spacer).toBe(16);
+    const box = 16;
+    const behind = (front: Cab) => run(leaf({ front, elements: [{ id: "d", type: "drawers", count: 2 }] }));
+    for (const r of [behind({ kind: "double" }), behind({ kind: "hinged_left" }), behind({ kind: "hinged_right" })]) {
+      expect(byRole(r.parts, "drawer_front")[0]!.length).toBe(762 - 2 * spacer);
+      expect(byRole(r.parts, "drawer_box_end")[0]!.length).toBe(762 - 2 * spacer - 42 - 2 * box);
+      consistent(r);
+    }
+    // Placed between the spacers, centred in the opening.
+    const placed = layoutParts(behind({ kind: "double" }), profile).parts;
+    const front = placed.find((p) => p.role === "drawer_front")!;
+    expect(front.x).toBe(19 + spacer);
+    const sides = placed.filter((p) => p.role === "drawer_side" && p.source === front.source).map((p) => p.x).sort((a, b) => a - b);
+    expect(sides[0]).toBe(19 + spacer + 21);
+    expect(sides[1]! + 16).toBe(19 + 762 - spacer - 21);
+    // An inset door turns inside the opening: its thickness is added. A flap or no door: as wide as the opening.
+    const inset = behind({ kind: "double", position: "inset" });
+    expect(byRole(inset.parts, "drawer_front")[0]!.length).toBe(762 - 2 * (spacer + 19));
+    expect(byRole(behind({ kind: "lift_up" }).parts, "drawer_front")[0]!.length).toBe(762 - 2 * 3);
+    expect(byRole(run(leaf({ elements: [{ id: "d", type: "drawers", count: 2, inner: true }] })).parts, "drawer_front")[0]!.length).toBe(762 - 2 * 3);
+    // A spacer thinner than the door's protrusion at 90° is widened to clear it: door 19, half overlay (19 − 3) / 2 = 8,
+    // protrusion 11, plus 1 mm.
+    const thin = run(leaf({ front: { kind: "double" }, elements: [{ id: "d", type: "drawers", count: 2 }] }), profileWith((x) => { x.construction.drawer.innerSpacer = 0; }));
+    expect(byRole(thin.parts, "drawer_front")[0]!.length).toBe(762 - 2 * 12);
+  });
 });
 
 describe("fronts", () => {
