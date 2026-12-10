@@ -148,7 +148,7 @@ export function PartsList({ parts, total, boards, messages, hovered, onHover, ba
                   </td>
                   <td className={cell}>
                     <span className="inline-flex items-center gap-1.5" title={b?.name}>
-                      <Chip color={b?.color} />
+                      <Chip color={b?.color} textureId={b?.finish?.textureId} />
                       <span className="hidden @[560px]:inline">{(b?.supplierRef ?? p.boardId).split(" ")[0]} · </span>
                       {p.thickness}
                     </span>

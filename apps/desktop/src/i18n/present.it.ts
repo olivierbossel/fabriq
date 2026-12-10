@@ -139,6 +139,7 @@ export const presentIt: typeof presentEn = {
     overall: (w: string, h: string, d: string) => `Ingombro ${w} × ${h} × ${d} mm (larghezza × altezza × profondità)`,
     materials: "Materiali e colori",
     uses: { carcass: "Corpo", fronts: "Frontali", back: "Schienale", other: "Altri pezzi" },
+    decor: "Decoro",
     edgeBands: "Bordi",
     handles: "Maniglie",
     page: (n: number, of: number) => `Pagina ${n} di ${of}`,

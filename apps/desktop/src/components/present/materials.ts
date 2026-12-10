@@ -1,8 +1,8 @@
-import type { Board, Finish } from "@timbr/engine";
+import { isLibraryTextureId, textureMapping, type Board, type Finish, type MapRole, type Texture as TextureRecord, type TextureMapping } from "@timbr/engine";
 import {
-  CanvasTexture, Color, DataTexture, MeshPhysicalMaterial, NoColorSpace, RepeatWrapping, SRGBColorSpace, TextureLoader,
-  type Texture,
+  CanvasTexture, Color, DataTexture, MeshPhysicalMaterial, NoColorSpace, RepeatWrapping, SRGBColorSpace, Texture, TextureLoader,
 } from "three";
+import { loadTexture, mapBitmap, peekTexture } from "../../lib/textures/service";
 import { HARDBOARD_ALBEDO, HARDBOARD_SATURATION, plausibleAlbedo } from "../../lib/scene/albedo";
 import { FLOOR_SPECS, textureUrl } from "../../lib/scene/presets";
 import type { FloorKind } from "@timbr/project-file";
@@ -27,10 +27,18 @@ export interface BoardLook {
   face: MeshPhysicalMaterial;
   /** The edge band material (thin faces). */
   edge: MeshPhysicalMaterial;
-  /** Texture tile size in mm (UVs are written in mm / tile). */
+  /** Texture tile size in mm of the built-in sets (UVs are written in mm / tile). */
   tile: number;
+  /** How the texture lies on the parts: tile in mm along and across the grain. */
+  mapping: TextureMapping;
   glass: boolean;
 }
+
+/** The mapping of the built-in sets: a square tile, grain along the image's width. */
+export const VENEER_MAPPING: TextureMapping = { tileU: 1830, tileV: 1830, swap: false };
+
+/** Present renders use the maps as they are; the editor's 3D view uses smaller maps (albedo and normal only). */
+export type KitQuality = "full" | "light";
 
 const srgb = (hex: string) => new Color(hex);
 
@@ -41,7 +49,43 @@ export class MaterialKit {
   private loader = new TextureLoader();
   private disposed = false;
   private jobs: Array<Promise<unknown>> = [];
+  /** Copies of a material (selection tints in the editor) that must get its maps when they arrive. */
+  private variants = new Map<MeshPhysicalMaterial, Map<string, MeshPhysicalMaterial>>();
 
+  constructor(readonly quality: KitQuality = "full") {}
+
+  /**
+   * A copy of `base` changed by `change` (cached by key), which gets the maps `base` gets, now or when they arrive: the
+   * editor's selected, pointed and see-through parts.
+   */
+  variant(base: MeshPhysicalMaterial, key: string, change: (m: MeshPhysicalMaterial) => void): MeshPhysicalMaterial {
+    let byKey = this.variants.get(base);
+    if (!byKey) this.variants.set(base, (byKey = new Map()));
+    let m = byKey.get(key);
+    if (!m) {
+      m = this.own(base.clone());
+      change(m);
+      byKey.set(key, m);
+    }
+    return m;
+  }
+
+  /** Applies maps to a material and to its variants. */
+  private withVariants(m: MeshPhysicalMaterial, f: (x: MeshPhysicalMaterial) => void) {
+    f(m);
+    m.needsUpdate = true;
+    for (const v of this.variants.get(m)?.values() ?? []) {
+      const color = v.color.clone();
+      const opacity = v.opacity;
+      const transparent = v.transparent;
+      f(v);
+      // A variant keeps its own tint and transparency.
+      v.color.copy(color);
+      v.opacity = opacity;
+      v.transparent = transparent;
+      v.needsUpdate = true;
+    }
+  }
   /** Settles once every texture asked for so far is on its material (before a render starts). */
   async ready(): Promise<void> {
     let n = -1;
@@ -163,7 +207,11 @@ export class MaterialKit {
   board(board: Board | undefined, finish: Finish | undefined, onReady: () => void): BoardLook {
     const color = finish?.tint ?? board?.color ?? "#d6d2c9";
     const textureId = finish?.textureId ?? board?.finish?.textureId;
-    const key = `${board?.id ?? "?"}|${color}|${textureId ?? ""}|${finish?.roughness ?? board?.finish?.roughness ?? ""}`;
+    const rotation = finish?.textureId ? finish.rotation : finish?.rotation ?? board?.finish?.rotation;
+    const scale = finish?.textureId ? finish.scale : finish?.scale ?? board?.finish?.scale;
+    const library = textureId && isLibraryTextureId(textureId) && board?.kind !== "glass" ? peekTexture(textureId) : undefined;
+    if (textureId && isLibraryTextureId(textureId) && library === undefined) void loadTexture(textureId).then(onReady);
+    const key = `${board?.id ?? "?"}|${color}|${textureId ?? ""}|${finish?.roughness ?? board?.finish?.roughness ?? ""}|${rotation ?? 0}|${scale ?? 1}|${library ? "L" : ""}`;
     const cached = this.boards.get(key);
     if (cached) return cached;
     const kind = board?.kind ?? "chipboard";
@@ -175,11 +223,12 @@ export class MaterialKit {
         color: "#ffffff", metalness: 0, roughness: roughness ?? 0.02, transmission: 1, ior: 1.5, thickness: board?.thickness ?? 6,
         attenuationColor: tint, attenuationDistance: 400, specularIntensity: 1,
       }));
-      const look = { face: glass, edge: glass, tile: VENEER_TILE, glass: true };
+      const look = { face: glass, edge: glass, tile: VENEER_TILE, mapping: VENEER_MAPPING, glass: true };
       this.boards.set(key, look);
       return look;
     }
 
+    if (library) return this.libraryLook(key, board, finish, library.texture, { rotation, scale }, onReady);
     const wood = (textureId && WOOD_SETS.has(textureId)) || board?.grain === true || kind === "solid" || kind === "plywood";
     const lacquer = kind === "mdf";
     const raw = kind === "hdf";
@@ -220,7 +269,71 @@ export class MaterialKit {
         m.needsUpdate = true;
       }
     }
-    const look = { face, edge, tile: VENEER_TILE, glass: false };
+    const look = { face, edge, tile: VENEER_TILE, mapping: VENEER_MAPPING, glass: false };
+    this.boards.set(key, look);
+    return look;
+  }
+
+  /**
+   * A board in a library texture: its own colour map (tinted by the finish, else by the texture's default tint), its
+   * normal (DirectX maps flipped), roughness (gloss inverted), ambient occlusion and metalness maps, at real size. Until
+   * the maps are decoded the face shows the board's colour.
+   */
+  private libraryLook(key: string, board: Board | undefined, finish: Finish | undefined, tex: TextureRecord, place: Pick<Finish, "rotation" | "scale">, onReady: () => void): BoardLook {
+    const roughness = finish?.roughness ?? board?.finish?.roughness ?? tex.defaults.roughness;
+    const tint = finish?.tint ?? tex.defaults.tint;
+    const lacquer = board?.kind === "mdf";
+    const face = this.own(new MeshPhysicalMaterial({
+      color: srgb(board?.color ?? "#d6d2c9"), roughness: roughness ?? 0.55, metalness: 0, clearcoat: lacquer ? 0.5 : 0.08, clearcoatRoughness: lacquer ? 0.12 : 0.35, specularIntensity: 0.7,
+    }));
+    const edge = this.own(face.clone());
+    const light = this.quality === "light";
+    const side = light ? 1024 : 4096;
+    const roles: MapRole[] = light ? ["albedo", "normal"] : ["albedo", "normal", "roughness", "ao", "metalness"];
+    const want = roles.filter((r) => tex.maps[r]);
+    const toTexture = (bmp: ImageBitmap, colour: boolean) => {
+      const t = new Texture(bmp);
+      t.flipY = false; // flipped when decoded (see mapBitmap)
+      t.wrapS = t.wrapT = RepeatWrapping;
+      t.colorSpace = colour ? SRGBColorSpace : NoColorSpace;
+      t.anisotropy = 8;
+      t.needsUpdate = true;
+      return this.own(t);
+    };
+    this.jobs.push(Promise.all(want.map((role) => mapBitmap(tex.maps[role]!.sha256, tex.maps[role]!.ext, { maxSide: side, invert: role === "roughness" && tex.roughnessFrom === "gloss" })
+      .then((bmp) => [role, toTexture(bmp, role === "albedo")] as const)
+      .catch(() => null)))
+      .then((loaded) => {
+        const maps = new Map(loaded.filter((x): x is NonNullable<typeof x> => x !== null));
+        if (!maps.has("albedo")) return;
+        const n = tex.normalConvention === "dx" ? -1 : 1;
+        for (const [i, m] of [face, edge].entries()) {
+          this.withVariants(m, (x) => {
+            x.map = maps.get("albedo")!;
+            x.color.set(tint ?? "#ffffff");
+            if (i === 1) x.color.multiplyScalar(0.92);
+            const normal = maps.get("normal");
+            if (normal) {
+              x.normalMap = normal;
+              x.normalScale.set(0.8, 0.8 * n);
+            }
+            const rough = maps.get("roughness");
+            if (rough) {
+              x.roughnessMap = rough;
+              x.roughness = roughness ?? 1;
+            }
+            const ao = maps.get("ao");
+            if (ao) x.aoMap = ao;
+            const metal = maps.get("metalness");
+            if (metal && tex.maps.metalness?.sha256 !== tex.maps.roughness?.sha256) {
+              x.metalnessMap = metal;
+              x.metalness = 1;
+            }
+          });
+        }
+        onReady();
+      }).catch(() => {}));
+    const look = { face, edge, tile: VENEER_TILE, mapping: textureMapping(tex.tile, tex.grain, place), glass: false };
     this.boards.set(key, look);
     return look;
   }
@@ -297,6 +410,7 @@ export class MaterialKit {
     for (const o of this.owned) o.dispose();
     this.owned = [];
     this.boards.clear();
+    this.variants.clear();
     for (const t of this.textures.values()) void t.then((x) => x.dispose()).catch(() => {});
     this.textures.clear();
   }

@@ -27,5 +27,5 @@ export const kindChoices = (names: Record<string, string>, values: readonly stri
   values.map((v) => ({ value: v, label: names[v] ?? v }));
 
 /** Board choices with their decor chip. */
-export const boardChoices = (boards: ReadonlyArray<Pick<Board, "id" | "name" | "thickness" | "color">>): Choice[] =>
-  boards.map((b) => ({ value: b.id, label: `${b.id} · ${b.name}`, before: <Chip color={b.color} /> }));
+export const boardChoices = (boards: ReadonlyArray<Pick<Board, "id" | "name" | "thickness" | "color" | "finish">>): Choice[] =>
+  boards.map((b) => ({ value: b.id, label: `${b.id} · ${b.name}`, before: <Chip color={b.color} textureId={b.finish?.textureId} /> }));

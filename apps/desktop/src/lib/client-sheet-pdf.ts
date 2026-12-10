@@ -29,6 +29,36 @@ export interface ClientSheetDocument {
   language: "en" | "fr" | "de" | "it";
   t: Messages;
   intl: string;
+  /** The decors (library textures) the furniture is shown in, with their manufacturer and reference. */
+  decors?: SheetDecor[] | undefined;
+}
+
+export interface SheetDecor {
+  name: string;
+  manufacturer?: string | undefined;
+  productRef?: string | undefined;
+  /** Names of the boards shown in it. */
+  boards: string[];
+}
+
+/** The decors of the parts: each library texture once, with the boards shown in it, in parts order. */
+export function sheetDecors(
+  parts: ReadonlyArray<{ source: string; role: import("@timbr/engine").PartRole; boardId: string }>,
+  finishOf: (p: { source: string; role: import("@timbr/engine").PartRole; boardId: string }) => { textureId?: string | undefined } | undefined,
+  texture: (id: string) => { name: string; source: { manufacturer?: string | undefined; productRef?: string | undefined } } | null | undefined,
+  boardName: (id: string) => string,
+): SheetDecor[] {
+  const out = new Map<string, SheetDecor>();
+  for (const p of parts) {
+    const id = finishOf(p)?.textureId;
+    const tex = id ? texture(id) : null;
+    if (!id || !tex) continue;
+    let d = out.get(id);
+    if (!d) out.set(id, (d = { name: tex.name, manufacturer: tex.source.manufacturer, productRef: tex.source.productRef, boards: [] }));
+    const b = boardName(p.boardId);
+    if (!d.boards.includes(b)) d.boards.push(b);
+  }
+  return [...out.values()];
 }
 
 /** The renders a sheet shows: the project's thumbnail render first, then the latest ones; three at most. */
@@ -257,6 +287,15 @@ export async function clientSheetPdf(doc: ClientSheetDocument): Promise<Uint8Arr
       text(items.map((m) => (m.quantity ? `${m.name} × ${m.quantity}` : m.name)).join(", "), left + 30 * MM, y, 9);
     }, 16);
   };
+  for (const d of doc.decors ?? []) {
+    row(() => {
+      text(s.decor, left, y, 9, { color: muted });
+      text(d.name, left + 30 * MM, y, 9.5, { font: bold });
+      const ref = [d.manufacturer, d.productRef].filter(Boolean).join(" · ");
+      if (ref) text(ref, left + 30 * MM + width(d.name, 9.5, bold) + 6, y + 0.8, 8.5, { color: muted });
+      text(d.boards.join(", "), right, y + 0.8, 8.5, { color: muted, align: "right" });
+    }, 18);
+  }
   y += 4;
   listed("edge", s.edgeBands);
   listed("handle", s.handles);

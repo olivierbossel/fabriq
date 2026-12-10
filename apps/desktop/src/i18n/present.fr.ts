@@ -141,6 +141,7 @@ export const presentFr: typeof presentEn = {
     overall: (w: string, h: string, d: string) => `Encombrement ${w} × ${h} × ${d} mm (largeur × hauteur × profondeur)`,
     materials: "Matériaux et couleurs",
     uses: { carcass: "Caisson", fronts: "Façades", back: "Dos", other: "Autres pièces" },
+    decor: "Décor",
     edgeBands: "Chants",
     handles: "Poignées",
     page: (n: number, of: number) => `Page ${n} sur ${of}`,

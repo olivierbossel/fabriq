@@ -14,7 +14,8 @@ import { cadFile, cadLabels } from "./export";
 import { cp1252, escape, panelDxf, panelDxfFiles, toDxfZip } from "./dxf";
 import { toGlb } from "./gltf";
 import { sceneBox } from "../preview3d";
-import { cadModel, pieceFrame, type CadSource } from "./model";
+import { cadModel, pieceFrame, type CadSource, type GlbTexture } from "./model";
+import { deflateSync } from "node:zlib";
 import { real, str, toStep } from "./step";
 
 const profile = parseProfile(sampleSwissWorkshop);
@@ -275,7 +276,64 @@ describe("glTF", () => {
   it("is the same for the same furniture", () => {
     expect(toGlb(src())).toEqual(glb);
   });
+
+  it("embeds library textures with mm texture coordinates and stays valid", async () => {
+    const tex: GlbTexture = { name: "Halifax Oak", tile: { width: 2800, height: 2070 }, grain: "horizontal", baseColor: { bytes: tinyPng([200, 150, 100]), mimeType: "image/png" },
+      normal: { bytes: tinyPng([128, 128, 255]), mimeType: "image/png" }, metallicRoughness: { bytes: tinyPng([255, 180, 0]), mimeType: "image/png" } };
+    const fronts = new Set(["door", "drawer_front", "flap", "front_panel"]);
+    const bytes = toGlb({ ...src(), textures: { finishOf: (p) => (fronts.has(p.role) ? { textureId: "tex_aaaaaaaaaaaa" } : undefined), textures: new Map([["tex_aaaaaaaaaaaa", tex]]) } });
+    const report = await validateBytes(bytes);
+    expect(report.issues.messages.filter((m) => m.severity <= 1)).toEqual([]);
+    const len = new DataView(bytes.buffer, bytes.byteOffset).getUint32(12, true);
+    const g = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + len))) as {
+      images: unknown[]; materials: Array<{ name: string; pbrMetallicRoughness: { baseColorTexture?: unknown; metallicRoughnessTexture?: unknown }; normalTexture?: unknown }>;
+      meshes: Array<{ primitives: Array<{ attributes: { TEXCOORD_0?: number; POSITION: number } }> }>; accessors: Array<{ max?: number[]; min?: number[] }>;
+    };
+    expect(g.images).toHaveLength(3);
+    const oak = g.materials.find((m) => m.name.includes("Halifax Oak"))!;
+    expect(oak.pbrMetallicRoughness.baseColorTexture).toBeDefined();
+    expect(oak.pbrMetallicRoughness.metallicRoughnessTexture).toBeDefined();
+    expect(oak.normalTexture).toBeDefined();
+    const textured = g.meshes.filter((m) => m.primitives[0]!.attributes.TEXCOORD_0 !== undefined);
+    expect(textured.length).toBeGreaterThan(0);
+    // Without textures the file is unchanged.
+    expect(toGlb({ ...src(), textures: { finishOf: () => undefined, textures: new Map() } })).toEqual(glb);
+  });
 });
+
+/** A valid 2 × 2 RGB PNG of one colour. */
+function tinyPng(rgb: [number, number, number]): Uint8Array {
+  const crc = (b: Uint8Array) => {
+    let c = ~0;
+    for (const x of b) {
+      c ^= x;
+      for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
+    }
+    return ~c >>> 0;
+  };
+  const chunk = (type: string, data: Uint8Array) => {
+    const out = new Uint8Array(12 + data.length);
+    const dv = new DataView(out.buffer);
+    dv.setUint32(0, data.length);
+    out.set(new TextEncoder().encode(type), 4);
+    out.set(data, 8);
+    dv.setUint32(8 + data.length, crc(out.subarray(4, 8 + data.length)));
+    return out;
+  };
+  const ihdr = new Uint8Array(13);
+  new DataView(ihdr.buffer).setUint32(0, 2);
+  new DataView(ihdr.buffer).setUint32(4, 2);
+  ihdr.set([8, 2, 0, 0, 0], 8);
+  const raw = new Uint8Array([0, ...rgb, ...rgb, 0, ...rgb, ...rgb]);
+  const parts = [new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk("IHDR", ihdr), chunk("IDAT", new Uint8Array(deflateSync(raw))), chunk("IEND", new Uint8Array())];
+  const out = new Uint8Array(parts.reduce((s, p) => s + p.length, 0));
+  let o = 0;
+  for (const p of parts) {
+    out.set(p, o);
+    o += p.length;
+  }
+  return out;
+}
 
 describe("export files", () => {
   it("names the three files and gives the save dialog their type", async () => {

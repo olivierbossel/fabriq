@@ -6,7 +6,7 @@ import { de } from "../i18n/de";
 import { en } from "../i18n/en";
 import { fr } from "../i18n/fr";
 import { sampleProject } from "../sample-project";
-import { clientSheetPdf, overallSize, sheetMaterials, sheetRenders, type ClientSheetDocument, type SheetImage } from "./client-sheet-pdf";
+import { clientSheetPdf, overallSize, sheetDecors, sheetMaterials, sheetRenders, type ClientSheetDocument, type SheetImage } from "./client-sheet-pdf";
 
 GlobalWorkerOptions.workerSrc = new URL("../../node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs", import.meta.url).href;
 const fonts = new URL("../../node_modules/pdfjs-dist/standard_fonts/", import.meta.url).pathname;
@@ -82,6 +82,16 @@ describe("client sheet PDF", () => {
       "Page 1 of 2", "Page 2 of 2"]) {
       expect(all, s).toContain(s);
     }
+  });
+
+  it("names the decors with their manufacturer and reference", async () => {
+    const parts = base.build.layout!.parts;
+    const decors = sheetDecors(parts, (p) => (p.role === "door" ? { textureId: "tex_aaaaaaaaaaaa" } : undefined),
+      (id) => (id === "tex_aaaaaaaaaaaa" ? { name: "Halifax Oak", source: { manufacturer: "Egger", productRef: "H1180 ST37" } } : null), (id) => `Board ${id}`);
+    expect(decors).toHaveLength(1);
+    expect(decors[0]).toMatchObject({ name: "Halifax Oak", manufacturer: "Egger", productRef: "H1180 ST37" });
+    const all = (await read(await clientSheetPdf({ ...base, decors }))).text.join(" ");
+    for (const w of ["Decor", "Halifax Oak", "Egger · H1180 ST37"]) expect(all).toContain(w);
   });
 
   it("carries no price", async () => {

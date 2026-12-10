@@ -4,9 +4,12 @@ import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber"
 import { Boxes, DoorOpen, Maximize, Minus, PanelTopOpen, Plus, Ruler, Video } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  EdgesGeometry, LineBasicMaterial, MeshStandardMaterial, PMREMGenerator, ShadowMaterial,
-  type Group, type Texture,
+  BoxGeometry, EdgesGeometry, LineBasicMaterial, MeshStandardMaterial, PMREMGenerator, ShadowMaterial,
+  type Group, type Material, type Texture,
 } from "three";
+import { writeUvs } from "./present/FurnitureModel";
+import { MaterialKit } from "./present/materials";
+import { useTexturesVersion, type FinishOf } from "../lib/textures/service";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 import { Button } from "@/components/ui/button";
@@ -68,6 +71,8 @@ interface Props {
   children?: ReactNode;
   /** The step whose keys drive the view (O, X, Y, ., and ⌥1–4 for the camera in Design); none without it. */
   keys?: "design" | "build" | undefined;
+  /** The finish of each part (design over board): textured parts show their decor. */
+  finishOf?: FinishOf | undefined;
 }
 
 /** A toolbar toggle with its name and key in a tooltip. */
@@ -94,7 +99,7 @@ function webglAvailable(): boolean {
 }
 
 /** 3D view of the placed parts. Loaded on demand (three.js is a separate chunk). */
-export default function Preview3D({ layout, boards, cabinets, activePart, onHoverPart, onSelectSource, isSelected, focus, open: openProp, onOpenChange, children, keys: keyStep }: Props) {
+export default function Preview3D({ layout, boards, cabinets, activePart, onHoverPart, onSelectSource, isSelected, focus, open: openProp, onOpenChange, children, keys: keyStep, finishOf }: Props) {
   const { t } = useI18n();
   const [hideFronts, setHideFronts] = useState(false);
   const [exploded, setExploded] = useState(false);
@@ -166,7 +171,7 @@ export default function Preview3D({ layout, boards, cabinets, activePart, onHove
         className={onSelectSource ? "cursor-pointer" : "cursor-grab"}>
         <Lights layout={layout} />
         <Camera layout={layout} focus={focus} view={view} exploded={exploded} zoom={zoom} reducedMotion={reducedMotion} open={open ? motions : undefined} />
-        <Parts layout={layout} boards={boards} activePart={activePart} hideFronts={hideFronts} exploded={exploded} open={open} full={full} amounts={resolved?.amounts ?? EMPTY}
+        <Parts layout={layout} boards={boards} finishOf={finishOf} activePart={activePart} hideFronts={hideFronts} exploded={exploded} open={open} full={full} amounts={resolved?.amounts ?? EMPTY}
           info={info} frontsScene={frontsScene} interact={interact} handles={handles} reducedMotion={reducedMotion} onHoverPart={onHoverPart} onSelectSource={onSelectSource} isSelected={isSelected} colors={colors} />
         {dimensions && <Dimensions layout={cabinetLayout(layout, focus)} />}
       </Canvas>
@@ -320,10 +325,11 @@ interface SceneColors {
 
 const EMPTY: ReadonlyMap<string, number> = new Map();
 
-function Parts({ layout, boards, activePart, hideFronts, exploded, open, full: motions, amounts, info, frontsScene, interact, handles, reducedMotion, onHoverPart, onSelectSource, isSelected, colors }: {
+function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, open, full: motions, amounts, info, frontsScene, interact, handles, reducedMotion, onHoverPart, onSelectSource, isSelected, colors }: {
   colors: SceneColors;
   layout: PartLayout;
   boards: Board[];
+  finishOf?: FinishOf | undefined;
   activePart: string | null;
   hideFronts: boolean;
   exploded: boolean;
@@ -385,12 +391,29 @@ function Parts({ layout, boards, activePart, hideFronts, exploded, open, full: m
   }), [colors]);
   useEffect(() => () => Object.values(edges).forEach((m) => m.dispose()), [edges]);
 
+  // Textured parts (a finish with a texture) take the shared material kit at the editor's lighter quality: albedo and
+  // normal maps at 1024 px, on boxes with texture coordinates in mm.
+  const kit = useMemo(() => new MaterialKit("light"), []);
+  useEffect(() => () => kit.dispose(), [kit]);
+  const textures = useTexturesVersion();
   const placed = useMemo(() => layout.parts.map((p, i) => {
     const { center, size } = sceneBox(p);
     const mo = motions.get(p.source);
     const pivot: Vec3 = mo?.kind === "turn" ? mo.pivot : [0, 0, 0];
-    return { i, p, center, size, pivot, offset: explodeOffset(p, layout), color: boardColor(boards, p.boardId), finish: boards.find((b) => b.id === p.boardId)?.finish };
-  }), [layout, boards, motions]);
+    const board = boards.find((b) => b.id === p.boardId);
+    const finish = finishOf ? finishOf(p) : board?.finish;
+    const glassPart = board?.kind === "glass" || p.role === "glass_shelf";
+    let textured: { geometry: BoxGeometry; face: Material & { color: { set(c: string): unknown } } } | null = null;
+    if (finish?.textureId && !glassPart) {
+      const look = kit.board(board, finish, invalidate);
+      const axis = { x: 0, z: 1, y: 2 } as const;
+      const geometry = writeUvs(new BoxGeometry(size[0], size[1], size[2]), size, axis[p.axes.length], look.mapping, (i * 0.618) % 1);
+      Object.assign(look.face, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+      textured = { geometry, face: look.face };
+    }
+    return { i, p, center, size, pivot, offset: explodeOffset(p, layout), color: boardColor(boards, p.boardId), finish, textured };
+  }), [layout, boards, motions, finishOf, kit, invalidate, textures]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => placed.forEach((x) => x.textured?.geometry.dispose()), [placed]);
 
   // Parts that move with a front (a door, a drawer and its box, a pull-out shelf) live in one group per source. The
   // group carries the front's exploded offset too, so an open door explodes forward and its handle stays on it.
@@ -467,7 +490,7 @@ function Parts({ layout, boards, activePart, hideFronts, exploded, open, full: m
 
 
   const part = (x: (typeof placed)[number], pivot: Vec3) => {
-    const { i, p, center, size, offset, color, finish } = x;
+    const { i, p, center, size, offset, color, finish, textured } = x;
     if (hideFronts && FRONT_ROLES.has(p.role)) return null;
     const lit = p.partId === activePart;
     const chosen = isSelected?.(p.source) ?? false;
@@ -475,13 +498,18 @@ function Parts({ layout, boards, activePart, hideFronts, exploded, open, full: m
     const ghosted = litInside && FRONT_ROLES.has(p.role);
     // Boards are data: the tint of a selected or pointed part is the same forest in both themes, not the theme token.
     const shade = chosen ? mixColor(color, SELECT_TINT, 0.35) : lit ? mixColor(color, SELECT_TINT, 0.5) : color;
-    const material = materials.get(shade, { glass, ghost: ghosted, ...(finish?.roughness !== undefined ? { roughness: finish.roughness } : {}) });
+    const material = textured
+      ? (chosen || lit || ghosted ? kit.variant(textured.face as never, `${chosen ? "c" : lit ? "l" : ""}${ghosted ? "g" : ""}`, (m) => {
+        if (chosen || lit) m.color.set(mixColor("#ffffff", SELECT_TINT, chosen ? 0.35 : 0.5));
+        if (ghosted) Object.assign(m, { transparent: true, opacity: 0.22, depthWrite: false });
+      }) : textured.face)
+      : materials.get(shade, { glass, ghost: ghosted, ...(finish?.roughness !== undefined ? { roughness: finish.roughness } : {}) });
     // Inside a front's group the part sits where it is built; the group moves (opening and exploded view).
     const at = movedBy.has(i) ? center : position(center, offset, easeOut(progress.current));
     return (
       <group key={i} ref={(g) => { if (g) groups.current.set(i, g); else groups.current.delete(i); }}
         position={[at[0] - pivot[0], at[1] - pivot[1], at[2] - pivot[2]]}>
-        <mesh geometry={unitBox} material={material} scale={size} castShadow={!glass} receiveShadow
+        <mesh geometry={textured?.geometry ?? unitBox} material={material} scale={textured ? 1 : size} castShadow={!glass} receiveShadow
           onPointerOver={over(p)} onPointerOut={() => !fronts.dragging() && onHoverPart(null)} onClick={click(p)} {...(movedBy.has(i) ? {} : fronts.still)} />
         <lineSegments geometry={unitEdges} material={chosen || lit ? edges.lit : ghosted || glass ? edges.ghost : edges.normal} scale={size} raycast={() => null} />
       </group>

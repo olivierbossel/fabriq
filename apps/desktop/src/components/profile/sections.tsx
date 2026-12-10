@@ -232,7 +232,7 @@ export function BoardsSection() {
         onDuplicate={() => { edit((p) => duplicateItem(p, "boards", sel)); setSel(sel + 1); }}
         onRemove={() => void remove()} removeBlocked={blocked("boards", sel)}
         columns={[
-          { head: pe.field.id, cell: (r) => <><Chip color={r.color} /><span className="truncate font-medium">{r.id}</span></> },
+          { head: pe.field.id, cell: (r) => <><Chip color={r.color} textureId={r.finish?.textureId} /><span className="truncate font-medium">{r.id}</span></> },
           { head: pe.field.name, cell: (r) => <span className="line-clamp-1">{r.name}</span>, wide: true },
           { head: pe.field.thickness, cell: (r) => num(r.thickness, 1), numeric: true },
           { head: pe.field.sheetLength, cell: (r) => `${num(r.sheetLength, 0)} × ${num(r.sheetWidth, 0)}`, numeric: true, wide: true },

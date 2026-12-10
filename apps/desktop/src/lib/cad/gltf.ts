@@ -1,4 +1,5 @@
-import { cadModel, rgb, type CadSource } from "./model";
+import { faceUv, textureMapping, type PlacedPart, type TextureMapping } from "@timbr/engine";
+import { cadModel, rgb, type CadSource, type GlbImage, type GlbTexture } from "./model";
 
 /**
  * glTF 2.0 binary (.glb) of the furniture, written directly (no three.js scene, so it is the same file in the app, in
@@ -8,6 +9,10 @@ import { cadModel, rgb, type CadSource } from "./model";
  * Scene: a root node (the project) → a node per cabinet (at its origin) → a node per piece named like the part line
  * ("P07 Shelf, adjustable (2/6)"), with the part's data in `extras`. Each part line has one box mesh shared by its
  * pieces, and each board one material with its decor colour (converted to linear, as glTF requires).
+ *
+ * Pieces in a library texture get texture coordinates in mm (the texture's tile along the part's grain, as in the 3D
+ * view) and a material with its base colour, normal and metallic-roughness images embedded in the binary chunk; their
+ * mesh is shared by pieces of the same size. Without textures the file is the same as before.
  */
 
 const MM = 0.001;
@@ -26,6 +31,9 @@ export function toGlb(src: CadSource): Uint8Array {
   const accessors: Json[] = [];
   const bufferViews: Json[] = [];
   const materialOf = new Map<string, number>();
+  const images: Json[] = [];
+  const textures: Json[] = [];
+  const imageOf = new Map<GlbImage, number>();
 
   const material = (key: string, name: string, hex: string) => {
     let i = materialOf.get(key);
@@ -42,14 +50,43 @@ export function toGlb(src: CadSource): Uint8Array {
     bufferViews.push({ buffer: 0, byteOffset: offset, byteLength: bytes.byteLength, target });
     return bufferViews.length - 1;
   };
-  const boxMesh = (name: string, exact: [number, number, number], mat: number) => {
+  const boxMesh = (name: string, exact: [number, number, number], mat: number, uv?: { grainAxis: number; mapping: TextureMapping }) => {
     const size = exact.map(round) as [number, number, number];
     const { positions, normals, indices } = boxGeometry(size);
     const pos = accessors.push({ bufferView: view(positions, 34962), componentType: 5126, count: 24, type: "VEC3", min: [0, 0, 0], max: size }) - 1;
     const nor = accessors.push({ bufferView: view(normals, 34962), componentType: 5126, count: 24, type: "VEC3" }) - 1;
     const idx = accessors.push({ bufferView: view(indices, 34963), componentType: 5123, count: 36, type: "SCALAR" }) - 1;
-    meshes.push({ name, primitives: [{ attributes: { POSITION: pos, NORMAL: nor }, indices: idx, material: mat, mode: 4 }] });
+    const attributes: Json = { POSITION: pos, NORMAL: nor };
+    if (uv) {
+      const { uvs, tangents } = boxUvs(positions, normals, uv.grainAxis, uv.mapping, size);
+      attributes.TEXCOORD_0 = accessors.push({ bufferView: view(uvs, 34962), componentType: 5126, count: 24, type: "VEC2" }) - 1;
+      attributes.TANGENT = accessors.push({ bufferView: view(tangents, 34962), componentType: 5126, count: 24, type: "VEC4" }) - 1;
+    }
+    meshes.push({ name, primitives: [{ attributes, indices: idx, material: mat, mode: 4 }] });
     return meshes.length - 1;
+  };
+  const image = (img: GlbImage) => {
+    let i = imageOf.get(img);
+    if (i === undefined) {
+      i = images.push({ bufferView: bin.addView(img.bytes, bufferViews), mimeType: img.mimeType }) - 1;
+      textures.push({ sampler: 0, source: i });
+      imageOf.set(img, i);
+    }
+    return i;
+  };
+  const texturedMaterial = (key: string, name: string, tex: GlbTexture, roughness: number | undefined, tint: string | undefined) => {
+    let i = materialOf.get(key);
+    if (i === undefined) {
+      const color = (tint ?? tex.tint) ? (rgb((tint ?? tex.tint)!).map(linear) as number[]) : [1, 1, 1];
+      const pbr: Json = { baseColorTexture: { index: image(tex.baseColor) }, baseColorFactor: [...color, 1], metallicFactor: 0, roughnessFactor: roughness ?? tex.roughness ?? (tex.metallicRoughness ? 1 : 0.6) };
+      if (tex.metallicRoughness) pbr.metallicRoughnessTexture = { index: image(tex.metallicRoughness) };
+      const m: Json = { name, pbrMetallicRoughness: pbr };
+      if (tex.normal) m.normalTexture = { index: image(tex.normal), scale: 0.8 };
+      i = materials.length;
+      materials.push(m);
+      materialOf.set(key, i);
+    }
+    return i;
   };
 
   const root: Json = { name: model.name, children: [] as number[] };
@@ -60,15 +97,21 @@ export function toGlb(src: CadSource): Uint8Array {
     (root.children as number[]).push(nodes.push(cabNode) - 1);
     for (const part of cab.parts) {
       const { line } = part;
-      const mat = material(line.boardId, part.board ? `${part.board.id} ${part.board.name}` : line.boardId, part.color);
+      const plain = material(line.boardId, part.board ? `${part.board.id} ${part.board.name}` : line.boardId, part.color);
       const meshBySize = new Map<string, number>();
       part.pieces.forEach((p, i) => {
         // Scene size of the piece: X = dx, Y = dz (height), Z = dy (depth); pieces of a line share the mesh.
         const size: [number, number, number] = [p.dx * MM, p.dz * MM, p.dy * MM];
-        const key = size.join("|");
+        const finish = src.textures?.finishOf(p);
+        const tex = finish?.textureId ? src.textures?.textures.get(finish.textureId) : undefined;
+        const mapping = tex ? textureMapping(tex.tile, tex.grain, finish) : null;
+        const key = mapping ? `${size.join("|")}|${finish!.textureId}|${p.axes.length}|${mapping.tileU}|${mapping.tileV}|${mapping.swap}` : size.join("|");
+        const mat = tex && finish?.textureId
+          ? texturedMaterial(`${line.boardId}|${finish.textureId}|${finish.roughness ?? ""}|${finish.tint ?? ""}`, `${part.board ? `${part.board.id} ` : ""}${tex.name}`, tex, finish.roughness, finish.tint)
+          : plain;
         let mesh = meshBySize.get(key);
         if (mesh === undefined) {
-          mesh = boxMesh(part.name, size, mat);
+          mesh = boxMesh(part.name, size, mat, mapping ? { grainAxis: GRAIN_AXIS[p.axes.length], mapping } : undefined);
           meshBySize.set(key, mesh);
         }
         const name = part.pieces.length > 1 ? `${part.name} (${i + 1}/${part.pieces.length})` : part.name;
@@ -95,6 +138,7 @@ export function toGlb(src: CadSource): Uint8Array {
     accessors,
     bufferViews,
     buffers: [{ byteLength: body.byteLength }],
+    ...(images.length ? { images, textures, samplers: [{ magFilter: 9729, minFilter: 9987, wrapS: 10497, wrapT: 10497 }] } : {}),
   };
   return glb(gltf, body);
 }
@@ -125,6 +169,35 @@ function boxGeometry([sx, sy, sz]: [number, number, number]) {
   return { positions, normals, indices };
 }
 
+/** Engine axis of a piece's length → scene axis (X = x, Y = z, Z = y). */
+const GRAIN_AXIS: Record<PlacedPart["axes"]["length"], number> = { x: 0, z: 1, y: 2 };
+
+/**
+ * Texture coordinates of a box (see `boxGeometry`) in mm: on each face the grain axis (or, on an end face, the longer
+ * side) and the other axis go through `faceUv`, as in the 3D view.
+ */
+function boxUvs(positions: Float32Array, normals: Float32Array, grainAxis: number, mapping: TextureMapping, size: [number, number, number]): { uvs: Float32Array; tangents: Float32Array } {
+  const uvs = new Float32Array(48);
+  const tangents = new Float32Array(96);
+  for (let k = 0; k < 24; k++) {
+    const n = [0, 1, 2].find((a) => normals[k * 3 + a] !== 0)!;
+    const others = [0, 1, 2].filter((a) => a !== n);
+    const u = others.includes(grainAxis) ? grainAxis : (size[others[0]!]! >= size[others[1]!]! ? others[0]! : others[1]!);
+    const v = others.find((a) => a !== u)!;
+    const [a, b] = faceUv(positions[k * 3 + u]! / MM, positions[k * 3 + v]! / MM, mapping);
+    uvs[k * 2] = round(a);
+    uvs[k * 2 + 1] = round(b);
+    // Tangent: where the texture's u grows; the sign makes cross(normal, tangent) × w point where v grows.
+    const tAxis = mapping.swap ? v : u;
+    const bAxis = mapping.swap ? u : v;
+    const N = [0, 1, 2].map((x) => normals[k * 3 + x]!);
+    const T = [0, 1, 2].map((x) => (x === tAxis ? 1 : 0));
+    const cross = [N[1]! * T[2]! - N[2]! * T[1]!, N[2]! * T[0]! - N[0]! * T[2]!, N[0]! * T[1]! - N[1]! * T[0]!];
+    tangents.set([...T, cross[bAxis]! >= 0 ? 1 : -1], k * 4);
+  }
+  return { uvs, tangents };
+}
+
 /** sRGB channel (0–1) to linear, as glTF's baseColorFactor expects. */
 function linear(c: number): number {
   return round(c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -151,6 +224,11 @@ class BinWriter {
       this.length += pad;
     }
     return offset;
+  }
+  /** Appends `data` as a buffer view (no target: images) and returns the view's index. */
+  addView(data: Uint8Array, views: Json[]): number {
+    const offset = this.add(data);
+    return views.push({ buffer: 0, byteOffset: offset, byteLength: data.byteLength }) - 1;
   }
   bytes(): Uint8Array {
     const out = new Uint8Array(this.length);

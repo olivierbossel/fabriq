@@ -28,6 +28,7 @@ import { ElevationEditor } from "./ElevationEditor";
 import { OptionCards } from "./OptionCards";
 import { SidePanel } from "./SidePanel";
 import { WarningsPanel } from "./WarningsPanel";
+import { useFinishOf } from "../../lib/textures/service";
 
 const Preview3D = lazy(() => import("../Preview3D"));
 
@@ -258,10 +259,11 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
     if (s) setSelection(s);
   }, [design]);
 
+  const finishOf = useFinishOf(design, profile);
   const preview3d = (
     <ErrorBoundary fallback={<p className="absolute inset-x-4 top-16 text-xs text-foreground" role="status">{t.preview3d.unavailable}</p>}>
       <Suspense fallback={<p className="absolute inset-x-4 top-16 text-xs text-muted-foreground" role="status">{t.preview3d.loading}</p>}>
-        <Preview3D keys="design" layout={shownBuild.layout} cabinets={shownBuild.cabinets} boards={profile.boards} activePart={hovered} onHoverPart={setHovered}
+        <Preview3D keys="design" layout={shownBuild.layout} cabinets={shownBuild.cabinets} boards={profile.boards} finishOf={finishOf} activePart={hovered} onHoverPart={setHovered}
           onSelectSource={selectSource} isSelected={isSelected} focus={cabinetId} open={open} onOpenChange={setOpen}>
           <WarningsPanel design={design} build={build} onSelect={setSelection} />
         </Preview3D>

@@ -111,7 +111,7 @@ function CabinetMenu({ cabinet, open }: { cabinet: ResolvedCabinet; open: (p: Pa
   return (
     <>
       <div className="flex min-h-14 items-center gap-2 border-b border-border-soft px-5 py-2">
-        <Chip color={front?.color} size="legend" />
+        <Chip color={front?.color} textureId={front?.finish?.textureId} size="legend" />
         {api.design.cabinets.length > 1 ? (
           <Select value={cabinet.id} onValueChange={(id) => api.select(cabinetSelection(id))}>
             <SelectTrigger size="sm" aria-label={m.cabinet} className="min-w-0 flex-1"><SelectValue /></SelectTrigger>
@@ -321,7 +321,7 @@ function CabinetPanel({ panel, cabinet, back }: { panel: Exclude<Panel, "menu">;
         <Group label={t.ed.colour.inUse}>
           <ul className="grid gap-1.5">
             {used.map((b) => (
-              <li key={b.id} className="flex items-center gap-2 text-sm"><Chip color={b.color} /><span className="truncate">{b.name}</span><span className="ml-auto text-xs text-muted-foreground tabular-nums">{mm(b.thickness, intl)}</span></li>
+              <li key={b.id} className="flex items-center gap-2 text-sm"><Chip color={b.color} textureId={b.finish?.textureId} /><span className="truncate">{b.name}</span><span className="ml-auto text-xs text-muted-foreground tabular-nums">{mm(b.thickness, intl)}</span></li>
             ))}
           </ul>
         </Group>

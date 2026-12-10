@@ -137,6 +137,7 @@ export const presentEn = {
     overall: (w: string, h: string, d: string) => `Overall ${w} × ${h} × ${d} mm (width × height × depth)`,
     materials: "Materials and colours",
     uses: { carcass: "Carcass", fronts: "Fronts", back: "Back", other: "Other parts" },
+    decor: "Decor",
     edgeBands: "Edge banding",
     handles: "Handles",
     page: (n: number, of: number) => `Page ${n} of ${of}`,

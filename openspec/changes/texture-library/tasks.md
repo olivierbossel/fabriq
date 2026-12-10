@@ -18,10 +18,10 @@
 
 ## 4. Rendering
 
-- [ ] 4.1 `MaterialKit`: library maps, mm mapping, grain, rotation, DX normals, gloss, light quality, variants; `FurnitureModel` gets part finishes
-- [ ] 4.2 Editor `Preview3D` uses the kit for textured parts; chips show thumbnails
-- [ ] 4.3 glb export embeds textures with UVs (tests with gltf-validator); client sheet names decors
-- [ ] 4.4 Commit: `feat(desktop): render library textures in the editor, Present and exports`
+- [x] 4.1 `MaterialKit`: library maps, mm mapping, grain, rotation, DX normals, gloss, light quality, variants; `FurnitureModel` gets part finishes
+- [x] 4.2 Editor `Preview3D` uses the kit for textured parts; chips show thumbnails
+- [x] 4.3 glb export embeds textures with UVs (tests with gltf-validator); client sheet names decors
+- [x] 4.4 Commit: `feat(desktop): render library textures in the editor, Present and exports`
 
 ## 5. Interface
 

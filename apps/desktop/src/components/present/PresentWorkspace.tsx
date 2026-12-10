@@ -1,4 +1,5 @@
-import type { Build, CompanyProfile } from "@timbr/engine";
+import type { Build, CompanyProfile, DesignInput } from "@timbr/engine";
+import { useFinishOf } from "../../lib/textures/service";
 import {
   ASPECTS, BACKGROUNDS, CAMERA_PRESETS, ENVIRONMENTS, FLOORS, OUTPUT_SIZES, ROOM_PRESETS, SAMPLE_COUNTS, sceneSettings,
   type Aspect, type CameraPreset, type EnvironmentId, type RenderRecord, type RoomPreset, type Scene, type SceneSettings,
@@ -52,11 +53,13 @@ const SAVE_DELAY_MS = 500;
 const FOCALS = [24, 28, 35, 50, 85] as const;
 const F_STOPS = [1.8, 2.8, 4, 5.6, 8] as const;
 
-export default function PresentWorkspace({ projectId, projectName, scene: initial, build, profile, onSceneChange }: {
+export default function PresentWorkspace({ projectId, projectName, scene: initial, build, design, profile, onSceneChange }: {
   projectId: string;
   projectName: string;
   scene: Scene;
   build: Build;
+  /** The design the build comes from: its finishes (textures per element, type or cabinet) reach the renders. */
+  design?: DesignInput | null | undefined;
   profile: CompanyProfile;
   /** The scene as saved (kept by the project screen for the next time Present opens). */
   onSceneChange: (scene: Scene) => void;
@@ -103,7 +106,8 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
   const set = <K extends keyof SceneSettings>(key: K, patch: Partial<SceneSettings[K]>) => update((s) => ({ ...s, [key]: { ...s[key], ...patch } }));
 
   const hd = useHdEnvironments();
-  const furniture = useMemo(() => ({ layout: build.layout, cabinets: build.cabinets, boards: profile.boards }), [build.layout, build.cabinets, profile.boards]);
+  const finishOf = useFinishOf(design, profile);
+  const furniture = useMemo(() => ({ layout: build.layout, cabinets: build.cabinets, boards: profile.boards, finishOf }), [build.layout, build.cabinets, profile.boards, finishOf]);
   const busy = progress !== null;
   // The fronts' resolved poses (from the viewport), shown in the Fronts list; a click on a front in Custom toggles it.
   const [fronts, setFronts] = useState<ResolvedFronts | null>(null);

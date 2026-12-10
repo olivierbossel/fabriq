@@ -18,6 +18,7 @@ import { ShelfDecor } from "./Decor";
 import { EnvironmentStore, placeEnvironment, type LoadedEnvironment, type PlacedEnvironment } from "./environment";
 import { FurnitureModel } from "./FurnitureModel";
 import { MaterialKit } from "./materials";
+import type { FinishOf } from "../../lib/textures/service";
 import { Props } from "./Props";
 import { SceneRenderer, type RenderedImage, type RenderProgress } from "./render";
 import { RoomModel } from "./RoomModel";
@@ -39,6 +40,8 @@ export interface FurnitureInput {
   layout: PartLayout;
   cabinets: readonly ResolvedCabinet[];
   boards: readonly Board[];
+  /** The finish of each part (design over board). */
+  finishOf?: FinishOf | undefined;
 }
 
 const BACKDROP = "#d8d5cf";
@@ -320,7 +323,7 @@ function Stage({ settings, furniture, handle, onFreeCamera, busy, onFronts, onFr
         <RoomModel room={layout} floor={room.floor} wallColor={room.wallColor} kit={kit} onReady={onReady} />
         <Props props={layout.props} kit={kit} ceiling={layout.height} onReady={onReady} />
         <group ref={furnitureRoot} position={translate}>
-          <FurnitureModel layout={furniture.layout} cabinets={furniture.cabinets} boards={furniture.boards} kit={kit} motions={full} fronts={moving} onReady={onReady} />
+          <FurnitureModel layout={furniture.layout} cabinets={furniture.cabinets} boards={furniture.boards} finishOf={furniture.finishOf} kit={kit} motions={full} fronts={moving} onReady={onReady} />
           {placement.styling && <ShelfDecor cabinets={furniture.cabinets} placements={furniture.layout.cabinets} kit={kit} onReady={onReady} />}
         </group>
       </group>

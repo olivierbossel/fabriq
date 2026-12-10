@@ -18,6 +18,35 @@ export interface CadSource {
   profile: Pick<CompanyProfile, "boards" | "edgeBands" | "construction">;
   /** Role in the document language ("Side", "Côté"). */
   roleName: (role: PartRole) => string;
+  /** glTF only: the decor textures of the parts (prepared images and each piece's finish). */
+  textures?: CadTextures | undefined;
+}
+
+/** An image embedded in a glTF file. */
+export interface GlbImage {
+  bytes: Uint8Array;
+  mimeType: "image/png" | "image/jpeg";
+}
+
+/**
+ * A library texture ready for glTF: its images (normal maps in OpenGL convention, roughness packed into the green
+ * channel of a metallic-roughness image, as glTF wants), its tile size and grain.
+ */
+export interface GlbTexture {
+  name: string;
+  tile: { width: number; height: number };
+  grain: "horizontal" | "vertical" | "none";
+  baseColor: GlbImage;
+  normal?: GlbImage | undefined;
+  metallicRoughness?: GlbImage | undefined;
+  roughness?: number | undefined;
+  tint?: string | undefined;
+}
+
+export interface CadTextures {
+  finishOf: (piece: PlacedPart) => import("@timbr/engine").Finish | undefined;
+  /** By texture id. */
+  textures: ReadonlyMap<string, GlbTexture>;
 }
 
 export interface CadPart {

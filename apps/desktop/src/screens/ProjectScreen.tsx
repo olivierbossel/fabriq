@@ -43,6 +43,7 @@ import { useNesting } from "../lib/nesting";
 import type { ProjectAsset, ProjectInput } from "../lib/projects";
 import type { Scene } from "@timbr/project-file";
 import { useSession, withStep, type Step } from "../lib/session";
+import { useFinishOf } from "../lib/textures/service";
 
 /** three.js is large: the 3D view is its own chunk, loaded the first time 3D is chosen. */
 const Preview3D = lazy(() => import("../components/Preview3D"));
@@ -170,6 +171,7 @@ function ProjectBody({ project, projectId, profile, crumbs, onSaveDesign, initia
   useEffect(() => session.update({ steps: withStep(session.current().steps, projectId, step) }), [session, projectId, step]);
   useEffect(() => session.update({ canvasView: view }), [session, view]);
 
+  const finishOf = useFinishOf(design, profile);
   const result = useMemo(
     () => evaluate(design, profile, nesting.resolve),
     // `nesting.version` changes when a cutting plan arrives from the worker.
@@ -333,7 +335,7 @@ function ProjectBody({ project, projectId, profile, crumbs, onSaveDesign, initia
       <ProjectFileMenu path={file.path} state={fileState} onSave={() => void saveFile("save")} onSaveAs={() => void saveFile("saveAs")}
         onReadDrawing={readDrawing} onAddToLibrary={() => void toLibrary()} />
       {build && (
-        <ExportMenu project={project.name} build={build} profile={profile}
+        <ExportMenu project={project.name} build={build} profile={profile} finishOf={finishOf}
           sheet={{ customer: project.customer, renders: scene.renders, thumbnail: scene.thumbnailRender, readAsset }}
           disabled={current ? null : t.editor.incompleteHint} planReason={t.sheets.optimising} />
       )}
@@ -370,7 +372,7 @@ function ProjectBody({ project, projectId, profile, crumbs, onSaveDesign, initia
       <Screen top={top()} full>
         <ErrorBoundary fallback={<p className="p-4 text-sm text-foreground" role="status">{t.present.unavailable}</p>}>
           <Suspense fallback={<p className="p-4 text-sm text-muted-foreground" role="status">{t.present.loading}</p>}>
-            <PresentWorkspace projectId={projectId} projectName={project.name} scene={scene} build={build} profile={profile}
+            <PresentWorkspace projectId={projectId} projectName={project.name} scene={scene} build={build} design={design} profile={profile}
               onSceneChange={setScene} />
           </Suspense>
         </ErrorBoundary>
@@ -402,7 +404,7 @@ function ProjectBody({ project, projectId, profile, crumbs, onSaveDesign, initia
             ) : view === "3d" ? (
               <ErrorBoundary fallback={<p className="absolute inset-x-4 top-16 text-xs text-foreground" role="status">{t.preview3d.unavailable}</p>}>
                 <Suspense fallback={<p className="absolute inset-x-4 top-16 text-xs text-muted-foreground" role="status">{t.preview3d.loading}</p>}>
-                  <Preview3D keys="build" layout={build.layout} cabinets={build.cabinets} boards={profile.boards} activePart={activePart} onHoverPart={setHoveredPart} />
+                  <Preview3D keys="build" layout={build.layout} cabinets={build.cabinets} boards={profile.boards} finishOf={finishOf} activePart={activePart} onHoverPart={setHoveredPart} />
                 </Suspense>
               </ErrorBoundary>
             ) : (

@@ -139,6 +139,7 @@ export const presentDe: typeof presentEn = {
     overall: (w: string, h: string, d: string) => `Gesamtmasse ${w} × ${h} × ${d} mm (Breite × Höhe × Tiefe)`,
     materials: "Materialien und Farben",
     uses: { carcass: "Korpus", fronts: "Fronten", back: "Rückwand", other: "Weitere Teile" },
+    decor: "Dekor",
     edgeBands: "Kanten",
     handles: "Griffe",
     page: (n: number, of: number) => `Seite ${n} von ${of}`,
