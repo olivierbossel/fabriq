@@ -253,7 +253,9 @@ export async function cuttingPlanPdf(doc: CuttingPlanDocument): Promise<Uint8Arr
       cols: [{ share: 0.2, align: "left" }, { share: 0.38, align: "left" }, { share: 0.3, align: "right" }, { share: 0.12, align: "right" }],
       rows: [...lines].sort(([a], [b]) => a.localeCompare(b, "en", { numeric: true })).map(([id, l]) => {
         const part = partOf(id);
-        return [`${id}${l.rotated ? "*" : ""}`, part ? t.role[part.role] : "", `${fig(l.length)} × ${fig(l.width)}`, String(l.n)];
+        // A part cut at an angle (under a sloped top) is nested as its rectangle: its angle says it is cut after.
+        const angle = part?.cuts?.[0] ? ` · ${fig(part.cuts[0].angle)}°` : "";
+        return [`${id}${l.rotated ? "*" : ""}`, part ? t.role[part.role] : "", `${fig(l.length)} × ${fig(l.width)}${angle}`, String(l.n)];
       }),
     };
   }

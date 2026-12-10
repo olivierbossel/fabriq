@@ -1,9 +1,11 @@
-import { columnRuns, uprightOf, type FrontKind, type ResolvedCabinet, type ResolvedNode } from "@timbr/engine";
+import { ceilingAt, columnRuns, leafEdges, slopeOf, topAt, uprightOf, type FrontKind, type ResolvedCabinet, type ResolvedNode } from "@timbr/engine";
 
 /**
  * The front elevation of a resolved cabinet as shapes in mm (x from the left outer face, z up from the floor): what the
  * 2D view draws on screen and the quote PDF draws on paper, so both show the same thing. Fronts are drawn where the
- * engine resolved them (overlay or inset, spanning several compartments).
+ * engine resolved them (overlay or inset, spanning several compartments). Under a sloped top the pieces the slope
+ * reaches (sides, top, uprights, dividers, doors and panels) carry their true outline in `points`; their rectangle is
+ * the outline's bounding box.
  */
 
 /** A board seen edge-on or face-on: carcass pieces, fixed shelves and dividers, the plinth front, fillers. */
@@ -14,6 +16,22 @@ export interface ElevationRect {
   z: number;
   w: number;
   h: number;
+  /** A piece cut along a sloped top: its outline seen from the front (x, z), drawn instead of the rectangle. */
+  points?: Array<[number, number]>;
+}
+
+/** The outline of a shape: its points, or its rectangle's corners. */
+export function outlineOf(r: ElevationRect): Array<[number, number]> {
+  return r.points ?? [[r.x, r.z], [r.x + r.w, r.z], [r.x + r.w, r.z + r.h], [r.x, r.z + r.h]];
+}
+
+/** A polygon given by its points as its bounding rectangle with those points. */
+function shape(source: string, points: Array<[number, number]>): ElevationRect {
+  const xs = points.map((q) => q[0]);
+  const zs = points.map((q) => q[1]);
+  const x = Math.min(...xs);
+  const z = Math.min(...zs);
+  return { source, x, z, w: Math.max(...xs) - x, h: Math.max(...zs) - z, points };
 }
 
 /** An adjustable, glass or pull-out shelf or a rail, drawn as a dashed line across its opening. */
@@ -130,6 +148,9 @@ export function elevationGeometry(c: ResolvedCabinet, _doorGap?: number): Elevat
   const first = runs[0]!;
   const last = runs[runs.length - 1]!;
   const on = c.top.kind === "on";
+  // A sloped top (engine: slope.ts): the boards it reaches end along it.
+  const sl = slopeOf(c);
+  if (sl) return slopedGeometry(c, sl);
   const carcass: ElevationRect[] = [
     { source: `${c.id}/sideL`, x: 0, z: B, w: t, h: on ? c.carcassHeight - t : first.carcassHeight },
     { source: `${c.id}/sideR`, x: c.width - t, z: B, w: t, h: on ? c.carcassHeight - t : last.carcassHeight },
@@ -147,6 +168,31 @@ export function elevationGeometry(c: ResolvedCabinet, _doorGap?: number): Elevat
     ...(c.fillers.right > 0 ? [{ source: `${c.id}/fillerR`, x: c.width, z: B, w: c.fillers.right, h: last.carcassHeight }] : []),
   ];
 
+  return { carcass, ...insideGeometry(c, null) };
+}
+
+/** The carcass under a sloped top: sides, the top along the slope, uprights up to it (outlines from the front). */
+function slopedGeometry(c: ResolvedCabinet, sl: NonNullable<ReturnType<typeof slopeOf>>): ElevationGeometry {
+  const t = c.thickness;
+  const B = c.baseHeight;
+  const top = (x: number) => topAt(sl, x);
+  const ceil = (x: number) => ceilingAt(sl, x);
+  const W = c.width;
+  const carcass: ElevationRect[] = [
+    shape(`${c.id}/sideL`, [[0, B], [t, B], [t, top(t)], [0, top(0)]]),
+    shape(`${c.id}/sideR`, [[W - t, B], [W, B], [W, top(W)], [W - t, top(W - t)]]),
+    ...(c.top.kind === "none" ? [] : [shape(`${c.id}/top`, [[t, ceil(t)], [W - t, ceil(W - t)], [W - t, top(W - t)], [t, top(t)]])]),
+    { source: `${c.id}/bottom`, x: t, z: B, w: W - 2 * t, h: t },
+    ...c.columns.slice(1).map((col) => shape(`${c.id}/upright${col.index}`, [[col.x - t, B + t], [col.x, B + t], [col.x, ceil(col.x)], [col.x - t, ceil(col.x - t)]])),
+    ...(c.base.kind === "plinth" && B > 0 ? [{ source: `${c.id}/plinthFront`, x: 0, z: 0, w: W, h: B }] : []),
+    ...(c.fillers.left > 0 ? [{ source: `${c.id}/fillerL`, x: -c.fillers.left, z: B, w: c.fillers.left, h: top(0) - B }] : []),
+    ...(c.fillers.right > 0 ? [{ source: `${c.id}/fillerR`, x: W, z: B, w: c.fillers.right, h: top(W) - B }] : []),
+  ];
+  return { carcass, ...insideGeometry(c, sl) };
+}
+
+/** What is inside the carcass: fixed shelves, dividers, loose shelves, fronts, cut-outs and openings. */
+function insideGeometry(c: ResolvedCabinet, sl: ReturnType<typeof slopeOf>): Omit<ElevationGeometry, "carcass"> {
   const inner: ElevationRect[] = [];
   const shelves: ElevationShelf[] = [];
   const fronts: ElevationFront[] = [];
@@ -158,9 +204,13 @@ export function elevationGeometry(c: ResolvedCabinet, _doorGap?: number): Elevat
       const kids = n.split.children;
       kids.forEach((k, i) => {
         if (i === kids.length - 1) return;
+        const dt = n.split!.thickness;
+        const x0 = k.x + k.width;
         inner.push(n.split!.along === "height"
-          ? { source: `${k.path}/top`, x: n.x, z: k.z + k.height, w: n.width, h: n.split!.thickness }
-          : { source: `${k.path}/right`, x: k.x + k.width, z: n.z, w: n.split!.thickness, h: n.height });
+          ? { source: `${k.path}/top`, x: n.x, z: k.z + k.height, w: n.width, h: dt }
+          // A divider reaching a sloped top ends along it.
+          : sl && n.rise ? shape(`${k.path}/right`, [[x0, n.z], [x0 + dt, n.z], [x0 + dt, ceilingAt(sl, x0 + dt)], [x0, ceilingAt(sl, x0)]])
+          : { source: `${k.path}/right`, x: x0, z: n.z, w: dt, h: n.height });
       });
       kids.forEach((k) => visit(k, column, row));
     } else {
@@ -201,18 +251,24 @@ export function elevationGeometry(c: ResolvedCabinet, _doorGap?: number): Elevat
         const x = leaf.x;
         const w = leaf.width;
         const z = f.z;
-        const h = f.height;
-        const out: ElevationFront = { source: `${f.path}/${kind === "door" ? `door${leaf.suffix}` : kind}`, kind, boardId: f.boardId, glass: f.glass, x, z, w, h, y: f.y };
+        // Under a sloped top a leaf is a trapezoid: its left and right edges are as high as the slope lets them.
+        const e = f.rise ? leafEdges(f, leaf) : { left: f.height, right: f.height };
+        const h = Math.max(e.left, e.right);
+        const source = `${f.path}/${kind === "door" ? `door${leaf.suffix}` : kind}`;
+        const out: ElevationFront = { source, kind, boardId: f.boardId, glass: f.glass, x, z, w, h, y: f.y };
+        if (f.rise) out.points = [[x, z], [x + w, z], [x + w, z + e.right], [x, z + e.left]];
         const style = f.handle.style ?? "bar";
         if (leaf.hinge) out.hinge = leaf.hinge;
         if (kind === "door") out.opening = f.opening;
         if (leaf.hinge === "left" || leaf.hinge === "right") {
           const hingeX = leaf.hinge === "left" ? x : x + w;
           const freeX = leaf.hinge === "left" ? x + w : x;
-          out.swing = [[freeX, z + h], [hingeX, z + h / 2], [freeX, z]];
+          const hingeH = leaf.hinge === "left" ? e.left : e.right;
+          const freeH = leaf.hinge === "left" ? e.right : e.left;
+          out.swing = [[freeX, z + freeH], [hingeX, z + hingeH / 2], [freeX, z]];
           const inset = style === "edge" ? EDGE_DROP : DOOR_HANDLE_INSET;
           const hx = freeX + (leaf.hinge === "left" ? -inset : inset);
-          const hz = f.handle.position === "top" ? z + h - Math.min(DOOR_HANDLE_END, h / 3) : f.handle.position === "bottom" ? z + Math.min(DOOR_HANDLE_END, h / 3) : z + h / 2;
+          const hz = f.handle.position === "top" ? z + freeH - Math.min(DOOR_HANDLE_END, freeH / 3) : f.handle.position === "bottom" ? z + Math.min(DOOR_HANDLE_END, freeH / 3) : z + freeH / 2;
           if (withHandle) {
             out.handle = segment(hx, hz, f.handle.orientation === "horizontal" ? "horizontal" : "vertical", style, w);
             dress(out, f.handle);
@@ -240,5 +296,5 @@ export function elevationGeometry(c: ResolvedCabinet, _doorGap?: number): Elevat
       visit(row, col.index, k);
     });
   }
-  return { carcass, inner, shelves, fronts, cutouts, openings };
+  return { inner, shelves, fronts, cutouts, openings };
 }

@@ -1,7 +1,7 @@
 import { faceUv, type Board, type PartLayout, type PlacedPart, type ResolvedCabinet, type TextureMapping } from "@timbr/engine";
 import type { ThreeElements } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
-import { BufferAttribute, type Material } from "three";
+import { BufferAttribute, type BufferGeometry, type Material } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { motionAt, sceneHandles, type FrontMotion } from "../../lib/editor/motion";
 import type { FrontTransitions } from "../three/useFrontTransitions";
@@ -9,12 +9,14 @@ import { sceneBox, type Vec3 } from "../../lib/preview3d";
 import { HandleMesh } from "../three/HandleMesh";
 import { useTexturesVersion, type FinishOf } from "../../lib/textures/service";
 import type { MaterialKit } from "./materials";
+import { shapedGeometry } from "../three/shapedGeometry";
 
 /**
  * The furniture as built by the engine, for presentation: every part a box with ~1 mm rounded edges (so its edges catch
  * the light like a real panel), its faces in the board's decor and its narrow faces in the edge band, UVs in mm along
  * the part's length (the grain direction) with a random start per part, doors and drawers in their resolved (collision-
- * free) poses, moved by `fronts` (transitions, clicks and drags). Parts are
+ * free) poses, moved by `fronts` (transitions, clicks and drags). A piece under a sloped top is its outline extruded,
+ * with sharp edges (lib/shaped-piece.ts). Parts are
  * shrunk by 0.1 mm per side so that touching or grooved parts never share a plane (no z-fighting). Scene units mm.
  */
 
@@ -74,7 +76,7 @@ export function partGeometry(size: Vec3, grainAxis: number, mapping: TextureMapp
 interface Piece {
   key: string;
   center: Vec3;
-  geometry: RoundedBoxGeometry;
+  geometry: RoundedBoxGeometry | BufferGeometry;
   materials: Material[];
   glass: boolean;
 }
@@ -106,8 +108,10 @@ export function FurnitureModel({ layout, cabinets, boards, finishOf, kit, motion
     const look = kit.board(glassPart && board?.kind !== "glass" ? { ...(board ?? { id: "glass" }), kind: "glass" } as Board : board, glassPart ? undefined : finishOf?.(p), onReady);
     const { center, size } = sceneBox(p);
     const thickness = SCENE_AXIS[p.axes.thickness];
-    const geometry = partGeometry(size, SCENE_AXIS[p.axes.length], look.mapping, hash(`${p.partId}:${i}`));
-    const materials = GROUP_AXIS.map((axis) => (axis === thickness ? look.face : look.edge));
+    // A piece under a sloped top is its outline extruded (sharp edges), its two large faces in the decor.
+    const shaped = shapedGeometry(p, { shrink: SHRINK, mapping: look.mapping, seed: hash(`${p.partId}:${i}`) });
+    const geometry = shaped ?? partGeometry(size, SCENE_AXIS[p.axes.length], look.mapping, hash(`${p.partId}:${i}`));
+    const materials = shaped ? [look.face, look.edge] : GROUP_AXIS.map((axis) => (axis === thickness ? look.face : look.edge));
     return { key: `${p.partId}:${i}`, source: p.source, center, geometry, materials, glass: look.glass };
   }), [layout, boards, kit, onReady, finishOf, textures]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => pieces.forEach((x) => x.geometry.dispose()), [pieces]);

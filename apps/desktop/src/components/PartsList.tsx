@@ -140,6 +140,11 @@ export function PartsList({ parts, total, boards, messages, hovered, onHover, ba
                   {/* Long roles (Schubladenrückwand) hyphenate in the interface language rather than widen the table. */}
                   <td className={cn(cell, "whitespace-normal hyphens-auto [overflow-wrap:anywhere]")}>
                     <span className="whitespace-nowrap text-muted-foreground">{p.id}</span> {t.role[p.role]}
+                    {p.cuts && (
+                      <span className="ml-1.5 inline-block rounded-sm bg-muted px-1 whitespace-nowrap text-2xs font-semibold text-muted-foreground tabular-nums" title={p.cuts.map(t.exports.cut).join("\n")}>
+                        {t.parts.angled(p.cuts[0]!.angle)}
+                      </span>
+                    )}
                     {msgs.map((m, i) => (
                       <span key={`${m.code}${i}`} className={cn("ml-1.5 inline-block rounded-sm px-1 whitespace-nowrap text-2xs font-semibold", m.level === "blocking" ? "bg-block-soft text-block-foreground" : m.level === "warning" ? "bg-warn-soft text-warn-foreground" : "bg-muted text-muted-foreground")}>
                         {t.flag[m.code]}

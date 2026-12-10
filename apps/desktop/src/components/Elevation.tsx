@@ -1,7 +1,7 @@
 import type { Board, ResolvedCabinet } from "@timbr/engine";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useI18n } from "../i18n";
-import { elevationGeometry, resolvedRows } from "../lib/elevation-geometry";
+import { elevationGeometry, resolvedRows, type ElevationRect } from "../lib/elevation-geometry";
 
 interface Props {
   cabinet: ResolvedCabinet;
@@ -52,9 +52,16 @@ export function Elevation({ cabinet: c, doorGap, boards, highlight, onHoverSourc
       strokeWidth={on(src) ? 2.2 : 1.2} {...hov(src)} {...extra} />
   );
 
+  /** A piece: its rectangle, or its outline when it is cut along a sloped top. */
+  const piece = (r: ElevationRect) => (r.points
+    ? <polygon key={r.source} points={pts(r.points)} className={on(r.source) ? "fill-primary-soft stroke-highlight" : "fill-transparent stroke-drawing"}
+      strokeWidth={on(r.source) ? 2.2 : 1.2} {...hov(r.source)} />
+    : rect(r.source, r.x, r.z, r.w, r.h));
+  const pts = (points: Array<[number, number]>) => points.map(([x, z]) => `${X(x)},${Y(z)}`).join(" ");
+
   const g = elevationGeometry(c, doorGap);
-  const carcass = g.carcass.map((r) => rect(r.source, r.x, r.z, r.w, r.h));
-  const inner: React.ReactNode[] = g.inner.map((r) => rect(r.source, r.x, r.z, r.w, r.h));
+  const carcass = g.carcass.map(piece);
+  const inner: React.ReactNode[] = g.inner.map(piece);
 
   // Editing: every opening is clickable (an open section without shelves has no piece of its own), drawn under the pieces.
   const openings: React.ReactNode[] = [];
@@ -86,8 +93,11 @@ export function Elevation({ cabinet: c, doorGap, boards, highlight, onHoverSourc
   }
   const fronts = g.fronts.map((f) => (
     <g key={f.source} {...hov(f.source)}>
-      <rect x={X(f.x)} y={Y(f.z + f.h)} width={Math.max(0, f.w * s)} height={Math.max(0, f.h * s)} fill={colorOf(f.boardId)} fillOpacity={f.glass ? 0.45 : 1}
-        className={on(f.source) ? "stroke-highlight" : "stroke-drawing"} strokeWidth={on(f.source) ? 3.5 : 1.2} />
+      {f.points
+        ? <polygon points={pts(f.points)} fill={colorOf(f.boardId)} fillOpacity={f.glass ? 0.45 : 1}
+          className={on(f.source) ? "stroke-highlight" : "stroke-drawing"} strokeWidth={on(f.source) ? 3.5 : 1.2} />
+        : <rect x={X(f.x)} y={Y(f.z + f.h)} width={Math.max(0, f.w * s)} height={Math.max(0, f.h * s)} fill={colorOf(f.boardId)} fillOpacity={f.glass ? 0.45 : 1}
+          className={on(f.source) ? "stroke-highlight" : "stroke-drawing"} strokeWidth={on(f.source) ? 3.5 : 1.2} />}
       {f.swing && (
         <polyline points={f.swing.map(([x, z]) => `${X(x)},${Y(z)}`).join(" ")} fill="none" className="stroke-drawing/60" strokeWidth={0.9} strokeDasharray="6 4" />
       )}

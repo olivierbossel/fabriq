@@ -1,6 +1,6 @@
 import {
-  addColumnAt, columnMinWidth, columnRuns, columnSizeRange, merge, nudge, nudgeUpright, remove, setCabinetSize, setColumnSize, setColumnWidth, setNodeSize, setSpan,
-  updateElement, type Design, type DesignRef, type ResolvedCabinet, type ResolvedColumn,
+  addColumnAt, ceilingAt, columnMinWidth, columnRuns, columnSizeRange, merge, nudge, nudgeUpright, remove, setCabinetSize, setColumnSize, setColumnWidth, setNodeSize, setSpan,
+  slopeOf, updateElement, type Design, type DesignRef, type ResolvedCabinet, type ResolvedColumn,
 } from "@timbr/engine";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Plus, Trash2 } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
@@ -262,15 +262,14 @@ export function ElevationEditor({ cabinet: c, ruler }: { cabinet: ResolvedCabine
   if (s <= 0) return <div ref={box} className="absolute inset-0" />;
 
   /* Layers ------------------------------------------------------------------------------------------------------------ */
+  /** A piece's rectangle, or its outline when it is cut along a sloped top. */
+  const outlined = (r: { x: number; z: number; w: number; h: number; points?: Array<[number, number]> | undefined }, { key, ...props }: React.SVGProps<SVGRectElement> & React.SVGProps<SVGPolygonElement>) => (r.points
+    ? <polygon key={key} points={r.points.map(([x, z]) => `${X(x)},${Y(z)}`).join(" ")} {...props} />
+    : <rect key={key} x={X(r.x)} y={Y(r.z + r.h)} width={Math.max(0, r.w * s)} height={Math.max(0, r.h * s)} {...props} />);
+  const sl = slopeOf(c);
   const interiorDim = tab !== "interior";
-  const carcass = g.carcass.map((r) => (
-    <rect key={r.source} x={X(r.x)} y={Y(r.z + r.h)} width={Math.max(0, r.w * s)} height={Math.max(0, r.h * s)} strokeWidth={1.2}
-      className={tone(r.source, "fill-card stroke-drawing")} {...piece(r.source)} />
-  ));
-  const inner = g.inner.map((r) => (
-    <rect key={r.source} x={X(r.x)} y={Y(r.z + r.h)} width={Math.max(0, r.w * s)} height={Math.max(0, r.h * s)} strokeWidth={1.2}
-      className={tone(r.source, "fill-card stroke-drawing")} {...(interiorDim ? {} : piece(r.source))} />
-  ));
+  const carcass = g.carcass.map((r) => outlined(r, { key: r.source, strokeWidth: 1.2, className: tone(r.source, "fill-card stroke-drawing"), ...piece(r.source) }));
+  const inner = g.inner.map((r) => outlined(r, { key: r.source, strokeWidth: 1.2, className: tone(r.source, "fill-card stroke-drawing"), ...(interiorDim ? {} : piece(r.source)) }));
   const shelves = g.shelves.map((sh) => (
     <g key={sh.source} {...(interiorDim ? {} : piece(sh.source))}>
       <line x1={X(sh.x1)} x2={X(sh.x2)} y1={Y(sh.z)} y2={Y(sh.z)} strokeLinecap="round"
@@ -289,9 +288,8 @@ export function ElevationEditor({ cabinet: c, ruler }: { cabinet: ResolvedCabine
   const fronts = g.fronts.filter((f) => (tab === "interior" ? f.kind === "drawer" : tab === "fronts"));
   const frontShapes = fronts.map((f) => (
     <g key={f.source} {...piece(f.source)}>
-      <rect x={X(f.x)} y={Y(f.z + f.h)} width={Math.max(0, f.w * s)} height={Math.max(0, f.h * s)} fill={colorOf(f.boardId)} fillOpacity={f.glass ? 0.35 : 1}
-        className={selected(f.source) || hover === f.source ? "stroke-highlight" : "stroke-drawing"} strokeWidth={selected(f.source) ? 3 : 1.2} />
-      {selected(f.source) && <rect x={X(f.x)} y={Y(f.z + f.h)} width={Math.max(0, f.w * s)} height={Math.max(0, f.h * s)} className="fill-highlight" fillOpacity={0.14} pointerEvents="none" />}
+      {outlined(f, { fill: colorOf(f.boardId), fillOpacity: f.glass ? 0.35 : 1, className: selected(f.source) || hover === f.source ? "stroke-highlight" : "stroke-drawing", strokeWidth: selected(f.source) ? 3 : 1.2 })}
+      {selected(f.source) && outlined(f, { className: "fill-highlight", fillOpacity: 0.14, pointerEvents: "none" })}
       {f.swing && <polyline points={f.swing.map(([x, z]) => `${X(x)},${Y(z)}`).join(" ")} fill="none" className="stroke-drawing/50" strokeWidth={0.9} strokeDasharray="6 4" pointerEvents="none" />}
       {f.handle && (f.handleStyle === "knob"
         ? <circle cx={X(f.handle.x1)} cy={Y(f.handle.z1)} r={3} className="stroke-foreground/45" strokeWidth={1} fill={HANDLE_COLORS[f.handleFinish ?? "steel"] ?? HANDLE_COLORS.steel} pointerEvents="none" />
@@ -300,7 +298,7 @@ export function ElevationEditor({ cabinet: c, ruler }: { cabinet: ResolvedCabine
   ));
   // In the Interior tab the doors are only outlined, so the interior stays editable through them.
   const ghostFronts = tab === "interior" ? g.fronts.filter((f) => f.kind !== "drawer").map((f) => (
-    <rect key={f.source} x={X(f.x)} y={Y(f.z + f.h)} width={f.w * s} height={f.h * s} fill="none" className="stroke-dimension/60" strokeWidth={1} strokeDasharray="2 4" pointerEvents="none" />
+    outlined(f, { key: f.source, fill: "none", className: "stroke-dimension/60", strokeWidth: 1, strokeDasharray: "2 4", pointerEvents: "none" })
   )) : null;
   // Back tab: the cabinet's back and each niche's own back panel, dotted.
   const backs: ReactNode[] = [];
@@ -310,14 +308,22 @@ export function ElevationEditor({ cabinet: c, ruler }: { cabinet: ResolvedCabine
     if (c.back.kind !== "none") {
       for (const r of columnRuns(c)) {
         const top = r.top === null ? r.height : r.height - c.thickness;
-        backs.push(<rect key={r.back ?? r.first} x={X(r.x)} y={Y(top)} width={r.width * s} height={Math.max(0, (top - c.baseHeight - c.thickness) * s)} fill={dots} pointerEvents="none" />);
+        const z0 = c.baseHeight + c.thickness;
+        // Under a sloped top the back's top edge follows the slope.
+        const shape = sl
+          ? { x: r.x, z: z0, w: r.width, h: 0, points: [[r.x, z0], [r.x + r.width, z0], [r.x + r.width, ceilingAt(sl, r.x + r.width)], [r.x, ceilingAt(sl, r.x)]] as Array<[number, number]> }
+          : { x: r.x, z: z0, w: r.width, h: Math.max(0, top - z0) };
+        backs.push(outlined(shape, { key: r.back ?? r.first, fill: dots, pointerEvents: "none" }));
       }
     }
     for (const col of c.columns) {
       const visit = (n: ResolvedCabinet["columns"][number]["root"]) => {
         for (const e of n.elements) if (e.type === "back") {
-          backs.push(<rect key={e.path} x={X(n.x)} y={Y(n.z + n.height)} width={n.width * s} height={n.height * s} fill={dots} strokeWidth={1.2}
-            className={tone(e.path, "stroke-dimension")} {...piece(e.path)} />);
+          const top = n.z + n.height;
+          const shape = n.rise
+            ? { x: n.x, z: n.z, w: n.width, h: n.height, points: [[n.x, n.z], [n.x + n.width, n.z], [n.x + n.width, top + n.rise.right], [n.x, top + n.rise.left]] as Array<[number, number]> }
+            : { x: n.x, z: n.z, w: n.width, h: n.height };
+          backs.push(outlined(shape, { key: e.path, fill: dots, strokeWidth: 1.2, className: tone(e.path, "stroke-dimension"), ...piece(e.path) }));
         }
         n.split?.children.forEach(visit);
       };

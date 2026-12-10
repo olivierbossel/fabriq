@@ -48,13 +48,13 @@ export function cutListSheets(build: CutListBuild, t: Messages, profile: CutList
       text(c.part, 6), text(c.role, 18), text(c.cabinet, 18), text(c.board, 12), text(c.boardName, 22), num(c.thickness, "length"),
       num(c.length, "length"), num(c.width, "length"), num(c.qty, "int", 6), text(c.grain, 12),
       text(c.l1, 13), text(c.l2, 13), text(c.w1, 13), text(c.w2, 13),
-      num(c.holes, "int", 8), num(c.hingeCups, "int", 8), num(c.grooves, "int", 8), text(c.notes, 24),
+      num(c.holes, "int", 8), num(c.hingeCups, "int", 8), num(c.grooves, "int", 8), text(c.cuts, 30), text(c.notes, 24),
     ],
     rows: build.parts.map((p) => [
       p.id, t.role[p.role], cabinet(p.cabinetId), p.boardId, boardName(p.boardId), p.thickness,
       p.length, p.width, p.quantity, p.grain === "length" ? t.exports.grainAlong : "",
       p.edges.length1 ?? "", p.edges.length2 ?? "", p.edges.width1 ?? "", p.edges.width2 ?? "",
-      p.operations.holes, p.operations.hingeCups, p.operations.grooves, notes(p.id),
+      p.operations.holes, p.operations.hingeCups, p.operations.grooves, (p.cuts ?? []).map(t.exports.cut).join("; "), notes(p.id),
     ]),
   };
 

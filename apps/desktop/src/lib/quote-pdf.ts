@@ -299,11 +299,15 @@ export async function quotePdf(doc: QuoteDocument): Promise<{ bytes: Uint8Array;
       const g = elevationGeometry(cab, doc.priced.construction.doorGap);
       const box = (x: number, z: number, wd: number, h: number, fill?: RGB, thickness = 0.6) =>
         page.drawRectangle({ x: X(x), y: Y(z), width: Math.max(0, wd * s), height: Math.max(0, h * s), borderColor: strokeC, borderWidth: thickness, ...(fill ? { color: fill } : {}) });
-      for (const r of [...g.carcass, ...g.inner]) box(r.x, r.z, r.w, r.h);
+      // A piece cut along a sloped top is drawn as its outline.
+      const piece = (r: { x: number; z: number; w: number; h: number; points?: Array<[number, number]> | undefined }, fill?: RGB) => (r.points
+        ? page.drawSvgPath(r.points.map(([x, z], i) => `${i ? "L" : "M"}${X(x)} ${A4.h - Y(z)}`).join(" ") + " Z", { x: 0, y: A4.h, borderColor: strokeC, borderWidth: 0.6, ...(fill ? { color: fill } : {}) })
+        : box(r.x, r.z, r.w, r.h, fill));
+      for (const r of [...g.carcass, ...g.inner]) piece(r);
       for (const k of g.cutouts) box(k.x, k.z, k.w, k.h);
       for (const sh of g.shelves) page.drawLine({ start: { x: X(sh.x1), y: Y(sh.z) }, end: { x: X(sh.x2), y: Y(sh.z) }, thickness: 0.5, color: dimC, dashArray: [2.5, 1.5] });
       for (const f of g.fronts) {
-        box(f.x, f.z, f.w, f.h, hexColor(boardOf(f.boardId ?? cab.frontBoardId)?.color) ?? rgb(0.84, 0.82, 0.79), 0.6);
+        piece(f, hexColor(boardOf(f.boardId ?? cab.frontBoardId)?.color) ?? rgb(0.84, 0.82, 0.79));
         if (f.swing) {
           for (let k = 0; k < f.swing.length - 1; k++) {
             const [a, b] = [f.swing[k]!, f.swing[k + 1]!];

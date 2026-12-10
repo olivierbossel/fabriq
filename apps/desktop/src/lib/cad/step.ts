@@ -1,4 +1,5 @@
 import { cadModel, pieceFrame, rgb, type CadSource, type Vec3 } from "./model";
+import { shapedFaces } from "../shaped-piece";
 
 /**
  * STEP (ISO 10303-21) of the whole furniture, schema AP214 (AUTOMOTIVE_DESIGN), written here in TypeScript (no CAD
@@ -7,7 +8,9 @@ import { cadModel, pieceFrame, rgb, type CadSource, type Vec3 } from "./model";
  * Structure: one root assembly (the project) → one sub-assembly per cabinet → one part per parts-list line, used once
  * per piece (NEXT_ASSEMBLY_USAGE_OCCURRENCE with its placement), so a CAD bill of materials counts the same quantities
  * as the cut list. Each part is a rectangular box B-rep in its own frame (X along the length/grain, Y along the width,
- * Z through the thickness): holes, grooves and edge banding are not modelled. Its colour is the board's decor colour
+ * Z through the thickness): holes, grooves and edge banding are not modelled. A line of shaped pieces (under a sloped
+ * top, shaped-units) gets one part per piece instead, its solid the piece's outline extruded, in the cabinet's
+ * coordinates (mirrored pieces cannot share one solid). Its colour is the board's decor colour
  * (STYLED_ITEM on the solid). Entity numbers follow the model order, so the same furniture gives the same file except
  * for the timestamp in the header.
  */
@@ -104,6 +107,24 @@ export function toStep(src: CadSource, opts: StepOptions): string {
     const cabItems = [cabOrigin];
     for (const part of cab.parts) {
       const { line } = part;
+      if (part.pieces.some((p) => p.outline)) {
+        part.pieces.forEach((piece, i) => {
+          const faces = shapedFaces(piece, 0, true);
+          if (!faces) return;
+          const name = part.pieces.length > 1 ? `${part.name} (${i + 1}/${part.pieces.length})` : part.name;
+          const partRep = w.reserve();
+          const partOrigin = axis([0, 0, 0]);
+          const board = part.board ? `${part.board.id} ${part.board.name}` : line.boardId;
+          const partPd = product(`${line.id}.${i + 1}`, name, `${board} · ${num(line.length)} × ${num(line.width)} × ${num(line.thickness)} mm`, partRep);
+          const solid = polyhedron(w, name, faces.map((f) => f.map((v): Vec3 => [v[0] - at[0], v[1] - at[1], v[2] - at[2]])));
+          w.set(partRep, `ADVANCED_BREP_SHAPE_REPRESENTATION(${str(name)},(${ref(partOrigin)},${ref(solid)}),${ref(ctx)})`);
+          styled.push(w.add(`STYLED_ITEM('color',(${ref(style(part.color, part.board?.id ?? line.boardId))}),${ref(solid)})`));
+          const placement = axis([0, 0, 0]);
+          cabItems.push(placement);
+          occurrence({ id: `${line.id}.${i + 1}`, name, parentPd: cabPd, parentRep: cabRep, childPd: partPd, childRep: partRep, childOrigin: partOrigin, placement });
+        });
+        continue;
+      }
       const partRep = w.reserve();
       const partOrigin = axis([0, 0, 0]);
       const board = part.board ? `${part.board.id} ${part.board.name}` : line.boardId;
@@ -197,6 +218,67 @@ function box(w: Writer, name: string, l: number, wd: number, t: number): number 
     const n = w.add(`DIRECTION('',${vec(f.normal)})`);
     const r = w.add(`DIRECTION('',${vec(f.ref)})`);
     const ax = w.add(`AXIS2_PLACEMENT_3D('',${ref(o)},${ref(n)},${ref(r)})`);
+    const plane = w.add(`PLANE('',${ref(ax)})`);
+    return w.add(`ADVANCED_FACE('',(${ref(bound)}),${ref(plane)},.T.)`);
+  });
+  const shell = w.add(`CLOSED_SHELL('',(${faceIds.map(ref).join(",")}))`);
+  return w.add(`MANIFOLD_SOLID_BREP(${str(name)},${ref(shell)})`);
+}
+
+/**
+ * A convex solid given by its planar faces (each counter-clockwise seen from outside) as a manifold solid B-rep: shared
+ * vertices and edges on lines, one planar face per polygon (normal out).
+ */
+function polyhedron(w: Writer, name: string, faces: Vec3[][]): number {
+  const key = (v: Vec3) => v.map((c) => real(c)).join(",");
+  const vertices = new Map<string, number>();
+  const vertex = (v: Vec3) => {
+    const k = key(v);
+    let id = vertices.get(k);
+    if (id === undefined) {
+      const p = w.add(`CARTESIAN_POINT('',${vec(v)})`);
+      id = w.add(`VERTEX_POINT('',${ref(p)})`);
+      vertices.set(k, id);
+    }
+    return id;
+  };
+  const edges = new Map<string, number>();
+  const orientedEdge = (a: Vec3, b: Vec3) => {
+    const forward = key(a) < key(b);
+    const [s, e] = forward ? [a, b] : [b, a];
+    const k = `${key(s)}|${key(e)}`;
+    let edge = edges.get(k);
+    if (edge === undefined) {
+      const d: Vec3 = [e[0] - s[0], e[1] - s[1], e[2] - s[2]];
+      const len = Math.hypot(...d);
+      const p = w.add(`CARTESIAN_POINT('',${vec(s)})`);
+      const dir = w.add(`DIRECTION('',${vec([d[0] / len, d[1] / len, d[2] / len])})`);
+      const v = w.add(`VECTOR('',${ref(dir)},${real(len)})`);
+      const line = w.add(`LINE('',${ref(p)},${ref(v)})`);
+      edge = w.add(`EDGE_CURVE('',${ref(vertex(s))},${ref(vertex(e))},${ref(line)},.T.)`);
+      edges.set(k, edge);
+    }
+    return w.add(`ORIENTED_EDGE('',*,*,${ref(edge)},${forward ? ".T." : ".F."})`);
+  };
+  const faceIds = faces.map((f) => {
+    const oe = f.map((c, i) => orientedEdge(c, f[(i + 1) % f.length]!));
+    const loop = w.add(`EDGE_LOOP('',(${oe.map(ref).join(",")}))`);
+    const bound = w.add(`FACE_OUTER_BOUND('',${ref(loop)},.T.)`);
+    // Newell normal, and the first edge as the in-plane reference.
+    const n: Vec3 = [0, 0, 0];
+    f.forEach((a, i) => {
+      const b = f[(i + 1) % f.length]!;
+      n[0] += (a[1] - b[1]) * (a[2] + b[2]);
+      n[1] += (a[2] - b[2]) * (a[0] + b[0]);
+      n[2] += (a[0] - b[0]) * (a[1] + b[1]);
+    });
+    const nl = Math.hypot(...n);
+    const r: Vec3 = [f[1]![0] - f[0]![0], f[1]![1] - f[0]![1], f[1]![2] - f[0]![2]];
+    const rl = Math.hypot(...r);
+    const o = w.add(`CARTESIAN_POINT('',${vec(f[0]!)})`);
+    const nd = w.add(`DIRECTION('',${vec([n[0] / nl, n[1] / nl, n[2] / nl])})`);
+    const rd = w.add(`DIRECTION('',${vec([r[0] / rl, r[1] / rl, r[2] / rl])})`);
+    const ax = w.add(`AXIS2_PLACEMENT_3D('',${ref(o)},${ref(nd)},${ref(rd)})`);
     const plane = w.add(`PLANE('',${ref(ax)})`);
     return w.add(`ADVANCED_FACE('',(${ref(bound)}),${ref(plane)},.T.)`);
   });

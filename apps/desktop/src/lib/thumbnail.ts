@@ -43,7 +43,11 @@ export function thumbnailSvg(cabinets: ResolvedCabinet[], boards: Board[]): { sv
     const rect = (x: number, z: number, w: number, h: number, attrs: string) =>
       `<rect x="${X(x)}" y="${Y(z + h)}" width="${n(Math.max(0, w * s))}" height="${n(Math.max(0, h * s))}" ${attrs}/>`;
     const g = elevationGeometry(c);
-    for (const r of [...g.carcass, ...g.inner]) out.push(rect(r.x, r.z, r.w, r.h, `fill="none" stroke="${INK}"`));
+    // A piece cut along a sloped top is drawn as its outline.
+    const piece = (r: { x: number; z: number; w: number; h: number; points?: Array<[number, number]> | undefined }, attrs: string) => (r.points
+      ? `<polygon points="${r.points.map(([x, z]) => `${X(x)},${Y(z)}`).join(" ")}" ${attrs}/>`
+      : rect(r.x, r.z, r.w, r.h, attrs));
+    for (const r of [...g.carcass, ...g.inner]) out.push(piece(r, `fill="none" stroke="${INK}"`));
     for (const sh of g.shelves) {
       out.push(`<line x1="${X(sh.x1)}" x2="${X(sh.x2)}" y1="${Y(sh.z)}" y2="${Y(sh.z)}" stroke="${DIM}" stroke-width="${n(stroke * 0.6)}" stroke-dasharray="${sh.kind === "rail" ? "none" : `${n(stroke * 3)} ${n(stroke * 2)}`}"/>`);
     }
@@ -53,7 +57,7 @@ export function thumbnailSvg(cabinets: ResolvedCabinet[], boards: Board[]): { sv
         : rect(k.x, k.z, k.w, k.h, `fill="none" stroke="${DIM}"`));
     }
     for (const f of g.fronts) {
-      out.push(rect(f.x, f.z, f.w, f.h, `fill="${colour(f.boardId)}" fill-opacity="${f.glass ? 0.45 : 1}" stroke="${INK}"`));
+      out.push(piece(f, `fill="${colour(f.boardId)}" fill-opacity="${f.glass ? 0.45 : 1}" stroke="${INK}"`));
       if (f.handle) out.push(`<line x1="${X(f.handle.x1)}" x2="${X(f.handle.x2)}" y1="${Y(f.handle.z1)}" y2="${Y(f.handle.z2)}" stroke="${INK}" stroke-width="${n(stroke * 1.8)}" stroke-linecap="round"/>`);
     }
     x0 += c.width + GAP;

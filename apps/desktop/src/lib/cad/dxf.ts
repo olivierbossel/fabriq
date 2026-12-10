@@ -1,5 +1,5 @@
 import { zipSync } from "fflate";
-import type { Board, PartLine } from "@timbr/engine";
+import type { AngledCut, Board, PartLine } from "@timbr/engine";
 import { slug } from "../cutlist";
 import type { Machining, Operation } from "@timbr/engine";
 import { cadModel, type CadSource } from "./model";
@@ -16,8 +16,13 @@ import { cadModel, type CadSource } from "./model";
  * Layers: OUTLINE (the closed contour), GRAIN (arrow along the length, only when the board has a grain), EDGES (a mark
  * along each banded side with the band code and the side's name in the interface language: L1 at y = 0, L2 at y = width,
  * W1 at x = 0, W2 at x = length; French l1/l2, German B1/B2, Italian La1/La2 for the width sides), TEXT (part,
- * role, board, thickness, size, quantity, cabinet and operation counts). Holes and grooves are not drawn yet: their
- * counts are text until the machine exporters place them.
+ * role, board, thickness, size, quantity, cabinet, operation counts and angled cuts). Holes and grooves are not drawn
+ * yet: their counts are text until the machine exporters place them.
+ *
+ * A part cut at an angle across its face (a trapezoid under a sloped top) is drawn at its true outline, in one
+ * orientation: an end cut at X = length with the full length along Y = 0, an edge cut along Y = width with the full
+ * width at X = 0 (a mirrored piece is the same panel turned over). A bevel (cut through the thickness) keeps the
+ * rectangle of its long point; the text says the angle.
  */
 
 export interface DxfLabels {
@@ -31,6 +36,8 @@ export interface DxfLabels {
   grain: string;
   /** Names of the four edges as the interface writes them (FR: L1, L2, l1, l2; DE: L1, L2, B1, B2). */
   sides: { length1: string; length2: string; width1: string; width2: string };
+  /** An angled cut in words ("Bevel 26.6°, one end, short side 1320"). */
+  cut?: (c: AngledCut) => string;
 }
 
 export interface DxfOptions {
@@ -89,9 +96,13 @@ export function panelDxf(line: PartLine, info: { name: string; board: Board | un
     if (rotation) g(50, rotation);
   };
 
-  // Outline: closed polyline, counter-clockwise.
+  // Outline: closed polyline, counter-clockwise; a trapezoid when the part is cut at an angle across its face.
+  const face = line.cuts?.find((c) => c.kind === "face");
+  const outline: ReadonlyArray<readonly [number, number]> = face?.at === "end" ? [[0, 0], [L, 0], [face.short, W], [0, W]]
+    : face?.at === "edge" ? [[0, 0], [L, 0], [L, face.short], [0, W]]
+    : [[0, 0], [L, 0], [L, W], [0, W]];
   g(0, "POLYLINE"); g(8, "OUTLINE"); g(66, 1); g(10, 0); g(20, 0); g(30, 0); g(70, 1);
-  for (const [x, y] of [[0, 0], [L, 0], [L, W], [0, W]] as const) {
+  for (const [x, y] of outline) {
     g(0, "VERTEX"); g(8, "OUTLINE"); g(10, x); g(20, y); g(30, 0);
   }
   g(0, "SEQEND"); g(8, "OUTLINE");
@@ -113,6 +124,7 @@ export function panelDxf(line: PartLine, info: { name: string; board: Board | un
     `${fmt(L)} x ${fmt(W)} mm, ${lab.thickness} ${fmt(line.thickness)} mm, ${lab.qty} ${line.quantity}`,
     `${lab.cabinet} ${info.cabinet}`,
     `${lab.holes} ${ops.holes}, ${lab.hingeCups} ${ops.hingeCups}, ${lab.grooves} ${ops.grooves}`,
+    ...(lab.cut ? (line.cuts ?? []).map(lab.cut) : []),
   ];
   const longest = Math.max(...rows.map((r) => r.length));
   const grain = !!info.board?.grain && line.grain === "length";

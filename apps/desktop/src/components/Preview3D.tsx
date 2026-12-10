@@ -5,7 +5,7 @@ import { Boxes, DoorOpen, Maximize, Minus, PanelTopOpen, Plus, Ruler, Video } fr
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   BoxGeometry, EdgesGeometry, LineBasicMaterial, MeshStandardMaterial, PMREMGenerator, ShadowMaterial,
-  type Group, type Material, type Texture,
+  type BufferGeometry, type Group, type Material, type Texture,
 } from "three";
 import { writeUvs } from "./present/FurnitureModel";
 import { MaterialKit } from "./present/materials";
@@ -36,6 +36,7 @@ import { IconButton } from "./shell/TopBar";
 import { TipWithKeys } from "./shell/Keys";
 import { ariaKeys, KEYMAP, useShortcuts, type Keys } from "../lib/shortcuts";
 import { HandleMesh, unitBox } from "./three/HandleMesh";
+import { shapedGeometry } from "./three/shapedGeometry";
 
 /**
  * Colours inside the canvas (three.js cannot read CSS variables). Edges draw on the boards, whose decor colours are the
@@ -403,17 +404,26 @@ function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, ope
     const board = boards.find((b) => b.id === p.boardId);
     const finish = finishOf ? finishOf(p) : board?.finish;
     const glassPart = board?.kind === "glass" || p.role === "glass_shelf";
-    let textured: { geometry: BoxGeometry; face: Material & { color: { set(c: string): unknown } } } | null = null;
+    let textured: { geometry: BufferGeometry; face: Material & { color: { set(c: string): unknown } } } | null = null;
+    // A piece under a sloped top: its outline extruded (no unit box), with its own edges.
+    let shaped: { geometry: BufferGeometry; edges: EdgesGeometry } | null = null;
     if (finish?.textureId && !glassPart) {
       const look = kit.board(board, finish, invalidate);
       const axis = { x: 0, z: 1, y: 2 } as const;
-      const geometry = writeUvs(new BoxGeometry(size[0], size[1], size[2]), size, axis[p.axes.length], look.mapping, (i * 0.618) % 1);
+      const geometry = shapedGeometry(p, { mapping: look.mapping, seed: (i * 0.618) % 1 })
+        ?? writeUvs(new BoxGeometry(size[0], size[1], size[2]), size, axis[p.axes.length], look.mapping, (i * 0.618) % 1);
       Object.assign(look.face, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
       textured = { geometry, face: look.face };
     }
-    return { i, p, center, size, pivot, offset: explodeOffset(p, layout), color: boardColor(boards, p.boardId), finish, textured };
+    const solid = textured && p.outline ? textured.geometry : shapedGeometry(p);
+    if (solid) shaped = { geometry: solid, edges: new EdgesGeometry(solid) };
+    return { i, p, center, size, pivot, offset: explodeOffset(p, layout), color: boardColor(boards, p.boardId), finish, textured, shaped };
   }), [layout, boards, motions, finishOf, kit, invalidate, textures]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => placed.forEach((x) => x.textured?.geometry.dispose()), [placed]);
+  useEffect(() => () => placed.forEach((x) => {
+    x.textured?.geometry.dispose();
+    if (x.shaped && x.shaped.geometry !== x.textured?.geometry) x.shaped.geometry.dispose();
+    x.shaped?.edges.dispose();
+  }), [placed]);
 
   // Parts that move with a front (a door, a drawer and its box, a pull-out shelf) live in one group per source. The
   // group carries the front's exploded offset too, so an open door explodes forward and its handle stays on it.
@@ -490,7 +500,7 @@ function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, ope
 
 
   const part = (x: (typeof placed)[number], pivot: Vec3) => {
-    const { i, p, center, size, offset, color, finish, textured } = x;
+    const { i, p, center, size, offset, color, finish, textured, shaped } = x;
     if (hideFronts && FRONT_ROLES.has(p.role)) return null;
     const lit = p.partId === activePart;
     const chosen = isSelected?.(p.source) ?? false;
@@ -509,9 +519,9 @@ function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, ope
     return (
       <group key={i} ref={(g) => { if (g) groups.current.set(i, g); else groups.current.delete(i); }}
         position={[at[0] - pivot[0], at[1] - pivot[1], at[2] - pivot[2]]}>
-        <mesh geometry={textured?.geometry ?? unitBox} material={material} scale={textured ? 1 : size} castShadow={!glass} receiveShadow
+        <mesh geometry={shaped?.geometry ?? textured?.geometry ?? unitBox} material={material} scale={textured || shaped ? 1 : size} castShadow={!glass} receiveShadow
           onPointerOver={over(p)} onPointerOut={() => !fronts.dragging() && onHoverPart(null)} onClick={click(p)} {...(movedBy.has(i) ? {} : fronts.still)} />
-        <lineSegments geometry={unitEdges} material={chosen || lit ? edges.lit : ghosted || glass ? edges.ghost : edges.normal} scale={size} raycast={() => null} />
+        <lineSegments geometry={shaped?.edges ?? unitEdges} material={chosen || lit ? edges.lit : ghosted || glass ? edges.ghost : edges.normal} scale={shaped ? 1 : size} raycast={() => null} />
       </group>
     );
   };

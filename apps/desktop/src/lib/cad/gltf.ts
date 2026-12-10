@@ -1,5 +1,6 @@
 import { faceUv, textureMapping, type PlacedPart, type TextureMapping } from "@timbr/engine";
 import { cadModel, rgb, type CadSource, type GlbImage, type GlbTexture } from "./model";
+import { shapedMesh } from "../shaped-piece";
 
 /**
  * glTF 2.0 binary (.glb) of the furniture, written directly (no three.js scene, so it is the same file in the app, in
@@ -13,6 +14,9 @@ import { cadModel, rgb, type CadSource, type GlbImage, type GlbTexture } from ".
  * Pieces in a library texture get texture coordinates in mm (the texture's tile along the part's grain, as in the 3D
  * view) and a material with its base colour, normal and metallic-roughness images embedded in the binary chunk; their
  * mesh is shared by pieces of the same size. Without textures the file is the same as before.
+ *
+ * A piece under a sloped top (shaped-units) gets its own mesh: its outline extruded, flat-shaded, without indices or
+ * tangents (viewers compute them).
  */
 
 const MM = 0.001;
@@ -65,6 +69,21 @@ export function toGlb(src: CadSource): Uint8Array {
     meshes.push({ name, primitives: [{ attributes, indices: idx, material: mat, mode: 4 }] });
     return meshes.length - 1;
   };
+  /** The mesh of a shaped piece (its outline extruded), relative to its box's lower corner like the boxes. */
+  const shapedPieceMesh = (name: string, p: PlacedPart, mat: number, mapping: TextureMapping | null) => {
+    const m = shapedMesh(p, mapping ? { mapping } : {})!;
+    const positions = m.positions.map((v) => round(v * MM));
+    const count = positions.length / 3;
+    const min = [0, 1, 2].map((k) => Math.min(...positions.filter((_, i) => i % 3 === k)));
+    const max = [0, 1, 2].map((k) => Math.max(...positions.filter((_, i) => i % 3 === k)));
+    const attributes: Json = {
+      POSITION: accessors.push({ bufferView: view(positions, 34962), componentType: 5126, count, type: "VEC3", min, max }) - 1,
+      NORMAL: accessors.push({ bufferView: view(m.normals.map(round), 34962), componentType: 5126, count, type: "VEC3" }) - 1,
+    };
+    if (m.uvs) attributes.TEXCOORD_0 = accessors.push({ bufferView: view(m.uvs.map(round), 34962), componentType: 5126, count, type: "VEC2" }) - 1;
+    meshes.push({ name, primitives: [{ attributes, material: mat, mode: 4 }] });
+    return meshes.length - 1;
+  };
   const image = (img: GlbImage) => {
     let i = imageOf.get(img);
     if (i === undefined) {
@@ -109,7 +128,7 @@ export function toGlb(src: CadSource): Uint8Array {
         const mat = tex && finish?.textureId
           ? texturedMaterial(`${line.boardId}|${finish.textureId}|${finish.roughness ?? ""}|${finish.tint ?? ""}`, `${part.board ? `${part.board.id} ` : ""}${tex.name}`, tex, finish.roughness, finish.tint)
           : plain;
-        let mesh = meshBySize.get(key);
+        let mesh = p.outline ? shapedPieceMesh(part.name, p, mat, mapping) : meshBySize.get(key);
         if (mesh === undefined) {
           mesh = boxMesh(part.name, size, mat, mapping ? { grainAxis: GRAIN_AXIS[p.axes.length], mapping } : undefined);
           meshBySize.set(key, mesh);

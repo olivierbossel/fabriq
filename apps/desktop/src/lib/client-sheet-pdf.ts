@@ -377,12 +377,16 @@ export async function clientSheetPdf(doc: ClientSheetDocument): Promise<Uint8Arr
       const g = elevationGeometry(cab, doc.workshop.construction.doorGap);
       const box = (x: number, z: number, wd: number, h: number, fill?: RGB | null, thickness = 0.6) =>
         page.drawRectangle({ x: X(cx + x), y: Y(cz + z), width: Math.max(0, wd * sc), height: Math.max(0, h * sc), borderColor: strokeC, borderWidth: thickness, ...(fill ? { color: fill } : {}) });
+      // A piece cut along a sloped top is drawn as its outline.
+      const piece = (r: { x: number; z: number; w: number; h: number; points?: Array<[number, number]> | undefined }, fill?: RGB | null) => (r.points
+        ? page.drawSvgPath(r.points.map(([x, z], i) => `${i ? "L" : "M"}${X(cx + x)} ${A4.h - Y(cz + z)}`).join(" ") + " Z", { x: 0, y: A4.h, borderColor: strokeC, borderWidth: 0.6, ...(fill ? { color: fill } : {}) })
+        : box(r.x, r.z, r.w, r.h, fill));
       const carcass = hexColor(boardOf(cab.carcassBoardId)?.color);
-      for (const r of g.carcass) box(r.x, r.z, r.w, r.h, carcass);
-      for (const r of g.inner) box(r.x, r.z, r.w, r.h, carcass);
+      for (const r of g.carcass) piece(r, carcass);
+      for (const r of g.inner) piece(r, carcass);
       for (const sh of g.shelves) page.drawLine({ start: { x: X(cx + sh.x1), y: Y(cz + sh.z) }, end: { x: X(cx + sh.x2), y: Y(cz + sh.z) }, thickness: 0.5, color: dimC, dashArray: [2.5, 1.5] });
       for (const f of g.fronts) {
-        box(f.x, f.z, f.w, f.h, f.glass ? rgb(0.86, 0.91, 0.92) : hexColor(boardOf(f.boardId ?? cab.frontBoardId)?.color) ?? rgb(0.84, 0.82, 0.79), 0.6);
+        piece(f, f.glass ? rgb(0.86, 0.91, 0.92) : hexColor(boardOf(f.boardId ?? cab.frontBoardId)?.color) ?? rgb(0.84, 0.82, 0.79));
         if (f.handle) page.drawLine({ start: { x: X(cx + f.handle.x1), y: Y(cz + f.handle.z1) }, end: { x: X(cx + f.handle.x2), y: Y(cz + f.handle.z2) }, thickness: 1.3, color: strokeC, lineCap: LineCapStyle.Round });
       }
     }
