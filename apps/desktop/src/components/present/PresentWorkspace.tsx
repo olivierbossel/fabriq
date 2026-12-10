@@ -549,13 +549,13 @@ function MeublesPanel({ meubles, selected, onSelect, settings, placed, blocked, 
       </div>
       <div className={cn("grid gap-3", !p.visible && "opacity-60")}>
         <div className="grid grid-cols-2 gap-2">
-          <NumberField label={m.x} unit="mm" integer value={p.x ?? undefined} placeholder={at ? `${m.auto} · ${fig(at.x)}` : m.auto}
+          <NumberField label={m.x} unit="mm" integer revert value={p.x ?? undefined} placeholder={at ? `${m.auto} · ${fig(at.x)}` : m.auto}
             onChange={(v) => !disabled && p.visible && (v === undefined ? onPlace({ x: null, y: p.y, rotation: p.rotation }) : Math.abs(v) <= 20000 && onPlace({ x: Math.round(v), y: p.y, rotation: p.rotation }))} />
-          <NumberField label={m.y} unit="mm" integer value={p.y ?? undefined} placeholder={m.againstWall}
+          <NumberField label={m.y} unit="mm" integer revert value={p.y ?? undefined} placeholder={m.againstWall}
             onChange={(v) => !disabled && p.visible && (v === undefined ? onPlace({ x: p.x ?? at?.x ?? 0, y: null, rotation: p.rotation }) : v >= 0 && v <= 20000 && onPlace({ x: p.x ?? at?.x ?? 0, y: Math.round(v), rotation: p.rotation }))} />
         </div>
         <div className="flex min-w-0 items-end gap-2">
-          <NumberField label={m.angle} unit="°" integer value={p.rotation} className="min-w-0 flex-1"
+          <NumberField label={m.angle} unit="°" integer revert value={p.rotation} className="min-w-0 flex-1"
             onChange={(v) => !disabled && p.visible && v !== undefined && Math.abs(v) <= 360 && onPlace({ x: p.x ?? at?.x ?? 0, y: p.y, rotation: Math.round(v) })} />
           <Tooltip>
             <TooltipTrigger asChild>

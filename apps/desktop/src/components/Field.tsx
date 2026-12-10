@@ -51,7 +51,7 @@ function Labelled({ label, inputId, error, errorId, guess, className, hideLabel 
  * Keeps what the user typed while it means the same number, so "12," is not rewritten under the cursor.
  * Empty gives undefined; text that is not a number gives NaN (the schema rejects it).
  */
-export function NumberField({ label, value, onChange, placeholder, error, unit, integer = false, decimals = 1, className, guess, hideLabel }: {
+export function NumberField({ label, value, onChange, placeholder, error, unit, integer = false, decimals = 1, className, guess, hideLabel, revert = false }: {
   label: string;
   hideLabel?: boolean;
   /** Most decimals shown once the field is left (lengths: 1; prices and rates need more). */
@@ -64,6 +64,8 @@ export function NumberField({ label, value, onChange, placeholder, error, unit, 
   unit?: string;
   integer?: boolean;
   className?: string;
+  /** A value the owner refused (a blocked move) is not kept: leaving the field or ↵ shows the real value again. */
+  revert?: boolean;
 }) {
   const { intl } = useI18n();
   const errorId = useId();
@@ -89,7 +91,9 @@ export function NumberField({ label, value, onChange, placeholder, error, unit, 
             setText(e.target.value);
             onChange(parseNumber(e.target.value));
           }}
+          onKeyDown={revert ? (e) => { if (e.key === "Enter") setText(format(value)); } : undefined}
           onBlur={() => {
+            if (revert) return setText(format(value));
             const v = parseNumber(text);
             if (v !== undefined && !Number.isNaN(v)) setText(format(v));
           }} />
