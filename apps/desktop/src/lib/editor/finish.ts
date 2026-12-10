@@ -1,5 +1,5 @@
 import {
-  lookup, profileBoardOf, resolveHandle, resolveMaterial, type Board, type CompanyProfile, type Design, type DesignRef, type HandleRef, type MaterialSlot,
+  lookup, profileBoardOf, type Finish, resolveHandle, resolveMaterial, type Board, type CompanyProfile, type Design, type DesignRef, type HandleRef, type MaterialSlot,
   type ResolvedMaterial, type ValueSource,
 } from "@timbr/engine";
 import type { Selection } from "./selection";
@@ -52,6 +52,8 @@ export interface SlotValue {
   /** True when the value is not set on the selection itself (shown with a "Default" badge). */
   inherited: boolean;
   source: ValueSource | null;
+  /** The finish the design sets with the board (a texture override), if any. */
+  finish: Finish | undefined;
 }
 
 /** The effective board of one slot of a selection. */
@@ -60,7 +62,7 @@ export function slotValue(design: Design, sel: Selection, slot: MaterialSlot, pr
   const r: ResolvedMaterial | undefined = resolveMaterial(design, ref, profile, slot);
   // The cabinet's own slots: anything set on the cabinet itself is its own, the design and profile are defaults.
   const inherited = !r ? true : sel.kind === "cabinet" || sel.kind === "upright" ? r.source.level !== "cabinet" : r.inherited;
-  return { slot, boardId: r?.boardId ?? null, board: r ? profile.boards.find((b) => b.id === r.boardId) : undefined, inherited, source: r?.source ?? null };
+  return { slot, boardId: r?.boardId ?? null, board: r ? profile.boards.find((b) => b.id === r.boardId) : undefined, inherited, source: r?.source ?? null, finish: r?.finish };
 }
 
 /** Boards a slot can take: glass boards for glass, every other board for the rest; thickest decors first within a kind. */

@@ -21,6 +21,7 @@ import { InfoTip } from "../InfoTip";
 import { Segmented, type Choice } from "../Field";
 import { boardChoices, kindChoices, useEditing } from "./editing";
 import { ColorField, FieldGrid, Flag, Group, LongText, Num, Pick, Text } from "./fields";
+import { BoardFinish } from "../textures/BoardFinish";
 import { TextField } from "../Field";
 import { ItemTable, ListAction, RowActions } from "./ItemTable";
 
@@ -200,7 +201,7 @@ export function BoardsSection() {
   const { t, intl } = useI18n();
   const num = numIn(intl);
   const pe = t.profileEditor;
-  const { profile, issues, edit, currency } = useEditing();
+  const { profile, issues, edit, currency, readOnly } = useEditing();
   const blocked = useBlocked();
   const rows = profile.boards;
   const [sel, setSel] = useSelection(rows.length);
@@ -248,6 +249,7 @@ export function BoardsSection() {
               <Text path={`${at}.supplierRef`} optional value={b.supplierRef} onChange={(v) => up({ supplierRef: v })} />
               <ColorField path={`${at}.color`} value={b.color} onChange={(v) => up({ color: v })} />
             </FieldGrid>
+            {b.kind !== "glass" && <BoardFinish boardName={b.name || b.id} boardColor={b.color} value={b.finish} readOnly={readOnly} onChange={(f) => up({ finish: f })} />}
             <FieldGrid>
               <Num path={`${at}.thickness`} decimals={1} value={b.thickness} onChange={(v) => up({ thickness: v as number })} />
               <Num path={`${at}.sheetLength`} decimals={1} value={b.sheetLength} onChange={(v) => up({ sheetLength: v as number })} />

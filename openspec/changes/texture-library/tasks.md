@@ -25,8 +25,8 @@
 
 ## 5. Interface
 
-- [ ] 5.1 Library tabs Jobs | Textures, grid, search, filter, drop zone, Import… dialog, detail sheet
-- [ ] 5.2 Profile › Boards Finish field; editor Texture override with recents
-- [ ] 5.3 Shortcuts ⇧⌘T and ⇧⌘I, palette, tooltips, keymap test; en/fr/de/it
-- [ ] 5.4 Headless walkthrough, screenshots, finish review and fixes
-- [ ] 5.5 Commit: `feat(desktop): Textures library, board finishes and texture overrides`
+- [x] 5.1 Library tabs Jobs | Textures, grid, search, filter, drop zone, Import… dialog, detail sheet
+- [x] 5.2 Profile › Boards Finish field; editor Texture override with recents
+- [x] 5.3 Shortcuts ⇧⌘T and ⇧⌘I, palette, tooltips, keymap test; en/fr/de/it
+- [x] 5.4 Headless walkthrough, screenshots, finish review and fixes
+- [x] 5.5 Commit: `feat(desktop): Textures library, board finishes and texture overrides`

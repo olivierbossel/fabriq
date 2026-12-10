@@ -28,6 +28,8 @@ export const shortcutsEn = {
     settings: "Settings",
     projects: "Projects",
     library: "Library",
+    textures: "Textures",
+    importTexture: "Import texture…",
     profile: "Company profile",
     save: "Save",
     saveAs: "Save as…",

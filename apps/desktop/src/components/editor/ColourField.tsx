@@ -1,6 +1,6 @@
 import { setMaterial, type ApplyScope, type Board, type MaterialSlot } from "@timbr/engine";
 import { Check, Pencil, Plus } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -12,6 +12,9 @@ import { useI18n } from "../../i18n";
 import { boardGroups, boardsForSlot, materialRef, slotValue } from "../../lib/editor/finish";
 import type { Selection } from "../../lib/editor/selection";
 import { Chip } from "../Chip";
+import { cleanFinish } from "../textures/BoardFinish";
+import { recentTextures, TextureButton, TexturePickerDialog } from "../textures/TexturePicker";
+import { textureLabel, textureThumb, useTexturesVersion } from "../../lib/textures/service";
 import { InfoTip } from "../InfoTip";
 import { useEditor } from "./context";
 
@@ -36,7 +39,7 @@ export function ColourField({ sel, slot, label }: { sel: Selection; slot: Materi
       <span className="text-xs font-medium text-muted-foreground">{title}</span>
       <button type="button" onClick={() => setOpen(true)} disabled={choices.length === 0}
         className="flex h-12 min-w-0 items-center gap-3 rounded-md border bg-card px-3 text-left transition-colors hover:border-input hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-60">
-        <Chip color={v.board?.color} size="legend" />
+        <Chip color={v.board?.color} textureId={v.finish?.textureId ?? v.board?.finish?.textureId} size="legend" />
         <span className="grid min-w-0 flex-1">
           <span className="truncate text-sm">{v.board?.name ?? t.ed.colour.none}</span>
           {v.board && <span className="truncate text-2xs text-muted-foreground">{v.board.supplierRef ?? v.board.id} · {v.board.thickness} {t.editor.mm}</span>}
@@ -60,6 +63,7 @@ export function ColourField({ sel, slot, label }: { sel: Selection; slot: Materi
           <Button type="button" variant="outline" size="icon-xs" className="rounded-full" aria-label={t.ed.colour.pick} onClick={() => setOpen(true)} disabled={choices.length === 0}><Plus /></Button>
         </span>
       )}
+      {slot !== "glass" && v.boardId && <TextureOverride sel={sel} slot={slot} title={title} />}
       {open && <ColourPicker sel={sel} slot={slot} title={title} current={v.boardId} inherited={v.inherited} boards={choices} onClose={() => setOpen(false)} onApply={apply} />}
     </div>
   );
@@ -148,4 +152,74 @@ function focusChosen(e: Event) {
     e.preventDefault();
     target.focus();
   }
+}
+
+/**
+ * The texture of one slot of the selection: the board's own finish ("From the board") or an override the design sets
+ * with the same board, for the element, its type or the whole cabinet. Recent textures apply in one click.
+ */
+function TextureOverride({ sel, slot, title }: { sel: Selection; slot: MaterialSlot; title: string }) {
+  const api = useEditor();
+  const { t } = useI18n();
+  const x = t.textures.finish;
+  useTexturesVersion();
+  const [open, setOpen] = useState(false);
+  const [scope, setScope] = useState<ApplyScope>("element");
+  // An import finishes later: it applies to the design as it is then.
+  const latest = useRef(api);
+  latest.current = api;
+  const v = slotValue(api.design, sel, slot, api.profile);
+  const own = v.finish?.textureId;
+  const shown = own ?? v.board?.finish?.textureId;
+  const whole = sel.kind === "cabinet" || sel.kind === "upright";
+  const apply = (textureId: string | undefined, sc: ApplyScope) => {
+    const a = latest.current;
+    const cur = slotValue(a.design, sel, slot, a.profile);
+    if (!cur.boardId) return;
+    const finish = cleanFinish({ ...cur.finish, textureId });
+    a.apply(setMaterial(a.design, materialRef(a.design, sel), finish ? { boardId: cur.boardId, finish } : { boardId: cur.boardId }, whole ? "element" : sc, slot));
+  };
+  const recent = recentTextures().filter((id) => id !== shown).slice(0, 4);
+  return (
+    <div className="grid gap-1.5 pt-1">
+      <span className="flex items-center gap-1 text-xs font-medium text-muted-foreground">{x.override}<InfoTip label={x.override}>{x.overrideHint}</InfoTip></span>
+      <span className="flex min-w-0 items-center gap-1.5">
+        <span className="grid min-w-0 flex-1"><TextureButton textureId={shown} boardColor={v.board?.color} onOpen={() => setOpen(true)} /></span>
+        {!own && shown && <Badge variant="count" title={x.fromBoard}>{x.fromBoard}</Badge>}
+      </span>
+      {recent.length > 0 && (
+        <span className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t.ed.colour.recent}>
+          {recent.map((id) => {
+            const name = textureLabel(id, (b) => x[b]) ?? x.missing;
+            return (
+            <Tooltip key={id}>
+              <TooltipTrigger asChild>
+                <button type="button" aria-label={`${name} · ${t.ed.colour.scopes.element}`} onClick={() => apply(id, "element")}
+                  className="size-7 rounded-full border border-chip-border bg-muted bg-cover bg-center transition-transform hover:scale-110 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                  style={textureThumb(id) ? { backgroundImage: `url("${textureThumb(id)}")` } : undefined} />
+              </TooltipTrigger>
+              <TooltipContent>{name} · {t.ed.colour.scopes.element}</TooltipContent>
+            </Tooltip>
+            );
+          })}
+          <Button type="button" variant="outline" size="icon-xs" className="rounded-full" aria-label={x.choose} onClick={() => setOpen(true)}><Plus /></Button>
+        </span>
+      )}
+      {open && (
+        <TexturePickerDialog title={title} target={title} current={shown} boardColor={v.board?.color} onClose={() => setOpen(false)}
+          onPick={(id) => apply(id, scope)}
+          onReset={own ? () => apply(undefined, scope) : undefined} resetLabel={x.reset}
+          aside={!whole && (
+            <RadioGroup value={scope} onValueChange={(s) => setScope(s as ApplyScope)} aria-label={t.ed.colour.scope} className="gap-2">
+              <span className="text-xs font-medium text-muted-foreground">{t.ed.colour.scope}</span>
+              {(["element", "type", "cabinet"] as const).map((s) => (
+                <Label key={s} className="flex items-center gap-2 text-sm font-normal text-foreground">
+                  <RadioGroupItem value={s} />{t.ed.colour.scopes[s]}
+                </Label>
+              ))}
+            </RadioGroup>
+          )} />
+      )}
+    </div>
+  );
 }

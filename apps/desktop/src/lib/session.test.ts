@@ -17,6 +17,7 @@ const saved: Session = {
   canvasView: "3d",
   profileSection: "pricing",
   settingsTab: "about",
+  libraryTab: "jobs",
   steps: { p1: "render", p2: "drawing" },
   panes: { build: { canvas: 66, inspector: 34 }, design: { side: 22, main: 78, preview: 0 } },
 };
@@ -38,6 +39,8 @@ describe("session document", () => {
     const s = parseSession({ ...saved, section: "nowhere", canvasView: 3, projects: { kind: "folder", id: "p1" }, extra: true });
     expect(s).toEqual({ ...saved, section: "projects", canvasView: "2d", projects: { kind: "list" } });
     expect(parseSession({ version: 2, settingsTab: "about" })).toEqual({ ...DEFAULT_SESSION, settingsTab: "about" });
+    expect(parseSession({ ...saved, libraryTab: "textures" }).libraryTab).toBe("textures");
+    expect(parseSession({ ...saved, libraryTab: "shelves" }).libraryTab).toBe("jobs");
     expect(parseSession({ ...saved, steps: { p1: "flying" } }).steps).toEqual({});
     expect(parseSession({ ...saved, panes: { build: { canvas: 140 } } }).panes).toEqual({});
   });

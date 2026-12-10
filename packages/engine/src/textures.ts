@@ -59,6 +59,8 @@ export const TextureSchema = z.object({
   /** Direction of the decor's grain in the image: along its width (horizontal), its height (vertical) or none. */
   grain: z.enum(["horizontal", "vertical", "none"]).default("horizontal"),
   defaults: z.object({
+    /** Quarter turn on the parts when the finish sets none. */
+    rotation: z.union([z.literal(0), z.literal(90)]).optional(),
     roughness: z.number().min(0).max(1).optional(),
     tint: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   }).default({}),

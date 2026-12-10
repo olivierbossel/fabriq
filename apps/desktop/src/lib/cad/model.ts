@@ -36,6 +36,8 @@ export interface GlbTexture {
   name: string;
   tile: { width: number; height: number };
   grain: "horizontal" | "vertical" | "none";
+  /** Quarter turn when the finish sets none. */
+  rotation?: 0 | 90 | undefined;
   baseColor: GlbImage;
   normal?: GlbImage | undefined;
   metallicRoughness?: GlbImage | undefined;

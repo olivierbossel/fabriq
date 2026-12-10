@@ -5,6 +5,7 @@ import { filesEn } from "./files.en";
 import { presentEn } from "./present.en";
 import { shortcutsEn } from "./shortcuts.en";
 import { libraryEn } from "./library.en";
+import { texturesEn } from "./textures.en";
 import { localModelsEn } from "./localModels.en";
 import { machiningEn } from "./machining.en";
 
@@ -26,6 +27,7 @@ export const en = {
     settings: "Settings",
   },
   library: libraryEn,
+  textures: texturesEn,
   localModels: localModelsEn,
   calibration: calibrationEn,
   machining: machiningEn,

@@ -15,6 +15,12 @@ export const KEYMAP = {
     settings: "mod+,",
     projects: "mod+shift+p",
     library: "mod+shift+l",
+    textures: "mod+shift+t",
+    importTexture: "mod+shift+i",
+  },
+  /** Library › Textures, a texture's sheet open. */
+  textures: {
+    delete: "mod+backspace",
   },
   /** An open project, whatever its step. */
   project: {
@@ -138,4 +144,5 @@ export const ACTIVE_TOGETHER: ReadonlyArray<readonly KeymapScope[]> = [
   ["global", "project", "render"],
   ["global", "project", "build", "build3d"],
   ["global", "tool"],
+  ["global", "textures"],
 ];

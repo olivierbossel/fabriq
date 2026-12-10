@@ -124,12 +124,16 @@ export class SceneRenderer {
     r.outputColorSpace = space;
   }
 
-  /** Reads an 8-bit target into PNG bytes (WebGPU pads rows to 256 bytes). */
+  /**
+   * Reads an 8-bit target into PNG bytes (WebGPU pads rows to 256 bytes; the WebGL 2 fallback, used where WebGPU is
+   * missing, reads rows bottom up).
+   */
   private async capture(target: RenderTarget, width: number, height: number): Promise<Uint8Array> {
     const raw = (await this.renderer.readRenderTargetPixelsAsync(target, 0, 0, width, height)) as Uint8Array;
     const stride = raw.length / height;
+    const bottomUp = (this.renderer.backend as { isWebGLBackend?: boolean }).isWebGLBackend === true;
     const pixels = new Uint8ClampedArray(width * height * 4);
-    for (let y = 0; y < height; y++) pixels.set(raw.subarray(y * stride, y * stride + width * 4), y * width * 4);
+    for (let y = 0; y < height; y++) pixels.set(raw.subarray(y * stride, y * stride + width * 4), (bottomUp ? height - 1 - y : y) * width * 4);
     const canvas = new OffscreenCanvas(width, height);
     canvas.getContext("2d")!.putImageData(new ImageData(pixels, width, height), 0, 0);
     const blob = await canvas.convertToBlob({ type: "image/png" });

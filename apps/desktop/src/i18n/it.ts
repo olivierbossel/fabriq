@@ -5,6 +5,7 @@ import { filesIt } from "./files.it";
 import { presentIt } from "./present.it";
 import { shortcutsIt } from "./shortcuts.it";
 import { libraryIt } from "./library.it";
+import { texturesIt } from "./textures.it";
 import { localModelsIt } from "./localModels.it";
 import { machiningIt } from "./machining.it";
 
@@ -22,6 +23,7 @@ export const it: Messages = {
   },
 
   library: libraryIt,
+  textures: texturesIt,
   localModels: localModelsIt,
   calibration: calibrationIt,
   machining: machiningIt,

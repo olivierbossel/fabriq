@@ -5,6 +5,7 @@ import { filesFr } from "./files.fr";
 import { presentFr } from "./present.fr";
 import { shortcutsFr } from "./shortcuts.fr";
 import { libraryFr } from "./library.fr";
+import { texturesFr } from "./textures.fr";
 import { localModelsFr } from "./localModels.fr";
 import { machiningFr } from "./machining.fr";
 
@@ -23,6 +24,7 @@ export const fr: Messages = {
   },
 
   library: libraryFr,
+  textures: texturesFr,
   localModels: localModelsFr,
   calibration: calibrationFr,
   machining: machiningFr,

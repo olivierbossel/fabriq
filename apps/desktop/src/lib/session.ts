@@ -39,6 +39,8 @@ const sessionSchema = z.object({
   canvasView: z.enum(["2d", "3d", "sheets"]).catch("2d"),
   profileSection: z.enum(PROFILE_SECTIONS).catch("workshop"),
   settingsTab: z.enum(SETTINGS_TABS).catch("general"),
+  /** The Library tab: past jobs or textures. */
+  libraryTab: z.enum(["jobs", "textures"]).catch("jobs"),
   /** The step each project was left on. */
   steps: z.record(id, z.enum(STEPS)).catch({}),
   /** Sizes of resizable panels by layout: panel id → percentage of its group (0 when collapsed). */
@@ -49,6 +51,7 @@ export type Session = z.infer<typeof sessionSchema>;
 export type SessionProjects = Session["projects"];
 export type SettingsTab = Session["settingsTab"];
 export type ProfileSectionKey = Session["profileSection"];
+export type LibraryTab = Session["libraryTab"];
 
 export const DEFAULT_SESSION: Session = {
   version: SESSION_VERSION,
@@ -58,6 +61,7 @@ export const DEFAULT_SESSION: Session = {
   canvasView: "2d",
   profileSection: "workshop",
   settingsTab: "general",
+  libraryTab: "jobs",
   steps: {},
   panes: {},
 };

@@ -43,3 +43,12 @@ Library tab in the session (`libraryTab`). Textures list and detail are `screens
 - Large maps (8k) cost memory: the editor uses 1024 px versions; Present uses originals (the path tracer needs them).
 - TIFF: WebKit decodes TIFF, Chromium does not; a TIFF that does not decode is refused with a message.
 - Licences: timbr bundles no texture; imported files are the user's, stored per user. Test fixtures are synthetic PNGs; the walkthrough uses a CC0 Poly Haven/ambientCG texture downloaded at test time only.
+
+## Decisions made while building the interface
+
+- **Texture override scope.** The editor's Texture override writes a `MaterialRef` with the slot's current board and the finish, through `setMaterial` with the same scopes as colours (this one, all of this kind, whole cabinet). Choosing another board for a slot drops its override: a finish only applies on the board it was chosen with (`partFinish`).
+- **Pending targets** live in one `TextureImportProvider`. `choose()` without a target clears any earlier one, and so do cancelling the file chooser and closing the dialog, so an unrelated import never applies to an old slot.
+- **Sheet edits** save 400 ms after the last change and at once when the sheet closes.
+- **Delete** in a texture's sheet is ⌘⌫ (not in text fields), shown in its tooltip; it asks first and names the boards and projects that use the texture.
+- **glb** embeds library textures only; the built-in oak and walnut veneers keep their colour in exports, as before.
+- **Fast renders under WebGL 2.** Where WebGPU is missing (WebGL 2 fallback), render targets read bottom up; captures are flipped so fast renders are upright.

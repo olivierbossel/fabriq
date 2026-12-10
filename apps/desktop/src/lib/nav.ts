@@ -11,8 +11,13 @@ export type ProjectsView =
   /** `opened` changes when the project was read again from its file or a drawing was applied, so that the screen loads it again. */
   | { kind: "project"; id: string; tab?: InspectorTab; step?: Step; opened?: number };
 
-/** Where the Library section is: the list of past jobs, one job, a price list being imported, or calibration. */
-export type LibraryView = { kind: "list" } | { kind: "job"; id: string } | { kind: "priceList" } | { kind: "calibration" };
+/** Where the Library section is: the list of past jobs, one job, a price list being imported, calibration, or the textures (one open in its sheet). */
+export type LibraryView =
+  | { kind: "list" }
+  | { kind: "job"; id: string }
+  | { kind: "priceList" }
+  | { kind: "calibration" }
+  | { kind: "textures"; id?: string };
 
 /** Navigation shared by the sidebar, the top bars and the command palette. */
 export interface Nav {

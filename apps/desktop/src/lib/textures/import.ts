@@ -100,9 +100,13 @@ export async function textureRecord(c: ImportChoices, now = new Date()): Promise
   };
 }
 
-/** Stores the maps and the record (replacing a texture with the same albedo, whose creation date is kept). */
+/**
+ * Stores the maps and the record (replacing a texture with the same albedo, whose creation date is kept). The
+ * thumbnail is made first: a colour map that cannot be decoded stops the import before anything is stored.
+ */
 export async function commitImport(c: ImportChoices, store: TextureStore, thumbnail: (albedo: FileEntry) => Promise<string | null>, now = new Date()): Promise<StoredTexture> {
   const record = await textureRecord(c, now);
+  const thumb = await thumbnail(c.maps.albedo!);
   for (const f of Object.values(c.maps)) if (f) await store.addMap(f.bytes);
-  return store.put(record, await thumbnail(c.maps.albedo!).catch(() => null));
+  return store.put(record, thumb);
 }

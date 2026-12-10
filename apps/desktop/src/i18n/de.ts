@@ -5,6 +5,7 @@ import { filesDe } from "./files.de";
 import { presentDe } from "./present.de";
 import { shortcutsDe } from "./shortcuts.de";
 import { libraryDe } from "./library.de";
+import { texturesDe } from "./textures.de";
 import { localModelsDe } from "./localModels.de";
 import { machiningDe } from "./machining.de";
 
@@ -22,6 +23,7 @@ export const de: Messages = {
   },
 
   library: libraryDe,
+  textures: texturesDe,
   localModels: localModelsDe,
   calibration: calibrationDe,
   machining: machiningDe,

@@ -30,6 +30,8 @@ export const shortcutsDe: typeof shortcutsEn = {
     settings: "Einstellungen",
     projects: "Projekte",
     library: "Bibliothek",
+    textures: "Texturen",
+    importTexture: "Textur importieren…",
     profile: "Firmenprofil",
     save: "Sichern",
     saveAs: "Sichern unter…",

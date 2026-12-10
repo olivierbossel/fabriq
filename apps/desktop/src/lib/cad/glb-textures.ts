@@ -75,7 +75,7 @@ export async function prepareGlbTextures(parts: readonly PlacedPart[], finishOf:
           }
         })
         : undefined;
-      textures.set(id, { name: t.name, tile: t.tile, grain: t.grain, baseColor, normal, metallicRoughness, roughness: t.defaults.roughness, tint: t.defaults.tint });
+      textures.set(id, { name: t.name, tile: t.tile, grain: t.grain, rotation: t.defaults.rotation, baseColor, normal, metallicRoughness, roughness: t.defaults.roughness, tint: t.defaults.tint });
     } catch {
       // unreadable maps: the parts keep the board colour
     }

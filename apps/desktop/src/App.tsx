@@ -7,6 +7,7 @@ import { ScreenLoading } from "./components/ScreenLoading";
 import { AppSidebar } from "./components/shell/AppSidebar";
 import { CommandPalette } from "./components/shell/CommandPalette";
 import { ShortcutsDialog } from "./components/shell/ShortcutsDialog";
+import { TextureImportProvider, useTextureImport } from "./components/textures/TextureImport";
 import { useI18n } from "./i18n";
 import { AiSettingsProvider } from "./lib/AiSettingsProvider";
 import { NavContext, type LibraryView, type Nav, type ProjectsView } from "./lib/nav";
@@ -17,7 +18,7 @@ import { ProfileProvider } from "./lib/ProfileProvider";
 import { useProjects } from "./lib/projects-context";
 import { ProjectsProvider } from "./lib/ProjectsProvider";
 import {
-  DEFAULT_SESSION, parseSession, restoreProjectsView, SESSION_SETTINGS, SessionContext, sessionProjects, sessionSaver, type Session, type SettingsTab,
+  DEFAULT_SESSION, parseSession, restoreProjectsView, SESSION_SETTINGS, SessionContext, sessionProjects, sessionSaver, type LibraryTab, type Session, type SettingsTab,
 } from "./lib/session";
 import { KEYMAP, ShortcutsProvider, useShortcuts, type ShortcutDef } from "./lib/shortcuts";
 import { sampleProject } from "./sample-project";
@@ -51,6 +52,7 @@ interface Restored {
   section: SectionId;
   view: ProjectsView;
   settingsTab: SettingsTab;
+  libraryTab: LibraryTab;
 }
 
 function Shell() {
@@ -66,13 +68,13 @@ function Shell() {
       }
       const view = await restoreProjectsView(session, platform.projects);
       const saver = sessionSaver((s) => platform.writeSettings(SESSION_SETTINGS, s), session);
-      if (live) setRestored({ saver, section: session.section, view, settingsTab: session.settingsTab });
+      if (live) setRestored({ saver, section: session.section, view, settingsTab: session.settingsTab, libraryTab: session.libraryTab });
     })();
     return () => {
       live = false;
     };
   }, []);
-  return restored && <RestoredShell restored={restored} />;
+  return restored && <TextureImportProvider><RestoredShell restored={restored} /></TextureImportProvider>;
 }
 
 function RestoredShell({ restored }: { restored: Restored }) {
@@ -80,12 +82,14 @@ function RestoredShell({ restored }: { restored: Restored }) {
   const projects = useProjects();
   const { profile, published, error: profileError } = useProfile();
   const { saver } = restored;
+  const textureImport = useTextureImport();
   const [section, setSection] = useState<SectionId>(restored.section);
   const [projectsView, setProjectsView] = useState<ProjectsView>(restored.view);
-  const [libraryView, setLibraryView] = useState<LibraryView>({ kind: "list" });
+  const [libraryView, setLibraryView] = useState<LibraryView>(restored.libraryTab === "textures" ? { kind: "textures" } : { kind: "list" });
   const [settingsTab, setSettingsTab] = useState<SettingsTab>(restored.settingsTab);
 
-  useEffect(() => saver.update({ section, projects: sessionProjects(projectsView), settingsTab }), [saver, section, projectsView, settingsTab]);
+  const libraryTab = libraryView.kind === "textures" ? "textures" : "jobs";
+  useEffect(() => saver.update({ section, projects: sessionProjects(projectsView), settingsTab, libraryTab }), [saver, section, projectsView, settingsTab, libraryTab]);
   const onCanvas = section === "projects" && projectsView.kind === "project";
   // Quitting or reloading must not lose the last change still waiting to be written.
   useEffect(() => {
@@ -189,6 +193,8 @@ function RestoredShell({ restored }: { restored: Restored }) {
     { id: "open", keys: g.open, label: a.open, group: "file", run: () => void openFile() },
     { id: "goProjects", keys: g.projects, label: a.projects, group: "goTo", run: () => openProjects({ kind: "list" }) },
     { id: "goLibrary", keys: g.library, label: a.library, group: "goTo", run: () => openLibrary({ kind: "list" }) },
+    { id: "goTextures", keys: g.textures, label: a.textures, group: "goTo", run: () => openLibrary({ kind: "textures" }) },
+    { id: "importTexture", keys: g.importTexture, label: a.importTexture, group: "file", run: () => textureImport.choose() },
     { id: "goProfile", keys: [], label: a.profile, group: "goTo", run: () => setSection("profile") },
     { id: "goSettings", keys: g.settings, label: a.settings, group: "goTo", run: () => openSettings("general") },
   ];

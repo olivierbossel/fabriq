@@ -104,7 +104,7 @@ export function toGlb(src: CadSource): Uint8Array {
         const size: [number, number, number] = [p.dx * MM, p.dz * MM, p.dy * MM];
         const finish = src.textures?.finishOf(p);
         const tex = finish?.textureId ? src.textures?.textures.get(finish.textureId) : undefined;
-        const mapping = tex ? textureMapping(tex.tile, tex.grain, finish) : null;
+        const mapping = tex ? textureMapping(tex.tile, tex.grain, { ...finish, rotation: finish?.rotation ?? tex.rotation ?? 0 }) : null;
         const key = mapping ? `${size.join("|")}|${finish!.textureId}|${p.axes.length}|${mapping.tileU}|${mapping.tileV}|${mapping.swap}` : size.join("|");
         const mat = tex && finish?.textureId
           ? texturedMaterial(`${line.boardId}|${finish.textureId}|${finish.roughness ?? ""}|${finish.tint ?? ""}`, `${part.board ? `${part.board.id} ` : ""}${tex.name}`, tex, finish.roughness, finish.tint)

@@ -333,7 +333,8 @@ export class MaterialKit {
         }
         onReady();
       }).catch(() => {}));
-    const look = { face, edge, tile: VENEER_TILE, mapping: textureMapping(tex.tile, tex.grain, place), glass: false };
+    const rotation = place.rotation ?? tex.defaults.rotation;
+    const look = { face, edge, tile: VENEER_TILE, mapping: textureMapping(tex.tile, tex.grain, { ...place, ...(rotation !== undefined ? { rotation } : {}) }), glass: false };
     this.boards.set(key, look);
     return look;
   }
