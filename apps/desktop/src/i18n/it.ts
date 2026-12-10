@@ -447,6 +447,9 @@ export const it: Messages = {
     cutout_no_panel: () => "Nessun pannello dove va il ritaglio",
     overhang_exceeded: (p) => `Il piano sporge di ${p.overhang} mm (max ${p.max} mm): aggiungere un supporto`,
     no_glass_board: () => "Nessun vetro nel profilo aziendale",
+    column_exceeds_cabinet: (p) => `${p.axis === "depth" ? "Profondità" : "Altezza"} della colonna ${p.size} mm oltre i ${p.max} mm del modulo`,
+    column_sizes_with_overhang: () => "Colonne di misura propria: piano tra i fianchi, senza sporgenza",
+    column_depth_step_too_small: (p) => `Colonne con ${p.step} mm di differenza in profondità: almeno ${p.min} mm per la scanalatura dello schienale`,
     fitting_not_set: (p): string => {
       const label = (it.profileEditor.field as Record<string, unknown>)[p.fitting === "foot" ? "footId" : String(p.fitting)];
       return typeof label === "string" ? `${label}: nessun modello scelto nel profilo aziendale` : "Una ferramenta non è scelta nel profilo aziendale";
@@ -475,6 +478,9 @@ export const it: Messages = {
     cutout_no_panel: "senza pannello",
     overhang_exceeded: "sporgenza",
     no_glass_board: "senza vetro",
+    column_exceeds_cabinet: "oltre il modulo",
+    column_sizes_with_overhang: "sporgenza",
+    column_depth_step_too_small: "gradino di profondità",
     fitting_not_set: "ferramenta",
   },
 

@@ -135,6 +135,25 @@ describe("intake pipeline", () => {
     expect(r.attempts[0]!.problems).toEqual([expect.objectContaining({ path: "cabinets.0.columns", code: "dimensions_overflow" })]);
   });
 
+  it("reads a lower, shallower column and carries its guessed height over", async () => {
+    const stepped = { ...valid, cabinets: [{ ...valid.cabinets[0]!, columns: [valid.cabinets[0]!.columns[0]!, { ...valid.cabinets[0]!.columns[1]!, height: 600, depth: 350 }] }] };
+    const t = scripted(answer({ design: stepped, uncertain: ["cabinets.0.columns.1.height"] }));
+    const r = await run(t.transport);
+    expect(r.status).toBe("ok");
+    if (r.status !== "ok") return;
+    expect(r.design.cabinets[0]!.columns[1]).toMatchObject({ height: 600, depth: 350 });
+    expect(r.uncertain).toEqual(["cabinets.0.columns.1.height"]);
+  });
+
+  it("repairs a column taller than its cabinet, with a hint", async () => {
+    const tall = { ...valid, cabinets: [{ ...valid.cabinets[0]!, columns: [valid.cabinets[0]!.columns[0]!, { ...valid.cabinets[0]!.columns[1]!, height: 950 }] }] };
+    const t = scripted(answer({ design: tall }), answer({ design: valid }));
+    const r = await run(t.transport);
+    expect(r.status).toBe("ok");
+    expect(r.attempts[0]!.problems).toEqual([expect.objectContaining({ path: "cabinets.0.columns.1.height", code: "column_exceeds_cabinet" })]);
+    expect(t.userText(1)).toContain("OUTSIDE size and at most the cabinet's");
+  });
+
   it("asks again for a board that is not in the profile", async () => {
     const unknown = { ...valid, cabinets: [{ ...valid.cabinets[0]!, frontBoardId: "U999" }] };
     const t = scripted(answer({ design: unknown }), answer({ design: valid }));
@@ -188,6 +207,8 @@ describe("prompt and schema", () => {
     expect(system).toContain('"H1145-19"');
     expect(system).toContain('"uncertain"');
     expect(system).toContain("millimetres");
+    expect(system).toContain("LOWER than the cabinet");
+    expect(system).toContain("SHALLOWER than the cabinet");
   });
 
   it("normalises paths", () => {

@@ -1,5 +1,5 @@
 {
-  "engineVersion": "0.5.0",
+  "engineVersion": "0.6.0",
   "profileId": "atelier-demo",
   "profileVersion": 1,
   "cabinets": [
@@ -46,6 +46,10 @@
           "path": "wardrobe/col0",
           "width": 971.5,
           "x": 19,
+          "height": 2300,
+          "depth": 600,
+          "sideDepth": 600,
+          "innerDepth": 587,
           "root": {
             "id": "sec0",
             "path": "wardrobe/col0/sec0",
@@ -139,6 +143,10 @@
           "path": "wardrobe/col1",
           "width": 971.5,
           "x": 1009.5,
+          "height": 2300,
+          "depth": 600,
+          "sideDepth": 600,
+          "innerDepth": 587,
           "root": {
             "id": "root",
             "path": "wardrobe/col1/root",

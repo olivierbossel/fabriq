@@ -573,6 +573,36 @@ export function nudgeUpright(design: Design, cabinetId: string, index: number, d
 }
 
 /**
+ * The outside height or depth of a column (a column lower or shallower than the cabinet), at most the cabinet's.
+ * The cabinet stays as high and deep as its tallest and deepest column: columns of that size keep no size of their own,
+ * so lowering the last full-height column lowers the cabinet. Other columns keep their size.
+ */
+export function setColumnSize(design: Design, ref: Pick<DesignRef, "cabinetId" | "columnId">, axis: "height" | "depth", value: number): Design {
+  const decl = design.cabinets.find((c) => c.id === ref.cabinetId);
+  if (!decl || !decl.columns.some((c) => c.id === ref.columnId) || !(value > 0)) return design;
+  const v = Math.min(round1(value), decl[axis]);
+  const sizes = decl.columns.map((col) => (col.id === ref.columnId ? v : Math.min(col[axis] ?? decl[axis], decl[axis])));
+  const top = Math.max(...sizes);
+  return withCabinet(design, ref.cabinetId, (c) => ({
+    ...c, [axis]: top,
+    columns: c.columns.map((col, i) => (sizes[i]! >= top ? without(col, axis) : { ...col, [axis]: sizes[i]! })),
+  }));
+}
+
+/**
+ * The cabinet's outside height or depth. Columns of their own size keep it, unless it is no longer smaller than the
+ * cabinet's: they then take the cabinet's.
+ */
+export function setCabinetSize(design: Design, cabinetId: string, axis: "height" | "depth", value: number): Design {
+  if (!(value > 0)) return design;
+  const v = round1(value);
+  return withCabinet(design, cabinetId, (c) => ({
+    ...c, [axis]: v,
+    columns: c.columns.map((col) => (col[axis] !== undefined && col[axis]! >= v ? without(col, axis) : col)),
+  }));
+}
+
+/**
  * The "+" on an upright: split the column right of upright `index` (0 = the left side) into two equal columns. The new
  * column is empty; the others keep their widths.
  */
@@ -586,6 +616,10 @@ export function addColumnAt(design: Design, cabinetId: string, index: number, pr
   if (a < 1 || b < 1) return { design };
   const id = freshId(new Set(decl.columns.map((c) => c.id)), "col");
   const added: Column = { id, width: b, root: { id: "sec0" } };
+  // The new column is as high and deep as the one it is split from.
+  const from = decl.columns[index]!;
+  if (from.height !== undefined) added.height = from.height;
+  if (from.depth !== undefined) added.depth = from.depth;
   const next = withCabinet(design, cabinetId, (c) => ({
     ...c,
     columns: [...c.columns.slice(0, index), { ...c.columns[index]!, width: a }, added, ...c.columns.slice(index + 1)],

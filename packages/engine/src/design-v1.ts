@@ -33,6 +33,10 @@ export type SectionV1 = z.infer<typeof SectionV1Schema>;
 export const ColumnV1Schema = z.object({
   /** Clear width of the column (between boards). Omitted: shared equally. */
   width: z.number().positive().optional(),
+  /** Outside height from the floor of a column lower than the cabinet. Omitted: the cabinet's height. */
+  height: z.number().positive().optional(),
+  /** Outside depth of a column shallower than the cabinet (fronts aligned). Omitted: the cabinet's depth. */
+  depth: z.number().positive().optional(),
   /** Sections from bottom to top, separated by fixed shelves. */
   sections: z.array(SectionV1Schema).min(1),
 });

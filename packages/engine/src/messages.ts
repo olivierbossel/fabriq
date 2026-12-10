@@ -21,7 +21,10 @@ export type MessageCode =
   | "cutout_no_panel"
   | "overhang_exceeded"
   | "no_glass_board"
-  | "fitting_not_set";
+  | "fitting_not_set"
+  | "column_exceeds_cabinet"
+  | "column_sizes_with_overhang"
+  | "column_depth_step_too_small";
 
 export type MessageLevel = "info" | "warning" | "blocking";
 

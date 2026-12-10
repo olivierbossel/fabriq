@@ -448,6 +448,9 @@ export const fr: Messages = {
     cutout_no_panel: () => "Aucun panneau à l’endroit de la découpe",
     overhang_exceeded: (p) => `Le dessus dépasse de ${p.overhang} mm (max. ${p.max} mm)${_}: prévoir un support`,
     no_glass_board: () => "Aucun verre dans le profil de l’entreprise",
+    column_exceeds_cabinet: (p) => `${p.axis === "depth" ? "Profondeur" : "Hauteur"} de colonne de ${p.size}${_}mm au-delà des ${p.max}${_}mm du caisson`,
+    column_sizes_with_overhang: () => `Colonnes de taille propre${_}: dessus entre les côtés, sans porte-à-faux`,
+    column_depth_step_too_small: (p) => `Écart de profondeur de ${p.step}${_}mm entre colonnes${_}: au moins ${p.min}${_}mm pour la rainure du dos`,
     fitting_not_set: (p): string => {
       const label = (fr.profileEditor.field as Record<string, unknown>)[p.fitting === "foot" ? "footId" : String(p.fitting)];
       return typeof label === "string" ? `${label}${_}: aucun modèle choisi dans le profil de l’entreprise` : "Une ferrure n’est pas choisie dans le profil de l’entreprise";
@@ -476,6 +479,9 @@ export const fr: Messages = {
     cutout_no_panel: "sans panneau",
     overhang_exceeded: "porte-à-faux",
     no_glass_board: "sans verre",
+    column_exceeds_cabinet: "hors caisson",
+    column_sizes_with_overhang: "porte-à-faux",
+    column_depth_step_too_small: "écart de profondeur",
     fitting_not_set: "ferrure",
   },
 

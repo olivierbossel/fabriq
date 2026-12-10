@@ -1,3 +1,4 @@
+import { columnRuns, columnSize, runBack, uprightOf } from "./carcass.ts";
 import type { ResolvedCabinet, ResolvedNode } from "./normalize.ts";
 import type { PartLine, PartRole } from "./parts.ts";
 import type { CompanyProfile } from "./profile.ts";
@@ -121,22 +122,27 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
       }, ox, oy, rotation));
     };
 
-    // Carcass.
+    // Carcass, by runs of columns of the same size (carcass.ts; one run for the whole cabinet).
+    const runs = columnRuns(cab);
     place("side", `${cab.id}/sideL`, VERTICAL_X, () => [0, 0, B]);
     place("side", `${cab.id}/sideR`, VERTICAL_X, (s) => [W - s.x, 0, B]);
     if (cab.top.kind === "on") place("top", `${cab.id}/top`, HORIZONTAL, (s) => [-cab.top.overhang.left, -cab.top.overhang.front, H - s.z]);
-    else place("top", `${cab.id}/top`, HORIZONTAL, (s) => [t, 0, H - s.z]);
-    place("bottom", `${cab.id}/bottom`, HORIZONTAL, () => [t, 0, B]);
+    for (const r of runs) {
+      if (r.top !== null && cab.top.kind !== "on") place("top", r.top, HORIZONTAL, (s) => [r.x, 0, r.height - s.z]);
+      place("bottom", r.bottom, HORIZONTAL, () => [r.x, 0, B]);
+    }
     for (const col of cab.columns.slice(1)) {
-      place("upright", `${cab.id}/upright${col.index}`, VERTICAL_X, () => [col.x - t, 0, B + t]);
+      const u = uprightOf(cab, runs, col.index);
+      place("upright", `${cab.id}/upright${col.index}`, VERTICAL_X, () => [col.x - t, 0, u.z]);
     }
-    if (cab.back.kind === "inset") {
-      place("back", `${cab.id}/back`, FACING, (s) => [t - gd, D - c.back.insetFromRear - s.y, B + t - gd]);
-    } else if (cab.back.kind === "overlay") {
-      place("back", `${cab.id}/back`, FACING, (s) => [0, D - s.y, B]);
-    }
+    runs.forEach((r, k) => {
+      const b = runBack(cab, runs, k, c.back);
+      if (b && r.back) place("back", r.back, FACING, (s) => [b.x, cab.back.kind === "inset" ? r.depth - c.back.insetFromRear - s.y : r.depth - s.y, b.z]);
+    });
     place("plinth", `${cab.id}/plinthFront`, FACING, () => [0, cab.base.setback, 0]);
-    place("plinth", `${cab.id}/plinthRear`, FACING, (s) => [0, D - s.y, 0]);
+    // The rear plinth board stands under the back of the shallowest column.
+    const rear = Math.min(...cab.columns.map((col) => columnSize(cab, col).depth));
+    place("plinth", `${cab.id}/plinthRear`, FACING, (s) => [0, rear - s.y, 0]);
     place("filler", `${cab.id}/fillerL`, DOOR, (s) => [-s.x, -s.y, B]);
     place("filler", `${cab.id}/fillerR`, DOOR, (s) => [W, -s.y, B]);
 

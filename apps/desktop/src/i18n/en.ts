@@ -455,6 +455,9 @@ export const en = {
     cutout_no_panel: () => "No board where the cut-out goes",
     overhang_exceeded: (p) => `Top overhangs ${p.overhang} mm (max. ${p.max} mm): add a support`,
     no_glass_board: () => "No glass board in the company profile",
+    column_exceeds_cabinet: (p) => `Column ${p.axis === "depth" ? "depth" : "height"} ${p.size} mm over the cabinet's ${p.max} mm`,
+    column_sizes_with_overhang: () => "Columns of their own size need a top between the sides, without overhang",
+    column_depth_step_too_small: (p) => `Columns ${p.step} mm apart in depth: at least ${p.min} mm for the back groove`,
     fitting_not_set: (p): string => {
       const label = (en.profileEditor.field as Record<string, unknown>)[p.fitting === "foot" ? "footId" : String(p.fitting)];
       return typeof label === "string" ? `${label} not chosen in the company profile` : "A fitting is not chosen in the company profile";
@@ -484,6 +487,9 @@ export const en = {
     cutout_no_panel: "no board",
     overhang_exceeded: "overhang",
     no_glass_board: "no glass",
+    column_exceeds_cabinet: "over cabinet",
+    column_sizes_with_overhang: "overhang",
+    column_depth_step_too_small: "depth step",
     fitting_not_set: "fitting",
   } satisfies Record<Code, string> as Record<Code, string>,
 

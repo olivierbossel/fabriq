@@ -1,3 +1,4 @@
+import { columnRuns, runBack, uprightOf } from "./carcass.ts";
 import { hingeCount, selectSlide } from "./derive.ts";
 import { connectorStations, hingeCentres, machiningOf, shelfPinHeights } from "./drilling.ts";
 import { layoutParts, type Axis, type PartLayout, type PlacedPart } from "./layout.ts";
@@ -335,10 +336,13 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
     }
   };
 
-  /** A through groove along the length of `p` on its machining face, centred at `cross` on the width axis. */
-  const grooveAlong = (p: PlacedPart | undefined, cross: number, width: number, depth: number, purpose: GroovePurpose) => {
+  /**
+   * A groove along the length of `p`, centred at `cross` on the width axis: on its machining face unless another face
+   * normal is given, through from end to end unless it stops at `to` (a length coordinate, in cabinet coordinates).
+   */
+  const grooveAlong = (p: PlacedPart | undefined, cross: number, width: number, depth: number, purpose: GroovePurpose, face?: V, to?: number) => {
     if (!p) return;
-    const n = normalOf(p);
+    const n = face ?? normalOf(p);
     const th = p.axes.thickness;
     const faceAt = dot(n, UNIT[th]) > 0 ? hi(p, th) : lo(p, th);
     const at = (along: number): V => {
@@ -348,7 +352,8 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
       v[IDX[th]] = faceAt;
       return v;
     };
-    addGroove(p, { from: at(lo(p, p.axes.length)), to: at(hi(p, p.axes.length)), dir: scale(n, -1), width, depth, purpose });
+    const end = to === undefined ? hi(p, p.axes.length) : Math.min(to, hi(p, p.axes.length));
+    addGroove(p, { from: at(lo(p, p.axes.length)), to: at(end), dir: scale(n, -1), width, depth, purpose });
   };
 
   for (const cab of input.cabinets) {
@@ -358,12 +363,11 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
     /** The carcass board with this source (side, top, bottom, upright, divider, fixed shelf, back). */
     const board = (source: string | null) => (source === null ? undefined : pieces.find((p) => p.source === source && BOARD_ROLES.has(p.role)));
     const id = cab.id;
-    const n = cab.columns.length;
     const sideL = board(`${id}/sideL`);
     const sideR = board(`${id}/sideR`);
-    const top = board(`${id}/top`);
-    const bottom = board(`${id}/bottom`);
     const upright = (i: number) => board(`${id}/upright${i}`);
+    // Columns of the same size form runs, each with its top, bottom and back (carcass.ts).
+    const runs = columnRuns(cab);
     /** A bore in the face of a vertical board that looks into the opening (`isLeft`: the board is left of it). */
     const intoVertical = (v: PlacedPart | undefined, isLeft: boolean, y: number, z: number, diameter: number, depth: number, purpose: BorePurpose) => {
       if (!v) return;
@@ -377,25 +381,45 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
 
     const bt = cab.back.thickness;
 
-    // Carcass joints.
+    // Carcass joints: a top on the sides, else tops and bottoms between the boards left and right of each run.
     if (cab.top.kind === "on") {
-      joint(top, sideL);
-      joint(top, sideR);
-    } else {
-      joint(sideL, top);
-      joint(sideR, top);
+      joint(board(`${id}/top`), sideL);
+      joint(board(`${id}/top`), sideR);
     }
-    joint(sideL, bottom);
-    joint(sideR, bottom);
-    for (let i = 1; i < n; i++) {
-      joint(top, upright(i));
-      joint(bottom, upright(i));
+    for (const r of runs) {
+      const top = board(r.top);
+      const bottom = board(r.bottom);
+      if (cab.top.kind !== "on") {
+        joint(board(r.left), top);
+        joint(board(r.right), top);
+      }
+      joint(board(r.left), bottom);
+      joint(board(r.right), bottom);
+      for (let i = r.first + 1; i <= r.last; i++) {
+        joint(top, upright(i));
+        joint(bottom, upright(i));
+      }
     }
 
-    // Back grooves in sides, top and bottom.
+    // Back grooves in the sides, tops and bottoms; a step upright has one for the shallower run's back, up to its top.
     if (cab.back.kind === "inset") {
-      const yc = cab.depth - c.back.insetFromRear - bt / 2;
-      for (const p of [sideL, sideR, top, bottom]) grooveAlong(p, yc, bt + m.grooveClearance, c.back.grooveDepth, "back");
+      const yc = (depth: number) => depth - c.back.insetFromRear - bt / 2;
+      const groove = (p: PlacedPart | undefined, depth: number, face?: V, to?: number) => grooveAlong(p, yc(depth), bt + m.grooveClearance, c.back.grooveDepth, "back", face, to);
+      groove(sideL, runs[0]!.depth);
+      groove(sideR, runs[runs.length - 1]!.depth);
+      for (const r of runs) {
+        groove(board(r.top), r.depth);
+        groove(board(r.bottom), r.depth);
+      }
+      runs.forEach((r, k) => {
+        if (k === 0) return;
+        const u = uprightOf(cab, runs, r.first);
+        if (!u.groove) return;
+        const k0 = u.groove === "left" ? k - 1 : k;
+        const shallow = runs[k0]!;
+        const b = runBack(cab, runs, k0, c.back)!;
+        groove(upright(r.first), shallow.depth, [u.groove === "left" ? -1 : 1, 0, 0], b.z + b.height);
+      });
     }
 
     /**

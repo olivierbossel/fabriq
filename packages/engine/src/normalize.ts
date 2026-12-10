@@ -177,6 +177,15 @@ export interface ResolvedColumn {
   width: number;
   /** Distance from the cabinet's left outer face to the opening. */
   x: number;
+  /**
+   * Outside height from the floor and outside depth: the cabinet's, or the column's own when it is lower or shallower
+   * (see `carcass.ts`). Depth of its top and bottom, and depth in front of its back. Absent in snapshots of engines
+   * before 0.6 (read them with `columnSize`).
+   */
+  height: number;
+  depth: number;
+  sideDepth: number;
+  innerDepth: number;
   root: ResolvedNode;
 }
 
@@ -703,6 +712,30 @@ export function resolveCabinet(cab: Cabinet, profile: CompanyProfile, messages: 
   const sideDepth = backKind === "overlay" ? cab.depth - bt : cab.depth;
   const innerDepth = backKind === "inset" ? cab.depth - c.back.insetFromRear - bt : sideDepth;
 
+  // Column sizes: the cabinet's, or the column's own, never more than the cabinet's; none with a top on the sides.
+  const own = (col: Column, axis: "height" | "depth"): number => {
+    const given = col[axis];
+    if (given === undefined) return cab[axis];
+    if (given > cab[axis]) {
+      messages.push({ code: "column_exceeds_cabinet", level: "blocking", cabinetId: cab.id, path: `${cab.id}/${col.id}`, params: { axis, size: given, max: cab[axis] } });
+      return cab[axis];
+    }
+    return given;
+  };
+  let heights = cab.columns.map((col) => own(col, "height"));
+  let depths = cab.columns.map((col) => own(col, "depth"));
+  if (topKind === "on" && (heights.some((h) => h !== cab.height) || depths.some((d) => d !== cab.depth))) {
+    messages.push({ code: "column_sizes_with_overhang", level: "blocking", cabinetId: cab.id, path: `${cab.id}/top`, params: {} });
+    heights = heights.map(() => cab.height);
+    depths = depths.map(() => cab.depth);
+  }
+  const sideDepthOf = (d: number) => (backKind === "overlay" ? d - bt : d);
+  const innerDepthOf = (d: number) => (backKind === "inset" ? d - c.back.insetFromRear - bt : sideDepthOf(d));
+  // Runs of columns of the same size share a top, a bottom and a back (one run: the cabinet's).
+  const runStart = heights.map((h, i) => i === 0 || h !== heights[i - 1] || depths[i] !== depths[i - 1]);
+  const stepped = runStart.some((v, i) => v && i > 0);
+  const runFirst = runStart.map((_, i) => runStart.lastIndexOf(true, i));
+
   const innerWidth = cab.width - 2 * t - (cab.columns.length - 1) * t;
   const cols = share(cab.columns.map((col) => col.width), innerWidth);
   if (cols.overflow) {
@@ -712,14 +745,19 @@ export function resolveCabinet(cab: Cabinet, profile: CompanyProfile, messages: 
     messages.push({ code: "dimensions_adjusted", level: "info", cabinetId: cab.id, path: `${cab.id}/${cab.columns[cols.adjusted.index]!.id}`, params: { axis: "width", from: cols.adjusted.from, to: cols.adjusted.to } });
   }
 
-  // Inner height of a column: between bottom and top, or up to the top of the sides without a top.
-  const innerHeight = topKind === "none" ? carcassHeight - t : carcassHeight - 2 * t;
   const n = cab.columns.length;
   let x = t;
   const columns: ResolvedColumn[] = cab.columns.map((col, ci) => {
     const width = cols.sizes[ci] as number;
     const colPath = `${cab.id}/${col.id}`;
-    const ctx: Ctx = { cab, design, profile, messages, col, colPath, t, gap: c.doorGap, innerDepth, cabinetBack: backKind === "none" ? null : `${cab.id}/back` };
+    const colHeight = heights[ci]!;
+    const colDepth = depths[ci]!;
+    const colInnerDepth = innerDepthOf(colDepth);
+    const run = stepped ? String(runFirst[ci]) : "";
+    // Inner height of a column: between bottom and top, or up to the top of the sides without a top.
+    const colCarcassHeight = round1(colHeight - baseHeight);
+    const innerHeight = topKind === "none" ? colCarcassHeight - t : colCarcassHeight - 2 * t;
+    const ctx: Ctx = { cab, design, profile, messages, col, colPath, t, gap: c.doorGap, innerDepth: colInnerDepth, cabinetBack: backKind === "none" ? null : `${cab.id}/back${run}` };
     // The root stacks alone along the column's height: a given size is checked like a section height.
     let height = innerHeight;
     if (col.root.size !== undefined || !col.root.split) {
@@ -731,11 +769,14 @@ export function resolveCabinet(cab: Cabinet, profile: CompanyProfile, messages: 
     const bounds = {
       left: ci === 0 ? `${cab.id}/sideL` : `${cab.id}/upright${ci}`,
       right: ci === n - 1 ? `${cab.id}/sideR` : `${cab.id}/upright${ci + 1}`,
-      below: `${cab.id}/bottom`,
-      above: topKind === "none" ? null : `${cab.id}/top`,
+      below: `${cab.id}/bottom${run}`,
+      above: topKind === "none" ? null : `${cab.id}/top${run}`,
     };
     const root = resolveNode(col.root, { x: round1(x), z: round1(baseHeight + t), width, height }, [], bounds, null, true, ctx);
-    const resolved: ResolvedColumn = { index: ci, id: col.id, path: colPath, width, x: round1(x), root };
+    const resolved: ResolvedColumn = {
+      index: ci, id: col.id, path: colPath, width, x: round1(x),
+      height: colHeight, depth: colDepth, sideDepth: sideDepthOf(colDepth), innerDepth: colInnerDepth, root,
+    };
     x += width + t;
     return resolved;
   });

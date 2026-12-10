@@ -447,6 +447,9 @@ export const de: Messages = {
     cutout_no_panel: () => "Keine Platte, wo der Ausschnitt liegt",
     overhang_exceeded: (p) => `Deckplatte steht ${p.overhang} mm vor (max. ${p.max} mm): Stütze vorsehen`,
     no_glass_board: () => "Kein Glas im Firmenprofil",
+    column_exceeds_cabinet: (p) => `Spalten${p.axis === "depth" ? "tiefe" : "höhe"} ${p.size} mm über den ${p.max} mm des Korpus`,
+    column_sizes_with_overhang: () => "Spalten mit eigener Grösse brauchen eine Deckplatte zwischen den Seiten, ohne Überstand",
+    column_depth_step_too_small: (p) => `Tiefenunterschied der Spalten ${p.step} mm: mindestens ${p.min} mm für die Rückwandnut`,
     fitting_not_set: (p): string => {
       const label = (de.profileEditor.field as Record<string, unknown>)[p.fitting === "foot" ? "footId" : String(p.fitting)];
       return typeof label === "string" ? `${label} im Firmenprofil nicht gewählt` : "Ein Beschlag ist im Firmenprofil nicht gewählt";
@@ -475,6 +478,9 @@ export const de: Messages = {
     cutout_no_panel: "keine Platte",
     overhang_exceeded: "Überstand",
     no_glass_board: "kein Glas",
+    column_exceeds_cabinet: "über Korpus",
+    column_sizes_with_overhang: "Überstand",
+    column_depth_step_too_small: "Tiefenstufe",
     fitting_not_set: "Beschlag",
   },
 

@@ -38,6 +38,14 @@
                   "type": "number",
                   "exclusiveMinimum": 0
                 },
+                "height": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "depth": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
                 "sections": {
                   "minItems": 1,
                   "type": "array",

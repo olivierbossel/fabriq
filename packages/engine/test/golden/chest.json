@@ -1,5 +1,5 @@
 {
-  "engineVersion": "0.5.0",
+  "engineVersion": "0.6.0",
   "profileId": "atelier-demo",
   "profileVersion": 1,
   "cabinets": [
@@ -46,6 +46,10 @@
           "path": "chest/col0",
           "width": 862,
           "x": 19,
+          "height": 900,
+          "depth": 500,
+          "sideDepth": 500,
+          "innerDepth": 487,
           "root": {
             "id": "sec0",
             "path": "chest/col0/sec0",

@@ -1,5 +1,5 @@
 {
-  "engineVersion": "0.5.0",
+  "engineVersion": "0.6.0",
   "profileId": "atelier-demo",
   "profileVersion": 1,
   "cabinets": [
@@ -46,6 +46,10 @@
           "path": "bookcase/col0",
           "width": 771.5,
           "x": 19,
+          "height": 2000,
+          "depth": 400,
+          "sideDepth": 400,
+          "innerDepth": 387,
           "root": {
             "id": "sec0",
             "path": "bookcase/col0/sec0",
@@ -117,6 +121,10 @@
           "path": "bookcase/col1",
           "width": 771.5,
           "x": 809.5,
+          "height": 2000,
+          "depth": 400,
+          "sideDepth": 400,
+          "innerDepth": 387,
           "root": {
             "id": "sec0",
             "path": "bookcase/col1/sec0",

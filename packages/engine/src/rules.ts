@@ -1,3 +1,5 @@
+import { columnRuns } from "./carcass.ts";
+import { machiningOf } from "./drilling.ts";
 import type { EngineMessage } from "./messages.ts";
 import { cabinetNodes, type ResolvedCabinet } from "./normalize.ts";
 import { round1 } from "./units.ts";
@@ -160,12 +162,31 @@ export const overhang: Rule = ({ cabinets, profile }) => {
 };
 
 /**
+ * Between two columns of different depths, the shallower column's inset back sits in a groove of the step upright,
+ * which ends in front of the deeper column's back: the depths must differ by at least the back's thickness and half the
+ * groove's clearance, or the groove would cut through the upright's rear edge.
+ */
+export const columnDepthStep: Rule = ({ cabinets, profile }) => {
+  const clearance = machiningOf(profile).grooveClearance;
+  return cabinets.flatMap((c): EngineMessage[] => {
+    if (c.back.kind !== "inset") return [];
+    const runs = columnRuns(c);
+    const min = round1(c.back.thickness + clearance / 2);
+    return runs.slice(1).flatMap((r, k): EngineMessage[] => {
+      const step = round1(Math.abs(r.depth - runs[k]!.depth));
+      return step > 0 && step < min ? [{ code: "column_depth_step_too_small", level: "blocking", params: { step, min }, cabinetId: c.id, path: `${c.id}/upright${r.first}` }] : [];
+    });
+  });
+};
+
+/**
  * Rules run after merging, in this order. `no_slide_fits`, `no_glass_board`, `fitting_not_set` and `cutout_no_panel`
- * are emitted during derivation and `dimensions_overflow`/`dimensions_adjusted` during normalisation.
+ * are emitted during derivation and `dimensions_overflow`/`dimensions_adjusted`, `column_exceeds_cabinet` and
+ * `column_sizes_with_overhang` during normalisation.
  */
 export const RULES: Rule[] = [
   invalidDimension, partExceedsSheet, machineLimits, shelfSpan, doorSize, drawerFront, backStability,
-  glassSize, flapSize, liftUpClearance, cutoutDistance, overhang,
+  glassSize, flapSize, liftUpClearance, cutoutDistance, overhang, columnDepthStep,
 ];
 
 export function runRules(ctx: RuleContext): EngineMessage[] {

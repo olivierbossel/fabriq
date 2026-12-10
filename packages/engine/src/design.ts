@@ -246,6 +246,16 @@ export const ColumnSchema = z.object({
   id: IdSchema,
   /** Clear width of the column (between boards). Omitted: shared equally. */
   width: z.number().positive().optional(),
+  /**
+   * Outside height of the column from the floor (base included), like the cabinet's: a column lower than the cabinet
+   * gets its own top. At most the cabinet's height. Omitted: the cabinet's height.
+   */
+  height: z.number().positive().optional(),
+  /**
+   * Outside depth of the column, like the cabinet's: fronts stay aligned and a shallower column ends further forward,
+   * with its own back. At most the cabinet's depth. Omitted: the cabinet's depth.
+   */
+  depth: z.number().positive().optional(),
   materials: MaterialsSchema.optional(),
   handle: HandleRefSchema.optional(),
   root: CompartmentSchema,
@@ -300,7 +310,10 @@ export type BackSpec = z.infer<typeof BackSpecSchema>;
 export const CabinetSchema = z.object({
   id: z.string().min(1).regex(/^[^/]+$/, { message: "may not contain /" }),
   name: z.string().optional(),
-  /** Overall outside dimensions of the carcass: base included, fronts, fillers and overhangs excluded. */
+  /**
+   * Overall outside dimensions of the carcass: base included, fronts, fillers and overhangs excluded. With columns of
+   * their own height or depth, the height and depth of the tallest and deepest column.
+   */
   width: z.number(),
   height: z.number(),
   depth: z.number(),

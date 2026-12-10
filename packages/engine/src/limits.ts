@@ -65,3 +65,44 @@ export function columnMinWidth(design: Design, ref: { cabinetId: string; columnI
   const carcass = cab.materials?.carcass?.boardId ?? design.defaults?.materials?.carcass?.boardId ?? profile.construction.carcassBoardId;
   return minColumnWidth(profile, columnContent(col), boardThickness(profile, carcass));
 }
+
+/**
+ * The range of a column's outside height (from the floor) and depth, from the profile and the cabinet. At most the
+ * cabinet's. At least:
+ * - height: the base, the bottom and the top (none without a top) and a clear height that is the largest of two carcass
+ *   boards, the machines' smallest part width and the heights given to the column's rows with the boards between them;
+ * - depth: what the back takes (inset: its thickness and its distance from the rear; overlay: its thickness) and a clear
+ *   depth that is the largest of two carcass boards and the machines' smallest part width, or for drawers and pull-out
+ *   shelves the shortest slide and the clearance behind it.
+ * Rounded up to the next whole mm. Both 0 when the column does not exist.
+ */
+export function columnSizeRange(design: Design, ref: { cabinetId: string; columnId?: string | undefined }, axis: "height" | "depth", profile: CompanyProfile): { min: number; max: number } {
+  const cab = design.cabinets.find((c) => c.id === ref.cabinetId);
+  const col = cab?.columns.find((c) => c.id === ref.columnId);
+  if (!cab || !col) return { min: 0, max: 0 };
+  const c = profile.construction;
+  const carcass = cab.materials?.carcass?.boardId ?? design.defaults?.materials?.carcass?.boardId ?? c.carcassBoardId;
+  const t = boardThickness(profile, carcass);
+  const machineMin = Math.max(0, ...profile.machines.map((m) => m.minPartWidth ?? 0));
+  let min: number;
+  if (axis === "height") {
+    const baseKind = cab.base?.kind ?? c.base.type;
+    const base = baseKind === "none" ? 0 : cab.base?.height ?? c.base.height;
+    const boards = cab.top?.kind === "none" ? t : 2 * t;
+    const root = col.root;
+    const rows = root.split?.along === "height" ? root.split.children : [root];
+    const given = rows.reduce((s, r) => s + (r.size ?? 0), 0) + (rows.length - 1) * t;
+    min = base + boards + Math.max(2 * t, machineMin, given);
+  } else {
+    const backBoard = cab.materials?.back?.boardId ?? design.defaults?.materials?.back?.boardId ?? c.backBoardId;
+    const bt = boardThickness(profile, backBoard, 8);
+    const backKind = cab.doubleSided ? "none" : cab.back?.kind ?? c.back.type;
+    const back = backKind === "inset" ? c.back.insetFromRear + bt : backKind === "overlay" ? bt : 0;
+    const sliding = nodesOf(col.root).some((n) => n.elements?.some((e) => e.type === "drawers" || e.type === "pullout_shelf"));
+    const slides = profile.hardware.filter((h) => h.kind === "slide" && h.slideLength !== undefined).map((h) => h.slideLength!);
+    const slide = sliding && slides.length ? Math.min(...slides) + c.drawer.rearClearance : 0;
+    min = back + Math.max(2 * t, machineMin, slide);
+  }
+  const max = cab[axis];
+  return { min: Math.min(max, Math.ceil(min - 1e-9)), max };
+}

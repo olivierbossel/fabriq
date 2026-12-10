@@ -11,6 +11,7 @@ import type { CabinetV1, ColumnV1, DesignV1Input, SectionV1 } from "./design-v1.
  * - Kind `door` becomes a front (`left` → `hinged_left`, `right` → `hinged_right`, `double`); kind `drawers` a drawers
  *   element (its shelves were ignored by v1 and are dropped); adjustable shelves become shelf elements.
  * - Cabinet board overrides become the cabinet's `carcass` and `front` materials.
+ * - A column's own outside height and depth (lower or shallower than the cabinet) are kept as they are.
  */
 export function migrateDesign(input: DesignV1Input): Design {
   const d = input as Partial<DesignV1Input>;
@@ -42,6 +43,8 @@ function migrateColumn(col: Partial<ColumnV1>, j: number): Column {
     : { id: "root", split: { along: "height", children: sections.map((s, k) => migrateSection(s, k)) } };
   const out: Column = { id: `col${j}`, root };
   if (col.width !== undefined) out.width = col.width;
+  if (col.height !== undefined) out.height = col.height;
+  if (col.depth !== undefined) out.depth = col.depth;
   return out;
 }
 
@@ -112,7 +115,7 @@ export function downgradeDesignPath(path: string, design: Pick<Design, "cabinets
   const j = Number(parts[3]);
   const col = `${head}.columns.${j}`;
   if (parts[4] === undefined) return col;
-  if (parts[4] !== "root") return parts[4] === "width" ? `${col}.width` : col;
+  if (parts[4] !== "root") return parts[4] === "width" || parts[4] === "height" || parts[4] === "depth" ? `${col}.${parts[4]}` : col;
   const root = design.cabinets[ci]?.columns[j]?.root;
   let section: string;
   let rest: string[];
@@ -177,6 +180,8 @@ export function downgradeDesign(input: AnyDesignInput): DesignV1Input | null {
       }
       const out: ColumnV1 = { sections };
       if (col.width !== undefined) out.width = col.width;
+      if (col.height !== undefined) out.height = col.height;
+      if (col.depth !== undefined) out.depth = col.depth;
       columns.push(out);
     }
     const out: CabinetV1 = { id: c.id, width: c.width, height: c.height, depth: c.depth, columns };

@@ -99,6 +99,8 @@ export const DESIGN_DESCRIPTION = `The design object (JSON):
       "columns": [               // LEFT TO RIGHT as seen from the front, separated by full-height uprights; at least one
         {
           "width": 600,          // optional: CLEAR width between boards in mm; omit when not given, the space is shared equally
+          "height": 1200,        // optional: OUTSIDE height from the floor of a column LOWER than the cabinet (a step in the top); omit when as high as the cabinet
+          "depth": 350,          // optional: OUTSIDE depth of a column SHALLOWER than the cabinet (fronts aligned, it ends further forward); omit when as deep as the cabinet
           "sections": [          // BOTTOM TO TOP inside the column, separated by fixed shelves; at least one
             {
               "kind": "door",    // "open" (no front), "door" (hinged door) or "drawers" (stacked drawers)
@@ -121,6 +123,7 @@ export const RULES = `Rules:
 - A horizontal board that divides a column into separate fronts or openings is a fixed shelf between two sections. Adjustable shelves inside one opening are counted in "shelves".
 - Column "width" and section "height" are CLEAR sizes between boards, always smaller than the outside sizes. Give one only when the drawing states that clear size (for example a dimension chain between the boards). When in doubt, OMIT it: the software then shares the space equally, which is usually right.
 - Never put the cabinet's outside width into a column width.
+- Give a column "height" or "depth" only when that column is visibly lower or shallower than the rest of the cabinet (a stepped top in the front view, a shallower part in the side or top view). They are OUTSIDE sizes like the cabinet's, never larger: the cabinet's "height" and "depth" are those of its tallest and deepest column.
 - If the drawing shows several separate cabinets, describe each one as its own cabinet.
 - Do not compute parts, materials, hardware or prices. Only describe the furniture.
 - If a value is not readable, give your best guess and list its path in "uncertain".`;
@@ -173,6 +176,9 @@ export const INTAKE_INSTRUCTION = "Read this drawing and describe the furniture 
 function hint(p: IntakeProblem): string {
   if (p.code === "dimensions_overflow") {
     return `The ${p.params?.axis === "width" ? "column widths" : "section heights"} you gave are larger than the space inside the cabinet. They are CLEAR sizes between boards, not outside sizes. Remove them (the software then shares the space equally) unless the drawing states them.`;
+  }
+  if (p.code === "column_exceeds_cabinet") {
+    return `A column's ${p.params?.axis === "depth" ? "depth" : "height"} is an OUTSIDE size and at most the cabinet's: the cabinet's ${p.params?.axis === "depth" ? "depth" : "height"} is that of its ${p.params?.axis === "depth" ? "deepest" : "tallest"} column. Fix the cabinet's size, or omit the column's when it is as large as the cabinet.`;
   }
   if (p.code === "invalid_type" && p.params?.expected === "array" && /sections$/.test(p.path)) return "Every column needs \"sections\": a list of at least one section (bottom to top).";
   if (p.code === "invalid_type" && p.params?.expected === "array" && /columns$/.test(p.path)) return "Every cabinet needs \"columns\": a list of at least one column (left to right).";
@@ -250,6 +256,14 @@ function overflowPath(design: Design, path: string | undefined, axis: unknown): 
   return axis === "width" ? `cabinets.${ci}.columns` : `cabinets.${ci}`;
 }
 
+/** Engine path of a column (`c1/col0`) as a design path (`cabinets.0.columns.0`). */
+function columnPath(design: Design, path: string | undefined): string {
+  const [id, col] = (path ?? "").split("/");
+  const ci = Math.max(0, design.cabinets.findIndex((c) => c.id === id));
+  const j = Math.max(0, design.cabinets[ci]?.columns.findIndex((c) => c.id === col) ?? 0);
+  return `cabinets.${ci}.columns.${j}`;
+}
+
 function problemOfIssue(i: InputIssue): IntakeProblem {
   const p: IntakeProblem = { path: i.path, code: i.code ?? "invalid", message: i.message };
   if (i.params) p.params = i.params;
@@ -258,7 +272,7 @@ function problemOfIssue(i: InputIssue): IntakeProblem {
 
 /**
  * The engine's verdict on a proposed design: the parsed design (unknown keys such as a price dropped, defaults applied,
- * version 1 migrated to version 2), or the problems to repair, named by paths of the design as proposed. Problems are input issues and `dimensions_overflow` (given sizes that do not fit); other
+ * version 1 migrated to version 2), or the problems to repair, named by paths of the design as proposed. Problems are input issues, `dimensions_overflow` (given sizes that do not fit) and `column_exceeds_cabinet` (a column larger than its cabinet); other
  * engine messages are facts about the furniture, shown to the reviewer, not reading errors.
  */
 export function validateProposal(design: unknown, profileInput: CompanyProfileInput | CompanyProfile): { design: Design; problems: [] } | { design: null; problems: IntakeProblem[] } {
@@ -267,16 +281,23 @@ export function validateProposal(design: unknown, profileInput: CompanyProfileIn
     const parsed = parseDesign(design);
     // The proposal itself, so that issues name its own (version 1) fields.
     const result = deriveParts(design, profileInput);
-    const overflow = result.messages.filter((m) => m.code === "dimensions_overflow");
+    const overflow = result.messages.filter((m) => m.code === "dimensions_overflow" || m.code === "column_exceeds_cabinet");
     if (overflow.length) {
       return {
         design: null,
-        problems: overflow.map((m) => ({
-          path: overflowPath(parsed, m.path, m.params.axis),
-          code: m.code,
-          message: `the given ${m.params.axis}s do not fit: only ${m.params.available} mm are available inside (boards subtracted); omit or reduce sizes`,
-          params: m.params,
-        })),
+        problems: overflow.map((m) => (m.code === "column_exceeds_cabinet"
+          ? {
+            path: `${columnPath(parsed, m.path)}.${m.params.axis}`,
+            code: m.code,
+            message: `the column's ${m.params.axis} ${m.params.size} mm is larger than the cabinet's ${m.params.max} mm`,
+            params: m.params,
+          }
+          : {
+            path: overflowPath(parsed, m.path, m.params.axis),
+            code: m.code,
+            message: `the given ${m.params.axis}s do not fit: only ${m.params.available} mm are available inside (boards subtracted); omit or reduce sizes`,
+            params: m.params,
+          })),
       };
     }
     return { design: parsed, problems: [] };

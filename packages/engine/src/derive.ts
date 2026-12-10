@@ -1,4 +1,5 @@
 import type { EngineMessage } from "./messages.ts";
+import { columnRuns, runBack, uprightOf } from "./carcass.ts";
 import { cabinetNodes, type ResolvedCabinet, type ResolvedFront, type ResolvedHandle, type ResolvedNode, type ResolvedShelf } from "./normalize.ts";
 import { HARDWARE_ORDER, PART_ROLES, type HardwareLine, type PartEdges, type PartLine, type PartOperations, type PartRole, type RawPart } from "./parts.ts";
 import type { Board, CompanyProfile, Construction, Hardware } from "./profile.ts";
@@ -117,19 +118,24 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
 
   const n = cab.columns.length;
   const id = cab.id;
-  const top = cab.top.kind === "none" ? null : `${id}/top`;
+  // Columns of the same size form runs; one run is the whole cabinet (carcass.ts).
+  const runs = columnRuns(cab);
   if (cab.top.kind === "on") {
-    joint(top, `${id}/sideL`);
-    joint(top, `${id}/sideR`);
-  } else {
-    joint(`${id}/sideL`, top);
-    joint(`${id}/sideR`, top);
+    joint(`${id}/top`, `${id}/sideL`);
+    joint(`${id}/top`, `${id}/sideR`);
   }
-  joint(`${id}/sideL`, `${id}/bottom`);
-  joint(`${id}/sideR`, `${id}/bottom`);
-  for (let i = 1; i < n; i++) {
-    joint(top, `${id}/upright${i}`);
-    joint(`${id}/bottom`, `${id}/upright${i}`);
+  for (const r of runs) {
+    // Top and bottom between the boards left and right of the run (sides, or step uprights between runs).
+    if (cab.top.kind !== "on") {
+      joint(r.left, r.top);
+      joint(r.right, r.top);
+    }
+    joint(r.left, r.bottom);
+    joint(r.right, r.bottom);
+    for (let i = r.first + 1; i <= r.last; i++) {
+      joint(r.top, `${id}/upright${i}`);
+      joint(r.bottom, `${id}/upright${i}`);
+    }
   }
 
   const nodes = cabinetNodes(cab);
@@ -286,30 +292,27 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
 
   // Carcass, emitted after the compartments so that hole counts are complete.
   const grooves = cab.back.kind === "inset" ? 1 : 0;
-  const sideLength = cab.top.kind === "on" ? cab.carcassHeight - t : cab.carcassHeight;
-  board("side", carcass, sideLength, cab.sideDepth, carcassEdges(), ops({ grooves }), `${id}/sideL`);
-  board("side", carcass, sideLength, cab.sideDepth, carcassEdges(), ops({ grooves }), `${id}/sideR`);
-  if (cab.top.kind === "between") {
-    board("top", carcass, cab.width - 2 * t, cab.sideDepth, carcassEdges(), ops({ grooves }), `${id}/top`);
-  } else if (cab.top.kind === "on") {
+  const firstRun = runs[0]!;
+  const lastRun = runs[runs.length - 1]!;
+  board("side", carcass, cab.top.kind === "on" ? cab.carcassHeight - t : firstRun.carcassHeight, firstRun.sideDepth, carcassEdges(), ops({ grooves }), `${id}/sideL`);
+  board("side", carcass, cab.top.kind === "on" ? cab.carcassHeight - t : lastRun.carcassHeight, lastRun.sideDepth, carcassEdges(), ops({ grooves }), `${id}/sideR`);
+  if (cab.top.kind === "on") {
     const o = cab.top.overhang;
     const edges: PartEdges = { length1: ce, length2: o.back > 0 || cab.doubleSided ? ce : null, width1: o.left > 0 ? ce : null, width2: o.right > 0 ? ce : null };
     board("top", carcass, cab.width + o.left + o.right, cab.sideDepth + o.front + o.back, edges, ops({ grooves }), `${id}/top`);
   }
-  board("bottom", carcass, cab.width - 2 * t, cab.sideDepth, carcassEdges(), ops({ grooves }), `${id}/bottom`);
-  const uprightLength = cab.top.kind === "none" ? cab.carcassHeight - t : cab.carcassHeight - 2 * t;
+  runs.forEach((r, k) => {
+    if (r.top !== null && cab.top.kind === "between") board("top", carcass, r.width, r.sideDepth, carcassEdges(), ops({ grooves }), r.top);
+    board("bottom", carcass, r.width, r.sideDepth, carcassEdges(), ops({ grooves }), r.bottom);
+    const b = runBack(cab, runs, k, c.back);
+    if (b && r.back) board("back", back, b.width, b.height, noEdges(), ops(), r.back);
+  });
   for (let i = 1; i < n; i++) {
-    board("upright", carcass, uprightLength, cab.innerDepth, carcassEdges(), ops(), `${id}/upright${i}`);
+    const u = uprightOf(cab, runs, i);
+    // A step upright carries the groove of the shallower run's inset back.
+    board("upright", carcass, u.length, u.depth, carcassEdges(), ops({ grooves: u.groove ? 1 : 0 }), `${id}/upright${i}`);
   }
   hw(c.connectorId, joints * cpj, id);
-
-  if (cab.back.kind === "inset") {
-    const gd = c.back.grooveDepth;
-    const height = cab.top.kind === "none" ? cab.carcassHeight - t + gd : cab.carcassHeight - 2 * t + 2 * gd;
-    board("back", back, cab.width - 2 * t + 2 * gd, height, noEdges(), ops(), `${id}/back`);
-  } else if (cab.back.kind === "overlay") {
-    board("back", back, cab.width, cab.carcassHeight, noEdges(), ops(), `${id}/back`);
-  }
 
   if (cab.base.kind === "plinth" && cab.baseHeight > 0) {
     // Plinth boards are fixed with brackets on assembly: no machining.
@@ -320,8 +323,9 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
   }
 
   const front = boardOf(profile, cab.frontBoardId);
-  if (cab.fillers.left > 0) part("filler", front, cab.carcassHeight, cab.fillers.left, frontEdges(), ops(), `${id}/fillerL`);
-  if (cab.fillers.right > 0) part("filler", front, cab.carcassHeight, cab.fillers.right, frontEdges(), ops(), `${id}/fillerR`);
+  // Fillers as high as the column next to them.
+  if (cab.fillers.left > 0) part("filler", front, firstRun.carcassHeight, cab.fillers.left, frontEdges(), ops(), `${id}/fillerL`);
+  if (cab.fillers.right > 0) part("filler", front, lastRun.carcassHeight, cab.fillers.right, frontEdges(), ops(), `${id}/fillerR`);
 
   for (const b of boards) {
     const o: PartOperations = { ...b.operations, holes: b.operations.holes + (holes.get(b.source) ?? 0) };

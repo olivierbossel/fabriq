@@ -1,0 +1,759 @@
+import {
+  DesignSchema, SUPPORTED_SCHEMA_VERSION,
+  type Cabinet, type Column, type Compartment, type Design, type Element, type Front, type FrontKind, type HandleRef, type MaterialRef, type SplitAxis,
+} from "../../src/design.ts";
+import { DESIGN_V1_VERSION, DesignV1Schema } from "../../src/design-v1.ts";
+import { EngineInputError, issuesFromZod, type InputIssue } from "../../src/errors.ts";
+import { chainOf, elementEntry, elementSlot, frontSlot, resolveHandleAlong, resolveSlot, type MaterialLevelEntry } from "../../src/materials.ts";
+import type { EngineMessage } from "../../src/messages.ts";
+import { migrateDesign } from "../../src/migrate.ts";
+import { CompanyProfileSchema, type Board, type CompanyProfile, type CompanyProfileInput } from "../../src/profile.ts";
+import { round1 } from "../../src/units.ts";
+
+/* Resolved design ------------------------------------------------------------------------------------ */
+
+/** The effective handle of a front: a model (with its hardware), pre-drilled holes only, push to open, or none. */
+export interface ResolvedHandle {
+  kind: "model" | "predrill" | "push" | "none";
+  /** Handle hardware of the profile (models and pre-drilling: for the hole spacing). */
+  hardwareId?: string;
+  orientation?: "vertical" | "horizontal";
+  position?: "top" | "middle" | "bottom";
+  /** Display only: shape and finish of a handle model. */
+  style?: "bar" | "knob" | "edge";
+  finish?: string;
+}
+
+/** One leaf of a front: the whole front, or the left or right leaf of a pair. */
+export interface ResolvedLeaf {
+  /** Suffix of the part source: "" (`/door`), "L" or "R" (`/doorL`, `/doorR`). */
+  suffix: "" | "L" | "R";
+  x: number;
+  width: number;
+  /** Edge carrying the hinges; null for a fixed panel. */
+  hinge: "left" | "right" | "top" | "bottom" | null;
+}
+
+/** A front as built: its outline (x, z from the cabinet's left outer face and the floor), leaves, board and handle. */
+export interface ResolvedFront {
+  /** Path of the compartment it covers; parts are `<path>/door`, `/doorL`, `/doorR`, `/panel` or `/flap`. */
+  path: string;
+  kind: FrontKind;
+  glass: boolean;
+  position: "overlay" | "inset";
+  opening: "standard" | "wide";
+  /** Null when it is glass and the profile has no glass board. */
+  boardId: string | null;
+  thickness: number;
+  handle: ResolvedHandle;
+  x: number;
+  z: number;
+  width: number;
+  height: number;
+  /** Front face plane: overlay fronts stand in front of the carcass (y = −thickness), inset ones inside it (y = 0). */
+  y: number;
+  leaves: ResolvedLeaf[];
+}
+
+export interface ResolvedShelf {
+  type: "shelf";
+  id: string;
+  path: string;
+  /** Height of the shelf's centre above the floor. */
+  z: number;
+  mount: "adjustable" | "fixed";
+  depth: "full" | "half";
+  glass: boolean;
+  boardId: string | null;
+  thickness: number;
+}
+
+export interface ResolvedPulloutShelf {
+  type: "pullout_shelf";
+  id: string;
+  path: string;
+  /** Height of the shelf's centre above the floor. */
+  z: number;
+  boardId: string;
+  thickness: number;
+}
+
+export interface ResolvedRail {
+  type: "rail";
+  id: string;
+  path: string;
+  kind: "fixed" | "fold_down" | "pull_out";
+  /** Height of the rail above the floor. */
+  z: number;
+}
+
+/** One drawer front of a stack (x, z its lower left corner). */
+export interface ResolvedDrawerFront {
+  x: number;
+  z: number;
+  width: number;
+  height: number;
+}
+
+export interface ResolvedDrawers {
+  type: "drawers";
+  id: string;
+  /** Path of the compartment; parts are `<path>/drawer<k>`. */
+  path: string;
+  count: number;
+  runner?: "standard" | "soft_close" | "push";
+  /** Fronts inside the opening (behind a door, or set inset). */
+  inner: boolean;
+  boardId: string;
+  thickness: number;
+  boxBoardId: string;
+  handle: ResolvedHandle;
+  fronts: ResolvedDrawerFront[];
+  /** Front face plane of the fronts and depth where the boxes start. */
+  frontY: number;
+  boxY: number;
+  /** Behind hinged doors: spacer on each side of the opening that fronts and boxes keep clear of (mm). */
+  spacer?: number;
+}
+
+export interface ResolvedBack {
+  type: "back";
+  id: string;
+  path: string;
+  position: "rear" | "middle" | "front";
+  boardId: string;
+  thickness: number;
+  /** Front face plane of the panel. */
+  y: number;
+}
+
+export interface ResolvedCutout {
+  type: "cutout";
+  id: string;
+  path: string;
+  panel: "back" | "left" | "right" | "top" | "bottom";
+  shape: "round" | "rect";
+  width: number;
+  height: number;
+  u: number;
+  v: number;
+  /** Source of the part the hole goes through; null when there is no panel there. */
+  panelSource: string | null;
+}
+
+export type ResolvedElement = ResolvedShelf | ResolvedPulloutShelf | ResolvedRail | ResolvedDrawers | ResolvedBack | ResolvedCutout;
+
+/** A compartment with its opening resolved. Sizes are clear sizes between boards. */
+export interface ResolvedNode {
+  id: string;
+  /** `<cabinet>/<column>/<compartment>`. */
+  path: string;
+  columnId: string;
+  /** Opening: x from the cabinet's left outer face, z from the floor. */
+  x: number;
+  z: number;
+  width: number;
+  height: number;
+  /** Usable depth: from `y` (0 at the carcass front, more behind an inset front) to the back. */
+  y: number;
+  depth: number;
+  /** Part sources of the boards around the opening; null when there is none (no top). */
+  bounds: { left: string | null; right: string | null; below: string | null; above: string | null };
+  split?: { along: SplitAxis; boardId: string; thickness: number; children: ResolvedNode[] };
+  elements: ResolvedElement[];
+  front?: ResolvedFront;
+  /** Path of the front covering this compartment: its own or an ancestor's. */
+  coveredBy?: string;
+  /** Carcass board of this compartment (its dividers and fixed shelves). */
+  carcassBoardId: string;
+}
+
+export interface ResolvedColumn {
+  index: number;
+  id: string;
+  /** `<cabinet>/<column>`. */
+  path: string;
+  /** Clear width between boards. */
+  width: number;
+  /** Distance from the cabinet's left outer face to the opening. */
+  x: number;
+  root: ResolvedNode;
+}
+
+export interface ResolvedCabinet {
+  id: string;
+  name?: string;
+  width: number;
+  height: number;
+  depth: number;
+  baseHeight: number;
+  carcassHeight: number;
+  /** Carcass board thickness. */
+  thickness: number;
+  carcassBoardId: string;
+  frontBoardId: string;
+  base: { kind: "plinth" | "feet" | "none"; height: number; setback: number; skirting?: { height: number; depth: number } };
+  /** `between`: a top between the sides; `on`: on the sides, overhanging; `none`: no top. */
+  top: { kind: "between" | "on" | "none"; overhang: { front: number; left: number; right: number; back: number } };
+  back: { kind: "inset" | "overlay" | "none"; boardId: string; thickness: number };
+  /** Depth of the sides, and depth in front of the back (the usable depth). */
+  sideDepth: number;
+  innerDepth: number;
+  fillers: { left: number; right: number };
+  doubleSided: boolean;
+  /** As given in the design; without one the layout puts the cabinet after the previous one. */
+  placement?: { x: number; y: number; rotation: 0 | 90 | 180 | 270; against: "wall" | "free" };
+  columns: ResolvedColumn[];
+}
+
+/** Every compartment of a resolved subtree, parents before children. */
+export function resolvedNodes(root: ResolvedNode): ResolvedNode[] {
+  const out: ResolvedNode[] = [];
+  const visit = (n: ResolvedNode) => {
+    out.push(n);
+    for (const c of n.split?.children ?? []) visit(c);
+  };
+  visit(root);
+  return out;
+}
+
+/** Every compartment of a resolved cabinet, column by column. */
+export const cabinetNodes = (cab: ResolvedCabinet): ResolvedNode[] => cab.columns.flatMap((c) => resolvedNodes(c.root));
+
+
+/** Reference and uniqueness problems of a schema-valid profile, with codes the interface translates. */
+export function profileReferenceIssues(p: CompanyProfile): InputIssue[] {
+  const issues: InputIssue[] = [];
+  const lists = [
+    ["machines", p.machines],
+    ["boards", p.boards],
+    ["edgeBands", p.edgeBands],
+    ["hardware", p.hardware],
+  ] as const;
+  for (const [key, list] of lists) {
+    const seen = new Set<string>();
+    list.forEach((item, i) => {
+      if (seen.has(item.id)) issues.push({ path: `${key}.${i}.id`, message: `duplicate code ${item.id}`, code: "duplicate_id", params: { id: item.id } });
+      seen.add(item.id);
+    });
+  }
+  const boards = new Set(p.boards.map((b) => b.id));
+  const edges = new Set(p.edgeBands.map((e) => e.id));
+  const hw = new Map(p.hardware.map((h) => [h.id, h]));
+  const c = p.construction;
+  for (const key of ["carcassBoardId", "frontBoardId", "backBoardId", "drawerBoxBoardId", "drawerBottomBoardId"] as const) {
+    if (!boards.has(c[key])) issues.push({ path: `construction.${key}`, message: `unknown board ${c[key]}`, code: "unknown_board", params: { boardId: c[key] } });
+  }
+  if (c.glassBoardId !== undefined && !boards.has(c.glassBoardId)) {
+    issues.push({ path: "construction.glassBoardId", message: `unknown board ${c.glassBoardId}`, code: "unknown_board", params: { boardId: c.glassBoardId } });
+  }
+  for (const key of ["carcassEdgeId", "frontEdgeId"] as const) {
+    if (!edges.has(c[key])) issues.push({ path: `construction.${key}`, message: `unknown edge band ${c[key]}`, code: "unknown_edge_band", params: { edgeId: c[key] } });
+  }
+  const needHw: Array<[keyof typeof c, string | undefined, string]> = [
+    ["hingeId", c.hingeId, "hinge"],
+    ["shelfPinId", c.shelfPinId, "shelf_pin"],
+    ["connectorId", c.connectorId, "connector"],
+    ["footId", c.footId, "foot"],
+    ["handleId", c.handleId, "handle"],
+  ];
+  for (const [key, id] of Object.entries(c.fittings ?? {})) {
+    if (id === undefined) continue;
+    if (!hw.has(id)) issues.push({ path: `construction.fittings.${key}`, message: `unknown hardware ${id}`, code: "unknown_hardware", params: { hardwareId: id } });
+  }
+  for (const [key, id, kind] of needHw) {
+    if (id === undefined) continue;
+    const item = hw.get(id);
+    if (!item) issues.push({ path: `construction.${String(key)}`, message: `unknown hardware ${id}`, code: "unknown_hardware", params: { hardwareId: id } });
+    else if (item.kind !== kind) {
+      issues.push({ path: `construction.${String(key)}`, message: `hardware ${id} is a ${item.kind}, expected ${kind}`, code: "wrong_hardware_kind", params: { hardwareId: id, kind: item.kind, expected: kind } });
+    }
+  }
+  if (c.base.type === "feet" && !c.footId) issues.push({ path: "construction.footId", message: "required when the base type is feet", code: "foot_required" });
+  if (c.hingeTable.length === 0) issues.push({ path: "construction.hingeTable", message: "needs at least one row", code: "hinge_table_empty" });
+  const markets = new Set<string>();
+  p.pricing.markets.forEach((m, i) => {
+    if (markets.has(m.code)) issues.push({ path: `pricing.markets.${i}.code`, message: `duplicate market ${m.code}`, code: "duplicate_market", params: { code: m.code } });
+    markets.add(m.code);
+  });
+  return issues;
+}
+
+/** Validate and parse a profile, then check that every reference it makes exists and every code is unique. */
+export function parseProfile(input: CompanyProfileInput): CompanyProfile {
+  const parsed = CompanyProfileSchema.safeParse(input);
+  if (!parsed.success) throw new EngineInputError("invalid company profile", issuesFromZod(parsed.error));
+  const p = parsed.data;
+  const issues = profileReferenceIssues(p);
+  if (issues.length) throw new EngineInputError("invalid company profile references", issues);
+  const c = p.construction;
+  return { ...p, construction: { ...c, hingeTable: [...c.hingeTable].sort((a, b) => a.maxDoorHeight - b.maxDoorHeight) } };
+}
+
+
+/* Design parsing -------------------------------------------------------------------------------------- */
+
+/** Structure checks zod cannot express: unique ids, elements only in leaves, one front per branch, drawers alone. */
+export function designStructureIssues(d: Design): InputIssue[] {
+  const issues: InputIssue[] = [];
+  const dup = (path: string, id: string) => issues.push({ path, message: `duplicate id ${id}`, code: "duplicate_id", params: { id } });
+  const cabIds = new Set<string>();
+  d.cabinets.forEach((cab, ci) => {
+    if (cabIds.has(cab.id)) dup(`cabinets.${ci}.id`, cab.id);
+    cabIds.add(cab.id);
+    const colIds = new Set<string>();
+    cab.columns.forEach((col, coi) => {
+      if (colIds.has(col.id)) dup(`cabinets.${ci}.columns.${coi}.id`, col.id);
+      colIds.add(col.id);
+      const nodeIds = new Set<string>();
+      const visit = (n: Compartment, path: string, fronted: boolean) => {
+        if (nodeIds.has(n.id)) dup(`${path}.id`, n.id);
+        nodeIds.add(n.id);
+        if (n.front && fronted) issues.push({ path: `${path}.front`, message: "a compartment under a front cannot have its own front", code: "nested_front" });
+        const elements = n.elements ?? [];
+        if (n.split && elements.length) issues.push({ path: `${path}.elements`, message: "elements go in compartments that are not split", code: "elements_on_split" });
+        const ids = new Set<string>();
+        const drawers = elements.filter((e) => e.type === "drawers").length;
+        elements.forEach((e, k) => {
+          if (ids.has(e.id)) dup(`${path}.elements.${k}.id`, e.id);
+          ids.add(e.id);
+          if ((e.type === "drawers" && drawers > 1) || (drawers > 0 && (e.type === "shelf" || e.type === "pullout_shelf" || e.type === "rail"))) {
+            issues.push({ path: `${path}.elements.${k}`, message: "drawers fill their compartment: one drawers element and no shelves or rails beside it", code: "drawers_exclusive" });
+          }
+          if (e.type === "cutout" && e.shape === "rect" && e.height === undefined) {
+            issues.push({ path: `${path}.elements.${k}.height`, message: "a rectangular cut-out needs a height", code: "cutout_height_required" });
+          }
+        });
+        n.split?.children.forEach((c, k) => visit(c, `${path}.split.children.${k}`, fronted || !!n.front));
+      };
+      visit(col.root, `cabinets.${ci}.columns.${coi}.root`, false);
+    });
+  });
+  return issues;
+}
+
+/**
+ * Validate a design and return it as version 2. Version 1 designs are validated as version 1 (issues name v1 paths),
+ * then migrated. Other versions, newer ones included, are rejected explicitly.
+ */
+export function parseDesign(input: unknown): Design {
+  const version = (input as { schemaVersion?: unknown } | null)?.schemaVersion;
+  if (version === DESIGN_V1_VERSION) {
+    const parsed = DesignV1Schema.safeParse(input);
+    if (!parsed.success) throw new EngineInputError("invalid design", issuesFromZod(parsed.error));
+    const ids = new Set<string>();
+    const issues: InputIssue[] = [];
+    parsed.data.cabinets.forEach((c, i) => {
+      if (ids.has(c.id)) issues.push({ path: `cabinets.${i}.id`, message: `duplicate cabinet id ${c.id}`, code: "duplicate_id", params: { id: c.id } });
+      ids.add(c.id);
+    });
+    if (issues.length) throw new EngineInputError("invalid design", issues);
+    return parseDesign(migrateDesign(parsed.data));
+  }
+  if (version !== SUPPORTED_SCHEMA_VERSION) {
+    throw new EngineInputError(`unsupported schema version ${String(version)} (supported: ${DESIGN_V1_VERSION} to ${SUPPORTED_SCHEMA_VERSION})`, [
+      { path: "schemaVersion", message: "unsupported schema version", code: "unsupported_version", params: { version: String(version), supported: SUPPORTED_SCHEMA_VERSION } },
+    ]);
+  }
+  const parsed = DesignSchema.safeParse(input);
+  if (!parsed.success) throw new EngineInputError("invalid design", issuesFromZod(parsed.error));
+  const issues = designStructureIssues(parsed.data);
+  if (issues.length) throw new EngineInputError("invalid design", issues);
+  return parsed.data;
+}
+
+/** Boards and handle hardware the design names that are not in the profile. */
+export function designReferenceIssues(d: Design, profile: CompanyProfile): InputIssue[] {
+  const boards = new Set(profile.boards.map((b) => b.id));
+  const hw = new Map(profile.hardware.map((h) => [h.id, h]));
+  const issues: InputIssue[] = [];
+  const material = (m: MaterialRef | undefined, path: string) => {
+    if (m && !boards.has(m.boardId)) issues.push({ path: `${path}.boardId`, message: `unknown board ${m.boardId}`, code: "unknown_board", params: { boardId: m.boardId } });
+  };
+  const materials = (ms: Partial<Record<string, MaterialRef>> | undefined, path: string) => {
+    for (const [slot, m] of Object.entries(ms ?? {})) material(m, `${path}.${slot}`);
+  };
+  const handle = (h: HandleRef | undefined, path: string) => {
+    if (!h || (h.kind !== "model" && h.kind !== "predrill") || h.hardwareId === undefined) return;
+    const item = hw.get(h.hardwareId);
+    if (!item) issues.push({ path: `${path}.hardwareId`, message: `unknown hardware ${h.hardwareId}`, code: "unknown_hardware", params: { hardwareId: h.hardwareId } });
+    else if (item.kind !== "handle") issues.push({ path: `${path}.hardwareId`, message: `hardware ${h.hardwareId} is a ${item.kind}, expected handle`, code: "wrong_hardware_kind", params: { hardwareId: h.hardwareId, kind: item.kind, expected: "handle" } });
+  };
+  materials(d.defaults?.materials, "defaults.materials");
+  handle(d.defaults?.handle, "defaults.handle");
+  d.cabinets.forEach((cab, ci) => {
+    const cp = `cabinets.${ci}`;
+    materials(cab.materials, `${cp}.materials`);
+    handle(cab.handle, `${cp}.handle`);
+    cab.columns.forEach((col, coi) => {
+      materials(col.materials, `${cp}.columns.${coi}.materials`);
+      handle(col.handle, `${cp}.columns.${coi}.handle`);
+      const visit = (n: Compartment, path: string) => {
+        materials(n.materials, `${path}.materials`);
+        handle(n.handle, `${path}.handle`);
+        material(n.split?.divider, `${path}.split.divider`);
+        material(n.front?.material, `${path}.front.material`);
+        handle(n.front?.handle, `${path}.front.handle`);
+        (n.elements ?? []).forEach((e, k) => {
+          if ("material" in e) material(e.material, `${path}.elements.${k}.material`);
+          if (e.type === "drawers") {
+            material(e.boxMaterial, `${path}.elements.${k}.boxMaterial`);
+            handle(e.handle, `${path}.elements.${k}.handle`);
+          }
+        });
+        n.split?.children.forEach((c, k) => visit(c, `${path}.split.children.${k}`));
+      };
+      visit(col.root, `${cp}.columns.${coi}.root`);
+    });
+  });
+  return issues;
+}
+
+/* Resolution ------------------------------------------------------------------------------------------ */
+
+/**
+ * Share `available` between elements; given sizes are kept, omitted ones split the rest equally.
+ * Rounded to 0.1 mm with the remainder on the last omitted element, so totals match exactly.
+ */
+function share(given: Array<number | undefined>, available: number): { sizes: number[]; overflow: boolean; adjusted?: { index: number; from: number; to: number } } {
+  const fixed = given.reduce<number>((s, v) => s + (v ?? 0), 0);
+  const omitted = given.map((v, i) => (v === undefined ? i : -1)).filter((i) => i >= 0);
+  const rest = round1(available - fixed);
+  if (omitted.length === 0) {
+    const sizes = given.map((v) => v as number);
+    if (rest < 0) return { sizes, overflow: true };
+    if (rest > 0) {
+      const last = sizes.length - 1;
+      const from = sizes[last] as number;
+      sizes[last] = round1(from + rest);
+      return { sizes, overflow: false, adjusted: { index: last, from, to: sizes[last] as number } };
+    }
+    return { sizes, overflow: false };
+  }
+  const each = round1(rest / omitted.length);
+  const sizes = given.map((v) => v ?? each);
+  const lastOmitted = omitted[omitted.length - 1] as number;
+  sizes[lastOmitted] = round1(rest - each * (omitted.length - 1));
+  return { sizes, overflow: rest <= 0 || each <= 0 };
+}
+
+const boardOf = (profile: CompanyProfile, id: string): Board => {
+  const b = profile.boards.find((x) => x.id === id);
+  if (!b) throw new EngineInputError("invalid design", [{ path: "", message: `unknown board ${id}`, code: "unknown_board", params: { boardId: id } }]);
+  return b;
+};
+
+function resolveHandleRef(h: HandleRef, profile: CompanyProfile): ResolvedHandle {
+  if (h.kind === "push" || h.kind === "none") return { kind: h.kind };
+  const hardwareId = h.hardwareId ?? profile.construction.handleId;
+  if (hardwareId === undefined) return { kind: h.kind === "model" ? "none" : "predrill" };
+  const out: ResolvedHandle = { kind: h.kind, hardwareId };
+  if (h.kind === "model") {
+    if (h.orientation) out.orientation = h.orientation;
+    if (h.position) out.position = h.position;
+    if (h.style) out.style = h.style;
+    if (h.finish) out.finish = h.finish;
+  }
+  return out;
+}
+
+interface Ctx {
+  cab: Cabinet;
+  design: Pick<Design, "defaults">;
+  profile: CompanyProfile;
+  messages: EngineMessage[];
+  col: Column;
+  colPath: string;
+  /** Carcass thickness: half of it is covered by overlay fronts. */
+  t: number;
+  gap: number;
+  innerDepth: number;
+  /** Source of the cabinet's full back, or null without one. */
+  cabinetBack: string | null;
+}
+
+/** The covering front of a compartment and what it means for the space behind it. */
+interface Cover { path: string; inset: boolean; thickness: number; hinged: boolean }
+
+const isFlap = (k: FrontKind) => k === "lift_up" || k === "drop_down";
+
+/**
+ * Spacer on each side of an opening behind a hinged door, for inner drawers: the profile's, or more when the door would
+ * reach further into the opening. A leaf turns about its outer front edge (see the 3D view): open 90° or more, it
+ * reaches its thickness less its overlay past the hinge-side board (overlay: half the board less half the gap); an
+ * inset leaf reaches its thickness plus the gap. 1 mm is kept clear.
+ */
+function innerSpacer(cover: Cover, ctx: Ctx): number {
+  const { t, gap, profile } = ctx;
+  const protrusion = cover.inset ? cover.thickness + gap : cover.thickness - (t - gap) / 2;
+  const base = profile.construction.drawer.innerSpacer ?? 16;
+  return cover.inset ? Math.max(base + cover.thickness, protrusion + 1) : Math.max(base, protrusion + 1);
+}
+
+function resolveFront(f: Front, path: string, x: number, z: number, width: number, height: number, chain: MaterialLevelEntry[], ctx: Ctx): ResolvedFront {
+  const { t, gap, profile } = ctx;
+  const glass = f.glass ?? false;
+  const slot = frontSlot(f);
+  const levels = [elementEntry(f, slot), ...chain];
+  const board = resolveSlot(levels, slot, profile);
+  const boardId = board?.boardId ?? null;
+  const thickness = boardId ? boardOf(profile, boardId).thickness : 0;
+  const position = f.position ?? "overlay";
+  // Overlay: half the boards around the opening, less half the gap on each side. Inset: inside the opening, a gap all round.
+  const r = position === "overlay"
+    ? { x: x - t / 2 + gap / 2, z: z - t / 2 + gap / 2, width: width + t - gap, height: height + t - gap }
+    : { x: x + gap, z: z + gap, width: width - 2 * gap, height: height - 2 * gap };
+  const leaves: ResolvedLeaf[] = f.kind === "double"
+    ? [{ suffix: "L", x: r.x, width: (r.width - gap) / 2, hinge: "left" }, { suffix: "R", x: r.x + (r.width + gap) / 2, width: (r.width - gap) / 2, hinge: "right" }]
+    : [{ suffix: "", x: r.x, width: r.width, hinge: f.kind === "hinged_left" ? "left" : f.kind === "hinged_right" ? "right" : f.kind === "lift_up" ? "top" : f.kind === "drop_down" ? "bottom" : null }];
+  const handle = f.kind === "panel" ? { kind: "none" as const } : resolveHandleRef(resolveHandleAlong(levels, profile).handle, profile);
+  const out: ResolvedFront = {
+    path, kind: f.kind, glass, position, opening: f.opening ?? "standard", boardId, thickness, handle,
+    ...r, y: position === "overlay" ? -thickness : 0, leaves,
+  };
+  if (isFlap(f.kind) && handle.kind === "model" && !handle.orientation) out.handle = { ...handle, orientation: "horizontal" };
+  return out;
+}
+
+/** Positions of shelves (or pull-outs) inside an opening: `at` above its bottom, else spread evenly (as v1 did). */
+function spread<T extends { at?: number | undefined }>(list: T[], z: number, height: number, path: (e: T) => string, ctx: Ctx): number[] {
+  const free = list.filter((e) => e.at === undefined).length;
+  let k = 0;
+  return list.map((e) => {
+    if (e.at === undefined) {
+      const mid = z + ((k + 1) * height) / (free + 1);
+      k++;
+      return mid;
+    }
+    if (e.at > height) {
+      ctx.messages.push({ code: "dimensions_adjusted", level: "info", cabinetId: ctx.cab.id, path: path(e), params: { axis: "height", from: e.at, to: height } });
+      return z + height;
+    }
+    return z + e.at;
+  });
+}
+
+function resolveElements(n: Compartment, path: string, node: Omit<ResolvedNode, "elements">, chain: MaterialLevelEntry[], cover: Cover | null, ctx: Ctx): ResolvedElement[] {
+  const { profile, t, gap } = ctx;
+  const out: ResolvedElement[] = [];
+  const elements = n.elements ?? [];
+  const at = (e: Element) => `${path}/${e.id}`;
+  const shelves = elements.filter((e): e is Extract<Element, { type: "shelf" }> => e.type === "shelf");
+  const shelfZ = spread(shelves, node.z, node.height, at, ctx);
+  const pullouts = elements.filter((e): e is Extract<Element, { type: "pullout_shelf" }> => e.type === "pullout_shelf");
+  const pulloutZ = spread(pullouts, node.z, node.height, at, ctx);
+  for (const e of elements) {
+    const slot = elementSlot(e);
+    const levels = [elementEntry(e, slot), ...chain];
+    const board = (s = slot) => resolveSlot(levels, s, profile);
+    switch (e.type) {
+      case "shelf": {
+        const glass = e.glass ?? false;
+        const b = board();
+        const boardId = b?.boardId ?? null;
+        out.push({
+          type: "shelf", id: e.id, path: at(e), z: shelfZ[shelves.indexOf(e)]!, mount: glass ? "adjustable" : e.mount ?? "adjustable", depth: e.depth ?? "full", glass,
+          boardId, thickness: boardId ? boardOf(profile, boardId).thickness : 0,
+        });
+        break;
+      }
+      case "pullout_shelf": {
+        const boardId = board()!.boardId;
+        out.push({ type: "pullout_shelf", id: e.id, path: at(e), z: pulloutZ[pullouts.indexOf(e)]!, boardId, thickness: boardOf(profile, boardId).thickness });
+        break;
+      }
+      case "rail": {
+        const z = e.at === undefined ? node.z + Math.max(0, node.height - 60) : node.z + Math.min(e.at, node.height);
+        out.push({ type: "rail", id: e.id, path: at(e), kind: e.kind ?? "fixed", z });
+        break;
+      }
+      case "drawers": {
+        const count = e.count ?? 1;
+        const boardId = board()!.boardId;
+        const thickness = boardOf(profile, boardId).thickness;
+        const boxBoardId = resolveSlot([e.boxMaterial ? { level: "element", materials: { drawerBox: e.boxMaterial } } : { level: "element" }, ...chain], "drawerBox", profile)!.boardId;
+        const inner = !!cover || (e.inner ?? false);
+        const fronts: ResolvedDrawerFront[] = [];
+        // Behind a hinged door, the drawers keep clear of the hinges and of the door turning past 90° (see `innerSpacer`).
+        const spacer = cover?.hinged ? innerSpacer(cover, ctx) : 0;
+        if (inner) {
+          const side = Math.max(gap, spacer);
+          const fh = (node.height - (count + 1) * gap) / count;
+          for (let k = 0; k < count; k++) fronts.push({ x: node.x + side, z: node.z + gap + k * (fh + gap), width: node.width - 2 * side, height: fh });
+        } else {
+          // Overlay, as v1: the stack covers half the boards around the opening.
+          const fh = (node.height + t) / count - gap;
+          const fw = node.width + t - gap;
+          const fx = node.x - t / 2 + gap / 2;
+          const fz = node.z - t / 2 + gap / 2;
+          for (let k = 0; k < count; k++) fronts.push({ x: fx, z: fz + k * (fh + gap), width: fw, height: fh });
+        }
+        const frontY = inner ? node.y + (cover?.inset ? gap : 0) : -thickness;
+        const r: ResolvedDrawers = {
+          type: "drawers", id: e.id, path, count, inner, boardId, thickness, boxBoardId,
+          handle: resolveHandleRef(resolveHandleAlong(levels, profile).handle, profile), fronts, frontY, boxY: inner ? frontY + thickness : 0,
+        };
+        if (e.runner) r.runner = e.runner;
+        if (spacer > 0) r.spacer = spacer;
+        out.push(r);
+        break;
+      }
+      case "back": {
+        const boardId = board()!.boardId;
+        const thickness = boardOf(profile, boardId).thickness;
+        const position = e.position ?? "rear";
+        const y = position === "rear" ? ctx.innerDepth - thickness : position === "middle" ? node.y + (node.depth - thickness) / 2 : node.y;
+        out.push({ type: "back", id: e.id, path: at(e), position, boardId, thickness, y });
+        break;
+      }
+      case "cutout": {
+        const panelSource = e.panel === "left" ? node.bounds.left : e.panel === "right" ? node.bounds.right : e.panel === "top" ? node.bounds.above : e.panel === "bottom" ? node.bounds.below : null;
+        out.push({ type: "cutout", id: e.id, path: at(e), panel: e.panel, shape: e.shape, width: e.width, height: e.shape === "round" ? e.width : e.height ?? e.width, u: e.u, v: e.v, panelSource });
+        break;
+      }
+    }
+  }
+  // Cut-outs in the back: a back of this compartment, else the cabinet's back.
+  for (const el of out) {
+    if (el.type !== "cutout" || el.panel !== "back") continue;
+    const own = out.find((x): x is ResolvedBack => x.type === "back");
+    el.panelSource = own ? own.path : ctx.cabinetBack;
+  }
+  return out;
+}
+
+function resolveNode(n: Compartment, rect: { x: number; z: number; width: number; height: number }, ancestors: Compartment[], bounds: ResolvedNode["bounds"], cover: Cover | null, isRoot: boolean, ctx: Ctx): ResolvedNode {
+  const { cab, col, profile, messages } = ctx;
+  const path = `${ctx.colPath}/${n.id}`;
+  const chain = chainOf(ctx.design, cab, col, [n, ...[...ancestors].reverse()]);
+  const carcassBoardId = resolveSlot(chain, "carcass", profile)!.boardId;
+  const front = n.front ? resolveFront(n.front, path, rect.x, rect.z, rect.width, rect.height, chain, ctx) : undefined;
+  const covering: Cover | null = front
+    ? { path, inset: front.position === "inset", thickness: front.thickness, hinged: front.leaves.some((l) => l.hinge === "left" || l.hinge === "right") }
+    : cover;
+  const y = covering?.inset ? covering.thickness : 0;
+  const base: Omit<ResolvedNode, "elements"> = {
+    id: n.id, path, columnId: col.id, x: rect.x, z: rect.z, width: rect.width, height: rect.height, y, depth: ctx.innerDepth - y, bounds, carcassBoardId,
+  };
+  const node: ResolvedNode = { ...base, elements: [] };
+  if (front) node.front = front;
+  if (covering) node.coveredBy = covering.path;
+
+  if (n.split) {
+    const s = n.split;
+    const dividerBoardId = s.divider?.boardId ?? carcassBoardId;
+    const dt = boardOf(profile, dividerBoardId).thickness;
+    const kids = s.children;
+    const along = s.along;
+    const total = along === "height" ? rect.height : rect.width;
+    const available = total - (kids.length - 1) * dt;
+    const r = share(kids.map((k) => k.size), available);
+    const overflowPath = isRoot ? ctx.colPath : path;
+    if (r.overflow) messages.push({ code: "dimensions_overflow", level: "blocking", cabinetId: cab.id, path: overflowPath, params: { axis: along, available: round1(available) } });
+    if (r.adjusted) messages.push({ code: "dimensions_adjusted", level: "info", cabinetId: cab.id, path: `${ctx.colPath}/${kids[r.adjusted.index]!.id}`, params: { axis: along, from: r.adjusted.from, to: r.adjusted.to } });
+    let at = along === "height" ? rect.z : rect.x;
+    const children: ResolvedNode[] = [];
+    kids.forEach((k, i) => {
+      const size = r.sizes[i] as number;
+      const kidPath = `${ctx.colPath}/${k.id}`;
+      const prev = i > 0 ? `${ctx.colPath}/${kids[i - 1]!.id}` : null;
+      const last = i === kids.length - 1;
+      const kidRect = along === "height" ? { x: rect.x, z: round1(at), width: rect.width, height: size } : { x: round1(at), z: rect.z, width: size, height: rect.height };
+      const kidBounds = along === "height"
+        ? { ...bounds, below: prev ? `${prev}/top` : bounds.below, above: last ? bounds.above : `${kidPath}/top` }
+        : { ...bounds, left: prev ? `${prev}/right` : bounds.left, right: last ? bounds.right : `${kidPath}/right` };
+      children.push(resolveNode(k, kidRect, [...ancestors, n], kidBounds, covering, false, ctx));
+      at += size + dt;
+    });
+    node.split = { along, boardId: dividerBoardId, thickness: dt, children };
+    return node;
+  }
+
+  node.elements = resolveElements(n, path, base, chain, covering, ctx);
+  // What stands in front of a rear or middle back has less depth.
+  const back = node.elements.find((e): e is ResolvedBack => e.type === "back");
+  if (back) node.depth = round1(Math.max(0, back.y - node.y));
+  return node;
+}
+
+/** `index` is the cabinet's position in the design, used in the path of input issues. */
+export function resolveCabinet(cab: Cabinet, profile: CompanyProfile, messages: EngineMessage[], index = 0, design: Pick<Design, "defaults"> = {}): ResolvedCabinet {
+  const c = profile.construction;
+  const cabChain = chainOf(design, cab, undefined, []);
+  const slotBoard = (slot: "carcass" | "front" | "back") => {
+    const id = resolveSlot(cabChain, slot, profile)!.boardId;
+    const board = profile.boards.find((b) => b.id === id);
+    if (!board) throw new EngineInputError("invalid design", [{ path: `cabinets.${index}.materials.${slot}.boardId`, message: `unknown board ${id}`, code: "unknown_board", params: { boardId: id } }]);
+    return board;
+  };
+  const board = slotBoard("carcass");
+  const frontBoard = slotBoard("front");
+  const backBoard = slotBoard("back");
+  const t = board.thickness;
+
+  const baseKind = cab.base?.kind ?? c.base.type;
+  const baseHeight = baseKind === "none" ? 0 : cab.base?.height ?? c.base.height;
+  const carcassHeight = round1(cab.height - baseHeight);
+  const oh = cab.top?.overhang ?? {};
+  const overhang = { front: oh.front ?? 0, left: oh.left ?? 0, right: oh.right ?? 0, back: oh.back ?? 0 };
+  const topKind: ResolvedCabinet["top"]["kind"] = cab.top?.kind === "none" ? "none" : Object.values(overhang).some((v) => v > 0) ? "on" : "between";
+  const doubleSided = cab.doubleSided ?? false;
+  const backKind = doubleSided ? "none" : cab.back?.kind ?? c.back.type;
+  const bt = backBoard.thickness;
+  const sideDepth = backKind === "overlay" ? cab.depth - bt : cab.depth;
+  const innerDepth = backKind === "inset" ? cab.depth - c.back.insetFromRear - bt : sideDepth;
+
+  const innerWidth = cab.width - 2 * t - (cab.columns.length - 1) * t;
+  const cols = share(cab.columns.map((col) => col.width), innerWidth);
+  if (cols.overflow) {
+    messages.push({ code: "dimensions_overflow", level: "blocking", cabinetId: cab.id, path: `${cab.id}`, params: { axis: "width", available: round1(innerWidth) } });
+  }
+  if (cols.adjusted) {
+    messages.push({ code: "dimensions_adjusted", level: "info", cabinetId: cab.id, path: `${cab.id}/${cab.columns[cols.adjusted.index]!.id}`, params: { axis: "width", from: cols.adjusted.from, to: cols.adjusted.to } });
+  }
+
+  // Inner height of a column: between bottom and top, or up to the top of the sides without a top.
+  const innerHeight = topKind === "none" ? carcassHeight - t : carcassHeight - 2 * t;
+  const n = cab.columns.length;
+  let x = t;
+  const columns: ResolvedColumn[] = cab.columns.map((col, ci) => {
+    const width = cols.sizes[ci] as number;
+    const colPath = `${cab.id}/${col.id}`;
+    const ctx: Ctx = { cab, design, profile, messages, col, colPath, t, gap: c.doorGap, innerDepth, cabinetBack: backKind === "none" ? null : `${cab.id}/back` };
+    // The root stacks alone along the column's height: a given size is checked like a section height.
+    let height = innerHeight;
+    if (col.root.size !== undefined || !col.root.split) {
+      const hs = share([col.root.size], innerHeight);
+      if (hs.overflow) messages.push({ code: "dimensions_overflow", level: "blocking", cabinetId: cab.id, path: colPath, params: { axis: "height", available: round1(innerHeight) } });
+      if (hs.adjusted) messages.push({ code: "dimensions_adjusted", level: "info", cabinetId: cab.id, path: `${colPath}/${col.root.id}`, params: { axis: "height", from: hs.adjusted.from, to: hs.adjusted.to } });
+      height = hs.sizes[0] as number;
+    }
+    const bounds = {
+      left: ci === 0 ? `${cab.id}/sideL` : `${cab.id}/upright${ci}`,
+      right: ci === n - 1 ? `${cab.id}/sideR` : `${cab.id}/upright${ci + 1}`,
+      below: `${cab.id}/bottom`,
+      above: topKind === "none" ? null : `${cab.id}/top`,
+    };
+    const root = resolveNode(col.root, { x: round1(x), z: round1(baseHeight + t), width, height }, [], bounds, null, true, ctx);
+    const resolved: ResolvedColumn = { index: ci, id: col.id, path: colPath, width, x: round1(x), root };
+    x += width + t;
+    return resolved;
+  });
+
+  const r: ResolvedCabinet = {
+    id: cab.id, width: cab.width, height: cab.height, depth: cab.depth, baseHeight, carcassHeight, thickness: t,
+    carcassBoardId: board.id, frontBoardId: frontBoard.id,
+    base: { kind: baseKind, height: baseHeight, setback: cab.base?.setback ?? 0 },
+    top: { kind: topKind, overhang },
+    back: { kind: backKind, boardId: backBoard.id, thickness: bt },
+    sideDepth, innerDepth,
+    fillers: { left: cab.fillers?.left ?? 0, right: cab.fillers?.right ?? 0 },
+    doubleSided,
+    columns,
+  };
+  if (cab.base?.skirting) r.base.skirting = cab.base.skirting;
+  if (cab.placement) r.placement = { x: cab.placement.x, y: cab.placement.y, rotation: cab.placement.rotation ?? 0, against: cab.placement.against ?? "wall" };
+  if (cab.name !== undefined) r.name = cab.name;
+  // Keep the v1 key order first (readable snapshots).
+  return r;
+}
