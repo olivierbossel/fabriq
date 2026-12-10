@@ -11,6 +11,7 @@ mod secrets;
 mod settings;
 pub mod spaces;
 mod storage;
+mod textures;
 mod window_session;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -29,6 +30,7 @@ pub fn run() {
         .manage(storage::Storage::default())
         .manage(project_files::ProjectFiles::default())
         .manage(dropped_files::DroppedFiles::default())
+        .manage(textures::TextureImports::default())
         .setup(|app| {
             window_session::open_main_window(app);
             // Windows and Linux pass the files to open as launch arguments (macOS sends RunEvent::Opened).
@@ -109,6 +111,15 @@ pub fn run() {
             library::library_embedding_hashes,
             library::library_vector_search,
             library::library_calibration_set,
+            textures::texture_list,
+            textures::texture_get,
+            textures::texture_map_add,
+            textures::texture_put,
+            textures::texture_delete,
+            textures::texture_map_read,
+            textures::texture_import_archive,
+            textures::texture_import_entry,
+            textures::texture_import_file,
             calibration::calibration_run_list,
             calibration::calibration_run_create,
             calibration::calibration_run_delete,

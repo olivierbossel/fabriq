@@ -7,6 +7,7 @@ import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { localCalibrationStore, runBody, type CalibrationRun, type CalibrationStore } from "./calibration/store";
 import { currentJob, indexedDbBlobStore, localLibraryStore, type FileAdded, type Job, type JobInput, type LibraryStore } from "./library/store";
 import { localProfileStore, type ProfileDraft, type ProfileStore, type ProfileVersion, type ProfileVersionSummary } from "./profiles";
+import { boardsUsingTexture, fromRow as fromTextureRow, localTextureStore, type StoredTexture, type TextureRow, type TextureStore } from "./textures/store";
 import { currentDesign, localProjectStore, storedScene, type Project, type ProjectAsset, type ProjectStore, type QuoteSummary } from "./projects";
 
 /**
@@ -29,6 +30,10 @@ export interface Platform {
   profiles: ProfileStore;
   library: LibraryStore;
   calibration: CalibrationStore;
+  /** The texture library (records and maps). */
+  textures: TextureStore;
+  /** Files given by path (native drops, downloads): zip listing and reading under the shell's limits (desktop only). */
+  textureFiles: TextureFilesApi;
   /**
    * Saves a text file for the user: into the Downloads folder on the desktop (returns its path), as a browser download
    * in the preview (returns null).
@@ -49,6 +54,21 @@ export interface Platform {
   files: ProjectFilesApi;
   /** Files dropped on the desktop app's window (the browser preview uses HTML5 drops). */
   drops: DroppedFilesApi;
+}
+
+/** An importable entry of a texture archive read by the shell. */
+export interface ArchiveEntry {
+  name: string;
+  size: number;
+}
+
+export interface TextureFilesApi {
+  available: boolean;
+  /** Image, glTF and metadata entries of a zip at `path`; errors `invalid:`, `too_large:`, `not_allowed:`. */
+  archiveEntries(path: string): Promise<ArchiveEntry[]>;
+  archiveEntry(path: string, name: string): Promise<Uint8Array>;
+  /** One image or glTF file at `path`. */
+  readFile(path: string): Promise<Uint8Array>;
 }
 
 /** A native drop on the window: position in Tauri's units (see `lib/dropped-files.ts`). */
@@ -368,6 +388,37 @@ const noDrops: DroppedFilesApi = {
   read: () => Promise.reject(new Error("not_allowed: no native drops in the browser")),
 };
 
+const sqliteTextures: TextureStore = {
+  list: async () => (await invoke<TextureRow[]>("texture_list")).map(fromTextureRow).filter((x): x is StoredTexture => x !== null),
+  get: async (id) => {
+    const row = await invoke<TextureRow | null>("texture_get", { id });
+    return row && fromTextureRow(row);
+  },
+  // The bytes travel as the raw request body.
+  addMap: (bytes) => invoke<string>("texture_map_add", bytes),
+  put: async (texture, thumbnail) => {
+    const row = fromTextureRow(await invoke<TextureRow>("texture_put", { textureJson: JSON.stringify(texture), thumbnail: thumbnail ?? null }));
+    if (!row) throw new Error("invalid: the texture was not stored");
+    return row;
+  },
+  remove: (id, force = false) => invoke("texture_delete", { id, force }),
+  readMap: async (sha256) => new Uint8Array(await invoke<ArrayBuffer>("texture_map_read", { sha256 })),
+};
+
+const nativeTextureFiles: TextureFilesApi = {
+  available: true,
+  archiveEntries: (path) => invoke("texture_import_archive", { path }),
+  archiveEntry: async (path, name) => new Uint8Array(await invoke<ArrayBuffer>("texture_import_entry", { path, name })),
+  readFile: async (path) => new Uint8Array(await invoke<ArrayBuffer>("texture_import_file", { path })),
+};
+
+const noTextureFiles: TextureFilesApi = {
+  available: false,
+  archiveEntries: () => Promise.reject(new Error("not_allowed: desktop only")),
+  archiveEntry: () => Promise.reject(new Error("not_allowed: desktop only")),
+  readFile: () => Promise.reject(new Error("not_allowed: desktop only")),
+};
+
 const desktop: Platform = {
   kind: "desktop",
   async readSettings(name) {
@@ -383,6 +434,8 @@ const desktop: Platform = {
   profiles: sqliteProfiles,
   library: sqliteLibrary,
   calibration: sqliteCalibration,
+  textures: sqliteTextures,
+  textureFiles: nativeTextureFiles,
   saveFile: (name, contents) => invoke<string>("export_text", { name, contents }),
   // The bytes travel as the raw request body; the Rust shell opens the save dialog and writes the file.
   saveAs: (file) => invoke<string | null>("export_save", file.bytes, {
@@ -473,6 +526,12 @@ const browser: Platform = {
   profiles: localProfileStore(localStorage),
   library: localLibraryStore(localStorage, indexedDbBlobStore()),
   calibration: localCalibrationStore(localStorage),
+  textures: localTextureStore(localStorage, indexedDbBlobStore("timbr-textures"), async (id) => {
+    const profiles = localProfileStore(localStorage);
+    const [current, draft] = await Promise.all([profiles.current(), profiles.getDraft()]);
+    return [...boardsUsingTexture(current?.profile as never, id), ...boardsUsingTexture(draft?.profile as never, id)];
+  }),
+  textureFiles: noTextureFiles,
   async saveFile(name, contents, type) {
     download(name, new Blob([contents], { type }));
     return null;

@@ -26,7 +26,7 @@ impl DroppedFiles {
         }
     }
 
-    fn was_dropped(&self, path: &Path) -> bool {
+    pub(crate) fn was_dropped(&self, path: &Path) -> bool {
         self.last.lock().map(|l| l.contains(path)).unwrap_or(false)
     }
 

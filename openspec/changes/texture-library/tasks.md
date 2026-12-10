@@ -6,9 +6,9 @@
 
 ## 2. Storage
 
-- [ ] 2.1 Migration 7, `textures.rs` (list, get, map add/read, put, delete with in-use check, archive listing and entry reading with limits, path rules), commands registered (cargo tests)
-- [ ] 2.2 Platform `textures` API: Tauri commands and the browser preview's localStorage + IndexedDB store (tests)
-- [ ] 2.3 Commit: `feat(desktop): texture library storage`
+- [x] 2.1 Migration 7, `textures.rs` (list, get, map add/read, put, delete with in-use check, archive listing and entry reading with limits, path rules), commands registered (cargo tests)
+- [x] 2.2 Platform `textures` API: Tauri commands and the browser preview's localStorage + IndexedDB store (tests)
+- [x] 2.3 Commit: `feat(desktop): texture library storage`
 
 ## 3. Import
 

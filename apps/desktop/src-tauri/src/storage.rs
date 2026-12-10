@@ -132,6 +132,22 @@ const MIGRATIONS: &[&str] = &[
     // 6: the presentation scene of a project (room, light, camera, render settings and the records of its renders), as
     // JSON; NULL until Present mode is first used
     "ALTER TABLE projects ADD COLUMN scene TEXT;",
+    // 7: texture library: the texture records (JSON written and validated by the interface), their thumbnails, and the
+    // map files each one uses (bytes on disk by SHA-256, shared between textures)
+    "CREATE TABLE textures (
+       id TEXT PRIMARY KEY,
+       name TEXT NOT NULL,
+       texture TEXT NOT NULL,
+       thumbnail TEXT,
+       created_at TEXT NOT NULL,
+       updated_at TEXT NOT NULL
+     );
+     CREATE TABLE texture_maps (
+       texture_id TEXT NOT NULL REFERENCES textures(id) ON DELETE CASCADE,
+       sha256 TEXT NOT NULL,
+       PRIMARY KEY (texture_id, sha256)
+     );
+     CREATE INDEX texture_maps_sha ON texture_maps(sha256);",
 ];
 
 #[cfg(test)]
@@ -1254,6 +1270,28 @@ mod tests {
         assert!(s.seed_profile(PROFILE, "").unwrap().is_some());
         // Migration 3: the library is there too.
         assert!(s.list_jobs().unwrap().is_empty());
+        drop(s);
+        for ext in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{ext}", path.display()));
+        }
+    }
+
+    #[test]
+    fn version_6_database_gets_the_texture_library() {
+        let path = std::env::temp_dir().join(format!("timbr-test-v6-{}.db", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        {
+            let conn = Connection::open(&path).unwrap();
+            conn.execute_batch("CREATE TABLE schema_version (version INTEGER NOT NULL); INSERT INTO schema_version VALUES (6);").unwrap();
+            for m in &MIGRATIONS[..6] {
+                conn.execute_batch(m).unwrap();
+            }
+            conn.execute("INSERT INTO projects (id, name, design, created_at, updated_at) VALUES ('p', 'Kept', '{}', 't', 't')", []).unwrap();
+        }
+        let s = Store::open(&path).unwrap();
+        assert_eq!(s.schema_version().unwrap(), 7);
+        assert_eq!(s.list_projects().unwrap()[0].name, "Kept");
+        assert!(s.texture_list().unwrap().is_empty());
         drop(s);
         for ext in ["", "-wal", "-shm"] {
             let _ = std::fs::remove_file(format!("{}{ext}", path.display()));
