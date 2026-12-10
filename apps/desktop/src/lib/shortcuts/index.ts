@@ -2,7 +2,7 @@ import { formatKey, keyCaps, keyList, type Keys } from "./registry";
 import { isMacPlatform } from "./store";
 
 export { KEYMAP } from "./keymap";
-export { ShortcutsProvider, useShortcutStore, useShortcuts } from "./ShortcutsProvider";
+export { ScreenScopeContext, ShortcutsProvider, useShortcutStore, useShortcuts } from "./ShortcutsProvider";
 export type { ActiveShortcut, ShortcutDef, ShortcutGroup } from "./store";
 export type { Keys, Scope } from "./registry";
 

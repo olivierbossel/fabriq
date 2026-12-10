@@ -1,38 +1,67 @@
 import { createContext, useContext } from "react";
-import type { SectionId } from "../sections";
-import type { SettingsTab, Step } from "./session";
+import type { OverlayTab, SettingsTab, Step } from "./session";
+
+export { OVERLAY_TABS, type OverlayTab } from "./session";
 
 /** Tabs of the project inspector (Build step); "design" is kept for sessions saved before steps. */
 export type InspectorTab = "parts" | "design" | "checks" | "similar" | "source";
 
-/** Where the Projects section is: the list, or one project (its step and inspector tab). */
-export type ProjectsView =
-  | { kind: "list" }
-  /** `opened` changes when the project was read again from its file or a drawing was applied, so that the screen loads it again. */
-  | { kind: "project"; id: string; tab?: InspectorTab; step?: Step; opened?: number };
+/**
+ * The project in the main window: its step and inspector tab. `opened` changes when the project was read again from its
+ * file or a drawing was applied, so that the screen loads it again.
+ */
+export interface ProjectView {
+  id: string;
+  tab?: InspectorTab | undefined;
+  step?: Step | undefined;
+  opened?: number | undefined;
+}
 
-/** Where the Library section is: the list of past jobs, one job, a price list being imported, calibration, or the textures (one open in its sheet). */
-export type LibraryView =
+/** The former Projects section's views: the list (now the Projects tab) or one project. */
+export type ProjectsView = { kind: "list" } | ({ kind: "project" } & ProjectView);
+
+/** Where the Library tab is: the list of past jobs, one job, a price list being imported or calibration. */
+export type LibraryPage =
   | { kind: "list" }
   | { kind: "job"; id: string }
   | { kind: "priceList" }
-  | { kind: "calibration" }
-  | { kind: "textures"; id?: string };
+  | { kind: "calibration" };
 
-/** Navigation shared by the sidebar, the top bars and the command palette. */
+/** A Library page, or the Textures tab (one texture open in its sheet). */
+export type LibraryView = LibraryPage | { kind: "textures"; id?: string | undefined };
+
+/**
+ * Navigation shared by the top bar, the overlay and the command palette: the project in the main window, and the
+ * overlay over it with its tabs (DESIGN.md: Overlay).
+ */
 export interface Nav {
-  section: SectionId;
-  projectsView: ProjectsView;
-  libraryView: LibraryView;
+  /** The open project; null: the welcome canvas (the Projects tab shows over it and cannot be closed). */
+  project: ProjectView | null;
+  /** The overlay's tab, or null when the overlay is closed. */
+  overlay: OverlayTab | null;
+  libraryView: LibraryPage;
+  /** The texture open in the Textures tab's sheet. */
+  textureId: string | undefined;
   /** The Settings page: General, AI models or About. */
   settingsTab: SettingsTab;
-  go: (section: SectionId) => void;
+  /** Opens the overlay on a tab, or switches to it. */
+  openOverlay: (tab: OverlayTab) => void;
+  /** As `openOverlay`, but closes the overlay when it already shows this tab (the tab keys). */
+  toggleOverlay: (tab: OverlayTab) => void;
+  /** Closes the overlay (not while no project is open). */
+  closeOverlay: () => void;
+  /** Shows a project in the main window and closes the overlay. */
+  openProject: (view: ProjectView) => void;
+  /** Leaves the open project (deleted, gone): the welcome canvas under the Projects tab. */
+  closeProject: () => void;
+  /** Wrappers kept from the sections: the list opens the Projects tab, a project the main window. */
   openProjects: (view: ProjectsView) => void;
+  /** Opens the Library tab on a page, or the Textures tab. */
   openLibrary: (view: LibraryView) => void;
   openSettings: (tab: SettingsTab) => void;
+  /** Opens the tab of a former section ("profile": Company profile). */
+  go: (tab: OverlayTab) => void;
   openPalette: () => void;
-  /** The sidebar, over the work area (⌘B). */
-  openSidebar: () => void;
   /** The list of the shortcuts active now (⌘?). */
   openShortcuts: () => void;
   openNewProject: () => void;
@@ -48,4 +77,15 @@ export function useNav(): Nav {
   const ctx = useContext(NavContext);
   if (!ctx) throw new Error("useNav must be used inside <NavContext.Provider>");
   return ctx;
+}
+
+/** The overlay after its tab key is pressed: open on it, switch to it, or close when it shows it (and may close). */
+export function toggledOverlay(current: OverlayTab | null, tab: OverlayTab, canClose: boolean): OverlayTab | null {
+  return current === tab && canClose ? null : tab;
+}
+
+/** The next or previous tab, round the list. */
+export function cycledTab(tabs: readonly OverlayTab[], current: OverlayTab, by: 1 | -1): OverlayTab {
+  const i = tabs.indexOf(current);
+  return tabs[(i + by + tabs.length) % tabs.length]!;
 }

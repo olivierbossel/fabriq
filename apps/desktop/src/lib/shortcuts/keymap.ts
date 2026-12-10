@@ -9,7 +9,6 @@ export const KEYMAP = {
   global: {
     palette: "mod+k",
     shortcuts: ["mod+?", "mod+shift+/"],
-    sidebar: "mod+b",
     newProject: "mod+n",
     open: "mod+o",
     settings: "mod+,",
@@ -18,8 +17,15 @@ export const KEYMAP = {
     textures: "mod+shift+t",
     importTexture: "mod+shift+i",
     browseMtextur: "mod+alt+t",
+    profile: "mod+shift+u",
   },
-  /** Library › Textures, a texture's sheet open. */
+  /** The overlay over the project, while nothing covers it (Esc itself is Radix's: inner layers close first). */
+  overlay: {
+    close: "escape",
+    nextTab: ["ctrl+tab", "mod+shift+]"],
+    previousTab: ["ctrl+shift+tab", "mod+shift+["],
+  },
+  /** The Textures tab, a texture's sheet open. */
   textures: {
     delete: "mod+backspace",
   },
@@ -38,7 +44,7 @@ export const KEYMAP = {
     /** Leaves focus mode when the step has no use for Escape. */
     leaveFocus: "escape",
   },
-  /** The projects list. */
+  /** The projects list (the Projects tab of the overlay). */
   projects: {
     previous: "arrowup",
     next: "arrowdown",
@@ -137,7 +143,10 @@ export type KeymapScope = keyof typeof KEYMAP;
 /** Shortcuts that give way to any more specific one on the same key (not conflicts). */
 export const FALLBACKS: ReadonlySet<string> = new Set(["project.leaveFocus"]);
 
-/** The scopes that can be active together (tool scopes stand alone: a dialog or a drag suspends the rest). */
+/**
+ * The scopes that can be active together (tool scopes stand alone: a dialog or a drag suspends the rest; the overlay puts
+ * the project's screen, step and tool keys to sleep).
+ */
 export const ACTIVE_TOGETHER: ReadonlyArray<readonly KeymapScope[]> = [
   ["global", "projects"],
   ["global", "project", "drawing"],
@@ -146,4 +155,7 @@ export const ACTIVE_TOGETHER: ReadonlyArray<readonly KeymapScope[]> = [
   ["global", "project", "build", "build3d"],
   ["global", "tool"],
   ["global", "textures"],
+  ["global", "overlay"],
+  ["global", "overlay", "projects"],
+  ["global", "overlay", "textures"],
 ];

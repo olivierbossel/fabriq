@@ -1,6 +1,6 @@
 import { type CompanyProfile } from "@timbr/engine";
 import { ChevronDown, Copy, FileQuestion, FolderOpen, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
@@ -9,82 +9,30 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
 import { ProjectDialog, type Details } from "../components/ProjectDialog";
 import { RecentItems } from "../components/ProjectFileMenu";
 import { TipWithKeys } from "../components/shell/Keys";
 import { KEYMAP, useShortcuts } from "../lib/shortcuts";
-import { Page, Screen, TopBar, type Crumb } from "../components/shell/TopBar";
+import { Page, Screen, TopBar } from "../components/shell/TopBar";
 import { useI18n } from "../i18n";
-import { useNav, type InspectorTab, type ProjectsView } from "../lib/nav";
-import type { Step } from "../lib/session";
-import { ScreenLoading } from "../components/ScreenLoading";
+import { useNav } from "../lib/nav";
 import { platform } from "../lib/platform";
 import { useProjects } from "../lib/projects-context";
-import { fileErrorText, fileName, openProjectFile, saveDesign, saveDetails, saveProject, syncWithFile, type FileState } from "../lib/project-files";
-import type { Project, ProjectAsset, ProjectSummary } from "../lib/projects";
+import { fileName, saveDetails } from "../lib/project-files";
+import type { ProjectSummary } from "../lib/projects";
 import { renderThumbnail } from "../lib/thumbnail";
-import { ProjectScreen } from "./ProjectScreen";
 import { InfoTip } from "../components/InfoTip";
 
-// Drawing intake loads on first use (with the AI extraction code).
-const IntakeScreen = lazy(() => import("./IntakeScreen").then((m) => ({ default: m.IntakeScreen })));
-
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
-
-/** Loads data for a screen; `reload` runs the loader again. */
-function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
-  const [data, setData] = useState<T | undefined>(undefined);
-  const [error, setError] = useState<string | null>(null);
-  const run = useCallback(load, deps);
-  const reload = useCallback(async () => {
-    try {
-      setData(await run());
-      setError(null);
-    } catch (e) {
-      setError(message(e));
-    }
-  }, [run]);
-  useEffect(() => {
-    void reload();
-  }, [reload]);
-  return { data, error, setError, reload };
-}
-
-export function ProjectsSection({ view, onView, profile, onOpenModels }: {
-  view: ProjectsView;
-  onView: (view: ProjectsView) => void;
-  profile: CompanyProfile;
-  /** Switches to the AI models section (drawing intake without a usable model). */
-  onOpenModels: () => void;
-}) {
-  switch (view.kind) {
-    case "list":
-      return <ProjectList onOpen={(id) => onView({ kind: "project", id })} profile={profile} />;
-    case "project":
-      return <OpenProject key={`${view.id}:${view.opened ?? 0}`} id={view.id} tab={view.tab} step={view.step} onView={onView} profile={profile} onOpenModels={onOpenModels} />;
-  }
-}
 
 function ErrorLine({ error }: { error: string | null }) {
   const { t } = useI18n();
   return error ? <p className="panel px-6 py-5 font-medium text-foreground" role="alert">{t.projects.error(error)}</p> : null;
 }
 
-/** A screen still loading or failed: the top bar and, when there is one, the error. */
-function Pending({ error }: { error: string | null }) {
-  const { t } = useI18n();
-  const nav = useNav();
-  return (
-    <Screen top={<TopBar crumbs={[{ label: t.projects.title, onClick: () => nav.openProjects({ kind: "list" }) }, { label: "…" }]} />}>
-      <ErrorLine error={error} />
-    </Screen>
-  );
-}
-
 /* Project list ---------------------------------------------------------------------------------- */
 
-function ProjectList({ onOpen, profile }: { onOpen: (id: string) => void; profile: CompanyProfile }) {
+export function ProjectList({ onOpen, profile }: { onOpen: (id: string) => void; profile: CompanyProfile }) {
   const { t } = useI18n();
   const nav = useNav();
   const { projects, recent, error: loadError, reload } = useProjects();
@@ -184,7 +132,11 @@ function ProjectList({ onOpen, profile }: { onOpen: (id: string) => void; profil
                       await saveDetails(p.id, profile);
                     })}
                     onDuplicate={() => act(() => platform.projects.duplicate(p.id, t.projects.copyName(p.name)))}
-                    onDelete={() => act(() => platform.projects.remove(p.id))} />
+                    onDelete={() => act(async () => {
+                      await platform.projects.remove(p.id);
+                      // The open project deleted: the welcome canvas stays under Projects.
+                      if (nav.project?.id === p.id) nav.closeProject();
+                    })} />
                 ))}
               </tbody>
             </table>
@@ -296,143 +248,3 @@ function ProjectRow({ project: p, profile, onOpen, onSave, onDuplicate, onDelete
   );
 }
 
-/* One project ----------------------------------------------------------------------------------- */
-
-function OpenProject({ id, tab, step, onView, profile, onOpenModels }: {
-  id: string;
-  tab: InspectorTab | undefined;
-  step: Step | undefined;
-  onView: (v: ProjectsView) => void;
-  profile: CompanyProfile;
-  /** Settings › AI models (drawing intake without a usable model). */
-  onOpenModels: () => void;
-}) {
-  const { t } = useI18n();
-  const projects = useProjects();
-  // A file-backed project is compared with its file first: read again when it changed, "missing" when it is gone.
-  const { data, error, reload } = useLoad(async () => {
-    const stored = await platform.projects.get(id);
-    if (!stored) return { project: null, state: "none" as FileState, assets: [] as ProjectAsset[] };
-    const { state, project } = await syncWithFile(stored);
-    return { project, state, assets: await platform.projects.listAssets(id) };
-  }, [id]);
-  const { reload: reloadList } = projects;
-  // The list orders projects by their last change: refresh it when leaving a project that may have been edited.
-  useEffect(() => () => void reloadList(), [reloadList]);
-  // The file the project is saved to; changes with Save as.
-  const [path, setPath] = useState<string | null | undefined>(undefined);
-  const readAsset = useCallback((sha: string) => platform.projects.readAsset(id, sha), [id]);
-
-  if (error || !data) return <Pending error={error} />;
-  if (!data.project) return <ProjectGone onBack={() => onView({ kind: "list" })} />;
-  const crumbs = [{ label: t.projects.title, onClick: () => onView({ kind: "list" }) }];
-  if (data.state === "missing") {
-    return <MissingFile project={data.project} crumbs={crumbs} onLocated={() => void reload()} onRemoved={() => onView({ kind: "list" })} />;
-  }
-
-  const save = async (as: boolean) => {
-    try {
-      const r = await saveProject(id, profile, { as });
-      if (r.kind === "cancelled") return;
-      setPath(r.path ?? null);
-      await reloadList();
-      if (r.path === null) toast.success(t.files.downloaded(fileName(`${r.project.name}.timbr`)));
-      else if (as || !data.project?.filePath) toast.success(t.files.savedTo(fileName(r.path)));
-    } catch (e) {
-      toast.error(t.files.saveFailed(fileErrorText(t, e)));
-      throw e;
-    }
-  };
-
-  return (
-    <ProjectScreen project={data.project} projectId={id} profile={profile} scene={data.project.scene}
-      crumbs={crumbs}
-      initialTab={tab}
-      initialStep={step}
-      onSaveDesign={(design) => saveDesign(id, design, profile)}
-      intake={(frame) => (
-        <Suspense fallback={<ScreenLoading />}>
-          <IntakeScreen project={data.project!} profile={profile} onOpenModels={onOpenModels} {...frame}
-            onApply={async (design, source) => {
-              await keepSource(id, source);
-              await saveDesign(id, design, profile);
-              await reloadList();
-              onView({ kind: "project", id, step: "design", opened: Date.now() });
-            }}
-            onCreate={async (input, source) => {
-              const p = await platform.projects.create(input);
-              await keepSource(p.id, source);
-              await saveDesign(p.id, input.design, profile);
-              await reloadList();
-              onView({ kind: "project", id: p.id, step: "design" });
-            }} />
-        </Suspense>
-      )}
-      file={{ path: path === undefined ? data.project.filePath : path, onSave: () => save(false), onSaveAs: () => save(true) }}
-      sources={data.assets} readAsset={readAsset} />
-  );
-}
-
-/** A project whose file was moved or deleted: where it was, Locate… and Remove from list. */
-function MissingFile({ project, crumbs, onLocated, onRemoved }: {
-  project: Project;
-  crumbs: Crumb[];
-  onLocated: () => void;
-  onRemoved: () => void;
-}) {
-  const { t } = useI18n();
-  const { reload } = useProjects();
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const run = async (f: () => Promise<boolean>) => {
-    setBusy(true);
-    try {
-      if (await f()) setError(null);
-    } catch (e) {
-      setError(fileErrorText(t, e));
-    } finally {
-      setBusy(false);
-    }
-  };
-  const locate = () => run(async () => {
-    const path = await platform.files.pickOpen();
-    if (!path) return false;
-    await openProjectFile(path, { into: project.id });
-    await reload();
-    onLocated();
-    return true;
-  });
-  const remove = () => run(async () => {
-    await platform.projects.remove(project.id);
-    await reload();
-    onRemoved();
-    return true;
-  });
-  return (
-    <Screen top={<TopBar crumbs={[...crumbs, { label: project.name }]} />}>
-      <section className="panel grid max-w-2xl content-start justify-items-start gap-3 px-6 py-6" aria-labelledby="missing-h">
-        <div className="flex items-center gap-2">
-          <h2 id="missing-h" className="text-base font-semibold">{t.files.missing.title}</h2>
-          <InfoTip label={t.files.missing.title}>{t.files.missing.hint}</InfoTip>
-        </div>
-        <p className="max-w-full truncate text-xs text-muted-foreground" title={project.filePath ?? ""}>{project.filePath}</p>
-        {error && <p className="font-medium text-foreground" role="alert">{error}</p>}
-        <div className="mt-2 flex flex-wrap gap-2">
-          <Button disabled={busy} onClick={() => void locate()}><FolderOpen />{t.files.missing.locate}</Button>
-          <Button variant="outline" disabled={busy} onClick={() => void remove()}>{t.files.missing.remove}</Button>
-        </div>
-      </section>
-    </Screen>
-  );
-}
-
-/** Keeps the drawing intake read, unchanged, as the project's source (written into its project file). */
-async function keepSource(projectId: string, source: File) {
-  const mediaType = source.type || (source.name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "application/octet-stream");
-  await platform.projects.addAsset(projectId, { name: source.name, mediaType, role: "source", bytes: new Uint8Array(await source.arrayBuffer()) });
-}
-
-function ProjectGone({ onBack }: { onBack: () => void }) {
-  useEffect(onBack, [onBack]);
-  return <Pending error={null} />;
-}

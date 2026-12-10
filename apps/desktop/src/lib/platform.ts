@@ -68,11 +68,38 @@ export interface TextureDownload {
   temporary: boolean;
 }
 
+/** A box in the window, in CSS (logical) pixels from its top left corner. */
+export interface ViewRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** What the native menu sends while the mtextur webview has the focus: close the overlay, or a tab key. */
+export type OverlayCommand = { action: "close" } | { action: "tab"; tab: "projects" | "library" | "textures" | "mtextur" | "profile" | "settings" };
+
+/** The native menu's overlay items in the app's language (tabs in the overlay's order). */
+export interface OverlayMenuLabels {
+  closePanel: string;
+  close: string;
+  tabs: string[];
+}
+
 export interface TextureBrowserApi {
-  /** A window inside the app (desktop); false: a browser tab. */
+  /** A webview inside the main window (desktop); false: a browser tab. */
   native: boolean;
-  open(url: string, locale: string, title: string): Promise<void>;
+  /** Shows mtextur over this box of the window: created the first time, shown again after (desktop); a tab (preview). */
+  open(url: string, locale: string, rect: ViewRect): Promise<void>;
+  /** Moves and sizes the mtextur webview over this box. */
+  bounds(rect: ViewRect): Promise<void>;
+  /** Hides the webview, keeping its page and login. */
+  hide(): Promise<void>;
+  /** Destroys the webview (the browser turned off). */
   close(): Promise<void>;
+  /** Tells the shell whether the overlay is open and can be closed, and the labels of its native menu items. */
+  overlayState(open: boolean, dismissible: boolean, labels: OverlayMenuLabels): Promise<void>;
+  onOverlayCommand(f: (c: OverlayCommand) => void): () => void;
   /** Deletes a temporary download. */
   discard(path: string): Promise<void>;
   watchDownloads(enabled: boolean): Promise<void>;
@@ -457,8 +484,12 @@ function onEvent<T>(name: string, f: (payload: T) => void): () => void {
 const nativeTextureBrowser: TextureBrowserApi = {
   native: true,
   // The shell decides the page (mtextur in the locale); the URL is for the preview's tab.
-  open: (_url, locale, title) => invoke("texture_browser_open", { locale, title }),
+  open: (_url, locale, r) => invoke("texture_browser_open", { locale, x: r.x, y: r.y, width: r.width, height: r.height }),
+  bounds: (r) => invoke("texture_browser_bounds", { x: r.x, y: r.y, width: r.width, height: r.height }),
+  hide: () => invoke("texture_browser_hide"),
   close: () => invoke("texture_browser_close"),
+  overlayState: (open, dismissible, labels) => invoke("overlay_state", { open, dismissible, labels }),
+  onOverlayCommand: (f) => onEvent("overlay-command", f),
   discard: (path) => invoke("texture_download_discard", { path }),
   watchDownloads: (enabled) => invoke("downloads_watch_set", { enabled }),
   onDownloaded: (f) => onEvent("texture-downloaded", f),
@@ -470,7 +501,11 @@ const tabTextureBrowser: TextureBrowserApi = {
   async open(url) {
     window.open(url, "_blank", "noopener");
   },
+  async bounds() {},
+  async hide() {},
   async close() {},
+  async overlayState() {},
+  onOverlayCommand: () => () => {},
   async discard() {},
   async watchDownloads() {},
   onDownloaded: () => () => {},

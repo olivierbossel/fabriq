@@ -27,7 +27,7 @@ import { SheetsView } from "../components/SheetsView";
 import { SimilarList } from "../components/SimilarJobs";
 import { useSimilarJobs } from "../lib/library/use-similar-jobs";
 import { StepTabs } from "../components/shell/StepTabs";
-import { Screen, TopBar, type Crumb } from "../components/shell/TopBar";
+import { Screen, TopBar } from "../components/shell/TopBar";
 import { FocusChrome, usePanelKeys, useWorkLayout, WorkLayoutContext, WorkPanels } from "../components/shell/WorkPanels";
 import { ResizableHandle, ResizablePanel } from "@/components/ui/resizable";
 import { usePanelRef } from "react-resizable-panels";
@@ -123,15 +123,13 @@ export function ProjectScreen(props: Parameters<typeof ProjectBody>[0]) {
   return <WorkLayoutContext.Provider value={layout}><ProjectBody {...props} /></WorkLayoutContext.Provider>;
 }
 
-function ProjectBody({ project, projectId, profile, crumbs, onSaveDesign, initialTab, initialStep, file, sources, readAsset, scene: storedScene, intake }: {
+function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, initialStep, file, sources, readAsset, scene: storedScene, intake }: {
   project: ProjectInput;
   /** The presentation scene stored with the project (room, light, camera, renders). */
   scene: Scene;
   /** Stored id of the project: past jobs added to the library point back to it. */
   projectId: string;
   profile: CompanyProfile;
-  /** Breadcrumb before the project's own name. */
-  crumbs: Crumb[];
   /** Stores the design of the project (autosave of the editor). */
   onSaveDesign: (design: DesignInput) => Promise<unknown>;
   initialTab?: InspectorTab | undefined;
@@ -329,7 +327,7 @@ function ProjectBody({ project, projectId, profile, crumbs, onSaveDesign, initia
     );
   }
   const top = (bar: { status?: ReactNode; actions?: ReactNode } = {}) => focus ? <FocusChrome /> : (
-    <TopBar crumbs={[...crumbs, { label: project.name }]} status={bar.status ?? (build ? statusPill() : null)}
+    <TopBar crumbs={[{ label: project.name }]} status={bar.status ?? (build ? statusPill() : null)}
       center={<StepTabs value={step} onChange={goStep} />}>
       {bar.actions}
       <ProjectFileMenu path={file.path} state={fileState} onSave={() => void saveFile("save")} onSaveAs={() => void saveFile("saveAs")}

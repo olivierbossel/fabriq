@@ -158,6 +158,38 @@ describe("the shortcut store", () => {
     expect(help).toHaveBeenCalledOnce();
     expect(next).toHaveBeenCalledOnce();
   });
+  it("runs the overlay's keys only while it is the topmost dialog, and puts the project's keys to sleep", () => {
+    const state = { onTop: true };
+    const store = createShortcutStore({ ...env({ dialog: true }), overlayOpen: () => true, overlayOnTop: () => state.onTop });
+    const next = vi.fn(), shelf = vi.fn(), tab = vi.fn(), del = vi.fn();
+    store.add("step", () => [def("shelf", "s", shelf)], "Design");
+    store.add("overlay", () => [def("next", "arrowdown", next)], "Projects");
+    store.add("global", () => [def("tab", "mod+shift+l", tab, { inDialog: true })]);
+    store.add("tool", () => [def("del", "mod+backspace", del)]);
+    press(store, ev("ArrowDown"));
+    press(store, ev("s"));
+    expect(next).toHaveBeenCalledOnce();
+    expect(shelf).not.toHaveBeenCalled();
+    // A sheet over the overlay (a texture's): the overlay's keys wait, tools and dialog keys still run.
+    state.onTop = false;
+    press(store, ev("ArrowDown"));
+    press(store, ev("l", { metaKey: true, shiftKey: true }));
+    press(store, ev("Backspace", { metaKey: true }));
+    expect(next).toHaveBeenCalledOnce();
+    expect(tab).toHaveBeenCalledOnce();
+    expect(del).toHaveBeenCalledOnce();
+    expect(store.active().map((d) => d.id)).toEqual(["del", "next", "tab"]);
+    expect(store.contexts()).toEqual({ overlay: "Projects" });
+  });
+  it("gives a key to the overlay before the project's step", () => {
+    const store = createShortcutStore({ ...env({ dialog: true }), overlayOpen: () => true, overlayOnTop: () => true });
+    const parent = vi.fn(), close = vi.fn(() => false as const);
+    store.add("step", () => [def("parent", "escape", parent)]);
+    store.add("overlay", () => [def("close", "escape", close)]);
+    expect(press(store, ev("Escape"))).toBe(false);
+    expect(close).toHaveBeenCalledOnce();
+    expect(parent).not.toHaveBeenCalled();
+  });
   it("lists only enabled shortcuts, most specific first, and unregisters", () => {
     const store = createShortcutStore(env());
     store.add("global", () => [def("a", "mod+k")], "Global");
@@ -199,5 +231,12 @@ describe("the key map", () => {
     expect(bad).toEqual([]);
     expect(isReserved("mod+q")).toBe(true);
     expect(isReserved("mod+shift+s")).toBe(false);
+  });
+
+  it("binds no sidebar key, and ⇧⌘U (Company profile) is free", () => {
+    expect("sidebar" in KEYMAP.global).toBe(false);
+    const others = (Object.keys(KEYMAP) as Array<keyof typeof KEYMAP>).flatMap(defsOf).filter((d) => d.id !== "global.profile");
+    expect(others.flatMap((d) => keyList(d.keys)).map(canonical)).not.toContain(canonical("mod+shift+u"));
+    expect(isReserved("mod+shift+u")).toBe(false);
   });
 });

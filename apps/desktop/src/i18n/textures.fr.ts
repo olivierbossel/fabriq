@@ -5,7 +5,6 @@ const _ = "\u00a0";
 
 /** Bibliothèque de textures (français, vocabulaire d’atelier suisse). */
 export const texturesFr: typeof texturesEn = {
-  tabs: { label: "Bibliothèque", jobs: "Travaux", textures: "Textures", jobsHint: "Travaux passés et leurs documents", texturesHint: "Décors pour la 3D, les rendus et les exports" },
   title: "Textures",
   intro: `Images de décors à taille réelle. Panneaux et conceptions les utilisent en 3D, dans les rendus et les exports glTF${_}; les listes de débit gardent le panneau.`,
   import: "Importer…",
@@ -113,12 +112,11 @@ export const texturesFr: typeof texturesEn = {
     browse: "Parcourir mtextur",
     open: "Ouvrir mtextur",
     find: "Chercher sur mtextur…",
-    hint: "Les décors des fabricants dans une fenêtre à part. Chaque texture téléchargée s’ouvre ici, prête à ajouter.",
+    hint: "Les décors des fabricants dans un onglet par-dessus le projet. Chaque texture téléchargée s’ouvre ici, prête à ajouter.",
     previewHint: "Ouvre mtextur dans un nouvel onglet. Déposez le fichier téléchargé sur Textures.",
     off: "Désactivé tant que les conditions de mtextur ne sont pas confirmées. Activez-le dans Réglages › Général, ou pressez",
-    windowTitle: "mtextur · timbr",
     settingsTitle: "Navigateur mtextur",
-    settingsHint: `Parcourez mtextur.com dans une fenêtre de timbr. Les textures téléchargées s’ouvrent dans l’import${_}; timbr ne lit jamais les pages.`,
+    settingsHint: `Parcourez mtextur.com dans un onglet de timbr. Les textures téléchargées s’ouvrent dans l’import${_}; timbr ne lit jamais les pages.`,
     enable: "Utiliser le navigateur mtextur",
     accepted: (date: string) => `Conditions confirmées le ${date}`,
     watch: "Surveiller les Téléchargements",
@@ -136,6 +134,6 @@ export const texturesFr: typeof texturesEn = {
     refusedType: (name: string) => `${name} n’a pas été gardé${_}: seuls les zip, images et fichiers glTF sont importés`,
     refusedSize: (name: string) => `${name} n’a pas été gardé${_}: plus de 512 Mo`,
     readFailed: (name: string, why: string) => `${name} illisible${_}: ${why}`,
-    openFailed: (why: string) => `La fenêtre mtextur ne s’ouvre pas${_}: ${why}`,
+    openFailed: (why: string) => `mtextur ne s’ouvre pas${_}: ${why}`,
   },
 };

@@ -17,9 +17,7 @@ import { FileDrop } from "../../components/FileDrop";
 import { NumberField, Segmented, TextField } from "../../components/Field";
 import { InfoTip } from "../../components/InfoTip";
 import { Keys, TipWithKeys } from "../../components/shell/Keys";
-import { LibraryTabs } from "../../components/shell/LibraryTabs";
 import { Page, Screen, TopBar } from "../../components/shell/TopBar";
-import { MtexturButton } from "../../components/textures/TextureBrowser";
 import { filesToEntries, useTextureImport } from "../../components/textures/TextureImport";
 import { TintField } from "../../components/textures/TintField";
 import { useI18n } from "../../i18n";
@@ -37,7 +35,7 @@ const TexturePreview = lazy(() => import("../../components/textures/TexturePrevi
 
 type SourceFilter = "all" | "file" | "mtextur" | "project";
 
-/** Library › Textures: the decors imported, searchable, each opening in a sheet with its preview and settings. */
+/** The Textures tab: the decors imported, searchable, each opening in a sheet with its preview and settings. */
 export function TexturesScreen({ openId, onView }: { openId: string | undefined; onView: (v: LibraryView) => void }) {
   const { t, intl } = useI18n();
   const x = t.textures;
@@ -60,8 +58,7 @@ export function TexturesScreen({ openId, onView }: { openId: string | undefined;
 
   return (
     <Screen top={
-      <TopBar crumbs={[{ label: t.library.title }]} center={<LibraryTabs value="textures" onChange={(tab) => tab === "jobs" && onView({ kind: "list" })} />}>
-        <MtexturButton />
+      <TopBar crumbs={[{ label: x.title }]}>
         <Tooltip>
           <TooltipTrigger asChild>
             <Button className="shrink-0" aria-keyshortcuts={ariaKeys(KEYMAP.global.importTexture)} onClick={() => importer.choose()}><FileImage />{x.import}</Button>

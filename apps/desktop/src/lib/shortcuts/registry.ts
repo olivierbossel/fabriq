@@ -7,9 +7,12 @@
  * `event.code` with the exact modifiers; an exact match wins over a loose one.
  */
 
-/** Where a shortcut lives; the most specific active scope wins a key. */
-export type Scope = "global" | "screen" | "step" | "tool";
-export const SCOPE_ORDER: readonly Scope[] = ["tool", "step", "screen", "global"];
+/**
+ * Where a shortcut lives; the most specific active scope wins a key. `overlay`: the overlay over the project and the
+ * screen of its active tab (DESIGN.md: Overlay).
+ */
+export type Scope = "global" | "screen" | "step" | "overlay" | "tool";
+export const SCOPE_ORDER: readonly Scope[] = ["tool", "overlay", "step", "screen", "global"];
 
 export interface ParsedKey {
   mod: boolean;

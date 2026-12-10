@@ -21,7 +21,7 @@ const HEADINGS: readonly Heading[] = ["steps", "view", "tools", "file", "goTo"];
 
 /**
  * ⌘K / Ctrl+K: every command the screen offers (each shortcut active now, with its key, and the commands without one),
- * the projects, the recent files and the theme.
+ * the projects (always), the overlay tabs, the recent files and the theme.
  */
 export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { t } = useI18n();
@@ -29,7 +29,8 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   const store = useShortcutStore();
   const { projects, recent } = useProjects();
   const theme = useTheme();
-  const onList = nav.section === "projects" && nav.projectsView.kind === "list";
+  // Projects first on the Projects tab and the welcome canvas, after the commands elsewhere.
+  const onList = nav.overlay === "projects" || !nav.project;
   // Read when the palette opens: the commands of the screen behind it.
   const commands = useMemo(() => (open ? store.active().filter((s) => !s.noPalette) : []), [open, store]);
   const run = (f: () => void) => () => {
@@ -45,7 +46,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   const projectGroup = projects && projects.length > 0 && (
     <CommandGroup heading={t.palette.projects}>
       {projects.map((p) => (
-        <CommandItem key={p.id} value={`project ${p.id} ${p.name} ${p.customer}`} onSelect={run(() => nav.openProjects({ kind: "project", id: p.id }))}>
+        <CommandItem key={p.id} value={`project ${p.id} ${p.name} ${p.customer}`} onSelect={run(() => nav.openProject({ id: p.id }))}>
           <FolderOpen />
           <span className="truncate">{p.name}</span>
           <span className="truncate text-xs text-muted-foreground">{p.customer}</span>

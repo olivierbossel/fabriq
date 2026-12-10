@@ -4,29 +4,32 @@ import { toast } from "sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ProjectDialog } from "./components/ProjectDialog";
 import { ScreenLoading } from "./components/ScreenLoading";
-import { AppSidebar } from "./components/shell/AppSidebar";
 import { CommandPalette } from "./components/shell/CommandPalette";
+import { Overlay } from "./components/shell/Overlay";
+import { Welcome } from "./components/shell/Welcome";
 import { ShortcutsDialog } from "./components/shell/ShortcutsDialog";
 import { TextureBrowserProvider, useTextureBrowser } from "./components/textures/TextureBrowser";
 import { TextureImportProvider, useTextureImport } from "./components/textures/TextureImport";
 import { useI18n } from "./i18n";
 import { AiSettingsProvider } from "./lib/AiSettingsProvider";
-import { NavContext, type LibraryView, type Nav, type ProjectsView } from "./lib/nav";
+import { NavContext, toggledOverlay, type LibraryPage, type LibraryView, type Nav, type OverlayTab, type ProjectView, type ProjectsView } from "./lib/nav";
 import { platform } from "./lib/platform";
-import { useProfile } from "./lib/profile-context";
+import { isSampleProfile, useProfile } from "./lib/profile-context";
 import { fileErrorText, fileName, importProjectFile, openProjectFile } from "./lib/project-files";
 import { ProfileProvider } from "./lib/ProfileProvider";
 import { useProjects } from "./lib/projects-context";
 import { ProjectsProvider } from "./lib/ProjectsProvider";
 import {
-  DEFAULT_SESSION, parseSession, restoreProjectsView, SESSION_SETTINGS, SessionContext, sessionProjects, sessionSaver, type LibraryTab, type Session, type SettingsTab,
+  DEFAULT_SESSION, parseSession, restoreProject, SESSION_SETTINGS, SessionContext, sessionProject, sessionSaver, type Session, type SettingsTab,
 } from "./lib/session";
 import { KEYMAP, ShortcutsProvider, useShortcuts, type ShortcutDef } from "./lib/shortcuts";
 import { sampleProject } from "./sample-project";
-import { ProjectsSection } from "./screens/ProjectsSection";
-import type { SectionId } from "./sections";
+import { ProjectHost } from "./screens/ProjectHost";
 
-// Sections other than Projects load on first use, each in a chunk of its own (start-up bundle).
+// Overlay tabs load on first use, each in a chunk of its own (start-up bundle).
+const ProjectList = lazy(() => import("./screens/ProjectsSection").then((m) => ({ default: m.ProjectList })));
+const TexturesScreen = lazy(() => import("./screens/library/TexturesScreen").then((m) => ({ default: m.TexturesScreen })));
+const MtexturTab = lazy(() => import("./components/textures/MtexturTab").then((m) => ({ default: m.MtexturTab })));
 const LibrarySection = lazy(() => import("./screens/LibrarySection").then((m) => ({ default: m.LibrarySection })));
 const ProfileScreen = lazy(() => import("./screens/ProfileScreen").then((m) => ({ default: m.ProfileScreen })));
 const SettingsScreen = lazy(() => import("./screens/SettingsScreen").then((m) => ({ default: m.SettingsScreen })));
@@ -50,10 +53,9 @@ export default function App() {
 /** Where the app reopens: read once before the first screen, so it never shows the projects list first. */
 interface Restored {
   saver: ReturnType<typeof sessionSaver>;
-  section: SectionId;
-  view: ProjectsView;
+  project: ProjectView | null;
+  overlayTab: OverlayTab;
   settingsTab: SettingsTab;
-  libraryTab: LibraryTab;
 }
 
 function Shell() {
@@ -67,32 +69,49 @@ function Shell() {
       } catch {
         // Unreadable: start from the defaults.
       }
-      const view = await restoreProjectsView(session, platform.projects);
+      const project = await restoreProject(session, platform.projects);
       const saver = sessionSaver((s) => platform.writeSettings(SESSION_SETTINGS, s), session);
-      if (live) setRestored({ saver, section: session.section, view, settingsTab: session.settingsTab, libraryTab: session.libraryTab });
+      if (live) setRestored({ saver, project, overlayTab: session.overlayTab, settingsTab: session.settingsTab });
     })();
     return () => {
       live = false;
     };
   }, []);
-  return restored && <TextureImportProvider><TextureBrowserProvider><RestoredShell restored={restored} /></TextureBrowserProvider></TextureImportProvider>;
+  // The texture browser opens the overlay's mtextur tab, which the shell below owns.
+  const showMtextur = useRef<() => void>(() => {});
+  return restored && (
+    <TextureImportProvider>
+      <TextureBrowserProvider onShow={() => showMtextur.current()}>
+        <RestoredShell restored={restored} showMtextur={showMtextur} />
+      </TextureBrowserProvider>
+    </TextureImportProvider>
+  );
 }
 
-function RestoredShell({ restored }: { restored: Restored }) {
+function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtextur: React.RefObject<() => void> }) {
   const { t } = useI18n();
   const projects = useProjects();
   const { profile, published, error: profileError } = useProfile();
   const { saver } = restored;
   const textureImport = useTextureImport();
   const textureBrowser = useTextureBrowser();
-  const [section, setSection] = useState<SectionId>(restored.section);
-  const [projectsView, setProjectsView] = useState<ProjectsView>(restored.view);
-  const [libraryView, setLibraryView] = useState<LibraryView>(restored.libraryTab === "textures" ? { kind: "textures" } : { kind: "list" });
+  // The project in the main window, and the overlay over it (Projects, and not dismissible, while there is none).
+  const [project, setProject] = useState<ProjectView | null>(restored.project);
+  const [overlay, setOverlay] = useState<OverlayTab | null>(restored.project ? null : "projects");
+  const [lastTab, setLastTab] = useState<OverlayTab>(restored.overlayTab);
+  const [libraryView, setLibraryView] = useState<LibraryPage>({ kind: "list" });
+  const [textureId, setTextureId] = useState<string | undefined>(undefined);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>(restored.settingsTab);
+  const hasProject = project !== null;
+  const hasProjectRef = useRef(hasProject);
+  hasProjectRef.current = hasProject;
 
-  const libraryTab = libraryView.kind === "textures" ? "textures" : "jobs";
-  useEffect(() => saver.update({ section, projects: sessionProjects(projectsView), settingsTab, libraryTab }), [saver, section, projectsView, settingsTab, libraryTab]);
-  const onCanvas = section === "projects" && projectsView.kind === "project";
+  useEffect(() => saver.update({ project: sessionProject(project), overlayTab: lastTab, settingsTab }), [saver, project, lastTab, settingsTab]);
+  // A texture's sheet never stays over another tab.
+  useEffect(() => {
+    if (overlay !== "textures") setTextureId(undefined);
+  }, [overlay]);
+  const onCanvas = hasProject && overlay === null;
   // Quitting or reloading must not lose the last change still waiting to be written.
   useEffect(() => {
     const flush = () => saver.flush();
@@ -106,23 +125,64 @@ function RestoredShell({ restored }: { restored: Restored }) {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [newProjectOpen, setNewProjectOpen] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
 
+  const openOverlay = useCallback((tab: OverlayTab) => {
+    setOverlay(tab);
+    setLastTab(tab);
+  }, []);
+  const toggleOverlay = useCallback((tab: OverlayTab) => {
+    setOverlay((current) => toggledOverlay(current, tab, hasProjectRef.current));
+    setLastTab(tab);
+  }, []);
+  const closeOverlay = useCallback(() => {
+    if (hasProjectRef.current) setOverlay(null);
+  }, []);
+  const openProject = useCallback((view: ProjectView) => {
+    hasProjectRef.current = true;
+    setProject(view);
+    setOverlay(null);
+  }, []);
+  const closeProject = useCallback(() => {
+    hasProjectRef.current = false;
+    setProject(null);
+    setOverlay("projects");
+  }, []);
   const openProjects = useCallback((view: ProjectsView) => {
-    setSection("projects");
-    setProjectsView(view);
-  }, []);
-
+    if (view.kind === "list") return openOverlay("projects");
+    const { kind: _kind, ...rest } = view;
+    openProject(rest);
+  }, [openOverlay, openProject]);
   const openLibrary = useCallback((view: LibraryView) => {
-    setSection("library");
+    if (view.kind === "textures") {
+      setTextureId(view.id);
+      return openOverlay("textures");
+    }
     setLibraryView(view);
-  }, []);
-
+    openOverlay("library");
+  }, [openOverlay]);
   const openSettings = useCallback((tab: SettingsTab) => {
-    setSection("settings");
     setSettingsTab(tab);
-  }, []);
+    openOverlay("settings");
+  }, [openOverlay]);
   const openModels = useCallback(() => openSettings("models"), [openSettings]);
+  showMtextur.current = () => openOverlay("mtextur");
+
+  // The native menu (the mtextur webview has the focus): close the overlay, or a tab key.
+  const overlayRef = useRef(overlay);
+  overlayRef.current = overlay;
+  useEffect(() => platform.textureBrowser.onOverlayCommand((c) => {
+    if (c.action === "close") closeOverlay();
+    else if (c.tab === "mtextur" && overlayRef.current !== "mtextur") textureBrowser.show();
+    else toggleOverlay(c.tab);
+  }), [closeOverlay, toggleOverlay, textureBrowser]);
+  const menuLabels = useMemo(() => ({
+    closePanel: t.overlay.closePanel,
+    close: t.overlay.close,
+    tabs: [t.keys.a.projects, t.keys.a.library, t.keys.a.textures, t.keys.a.browseMtextur, t.keys.a.profile, t.keys.a.settings],
+  }), [t]);
+  useEffect(() => {
+    void platform.textureBrowser.overlayState(overlay !== null, hasProject, menuLabels).catch(() => {});
+  }, [overlay, hasProject, menuLabels]);
 
   // Project files: Open… (dialog or file picker), recent files, and files the system asks to open.
   const opening = useRef(0);
@@ -130,13 +190,13 @@ function RestoredShell({ restored }: { restored: Restored }) {
     try {
       const p = await openProjectFile(path);
       await projects.reload();
-      openProjects({ kind: "project", id: p.id, opened: ++opening.current });
+      openProject({ id: p.id, opened: ++opening.current });
       toast.success(t.files.opened(fileName(path)));
     } catch (e) {
       toast.error(t.files.openFailed(fileName(path), fileErrorText(t, e)));
       await projects.reload();
     }
-  }, [projects, openProjects, t]);
+  }, [projects, openProject, t]);
   const openFile = useCallback(async () => {
     if (platform.files.native) {
       const path = await platform.files.pickOpen();
@@ -148,12 +208,12 @@ function RestoredShell({ restored }: { restored: Restored }) {
     try {
       const p = await importProjectFile(file);
       await projects.reload();
-      openProjects({ kind: "project", id: p.id, opened: ++opening.current });
+      openProject({ id: p.id, opened: ++opening.current });
       toast.success(t.files.opened(file.name));
     } catch (e) {
       toast.error(t.files.openFailed(file.name, fileErrorText(t, e)));
     }
-  }, [openFileAt, projects, openProjects, t]);
+  }, [openFileAt, projects, openProject, t]);
   // The system's requests (double-click, drop on the window or the dock) are queued by the shell; each event drains
   // the queue, and so does the start (a file double-clicked while timbr was closed).
   const openFileAtRef = useRef(openFileAt);
@@ -168,62 +228,84 @@ function RestoredShell({ restored }: { restored: Restored }) {
   }, []);
 
   const nav = useMemo<Nav>(() => ({
-    section,
-    projectsView,
+    project,
+    overlay,
     libraryView,
+    textureId,
     settingsTab,
-    go: setSection,
+    openOverlay,
+    toggleOverlay,
+    closeOverlay,
+    openProject,
+    closeProject,
     openProjects,
     openLibrary,
     openSettings,
+    go: openOverlay,
     openPalette: () => setPaletteOpen(true),
     openShortcuts: () => setShortcutsOpen(true),
-    openSidebar: () => setSidebarOpen(true),
     openNewProject: () => setNewProjectOpen(true),
     openFile: () => void openFile(),
     openFileAt: (path) => void openFileAt(path),
-  }), [section, projectsView, libraryView, settingsTab, openProjects, openLibrary, openSettings, openFile, openFileAt]);
+  }), [project, overlay, libraryView, textureId, settingsTab, openOverlay, toggleOverlay, closeOverlay, openProject, closeProject, openProjects,
+    openLibrary, openSettings, openFile, openFileAt]);
 
-  // Everywhere: the palette, the shortcuts, the sidebar, files and the sections.
+  // Everywhere, also over the overlay and dialogs: the palette, the shortcuts, files, import and the overlay's tabs.
   const g = KEYMAP.global;
   const a = t.keys.a;
   const globals: ShortcutDef[] = [
     { id: "palette", keys: g.palette, label: a.palette, group: "general", inDialog: true, noPalette: true, run: () => setPaletteOpen((v) => !v) },
     { id: "shortcuts", keys: g.shortcuts, label: a.shortcuts, group: "general", inDialog: true, run: () => setShortcutsOpen((v) => !v) },
-    { id: "sidebar", keys: g.sidebar, label: a.sidebar, group: "general", inDialog: true, run: () => setSidebarOpen((v) => !v) },
-    { id: "newProject", keys: g.newProject, label: a.newProject, group: "file", run: () => setNewProjectOpen(true) },
-    { id: "open", keys: g.open, label: a.open, group: "file", run: () => void openFile() },
-    { id: "goProjects", keys: g.projects, label: a.projects, group: "goTo", run: () => openProjects({ kind: "list" }) },
-    { id: "goLibrary", keys: g.library, label: a.library, group: "goTo", run: () => openLibrary({ kind: "list" }) },
-    { id: "goTextures", keys: g.textures, label: a.textures, group: "goTo", run: () => openLibrary({ kind: "textures" }) },
-    { id: "importTexture", keys: g.importTexture, label: a.importTexture, group: "file", run: () => textureImport.choose() },
-    { id: "browseMtextur", keys: g.browseMtextur, label: a.browseMtextur, group: "file", run: () => textureBrowser.open() },
-    { id: "goProfile", keys: [], label: a.profile, group: "goTo", run: () => setSection("profile") },
-    { id: "goSettings", keys: g.settings, label: a.settings, group: "goTo", run: () => openSettings("general") },
+    { id: "newProject", keys: g.newProject, label: a.newProject, group: "file", inDialog: true, run: () => setNewProjectOpen(true) },
+    { id: "open", keys: g.open, label: a.open, group: "file", inDialog: true, run: () => void openFile() },
+    { id: "goProjects", keys: g.projects, label: a.projects, group: "goTo", inDialog: true, run: () => toggleOverlay("projects") },
+    { id: "goLibrary", keys: g.library, label: a.library, group: "goTo", inDialog: true, run: () => toggleOverlay("library") },
+    { id: "goTextures", keys: g.textures, label: a.textures, group: "goTo", inDialog: true, run: () => toggleOverlay("textures") },
+    { id: "browseMtextur", keys: g.browseMtextur, label: a.browseMtextur, group: "goTo", inDialog: true,
+      run: () => (overlay === "mtextur" ? closeOverlay() : textureBrowser.show()) },
+    { id: "goProfile", keys: g.profile, label: a.profile, group: "goTo", inDialog: true, run: () => toggleOverlay("profile") },
+    { id: "goSettings", keys: g.settings, label: a.settings, group: "goTo", inDialog: true, run: () => toggleOverlay("settings") },
+    { id: "importTexture", keys: g.importTexture, label: a.importTexture, group: "file", inDialog: true, run: () => textureImport.choose() },
   ];
   useShortcuts("global", globals, t.keys.scopes.global);
+
+  const profileTip = published && (
+    <span className="grid">
+      <span>{published.name.replace(/\s*\(.*\)$/, "")} · {t.rail.profileVersion(published.version)}</span>
+      {isSampleProfile(published.profileId) && <span>{t.rail.sampleData}</span>}
+    </span>
+  );
+
+  const tabBody = (tab: OverlayTab) => {
+    if (tab === "settings") return <SettingsScreen />;
+    if (tab === "mtextur") return <MtexturTab />;
+    if (profileError) return <p className="panel m-3 px-5 py-4 font-medium" role="alert">{t.profileEditor.loadError(profileError)}</p>;
+    if (!profile) return null;
+    switch (tab) {
+      case "projects": return <ProjectList onOpen={(id) => openProject({ id })} profile={profile} />;
+      case "library": return <LibrarySection view={libraryView} onView={openLibrary} profile={profile} onOpenModels={openModels} />;
+      case "textures": return <TexturesScreen openId={textureId} onView={openLibrary} />;
+      case "profile": return <ProfileScreen />;
+    }
+  };
 
   return (
     <SessionContext.Provider value={saver}>
     <NavContext.Provider value={nav}>
-      <AppSidebar profile={published} open={sidebarOpen} onOpenChange={setSidebarOpen} />
       <div className="flex h-svh min-h-0 min-w-0 flex-col overflow-hidden">
-          <Suspense fallback={<ScreenLoading />}>
-          {profileError && section !== "settings" ? (
+        <Suspense fallback={<ScreenLoading />}>
+          {profileError ? (
             <p className="panel m-3 px-5 py-4 font-medium" role="alert">{t.profileEditor.loadError(profileError)}</p>
-          ) : !profile ? null : (
-            <>
-              {section === "projects" && (
-                <ProjectsSection view={projectsView} onView={setProjectsView} profile={profile} onOpenModels={openModels} />
-              )}
-              {section === "library" && <LibrarySection view={libraryView} onView={setLibraryView} profile={profile} onOpenModels={openModels} />}
-              {section === "profile" && <ProfileScreen />}
-            </>
+          ) : !profile ? null : project ? (
+            <ProjectHost view={project} onView={openProject} onGone={closeProject} profile={profile} onOpenModels={openModels} />
+          ) : (
+            <Welcome />
           )}
-          {section === "settings" && <SettingsScreen />}
-          </Suspense>
+        </Suspense>
       </div>
 
+      <Overlay tab={overlay} dismissible={hasProject} onTab={openOverlay} onClose={closeOverlay} render={tabBody}
+        tabHints={profileTip ? { profile: profileTip } : undefined} />
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
       <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
       <ProjectDialog open={newProjectOpen} onOpenChange={setNewProjectOpen} primary
@@ -232,10 +314,10 @@ function RestoredShell({ restored }: { restored: Restored }) {
         onSubmit={async (input) => {
           const p = await platform.projects.create({ ...input, design: sampleProject.design });
           await projects.reload();
-          openProjects({ kind: "project", id: p.id });
+          openProject({ id: p.id });
         }} />
-      {/* On the project screen toasts sit bottom left over the canvas, above its floating 3D toolbar, never over the
-          inspector's controls (960 px); elsewhere bottom centre. */}
+      {/* On the project toasts sit bottom left over the canvas, above its floating 3D toolbar, never over the
+          inspector's controls (960 px); over the overlay and the welcome canvas bottom centre. */}
       <Toaster position={onCanvas ? "bottom-left" : "bottom-center"} offset={onCanvas ? { left: 16, bottom: 68 } : undefined} />
     </NavContext.Provider>
     </SessionContext.Provider>

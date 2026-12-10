@@ -1,5 +1,5 @@
-import { ChevronRight, Keyboard, PanelLeft, Search } from "lucide-react";
-import { Fragment, type ReactNode } from "react";
+import { ChevronDown, ChevronLeft, ChevronRight, Keyboard, Search } from "lucide-react";
+import { type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -8,6 +8,7 @@ import { useNav } from "../../lib/nav";
 import { ariaKeys, KEYMAP } from "../../lib/shortcuts";
 import { useTitleBarInset } from "../../hooks/use-title-bar-inset";
 import { TipWithKeys } from "./Keys";
+import { OverlayActions, useOverlayTab } from "./Overlay";
 
 export interface Crumb {
   label: string;
@@ -16,16 +17,24 @@ export interface Crumb {
 
 
 /**
- * The 56 px top bar (48 px on short windows) of a screen (DESIGN.md: Top bar): the sidebar button, the breadcrumb (the last crumb is the screen's
- * heading) and a status; the project's step tabs in the centre; the screen's actions, the shortcuts and search on the
- * right. In the macOS desktop app it is also the window's title bar: empty parts drag the window and the left inset
+ * The 56 px top bar (48 px on short windows) of the project in the main window (DESIGN.md: Top bar): the project's name
+ * (a button that opens Projects) and a status; the step tabs in the centre; the actions, the shortcuts and search on
+ * the right. In the macOS desktop app it is also the window's title bar: empty parts drag the window and the left inset
  * leaves room for the window buttons.
+ *
+ * Inside an overlay tab the same call puts the status and actions in the overlay's header, and parent crumbs become a
+ * back link over the page (the tab names the screen).
  */
-export function TopBar({ crumbs, status, center, children }: { crumbs: Crumb[]; status?: ReactNode; center?: ReactNode; children?: ReactNode }) {
+export function TopBar(props: { crumbs: Crumb[]; status?: ReactNode; center?: ReactNode; children?: ReactNode }) {
+  const tab = useOverlayTab();
+  return tab ? <TabBar {...props} /> : <WindowBar {...props} />;
+}
+
+function WindowBar({ crumbs, status, center, children }: { crumbs: Crumb[]; status?: ReactNode; center?: ReactNode; children?: ReactNode }) {
   const { t } = useI18n();
   const nav = useNav();
   const inset = useTitleBarInset();
-  const last = crumbs.length - 1;
+  const title = crumbs[crumbs.length - 1]?.label ?? "";
   return (
     // Three columns: the tabs sit on the window's centre line whatever the name, the status or the actions.
     <header data-tauri-drag-region="deep"
@@ -38,35 +47,18 @@ export function TopBar({ crumbs, status, center, children }: { crumbs: Crumb[]; 
         "short:[&_[data-slot=button][data-size=default]]:h-8 short:[&_[data-slot=button][data-size=icon]]:size-8",
       )}>
       <div className="flex min-w-0 items-center gap-3">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button variant="ghost" size="icon" aria-label={t.keys.a.sidebar} aria-keyshortcuts={ariaKeys(KEYMAP.global.sidebar)} onClick={nav.openSidebar}
-              className={cn("shrink-0 text-muted-foreground", !inset && "-ml-1.5")}>
-              <PanelLeft />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent><TipWithKeys label={t.keys.a.sidebar} keys={KEYMAP.global.sidebar} /></TooltipContent>
-        </Tooltip>
-        <nav aria-label={t.shell.breadcrumb} className="flex min-w-0 shrink items-center">
-          <ol className="flex min-w-0 items-center gap-1">
-            {crumbs.map((c, i) => (
-              <Fragment key={i}>
-                {/* In a narrow top bar only the current crumb stays; the parents are in the sidebar and the palette. */}
-                {i > 0 && <ChevronRight aria-hidden="true" className="hidden size-4 shrink-0 text-faint @[76rem]/top:block" />}
-                <li className={cn("min-w-0", i < last ? "hidden shrink-0 @[76rem]/top:list-item" : "shrink")}>
-                  {i === last ? (
-                    <h1 className="truncate px-1 text-lg font-semibold" aria-current="page" title={c.label}>{c.label}</h1>
-                  ) : (
-                    <button type="button" onClick={c.onClick} title={c.label}
-                      className="block max-w-full truncate rounded-sm px-1 text-muted-foreground transition-colors hover:text-foreground">
-                      {c.label}
-                    </button>
-                  )}
-                </li>
-              </Fragment>
-            ))}
-          </ol>
-        </nav>
+        <h1 className={cn("min-w-0 text-lg font-semibold", !inset && "-ml-1.5")}>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button type="button" onClick={() => nav.openOverlay("projects")} aria-keyshortcuts={ariaKeys(KEYMAP.global.projects)}
+                className="group flex max-w-full min-w-0 items-center gap-1 rounded-md py-1 pr-1.5 pl-1.5 outline-hidden transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
+                <span className="truncate" title={title}>{title}</span>
+                <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent><TipWithKeys label={t.overlay.projectsHint} keys={KEYMAP.global.projects} /></TooltipContent>
+          </Tooltip>
+        </h1>
         {status && <div className="flex shrink-0 items-center">{status}</div>}
       </div>
       {center && <div className="justify-self-center">{center}</div>}
@@ -97,6 +89,35 @@ export function TopBar({ crumbs, status, center, children }: { crumbs: Crumb[]; 
   );
 }
 
+/** A screen's bar inside an overlay tab: status and actions in the header, a back link to the parent crumb. */
+function TabBar({ crumbs, status, children }: { crumbs: Crumb[]; status?: ReactNode; children?: ReactNode }) {
+  const { t } = useI18n();
+  const parent = crumbs.length > 1 ? crumbs[crumbs.length - 2] : undefined;
+  const title = crumbs[crumbs.length - 1]?.label ?? "";
+  return (
+    <>
+      {(status || children) && (
+        <OverlayActions>
+          {status && <div className="flex min-w-0 shrink items-center">{status}</div>}
+          {children}
+        </OverlayActions>
+      )}
+      {parent && (
+        <nav aria-label={t.shell.breadcrumb} className="flex min-w-0 shrink-0 items-center gap-1 px-4 pt-3">
+          <button type="button" onClick={parent.onClick}
+            className="flex shrink-0 items-center gap-1 rounded-md py-1 pr-2 pl-1 text-muted-foreground outline-hidden transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+            <ChevronLeft aria-hidden="true" className="size-4" />
+            <span className="sr-only">{t.overlay.back(parent.label)}</span>
+            <span aria-hidden="true">{parent.label}</span>
+          </button>
+          <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-faint" />
+          <h2 className="min-w-0 truncate px-1 text-base font-semibold" aria-current="page" title={title}>{title}</h2>
+        </nav>
+      )}
+    </>
+  );
+}
+
 /** An icon button with its name in a tooltip (and as its accessible name). */
 export function IconButton({ label, hint, children, className, ...props }: React.ComponentProps<typeof Button> & { label: string; hint?: ReactNode }) {
   return (
@@ -116,11 +137,13 @@ export function IconButton({ label, hint, children, className, ...props }: React
  * settings, profile) keep a 12 px margin around their cards.
  */
 export function Screen({ top, children, className, full = false }: { top: ReactNode; children: ReactNode; className?: string; full?: boolean }) {
+  // In an overlay tab the screen is the tab's body (its landmark is the overlay's dialog).
+  const Tag = useOverlayTab() ? "div" : "main";
   return (
-    <main className={cn("flex min-h-0 min-w-0 flex-1 flex-col", className)}>
+    <Tag className={cn("flex min-h-0 min-w-0 flex-1 flex-col", className)}>
       {top}
       <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col", !full && "gap-3 p-3")}>{children}</div>
-    </main>
+    </Tag>
   );
 }
 

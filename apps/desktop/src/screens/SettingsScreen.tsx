@@ -43,7 +43,7 @@ export function SettingsScreen() {
   const nav = useNav();
   const tab = nav.settingsTab;
   return (
-    <Screen top={<TopBar crumbs={[{ label: t.settings.title, onClick: () => nav.openSettings("general") }, { label: t.settings.page[tab] }]} />}>
+    <Screen top={<TopBar crumbs={[{ label: t.settings.title }]} />}>
       <div className="flex min-h-0 flex-1 gap-3">
         <aside className="panel flex w-56 shrink-0 flex-col overflow-auto" aria-label={t.settings.pages}>
           <nav className="grid gap-0.5 p-2">

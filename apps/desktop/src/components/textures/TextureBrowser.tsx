@@ -19,16 +19,21 @@ import { TipWithKeys } from "../shell/Keys";
 import { useTextureImport, type PendingTarget } from "./TextureImport";
 
 /**
- * The mtextur browser in the main window: its settings and terms gate, opening the window (or a tab in the preview),
- * and the downloads it catches (and the Downloads folder's, when watched) handed to the import dialog.
+ * The mtextur browser: its settings and terms gate, the overlay's mtextur tab (or a tab in the preview), and the
+ * downloads it catches (and the Downloads folder's, when watched) handed to the import dialog.
  */
 interface TextureBrowserApi {
   settings: TextureBrowserSettings;
-  /** A window inside the app (desktop); false: a browser tab. */
+  /** A webview inside the app (desktop); false: a browser tab. */
   native: boolean;
-  /** Opens mtextur (asks for the terms first while off); a target gets the next texture added. */
+  /** Browse mtextur buttons: the mtextur tab (desktop, or its terms while off) or a browser tab (preview); a target gets
+   * the next texture added. */
   open: (target?: PendingTarget) => void;
-  /** Shows the terms dialog to turn the browser on. */
+  /** The mtextur tab of the overlay (the tab key); a new Browse forgets an earlier slot. */
+  show: (target?: PendingTarget) => void;
+  /** Turns the browser on: the terms were confirmed (the tab's terms panel). */
+  accept: () => void;
+  /** Shows the terms dialog to turn the browser on (Settings). */
   requestEnable: () => void;
   disable: () => void;
   setWatchDownloads: (on: boolean) => void;
@@ -42,7 +47,7 @@ export function useTextureBrowser(): TextureBrowserApi {
   return c;
 }
 
-export function TextureBrowserProvider({ children }: { children: ReactNode }) {
+export function TextureBrowserProvider({ children, onShow }: { children: ReactNode; /** Opens the overlay on its mtextur tab. */ onShow: () => void }) {
   const { t, locale } = useI18n();
   const b = t.textures.browser;
   const importer = useTextureImport();
@@ -91,17 +96,26 @@ export function TextureBrowserProvider({ children }: { children: ReactNode }) {
     };
   }, [tb]);
 
-  const openNow = useCallback((target?: PendingTarget) => {
-    // Only the desktop window's downloads come back here; a new Browse forgets an earlier slot.
+  const onShowRef = useRef(onShow);
+  onShowRef.current = onShow;
+  const show = useCallback((target?: PendingTarget) => {
+    // Only the desktop webview's downloads come back here; a new Browse forgets an earlier slot.
     importerRef.current.setTarget(tb.native ? target ?? null : null);
-    void tb.open(mtexturUrl(locale), locale, textsRef.current.windowTitle)
+    onShowRef.current();
+  }, [tb]);
+  const openNow = useCallback((target?: PendingTarget) => {
+    if (tb.native) return show(target);
+    void tb.open(mtexturUrl(locale), locale, { x: 0, y: 0, width: 0, height: 0 })
       .catch((e) => toast.error(textsRef.current.openFailed(e instanceof Error ? e.message : String(e))));
-  }, [tb, locale]);
+  }, [tb, locale, show]);
 
   const api = useMemo<TextureBrowserApi>(() => ({
     settings,
     native: tb.native,
-    open: (target) => (settings.enabled ? openNow(target) : setTerms({ thenOpen: true, target })),
+    // Off: the tab shows the terms (desktop and preview alike).
+    open: (target) => (settings.enabled ? openNow(target) : show(target)),
+    show,
+    accept: () => save({ ...settings, enabled: true, acceptedAt: new Date().toISOString() }),
     requestEnable: () => setTerms({ thenOpen: false }),
     disable: () => {
       save({ ...settings, enabled: false });
@@ -111,7 +125,7 @@ export function TextureBrowserProvider({ children }: { children: ReactNode }) {
       save({ ...settings, watchDownloads: on });
       void tb.watchDownloads(on).catch(() => {});
     },
-  }), [settings, tb, openNow, save]);
+  }), [settings, tb, openNow, show, save]);
 
   return (
     <Ctx.Provider value={api}>
@@ -128,11 +142,45 @@ export function TextureBrowserProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/** The terms' link and the "I've read the terms" checkbox (the dialog and the mtextur tab's panel). */
+export function TermsFields({ read, onRead }: { read: boolean; onRead: (read: boolean) => void }) {
+  const { t } = useI18n();
+  const x = t.textures.browser.terms;
+  const id = useId();
+  return (
+    <div className="grid gap-4">
+      <span className="grid justify-items-start gap-0.5">
+        <Button type="button" variant="link" className="h-auto px-0" onClick={() => void openLink(MTEXTUR_HOME)}>
+          {x.link}<ExternalLink />
+        </Button>
+        <span className="text-sm text-muted-foreground">{x.linkHint}</span>
+      </span>
+      <div className="flex items-center gap-2">
+        <Checkbox id={id} checked={read} onCheckedChange={(v) => onRead(v === true)} />
+        <Label htmlFor={id} className="text-base text-foreground">{x.read}</Label>
+      </div>
+    </div>
+  );
+}
+
+/** Turn on, disabled until the terms are read, with ⌘↵ in its tooltip. */
+export function TermsConfirm({ read, onConfirm }: { read: boolean; onConfirm: () => void }) {
+  const { t } = useI18n();
+  const x = t.textures.browser.terms;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span tabIndex={read ? -1 : 0} className="inline-flex"><Button type="button" disabled={!read} onClick={onConfirm}>{x.confirm}</Button></span>
+      </TooltipTrigger>
+      <TooltipContent><TipWithKeys label={x.confirm} keys="mod+enter" /></TooltipContent>
+    </Tooltip>
+  );
+}
+
 function TermsDialog({ onClose, onConfirm }: { onClose: () => void; onConfirm: () => void }) {
   const { t } = useI18n();
   const x = t.textures.browser.terms;
   const [read, setRead] = useState(false);
-  const id = useId();
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md"
@@ -153,26 +201,10 @@ function TermsDialog({ onClose, onConfirm }: { onClose: () => void; onConfirm: (
           <DialogTitle>{x.title}</DialogTitle>
           <DialogDescription className="text-base text-foreground">{x.body}</DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4">
-          <span className="grid justify-items-start gap-0.5">
-            <Button type="button" variant="link" className="h-auto px-0" onClick={() => void openLink(MTEXTUR_HOME)}>
-              {x.link}<ExternalLink />
-            </Button>
-            <span className="text-sm text-muted-foreground">{x.linkHint}</span>
-          </span>
-          <div className="flex items-center gap-2">
-            <Checkbox id={id} checked={read} onCheckedChange={(v) => setRead(v === true)} />
-            <Label htmlFor={id} className="text-base text-foreground">{x.read}</Label>
-          </div>
-        </div>
+        <TermsFields read={read} onRead={setRead} />
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>{x.cancel}</Button>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span tabIndex={read ? -1 : 0} className="inline-flex"><Button type="button" disabled={!read} onClick={onConfirm}>{x.confirm}</Button></span>
-            </TooltipTrigger>
-            <TooltipContent><TipWithKeys label={x.confirm} keys="mod+enter" /></TooltipContent>
-          </Tooltip>
+          <TermsConfirm read={read} onConfirm={onConfirm} />
         </DialogFooter>
       </DialogContent>
     </Dialog>

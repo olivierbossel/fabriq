@@ -6,11 +6,11 @@ import { useI18n } from "../../i18n";
 import { useShortcutStore, type ActiveShortcut, type Scope, type ShortcutGroup } from "../../lib/shortcuts";
 import { Keys } from "./Keys";
 
-const SCOPES: readonly Scope[] = ["tool", "step", "screen", "global"];
+const SCOPES: readonly Scope[] = ["tool", "overlay", "step", "screen", "global"];
 const GROUPS: readonly ShortcutGroup[] = ["steps", "view", "selection", "add", "edit", "tools", "render", "file", "goTo", "general"];
 
 /**
- * ⌘?: the shortcuts active now, by scope (this step, this screen, everywhere) and group, each with its key caps. What a
+ * ⌘?: the shortcuts active now, by scope (this step, this screen, the overlay's tab, everywhere) and group, each with its key caps. What a
  * screen or step does not offer is not listed; commands without a key stay in the command palette.
  */
 export function ShortcutsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
@@ -23,7 +23,7 @@ export function ShortcutsDialog({ open, onOpenChange }: { open: boolean; onOpenC
   const q = query.trim().toLowerCase();
   const shown = (snapshot?.list ?? []).filter((s) => !q || s.label.toLowerCase().includes(q) || k.groups[s.group].toLowerCase().includes(q));
   const contexts = snapshot?.contexts ?? {};
-  const heading = [contexts.screen, contexts.step].filter(Boolean).join(" › ");
+  const heading = (contexts.overlay ? [contexts.overlay] : [contexts.screen, contexts.step]).filter(Boolean).join(" › ");
 
   return (
     <Dialog open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) setQuery(""); }}>

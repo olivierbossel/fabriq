@@ -2,7 +2,6 @@ import type { texturesEn } from "./textures.en";
 
 /** Biblioteca delle texture (italiano, lessico di falegnameria). */
 export const texturesIt: typeof texturesEn = {
-  tabs: { label: "Biblioteca", jobs: "Lavori", textures: "Texture", jobsHint: "Lavori passati e i loro documenti", texturesHint: "Decori per 3D, rendering ed esportazioni" },
   title: "Texture",
   intro: "Immagini di decori a grandezza reale. Pannelli e progetti le usano in 3D, nei rendering e nelle esportazioni glTF; le distinte di taglio tengono il pannello.",
   import: "Importa…",
@@ -110,12 +109,11 @@ export const texturesIt: typeof texturesEn = {
     browse: "Sfoglia mtextur",
     open: "Apri mtextur",
     find: "Cerca su mtextur…",
-    hint: "I decori dei produttori in una finestra a parte. Ogni texture scaricata si apre qui, pronta da aggiungere.",
+    hint: "I decori dei produttori in una scheda sopra il progetto. Ogni texture scaricata si apre qui, pronta da aggiungere.",
     previewHint: "Apre mtextur in una nuova scheda. Trascina il file scaricato su Texture.",
     off: "Disattivato finché non confermi le condizioni di mtextur. Attivalo in Impostazioni › Generale, o premi",
-    windowTitle: "mtextur · timbr",
     settingsTitle: "Browser mtextur",
-    settingsHint: "Sfoglia mtextur.com in una finestra di timbr. Le texture scaricate si aprono nell’importazione; timbr non legge mai le pagine.",
+    settingsHint: "Sfoglia mtextur.com in una scheda di timbr. Le texture scaricate si aprono nell’importazione; timbr non legge mai le pagine.",
     enable: "Usa il browser mtextur",
     accepted: (date: string) => `Condizioni confermate il ${date}`,
     watch: "Controlla Download per le texture",
@@ -133,6 +131,6 @@ export const texturesIt: typeof texturesEn = {
     refusedType: (name: string) => `${name} non è stato tenuto: si importano solo zip, immagini e file glTF`,
     refusedSize: (name: string) => `${name} non è stato tenuto: oltre 512 MB`,
     readFailed: (name: string, why: string) => `${name} non leggibile: ${why}`,
-    openFailed: (why: string) => `La finestra mtextur non si apre: ${why}`,
+    openFailed: (why: string) => `mtextur non si apre: ${why}`,
   },
 };

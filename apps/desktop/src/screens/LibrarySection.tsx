@@ -7,7 +7,6 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { FileDrop } from "../components/FileDrop";
-import { LibraryTabs } from "../components/shell/LibraryTabs";
 import { Page, Screen, TopBar } from "../components/shell/TopBar";
 import { useFilePicker } from "../hooks/use-file-picker";
 import { InfoTip } from "../components/InfoTip";
@@ -20,15 +19,15 @@ import { LIBRARY_ACCEPT } from "../lib/library/documents";
 import { allTags, filterJobs, searchJobs, type JobFilter } from "../lib/library/rank";
 import { addDocuments, embeddingRoute, indexJobs, useLibraryJobs, vectorSimilarities } from "../lib/library/service";
 import type { Job } from "../lib/library/store";
-import { useNav, type LibraryView } from "../lib/nav";
+import { useNav, type LibraryPage, type LibraryView } from "../lib/nav";
 
 const JobScreen = lazy(() => import("./library/JobScreen").then((m) => ({ default: m.JobScreen })));
 const CalibrationScreen = lazy(() => import("./library/CalibrationScreen").then((m) => ({ default: m.CalibrationScreen })));
-const TexturesScreen = lazy(() => import("./library/TexturesScreen").then((m) => ({ default: m.TexturesScreen })));
 const PriceListScreen = lazy(() => import("./library/PriceListScreen").then((m) => ({ default: m.PriceListScreen })));
 
+/** The Library tab of the overlay: past jobs, one job, and (with pricing) price lists and calibration. */
 export function LibrarySection({ view, onView, profile, onOpenModels }: {
-  view: LibraryView;
+  view: LibraryPage;
   onView: (v: LibraryView) => void;
   profile: CompanyProfile;
   onOpenModels: () => void;
@@ -43,8 +42,6 @@ export function LibrarySection({ view, onView, profile, onOpenModels }: {
       return PRICING_UI ? <PriceListScreen profile={profile} onView={onView} onOpenModels={onOpenModels} /> : <LibraryList onView={onView} />;
     case "calibration":
       return PRICING_UI ? <CalibrationScreen onView={onView} /> : <LibraryList onView={onView} />;
-    case "textures":
-      return <TexturesScreen openId={view.id} onView={onView} />;
   }
 }
 
@@ -146,7 +143,7 @@ function LibraryList({ onView }: { onView: (v: LibraryView) => void }) {
 
   return (
     <Screen top={
-      <TopBar crumbs={[{ label: t.library.title }]} center={<LibraryTabs value="jobs" onChange={(tab) => tab === "textures" && onView({ kind: "textures" })} />}>
+      <TopBar crumbs={[{ label: t.library.title }]}>
         {PRICING_UI && (
           <>
             <Button variant="outline" className="shrink-0" title={t.calibration.openHint} onClick={() => onView({ kind: "calibration" })}><Target />{t.calibration.open}</Button>

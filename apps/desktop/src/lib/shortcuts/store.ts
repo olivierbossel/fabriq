@@ -50,7 +50,14 @@ export interface ShortcutEnv {
   dialogOpen: () => boolean;
   /** The focused element. */
   focused: () => FocusTarget | null;
+  /** The overlay is open (the project's screen and step keys are then neither run nor listed). */
+  overlayOpen?: () => boolean;
+  /** The overlay is the topmost open dialog (its keys run; a sheet, menu or dialog over it suspends them). */
+  overlayOnTop?: () => boolean;
 }
+
+/** Open dialogs, alert dialogs, sheets and popovers, in the order they were opened (portals append to the body). */
+const OPEN_DIALOGS = "[role=dialog][data-state=open],[role=alertdialog][data-state=open]";
 
 export interface ShortcutStore {
   add: (scope: Scope, defs: () => readonly ShortcutDef[], context?: string) => () => void;
@@ -70,8 +77,14 @@ export const isMacPlatform = () => typeof navigator !== "undefined" && /Mac|iPho
 
 const browserEnv = (): ShortcutEnv => ({
   mac: isMacPlatform(),
-  dialogOpen: () => typeof document !== "undefined" && !!document.querySelector('[role=dialog][data-state=open],[role=alertdialog][data-state=open]'),
+  dialogOpen: () => typeof document !== "undefined" && !!document.querySelector(OPEN_DIALOGS),
   focused: () => (typeof document !== "undefined" ? (document.activeElement as FocusTarget | null) : null),
+  overlayOpen: () => typeof document !== "undefined" && !!document.querySelector("[data-overlay][data-state=open]"),
+  overlayOnTop: () => {
+    if (typeof document === "undefined") return false;
+    const open = document.querySelectorAll(OPEN_DIALOGS);
+    return !!open[open.length - 1]?.hasAttribute("data-overlay");
+  },
 });
 
 const parsedCache = new Map<string, ParsedKey>();
@@ -90,8 +103,12 @@ export function createShortcutStore(env: ShortcutEnv = browserEnv()): ShortcutSt
     ver++;
     listeners.forEach((l) => l());
   };
-  /** Sets in dispatch order: most specific scope first, newest first within a scope. */
-  const ordered = () => SCOPE_ORDER.flatMap((s) => sets.filter((r) => r.scope === s).reverse());
+  /** Sets in dispatch order: most specific scope first, newest first within a scope. The project's screen and step sets
+   * sleep while the overlay covers them. */
+  const ordered = () => {
+    const covered = env.overlayOpen?.() ?? false;
+    return SCOPE_ORDER.filter((s) => !covered || (s !== "screen" && s !== "step")).flatMap((s) => sets.filter((r) => r.scope === s).reverse());
+  };
   const enabled = (d: ShortcutDef) => {
     try {
       return !d.when || d.when();
@@ -134,6 +151,7 @@ export function createShortcutStore(env: ShortcutEnv = browserEnv()): ShortcutSt
       const target = env.focused();
       const typing = isTyping(target);
       const dialog = env.dialogOpen();
+      const overlayOnTop = dialog && (env.overlayOnTop?.() ?? false);
       const candidates: Array<{ d: ShortcutDef; m: Exclude<Match, null> }> = [];
       for (const r of ordered()) {
         for (const d of r.defs()) {
@@ -148,7 +166,8 @@ export function createShortcutStore(env: ShortcutEnv = browserEnv()): ShortcutSt
             if (m === "exact" || !best) best = m;
           }
           if (!best) continue;
-          if (dialog && r.scope !== "tool" && !d.inDialog) continue;
+          // While a dialog is open: tools, keys meant for dialogs, and the overlay's keys while nothing covers it.
+          if (dialog && r.scope !== "tool" && !d.inDialog && !(r.scope === "overlay" && overlayOnTop)) continue;
           candidates.push({ d, m: best });
         }
       }

@@ -31,7 +31,7 @@ export function ImpactPanel({ published, draft, draftValid, compact = false }: {
   const im = pe.impact;
   const nav = useNav();
   const { projects } = useProjects();
-  const lastOpened = nav.projectsView.kind !== "list" ? nav.projectsView.id : undefined;
+  const lastOpened = nav.project?.id;
   const [projectId, setProjectId] = useState<string | undefined>(undefined);
   const chosen = projectId ?? (projects?.some((p) => p.id === lastOpened) ? lastOpened : projects?.[0]?.id);
   const [market, setMarket] = useState(published.pricing.markets[0]!.code);

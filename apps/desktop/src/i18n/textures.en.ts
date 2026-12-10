@@ -1,6 +1,5 @@
 /** Texture library: Library › Textures, the import dialog, the finish pickers (English, the reference). */
 export const texturesEn = {
-  tabs: { label: "Library", jobs: "Jobs", textures: "Textures", jobsHint: "Past jobs and their documents", texturesHint: "Decors for 3D, renders and exports" },
   title: "Textures",
   intro: "Decor images at real size. Boards and designs use them in 3D, in renders and in glTF exports; cut lists keep the board.",
   import: "Import…",
@@ -108,12 +107,11 @@ export const texturesEn = {
     browse: "Browse mtextur",
     open: "Open mtextur",
     find: "Find on mtextur…",
-    hint: "Manufacturer decors in a separate window. Each texture you download opens here, ready to add.",
+    hint: "Manufacturer decors in a tab over the project. Each texture you download opens here, ready to add.",
     previewHint: "Opens mtextur in a new tab. Drop the downloaded file on Textures.",
     off: "Off until you confirm mtextur's terms. Turn it on in Settings › General, or press",
-    windowTitle: "mtextur · timbr",
     settingsTitle: "mtextur browser",
-    settingsHint: "Browse mtextur.com in a timbr window. Texture downloads open in the import dialog; timbr never reads the pages.",
+    settingsHint: "Browse mtextur.com in a timbr tab. Texture downloads open in the import dialog; timbr never reads the pages.",
     enable: "Use the mtextur browser",
     accepted: (date: string) => `Terms confirmed on ${date}`,
     watch: "Watch Downloads for textures",
@@ -131,6 +129,6 @@ export const texturesEn = {
     refusedType: (name: string) => `${name} was not kept: only zips, images and glTF files are imported`,
     refusedSize: (name: string) => `${name} was not kept: larger than 512 MB`,
     readFailed: (name: string, why: string) => `${name} can't be read: ${why}`,
-    openFailed: (why: string) => `The mtextur window can't open: ${why}`,
+    openFailed: (why: string) => `mtextur can't open: ${why}`,
   },
 };
