@@ -87,6 +87,15 @@ The record is stored with `mediaType: "application/vnd.timbr.conversion+json"` a
 
 Rework with AI rebuilds a session from the record. The current meuble design becomes the last version (`by: "edit"`) when it differs from the kept version. Replace drawing… opens the picker and then the workspace with `target`. The `reading` state, `IntakeFrame` and `IntakeScreen.tsx` are removed.
 
+### Decisions made while building
+- **Keys**: the workspace's keys are a `conversion` scope active with the global one (`ACTIVE_TOGETHER`). They run as "tool" keys because the workspace is a Dialog, guarded so they act only while it is the topmost layer (no menu, listbox or inner dialog open). Esc is a key of the scope (Discard), and Radix's own Esc is prevented, so an inner layer closes first. ⌥← / ⌥→ (versions) are text-editing keys in a field; the registry never fires named keys in text fields, so the reserved-key test lists them in `OUTSIDE_FIELDS` instead of refusing them. ⌥1 / ⌥2 switch the rail tabs. ⇧⌘O converts from anywhere, also while a dialog is open.
+- **Drawing step keys**: R reworks with AI, ⇧R replaces the drawing (every action has a key). Replace and Open in Design are icon buttons so the project name and the meuble switcher keep their room at 1280 px; Rework's label shows from an 84 rem top bar.
+- **Update keeps the meuble**: Update replaces the cabinets only. The meuble keeps its id, name, `defaults` (styling), room placement and quote lines; its `sourceAssetSha` points to the new drawing, and the old drawing is removed when no meuble uses it any more.
+- **Validate's default**: Update when opened from a meuble, else Add to the open project, else New project (ready at once; another project needs a pick). ↵ on a choice confirms it.
+- **Edits keep the record current**: an edited unsure value stops being "to check" at once (computed), and the record is rewritten about 1.2 s after the edits settle, so an undo does not bring the mark back after a reopen. Confirm (✓) rewrites it at once. Each rewrite also writes the project file.
+- **While a round runs** the sent feedback shows in the thread as the next version, dashed, so the person sees what is being worked on.
+- **Headless verification** used a stubbed `drawing_intake` route (an OpenAI-compatible stub answering with fixed designs), as no vision model runs headless; the real model is checked in the Tauri app.
+
 ## Risks / Trade-offs
 
 - **Fallback steals drops meant for a small zone** → zones resolve first. Only drawing types reach the fallback, and the veil shows the target before the drop.

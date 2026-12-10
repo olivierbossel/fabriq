@@ -45,6 +45,6 @@ Groups 1–3 do not depend on `multi-furniture`. Groups 4–7 start after `multi
 
 ## 7. Docs and verification
 
-- [ ] 7.1 DESIGN.md: Conversion workspace, Drop anywhere, the drop-area rule, the Project screen's Drawing step; ROADMAP `drop-intake` row
-- [ ] 7.2 Manual checks from the plan in the desktop app (drop on welcome, each step and the overlay; PDF; text, pointed and hand-edit rounds; lock conflict; compare; validate into the open project, another project, a new project and as an update; Drawing step record after a `.timbr` round trip; no model); screenshots light/dark, EN/FR
-- [ ] 7.3 Commit: `docs(desktop): drop-intake in DESIGN.md and the roadmap`
+- [x] 7.1 DESIGN.md: Conversion workspace, Drop anywhere, the drop-area rule, the Project screen's Drawing step; ROADMAP `drop-intake` row
+- [x] 7.2 Manual checks from the plan in the desktop app (drop on welcome, each step and the overlay; PDF; text, pointed and hand-edit rounds; lock conflict; compare; validate into the open project, another project, a new project and as an update; Drawing step record after a `.timbr` round trip; no model); screenshots light/dark, EN/FR
+- [x] 7.3 Commit: `docs(desktop): drop-intake in DESIGN.md and the roadmap`
