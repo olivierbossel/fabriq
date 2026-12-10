@@ -82,7 +82,6 @@ export function Overlay({ tab, dismissible, onTab, onClose, render, tabHints }: 
     state: { tab: id, label: o.tabs[id], active: id === tab, actions } satisfies OverlayTabState,
     scope: { scope: "overlay" as const, active: id === tab, context: o.tabs[id] },
   }])), [o, tab, actions]);
-  const closeTip = tab === "mtextur" ? o.closeFromSite : o.close;
 
   // The keyboard goes to the tab's page when the overlay opens and when a key changes the tab (the page's own keys,
   // ↑ ↓ on Projects, work at once); a click on a tab keeps the focus on it.
@@ -144,7 +143,11 @@ export function Overlay({ tab, dismissible, onTab, onClose, render, tabHints }: 
                         <X />
                       </Button>
                     </TooltipTrigger>
-                    <TooltipContent><TipWithKeys label={closeTip} keys={KEYMAP.overlay.close} /></TooltipContent>
+                    <TooltipContent className="flex items-center gap-2">
+                      <TipWithKeys label={o.close} keys={KEYMAP.overlay.close} />
+                      {/* From the mtextur site Esc may not reach the page: ⌘W (File › Close) always does. */}
+                      {tab === "mtextur" && <><span aria-hidden="true" className="opacity-60">/</span><KeyCaps keys="mod+w" /></>}
+                    </TooltipContent>
                   </Tooltip>
                 )}
               </header>

@@ -39,7 +39,7 @@ export function ProjectList({ onOpen, profile }: { onOpen: (id: string) => void;
   const [error, setError] = useState<string | null>(null);
   const native = platform.files.native;
 
-  // ↑ and ↓ move between the projects (from anywhere on the list), ↵ opens the one in focus (or the first), N starts a
+  // ↑ and ↓ move between the projects (from anywhere on the list), ↵ opens the one in focus (or the first not open), N starts a
   // new one, / searches.
   const kp = KEYMAP.projects;
   const a = t.keys.a;
@@ -54,7 +54,8 @@ export function ProjectList({ onOpen, profile }: { onOpen: (id: string) => void;
     { id: "projects.previous", keys: kp.previous, label: a.previousProject, group: "selection", onControls: true, noPalette: true, run: move(-1) },
     { id: "projects.next", keys: kp.next, label: a.nextProject, group: "selection", onControls: true, noPalette: true, run: move(1) },
     { id: "projects.open", keys: kp.open, label: a.openProject, group: "selection", noPalette: true, run: () => {
-      const first = projects?.[0];
+      // The open project is the one behind the overlay: ↵ goes to another.
+      const first = projects?.find((p) => p.id !== nav.project?.id);
       if (!first) return false;
       onOpen(first.id);
     } },
@@ -126,7 +127,7 @@ export function ProjectList({ onOpen, profile }: { onOpen: (id: string) => void;
               </thead>
               <tbody>
                 {projects.map((p) => (
-                  <ProjectRow key={p.id} project={p} profile={profile} onOpen={() => onOpen(p.id)}
+                  <ProjectRow key={p.id} project={p} profile={profile} current={p.id === nav.project?.id} onOpen={() => onOpen(p.id)}
                     onSave={(patch) => act(async () => {
                       await platform.projects.update(p.id, patch);
                       await saveDetails(p.id, profile);
@@ -173,9 +174,10 @@ function Thumb({ project, profile }: { project: ProjectSummary; profile: Company
   );
 }
 
-function ProjectRow({ project: p, profile, onOpen, onSave, onDuplicate, onDelete }: {
+function ProjectRow({ project: p, profile, current, onOpen, onSave, onDuplicate, onDelete }: {
   project: ProjectSummary;
   profile: CompanyProfile;
+  current: boolean;
   onOpen: () => void;
   onSave: (d: Details) => Promise<void>;
   onDuplicate: () => void;
@@ -196,8 +198,11 @@ function ProjectRow({ project: p, profile, onOpen, onSave, onDuplicate, onDelete
         <span className="flex min-w-0 items-center gap-3.5">
           <Thumb project={p} profile={profile} />
           <span className="grid min-w-0">
-            <button type="button" data-project-open className="truncate rounded-sm text-left font-semibold outline-hidden focus-visible:underline focus-visible:decoration-2 focus-visible:underline-offset-4" aria-label={t.projects.open(p.name)}
+            <span className="flex min-w-0 items-center gap-2">
+            <button type="button" data-project-open aria-current={current || undefined} className="truncate rounded-sm text-left font-semibold outline-hidden focus-visible:underline focus-visible:decoration-2 focus-visible:underline-offset-4" aria-label={t.projects.open(p.name)}
               onClick={(e) => { e.stopPropagation(); onOpen(); }}>{p.name}</button>
+            {current && <Badge variant="secondary" className="shrink-0 px-1.5 py-0 text-2xs leading-5">{t.projects.current}</Badge>}
+            </span>
             {p.filePath && (
               <span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground" title={p.filePath}>
                 <span className="truncate">{fileName(p.filePath)}</span>

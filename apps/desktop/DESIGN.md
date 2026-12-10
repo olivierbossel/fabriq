@@ -132,8 +132,6 @@ spacing:
   control-compact: "32px"
   topbar-height: "64px"
   topbar-height-short: "56px"
-  sidebar-width: "256px"
-  sidebar-rail: "56px"
 components:
   panel:
     backgroundColor: "{colors.card}"
@@ -224,10 +222,6 @@ components:
     backgroundColor: "{colors.warn-row}"
   table-row-block:
     backgroundColor: "{colors.block-row}"
-  sidebar-item-active:
-    backgroundColor: "{colors.accent}"
-    textColor: "{colors.foreground}"
-    rounded: "{rounded.control}"
   chip-row:
     rounded: "{rounded.chip}"
     width: "15px"
@@ -248,7 +242,7 @@ components:
 
 **Creative North Star: "The Drafting Table"**
 
-timbr is a drafting table under good light. The work fills the window: a quiet white top bar with the breadcrumb and the project's steps (Drawing, Design, Render, Build), then the step edge to edge, with panels meeting on 1 px rules. In Design the elevation is the surface the cabinet is built on, with its inspector on the left and the live 3D beside it; in Build a canvas on a faint 24 px grid shows the cabinet in line technique next to an inspector with the parts, the checks and similar past jobs. The sidebar stays out of the way until asked for, and every frequent action has a key. The canvas is the work; everything else is a tool laid next to it.
+timbr is a drafting table under good light. The work fills the window: a quiet white top bar with the project's name and its steps (Drawing, Design, Render, Build), then the step edge to edge, with panels meeting on 1 px rules. In Design the elevation is the surface the cabinet is built on, with its inspector on the left and the live 3D beside it; in Build a canvas on a faint 24 px grid shows the cabinet in line technique next to an inspector with the parts, the checks and similar past jobs. There is no sidebar: Projects, the library, textures, the profile and settings open in one overlay over the project and Esc puts it back, and every frequent action has a key. The canvas is the work; everything else is a tool laid next to it.
 
 The interface carries almost no colour of its own. The colour comes from the boards: every board in the company profile has its real decor colour, and that colour travels as a small chip with every part, board row, drawn front and 3D face that uses it. One forest green marks what is selected, linked or ready to go (the hovered part, the selected column, the primary action). Amber and brick appear only when the engine issues a warning or a blocking message.
 
@@ -281,7 +275,7 @@ Tokens use shadcn's variable scheme (`background`, `card`, `primary`, `muted`, `
 - **Card** (#ffffff / #191c1b): every panel; **Popover** (#ffffff / #1e2220): menus, selects, dialogs.
 - **Canvas** (#f7f7f5 / #141716) with **Grid** (5.5 % ink / 4.5 % white) lines every 24 px.
 - **Foreground** (#1f2322 / #e5e8e6), **Muted Foreground** (#5b605d / #a2a9a5), **Faint** (#6c716e / #858b88): text in three steps; all three pass 4.5:1 on their panel.
-- **Muted** and **Secondary**: tracks of segmented controls, count badges, the model-notes block. **Accent** (#efefec / #262b29): shadcn's neutral hover fill in menus, ghost buttons and the sidebar. It is not the brand colour.
+- **Muted** and **Secondary**: tracks of segmented controls, count badges, the model-notes block. **Accent** (#efefec / #262b29): shadcn's neutral hover fill in menus, ghost buttons and inactive tabs. It is not the brand colour.
 - **Border** (#e2e2de / #2b302e), **Border Soft** (#ededea / #232726), **Input** (#d9d9d4 / #363c39): panel edges; dividers and row rules inside a panel; field borders.
 
 ### Engine messages
@@ -290,7 +284,7 @@ Tokens use shadcn's variable scheme (`background`, `card`, `primary`, `muted`, `
 - **Destructive** (#b3362a / #d9584b): the confirm button of a delete or remove alert dialog only.
 
 ### Drawing
-- **Drawing** (#3f4442 / #c8cecb): carcass, handles, door swings in the elevation. **Dimension** (#6c716e / #8b928e): dimension lines, figures and dashed shelves. **Scale** (#cfcdc6 / #4b514e): to-scale bars, scrollbar thumbs, the sidebar's project tree line.
+- **Drawing** (#3f4442 / #c8cecb): carcass, handles, door swings in the elevation. **Dimension** (#6c716e / #8b928e): dimension lines, figures and dashed shelves. **Scale** (#cfcdc6 / #4b514e): to-scale bars, scrollbar thumbs.
 - **Chip Border** (16 % black / 30 % white): the edge of every decor chip, so a white or a walnut chip keeps an outline on either panel.
 
 ### Named Rules
@@ -323,7 +317,7 @@ The scale lives in the Tailwind `@theme` of `src/styles.css`; the class names ar
 | `text-xs` | 13 / 18 px | **Label / meta**: field labels, tab labels, column heads, segmented options, secondary lines, tooltips. |
 | `text-sm` | 15 / 22 px | **Body** (the default): table cells, fields, buttons, menu items, navigation, prose. |
 | `text-base` | 16 / 24 px | **Panel title**: card and panel titles, profile section titles, the wordmark. |
-| `text-lg` | 18 / 26 px | **Heading**: the screen's `h1` (last breadcrumb crumb), dialog titles, the total while editing. |
+| `text-lg` | 18 / 26 px | **Heading**: the screen's `h1` (the project's name, an overlay page's title), dialog titles, the total while editing. |
 | `text-xl` | 22 / 28 px | **Title**: the project name in the inspector (18 px on short windows). |
 | `text-2xl` | 24 / 30 px | **Total** (Primary Ink): the total including VAT. |
 
@@ -333,10 +327,10 @@ Hierarchy is by size and weight: screen heading > panel title > body. Group head
 
 ## Layout
 
-A desktop window from 960 to 1920 px. The work takes the whole window: a top bar, then the screen edge to edge, with no outer gutters. The sidebar is hidden and slides over the work when asked for.
+A desktop window from 960 to 1920 px. The main window holds the open project: a top bar, then the step edge to edge, with no outer gutters. Everything else opens in the overlay over it.
 
 ### Spacing rules
-- **No outer gutters** on the project steps: panels meet with 1 px borders. List pages (Projects, Library, Settings, Company profile) keep their cards on the ground with 12 px around them.
+- **No outer gutters** on the project steps: panels meet with 1 px borders. The overlay's pages (Projects, Library, Textures, Settings, Company profile) keep their cards on the ground with 12 px around them.
 - **Panel gutters** 24 px inside panels; 32 px (`xl:px-8`) on list pages from a 1280 px window. The inspector keeps 24 px.
 - **Cards** 24 px padding, 20 px between header and content; **dialogs** 24 px padding, 20 px between groups.
 - **Groups** in a panel are separated by 32 px of space (profile sections) or a Border Soft rule with 20 px above and below (inspector); fields in a grid have 16 px gaps.
@@ -344,8 +338,9 @@ A desktop window from 960 to 1920 px. The work takes the whole window: a top bar
 - **Controls**: 40 px (buttons, inputs, selects, icon buttons); compact 32 px (`size="sm"`, toolbar and table actions); line tabs 44 px.
 - **No boxes inside boxes**: a table inside a panel sits on the panel with soft row rules, not in a bordered box; a selected record's form sits on a Muted surface (`bg-muted/60`, 14 px corners), not in a bordered card.
 
-- **Sidebar** (a 288 px sheet over the work, hidden by default, 40 px items): brand mark and wordmark; Projects with the stored projects nested on a tree line, and + New project; Library; Company profile; Settings at the bottom; the published profile's name and version in the footer (a link to Company profile), with "sample data, uncalibrated" while the sample is in use. Ctrl/⌘ B, the top bar's sidebar button or the palette opens it; choosing an item, Esc or a click outside closes it. Its open state is not saved.
-- **Top bar** (56 px, 48 px on short windows; Card, one thin bottom border, no shadow): 20 px side padding (24 px to the icon glyphs) and 16 px between its three columns; elegance comes from spacing and alignment, not decoration. Left: the sidebar button, the breadcrumb (parents as quiet links, the last crumb as the `h1` in the Heading role) and the status pill. Centre on a project, on the window's centre line: the step tabs (Drawing, Design, Render, Build) on a 40 px muted track with 36 px items (36 and 32 px on short windows); the current step is a Card pill (Input in dark). Right: the screen's actions at 36 px (32 px on short windows), then Shortcuts (⌘?) and Search (⌘K) as a pair. Below a 1024 px top bar only the current crumb stays. In the macOS app the bar is the window's title bar: empty parts drag the window and an 84 px inset leaves room for the window buttons (none in full screen).
+- **Overlay** (`components/shell/Overlay.tsx`, a Radix Dialog): one almost full-screen panel over the project with six tabs, Projects, Library, Textures, mtextur, Profile and Settings. The panel sits 56 px from the top (48 px on short windows), so the window's title bar stays a drag region, and 24 px from the other edges (16 px under 1100 px), on a 40 % black scrim (55 % in dark); Card, 14 px corners, `shadow-2xl` (none in dark). Its 56 px header holds the tabs on the step tabs' muted track (each tab's tooltip: what it holds and its key), the tab's actions on the right (Open…, New project, Import…) and a ghost close button (tooltip "Close" with Esc, plus ⌘W on the mtextur tab). Each tab key opens its tab and closes the overlay when that tab is already showing; ⌃⇥ / ⌃⇧⇥ cycle the tabs; Esc, the close button or a click on the scrim closes it, an inner layer (a sheet, a menu, a dialog) first. Tabs stay mounted once visited, so a tab keeps its scroll and selection. The tab is saved in the session; whether the overlay is open is not (a restart reopens the project, overlay closed).
+- **Welcome canvas** (`components/shell/Welcome.tsx`): the main window with no project open, the canvas grid and the wordmark in the title bar. Projects always sits over it and cannot be closed (no close button, Esc does nothing) until a project opens.
+- **Top bar** (56 px, 48 px on short windows; Card, one thin bottom border, no shadow): 20 px side padding (24 px to the icon glyphs) and 16 px between its three columns; elegance comes from spacing and alignment, not decoration. Left: the project's name as the `h1` in the Heading role, a button with a chevron that opens Projects (⇧⌘P), and the status pill. Inside an overlay tab the same bar holds the page's title (a parent page as a quiet back link) and its actions, in the overlay's header. Centre on a project, on the window's centre line: the step tabs (Drawing, Design, Render, Build) on a 40 px muted track with 36 px items (36 and 32 px on short windows); the current step is a Card pill (Input in dark). Right: the screen's actions at 36 px (32 px on short windows), then Shortcuts (⌘?) and Search (⌘K) as a pair. In the macOS app the bar is the window's title bar: empty parts drag the window and an 84 px inset leaves room for the window buttons (none in full screen).
 - **Work area**: the screen edge to edge under the top bar (at least 88 % of a 1280 × 800 window). Only one region scrolls at a time.
 
 ### Project screen
@@ -377,19 +372,22 @@ The Design step: one Card surface edge to edge under the top bar, split into res
 - An opened version disables the whole editor (`fieldset disabled`) under a muted banner with its number, date and note. Problems stay neutral (ink), never amber or brick: they are input errors, not engine messages.
 
 ### Other screens
-Projects list and Settings use the top bar and panels (Cards) in the work area. The Projects list has Open… (outline, with a chevron for the recent files) beside New project, and each row starts with the project's thumbnail: a 48 px white sheet with the front elevation in ink and board colours (white in both themes, like paper), the file name under the project name and a neutral outline "File missing" badge when the file is gone. A project whose file is missing opens on a panel with its path, Locate… (primary) and Remove from list (outline).
+Projects and Settings are overlay tabs with panels (Cards). The Projects list has Open… (outline, with a chevron for the recent files) beside New project, and each row starts with the project's thumbnail: a 48 px white sheet with the front elevation in ink and board colours (white in both themes, like paper), the file name under the project name and a neutral outline "File missing" badge when the file is gone; the project open behind the overlay carries a quiet secondary "Open" badge and `aria-current`, and ↵ with no row in focus opens the first other project. A project whose file is missing opens on a panel with its path, Locate… (primary) and Remove from list (outline).
 
 **File menu** (project top bar, before the action icons): a ghost button with the file icon, the file name from a 72 rem top bar and "Saved" / "Saving…" in Faint from 84 rem; a save error always shows its short word in ink. The menu holds Save (⌘S), Save as… (⇧⌘S), Open… (⌘O), Recent files and Show in Finder. The inspector's Source tab shows the drawing intake kept, in the scan viewer. Settings has a page list (224 px panel, like the Company profile's sections): General, AI models, About. Explanations sit in an info-icon tooltip beside a card title, not in sentences under it.
 
 **AI models** (Settings › AI models): default tabs On this computer | Cloud services | Use in timbr. On this computer: free disk and memory on one line, then the catalogue by task (Read drawings, Extract text, Library search), a card per model with its name, an info tooltip (description, memory, licence), Recommended / Too large / Installed / Running badges, a kind badge, the download size, a licence link icon and an outline Download (Resume with the bytes already there). While downloading: a `Progress` bar, bytes, speed and time left, Cancel download. Installed: the tasks it serves as Primary Soft badges, Check again, Delete (AlertDialog); its checks in the Installed badge's tooltip. Cloud services: Add service (primary) and the provider cards; Advanced: own model servers (Ollama, LM Studio, llama.cpp, compatible). Use in timbr: one card per task with a short status badge (Ready, Not set, Not checked…; the reason in its tooltip).
 
+### mtextur tab
+The overlay's mtextur tab shows mtextur.com in a native view of the main window, placed over a box in the tab: the site keeps its own look, its login and its downloads (each one opens the texture import). The app never reads or scripts the page. Under the box a 56 px footer names the site on the left and the close keys (Esc, ⌘W) on the right; toasts sit in that row, since nothing can be drawn over a native view. Before the terms are accepted the tab shows the terms panel (a link to mtextur.com, "I have read the terms", Turn on); with the browser turned off in Settings, a panel with Open Settings (⌘,); in the browser preview, a panel that opens the site in a browser tab. While a dialog (import, palette, shortcuts) is open the native view hides so the dialog shows. From the site, ⌘W (File › Close) closes the overlay, and Esc and the tab keys work through the View menu.
+
 ## Keyboard
 
 Everything a pointer does often has a key, and every key is discoverable. One registry (`src/lib/shortcuts`) holds what is active now; the key map (`keymap.ts`) holds every key by scope, and a test keeps it free of clashes, macOS system keys (⌘H, ⌘Q, ⌘W, ⌘M…) and text-editing keys.
-- **Scopes**: global, then the screen, then the step, then a tool under way (a drag, the render viewer); the most specific wins. While a dialog is open only its own keys and a few global ones (⌘K, ⌘?, ⌘B) work.
+- **Scopes**: global, then the screen, then the step, then a tool under way (a drag, the render viewer); the most specific wins. While the overlay is open the project's screen and step keys rest: the overlay's keys and the current tab's page keys work, with the global ones. While a dialog is open only its own keys and a few global ones (⌘K, ⌘?, ⌘N, ⌘O, ⇧⌘I, the overlay's tab keys) work.
 - **Fields**: letters and bare keys never fire while a text field has the focus; ⌘ shortcuts do, except undo and redo, which stay with the field. Buttons keep Enter and Space, tabs and sliders their arrows.
 - **Discoverable three ways**: the tooltip of every button, tab or segment with a key shows the name then the key caps (`Kbd`, 12 px); ⌘? opens **Keyboard shortcuts**, a dialog listing only the keys active now, by scope then group, with a filter; ⌘K lists every active shortcut as a command with its keys on the right.
-- **Map** (macOS; Ctrl elsewhere): ⌘K palette, ⌘? shortcuts, ⌘B sidebar, ⌘N, ⌘O, ⌘, settings, ⇧⌘P projects, ⇧⌘L library. On a project: ⌘1–⌘4 steps, ⌘S / ⇧⌘S, ⌘E export, ⌘\\ / ⌥⌘\\ panels, ⇧⌘F focus mode. Projects list: ↑ ↓ ↵, N, /. Drawing: R read, ⌘↵ apply. Design: I F B tabs, 2 3 0 P panes, Esc ↵ ← → selection, ⌫ delete, S G D W R V H K add to the selected niche, E equal widths, ⌘D duplicate, ⌘Z ⇧⌘Z; in 3D O X Y . and ⌥1–⌥4. Render: ⌘↵ render, Esc stop, 1–4 quality, R L C tabs, [ ] room, , . light, V view, F engine, O fronts; ← → in the render viewer. Build: 2 3 S views, ⌥1–⌥4 inspector tabs, O X Y . in 3D.
+- **Map** (macOS; Ctrl elsewhere): ⌘K palette, ⌘? shortcuts, ⌘N, ⌘O. Overlay tabs (each key toggles): ⇧⌘P Projects, ⇧⌘L Library, ⇧⌘T Textures, ⌥⌘T mtextur, ⇧⌘U Profile, ⌘, Settings; in the overlay ⌃⇥ / ⌃⇧⇥ (or ⇧⌘] / ⇧⌘[) next and previous tab, Esc close; ⌘W closes the overlay, then the window. On a project: ⌘1–⌘4 steps, ⌘S / ⇧⌘S, ⌘E export, ⌘\\ / ⌥⌘\\ panels, ⇧⌘F focus mode. Projects list: ↑ ↓ ↵, N, /. Drawing: R read, ⌘↵ apply. Design: I F B tabs, 2 3 0 P panes, Esc ↵ ← → selection, ⌫ delete, S G D W R V H K add to the selected niche, E equal widths, ⌘D duplicate, ⌘Z ⇧⌘Z; in 3D O X Y . and ⌥1–⌥4. Render: ⌘↵ render, Esc stop, 1–4 quality, R L C tabs, [ ] room, , . light, V view, F engine, O fronts; ← → in the render viewer. Build: 2 3 S views, ⌥1–⌥4 inspector tabs, O X Y . in 3D.
 - **Copy**: action names are short verbs or nouns ("Shelf", "Next room", "Focus mode"); key caps use symbols (⌘ ⇧ ⌥ ↵ ⌫ Esc).
 
 ## Copy
@@ -410,7 +408,7 @@ Everything a pointer does often has a key, and every key is discoverable. One re
 
 ## Shapes
 
-Radius base 10 px: `sm` 6 px, `md` 8 px (buttons, inputs, selects, toggles, menu items), `lg` 10 px (floating controls, segmented tracks), `xl` 14 px (panels, dialogs, the sidebar panel). Decor chips keep 3 px. Badges are fully round.
+Radius base 10 px: `sm` 6 px, `md` 8 px (buttons, inputs, selects, toggles, menu items), `lg` 10 px (floating controls, segmented tracks), `xl` 14 px (panels, dialogs, the overlay). Decor chips keep 3 px. Badges are fully round.
 
 The **decor chip** is the system's signature form: a 3:2 rectangle with a 1 px Chip Border, at row (15×10), legend (22×14) and header (45×30) sizes. The brand mark is three chips side by side (white, oak, walnut).
 
@@ -453,10 +451,11 @@ All interactive components are shadcn/ui on Radix, so they are keyboard-operable
 - **Dialog**: New project and Edit project (name, customer, notes).
 - **AlertDialog**: delete project, remove provider.
 - **DropdownMenu**: the row actions of the projects list (Edit, Duplicate, Delete).
-- **Tooltip**: icon buttons, the collapsed sidebar, disabled reasons, truncated labels, explanations. 400 ms delay; Foreground fill with Background text (so it inverts in dark), 13 px, at most 288 px wide.
+- **Tooltip**: icon buttons, overlay tabs, disabled reasons, truncated labels, explanations. 400 ms delay; Foreground fill with Background text (so it inverts in dark), 13 px, at most 288 px wide.
 - **Info tip** (`components/InfoTip.tsx`): a 16 px lucide `Info` icon in a focusable round button after a title or label, its explanation in a tooltip. It opens on hover and on keyboard focus; its accessible name is the title it explains.
-- **Toast** (Sonner): on the project screen bottom left over the canvas, past the sidebar and above the 3D toolbar, so it never covers the inspector at 960 px; elsewhere bottom centre. "… downloaded" after an export. Errors stay inline where they happened.
-- **Command palette** (cmdk, Ctrl/⌘ K): projects, Go to (sections), Actions (new project), Theme.
+- **Toast** (Sonner): on the project bottom left over the canvas, above the 3D toolbar, so it never covers the inspector at 960 px; over the overlay and the welcome canvas bottom centre; on the mtextur tab 16 px from the bottom, in the footer row. "… downloaded" after an export. Errors stay inline where they happened.
+- **Overlay**: the tabbed panel over the project (see Layout).
+- **Command palette** (cmdk, Ctrl/⌘ K): projects (first on the Projects tab and the welcome canvas), Go to (the overlay's tabs), Actions (new project), Theme.
 
 ### Board legend
 One compact row per board in use: the legend chip, the board code and thickness, the name (wide inspector), the net area, a 4 px forest fill bar and the sheet count. Rows are toggle buttons: pressed, they filter the parts table and take the Highlight border, ring and Primary Soft wash.
@@ -496,7 +495,7 @@ The image fitted with a 12 px margin; wheel zooms around the pointer, drag pans,
 
 ## Motion
 
-Short and functional. Colour changes on hover and selection (150 ms). Overlays use tw-animate-css fades and a 95 % zoom (about 150–200 ms). The sidebar collapses in 200 ms. In 3D, every front moves by its opening (0–1), never by its matrix: a critically damped spring (ease-out, no bounce, never past the target) settles a door or flap in about 0.45 s and a drawer or pull-out in about 0.36 s. Opening, the doors turn first and the drawers behind them start when the doors are 60 % there; closing runs the other way round. Fronts start 50 ms apart in list order (0.3 s at most), a front that would cross another mid-motion waits, and a new target continues from the pose and speed of the moment. Fronts show their pose from the first frame (no motion on load). A click on a front opens or closes it; a drag past 4 px sets its opening directly (no spring, the front stays where it is dropped, the camera does not orbit, grab and grabbing cursors). Renders settle every front first and use the final poses; the exploded view eases out over 250 ms; camera moves (fit, presets, zoom, resize) glide with a 0.3 s smooth time. Editor tabs drive the fronts: Interior opens them, Fronts and Back close them. Nothing moves by itself; `prefers-reduced-motion`, followed live, turns every 3D movement into a jump.
+Short and functional. Colour changes on hover and selection (150 ms). Overlays use tw-animate-css fades and a 95 % zoom (about 150–200 ms). The overlay fades in over 150 ms with a 4 px rise and fades out (none with reduced motion). In 3D, every front moves by its opening (0–1), never by its matrix: a critically damped spring (ease-out, no bounce, never past the target) settles a door or flap in about 0.45 s and a drawer or pull-out in about 0.36 s. Opening, the doors turn first and the drawers behind them start when the doors are 60 % there; closing runs the other way round. Fronts start 50 ms apart in list order (0.3 s at most), a front that would cross another mid-motion waits, and a new target continues from the pose and speed of the moment. Fronts show their pose from the first frame (no motion on load). A click on a front opens or closes it; a drag past 4 px sets its opening directly (no spring, the front stays where it is dropped, the camera does not orbit, grab and grabbing cursors). Renders settle every front first and use the final poses; the exploded view eases out over 250 ms; camera moves (fit, presets, zoom, resize) glide with a 0.3 s smooth time. Editor tabs drive the fronts: Interior opens them, Fronts and Back close them. Nothing moves by itself; `prefers-reduced-motion`, followed live, turns every 3D movement into a jump.
 
 ## Do's and Don'ts
 

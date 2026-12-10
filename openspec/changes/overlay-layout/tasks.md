@@ -18,6 +18,6 @@
 
 ## 3. Docs and verification
 
-- [ ] 3.1 DESIGN.md (shell, overlay, welcome, keyboard), ROADMAP row 33
-- [ ] 3.2 Headless checks and screenshots (light/dark, EN/FR, 1280/960, every tab, welcome), finish review and fixes
-- [ ] 3.3 Commit: `docs(desktop): overlay layout in DESIGN.md and the roadmap`
+- [x] 3.1 DESIGN.md (shell, overlay, welcome, keyboard), ROADMAP row 33
+- [x] 3.2 Headless checks and screenshots (light/dark, EN/FR, 1280/960, every tab, welcome), finish review and fixes
+- [x] 3.3 Commit: `docs(desktop): overlay layout in DESIGN.md and the roadmap`

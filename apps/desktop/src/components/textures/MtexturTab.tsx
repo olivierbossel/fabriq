@@ -2,13 +2,14 @@ import { ExternalLink, Globe, Settings } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useI18n } from "../../i18n";
 import { useNav } from "../../lib/nav";
 import { platform, type ViewRect } from "../../lib/platform";
-import { KEYMAP } from "../../lib/shortcuts";
+import { ariaKeys, KEYMAP } from "../../lib/shortcuts";
 import { mtexturUrl } from "../../lib/textures/browser";
 import { useOverlayTab } from "../shell/Overlay";
-import { Keys } from "../shell/Keys";
+import { Keys, TipWithKeys } from "../shell/Keys";
 import { TermsConfirm, TermsFields, useTextureBrowser } from "./TextureBrowser";
 
 /** Open dialogs, sheets and popovers other than the overlay: the native webview is drawn over the page, so it hides. */
@@ -82,7 +83,14 @@ function TurnedOff() {
     <Panel title={t.overlay.mtextur.offTitle}>
       <p className="text-muted-foreground">{b.settingsHint}</p>
       <div className="flex justify-end">
-        <Button variant="outline" onClick={() => nav.openSettings("general")}><Settings />{t.overlay.mtextur.openSettings}</Button>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button variant="outline" aria-keyshortcuts={ariaKeys(KEYMAP.global.settings)} onClick={() => nav.openSettings("general")}>
+              <Settings />{t.overlay.mtextur.openSettings}
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent><TipWithKeys label={t.overlay.tabs.settings} keys={KEYMAP.global.settings} /></TooltipContent>
+        </Tooltip>
       </div>
     </Panel>
   );

@@ -17,11 +17,13 @@ Row 33 of the roadmap. The project becomes the main window; the other screens mo
 
 ### Overlay (`components/shell/Overlay.tsx`)
 - A Radix Dialog (shadcn `dialog` primitives) so focus trap, nested layers and Esc ordering come from Radix. The content element is the whole window (transparent): a 56 px `data-tauri-drag-region` strip on top keeps the title bar draggable over the dim backdrop, and a click in the margin closes. The panel is inset 24 px (16 px under 1100 px) and starts under the strip; `bg-background`, 14 px corners, border, shadow in light only.
-- Header (56 px): the shadcn `Tabs` list styled like the step tabs (40 px muted track, Card pill), each tab's key in its tooltip; a portal slot for the active tab's actions (`OverlayActions`); the close button with "Esc" in its tooltip. Not dismissible (no project): no close button, Esc and margin clicks do nothing.
+- Header (56 px): the shadcn `Tabs` list styled like the step tabs (40 px muted track, Card pill), each tab's key in its tooltip; a portal slot for the active tab's actions (`OverlayActions`); the close button with "Close" and its keys in its tooltip (Esc; Esc / ⌘W on the mtextur tab). Not dismissible (no project): no close button, Esc and margin clicks do nothing.
 - Screens keep their code: `TopBar` and `Screen` read `OverlayTabContext`. Inside a tab, `TopBar` sends its status and actions to the header slot and shows parent crumbs as a back link above the page; the screen title is the tab. This keeps each screen's diff small and the project's top bar unchanged.
 - Tabs mount on first visit (`React.lazy` chunks as before) and stay mounted until the overlay closes, hidden when inactive, so search and scroll survive a tab switch.
 - Motion: backdrop fade and the panel's 4 px rise with a fade, 160 ms ease-out; `motion-reduce` turns it off.
-- Toasts while the overlay is open: bottom centre, which lies over the overlay's bottom; while the mtextur tab is shown its native webview would hide them, so the webview box leaves the toast row free (the simpler of the plan's two options).
+- Toasts while the overlay is open: bottom centre, which lies over the overlay's bottom; while the mtextur tab is shown its native webview would hide them, so the webview box leaves the toast row free and toasts move 16 px from the bottom into the tab's footer row (the simpler of the plan's two options).
+
+- Projects marks the project open behind the overlay (`aria-current`, a quiet "Open" badge); ↵ with no row in focus opens the first other project. The welcome canvas is only the grid and the wordmark: Projects always covers it.
 
 ### Shortcuts
 - New scope `overlay` in `SCOPE_ORDER` between tool and step. The store's environment says whether the overlay is open and whether it is the topmost open dialog (the last `[role=dialog]` / `[role=alertdialog]` in the document carries `data-overlay`). While a dialog is open, a shortcut runs if its scope is `tool`, if it is `inDialog`, or if its scope is `overlay` and the overlay is on top.

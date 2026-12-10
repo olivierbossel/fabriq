@@ -317,8 +317,10 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
           openProject({ id: p.id });
         }} />
       {/* On the project toasts sit bottom left over the canvas, above its floating 3D toolbar, never over the
-          inspector's controls (960 px); over the overlay and the welcome canvas bottom centre. */}
-      <Toaster position={onCanvas ? "bottom-left" : "bottom-center"} offset={onCanvas ? { left: 16, bottom: 68 } : undefined} />
+          inspector's controls (960 px); over the overlay and the welcome canvas bottom centre, and on the mtextur tab in
+          its footer row (the site is a native view: anything over it is hidden). */}
+      <Toaster position={onCanvas ? "bottom-left" : "bottom-center"}
+        offset={onCanvas ? { left: 16, bottom: 68 } : overlay === "mtextur" ? { bottom: 16 } : undefined} />
     </NavContext.Provider>
     </SessionContext.Provider>
   );
