@@ -80,7 +80,7 @@ export function ProjectFileMenu({ path, state, onSave, onSaveAs, onReadDrawing, 
           </>
         )}
         {(onReadDrawing || onAddToLibrary) && <DropdownMenuSeparator />}
-        {onReadDrawing && <DropdownMenuItem onSelect={onReadDrawing}><FileScan />{t.keys.a.readDrawing}</DropdownMenuItem>}
+        {onReadDrawing && <DropdownMenuItem onSelect={onReadDrawing}><FileScan />{t.conversion.convert}<DropdownMenuShortcut>{keyText(KEYMAP.global.convert)}</DropdownMenuShortcut></DropdownMenuItem>}
         {onAddToLibrary && <DropdownMenuItem onSelect={onAddToLibrary}><LibraryBig />{t.keys.a.addToLibrary}</DropdownMenuItem>}
       </DropdownMenuContent>
     </DropdownMenu>

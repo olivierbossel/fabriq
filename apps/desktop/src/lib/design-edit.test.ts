@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { sampleDesign } from "../sample-project";
 import {
   addCabinet, addColumn, addRow, duplicateCabinet, duplicateColumn, editorPaths, fieldPath, issueAt, moveColumn, moveRow, nextCabinetId,
-  parseNumber, removeCabinet, removeColumn, removeRow, rowDrawers, rowFieldPaths, rowHasMore, rowKind, rowShelves, rowsOf, selectionOfPath,
+  parseNumber, removeCabinet, schemaPathOf, removeColumn, removeRow, rowDrawers, rowFieldPaths, rowHasMore, rowKind, rowShelves, rowsOf, selectionOfPath,
   setCabinetBoard, setRowKind, updateCabinet, updateColumn, updateRow, withKind,
 } from "./design-edit";
 
@@ -212,5 +212,27 @@ describe("paths and numbers", () => {
     expect(parseNumber("")).toBeUndefined();
     expect(parseNumber("12a")).toBeNaN();
     expect(parseNumber("-3")).toBe(-3);
+  });
+});
+
+describe("schemaPathOf", () => {
+  it("names a cabinet, column, compartment and element by their places in the design, and null when one is gone", () => {
+    const d = sample();
+    const cab = d.cabinets[0]!;
+    const col = cab.columns[0]!;
+    expect(schemaPathOf(d, { cabinetId: cab.id })).toBe("cabinets.0");
+    expect(schemaPathOf(d, { cabinetId: cab.id, columnId: col.id })).toBe("cabinets.0.columns.0");
+    expect(schemaPathOf(d, { cabinetId: cab.id, columnId: col.id, nodeId: col.root.id })).toBe("cabinets.0.columns.0.root");
+    const leafOf = (n: typeof col.root, path: string): { n: typeof col.root; path: string } => {
+      const first = n.split?.children[0];
+      return first ? leafOf(first, `${path}.split.children.0`) : { n, path };
+    };
+    const leaf = leafOf(col.root, "cabinets.0.columns.0.root");
+    expect(schemaPathOf(d, { cabinetId: cab.id, columnId: col.id, nodeId: leaf.n.id })).toBe(leaf.path);
+    const el = leaf.n.elements?.[0];
+    if (el) expect(schemaPathOf(d, { cabinetId: cab.id, columnId: col.id, nodeId: leaf.n.id, elementId: el.id })).toBe(`${leaf.path}.elements.0`);
+    expect(schemaPathOf(d, { cabinetId: "nope" })).toBeNull();
+    expect(schemaPathOf(d, { cabinetId: cab.id, columnId: "nope" })).toBeNull();
+    expect(schemaPathOf(d, { cabinetId: cab.id, columnId: col.id, nodeId: "nope" })).toBeNull();
   });
 });

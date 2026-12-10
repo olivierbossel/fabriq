@@ -41,7 +41,7 @@ const COMPACT_PX = 980;
  * (or the parts list) on the right with the checks, all sharing one selection. Panes are resizable; when the workspace is under ~980 px the
  * 2D and 3D views take turns in the middle pane.
  */
-export function EditorWorkspace({ design, profile, build, current, onChange, undo, parts }: {
+export function EditorWorkspace({ design, profile, build, current, onChange, undo, parts, guesses }: {
   design: Design;
   profile: CompanyProfile;
   build: Build;
@@ -51,6 +51,8 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
   undo: { canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void };
   /** The parts list, shown in the right pane instead of the 3D view on demand. */
   parts: ReactNode;
+  /** Values a drawing conversion was unsure of, still to check (DESIGN.md: Values to check in Design). */
+  guesses?: EditorApi["guesses"];
 }) {
   const { t, intl } = useI18n();
   const [selection, setSelection] = useState<Selection>(() => ({ kind: "cabinet", ref: { cabinetId: design.cabinets[0]!.id } }));
@@ -153,7 +155,8 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
     rememberHandle: (h: HandleRef) => setRecentHandles((r) => pushRecent(r, h, 6, sameHandle)),
     hasGlass: profile.boards.some((b) => b.kind === "glass"),
     dragging,
-  }), [shown, profile, shownBuild, cabinetId, sel, apply, commit, tab, setTab, changeWidth, recentBoards, recentHandles]);
+    guesses,
+  }), [shown, profile, shownBuild, cabinetId, sel, apply, commit, tab, setTab, changeWidth, recentBoards, recentHandles, guesses]);
 
   // The selected niche (a compartment without parts of its own) takes the quick-add keys.
   const niche = sel.kind === "compartment" && !lookup(design, sel.ref).hit?.node.split ? sel.ref : null;

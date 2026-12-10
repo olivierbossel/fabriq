@@ -16,7 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 import { useI18n, type Messages } from "../../i18n";
-import { addCabinet, duplicateCabinet } from "../../lib/design-edit";
+import { addCabinet, duplicateCabinet, schemaPathOf } from "../../lib/design-edit";
 import { handleRef, slotsOf } from "../../lib/editor/finish";
 import { frontSlots } from "../../lib/editor/hits";
 import { cabinetSelection, parentSelection, type Selection } from "../../lib/editor/selection";
@@ -93,7 +93,10 @@ function CabinetMenu({ cabinet, open }: { cabinet: ResolvedCabinet; open: (p: Pa
   const [templates, setTemplates] = useState(false);
   const cab = api.design.cabinets.find((c) => c.id === cabinet.id)!;
   const m = t.ed.menu;
-  const item = (p: Panel, icon: LucideIcon, label: string, meta?: string) => {
+  // A row whose panel holds values to check shows the editor's "guess" tag (the values are marked inside).
+  const cp = schemaPathOf(api.design, { cabinetId: cabinet.id });
+  const guessed = (paths: string[]) => !!cp && paths.some((p) => api.guesses?.paths.has(`${cp}.${p}`));
+  const item = (p: Panel, icon: LucideIcon, label: string, meta?: string, marked = false) => {
     const Icon = icon;
     return (
       <li key={p}>
@@ -101,6 +104,7 @@ function CabinetMenu({ cabinet, open }: { cabinet: ResolvedCabinet; open: (p: Pa
           className="flex h-11 w-full min-w-0 items-center gap-3 rounded-md px-3 text-left transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50">
           <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
           <span className="shrink-0">{label}</span>
+          {marked && <span className="shrink-0 rounded-sm border border-dashed border-faint px-1.5 text-2xs leading-5 text-muted-foreground">{t.editor.guess}</span>}
           {meta ? <span className="min-w-0 flex-1 truncate text-right text-xs text-muted-foreground tabular-nums">{meta}</span> : <span className="flex-1" />}
           <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-faint" />
         </button>
@@ -128,7 +132,8 @@ function CabinetMenu({ cabinet, open }: { cabinet: ResolvedCabinet; open: (p: Pa
         <div className="grid gap-1">
           <span className="px-3 text-xs font-medium text-muted-foreground">{m.edit}</span>
           <ul className="grid grid-cols-1">
-            {item("dimensions", Move3d, m.dimensions, m.summary(mm(cabinet.width, intl), mm(cabinet.height, intl), mm(cabinet.depth, intl)))}
+            {item("dimensions", Move3d, m.dimensions, m.summary(mm(cabinet.width, intl), mm(cabinet.height, intl), mm(cabinet.depth, intl)),
+              guessed(["width", "height", "depth", ...cab.columns.map((_, k) => `columns.${k}.width`)]))}
             {item("top", PanelTop, m.top, cabinet.top.kind === "none" ? t.ed.top.none : t.ed.top.board)}
             {item("base", SquareDashedBottom, m.base, t.ed.base[cabinet.base.kind])}
             {item("options", Settings2, m.options)}
@@ -192,14 +197,15 @@ function CabinetPanel({ panel, cabinet, back }: { panel: Exclude<Panel, "menu">;
   const set = (patch: Parameters<typeof updateCabinet>[2]) => api.apply(updateCabinet(api.design, cab.id, patch));
   const sel = cabinetSelection(cab.id);
   const title = t.ed.menu[panel];
+  const cp = schemaPathOf(api.design, { cabinetId: cab.id });
   let body: ReactNode = null;
   if (panel === "dimensions") {
     body = (
       <>
         <div className="grid grid-cols-2 gap-3">
-          <MmField label={t.ed.fields.width} value={cab.width} min={200} max={6000} onCommit={(v) => api.changeWidth(cab.id, v)} />
-          <MmField label={t.ed.fields.height} value={cab.height} min={150} max={3000} onCommit={(v) => set({ height: v })} />
-          <MmField label={t.ed.fields.depth} value={cab.depth} min={100} max={1200} onCommit={(v) => set({ depth: v })} />
+          <MmField label={t.ed.fields.width} value={cab.width} min={200} max={6000} guess={cp && `${cp}.width`} onCommit={(v) => api.changeWidth(cab.id, v)} />
+          <MmField label={t.ed.fields.height} value={cab.height} min={150} max={3000} guess={cp && `${cp}.height`} onCommit={(v) => set({ height: v })} />
+          <MmField label={t.ed.fields.depth} value={cab.depth} min={100} max={1200} guess={cp && `${cp}.depth`} onCommit={(v) => set({ depth: v })} />
           <Stepper label={t.ed.dims.columns} value={cab.columns.length} min={1} max={12} onChange={(n) => {
             if (n > cab.columns.length) {
               const r = addColumnAt(api.design, cab.id, cab.columns.length - 1, api.profile);
@@ -211,7 +217,7 @@ function CabinetPanel({ panel, cabinet, back }: { panel: Exclude<Panel, "menu">;
           <div className="grid grid-cols-2 gap-3">
             {cabinet.columns.map((col) => (
               <MmField key={col.id} label={t.ed.kinds.column(col.index + 1)} value={col.width} min={columnMinWidth(api.design, { cabinetId: cab.id, columnId: col.id }, api.profile)} max={cabinet.width}
-                readOnly={cabinet.columns.length < 2}
+                guess={cp && `${cp}.columns.${col.index}.width`} readOnly={cabinet.columns.length < 2}
                 onCommit={(v) => api.apply(setColumnWidth(api.design, { cabinetId: cab.id, columnId: col.id }, v, "last", api.profile))} />
             ))}
           </div>
@@ -388,6 +394,7 @@ function Inspector({ sel, cabinet }: { sel: Selection; cabinet: ResolvedCabinet 
       body = (
         <>
           <MmField label={f.clearWidth} value={rc?.width} min={columnMinWidth(d, sel.ref, p)} max={cabinet.width} readOnly={cabinet.columns.length < 2}
+            guess={schemaPathOf(d, sel.ref) && `${schemaPathOf(d, sel.ref)}.width`}
             onCommit={(v) => api.apply(setColumnWidth(d, sel.ref, v, "last", p))} />
           <div className="flex flex-wrap gap-1">
             <Button type="button" variant="outline" size="sm" onClick={() => {
@@ -432,10 +439,10 @@ function Inspector({ sel, cabinet }: { sel: Selection; cabinet: ResolvedCabinet 
         <>
           <div className="grid grid-cols-2 gap-3">
             {parentAxis === "width"
-              ? <MmField label={f.clearWidth} value={resolved.width} min={20} max={5000} onCommit={(v) => api.apply(setNodeSize(d, sel.ref, v, p))} />
+              ? <MmField label={f.clearWidth} value={resolved.width} min={20} max={5000} guess={nodeGuess(d, sel.ref, "size")} onCommit={(v) => api.apply(setNodeSize(d, sel.ref, v, p))} />
               : <Measure label={f.clearWidth} value={fig(resolved.width)} />}
             {parentAxis === "height"
-              ? <MmField label={f.clearHeight} value={resolved.height} min={20} max={5000} onCommit={(v) => api.apply(setNodeSize(d, sel.ref, v, p))} />
+              ? <MmField label={f.clearHeight} value={resolved.height} min={20} max={5000} guess={nodeGuess(d, sel.ref, "size")} onCommit={(v) => api.apply(setNodeSize(d, sel.ref, v, p))} />
               : <Measure label={f.clearHeight} value={fig(resolved.height)} />}
           </div>
           {(!node.split || node.split.along === "width") && (
@@ -454,7 +461,7 @@ function Inspector({ sel, cabinet }: { sel: Selection; cabinet: ResolvedCabinet 
       body = resolved && (
         <>
           <MmField label={along === "height" ? f.clearHeight : f.clearWidth} value={along === "height" ? resolved.height : resolved.width} min={20} max={5000}
-            info={<InfoTip label={f.position}>{t.ed.info.board}</InfoTip>}
+            guess={nodeGuess(d, sel.ref, "size")} info={<InfoTip label={f.position}>{t.ed.info.board}</InfoTip>}
             onCommit={(v) => api.apply(setNodeSize(d, sel.ref, v, p))} />
           {colours}
         </>
@@ -475,7 +482,7 @@ function Inspector({ sel, cabinet }: { sel: Selection; cabinet: ResolvedCabinet 
       const hinged = fr.kind === "hinged_left" || fr.kind === "hinged_right" || fr.kind === "double";
       body = (
         <>
-          <Group label={f.doorType}>
+          <Group label={f.doorType} guess={nodeGuess(d, sel.ref, "front.kind")}>
             <OptionCards label={f.doorType} value={fr.kind} onChange={(k: FrontKind) => setF({ kind: k })}
               options={(["hinged_left", "hinged_right", "double", "lift_up", "drop_down", "panel"] as const).map((k) => ({ value: k, label: t.ed.doorKinds[k], picture: k }))} />
           </Group>
@@ -576,7 +583,7 @@ function ElementBody({ el, at, height, floor, colours, handle }: { el: Element; 
     case "drawers":
       return (
         <>
-          <Stepper label={f.count} value={el.count ?? 1} min={1} max={8} onChange={(n) => set({ count: n })} />
+          <Stepper label={f.count} value={el.count ?? 1} min={1} max={8} guess={nodeGuess(api.design, sel.ref, "count")} onChange={(n) => set({ count: n })} />
           <Group label={f.runner}>
             <OptionCards label={f.runner} value={el.runner ?? "standard"} onChange={(v) => set({ runner: v === "standard" ? undefined : v })}
               options={(["standard", "soft_close", "push"] as const).map((k) => ({ value: k, label: f.runners[k], picture: `runner_${k}` as PictureName }))} />
@@ -641,3 +648,9 @@ function setAcross(design: Design, ref: DesignRef, n: number, profile: ReturnTyp
   return r.design;
 }
 
+
+/** The schema path of a field of the selected node or element (a guess mark's path). */
+function nodeGuess(d: Parameters<typeof schemaPathOf>[0], ref: Parameters<typeof schemaPathOf>[1], field: string): string | null {
+  const base = schemaPathOf(d, ref);
+  return base && `${base}.${field}`;
+}

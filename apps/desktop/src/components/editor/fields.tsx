@@ -6,13 +6,17 @@ import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n";
 import { parseNumber } from "../../lib/design-edit";
+import { GuessTag } from "../DesignEditor";
+import { useGuess } from "./context";
 
 /**
  * A length in mm typed in the inspector: applied on Enter or when the field is left (not on every key, so a width is
  * not applied half typed). Arrow keys step by 1 mm, Shift by 10 mm. Out-of-range values show the range under the field.
  */
-export function MmField({ label, value, onCommit, min = 1, max = 5000, placeholder, readOnly = false, info, className, unit }: {
+export function MmField({ label, value, onCommit, min = 1, max = 5000, placeholder, readOnly = false, info, className, unit, guess }: {
   label: string;
+  /** Schema path: marked while a drawing conversion's guess there is still to check. */
+  guess?: string | null | undefined;
   value: number | undefined;
   onCommit: (v: number) => void;
   min?: number;
@@ -26,6 +30,7 @@ export function MmField({ label, value, onCommit, min = 1, max = 5000, placehold
   const { t, intl } = useI18n();
   const id = useId();
   const hintId = useId();
+  const g = useGuess(guess);
   const fmt = (v: number | undefined) => (v === undefined ? "" : new Intl.NumberFormat(intl, { maximumFractionDigits: 1, useGrouping: false }).format(v));
   const [text, setText] = useState(() => fmt(value));
   useEffect(() => setText(fmt(value)), [value]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -44,10 +49,11 @@ export function MmField({ label, value, onCommit, min = 1, max = 5000, placehold
       <span className="flex min-w-0 items-center gap-1">
         <Label htmlFor={id} className="min-w-0 truncate" title={label}>{label}</Label>
         {info}
+        {g.marked && <span className="ml-auto"><GuessTag what={label} onConfirm={g.confirm} /></span>}
       </span>
       <span className="relative">
         <Input id={id} type="text" inputMode="decimal" autoComplete="off" spellCheck={false} readOnly={readOnly}
-          className={cn("pr-10 text-right tabular-nums", readOnly && "border-dashed bg-muted/50 text-muted-foreground")}
+          className={cn("pr-10 text-right tabular-nums", readOnly && "border-dashed bg-muted/50 text-muted-foreground", g.marked && "border-dashed border-faint")}
           value={text} placeholder={placeholder} aria-invalid={bad || undefined} aria-describedby={bad ? hintId : undefined}
           onChange={(e) => setText(e.target.value)}
           onBlur={() => { if (!bad) commit(); else setText(fmt(value)); }}
@@ -71,12 +77,20 @@ export function MmField({ label, value, onCommit, min = 1, max = 5000, placehold
 }
 
 /** A small whole number with − and + buttons (drawer count, dividers). */
-export function Stepper({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void }) {
+export function Stepper({ label, value, min, max, onChange, guess }: {
+  label: string; value: number; min: number; max: number; onChange: (v: number) => void;
+  /** Schema path: marked while a drawing conversion's guess there is still to check. */
+  guess?: string | null | undefined;
+}) {
   const { t } = useI18n();
+  const g = useGuess(guess);
   return (
     <div role="group" aria-label={label} className="grid gap-1.5">
-      <span className="text-xs font-medium text-muted-foreground">{label}</span>
-      <span className="flex h-10 items-center gap-1 rounded-md border px-1">
+      <span className="flex min-w-0 items-center gap-1">
+        <span className="text-xs font-medium text-muted-foreground">{label}</span>
+        {g.marked && <span className="ml-auto"><GuessTag what={label} onConfirm={g.confirm} /></span>}
+      </span>
+      <span className={cn("flex h-10 items-center gap-1 rounded-md border px-1", g.marked && "border-dashed border-faint")}>
         <Button type="button" variant="ghost" size="icon-sm" aria-label={`${label} −`} disabled={value <= min} onClick={() => onChange(value - 1)}><Minus /></Button>
         <span className="min-w-8 flex-1 text-center tabular-nums" aria-live="polite">{value}</span>
         <Button type="button" variant="ghost" size="icon-sm" aria-label={`${label} +`} disabled={value >= max} onClick={() => onChange(value + 1)}><Plus /></Button>

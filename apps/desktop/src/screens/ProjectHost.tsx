@@ -1,22 +1,17 @@
-import { currentDesign } from "../lib/projects";
-import { withMeubleDesign, type CompanyProfile } from "@timbr/engine";
+import type { CompanyProfile } from "@timbr/engine";
 import { FolderOpen } from "lucide-react";
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { Screen, TopBar } from "../components/shell/TopBar";
 import { useI18n } from "../i18n";
 import type { ProjectView } from "../lib/nav";
-import { ScreenLoading } from "../components/ScreenLoading";
 import { platform } from "../lib/platform";
 import { useProjects } from "../lib/projects-context";
 import { fileErrorText, fileName, openProjectFile, saveDesign, saveProject, syncWithFile, type FileState } from "../lib/project-files";
 import type { Project, ProjectAsset } from "../lib/projects";
 import { ProjectScreen } from "./ProjectScreen";
 import { InfoTip } from "../components/InfoTip";
-
-// Drawing intake loads on first use (with the AI extraction code).
-const IntakeScreen = lazy(() => import("./IntakeScreen").then((m) => ({ default: m.IntakeScreen })));
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -43,17 +38,13 @@ function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
  * The project in the main window (DESIGN.md: Project screen): read from its store and its file, then the project screen;
  * a panel when its file is missing; the welcome canvas and Projects when it is gone.
  */
-export function ProjectHost({ view, onView, onGone, profile, onOpenModels }: {
+export function ProjectHost({ view, onGone, profile }: {
   view: ProjectView;
-  /** The project again on another step, or another project (a drawing made into a new one). */
-  onView: (view: ProjectView) => void;
   /** The project is gone or was removed from the list. */
   onGone: () => void;
   profile: CompanyProfile;
-  /** Settings › AI models (drawing intake without a usable model). */
-  onOpenModels: () => void;
 }) {
-  return <OpenProject key={`${view.id}:${view.opened ?? 0}`} id={view.id} tab={view.tab} step={view.step} meuble={view.meuble} onView={onView} onGone={onGone} profile={profile} onOpenModels={onOpenModels} />;
+  return <OpenProject key={`${view.id}:${view.opened ?? 0}`} id={view.id} tab={view.tab} step={view.step} meuble={view.meuble} onGone={onGone} profile={profile} />;
 }
 
 /** A project still loading or failed: the top bar and, when there is one, the error. */
@@ -68,16 +59,13 @@ function Pending({ error }: { error: string | null }) {
 
 /* One project ----------------------------------------------------------------------------------- */
 
-function OpenProject({ id, tab, step, meuble, onView, onGone, profile, onOpenModels }: {
+function OpenProject({ id, tab, step, meuble, onGone, profile }: {
   id: string;
   meuble: ProjectView["meuble"];
   tab: ProjectView["tab"];
   step: ProjectView["step"];
-  onView: (v: ProjectView) => void;
   onGone: () => void;
   profile: CompanyProfile;
-  /** Settings › AI models (drawing intake without a usable model). */
-  onOpenModels: () => void;
 }) {
   const { t } = useI18n();
   const projects = useProjects();
@@ -121,28 +109,6 @@ function OpenProject({ id, tab, step, meuble, onView, onGone, profile, onOpenMod
       initialStep={step}
       initialMeuble={meuble}
       onSaveDesign={(design) => saveDesign(id, design, profile)}
-      intake={(frame, meubleId) => (
-        <Suspense fallback={<ScreenLoading />}>
-          <IntakeScreen project={data.project!} profile={profile} onOpenModels={onOpenModels} {...frame}
-            onApply={async (design, source) => {
-              // Replaces the selected meuble's cabinets in the stored project (the screen wrote its last change first).
-              const stored = await platform.projects.get(id);
-              const project = stored ? currentDesign(stored.design, stored.name) : data.project!.design;
-              await keepSource(id, source, meubleId);
-              await saveDesign(id, withMeubleDesign(project, meubleId, design), profile);
-              await reloadList();
-              onView({ id, step: "design", meuble: meubleId, opened: Date.now() });
-            }}
-            onCreate={async (input, source) => {
-              const p = await platform.projects.create(input);
-              const design = currentDesign(input.design, input.name);
-              await keepSource(p.id, source, design.meubles[0]!.id);
-              await saveDesign(p.id, design, profile);
-              await reloadList();
-              onView({ id: p.id, step: "design" });
-            }} />
-        </Suspense>
-      )}
       file={{ path: path === undefined ? data.project.filePath : path, onSave: () => save(false), onSaveAs: () => save(true) }}
       sources={data.assets} readAsset={readAsset} />
   );
@@ -198,12 +164,6 @@ function MissingFile({ project, onLocated, onRemoved }: {
       </section>
     </Screen>
   );
-}
-
-/** Keeps the drawing intake read, unchanged, as the project's source (written into its project file). */
-async function keepSource(projectId: string, source: File, meubleId?: string) {
-  const mediaType = source.type || (source.name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "application/octet-stream");
-  await platform.projects.addAsset(projectId, { name: source.name, mediaType, role: "source", ...(meubleId ? { meubleId } : {}), bytes: new Uint8Array(await source.arrayBuffer()) });
 }
 
 function ProjectGone({ onBack }: { onBack: () => void }) {

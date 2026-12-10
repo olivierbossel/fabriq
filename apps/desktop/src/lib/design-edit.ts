@@ -353,3 +353,32 @@ export function parseNumber(text: string): number | undefined {
 }
 
 export { isLeaf };
+
+/**
+ * The schema path of an element named by ids (a cabinet, a column, a compartment anywhere in its tree, an element of
+ * it): the notation of input issues and of drawing intake's guesses. Null when it is not in the design.
+ */
+export function schemaPathOf(d: DesignInput, ref: { cabinetId: string; columnId?: string | undefined; nodeId?: string | undefined; elementId?: string | undefined }): string | null {
+  const ci = d.cabinets.findIndex((c) => c.id === ref.cabinetId);
+  if (ci < 0) return null;
+  const head = `cabinets.${ci}`;
+  if (!ref.columnId) return head;
+  const cols = d.cabinets[ci]!.columns;
+  const cj = cols.findIndex((c) => c.id === ref.columnId);
+  if (cj < 0) return null;
+  const colPath = `${head}.columns.${cj}`;
+  if (!ref.nodeId) return colPath;
+  const find = (n: Compartment, path: string): { n: Compartment; path: string } | null => {
+    if (n.id === ref.nodeId) return { n, path };
+    for (const [k, c] of (n.split?.children ?? []).entries()) {
+      const hit = find(c, `${path}.split.children.${k}`);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  const hit = find(cols[cj]!.root, `${colPath}.root`);
+  if (!hit) return null;
+  if (!ref.elementId) return hit.path;
+  const ei = (hit.n.elements ?? []).findIndex((e) => e.id === ref.elementId);
+  return ei < 0 ? null : `${hit.path}.elements.${ei}`;
+}

@@ -3,7 +3,7 @@ import {
   renameMeuble, templateDesign, withMeubleDesign, type Build, type CompanyProfile, type Design, type DesignInput, type EngineMessage, type InputIssue,
   type ProjectDesignInput,
 } from "@timbr/engine";
-import { FileImage, FileScan, Layers, LibraryBig, TriangleAlert } from "lucide-react";
+import { FileImage, Layers, LibraryBig, TriangleAlert } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -25,6 +25,11 @@ import { Segmented } from "../components/Field";
 import { PartsList } from "../components/PartsList";
 import { ProjectFileMenu, type FileSaveState } from "../components/ProjectFileMenu";
 import { SourceView } from "../components/SourceView";
+import { DrawingStep } from "../components/conversion/DrawingStep";
+import { ToCheckPill } from "../components/conversion/ToCheckPill";
+import { useConversion, useConversionFlush } from "../lib/conversion/context";
+import { recordAsset, writeRecord } from "../lib/conversion/commit";
+import { editedSince, parseRecord, toCheck, withConfirmed, type ConversionRecord } from "../lib/conversion/record";
 import { type FileCommand } from "../lib/project-files";
 import { platform } from "../lib/platform";
 import { ariaKeys, KEYMAP, useShortcuts, type Keys } from "../lib/shortcuts";
@@ -109,18 +114,6 @@ function useAutosave(design: ProjectDesignInput, valid: boolean, save: ((d: Proj
  * build of the design (parts, layout, cutting plan) is shown live; no cost and no price (pricing is out of the
  * interface for now).
  */
-/** What the Drawing step hands to drawing intake: the project's top bar, the stored drawing to read again, the way back. */
-export interface IntakeFrame {
-  /** The project's top bar with intake's status and actions. */
-  top: (bar: { status?: ReactNode; actions?: ReactNode }) => ReactNode;
-  /** The stored source drawing, read again without choosing it (null: choose a file). */
-  initialFile: (() => Promise<File>) | null;
-  /** Start reading as soon as the stored drawing is open (R on the source view). */
-  autoRead: boolean;
-  /** Back to the source view (Discard, or Escape before reading); null when there is no source to go back to. */
-  onClose: (() => void) | null;
-}
-
 /** A project's screen, with its focus mode (⇧⌘F): no top bar, the side panels folded. */
 export function ProjectScreen(props: Parameters<typeof ProjectBody>[0]) {
   const [focus, setFocus] = useState(false);
@@ -128,7 +121,7 @@ export function ProjectScreen(props: Parameters<typeof ProjectBody>[0]) {
   return <WorkLayoutContext.Provider value={layout}><ProjectBody {...props} /></WorkLayoutContext.Provider>;
 }
 
-function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, initialStep, initialMeuble, file, sources, readAsset, scene: storedScene, intake }: {
+function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, initialStep, initialMeuble, file, sources, readAsset, scene: storedScene }: {
   project: ProjectInput;
   /** The presentation scene stored with the project (room, light, camera, renders). */
   scene: Scene;
@@ -142,11 +135,9 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   initialStep?: Step | undefined;
   /** The meuble to open on (else the first). */
   initialMeuble?: string | undefined;
-  /** Drawing intake inside the Drawing step, for the selected meuble. */
-  intake: (frame: IntakeFrame, meubleId: string) => ReactNode;
   /** The project file: its path (null: not saved as a file), Save and Save as. */
   file: { path: string | null; onSave: () => Promise<unknown>; onSaveAs: () => Promise<unknown> };
-  /** Source drawings kept by intake (the first is shown in the Source tab). */
+  /** The project's assets as opened: source drawings and conversion records (read again after a record changes). */
   sources: ProjectAsset[];
   readAsset: (sha256: string) => Promise<Uint8Array>;
 }) {
@@ -177,7 +168,10 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   // Render's scene is kept here between visits of the step.
   const [scene, setScene] = useState(storedScene);
   const [tab, setTab] = useState<InspectorTab>(() => (initialTab && initialTab !== "design" && (initialTab !== "source" || sources.length > 0) ? initialTab : "parts"));
-  const source = meubleSource(sources, meuble, !multi);
+  // The assets change here when a meuble's conversion record is rewritten (a value confirmed in Design).
+  const [assets, setAssets] = useState(sources);
+  const source = meubleSource(assets, meuble, !multi);
+  const convRecord = useMeubleRecord(assets, meubleId, readAsset);
   // Build shows the selected meuble, or every meuble together (A).
   const [allMeubles, setAllMeubles] = useState(false);
   const showAll = step === "build" && allMeubles && multi;
@@ -259,12 +253,42 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   const goStep = useCallback((next: Step) => {
     void flushRef.current().finally(() => setStep(next));
   }, []);
-  const [reading, setReading] = useState<"no" | "open" | "auto">("no");
   const { focus, setFocus } = useWorkLayout();
-  const readDrawing = useCallback(() => {
-    setReading(source ? "auto" : "open");
-    goStep("drawing");
-  }, [goStep, source]);
+  // A conversion that adds to or updates this project writes its last change first.
+  useConversionFlush(autosave.flush);
+  const conversion = useConversion();
+  const origin = { projectId, projectName: project.name, meubleId, meubleName: meuble.name };
+  const readDrawing = () => conversion.choose(origin);
+
+  // Values to check (DESIGN.md: Values to check in Design): the kept version's unsure values not edited or confirmed.
+  const marks = useMemo(() => (convRecord ? toCheck(convRecord, design) : []), [convRecord, design]);
+  const markSet = useMemo(() => new Set(marks), [marks]);
+  const onSaveRef = useRef(onSaveDesign);
+  onSaveRef.current = onSaveDesign;
+  const keepRecord = useCallback(async (meubleId: string, next: ConversionRecord) => {
+    try {
+      await writeRecord(platform.projects, projectId, meubleId, next);
+      setAssets(await platform.projects.listAssets(projectId));
+      // The project file carries the record: written again with the design.
+      await flushRef.current();
+      await onSaveRef.current(historyRef.current.present);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e));
+    }
+  }, [projectId]);
+  const confirmMark = useCallback((path: string) => {
+    if (convRecord) void keepRecord(meubleIdRef.current, withConfirmed(convRecord, [path]));
+  }, [convRecord, keepRecord]);
+  // An edited unsure value is no longer to check, also after undo: the record is rewritten once the edits settle.
+  useEffect(() => {
+    if (!convRecord) return;
+    const unsure = new Set(convRecord.versions.find((v) => v.n === convRecord.kept)?.uncertain ?? []);
+    const edited = editedSince(convRecord, design).map((c) => c.path).filter((p) => unsure.has(p));
+    if (edited.length === 0) return;
+    const id = meubleId;
+    const timer = setTimeout(() => void keepRecord(id, withConfirmed(convRecord, edited)), 1200);
+    return () => clearTimeout(timer);
+  }, [convRecord, design, meubleId, keepRecord]);
   const p = KEYMAP.project;
   const a = t.keys.a;
   const stepNames = t.keys.steps;
@@ -273,7 +297,6 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
     { id: "step.design", keys: p.design, label: stepNames.design, group: "steps", run: () => goStep("design") },
     { id: "step.render", keys: p.render, label: stepNames.render, group: "steps", run: () => goStep("render") },
     { id: "step.build", keys: p.build, label: stepNames.build, group: "steps", run: () => goStep("build") },
-    { id: "readDrawing", keys: [], label: a.readDrawing, group: "file", run: readDrawing },
     { id: "addToLibrary", keys: [], label: a.addToLibrary, group: "file", run: () => void toLibrary() },
     { id: "focus", keys: p.focus, label: focus ? t.keys.focus.leave : a.focus, group: "view", run: () => setFocus(!focus) },
     // Esc leaves focus mode only when nothing in the step wants it (a selection, a drag, a render).
@@ -435,7 +458,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   );
   const top = (bar: { status?: ReactNode; actions?: ReactNode } = {}) => focus ? <FocusChrome /> : (
     <TopBar crumbs={[{ label: project.name }]}
-      status={<div className="flex min-w-0 items-center gap-2">{switcher}{bar.status ?? (build ? statusPill() : null)}{meubleDialogs}</div>}
+      status={<div className="flex min-w-0 items-center gap-2">{switcher}{bar.status ?? (build ? statusPill() : null)}{step === "design" && marks.length > 0 && <ToCheckPill paths={marks} onConfirm={confirmMark} />}{meubleDialogs}</div>}
       center={<StepTabs value={step} onChange={goStep} />}>
       {bar.actions}
       <ProjectFileMenu path={file.path} state={fileState} onSave={() => void saveFile("save")} onSaveAs={() => void saveFile("saveAs")}
@@ -451,8 +474,8 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
 
   if (step === "drawing") {
     return (
-      <DrawingStep key={reading === "no" ? "source" : "read"} source={source} readAsset={readAsset} reading={reading} setReading={setReading}
-        top={top} intake={(frame) => intake(frame, meubleId)} />
+      <DrawingStep key={meubleId} origin={origin} design={design} profile={profile} source={source} record={source && convRecord?.source === source.sha256 ? convRecord : null}
+        readAsset={readAsset} top={top} flush={() => flushRef.current()} onOpenDesign={() => goStep("design")} />
     );
   }
   if (!build) return <InvalidDesign top={top()} issues={result.issues} />;
@@ -493,7 +516,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
         <EditorWorkspace design={lastParsed.current} profile={profile} build={build} current={current}
           onChange={(next) => change(next as DesignInput, null)}
           undo={{ canUndo: canUndo(history), canRedo: canRedo(history), onUndo: doUndo, onRedo: doRedo }}
-          parts={partsList} />
+          parts={partsList} guesses={convRecord ? { paths: markSet, onConfirm: confirmMark } : undefined} />
       </Screen>
     );
   }
@@ -737,45 +760,6 @@ function InvalidDesign({ top, issues }: { top: ReactNode; issues: InputIssue[] }
   );
 }
 
-/**
- * The Drawing step: the stored source drawing with Read again (R), or drawing intake (no source yet, or reading again
- * from the stored file).
- */
-function DrawingStep({ source, readAsset, reading, setReading, top, intake }: {
-  source: ProjectAsset | null;
-  readAsset: (sha256: string) => Promise<Uint8Array>;
-  reading: "no" | "open" | "auto";
-  setReading: (r: "no" | "open" | "auto") => void;
-  top: IntakeFrame["top"];
-  intake: (frame: IntakeFrame) => ReactNode;
-}) {
-  const { t } = useI18n();
-  const showSource = !!source && reading === "no";
-  useShortcuts("step", showSource ? [
-    { id: "read", keys: KEYMAP.drawing.read, label: t.keys.readAgain, group: "tools", run: () => setReading("auto") },
-  ] : null, t.keys.steps.drawing);
-  if (!showSource) {
-    const file = source ? async () => new File([await readAsset(source.sha256) as BlobPart], source.name, { type: source.mediaType }) : null;
-    return intake({ top, initialFile: file, autoRead: reading === "auto", onClose: source ? () => setReading("no") : null });
-  }
-  return (
-    <Screen top={top({
-      actions: (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button variant="outline" className="shrink-0" onClick={() => setReading("auto")}><FileScan />{t.keys.readAgain}</Button>
-          </TooltipTrigger>
-          <TooltipContent><TipWithKeys label={t.project.readDrawingHint} keys={KEYMAP.drawing.read} /></TooltipContent>
-        </Tooltip>
-      ),
-    })} full>
-      <section aria-label={t.files.source.tab} className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-card">
-        <SourceView asset={source} read={readAsset} />
-      </section>
-    </Screen>
-  );
-}
-
 /** The meuble an undo or redo step changed (added, restored or edited), when it is still in the project. */
 function changedMeuble(before: ProjectDesignInput, after: ProjectDesignInput): string | null {
   const old = new Map(before.meubles.map((m) => [m.id, m]));
@@ -788,4 +772,18 @@ function meubleBuilds(project: ProjectDesignInput, profile: CompanyProfile): { n
     const r = evaluate(meubleDesign(project, m.id), profile, false);
     return r.build ? [{ name: m.name, build: r.build }] : [];
   });
+}
+
+/** The selected meuble's conversion record, read from its asset (null: none, or one this version does not read). */
+function useMeubleRecord(assets: readonly ProjectAsset[], meubleId: string, readAsset: (sha256: string) => Promise<Uint8Array>): ConversionRecord | null {
+  const asset = recordAsset(assets, meubleId);
+  const sha = asset?.sha256 ?? null;
+  const [loaded, setLoaded] = useState<{ sha: string; record: ConversionRecord | null } | null>(null);
+  useEffect(() => {
+    if (!sha) return;
+    let live = true;
+    readAsset(sha).then((bytes) => live && setLoaded({ sha, record: parseRecord(bytes) }), () => live && setLoaded({ sha, record: null }));
+    return () => { live = false; };
+  }, [sha, readAsset]);
+  return sha && loaded?.sha === sha ? loaded.record : null;
 }

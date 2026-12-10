@@ -302,7 +302,7 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
           {profileError ? (
             <p className="panel m-3 px-5 py-4 font-medium" role="alert">{t.profileEditor.loadError(profileError)}</p>
           ) : !profile ? null : project ? (
-            <ProjectHost view={project} onView={openProject} onGone={closeProject} profile={profile} onOpenModels={openModels} />
+            <ProjectHost view={project} onGone={closeProject} profile={profile} />
           ) : (
             <Welcome />
           )}

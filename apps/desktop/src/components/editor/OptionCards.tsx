@@ -1,3 +1,5 @@
+import { GuessTag } from "../DesignEditor";
+import { useGuess } from "./context";
 import type { ReactNode } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -63,10 +65,15 @@ function Wrap({ reason, children }: { reason: string | undefined; children: Reac
 }
 
 /** A labelled group in an inspector: a label (with an optional info tip) over its control. */
-export function Group({ label, info, children, className }: { label: string; info?: ReactNode; children: ReactNode; className?: string }) {
+export function Group({ label, info, children, className, guess }: {
+  label: string; info?: ReactNode; children: ReactNode; className?: string;
+  /** Schema path: marked while a drawing conversion's guess there is still to check. */
+  guess?: string | null | undefined;
+}) {
+  const g = useGuess(guess);
   return (
     <div role="group" aria-label={label} className={cn("grid gap-1.5", className)}>
-      <span className="flex min-h-6 items-center gap-1 text-xs font-medium text-muted-foreground">{label}{info}</span>
+      <span className="flex min-h-6 items-center gap-1 text-xs font-medium text-muted-foreground">{label}{info}{g.marked && <span className="ml-auto"><GuessTag what={label} onConfirm={g.confirm} /></span>}</span>
       {children}
     </div>
   );

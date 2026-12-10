@@ -91,8 +91,10 @@ export function ValidateDialog({ open, onOpenChange, unitName, fileBase, origin,
   return (
     <Dialog open={open} onOpenChange={(v) => !busy && onOpenChange(v)}>
       <DialogContent className="sm:max-w-lg" closeLabel={t.shell.close}
-        onOpenAutoFocus={(e) => { e.preventDefault(); (nameRef.current ?? (e.currentTarget as HTMLElement).querySelector<HTMLElement>("[role=radio]"))?.focus(); }}>
-        <form className="grid gap-5" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+        onOpenAutoFocus={(e) => { e.preventDefault(); (nameRef.current ?? (e.currentTarget as HTMLElement).querySelector<HTMLElement>("button[type=submit]"))?.focus(); }}>
+        <form className="grid gap-5" onSubmit={(e) => { e.preventDefault(); void submit(); }}
+          // ↵ on a choice confirms it, as in a field.
+          onKeyDown={(e) => { if (e.key === "Enter" && (e.target as HTMLElement).getAttribute("role") === "radio" && ready && !busy) { e.preventDefault(); void submit(); } }}>
           <DialogHeader>
             <div className="flex items-center gap-2">
               <DialogTitle>{d.title}</DialogTitle>

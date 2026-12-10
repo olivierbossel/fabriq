@@ -68,10 +68,10 @@ export const KEYMAP = {
     create: "n",
     search: "/",
   },
-  /** The Drawing step: Rework with AI. */
+  /** The Drawing step: Rework with AI, Replace drawing…. */
   drawing: {
     read: "r",
-    apply: "mod+enter",
+    replace: "shift+r",
   },
   /** The conversion workspace over the window (DESIGN.md: Conversion workspace). */
   conversion: {

@@ -32,6 +32,8 @@ export interface EditorApi {
   hasGlass: boolean;
   /** True while a pointer drag is under way in the elevation (set by the elevation editor). */
   dragging: RefObject<boolean>;
+  /** Values a drawing conversion was unsure of, still to check (schema paths), and how to confirm one. */
+  guesses?: { paths: ReadonlySet<string>; onConfirm: (path: string) => void } | undefined;
 }
 
 export const EditorContext = createContext<EditorApi | null>(null);
@@ -44,3 +46,10 @@ export function useEditor(): EditorApi {
 
 export const refEquals = (a: DesignRef, b: DesignRef) =>
   a.cabinetId === b.cabinetId && a.columnId === b.columnId && a.nodeId === b.nodeId && a.elementId === b.elementId && !!a.front === !!b.front;
+
+/** Whether a schema path is still to check in this editor, and its confirm control (DESIGN.md: guess mark). */
+export function useGuess(path: string | null | undefined): { marked: boolean; confirm: () => void } {
+  const api = useContext(EditorContext);
+  const marked = !!path && !!api?.guesses?.paths.has(path);
+  return { marked, confirm: () => path && api?.guesses?.onConfirm(path) };
+}
