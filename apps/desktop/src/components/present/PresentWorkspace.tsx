@@ -36,7 +36,7 @@ import { newRenderId } from "../../lib/scene/renders";
 import { NumberField, Segmented, SelectField } from "../Field";
 import { InfoTip } from "../InfoTip";
 import { customBase, frontList, frontsMode, openAllEntries, refusalOf, setFrontAmount, toggleFront, type OpenEntry, type Refusal, type ResolvedFronts } from "../../lib/editor/open-fronts";
-import { KEYMAP, useShortcuts, type ShortcutDef } from "../../lib/shortcuts";
+import { ariaKeys, KEYMAP, useShortcuts, type ShortcutDef } from "../../lib/shortcuts";
 import { KeyTab, TipWithKeys } from "../shell/Keys";
 import { FrontsControl, refusalToast } from "./FrontsControl";
 import type { RenderProgress } from "./render";
@@ -44,6 +44,7 @@ import { evaluate } from "../../lib/evaluate";
 import { obbOverlap } from "../../lib/editor/open-fronts";
 import { sceneBounds } from "../../lib/preview3d";
 import { placeAt, type Blocked, type PlacedMeuble } from "../../lib/scene/placement";
+import { MEUBLE_KEYS } from "../project/MeubleSwitcher";
 import { Viewport, type FurnitureInput, type ViewportHandle } from "./Viewport";
 
 /**
@@ -196,7 +197,8 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
     if (!m) return;
     if (m.blocked) {
       setBlocked(blockedText(m.blocked));
-      toast(blockedText(m.blocked));
+      // Outside the Units tab the panel's line is not in sight.
+      if (panelRef.current !== "meubles") toast(blockedText(m.blocked));
       return;
     }
     setBlocked(null);
@@ -232,6 +234,8 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
   // Render keys: ⌘↵ renders, Esc stops (keeping the image so far), 1–4 the quality, R/L/C the tabs, [ ] the room,
   // , . the light, V the camera view, F the engine, O the fronts (closed, open, custom).
   const [panel, setPanel] = useState<"room" | "meubles" | "light" | "camera">("room");
+  const panelRef = useRef(panel);
+  panelRef.current = panel;
   const kr = KEYMAP.render;
   const a = t.keys.a;
   const cycle = <T,>(list: readonly T[], value: T, step: 1 | -1) => list[(list.indexOf(value) + step + list.length) % list.length]!;
@@ -270,6 +274,7 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
       { id: "meuble.turn", keys: kr.turn, label: tm.turn, group: "render" as const, run: () => (busy ? false : turnSelected(90)) },
       { id: "meuble.turnBack", keys: kr.turnBack, label: tm.turnBack, group: "render" as const, run: () => (busy ? false : turnSelected(-90)) },
       { id: "meuble.toggle", keys: kr.toggleMeuble, label: tm.toggle, group: "render" as const, run: () => (busy ? false : toggleVisible(selId)) },
+      { id: "meuble.wall", keys: kr.wallMeuble, label: tm.reset, group: "render" as const, run: () => (busy || !placement.visible ? false : placeSelected({ x: null, y: null, rotation: 0 })) },
       { id: "meuble.focus", keys: kr.focusMeuble, label: tm.focus, group: "render" as const, run: () => (busy || !placement.visible ? false : frameSelected()) },
     ] : []),
     { id: "room.previous", keys: kr.previousRoom, label: a.previousRoom, group: "render", run: room(-1) },
@@ -334,7 +339,7 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
       </div>
       <Tabs value={panel} onValueChange={(v) => setPanel(v as typeof panel)} className="flex min-h-0 flex-1 flex-col gap-0">
         <div className="shrink-0 px-5 pt-3">
-          <TabsList aria-label={p.tabs.label} className="w-full">
+          <TabsList aria-label={p.tabs.label} className="w-full [&>button]:min-w-0 [&>button]:overflow-hidden [&>button]:px-1 [&>button]:text-xs">
             <KeyTab value="room" label={p.tabs.room} keys={kr.room} />
             <KeyTab value="meubles" label={tm.tab} keys={kr.meubles} />
             <KeyTab value="light" label={p.tabs.light} keys={kr.light} />
@@ -500,16 +505,21 @@ function MeublesPanel({ meubles, selected, onSelect, settings, placed, blocked, 
     <>
       {meubles.length > 1 && (
         <ul aria-label={m.label} className="-mx-2 grid gap-0.5">
-          {meubles.map((x) => {
+          {meubles.map((x, i) => {
             const visible = placementOf(settings, x.id).visible;
             const current = x.id === selected;
             return (
               <li key={x.id} className={cn("flex min-w-0 items-center gap-1 rounded-md pr-1", current && "bg-primary-soft")}>
-                <button type="button" onClick={() => onSelect(x.id)} aria-current={current ? "true" : undefined}
-                  className={cn("h-9 min-w-0 flex-1 truncate rounded-md px-2 text-left text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
-                    current ? "font-medium text-primary-ink" : "text-foreground hover:bg-accent", !visible && "text-muted-foreground")}>
-                  {x.name}
-                </button>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button type="button" onClick={() => onSelect(x.id)} aria-current={current ? "true" : undefined} aria-keyshortcuts={i < MEUBLE_KEYS.length ? ariaKeys(MEUBLE_KEYS[i]!) : undefined}
+                      className={cn("h-9 min-w-0 flex-1 truncate rounded-md px-2 text-left text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+                        current ? "font-medium text-primary-ink" : "text-foreground hover:bg-accent", !visible && "text-muted-foreground")}>
+                      {x.name}
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent>{i < MEUBLE_KEYS.length ? <TipWithKeys label={x.name} keys={MEUBLE_KEYS[i]!} /> : x.name}</TooltipContent>
+                </Tooltip>
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0 text-muted-foreground" disabled={disabled || !visible}
@@ -533,7 +543,7 @@ function MeublesPanel({ meubles, selected, onSelect, settings, placed, blocked, 
       )}
       {meubles.length > 1 && <Separator />}
       <div className="flex min-w-0 items-center gap-1">
-        <h3 className="min-w-0 truncate text-sm font-semibold">{meubles.length > 1 ? sel.name : m.place}</h3>
+        <h3 className="min-w-0 truncate text-sm font-semibold">{m.place}</h3>
         <InfoTip label={m.place}>{m.placeHint}</InfoTip>
         {!p.visible && <span className="ml-auto shrink-0 text-xs text-muted-foreground">{m.hidden}</span>}
       </div>
@@ -561,8 +571,13 @@ function MeublesPanel({ meubles, selected, onSelect, settings, placed, blocked, 
           </Tooltip>
         </div>
         {(p.x !== null || p.y !== null || p.rotation !== 0) && (
-          <Button type="button" variant="ghost" size="sm" className="justify-self-start text-muted-foreground" disabled={disabled || !p.visible}
-            onClick={() => onPlace({ x: null, y: null, rotation: 0 })}>{m.reset}</Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button type="button" variant="outline" size="sm" className="justify-self-start" disabled={disabled || !p.visible}
+                aria-keyshortcuts={ariaKeys(kr.wallMeuble)} onClick={() => onPlace({ x: null, y: null, rotation: 0 })}>{m.reset}</Button>
+            </TooltipTrigger>
+            <TooltipContent><TipWithKeys label={m.reset} keys={kr.wallMeuble} /></TooltipContent>
+          </Tooltip>
         )}
         {blocked && <p className="text-xs font-medium text-foreground" role="status">{blocked}</p>}
       </div>

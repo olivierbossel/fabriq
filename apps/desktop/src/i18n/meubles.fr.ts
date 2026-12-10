@@ -12,7 +12,7 @@ export const meublesFr: typeof meublesEn = {
   duplicate: "Dupliquer le meuble",
   rename: "Renommer le meuble…",
   delete: "Supprimer le meuble…",
-  more: "Autres meubles",
+  more: "Menu des meubles",
   count: (n) => (n === 1 ? "1 meuble" : `${n} meubles`),
   renameTitle: "Renommer le meuble",
   name: "Nom",

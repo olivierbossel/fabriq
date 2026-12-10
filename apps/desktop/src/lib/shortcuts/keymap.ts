@@ -133,6 +133,7 @@ export const KEYMAP = {
     turnBack: "shift+t",
     toggleMeuble: "h",
     focusMeuble: "z",
+    wallMeuble: "w",
   },
   build: {
     view2d: "2",

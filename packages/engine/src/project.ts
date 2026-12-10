@@ -303,7 +303,7 @@ function meubleExtent(cabinets: readonly CabinetInputOf[]): { minX: number; maxX
 /**
  * The whole project as one version 2 design: every meuble's cabinets, side by side in meuble order with
  * `MEUBLE_GAP` between them (each cabinet gets an explicit placement), ids `<n>.<cabinet id>` and names
- * `<meuble> – <cabinet>`. A one-meuble project gives that meuble's design unchanged.
+ * `<meuble> – <cabinet>` (the meuble's name alone for its only cabinet or one of the same name). A one-meuble project gives that meuble's design unchanged.
  */
 export function flattenProject(project: ProjectDesignInput): DesignInput {
   if (project.meubles.length === 1) return meubleDesign(project, project.meubles[0]!.id);
@@ -312,13 +312,16 @@ export function flattenProject(project: ProjectDesignInput): DesignInput {
   project.meubles.forEach((m, i) => {
     const ext = meubleExtent(m.cabinets);
     const shift = offset - ext.minX;
-    const own = m.defaults;
+    const defaults = m.defaults;
     m.cabinets.forEach((c, k) => {
       const p = ext.placements[k]!;
-      const flat: CabinetInputOf = { ...c, id: flatCabinetId(i, c.id), name: `${m.name} – ${c.name ?? c.id}`, placement: { ...p, x: p.x + shift } };
+      // The meuble's name alone when the cabinet adds nothing to it (its only cabinet, or the same name).
+      const own = c.name ?? c.id;
+      const name = m.cabinets.length === 1 || own.trim().toLowerCase() === m.name.trim().toLowerCase() ? m.name : `${m.name} – ${own}`;
+      const flat: CabinetInputOf = { ...c, id: flatCabinetId(i, c.id), name, placement: { ...p, x: p.x + shift } };
       // The meuble's own defaults move onto its cabinets (under their own materials and handle).
-      if (own?.materials) flat.materials = { ...own.materials, ...c.materials };
-      if (own?.handle && !c.handle) flat.handle = own.handle;
+      if (defaults?.materials) flat.materials = { ...defaults.materials, ...c.materials };
+      if (defaults?.handle && !c.handle) flat.handle = defaults.handle;
       cabinets.push(flat);
     });
     offset += ext.maxX - ext.minX + MEUBLE_GAP;

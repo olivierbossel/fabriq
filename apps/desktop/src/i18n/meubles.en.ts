@@ -12,7 +12,7 @@ export const meublesEn = {
   duplicate: "Duplicate unit",
   rename: "Rename unit…",
   delete: "Delete unit…",
-  more: "More units",
+  more: "Units menu",
   count: (n: number) => (n === 1 ? "1 unit" : `${n} units`),
   renameTitle: "Rename unit",
   name: "Name",

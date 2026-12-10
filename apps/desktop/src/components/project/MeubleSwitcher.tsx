@@ -77,7 +77,7 @@ export function MeubleSwitcher({ meubles, selected, onSelect, onAdd, onDuplicate
             )}
           </DropdownMenuTrigger>
         </TooltipTrigger>
-        <TooltipContent>{wide ? m.more : m.count(meubles.length)}</TooltipContent>
+        <TooltipContent>{wide ? m.more : <TipWithKeys label={`${m.more} · ${m.count(meubles.length)}`} keys={MEUBLE_KEYS[Math.min(meubles.findIndex((x) => x.id === current.id), MEUBLE_KEYS.length - 1)]!} />}</TooltipContent>
       </Tooltip>
       <DropdownMenuContent align="start" className="min-w-64">
         <DropdownMenuLabel className="text-xs text-muted-foreground">{m.label}</DropdownMenuLabel>
@@ -182,7 +182,7 @@ export function DeleteMeubleDialog({ name, open, onClose, onDelete }: {
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>{m.cancel}</AlertDialogCancel>
-          <AlertDialogAction onClick={onDelete}>{m.deleteConfirm}</AlertDialogAction>
+          <AlertDialogAction variant="destructive" onClick={onDelete}>{m.deleteConfirm}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

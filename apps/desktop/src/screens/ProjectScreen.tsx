@@ -312,7 +312,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   const addNewMeuble = () => {
     const p = historyRef.current.present;
     if (p.meubles.length >= MAX_MEUBLES) return void toast.error(tm.tooMany(MAX_MEUBLES));
-    const { project: next, id } = addMeuble(p, templateDesign("bookcase"), tm.defaultName);
+    const { project: next, id } = addMeuble(p, templateDesign("bookcase"), tm.selectN(p.meubles.length + 1));
     changeProject(next);
     selectMeuble(id);
     toast.success(tm.added(meubleOf(next, id).name));
@@ -567,7 +567,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
               {multi && <p className="mt-0.5 truncate text-sm font-medium" title={showAll ? tm.all : meuble.name}>{showAll ? tm.count(projectDesign.meubles.length) : meuble.name}</p>}
               {project.customer && <p className="mt-1 truncate text-xs text-muted-foreground">{project.customer}</p>}
               <p className="truncate text-xs text-muted-foreground">
-                {cab.width} × {cab.height} × {cab.depth} mm · {t.project.columns(cab.columns.length)}
+                {showAll && cab.name ? `${cab.name} · ` : ""}{cab.width} × {cab.height} × {cab.depth} mm · {t.project.columns(cab.columns.length)}
               </p>
             </div>
             <Chip color={front} size="header" />
