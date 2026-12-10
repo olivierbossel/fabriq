@@ -1,12 +1,12 @@
 import {
-  addColumnAt, columnMinWidth, columnSizeRange, equaliseColumns, setCabinetSize, setColumnSize, lookup, merge, mirrorCabinet, nudgeUpright, remove, resolvedNodeOf, setColumnWidth, setFront, setNodeSize, split,
+  addColumnAt, columnMinWidth, setTopSlope, slopeHeightRange, slopeOf, columnSizeRange, equaliseColumns, setCabinetSize, setColumnSize, lookup, merge, mirrorCabinet, nudgeUpright, remove, resolvedNodeOf, setColumnWidth, setFront, setNodeSize, split,
   TEMPLATE_IDS, updateCabinet, updateElement, type Design, type DesignRef, type Element, type Front, type FrontKind, type MaterialSlot,
   type ResolvedCabinet, type TemplateId,
 } from "@timbr/engine";
 import {
   ArrowLeft, ChevronRight, Copy, FlipHorizontal2, Layers, Move3d, PaintBucket, PanelTop, Plus, Settings2, SquareDashedBottom, Trash2, type LucideIcon,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -31,6 +31,7 @@ import { ColourField } from "./ColourField";
 import { useEditor } from "./context";
 import { HandleField } from "./HandleField";
 import { Measure, MmField, Stepper } from "./fields";
+import { OPEN_PANEL_EVENT, slopeBlocked, slopeTop } from "../../lib/editor/slope";
 import { Group, OptionCards } from "./OptionCards";
 import { Picture, type PictureName } from "./pictures";
 
@@ -45,6 +46,12 @@ export function SidePanel({ cabinet }: { cabinet: ResolvedCabinet }) {
   const [panel, setPanel] = useState<Panel>("menu");
   const sel = api.selection;
   // A new selection below the cabinet shows its inspector; coming back to the cabinet shows the menu.
+  // A key may ask for a panel (⇧S: the Top panel's Low side field).
+  useEffect(() => {
+    const on = (e: Event) => setPanel((e as CustomEvent<Exclude<Panel, "menu">>).detail);
+    window.addEventListener(OPEN_PANEL_EVENT, on);
+    return () => window.removeEventListener(OPEN_PANEL_EVENT, on);
+  }, []);
   const [lastKind, setLastKind] = useState(sel.kind);
   if (lastKind !== sel.kind) {
     setLastKind(sel.kind);
@@ -137,7 +144,7 @@ function CabinetMenu({ cabinet, open }: { cabinet: ResolvedCabinet; open: (p: Pa
           <ul className="grid grid-cols-1">
             {item("dimensions", Move3d, m.dimensions, m.summary(mm(cabinet.width, intl), mm(cabinet.height, intl), mm(cabinet.depth, intl)),
               guessed(["width", "height", "depth", ...cab.columns.map((_, k) => `columns.${k}.width`)]))}
-            {item("top", PanelTop, m.top, cabinet.top.kind === "none" ? t.ed.top.none : t.ed.top.board)}
+            {item("top", PanelTop, m.top, [cabinet.top.kind === "none" ? t.ed.top.none : t.ed.top.board, ...(cabinet.top.slope ? [t.ed.top.sloped] : [])].join(" · "))}
             {item("base", SquareDashedBottom, m.base, t.ed.base[cabinet.base.kind])}
             {item("options", Settings2, m.options)}
           </ul>
@@ -230,19 +237,51 @@ function CabinetPanel({ panel, cabinet, back }: { panel: Exclude<Panel, "menu">;
   } else if (panel === "top") {
     const top = cab.top ?? { kind: "board" as const };
     const o = top.overhang ?? {};
+    // The slope stays when the top's kind or overhang changes (the engine refuses a slope with an overhang).
+    const keep = top.slope ? { slope: top.slope } : {};
+    const blocked = slopeBlocked(api.design, cab.id);
+    const blockedWhy = blocked === "columns" ? t.ed.top.slopeColumns : blocked === "overhang" ? t.ed.top.slopeOverhang : undefined;
+    const range = slopeHeightRange(api.design, cab.id, api.profile);
+    const angle = slopeOf(cabinet)?.angle;
     body = (
       <>
-        <OptionCards label={t.ed.top.kind} columns={2} value={top.kind} onChange={(k) => set({ top: k === "none" ? { kind: "none" } : { kind: "board", ...(top.overhang ? { overhang: top.overhang } : {}) } })}
+        <OptionCards label={t.ed.top.kind} columns={2} value={top.kind} onChange={(k) => set({ top: k === "none" ? { kind: "none", ...keep } : { kind: "board", ...(top.overhang ? { overhang: top.overhang } : {}), ...keep } })}
           options={[{ value: "board", label: t.ed.top.board, picture: "top_board" }, { value: "none", label: t.ed.top.none, picture: "top_none" }]} />
+        <Group label={t.ed.top.slope} info={(
+          <InfoTip label={t.ed.top.slope}>
+            <span className="grid gap-2">
+              <span>{t.ed.top.slopeHint}</span>
+              <TipWithKeys label={t.keys.a.slopeLeft} keys={KEYMAP.design.slopeLeft} />
+              <TipWithKeys label={t.keys.a.slopeRight} keys={KEYMAP.design.slopeRight} />
+              <TipWithKeys label={t.keys.a.slopeHeight} keys={KEYMAP.design.slopeHeight} />
+            </span>
+          </InfoTip>
+        )}>
+          <OptionCards label={t.ed.top.slope} value={top.slope?.low ?? "level"}
+            onChange={(v) => api.apply(slopeTop(api.design, cab.id, v === "level" ? null : v, api.profile))}
+            options={[
+              { value: "level", label: t.ed.top.level, picture: "top_level" },
+              { value: "left", label: t.ed.top.lowLeft, picture: "top_slope_left", disabled: blockedWhy },
+              { value: "right", label: t.ed.top.lowRight, picture: "top_slope_right", disabled: blockedWhy },
+            ]} />
+          {top.slope && (
+            <div className="grid grid-cols-2 gap-3">
+              <MmField name="slope-height" label={t.ed.top.lowSide} value={top.slope.height} min={range.min} max={range.max}
+                guess={cp && `${cp}.top.slope.height`}
+                onCommit={(v) => api.apply(setTopSlope(api.design, cab.id, { low: top.slope!.low, height: v }, api.profile))} />
+              {angle !== undefined && <Measure label={t.ed.top.angle} value={`${new Intl.NumberFormat(intl, { maximumFractionDigits: 1, minimumFractionDigits: 1 }).format(angle)}°`} />}
+            </div>
+          )}
+        </Group>
         {top.kind === "board" && (
           <Group label={t.ed.top.overhang}>
             <div className="grid grid-cols-2 gap-3">
               {(["front", "back", "left", "right"] as const).map((side) => (
-                <MmField key={side} label={t.ed.top[side]} value={o[side] ?? 0} min={0} max={500}
+                <MmField key={side} label={t.ed.top[side]} value={o[side] ?? 0} min={0} max={500} readOnly={!!top.slope}
                   onCommit={(v) => {
                     const next = { ...o, [side]: v };
                     if (v === 0) delete next[side];
-                    set({ top: Object.keys(next).length ? { kind: "board", overhang: next } : { kind: "board" } });
+                    set({ top: Object.keys(next).length ? { kind: "board", overhang: next, ...keep } : { kind: "board", ...keep } });
                   }} />
               ))}
             </div>
@@ -403,7 +442,7 @@ function Inspector({ sel, cabinet }: { sel: Selection; cabinet: ResolvedCabinet 
             {(["height", "depth"] as const).map((axis) => {
               const range = columnSizeRange(d, sel.ref, axis, p);
               return (
-                <MmField key={axis} name={`column-${axis}`} label={f[axis]} value={rc?.[axis]} min={range.min} max={range.max}
+                <MmField key={axis} name={`column-${axis}`} label={f[axis]} value={rc?.[axis]} min={range.min} max={range.max} readOnly={!!cabinet.top.slope}
                   guess={schemaPathOf(d, sel.ref) && `${schemaPathOf(d, sel.ref)}.${axis}`}
                   info={axis === "height" ? (
                     <span className="-my-1 inline-flex"><InfoTip label={f.height}>

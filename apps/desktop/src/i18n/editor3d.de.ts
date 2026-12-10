@@ -148,7 +148,10 @@ export const editor3dDe: typeof editor3dEn = {
     columns: "Spalten",
     columnWidths: "Spaltenbreiten",
   },
-  top: { kind: "Abdeckung", board: "Abdeckplatte", none: "Keine Abdeckung", overhang: "Überstand", front: "Vorne", back: "Hinten", left: "Links", right: "Rechts" },
+  top: { kind: "Abdeckung", board: "Abdeckplatte", none: "Keine Abdeckung", overhang: "Überstand", front: "Vorne", back: "Hinten", left: "Links", right: "Rechts",
+    slope: "Schräge", level: "Gerade", lowLeft: "Links tief", lowRight: "Rechts tief", lowSide: "Tiefe Seite", angle: "Winkel",
+    slopeHint: "Aussenhöhe auf der tiefen Seite. Seiten, Rückwand und Türen werden schräg geschnitten; die Zuschnittliste nennt ihre Winkel.",
+    slopeColumns: "Zuerst allen Spalten die Höhe und Tiefe des Möbels geben", slopeOverhang: "Zuerst den Überstand entfernen", sloped: "Schräg" },
   base: { kind: "Sockel", plinth: "Sockel", feet: "Füsse", none: "Bis zum Boden", height: "Höhe", setback: "Rücksprung", skirting: "Sockelleistenausschnitt", skirtingHeight: "Ausschnitthöhe", skirtingDepth: "Ausschnitttiefe" },
   options: {
     back: "Rückwand",

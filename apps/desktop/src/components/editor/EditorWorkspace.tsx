@@ -19,6 +19,7 @@ import { evaluate } from "../../lib/evaluate";
 import { mm } from "../../lib/format";
 import { KEYMAP, useShortcuts } from "../../lib/shortcuts";
 import { focusField, selectionColumn } from "../../lib/editor/column-size";
+import { openCabinetPanel, slopeTop } from "../../lib/editor/slope";
 import { ErrorBoundary } from "../ErrorBoundary";
 import { InfoTip } from "../InfoTip";
 import { Segmented } from "../Field";
@@ -190,14 +191,15 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
   // The column of the selection: its size fields, back to the cabinet's size, its top up or down.
   const column = selectionColumn(sel);
   const focusColumn = (name: "column-height" | "column-depth") => () => {
-    if (!column) return false;
+    if (!column || design.cabinets.find((c) => c.id === column.cabinetId)?.top?.slope) return false;
     if (sel.kind !== "column") setSelection({ kind: "column", ref: column });
     focusField(name);
   };
   const resizeColumn = (f: (h: number, d: number) => [number, number]) => () => {
     const cab = design.cabinets.find((c) => c.id === column?.cabinetId);
     const col = cab?.columns.find((c) => c.id === column?.columnId);
-    if (!column || !cab || !col) return false;
+    // A sloped top and column sizes don't go together (the engine refuses it).
+    if (!column || !cab || !col || cab.top?.slope) return false;
     const [h0, d0] = f(col.height ?? cab.height, col.depth ?? cab.depth);
     // Never under what the profile allows (the engine clamps to the cabinet above).
     const h = Math.max(h0, columnSizeRange(design, column, "height", profile).min);
@@ -257,6 +259,22 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
     { id: "column.fullSize", keys: k.columnFullSize, label: ka.columnFullSize, group: "edit", run: resizeColumn(() => [fullHeight?.height ?? 0, fullHeight?.depth ?? 0]) },
     { id: "column.taller", keys: k.columnTaller, label: ka.columnTaller, group: "edit", run: resizeColumn((h, d) => [h + 10, d]) },
     { id: "column.lower", keys: k.columnLower, label: ka.columnLower, group: "edit", run: resizeColumn((h, d) => [h - 10, d]) },
+    { id: "slope.left", keys: k.slopeLeft, label: ka.slopeLeft, group: "edit", run: () => {
+      const next = slopeTop(design, cabinetId, "left", profile, true);
+      if (next === design) return false;
+      apply(next);
+    } },
+    { id: "slope.right", keys: k.slopeRight, label: ka.slopeRight, group: "edit", run: () => {
+      const next = slopeTop(design, cabinetId, "right", profile, true);
+      if (next === design) return false;
+      apply(next);
+    } },
+    { id: "slope.height", keys: k.slopeHeight, label: ka.slopeHeight, group: "edit", run: () => {
+      if (!design.cabinets.find((c) => c.id === cabinetId)?.top?.slope) return false;
+      if (sel.kind !== "cabinet") setSelection(cabinetSelection(cabinetId));
+      openCabinetPanel("top");
+      focusField("slope-height");
+    } },
     { id: "add.shelf", keys: k.shelf, label: ka.shelf, group: "add", run: add({ type: "shelf" }) },
     ...(api.hasGlass ? [{ id: "add.glassShelf", keys: k.glassShelf, label: ka.glassShelf, group: "add" as const, run: add({ type: "shelf", glass: true }) }] : []),
     { id: "add.drawer", keys: k.drawer, label: ka.drawer, group: "add", run: add({ type: "drawers", count: 1 }) },

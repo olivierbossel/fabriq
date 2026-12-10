@@ -433,7 +433,7 @@ export function ElevationEditor({ cabinet: c, ruler }: { cabinet: ResolvedCabine
     const col = c.columns.find((x) => x.id === sel.ref.columnId);
     const n = sel.kind === "column" ? col?.root : col && findResolved(col.root, sel.ref.nodeId!);
     if (n) overlay.push(<rect key="n-out" x={X(n.x) + 2} y={Y(n.z + n.height) + 2} width={Math.max(0, n.width * s - 4)} height={Math.max(0, n.height * s - 4)} className="fill-highlight/10 stroke-highlight" strokeWidth={2} strokeDasharray="6 4" pointerEvents="none" />);
-    if (sel.kind === "column" && col) {
+    if (sel.kind === "column" && col && !sl) {
       // The column's top edge: drag it to set the column's height; the chevrons nudge it.
       const cx = X(col.x + col.width / 2);
       const gy = Y(col.height);
@@ -468,7 +468,7 @@ export function ElevationEditor({ cabinet: c, ruler }: { cabinet: ResolvedCabine
   ];
   // Columns of their own size: the height over the column's top (typed by double-click), the depth beside it. Above a
   // lower column there is room; a full-height one (selected, or only shallower) shows them just under its top.
-  for (const col of c.columns) {
+  for (const col of sl ? [] : c.columns) {
     const ownHeight = col.height !== c.height;
     const ownDepth = col.depth !== c.depth;
     const inSel = sel.kind === "column" && sel.ref.columnId === col.id;

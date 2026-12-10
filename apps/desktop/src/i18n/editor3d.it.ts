@@ -148,7 +148,10 @@ export const editor3dIt: typeof editor3dEn = {
     columns: "Colonne",
     columnWidths: "Larghezze delle colonne",
   },
-  top: { kind: "Top", board: "Pannello top", none: "Senza top", overhang: "Sporgenza", front: "Davanti", back: "Dietro", left: "Sinistra", right: "Destra" },
+  top: { kind: "Top", board: "Pannello top", none: "Senza top", overhang: "Sporgenza", front: "Davanti", back: "Dietro", left: "Sinistra", right: "Destra",
+    slope: "Inclinazione", level: "Piano", lowLeft: "Basso a sinistra", lowRight: "Basso a destra", lowSide: "Lato basso", angle: "Angolo",
+    slopeHint: "Altezza esterna sul lato basso. Fianchi, schienale e ante sono tagliati secondo l’inclinazione; la distinta di taglio indica gli angoli.",
+    slopeColumns: "Prima dai a ogni colonna l’altezza e la profondità del mobile", slopeOverhang: "Prima togli la sporgenza", sloped: "Inclinato" },
   base: { kind: "Base", plinth: "Zoccolo", feet: "Piedini", none: "Fino a terra", height: "Altezza", setback: "Arretramento", skirting: "Ritaglio battiscopa", skirtingHeight: "Altezza ritaglio", skirtingDepth: "Profondità ritaglio" },
   options: {
     back: "Schienale",

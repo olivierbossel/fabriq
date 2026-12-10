@@ -147,7 +147,10 @@ export const editor3dEn = {
     columns: "Columns",
     columnWidths: "Column widths",
   },
-  top: { kind: "Top", board: "Top board", none: "No top", overhang: "Overhang", front: "Front", back: "Back", left: "Left", right: "Right" },
+  top: { kind: "Top", board: "Top board", none: "No top", overhang: "Overhang", front: "Front", back: "Back", left: "Left", right: "Right",
+    slope: "Slope", level: "Level", lowLeft: "Low left", lowRight: "Low right", lowSide: "Low side", angle: "Angle",
+    slopeHint: "Outside height at the low side. Sides, back and doors are cut along the slope; the cut list gives their angles.",
+    slopeColumns: "Give every column the unit's height and depth first", slopeOverhang: "Remove the overhang first", sloped: "Sloped" },
   base: { kind: "Base", plinth: "Plinth", feet: "Feet", none: "To the floor", height: "Height", setback: "Setback", skirting: "Skirting cut-out", skirtingHeight: "Cut-out height", skirtingDepth: "Cut-out depth" },
   options: {
     back: "Back",

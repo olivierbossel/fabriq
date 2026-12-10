@@ -10,7 +10,7 @@ export type PictureName =
   | "runner_standard" | "runner_soft_close" | "runner_push"
   | "base_plinth" | "base_feet" | "base_none"
   | "rail_fixed" | "rail_fold_down" | "rail_pull_out"
-  | "top_board" | "top_none"
+  | "top_board" | "top_none" | "top_level" | "top_slope_left" | "top_slope_right"
   | "back_inset" | "back_overlay" | "back_none" | "back_rear" | "back_middle" | "back_front" | "back_panel"
   | "shelf_adjustable" | "shelf_fixed" | "shelf_glass" | "shelf_half" | "pullout"
   | "drawers_1" | "drawers_2" | "drawers_3"
@@ -70,6 +70,9 @@ const PICTURES: Record<PictureName, () => ReactNode> = {
   rail_pull_out: () => <><Section><line x1={14} x2={44} y1={12} y2={12} className={line} strokeWidth={2.4} strokeLinecap="round" /><path d="M8 12 h4 m-2 -2 l-2 2 l2 2" className={line} strokeWidth={1.2} fill="none" /></Section></>,
   top_board: () => <><rect x={10} y={4} width={44} height={5} className={`${line} fill-muted`} strokeWidth={1.2} /><rect x={12} y={9} width={40} height={31} className={`${line} fill-card`} strokeWidth={1.4} /></>,
   top_none: () => <><path d="M12 6 V40 H52 V6" className={`${line} fill-card`} strokeWidth={1.4} /></>,
+  top_level: () => <><path d="M12 40 V8 H52 V40 Z" className={`${line} fill-card`} strokeWidth={1.4} /><line x1={12} x2={52} y1={12} y2={12} className={line} strokeWidth={1.2} /></>,
+  top_slope_left: () => <><path d="M12 40 V20 L52 6 V40 Z" className={`${line} fill-card`} strokeWidth={1.4} /><line x1={12} x2={52} y1={24} y2={10} className={line} strokeWidth={1.2} /></>,
+  top_slope_right: () => <><path d="M12 40 V6 L52 20 V40 Z" className={`${line} fill-card`} strokeWidth={1.4} /><line x1={12} x2={52} y1={10} y2={24} className={line} strokeWidth={1.2} /></>,
   back_inset: () => <Section><line x1={44} x2={44} y1={5} y2={39} className={line} strokeWidth={1.6} /></Section>,
   back_overlay: () => <Section><rect x={48} y={4} width={3} height={36} className={`${line} fill-muted`} strokeWidth={1.2} /></Section>,
   back_none: () => <Section><line x1={48} x2={48} y1={4} y2={40} className={dim} strokeWidth={1} strokeDasharray="2 2" /></Section>,

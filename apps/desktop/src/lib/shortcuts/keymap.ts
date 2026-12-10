@@ -114,6 +114,10 @@ export const KEYMAP = {
     columnFullSize: "shift+e",
     columnTaller: "shift+arrowup",
     columnLower: "shift+arrowdown",
+    /** The unit's top: down to the left or right (again: level), its low side's field. */
+    slopeLeft: "shift+l",
+    slopeRight: "shift+r",
+    slopeHeight: "shift+s",
     undo: "mod+z",
     redo: ["mod+shift+z", "mod+y"],
   },

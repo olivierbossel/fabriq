@@ -11,9 +11,14 @@ export function selectionColumn(sel: Selection): (DesignRef & { columnId: string
 /** Focuses (and selects the text of) an inspector field by input name once the inspector has rendered it. */
 export function focusField(name: string): void {
   if (typeof document === "undefined") return;
-  requestAnimationFrame(() => requestAnimationFrame(() => {
+  // The field may appear a few frames later (a panel opening first): try for about half a second.
+  let tries = 30;
+  const go = () => {
     const el = document.querySelector<HTMLInputElement>(`input[name="${name}"]`);
-    el?.focus();
-    el?.select();
-  }));
+    if (el) {
+      el.focus();
+      el.select();
+    } else if (--tries > 0) requestAnimationFrame(go);
+  };
+  requestAnimationFrame(() => requestAnimationFrame(go));
 }

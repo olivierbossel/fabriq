@@ -150,7 +150,10 @@ export const editor3dFr: typeof editor3dEn = {
     columns: "Colonnes",
     columnWidths: "Largeurs des colonnes",
   },
-  top: { kind: "Dessus", board: "Panneau de dessus", none: "Sans dessus", overhang: "Débord", front: "Avant", back: "Arrière", left: "Gauche", right: "Droite" },
+  top: { kind: "Dessus", board: "Panneau de dessus", none: "Sans dessus", overhang: "Débord", front: "Avant", back: "Arrière", left: "Gauche", right: "Droite",
+    slope: "Pente", level: "Plat", lowLeft: "Bas à gauche", lowRight: "Bas à droite", lowSide: "Côté bas", angle: "Angle",
+    slopeHint: `Hauteur extérieure du côté bas. Côtés, dos et portes sont coupés selon la pente${_}; la liste de débit donne leurs angles.`,
+    slopeColumns: "Donnez d’abord à chaque colonne la hauteur et la profondeur du meuble", slopeOverhang: "Supprimez d’abord le débord", sloped: "En pente" },
   base: { kind: "Socle", plinth: "Socle", feet: "Pieds", none: "Jusqu’au sol", height: "Hauteur", setback: "Retrait", skirting: "Découpe de plinthe", skirtingHeight: "Hauteur de découpe", skirtingDepth: "Profondeur de découpe" },
   options: {
     back: "Dos",
