@@ -17,6 +17,7 @@ export const KEYMAP = {
     library: "mod+shift+l",
     textures: "mod+shift+t",
     importTexture: "mod+shift+i",
+    browseMtextur: "mod+alt+t",
   },
   /** Library › Textures, a texture's sheet open. */
   textures: {

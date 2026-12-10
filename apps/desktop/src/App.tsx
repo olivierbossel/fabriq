@@ -7,6 +7,7 @@ import { ScreenLoading } from "./components/ScreenLoading";
 import { AppSidebar } from "./components/shell/AppSidebar";
 import { CommandPalette } from "./components/shell/CommandPalette";
 import { ShortcutsDialog } from "./components/shell/ShortcutsDialog";
+import { TextureBrowserProvider, useTextureBrowser } from "./components/textures/TextureBrowser";
 import { TextureImportProvider, useTextureImport } from "./components/textures/TextureImport";
 import { useI18n } from "./i18n";
 import { AiSettingsProvider } from "./lib/AiSettingsProvider";
@@ -74,7 +75,7 @@ function Shell() {
       live = false;
     };
   }, []);
-  return restored && <TextureImportProvider><RestoredShell restored={restored} /></TextureImportProvider>;
+  return restored && <TextureImportProvider><TextureBrowserProvider><RestoredShell restored={restored} /></TextureBrowserProvider></TextureImportProvider>;
 }
 
 function RestoredShell({ restored }: { restored: Restored }) {
@@ -83,6 +84,7 @@ function RestoredShell({ restored }: { restored: Restored }) {
   const { profile, published, error: profileError } = useProfile();
   const { saver } = restored;
   const textureImport = useTextureImport();
+  const textureBrowser = useTextureBrowser();
   const [section, setSection] = useState<SectionId>(restored.section);
   const [projectsView, setProjectsView] = useState<ProjectsView>(restored.view);
   const [libraryView, setLibraryView] = useState<LibraryView>(restored.libraryTab === "textures" ? { kind: "textures" } : { kind: "list" });
@@ -195,6 +197,7 @@ function RestoredShell({ restored }: { restored: Restored }) {
     { id: "goLibrary", keys: g.library, label: a.library, group: "goTo", run: () => openLibrary({ kind: "list" }) },
     { id: "goTextures", keys: g.textures, label: a.textures, group: "goTo", run: () => openLibrary({ kind: "textures" }) },
     { id: "importTexture", keys: g.importTexture, label: a.importTexture, group: "file", run: () => textureImport.choose() },
+    { id: "browseMtextur", keys: g.browseMtextur, label: a.browseMtextur, group: "file", run: () => textureBrowser.open() },
     { id: "goProfile", keys: [], label: a.profile, group: "goTo", run: () => setSection("profile") },
     { id: "goSettings", keys: g.settings, label: a.settings, group: "goTo", run: () => openSettings("general") },
   ];

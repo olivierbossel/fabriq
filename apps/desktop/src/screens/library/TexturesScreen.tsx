@@ -19,6 +19,7 @@ import { InfoTip } from "../../components/InfoTip";
 import { Keys, TipWithKeys } from "../../components/shell/Keys";
 import { LibraryTabs } from "../../components/shell/LibraryTabs";
 import { Page, Screen, TopBar } from "../../components/shell/TopBar";
+import { MtexturButton } from "../../components/textures/TextureBrowser";
 import { filesToEntries, useTextureImport } from "../../components/textures/TextureImport";
 import { TintField } from "../../components/textures/TintField";
 import { useI18n } from "../../i18n";
@@ -60,6 +61,7 @@ export function TexturesScreen({ openId, onView }: { openId: string | undefined;
   return (
     <Screen top={
       <TopBar crumbs={[{ label: t.library.title }]} center={<LibraryTabs value="textures" onChange={(tab) => tab === "jobs" && onView({ kind: "list" })} />}>
+        <MtexturButton />
         <Tooltip>
           <TooltipTrigger asChild>
             <Button className="shrink-0" aria-keyshortcuts={ariaKeys(KEYMAP.global.importTexture)} onClick={() => importer.choose()}><FileImage />{x.import}</Button>

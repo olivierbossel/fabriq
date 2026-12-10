@@ -34,6 +34,8 @@ export interface Platform {
   textures: TextureStore;
   /** Files given by path (native drops, downloads): zip listing and reading under the shell's limits (desktop only). */
   textureFiles: TextureFilesApi;
+  /** The mtextur window and the Downloads watcher (desktop); the preview opens mtextur in a tab. */
+  textureBrowser: TextureBrowserApi;
   /**
    * Saves a text file for the user: into the Downloads folder on the desktop (returns its path), as a browser download
    * in the preview (returns null).
@@ -54,6 +56,28 @@ export interface Platform {
   files: ProjectFilesApi;
   /** Files dropped on the desktop app's window (the browser preview uses HTML5 drops). */
   drops: DroppedFilesApi;
+}
+
+/** A texture file caught by the mtextur window or found in Downloads. */
+export interface TextureDownload {
+  path: string;
+  /** The mtextur page the download started on (empty from Downloads). */
+  pageUrl: string;
+  fileName: string;
+  /** In timbr's downloads folder: deleted once imported. */
+  temporary: boolean;
+}
+
+export interface TextureBrowserApi {
+  /** A window inside the app (desktop); false: a browser tab. */
+  native: boolean;
+  open(url: string, locale: string, title: string): Promise<void>;
+  close(): Promise<void>;
+  /** Deletes a temporary download. */
+  discard(path: string): Promise<void>;
+  watchDownloads(enabled: boolean): Promise<void>;
+  onDownloaded(f: (d: TextureDownload) => void): () => void;
+  onRefused(f: (r: { fileName: string; reason: "type" | "size" }) => void): () => void;
 }
 
 /** An importable entry of a texture archive read by the shell. */
@@ -419,6 +443,40 @@ const noTextureFiles: TextureFilesApi = {
   readFile: () => Promise.reject(new Error("not_allowed: desktop only")),
 };
 
+/** Subscribes to a shell event; the returned function unsubscribes (also before the subscription is made). */
+function onEvent<T>(name: string, f: (payload: T) => void): () => void {
+  let stop: (() => void) | null = null;
+  let stopped = false;
+  void listen<T>(name, (e) => f(e.payload)).then((un) => (stopped ? un() : (stop = un)));
+  return () => {
+    stopped = true;
+    stop?.();
+  };
+}
+
+const nativeTextureBrowser: TextureBrowserApi = {
+  native: true,
+  // The shell decides the page (mtextur in the locale); the URL is for the preview's tab.
+  open: (_url, locale, title) => invoke("texture_browser_open", { locale, title }),
+  close: () => invoke("texture_browser_close"),
+  discard: (path) => invoke("texture_download_discard", { path }),
+  watchDownloads: (enabled) => invoke("downloads_watch_set", { enabled }),
+  onDownloaded: (f) => onEvent("texture-downloaded", f),
+  onRefused: (f) => onEvent("texture-download-refused", f),
+};
+
+const tabTextureBrowser: TextureBrowserApi = {
+  native: false,
+  async open(url) {
+    window.open(url, "_blank", "noopener");
+  },
+  async close() {},
+  async discard() {},
+  async watchDownloads() {},
+  onDownloaded: () => () => {},
+  onRefused: () => () => {},
+};
+
 const desktop: Platform = {
   kind: "desktop",
   async readSettings(name) {
@@ -436,6 +494,7 @@ const desktop: Platform = {
   calibration: sqliteCalibration,
   textures: sqliteTextures,
   textureFiles: nativeTextureFiles,
+  textureBrowser: nativeTextureBrowser,
   saveFile: (name, contents) => invoke<string>("export_text", { name, contents }),
   // The bytes travel as the raw request body; the Rust shell opens the save dialog and writes the file.
   saveAs: (file) => invoke<string | null>("export_save", file.bytes, {
@@ -532,6 +591,7 @@ const browser: Platform = {
     return [...boardsUsingTexture(current?.profile as never, id), ...boardsUsingTexture(draft?.profile as never, id)];
   }),
   textureFiles: noTextureFiles,
+  textureBrowser: tabTextureBrowser,
   async saveFile(name, contents, type) {
     download(name, new Blob([contents], { type }));
     return null;

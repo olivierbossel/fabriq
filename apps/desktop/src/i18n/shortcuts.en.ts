@@ -30,6 +30,7 @@ export const shortcutsEn = {
     library: "Library",
     textures: "Textures",
     importTexture: "Import texture…",
+    browseMtextur: "Browse mtextur",
     profile: "Company profile",
     save: "Save",
     saveAs: "Save as…",

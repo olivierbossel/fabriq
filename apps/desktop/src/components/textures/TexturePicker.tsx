@@ -12,6 +12,7 @@ import type { StoredTexture } from "../../lib/textures/store";
 import { InfoTip } from "../InfoTip";
 import { TipWithKeys } from "../shell/Keys";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { MtexturButton, useTextureBrowser } from "./TextureBrowser";
 import { useTextureImport, type PendingTarget } from "./TextureImport";
 
 /** Textures picked recently in this session, most recent first (the editor's one-click circles). */
@@ -50,6 +51,7 @@ export function TexturePickerDialog({ title, current, onClose, onPick, onReset, 
   const x = t.textures;
   const list = useTextureList();
   const importer = useTextureImport();
+  const browser = useTextureBrowser();
   const [pick, setPick] = useState<string | undefined>(current);
   const [query, setQuery] = useState("");
   const num = (v: number) => new Intl.NumberFormat(intl, { maximumFractionDigits: 1, useGrouping: false }).format(v);
@@ -66,16 +68,17 @@ export function TexturePickerDialog({ title, current, onClose, onPick, onReset, 
   const all = [...builtins, ...library];
   const chosen = all.find((o) => o.id === pick);
 
+  // An imported or downloaded texture goes straight to this slot.
+  const pending: PendingTarget = {
+    label: target,
+    apply: (s) => {
+      onPick(s.texture.id);
+      rememberTextureChoice(s.texture.id);
+    },
+  };
   const importNew = () => {
-    const tgt: PendingTarget = {
-      label: target,
-      apply: (s) => {
-        onPick(s.texture.id);
-        rememberTextureChoice(s.texture.id);
-      },
-    };
     onClose();
-    importer.choose(tgt);
+    importer.choose(pending);
   };
 
   const apply = (id: string | undefined) => {
@@ -126,6 +129,12 @@ export function TexturePickerDialog({ title, current, onClose, onPick, onReset, 
         if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
           e.preventDefault();
           apply(pick);
+        } else if (e.code === "KeyT" && e.altKey && (e.metaKey || e.ctrlKey) && !e.shiftKey) {
+          // ⌥⌘T here finds a texture for this slot.
+          e.preventDefault();
+          e.stopPropagation();
+          if (browser.settings.enabled) onClose();
+          browser.open(pending);
         }
       }} className="grid max-h-[calc(100vh-4rem)] max-w-[min(56rem,calc(100vw-4rem))] grid-rows-[auto_auto_minmax(0,1fr)_auto] gap-4 sm:max-w-[min(56rem,calc(100vw-4rem))]">
         <DialogHeader>
@@ -186,6 +195,7 @@ export function TexturePickerDialog({ title, current, onClose, onPick, onReset, 
               </TooltipTrigger>
               <TooltipContent><TipWithKeys label={x.importHint} keys={KEYMAP.global.importTexture} /></TooltipContent>
             </Tooltip>
+            <MtexturButton kind="find" target={pending} onOpened={onClose} />
           </span>
           <span className="flex gap-2">
             <Button type="button" variant="outline" onClick={onClose}>{x.finish.cancel}</Button>

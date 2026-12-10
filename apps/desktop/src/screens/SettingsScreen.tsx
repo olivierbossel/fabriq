@@ -20,6 +20,7 @@ import type { ThemePreference } from "../lib/theme";
 import { isMac, parseWindowSettings, WINDOW_SETTINGS, type WindowSettings } from "../lib/window-settings";
 import { useTheme } from "../theme";
 import { Facts } from "./Facts";
+import { useTextureBrowser } from "../components/textures/TextureBrowser";
 
 // The AI models page loads on first use (its chunk carries the catalogue and the provider cards).
 const AiModelsPage = lazy(() => import("./settings/AiModelsPage").then((m) => ({ default: m.AiModelsPage })));
@@ -112,6 +113,7 @@ function GeneralPage() {
             </Card>
             <CsvCard />
             {isMac() && <WindowCard />}
+            <MtexturCard />
     </div>
   );
 }
@@ -148,6 +150,41 @@ function CsvCard() {
           </div>
         </div>
         <p className="text-xs text-muted-foreground">{c.example("")}<code className="rounded-sm bg-muted px-1.5 py-0.5 font-mono text-2xs text-foreground">{sample}</code></p>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** The mtextur browser (off until its terms are confirmed) and watching Downloads for textures. */
+function MtexturCard() {
+  const { t, intl } = useI18n();
+  const b = t.textures.browser;
+  const api = useTextureBrowser();
+  const id = useId();
+  const watchId = useId();
+  const date = api.settings.acceptedAt ? new Date(api.settings.acceptedAt) : null;
+  return (
+    <Card>
+      <CardHeader className="border-b">
+        <CardTitle className="flex items-center gap-1">{b.settingsTitle}<InfoTip label={t.localModels.info}>{b.settingsHint}</InfoTip></CardTitle>
+      </CardHeader>
+      <CardContent className="grid gap-3">
+        <div className="grid gap-1">
+          <div className="flex items-center gap-2">
+            <Checkbox id={id} checked={api.settings.enabled} onCheckedChange={(v) => (v === true ? api.requestEnable() : api.disable())} />
+            <Label htmlFor={id} className="text-foreground">{b.enable}</Label>
+          </div>
+          {api.settings.enabled && date && !Number.isNaN(date.getTime()) && (
+            <p className="pl-6 text-xs text-muted-foreground">{b.accepted(date.toLocaleDateString(intl, { dateStyle: "medium" }))}</p>
+          )}
+        </div>
+        {api.native && (
+          <div className="flex items-center gap-2">
+            <Checkbox id={watchId} checked={api.settings.watchDownloads} onCheckedChange={(v) => api.setWatchDownloads(v === true)} />
+            <Label htmlFor={watchId} className="text-foreground">{b.watch}</Label>
+            <InfoTip label={t.localModels.info}>{b.watchHint}</InfoTip>
+          </div>
+        )}
       </CardContent>
     </Card>
   );
