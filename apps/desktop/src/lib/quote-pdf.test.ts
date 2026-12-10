@@ -3,14 +3,14 @@ import { getDocument, GlobalWorkerOptions } from "pdfjs-dist/legacy/build/pdf.mj
 import { describe, expect, it } from "vitest";
 import { de } from "../i18n/de";
 import { en } from "../i18n/en";
-import { sampleProject } from "../sample-project";
+import { sampleDesign } from "../sample-project";
 import { documentNumber, documentQrBill, quotePdf, type QuoteDocument } from "./quote-pdf";
 
 GlobalWorkerOptions.workerSrc = new URL("../../node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs", import.meta.url).href;
 const fonts = new URL("../../node_modules/pdfjs-dist/standard_fonts/", import.meta.url).pathname;
 
 const profile = parseProfile(sampleSwissWorkshop);
-const quote: Quote = createQuote(sampleProject.design, profile, { market: "CH", channel: "b2c", now: "2026-12-04T10:00:00Z" });
+const quote: Quote = createQuote(sampleDesign, profile, { market: "CH", channel: "b2c", now: "2026-12-04T10:00:00Z" });
 const base: QuoteDocument = {
   quote, quoteId: "3f9a2c0d1e2b4c5d6e7f8091a2b3c4d5", number: 2, projectId: "3f9a2c77aa", project: { name: "Living-room wall unit", customer: "Famille Rochat" },
   workshop: profile, priced: profile, language: "en", t: en, intl: "en-GB", qrBill: true,
@@ -67,7 +67,7 @@ describe("quote PDF", () => {
   });
 
   it("puts the QR-bill on a page of its own when the last page is full", async () => {
-    const many = createQuote({ schemaVersion: 2, cabinets: Array.from({ length: 6 }, (_, i) => ({ ...sampleProject.design.cabinets[0]!, id: `c${i + 1}` })) }, profile,
+    const many = createQuote({ schemaVersion: 2, cabinets: Array.from({ length: 6 }, (_, i) => ({ ...sampleDesign.cabinets[0]!, id: `c${i + 1}` })) }, profile,
       { market: "CH", channel: "pro", now: "2026-12-04T10:00:00Z" });
     const pages = await pagesText((await quotePdf({ ...base, quote: many })).bytes);
     expect(pages.length).toBeGreaterThan(1);

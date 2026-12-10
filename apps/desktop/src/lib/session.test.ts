@@ -1,5 +1,6 @@
+import { projectOf } from "@timbr/engine";
 import { describe, expect, it } from "vitest";
-import { sampleProject } from "../sample-project";
+import { sampleDesign } from "../sample-project";
 import { localProjectStore } from "./projects";
 import { cycledTab, toggledOverlay } from "./nav";
 import { DEFAULT_SESSION, OVERLAY_TABS, parseSession, restoreProject, sessionProject, sessionSaver, withStep, type Session } from "./session";
@@ -99,7 +100,7 @@ describe("restoring the project", () => {
   async function store2() {
     let n = 0;
     const store = localProjectStore(memoryStorage(), () => new Date("2026-12-04T10:00:00Z"), () => `id${++n}`);
-    const p = await store.create({ name: "Kitchen", customer: "", notes: "", design: sampleProject.design });
+    const p = await store.create({ name: "Kitchen", customer: "", notes: "", design: projectOf(sampleDesign, "Kitchen") });
     return { store, p };
   }
 

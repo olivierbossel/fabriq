@@ -1,5 +1,5 @@
 import type { HttpRequest, HttpResponse, ModelSpec, Transport } from "@timbr/ai";
-import type { DesignInput, Quote } from "@timbr/engine";
+import type { ProjectDesignInput, Quote } from "@timbr/engine";
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
@@ -284,9 +284,9 @@ export interface ExportFile {
 
 /** A project as the Rust store returns it: the design travels as JSON text. */
 type ProjectRow = Omit<Project, "design" | "scene"> & { designJson: string; sceneJson: string | null };
-const fromRow = ({ designJson, sceneJson, ...p }: ProjectRow): Project => ({ ...p, design: currentDesign(JSON.parse(designJson)), scene: storedScene(sceneJson) });
+const fromRow = ({ designJson, sceneJson, ...p }: ProjectRow): Project => ({ ...p, design: currentDesign(JSON.parse(designJson), p.name), scene: storedScene(sceneJson) });
 const fromRowOrNull = (row: ProjectRow | null) => row && fromRow(row);
-const designJson = (design: DesignInput | undefined) => (design === undefined ? undefined : JSON.stringify(design));
+const designJson = (design: ProjectDesignInput | undefined) => (design === undefined ? undefined : JSON.stringify(design));
 
 const sqliteProjects: ProjectStore = {
   list: () => invoke("project_list"),
@@ -304,8 +304,12 @@ const sqliteProjects: ProjectStore = {
   linkFile: async (id, path, modified) => fromRow(await invoke("project_link_file", { id, path, modified })),
   // The bytes travel as the raw request body, like export_save.
   addAsset: (projectId, a) => invoke<ProjectAsset>("project_asset_add", a.bytes, {
-    headers: { "x-project-id": encodeURIComponent(projectId), "x-file-name": encodeURIComponent(a.name), "x-media-type": encodeURIComponent(a.mediaType), "x-role": a.role },
+    headers: {
+      "x-project-id": encodeURIComponent(projectId), "x-file-name": encodeURIComponent(a.name), "x-media-type": encodeURIComponent(a.mediaType), "x-role": a.role,
+      ...(a.meubleId ? { "x-meuble-id": encodeURIComponent(a.meubleId) } : {}),
+    },
   }),
+  setAssetMeuble: (projectId, sha256, meubleId) => invoke("project_asset_set_meuble", { projectId, sha256, meubleId }),
   listAssets: (projectId) => invoke("project_asset_list", { projectId }),
   removeAsset: (projectId, sha256) => invoke("project_asset_remove", { projectId, sha256 }),
   readAsset: async (projectId, sha256) => new Uint8Array(await invoke<ArrayBuffer>("project_asset_read", { projectId, sha256 })),

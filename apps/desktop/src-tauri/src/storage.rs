@@ -148,6 +148,9 @@ const MIGRATIONS: &[&str] = &[
        PRIMARY KEY (texture_id, sha256)
      );
      CREATE INDEX texture_maps_sha ON texture_maps(sha256);",
+    // 8: the meuble a project asset belongs to (a source drawing per meuble); NULL for assets of the whole project and
+    // for every asset stored before projects had several meubles
+    "ALTER TABLE project_assets ADD COLUMN meuble_id TEXT;",
 ];
 
 #[cfg(test)]
@@ -205,6 +208,8 @@ pub struct ProjectAsset {
     pub size: i64,
     pub role: String,
     pub added_at: String,
+    /// The meuble a source drawing belongs to; None for the whole project.
+    pub meuble_id: Option<String>,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -280,6 +285,14 @@ fn check_name(name: &str) -> Result<String, String> {
 }
 
 /// A thumbnail is a PNG data URL, at most 2 MB.
+/// A meuble id as the interface makes them: short, no path separator.
+fn check_meuble_id(m: &str) -> Result<(), String> {
+    if m.len() > 64 || m.contains('/') || m.contains('\\') {
+        return Err(format!("invalid meuble id {m}"));
+    }
+    Ok(())
+}
+
 fn check_thumbnail(t: &str) -> Result<String, String> {
     if !t.starts_with("data:image/png;base64,") || t.len() > 2 * 1024 * 1024 {
         return Err("a thumbnail must be a PNG data URL of at most 2 MB".into());
@@ -568,8 +581,8 @@ impl Store {
             .map_err(err)?;
         let new_id = new_id.ok_or_else(|| format!("no project {id}"))?;
         tx.execute(
-            "INSERT INTO project_assets (project_id, sha256, name, media_type, size, role, added_at)
-             SELECT ?2, sha256, name, media_type, size, role, added_at FROM project_assets WHERE project_id = ?1",
+            "INSERT INTO project_assets (project_id, sha256, name, media_type, size, role, added_at, meuble_id)
+             SELECT ?2, sha256, name, media_type, size, role, added_at, meuble_id FROM project_assets WHERE project_id = ?1",
             params![id, new_id],
         )
         .map_err(err)?;
@@ -580,8 +593,12 @@ impl Store {
     /* Assets ----------------------------------------------------------------------------------------- */
 
     /// Keeps an asset for a project: the bytes once per SHA-256 under `<app data>/assets`, a row per project. Adding
-    /// the same bytes again to the same project keeps the first row.
-    pub fn add_asset(&mut self, project_id: &str, name: &str, media_type: &str, role: &str, bytes: &[u8]) -> Result<ProjectAsset, String> {
+    /// the same bytes again to the same project keeps the first row (and gives it the meuble when it had none).
+    pub fn add_asset(&mut self, project_id: &str, name: &str, media_type: &str, role: &str, bytes: &[u8], meuble_id: Option<&str>) -> Result<ProjectAsset, String> {
+        let meuble_id = meuble_id.map(str::trim).filter(|m| !m.is_empty());
+        if let Some(m) = meuble_id {
+            check_meuble_id(m)?;
+        }
         if !ASSET_ROLES.contains(&role) {
             return Err(format!("unknown asset role {role}"));
         }
@@ -608,6 +625,14 @@ impl Store {
                 params![project_id, hash, name, media_type.trim(), bytes.len() as i64, role],
             )
             .map_err(err)?;
+        if let Some(m) = meuble_id {
+            self.conn
+                .execute(
+                    "UPDATE project_assets SET meuble_id = ?3 WHERE project_id = ?1 AND sha256 = ?2 AND meuble_id IS NULL",
+                    params![project_id, hash, m],
+                )
+                .map_err(err)?;
+        }
         self.list_assets(project_id)?
             .into_iter()
             .find(|a| a.sha256 == hash)
@@ -619,16 +644,29 @@ impl Store {
         let mut st = self
             .conn
             .prepare(
-                "SELECT sha256, name, media_type, size, role, added_at FROM project_assets WHERE project_id = ?1
+                "SELECT sha256, name, media_type, size, role, added_at, meuble_id FROM project_assets WHERE project_id = ?1
                  ORDER BY added_at, rowid",
             )
             .map_err(err)?;
         let rows = st
             .query_map([project_id], |r| {
-                Ok(ProjectAsset { sha256: r.get(0)?, name: r.get(1)?, media_type: r.get(2)?, size: r.get(3)?, role: r.get(4)?, added_at: r.get(5)? })
+                Ok(ProjectAsset { sha256: r.get(0)?, name: r.get(1)?, media_type: r.get(2)?, size: r.get(3)?, role: r.get(4)?, added_at: r.get(5)?, meuble_id: r.get(6)? })
             })
             .map_err(err)?;
         rows.collect::<Result<_, _>>().map_err(err)
+    }
+
+    /// Links one of the project's assets to a meuble, or to the whole project with None. False when there is no such asset.
+    pub fn set_asset_meuble(&mut self, project_id: &str, sha256: &str, meuble_id: Option<&str>) -> Result<bool, String> {
+        let meuble_id = meuble_id.map(str::trim).filter(|m| !m.is_empty());
+        if let Some(m) = meuble_id {
+            check_meuble_id(m)?;
+        }
+        let n = self
+            .conn
+            .execute("UPDATE project_assets SET meuble_id = ?3 WHERE project_id = ?1 AND sha256 = ?2", params![project_id, sha256, meuble_id])
+            .map_err(err)?;
+        Ok(n > 0)
     }
 
     /// The bytes of one of the project's assets.
@@ -1289,12 +1327,65 @@ mod tests {
             conn.execute("INSERT INTO projects (id, name, design, created_at, updated_at) VALUES ('p', 'Kept', '{}', 't', 't')", []).unwrap();
         }
         let s = Store::open(&path).unwrap();
-        assert_eq!(s.schema_version().unwrap(), 7);
+        assert_eq!(s.schema_version().unwrap(), MIGRATIONS.len() as i64);
         assert_eq!(s.list_projects().unwrap()[0].name, "Kept");
         assert!(s.texture_list().unwrap().is_empty());
         drop(s);
         for ext in ["", "-wal", "-shm"] {
             let _ = std::fs::remove_file(format!("{}{ext}", path.display()));
         }
+    }
+
+    #[test]
+    fn version_7_database_keeps_its_assets_without_a_meuble() {
+        let path = std::env::temp_dir().join(format!("timbr-test-v7-{}.db", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        {
+            let conn = Connection::open(&path).unwrap();
+            conn.execute_batch("CREATE TABLE schema_version (version INTEGER NOT NULL); INSERT INTO schema_version VALUES (7);").unwrap();
+            for m in &MIGRATIONS[..7] {
+                conn.execute_batch(m).unwrap();
+            }
+            conn.execute("INSERT INTO projects (id, name, design, created_at, updated_at) VALUES ('p', 'Kept', '{\"schemaVersion\":2}', 't', 't')", []).unwrap();
+            conn.execute(
+                "INSERT INTO project_assets (project_id, sha256, name, media_type, size, role, added_at) VALUES ('p', 'abc', 'plan.pdf', 'application/pdf', 3, 'source', 't')",
+                [],
+            )
+            .unwrap();
+        }
+        let mut s = Store::open(&path).unwrap();
+        assert_eq!(s.schema_version().unwrap(), 8);
+        let assets = s.list_assets("p").unwrap();
+        assert_eq!(assets.len(), 1);
+        assert_eq!(assets[0].meuble_id, None, "an old asset belongs to the whole project");
+        // The design is kept as stored: the interface migrates it when it reads it.
+        assert_eq!(s.get_project("p").unwrap().unwrap().design_json, r#"{"schemaVersion":2}"#);
+        assert!(s.set_asset_meuble("p", "abc", Some("m_1")).unwrap());
+        assert_eq!(s.list_assets("p").unwrap()[0].meuble_id.as_deref(), Some("m_1"));
+        assert!(!s.set_asset_meuble("p", "nope", Some("m_1")).unwrap());
+        assert!(s.set_asset_meuble("p", "abc", Some("a/b")).is_err());
+        assert!(s.set_asset_meuble("p", "abc", None).unwrap());
+        assert_eq!(s.list_assets("p").unwrap()[0].meuble_id, None);
+        drop(s);
+        for ext in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{ext}", path.display()));
+        }
+    }
+
+    #[test]
+    fn assets_keep_their_meuble_and_get_one_when_they_had_none() {
+        let mut s = Store::open_in_memory().unwrap();
+        let a = s.create_project(&input("A")).unwrap();
+        let x = s.add_asset(&a.id, "w.png", "image/png", "source", b"png-1", Some("m_ab12cd34")).unwrap();
+        assert_eq!(x.meuble_id.as_deref(), Some("m_ab12cd34"));
+        let y = s.add_asset(&a.id, "k.png", "image/png", "source", b"png-2", None).unwrap();
+        assert_eq!(y.meuble_id, None);
+        // The same bytes again for a meuble: the row gets it; a second meuble does not take it over.
+        assert_eq!(s.add_asset(&a.id, "k.png", "image/png", "source", b"png-2", Some("m_k")).unwrap().meuble_id.as_deref(), Some("m_k"));
+        assert_eq!(s.add_asset(&a.id, "k.png", "image/png", "source", b"png-2", Some("m_z")).unwrap().meuble_id.as_deref(), Some("m_k"));
+        assert!(s.add_asset(&a.id, "bad.png", "image/png", "source", b"png-3", Some("a/b")).is_err());
+        // A copy of the project keeps the links.
+        let b = s.duplicate_project(&a.id, "B").unwrap();
+        assert_eq!(s.list_assets(&b.id).unwrap(), s.list_assets(&a.id).unwrap());
     }
 }

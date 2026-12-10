@@ -1,8 +1,10 @@
 import { strToU8, unzipSync, zipSync, type Zippable } from "fflate";
 import { templateDesign } from "@timbr/engine";
+import fc from "fast-check";
+import { LEGACY_MEUBLE_ID } from "@timbr/engine";
 import { describe, expect, it } from "vitest";
 import {
-  defaultScene, parseScene, readProjectFile, SceneSchema, sceneSettings, sha256Hex, writeProjectFile, type ProjectFileInput, type RenderRecord,
+  defaultPlacement, defaultScene, parseScene, placementOf, readProjectFile, SceneSchema, sceneSettings, sha256Hex, writeProjectFile, type ProjectFileInput, type RenderRecord, type Scene,
 } from "../src/index.ts";
 
 const sha = "a".repeat(64);
@@ -22,26 +24,61 @@ describe("scene schema", () => {
     expect(s.thumbnailRender).toBeNull();
   });
 
-  it("shelf styling is on in older scenes and can be turned off", () => {
-    expect(parseScene({ schemaVersion: 1, furniture: { offset: 200 } }).furniture).toEqual({ offset: 200, doorsOpen: false, openFronts: null, styling: true });
-    expect(parseScene({ schemaVersion: 1, furniture: { styling: false } }).furniture.styling).toBe(false);
+  const m1 = (s: Scene) => s.placements[LEGACY_MEUBLE_ID]!;
+
+  it("migrates a version 1 placement to the meuble m_1, its offset becoming x against the back wall", () => {
+    const s = parseScene({ schemaVersion: 1, furniture: { offset: 200 } });
+    expect(s.schemaVersion).toBe(2);
+    expect(m1(s)).toEqual({ x: 200, y: null, rotation: 0, visible: true, doorsOpen: false, openFronts: null, styling: true });
+    expect(m1(parseScene({ schemaVersion: 1, furniture: { styling: false } }))).toMatchObject({ x: null, styling: false });
+    expect(parseScene({ schemaVersion: 1 }).placements).toEqual({});
+  });
+
+  it("migrates any version 1 placement to a valid version 2 one (property)", () => {
+    const openFront = fc.oneof(fc.string({ minLength: 1, maxLength: 40 }), fc.record({ source: fc.string({ minLength: 1, maxLength: 40 }), amount: fc.double({ min: 0, max: 1, noNaN: true }) }));
+    fc.assert(fc.property(
+      fc.record({ offset: fc.integer({ min: -20000, max: 20000 }), doorsOpen: fc.boolean(), openFronts: fc.option(fc.array(openFront, { maxLength: 6 }), { nil: null }), styling: fc.boolean() }, { requiredKeys: [] }),
+      (furniture) => {
+        const s = parseScene({ schemaVersion: 1, furniture });
+        const p = m1(s);
+        expect(p.x).toBe(furniture.offset ?? null);
+        expect(p.y).toBeNull();
+        expect(p.doorsOpen).toBe(furniture.doorsOpen ?? false);
+        expect(p.styling).toBe(furniture.styling ?? true);
+        expect(p.openFronts?.length ?? null).toBe(furniture.openFronts?.length ?? null);
+        // Written and read again, unchanged.
+        expect(parseScene(JSON.parse(JSON.stringify(s)))).toEqual(s);
+      },
+    ), { numRuns: 200 });
   });
 
   it("older scenes open every front when doors are open; a list keeps its order", () => {
-    expect(parseScene({ schemaVersion: 1, furniture: { doorsOpen: true } }).furniture).toMatchObject({ doorsOpen: true, openFronts: null });
+    expect(m1(parseScene({ schemaVersion: 1, furniture: { doorsOpen: true } }))).toMatchObject({ doorsOpen: true, openFronts: null });
     const list = ["c1/col2/sec0/doorL", "c1/col1/sec0/drawer2"];
-    expect(parseScene({ schemaVersion: 1, furniture: { doorsOpen: true, openFronts: list } }).furniture.openFronts).toEqual(list.map((source) => ({ source, amount: 1 })));
+    expect(m1(parseScene({ schemaVersion: 1, furniture: { doorsOpen: true, openFronts: list } })).openFronts).toEqual(list.map((source) => ({ source, amount: 1 })));
     expect(SceneSchema.safeParse({ schemaVersion: 1, furniture: { openFronts: [""] } }).success).toBe(false);
   });
 
   it("keeps how far each front opens, old bare paths reading as fully open", () => {
     const openFronts = ["c1/col1/sec0/drawer2", { source: "c1/col2/sec0/doorL", amount: 0.45 }];
-    const s = parseScene({ schemaVersion: 1, furniture: { doorsOpen: true, openFronts } });
-    expect(s.furniture.openFronts).toEqual([{ source: "c1/col1/sec0/drawer2", amount: 1 }, { source: "c1/col2/sec0/doorL", amount: 0.45 }]);
-    // Written and read again, unchanged.
-    expect(parseScene(JSON.parse(JSON.stringify(s))).furniture.openFronts).toEqual(s.furniture.openFronts);
-    expect(SceneSchema.safeParse({ schemaVersion: 1, furniture: { openFronts: [{ source: "a", amount: 1.5 }] } }).success).toBe(false);
-    expect(SceneSchema.safeParse({ schemaVersion: 1, furniture: { openFronts: [{ source: "", amount: 0.5 }] } }).success).toBe(false);
+    const s = parseScene({ schemaVersion: 2, placements: { m_a: { doorsOpen: true, openFronts } } });
+    expect(s.placements.m_a!.openFronts).toEqual([{ source: "c1/col1/sec0/drawer2", amount: 1 }, { source: "c1/col2/sec0/doorL", amount: 0.45 }]);
+    expect(parseScene(JSON.parse(JSON.stringify(s))).placements.m_a!.openFronts).toEqual(s.placements.m_a!.openFronts);
+    expect(SceneSchema.safeParse({ schemaVersion: 2, placements: { m_a: { openFronts: [{ source: "a", amount: 1.5 }] } } }).success).toBe(false);
+    expect(SceneSchema.safeParse({ schemaVersion: 2, placements: { m_a: { openFronts: [{ source: "", amount: 0.5 }] } } }).success).toBe(false);
+  });
+
+  it("keeps several meubles' placements", () => {
+    const s = parseScene({ schemaVersion: 2, placements: { m_a: { x: -800, y: 0, rotation: 90 }, m_b: { visible: false } } });
+    expect(s.placements.m_a).toMatchObject({ x: -800, y: 0, rotation: 90, visible: true });
+    expect(s.placements.m_b).toMatchObject({ x: null, y: null, visible: false });
+    expect(placementOf(s, "m_c")).toEqual(defaultPlacement());
+  });
+
+  it("migrates the settings kept with an old render", () => {
+    const old = { ...record(), settings: { room: { preset: "kitchen" }, furniture: { offset: -300 } } };
+    const s = parseScene({ schemaVersion: 1, renders: [old] });
+    expect(s.renders[0]!.settings.placements[LEGACY_MEUBLE_ID]).toMatchObject({ x: -300 });
   });
 
   it("fills missing fields inside a partial scene", () => {
@@ -59,7 +96,7 @@ describe("scene schema", () => {
   });
 
   it("falls back to the default scene but keeps valid renders", () => {
-    const s = parseScene({ schemaVersion: 2, room: "?", renders: [record(), { id: "broken" }], thumbnailRender: "r1" });
+    const s = parseScene({ schemaVersion: 3, room: "?", renders: [record(), { id: "broken" }], thumbnailRender: "r1" });
     expect(s.room).toEqual(defaultScene().room);
     expect(s.renders.map((r) => r.id)).toEqual(["r1"]);
     expect(s.thumbnailRender).toBe("r1");

@@ -66,6 +66,6 @@ describe("textures in project files", () => {
     entries["textures.json"] = strToU8("[{\"id\":\"nope\"}, 4]");
     const back = await readProjectFile(zipSync(entries as Zippable));
     expect(back.textures).toEqual([]);
-    expect(back.design.cabinets.length).toBeGreaterThan(0);
+    expect(back.design.meubles[0]!.cabinets.length).toBeGreaterThan(0);
   });
 });

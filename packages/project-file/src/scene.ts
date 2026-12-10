@@ -1,3 +1,4 @@
+import { LEGACY_MEUBLE_ID } from "@timbr/engine";
 import { z } from "zod";
 
 /**
@@ -6,7 +7,8 @@ import { z } from "zod";
  * older or partial scene (`{ schemaVersion: 1 }`, written before scenes existed) reads as the default scene.
  */
 
-export const SCENE_SCHEMA_VERSION = 1;
+/** 2: `placements` by meuble instead of one `furniture` placement (version 1 scenes migrate when read). */
+export const SCENE_SCHEMA_VERSION = 2;
 
 export const ROOM_PRESETS = ["kitchen", "living", "bedroom", "office", "entrance", "studio"] as const;
 export type RoomPreset = (typeof ROOM_PRESETS)[number];
@@ -70,9 +72,8 @@ export const OpenFrontSchema = z.object({
 });
 export type OpenFront = z.infer<typeof OpenFrontSchema>;
 
-export const FurniturePlacementSchema = z.object({
-  /** Shift along the back wall from its centre, mm (positive to the right). */
-  offset: z.number().min(-20000).max(20000).default(0),
+/** How the fronts of a meuble are shown and whether its open shelves are dressed. */
+const frontsFields = {
   doorsOpen: z.boolean().default(false),
   /**
    * With `doorsOpen`: null opens every front fully; a list opens only those fronts (design paths), each by its amount
@@ -83,8 +84,54 @@ export const FurniturePlacementSchema = z.object({
   openFronts: z.array(z.union([z.string().min(1).max(300).transform((source) => ({ source, amount: 1 })), OpenFrontSchema])).max(500).nullable().default(null),
   /** Present mode dresses the open shelves (books, ceramics, a plant): pictures only, never the design. */
   styling: z.boolean().default(true),
+};
+
+/** The single placement of version 1 scenes (kept to read them). */
+export const FurniturePlacementSchema = z.object({
+  /** Shift along the back wall from its centre, mm (positive to the right). */
+  offset: z.number().min(-20000).max(20000).default(0),
+  ...frontsFields,
 });
 export type FurniturePlacement = z.infer<typeof FurniturePlacementSchema>;
+
+/**
+ * Where one meuble stands in the room and how it is shown, in room mm (X across the room from its middle, Y from the
+ * back wall's face towards the camera). `x`: the centre of its footprint; null: automatic (the next free stretch of the
+ * back wall). `y`: its back face from the back wall before it is turned; null: against the back wall. `rotation`:
+ * degrees about the footprint's centre, counter-clockwise seen from above.
+ */
+export const MeublePlacementSchema = z.object({
+  x: z.number().min(-20000).max(20000).nullable().default(null),
+  y: z.number().min(0).max(20000).nullable().default(null),
+  rotation: z.number().min(-360).max(360).default(0),
+  visible: z.boolean().default(true),
+  ...frontsFields,
+});
+export type MeublePlacement = z.infer<typeof MeublePlacementSchema>;
+export type MeublePlacementInput = z.input<typeof MeublePlacementSchema>;
+
+/** A meuble's placement with every default (a meuble the scene does not name yet). */
+export const defaultPlacement = (): MeublePlacement => MeublePlacementSchema.parse({});
+
+/** The placement of a meuble: the scene's, or the defaults. */
+export function placementOf(s: Pick<SceneSettings, "placements">, meubleId: string): MeublePlacement {
+  return s.placements[meubleId] ?? defaultPlacement();
+}
+
+/**
+ * Version 1 settings (one `furniture` placement) as version 2: the furniture becomes the placement of the meuble a
+ * version 2 design migrates to (`m_1`); its offset along the back wall becomes `x`, against the back wall. Anything
+ * else is returned as it is.
+ */
+export function migrateSceneSettings(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return raw;
+  const o = raw as Record<string, unknown>;
+  if (!("furniture" in o) || "placements" in o) return raw;
+  const { furniture, ...rest } = o;
+  const f = furniture && typeof furniture === "object" ? (furniture as Record<string, unknown>) : {};
+  const { offset, ...fronts } = f;
+  return { ...rest, placements: { [LEGACY_MEUBLE_ID]: { ...fronts, x: typeof offset === "number" ? offset : null, y: null } } };
+}
 
 export const CameraSchema = z.object({
   preset: z.enum(CAMERA_PRESETS).default("left"),
@@ -107,13 +154,15 @@ export const RenderSettingsSchema = z.object({
 export type RenderSettings = z.infer<typeof RenderSettingsSchema>;
 
 /** The settings a render was made with, kept with it. */
-export const SceneSettingsSchema = z.object({
+const settingsShape = {
   room: RoomSchema.prefault({}),
   environment: EnvironmentSchema.prefault({}),
-  furniture: FurniturePlacementSchema.prefault({}),
+  /** By meuble id; meubles without an entry stand where the defaults put them. */
+  placements: z.record(z.string().min(1).max(64), MeublePlacementSchema).default({}),
   camera: CameraSchema.prefault({}),
   render: RenderSettingsSchema.prefault({}),
-});
+};
+export const SceneSettingsSchema = z.preprocess(migrateSceneSettings, z.object(settingsShape));
 export type SceneSettings = z.infer<typeof SceneSettingsSchema>;
 
 export const RenderRecordSchema = z.object({
@@ -133,12 +182,21 @@ export const RenderRecordSchema = z.object({
 });
 export type RenderRecord = z.infer<typeof RenderRecordSchema>;
 
-export const SceneSchema = SceneSettingsSchema.extend({
+/** Reads version 1 scenes as version 2 (see `migrateSceneSettings`). */
+function migrateScene(raw: unknown): unknown {
+  const o = migrateSceneSettings(raw);
+  if (!o || typeof o !== "object" || Array.isArray(o)) return o;
+  const r = o as Record<string, unknown>;
+  return r.schemaVersion === 1 ? { ...r, schemaVersion: SCENE_SCHEMA_VERSION } : r;
+}
+
+export const SceneSchema = z.preprocess(migrateScene, z.object({
+  ...settingsShape,
   schemaVersion: z.literal(SCENE_SCHEMA_VERSION),
   renders: z.array(RenderRecordSchema).default([]),
   /** The render used as the project's thumbnail; null: the front elevation. */
   thumbnailRender: z.string().nullable().default(null),
-});
+}));
 export type Scene = z.infer<typeof SceneSchema>;
 export type SceneInput = z.input<typeof SceneSchema>;
 
@@ -167,5 +225,5 @@ export function parseScene(raw: unknown): Scene {
 
 /** The settings part of a scene (what a render keeps). */
 export function sceneSettings(s: Scene): SceneSettings {
-  return { room: s.room, environment: s.environment, furniture: s.furniture, camera: s.camera, render: s.render };
+  return { room: s.room, environment: s.environment, placements: s.placements, camera: s.camera, render: s.render };
 }

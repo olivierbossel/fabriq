@@ -3,6 +3,7 @@ import { calibrationEn } from "./calibration.en";
 import { editor3dEn } from "./editor3d.en";
 import { filesEn } from "./files.en";
 import { presentEn } from "./present.en";
+import { meublesEn } from "./meubles.en";
 import { shortcutsEn } from "./shortcuts.en";
 import { libraryEn } from "./library.en";
 import { texturesEn } from "./textures.en";
@@ -34,6 +35,7 @@ export const en = {
   ed: editor3dEn,
   files: filesEn,
   present: presentEn,
+  meubles: meublesEn,
   keys: shortcutsEn,
   rail: {
     profileVersion: (v: string | number) => `profile v${v}`,

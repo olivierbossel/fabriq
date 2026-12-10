@@ -14,6 +14,8 @@ export interface ProjectView {
   id: string;
   tab?: InspectorTab | undefined;
   step?: Step | undefined;
+  /** The meuble to open on (else the first). */
+  meuble?: string | undefined;
   opened?: number | undefined;
 }
 

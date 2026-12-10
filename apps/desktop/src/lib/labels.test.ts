@@ -13,6 +13,6 @@ describe("intake problem texts", () => {
     expect(problemText(en, { path: "cabinets.0.columns.0.sections.0.door", code: "door_required", message: "" })).toMatch(/Choose a door type$/);
     expect(problemText(en, { path: "", code: "not_json", message: "" })).toBe("The answer was not a design (not JSON)");
     expect(problemText(fr, { path: "cabinets.0.columns", code: "dimensions_overflow", message: "", params: { axis: "width", available: 1724 } }))
-      .toBe("Meuble 1 › Colonnes · Les largeurs données dépassent les 1724\u00a0mm disponibles");
+      .toBe("Caisson 1 › Colonnes · Les largeurs données dépassent les 1724\u00a0mm disponibles");
   });
 });

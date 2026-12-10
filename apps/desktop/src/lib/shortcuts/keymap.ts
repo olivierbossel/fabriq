@@ -43,6 +43,20 @@ export const KEYMAP = {
     focus: "mod+shift+f",
     /** Leaves focus mode when the step has no use for Escape. */
     leaveFocus: "escape",
+    /** The project's meubles (units): select the nth, add, duplicate, rename, delete. */
+    meuble1: "mod+alt+1",
+    meuble2: "mod+alt+2",
+    meuble3: "mod+alt+3",
+    meuble4: "mod+alt+4",
+    meuble5: "mod+alt+5",
+    meuble6: "mod+alt+6",
+    meuble7: "mod+alt+7",
+    meuble8: "mod+alt+8",
+    meuble9: "mod+alt+9",
+    addMeuble: "mod+alt+n",
+    duplicateMeuble: "mod+shift+alt+n",
+    renameMeuble: "mod+alt+r",
+    deleteMeuble: "mod+alt+backspace",
   },
   /** The projects list (the Projects tab of the overlay). */
   projects: {
@@ -113,6 +127,12 @@ export const KEYMAP = {
     cycleFronts: "o",
     previousRender: "arrowleft",
     nextRender: "arrowright",
+    /** The Units tab, and the selected unit: turn by 90°, show or hide, frame it. */
+    meubles: "m",
+    turn: "t",
+    turnBack: "shift+t",
+    toggleMeuble: "h",
+    focusMeuble: "z",
   },
   build: {
     view2d: "2",
@@ -122,6 +142,8 @@ export const KEYMAP = {
     checks: "alt+2",
     similar: "alt+3",
     source: "alt+4",
+    /** Every unit of the project together, or the selected one. */
+    allMeubles: "a",
   },
   /** The 3D view of the Build step. */
   build3d: {

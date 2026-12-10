@@ -31,6 +31,13 @@ export interface ClientSheetDocument {
   intl: string;
   /** The decors (library textures) the furniture is shown in, with their manufacturer and reference. */
   decors?: SheetDecor[] | undefined;
+  /**
+   * The project's meubles, each with its own front view, size and materials (two or more: one section each; otherwise
+   * `build` is the one furniture shown).
+   */
+  meubles?: Array<{ name: string; build: ClientSheetDocument["build"] }> | undefined;
+  /** Prices to print (only while pricing is shown): one line per meuble, then the total, gross in `currency`. */
+  prices?: { currency: string; lines: Array<{ name: string; gross: number | null }>; total: number | null } | undefined;
 }
 
 export interface SheetDecor {
@@ -246,59 +253,39 @@ export async function clientSheetPdf(doc: ClientSheetDocument): Promise<Uint8Arr
     newPage();
   }
 
-  /* Front view ---------------------------------------------------------------------------------- */
-  const size = overallSize(doc.build);
-  const drawH = Math.min(95 * MM, A4.h - bottom - y - 60 * MM);
-  need(drawH + 30);
-  text(s.front, left, y, 11, { font: bold });
-  y += 18;
-  y = drawFront(y, left, contentW, Math.max(drawH, 60 * MM)) + 4;
-  text(s.overall(fig(size.width), fig(size.height), fig(size.depth)), left + contentW / 2, y, 9, { color: muted, align: "center" });
-  y += 24;
+  /* One section per meuble: front view, overall size, materials and colours ------------------- */
+  const sections = doc.meubles && doc.meubles.length > 1 ? doc.meubles : [{ name: "", build: doc.build }];
+  sections.forEach((m, k) => {
+    if (m.name) {
+      if (k > 0) newPage();
+      need(60 * MM);
+      text(m.name, left, y, 15, { font: bold });
+      y += 22;
+    }
+    meubleSection(m.build, k === 0 ? doc.decors : undefined);
+  });
 
-  /* Materials and colours --------------------------------------------------------------------- */
-  const materials = sheetMaterials(doc.build, doc.workshop);
-  need(40);
-  text(s.materials, left, y, 11, { font: bold });
-  y += 17;
-  hline(left, right, y);
-  y += 7;
-  const row = (draw: () => void, h = 18) => {
-    need(h);
-    draw();
-    y += h;
-  };
-  for (const m of materials.filter((x) => x.kind === "board")) {
-    row(() => {
-      const sw = 12;
-      const fill = hexColor(m.color);
-      page.drawRectangle({ x: left, y: A4.h - y - sw + 1, width: sw, height: sw, borderColor: rgb(0.55, 0.56, 0.55), borderWidth: 0.5, ...(fill ? { color: fill } : {}) });
-      text(m.name, left + sw + 8, y, 9.5, { font: bold });
-      const detail = `${fig(m.thickness ?? 0)} mm`;
-      text(detail, left + sw + 8 + width(m.name, 9.5, bold) + 6, y + 0.8, 8.5, { color: muted });
-      text(m.uses.map((u) => s.uses[u]).join(", "), right, y + 0.8, 8.5, { color: muted, align: "right" });
-    }, 19);
+  /* Prices ------------------------------------------------------------------------------------ */
+  if (doc.prices) {
+    const money = (v: number | null) => (v === null ? "–" : `${doc.prices!.currency} ${new Intl.NumberFormat(intl, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v)}`);
+    need(40 + doc.prices.lines.length * 16);
+    y += 10;
+    text(s.prices, left, y, 11, { font: bold });
+    y += 17;
+    hline(left, right, y);
+    y += 7;
+    for (const l of doc.prices.lines) {
+      need(16);
+      text(l.name, left, y, 9.5);
+      text(money(l.gross), right, y, 9.5, { align: "right" });
+      y += 16;
+    }
+    hline(left, right, y);
+    y += 7;
+    text(s.total, left, y, 10.5, { font: bold });
+    text(money(doc.prices.total), right, y, 10.5, { font: bold, align: "right" });
+    y += 20;
   }
-  const listed = (kind: MaterialLine["kind"], label: string) => {
-    const items = materials.filter((x) => x.kind === kind);
-    if (items.length === 0) return;
-    row(() => {
-      text(label, left, y, 9, { color: muted });
-      text(items.map((m) => (m.quantity ? `${m.name} × ${m.quantity}` : m.name)).join(", "), left + 30 * MM, y, 9);
-    }, 16);
-  };
-  for (const d of doc.decors ?? []) {
-    row(() => {
-      text(s.decor, left, y, 9, { color: muted });
-      text(d.name, left + 30 * MM, y, 9.5, { font: bold });
-      const ref = [d.manufacturer, d.productRef].filter(Boolean).join(" · ");
-      if (ref) text(ref, left + 30 * MM + width(d.name, 9.5, bold) + 6, y + 0.8, 8.5, { color: muted });
-      text(d.boards.join(", "), right, y + 0.8, 8.5, { color: muted, align: "right" });
-    }, 18);
-  }
-  y += 4;
-  listed("edge", s.edgeBands);
-  listed("handle", s.handles);
 
   /* Footer ------------------------------------------------------------------------------------- */
   pages.forEach((pg, i) => {
@@ -310,9 +297,66 @@ export async function clientSheetPdf(doc: ClientSheetDocument): Promise<Uint8Arr
 
   return await pdf.save();
 
+  /** A meuble's front view with its overall size, then its materials, decors, edge bands and handles. */
+  function meubleSection(build: ClientSheetDocument["build"], decors: SheetDecor[] | undefined): void {
+    /* Front view ---------------------------------------------------------------------------------- */
+    const size = overallSize(build);
+    const drawH = Math.min(95 * MM, A4.h - bottom - y - 60 * MM);
+    need(drawH + 30);
+    text(s.front, left, y, 11, { font: bold });
+    y += 18;
+    y = drawFront(build, size, y, left, contentW, Math.max(drawH, 60 * MM)) + 4;
+    text(s.overall(fig(size.width), fig(size.height), fig(size.depth)), left + contentW / 2, y, 9, { color: muted, align: "center" });
+    y += 24;
+
+    /* Materials and colours --------------------------------------------------------------------- */
+    const materials = sheetMaterials(build, doc.workshop);
+    need(40);
+    text(s.materials, left, y, 11, { font: bold });
+    y += 17;
+    hline(left, right, y);
+    y += 7;
+    const row = (draw: () => void, h = 18) => {
+      need(h);
+      draw();
+      y += h;
+    };
+    for (const m of materials.filter((x) => x.kind === "board")) {
+      row(() => {
+        const sw = 12;
+        const fill = hexColor(m.color);
+        page.drawRectangle({ x: left, y: A4.h - y - sw + 1, width: sw, height: sw, borderColor: rgb(0.55, 0.56, 0.55), borderWidth: 0.5, ...(fill ? { color: fill } : {}) });
+        text(m.name, left + sw + 8, y, 9.5, { font: bold });
+        const detail = `${fig(m.thickness ?? 0)} mm`;
+        text(detail, left + sw + 8 + width(m.name, 9.5, bold) + 6, y + 0.8, 8.5, { color: muted });
+        text(m.uses.map((u) => s.uses[u]).join(", "), right, y + 0.8, 8.5, { color: muted, align: "right" });
+      }, 19);
+    }
+    const listed = (kind: MaterialLine["kind"], label: string) => {
+      const items = materials.filter((x) => x.kind === kind);
+      if (items.length === 0) return;
+      row(() => {
+        text(label, left, y, 9, { color: muted });
+        text(items.map((m) => (m.quantity ? `${m.name} × ${m.quantity}` : m.name)).join(", "), left + 30 * MM, y, 9);
+      }, 16);
+    };
+    for (const d of decors ?? []) {
+      row(() => {
+        text(s.decor, left, y, 9, { color: muted });
+        text(d.name, left + 30 * MM, y, 9.5, { font: bold });
+        const ref = [d.manufacturer, d.productRef].filter(Boolean).join(" · ");
+        if (ref) text(ref, left + 30 * MM + width(d.name, 9.5, bold) + 6, y + 0.8, 8.5, { color: muted });
+        text(d.boards.join(", "), right, y + 0.8, 8.5, { color: muted, align: "right" });
+      }, 18);
+    }
+    y += 4;
+    listed("edge", s.edgeBands);
+    listed("handle", s.handles);
+  }
+
   /** The front view of the furniture as placed, with its overall dimensions; returns the bottom of the drawing. */
-  function drawFront(top: number, boxX: number, boxW: number, height: number): number {
-    const placed = frontPlacements(doc.build);
+  function drawFront(build: ClientSheetDocument["build"], size: { width: number; height: number }, top: number, boxX: number, boxW: number, height: number): number {
+    const placed = frontPlacements(build);
     if (placed.length === 0) return top;
     const dimLeft = 9 * MM;
     const dimTop = placed.length > 1 ? 7 * MM : 2 * MM;

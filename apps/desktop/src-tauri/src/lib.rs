@@ -100,6 +100,7 @@ pub fn run() {
             project_files::project_asset_list,
             project_files::project_asset_read,
             project_files::project_asset_remove,
+            project_files::project_asset_set_meuble,
             storage::profile_seed,
             storage::profile_current,
             storage::profile_versions,

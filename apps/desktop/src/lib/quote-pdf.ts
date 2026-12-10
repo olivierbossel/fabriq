@@ -1,4 +1,4 @@
-import type { CompanyProfile, Quote, ResolvedCabinet } from "@timbr/engine";
+import type { CompanyProfile, ProjectQuote, Quote, ResolvedCabinet } from "@timbr/engine";
 import type { PDFFont, PDFPage, RGB } from "pdf-lib";
 import type { Messages } from "../i18n";
 import { elevationGeometry, resolvedRows, rowSummary } from "./elevation-geometry";
@@ -13,7 +13,8 @@ import { billAddress, billAmount, billReference, qrBillFor, qrPayload, type QrBi
  */
 
 export interface QuoteDocument {
-  quote: Quote;
+  /** A quote of one design, or of a whole project with one line per meuble. */
+  quote: Quote | ProjectQuote;
   quoteId: string;
   /** Quote number within its project. */
   number: number;
@@ -212,8 +213,12 @@ export async function quotePdf(doc: QuoteDocument): Promise<{ bytes: Uint8Array;
   /* Prices ------------------------------------------------------------------------------------- */
   if (quote.price) {
     const p = quote.price;
+    // A project of several meubles: one net line per meuble, then VAT and the total.
+    const lines = "lines" in quote && quote.lines.length > 1 ? quote.lines : null;
     const rows: Array<[string, string, boolean]> = [
-      [d.item(quote.cabinets.length), money(p.net, quote.market), false],
+      ...(lines
+        ? lines.map((l): [string, string, boolean] => [l.name, l.price ? money(l.price.net, quote.market) : "–", false])
+        : [[d.item(quote.cabinets.length), money(p.net, quote.market), false] as [string, string, boolean]]),
       [d.vat(percent(p.vatRate, intl)), money(p.vat, quote.market), false],
       [d.total, money(p.gross, quote.market), true],
     ];
@@ -222,8 +227,9 @@ export async function quotePdf(doc: QuoteDocument): Promise<{ bytes: Uint8Array;
     y += 12;
     hline(left, right, y);
     y += 6;
+    const firstVat = rows.length - 2;
     rows.forEach(([k, v, strong], i) => {
-      if (i === 1) {
+      if (i === firstVat) {
         hline(left + contentW * 0.5, right, y - 3);
         y += 4;
       }
@@ -232,7 +238,7 @@ export async function quotePdf(doc: QuoteDocument): Promise<{ bytes: Uint8Array;
         y += 4;
       }
       const size = strong ? 11 : 9.5;
-      text(k, i === 0 ? left : left + contentW * 0.5, y, size, strong ? { font: bold } : {});
+      text(k, i < firstVat ? left : left + contentW * 0.5, y, size, strong ? { font: bold } : {});
       text(v, right, y, size, { align: "right", ...(strong ? { font: bold, color: forest } : {}) });
       y += strong ? 18 : 15;
     });

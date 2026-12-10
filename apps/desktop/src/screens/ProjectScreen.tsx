@@ -1,5 +1,9 @@
-import { boardUse, edgeUse, parseDesign, type Build, type CompanyProfile, type Design, type DesignInput, type EngineMessage, type InputIssue } from "@timbr/engine";
-import { FileImage, FileScan, LibraryBig, TriangleAlert } from "lucide-react";
+import {
+  addMeuble, boardUse, duplicateMeuble, edgeUse, flattenProject, MAX_MEUBLES, meubleDesign, meubleOf, parseDesign, parseProjectDesign, removeMeuble,
+  renameMeuble, templateDesign, withMeubleDesign, type Build, type CompanyProfile, type Design, type DesignInput, type EngineMessage, type InputIssue,
+  type ProjectDesignInput,
+} from "@timbr/engine";
+import { FileImage, FileScan, Layers, LibraryBig, TriangleAlert } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -14,6 +18,7 @@ import type { SaveStatus } from "../components/DesignEditor";
 import { EditorWorkspace } from "../components/editor/EditorWorkspace";
 import { Elevation } from "../components/Elevation";
 import { ErrorBoundary } from "../components/ErrorBoundary";
+import { DeleteMeubleDialog, MEUBLE_KEYS, MeubleSwitcher, RenameMeubleDialog } from "../components/project/MeubleSwitcher";
 import { ExportMenu } from "../components/ExportMenu";
 import { TipWithKeys } from "../components/shell/Keys";
 import { Segmented } from "../components/Field";
@@ -40,7 +45,7 @@ import { useI18n, type Messages } from "../i18n";
 import { issueText, messageText } from "../lib/labels";
 import { useNav, type InspectorTab } from "../lib/nav";
 import { useNesting } from "../lib/nesting";
-import type { ProjectAsset, ProjectInput } from "../lib/projects";
+import { meubleSource, type ProjectAsset, type ProjectInput } from "../lib/projects";
 import type { Scene } from "@timbr/project-file";
 import { useSession, withStep, type Step } from "../lib/session";
 import { useFinishOf } from "../lib/textures/service";
@@ -57,10 +62,10 @@ const SAVE_DELAY_MS = 700;
  * library) and when the screen
  * closes. Invalid designs are never saved: the stored design stays the last valid one.
  */
-function useAutosave(design: DesignInput, valid: boolean, save: ((d: DesignInput) => Promise<unknown>) | undefined) {
+function useAutosave(design: ProjectDesignInput, valid: boolean, save: ((d: ProjectDesignInput) => Promise<unknown>) | undefined) {
   const [status, setStatus] = useState<Exclude<SaveStatus, "invalid">>("saved");
   const stored = useRef(design);
-  const pending = useRef<DesignInput | null>(null);
+  const pending = useRef<ProjectDesignInput | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const saveRef = useRef(save);
   saveRef.current = save;
@@ -123,20 +128,22 @@ export function ProjectScreen(props: Parameters<typeof ProjectBody>[0]) {
   return <WorkLayoutContext.Provider value={layout}><ProjectBody {...props} /></WorkLayoutContext.Provider>;
 }
 
-function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, initialStep, file, sources, readAsset, scene: storedScene, intake }: {
+function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, initialStep, initialMeuble, file, sources, readAsset, scene: storedScene, intake }: {
   project: ProjectInput;
   /** The presentation scene stored with the project (room, light, camera, renders). */
   scene: Scene;
   /** Stored id of the project: past jobs added to the library point back to it. */
   projectId: string;
   profile: CompanyProfile;
-  /** Stores the design of the project (autosave of the editor). */
-  onSaveDesign: (design: DesignInput) => Promise<unknown>;
+  /** Stores the design of the project, every meuble (autosave of the editor). */
+  onSaveDesign: (design: ProjectDesignInput) => Promise<unknown>;
   initialTab?: InspectorTab | undefined;
   /** The step to open on (else the one saved for the project, else Design). */
   initialStep?: Step | undefined;
-  /** Drawing intake inside the Drawing step. */
-  intake: (frame: IntakeFrame) => ReactNode;
+  /** The meuble to open on (else the first). */
+  initialMeuble?: string | undefined;
+  /** Drawing intake inside the Drawing step, for the selected meuble. */
+  intake: (frame: IntakeFrame, meubleId: string) => ReactNode;
   /** The project file: its path (null: not saved as a file), Save and Save as. */
   file: { path: string | null; onSave: () => Promise<unknown>; onSaveAs: () => Promise<unknown> };
   /** Source drawings kept by intake (the first is shown in the Source tab). */
@@ -150,9 +157,19 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   const [hoveredSource, setHoveredSource] = useState<string | null>(null);
   const nav = useNav();
 
-  // The design being edited, with its undo history.
-  const [history, setHistory] = useState<History<DesignInput>>(() => initHistory(project.design));
-  const design = history.present;
+  // The project's design (every meuble), with its undo history: undo is project-wide, so switching meubles keeps it.
+  const [history, setHistory] = useState<History<ProjectDesignInput>>(() => initHistory(project.design));
+  const historyRef = useRef(history);
+  historyRef.current = history;
+  const projectDesign = history.present;
+  // The selected meuble: the editor, Drawing and Build work on it (a meuble is a version 2 design).
+  const [meubleChoice, setMeubleChoice] = useState<string | undefined>(initialMeuble);
+  const meubleId = projectDesign.meubles.some((m) => m.id === meubleChoice) ? meubleChoice! : projectDesign.meubles[0]!.id;
+  const meubleIdRef = useRef(meubleId);
+  meubleIdRef.current = meubleId;
+  const meuble = meubleOf(projectDesign, meubleId);
+  const multi = projectDesign.meubles.length > 1;
+  const design = meubleDesign(projectDesign, meubleId);
   const session = useSession();
   // The step takes the work area: Drawing, Design (the editor), Render (Present mode) or Build (canvas and inspector).
   const [step, setStep] = useState<Step>(() => initialStep ?? (initialTab === "design" ? "design" : session.current().steps[projectId] ?? "design"));
@@ -160,7 +177,11 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   // Render's scene is kept here between visits of the step.
   const [scene, setScene] = useState(storedScene);
   const [tab, setTab] = useState<InspectorTab>(() => (initialTab && initialTab !== "design" && (initialTab !== "source" || sources.length > 0) ? initialTab : "parts"));
-  const source = sources.find((a) => a.role === "source") ?? null;
+  const source = meubleSource(sources, meuble, !multi);
+  // Build shows the selected meuble, or every meuble together (A).
+  const [allMeubles, setAllMeubles] = useState(false);
+  const showAll = step === "build" && allMeubles && multi;
+  const buildDesign = useMemo(() => (showAll ? flattenProject(projectDesign) : design), [showAll, projectDesign, design]);
   const [cabinetIndex, setCabinetIndex] = useState(0);
   const [view, setView] = useState<"2d" | "3d" | "sheets">(() => session.current().canvasView);
   const nesting = useNesting();
@@ -171,9 +192,9 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
 
   const finishOf = useFinishOf(design, profile);
   const result = useMemo(
-    () => evaluate(design, profile, nesting.resolve),
+    () => evaluate(buildDesign, profile, nesting.resolve),
     // `nesting.version` changes when a cutting plan arrives from the worker.
-    [design, profile, nesting.resolve, nesting.version], // eslint-disable-line react-hooks/exhaustive-deps
+    [buildDesign, profile, nesting.resolve, nesting.version], // eslint-disable-line react-hooks/exhaustive-deps
   );
   // While the design is invalid the screen keeps the last valid build, marked as not current.
   const lastValid = useRef<Build | null>(null);
@@ -184,7 +205,16 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   const lastPlan = useRef<Build["nesting"]>(null);
   if (build?.nesting) lastPlan.current = build.nesting;
   const planPending = current && !!build && build.nesting === null;
-  const autosave = useAutosave(design, current, onSaveDesign);
+  // Only a project whose every meuble is valid is saved (the selected one is checked by its build).
+  const projectValid = useMemo(() => {
+    try {
+      parseProjectDesign(projectDesign, project.name);
+      return true;
+    } catch {
+      return false;
+    }
+  }, [projectDesign, project.name]);
+  const autosave = useAutosave(projectDesign, current && projectValid, onSaveDesign);
   // The editor works on the parsed design (defaults filled in); while the stored one is invalid, on the last valid one.
   const lastParsed = useRef<Design | null>(null);
   // One parsed design per history step, so undo gives the editor back the very object it had (its selection is keyed by it).
@@ -254,9 +284,72 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
     : typeof auto === "object" ? auto
     : manual === "saving" || auto === "saving" || auto === "pending" ? "saving" : "saved";
 
-  const change = useCallback((next: DesignInput, key: string | null) => setHistory((h) => record(h, next, key, Date.now())), []);
-  const doUndo = useCallback(() => setHistory(undo), []);
-  const doRedo = useCallback(() => setHistory(redo), []);
+  const change = useCallback((next: DesignInput, key: string | null) => {
+    const id = meubleIdRef.current;
+    setHistory((h) => record(h, withMeubleDesign(h.present, id, next), key === null ? null : `${id}:${key}`, Date.now()));
+  }, []);
+  const changeProject = useCallback((next: ProjectDesignInput) => setHistory((h) => record(h, next, null, Date.now())), []);
+  // Undo and redo show the meuble they change.
+  const stepHistory = useCallback((f: (h: History<ProjectDesignInput>) => History<ProjectDesignInput>) => {
+    const before = historyRef.current;
+    const after = f(before);
+    if (after === before) return;
+    setHistory(after);
+    const changed = changedMeuble(before.present, after.present);
+    if (changed) setMeubleChoice(changed);
+  }, []);
+  const doUndo = useCallback(() => stepHistory(undo), [stepHistory]);
+  const doRedo = useCallback(() => stepHistory(redo), [stepHistory]);
+
+  // Meubles: select (⌥⌘1–9), add, duplicate, rename, delete; each change is one undo step.
+  const tm = t.meubles;
+  const [renaming, setRenaming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const selectMeuble = useCallback((id: string) => {
+    setMeubleChoice(id);
+    setCabinetIndex(0);
+  }, []);
+  const addNewMeuble = () => {
+    const p = historyRef.current.present;
+    if (p.meubles.length >= MAX_MEUBLES) return void toast.error(tm.tooMany(MAX_MEUBLES));
+    const { project: next, id } = addMeuble(p, templateDesign("bookcase"), tm.defaultName);
+    changeProject(next);
+    selectMeuble(id);
+    toast.success(tm.added(meubleOf(next, id).name));
+  };
+  const duplicateSelected = () => {
+    const p = historyRef.current.present;
+    if (p.meubles.length >= MAX_MEUBLES) return void toast.error(tm.tooMany(MAX_MEUBLES));
+    const r = duplicateMeuble(p, meubleIdRef.current);
+    if (!r) return;
+    changeProject(r.project);
+    selectMeuble(r.id);
+    toast.success(tm.added(meubleOf(r.project, r.id).name));
+  };
+  const askDelete = () => {
+    if (historyRef.current.present.meubles.length <= 1) return void toast.error(tm.lastOne);
+    setDeleting(true);
+  };
+  const deleteSelected = () => {
+    const p = historyRef.current.present;
+    const i = p.meubles.findIndex((m) => m.id === meubleIdRef.current);
+    const name = p.meubles[i]?.name ?? "";
+    const next = removeMeuble(p, meubleIdRef.current);
+    if (!next) return;
+    changeProject(next);
+    selectMeuble(next.meubles[Math.max(0, i - 1)]!.id);
+    toast.success(tm.deleted(name), { action: { label: t.keys.a.undo, onClick: doUndo } });
+  };
+  const pk = KEYMAP.project;
+  useShortcuts("screen", [
+    ...projectDesign.meubles.slice(0, MEUBLE_KEYS.length).map((m, i) => ({
+      id: `meuble${i + 1}`, keys: MEUBLE_KEYS[i]!, label: tm.select(m.name), group: "view" as const, run: () => selectMeuble(m.id),
+    })),
+    { id: "addMeuble", keys: pk.addMeuble, label: tm.add, group: "add", run: addNewMeuble },
+    { id: "duplicateMeuble", keys: pk.duplicateMeuble, label: tm.duplicate, group: "add", run: duplicateSelected },
+    { id: "renameMeuble", keys: pk.renameMeuble, label: tm.rename, group: "edit", run: () => setRenaming(true) },
+    { id: "deleteMeuble", keys: pk.deleteMeuble, label: tm.delete, group: "edit", inFields: false, run: askDelete },
+  ], t.keys.screens.project);
 
   // ⌘Z and ⇧⌘Z (or ⌘Y) outside text fields, which keep their own undo; only while editing.
   useShortcuts("step", editing && step === "design" ? [
@@ -280,6 +373,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
     { id: "tab.checks", keys: kb.checks, label: t.inspector.tabs.checks, group: "view", run: showTab("checks") },
     { id: "tab.similar", keys: kb.similar, label: t.inspector.tabs.similar, group: "view", run: showTab("similar") },
     ...(source ? [{ id: "tab.source", keys: kb.source, label: t.files.source.tab, group: "view" as const, run: showTab("source") }] : []),
+    ...(multi ? [{ id: "allMeubles", keys: kb.allMeubles, label: tm.all, group: "view" as const, run: () => { setAllMeubles((v) => !v); setCabinetIndex(0); } }] : []),
   ] : null, t.keys.steps.build);
 
   const similarText = useMemo(() => jobText({ title: project.name, customer: project.customer, tags: [], notes: project.notes, design }), [project.name, project.customer, project.notes, design]);
@@ -297,7 +391,9 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   const toLibrary = async () => {
     try {
       await autosave.flush();
-      const job = await addProjectToLibrary({ projectId, name: project.name, customer: project.customer, design, quote: null, notes: t.library.fromProjectNotes(project.name) });
+      // A job is one meuble: the selected one, named after the project and the meuble when there are several.
+      const name = multi ? tm.ofProject(project.name, meuble.name) : project.name;
+      const job = await addProjectToLibrary({ projectId, name, customer: project.customer, design, quote: null, notes: t.library.fromProjectNotes(project.name) });
       toast.success(t.library.addedToLibrary(job.title), { action: { label: t.library.openInLibrary, onClick: () => nav.openLibrary({ kind: "job", id: job.id }) } });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e));
@@ -326,15 +422,28 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
       <Badge variant="outline" className="shrink-0 text-muted-foreground">{t.project.noWarnings}</Badge>
     );
   }
+  const switcher = (
+    <MeubleSwitcher meubles={projectDesign.meubles} selected={meubleId} onSelect={selectMeuble} onAdd={addNewMeuble}
+      onDuplicate={duplicateSelected} onRename={() => setRenaming(true)} onDelete={askDelete} />
+  );
+  const meubleDialogs = (
+    <>
+      <RenameMeubleDialog name={meuble.name} open={renaming} onClose={() => setRenaming(false)}
+        onRename={(name) => changeProject(renameMeuble(historyRef.current.present, meubleIdRef.current, name))} />
+      <DeleteMeubleDialog name={meuble.name} open={deleting} onClose={() => setDeleting(false)} onDelete={deleteSelected} />
+    </>
+  );
   const top = (bar: { status?: ReactNode; actions?: ReactNode } = {}) => focus ? <FocusChrome /> : (
-    <TopBar crumbs={[{ label: project.name }]} status={bar.status ?? (build ? statusPill() : null)}
+    <TopBar crumbs={[{ label: project.name }]}
+      status={<div className="flex min-w-0 items-center gap-2">{switcher}{bar.status ?? (build ? statusPill() : null)}{meubleDialogs}</div>}
       center={<StepTabs value={step} onChange={goStep} />}>
       {bar.actions}
       <ProjectFileMenu path={file.path} state={fileState} onSave={() => void saveFile("save")} onSaveAs={() => void saveFile("saveAs")}
         onReadDrawing={readDrawing} onAddToLibrary={() => void toLibrary()} />
       {build && (
-        <ExportMenu project={project.name} build={build} profile={profile} finishOf={finishOf}
-          sheet={{ customer: project.customer, renders: scene.renders, thumbnail: scene.thumbnailRender, readAsset }}
+        <ExportMenu project={showAll || !multi ? project.name : tm.ofProject(project.name, meuble.name)} build={build} profile={profile} finishOf={finishOf}
+          meubles={multi ? () => meubleBuilds(projectDesign, profile) : undefined}
+          sheet={{ name: project.name, customer: project.customer, renders: scene.renders, thumbnail: scene.thumbnailRender, readAsset }}
           disabled={current ? null : t.editor.incompleteHint} planReason={t.sheets.optimising} />
       )}
     </TopBar>
@@ -343,7 +452,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   if (step === "drawing") {
     return (
       <DrawingStep key={reading === "no" ? "source" : "read"} source={source} readAsset={readAsset} reading={reading} setReading={setReading}
-        top={top} intake={intake} />
+        top={top} intake={(frame) => intake(frame, meubleId)} />
     );
   }
   if (!build) return <InvalidDesign top={top()} issues={result.issues} />;
@@ -370,8 +479,8 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
       <Screen top={top()} full>
         <ErrorBoundary fallback={<p className="p-4 text-sm text-foreground" role="status">{t.present.unavailable}</p>}>
           <Suspense fallback={<p className="p-4 text-sm text-muted-foreground" role="status">{t.present.loading}</p>}>
-            <PresentWorkspace projectId={projectId} projectName={project.name} scene={scene} build={build} design={design} profile={profile}
-              onSceneChange={setScene} />
+            <PresentWorkspace projectId={projectId} projectName={project.name} scene={scene} project={projectDesign} profile={profile}
+              selected={meubleId} onSelect={selectMeuble} onSceneChange={setScene} />
           </Suspense>
         </ErrorBoundary>
       </Screen>
@@ -415,6 +524,18 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
           <div className="floating absolute top-3 left-3 flex max-w-[calc(100%-1.5rem)] items-center gap-1 p-1">
             <Segmented label={t.preview3d.view} value={view} onChange={setView} className="border-0"
               options={[{ value: "2d", label: t.preview3d.twoD, keys: kb.view2d }, { value: "3d", label: t.preview3d.threeD, keys: kb.view3d }, { value: "sheets", label: t.sheets.mode, keys: kb.sheets }]} />
+            {multi && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button variant="ghost" size="sm" aria-pressed={allMeubles} aria-keyshortcuts={ariaKeys(kb.allMeubles)}
+                    onClick={() => { setAllMeubles((v) => !v); setCabinetIndex(0); }}
+                    className={cn("shrink-0 text-muted-foreground", allMeubles && "bg-primary-soft text-primary hover:bg-primary-soft hover:text-primary")}>
+                    <Layers />{tm.all}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent><TipWithKeys label={tm.allHint} keys={kb.allMeubles} /></TooltipContent>
+              </Tooltip>
+            )}
             {view === "2d" && build.cabinets.length > 1 && (
               <Select value={String(cabIndex)} onValueChange={(v) => setCabinetIndex(Number(v))}>
                 <SelectTrigger size="sm" aria-label={t.editor.cabinet} className="min-w-0 border-0 shadow-none dark:bg-transparent"><SelectValue /></SelectTrigger>
@@ -443,6 +564,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
           <div className="flex items-start gap-4 px-6 pt-5 pb-4 short:pt-3 short:pb-2">
             <div className="min-w-0 flex-1">
               <h2 className="truncate text-xl leading-tight font-semibold short:text-lg" title={project.name}>{project.name}</h2>
+              {multi && <p className="mt-0.5 truncate text-sm font-medium" title={showAll ? tm.all : meuble.name}>{showAll ? tm.count(projectDesign.meubles.length) : meuble.name}</p>}
               {project.customer && <p className="mt-1 truncate text-xs text-muted-foreground">{project.customer}</p>}
               <p className="truncate text-xs text-muted-foreground">
                 {cab.width} × {cab.height} × {cab.depth} mm · {t.project.columns(cab.columns.length)}
@@ -652,4 +774,18 @@ function DrawingStep({ source, readAsset, reading, setReading, top, intake }: {
       </section>
     </Screen>
   );
+}
+
+/** The meuble an undo or redo step changed (added, restored or edited), when it is still in the project. */
+function changedMeuble(before: ProjectDesignInput, after: ProjectDesignInput): string | null {
+  const old = new Map(before.meubles.map((m) => [m.id, m]));
+  return after.meubles.find((m) => old.get(m.id) !== m)?.id ?? null;
+}
+
+/** Every meuble's build with its name (the client sheet's sections); a meuble the engine rejects is left out. */
+function meubleBuilds(project: ProjectDesignInput, profile: CompanyProfile): { name: string; build: Build }[] {
+  return project.meubles.flatMap((m) => {
+    const r = evaluate(meubleDesign(project, m.id), profile, false);
+    return r.build ? [{ name: m.name, build: r.build }] : [];
+  });
 }

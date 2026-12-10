@@ -64,7 +64,7 @@ export const shortcutsDe: typeof shortcutsEn = {
     previous: "Vorheriges auf dieser Ebene",
     next: "Nächstes auf dieser Ebene",
     remove: "Löschen",
-    duplicate: "Möbel duplizieren",
+    duplicate: "Korpus duplizieren",
     shelf: "Tablar",
     glassShelf: "Glastablar",
     door: "Tür",

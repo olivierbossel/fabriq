@@ -1,7 +1,7 @@
-import { createQuote, sampleSwissWorkshop, type DesignV1Input, type Quote } from "@timbr/engine";
+import { createQuote, LEGACY_MEUBLE_ID, meubleDesign, projectOf, sampleSwissWorkshop, type DesignV1Input, type Quote } from "@timbr/engine";
 import { describe, expect, it } from "vitest";
-import { sampleProject } from "../sample-project";
-import { localProjectStore, quoteFields } from "./projects";
+import { sampleDesign } from "../sample-project";
+import { currentMeubleDesign, localProjectStore, meubleSource, quoteFields, type ProjectAsset } from "./projects";
 
 function memoryStorage() {
   const m = new Map<string, string>();
@@ -15,9 +15,9 @@ function store(storage = memoryStorage()) {
   return localProjectStore(storage, () => new Date((t += 1000)), () => `id${++n}`);
 }
 
-const input = (name: string) => ({ name, customer: "Muller", notes: "", design: sampleProject.design });
+const input = (name: string) => ({ name, customer: "Muller", notes: "", design: projectOf(sampleDesign, name) });
 const quote = (at: string, channel = "pro"): Quote =>
-  createQuote(sampleProject.design, sampleSwissWorkshop, { market: "CH", channel, now: at });
+  createQuote(sampleDesign, sampleSwissWorkshop, { market: "CH", channel, now: at });
 
 describe("browser project store", () => {
   it("creates, lists (most recently changed first), updates and gets projects", async () => {
@@ -25,7 +25,7 @@ describe("browser project store", () => {
     const a = await s.create(input("  Kitchen Muller "));
     await s.create(input("Wardrobe"));
     expect(a.name).toBe("Kitchen Muller");
-    expect(a.design).toEqual(sampleProject.design);
+    expect(meubleDesign(a.design, LEGACY_MEUBLE_ID)).toEqual(sampleDesign);
     expect((await s.list()).map((p) => p.name)).toEqual(["Wardrobe", "Kitchen Muller"]);
     const a2 = await s.update(a.id, { name: "Kitchen Müller", notes: "2nd floor" });
     expect([a2.name, a2.customer, a2.notes]).toEqual(["Kitchen Müller", "Muller", "2nd floor"]);
@@ -145,10 +145,56 @@ describe("project assets (browser preview store)", () => {
     await expect(s.readAsset(b.id, x.sha256)).rejects.toThrow();
   });
 
+  it("links an asset to a meuble, and keeps the first meuble given for the same bytes", async () => {
+    const s = store();
+    const a = await s.create(input("A"));
+    const bytes = new Uint8Array([1, 2]);
+    expect((await s.addAsset(a.id, { name: "p.png", mediaType: "image/png", role: "source", bytes, meubleId: "m_x" })).meubleId).toBe("m_x");
+    expect((await s.addAsset(a.id, { name: "p.png", mediaType: "image/png", role: "source", bytes, meubleId: "m_y" })).meubleId).toBe("m_x");
+    const other = await s.addAsset(a.id, { name: "q.png", mediaType: "image/png", role: "source", bytes: new Uint8Array([3]) });
+    expect(other.meubleId).toBeNull();
+    expect(await s.setAssetMeuble(a.id, other.sha256, "m_z")).toBe(true);
+    expect((await s.listAssets(a.id)).map((x) => x.meubleId)).toEqual(["m_x", "m_z"]);
+    expect(await s.setAssetMeuble(a.id, "0".repeat(64), "m_z")).toBe(false);
+  });
+
   it("keeps the thumbnail of a project", async () => {
     const s = store();
     const a = await s.create(input("A"));
     await s.update(a.id, { thumbnail: "data:image/png;base64,AAAA" });
     expect((await s.list())[0]).toMatchObject({ thumbnail: "data:image/png;base64,AAAA", filePath: null, fileMissing: false });
+  });
+});
+
+describe("stored designs", () => {
+  it("reads a project stored with a version 2 (or 1) design as one meuble named after it", async () => {
+    const storage = memoryStorage();
+    const doc = { schemaVersion: 1, seeded: true, quotes: [], projects: [{ id: "old", name: "Hall", customer: "", notes: "", designJson: JSON.stringify(sampleDesign), createdAt: "t", updatedAt: "t" }] };
+    storage.setItem("timbr.projects", JSON.stringify(doc));
+    const p = (await store(storage).get("old"))!;
+    expect(p.design.schemaVersion).toBe(3);
+    expect(p.design.meubles.map((m) => [m.id, m.name])).toEqual([[LEGACY_MEUBLE_ID, "Hall"]]);
+    expect(meubleDesign(p.design, LEGACY_MEUBLE_ID)).toEqual(sampleDesign);
+    // Saved again, it is version 3.
+    await store(storage).update("old", { design: p.design });
+    expect(JSON.parse(JSON.parse(storage.getItem("timbr.projects")!).projects[0].designJson).schemaVersion).toBe(3);
+  });
+
+  it("gives library jobs and quotes one design: a project's meubles side by side", () => {
+    const two = projectOf(sampleDesign, "A");
+    const flat = currentMeubleDesign({ ...two, meubles: [...two.meubles, { ...two.meubles[0]!, id: "m_b", name: "B" }] });
+    expect(flat.cabinets.map((c) => c.id)).toEqual(["1.c1", "2.c1"]);
+    expect(currentMeubleDesign(sampleDesign)).toBe(sampleDesign);
+  });
+});
+
+describe("a meuble's source drawing", () => {
+  const asset = (sha: string, meubleId: string | null = null): ProjectAsset => ({ sha256: sha, name: sha, mediaType: "image/png", size: 1, role: "source", addedAt: "t", meubleId });
+  it("is the one it names, else one linked to it, else (one meuble) the project's first", () => {
+    const list = [asset("a"), asset("b", "m_2"), asset("c")];
+    expect(meubleSource(list, { id: "m_1", sourceAssetSha: "c" }, false)?.sha256).toBe("c");
+    expect(meubleSource(list, { id: "m_2" }, false)?.sha256).toBe("b");
+    expect(meubleSource(list, { id: "m_1" }, true)?.sha256).toBe("a");
+    expect(meubleSource(list, { id: "m_3" }, false)).toBeNull();
   });
 });

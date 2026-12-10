@@ -1,5 +1,5 @@
 import type { DesignInput } from "@timbr/engine";
-import { sampleProject } from "../../sample-project";
+import { sampleDesign } from "../../sample-project";
 
 /**
  * The "Inner drawers" test project: the sample wall unit with, in column 1, a pair of doors over three inner drawers
@@ -7,13 +7,13 @@ import { sampleProject } from "../../sample-project";
  * snap-back reports.
  */
 export const innerDrawersDesign: DesignInput = {
-  ...sampleProject.design,
-  cabinets: [{ ...sampleProject.design.cabinets[0]!, columns: [
+  ...sampleDesign,
+  cabinets: [{ ...sampleDesign.cabinets[0]!, columns: [
     { id: "col0", root: { id: "root", split: { along: "height", children: [
       { id: "sec0", size: 720, front: { kind: "double" }, elements: [{ id: "drawers", type: "drawers", count: 3, inner: true }] },
       { id: "sec1", elements: [{ id: "shelf0", type: "shelf" }] },
     ] } } },
-    ...sampleProject.design.cabinets[0]!.columns.slice(1),
+    ...sampleDesign.cabinets[0]!.columns.slice(1),
   ] }],
 } as DesignInput;
 

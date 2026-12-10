@@ -37,7 +37,7 @@ export const machiningFr: typeof machiningEn = {
   files: {
     board: "Panneau",
     qty: "qté",
-    cabinet: "Meuble",
+    cabinet: "Caisson",
     face2: "deuxième face : la pièce retournée sur sa longueur",
     warning: "NON VALIDÉ SUR UNE MACHINE : à contrôler avant la production",
     readme: {

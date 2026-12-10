@@ -1,10 +1,10 @@
 import { createBuild, parseDesign, parseProfile, sampleSwissWorkshop } from "@timbr/engine";
 import { describe, expect, it } from "vitest";
-import { sampleProject } from "../../sample-project";
+import { sampleDesign } from "../../sample-project";
 import { bayDecor, CLEARANCE, furnitureDecor, plantBudget, seeded, shelfBays, type Bay, type DecorItem } from "./decor";
 
 const profile = parseProfile(sampleSwissWorkshop);
-const build = createBuild(parseDesign(sampleProject.design), profile);
+const build = createBuild(parseDesign(sampleDesign), profile);
 
 describe("shelf bays", () => {
   it("open niches give one bay per gap between shelves; fronts and drawers give none", () => {

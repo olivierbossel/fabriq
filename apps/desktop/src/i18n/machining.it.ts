@@ -35,7 +35,7 @@ export const machiningIt: typeof machiningEn = {
   files: {
     board: "Pannello",
     qty: "qtà",
-    cabinet: "Mobile",
+    cabinet: "Modulo",
     face2: "seconda faccia: il pezzo girato lungo la sua lunghezza",
     warning: "NON VALIDATO SU UNA MACCHINA: controllare prima della produzione",
     readme: {

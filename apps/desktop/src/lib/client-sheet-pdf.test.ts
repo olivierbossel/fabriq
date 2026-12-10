@@ -5,14 +5,14 @@ import { describe, expect, it } from "vitest";
 import { de } from "../i18n/de";
 import { en } from "../i18n/en";
 import { fr } from "../i18n/fr";
-import { sampleProject } from "../sample-project";
+import { sampleDesign } from "../sample-project";
 import { clientSheetPdf, overallSize, sheetDecors, sheetMaterials, sheetRenders, type ClientSheetDocument, type SheetImage } from "./client-sheet-pdf";
 
 GlobalWorkerOptions.workerSrc = new URL("../../node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs", import.meta.url).href;
 const fonts = new URL("../../node_modules/pdfjs-dist/standard_fonts/", import.meta.url).pathname;
 
 const profile = parseProfile(sampleSwissWorkshop);
-const build = createBuild(sampleProject.design, profile);
+const build = createBuild(sampleDesign, profile);
 
 /** A small valid RGB PNG of one colour. */
 function png(width: number, height: number): SheetImage {

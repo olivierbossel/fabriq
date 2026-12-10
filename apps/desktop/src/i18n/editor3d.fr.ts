@@ -25,8 +25,8 @@ export const editor3dFr: typeof editor3dEn = {
     options: "Options",
     colours: "Couleurs",
     handles: "Poignées",
-    addCabinet: "Ajouter un meuble",
-    cabinet: "Meuble",
+    addCabinet: "Ajouter un caisson",
+    cabinet: "Caisson",
     summary: (w: string, h: string, d: string) => `${w} × ${h} × ${d}`,
   },
   back: "Retour",
@@ -36,7 +36,7 @@ export const editor3dFr: typeof editor3dEn = {
   uprightNoDelete: `Les montants restent${_}; supprimez plutôt une colonne`,
 
   kinds: {
-    cabinet: "Meuble",
+    cabinet: "Caisson",
     column: (n: number) => `Colonne ${n}`,
     upright: (n: number) => `Montant ${n}`,
     compartment: "Niche",
@@ -51,7 +51,7 @@ export const editor3dFr: typeof editor3dEn = {
     cutout: "Découpe",
   },
   info: {
-    cabinet: "Dimensions, dessus, socle, dos et finitions du meuble.",
+    cabinet: "Dimensions, dessus, socle, dos et finitions du caisson.",
     column: "Une colonne entre deux montants. Sa largeur change avec les poignées des montants ou ici.",
     upright: `Glissez-le, ou utilisez les flèches (Maj${_}: 10${_}mm). + divise en deux la colonne à sa droite.`,
     compartment: "Une ouverture d’une colonne. Cliquez-la dans le dessin pour ajouter une tablette, des tiroirs, une tringle ou des séparations.",
@@ -160,7 +160,7 @@ export const editor3dFr: typeof editor3dEn = {
     mirror: "Miroir",
     mirrorHint: `Inverse gauche et droite${_}: colonnes, charnières, fileurs et découpes.`,
     duplicate: "Dupliquer",
-    remove: "Supprimer le meuble",
+    remove: "Supprimer le caisson",
   },
 
   width: {
@@ -179,13 +179,13 @@ export const editor3dFr: typeof editor3dEn = {
     title: "Couleur",
     slots: { carcass: "Corps", front: "Façades", shelf: "Tablettes", back: "Dos", drawerBox: "Caissons de tiroir", glass: "Verre" },
     default: "Par défaut",
-    defaultHint: "Hérité du meuble, de la conception ou du profil de l’entreprise",
+    defaultHint: "Hérité du caisson, de la conception ou du profil de l’entreprise",
     change: "Changer la couleur",
     recent: "Récentes",
     pick: "Choisir une couleur",
     pickHint: "Panneaux du profil de l’entreprise, par type",
     scope: "Appliquer à",
-    scopes: { element: "Celui-ci", type: "Tous de ce type", cabinet: "Tout le meuble" },
+    scopes: { element: "Celui-ci", type: "Tous de ce type", cabinet: "Tout le caisson" },
     reset: "Par défaut",
     apply: "Appliquer",
     inUse: "Utilisées",
@@ -216,7 +216,7 @@ export const editor3dFr: typeof editor3dEn = {
     predrillNote: `Perçages seuls${_}; le client pose la poignée`,
     noneNote: "Ni poignée, ni perçages",
     apply: "Appliquer",
-    inUse: "Dans ce meuble",
+    inUse: "Dans ce caisson",
   },
 
   view: {
@@ -251,7 +251,7 @@ export const editor3dFr: typeof editor3dEn = {
   spanDown: "Couvrir la niche du dessous",
   editValue: (what: string) => `Saisir${_}: ${what}`,
   doubleClickToType: "Double-cliquez pour saisir une valeur",
-  templates: { title: "Ajouter un meuble", hint: `Un point de départ${_}; chaque dimension et élément peut être modifié.` },
+  templates: { title: "Ajouter un caisson", hint: `Un point de départ${_}; chaque dimension et élément peut être modifié.` },
   invalid: (min: string, max: string) => `${min} à ${max}`,
   doorKinds: {
     hinged_left: "Charnières à gauche", hinged_right: "Charnières à droite", double: "Paire", panel: "Panneau fixe", lift_up: "Abattant relevable", drop_down: "Abattant",

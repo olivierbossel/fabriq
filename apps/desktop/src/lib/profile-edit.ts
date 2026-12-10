@@ -1,6 +1,6 @@
 import {
   PROFILE_REFERENCE_KEYS, profileReferences, validateProfile,
-  type Board, type AnyDesignInput, type CompanyProfileInput, type EdgeBand, type Hardware, type InputIssue, type Machine, type Market,
+  type Board, type AnyDesignInput, type CompanyProfileInput, type EdgeBand, type Hardware, type InputIssue, type Machine, type Market, type ProjectDesignInput,
 } from "@timbr/engine";
 
 /**
@@ -293,12 +293,12 @@ export const issuesUnder = (issues: readonly InputIssue[], prefix: string) =>
 /* Projects that choose a board ------------------------------------------------------------------ */
 
 /** Names of the projects whose design chooses `boardId` anywhere (any material, any level; older designs too). */
-export function projectsUsingBoard(projects: ReadonlyArray<{ name: string; design: AnyDesignInput }>, boardId: string): string[] {
+export function projectsUsingBoard(projects: ReadonlyArray<{ name: string; design: AnyDesignInput | ProjectDesignInput }>, boardId: string): string[] {
   // Every `boardId` (v2 materials) and the v1 cabinet fields name a board.
   const uses = (v: unknown): boolean => {
     if (Array.isArray(v)) return v.some(uses);
     if (!v || typeof v !== "object") return false;
     return Object.entries(v).some(([k, x]) => ((k === "boardId" || k === "carcassBoardId" || k === "frontBoardId") && x === boardId) || uses(x));
   };
-  return projects.filter((p) => uses(p.design.cabinets)).map((p) => p.name);
+  return projects.filter((p) => uses("meubles" in p.design ? p.design.meubles : p.design.cabinets)).map((p) => p.name);
 }

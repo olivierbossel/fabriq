@@ -261,7 +261,7 @@ pub fn recent_file_remove(app: AppHandle, state: State<'_, Storage>, path: Strin
 }
 
 /// Keeps an asset for a project. The bytes are the raw request body; headers `x-project-id`, `x-file-name`,
-/// `x-media-type`, `x-role` (URI-encoded).
+/// `x-media-type`, `x-role` and, for a meuble's drawing, `x-meuble-id` (URI-encoded).
 #[tauri::command(async)]
 pub fn project_asset_add(app: AppHandle, state: State<'_, Storage>, request: tauri::ipc::Request<'_>) -> Result<ProjectAsset, String> {
     let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
@@ -269,7 +269,14 @@ pub fn project_asset_add(app: AppHandle, state: State<'_, Storage>, request: tau
     };
     let header = |k: &str| request.headers().get(k).and_then(|v| v.to_str().ok()).map(crate::export::percent_decode).unwrap_or_default();
     let (project, name, media, role) = (header("x-project-id"), header("x-file-name"), header("x-media-type"), header("x-role"));
-    with(&app, &state, |s| s.add_asset(&project, &name, &media, &role, bytes))
+    let meuble = header("x-meuble-id");
+    with(&app, &state, |s| s.add_asset(&project, &name, &media, &role, bytes, Some(meuble.as_str())))
+}
+
+/// Links an asset to a meuble (or to the whole project with no meuble id).
+#[tauri::command(async)]
+pub fn project_asset_set_meuble(app: AppHandle, state: State<'_, Storage>, project_id: String, sha256: String, meuble_id: Option<String>) -> Result<bool, String> {
+    with(&app, &state, |s| s.set_asset_meuble(&project_id, &sha256, meuble_id.as_deref()))
 }
 
 #[tauri::command(async)]
@@ -466,14 +473,14 @@ mod tests {
         let mut s = Store::open_in_memory().unwrap();
         let a = s.create_project(&input("A")).unwrap();
         let drawing = b"%PDF-1.4 drawing".to_vec();
-        let x = s.add_asset(&a.id, "plan.pdf", "application/pdf", "source", &drawing).unwrap();
+        let x = s.add_asset(&a.id, "plan.pdf", "application/pdf", "source", &drawing, None).unwrap();
         assert_eq!((x.name.as_str(), x.media_type.as_str(), x.size, x.role.as_str()), ("plan.pdf", "application/pdf", drawing.len() as i64, "source"));
         // The same bytes again: one asset.
-        s.add_asset(&a.id, "again.pdf", "application/pdf", "source", &drawing).unwrap();
+        s.add_asset(&a.id, "again.pdf", "application/pdf", "source", &drawing, None).unwrap();
         assert_eq!(s.list_assets(&a.id).unwrap().len(), 1);
         assert_eq!(s.read_asset(&a.id, &x.sha256).unwrap(), drawing);
-        assert!(s.add_asset(&a.id, "x", "application/pdf", "nope", &drawing).is_err());
-        assert!(s.add_asset("nope", "x", "application/pdf", "source", &drawing).is_err());
+        assert!(s.add_asset(&a.id, "x", "application/pdf", "nope", &drawing, None).is_err());
+        assert!(s.add_asset("nope", "x", "application/pdf", "source", &drawing, None).is_err());
 
         let b = s.duplicate_project(&a.id, "A (copy)").unwrap();
         assert!(b.file_path.is_none());

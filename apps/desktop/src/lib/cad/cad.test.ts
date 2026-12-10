@@ -9,7 +9,7 @@ import { en } from "../../i18n/en";
 import { de } from "../../i18n/de";
 import { fr } from "../../i18n/fr";
 import { it as it_ } from "../../i18n/it";
-import { sampleProject } from "../../sample-project";
+import { sampleDesign } from "../../sample-project";
 import { cadFile, cadLabels } from "./export";
 import { cp1252, escape, panelDxf, panelDxfFiles, toDxfZip } from "./dxf";
 import { toGlb } from "./gltf";
@@ -19,7 +19,7 @@ import { deflateSync } from "node:zlib";
 import { real, str, toStep } from "./step";
 
 const profile = parseProfile(sampleSwissWorkshop);
-const build: Build = createBuild(sampleProject.design, profile, { nesting: false });
+const build: Build = createBuild(sampleDesign, profile, { nesting: false });
 const two: DesignV1Input = {
   schemaVersion: 1,
   cabinets: [

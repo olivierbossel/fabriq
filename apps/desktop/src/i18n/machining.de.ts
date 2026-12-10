@@ -35,7 +35,7 @@ export const machiningDe: typeof machiningEn = {
   files: {
     board: "Platte",
     qty: "Stk.",
-    cabinet: "Möbel",
+    cabinet: "Korpus",
     face2: "zweite Seite: das Teil über seine Länge gewendet",
     warning: "NICHT AUF EINER MASCHINE GEPRÜFT: vor der Produktion kontrollieren",
     readme: {

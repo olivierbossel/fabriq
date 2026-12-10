@@ -23,8 +23,8 @@ export const editor3dDe: typeof editor3dEn = {
     options: "Optionen",
     colours: "Farben",
     handles: "Griffe",
-    addCabinet: "Möbel hinzufügen",
-    cabinet: "Möbel",
+    addCabinet: "Korpus hinzufügen",
+    cabinet: "Korpus",
     summary: (w: string, h: string, d: string) => `${w} × ${h} × ${d}`,
   },
   back: "Zurück",
@@ -34,7 +34,7 @@ export const editor3dDe: typeof editor3dEn = {
   uprightNoDelete: "Mittelwände bleiben; stattdessen eine Spalte entfernen",
 
   kinds: {
-    cabinet: "Möbel",
+    cabinet: "Korpus",
     column: (n: number) => `Spalte ${n}`,
     upright: (n: number) => `Mittelwand ${n}`,
     compartment: "Nische",
@@ -49,7 +49,7 @@ export const editor3dDe: typeof editor3dEn = {
     cutout: "Ausschnitt",
   },
   info: {
-    cabinet: "Gesamtmasse, Abdeckung, Sockel, Rückwand und Oberflächen des Möbels.",
+    cabinet: "Gesamtmasse, Abdeckung, Sockel, Rückwand und Oberflächen des Korpus.",
     column: "Eine Spalte zwischen zwei Mittelwänden. Ihre Breite ändert sich mit den Griffen der Mittelwände oder hier.",
     upright: "Ziehen oder mit den Pfeiltasten verschieben (Umschalt: 10 mm). + teilt die Spalte rechts davon in zwei.",
     compartment: "Eine Öffnung einer Spalte. In der Zeichnung anklicken, um ein Tablar, Schubladen, eine Stange oder Zwischenwände hinzuzufügen.",
@@ -158,7 +158,7 @@ export const editor3dDe: typeof editor3dEn = {
     mirror: "Spiegeln",
     mirrorHint: "Links und rechts tauschen: Spalten, Scharniere, Passleisten und Ausschnitte.",
     duplicate: "Duplizieren",
-    remove: "Möbel entfernen",
+    remove: "Korpus entfernen",
   },
 
   width: {
@@ -177,13 +177,13 @@ export const editor3dDe: typeof editor3dEn = {
     title: "Farbe",
     slots: { carcass: "Korpus", front: "Fronten", shelf: "Tablare", back: "Rückwand", drawerBox: "Schubladenkasten", glass: "Glas" },
     default: "Standard",
-    defaultHint: "Übernommen vom Möbel, vom Entwurf oder vom Firmenprofil",
+    defaultHint: "Übernommen vom Korpus, vom Entwurf oder vom Firmenprofil",
     change: "Farbe ändern",
     recent: "Zuletzt",
     pick: "Farbe wählen",
     pickHint: "Platten des Firmenprofils, nach Art",
     scope: "Anwenden auf",
-    scopes: { element: "Dieses", type: "Alle dieser Art", cabinet: "Ganzes Möbel" },
+    scopes: { element: "Dieses", type: "Alle dieser Art", cabinet: "Ganzer Korpus" },
     reset: "Standard verwenden",
     apply: "Anwenden",
     inUse: "Verwendet",
@@ -214,7 +214,7 @@ export const editor3dDe: typeof editor3dEn = {
     predrillNote: "Nur Löcher; der Kunde montiert den Griff",
     noneNote: "Kein Griff, keine Löcher",
     apply: "Anwenden",
-    inUse: "In diesem Möbel",
+    inUse: "In diesem Korpus",
   },
 
   view: {
@@ -249,7 +249,7 @@ export const editor3dDe: typeof editor3dEn = {
   spanDown: "Nische darunter abdecken",
   editValue: (what: string) => `${what} eingeben`,
   doubleClickToType: "Doppelklick, um einen Wert einzugeben",
-  templates: { title: "Möbel hinzufügen", hint: "Ein Ausgangspunkt; jedes Mass und Element lässt sich ändern." },
+  templates: { title: "Korpus hinzufügen", hint: "Ein Ausgangspunkt; jedes Mass und Element lässt sich ändern." },
   invalid: (min: string, max: string) => `${min} bis ${max}`,
   doorKinds: {
     hinged_left: "Bänder links", hinged_right: "Bänder rechts", double: "Paar", panel: "Feste Blende", lift_up: "Hochklappe", drop_down: "Klappe",

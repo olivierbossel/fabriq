@@ -1,10 +1,10 @@
 import { createQuote, layoutParts, parseProfile, sampleSwissWorkshop } from "@timbr/engine";
 import { describe, expect, it } from "vitest";
-import { sampleProject } from "../sample-project";
+import { sampleDesign } from "../sample-project";
 import { boardColor, explodeOffset, fitCamera, FALLBACK_BOARD_COLOR, mixColor, sceneBounds, sceneBox, shouldRefit, stepProgress } from "./preview3d";
 
 const profile = parseProfile(sampleSwissWorkshop);
-const quote = createQuote(sampleProject.design, profile, { market: "CH", channel: "b2c", now: "2026-12-04T00:00:00Z" });
+const quote = createQuote(sampleDesign, profile, { market: "CH", channel: "b2c", now: "2026-12-04T00:00:00Z" });
 const layout = layoutParts(quote, profile);
 
 describe("3D preview helpers", () => {

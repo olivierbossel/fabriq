@@ -53,7 +53,7 @@ export const presentIt: typeof presentEn = {
     cannotOpen: "Bloccato",
     refused: (name: string) => `${name} non si apre`,
     refusedDoor: "L’anta davanti non si apre abbastanza.",
-    refusedBlocked: "Qualcosa la blocca, anche con gli altri frontali chiusi: il mobile, una parete o un oggetto della stanza.",
+    refusedBlocked: "Qualcosa la blocca, anche con gli altri frontali chiusi: il modulo, una parete o un oggetto della stanza.",
     adjusted: (n: number) => `${n} adattat${n > 1 ? "i" : "o"}`,
     styling: "Decoro dei ripiani",
     stylingHint: "Libri, ceramiche, piante e scatole sui ripiani aperti. Solo nei rendering: la configurazione e le esportazioni restano invariate.",
@@ -143,5 +143,7 @@ export const presentIt: typeof presentEn = {
     edgeBands: "Bordi",
     handles: "Maniglie",
     page: (n: number, of: number) => `Pagina ${n} di ${of}`,
+    prices: "Prezzi",
+    total: "Totale",
   },
 };

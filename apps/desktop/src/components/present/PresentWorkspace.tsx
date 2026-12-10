@@ -1,10 +1,10 @@
-import type { Build, CompanyProfile, DesignInput } from "@timbr/engine";
-import { useFinishOf } from "../../lib/textures/service";
+import { meubleDesign, type CompanyProfile, type DesignInput, type ProjectDesignInput } from "@timbr/engine";
+import { finishOfDesign } from "../../lib/textures/service";
 import {
-  ASPECTS, BACKGROUNDS, CAMERA_PRESETS, ENVIRONMENTS, FLOORS, OUTPUT_SIZES, ROOM_PRESETS, SAMPLE_COUNTS, sceneSettings,
-  type Aspect, type CameraPreset, type EnvironmentId, type RenderRecord, type RoomPreset, type Scene, type SceneSettings,
+  ASPECTS, BACKGROUNDS, CAMERA_PRESETS, ENVIRONMENTS, FLOORS, OUTPUT_SIZES, placementOf, ROOM_PRESETS, SAMPLE_COUNTS, sceneSettings,
+  type Aspect, type CameraPreset, type EnvironmentId, type MeublePlacement, type RenderRecord, type RoomPreset, type Scene, type SceneSettings,
 } from "@timbr/project-file";
-import { Aperture, Check, Download, ImageIcon, Square, Star, Trash2 } from "lucide-react";
+import { Aperture, Check, Download, Eye, EyeOff, ImageIcon, RotateCcw, RotateCw, ScanSearch, Square, Star, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
@@ -40,7 +40,11 @@ import { KEYMAP, useShortcuts, type ShortcutDef } from "../../lib/shortcuts";
 import { KeyTab, TipWithKeys } from "../shell/Keys";
 import { FrontsControl, refusalToast } from "./FrontsControl";
 import type { RenderProgress } from "./render";
-import { Viewport, type ViewportHandle } from "./Viewport";
+import { evaluate } from "../../lib/evaluate";
+import { obbOverlap } from "../../lib/editor/open-fronts";
+import { sceneBounds } from "../../lib/preview3d";
+import { placeAt, type Blocked, type PlacedMeuble } from "../../lib/scene/placement";
+import { Viewport, type FurnitureInput, type ViewportHandle } from "./Viewport";
 
 /**
  * Present mode (lazy chunk): the furniture in a room for the customer. The side panel sets the room, the light and the
@@ -53,13 +57,26 @@ const SAVE_DELAY_MS = 500;
 const FOCALS = [24, 28, 35, 50, 85] as const;
 const F_STOPS = [1.8, 2.8, 4, 5.6, 8] as const;
 
-export default function PresentWorkspace({ projectId, projectName, scene: initial, build, design, profile, onSceneChange }: {
+/** Each meuble's build for the scene, once per design object and profile (a meuble the engine rejects is left out). */
+const builtCache = new WeakMap<DesignInput, { profile: CompanyProfile; value: Omit<FurnitureInput, "id" | "name"> | null }>();
+function builtMeuble(design: DesignInput, profile: CompanyProfile): Omit<FurnitureInput, "id" | "name"> | null {
+  const known = builtCache.get(design);
+  if (known && known.profile === profile) return known.value;
+  const r = evaluate(design, profile, false);
+  const value = r.build ? { layout: r.build.layout, cabinets: r.build.cabinets, boards: profile.boards, finishOf: finishOfDesign(design, profile) } : null;
+  builtCache.set(design, { profile, value });
+  return value;
+}
+
+export default function PresentWorkspace({ projectId, projectName, scene: initial, project, selected, onSelect, profile, onSceneChange }: {
   projectId: string;
   projectName: string;
   scene: Scene;
-  build: Build;
-  /** The design the build comes from: its finishes (textures per element, type or cabinet) reach the renders. */
-  design?: DesignInput | null | undefined;
+  /** Every meuble of the project: their finishes (textures per element, type or cabinet) reach the renders. */
+  project: ProjectDesignInput;
+  /** The selected meuble (the Units tab, its fronts, T, H and Z act on it). */
+  selected: string;
+  onSelect: (id: string) => void;
   profile: CompanyProfile;
   /** The scene as saved (kept by the project screen for the next time Present opens). */
   onSceneChange: (scene: Scene) => void;
@@ -106,39 +123,115 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
   const set = <K extends keyof SceneSettings>(key: K, patch: Partial<SceneSettings[K]>) => update((s) => ({ ...s, [key]: { ...s[key], ...patch } }));
 
   const hd = useHdEnvironments();
-  const finishOf = useFinishOf(design, profile);
-  const furniture = useMemo(() => ({ layout: build.layout, cabinets: build.cabinets, boards: profile.boards, finishOf }), [build.layout, build.cabinets, profile.boards, finishOf]);
+  // Every meuble as built (the same object while its design is unchanged).
+  const meubles: FurnitureInput[] = useMemo(() => project.meubles.flatMap((m) => {
+    const b = builtMeuble(meubleDesign(project, m.id), profile);
+    return b ? [{ id: m.id, name: m.name, ...b }] : [];
+  }), [project, profile]);
+  const meublesRef = useRef(meubles);
+  meublesRef.current = meubles;
+  const nameOf = useCallback((id: string) => project.meubles.find((m) => m.id === id)?.name ?? id, [project]);
+  const sel = meubles.find((m) => m.id === selected) ?? meubles[0] ?? null;
+  const selId = sel?.id ?? selected;
+  const placement = placementOf(settings, selId);
+  const setPlacement = useCallback((id: string, patch: Partial<MeublePlacement>) => update((s) => ({
+    ...s, placements: { ...s.placements, [id]: { ...placementOf(s, id), ...patch } },
+  })), [update]);
   const busy = progress !== null;
-  // The fronts' resolved poses (from the viewport), shown in the Fronts list; a click on a front in Custom toggles it.
-  const [fronts, setFronts] = useState<ResolvedFronts | null>(null);
-  const resolveRef = useRef<((open: readonly OpenEntry[]) => ResolvedFronts) | null>(null);
-  const onFronts = useCallback((r: ResolvedFronts, resolve: (open: readonly OpenEntry[]) => ResolvedFronts) => {
-    resolveRef.current = resolve;
-    setFronts(r);
+  // The fronts' resolved poses of each meuble (from the viewport), shown in the Fronts list; a click on a front toggles it.
+  const [frontsBy, setFrontsBy] = useState<ReadonlyMap<string, ResolvedFronts>>(new Map());
+  const resolvers = useRef(new Map<string, (open: readonly OpenEntry[]) => ResolvedFronts>());
+  const onFronts = useCallback((id: string, r: ResolvedFronts, resolve: (open: readonly OpenEntry[]) => ResolvedFronts) => {
+    resolvers.current.set(id, resolve);
+    setFrontsBy((m) => new Map(m).set(id, r));
   }, []);
-  const frontInfo = useMemo(() => frontList(furniture.cabinets, furniture.layout), [furniture.cabinets, furniture.layout]);
+  const fronts = frontsBy.get(selId) ?? null;
+  const infoOf = useCallback((id: string) => {
+    const m = meublesRef.current.find((x) => x.id === id);
+    return m ? frontList(m.cabinets, m.layout) : [];
+  }, []);
+  const frontInfo = useMemo(() => (sel ? frontList(sel.cabinets, sel.layout) : []), [sel]);
   // A front asked open that cannot open at all, even with every other front out of its way: nothing moves, a toast
   // says why and its row is marked until the fronts change.
-  const [refused, setRefused] = useState<{ source: string; why: Refusal } | null>(null);
-  useEffect(() => setRefused(null), [settings.furniture.doorsOpen, settings.furniture.openFronts]);
-  const refuseFront = useCallback((source: string, r: ResolvedFronts) => {
-    const f = frontInfo.find((x) => x.source === source);
+  const [refused, setRefused] = useState<{ meuble: string; source: string; why: Refusal } | null>(null);
+  useEffect(() => setRefused(null), [placement.doorsOpen, placement.openFronts]);
+  const refuseFront = useCallback((id: string, source: string, r: ResolvedFronts) => {
+    const f = infoOf(id).find((x) => x.source === source);
     const why = refusalOf(r, source);
     if (!f || !why) return;
-    setRefused({ source, why });
+    setRefused({ meuble: id, source, why });
     refusalToast(t, f, why);
-  }, [frontInfo, t]);
+  }, [infoOf, t]);
   // A click or a drag in the scene sets that front in every mode: the list starts from what is shown (Custom).
-  const clickFront = useCallback((source: string, shownOpen: boolean) => update((s) => ({
-    ...s, furniture: { ...s.furniture, doorsOpen: true, openFronts: toggleFront(customBase(s.furniture, frontInfo, fronts?.amounts), source, shownOpen, frontInfo) },
-  })), [update, frontInfo, fronts]);
-  const dragFront = useCallback((source: string, amount: number) => update((s) => ({
-    ...s, furniture: { ...s.furniture, doorsOpen: true, openFronts: setFrontAmount(customBase(s.furniture, frontInfo, fronts?.amounts), source, amount) },
-  })), [update, frontInfo, fronts]);
+  const frontsRef = useRef(frontsBy);
+  frontsRef.current = frontsBy;
+  const clickFront = useCallback((id: string, source: string, shownOpen: boolean) => {
+    onSelect(id);
+    const info = infoOf(id);
+    update((s) => {
+      const p = placementOf(s, id);
+      return { ...s, placements: { ...s.placements, [id]: { ...p, doorsOpen: true, openFronts: toggleFront(customBase(p, info, frontsRef.current.get(id)?.amounts), source, shownOpen, info) } } };
+    });
+  }, [update, infoOf, onSelect]);
+  const dragFront = useCallback((id: string, source: string, amount: number) => {
+    onSelect(id);
+    const info = infoOf(id);
+    update((s) => {
+      const p = placementOf(s, id);
+      return { ...s, placements: { ...s.placements, [id]: { ...p, doorsOpen: true, openFronts: setFrontAmount(customBase(p, info, frontsRef.current.get(id)?.amounts), source, amount) } } };
+    });
+  }, [update, infoOf, onSelect]);
+
+  // Meubles in the room: where each stands (from the viewport), and what stopped the last move.
+  const [placed, setPlaced] = useState<readonly PlacedMeuble[]>([]);
+  const [blocked, setBlocked] = useState<string | null>(null);
+  useEffect(() => setBlocked(null), [selId]);
+  const blockedText = useCallback((b: Blocked) => (b.by === "wall" ? t.meubles.blockedWall : t.meubles.blockedMeuble(nameOf(b.id))), [t, nameOf]);
+  const placeMeuble = useCallback((id: string, at: Pick<MeublePlacement, "x" | "y">, b: Blocked | null) => {
+    setPlacement(id, at);
+    setBlocked(b ? blockedText(b) : null);
+  }, [setPlacement, blockedText]);
+  const turnSelected = (by: number) => {
+    const m = view.current?.turn(selId, by);
+    if (!m) return;
+    if (m.blocked) {
+      setBlocked(blockedText(m.blocked));
+      toast(blockedText(m.blocked));
+      return;
+    }
+    setBlocked(null);
+    setPlacement(selId, { x: m.x, y: m.y, rotation: m.rotation });
+  };
+  const placeSelected = (at: { x: number | null; y: number | null; rotation: number }) => {
+    // Automatic across the room: nothing to check, the layout finds a free stretch.
+    if (at.x === null) {
+      setBlocked(null);
+      setPlacement(selId, at);
+      return;
+    }
+    const m = view.current?.place(selId, { x: at.x, y: at.y, rotation: at.rotation });
+    if (!m) return;
+    if (m.blocked) return void setBlocked(blockedText(m.blocked));
+    setBlocked(null);
+    setPlacement(selId, { x: m.x, y: m.y, rotation: m.rotation });
+  };
+  const frameSelected = () => {
+    const pose = view.current?.frame(selId);
+    if (pose) set("camera", { preset: "free", free: pose });
+  };
+  // Shown again where it was, unless a meuble now stands there: then it goes back to an automatic place.
+  const toggleVisible = (id: string) => {
+    const p = placementOf(settings, id);
+    const m = meubles.find((x) => x.id === id);
+    if (p.visible || p.x === null || !m) return setPlacement(id, { visible: !p.visible });
+    const at = placeAt({ id, bounds: sceneBounds(m.layout) }, { x: p.x, y: p.y, rotation: p.rotation });
+    const taken = placed.some((o) => o.id !== id && obbOverlap(at.obb, o.obb));
+    setPlacement(id, taken ? { visible: true, x: null, y: null } : { visible: true });
+  };
 
   // Render keys: ⌘↵ renders, Esc stops (keeping the image so far), 1–4 the quality, R/L/C the tabs, [ ] the room,
   // , . the light, V the camera view, F the engine, O the fronts (closed, open, custom).
-  const [panel, setPanel] = useState<"room" | "light" | "camera">("room");
+  const [panel, setPanel] = useState<"room" | "meubles" | "light" | "camera">("room");
   const kr = KEYMAP.render;
   const a = t.keys.a;
   const cycle = <T,>(list: readonly T[], value: T, step: 1 | -1) => list[(list.indexOf(value) + step + list.length) % list.length]!;
@@ -150,11 +243,12 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
   const light = (step: 1 | -1) => () => set("environment", { id: cycle(ENVIRONMENTS, settings.environment.id, step) });
   const traced = settings.render.engine === "pathtraced";
   const cycleFronts = () => {
-    const mode = frontsMode(settings.furniture);
-    if (mode === "closed") set("furniture", { doorsOpen: true, openFronts: null });
-    else if (mode === "open") set("furniture", { doorsOpen: true, openFronts: openAllEntries(frontInfo) });
-    else set("furniture", { doorsOpen: false });
+    const mode = frontsMode(placement);
+    if (mode === "closed") setPlacement(selId, { doorsOpen: true, openFronts: null });
+    else if (mode === "open") setPlacement(selId, { doorsOpen: true, openFronts: openAllEntries(frontInfo) });
+    else setPlacement(selId, { doorsOpen: false });
   };
+  const tm = t.meubles;
   const renderKeys: ShortcutDef[] = [
     { id: "render", keys: kr.render, label: a.render, group: "render", run: () => {
       if (busy || !gpu) return false;
@@ -171,6 +265,13 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
     { id: "tab.room", keys: kr.room, label: a.roomTab, group: "view", run: () => setPanel("room") },
     { id: "tab.light", keys: kr.light, label: a.lightTab, group: "view", run: () => setPanel("light") },
     { id: "tab.camera", keys: kr.camera, label: a.cameraTab, group: "view", run: () => setPanel("camera") },
+    { id: "tab.meubles", keys: kr.meubles, label: tm.tab, group: "view", run: () => setPanel("meubles") },
+    ...(sel ? [
+      { id: "meuble.turn", keys: kr.turn, label: tm.turn, group: "render" as const, run: () => (busy ? false : turnSelected(90)) },
+      { id: "meuble.turnBack", keys: kr.turnBack, label: tm.turnBack, group: "render" as const, run: () => (busy ? false : turnSelected(-90)) },
+      { id: "meuble.toggle", keys: kr.toggleMeuble, label: tm.toggle, group: "render" as const, run: () => (busy ? false : toggleVisible(selId)) },
+      { id: "meuble.focus", keys: kr.focusMeuble, label: tm.focus, group: "render" as const, run: () => (busy || !placement.visible ? false : frameSelected()) },
+    ] : []),
     { id: "room.previous", keys: kr.previousRoom, label: a.previousRoom, group: "render", run: room(-1) },
     { id: "room.next", keys: kr.nextRoom, label: a.nextRoom, group: "render", run: room(1) },
     { id: "light.previous", keys: kr.previousLight, label: a.previousLight, group: "render", run: light(-1) },
@@ -235,14 +336,23 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
         <div className="shrink-0 px-5 pt-3">
           <TabsList aria-label={p.tabs.label} className="w-full">
             <KeyTab value="room" label={p.tabs.room} keys={kr.room} />
+            <KeyTab value="meubles" label={tm.tab} keys={kr.meubles} />
             <KeyTab value="light" label={p.tabs.light} keys={kr.light} />
             <KeyTab value="camera" label={p.tabs.camera} keys={kr.camera} />
           </TabsList>
         </div>
         <ScrollArea type="always" className="min-h-0 flex-1">
-          <TabsContent value="room" className="grid gap-4 px-5 pt-3 pb-6"><RoomPanel settings={settings} set={set} update={update}
-            fronts={<FrontsControl placement={settings.furniture} onChange={(patch) => set("furniture", patch)} furniture={furniture} resolved={fronts} disabled={busy}
-              resolve={(open) => resolveRef.current?.(open) ?? null} refused={refused} onRefuse={refuseFront} />} /></TabsContent>
+          <TabsContent value="room" className="grid gap-4 px-5 pt-3 pb-6"><RoomPanel settings={settings} set={set} update={update} /></TabsContent>
+          <TabsContent value="meubles" className="grid gap-4 px-5 pt-3 pb-6">
+            <MeublesPanel meubles={meubles} selected={selId} onSelect={onSelect} settings={settings} placed={placed} blocked={blocked} disabled={busy}
+              onToggle={toggleVisible} onFocus={(id) => { onSelect(id); const pose = view.current?.frame(id); if (pose) set("camera", { preset: "free", free: pose }); }}
+              onTurn={turnSelected} onPlace={placeSelected} onStyling={(v) => setPlacement(selId, { styling: v })}
+              fronts={sel && (
+                <FrontsControl placement={placement} onChange={(patch) => setPlacement(selId, patch)} furniture={sel} resolved={fronts} disabled={busy}
+                  resolve={(open) => resolvers.current.get(selId)?.(open) ?? null} refused={refused?.meuble === selId ? refused : null}
+                  onRefuse={(source, r) => refuseFront(selId, source, r)} />
+              )} />
+          </TabsContent>
           <TabsContent value="light" className="grid gap-4 px-5 pt-3 pb-6"><LightPanel settings={settings} set={set} hd={hd} /></TabsContent>
           <TabsContent value="camera" className="grid gap-4 px-5 pt-3 pb-6"><CameraPanel settings={settings} set={set} /></TabsContent>
         </ScrollArea>
@@ -260,8 +370,9 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
         <ResizablePanel id="present-main" minSize={420} className="relative flex min-h-0 flex-col">
           <section aria-label={p.viewport} className="canvas-grid relative min-h-0 flex-1 overflow-hidden">
             {gpu ? (
-              <Viewport settings={settings} furniture={furniture} handle={view} busy={busy}
-                onFreeCamera={(pose) => set("camera", { preset: "free", free: pose })} onFronts={onFronts} onFrontClick={clickFront} onFrontDrag={dragFront} onFrontRefuse={refuseFront} />
+              <Viewport settings={settings} meubles={meubles} handle={view} busy={busy}
+                onFreeCamera={(pose) => set("camera", { preset: "free", free: pose })} onFronts={onFronts} onFrontClick={clickFront} onFrontDrag={dragFront} onFrontRefuse={refuseFront}
+                onSelectMeuble={onSelect} onPlaceMeuble={placeMeuble} onPlaced={setPlaced} />
             ) : (
               <p className="absolute inset-x-4 top-4 text-sm text-foreground" role="status">{p.unavailable}</p>
             )}
@@ -304,7 +415,7 @@ function SwitchRow({ id, label, hint, checked, onChange }: { id: string; label: 
 
 const chip = "h-8 min-w-0 rounded-md border bg-card px-2 text-xs text-muted-foreground hover:text-foreground data-[state=on]:border-highlight data-[state=on]:bg-primary-soft data-[state=on]:text-primary-ink data-[state=on]:ring-1 data-[state=on]:ring-highlight";
 
-function RoomPanel({ settings, set, update, fronts }: { settings: SceneSettings; set: Set; update: (c: (s: SceneSettings) => SceneSettings) => void; fronts: ReactNode }) {
+function RoomPanel({ settings, set, update }: { settings: SceneSettings; set: Set; update: (c: (s: SceneSettings) => SceneSettings) => void }) {
   const { t } = useI18n();
   const r = t.present.room;
   const room = settings.room;
@@ -352,14 +463,112 @@ function RoomPanel({ settings, set, update, fronts }: { settings: SceneSettings;
         </div>
       )}
       <SwitchRow id="present-props" label={r.props} hint={r.propsHint} checked={room.props} onChange={(v) => set("room", { props: v })} />
+    </>
+  );
+}
+
+/**
+ * The Units tab: every meuble with its eye (shown in the room or not) and Frame; then the selected one's place (across,
+ * from the back wall, turn), its fronts and its dressing. A move or turn into a wall or another meuble is refused and
+ * says what is in the way.
+ */
+function MeublesPanel({ meubles, selected, onSelect, settings, placed, blocked, disabled, onToggle, onFocus, onTurn, onPlace, onStyling, fronts }: {
+  meubles: readonly FurnitureInput[];
+  selected: string;
+  onSelect: (id: string) => void;
+  settings: SceneSettings;
+  placed: readonly PlacedMeuble[];
+  blocked: string | null;
+  disabled: boolean;
+  onToggle: (id: string) => void;
+  onFocus: (id: string) => void;
+  onTurn: (by: number) => void;
+  onPlace: (at: { x: number | null; y: number | null; rotation: number }) => void;
+  onStyling: (v: boolean) => void;
+  fronts: ReactNode;
+}) {
+  const { t, intl } = useI18n();
+  const m = t.meubles;
+  const r = t.present.room;
+  const kr = KEYMAP.render;
+  const sel = meubles.find((x) => x.id === selected) ?? null;
+  const p = placementOf(settings, selected);
+  const at = placed.find((x) => x.id === selected) ?? null;
+  const fig = (v: number) => new Intl.NumberFormat(intl, { maximumFractionDigits: 0 }).format(v);
+  if (!sel) return <p className="text-sm text-muted-foreground">{m.none}</p>;
+  return (
+    <>
+      {meubles.length > 1 && (
+        <ul aria-label={m.label} className="-mx-2 grid gap-0.5">
+          {meubles.map((x) => {
+            const visible = placementOf(settings, x.id).visible;
+            const current = x.id === selected;
+            return (
+              <li key={x.id} className={cn("flex min-w-0 items-center gap-1 rounded-md pr-1", current && "bg-primary-soft")}>
+                <button type="button" onClick={() => onSelect(x.id)} aria-current={current ? "true" : undefined}
+                  className={cn("h-9 min-w-0 flex-1 truncate rounded-md px-2 text-left text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
+                    current ? "font-medium text-primary-ink" : "text-foreground hover:bg-accent", !visible && "text-muted-foreground")}>
+                  {x.name}
+                </button>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0 text-muted-foreground" disabled={disabled || !visible}
+                      aria-label={m.focusHint(x.name)} onClick={() => onFocus(x.id)}><ScanSearch /></Button>
+                  </TooltipTrigger>
+                  <TooltipContent>{current ? <TipWithKeys label={m.focusHint(x.name)} keys={kr.focusMeuble} /> : m.focusHint(x.name)}</TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0 text-muted-foreground" disabled={disabled}
+                      aria-pressed={visible} aria-label={visible ? m.hide(x.name) : m.show(x.name)} onClick={() => onToggle(x.id)}>
+                      {visible ? <Eye /> : <EyeOff />}
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>{current ? <TipWithKeys label={visible ? m.hide(x.name) : m.show(x.name)} keys={kr.toggleMeuble} /> : visible ? m.hide(x.name) : m.show(x.name)}</TooltipContent>
+                </Tooltip>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {meubles.length > 1 && <Separator />}
+      <div className="flex min-w-0 items-center gap-1">
+        <h3 className="min-w-0 truncate text-sm font-semibold">{meubles.length > 1 ? sel.name : m.place}</h3>
+        <InfoTip label={m.place}>{m.placeHint}</InfoTip>
+        {!p.visible && <span className="ml-auto shrink-0 text-xs text-muted-foreground">{m.hidden}</span>}
+      </div>
+      <div className={cn("grid gap-3", !p.visible && "opacity-60")}>
+        <div className="grid grid-cols-2 gap-2">
+          <NumberField label={m.x} unit="mm" integer value={p.x ?? undefined} placeholder={at ? `${m.auto} · ${fig(at.x)}` : m.auto}
+            onChange={(v) => !disabled && p.visible && (v === undefined ? onPlace({ x: null, y: p.y, rotation: p.rotation }) : Math.abs(v) <= 20000 && onPlace({ x: Math.round(v), y: p.y, rotation: p.rotation }))} />
+          <NumberField label={m.y} unit="mm" integer value={p.y ?? undefined} placeholder={m.againstWall}
+            onChange={(v) => !disabled && p.visible && (v === undefined ? onPlace({ x: p.x ?? at?.x ?? 0, y: null, rotation: p.rotation }) : v >= 0 && v <= 20000 && onPlace({ x: p.x ?? at?.x ?? 0, y: Math.round(v), rotation: p.rotation }))} />
+        </div>
+        <div className="flex min-w-0 items-end gap-2">
+          <NumberField label={m.angle} unit="°" integer value={p.rotation} className="min-w-0 flex-1"
+            onChange={(v) => !disabled && p.visible && v !== undefined && Math.abs(v) <= 360 && onPlace({ x: p.x ?? at?.x ?? 0, y: p.y, rotation: Math.round(v) })} />
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button type="button" variant="outline" size="icon" aria-label={m.turnBack} disabled={disabled || !p.visible} onClick={() => onTurn(-90)}><RotateCcw /></Button>
+            </TooltipTrigger>
+            <TooltipContent><TipWithKeys label={m.turnBack} keys={kr.turnBack} /></TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button type="button" variant="outline" size="icon" aria-label={m.turn} disabled={disabled || !p.visible} onClick={() => onTurn(90)}><RotateCw /></Button>
+            </TooltipTrigger>
+            <TooltipContent><TipWithKeys label={m.turn} keys={kr.turn} /></TooltipContent>
+          </Tooltip>
+        </div>
+        {(p.x !== null || p.y !== null || p.rotation !== 0) && (
+          <Button type="button" variant="ghost" size="sm" className="justify-self-start text-muted-foreground" disabled={disabled || !p.visible}
+            onClick={() => onPlace({ x: null, y: null, rotation: 0 })}>{m.reset}</Button>
+        )}
+        {blocked && <p className="text-xs font-medium text-foreground" role="status">{blocked}</p>}
+      </div>
       <Separator />
-      <h3 className="text-sm font-semibold">{r.furniture}</h3>
-      <Row label={r.offset} hint={r.offsetHint}>
-        <NumberField label={r.offset} hideLabel unit="mm" integer value={settings.furniture.offset}
-          onChange={(v) => v !== undefined && Math.abs(v) <= 20000 && set("furniture", { offset: Math.round(v) })} />
-      </Row>
       {fronts}
-      <SwitchRow id="present-styling" label={r.styling} hint={r.stylingHint} checked={settings.furniture.styling} onChange={(v) => set("furniture", { styling: v })} />
+      <SwitchRow id="present-styling" label={r.styling} hint={r.stylingHint} checked={p.styling} onChange={onStyling} />
     </>
   );
 }

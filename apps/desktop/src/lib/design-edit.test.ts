@@ -1,6 +1,6 @@
 import { deriveParts, EngineInputError, sampleSwissWorkshop, type DesignInput } from "@timbr/engine";
 import { describe, expect, it } from "vitest";
-import { sampleProject } from "../sample-project";
+import { sampleDesign } from "../sample-project";
 import {
   addCabinet, addColumn, addRow, duplicateCabinet, duplicateColumn, editorPaths, fieldPath, issueAt, moveColumn, moveRow, nextCabinetId,
   parseNumber, removeCabinet, removeColumn, removeRow, rowDrawers, rowFieldPaths, rowHasMore, rowKind, rowShelves, rowsOf, selectionOfPath,
@@ -14,7 +14,7 @@ const frozen = <T>(o: T): T => {
   }
   return o;
 };
-const sample = () => frozen(structuredClone(sampleProject.design));
+const sample = () => frozen(structuredClone(sampleDesign));
 const issues = (d: DesignInput) => {
   try {
     deriveParts(d, sampleSwissWorkshop);

@@ -1,4 +1,4 @@
-import { parseDesign, EngineInputError, TextureSchema, textureMaps, type Design, type DesignInput, type Texture, type TextureInput } from "@timbr/engine";
+import { parseProjectDesign, EngineInputError, TextureSchema, textureMaps, type ProjectDesign, type ProjectDesignInput, type Texture, type TextureInput } from "@timbr/engine";
 import { strFromU8, strToU8, unzipSync, zipSync, type Unzipped, type Zippable } from "fflate";
 import { z } from "zod";
 import { parseScene, SceneSchema, type Scene, type SceneInput } from "./scene.ts";
@@ -11,7 +11,7 @@ export * from "./scene.ts";
  * browser preview read and write files through this module, the Rust shell only checks their structure and does the I/O.
  *
  *   manifest.json   format id, format version, app and engine versions, dates, name, customer, notes, asset index
- *   design.json     the design (current schema version)
+ *   design.json     the project design (current schema version: 3, one or more meubles; format 1.2)
  *   scene.json      the presentation scene: room, light, placement, camera, render settings and the renders' records
  *   textures.json   the library textures the design and its boards use (format 1.1); their maps are assets with role
  *                   "texture"
@@ -23,10 +23,11 @@ export * from "./scene.ts";
 export const FORMAT = "timbr.project";
 export const FORMAT_VERSION = 1;
 /**
- * Minor version: additions an older reader can ignore (it opens the file without them). 1: `textures.json`. Files
- * without it are minor 0.
+ * Minor version: additions an older reader can ignore (it opens the file without them). 1: `textures.json`; 2: design
+ * version 3 (meubles), scene version 2 and assets linked to a meuble (an older reader refuses the design as newer).
+ * Files without it are minor 0.
  */
-export const FORMAT_MINOR = 1;
+export const FORMAT_MINOR = 2;
 export const FILE_EXTENSION = "timbr";
 export const MEDIA_TYPE = "application/x-timbr-project";
 
@@ -51,6 +52,8 @@ export const AssetEntrySchema = z.object({
   size: z.number().int().nonnegative(),
   name: z.string().max(500),
   role: z.enum(ASSET_ROLES),
+  /** The meuble a source drawing belongs to (format 1.2). */
+  meuble: z.string().min(1).max(64).optional(),
 });
 export type AssetEntry = z.infer<typeof AssetEntrySchema>;
 
@@ -82,13 +85,16 @@ export interface Asset {
   mediaType: string;
   role: AssetRole;
   bytes: Uint8Array;
+  /** The meuble a source drawing belongs to. */
+  meuble?: string | null | undefined;
 }
 
 export interface ProjectFileInput {
   name: string;
   customer: string;
   notes: string;
-  design: DesignInput;
+  /** The project design (version 1 or 2 designs are migrated to one meuble named after the project). */
+  design: ProjectDesignInput | unknown;
   /** The presentation scene; the default scene when omitted. */
   scene?: SceneInput;
   assets: Asset[];
@@ -104,7 +110,7 @@ export interface ProjectFileInput {
 
 export interface ProjectFileContents {
   manifest: Manifest;
-  design: Design;
+  design: ProjectDesign;
   scene: Scene;
   /** Every asset of the index, with its verified bytes, in index order. */
   assets: Array<Asset & { sha256: string; size: number }>;
@@ -157,7 +163,7 @@ const json = (v: unknown, pretty = false) => strToU8(JSON.stringify(v, null, pre
  * design must be valid: it is written in the current schema version.
  */
 export async function writeProjectFile(input: ProjectFileInput): Promise<Uint8Array> {
-  const design = parseDesign(input.design);
+  const design = parseProjectDesign(input.design, input.name);
   const now = (input.now ?? (() => new Date()))().toISOString();
   const entries: AssetEntry[] = [];
   const files: Zippable = {};
@@ -165,7 +171,7 @@ export async function writeProjectFile(input: ProjectFileInput): Promise<Uint8Ar
     const sha256 = await sha256Hex(a.bytes);
     if (entries.some((e) => e.sha256 === sha256)) continue;
     const path = assetPath(sha256, a.mediaType, a.role);
-    entries.push({ path, sha256, mediaType: a.mediaType, size: a.bytes.length, name: a.name, role: a.role });
+    entries.push({ path, sha256, mediaType: a.mediaType, size: a.bytes.length, name: a.name, role: a.role, ...(a.meuble ? { meuble: a.meuble } : {}) });
     files[path] = [a.bytes, { level: STORED.has(a.mediaType) ? 0 : 6 }];
   }
   const textures = (input.textures ?? []).map((t) => TextureSchema.parse(t));
@@ -255,9 +261,10 @@ export async function readProjectFile(bytes: Uint8Array): Promise<ProjectFileCon
   }
   const manifest = m.data;
 
-  let design: Design;
+  let design: ProjectDesign;
   try {
-    design = parseDesign(parseJson(zip[manifest.design], "design.json"));
+    // Version 1 and 2 designs (files before format 1.2) become one meuble named after the project.
+    design = parseProjectDesign(parseJson(zip[manifest.design], "design.json"), manifest.name);
   } catch (e) {
     if (e instanceof ProjectFileError) throw e;
     const issue = e instanceof EngineInputError ? e.issues[0] : undefined;
@@ -282,7 +289,7 @@ export async function readProjectFile(bytes: Uint8Array): Promise<ProjectFileCon
     if (data.length !== a.size || (await sha256Hex(data)) !== a.sha256) {
       throw new ProjectFileError("asset", `the asset ${a.name || a.path} is damaged`);
     }
-    assets.push({ name: a.name, mediaType: a.mediaType, role: a.role, bytes: data, sha256: a.sha256, size: a.size });
+    assets.push({ name: a.name, mediaType: a.mediaType, role: a.role, bytes: data, sha256: a.sha256, size: a.size, ...(a.meuble ? { meuble: a.meuble } : {}) });
   }
   const thumbnail = manifest.thumbnail ? (zip[manifest.thumbnail.path] ?? null) : null;
   return { manifest, design, scene, assets, textures: readTextures(manifest, zip, assets), thumbnail };

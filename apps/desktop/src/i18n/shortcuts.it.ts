@@ -64,7 +64,7 @@ export const shortcutsIt: typeof shortcutsEn = {
     previous: "Precedente allo stesso livello",
     next: "Successivo allo stesso livello",
     remove: "Elimina",
-    duplicate: "Duplica il mobile",
+    duplicate: "Duplica il modulo",
     shelf: "Ripiano",
     glassShelf: "Ripiano in vetro",
     door: "Anta",

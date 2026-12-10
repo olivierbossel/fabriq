@@ -1,5 +1,5 @@
 import { pathExists, resolveRoute, runIntake, type IntakeExample, type IntakeProblem, type IntakeProgress, type IntakeResult, type ProviderConfig } from "@timbr/ai";
-import { parseProfile, type CompanyProfile, type DesignInput } from "@timbr/engine";
+import { parseProfile, projectOf, type CompanyProfile, type DesignInput } from "@timbr/engine";
 import { FileUp } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -445,7 +445,7 @@ function Review({ project, profile, drawing, proposal, history, setHistory, gues
     name: baseName(drawing.fileName),
     customer: project.customer,
     notes: t.intake.newNotes(drawing.fileName, proposal.model),
-    design,
+    design: projectOf(design, baseName(drawing.fileName)),
   }));
 
   useShortcuts("step", [

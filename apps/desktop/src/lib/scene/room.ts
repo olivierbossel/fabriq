@@ -1,10 +1,12 @@
-import type { FurniturePlacement, Room } from "@timbr/project-file";
+import type { MeublePlacement, Room } from "@timbr/project-file";
+import { obbOverlap, type OBB } from "../editor/open-fronts";
 import type { Vec3 } from "../preview3d";
+import { layoutMeubles, roomWidthFor, unionBox, WALL_GAP, type MeubleBox, type PlacedMeuble } from "./placement";
 import { ROOM_SPECS, type PropKind } from "./presets";
 
 /**
- * The room the furniture is presented in, built from the preset, the room parameters and the furniture's bounds. Pure
- * (no three.js). Scene coordinates in mm: X across the room (0 in the middle), Y up from the floor, Z from the back
+ * The room the meubles are presented in, built from the preset, the room parameters and the meubles' bounds and
+ * placements (placement.ts). Pure (no three.js). Scene coordinates in mm: X across the room (0 in the middle), Y up from the floor, Z from the back
  * wall's face (0) towards the camera; the room is open on the camera side.
  */
 
@@ -24,12 +26,10 @@ export interface RoomLayout {
   height: number;
   /** Thickness of the walls (the window reveal shows it). */
   wall: number;
-  /** Added to the furniture's scene coordinates: snapped to the back wall, on the floor, centred plus the offset. */
-  translate: Vec3;
-  /** The furniture's bounds once placed. */
+  /** The meubles shown, placed (same order as given). */
+  meubles: PlacedMeuble[];
+  /** The bounds of every meuble shown, together (the camera frames them). */
   furniture: Box3;
-  /** The offset actually used (kept inside the room). */
-  offset: number;
   /** The window in the right wall (x = width / 2): from z0 to z1 along the wall, y0 to y1 high. */
   window: { z0: number; z1: number; y0: number; y1: number } | null;
   /** The door opening in the left wall. */
@@ -47,36 +47,25 @@ export const COUNTER_LENGTH = 1800;
 export const FLOOR_PLANT_SPREAD = 380;
 export const SKIRTING = { height: 70, thickness: 12 } as const;
 /** Space left between the furniture's back and the wall (over the skirting). */
-export const BACK_GAP = SKIRTING.thickness + 3;
+export const BACK_GAP = WALL_GAP;
 
 const clamp = (v: number, lo: number, hi: number) => (hi < lo ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v)));
 
 /**
- * Lays out the room. `bounds` are the furniture's scene bounds as built (any origin); `minDepth` asks for room in front
- * of the furniture for the camera (from the camera framing).
+ * Lays out the room around the meubles shown (`meubles`: each one's scene bounds as built, any origin, and its
+ * placement). `minDepth` asks for room in front of them for the camera (from the camera framing). `frozen` keeps the
+ * automatic size as it is (while a meuble is dragged, so it meets the side walls instead of pushing them out).
  */
-export function roomLayout(room: Room, placement: FurniturePlacement, bounds: Box3, minDepth = 0): RoomLayout {
+export function roomLayout(room: Room, meubles: ReadonlyArray<MeubleBox & { placement: MeublePlacement }>, minDepth = 0, frozen: { width: number; depth: number } | null = null): RoomLayout {
   const spec = ROOM_SPECS[room.preset];
-  const fw = Math.max(0, bounds.max[0] - bounds.min[0]);
-  const fh = Math.max(0, bounds.max[1] - bounds.min[1]);
-  const fd = Math.max(0, bounds.max[2] - bounds.min[2]);
+  const fixedWidth = room.width ?? frozen?.width ?? null;
+  const placed = layoutMeubles(meubles, fixedWidth);
+  const furniture = unionBox(placed);
+  const fh = furniture.max[1];
 
-  const width = room.width ?? Math.max(spec.width, Math.ceil((fw + 2 * spec.side) / 100) * 100);
-  const depth = room.depth ?? Math.max(spec.depth, Math.ceil((BACK_GAP + fd + Math.max(spec.front, minDepth)) / 100) * 100);
+  const width = fixedWidth ?? roomWidthFor(placed, spec.width, spec.side);
+  const depth = room.depth ?? frozen?.depth ?? Math.max(spec.depth, Math.ceil((furniture.max[2] + Math.max(spec.front, minDepth)) / 100) * 100);
   const height = Math.max(room.height, Math.ceil((fh + 100) / 10) * 10);
-
-  // Along the back wall, kept inside the side walls.
-  const half = Math.max(0, (width - fw) / 2 - 20);
-  const offset = clamp(placement.offset, -half, half);
-  const translate: Vec3 = [
-    -(bounds.min[0] + bounds.max[0]) / 2 + offset,
-    -bounds.min[1],
-    BACK_GAP - bounds.min[2],
-  ];
-  const furniture: Box3 = {
-    min: [bounds.min[0] + translate[0], 0, BACK_GAP],
-    max: [bounds.max[0] + translate[0], fh, BACK_GAP + fd],
-  };
 
   const win = room.window
     ? (() => {
@@ -88,11 +77,12 @@ export function roomLayout(room: Room, placement: FurniturePlacement, bounds: Bo
   const door = room.door ? { z0: depth - 1300, z1: depth - 400, height: Math.min(2050, height - 150) } : null;
 
   return {
-    width, depth, height, wall: WALL, translate, furniture, offset, window: win, door,
+    width, depth, height, wall: WALL, meubles: placed, furniture, window: win, door,
     skirting: spec.studio ? null : { ...SKIRTING },
     ceiling: !spec.studio,
     studio: !!spec.studio,
-    props: room.props ? placeProps(spec.props, { width, depth, height, furniture, door }) : [],
+    // Props stand clear of every meuble shown (one placed freely in the room can be where a prop would go).
+    props: room.props ? placeProps(spec.props, { width, depth, height, furniture, door }).filter((p) => !placed.some((m) => propHits(p, m.obb))) : [],
   };
 }
 
@@ -254,14 +244,28 @@ export function roomObstacles(r: RoomLayout): Box3[] {
   ];
   if (r.ceiling) out.push({ min: [-half, r.height, -r.wall], max: [half, r.height + r.wall, r.depth] });
   for (const p of r.props) {
-    const f = PROP_FOOTPRINT[p.kind];
-    if (!f) continue;
-    // Turned a quarter: X and Z swap; other turns (a plant) are round enough for the larger half.
-    const quarter = Math.abs(Math.sin(p.rotation)) > 0.7;
-    const round = Math.abs(Math.sin(2 * p.rotation)) > 0.1;
-    const hx = round ? Math.max(f.hx, f.hz) : quarter ? f.hz : f.hx;
-    const hz = round ? Math.max(f.hx, f.hz) : quarter ? f.hx : f.hz;
-    out.push({ min: [p.position[0] - hx, p.position[1], p.position[2] - hz], max: [p.position[0] + hx, p.position[1] + f.h, p.position[2] + hz] });
+    const b = propBox(p);
+    if (b) out.push(b);
   }
   return out;
+}
+
+/** The footprint box of a prop standing on the floor (null for rugs, lamps on tables and hanging things). */
+export function propBox(p: PlacedProp): Box3 | null {
+  const f = PROP_FOOTPRINT[p.kind];
+  if (!f) return null;
+  // Turned a quarter: X and Z swap; other turns (a plant) are round enough for the larger half.
+  const quarter = Math.abs(Math.sin(p.rotation)) > 0.7;
+  const round = Math.abs(Math.sin(2 * p.rotation)) > 0.1;
+  const hx = round ? Math.max(f.hx, f.hz) : quarter ? f.hz : f.hx;
+  const hz = round ? Math.max(f.hx, f.hz) : quarter ? f.hx : f.hz;
+  return { min: [p.position[0] - hx, p.position[1], p.position[2] - hz], max: [p.position[0] + hx, p.position[1] + f.h, p.position[2] + hz] };
+}
+
+/** Whether a prop (rugs and runners included, flat on the floor) would stand in a meuble's footprint. */
+function propHits(p: PlacedProp, m: OBB): boolean {
+  const b = propBox(p) ?? (p.kind === "rug" || p.kind === "runner" ? null : { min: [p.position[0] - 150, p.position[1], p.position[2] - 150] as Vec3, max: [p.position[0] + 150, p.position[1] + 300, p.position[2] + 150] as Vec3 });
+  if (!b) return false;
+  const box: OBB = { c: [(b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2], u: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], e: [(b.max[0] - b.min[0]) / 2, (b.max[1] - b.min[1]) / 2, (b.max[2] - b.min[2]) / 2] };
+  return obbOverlap(box, m);
 }

@@ -1,4 +1,4 @@
-import { type CompanyProfile } from "@timbr/engine";
+import { type CompanyProfile, flattenProject } from "@timbr/engine";
 import { ChevronDown, Copy, FileQuestion, FolderOpen, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
@@ -159,7 +159,7 @@ function Thumb({ project, profile }: { project: ProjectSummary; profile: Company
     let live = true;
     void (async () => {
       const full = await platform.projects.get(project.id);
-      const thumb = full && (await renderThumbnail(full.design, profile));
+      const thumb = full && (await renderThumbnail(flattenProject(full.design), profile));
       if (live && thumb) setDrawn(thumb.dataUrl);
     })().catch(() => {});
     return () => {

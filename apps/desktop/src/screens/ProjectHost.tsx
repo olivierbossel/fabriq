@@ -1,4 +1,5 @@
-import { type CompanyProfile } from "@timbr/engine";
+import { currentDesign } from "../lib/projects";
+import { withMeubleDesign, type CompanyProfile } from "@timbr/engine";
 import { FolderOpen } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -52,7 +53,7 @@ export function ProjectHost({ view, onView, onGone, profile, onOpenModels }: {
   /** Settings › AI models (drawing intake without a usable model). */
   onOpenModels: () => void;
 }) {
-  return <OpenProject key={`${view.id}:${view.opened ?? 0}`} id={view.id} tab={view.tab} step={view.step} onView={onView} onGone={onGone} profile={profile} onOpenModels={onOpenModels} />;
+  return <OpenProject key={`${view.id}:${view.opened ?? 0}`} id={view.id} tab={view.tab} step={view.step} meuble={view.meuble} onView={onView} onGone={onGone} profile={profile} onOpenModels={onOpenModels} />;
 }
 
 /** A project still loading or failed: the top bar and, when there is one, the error. */
@@ -67,8 +68,9 @@ function Pending({ error }: { error: string | null }) {
 
 /* One project ----------------------------------------------------------------------------------- */
 
-function OpenProject({ id, tab, step, onView, onGone, profile, onOpenModels }: {
+function OpenProject({ id, tab, step, meuble, onView, onGone, profile, onOpenModels }: {
   id: string;
+  meuble: ProjectView["meuble"];
   tab: ProjectView["tab"];
   step: ProjectView["step"];
   onView: (v: ProjectView) => void;
@@ -117,20 +119,25 @@ function OpenProject({ id, tab, step, onView, onGone, profile, onOpenModels }: {
     <ProjectScreen project={data.project} projectId={id} profile={profile} scene={data.project.scene}
       initialTab={tab}
       initialStep={step}
+      initialMeuble={meuble}
       onSaveDesign={(design) => saveDesign(id, design, profile)}
-      intake={(frame) => (
+      intake={(frame, meubleId) => (
         <Suspense fallback={<ScreenLoading />}>
           <IntakeScreen project={data.project!} profile={profile} onOpenModels={onOpenModels} {...frame}
             onApply={async (design, source) => {
-              await keepSource(id, source);
-              await saveDesign(id, design, profile);
+              // Replaces the selected meuble's cabinets in the stored project (the screen wrote its last change first).
+              const stored = await platform.projects.get(id);
+              const project = stored ? currentDesign(stored.design, stored.name) : data.project!.design;
+              await keepSource(id, source, meubleId);
+              await saveDesign(id, withMeubleDesign(project, meubleId, design), profile);
               await reloadList();
-              onView({ id, step: "design", opened: Date.now() });
+              onView({ id, step: "design", meuble: meubleId, opened: Date.now() });
             }}
             onCreate={async (input, source) => {
               const p = await platform.projects.create(input);
-              await keepSource(p.id, source);
-              await saveDesign(p.id, input.design, profile);
+              const design = currentDesign(input.design, input.name);
+              await keepSource(p.id, source, design.meubles[0]!.id);
+              await saveDesign(p.id, design, profile);
               await reloadList();
               onView({ id: p.id, step: "design" });
             }} />
@@ -194,9 +201,9 @@ function MissingFile({ project, onLocated, onRemoved }: {
 }
 
 /** Keeps the drawing intake read, unchanged, as the project's source (written into its project file). */
-async function keepSource(projectId: string, source: File) {
+async function keepSource(projectId: string, source: File, meubleId?: string) {
   const mediaType = source.type || (source.name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "application/octet-stream");
-  await platform.projects.addAsset(projectId, { name: source.name, mediaType, role: "source", bytes: new Uint8Array(await source.arrayBuffer()) });
+  await platform.projects.addAsset(projectId, { name: source.name, mediaType, role: "source", ...(meubleId ? { meubleId } : {}), bytes: new Uint8Array(await source.arrayBuffer()) });
 }
 
 function ProjectGone({ onBack }: { onBack: () => void }) {

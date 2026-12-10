@@ -147,21 +147,23 @@ export function mapBitmap(sha256: string, ext: string, { maxSide = 4096, invert 
 
 export type FinishOf = (part: Pick<PlacedPart, "source" | "role" | "boardId">) => Finish | undefined;
 
+/** The finish of each placed part (design over profile board), cached per part kind. */
+export function finishOfDesign(input: DesignInput | Design | null | undefined, profile: Pick<CompanyProfile, "construction" | "boards">): FinishOf {
+  let design: Design | null;
+  try {
+    design = input ? parseDesign(input) : null;
+  } catch {
+    design = null;
+  }
+  const cache = new Map<string, Finish | undefined>();
+  return (p) => {
+    const key = `${p.source}|${p.role}|${p.boardId}`;
+    if (!cache.has(key)) cache.set(key, design ? partFinish(design, profile, p) : profile.boards.find((b) => b.id === p.boardId)?.finish);
+    return cache.get(key);
+  };
+}
+
 /** The finish of each placed part (design over profile board), memoised per design and profile. */
 export function useFinishOf(input: DesignInput | Design | null | undefined, profile: Pick<CompanyProfile, "construction" | "boards">): FinishOf {
-  const design = useMemo(() => {
-    try {
-      return input ? parseDesign(input) : null;
-    } catch {
-      return null;
-    }
-  }, [input]);
-  return useMemo(() => {
-    const cache = new Map<string, Finish | undefined>();
-    return (p) => {
-      const key = `${p.source}|${p.role}|${p.boardId}`;
-      if (!cache.has(key)) cache.set(key, design ? partFinish(design, profile, p) : profile.boards.find((b) => b.id === p.boardId)?.finish);
-      return cache.get(key);
-    };
-  }, [design, profile]);
+  return useMemo(() => finishOfDesign(input, profile), [input, profile]);
 }

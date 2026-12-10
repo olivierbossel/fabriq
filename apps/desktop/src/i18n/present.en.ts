@@ -141,5 +141,7 @@ export const presentEn = {
     edgeBands: "Edge banding",
     handles: "Handles",
     page: (n: number, of: number) => `Page ${n} of ${of}`,
+    prices: "Prices",
+    total: "Total",
   },
 };

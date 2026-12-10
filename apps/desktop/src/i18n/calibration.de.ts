@@ -32,7 +32,7 @@ export const calibrationDe: typeof calibrationEn = {
   tag: "Schlagwort",
   tagAll: "Alle Schlagwörter",
   date: { label: "Datum", any: "Jedes Datum", year: "Letzte 12 Monate", three: "Letzte 3 Jahre" },
-  type: { label: "Möbeltyp", all: "Alle Typen", open: "Offen", doors: "Türen", drawers: "Schubladen", mixed: "Türen und Schubladen" },
+  type: { label: "Korpustyp", all: "Alle Typen", open: "Offen", doors: "Türen", drawers: "Schubladen", mixed: "Türen und Schubladen" },
   empty: {
     title: "Noch keine Kalibrierung",
     body: "Wählen Sie das zu prüfende Profil und dann Kalibrierung starten. Jeder Durchlauf wird mit Profil- und Engine-Version gespeichert, damit Sie sehen, wie die Abweichung nach einer Profiländerung schrumpft.",
@@ -111,7 +111,7 @@ export const calibrationDe: typeof calibrationEn = {
       edging: "Kantenpreise pro Meter",
       machine: { time: "Zeitfaktoren jeder Maschine und Montagezeiten der Beschläge", rate: "Stundensätze jeder Maschine" },
       hardware: "Stückpreise der Beschläge",
-      fixed: "Kosten pro Auftrag und pro Möbel",
+      fixed: "Kosten pro Auftrag und pro Korpus",
     },
     machineTarget: { label: "Maschinenfaktor anwenden auf", time: "Zeiten", rate: "Sätze" },
     select: (what) => `${what} wählen`,

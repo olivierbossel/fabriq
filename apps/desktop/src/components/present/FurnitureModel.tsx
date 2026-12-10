@@ -1,4 +1,5 @@
 import { faceUv, type Board, type PartLayout, type PlacedPart, type ResolvedCabinet, type TextureMapping } from "@timbr/engine";
+import type { ThreeElements } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import { BufferAttribute, type Material } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -77,7 +78,10 @@ interface Piece {
   glass: boolean;
 }
 
-export function FurnitureModel({ layout, cabinets, boards, finishOf, kit, motions, fronts, onReady }: {
+/** Pointer handlers for the still parts (the carcass): Render drags a meuble by them. */
+export type CarcassHandlers = Partial<Pick<ThreeElements["mesh"], "onPointerDown" | "onPointerMove" | "onPointerUp" | "onPointerCancel" | "onPointerOver" | "onPointerOut">>;
+
+export function FurnitureModel({ layout, cabinets, boards, finishOf, kit, motions, fronts, carcass, onReady }: {
   layout: PartLayout;
   cabinets: readonly ResolvedCabinet[];
   boards: readonly Board[];
@@ -87,6 +91,8 @@ export function FurnitureModel({ layout, cabinets, boards, finishOf, kit, motion
   /** Every moving front's full motion (its opening comes from `fronts`). */
   motions: ReadonlyMap<string, FrontMotion>;
   fronts: FrontTransitions;
+  /** Handlers for the still parts, in place of `fronts.still` (they must stop a press too). */
+  carcass?: CarcassHandlers | undefined;
   onReady: () => void;
 }) {
   const handles = useMemo(() => sceneHandles(cabinets, layout), [cabinets, layout]);
@@ -116,7 +122,7 @@ export function FurnitureModel({ layout, cabinets, boards, finishOf, kit, motion
 
   // With fronts clickable, the still parts catch presses too, so that a press on the carcass never reaches a drawer
   // behind it: the nearest part hit decides.
-  const block = fronts.still;
+  const block = carcass ?? fronts.still;
   const mesh = (x: Piece, pivot: Vec3, still = false) => (
     <mesh key={x.key} geometry={x.geometry} material={x.materials} castShadow={!x.glass} receiveShadow
       position={[x.center[0] - pivot[0], x.center[1] - pivot[1], x.center[2] - pivot[2]]} {...(still && !x.glass ? block : {})} />

@@ -102,7 +102,7 @@ export const texturesDe: typeof texturesEn = {
     apply: "Anwenden",
     cancel: "Abbrechen",
     override: "Textur",
-    overrideHint: "Ein anderes Dekor auf derselben Platte, für dieses Element, seinen Typ oder das ganze Möbel.",
+    overrideHint: "Ein anderes Dekor auf derselben Platte, für dieses Element, seinen Typ oder den ganzen Korpus.",
     fromBoard: "Von der Platte",
   },
   browser: {

@@ -105,7 +105,7 @@ export const texturesFr: typeof texturesEn = {
     apply: "Appliquer",
     cancel: "Annuler",
     override: "Texture",
-    overrideHint: "Un autre décor sur le même panneau, pour cet élément, son type ou tout le meuble.",
+    overrideHint: "Un autre décor sur le même panneau, pour cet élément, son type ou tout le caisson.",
     fromBoard: "Du panneau",
   },
   browser: {

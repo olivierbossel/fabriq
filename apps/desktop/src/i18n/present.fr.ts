@@ -55,7 +55,7 @@ export const presentFr: typeof presentEn = {
     cannotOpen: "Bloqué",
     refused: (name: string) => `${name} ne peut pas s’ouvrir`,
     refusedDoor: "La porte devant ne s’ouvre pas assez.",
-    refusedBlocked: "Quelque chose la bloque, même avec les autres façades fermées : le meuble, un mur ou un objet de la pièce.",
+    refusedBlocked: "Quelque chose la bloque, même avec les autres façades fermées : le caisson, un mur ou un objet de la pièce.",
     adjusted: (n: number) => `${n} ajustée${n > 1 ? "s" : ""}`,
     styling: "Décor des tablettes",
     stylingHint: "Livres, céramiques, plantes et boîtes sur les tablettes ouvertes. Seulement dans les rendus : la conception et ses exports ne changent pas.",
@@ -145,5 +145,7 @@ export const presentFr: typeof presentEn = {
     edgeBands: "Chants",
     handles: "Poignées",
     page: (n: number, of: number) => `Page ${n} sur ${of}`,
+    prices: "Prix",
+    total: "Total",
   },
 };

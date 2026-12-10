@@ -3,11 +3,11 @@ import readXlsxFile from "read-excel-file/universal";
 import { describe, expect, it } from "vitest";
 import { en } from "../i18n/en";
 import { fr } from "../i18n/fr";
-import { sampleProject } from "../sample-project";
+import { sampleDesign } from "../sample-project";
 import { csvNumber, cutListSheets, loadCsvFormat, sheetName, slug, toCsv, toXlsx } from "./cutlist";
 
 const profile = parseProfile(sampleSwissWorkshop);
-const build: Build = createBuild(sampleProject.design, profile);
+const build: Build = createBuild(sampleDesign, profile);
 // The cost lines of the same parts: the cut list's totals must match them (without any money).
 const cost = computeCost(build, { ...profile, nesting: { ...profile.nesting, mode: "optimised" } }, build.nesting);
 

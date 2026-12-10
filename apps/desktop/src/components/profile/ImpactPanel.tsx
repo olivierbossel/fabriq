@@ -1,4 +1,4 @@
-import { parseProfile, type CompanyProfile, type DesignInput, type Market, type Quote } from "@timbr/engine";
+import { flattenProject, parseProfile, type CompanyProfile, type DesignInput, type Market, type Quote } from "@timbr/engine";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n";
@@ -42,7 +42,7 @@ export function ImpactPanel({ published, draft, draftValid, compact = false }: {
   useEffect(() => {
     if (!chosen) return;
     let live = true;
-    void platform.projects.get(chosen).then((p) => live && p && setDesign({ id: p.id, design: p.design }));
+    void platform.projects.get(chosen).then((p) => live && p && setDesign({ id: p.id, design: flattenProject(p.design) }));
     return () => { live = false; };
   }, [chosen]);
 

@@ -1,4 +1,4 @@
-import { createBuild, ENGINE_VERSION, textureMaps, texturesUsed, type CompanyProfile, type Design, type DesignInput, type Texture } from "@timbr/engine";
+import { createBuild, ENGINE_VERSION, flattenProject, textureMaps, texturesUsed, type CompanyProfile, type Design, type DesignInput, type ProjectDesignInput, type Texture } from "@timbr/engine";
 import { projectFileName, ProjectFileError, readProjectFile, writeProjectFile, type ProjectFileContents, type RenderRecord, type Scene } from "@timbr/project-file";
 import { version } from "../../package.json";
 import type { Messages } from "../i18n";
@@ -26,10 +26,10 @@ type Deps = Pick<Platform, "projects" | "files"> & Partial<Pick<Platform, "textu
 const renderThumbnails = new Map<string, Thumbnail>();
 
 /**
- * The project's thumbnail: the render chosen in the gallery, or else the front elevation of the design. Never throws:
- * a render that cannot be read gives the elevation.
+ * The project's thumbnail: the render chosen in the gallery, or else the front elevation of the design (every meuble,
+ * side by side). Never throws: a render that cannot be read gives the elevation.
  */
-export async function projectThumbnail(project: Pick<Project, "id" | "scene">, design: DesignInput, profile: CompanyProfile, deps: Deps = platform): Promise<Thumbnail | null> {
+export async function projectThumbnail(project: Pick<Project, "id" | "scene">, design: ProjectDesignInput, profile: CompanyProfile, deps: Deps = platform): Promise<Thumbnail | null> {
   const chosen = thumbnailRender(project.scene);
   if (chosen) {
     try {
@@ -43,18 +43,19 @@ export async function projectThumbnail(project: Pick<Project, "id" | "scene">, d
       // the elevation below
     }
   }
-  return renderThumbnail(design, profile);
+  return renderThumbnail(flattenProject(design), profile);
 }
 
 const MAP_MEDIA: Record<string, string> = { jpg: "image/jpeg", png: "image/png", webp: "image/webp", tif: "image/tiff" };
 
 /**
- * The library textures a project uses (its design's finishes and the finishes of the profile boards its parts use) with
- * their maps as assets. A texture missing from the library is left out (the furniture then shows the board colour).
+ * The library textures a project uses (its meubles' finishes and the finishes of the profile boards their parts use)
+ * with their maps as assets. A texture missing from the library is left out (the furniture then shows the board colour).
  */
-export async function projectTextures(design: DesignInput, profile: CompanyProfile, deps: Deps = platform): Promise<{ textures: Texture[]; assets: Array<{ name: string; mediaType: string; role: "texture"; bytes: Uint8Array }> }> {
+export async function projectTextures(project: ProjectDesignInput, profile: CompanyProfile, deps: Deps = platform): Promise<{ textures: Texture[]; assets: Array<{ name: string; mediaType: string; role: "texture"; bytes: Uint8Array }> }> {
   const store = deps.textures;
   if (!store) return { textures: [], assets: [] };
+  const design: DesignInput = flattenProject(project);
   let boardIds: string[] | undefined;
   try {
     boardIds = createBuild(design, profile).parts.map((p) => p.boardId);
@@ -81,7 +82,7 @@ export async function projectTextures(design: DesignInput, profile: CompanyProfi
 export async function buildProjectFile(project: Project, profile: CompanyProfile, deps: Deps = platform, thumbnail?: Thumbnail | null) {
   const thumb = thumbnail === undefined ? await projectThumbnail(project, project.design, profile, deps) : thumbnail;
   const list = await deps.projects.listAssets(project.id);
-  const assets = await Promise.all(list.map(async (a) => ({ name: a.name, mediaType: a.mediaType, role: a.role, bytes: await deps.projects.readAsset(project.id, a.sha256) })));
+  const assets = await Promise.all(list.map(async (a) => ({ name: a.name, mediaType: a.mediaType, role: a.role, bytes: await deps.projects.readAsset(project.id, a.sha256), meuble: a.meubleId ?? null })));
   const carried = await projectTextures(project.design, profile, deps);
   const bytes = await writeProjectFile({
     name: project.name, customer: project.customer, notes: project.notes, design: project.design, scene: project.scene,
@@ -135,10 +136,10 @@ export function saveProject(id: string, profile: CompanyProfile, { as = false } 
  * The autosave of a project: the design (with a new thumbnail) into the store, then, for a project with a file, the
  * whole project into the file.
  */
-export function saveDesign(id: string, design: DesignInput, profile: CompanyProfile, deps: Deps = platform): Promise<Project> {
+export function saveDesign(id: string, design: ProjectDesignInput, profile: CompanyProfile, deps: Deps = platform): Promise<Project> {
   return queued(id, async () => {
     const stored = await deps.projects.get(id);
-    const thumbnail = stored ? await projectThumbnail(stored, design, profile, deps) : await renderThumbnail(design, profile);
+    const thumbnail = stored ? await projectThumbnail(stored, design, profile, deps) : await renderThumbnail(flattenProject(design), profile);
     const project = await deps.projects.update(id, { design, ...(thumbnail ? { thumbnail: thumbnail.dataUrl } : {}) });
     if (!project.filePath || !deps.files.native) return project;
     return writeTo(project, project.filePath, profile, deps, thumbnail);
@@ -197,7 +198,7 @@ export function saveDetails(id: string, profile: CompanyProfile, deps: Deps = pl
 
 /** Copies a file's content into a project row: an existing one (`into`), or a new one. */
 async function importContents(c: ProjectFileContents, into: string | null, deps: Deps): Promise<Project> {
-  const fields = { name: c.manifest.name, customer: c.manifest.customer, notes: c.manifest.notes, design: c.design as DesignInput };
+  const fields = { name: c.manifest.name, customer: c.manifest.customer, notes: c.manifest.notes, design: c.design as ProjectDesignInput };
   let project = into ? await deps.projects.update(into, fields) : await deps.projects.create(fields);
   project = await deps.projects.update(project.id, { scene: c.scene });
   if (c.thumbnail) project = await deps.projects.update(project.id, { thumbnail: pngDataUrl(c.thumbnail) });
@@ -205,7 +206,7 @@ async function importContents(c: ProjectFileContents, into: string | null, deps:
   const maps = new Set(c.textures.flatMap((t) => textureMaps(t).map((m) => m.sha256)));
   for (const a of c.assets) {
     if (a.role === "texture" && maps.has(a.sha256)) continue;
-    await deps.projects.addAsset(project.id, { name: a.name, mediaType: a.mediaType, role: a.role, bytes: a.bytes });
+    await deps.projects.addAsset(project.id, { name: a.name, mediaType: a.mediaType, role: a.role, bytes: a.bytes, meubleId: a.meuble ?? null });
   }
   await restoreTextures(c, deps);
   return project;

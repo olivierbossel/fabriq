@@ -1,8 +1,8 @@
-import { createBuild, parseDesign, parseProfile, sampleSwissWorkshop, templateDesign } from "@timbr/engine";
+import { createBuild, parseProfile, parseProjectDesign, projectOf, sampleSwissWorkshop, templateDesign } from "@timbr/engine";
 import { readProjectFile } from "@timbr/project-file";
 import { describe, expect, it, vi } from "vitest";
 import { en } from "../i18n/en";
-import { sampleProject } from "../sample-project";
+import { sampleDesign, sampleProject } from "../sample-project";
 import type { ProjectFilesApi } from "./platform";
 import { localProjectStore, memoryAssetBlobs } from "./projects";
 import { thumbnailSvg } from "./thumbnail";
@@ -76,17 +76,17 @@ describe("project files", () => {
     expect(file.assets.map((a) => a.name)).toEqual(["plan.png"]);
     expect((await projects.get(p.id))!.filePath).toBe("/docs/Kitchen.timbr");
 
-    const wider = templateDesign("bookcase");
+    const wider = projectOf(templateDesign("bookcase"), "Kitchen");
     await saveDesign(p.id, wider, profile, deps);
     const again = await readProjectFile(disk.get("/docs/Kitchen.timbr")!.bytes);
-    expect(again.design).toEqual(parseDesign(wider));
+    expect(again.design).toEqual(parseProjectDesign(wider));
     expect((await projects.get(p.id))!.modified).toBe(String(disk.get("/docs/Kitchen.timbr")!.mtime));
   });
 
   it("keeps a project without a file in the store only", async () => {
     const { deps, projects, disk } = fakeDesktop();
     const p = await projects.create({ ...sampleProject, name: "Kitchen" });
-    await saveDesign(p.id, templateDesign("desk"), profile, deps);
+    await saveDesign(p.id, projectOf(templateDesign("desk"), "Kitchen"), profile, deps);
     expect(disk.size).toBe(0);
   });
 
@@ -107,7 +107,7 @@ describe("project files", () => {
     const opened = await openProjectFile("/docs/Kitchen.timbr", {}, deps);
     expect(opened.name).toBe("Kitchen");
     expect(opened.filePath).toBe("/docs/Kitchen.timbr");
-    expect(opened.design).toEqual(parseDesign(sampleProject.design));
+    expect(opened.design).toEqual(parseProjectDesign(sampleProject.design));
     const assets = await projects.listAssets(opened.id);
     expect(assets.map((a) => a.name)).toEqual(["plan.png"]);
     expect(await projects.readAsset(opened.id, assets[0]!.sha256)).toEqual(drawing);
@@ -157,7 +157,7 @@ describe("project files", () => {
 
 describe("thumbnail", () => {
   it("draws every cabinet's front elevation with the board colours on a white sheet", () => {
-    const build = createBuild(sampleProject.design, profile, { nesting: false });
+    const build = createBuild(sampleDesign, profile, { nesting: false });
     const { svg, width, height } = thumbnailSvg(build.cabinets, profile.boards)!;
     expect(Math.max(width, height)).toBe(640);
     expect(width / height).toBeGreaterThanOrEqual(0.75);
@@ -229,7 +229,7 @@ describe("renders in the project", () => {
       tile: { width: 2800, height: 2070 }, grain: "horizontal", source: { kind: "file" } }, textures, async () => null);
     const design = templateDesign("bookcase");
     design.cabinets[0]!.materials = { front: { boardId: "H1145-19", finish: { textureId: saved.texture.id } } };
-    const p = await projects.create({ ...sampleProject, name: "Kitchen", design });
+    const p = await projects.create({ ...sampleProject, name: "Kitchen", design: projectOf(design, "Kitchen") });
     await saveProject(p.id, profile, {}, { ...(deps as object), textures } as never);
     const file = await readProjectFile(disk.get("/docs/Kitchen.timbr")!.bytes);
     expect(file.textures.map((t) => t.id)).toEqual([saved.texture.id]);

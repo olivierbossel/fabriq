@@ -23,7 +23,7 @@ import { useSimilarJobs } from "../../lib/library/use-similar-jobs";
 import { IconButton, Screen, TopBar } from "../../components/shell/TopBar";
 import { InfoTip } from "../../components/InfoTip";
 import { useI18n } from "../../i18n";
-import { sampleProject } from "../../sample-project";
+import { sampleDesign } from "../../sample-project";
 import { useAiSettings } from "../../lib/ai-settings";
 import { selectionOfPath, type Selection } from "../../lib/design-edit";
 import { openDrawing, type OpenedDrawing, type PreparedDrawing } from "../../lib/drawing-file";
@@ -263,7 +263,7 @@ function JobEditor({ initial, profile, onView, onOpenModels }: {
     edit((i) => ({ ...i, design: h.present }));
   };
   const startDesign = () => {
-    edit((i) => ({ ...i, design: sampleProject.design }));
+    edit((i) => ({ ...i, design: sampleDesign }));
     setDesignKey((k) => k + 1);
   };
   const confirmDesign = (path: string) => setGuesses({ ...guesses, design: guesses.design.filter((p) => p !== path) });

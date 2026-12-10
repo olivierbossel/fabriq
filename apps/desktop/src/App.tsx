@@ -23,7 +23,8 @@ import {
   DEFAULT_SESSION, parseSession, restoreProject, SESSION_SETTINGS, SessionContext, sessionProject, sessionSaver, type Session, type SettingsTab,
 } from "./lib/session";
 import { KEYMAP, ShortcutsProvider, useShortcuts, type ShortcutDef } from "./lib/shortcuts";
-import { sampleProject } from "./sample-project";
+import { sampleDesign } from "./sample-project";
+import { projectOf } from "@timbr/engine";
 import { ProjectHost } from "./screens/ProjectHost";
 
 // Overlay tabs load on first use, each in a chunk of its own (start-up bundle).
@@ -312,7 +313,7 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
         title={t.projects.new} description={t.projects.newHint} submitLabel={t.projects.create}
         initial={{ name: "", customer: "", notes: "" }}
         onSubmit={async (input) => {
-          const p = await platform.projects.create({ ...input, design: sampleProject.design });
+          const p = await platform.projects.create({ ...input, design: projectOf(sampleDesign, input.name) });
           await projects.reload();
           openProject({ id: p.id });
         }} />

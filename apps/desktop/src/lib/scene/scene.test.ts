@@ -1,17 +1,18 @@
-import { defaultScene, type Room } from "@timbr/project-file";
+import { defaultPlacement, defaultScene, type MeublePlacement, type Room } from "@timbr/project-file";
 import { describe, expect, it } from "vitest";
 import { aspectRatio, cameraDepth, cameraPose, fieldOfView, fitFrame, FILM_DIAGONAL, focusDistance, outputSize, WALL_CLEARANCE } from "./camera";
 import { BACK_GAP, roomLayout, roomObstacles, type Box3 } from "./room";
 import { azimuth, environmentTurn, extractSun, pixelDirection, rotateEquirect, skyPortal, SUN_AZIMUTH, turnAzimuth } from "./sun";
 
 const room = (over: Partial<Room> = {}): Room => ({ ...defaultScene().room, ...over });
-const place = { offset: 0, doorsOpen: false, openFronts: null, styling: true };
+/** One meuble at these bounds, its placement the defaults with `p`. */
+const one = (bounds: Box3, p: Partial<MeublePlacement> = {}) => [{ id: "m_1", bounds, placement: { ...defaultPlacement(), ...p } }];
 // A sideboard 1800 × 800 × 450 built around an arbitrary origin.
 const sideboard: Box3 = { min: [200, 0, -450], max: [2000, 800, 0] };
 
 describe("room obstacles for open fronts", () => {
   it("are the walls, the ceiling and the footprints of the props on the floor, never the furniture", () => {
-    const r = roomLayout(room({ preset: "living" }), place, sideboard);
+    const r = roomLayout(room({ preset: "living" }), one(sideboard));
     const obs = roomObstacles(r);
     expect(obs.some((b) => b.max[0] === -r.width / 2)).toBe(true);
     expect(obs.some((b) => b.min[0] === r.width / 2)).toBe(true);
@@ -22,55 +23,55 @@ describe("room obstacles for open fronts", () => {
       const apart = [0, 1, 2].some((i) => b.max[i]! <= f.min[i]! || b.min[i]! >= f.max[i]!);
       expect(apart).toBe(true);
     }
-    expect(roomObstacles(roomLayout(room({ props: false, preset: "studio" }), place, sideboard))).toHaveLength(3);
+    expect(roomObstacles(roomLayout(room({ props: false, preset: "studio" }), one(sideboard)))).toHaveLength(3);
   });
 });
 
 describe("room layout", () => {
   it("snaps the furniture to the back wall, on the floor, centred", () => {
-    const r = roomLayout(room(), place, { min: [200, 15, -450], max: [2000, 815, 0] });
+    const r = roomLayout(room(), one({ min: [200, 15, -450], max: [2000, 815, 0] }));
     expect(r.furniture.min).toEqual([-900, 0, BACK_GAP]);
     expect(r.furniture.max).toEqual([900, 800, BACK_GAP + 450]);
-    expect(r.translate).toEqual([-1100, -15, BACK_GAP + 450]);
+    expect(r.meubles[0]).toMatchObject({ position: [0, 0, BACK_GAP + 225], pivot: [1100, 15, -225], rotation: 0, auto: true, atWall: true });
   });
 
   it("keeps the offset inside the side walls", () => {
-    const r = roomLayout(room({ width: 3000 }), { ...place, offset: 5000 }, sideboard);
+    const r = roomLayout(room({ width: 3000 }), one(sideboard, { x: 5000 }));
     expect(r.furniture.max[0]).toBeLessThanOrEqual(1500);
-    expect(r.offset).toBeGreaterThan(0);
-    expect(roomLayout(room(), { ...place, offset: 300 }, sideboard).furniture.min[0]).toBe(-600);
+    expect(r.meubles[0]!.x).toBeGreaterThan(0);
+    expect(roomLayout(room(), one(sideboard, { x: 300 })).furniture.min[0]).toBe(-600);
   });
 
   it("grows the room with the furniture, never below the preset", () => {
-    expect(roomLayout(room(), place, sideboard)).toMatchObject({ width: 5200, depth: 4800, height: 2600 });
+    expect(roomLayout(room(), one(sideboard))).toMatchObject({ width: 5200, depth: 4800, height: 2600 });
     const wall: Box3 = { min: [0, 0, -600], max: [6000, 2500, 0] };
-    const r = roomLayout(room(), place, wall);
+    const r = roomLayout(room(), one(wall));
     expect(r.width).toBeGreaterThanOrEqual(6000 + 2 * 1500);
     expect(r.depth).toBeGreaterThanOrEqual(600 + 3000);
     const tall: Box3 = { min: [0, 0, -600], max: [1000, 2800, 0] };
-    expect(roomLayout(room(), place, tall).height).toBeGreaterThanOrEqual(2900);
+    expect(roomLayout(room(), one(tall)).height).toBeGreaterThanOrEqual(2900);
   });
 
   it("uses the room's own size when given", () => {
-    expect(roomLayout(room({ width: 3500, depth: 3200, height: 2800 }), place, sideboard)).toMatchObject({ width: 3500, depth: 3200, height: 2800 });
+    expect(roomLayout(room({ width: 3500, depth: 3200, height: 2800 }), one(sideboard))).toMatchObject({ width: 3500, depth: 3200, height: 2800 });
   });
 
   it("asks for depth for the camera", () => {
-    expect(roomLayout(room(), place, sideboard, 6000).depth).toBeGreaterThanOrEqual(6000 + 450);
+    expect(roomLayout(room(), one(sideboard), 6000).depth).toBeGreaterThanOrEqual(6000 + 450);
   });
 
   it("puts the window in the right wall, inside it, and the door near the front", () => {
-    const r = roomLayout(room({ door: true }), place, sideboard);
+    const r = roomLayout(room({ door: true }), one(sideboard));
     expect(r.window!.z0).toBeGreaterThan(0);
     expect(r.window!.z1).toBeLessThan(r.depth);
     expect(r.window!.y1).toBeLessThanOrEqual(r.height - 300);
     expect(r.door!.z1).toBeLessThan(r.depth);
-    expect(roomLayout(room({ window: false }), place, sideboard).window).toBeNull();
+    expect(roomLayout(room({ window: false }), one(sideboard)).window).toBeNull();
   });
 
   it("places the preset's props inside the room, clear of the furniture", () => {
     for (const preset of ["kitchen", "living", "bedroom", "office", "entrance"] as const) {
-      const r = roomLayout(room({ preset, door: true }), place, sideboard);
+      const r = roomLayout(room({ preset, door: true }), one(sideboard));
       expect(r.props.length).toBeGreaterThan(2);
       for (const p of r.props) {
         expect(Math.abs(p.position[0])).toBeLessThanOrEqual(r.width / 2);
@@ -80,8 +81,8 @@ describe("room layout", () => {
         expect(inside, `${preset} ${p.kind}`).toBe(false);
       }
     }
-    expect(roomLayout(room({ preset: "studio" }), place, sideboard)).toMatchObject({ props: [], ceiling: false, skirting: null, studio: true });
-    expect(roomLayout(room({ props: false }), place, sideboard).props).toEqual([]);
+    expect(roomLayout(room({ preset: "studio" }), one(sideboard))).toMatchObject({ props: [], ceiling: false, skirting: null, studio: true });
+    expect(roomLayout(room({ props: false }), one(sideboard)).props).toEqual([]);
   });
 });
 
@@ -110,7 +111,7 @@ describe("camera framing", () => {
   });
 
   it("frames the furniture in front of it, at eye height, and turns the three-quarter views", () => {
-    const r = roomLayout(room(), place, sideboard, cameraDepth(sideboard, { focalLength: 35, aspect: "16:9" }));
+    const r = roomLayout(room(), one(sideboard), cameraDepth(sideboard, { focalLength: 35, aspect: "16:9" }));
     const cam = { focalLength: 35, aspect: "16:9" as const, free: null };
     const front = cameraPose("front", cam, r.furniture, r);
     expect(front.position[0]).toBeCloseTo(0, 6);
@@ -126,7 +127,7 @@ describe("camera framing", () => {
   });
 
   it("keeps the camera inside the room", () => {
-    const r = roomLayout(room({ width: 3000, depth: 2000 }), place, sideboard);
+    const r = roomLayout(room({ width: 3000, depth: 2000 }), one(sideboard));
     for (const p of ["front", "left", "right", "closeUp"] as const) {
       const pose = cameraPose(p, { focalLength: 85, aspect: "16:9", free: null }, r.furniture, r);
       expect(pose.position[2]).toBeLessThanOrEqual(r.depth - WALL_CLEARANCE + 1e-6);
@@ -135,7 +136,7 @@ describe("camera framing", () => {
   });
 
   it("returns the stored pose of the free camera", () => {
-    const r = roomLayout(room(), place, sideboard);
+    const r = roomLayout(room(), one(sideboard));
     const free = { position: [1, 2, 3] as [number, number, number], target: [4, 5, 6] as [number, number, number] };
     expect(cameraPose("free", { focalLength: 35, aspect: "1:1", free }, r.furniture, r)).toMatchObject(free);
   });

@@ -1,5 +1,5 @@
 import type { PartLayout, ResolvedCabinet } from "@timbr/engine";
-import type { SceneSettings } from "@timbr/project-file";
+import type { MeublePlacement } from "@timbr/project-file";
 import { useMemo } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,7 @@ import { Segmented } from "../Field";
 import { KEYMAP } from "../../lib/shortcuts";
 import { InfoTip } from "../InfoTip";
 
-type Placement = SceneSettings["furniture"];
+type Placement = MeublePlacement;
 
 /**
  * Which fronts of the presented furniture are open: all closed, all open, or a chosen set listed by cabinet and column

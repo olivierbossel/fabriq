@@ -1,10 +1,10 @@
 import { deriveParts, sampleSwissWorkshop, templateDesign } from "@timbr/engine";
 import { describe, expect, it } from "vitest";
-import { sampleProject } from "../sample-project";
+import { sampleDesign } from "../sample-project";
 import { elevationGeometry } from "./elevation-geometry";
 
 describe("elevation geometry", () => {
-  const cab = deriveParts(sampleProject.design, sampleSwissWorkshop).cabinets[0]!;
+  const cab = deriveParts(sampleDesign, sampleSwissWorkshop).cabinets[0]!;
   const g = elevationGeometry(cab, 3);
 
   it("has the carcass, the fixed and adjustable shelves and every front of the sample", () => {

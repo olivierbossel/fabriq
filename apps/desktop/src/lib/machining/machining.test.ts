@@ -6,7 +6,7 @@ import { unzipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { en } from "../../i18n/en";
 import { fr } from "../../i18n/fr";
-import { sampleProject } from "../../sample-project";
+import { sampleDesign } from "../../sample-project";
 import { layerName } from "../cad/dxf";
 import { machineFiles, machiningZip } from "./export";
 import { machiningLabels } from "./index";
@@ -14,7 +14,7 @@ import { parseCix, parseMpr, programSvg, type ReadOp } from "./parsers";
 import { programFiles, turnOver, type MachiningSource, type ProgramFile } from "./programs";
 
 const profile = parseProfile(sampleSwissWorkshop);
-const build: Build = createBuild(sampleProject.design, profile, { nesting: false });
+const build: Build = createBuild(sampleDesign, profile, { nesting: false });
 const doorAndDrawers: DesignV1Input = {
   schemaVersion: 1,
   cabinets: [

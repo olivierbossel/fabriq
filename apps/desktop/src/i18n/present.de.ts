@@ -143,5 +143,7 @@ export const presentDe: typeof presentEn = {
     edgeBands: "Kanten",
     handles: "Griffe",
     page: (n: number, of: number) => `Seite ${n} von ${of}`,
+    prices: "Preise",
+    total: "Total",
   },
 };

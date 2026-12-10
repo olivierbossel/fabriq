@@ -1,4 +1,4 @@
-import { migrateDesign, type DesignInput, type DesignV1Input, type Quote } from "@timbr/engine";
+import { flattenProject, isProjectDesign, migrateDesign, migrateProjectDesign, type DesignInput, type DesignV1Input, type ProjectDesignInput, type Quote } from "@timbr/engine";
 import { defaultScene, parseScene, type Scene } from "@timbr/project-file";
 
 /**
@@ -8,11 +8,20 @@ import { defaultScene, parseScene, type Scene } from "@timbr/project-file";
  */
 
 /**
- * A stored design in the current version: an older one (version 1) is migrated when a project is loaded and saved
- * as version 2 with the next change. Migration is total, so a design that was being edited (possibly invalid) loads
- * too; the engine then names what to fix.
+ * A stored project design in the current version (3, meubles): an older one (version 1 or 2) becomes one meuble named
+ * after the project when the project is loaded, and is saved as version 3 with the next change. Migration is total, so
+ * a design that was being edited (possibly invalid) loads too; the engine then names what to fix.
  */
-export function currentDesign(stored: unknown): DesignInput {
+export function currentDesign(stored: unknown, projectName: string): ProjectDesignInput {
+  return migrateProjectDesign(stored, projectName);
+}
+
+/**
+ * A stored design as one meuble's version 2 design (library jobs, quotes): version 1 is migrated, a whole project
+ * (version 3) is flattened (its meubles side by side).
+ */
+export function currentMeubleDesign(stored: unknown): DesignInput {
+  if (isProjectDesign(stored)) return flattenProject(stored);
   return (stored as { schemaVersion?: unknown } | null)?.schemaVersion === 1 ? migrateDesign(stored as DesignV1Input) : (stored as DesignInput);
 }
 
@@ -20,8 +29,8 @@ export interface ProjectInput {
   name: string;
   customer: string;
   notes: string;
-  /** Opaque to storage (the engine validates it when quoting); always the current version once loaded. */
-  design: DesignInput;
+  /** Opaque to storage (the engine validates it when building); always the current version (3) once loaded. */
+  design: ProjectDesignInput;
 }
 
 export interface Project extends ProjectInput {
@@ -66,6 +75,8 @@ export interface ProjectAsset {
   size: number;
   role: AssetRole;
   addedAt: string;
+  /** The meuble a source drawing belongs to; null for the whole project (and assets kept before meubles). */
+  meubleId?: string | null;
 }
 
 export interface AssetInput {
@@ -73,6 +84,20 @@ export interface AssetInput {
   mediaType: string;
   role: AssetRole;
   bytes: Uint8Array;
+  /** The meuble a source drawing belongs to. */
+  meubleId?: string | null | undefined;
+}
+
+/**
+ * The source drawing of a meuble: the one it names, else one linked to it, else (a project of one meuble) the first
+ * source of the project.
+ */
+export function meubleSource(assets: readonly ProjectAsset[], meuble: { id: string; sourceAssetSha?: string | undefined } | null, only: boolean): ProjectAsset | null {
+  const sources = assets.filter((a) => a.role === "source");
+  if (!meuble) return sources[0] ?? null;
+  return sources.find((a) => a.sha256 === meuble.sourceAssetSha)
+    ?? sources.find((a) => a.meubleId === meuble.id)
+    ?? (only ? sources.find((a) => !a.meubleId) ?? sources[0] ?? null : null);
 }
 
 /** Bytes by SHA-256 (IndexedDB in the browser preview, memory in tests). */
@@ -133,6 +158,8 @@ export interface ProjectStore {
   linkFile(id: string, path: string | null, modified: string | null): Promise<Project>;
   /** Keeps an asset; the same bytes twice in one project are one asset. */
   addAsset(projectId: string, asset: AssetInput): Promise<ProjectAsset>;
+  /** Links an asset to a meuble (null: the whole project). */
+  setAssetMeuble(projectId: string, sha256: string, meubleId: string | null): Promise<boolean>;
   /** Removes an asset of the project (its bytes go when no project uses them). */
   removeAsset(projectId: string, sha256: string): Promise<boolean>;
   listAssets(projectId: string): Promise<ProjectAsset[]>;
@@ -207,10 +234,10 @@ interface Doc {
 // The browser preview has no file paths: its projects are never linked to a file.
 const toProject = (r: ProjectRow): Project => ({
   id: r.id, name: r.name, customer: r.customer, notes: r.notes,
-  design: currentDesign(JSON.parse(r.designJson)), createdAt: r.createdAt, updatedAt: r.updatedAt,
+  design: currentDesign(JSON.parse(r.designJson), r.name), createdAt: r.createdAt, updatedAt: r.updatedAt,
   filePath: null, thumbnail: r.thumbnail ?? null, modified: null, scene: storedScene(r.sceneJson),
 });
-const toAsset = ({ projectId: _, ...a }: AssetRow): ProjectAsset => a;
+const toAsset = ({ projectId: _, ...a }: AssetRow): ProjectAsset => ({ ...a, meubleId: a.meubleId ?? null });
 const toSummary = ({ quoteJson: _, ...s }: QuoteRow): QuoteSummary => s;
 
 /** The store over one JSON document in a Storage (localStorage in the browser preview). */
@@ -314,12 +341,26 @@ export function localProjectStore(
       find(doc, projectId);
       doc.assets ??= [];
       const existing = doc.assets.find((x) => x.projectId === projectId && x.sha256 === sha256);
-      if (existing) return toAsset(existing);
+      if (existing) {
+        if (a.meubleId && !existing.meubleId) {
+          existing.meubleId = a.meubleId;
+          write(doc);
+        }
+        return toAsset(existing);
+      }
       await blobs.put(sha256, a.bytes);
-      const row: AssetRow = { projectId, sha256, name: a.name.trim(), mediaType: a.mediaType, size: a.bytes.length, role: a.role, addedAt: now().toISOString() };
+      const row: AssetRow = { projectId, sha256, name: a.name.trim(), mediaType: a.mediaType, size: a.bytes.length, role: a.role, addedAt: now().toISOString(), meubleId: a.meubleId ?? null };
       doc.assets.push(row);
       write(doc);
       return toAsset(row);
+    },
+    async setAssetMeuble(projectId, sha256, meubleId) {
+      const doc = read();
+      const row = (doc.assets ?? []).find((a) => a.projectId === projectId && a.sha256 === sha256);
+      if (!row) return false;
+      row.meubleId = meubleId;
+      write(doc);
+      return true;
     },
     async removeAsset(projectId, sha256) {
       const doc = read();

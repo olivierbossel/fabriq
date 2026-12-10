@@ -34,7 +34,7 @@ export const calibrationFr: typeof calibrationEn = {
   tag: "Étiquette",
   tagAll: "Toutes les étiquettes",
   date: { label: "Date", any: "Toutes les dates", year: "12 derniers mois", three: "3 dernières années" },
-  type: { label: "Type de meuble", all: "Tous les types", open: "Ouvert", doors: "Portes", drawers: "Tiroirs", mixed: "Portes et tiroirs" },
+  type: { label: "Type de caisson", all: "Tous les types", open: "Ouvert", doors: "Portes", drawers: "Tiroirs", mixed: "Portes et tiroirs" },
   empty: {
     title: "Aucun calibrage pour l’instant",
     body: "Choisissez le profil à tester, puis Lancer le calibrage. Chaque calibrage est conservé avec les versions du profil et du moteur, pour voir l’écart diminuer après une modification du profil.",
@@ -113,7 +113,7 @@ export const calibrationFr: typeof calibrationEn = {
       edging: "Prix des chants au mètre",
       machine: { time: "Temps de chaque machine et temps de montage de la quincaillerie", rate: "Taux horaire de chaque machine" },
       hardware: "Prix unitaires de la quincaillerie",
-      fixed: "Coûts par commande et par meuble",
+      fixed: "Coûts par commande et par caisson",
     },
     machineTarget: { label: "Appliquer le facteur machine aux", time: "Temps", rate: "Taux" },
     select: (what) => `Choisir ${what}`,

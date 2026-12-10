@@ -102,7 +102,7 @@ export const texturesIt: typeof texturesEn = {
     apply: "Applica",
     cancel: "Annulla",
     override: "Texture",
-    overrideHint: "Un altro decoro sullo stesso pannello, per questo elemento, il suo tipo o tutto il mobile.",
+    overrideHint: "Un altro decoro sullo stesso pannello, per questo elemento, il suo tipo o tutto il modulo.",
     fromBoard: "Dal pannello",
   },
   browser: {

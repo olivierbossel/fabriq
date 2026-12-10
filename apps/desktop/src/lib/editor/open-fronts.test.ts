@@ -1,7 +1,7 @@
 import { createBuild, parseDesign, parseProfile, sampleSwissWorkshop, type Design, type DesignInput } from "@timbr/engine";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { sampleProject } from "../../sample-project";
+import { sampleDesign } from "../../sample-project";
 import { INNER, innerDrawersDesign } from "./inner-drawers.fixture";
 import { frontMotions, HINGE_ANGLE, sceneHandles, type FrontMotion } from "./motion";
 import {
@@ -14,7 +14,7 @@ const E = (...sources: string[]) => sources.map((source) => ({ source, amount: 1
 const DEG = Math.PI / 180;
 
 const build = (d: Design | DesignInput) => createBuild(parseDesign(d), profile, { nesting: false });
-const sample = build(sampleProject.design);
+const sample = build(sampleDesign);
 const fullOf = (b: ReturnType<typeof build>) => frontMotions(b.cabinets, b.layout);
 const angleDeg = (m: FrontMotion | undefined) => (m?.kind === "turn" ? Math.abs(m.angle) / DEG : 0);
 const distance = (m: FrontMotion | undefined) => (m?.kind === "slide" ? m.distance : 0);
@@ -71,7 +71,7 @@ describe("hardware limits", () => {
     const drawer = full.get("c1/col1/sec0/drawer0");
     const side = sample.layout.parts.find((p) => p.source === "c1/col1/sec0/drawer0" && p.role === "drawer_side")!;
     expect(distance(drawer)).toBe(Math.round(side.dy));
-    const wide = build({ ...sampleProject.design, cabinets: [{ ...sampleProject.design.cabinets[0]!, columns: [{ id: "a", root: { id: "r", front: { kind: "hinged_left", opening: "wide" } } }] }] } as DesignInput);
+    const wide = build({ ...sampleDesign, cabinets: [{ ...sampleDesign.cabinets[0]!, columns: [{ id: "a", root: { id: "r", front: { kind: "hinged_left", opening: "wide" } } }] }] } as DesignInput);
     expect(angleDeg(fullOf(wide).get("c1/a/r/door"))).toBeCloseTo(HINGE_ANGLE.wide);
   });
 });

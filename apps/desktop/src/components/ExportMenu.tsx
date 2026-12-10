@@ -21,7 +21,7 @@ import { TipWithKeys } from "./shell/Keys";
  * or glTF, the machining programs (woodWOP MPR, bSolid CIX, DXF layers) and the cutting plan as PDF, all from the
  * engine's build of the design shown, and the client sheet with the project's renders.
  */
-export function ExportMenu({ project, build, profile, finishOf, disabled, planReason, sheet }: {
+export function ExportMenu({ project, build, profile, finishOf, disabled, planReason, sheet, meubles }: {
   project: string;
   build: Build;
   /** The profile the parts were derived with: names, the CAD layout's standards, board colours and grain. */
@@ -33,7 +33,9 @@ export function ExportMenu({ project, build, profile, finishOf, disabled, planRe
   /** Why there is no cutting plan to export now (being computed). */
   planReason?: string | null;
   /** What the client sheet needs beyond the build: the customer, the renders and how to read their images. */
-  sheet: { customer: string; renders: readonly RenderRecord[]; thumbnail: string | null; readAsset: (sha256: string) => Promise<Uint8Array> };
+  sheet: { name?: string | undefined; customer: string; renders: readonly RenderRecord[]; thumbnail: string | null; readAsset: (sha256: string) => Promise<Uint8Array> };
+  /** A project of several meubles: each meuble's build, one client sheet section each (built when the sheet is made). */
+  meubles?: (() => { name: string; build: Build }[]) | undefined;
 }) {
   const { t, locale, intl } = useI18n();
   const e = t.exports;
@@ -103,14 +105,16 @@ export function ExportMenu({ project, build, profile, finishOf, disabled, planRe
       const { clientSheetPdf, sheetDecors, sheetRenders } = await import("../lib/client-sheet-pdf");
       const chosen = sheetRenders(sheet.renders, sheet.thumbnail);
       const renders = await Promise.all(chosen.map(async (r) => ({ bytes: await sheet.readAsset(r.sha256), mediaType: r.mediaType, width: r.width, height: r.height })));
-      const parts = build.layout?.parts ?? [];
+      const sections = meubles?.();
+      const parts = sections ? sections.flatMap((m) => m.build.layout?.parts ?? []) : build.layout?.parts ?? [];
       if (finishOf) await Promise.all([...new Set(parts.map((p) => finishOf(p)?.textureId).filter((x): x is string => !!x && isLibraryTextureId(x)))].map(loadTexture));
       const decors = finishOf ? sheetDecors(parts, finishOf, (id) => peekTexture(id)?.texture, (id) => profile.boards.find((b) => b.id === id)?.name ?? id) : [];
       const bytes = await clientSheetPdf({
-        project: { name: project, customer: sheet.customer }, workshop: profile, build, renders, decors,
+        project: { name: sheet.name ?? project, customer: sheet.customer }, workshop: profile, build, renders, decors,
+        ...(sections && sections.length > 1 ? { meubles: sections } : {}),
         date: new Date().toISOString(), language: locale as Locale, t, intl,
       });
-      await saveDocument(t, { name: exportName(project, s.file, "pdf"), type: "application/pdf", filter: { name: "PDF", extension: "pdf" }, bytes });
+      await saveDocument(t, { name: exportName(sheet.name ?? project, s.file, "pdf"), type: "application/pdf", filter: { name: "PDF", extension: "pdf" }, bytes });
     } catch (err) {
       toast.error(e.error(err instanceof Error ? err.message : String(err)));
     }

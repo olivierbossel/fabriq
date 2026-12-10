@@ -1,4 +1,4 @@
-import { downgradeDesign, parseDesign, templateDesign, type DesignInput } from "@timbr/engine";
+import { addMeuble, downgradeDesign, LEGACY_MEUBLE_ID, meubleDesign, parseDesign, parseProjectDesign, projectOf, templateDesign, type DesignInput } from "@timbr/engine";
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from "fflate";
 import { describe, expect, it } from "vitest";
 import {
@@ -46,7 +46,8 @@ describe("project file", () => {
     expect(back.manifest.name).toBe("Kitchen Muller");
     expect(back.manifest.customer).toBe("Muller SA");
     expect(back.manifest.notes).toBe("Ground floor");
-    expect(back.design).toEqual(parseDesign(design));
+    expect(back.design).toEqual(parseProjectDesign(design, "Kitchen Muller"));
+    expect(back.design.meubles[0]).toMatchObject({ id: LEGACY_MEUBLE_ID, name: "Kitchen Muller" });
     expect(back.assets).toHaveLength(1);
     expect(back.assets[0]!.bytes).toEqual(drawing);
     expect(back.assets[0]).toMatchObject({ name: "kitchen.png", mediaType: "image/png", role: "source", size: drawing.length });
@@ -65,7 +66,8 @@ describe("project file", () => {
       thumbnail: { path: "thumbnail.png", width: 640, height: 400 },
       assets: [{ path: `assets/${sha}.png`, sha256: sha, mediaType: "image/png", size: drawing.length, name: "kitchen.png", role: "source" }],
     });
-    expect(JSON.parse(strFromU8(entries["design.json"]!)).schemaVersion).toBe(2);
+    expect(JSON.parse(strFromU8(entries["design.json"]!)).schemaVersion).toBe(3);
+    expect(m.formatMinor).toBe(2);
   });
 
   it("keeps the creation date of an opened file", async () => {
@@ -138,7 +140,7 @@ describe("project file", () => {
   });
 
   it("refuses a newer design schema", async () => {
-    const file = patch(await writeProjectFile(input()), (e) => { e["design.json"] = strToU8(JSON.stringify({ ...design, schemaVersion: 3 })); });
+    const file = patch(await writeProjectFile(input()), (e) => { e["design.json"] = strToU8(JSON.stringify({ ...design, schemaVersion: 4 })); });
     expect((await refusal(file)).code).toBe("newer");
   });
 
@@ -152,8 +154,32 @@ describe("project file", () => {
     expect(v1).not.toBeNull();
     const file = patch(await writeProjectFile(input()), (e) => { e["design.json"] = strToU8(JSON.stringify(v1)); });
     const back = await readProjectFile(file);
-    expect(back.design.schemaVersion).toBe(2);
-    expect(back.design.cabinets).toHaveLength(design.cabinets.length);
+    expect(back.design.schemaVersion).toBe(3);
+    expect(back.design.meubles[0]!.cabinets).toHaveLength(design.cabinets.length);
+  });
+
+  it("opens a file of format 1.1 (design version 2, scene version 1) as one meuble", async () => {
+    const old = patch(await writeProjectFile(input()), (e) => {
+      e["design.json"] = strToU8(JSON.stringify(design));
+      e["scene.json"] = strToU8(JSON.stringify({ schemaVersion: 1, furniture: { offset: 250, doorsOpen: true } }));
+      const m = JSON.parse(strFromU8(e["manifest.json"]!));
+      e["manifest.json"] = strToU8(JSON.stringify({ ...m, formatMinor: 1 }));
+    });
+    const back = await readProjectFile(old);
+    expect(back.design.meubles).toHaveLength(1);
+    expect(meubleDesign(back.design, LEGACY_MEUBLE_ID)).toEqual(parseDesign(design));
+    expect(back.design.meubles[0]!.name).toBe("Kitchen Muller");
+    expect(back.scene.placements[LEGACY_MEUBLE_ID]).toMatchObject({ x: 250, y: null, doorsOpen: true });
+    expect(back.scene.schemaVersion).toBe(2);
+  });
+
+  it("round-trips several meubles and the meuble of a source drawing", async () => {
+    const two = addMeuble(projectOf(design, "Kitchen Muller"), templateDesign("wardrobe"), "Wardrobe", { id: "m_wardrobe1" }).project;
+    const file = await writeProjectFile(input({ design: two, assets: [{ name: "w.png", mediaType: "image/png", role: "source", bytes: drawing, meuble: "m_wardrobe1" }] }));
+    const back = await readProjectFile(file);
+    expect(back.design.meubles.map((m) => m.name)).toEqual(["Kitchen Muller", "Wardrobe"]);
+    expect(back.assets[0]!.meuble).toBe("m_wardrobe1");
+    expect(back.manifest.assets[0]!.meuble).toBe("m_wardrobe1");
   });
 
   it("refuses a missing or damaged asset", async () => {

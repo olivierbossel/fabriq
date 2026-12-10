@@ -23,8 +23,8 @@ export const editor3dIt: typeof editor3dEn = {
     options: "Opzioni",
     colours: "Colori",
     handles: "Maniglie",
-    addCabinet: "Aggiungi mobile",
-    cabinet: "Mobile",
+    addCabinet: "Aggiungi modulo",
+    cabinet: "Modulo",
     summary: (w: string, h: string, d: string) => `${w} × ${h} × ${d}`,
   },
   back: "Indietro",
@@ -34,7 +34,7 @@ export const editor3dIt: typeof editor3dEn = {
   uprightNoDelete: "I montanti restano; elimina invece una colonna",
 
   kinds: {
-    cabinet: "Mobile",
+    cabinet: "Modulo",
     column: (n: number) => `Colonna ${n}`,
     upright: (n: number) => `Montante ${n}`,
     compartment: "Nicchia",
@@ -49,7 +49,7 @@ export const editor3dIt: typeof editor3dEn = {
     cutout: "Ritaglio",
   },
   info: {
-    cabinet: "Dimensioni, top, base, schienale e finiture del mobile.",
+    cabinet: "Dimensioni, top, base, schienale e finiture del modulo.",
     column: "Una colonna tra due montanti. La sua larghezza cambia con le maniglie dei montanti o qui.",
     upright: "Trascinalo o usa le frecce (Maiusc: 10 mm). + divide in due la colonna alla sua destra.",
     compartment: "Un’apertura di una colonna. Cliccala nel disegno per aggiungere un ripiano, cassetti, un’asta o divisori.",
@@ -158,7 +158,7 @@ export const editor3dIt: typeof editor3dEn = {
     mirror: "Specchia",
     mirrorHint: "Inverte sinistra e destra: colonne, cerniere, compensatori e ritagli.",
     duplicate: "Duplica",
-    remove: "Elimina mobile",
+    remove: "Elimina modulo",
   },
 
   width: {
@@ -177,13 +177,13 @@ export const editor3dIt: typeof editor3dEn = {
     title: "Colore",
     slots: { carcass: "Corpo", front: "Frontali", shelf: "Ripiani", back: "Schienale", drawerBox: "Casse cassetti", glass: "Vetro" },
     default: "Predefinito",
-    defaultHint: "Ereditato dal mobile, dal progetto o dal profilo aziendale",
+    defaultHint: "Ereditato dal modulo, dal progetto o dal profilo aziendale",
     change: "Cambia colore",
     recent: "Recenti",
     pick: "Scegli un colore",
     pickHint: "Pannelli del profilo aziendale, per tipo",
     scope: "Applica a",
-    scopes: { element: "Questo", type: "Tutti di questo tipo", cabinet: "Tutto il mobile" },
+    scopes: { element: "Questo", type: "Tutti di questo tipo", cabinet: "Tutto il modulo" },
     reset: "Usa predefinito",
     apply: "Applica",
     inUse: "In uso",
@@ -214,7 +214,7 @@ export const editor3dIt: typeof editor3dEn = {
     predrillNote: "Solo fori; il cliente monta la maniglia",
     noneNote: "Nessuna maniglia, nessun foro",
     apply: "Applica",
-    inUse: "In questo mobile",
+    inUse: "In questo modulo",
   },
 
   view: {
@@ -249,7 +249,7 @@ export const editor3dIt: typeof editor3dEn = {
   spanDown: "Copri la nicchia sotto",
   editValue: (what: string) => `Inserisci: ${what}`,
   doubleClickToType: "Doppio clic per inserire un valore",
-  templates: { title: "Aggiungi mobile", hint: "Un punto di partenza; ogni misura ed elemento si può modificare." },
+  templates: { title: "Aggiungi modulo", hint: "Un punto di partenza; ogni misura ed elemento si può modificare." },
   invalid: (min: string, max: string) => `da ${min} a ${max}`,
   doorKinds: {
     hinged_left: "Cerniere a sinistra", hinged_right: "Cerniere a destra", double: "Coppia", panel: "Pannello fisso", lift_up: "Ribalta a sollevamento", drop_down: "Ribalta",

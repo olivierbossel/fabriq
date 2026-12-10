@@ -149,7 +149,7 @@ export function canonical(spec: string): string {
  * uses for text editing (select all, copy, paste, cut; ⌘ or ⌥ with arrows move the caret).
  */
 const RESERVED = new Set([
-  "mod+h", "mod+alt+h", "mod+q", "mod+w", "mod+m", "mod+alt+m", "mod+tab", "mod+space", "mod+`", "mod+ctrl+f", "mod+ctrl+q", "mod+alt+escape",
+  "mod+h", "mod+alt+h", "mod+q", "mod+w", "mod+m", "mod+alt+m", "mod+tab", "mod+space", "mod+`", "mod+ctrl+f", "mod+ctrl+q", "mod+alt+escape", "mod+alt+d",
   "mod+a", "mod+c", "mod+v", "mod+x",
   "mod+arrowleft", "mod+arrowright", "mod+arrowup", "mod+arrowdown", "alt+arrowleft", "alt+arrowright", "alt+arrowup", "alt+arrowdown",
 ]);

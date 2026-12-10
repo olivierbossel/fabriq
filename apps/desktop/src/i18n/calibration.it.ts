@@ -32,7 +32,7 @@ export const calibrationIt: typeof calibrationEn = {
   tag: "Etichetta",
   tagAll: "Tutte le etichette",
   date: { label: "Data", any: "Qualsiasi data", year: "Ultimi 12 mesi", three: "Ultimi 3 anni" },
-  type: { label: "Tipo di mobile", all: "Tutti i tipi", open: "Aperto", doors: "Ante", drawers: "Cassetti", mixed: "Ante e cassetti" },
+  type: { label: "Tipo di modulo", all: "Tutti i tipi", open: "Aperto", doors: "Ante", drawers: "Cassetti", mixed: "Ante e cassetti" },
   empty: {
     title: "Ancora nessuna calibrazione",
     body: "Scegliete il profilo da provare, poi Avvia calibrazione. Ogni esecuzione è conservata con le versioni del profilo e del motore, per vedere lo scarto ridursi dopo una modifica del profilo.",
@@ -111,7 +111,7 @@ export const calibrationIt: typeof calibrationEn = {
       edging: "Prezzi dei bordi al metro",
       machine: { time: "Tempi di ogni macchina e tempi di montaggio della ferramenta", rate: "Tariffe orarie di ogni macchina" },
       hardware: "Prezzi unitari della ferramenta",
-      fixed: "Costi per ordine e per mobile",
+      fixed: "Costi per ordine e per modulo",
     },
     machineTarget: { label: "Applicare il fattore macchina a", time: "Tempi", rate: "Tariffe" },
     select: (what) => `Scegli ${what}`,

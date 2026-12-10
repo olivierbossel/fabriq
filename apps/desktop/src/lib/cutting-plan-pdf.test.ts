@@ -3,7 +3,7 @@ import { getDocument, GlobalWorkerOptions } from "pdfjs-dist/legacy/build/pdf.mj
 import { describe, expect, it } from "vitest";
 import { en } from "../i18n/en";
 import { fr } from "../i18n/fr";
-import { sampleProject } from "../sample-project";
+import { sampleDesign } from "../sample-project";
 import { cuttingPlanPdf, type CuttingPlanDocument } from "./cutting-plan-pdf";
 import { sheetGroups } from "./nesting";
 
@@ -11,7 +11,7 @@ GlobalWorkerOptions.workerSrc = new URL("../../node_modules/pdfjs-dist/legacy/bu
 const fonts = new URL("../../node_modules/pdfjs-dist/standard_fonts/", import.meta.url).pathname;
 
 const profile = parseProfile(sampleSwissWorkshop);
-const build = createBuild(sampleProject.design, profile);
+const build = createBuild(sampleDesign, profile);
 const base: CuttingPlanDocument = {
   build: { parts: build.parts, nesting: build.nesting! }, boards: profile.boards, project: "Living-room wall unit",
   workshop: profile.name, date: "2026-12-04T10:00:00.000Z", language: "en", t: en, intl: "en-GB",
@@ -64,7 +64,7 @@ describe("cutting plan PDF", () => {
   });
 
   it("continues long tables on further pages", async () => {
-    const many = createBuild({ schemaVersion: 2, cabinets: Array.from({ length: 5 }, (_, i) => ({ ...sampleProject.design.cabinets[0]!, id: `c${i + 1}` })) }, profile);
+    const many = createBuild({ schemaVersion: 2, cabinets: Array.from({ length: 5 }, (_, i) => ({ ...sampleDesign.cabinets[0]!, id: `c${i + 1}` })) }, profile);
     const pages = await pagesText(await cuttingPlanPdf({ ...base, build: { parts: many.parts, nesting: many.nesting! } }));
     const groups = many.nesting!.boards.reduce((n, b) => n + sheetGroups(b).length, 0);
     expect(pages.length).toBeGreaterThan(1 + groups);
