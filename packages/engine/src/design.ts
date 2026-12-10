@@ -30,8 +30,15 @@ const IdSchema = z.string().min(1).regex(/^[^/]+$/, { message: "may not contain 
 
 /** How a board looks in the 3D view: a texture, its roughness and a tint. */
 export const FinishSchema = z.object({
-  /** Texture of the app's material library (for example a wood or stone texture). */
-  textureId: z.string().min(1).optional(),
+  /**
+   * Texture: a built-in set of the app (`oak`, `walnut`) or a texture of the user's library (`tex_` + 12 hex digits,
+   * see `textures.ts`).
+   */
+  textureId: z.string().min(1).max(64).optional(),
+  /** Quarter turn of the texture on the part (degrees), on top of the texture's grain direction. */
+  rotation: z.union([z.literal(0), z.literal(90)]).optional(),
+  /** Scale factor of the texture's tile (1 = its real size). */
+  scale: z.number().min(0.1).max(10).optional(),
   /** PBR roughness, 0 (mirror) to 1 (matt). */
   roughness: z.number().min(0).max(1).optional(),
   /** Colour multiplied with the texture, #rrggbb. */

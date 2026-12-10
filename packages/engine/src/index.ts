@@ -1,5 +1,6 @@
 export { ENGINE_VERSION } from "./version.ts";
 export * from "./design.ts";
+export * from "./textures.ts";
 export { DESIGN_V1_VERSION, DesignV1Schema, CabinetV1Schema, ColumnV1Schema, SectionV1Schema, designV1JsonSchema, type DesignV1, type DesignV1Input, type CabinetV1, type ColumnV1, type SectionV1 } from "./design-v1.ts";
 export { migrateDesign, migrateDesignPath, v1PathOf, downgradeDesign } from "./migrate.ts";
 export * from "./tree.ts";

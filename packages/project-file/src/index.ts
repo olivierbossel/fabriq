@@ -1,4 +1,4 @@
-import { parseDesign, EngineInputError, type Design, type DesignInput } from "@timbr/engine";
+import { parseDesign, EngineInputError, TextureSchema, textureMaps, type Design, type DesignInput, type Texture, type TextureInput } from "@timbr/engine";
 import { strFromU8, strToU8, unzipSync, zipSync, type Unzipped, type Zippable } from "fflate";
 import { z } from "zod";
 import { parseScene, SceneSchema, type Scene, type SceneInput } from "./scene.ts";
@@ -13,6 +13,8 @@ export * from "./scene.ts";
  *   manifest.json   format id, format version, app and engine versions, dates, name, customer, notes, asset index
  *   design.json     the design (current schema version)
  *   scene.json      the presentation scene: room, light, placement, camera, render settings and the renders' records
+ *   textures.json   the library textures the design and its boards use (format 1.1); their maps are assets with role
+ *                   "texture"
  *   assets/<sha256>.<ext>   source drawings, textures
  *   renders/<sha256>.<ext>  rendered images of the scene (assets with role "render")
  *   thumbnail.png
@@ -20,6 +22,11 @@ export * from "./scene.ts";
 
 export const FORMAT = "timbr.project";
 export const FORMAT_VERSION = 1;
+/**
+ * Minor version: additions an older reader can ignore (it opens the file without them). 1: `textures.json`. Files
+ * without it are minor 0.
+ */
+export const FORMAT_MINOR = 1;
 export const FILE_EXTENSION = "timbr";
 export const MEDIA_TYPE = "application/x-timbr-project";
 
@@ -53,6 +60,7 @@ const FormatSchema = z.object({ format: z.literal(FORMAT), formatVersion: z.numb
 export const ManifestSchema = z.object({
   format: z.literal(FORMAT),
   formatVersion: z.literal(FORMAT_VERSION),
+  formatMinor: z.number().int().nonnegative().optional(),
   app: z.object({ name: z.string(), version: z.string() }),
   engineVersion: z.string(),
   createdAt: z.string(),
@@ -62,6 +70,7 @@ export const ManifestSchema = z.object({
   notes: z.string(),
   design: z.literal("design.json"),
   scene: z.literal("scene.json"),
+  textures: z.literal("textures.json").optional(),
   thumbnail: z.object({ path: z.literal("thumbnail.png"), width: z.number().int().positive(), height: z.number().int().positive() }).nullable(),
   assets: z.array(AssetEntrySchema),
 });
@@ -83,6 +92,8 @@ export interface ProjectFileInput {
   /** The presentation scene; the default scene when omitted. */
   scene?: SceneInput;
   assets: Asset[];
+  /** Library textures the project uses; their maps must be among `assets` (role "texture"). */
+  textures?: TextureInput[];
   thumbnail: { png: Uint8Array; width: number; height: number } | null;
   /** Kept from the file the project was opened from; now when the project was never saved. */
   createdAt?: string;
@@ -97,6 +108,8 @@ export interface ProjectFileContents {
   scene: Scene;
   /** Every asset of the index, with its verified bytes, in index order. */
   assets: Array<Asset & { sha256: string; size: number }>;
+  /** Library textures carried by the file whose maps are all there (none in files before format 1.1). */
+  textures: Texture[];
   thumbnail: Uint8Array | null;
 }
 
@@ -155,9 +168,16 @@ export async function writeProjectFile(input: ProjectFileInput): Promise<Uint8Ar
     entries.push({ path, sha256, mediaType: a.mediaType, size: a.bytes.length, name: a.name, role: a.role });
     files[path] = [a.bytes, { level: STORED.has(a.mediaType) ? 0 : 6 }];
   }
+  const textures = (input.textures ?? []).map((t) => TextureSchema.parse(t));
+  for (const t of textures) {
+    for (const m of textureMaps(t)) {
+      if (!entries.some((e) => e.sha256 === m.sha256)) throw new Error(`the map ${m.role} of texture ${t.id} is not among the assets`);
+    }
+  }
   const manifest: Manifest = {
     format: FORMAT,
     formatVersion: FORMAT_VERSION,
+    formatMinor: FORMAT_MINOR,
     app: input.app,
     engineVersion: input.engineVersion,
     createdAt: input.createdAt ?? now,
@@ -167,6 +187,7 @@ export async function writeProjectFile(input: ProjectFileInput): Promise<Uint8Ar
     notes: input.notes,
     design: "design.json",
     scene: "scene.json",
+    ...(textures.length ? { textures: "textures.json" as const } : {}),
     thumbnail: input.thumbnail ? { path: "thumbnail.png", width: input.thumbnail.width, height: input.thumbnail.height } : null,
     assets: entries,
   };
@@ -175,6 +196,7 @@ export async function writeProjectFile(input: ProjectFileInput): Promise<Uint8Ar
     "manifest.json": json(manifest, true),
     "design.json": json(design),
     "scene.json": json(SceneSchema.parse(input.scene ?? { schemaVersion: 1 })),
+    ...(textures.length ? { "textures.json": json(textures, true) } : {}),
     ...files,
     "renders/": new Uint8Array(0),
     ...(input.thumbnail ? { "thumbnail.png": [input.thumbnail.png, { level: 0 }] } : {}),
@@ -263,7 +285,30 @@ export async function readProjectFile(bytes: Uint8Array): Promise<ProjectFileCon
     assets.push({ name: a.name, mediaType: a.mediaType, role: a.role, bytes: data, sha256: a.sha256, size: a.size });
   }
   const thumbnail = manifest.thumbnail ? (zip[manifest.thumbnail.path] ?? null) : null;
-  return { manifest, design, scene, assets, thumbnail };
+  return { manifest, design, scene, assets, textures: readTextures(manifest, zip, assets), thumbnail };
+}
+
+/**
+ * The textures of `textures.json`. Like the scene, they never stop a project from opening: a record that does not
+ * validate, or whose maps are not in the file, is left out.
+ */
+function readTextures(manifest: Manifest, zip: Unzipped, assets: ProjectFileContents["assets"]): Texture[] {
+  const bytes = manifest.textures ? zip[manifest.textures] : undefined;
+  if (!bytes) return [];
+  let raw: unknown;
+  try {
+    raw = JSON.parse(strFromU8(bytes));
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(raw)) return [];
+  const have = new Set(assets.map((a) => a.sha256));
+  const out: Texture[] = [];
+  for (const r of raw) {
+    const t = TextureSchema.safeParse(r);
+    if (t.success && textureMaps(t.data).every((m) => have.has(m.sha256)) && !out.some((x) => x.id === t.data.id)) out.push(t.data);
+  }
+  return out;
 }
 
 /** A safe file name for a project: no path separators or reserved characters, with the `.timbr` extension. */

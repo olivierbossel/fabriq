@@ -1,0 +1,56 @@
+## ADDED Requirements
+
+### Requirement: Texture records
+A library texture SHALL be a record with an id `tex_` followed by the first 12 hexadecimal digits of its albedo map's SHA-256, a name, its maps by SHA-256 and file extension (albedo required; normal, roughness, ambient occlusion, height and metalness optional), the normal map's convention (OpenGL or DirectX), whether the roughness slot holds a gloss map, the real size of one image in mm, the grain direction in the image (horizontal, vertical or none), a default roughness and tint, its source (a file or mtextur, with URL, manufacturer, product reference and licence note) and the import date. The engine SHALL validate records and refuse a record without an albedo map, with a size that is not positive or with an id of another form.
+
+#### Scenario: Same images, same id
+- **WHEN** the same albedo image is imported on two machines
+- **THEN** both get the same texture id
+
+#### Scenario: Invalid record
+- **WHEN** a record has no albedo map
+- **THEN** it is refused
+
+### Requirement: Texture storage
+The desktop app SHALL keep texture records in its SQLite database (migration 7) and each map's bytes once per SHA-256 under the app data folder; the browser preview SHALL keep records in local storage and maps in IndexedDB. Deleting a texture that a board of the published profile or the draft uses SHALL be refused with the board names unless confirmed; map files no other texture uses SHALL be removed with it. Archives SHALL be read with limits (at most 2,000 entries, 1 GB uncompressed, 256 MB per entry, 512 MB per archive), never outside the archive (no absolute paths or `..`), listing only image, glTF and metadata entries.
+
+#### Scenario: Delete a texture in use
+- **WHEN** the user deletes a texture that the board "Oak 19" uses
+- **THEN** the app names "Oak 19" and deletes only after confirmation
+
+#### Scenario: Path traversal
+- **WHEN** a zip holds an entry `../evil.png`
+- **THEN** the entry is not listed and cannot be read
+
+### Requirement: Texture import
+The user SHALL be able to import a texture from a zip archive, from several image files (JPEG, PNG, WebP; TIFF is refused with a message where the system cannot decode it) or from a glb/gltf file (the first PBR material's maps). Maps SHALL be detected from file-name tokens: albedo (diff, diffuse, albedo, basecolor, base_color, col, color, colour), normal (nor, normal, nrm, with gl or dx giving the convention), roughness (rough, roughness) or gloss (gloss, glossiness, inverted), ambient occlusion (ao, occlusion, ambientocclusion), height (disp, displacement, height, bump), metalness (metal, metallic, metalness); with no token, a single image is the albedo. The tile size SHALL be read from names such as `_2800x2070mm` or `_60x60cm`, or from a metadata file in the archive; otherwise the import dialog SHALL ask for it with presets (1000 × 1000, 2800 × 2070 board, 600 × 600 tile). The import dialog SHALL show the detected maps, name, tile size, grain, source and licence note before adding. A 256 px thumbnail SHALL be made from the albedo.
+
+#### Scenario: Poly Haven zip
+- **WHEN** the user drops `oak_veneer_01_2k.zip` with `oak_veneer_01_diff_2k.jpg`, `oak_veneer_01_nor_gl_2k.png` and `oak_veneer_01_rough_2k.jpg`
+- **THEN** the dialog shows albedo, normal (OpenGL) and roughness, and asks for the tile size
+
+#### Scenario: Size in the name
+- **WHEN** an image is named `H1180_ST37_2800x2070mm.jpg`
+- **THEN** the tile size is 2800 × 2070 mm and the image is the albedo
+
+### Requirement: Textures everywhere
+A finish naming a library texture SHALL show it at real size: in Present renders (fast and path-traced, which wait for the maps), in the editor 3D view (albedo and normal at a lighter quality), on decor chips (thumbnail) and in glb exports (base colour, normal and metallic-roughness textures with texture coordinates). Texture coordinates SHALL be in mm: one image covers the tile size, along the part's grain axis for a horizontal grain and turned a quarter for a vertical one, a quarter more with the finish's rotation and resized by its scale. DirectX normal maps SHALL be flipped and gloss maps inverted. Finishes set in the design SHALL reach Present and the exports, over the board's own finish. The client sheet SHALL name the decor of each board shown with a library texture, with its manufacturer and reference. A texture missing from the library SHALL fall back to the board colour.
+
+#### Scenario: Real scale
+- **WHEN** a 2800 × 2070 mm texture is on a 700 mm wide door
+- **THEN** the door shows a quarter of the image's width along its grain
+
+#### Scenario: Niche in another decor
+- **WHEN** a niche's shelves get another texture in the editor
+- **THEN** the editor 3D view, Present renders and the glb export show those shelves in that texture and the rest in the board's
+
+### Requirement: Textures interface
+The Library SHALL have tabs Jobs and Textures, the tab kept in the session. Textures SHALL list cards with thumbnail, name, manufacturer, size and source, with search and a source filter, a drop zone and an Import… button. A texture's detail sheet SHALL show a live preview on a sample panel in both grain directions, its maps (each replaceable by dropping a file), tile size, grain, rotation, default roughness and tint, source link and licence note, where it is used (profile boards, current project) and Delete. Profile › Boards SHALL have a Finish field: texture (library and built-in, or Import…), roughness and tint, the board colour staying the fallback and the 2D colour. The editor's colour field SHALL offer a Texture override for the selection's slot (element, type or cabinet scope), recent textures among the recent choices, and Reset to the board's.
+
+#### Scenario: Board finish
+- **WHEN** the user sets the texture "Halifax Oak" on a profile board and publishes
+- **THEN** every design using that board shows the oak in 3D, and its chip shows the thumbnail
+
+#### Scenario: Override one niche
+- **WHEN** the user picks another texture for one shelf with scope Element
+- **THEN** only that shelf changes, and the texture appears among the recent choices
