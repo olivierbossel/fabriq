@@ -39,7 +39,7 @@ The user SHALL be able to import a texture from a zip archive, from several imag
 - **THEN** the tile size is 2800 × 2070 mm and the image is the albedo
 
 ### Requirement: Textures everywhere
-A finish naming a library texture SHALL show it at real size: in Present renders (fast and path-traced, which wait for the maps), in the editor 3D view (albedo and normal at a lighter quality), on decor chips (thumbnail) and in glb exports (base colour, normal and metallic-roughness textures with texture coordinates). Texture coordinates SHALL be in mm: one image covers the tile size, along the part's grain axis for a horizontal grain and turned a quarter for a vertical one, a quarter more with the finish's rotation and resized by its scale. DirectX normal maps SHALL be flipped and gloss maps inverted. Finishes set in the design SHALL reach Present and the exports, over the board's own finish. The client sheet SHALL name the decor of each board shown with a library texture, with its manufacturer and reference. A texture missing from the library SHALL fall back to the board colour.
+A finish naming a library texture SHALL show it at real size: in Present renders (fast and path-traced, which wait for the maps), in the editor 3D view (albedo and normal at a lighter quality), on decor chips (thumbnail) and in glb exports (base colour, normal and metallic-roughness textures with texture coordinates). Texture coordinates SHALL be in mm: one image covers the tile size, along the part's grain axis for a horizontal grain and turned a quarter for a vertical one, a quarter more with the finish's rotation and resized by its scale. DirectX normal maps SHALL be flipped and gloss maps inverted. Finishes set in the design SHALL reach Present and the exports, over the board's own finish. The client sheet SHALL name the decor of each board shown with a library texture, with its manufacturer and reference. A texture missing from the library SHALL fall back to the board colour. The room's floor and walls in Present SHALL use library textures the same way, and a texture's "Used by" SHALL name the projects whose design or room uses it.
 
 #### Scenario: Real scale
 - **WHEN** a 2800 × 2070 mm texture is on a 700 mm wide door
@@ -48,6 +48,10 @@ A finish naming a library texture SHALL show it at real size: in Present renders
 #### Scenario: Niche in another decor
 - **WHEN** a niche's shelves get another texture in the editor
 - **THEN** the editor 3D view, Present renders and the glb export show those shelves in that texture and the rest in the board's
+
+#### Scenario: Used by a room
+- **WHEN** a texture is only used as the floor of project "Villa Rossi"
+- **THEN** its sheet lists "Villa Rossi" under Used by
 
 ### Requirement: Textures interface
 Textures SHALL be a tab of the overlay (⇧⌘T), next to the Library. It SHALL list cards with thumbnail, name, manufacturer, size and source, with search and a source filter, a drop zone and an Import… button. A texture's detail sheet SHALL open inside the overlay and show a live preview on a sample panel in both grain directions, its maps (each replaceable by dropping a file), tile size, grain, rotation, default roughness and tint, source link and licence note, where it is used (profile boards, current project) and Delete; Esc SHALL close the sheet before the overlay. Profile › Boards SHALL have a Finish field: texture (library and built-in, or Import…), roughness and tint, the board colour staying the fallback and the 2D colour. The editor's colour field SHALL offer a Texture override for the selection's slot (element, type or cabinet scope), recent textures among the recent choices, and Reset to the board's.
