@@ -124,7 +124,8 @@ export interface TextureFilesApi {
 
 /** A native drop on the window: position in Tauri's units (see `lib/dropped-files.ts`). */
 export type NativeDropEvent =
-  | { type: "enter" | "over"; x: number; y: number }
+  | { type: "enter"; paths: string[]; x: number; y: number }
+  | { type: "over"; x: number; y: number }
   | { type: "drop"; paths: string[]; x: number; y: number }
   | { type: "leave" };
 
@@ -422,7 +423,7 @@ const nativeDrops: DroppedFilesApi = {
     let stopped = false;
     void getCurrentWebview().onDragDropEvent(({ payload: p }) => {
       if (p.type === "leave") f({ type: "leave" });
-      else if (p.type === "drop") f({ type: "drop", paths: p.paths, x: p.position.x, y: p.position.y });
+      else if (p.type === "drop" || p.type === "enter") f({ type: p.type, paths: p.paths, x: p.position.x, y: p.position.y });
       else f({ type: p.type, x: p.position.x, y: p.position.y });
     }).then((un) => (stopped ? un() : (stop = un)));
     return () => {

@@ -16,9 +16,9 @@ Groups 1–3 do not depend on `multi-furniture`. Groups 4–7 start after `multi
 
 ## 3. Drop routing with a fallback zone
 
-- [ ] 3.1 `dropped-files.ts`: `dropTarget` with an optional fallback (zone under the point, then fallback when it accepts, then the single-zone rule); tests for each order and for a DXF not accepted
-- [ ] 3.2 `use-file-drop.ts`: `fallback: { accept }` option; `hooks/use-global-drawing-drop.ts` (native fallback on `document.body`, HTML5 window listeners in the browser preview, `over` for the veil); `.timbr` still left to the window; unit test of the accept function
-- [ ] 3.3 Commit: `feat(desktop): route dropped drawings outside drop areas to a fallback`
+- [x] 3.1 `dropped-files.ts`: `dropTarget` with an optional fallback (zone under the point, then fallback when it accepts, then the single-zone rule); tests for each order and for a DXF not accepted
+- [x] 3.2 `use-file-drop.ts`: `fallback: { accept }` option; `hooks/use-global-drawing-drop.ts` (native fallback on `document.body`, HTML5 window listeners in the browser preview, `over` for the veil); `.timbr` still left to the window; unit test of the accept function
+- [x] 3.3 Commit: `feat(desktop): route dropped drawings outside drop areas to a fallback`
 
 ## 4. Conversion session and record (after multi-furniture)
 

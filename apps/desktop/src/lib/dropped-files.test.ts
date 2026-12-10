@@ -29,4 +29,14 @@ describe("dropped files", () => {
     expect(dropTarget(zones, 5, 5, 2)).toBe(7);
     expect(dropTarget([], 5, 5, 2)).toBeNull();
   });
+
+  it("the fallback takes drops outside every area, before the single-area rule", () => {
+    const zones = [{ id: 7, rect: { left: 300, top: 100, width: 600, height: 500 } }];
+    // Inside the area: the area keeps it.
+    expect(dropTarget(zones, 400, 200, 1, 99)).toBe(7);
+    // Outside: the fallback when it accepts the files, else the single shown area as before.
+    expect(dropTarget(zones, 5, 5, 1, 99)).toBe(99);
+    expect(dropTarget(zones, 5, 5, 1, null)).toBe(7);
+    expect(dropTarget([], 5, 5, 1, 99)).toBe(99);
+  });
 });
