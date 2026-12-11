@@ -118,6 +118,16 @@ export const DESIGN_DESCRIPTION = `The design object (JSON):
         "low": "left",           // the LOWER side as seen from the front: "left" or "right"
         "height": 1400           // OUTSIDE height from the floor at that lower side, base INCLUDED; the cabinet's "height" is the higher side
       },
+      "placement": {             // optional: ONLY for a cabinet hung or standing ABOVE others (a kitchen wall unit); omit for cabinets on the floor
+        "x": 2400,               // its left side from the left of the whole furniture: the widths (and fillers) of the floor cabinets to its left added up
+        "z": 1644                // its bottom above the floor: for a wall unit under the same top line as tall units, the tall units' height minus its own
+      },
+      "fillers": { "left": 50, "right": 50 },  // optional: width of a filler strip (a narrow fixed strip in the front plane, no door) at the cabinet's left or right; omit when none
+      "fascia": { "height": 110 },             // optional: a fascia board (band) drawn ON this cabinet's top, up to the ceiling or the run's top line; NOT part of "height"
+      "handle": {                // optional: how the handles are DRAWN on the cabinet's fronts; omit for the usual (vertical in the middle of doors)
+        "orientation": "horizontal",  // "vertical" or "horizontal": the direction of the handle line drawn
+        "position": "bottom"          // "top", "middle" or "bottom" of the front: where it is drawn (wall unit doors often have it at the bottom)
+      },
       "columns": [               // LEFT TO RIGHT as seen from the front, separated by full-height uprights; at least one
         {
           "width": 600,          // optional: CLEAR width between boards in mm; omit when not given, the space is shared equally
@@ -129,7 +139,8 @@ export const DESIGN_DESCRIPTION = `The design object (JSON):
               "height": 700,     // optional: CLEAR height between boards in mm; omit when not given, the space is shared equally
               "shelves": 1,      // adjustable shelves inside this section (open or behind a door); 0 when none
               "door": "double",  // required when kind = "door": "left" (hinged on the left), "right" (hinged on the right) or "double" (two leaves)
-              "drawers": 3       // required when kind = "drawers": number of stacked drawers
+              "drawers": 3,      // required when kind = "drawers": number of stacked drawers
+              "handle": { "orientation": "horizontal", "position": "bottom" }  // optional: like the cabinet's "handle", for this section's fronts only
             }
           ]
         }
@@ -161,9 +172,14 @@ How to get every size (never measure the drawing):
 How furniture is built (read the drawing with this in mind):
 - Panel furniture is built from separate units (carcasses), each with its own two sides, placed side by side or stacked. A run drawn as one long block is usually several units: split it at the vertical lines that run the full height of the run, into units of 300 to 1200 mm (a unit has one or two doors, or one stack of drawers, per column; one or two columns). Describe each unit as its own cabinet.
 - Stacked units: a horizontal line that crosses the whole run, every column of it, with different fronts above and below (doors below and open shelves above, tall doors below and short doors above), separates two rows of units, one standing on the other. Describe the upper row as its own cabinet(s), not as sections of tall cabinets. When some unit of the run goes up through that line (a tall door from the floor to the top), the line does not split the units next to it: each of their columns is one tall cabinet with sections (a door, an open niche, a door).
-- Order the cabinets: first those standing on the floor, from left to right; then those above them (wall units, units standing on other units, a desk or box fixed higher up), from left to right. A cabinet above others has its own height (its carcass only), not the height from the floor.
+- Wall units: units drawn high up with empty wall under them (above base units, a worktop or a sink) are wall units, NOT units standing on the floor. Give each one a "placement": "x" from the floor units below it (the widths and fillers of the floor cabinets to its left added up), "z" its bottom above the floor. A wall unit whose top lines up with the tall units' top has z = the tall units' height minus the wall unit's height. Its "height" is its own carcass only.
+- Order the cabinets: first those standing on the floor, from left to right; then those above them (wall units, units standing on other units, a desk or box fixed higher up), from left to right.
 - An overall dimension often includes parts that are not units: a visible end panel at each free end of a run, filler strips, a worktop on top, a fascia board. A double line at the end of a run is an end panel. Subtract them: the cabinets' widths add up to the overall width minus these parts.
-- A worktop or top board drawn over the units is not part of their height.`;
+- Filler strips: a narrow strip without a door or handle at the end of a run of units (next to a wall, a tall unit or the run's end) is a filler: give it in that cabinet's "fillers" (on a wall unit too when the strip goes up beside it), never as a cabinet or a column.
+- Fascia: a band drawn across the top of the units, from the units' top line up to the run's top line, is a fascia board: give "fascia" on every cabinet it sits on (the tall units, and the wall units when it runs over them), not a cabinet and not part of any height.
+- A worktop or top board drawn over the units is not part of their height.
+- Handles: a handle drawn as a horizontal line is "orientation": "horizontal"; a handle drawn near the bottom (or top) edge of the fronts is "position": "bottom" (or "top"). Give "handle" on the cabinet when all its fronts are drawn that way, else on each section drawn that way (an upper door with a horizontal handle above a lower door with a vertical one).
+- Sections whose split lines up with a line of a neighbouring unit (the underside of the wall units, a worktop, the top of the base units) are split at that height: the clear height of the lowest section is that line's height above the floor minus the plinth and one board (19). Give it; the section above takes the rest.`;
 
 /**
  * Industry defaults for what a drawing does not state, in mm. Data rather than prose, so that a workshop can edit
@@ -202,7 +218,7 @@ export function defaultsText(d: IntakeDefaults = INDUSTRY_DEFAULTS): string {
 - Depth (doors excluded): kitchen base and tall units ${d.depth.kitchen}; wardrobes and dressing units ${d.depth.wardrobe}; sideboards and low units ${d.depth.sideboard}; wall units ${d.depth.wall}; shelving and bookcases ${d.depth.shelving}; desks ${d.depth.desk}.
 - Kitchen base units standing on the floor: ${d.baseUnitHeight} high, base included (on a ${d.plinth} plinth), when only the worktop height is given.
 - Wall units: ${d.wallUnitHeight} high.
-- Visible end panels ${d.endPanel} thick; worktops ${d.worktop} thick; a fascia board drawn above tall units (a band up to the ceiling) ${d.fascia} high. A unit's height includes its plinth, never the fascia or worktop above it: a tall unit under a fascia is the overall height minus the fascia.
+- Visible end panels ${d.endPanel} thick; worktops ${d.worktop} thick; a fascia board drawn above tall units (a band up to the ceiling) ${d.fascia} high. A unit's height includes its plinth, never the fascia or worktop above it: a tall unit under a fascia is the overall height minus the fascia (the fascia goes in "fascia").
 - Drawers: equal fronts unless drawn otherwise.`;
 }
 

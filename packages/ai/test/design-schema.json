@@ -48,6 +48,66 @@
               "height"
             ]
           },
+          "placement": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "z": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "x"
+            ]
+          },
+          "fillers": {
+            "type": "object",
+            "properties": {
+              "left": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "right": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            }
+          },
+          "fascia": {
+            "type": "object",
+            "properties": {
+              "height": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            },
+            "required": [
+              "height"
+            ]
+          },
+          "handle": {
+            "type": "object",
+            "properties": {
+              "orientation": {
+                "type": "string",
+                "enum": [
+                  "vertical",
+                  "horizontal"
+                ]
+              },
+              "position": {
+                "type": "string",
+                "enum": [
+                  "top",
+                  "middle",
+                  "bottom"
+                ]
+              }
+            }
+          },
           "columns": {
             "minItems": 1,
             "type": "array",
@@ -102,6 +162,26 @@
                         "type": "integer",
                         "minimum": 1,
                         "maximum": 9007199254740991
+                      },
+                      "handle": {
+                        "type": "object",
+                        "properties": {
+                          "orientation": {
+                            "type": "string",
+                            "enum": [
+                              "vertical",
+                              "horizontal"
+                            ]
+                          },
+                          "position": {
+                            "type": "string",
+                            "enum": [
+                              "top",
+                              "middle",
+                              "bottom"
+                            ]
+                          }
+                        }
                       }
                     },
                     "required": [
