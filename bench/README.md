@@ -65,7 +65,7 @@ What it still cannot say, so a reading cannot match the STEP model there:
 | 05 | Fridge housing; end panels |
 | 06 | The niche frame is 36 mm |
 | 08 | The leftmost door has no carcass behind it; doors run 40 mm above the carcasses (to 1981) |
-| 09 | A 36 mm worktop over several units, overhanging all round (not one cabinet's top); end panels; the drawer above the door has no fixed board under it |
+| 09 | End panels; the drawer above the door has no fixed board under it (the worktop over several units is now `worktop`) |
 
 ### Results on the sketches (2026-12-11)
 
