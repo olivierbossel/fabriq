@@ -18,22 +18,27 @@ const FALLBACK = "#d6d2c9";
 
 const n = (v: number) => (Math.round(v * 10) / 10).toString();
 
-/** The SVG of the cabinets' front elevations, scaled to fit the thumbnail; null when there is nothing to draw. */
-export function thumbnailSvg(cabinets: ResolvedCabinet[], boards: Board[]): { svg: string; width: number; height: number } | null {
+/**
+ * The SVG of the cabinets' front elevations, scaled to fit the thumbnail; null when there is nothing to draw.
+ * `side`: the long side in px (default the thumbnail's). `labels`: each cabinet's number and size under it
+ * ("c1 · 900 × 880"), as drawing intake shows a reading back to the model to compare with the drawing.
+ */
+export function thumbnailSvg(cabinets: ResolvedCabinet[], boards: Board[], opts: { side?: number; labels?: boolean } = {}): { svg: string; width: number; height: number } | null {
   const drawn = cabinets.filter((c) => c.width > 0 && c.height > 0);
   if (drawn.length === 0) return null;
+  const side = opts.side ?? THUMBNAIL.side;
   const total = drawn.reduce((s, c) => s + c.width, 0) + GAP * (drawn.length - 1);
   const tallest = Math.max(...drawn.map((c) => c.height));
   const aspect = Math.min(THUMBNAIL.maxAspect, Math.max(THUMBNAIL.minAspect, total / tallest));
-  const W = Math.round(aspect >= 1 ? THUMBNAIL.side : THUMBNAIL.side * aspect);
-  const H = Math.round(aspect >= 1 ? THUMBNAIL.side / aspect : THUMBNAIL.side);
+  const W = Math.round(aspect >= 1 ? side : side * aspect);
+  const H = Math.round(aspect >= 1 ? side / aspect : side);
   const pad = Math.round(Math.min(W, H) * 0.07);
   const s = Math.min((W - 2 * pad) / total, (H - 2 * pad) / tallest);
   const ox = (W - total * s) / 2;
   const floor = H - (H - tallest * s) / 2;
   const colour = (id: string | null) => boards.find((b) => b.id === id)?.color ?? FALLBACK;
   // Lines stay visible when the thumbnail is shown small (48 px in the project list).
-  const stroke = Math.max(W, H) / 80;
+  const stroke = Math.max(W, H) / (opts.labels ? 500 : 80);
 
   const out: string[] = [];
   let x0 = 0;
@@ -59,6 +64,11 @@ export function thumbnailSvg(cabinets: ResolvedCabinet[], boards: Board[]): { sv
     for (const f of g.fronts) {
       out.push(piece(f, `fill="${colour(f.boardId)}" fill-opacity="${f.glass ? 0.45 : 1}" stroke="${INK}"`));
       if (f.handle) out.push(`<line x1="${X(f.handle.x1)}" x2="${X(f.handle.x2)}" y1="${Y(f.handle.z1)}" y2="${Y(f.handle.z2)}" stroke="${INK}" stroke-width="${n(stroke * 1.8)}" stroke-linecap="round"/>`);
+    }
+    if (opts.labels) {
+      const size = Math.max(10, Math.min(Math.round(pad * 0.3), Math.round((c.width * s) / 5.5)));
+      const text = (line: string, dy: number) => `<text x="${X(c.width / 2)}" y="${n(floor + size * dy)}" font-family="sans-serif" font-size="${size}" text-anchor="middle" fill="${INK}" stroke="none">${line}</text>`;
+      out.push(text(`c${drawn.indexOf(c) + 1}`, 1.3), text(`${Math.round(c.width)} × ${Math.round(c.height)}`, 2.5));
     }
     x0 += c.width + GAP;
   }

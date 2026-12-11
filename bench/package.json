@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Drawing intake benchmark: runs a model on reference drawings and scores the proposals against expected designs.",
   "scripts": {
-    "intake": "node src/cli.ts",
+    "intake": "node --import ./src/ts-resolve.ts src/cli.ts",
     "synthetic": "node synthetic/generate.ts",
     "calibration:synthetic": "node src/calibration.ts",
     "test": "vitest run",

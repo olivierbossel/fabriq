@@ -79,7 +79,18 @@ What the intake format (design version 1) cannot say yet, so a reading cannot ma
 | `m54-r4` | gpt-5.4-mini | as r4 | 44/431 (10 %) | 13/42 | 14/73 |
 | `m54-r5` | gpt-5.4-mini | as r5 | 37/431 (9 %) | 10/42 | 32/73 |
 | `m55-r4` | gpt-5.5 | as r4 | 116/431 (27 %) | 19/42 | 22/53 ‡ |
-| `opus-r4` | claude-opus-5-5 | as r4 | **130/431 (30 %)** | 19/42 | **71/73** |
+| `opus-r4` | claude-opus-5-5 | as r4 | 130/431 (30 %) | 19/42 | 71/73 |
+| `opus-clean/run1`, `run2` | claude-opus-5-5 | + sizes written or deduced (never measured), round modules with the rest in fillers, habit families (neutral prompt examples) | 147, 146/431 | 15, 18/42 | |
+| `opus-stack` | claude-opus-5-5 | + stacked units (a line across the run with different fronts) | 154/431 | 24/42 | |
+| `opus-fascia` | claude-opus-5-5 | + fascia default (100); stacked only when the line crosses the whole run; families never override written sizes | 158/431 | 21/42 | |
+| `opus-high`, `opus-high-2` | claude-opus-5-5 | as opus-fascia, effort high | **165, 163/431 (38 %)** | 23, 23/42 | **71/73** |
+| `opus-high-check` | claude-opus-5-5 | + one draw-and-compare check | 162/431 | 22/42 | |
+| `claude-sonnet-5-5-high` (+`-croquis-2`) | claude-sonnet-5-5 | as opus-high | 169, 168/431 (39 %) | 26, 26/42 | 41/73 § |
+| `claude-fable-5-2-high` | claude-fable-5-2 | as opus-high | 170/431 (39 %) | 26/42 | |
+
+§ Sonnet split the synthetic wall unit (one 2400 carcass, 3 columns) into six stacked units; Opus reads both.
+
+Cost of one run of the 8 sketches, from the tokens the API reports (the report now gives tokens and an estimate): Opus 5.5 high about $0.50–0.67 (≈ 43k input, 23k output tokens; $0.49 when the prompt cache is warm), Sonnet 5.5 $0.22–0.31, Fable 5.2 $1.47; the check round doubles it.
 
 † In r3 the synthetic drawings were also given the sketches' habits (another workshop); `--learn` now applies only to drawings with its prefix. ‡ One provider error.
 
@@ -88,6 +99,10 @@ Honest reading:
 - The prompt changes did most of the work on one model (3 % → 18 %). Learned habits fixed depths (450 → 552–570) but not the structure. Examples picked by design helped when the picked job was really similar (croquis-01: 0 → 13/19) and hurt otherwise.
 - The unit survey makes models split runs into units; on the synthetic sideboard (one carcass with three columns) gpt models now split too, so its strict score fell. Opus keeps it whole.
 - Claude Opus 5.5 reads best and is the fastest of the strong models (9–35 s a sketch, gpt-5.5 20–105 s).
+- Later runs (opus-clean on): runs of the same setting now differ by 1–2 fields, so differences of 5+ are real.
+- High effort helps Opus (158 → 163–165) for about the same cost; intake now asks for it by default. Claude 5 models also get 16k tokens on top of the answer for thinking: a 05 reading used 5,300 output tokens, above the old 4,096 cap.
+- The draw-and-compare check round does not pay: no gain, twice the cost and time.
+- Sonnet 5.5 and Fable 5.2 match each other on the sketches (169/170) and beat Opus by a little, but Sonnet fails a clean generic drawing that Opus reads. Opus 5.5 at high effort stays the recommended model; Sonnet 5.5 is the cheap choice for drawings like this workshop's.
 - What stays wrong is mostly not in the sketch (exact depths and widths not dimensioned, shelves behind doors) or not expressible yet (see the table above).
 
 ## Scoring

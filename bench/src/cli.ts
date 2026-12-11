@@ -16,9 +16,9 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { embed, KINDS, MAX_EXAMPLES, PROVIDER_KINDS, runIntake, type IntakeExample, type HttpRequest, type IntakeResult, type ProviderConfig, type ProviderKind, type Transport } from "@timbr/ai";
-import { designFeatures, designSimilarity, ENGINE_VERSION, sampleSwissWorkshop, type AnyDesignInput, type DesignV1Input } from "@timbr/engine";
+import { deriveParts, designFeatures, designSimilarity, ENGINE_VERSION, parseProfile, sampleSwissWorkshop, type Design, type AnyDesignInput, type DesignV1Input } from "@timbr/engine";
 import { designSummary, exampleOf, jobText, loadLibrary, pickExamples, queryOf, similarities, type LibraryJob } from "./examples.ts";
-import { DRAWING_EXT, loadDrawing } from "./load.ts";
+import { DRAWING_EXT, drawReading, loadDrawing } from "./load.ts";
 import { score, type Score } from "./score.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -29,7 +29,10 @@ const { values } = parseArgs({
     model: { type: "string" },
     "base-url": { type: "string" },
     only: { type: "string" },
+    match: { type: "string" },
     learn: { type: "string" },
+    check: { type: "string" },
+    effort: { type: "string" },
     "design-examples": { type: "string" },
     out: { type: "string" },
     repairs: { type: "string" },
@@ -69,12 +72,31 @@ async function examplesFor(name: string): Promise<LibraryJob[]> {
   return pickExamples(query, library, similarities([q!, ...jobVectors]));
 }
 
+interface Tokens { input: number; output: number; cacheWritten: number; cacheRead: number }
+/** API prices in dollars per million tokens, for the cost estimate (cache writes 1.25×, reads 0.1× input). */
+const PRICES: Record<string, { input: number; output: number }> = {
+  "claude-opus-5-5": { input: 4, output: 20 },
+  "claude-sonnet-5-5": { input: 2, output: 10 },
+  "claude-fable-5-2": { input: 8, output: 40 },
+};
+function dollars(t: Tokens): number | null {
+  const p = PRICES[model];
+  if (!p) return null;
+  const plain = t.input - t.cacheWritten - t.cacheRead;
+  return (plain * p.input + t.cacheWritten * p.input * 1.25 + t.cacheRead * p.input * 0.1 + t.output * p.output) / 1e6;
+}
+const tokensText = (t: Tokens) => {
+  const d = dollars(t);
+  return `${t.input} in (${t.cacheRead} cached) / ${t.output} out tokens${d === null ? "" : ` ≈ $${d.toFixed(2)}`}`;
+};
+
 interface Row {
   name: string;
   file: string;
   status: IntakeResult["status"];
   attempts: number;
   seconds: number;
+  tokens: Tokens;
   error?: string;
   problems?: string[];
   notes?: string[];
@@ -90,7 +112,8 @@ const files = readdirSync(dir).filter((f) => DRAWING_EXT.test(f)).sort();
 const cases = files
   .map((file) => ({ file, name: file.replace(DRAWING_EXT, "") }))
   .filter((c) => existsSync(join(dir, `${c.name}.expected.json`)))
-  .filter((c) => !values.only || c.name === values.only);
+  .filter((c) => !values.only || c.name === values.only)
+  .filter((c) => !values.match || c.name.startsWith(values.match));
 if (cases.length === 0) {
   console.error(`No drawing with an expected design in ${dir}`);
   process.exit(1);
@@ -111,7 +134,9 @@ for (const c of cases) {
     transport, provider, model, image, profile,
     ...(learned.length ? { habits: learned } : {}),
     ...(examples.length ? { examples } : {}),
+    ...(values.check ? { checks: Number(values.check), drawReading: (d: Design) => drawReading(deriveParts(d, profile).cabinets, parseProfile(profile).boards) } : {}),
     ...(values.repairs !== undefined ? { maxRepairs: Number(values.repairs) } : {}),
+    ...(values.effort ? { effort: values.effort as "high" } : {}),
     onProgress: (p) => p.attempt > 1 && process.stdout.write(`repair ${p.attempt - 1} … `),
   });
   let r = await read(picked.map(exampleOf));
@@ -134,6 +159,10 @@ for (const c of cases) {
   const s = score(expected, proposal, profile);
   const row: Row = {
     name: c.name, file: c.file, status: r.status, attempts: r.attempts.length, seconds: Math.round((Date.now() - started) / 100) / 10,
+    tokens: r.attempts.reduce((t, a) => ({
+      input: t.input + (a.usage?.input ?? 0), output: t.output + (a.usage?.output ?? 0),
+      cacheWritten: t.cacheWritten + (a.usage?.cacheWritten ?? 0), cacheRead: t.cacheRead + (a.usage?.cacheRead ?? 0),
+    }), { input: 0, output: 0, cacheWritten: 0, cacheRead: 0 }),
     score: s, proposal, answers: r.attempts.map((a) => a.text),
     ...(library ? { examples: picked.map((j) => j.title) } : {}),
     ...(byDesign ? { examples: byDesign } : {}),
@@ -142,7 +171,7 @@ for (const c of cases) {
   if (r.status === "invalid") row.problems = r.problems.map((p) => `${p.path} · ${p.code} · ${p.message}`);
   if (r.status === "provider_error") row.error = r.error;
   rows.push(row);
-  console.log(`${r.status}, ${s.correct}/${s.total} fields, layout ${s.layout.matched}/${s.layout.expected}, parts ${s.partsEqual ? "equal" : `${s.partLines.matched}/${s.partLines.expected} lines`}, ${row.seconds} s`);
+  console.log(`${r.status}, ${s.correct}/${s.total} fields, layout ${s.layout.matched}/${s.layout.expected}, parts ${s.partsEqual ? "equal" : `${s.partLines.matched}/${s.partLines.expected} lines`}, ${row.seconds} s, ${tokensText(row.tokens)}`);
 }
 
 const pct = (a: number, b: number) => (b === 0 ? "—" : `${Math.round((a / b) * 100)} %`);
@@ -151,12 +180,13 @@ const total = { correct: sum((r) => r.score.correct), total: sum((r) => r.score.
 const dims = { correct: sum((r) => r.score.dimensions.correct), total: sum((r) => r.score.dimensions.total) };
 const struct = { correct: sum((r) => r.score.structure.correct), total: sum((r) => r.score.structure.total) };
 const layout = { matched: sum((r) => r.score.layout.matched), expected: sum((r) => r.score.layout.expected) };
+const tokens: Tokens = { input: sum((r) => r.tokens.input), output: sum((r) => r.tokens.output), cacheWritten: sum((r) => r.tokens.cacheWritten), cacheRead: sum((r) => r.tokens.cacheRead) };
 const date = new Date().toISOString();
 
 const md = [
   `# Drawing intake benchmark: ${KINDS[kind].name} · \`${model}\``,
   "",
-  `Run ${date} · engine ${ENGINE_VERSION} · profile ${profile.id} v${profile.version} · ${rows.length} drawings · tolerance max(5 mm, 1 %)`,
+  `Run ${date} · engine ${ENGINE_VERSION} · profile ${profile.id} v${profile.version} · ${rows.length} drawings · tolerance max(5 mm, 1 %) · ${tokensText(tokens)}`,
   ...(library ? [`Examples: up to 2 of ${library.length} past jobs from \`${values.examples}\`, picked ${embedModel ? `by meaning with \`${embedModel}\`` : "by shared words"} from the drawing's name.`, ""] : []),
   "",
   "| Drawing | Result | Attempts | Time | Fields | Dimensions | Structure | Layout | Parts list |",
@@ -183,7 +213,7 @@ const md = [
 
 const outDir = resolve(values.out ?? join(root, "results"));
 mkdirSync(outDir, { recursive: true });
-const base = join(outDir, `${kind}-${model.replace(/[^a-z0-9.-]+/gi, "_")}${library ? "-examples" : ""}${values.learn ? "-habits" : ""}${values["design-examples"] ? "-design-examples" : ""}`);
+const base = join(outDir, `${kind}-${model.replace(/[^a-z0-9.-]+/gi, "_")}${library ? "-examples" : ""}${values.learn ? "-habits" : ""}${values["design-examples"] ? "-design-examples" : ""}${values.check ? `-check${values.check}` : ""}`);
 writeFileSync(`${base}.md`, md + "\n");
-writeFileSync(`${base}.json`, JSON.stringify({ date, provider: kind, model, baseUrl, engineVersion: ENGINE_VERSION, profile: `${profile.id} v${profile.version}`, examples: library ? { dir: values.examples, jobs: library.length, embedModel: embedModel || null } : null, summary: { fields: total, layout, dimensions: dims, structure: struct, partsEqual: rows.filter((r) => r.score.partsEqual).length, drawings: rows.length }, rows }, null, 2) + "\n");
-console.log(`\nFields ${total.correct}/${total.total} (${pct(total.correct, total.total)}) · layout ${layout.matched}/${layout.expected} (${pct(layout.matched, layout.expected)}) · report ${base}.md`);
+writeFileSync(`${base}.json`, JSON.stringify({ date, provider: kind, model, baseUrl, engineVersion: ENGINE_VERSION, profile: `${profile.id} v${profile.version}`, examples: library ? { dir: values.examples, jobs: library.length, embedModel: embedModel || null } : null, summary: { fields: total, layout, tokens, dollars: dollars(tokens), dimensions: dims, structure: struct, partsEqual: rows.filter((r) => r.score.partsEqual).length, drawings: rows.length }, rows }, null, 2) + "\n");
+console.log(`\nFields ${total.correct}/${total.total} (${pct(total.correct, total.total)}) · layout ${layout.matched}/${layout.expected} (${pct(layout.matched, layout.expected)}) · ${tokensText(tokens)} · report ${base}.md`);

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import type { DrawingImage } from "@timbr/ai";
+import { thumbnailSvg } from "../../apps/desktop/src/lib/thumbnail.ts";
 
 /** Long side limit, the same rule as the desktop app (apps/desktop/src/lib/drawing-file.ts). */
 export const MAX_SIDE = 2000;
@@ -49,4 +50,17 @@ async function renderPdf(bytes: Buffer) {
   await page.render({ canvas: canvas as never, canvasContext: ctx as never, viewport }).promise;
   await doc.cleanup();
   return { image: { type: "image" as const, mediaType: "image/png" as const, base64: canvas.toBuffer("image/png").toString("base64") }, width: canvas.width, height: canvas.height };
+}
+
+/**
+ * A reading drawn as the app draws it (front views side by side, labelled c1, c2… with their sizes), as PNG: what the
+ * draw-and-compare check shows the model next to the drawing. Uses the desktop's `thumbnailSvg`, larger and labelled.
+ */
+export async function drawReading(cabinets: Parameters<typeof thumbnailSvg>[0], boards: Parameters<typeof thumbnailSvg>[1]): Promise<DrawingImage | null> {
+  const drawing = thumbnailSvg(cabinets, boards, { side: 1600, labels: true });
+  if (!drawing) return null;
+  const img = await loadImage(Buffer.from(drawing.svg));
+  const canvas = createCanvas(drawing.width, drawing.height);
+  canvas.getContext("2d").drawImage(img, 0, 0, drawing.width, drawing.height);
+  return { type: "image", mediaType: "image/png", base64: canvas.toBuffer("image/png").toString("base64") };
 }
