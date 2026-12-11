@@ -63,7 +63,7 @@ interface Props {
   onSelectSource?: ((source: string) => void) | undefined;
   /** Editing: pieces of the selection, outlined. */
   isSelected?: ((source: string) => boolean) | undefined;
-  /** Cabinet the camera frames (all when omitted). */
+  /** Cabinet the dimension lines measure (all when omitted). The camera always frames the whole furniture. */
   focus?: string | null | undefined;
   /** Fronts open (controlled); without it the view keeps its own toggle. */
   open?: boolean | undefined;
@@ -171,7 +171,7 @@ export default function Preview3D({ layout, boards, cabinets, activePart, onHove
         role="img" aria-label={t.preview3d.aria(layout.cabinets.length, layout.parts.length)} title={t.preview3d.hint}
         className={onSelectSource ? "cursor-pointer" : "cursor-grab"}>
         <Lights layout={layout} />
-        <Camera layout={layout} focus={focus} view={view} exploded={exploded} zoom={zoom} reducedMotion={reducedMotion} open={open ? motions : undefined} />
+        <Camera layout={layout} view={view} exploded={exploded} zoom={zoom} reducedMotion={reducedMotion} open={open ? motions : undefined} />
         <Parts layout={layout} boards={boards} finishOf={finishOf} activePart={activePart} hideFronts={hideFronts} exploded={exploded} open={open} full={full} amounts={resolved?.amounts ?? EMPTY}
           info={info} frontsScene={frontsScene} interact={interact} handles={handles} reducedMotion={reducedMotion} onHoverPart={onHoverPart} onSelectSource={onSelectSource} isSelected={isSelected} colors={colors} />
         {dimensions && <Dimensions layout={cabinetLayout(layout, focus)} />}
@@ -262,15 +262,14 @@ function Lights({ layout }: { layout: PartLayout }) {
 const shadowFloor = new ShadowMaterial({ opacity: 0.12 });
 
 /**
- * Orbit, zoom and pan (drei CameraControls). The camera frames the focused cabinet (or every cabinet) at start, on Fit,
- * on a preset view and when the focused cabinet changes. It also frames it again when the view is resized, when the
+ * Orbit, zoom and pan (drei CameraControls). The camera frames the whole furniture (every cabinet, so a run of units
+ * turns about its middle) at start, on Fit and on a preset view; selecting a cabinet does not move it. It also frames it again when the view is resized, when the
  * overall dimensions change and when the exploded view or the open fronts are turned on or off (open fronts are framed
  * fully open), but only if the user has not moved the camera since the last fit. Smooth transitions unless motion is
  * reduced.
  */
-function Camera({ layout, focus, view, exploded, zoom, reducedMotion, open }: {
+function Camera({ layout, view, exploded, zoom, reducedMotion, open }: {
   layout: PartLayout;
-  focus: string | null | undefined;
   view: { preset: ViewPreset; n: number };
   exploded: boolean;
   zoom: { n: number; factor: number };
@@ -286,19 +285,20 @@ function Camera({ layout, focus, view, exploded, zoom, reducedMotion, open }: {
   const camera = useThree((s) => s.camera);
   const latest = useRef(layout);
   latest.current = layout;
-  const dims = layout.cabinets.map((c) => `${c.cabinetId}:${c.width}x${c.height}x${c.depth}`).join("|");
+  // Where each cabinet stands too: moving a wall unit changes the whole furniture's frame.
+  const dims = layout.cabinets.map((c) => `${c.cabinetId}:${c.width}x${c.height}x${c.depth}@${c.x},${c.y},${c.z}`).join("|");
   const first = useRef(true);
   // A hand move (orbit, pan, wheel, zoom buttons) since the last fit: automatic refits then leave the camera alone.
   const moved = useRef(false);
-  const forcedBy = useRef({ view, focus });
+  const forcedBy = useRef(view);
   useEffect(() => {
     const c = ref.current;
     if (!c) return;
-    const forced = first.current || forcedBy.current.view !== view || forcedBy.current.focus !== focus;
-    forcedBy.current = { view, focus };
+    const forced = first.current || forcedBy.current !== view;
+    forcedBy.current = view;
     if (!shouldRefit(forced, moved.current)) return;
     moved.current = false;
-    const fit = fitCamera(cabinetLayout(latest.current, focus), FOV, aspect, exploded, 1.1, VIEW_DIRECTIONS[view.preset], openRef.current);
+    const fit = fitCamera(latest.current, FOV, aspect, exploded, 1.1, VIEW_DIRECTIONS[view.preset], openRef.current);
     camera.near = fit.near;
     camera.far = fit.far;
     camera.updateProjectionMatrix();
@@ -306,7 +306,7 @@ function Camera({ layout, focus, view, exploded, zoom, reducedMotion, open }: {
     c.maxDistance = fit.far / 2;
     void c.setLookAt(...fit.position, ...fit.target, !first.current && !reducedMotion);
     first.current = false;
-  }, [view, aspect, dims, exploded, focus, camera, reducedMotion, isOpen]);
+  }, [view, aspect, dims, exploded, camera, reducedMotion, isOpen]);
   useEffect(() => {
     const c = ref.current;
     if (!c || zoom.n === 0) return;
