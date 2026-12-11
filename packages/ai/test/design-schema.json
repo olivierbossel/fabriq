@@ -200,7 +200,9 @@
                         "enum": [
                           "left",
                           "right",
-                          "double"
+                          "double",
+                          "up",
+                          "down"
                         ]
                       },
                       "drawers": {

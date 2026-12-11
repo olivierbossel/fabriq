@@ -90,6 +90,7 @@ What it still cannot say, so a reading cannot match the STEP model there:
 | `claude-sonnet-5-5-high` (+`-croquis-2`) | claude-sonnet-5-5 | as opus-high | 169, 168/431 (39 %) | 26, 26/42 | 41/73 § |
 | `claude-fable-5-2-high` | claude-fable-5-2 | as opus-high | 170/431 (39 %) | 26/42 | |
 | `opus-wall` (+`-synthetic`) | claude-opus-5-5 | + wall units (placement), fillers, fascia and handle direction in the design; split heights from aligned lines | 187/461 ¶ (on the old 431: 180) | **29/42** | 71/73 |
+| `opus-flaps-05` | claude-opus-5-5 | + doors opening up (lift-up flaps); front plinth under the fillers; sketch 05 only | 05: all five upper fronts read as lift-up flaps; base units 1+2 read as one 1200 double-door unit this time, which shifts the per-index score (60/136) | 5/10 | |
 
 ¶ From `opus-wall` on, the score also checks where a raised unit hangs (`placement.z`), fascias, fillers and horizontal handles, wherever the STEP model has them (30 more fields). On 05 the reading now matches the sketch's structure: wall units hung under the fascia, the tall column split at the wall units' underside, horizontal handles, the right fillers. The values it misses are not on the drawing: the wall units' 635 (it takes the learned 812), the fascia's 110 (default 100), 06's base height 392.
 

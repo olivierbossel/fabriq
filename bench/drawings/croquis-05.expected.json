@@ -67,7 +67,7 @@
             {
               "kind": "door",
               "shelves": 1,
-              "door": "left",
+              "door": "up",
               "height": 597,
               "handle": {
                 "orientation": "horizontal",
@@ -104,7 +104,7 @@
             {
               "kind": "door",
               "shelves": 1,
-              "door": "right",
+              "door": "up",
               "handle": {
                 "orientation": "horizontal",
                 "position": "bottom"
@@ -209,7 +209,7 @@
             {
               "kind": "door",
               "shelves": 1,
-              "door": "left"
+              "door": "up"
             }
           ]
         }
@@ -238,7 +238,7 @@
             {
               "kind": "door",
               "shelves": 1,
-              "door": "left"
+              "door": "up"
             }
           ]
         }
@@ -270,7 +270,7 @@
             {
               "kind": "door",
               "shelves": 1,
-              "door": "right"
+              "door": "up"
             }
           ]
         }
