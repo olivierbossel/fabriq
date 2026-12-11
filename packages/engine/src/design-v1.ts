@@ -8,6 +8,9 @@ import { z } from "zod";
 
 export const DESIGN_V1_VERSION = 1 as const;
 
+/** How handles are drawn: their direction and where on the front. */
+export const HandleV1Schema = z.object({ orientation: z.enum(["vertical", "horizontal"]).optional(), position: z.enum(["top", "middle", "bottom"]).optional() });
+
 export const SectionV1Schema = z
   .object({
     /** Clear height of the section (between boards). Omitted: shared equally. */
@@ -19,6 +22,8 @@ export const SectionV1Schema = z
     door: z.enum(["left", "right", "double"]).optional(),
     /** Required when kind = "drawers": number of stacked drawers. */
     drawers: z.number().int().min(1).optional(),
+    /** The handles of this section's fronts, when drawn otherwise than the cabinet's. */
+    handle: HandleV1Schema.optional(),
   })
   .superRefine((s, ctx) => {
     if (s.kind === "door" && !s.door) {
@@ -54,6 +59,17 @@ export const CabinetV1Schema = z.object({
    * the `low` side, seen from the front. Omitted: a level top.
    */
   slope: z.object({ low: z.enum(["left", "right"]), height: z.number().positive() }).optional(),
+  /**
+   * Where the cabinet stands, for a unit hung on the wall above others (a kitchen wall unit): `x`, its left side from
+   * the left of the whole furniture; `z`, its bottom above the floor. Omitted: on the floor, after the previous cabinet.
+   */
+  placement: z.object({ x: z.number(), z: z.number().nonnegative().optional() }).optional(),
+  /** Filler strips in the front plane, left and right of the cabinet (to close a gap to a wall or a tall unit). */
+  fillers: z.object({ left: z.number().positive().optional(), right: z.number().positive().optional() }).optional(),
+  /** A fascia board on the cabinet's top, flush with its front, up to the ceiling. Not counted in the height. */
+  fascia: z.object({ height: z.number().positive() }).optional(),
+  /** The handles of the cabinet's fronts. Omitted: vertical in the middle of doors, horizontal at the top of drawers. */
+  handle: HandleV1Schema.optional(),
   /** Columns from left to right, separated by full-height uprights. */
   columns: z.array(ColumnV1Schema).min(1),
   /** Optional overrides of the company defaults. */

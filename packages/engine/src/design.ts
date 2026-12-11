@@ -272,6 +272,11 @@ export type Column = z.infer<typeof ColumnSchema>;
 export const PlacementSchema = z.object({
   x: z.number(),
   y: z.number(),
+  /**
+   * Height of the cabinet's bottom above the floor: a unit hung on the wall (a kitchen wall unit) above the others.
+   * Omitted: on the floor. A raised cabinet does not move the cabinets after it, and has no base unless it says so.
+   */
+  z: z.number().nonnegative().optional(),
   rotation: z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]).optional(),
   against: z.enum(["wall", "free"]).optional(),
 });
@@ -330,6 +335,11 @@ export const CabinetSchema = z.object({
   back: BackSpecSchema.optional(),
   /** Filler strips in the front plane, left and right of the carcass (for example to close a gap to a wall). */
   fillers: z.object({ left: z.number().positive().optional(), right: z.number().positive().optional() }).optional(),
+  /**
+   * A fascia board standing on the cabinet's top, flush with the carcass front, as wide as the cabinet and its fillers:
+   * it closes the gap up to the ceiling. Not counted in the cabinet's height.
+   */
+  fascia: z.object({ height: z.number().positive() }).optional(),
   /** Used from both sides (room divider): no back, rear edges banded. */
   doubleSided: z.boolean().optional(),
   materials: MaterialsSchema.optional(),

@@ -123,8 +123,10 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
     const gd = c.back.grooveDepth;
     const ox = cab.placement ? cab.placement.x : cursor + cab.fillers.left;
     const oy = cab.placement ? cab.placement.y : 0;
+    const oz = cab.placement?.z ?? 0;
     const rotation = cab.placement?.rotation ?? 0;
-    if (!cab.placement || rotation === 0) cursor = ox + W + cab.fillers.right;
+    // A raised cabinet (a wall unit) hangs above the others: the next cabinets stand where they would without it.
+    if (!cab.placement || (rotation === 0 && oz === 0)) cursor = ox + W + cab.fillers.right;
 
     const peek = (role: PartRole, source: string) => pool.get(key(cab.id, role, source))?.[0];
     /** Takes the next piece of `role` from `source` and places it; `at` gets the oriented size. */
@@ -144,10 +146,10 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
       }
       const p: PlacedPart = {
         partId: line.id, role, cabinetId: cab.id, boardId: line.boardId, source,
-        x: ox + x, y: oy === 0 ? y : oy + y, z, dx: s.x, dy: s.y, dz: s.z, axes,
+        x: ox + x, y: oy === 0 ? y : oy + y, z: z + oz, dx: s.x, dy: s.y, dz: s.z, axes,
       };
       if (shape) {
-        p.outline = { along: "y", points: shape.outline.map(([px, pz]) => [ox + px, pz]) };
+        p.outline = { along: "y", points: shape.outline.map(([px, pz]) => [ox + px, pz + oz]) };
         if (shape.tilt !== undefined) p.tilt = shape.tilt;
       }
       parts.push(turned(p, ox, oy, rotation));
@@ -197,6 +199,7 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
     place("plinth", `${cab.id}/plinthRear`, FACING, (s) => [0, rear - s.y, 0]);
     place("filler", `${cab.id}/fillerL`, DOOR, (s) => [-s.x, -s.y, B]);
     place("filler", `${cab.id}/fillerR`, DOOR, (s) => [W, -s.y, B]);
+    place("fascia", `${cab.id}/fascia`, FACING, () => [-cab.fillers.left, 0, H]);
 
     // Compartments in v1 order: each child after the board above (or right of) it; in a leaf, shelves, the front, then drawers.
     const placeNode = (node: ResolvedNode) => {
@@ -260,7 +263,7 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
     };
     for (const col of cab.columns) placeNode(col.root);
 
-    cabinets.push({ cabinetId: cab.id, x: ox, y: oy, z: 0, rotation, width: W, depth: D, height: H });
+    cabinets.push({ cabinetId: cab.id, x: ox, y: oy, z: oz, rotation, width: W, depth: D, height: H });
   }
 
   return { cabinets, parts };

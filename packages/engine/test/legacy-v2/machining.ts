@@ -203,7 +203,7 @@ function faceNormal(p: PlacedPart, group: PlacedPart[]): V {
     case "bottom": case "adjustable_shelf": case "glass_shelf": case "pullout_shelf": case "drawer_bottom": return t;
     case "back": return scale(t, -1);
     case "plinth": return p.source.endsWith("/plinthRear") ? scale(t, -1) : t;
-    case "door": case "drawer_front": case "front_panel": case "flap": case "filler": return t;
+    case "door": case "drawer_front": case "front_panel": case "flap": case "filler": case "fascia": return t;
     case "drawer_side": case "drawer_box_end": {
       const a = p.axes.thickness;
       const centre = group.reduce((s, q) => s + lo(q, a) + ext(q, a) / 2, 0) / group.length;

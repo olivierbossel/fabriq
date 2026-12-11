@@ -288,7 +288,7 @@ function meubleExtent(cabinets: readonly CabinetInputOf[]): { minX: number; maxX
     const right = c.fillers?.right ?? 0;
     const p: Placement = c.placement ? { ...c.placement } : { x: cursor + left, y: 0 };
     const r = c.placement?.rotation ?? 0;
-    if (!c.placement || r === 0) cursor = p.x + c.width + right;
+    if (!c.placement || (r === 0 && !c.placement.z)) cursor = p.x + c.width + right;
     // A turned cabinet's footprint along x: its depth (90°/270°) or its width (180°), on the side the turn puts it.
     const span = r === 90 || r === 270 ? c.depth : c.width;
     const lo = r === 180 || r === 90 ? p.x - span : p.x;

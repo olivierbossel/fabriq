@@ -12,6 +12,7 @@ export const PART_ROLES = [
   "back",
   "plinth",
   "filler",
+  "fascia",
   "door",
   "front_panel",
   "flap",

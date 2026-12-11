@@ -1,0 +1,83 @@
+import { describe, expect, it } from "vitest";
+import { createBuild, deriveParts, downgradeDesign, machineParts, migrateDesign, parseDesign, parseProfile, type DesignV1Input } from "../src/index.ts";
+import { sampleSwissWorkshop } from "../src/samples/swiss-workshop.ts";
+
+/** A kitchen run: a tall unit, a base unit, a wall unit hung above the base unit, with a fascia and fillers. */
+const kitchen: DesignV1Input = {
+  schemaVersion: 1,
+  cabinets: [
+    {
+      id: "tall", width: 600, height: 2279, depth: 552, fascia: { height: 110 },
+      columns: [{ sections: [{ kind: "door", door: "left", shelves: 4, height: 1505 }, { kind: "door", door: "left", shelves: 1, handle: { orientation: "horizontal", position: "bottom" } }] }],
+    },
+    { id: "base", width: 600, height: 882, depth: 552, fillers: { right: 100 }, columns: [{ sections: [{ kind: "door", door: "right", shelves: 1 }] }] },
+    {
+      id: "wall", width: 600, height: 635, depth: 320, placement: { x: 600, z: 1644 }, fillers: { right: 100 }, fascia: { height: 110 },
+      handle: { orientation: "horizontal", position: "bottom" }, columns: [{ sections: [{ kind: "door", door: "right", shelves: 1 }] }],
+    },
+    { id: "after", width: 400, height: 882, depth: 552, columns: [{ sections: [{ kind: "open", shelves: 1 }] }] },
+  ],
+};
+
+describe("wall units, fascia and fillers from version 1", () => {
+  const build = createBuild(kitchen, sampleSwissWorkshop, { nesting: false });
+  const cab = (id: string) => build.layout.cabinets.find((c) => c.cabinetId === id)!;
+  const parts = (id: string) => build.layout.parts.filter((p) => p.cabinetId === id);
+
+  it("migrates placement, fillers, fascia and handle, and downgrades them back", () => {
+    const v2 = migrateDesign(kitchen);
+    const wall = v2.cabinets[2]!;
+    expect(wall.placement).toEqual({ x: 600, y: 0, z: 1644 });
+    expect(wall.fascia).toEqual({ height: 110 });
+    expect(wall.handle).toEqual({ kind: "model", orientation: "horizontal", position: "bottom" });
+    expect(parseDesign(v2).cabinets[2]!.fillers).toEqual({ right: 100 });
+    expect(migrateDesign(downgradeDesign(v2)!)).toEqual(v2);
+  });
+
+  it("hangs the wall unit at its height, with no base, and leaves the next cabinet where it was", () => {
+    expect(cab("wall")).toMatchObject({ x: 600, z: 1644 });
+    expect(Math.min(...parts("wall").map((p) => p.z))).toBe(1644);
+    expect(parts("wall").some((p) => p.role === "plinth")).toBe(false);
+    expect(build.cabinets.find((c) => c.id === "wall")!.baseHeight).toBe(0);
+    // After the base unit and its 100 mm filler, not after the wall unit.
+    expect(cab("after").x).toBe(1300);
+    expect(cab("after").z).toBe(0);
+  });
+
+  it("puts a fascia across the cabinet and its fillers, on its top", () => {
+    const tall = parts("tall").find((p) => p.role === "fascia")!;
+    expect(tall).toMatchObject({ x: 0, z: 2279, dx: 600, dz: 110 });
+    const wall = parts("wall").find((p) => p.role === "fascia")!;
+    expect(wall).toMatchObject({ x: 600, z: 1644 + 635, dx: 700, dz: 110 });
+    const line = build.parts.find((p) => p.role === "fascia" && p.length === 700)!;
+    expect(line.width).toBe(110);
+    expect(parts("base").some((p) => p.role === "fascia")).toBe(false);
+  });
+
+  it("gives a section its own handle direction, and a cabinet's to all its fronts", () => {
+    const [low, high] = build.cabinets[0]!.columns[0]!.root.split!.children;
+    expect(low!.front!.handle).not.toMatchObject({ orientation: "horizontal" });
+    expect(high!.front!.handle).toMatchObject({ kind: "model", orientation: "horizontal", position: "bottom" });
+    expect(build.cabinets[2]!.columns[0]!.root.front!.handle).toMatchObject({ orientation: "horizontal", position: "bottom" });
+  });
+
+  it("puts the filler next to the wall unit at its height", () => {
+    const f = parts("wall").find((p) => p.role === "filler")!;
+    expect(f).toMatchObject({ x: 1200, z: 1644, dx: 100 });
+  });
+
+  it("drills a horizontal door handle with its own spacing, inside the door", () => {
+    const profile = parseProfile(sampleSwissWorkshop);
+    const spacing = profile.hardware.find((h) => h.id === profile.construction.handleId)!.holeSpacing!;
+    const door = machineParts(deriveParts(kitchen, profile), profile).pieces.find((pm) => pm.piece.cabinetId === "wall" && pm.piece.role === "door")!;
+    const holes = door.operations.filter((o) => o.kind === "bore" && o.purpose === "handle") as Array<{ x: number; y: number }>;
+    expect(holes).toHaveLength(2);
+    expect(Math.hypot(holes[0]!.x - holes[1]!.x, holes[0]!.y - holes[1]!.y)).toBeCloseTo(spacing, 3);
+    const length = door.piece.dz;
+    const width = door.piece.dx;
+    for (const h of holes) {
+      expect(h.x).toBeGreaterThan(0); expect(h.x).toBeLessThan(length);
+      expect(h.y).toBeGreaterThan(0); expect(h.y).toBeLessThan(width);
+    }
+  });
+});

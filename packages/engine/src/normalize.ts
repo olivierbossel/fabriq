@@ -226,9 +226,11 @@ export interface ResolvedCabinet {
   sideDepth: number;
   innerDepth: number;
   fillers: { left: number; right: number };
+  /** Height of the fascia board on the top; absent without one. */
+  fascia?: number;
   doubleSided: boolean;
   /** As given in the design; without one the layout puts the cabinet after the previous one. */
-  placement?: { x: number; y: number; rotation: 0 | 90 | 180 | 270; against: "wall" | "free" };
+  placement?: { x: number; y: number; z?: number; rotation: 0 | 90 | 180 | 270; against: "wall" | "free" };
   columns: ResolvedColumn[];
 }
 
@@ -738,7 +740,8 @@ export function resolveCabinet(cab: Cabinet, profile: CompanyProfile, messages: 
   const backBoard = slotBoard("back");
   const t = board.thickness;
 
-  const baseKind = cab.base?.kind ?? c.base.type;
+  // A cabinet hung on the wall stands on nothing: no base unless the design gives one.
+  const baseKind = cab.base?.kind ?? ((cab.placement?.z ?? 0) > 0 ? "none" : c.base.type);
   const baseHeight = baseKind === "none" ? 0 : cab.base?.height ?? c.base.height;
   const carcassHeight = round1(cab.height - baseHeight);
   const oh = cab.top?.overhang ?? {};
@@ -852,7 +855,11 @@ export function resolveCabinet(cab: Cabinet, profile: CompanyProfile, messages: 
   };
   if (g) underSlope(r, g, messages);
   if (cab.base?.skirting) r.base.skirting = cab.base.skirting;
-  if (cab.placement) r.placement = { x: cab.placement.x, y: cab.placement.y, rotation: cab.placement.rotation ?? 0, against: cab.placement.against ?? "wall" };
+  if (cab.placement) {
+    r.placement = { x: cab.placement.x, y: cab.placement.y, rotation: cab.placement.rotation ?? 0, against: cab.placement.against ?? "wall" };
+    if (cab.placement.z) r.placement.z = cab.placement.z;
+  }
+  if (cab.fascia) r.fascia = cab.fascia.height;
   if (cab.name !== undefined) r.name = cab.name;
   // Keep the v1 key order first (readable snapshots).
   return r;

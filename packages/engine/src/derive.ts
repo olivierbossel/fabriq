@@ -402,6 +402,8 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
   // Fillers as high as the column next to them.
   if (cab.fillers.left > 0) part("filler", front, firstRun.carcassHeight, cab.fillers.left, frontEdges(), ops(), `${id}/fillerL`);
   if (cab.fillers.right > 0) part("filler", front, lastRun.carcassHeight, cab.fillers.right, frontEdges(), ops(), `${id}/fillerR`);
+  // The fascia covers the cabinet and its fillers; fixed with brackets on assembly, no machining.
+  if (cab.fascia) part("fascia", front, cab.fillers.left + cab.width + cab.fillers.right, cab.fascia, frontEdges(), ops(), `${id}/fascia`);
 
   for (const b of boards) {
     const o: PartOperations = { ...b.operations, holes: b.operations.holes + (holes.get(b.source) ?? 0) };

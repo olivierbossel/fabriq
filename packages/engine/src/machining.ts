@@ -229,7 +229,7 @@ function faceNormal(p: PlacedPart, group: PlacedPart[]): V {
     case "bottom": case "adjustable_shelf": case "glass_shelf": case "pullout_shelf": case "drawer_bottom": return t;
     case "back": return scale(t, -1);
     case "plinth": return p.source.endsWith("/plinthRear") ? scale(t, -1) : t;
-    case "door": case "drawer_front": case "front_panel": case "flap": case "filler": return t;
+    case "door": case "drawer_front": case "front_panel": case "flap": case "filler": case "fascia": return t;
     case "drawer_side": case "drawer_box_end": {
       const a = p.axes.thickness;
       const centre = group.reduce((s, q) => s + lo(q, a) + ext(q, a) / 2, 0) / group.length;
@@ -472,7 +472,10 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
       const s = handle.holeSpacing;
       const r = m.handles.diameter / 2;
       const upright = vertical && (!s || (zTop === undefined ? p.dz : zTop - p.z) >= s + 2 * m.handles.edgeDistance);
-      const cx = vertical && !upright ? p.x + p.dx / 2 : x;
+      // A horizontal pair of holes moves as one, so its spacing stays the handle's: inside the front, centred when it is too narrow.
+      const ed = m.handles.edgeDistance;
+      const across = (v: number) => !s ? v : p.dx < s + 2 * ed ? p.x + p.dx / 2 : Math.min(hi(p, "x") - ed - s / 2, Math.max(lo(p, "x") + ed + s / 2, v));
+      const cx = vertical && !upright ? p.x + p.dx / 2 : upright ? x : across(x);
       const at: Array<[number, number]> = !s ? [[cx, z]] : upright ? [[cx, z - s / 2], [cx, z + s / 2]] : [[cx - s / 2, z], [cx + s / 2, z]];
       const clamp = (v: number, a: number, b: number) => Math.min(b - r, Math.max(a + r, v));
       for (const [ax, az] of at) {
