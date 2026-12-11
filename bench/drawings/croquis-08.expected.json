@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "cabinets": [
+    {
+      "id": "c1",
+      "name": "Dressing 1",
+      "width": 606,
+      "height": 1941,
+      "depth": 570,
+      "columns": [
+        {
+          "sections": [
+            {
+              "kind": "door",
+              "shelves": 4,
+              "door": "right"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c2",
+      "name": "Dressing 2",
+      "width": 1193,
+      "height": 1941,
+      "depth": 570,
+      "columns": [
+        {
+          "sections": [
+            {
+              "kind": "door",
+              "shelves": 3,
+              "door": "left"
+            }
+          ]
+        },
+        {
+          "sections": [
+            {
+              "kind": "door",
+              "shelves": 4,
+              "door": "right"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c3",
+      "name": "Dressing 3",
+      "width": 1193,
+      "height": 1941,
+      "depth": 570,
+      "columns": [
+        {
+          "sections": [
+            {
+              "kind": "door",
+              "shelves": 2,
+              "door": "left"
+            }
+          ]
+        },
+        {
+          "sections": [
+            {
+              "kind": "door",
+              "shelves": 2,
+              "door": "right"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -41,6 +41,55 @@ Put each drawing in `bench/drawings/`:
 
 Drawings without an expected design are skipped. The workshop's real drawings (10 to 20, with the parts lists actually produced) go here when they arrive; name them without `synthetic-`.
 
+## Workshop sketches (`croquis-*`)
+
+Eight real hand sketches from the workshop (`croquis-01` … `croquis-09`, no 07), each with the STEP model of the furniture that was actually built (in `assets/sample-drawings/`, not in git: 150 MB). `reference/croquis-*.panels.json` keeps the boards of each STEP model (group, position, size; x left to right, y front to back, z up, mm from the left, front, floor corner), read with Open CASCADE (`occt-import-js`).
+
+The expected designs were written from those boards, with these conventions:
+
+- One cabinet per carcass of the STEP model (`u_…` base units, `h_…` tall units, `o_…` wall units, `Corps …`). Cabinets on the floor first, then raised ones, each group left to right: scoring pairs cabinets by order.
+- Width: outside the carcass sides. Height: floor to the top of the carcass (plinth included). Depth: the sides, fronts excluded.
+- Fixed boards split sections; boards set back from the front edge count as adjustable shelves. Shelves behind doors are not visible on the sketches; they are expected anyway (the STEP is the truth), and show how far a reading can get.
+- The hinge side is not in the STEP: it is taken from the handle on the sketch (handle on the right → hinged on the left).
+
+What the intake format (design version 1) cannot say yet, so a reading cannot match the STEP model there:
+
+| Sketch | Not expressible |
+|---|---|
+| 01 | Plinth (130) under both carcasses; visible end panels (19) on both ends, which make 1838 out of 2 × 900; the worktop in the sketch's 900 (the STEP stops at 880); drawer fronts of 124, 251 and 366 instead of equal ones |
+| 02 | The desk hangs at 870 from the floor beside the tall unit; its 38 mm top overhangs; the tall unit's lower half is split by a partial upright (two stacks of 4 shelves) behind one door; end panels on both sides of the tall unit |
+| 03 | Wall units above (from 1810); the open niche between the lower drawer unit and the wall unit is made of loose panels, not a carcass; 2 drawers inside the wardrobe behind its doors; filler (100) and top fascia (100); end panels |
+| 04 | The open shelving stands on the four base units (from 812) and is built from loose panels, with uprights that do not line up with the base units |
+| 05 | Wall units (from 1644) over the base units; a shelf niche inside the middle tall unit; fridge housing; fillers (100) left and right of the wall and base units; top fascias (110); plinth (120); end panels |
+| 06 | Both tall units and the TV niche stand on the three drawer units (from 392); the niche frame is 36 mm; fillers (75, 72) |
+| 08 | The leftmost door has no carcass behind it; doors run 40 mm above the carcasses (to 1981); drawers inside the wardrobe behind doors (3 and 2); filler (65); plinths (100) |
+| 09 | The open niche (196 high) stands on the door unit; 36 mm worktop overhanging all round; plinth (100) and end panels; the drawer above the door has no fixed board under it |
+
+### Results on the sketches (2026-12-11)
+
+`--learn croquis` learns the workshop's habits (`habitsText` in `@timbr/ai`) from the other sketches' expected designs, never from the one being read (leave-one-out). `--design-examples croquis` reads twice: the first reading picks the two most similar other designs (engine `designSimilarity`), shown as examples to the second. Fields are the strict 1:1 score; layout counts expected columns found in order, whatever the split into cabinets.
+
+| Run (`results/…`) | Model | Prompt | Sketch fields | Sketch layout | Synthetic fields |
+|---|---|---|---:|---:|---:|
+| `baseline` | gpt-5-mini | before this work | 11/431 (3 %) | 9/42 | 73/73 |
+| `r2-defaults` | gpt-5-mini | + how furniture is built, industry defaults | 50/431 (12 %) | 9/42 | 73/73 |
+| `r3-habits` | gpt-5-mini | + learned habits | 53/431 (12 %) | 12/42 | 44/73 † |
+| `r4-survey` | gpt-5-mini | + unit survey before the design | 77/431 (18 %) | 18/42 | 24/73 |
+| `r5-design-examples` | gpt-5-mini | + examples picked by design | 6 sketches only: OpenAI retired gpt-5-mini during the run | | |
+| `m54-r4` | gpt-5.4-mini | as r4 | 44/431 (10 %) | 13/42 | 14/73 |
+| `m54-r5` | gpt-5.4-mini | as r5 | 37/431 (9 %) | 10/42 | 32/73 |
+| `m55-r4` | gpt-5.5 | as r4 | 116/431 (27 %) | 19/42 | 22/53 ‡ |
+| `opus-r4` | claude-opus-5-5 | as r4 | **130/431 (30 %)** | 19/42 | **71/73** |
+
+† In r3 the synthetic drawings were also given the sketches' habits (another workshop); `--learn` now applies only to drawings with its prefix. ‡ One provider error.
+
+Honest reading:
+- One run each: the spread between runs of the same setting is large. Trends, not measurements.
+- The prompt changes did most of the work on one model (3 % → 18 %). Learned habits fixed depths (450 → 552–570) but not the structure. Examples picked by design helped when the picked job was really similar (croquis-01: 0 → 13/19) and hurt otherwise.
+- The unit survey makes models split runs into units; on the synthetic sideboard (one carcass with three columns) gpt models now split too, so its strict score fell. Opus keeps it whole.
+- Claude Opus 5.5 reads best and is the fastest of the strong models (9–35 s a sketch, gpt-5.5 20–105 s).
+- What stays wrong is mostly not in the sketch (exact depths and widths not dimensioned, shelves behind doors) or not expressible yet (see the table above).
+
 ## Scoring
 
 Both designs go through the engine; fields are compared on the **resolved** geometry, so an omitted width and the same width written out score the same.

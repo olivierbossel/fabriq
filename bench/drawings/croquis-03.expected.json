@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "cabinets": [
+    {
+      "id": "c1",
+      "name": "Bas à tiroirs",
+      "width": 681,
+      "height": 441,
+      "depth": 550,
+      "columns": [
+        {
+          "sections": [
+            {
+              "kind": "drawers",
+              "shelves": 0,
+              "drawers": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c2",
+      "name": "Armoire",
+      "width": 1000,
+      "height": 1791,
+      "depth": 550,
+      "columns": [
+        {
+          "sections": [
+            {
+              "kind": "door",
+              "shelves": 2,
+              "door": "double"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c3",
+      "name": "Haut gauche",
+      "width": 681,
+      "height": 500,
+      "depth": 579,
+      "columns": [
+        {
+          "sections": [
+            {
+              "kind": "door",
+              "shelves": 1,
+              "door": "double"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c4",
+      "name": "Haut droite",
+      "width": 1000,
+      "height": 500,
+      "depth": 579,
+      "columns": [
+        {
+          "sections": [
+            {
+              "kind": "door",
+              "shelves": 1,
+              "door": "double"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -26,6 +26,31 @@ export interface Score {
   partsEqual: boolean;
   /** Expected part lines found in the proposal's parts list. */
   partLines: { matched: number; expected: number; proposed: number };
+  /** Front layout: expected columns found in order, whatever the split into cabinets (see `layoutOf`). */
+  layout: { matched: number; expected: number };
+}
+
+/**
+ * The front layout of a design: every column of every cabinet in design order, each described by what its sections
+ * show from the front, bottom to top (door type, drawer count, open). Shelves are left out: behind doors they cannot be
+ * seen. A run drawn as one cabinet with three columns and the same run built as three cabinets have the same layout.
+ */
+export function layoutOf(cabinets: readonly ResolvedCabinet[]): string[] {
+  return cabinets.flatMap((c) => c.columns.map((col) => sections(col).map((s) => (s.kind === "door" ? `door:${s.door}` : s.kind === "drawers" ? `drawers:${s.drawers}` : "open")).join(",")));
+}
+
+/** Length of the longest common subsequence: expected columns found in the same order. */
+function common(a: readonly string[], b: readonly string[]): number {
+  const row = new Array<number>(b.length + 1).fill(0);
+  for (const x of a) {
+    let prev = 0;
+    for (let j = 1; j <= b.length; j++) {
+      const keep = row[j]!;
+      row[j] = x === b[j - 1] ? prev + 1 : Math.max(row[j]!, row[j - 1]!);
+      prev = keep;
+    }
+  }
+  return row[b.length]!;
 }
 
 /** A column's rows bottom to top, described as drawing intake writes sections (kind, door, drawers, shelves). */
@@ -111,5 +136,6 @@ export function score(expected: AnyDesignInput, proposed: AnyDesignInput | null,
     structure: count("structure"),
     partsEqual: got !== null && matched === expectedLines.length && proposedLines.length === expectedLines.length,
     partLines: { matched, expected: expectedLines.length, proposed: proposedLines.length },
+    layout: { matched: got ? common(layoutOf(exp.cabinets), layoutOf(got.cabinets)) : 0, expected: layoutOf(exp.cabinets).length },
   };
 }

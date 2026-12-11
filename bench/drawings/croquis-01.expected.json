@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "cabinets": [
+    {
+      "id": "c1",
+      "name": "Îlot cuisine, gauche",
+      "width": 900,
+      "height": 880,
+      "depth": 559,
+      "columns": [
+        {
+          "sections": [
+            {
+              "kind": "drawers",
+              "shelves": 0,
+              "drawers": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c2",
+      "name": "Îlot cuisine, droite",
+      "width": 900,
+      "height": 880,
+      "depth": 559,
+      "columns": [
+        {
+          "sections": [
+            {
+              "kind": "drawers",
+              "shelves": 0,
+              "drawers": 3
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

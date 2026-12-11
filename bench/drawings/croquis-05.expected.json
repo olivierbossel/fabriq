@@ -1,0 +1,194 @@
+{
+  "schemaVersion": 1,
+  "cabinets": [
+    {
+      "id": "c1",
+      "name": "Armoire double",
+      "width": 1200,
+      "height": 2279,
+      "depth": 552,
+      "columns": [
+        {
+          "sections": [
+            {
+              "kind": "door",
+              "shelves": 6,
+              "door": "left"
+            }
+          ]
+        },
+        {
+          "sections": [
+            {
+              "kind": "door",
+              "shelves": 6,
+              "door": "right"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c2",
+      "name": "Colonne niche",
+      "width": 600,
+      "height": 2279,
+      "depth": 552,
+      "columns": [
+        {
+          "sections": [
+            {
+              "kind": "door",
+              "shelves": 2,
+              "door": "left",
+              "height": 724
+            },
+            {
+              "kind": "open",
+              "shelves": 2,
+              "height": 743
+            },
+            {
+              "kind": "door",
+              "shelves": 1,
+              "door": "left",
+              "height": 597
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c3",
+      "name": "Colonne frigo",
+      "width": 600,
+      "height": 2279,
+      "depth": 552,
+      "columns": [
+        {
+          "sections": [
+            {
+              "kind": "door",
+              "shelves": 0,
+              "door": "right",
+              "height": 1505
+            },
+            {
+              "kind": "door",
+              "shelves": 1,
+              "door": "right"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c4",
+      "name": "Bas 1",
+      "width": 600,
+      "height": 882,
+      "depth": 552,
+      "columns": [
+        {
+          "sections": [
+            {
+              "kind": "door",
+              "shelves": 2,
+              "door": "left"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c5",
+      "name": "Bas évier",
+      "width": 600,
+      "height": 882,
+      "depth": 552,
+      "columns": [
+        {
+          "sections": [
+            {
+              "kind": "door",
+              "shelves": 0,
+              "door": "right"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c6",
+      "name": "Bas 3",
+      "width": 600,
+      "height": 882,
+      "depth": 552,
+      "columns": [
+        {
+          "sections": [
+            {
+              "kind": "door",
+              "shelves": 2,
+              "door": "right"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c7",
+      "name": "Haut 1",
+      "width": 600,
+      "height": 635,
+      "depth": 320,
+      "columns": [
+        {
+          "sections": [
+            {
+              "kind": "door",
+              "shelves": 1,
+              "door": "left"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c8",
+      "name": "Haut 2",
+      "width": 600,
+      "height": 635,
+      "depth": 320,
+      "columns": [
+        {
+          "sections": [
+            {
+              "kind": "door",
+              "shelves": 1,
+              "door": "left"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c9",
+      "name": "Haut 3",
+      "width": 600,
+      "height": 635,
+      "depth": 320,
+      "columns": [
+        {
+          "sections": [
+            {
+              "kind": "door",
+              "shelves": 1,
+              "door": "right"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

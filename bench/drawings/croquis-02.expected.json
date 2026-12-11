@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "cabinets": [
+    {
+      "id": "c1",
+      "name": "Armoire",
+      "width": 600,
+      "height": 2040,
+      "depth": 550,
+      "columns": [
+        {
+          "sections": [
+            {
+              "kind": "door",
+              "shelves": 4,
+              "door": "right"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c2",
+      "name": "Bureau",
+      "width": 1200,
+      "height": 184,
+      "depth": 560,
+      "columns": [
+        {
+          "sections": [
+            {
+              "kind": "drawers",
+              "shelves": 0,
+              "drawers": 1
+            }
+          ]
+        },
+        {
+          "sections": [
+            {
+              "kind": "drawers",
+              "shelves": 0,
+              "drawers": 1
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

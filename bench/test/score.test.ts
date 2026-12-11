@@ -13,6 +13,14 @@ describe("benchmark scoring", () => {
     expect(s.partsEqual).toBe(true);
   });
 
+  it("layout: a run read as one cabinet with columns matches the same run built as separate cabinets", () => {
+    const run = (n: number) => ({ schemaVersion: 1 as const, cabinets: [{ id: "c1", width: 900 * n, height: 880, depth: 560, columns: Array.from({ length: n }, () => ({ sections: [{ kind: "drawers" as const, drawers: 3 }] })) }] });
+    const split: DesignV1Input = { schemaVersion: 1, cabinets: [1, 2].map((i) => ({ id: `c${i}`, width: 900, height: 880, depth: 560, columns: [{ sections: [{ kind: "drawers", drawers: 3 }] }] })) };
+    expect(score(split, run(2), sampleSwissWorkshop).layout).toEqual({ matched: 2, expected: 2 });
+    expect(score(split, run(2), sampleSwissWorkshop).structure.correct).toBeLessThan(score(split, split, sampleSwissWorkshop).structure.correct);
+    expect(score(split, run(1), sampleSwissWorkshop).layout).toEqual({ matched: 1, expected: 2 });
+  });
+
   it("an omitted width that resolves to the same size scores the same", () => {
     const d = clone();
     delete d.cabinets[0]!.columns[2].width;

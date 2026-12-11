@@ -1,0 +1,166 @@
+{
+  "schemaVersion": 1,
+  "cabinets": [
+    {
+      "id": "c1",
+      "name": "Bas 1",
+      "width": 600,
+      "height": 812,
+      "depth": 279,
+      "columns": [
+        {
+          "sections": [
+            {
+              "kind": "door",
+              "shelves": 2,
+              "door": "double"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c2",
+      "name": "Bas 2",
+      "width": 600,
+      "height": 812,
+      "depth": 279,
+      "columns": [
+        {
+          "sections": [
+            {
+              "kind": "door",
+              "shelves": 2,
+              "door": "double"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c3",
+      "name": "Bas 3",
+      "width": 600,
+      "height": 812,
+      "depth": 279,
+      "columns": [
+        {
+          "sections": [
+            {
+              "kind": "door",
+              "shelves": 2,
+              "door": "double"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c4",
+      "name": "Bas 4",
+      "width": 600,
+      "height": 812,
+      "depth": 279,
+      "columns": [
+        {
+          "sections": [
+            {
+              "kind": "door",
+              "shelves": 2,
+              "door": "double"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c5",
+      "name": "Étagère",
+      "width": 2438,
+      "height": 1588,
+      "depth": 300,
+      "columns": [
+        {
+          "sections": [
+            {
+              "kind": "open",
+              "shelves": 0
+            },
+            {
+              "kind": "open",
+              "shelves": 0
+            },
+            {
+              "kind": "open",
+              "shelves": 0
+            },
+            {
+              "kind": "open",
+              "shelves": 0
+            }
+          ]
+        },
+        {
+          "sections": [
+            {
+              "kind": "open",
+              "shelves": 0
+            },
+            {
+              "kind": "open",
+              "shelves": 0
+            },
+            {
+              "kind": "open",
+              "shelves": 0
+            },
+            {
+              "kind": "open",
+              "shelves": 0
+            }
+          ]
+        },
+        {
+          "sections": [
+            {
+              "kind": "open",
+              "shelves": 0
+            },
+            {
+              "kind": "open",
+              "shelves": 0
+            },
+            {
+              "kind": "open",
+              "shelves": 0
+            },
+            {
+              "kind": "open",
+              "shelves": 0
+            }
+          ]
+        },
+        {
+          "sections": [
+            {
+              "kind": "open",
+              "shelves": 0
+            },
+            {
+              "kind": "open",
+              "shelves": 0
+            },
+            {
+              "kind": "open",
+              "shelves": 0
+            },
+            {
+              "kind": "open",
+              "shelves": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

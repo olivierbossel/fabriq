@@ -15,9 +15,9 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { embed, KINDS, PROVIDER_KINDS, runIntake, type HttpRequest, type IntakeResult, type ProviderConfig, type ProviderKind, type Transport } from "@timbr/ai";
-import { ENGINE_VERSION, sampleSwissWorkshop, type AnyDesignInput, type DesignV1Input } from "@timbr/engine";
-import { exampleOf, jobText, loadLibrary, pickExamples, queryOf, similarities, type LibraryJob } from "./examples.ts";
+import { embed, KINDS, MAX_EXAMPLES, PROVIDER_KINDS, runIntake, type IntakeExample, type HttpRequest, type IntakeResult, type ProviderConfig, type ProviderKind, type Transport } from "@timbr/ai";
+import { designFeatures, designSimilarity, ENGINE_VERSION, sampleSwissWorkshop, type AnyDesignInput, type DesignV1Input } from "@timbr/engine";
+import { designSummary, exampleOf, jobText, loadLibrary, pickExamples, queryOf, similarities, type LibraryJob } from "./examples.ts";
 import { DRAWING_EXT, loadDrawing } from "./load.ts";
 import { score, type Score } from "./score.ts";
 
@@ -29,6 +29,8 @@ const { values } = parseArgs({
     model: { type: "string" },
     "base-url": { type: "string" },
     only: { type: "string" },
+    learn: { type: "string" },
+    "design-examples": { type: "string" },
     out: { type: "string" },
     repairs: { type: "string" },
     examples: { type: "string" },
@@ -103,24 +105,44 @@ for (const c of cases) {
   const picked = await examplesFor(c.name);
   if (library) process.stdout.write(`examples: ${picked.map((j) => j.title).join(", ") || "none"} … `);
   const started = Date.now();
-  const r = await runIntake({
+  // Leave-one-out: habits come from the other drawings' expected designs, never from the one being read.
+  const learned = values.learn && c.name.startsWith(values.learn) ? readdirSync(dir).filter((f) => f.endsWith(".expected.json") && f.startsWith(values.learn!) && f !== `${c.name}.expected.json`).sort().map((f) => JSON.parse(readFileSync(join(dir, f), "utf8")) as DesignV1Input) : [];
+  const read = (examples: IntakeExample[]) => runIntake({
     transport, provider, model, image, profile,
-    ...(picked.length ? { examples: picked.map(exampleOf) } : {}),
+    ...(learned.length ? { habits: learned } : {}),
+    ...(examples.length ? { examples } : {}),
     ...(values.repairs !== undefined ? { maxRepairs: Number(values.repairs) } : {}),
     onProgress: (p) => p.attempt > 1 && process.stdout.write(`repair ${p.attempt - 1} … `),
   });
+  let r = await read(picked.map(exampleOf));
+  // Two passes: the first reading picks the most similar other designs (leave-one-out), shown as examples to a second.
+  const prefix = values["design-examples"];
+  let byDesign: string[] | undefined;
+  if (prefix && c.name.startsWith(prefix) && r.status === "ok") {
+    const first = designFeatures(r.design);
+    const others = readdirSync(dir).filter((f) => f.endsWith(".expected.json") && f.startsWith(prefix) && f !== `${c.name}.expected.json`).sort()
+      .map((f) => ({ name: f.replace(".expected.json", ""), design: JSON.parse(readFileSync(join(dir, f), "utf8")) as DesignV1Input }))
+      .map((o) => ({ ...o, score: designSimilarity(first, designFeatures(o.design)).score }))
+      .sort((a, b) => b.score - a.score).slice(0, MAX_EXAMPLES);
+    byDesign = others.map((o) => o.name);
+    process.stdout.write(`pass 2 with ${byDesign.join(", ")} … `);
+    const firstAttempts = r.attempts.length;
+    const second = await read(others.map((o) => ({ description: `Past job ${o.name}: ${designSummary(o.design)}`, design: o.design })));
+    r = second.status === "ok" ? { ...second, attempts: [...r.attempts.slice(0, firstAttempts), ...second.attempts] } : r;
+  }
   const proposal = r.status === "ok" ? r.design : null;
   const s = score(expected, proposal, profile);
   const row: Row = {
     name: c.name, file: c.file, status: r.status, attempts: r.attempts.length, seconds: Math.round((Date.now() - started) / 100) / 10,
     score: s, proposal, answers: r.attempts.map((a) => a.text),
     ...(library ? { examples: picked.map((j) => j.title) } : {}),
+    ...(byDesign ? { examples: byDesign } : {}),
   };
   if (r.status === "ok") Object.assign(row, { notes: r.notes, uncertain: r.uncertain });
   if (r.status === "invalid") row.problems = r.problems.map((p) => `${p.path} · ${p.code} · ${p.message}`);
   if (r.status === "provider_error") row.error = r.error;
   rows.push(row);
-  console.log(`${r.status}, ${s.correct}/${s.total} fields, parts ${s.partsEqual ? "equal" : `${s.partLines.matched}/${s.partLines.expected} lines`}, ${row.seconds} s`);
+  console.log(`${r.status}, ${s.correct}/${s.total} fields, layout ${s.layout.matched}/${s.layout.expected}, parts ${s.partsEqual ? "equal" : `${s.partLines.matched}/${s.partLines.expected} lines`}, ${row.seconds} s`);
 }
 
 const pct = (a: number, b: number) => (b === 0 ? "—" : `${Math.round((a / b) * 100)} %`);
@@ -128,6 +150,7 @@ const sum = (f: (r: Row) => number) => rows.reduce((t, r) => t + f(r), 0);
 const total = { correct: sum((r) => r.score.correct), total: sum((r) => r.score.total) };
 const dims = { correct: sum((r) => r.score.dimensions.correct), total: sum((r) => r.score.dimensions.total) };
 const struct = { correct: sum((r) => r.score.structure.correct), total: sum((r) => r.score.structure.total) };
+const layout = { matched: sum((r) => r.score.layout.matched), expected: sum((r) => r.score.layout.expected) };
 const date = new Date().toISOString();
 
 const md = [
@@ -136,10 +159,10 @@ const md = [
   `Run ${date} · engine ${ENGINE_VERSION} · profile ${profile.id} v${profile.version} · ${rows.length} drawings · tolerance max(5 mm, 1 %)`,
   ...(library ? [`Examples: up to 2 of ${library.length} past jobs from \`${values.examples}\`, picked ${embedModel ? `by meaning with \`${embedModel}\`` : "by shared words"} from the drawing's name.`, ""] : []),
   "",
-  "| Drawing | Result | Attempts | Time | Fields | Dimensions | Structure | Parts list |",
-  "|---|---|---:|---:|---:|---:|---:|---|",
-  ...rows.map((r) => `| ${r.name} | ${r.status} | ${r.attempts} | ${r.seconds} s | ${r.score.correct}/${r.score.total} (${pct(r.score.correct, r.score.total)}) | ${pct(r.score.dimensions.correct, r.score.dimensions.total)} | ${pct(r.score.structure.correct, r.score.structure.total)} | ${r.score.partsEqual ? "equal" : `${r.score.partLines.matched}/${r.score.partLines.expected} lines`} |`),
-  `| **All** | ${rows.filter((r) => r.status === "ok").length}/${rows.length} ok | ${sum((r) => r.attempts)} | ${Math.round(sum((r) => r.seconds))} s | ${total.correct}/${total.total} (${pct(total.correct, total.total)}) | ${pct(dims.correct, dims.total)} | ${pct(struct.correct, struct.total)} | ${rows.filter((r) => r.score.partsEqual).length}/${rows.length} equal |`,
+  "| Drawing | Result | Attempts | Time | Fields | Dimensions | Structure | Layout | Parts list |",
+  "|---|---|---:|---:|---:|---:|---:|---:|---|",
+  ...rows.map((r) => `| ${r.name} | ${r.status} | ${r.attempts} | ${r.seconds} s | ${r.score.correct}/${r.score.total} (${pct(r.score.correct, r.score.total)}) | ${pct(r.score.dimensions.correct, r.score.dimensions.total)} | ${pct(r.score.structure.correct, r.score.structure.total)} | ${r.score.layout.matched}/${r.score.layout.expected} | ${r.score.partsEqual ? "equal" : `${r.score.partLines.matched}/${r.score.partLines.expected} lines`} |`),
+  `| **All** | ${rows.filter((r) => r.status === "ok").length}/${rows.length} ok | ${sum((r) => r.attempts)} | ${Math.round(sum((r) => r.seconds))} s | ${total.correct}/${total.total} (${pct(total.correct, total.total)}) | ${pct(dims.correct, dims.total)} | ${pct(struct.correct, struct.total)} | ${layout.matched}/${layout.expected} (${pct(layout.matched, layout.expected)}) | ${rows.filter((r) => r.score.partsEqual).length}/${rows.length} equal |`,
   "",
   ...rows.flatMap((r) => [
     `## ${r.name}`,
@@ -160,7 +183,7 @@ const md = [
 
 const outDir = resolve(values.out ?? join(root, "results"));
 mkdirSync(outDir, { recursive: true });
-const base = join(outDir, `${kind}-${model.replace(/[^a-z0-9.-]+/gi, "_")}${library ? "-examples" : ""}`);
+const base = join(outDir, `${kind}-${model.replace(/[^a-z0-9.-]+/gi, "_")}${library ? "-examples" : ""}${values.learn ? "-habits" : ""}${values["design-examples"] ? "-design-examples" : ""}`);
 writeFileSync(`${base}.md`, md + "\n");
-writeFileSync(`${base}.json`, JSON.stringify({ date, provider: kind, model, baseUrl, engineVersion: ENGINE_VERSION, profile: `${profile.id} v${profile.version}`, examples: library ? { dir: values.examples, jobs: library.length, embedModel: embedModel || null } : null, summary: { fields: total, dimensions: dims, structure: struct, partsEqual: rows.filter((r) => r.score.partsEqual).length, drawings: rows.length }, rows }, null, 2) + "\n");
-console.log(`\nFields ${total.correct}/${total.total} (${pct(total.correct, total.total)}) · report ${base}.md`);
+writeFileSync(`${base}.json`, JSON.stringify({ date, provider: kind, model, baseUrl, engineVersion: ENGINE_VERSION, profile: `${profile.id} v${profile.version}`, examples: library ? { dir: values.examples, jobs: library.length, embedModel: embedModel || null } : null, summary: { fields: total, layout, dimensions: dims, structure: struct, partsEqual: rows.filter((r) => r.score.partsEqual).length, drawings: rows.length }, rows }, null, 2) + "\n");
+console.log(`\nFields ${total.correct}/${total.total} (${pct(total.correct, total.total)}) · layout ${layout.matched}/${layout.expected} (${pct(layout.matched, layout.expected)}) · report ${base}.md`);
