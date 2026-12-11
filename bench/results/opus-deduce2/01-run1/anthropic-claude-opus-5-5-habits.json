@@ -1,0 +1,261 @@
+{
+  "date": "2026-12-11T17:52:10.534Z",
+  "provider": "anthropic",
+  "model": "claude-opus-5-5",
+  "baseUrl": "https://api.anthropic.com",
+  "engineVersion": "0.7.0",
+  "profile": "atelier-demo v1",
+  "examples": null,
+  "summary": {
+    "fields": {
+      "correct": 13,
+      "total": 19
+    },
+    "layout": {
+      "matched": 2,
+      "expected": 2
+    },
+    "dimensions": {
+      "correct": 4,
+      "total": 10
+    },
+    "structure": {
+      "correct": 9,
+      "total": 9
+    },
+    "partsEqual": 0,
+    "drawings": 1
+  },
+  "rows": [
+    {
+      "name": "croquis-01",
+      "file": "croquis-01.jpg",
+      "status": "ok",
+      "attempts": 2,
+      "seconds": 18.8,
+      "score": {
+        "fields": [
+          {
+            "path": "cabinets.length",
+            "group": "structure",
+            "expected": 2,
+            "got": 2,
+            "ok": true
+          },
+          {
+            "path": "cabinets.0.width",
+            "group": "dimension",
+            "expected": 900,
+            "got": 900,
+            "ok": true
+          },
+          {
+            "path": "cabinets.0.height",
+            "group": "dimension",
+            "expected": 880,
+            "got": 860,
+            "ok": false
+          },
+          {
+            "path": "cabinets.0.depth",
+            "group": "dimension",
+            "expected": 559,
+            "got": 552,
+            "ok": false
+          },
+          {
+            "path": "cabinets.0.columns.length",
+            "group": "structure",
+            "expected": 1,
+            "got": 1,
+            "ok": true
+          },
+          {
+            "path": "cabinets.0.columns.0.width",
+            "group": "dimension",
+            "expected": 862,
+            "got": 862,
+            "ok": true
+          },
+          {
+            "path": "cabinets.0.columns.0.sections.length",
+            "group": "structure",
+            "expected": 1,
+            "got": 1,
+            "ok": true
+          },
+          {
+            "path": "cabinets.0.columns.0.sections.0.height",
+            "group": "dimension",
+            "expected": 762,
+            "got": 742,
+            "ok": false
+          },
+          {
+            "path": "cabinets.0.columns.0.sections.0.kind",
+            "group": "structure",
+            "expected": "drawers",
+            "got": "drawers",
+            "ok": true
+          },
+          {
+            "path": "cabinets.0.columns.0.sections.0.drawers",
+            "group": "structure",
+            "expected": 3,
+            "got": 3,
+            "ok": true
+          },
+          {
+            "path": "cabinets.1.width",
+            "group": "dimension",
+            "expected": 900,
+            "got": 900,
+            "ok": true
+          },
+          {
+            "path": "cabinets.1.height",
+            "group": "dimension",
+            "expected": 880,
+            "got": 860,
+            "ok": false
+          },
+          {
+            "path": "cabinets.1.depth",
+            "group": "dimension",
+            "expected": 559,
+            "got": 552,
+            "ok": false
+          },
+          {
+            "path": "cabinets.1.columns.length",
+            "group": "structure",
+            "expected": 1,
+            "got": 1,
+            "ok": true
+          },
+          {
+            "path": "cabinets.1.columns.0.width",
+            "group": "dimension",
+            "expected": 862,
+            "got": 862,
+            "ok": true
+          },
+          {
+            "path": "cabinets.1.columns.0.sections.length",
+            "group": "structure",
+            "expected": 1,
+            "got": 1,
+            "ok": true
+          },
+          {
+            "path": "cabinets.1.columns.0.sections.0.height",
+            "group": "dimension",
+            "expected": 762,
+            "got": 742,
+            "ok": false
+          },
+          {
+            "path": "cabinets.1.columns.0.sections.0.kind",
+            "group": "structure",
+            "expected": "drawers",
+            "got": "drawers",
+            "ok": true
+          },
+          {
+            "path": "cabinets.1.columns.0.sections.0.drawers",
+            "group": "structure",
+            "expected": 3,
+            "got": 3,
+            "ok": true
+          }
+        ],
+        "correct": 13,
+        "total": 19,
+        "dimensions": {
+          "correct": 4,
+          "total": 10
+        },
+        "structure": {
+          "correct": 9,
+          "total": 9
+        },
+        "partsEqual": false,
+        "partLines": {
+          "matched": 6,
+          "expected": 20,
+          "proposed": 20
+        },
+        "layout": {
+          "matched": 2,
+          "expected": 2
+        }
+      },
+      "proposal": {
+        "schemaVersion": 2,
+        "cabinets": [
+          {
+            "id": "c1",
+            "name": "Ilot cuisine - left",
+            "width": 900,
+            "height": 860,
+            "depth": 552,
+            "columns": [
+              {
+                "id": "col0",
+                "root": {
+                  "id": "sec0",
+                  "elements": [
+                    {
+                      "id": "drawers",
+                      "type": "drawers",
+                      "count": 3
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "c2",
+            "name": "Ilot cuisine - right",
+            "width": 900,
+            "height": 860,
+            "depth": 552,
+            "columns": [
+              {
+                "id": "col0",
+                "root": {
+                  "id": "sec0",
+                  "elements": [
+                    {
+                      "id": "drawers",
+                      "type": "drawers",
+                      "count": 3
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "answers": [
+        "{\"units\":[{\"what\":\"kitchen island base unit with 3 drawers (top drawer shallower)\",\"from\":\"left half of the island, first of two equal modules\",\"sizes\":\"width (1838 − 2×19 end panels) / 2 = 900; height 900 written, minus 40 worktop (default) = 860; depth not written: workshop habit for low kitchen units 552\",\"on\":\"floor\"},{\"what\":\"kitchen island base unit with 3 drawers (top drawer shallower)\",\"from\":\"right half of the island, second of two equal modules\",\"sizes\":\"width (1838 − 2×19 end panels) / 2 = 900; height 900 written, minus 40 worktop (default) = 860; depth not written: workshop habit 552\",\"on\":\"floor\"}],\"outside\":[\"19 mm visible end panel at both ends of the island (double lines)\",\"worktop on top (default 40 mm thick)\"],\"design\":{\"schemaVersion\":1,\"cabinets\":[{\"id\":\"c1\",\"name\":\"Ilot cuisine – left\",\"width\":900,\"height\":860,\"depth\":552,\"columns\":[{\"sections\":[{\"kind\":\"drawers\",\"drawers\":3,\"shelves\":0}]}]},{\"id\":\"c2\",\"name\":\"Ilot cuisine – right\",\"width\":900,\"height\":860,\"depth\":552,\"columns\":[{\"sections\":[{\"kind\":\"drawers\",\"drawers\":3,\"shelves\":0}]}]}],\"notes\":[\"Kitchen island 'Ilot cuisine' (ref. Aebischer): 1838 overall width including two 19 mm end panels, giving two 900 mm drawer units.\",\"900 overall height includes the worktop; worktop thickness not written, 40 mm default assumed, so units are 860 high including the plinth.\",\"Drawers are drawn unequal: top drawer shallower than the two lower ones; drawer front heights are not written.\",\"A recessed plinth is drawn at the bottom; it is included in the unit height.\",\"Depth not written; workshop habit 552 mm for low kitchen units assumed.\"],\"uncertain\":[\"cabinets.0.height\",\"cabinets.1.height\",\"cabinets.0.depth\",\"cabinets.1.depth\"]}",
+        "{\"units\":[{\"what\":\"kitchen island base unit with 3 drawers (top drawer shallower)\",\"from\":\"left half of the island, first of two equal modules\",\"sizes\":\"width (1838 - 2x19 end panels) / 2 = 900; height 900 written, minus 40 worktop (default) = 860; depth not written: workshop habit for low kitchen units 552\",\"on\":\"floor\"},{\"what\":\"kitchen island base unit with 3 drawers (top drawer shallower)\",\"from\":\"right half of the island, second of two equal modules\",\"sizes\":\"width (1838 - 2x19 end panels) / 2 = 900; height 900 written, minus 40 worktop (default) = 860; depth not written: workshop habit 552\",\"on\":\"floor\"}],\"outside\":[\"19 mm visible end panel at both ends of the island (double lines)\",\"worktop on top (default 40 mm thick)\"],\"design\":{\"schemaVersion\":1,\"cabinets\":[{\"id\":\"c1\",\"name\":\"Ilot cuisine - left\",\"width\":900,\"height\":860,\"depth\":552,\"columns\":[{\"sections\":[{\"kind\":\"drawers\",\"drawers\":3,\"shelves\":0}]}]},{\"id\":\"c2\",\"name\":\"Ilot cuisine - right\",\"width\":900,\"height\":860,\"depth\":552,\"columns\":[{\"sections\":[{\"kind\":\"drawers\",\"drawers\":3,\"shelves\":0}]}]}]},\"notes\":[\"Kitchen island 'Ilot cuisine' (ref. Aebischer): the 1838 overall width includes two 19 mm end panels, which leaves two 900 mm drawer units.\",\"The 900 overall height includes the worktop. Its thickness is not written, so the 40 mm default is assumed, making the units 860 high including the plinth.\",\"The drawers are drawn unequal: the top drawer is shallower than the two lower ones. Drawer front heights are not written.\",\"A recessed plinth is drawn at the bottom and is included in the unit height.\",\"The depth is not written; the workshop habit of 552 mm for low kitchen units is assumed.\"],\"uncertain\":[\"cabinets.0.height\",\"cabinets.1.height\",\"cabinets.0.depth\",\"cabinets.1.depth\"]}"
+      ],
+      "notes": [
+        "Kitchen island 'Ilot cuisine' (ref. Aebischer): the 1838 overall width includes two 19 mm end panels, which leaves two 900 mm drawer units.",
+        "The 900 overall height includes the worktop. Its thickness is not written, so the 40 mm default is assumed, making the units 860 high including the plinth.",
+        "The drawers are drawn unequal: the top drawer is shallower than the two lower ones. Drawer front heights are not written.",
+        "A recessed plinth is drawn at the bottom and is included in the unit height.",
+        "The depth is not written; the workshop habit of 552 mm for low kitchen units is assumed."
+      ],
+      "uncertain": [
+        "cabinets.0.height",
+        "cabinets.1.height",
+        "cabinets.0.depth",
+        "cabinets.1.depth"
+      ]
+    }
+  ]
+}
