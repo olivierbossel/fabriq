@@ -66,6 +66,7 @@ export function sections(col: ResolvedColumn) {
       door: n.front ? (DOOR[n.front.kind] ?? n.front.kind) : undefined,
       drawers: drawers?.type === "drawers" ? drawers.count : undefined,
       shelves: n.elements.filter((e) => e.type === "shelf").length,
+      handle: n.front?.handle.kind === "model" ? n.front.handle.orientation ?? "vertical" : undefined,
     };
   });
 }
@@ -93,6 +94,11 @@ export function score(expected: AnyDesignInput, proposed: AnyDesignInput | null,
     dim(`${p}.width`, ec.width, gc?.width);
     dim(`${p}.height`, ec.height, gc?.height);
     dim(`${p}.depth`, ec.depth, gc?.depth);
+    // Where it hangs and what is around it: scored only where the expected design has them.
+    if (ec.placement?.z) dim(`${p}.placement.z`, ec.placement.z, gc ? gc.placement?.z ?? 0 : undefined);
+    if (ec.fascia) dim(`${p}.fascia`, ec.fascia, gc ? gc.fascia ?? 0 : undefined);
+    if (ec.fillers.left) dim(`${p}.fillers.left`, ec.fillers.left, gc?.fillers.left);
+    if (ec.fillers.right) dim(`${p}.fillers.right`, ec.fillers.right, gc?.fillers.right);
     same(`${p}.columns.length`, ec.columns.length, gc?.columns.length);
     // Column fields only score where the structure matches; otherwise they count as wrong.
     const colsMatch = gc?.columns.length === ec.columns.length;
@@ -110,6 +116,7 @@ export function score(expected: AnyDesignInput, proposed: AnyDesignInput | null,
         dim(`${sp}.height`, es.height, gs?.height);
         same(`${sp}.kind`, es.kind, gs?.kind);
         if (es.kind === "door") same(`${sp}.door`, es.door, gs?.door);
+        if (es.handle === "horizontal") same(`${sp}.handle`, es.handle, gs?.handle);
         if (es.kind === "drawers") same(`${sp}.drawers`, es.drawers, gs?.drawers);
         else same(`${sp}.shelves`, es.shelves, gs?.shelves);
       });

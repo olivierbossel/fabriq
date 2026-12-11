@@ -7,6 +7,9 @@
       "width": 997,
       "height": 392,
       "depth": 559,
+      "fillers": {
+        "left": 75
+      },
       "columns": [
         {
           "sections": [
@@ -43,6 +46,9 @@
       "width": 997,
       "height": 392,
       "depth": 559,
+      "fillers": {
+        "right": 72
+      },
       "columns": [
         {
           "sections": [
@@ -61,6 +67,13 @@
       "width": 442,
       "height": 1797,
       "depth": 559,
+      "fillers": {
+        "left": 75
+      },
+      "placement": {
+        "x": 75,
+        "z": 392
+      },
       "columns": [
         {
           "sections": [
@@ -79,6 +92,10 @@
       "width": 2106,
       "height": 1797,
       "depth": 600,
+      "placement": {
+        "x": 517,
+        "z": 392
+      },
       "columns": [
         {
           "sections": [
@@ -96,6 +113,13 @@
       "width": 441,
       "height": 1797,
       "depth": 559,
+      "fillers": {
+        "right": 72
+      },
+      "placement": {
+        "x": 2623,
+        "z": 392
+      },
       "columns": [
         {
           "sections": [

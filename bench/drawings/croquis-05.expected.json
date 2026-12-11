@@ -7,6 +7,9 @@
       "width": 1200,
       "height": 2279,
       "depth": 552,
+      "fascia": {
+        "height": 110
+      },
       "columns": [
         {
           "sections": [
@@ -34,6 +37,9 @@
       "width": 600,
       "height": 2279,
       "depth": 552,
+      "fascia": {
+        "height": 110
+      },
       "columns": [
         {
           "sections": [
@@ -52,7 +58,11 @@
               "kind": "door",
               "shelves": 1,
               "door": "left",
-              "height": 597
+              "height": 597,
+              "handle": {
+                "orientation": "horizontal",
+                "position": "bottom"
+              }
             }
           ]
         }
@@ -64,6 +74,9 @@
       "width": 600,
       "height": 2279,
       "depth": 552,
+      "fascia": {
+        "height": 110
+      },
       "columns": [
         {
           "sections": [
@@ -76,7 +89,11 @@
             {
               "kind": "door",
               "shelves": 1,
-              "door": "right"
+              "door": "right",
+              "handle": {
+                "orientation": "horizontal",
+                "position": "bottom"
+              }
             }
           ]
         }
@@ -124,6 +141,9 @@
       "width": 600,
       "height": 882,
       "depth": 552,
+      "fillers": {
+        "right": 100
+      },
       "columns": [
         {
           "sections": [
@@ -142,6 +162,17 @@
       "width": 600,
       "height": 635,
       "depth": 320,
+      "fascia": {
+        "height": 110
+      },
+      "placement": {
+        "x": 2400,
+        "z": 1644
+      },
+      "handle": {
+        "orientation": "horizontal",
+        "position": "bottom"
+      },
       "columns": [
         {
           "sections": [
@@ -160,6 +191,17 @@
       "width": 600,
       "height": 635,
       "depth": 320,
+      "fascia": {
+        "height": 110
+      },
+      "placement": {
+        "x": 3000,
+        "z": 1644
+      },
+      "handle": {
+        "orientation": "horizontal",
+        "position": "bottom"
+      },
       "columns": [
         {
           "sections": [
@@ -178,6 +220,20 @@
       "width": 600,
       "height": 635,
       "depth": 320,
+      "fascia": {
+        "height": 110
+      },
+      "fillers": {
+        "right": 100
+      },
+      "placement": {
+        "x": 3600,
+        "z": 1644
+      },
+      "handle": {
+        "orientation": "horizontal",
+        "position": "bottom"
+      },
       "columns": [
         {
           "sections": [

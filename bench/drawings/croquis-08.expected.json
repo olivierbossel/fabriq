@@ -52,6 +52,9 @@
       "width": 1193,
       "height": 1941,
       "depth": 570,
+      "fillers": {
+        "right": 65
+      },
       "columns": [
         {
           "sections": [

@@ -25,6 +25,9 @@
       "width": 1000,
       "height": 1791,
       "depth": 550,
+      "fillers": {
+        "right": 100
+      },
       "columns": [
         {
           "sections": [
@@ -43,6 +46,13 @@
       "width": 681,
       "height": 500,
       "depth": 579,
+      "placement": {
+        "x": 0,
+        "z": 1810
+      },
+      "fascia": {
+        "height": 100
+      },
       "columns": [
         {
           "sections": [
@@ -61,6 +71,16 @@
       "width": 1000,
       "height": 500,
       "depth": 579,
+      "placement": {
+        "x": 681,
+        "z": 1810
+      },
+      "fascia": {
+        "height": 100
+      },
+      "fillers": {
+        "right": 100
+      },
       "columns": [
         {
           "sections": [

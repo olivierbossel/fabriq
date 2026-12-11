@@ -87,6 +87,9 @@ What the intake format (design version 1) cannot say yet, so a reading cannot ma
 | `opus-high-check` | claude-opus-5-5 | + one draw-and-compare check | 162/431 | 22/42 | |
 | `claude-sonnet-5-5-high` (+`-croquis-2`) | claude-sonnet-5-5 | as opus-high | 169, 168/431 (39 %) | 26, 26/42 | 41/73 § |
 | `claude-fable-5-2-high` | claude-fable-5-2 | as opus-high | 170/431 (39 %) | 26/42 | |
+| `opus-wall` (+`-synthetic`) | claude-opus-5-5 | + wall units (placement), fillers, fascia and handle direction in the design; split heights from aligned lines | 187/461 ¶ (on the old 431: 180) | **29/42** | 71/73 |
+
+¶ From `opus-wall` on, the score also checks where a raised unit hangs (`placement.z`), fascias, fillers and horizontal handles, wherever the STEP model has them (30 more fields). On 05 the reading now matches the sketch's structure: wall units hung under the fascia, the tall column split at the wall units' underside, horizontal handles, the right fillers. The values it misses are not on the drawing: the wall units' 635 (it takes the learned 812), the fascia's 110 (default 100), 06's base height 392.
 
 § Sonnet split the synthetic wall unit (one 2400 carcass, 3 columns) into six stacked units; Opus reads both.
 
