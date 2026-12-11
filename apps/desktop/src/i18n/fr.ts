@@ -430,6 +430,7 @@ export const fr: Messages = {
     glass_shelf: "Tablette en verre",
     pullout_shelf: "Tablette coulissante",
     filler: "Fileur",
+    fascia: "Bandeau",
     front_panel: "Panneau de façade fixe",
     flap: "Abattant",
   },

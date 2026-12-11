@@ -429,6 +429,7 @@ export const it: Messages = {
     glass_shelf: "Ripiano in vetro",
     pullout_shelf: "Ripiano estraibile",
     filler: "Compensatore",
+    fascia: "Fascia",
     front_panel: "Pannello frontale fisso",
     flap: "Ribalta",
   },

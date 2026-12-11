@@ -429,6 +429,7 @@ export const de: Messages = {
     glass_shelf: "Tablar, Glas",
     pullout_shelf: "Tablar, ausziehbar",
     filler: "Passleiste",
+    fascia: "Blende",
     front_panel: "Blende, fest",
     flap: "Klappe",
   },

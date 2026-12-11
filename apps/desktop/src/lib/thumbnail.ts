@@ -23,12 +23,30 @@ const n = (v: number) => (Math.round(v * 10) / 10).toString();
  * `side`: the long side in px (default the thumbnail's). `labels`: each cabinet's number and size under it
  * ("c1 · 900 × 880"), as drawing intake shows a reading back to the model to compare with the drawing.
  */
+/**
+ * Where each cabinet's front starts (x from the first one's left, z its bottom above the floor), as the 3D layout puts
+ * it: a placed cabinet where it says, the others side by side, `GAP` apart when no cabinet is placed (a clearer
+ * picture of separate units). A raised cabinet (a wall unit) does not move the ones after it.
+ */
+function positions(cabinets: ResolvedCabinet[]): Array<{ x: number; z: number }> {
+  const gap = cabinets.some((c) => c.placement) ? 0 : GAP;
+  let cursor = 0;
+  return cabinets.map((c) => {
+    const z = c.placement?.z ?? 0;
+    const x = c.placement ? c.placement.x : cursor + c.fillers.left;
+    if (!c.placement || ((c.placement.rotation ?? 0) === 0 && z === 0)) cursor = x + c.width + c.fillers.right + gap;
+    return { x, z };
+  });
+}
+
 export function thumbnailSvg(cabinets: ResolvedCabinet[], boards: Board[], opts: { side?: number; labels?: boolean } = {}): { svg: string; width: number; height: number } | null {
   const drawn = cabinets.filter((c) => c.width > 0 && c.height > 0);
   if (drawn.length === 0) return null;
   const side = opts.side ?? THUMBNAIL.side;
-  const total = drawn.reduce((s, c) => s + c.width, 0) + GAP * (drawn.length - 1);
-  const tallest = Math.max(...drawn.map((c) => c.height));
+  const at = positions(drawn);
+  const left = Math.min(...drawn.map((c, i) => at[i]!.x - c.fillers.left));
+  const total = Math.max(...drawn.map((c, i) => at[i]!.x + c.width + c.fillers.right)) - left;
+  const tallest = Math.max(...drawn.map((c, i) => at[i]!.z + c.height + (c.fascia ?? 0)));
   const aspect = Math.min(THUMBNAIL.maxAspect, Math.max(THUMBNAIL.minAspect, total / tallest));
   const W = Math.round(aspect >= 1 ? side : side * aspect);
   const H = Math.round(aspect >= 1 ? side / aspect : side);
@@ -41,10 +59,11 @@ export function thumbnailSvg(cabinets: ResolvedCabinet[], boards: Board[], opts:
   const stroke = Math.max(W, H) / (opts.labels ? 500 : 80);
 
   const out: string[] = [];
-  let x0 = 0;
-  for (const c of drawn) {
+  for (const [i, c] of drawn.entries()) {
+    const x0 = at[i]!.x - left;
+    const z0 = at[i]!.z;
     const X = (x: number) => n(ox + (x0 + x) * s);
-    const Y = (z: number) => n(floor - z * s);
+    const Y = (z: number) => n(floor - (z0 + z) * s);
     const rect = (x: number, z: number, w: number, h: number, attrs: string) =>
       `<rect x="${X(x)}" y="${Y(z + h)}" width="${n(Math.max(0, w * s))}" height="${n(Math.max(0, h * s))}" ${attrs}/>`;
     const g = elevationGeometry(c);
@@ -67,10 +86,11 @@ export function thumbnailSvg(cabinets: ResolvedCabinet[], boards: Board[], opts:
     }
     if (opts.labels) {
       const size = Math.max(10, Math.min(Math.round(pad * 0.3), Math.round((c.width * s) / 5.5)));
-      const text = (line: string, dy: number) => `<text x="${X(c.width / 2)}" y="${n(floor + size * dy)}" font-family="sans-serif" font-size="${size}" text-anchor="middle" fill="${INK}" stroke="none">${line}</text>`;
+      // A raised unit's label goes inside it, near its top: under it stand other units.
+      const base = z0 > 0 ? floor - (z0 + c.height) * s + size * 0.2 : floor;
+      const text = (line: string, dy: number) => `<text x="${X(c.width / 2)}" y="${n(base + size * dy)}" font-family="sans-serif" font-size="${size}" text-anchor="middle" fill="${INK}" stroke="none">${line}</text>`;
       out.push(text(`c${drawn.indexOf(c) + 1}`, 1.3), text(`${Math.round(c.width)} × ${Math.round(c.height)}`, 2.5));
     }
-    x0 += c.width + GAP;
   }
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`
     + `<rect width="${W}" height="${H}" fill="#ffffff"/>`

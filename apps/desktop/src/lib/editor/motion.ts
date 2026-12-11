@@ -91,11 +91,11 @@ export function sceneHandles(cabinets: readonly ResolvedCabinet[], layout: PartL
     if (!place || place.rotation !== 0) continue;
     for (const f of elevationGeometry(cab).fronts) {
       if (!f.handle) continue;
-      // Scene: X = x, Y = z, Z = −y; the handle stands on the front face.
+      // Scene: X = x, Y = z, Z = −y; the handle stands on the front face (a wall unit's at its height).
       const z = -(place.y + f.y);
       const h: SceneHandle = {
         source: f.source, style: f.handleStyle ?? "bar",
-        a: [place.x + f.handle.x1, f.handle.z1, z], b: [place.x + f.handle.x2, f.handle.z2, z],
+        a: [place.x + f.handle.x1, place.z + f.handle.z1, z], b: [place.x + f.handle.x2, place.z + f.handle.z2, z],
       };
       if (f.handleFinish) h.finish = f.handleFinish;
       out.push(h);

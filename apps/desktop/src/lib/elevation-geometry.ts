@@ -139,6 +139,12 @@ export function rowSummary(row: ResolvedNode): { front: FrontKind | null; drawer
   return { front, drawers: front ? 0 : drawers, shelves };
 }
 
+/** The fascia board on the cabinet's top, across it and its fillers. */
+function fascia(c: ResolvedCabinet): ElevationRect[] {
+  if (!c.fascia) return [];
+  return [{ source: `${c.id}/fascia`, x: -c.fillers.left, z: c.height, w: c.fillers.left + c.width + c.fillers.right, h: c.fascia }];
+}
+
 export function elevationGeometry(c: ResolvedCabinet, _doorGap?: number): ElevationGeometry {
   const t = c.thickness;
   const B = c.baseHeight;
@@ -166,6 +172,7 @@ export function elevationGeometry(c: ResolvedCabinet, _doorGap?: number): Elevat
     ...(c.base.kind === "plinth" && B > 0 ? [{ source: `${c.id}/plinthFront`, x: 0, z: 0, w: c.width, h: B }] : []),
     ...(c.fillers.left > 0 ? [{ source: `${c.id}/fillerL`, x: -c.fillers.left, z: B, w: c.fillers.left, h: first.carcassHeight }] : []),
     ...(c.fillers.right > 0 ? [{ source: `${c.id}/fillerR`, x: c.width, z: B, w: c.fillers.right, h: last.carcassHeight }] : []),
+    ...fascia(c),
   ];
 
   return { carcass, ...insideGeometry(c, null) };
@@ -187,6 +194,7 @@ function slopedGeometry(c: ResolvedCabinet, sl: NonNullable<ReturnType<typeof sl
     ...(c.base.kind === "plinth" && B > 0 ? [{ source: `${c.id}/plinthFront`, x: 0, z: 0, w: W, h: B }] : []),
     ...(c.fillers.left > 0 ? [{ source: `${c.id}/fillerL`, x: -c.fillers.left, z: B, w: c.fillers.left, h: top(0) - B }] : []),
     ...(c.fillers.right > 0 ? [{ source: `${c.id}/fillerR`, x: W, z: B, w: c.fillers.right, h: top(W) - B }] : []),
+    ...fascia(c),
   ];
   return { carcass, ...insideGeometry(c, sl) };
 }
@@ -267,7 +275,9 @@ function insideGeometry(c: ResolvedCabinet, sl: ReturnType<typeof slopeOf>): Omi
           const freeH = leaf.hinge === "left" ? e.right : e.left;
           out.swing = [[freeX, z + freeH], [hingeX, z + hingeH / 2], [freeX, z]];
           const inset = style === "edge" ? EDGE_DROP : DOOR_HANDLE_INSET;
-          const hx = freeX + (leaf.hinge === "left" ? -inset : inset);
+          // A horizontal bar lies along the free edge's side of the door, all of it on the door.
+          const along = f.handle.orientation === "horizontal" ? Math.min(segment(0, 0, "horizontal", style, w).x2, Math.max(0, w / 2 - inset)) : 0;
+          const hx = freeX + (leaf.hinge === "left" ? -(inset + along) : inset + along);
           const hz = f.handle.position === "top" ? z + freeH - Math.min(DOOR_HANDLE_END, freeH / 3) : f.handle.position === "bottom" ? z + Math.min(DOOR_HANDLE_END, freeH / 3) : z + freeH / 2;
           if (withHandle) {
             out.handle = segment(hx, hz, f.handle.orientation === "horizontal" ? "horizontal" : "vertical", style, w);

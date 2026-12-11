@@ -31,12 +31,14 @@ export function Elevation({ cabinet: c, doorGap, boards, highlight, onHoverSourc
     return () => ro.disconnect();
   }, []);
 
-  const s = Math.max(0, Math.min((size.w - M.left - M.right) / c.width, (size.h - M.top - M.bottom) / c.height));
+  // The drawing reaches the top of the fascia board when there is one.
+  const drawnHeight = c.height + (c.fascia ?? 0);
+  const s = Math.max(0, Math.min((size.w - M.left - M.right) / c.width, (size.h - M.top - M.bottom) / drawnHeight));
   // Centre the drawing in the free axis.
   const ox = M.left + Math.max(0, (size.w - M.left - M.right - c.width * s) / 2);
-  const oy = M.top + Math.max(0, (size.h - M.top - M.bottom - c.height * s) / 2);
+  const oy = M.top + Math.max(0, (size.h - M.top - M.bottom - drawnHeight * s) / 2);
   const X = (x: number) => ox + x * s;
-  const Y = (z: number) => oy + (c.height - z) * s;
+  const Y = (z: number) => oy + (drawnHeight - z) * s;
   const colorOf = (id: string | null) => boards.find((b) => b.id === id)?.color ?? "#d6d2c9";
 
   const on = (src: string) => highlight.has(src);
