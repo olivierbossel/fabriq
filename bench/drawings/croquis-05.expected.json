@@ -10,6 +10,11 @@
       "fascia": {
         "height": 110
       },
+      "base": {
+        "kind": "plinth",
+        "height": 120,
+        "setback": 29
+      },
       "columns": [
         {
           "sections": [
@@ -39,6 +44,11 @@
       "depth": 552,
       "fascia": {
         "height": 110
+      },
+      "base": {
+        "kind": "plinth",
+        "height": 120,
+        "setback": 29
       },
       "columns": [
         {
@@ -77,6 +87,11 @@
       "fascia": {
         "height": 110
       },
+      "base": {
+        "kind": "plinth",
+        "height": 120,
+        "setback": 29
+      },
       "columns": [
         {
           "sections": [
@@ -105,6 +120,11 @@
       "width": 600,
       "height": 882,
       "depth": 552,
+      "base": {
+        "kind": "plinth",
+        "height": 120,
+        "setback": 29
+      },
       "columns": [
         {
           "sections": [
@@ -123,6 +143,11 @@
       "width": 600,
       "height": 882,
       "depth": 552,
+      "base": {
+        "kind": "plinth",
+        "height": 120,
+        "setback": 29
+      },
       "columns": [
         {
           "sections": [
@@ -143,6 +168,11 @@
       "depth": 552,
       "fillers": {
         "right": 100
+      },
+      "base": {
+        "kind": "plinth",
+        "height": 120,
+        "setback": 29
       },
       "columns": [
         {

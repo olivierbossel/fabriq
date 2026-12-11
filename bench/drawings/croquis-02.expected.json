@@ -7,13 +7,37 @@
       "width": 600,
       "height": 2040,
       "depth": 550,
+      "base": {
+        "kind": "feet",
+        "height": 90
+      },
       "columns": [
         {
           "sections": [
             {
               "kind": "door",
-              "shelves": 4,
-              "door": "right"
+              "shelves": 0,
+              "door": "right",
+              "inside": {
+                "along": "height",
+                "parts": [
+                  {
+                    "size": 1600,
+                    "inside": {
+                      "along": "width",
+                      "parts": [
+                        {
+                          "shelves": 4
+                        },
+                        {
+                          "shelves": 4
+                        }
+                      ]
+                    }
+                  },
+                  {}
+                ]
+              }
             }
           ]
         }
@@ -25,6 +49,13 @@
       "width": 1200,
       "height": 184,
       "depth": 560,
+      "placement": {
+        "x": 619,
+        "z": 870
+      },
+      "overhang": {
+        "front": 21
+      },
       "columns": [
         {
           "sections": [

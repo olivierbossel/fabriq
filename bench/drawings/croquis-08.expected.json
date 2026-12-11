@@ -7,6 +7,11 @@
       "width": 606,
       "height": 1941,
       "depth": 570,
+      "base": {
+        "kind": "plinth",
+        "height": 100,
+        "setback": 25
+      },
       "columns": [
         {
           "sections": [
@@ -25,13 +30,30 @@
       "width": 1193,
       "height": 1941,
       "depth": 570,
+      "base": {
+        "kind": "plinth",
+        "height": 100,
+        "setback": 25
+      },
       "columns": [
         {
           "sections": [
             {
               "kind": "door",
-              "shelves": 3,
-              "door": "left"
+              "shelves": 0,
+              "door": "left",
+              "inside": {
+                "along": "height",
+                "parts": [
+                  {
+                    "size": 732,
+                    "drawers": 3
+                  },
+                  {
+                    "shelves": 2
+                  }
+                ]
+              }
             }
           ]
         },
@@ -39,8 +61,20 @@
           "sections": [
             {
               "kind": "door",
-              "shelves": 4,
-              "door": "right"
+              "shelves": 0,
+              "door": "right",
+              "inside": {
+                "along": "height",
+                "parts": [
+                  {
+                    "size": 508,
+                    "drawers": 2
+                  },
+                  {
+                    "shelves": 3
+                  }
+                ]
+              }
             }
           ]
         }
@@ -54,6 +88,11 @@
       "depth": 570,
       "fillers": {
         "right": 65
+      },
+      "base": {
+        "kind": "plinth",
+        "height": 100,
+        "setback": 25
       },
       "columns": [
         {

@@ -79,6 +79,10 @@
       "width": 2438,
       "height": 1588,
       "depth": 300,
+      "placement": {
+        "x": 0,
+        "z": 812
+      },
       "columns": [
         {
           "sections": [

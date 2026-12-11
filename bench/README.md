@@ -52,18 +52,20 @@ The expected designs were written from those boards, with these conventions:
 - Fixed boards split sections; boards set back from the front edge count as adjustable shelves. Shelves behind doors are not visible on the sketches; they are expected anyway (the STEP is the truth), and show how far a reading can get.
 - The hinge side is not in the STEP: it is taken from the handle on the sketch (handle on the right → hinged on the left).
 
-What the intake format (design version 1) cannot say yet, so a reading cannot match the STEP model there:
+The intake format now says, and the answer keys give: plinths and feet (`base`, with the plinth's setback), a cabinet's own top overhanging its sides (`overhang`), what is behind a door (`inside`: inner drawers under shelves, a partial upright), wall units and units standing on others (`placement`), fillers, fascias and handle direction. Inner drawers sit in a part of their own with a board above it, where the STEP model often has none.
+
+What it still cannot say, so a reading cannot match the STEP model there:
 
 | Sketch | Not expressible |
 |---|---|
-| 01 | Plinth (130) under both carcasses; visible end panels (19) on both ends, which make 1838 out of 2 × 900; the worktop in the sketch's 900 (the STEP stops at 880); drawer fronts of 124, 251 and 366 instead of equal ones |
-| 02 | The desk hangs at 870 from the floor beside the tall unit; its 38 mm top overhangs; the tall unit's lower half is split by a partial upright (two stacks of 4 shelves) behind one door; end panels on both sides of the tall unit |
-| 03 | Wall units above (from 1810); the open niche between the lower drawer unit and the wall unit is made of loose panels, not a carcass; 2 drawers inside the wardrobe behind its doors; filler (100) and top fascia (100); end panels |
-| 04 | The open shelving stands on the four base units (from 812) and is built from loose panels, with uprights that do not line up with the base units |
-| 05 | Wall units (from 1644) over the base units; a shelf niche inside the middle tall unit; fridge housing; fillers (100) left and right of the wall and base units; top fascias (110); plinth (120); end panels |
-| 06 | Both tall units and the TV niche stand on the three drawer units (from 392); the niche frame is 36 mm; fillers (75, 72) |
-| 08 | The leftmost door has no carcass behind it; doors run 40 mm above the carcasses (to 1981); drawers inside the wardrobe behind doors (3 and 2); filler (65); plinths (100) |
-| 09 | The open niche (196 high) stands on the door unit; 36 mm worktop overhanging all round; plinth (100) and end panels; the drawer above the door has no fixed board under it |
+| 01 | Visible end panels (19) on both ends, which make 1838 out of 2 × 900; the worktop in the sketch's 900 (the STEP stops at 880); drawer fronts of 124, 251 and 366 instead of equal ones |
+| 02 | The desk top is 38 mm (the engine's top is a carcass board); end panels on both sides of the tall unit |
+| 03 | The open niche between the lower drawer unit and the wall unit is made of loose panels, not a carcass; end panels |
+| 04 | The shelving is built from loose panels, with uprights that do not line up with the base units (described as one cabinet on them) |
+| 05 | Fridge housing; end panels |
+| 06 | The niche frame is 36 mm |
+| 08 | The leftmost door has no carcass behind it; doors run 40 mm above the carcasses (to 1981) |
+| 09 | A 36 mm worktop over several units, overhanging all round (not one cabinet's top); end panels; the drawer above the door has no fixed board under it |
 
 ### Results on the sketches (2026-12-11)
 
@@ -90,6 +92,8 @@ What the intake format (design version 1) cannot say yet, so a reading cannot ma
 | `opus-wall` (+`-synthetic`) | claude-opus-5-5 | + wall units (placement), fillers, fascia and handle direction in the design; split heights from aligned lines | 187/461 ¶ (on the old 431: 180) | **29/42** | 71/73 |
 
 ¶ From `opus-wall` on, the score also checks where a raised unit hangs (`placement.z`), fascias, fillers and horizontal handles, wherever the STEP model has them (30 more fields). On 05 the reading now matches the sketch's structure: wall units hung under the fascia, the tall column split at the wall units' underside, horizontal handles, the right fillers. The values it misses are not on the drawing: the wall units' 635 (it takes the learned 812), the fascia's 110 (default 100), 06's base height 392.
+
+‖ From the next run on, the keys also give bases (plinth or feet and their height), a cabinet's overhanging top, what is behind doors (`inside`) and the units standing on others in 04 and 09: 501 fields on the sketches. The `opus-wall` answers (read before the prompt described these), re-scored on them: 199/501, layout 29/42; every new field missed but 04's shelving height (80 mm default plinths, no overhang, nothing behind the doors, 09's niche on the floor).
 
 § Sonnet split the synthetic wall unit (one 2400 carcass, 3 columns) into six stacked units; Opus reads both.
 

@@ -7,6 +7,11 @@
       "width": 924,
       "height": 884,
       "depth": 600,
+      "base": {
+        "kind": "plinth",
+        "height": 100,
+        "setback": 25
+      },
       "columns": [
         {
           "sections": [
@@ -40,6 +45,11 @@
       "width": 924,
       "height": 688,
       "depth": 600,
+      "base": {
+        "kind": "plinth",
+        "height": 100,
+        "setback": 25
+      },
       "columns": [
         {
           "sections": [
@@ -58,6 +68,10 @@
       "width": 924,
       "height": 196,
       "depth": 320,
+      "placement": {
+        "x": 924,
+        "z": 688
+      },
       "columns": [
         {
           "sections": [

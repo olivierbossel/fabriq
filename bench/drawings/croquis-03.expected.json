@@ -7,6 +7,11 @@
       "width": 681,
       "height": 441,
       "depth": 550,
+      "base": {
+        "kind": "plinth",
+        "height": 90,
+        "setback": 0
+      },
       "columns": [
         {
           "sections": [
@@ -28,13 +33,30 @@
       "fillers": {
         "right": 100
       },
+      "base": {
+        "kind": "plinth",
+        "height": 90,
+        "setback": 0
+      },
       "columns": [
         {
           "sections": [
             {
               "kind": "door",
-              "shelves": 2,
-              "door": "double"
+              "shelves": 0,
+              "door": "double",
+              "inside": {
+                "along": "height",
+                "parts": [
+                  {
+                    "size": 450,
+                    "drawers": 2
+                  },
+                  {
+                    "shelves": 2
+                  }
+                ]
+              }
             }
           ]
         }
