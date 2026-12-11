@@ -44,9 +44,10 @@ export function thumbnailSvg(cabinets: ResolvedCabinet[], boards: Board[], opts:
   if (drawn.length === 0) return null;
   const side = opts.side ?? THUMBNAIL.side;
   const at = positions(drawn);
-  const left = Math.min(...drawn.map((c, i) => at[i]!.x - c.fillers.left));
-  const total = Math.max(...drawn.map((c, i) => at[i]!.x + c.width + c.fillers.right)) - left;
-  const tallest = Math.max(...drawn.map((c, i) => at[i]!.z + c.height + (c.fascia ?? 0)));
+  // A worktop overhangs the cabinets and stands on them.
+  const left = Math.min(...drawn.map((c, i) => at[i]!.x + Math.min(-c.fillers.left, c.worktop?.x ?? 0)));
+  const total = Math.max(...drawn.map((c, i) => at[i]!.x + Math.max(c.width + c.fillers.right, c.worktop ? c.worktop.x + c.worktop.length : 0))) - left;
+  const tallest = Math.max(...drawn.map((c, i) => at[i]!.z + Math.max(c.height + (c.fascia ?? 0), c.worktop ? c.worktop.z + c.worktop.thickness : 0)));
   const aspect = Math.min(THUMBNAIL.maxAspect, Math.max(THUMBNAIL.minAspect, total / tallest));
   const W = Math.round(aspect >= 1 ? side : side * aspect);
   const H = Math.round(aspect >= 1 ? side / aspect : side);

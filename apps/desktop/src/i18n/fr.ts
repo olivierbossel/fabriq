@@ -431,6 +431,7 @@ export const fr: Messages = {
     pullout_shelf: "Tablette coulissante",
     filler: "Fileur",
     fascia: "Bandeau",
+    worktop: "Plan de travail",
     front_panel: "Panneau de façade fixe",
     flap: "Abattant",
   },

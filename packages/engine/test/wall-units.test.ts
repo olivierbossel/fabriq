@@ -137,4 +137,20 @@ describe("wall units, fascia and fillers from version 1", () => {
     const filler = (id: string) => b.layout.parts.find((p) => p.cabinetId === id && p.role === "filler")!.x;
     expect(filler("t1")).toBe(filler("b1"));
   });
+
+  it("puts one worktop over several units, on the highest, overhanging them (sketch 09)", () => {
+    const d: DesignV1Input = {
+      schemaVersion: 1,
+      cabinets: [
+        { id: "c1", width: 924, height: 884, depth: 600, worktop: { span: 3, thickness: 36, overhang: { front: 41, left: 64, right: 63, back: 59 } }, columns: [{ sections: [{ kind: "drawers", drawers: 3 }] }] },
+        { id: "c2", width: 924, height: 688, depth: 600, columns: [{ sections: [{ kind: "door", door: "double" }] }] },
+        { id: "c3", width: 924, height: 196, depth: 320, placement: { x: 924, z: 688 }, columns: [{ sections: [{ kind: "open" }] }] },
+      ],
+    };
+    const b = createBuild(d, sampleSwissWorkshop, { nesting: false });
+    const line = b.parts.find((p) => p.role === "worktop")!;
+    expect(line).toMatchObject({ length: 1975, width: 700, thickness: 36, quantity: 1 });
+    expect(b.layout.parts.find((p) => p.role === "worktop")).toMatchObject({ x: -64, y: -41, z: 884, dx: 1975, dy: 700, dz: 36 });
+    expect(migrateDesign(downgradeDesign(migrateDesign(d))!)).toEqual(migrateDesign(d));
+  });
 });

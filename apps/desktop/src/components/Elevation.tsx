@@ -32,7 +32,7 @@ export function Elevation({ cabinet: c, doorGap, boards, highlight, onHoverSourc
   }, []);
 
   // The drawing reaches the top of the fascia board when there is one.
-  const drawnHeight = c.height + (c.fascia ?? 0);
+  const drawnHeight = Math.max(c.height + (c.fascia ?? 0), c.worktop ? c.worktop.z + c.worktop.thickness : 0);
   const s = Math.max(0, Math.min((size.w - M.left - M.right) / c.width, (size.h - M.top - M.bottom) / drawnHeight));
   // Centre the drawing in the free axis.
   const ox = M.left + Math.max(0, (size.w - M.left - M.right - c.width * s) / 2);

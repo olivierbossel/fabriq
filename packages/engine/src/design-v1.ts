@@ -118,6 +118,15 @@ export const CabinetV1Schema = z.object({
   base: z.object({ kind: z.enum(["plinth", "feet", "none"]), height: z.number().nonnegative().optional(), setback: z.number().nonnegative().optional() }).optional(),
   /** A top board on the sides, overhanging them by these amounts (a desk top, a worktop of its own). Not with a slope. */
   overhang: z.object({ front: z.number().nonnegative().optional(), left: z.number().nonnegative().optional(), right: z.number().nonnegative().optional(), back: z.number().nonnegative().optional() }).optional(),
+  /**
+   * A worktop on this cabinet and the next ones: one board over `span` cabinets (this one first, in order), on the
+   * highest of them, overhanging the carcasses. Not counted in any height.
+   */
+  worktop: z.object({
+    span: z.number().int().min(1).optional(),
+    thickness: z.number().positive().optional(),
+    overhang: z.object({ front: z.number().nonnegative().optional(), left: z.number().nonnegative().optional(), right: z.number().nonnegative().optional(), back: z.number().nonnegative().optional() }).optional(),
+  }).optional(),
   /** The handles of the cabinet's fronts. Omitted: vertical in the middle of doors, horizontal at the top of drawers. */
   handle: HandleV1Schema.optional(),
   /** Columns from left to right, separated by full-height uprights. */

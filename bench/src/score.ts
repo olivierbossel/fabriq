@@ -111,6 +111,10 @@ export function score(expected: AnyDesignInput, proposed: AnyDesignInput | null,
     // Where it hangs and what is around it: scored only where the expected design has them.
     if (ec.placement?.z) dim(`${p}.placement.z`, ec.placement.z, gc ? gc.placement?.z ?? 0 : undefined);
     if (ec.fascia) dim(`${p}.fascia`, ec.fascia, gc ? gc.fascia ?? 0 : undefined);
+    if (ec.worktop) {
+      dim(`${p}.worktop.thickness`, ec.worktop.thickness, gc ? gc.worktop?.thickness ?? 0 : undefined);
+      dim(`${p}.worktop.length`, ec.worktop.length, gc ? gc.worktop?.length ?? 0 : undefined);
+    }
     if (ec.fillers.left) dim(`${p}.fillers.left`, ec.fillers.left, gc?.fillers.left);
     if (ec.fillers.right) dim(`${p}.fillers.right`, ec.fillers.right, gc?.fillers.right);
     // A base and an overhanging top: scored only where the expected design states them.

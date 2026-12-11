@@ -1,4 +1,4 @@
-import type { AnyDesignInput } from "./design.ts";
+import type { AnyDesignInput, Design } from "./design.ts";
 import { deriveCabinet, mergeHardware, mergeParts, type DerivedCabinet } from "./derive.ts";
 import { isManufacturable, type EngineMessage } from "./messages.ts";
 import { EngineInputError } from "./errors.ts";
@@ -8,6 +8,39 @@ import type { HardwareLine, PartLine, RawPart } from "./parts.ts";
 import type { CompanyProfile, CompanyProfileInput } from "./profile.ts";
 import { runRules } from "./rules.ts";
 import { ENGINE_VERSION } from "./version.ts";
+
+/**
+ * The worktops of a design, resolved on the cabinet that carries each one: from the left of the first cabinet it covers
+ * to the right of the last (fillers included), plus the overhangs; on the highest of them; as deep as the deepest plus
+ * the overhangs. Cabinets stand where the layout puts them (side by side in design order, or where placed).
+ */
+function resolveWorktops(d: Design, cabinets: ResolvedCabinet[], profile: CompanyProfile): void {
+  const xs: number[] = [];
+  let cursor = 0;
+  for (const c of cabinets) {
+    const z = c.placement?.z ?? 0;
+    const x = c.placement ? c.placement.x : cursor + c.fillers.left;
+    if (!c.placement || (c.placement.rotation === 0 && !z)) cursor = x + c.width + c.fillers.right;
+    xs.push(x);
+  }
+  d.cabinets.forEach((cab, i) => {
+    const w = cab.worktop;
+    const r = cabinets[i]!;
+    if (!w || r.placement?.rotation) return;
+    const idx = cabinets.slice(i, i + (w.span ?? 1)).map((_, k) => i + k);
+    const left = Math.min(...idx.map((k) => xs[k]! - cabinets[k]!.fillers.left));
+    const right = Math.max(...idx.map((k) => xs[k]! + cabinets[k]!.width + cabinets[k]!.fillers.right));
+    const top = Math.max(...idx.map((k) => (cabinets[k]!.placement?.z ?? 0) + cabinets[k]!.height));
+    const depth = Math.max(...idx.map((k) => cabinets[k]!.depth));
+    const o = { front: w.overhang?.front ?? 0, left: w.overhang?.left ?? 0, right: w.overhang?.right ?? 0, back: w.overhang?.back ?? 0 };
+    const board = profile.boards.find((b) => b.id === w.material?.boardId) ?? profile.boards.find((b) => b.id === r.frontBoardId)!;
+    const round1 = (v: number) => Math.round(v * 10) / 10;
+    r.worktop = {
+      x: round1(left - xs[i]! - o.left), y: -o.front, z: round1(top - (r.placement?.z ?? 0)),
+      length: round1(right - left + o.left + o.right), depth: round1(depth + o.front + o.back), thickness: w.thickness ?? board.thickness, boardId: board.id,
+    };
+  });
+}
 
 export interface DeriveResult {
   engineVersion: string;
@@ -38,6 +71,7 @@ export function deriveParts(design: AnyDesignInput | unknown, profileInput: Comp
   }
   const messages: EngineMessage[] = [];
   const cabinets = d.cabinets.map((cab, i) => resolveCabinet(cab, profile, messages, i, d));
+  resolveWorktops(d, cabinets, profile);
   const raw: RawPart[] = [];
   const rawHw: DerivedCabinet["hardware"] = [];
   for (const cab of cabinets) {

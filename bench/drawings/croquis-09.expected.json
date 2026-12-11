@@ -12,6 +12,16 @@
         "height": 100,
         "setback": 25
       },
+      "worktop": {
+        "span": 3,
+        "thickness": 36,
+        "overhang": {
+          "front": 41,
+          "left": 64,
+          "right": 63,
+          "back": 59
+        }
+      },
       "columns": [
         {
           "sections": [

@@ -139,10 +139,12 @@ export function rowSummary(row: ResolvedNode): { front: FrontKind | null; drawer
   return { front, drawers: front ? 0 : drawers, shelves };
 }
 
-/** The fascia board on the cabinet's top, across it and its fillers. */
+/** The fascia board on the cabinet's top, across it and its fillers, and the worktop it carries (over the next cabinets too). */
 function fascia(c: ResolvedCabinet): ElevationRect[] {
-  if (!c.fascia) return [];
-  return [{ source: `${c.id}/fascia`, x: -c.fillers.left, z: c.height, w: c.fillers.left + c.width + c.fillers.right, h: c.fascia }];
+  const out: ElevationRect[] = [];
+  if (c.fascia) out.push({ source: `${c.id}/fascia`, x: -c.fillers.left, z: c.height, w: c.fillers.left + c.width + c.fillers.right, h: c.fascia });
+  if (c.worktop) out.push({ source: `${c.id}/worktop`, x: c.worktop.x, z: c.worktop.z, w: c.worktop.length, h: c.worktop.thickness });
+  return out;
 }
 
 export function elevationGeometry(c: ResolvedCabinet, _doorGap?: number): ElevationGeometry {

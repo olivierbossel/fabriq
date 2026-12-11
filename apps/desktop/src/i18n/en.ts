@@ -436,6 +436,7 @@ export const en = {
     pullout_shelf: "Shelf, pull-out",
     filler: "Filler",
     fascia: "Fascia",
+    worktop: "Worktop",
     front_panel: "Front panel, fixed",
     flap: "Flap",
   } satisfies Record<PartRole, string> as Record<PartRole, string>,

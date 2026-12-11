@@ -1,0 +1,508 @@
+{
+  "date": "2026-12-11T23:45:08.151Z",
+  "provider": "anthropic",
+  "model": "claude-opus-5-5",
+  "baseUrl": "https://api.anthropic.com",
+  "engineVersion": "0.7.0",
+  "profile": "atelier-demo v1",
+  "examples": null,
+  "summary": {
+    "fields": {
+      "correct": 9,
+      "total": 45
+    },
+    "layout": {
+      "matched": 0,
+      "expected": 4
+    },
+    "tokens": {
+      "input": 7687,
+      "output": 2358,
+      "cacheWritten": 7653,
+      "cacheRead": 0
+    },
+    "dollars": 0.085561,
+    "dimensions": {
+      "correct": 3,
+      "total": 23
+    },
+    "structure": {
+      "correct": 6,
+      "total": 22
+    },
+    "partsEqual": 0,
+    "drawings": 1
+  },
+  "rows": [
+    {
+      "name": "croquis-09",
+      "file": "croquis-09.jpg",
+      "status": "ok",
+      "attempts": 1,
+      "seconds": 24.1,
+      "tokens": {
+        "input": 7687,
+        "output": 2358,
+        "cacheWritten": 7653,
+        "cacheRead": 0
+      },
+      "score": {
+        "fields": [
+          {
+            "path": "cabinets.length",
+            "group": "structure",
+            "expected": 3,
+            "got": 2,
+            "ok": false
+          },
+          {
+            "path": "cabinets.0.width",
+            "group": "dimension",
+            "expected": 924,
+            "got": 900,
+            "ok": false
+          },
+          {
+            "path": "cabinets.0.height",
+            "group": "dimension",
+            "expected": 884,
+            "got": 880,
+            "ok": true
+          },
+          {
+            "path": "cabinets.0.depth",
+            "group": "dimension",
+            "expected": 600,
+            "got": 552,
+            "ok": false
+          },
+          {
+            "path": "cabinets.0.worktop.thickness",
+            "group": "dimension",
+            "expected": 36,
+            "got": 40,
+            "ok": true
+          },
+          {
+            "path": "cabinets.0.worktop.length",
+            "group": "dimension",
+            "expected": 1975,
+            "got": 1975,
+            "ok": true
+          },
+          {
+            "path": "cabinets.0.base.kind",
+            "group": "structure",
+            "expected": "plinth",
+            "got": "plinth",
+            "ok": true
+          },
+          {
+            "path": "cabinets.0.base.height",
+            "group": "dimension",
+            "expected": 100,
+            "got": 80,
+            "ok": false
+          },
+          {
+            "path": "cabinets.0.columns.length",
+            "group": "structure",
+            "expected": 2,
+            "got": 2,
+            "ok": true
+          },
+          {
+            "path": "cabinets.0.columns.0.width",
+            "group": "dimension",
+            "expected": 433.5,
+            "got": 421.5,
+            "ok": false
+          },
+          {
+            "path": "cabinets.0.columns.0.sections.length",
+            "group": "structure",
+            "expected": 1,
+            "got": 1,
+            "ok": true
+          },
+          {
+            "path": "cabinets.0.columns.0.sections.0.height",
+            "group": "dimension",
+            "expected": 746,
+            "got": 762,
+            "ok": false
+          },
+          {
+            "path": "cabinets.0.columns.0.sections.0.kind",
+            "group": "structure",
+            "expected": "drawers",
+            "got": "drawers",
+            "ok": true
+          },
+          {
+            "path": "cabinets.0.columns.0.sections.0.drawers",
+            "group": "structure",
+            "expected": 4,
+            "got": 3,
+            "ok": false
+          },
+          {
+            "path": "cabinets.0.columns.1.width",
+            "group": "dimension",
+            "expected": 433.5,
+            "got": 421.5,
+            "ok": false
+          },
+          {
+            "path": "cabinets.0.columns.1.sections.length",
+            "group": "structure",
+            "expected": 2,
+            "got": 1,
+            "ok": false
+          },
+          {
+            "path": "cabinets.0.columns.1.sections.0.height",
+            "group": "dimension",
+            "expected": 566,
+            "got": null,
+            "ok": false
+          },
+          {
+            "path": "cabinets.0.columns.1.sections.0.kind",
+            "group": "structure",
+            "expected": "door",
+            "got": null,
+            "ok": false
+          },
+          {
+            "path": "cabinets.0.columns.1.sections.0.door",
+            "group": "structure",
+            "expected": "left",
+            "got": null,
+            "ok": false
+          },
+          {
+            "path": "cabinets.0.columns.1.sections.0.shelves",
+            "group": "structure",
+            "expected": 2,
+            "got": null,
+            "ok": false
+          },
+          {
+            "path": "cabinets.0.columns.1.sections.1.height",
+            "group": "dimension",
+            "expected": 161,
+            "got": null,
+            "ok": false
+          },
+          {
+            "path": "cabinets.0.columns.1.sections.1.kind",
+            "group": "structure",
+            "expected": "drawers",
+            "got": null,
+            "ok": false
+          },
+          {
+            "path": "cabinets.0.columns.1.sections.1.drawers",
+            "group": "structure",
+            "expected": 1,
+            "got": null,
+            "ok": false
+          },
+          {
+            "path": "cabinets.1.width",
+            "group": "dimension",
+            "expected": 924,
+            "got": 900,
+            "ok": false
+          },
+          {
+            "path": "cabinets.1.height",
+            "group": "dimension",
+            "expected": 688,
+            "got": 880,
+            "ok": false
+          },
+          {
+            "path": "cabinets.1.depth",
+            "group": "dimension",
+            "expected": 600,
+            "got": 552,
+            "ok": false
+          },
+          {
+            "path": "cabinets.1.base.kind",
+            "group": "structure",
+            "expected": "plinth",
+            "got": "plinth",
+            "ok": true
+          },
+          {
+            "path": "cabinets.1.base.height",
+            "group": "dimension",
+            "expected": 100,
+            "got": 80,
+            "ok": false
+          },
+          {
+            "path": "cabinets.1.columns.length",
+            "group": "structure",
+            "expected": 1,
+            "got": 1,
+            "ok": true
+          },
+          {
+            "path": "cabinets.1.columns.0.width",
+            "group": "dimension",
+            "expected": 886,
+            "got": 862,
+            "ok": false
+          },
+          {
+            "path": "cabinets.1.columns.0.sections.length",
+            "group": "structure",
+            "expected": 1,
+            "got": 2,
+            "ok": false
+          },
+          {
+            "path": "cabinets.1.columns.0.sections.0.height",
+            "group": "dimension",
+            "expected": 550,
+            "got": null,
+            "ok": false
+          },
+          {
+            "path": "cabinets.1.columns.0.sections.0.kind",
+            "group": "structure",
+            "expected": "door",
+            "got": null,
+            "ok": false
+          },
+          {
+            "path": "cabinets.1.columns.0.sections.0.door",
+            "group": "structure",
+            "expected": "double",
+            "got": null,
+            "ok": false
+          },
+          {
+            "path": "cabinets.1.columns.0.sections.0.shelves",
+            "group": "structure",
+            "expected": 2,
+            "got": null,
+            "ok": false
+          },
+          {
+            "path": "cabinets.2.width",
+            "group": "dimension",
+            "expected": 924,
+            "got": null,
+            "ok": false
+          },
+          {
+            "path": "cabinets.2.height",
+            "group": "dimension",
+            "expected": 196,
+            "got": null,
+            "ok": false
+          },
+          {
+            "path": "cabinets.2.depth",
+            "group": "dimension",
+            "expected": 320,
+            "got": null,
+            "ok": false
+          },
+          {
+            "path": "cabinets.2.placement.z",
+            "group": "dimension",
+            "expected": 688,
+            "got": null,
+            "ok": false
+          },
+          {
+            "path": "cabinets.2.columns.length",
+            "group": "structure",
+            "expected": 1,
+            "got": null,
+            "ok": false
+          },
+          {
+            "path": "cabinets.2.columns.0.width",
+            "group": "dimension",
+            "expected": 886,
+            "got": null,
+            "ok": false
+          },
+          {
+            "path": "cabinets.2.columns.0.sections.length",
+            "group": "structure",
+            "expected": 1,
+            "got": null,
+            "ok": false
+          },
+          {
+            "path": "cabinets.2.columns.0.sections.0.height",
+            "group": "dimension",
+            "expected": 158,
+            "got": null,
+            "ok": false
+          },
+          {
+            "path": "cabinets.2.columns.0.sections.0.kind",
+            "group": "structure",
+            "expected": "open",
+            "got": null,
+            "ok": false
+          },
+          {
+            "path": "cabinets.2.columns.0.sections.0.shelves",
+            "group": "structure",
+            "expected": 0,
+            "got": null,
+            "ok": false
+          }
+        ],
+        "correct": 9,
+        "total": 45,
+        "dimensions": {
+          "correct": 3,
+          "total": 23
+        },
+        "structure": {
+          "correct": 6,
+          "total": 22
+        },
+        "partsEqual": false,
+        "partLines": {
+          "matched": 0,
+          "expected": 31,
+          "proposed": 21
+        },
+        "layout": {
+          "matched": 0,
+          "expected": 4
+        }
+      },
+      "proposal": {
+        "schemaVersion": 2,
+        "cabinets": [
+          {
+            "id": "c1",
+            "name": "Meuble rangement – tiroirs",
+            "width": 900,
+            "height": 880,
+            "depth": 552,
+            "base": {
+              "kind": "plinth"
+            },
+            "worktop": {
+              "span": 2,
+              "thickness": 40,
+              "overhang": {
+                "front": 20,
+                "left": 87.5,
+                "right": 87.5,
+                "back": 0
+              }
+            },
+            "handle": {
+              "kind": "model",
+              "orientation": "horizontal",
+              "position": "top"
+            },
+            "columns": [
+              {
+                "id": "col0",
+                "root": {
+                  "id": "sec0",
+                  "elements": [
+                    {
+                      "id": "drawers",
+                      "type": "drawers",
+                      "count": 3
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "col1",
+                "root": {
+                  "id": "sec0",
+                  "elements": [
+                    {
+                      "id": "drawers",
+                      "type": "drawers",
+                      "count": 3
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "c2",
+            "name": "Meuble rangement – portes",
+            "width": 900,
+            "height": 880,
+            "depth": 552,
+            "base": {
+              "kind": "plinth"
+            },
+            "columns": [
+              {
+                "id": "col0",
+                "root": {
+                  "id": "root",
+                  "split": {
+                    "along": "height",
+                    "children": [
+                      {
+                        "id": "sec0",
+                        "elements": [
+                          {
+                            "id": "shelf0",
+                            "type": "shelf"
+                          }
+                        ],
+                        "front": {
+                          "kind": "double"
+                        }
+                      },
+                      {
+                        "id": "sec1"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "answers": [
+        "{\"units\":[{\"what\":\"drawer unit, two columns of 3 drawers each\",\"from\":\"left part of the run, under the top board\",\"sizes\":\"width not written: the door unit is drawn about twice as wide as one drawer column, so the drawer unit (two columns) and the door unit are equal modules of 900 (round module, habit width 900); height 920 written minus worktop 40 (default) = 880 (matches the habit family 882); depth not written: habit family 552\",\"on\":\"floor\"},{\"what\":\"unit with an open niche above a double door\",\"from\":\"right part of the run, under the top board\",\"sizes\":\"width 900 (equal module to the drawer unit, see above); height 920 − 40 = 880; depth: habit 552\",\"on\":\"floor\"}],\"outside\":[\"worktop (top board) on top, overhanging both ends: 1975 is its length\",\"plinth under the fronts, included in the units' height\"],\"design\":{\"schemaVersion\":1,\"cabinets\":[{\"id\":\"c1\",\"name\":\"Meuble rangement – tiroirs\",\"width\":900,\"height\":880,\"depth\":552,\"base\":{\"kind\":\"plinth\"},\"worktop\":{\"span\":2,\"thickness\":40,\"overhang\":{\"front\":20,\"left\":87.5,\"right\":87.5,\"back\":0}},\"handle\":{\"orientation\":\"horizontal\",\"position\":\"top\"},\"columns\":[{\"sections\":[{\"kind\":\"drawers\",\"drawers\":3}]},{\"sections\":[{\"kind\":\"drawers\",\"drawers\":3}]}]},{\"id\":\"c2\",\"name\":\"Meuble rangement – portes\",\"width\":900,\"height\":880,\"depth\":552,\"base\":{\"kind\":\"plinth\"},\"columns\":[{\"sections\":[{\"kind\":\"door\",\"door\":\"double\",\"shelves\":1},{\"kind\":\"open\",\"shelves\":0}]}]}]},\"notes\":[\"Only the worktop length 1975 and overall height 920 are written. Unit widths assumed as two equal 900 modules (door unit drawn about twice one drawer column); the remaining 175 is the top board overhang, split equally left and right.\",\"Worktop thickness 40 (industry default), so the carcasses are 880 high including the plinth (close to the workshop's 882 family).\",\"Depth not given: taken from the workshop family 882 × 552.\",\"Drawer unit built as one 900 unit with two columns (middle upright); it could also be two 450 units.\",\"One adjustable shelf assumed behind the double door; none is drawn.\",\"Plinth height not written: workshop default.\"],\"uncertain\":[\"cabinets.0.width\",\"cabinets.1.width\",\"cabinets.0.height\",\"cabinets.1.height\",\"cabinets.0.depth\",\"cabinets.1.depth\",\"cabinets.0.worktop.thickness\",\"cabinets.0.worktop.overhang\",\"cabinets.1.columns.0.sections.0.shelves\"]}"
+      ],
+      "notes": [
+        "Only the worktop length 1975 and overall height 920 are written. Unit widths assumed as two equal 900 modules (door unit drawn about twice one drawer column); the remaining 175 is the top board overhang, split equally left and right.",
+        "Worktop thickness 40 (industry default), so the carcasses are 880 high including the plinth (close to the workshop's 882 family).",
+        "Depth not given: taken from the workshop family 882 × 552.",
+        "Drawer unit built as one 900 unit with two columns (middle upright); it could also be two 450 units.",
+        "One adjustable shelf assumed behind the double door; none is drawn.",
+        "Plinth height not written: workshop default."
+      ],
+      "uncertain": [
+        "cabinets.0.width",
+        "cabinets.1.width",
+        "cabinets.0.height",
+        "cabinets.1.height",
+        "cabinets.0.depth",
+        "cabinets.1.depth",
+        "cabinets.0.worktop.thickness",
+        "cabinets.0.worktop.overhang",
+        "cabinets.1.columns.0.root.split.children.0.elements"
+      ]
+    }
+  ]
+}

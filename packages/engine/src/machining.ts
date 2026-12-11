@@ -225,7 +225,7 @@ function faceNormal(p: PlacedPart, group: PlacedPart[]): V {
   switch (p.role) {
     case "side": return p.source.endsWith("/sideL") ? t : scale(t, -1);
     case "upright": case "divider": return scale(t, -1);
-    case "top": case "fixed_shelf": return scale(t, -1);
+    case "top": case "fixed_shelf": case "worktop": return scale(t, -1);
     case "bottom": case "adjustable_shelf": case "glass_shelf": case "pullout_shelf": case "drawer_bottom": return t;
     case "back": return scale(t, -1);
     case "plinth": return p.source.endsWith("/plinthRear") ? scale(t, -1) : t;

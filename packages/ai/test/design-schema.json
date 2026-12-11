@@ -133,6 +133,41 @@
               }
             }
           },
+          "worktop": {
+            "type": "object",
+            "properties": {
+              "span": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "thickness": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "overhang": {
+                "type": "object",
+                "properties": {
+                  "front": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "left": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "right": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "back": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
           "handle": {
             "type": "object",
             "properties": {

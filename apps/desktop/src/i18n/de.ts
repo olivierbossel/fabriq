@@ -430,6 +430,7 @@ export const de: Messages = {
     pullout_shelf: "Tablar, ausziehbar",
     filler: "Passleiste",
     fascia: "Blende",
+    worktop: "Arbeitsplatte",
     front_panel: "Blende, fest",
     flap: "Klappe",
   },

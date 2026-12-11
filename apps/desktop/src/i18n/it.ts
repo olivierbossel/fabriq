@@ -430,6 +430,7 @@ export const it: Messages = {
     pullout_shelf: "Ripiano estraibile",
     filler: "Compensatore",
     fascia: "Fascia",
+    worktop: "Piano di lavoro",
     front_panel: "Pannello frontale fisso",
     flap: "Ribalta",
   },

@@ -228,6 +228,11 @@ export interface ResolvedCabinet {
   fillers: { left: number; right: number };
   /** Height of the fascia board on the top; absent without one. */
   fascia?: number;
+  /**
+   * The worktop this cabinet carries (over it and the next ones): its lower left front corner in the cabinet's frame
+   * (x from its left outer face, y from its carcass front, z from its own floor), its sizes and board.
+   */
+  worktop?: { x: number; y: number; z: number; length: number; depth: number; thickness: number; boardId: string };
   doubleSided: boolean;
   /** As given in the design; without one the layout puts the cabinet after the previous one. */
   placement?: { x: number; y: number; z?: number; rotation: 0 | 90 | 180 | 270; against: "wall" | "free" };

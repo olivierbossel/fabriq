@@ -87,6 +87,7 @@ function migrateCabinet(c: Partial<CabinetV1>): Cabinet {
   }
   if (c.fillers !== undefined) out.fillers = { ...c.fillers };
   if (c.fascia !== undefined) out.fascia = { ...c.fascia };
+  if (c.worktop !== undefined) out.worktop = c.worktop.overhang ? { ...c.worktop, overhang: { ...c.worktop.overhang } } : { ...c.worktop };
   if (c.handle !== undefined) out.handle = { kind: "model", ...c.handle };
   // Keep the key order of v1 cabinets readable: id, name, sizes, materials, columns.
   const { columns, ...rest } = out;
@@ -145,7 +146,7 @@ export function downgradeDesignPath(path: string, design: Pick<Design, "cabinets
   }
   if (key === "top" && parts[3] === "slope") return [`${head}.slope`, ...parts.slice(4)].join(".");
   if (key === "top" && parts[3] === "overhang") return [`${head}.overhang`, ...parts.slice(4, 5)].join(".");
-  if (["placement", "fillers", "fascia", "handle", "base"].includes(key)) return [head, ...parts.slice(2, 4)].join(".");
+  if (["placement", "fillers", "fascia", "handle", "base", "worktop"].includes(key)) return [head, ...parts.slice(2, 4)].join(".");
   if (key !== "columns") return ["width", "height", "depth", "name", "id"].includes(key) ? `${head}.${key}` : head;
   if (parts[3] === undefined) return `${head}.columns`;
   const j = Number(parts[3]);
@@ -240,6 +241,11 @@ export function downgradeDesign(input: AnyDesignInput): DesignV1Input | null {
     if (p) out.placement = p.z ? { x: p.x, z: p.z } : { x: p.x };
     if (c.fillers) out.fillers = { ...c.fillers };
     if (c.fascia) out.fascia = { ...c.fascia };
+    if (c.worktop) {
+      // A worktop of its own board is not version 1's.
+      if (c.worktop.material) return null;
+      out.worktop = c.worktop.overhang ? { ...c.worktop, overhang: { ...c.worktop.overhang } } : { ...c.worktop };
+    }
     if (h) out.handle = h;
     cabinets.push(out);
   }

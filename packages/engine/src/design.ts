@@ -340,6 +340,18 @@ export const CabinetSchema = z.object({
    * it closes the gap up to the ceiling. Not counted in the cabinet's height.
    */
   fascia: z.object({ height: z.number().positive() }).optional(),
+  /**
+   * A worktop resting on this cabinet and the next ones: one board over `span` cabinets in design order (this one
+   * included, default 1), across them and their fillers, on the highest of them, overhanging the carcasses by
+   * `overhang`. `thickness`: the worktop's (default: its board's); `material`: its board (default: the front board).
+   * Not counted in the cabinets' height.
+   */
+  worktop: z.object({
+    span: z.number().int().min(1).optional(),
+    thickness: z.number().positive().optional(),
+    overhang: z.object({ front: z.number().nonnegative().optional(), left: z.number().nonnegative().optional(), right: z.number().nonnegative().optional(), back: z.number().nonnegative().optional() }).optional(),
+    material: MaterialRefSchema.optional(),
+  }).optional(),
   /** Used from both sides (room divider): no back, rear edges banded. */
   doubleSided: z.boolean().optional(),
   materials: MaterialsSchema.optional(),
