@@ -135,7 +135,7 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
     } else if (cab.back.kind === "overlay") {
       place("back", `${cab.id}/back`, FACING, (s) => [0, D - s.y, B]);
     }
-    place("plinth", `${cab.id}/plinthFront`, FACING, () => [0, cab.base.setback, 0]);
+    place("plinth", `${cab.id}/plinthFront`, FACING, () => [-cab.fillers.left, cab.base.setback, 0]);
     place("plinth", `${cab.id}/plinthRear`, FACING, (s) => [0, D - s.y, 0]);
     place("filler", `${cab.id}/fillerL`, DOOR, (s) => [-s.x, -s.y, B]);
     place("filler", `${cab.id}/fillerR`, DOOR, (s) => [W, -s.y, B]);

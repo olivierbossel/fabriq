@@ -392,7 +392,8 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
 
   if (cab.base.kind === "plinth" && cab.baseHeight > 0) {
     // Plinth boards are fixed with brackets on assembly: no machining.
-    part("plinth", carcass, cab.width, cab.baseHeight, { ...noEdges(), length1: ce }, ops(), `${id}/plinthFront`);
+    // The front board runs under the fillers too, so it ends where they do.
+    part("plinth", carcass, cab.fillers.left + cab.width + cab.fillers.right, cab.baseHeight, { ...noEdges(), length1: ce }, ops(), `${id}/plinthFront`);
     part("plinth", carcass, cab.width, cab.baseHeight, noEdges(), ops(), `${id}/plinthRear`);
   } else if (cab.base.kind === "feet") {
     fitting("foot", 4 + 2 * (n - 1), id);

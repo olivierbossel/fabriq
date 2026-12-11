@@ -59,8 +59,8 @@ export const SectionV1Schema = z
     kind: z.enum(["open", "door", "drawers"]),
     /** Adjustable shelves inside the section (open or behind a door). */
     shelves: z.number().int().min(0).default(0),
-    /** Required when kind = "door". */
-    door: z.enum(["left", "right", "double"]).optional(),
+    /** Required when kind = "door": hinged on the left or right, two leaves, or a flap opening up (lift-up) or down (drop-down). */
+    door: z.enum(["left", "right", "double", "up", "down"]).optional(),
     /** Required when kind = "drawers": number of stacked drawers. */
     drawers: z.number().int().min(1).optional(),
     /** The handles of this section's fronts, when drawn otherwise than the cabinet's. */

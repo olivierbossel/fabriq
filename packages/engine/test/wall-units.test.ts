@@ -80,4 +80,18 @@ describe("wall units, fascia and fillers from version 1", () => {
       expect(h.y).toBeGreaterThan(0); expect(h.y).toBeLessThan(width);
     }
   });
+
+  it("runs the front plinth under the fillers", () => {
+    const plinth = parts("base").find((p) => p.source === "base/plinthFront")!;
+    expect(plinth).toMatchObject({ x: 600, dx: 700 });
+  });
+
+  it("reads a door opening upwards as a lift-up flap, and back", () => {
+    const up: DesignV1Input = { schemaVersion: 1, cabinets: [{ id: "w", width: 600, height: 635, depth: 320, placement: { x: 0, z: 1644 }, columns: [{ sections: [{ kind: "door", door: "up", shelves: 1 }] }] }] };
+    const v2 = migrateDesign(up);
+    expect(v2.cabinets[0]!.columns[0]!.root.front).toEqual({ kind: "lift_up" });
+    expect(downgradeDesign(v2)).toEqual({ schemaVersion: 1, cabinets: [{ ...up.cabinets[0], columns: [{ sections: [{ kind: "door", door: "up", shelves: 1 }] }] }] });
+    const b = createBuild(up, sampleSwissWorkshop, { nesting: false });
+    expect(b.layout.parts.some((p) => p.role === "flap")).toBe(true);
+  });
 });

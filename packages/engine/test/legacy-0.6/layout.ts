@@ -139,7 +139,7 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
       const b = runBack(cab, runs, k, c.back);
       if (b && r.back) place("back", r.back, FACING, (s) => [b.x, cab.back.kind === "inset" ? r.depth - c.back.insetFromRear - s.y : r.depth - s.y, b.z]);
     });
-    place("plinth", `${cab.id}/plinthFront`, FACING, () => [0, cab.base.setback, 0]);
+    place("plinth", `${cab.id}/plinthFront`, FACING, () => [-cab.fillers.left, cab.base.setback, 0]);
     // The rear plinth board stands under the back of the shallowest column.
     const rear = Math.min(...cab.columns.map((col) => columnSize(cab, col).depth));
     place("plinth", `${cab.id}/plinthRear`, FACING, (s) => [0, rear - s.y, 0]);

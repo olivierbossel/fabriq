@@ -169,7 +169,7 @@ export function elevationGeometry(c: ResolvedCabinet, _doorGap?: number): Elevat
       const u = uprightOf(c, runs, col.index);
       return { source: `${c.id}/upright${col.index}`, x: col.x - t, z: u.z, w: t, h: u.length };
     }),
-    ...(c.base.kind === "plinth" && B > 0 ? [{ source: `${c.id}/plinthFront`, x: 0, z: 0, w: c.width, h: B }] : []),
+    ...(c.base.kind === "plinth" && B > 0 ? [{ source: `${c.id}/plinthFront`, x: -c.fillers.left, z: 0, w: c.fillers.left + c.width + c.fillers.right, h: B }] : []),
     ...(c.fillers.left > 0 ? [{ source: `${c.id}/fillerL`, x: -c.fillers.left, z: B, w: c.fillers.left, h: first.carcassHeight }] : []),
     ...(c.fillers.right > 0 ? [{ source: `${c.id}/fillerR`, x: c.width, z: B, w: c.fillers.right, h: last.carcassHeight }] : []),
     ...fascia(c),
@@ -191,7 +191,7 @@ function slopedGeometry(c: ResolvedCabinet, sl: NonNullable<ReturnType<typeof sl
     ...(c.top.kind === "none" ? [] : [shape(`${c.id}/top`, [[t, ceil(t)], [W - t, ceil(W - t)], [W - t, top(W - t)], [t, top(t)]])]),
     { source: `${c.id}/bottom`, x: t, z: B, w: W - 2 * t, h: t },
     ...c.columns.slice(1).map((col) => shape(`${c.id}/upright${col.index}`, [[col.x - t, B + t], [col.x, B + t], [col.x, ceil(col.x)], [col.x - t, ceil(col.x - t)]])),
-    ...(c.base.kind === "plinth" && B > 0 ? [{ source: `${c.id}/plinthFront`, x: 0, z: 0, w: W, h: B }] : []),
+    ...(c.base.kind === "plinth" && B > 0 ? [{ source: `${c.id}/plinthFront`, x: -c.fillers.left, z: 0, w: c.fillers.left + W + c.fillers.right, h: B }] : []),
     ...(c.fillers.left > 0 ? [{ source: `${c.id}/fillerL`, x: -c.fillers.left, z: B, w: c.fillers.left, h: top(0) - B }] : []),
     ...(c.fillers.right > 0 ? [{ source: `${c.id}/fillerR`, x: W, z: B, w: c.fillers.right, h: top(W) - B }] : []),
     ...fascia(c),

@@ -8,7 +8,7 @@ import type { CabinetV1, ColumnV1, DesignV1Input, InsideV1, PartV1, SectionV1 } 
  *
  * - A column with one section gets that section as its root compartment (a leaf); its given height becomes the root's
  *   size. A column with several sections gets a root split along the height whose children are the sections.
- * - Kind `door` becomes a front (`left` → `hinged_left`, `right` → `hinged_right`, `double`); kind `drawers` a drawers
+ * - Kind `door` becomes a front (`left` → `hinged_left`, `right` → `hinged_right`, `double`, `up` → `lift_up`, `down` → `drop_down`); kind `drawers` a drawers
  *   element (its shelves were ignored by v1 and are dropped); adjustable shelves become shelf elements.
  * - Cabinet board overrides become the cabinet's `carcass` and `front` materials.
  * - A column's own outside height and depth (lower or shallower than the cabinet) are kept as they are.
@@ -23,7 +23,7 @@ export function migrateDesign(input: DesignV1Input): Design {
   return { schemaVersion: 2, cabinets: (d.cabinets ?? []).map((c) => migrateCabinet(c as CabinetV1)) };
 }
 
-const DOOR: Record<NonNullable<SectionV1["door"]>, Front["kind"]> = { left: "hinged_left", right: "hinged_right", double: "double" };
+const DOOR: Record<NonNullable<SectionV1["door"]>, Front["kind"]> = { left: "hinged_left", right: "hinged_right", double: "double", up: "lift_up", down: "drop_down" };
 
 function migratePart(p: PartV1, id: string): Compartment {
   const node: Compartment = { id };
@@ -183,7 +183,7 @@ export function v1PathOf(path: string): string {
     .replace(/^(cabinets\.\d+)\.materials\.front\.boardId$/, "$1.frontBoardId");
 }
 
-const DOOR_V1: Partial<Record<Front["kind"], NonNullable<SectionV1["door"]>>> = { hinged_left: "left", hinged_right: "right", double: "double" };
+const DOOR_V1: Partial<Record<Front["kind"], NonNullable<SectionV1["door"]>>> = { hinged_left: "left", hinged_right: "right", double: "double", lift_up: "up", drop_down: "down" };
 
 /**
  * Version 2 → version 1, for designs that version 1 can describe (drawing intake shows past jobs to the model in the
