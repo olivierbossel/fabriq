@@ -1,11 +1,11 @@
 /** AI provider abstraction: cloud and local models behind one interface. Builds and parses requests; never touches the network itself. */
 export * from "./types.ts";
-export { complete, listModels, completionRequest, completionText, cleanAnswer, parseJsonAnswer, REASONING_ALLOWANCE } from "./adapters.ts";
+export { complete, listModels, completionRequest, completionText, completionUsage, cleanAnswer, parseJsonAnswer, REASONING_ALLOWANCE } from "./adapters.ts";
 export { checkModel, resolveRoute, RED_PNG_BASE64, type RouteProblem, type RouteStatus } from "./probes.ts";
-export { habitsText, MIN_HABIT_DESIGNS } from "./habits.ts";
+export { habitsText, unitFamilies, MIN_HABIT_DESIGNS } from "./habits.ts";
 export {
   runIntake, validateProposal, extractAnswer, normalisePath, pathExists, uncertainPaths, intakeSystemPrompt, repairText, examplesText,
-  runRework, reworkText, enforceKept, MAX_EARLIER,
+  runRework, reworkText, enforceKept, MAX_EARLIER, checkText,
   DESIGN_DESCRIPTION, INTAKE_INSTRUCTION, DEFAULT_MAX_REPAIRS, EXAMPLES_HEADING, MAX_EXAMPLES, INDUSTRY_DEFAULTS, defaultsText,
   type IntakeDefaults, type WorkshopKnowledge,
   type DrawingImage, type IntakeAttempt, type IntakeExample, type IntakeOptions, type IntakeProblem, type IntakeProgress, type IntakeResult,

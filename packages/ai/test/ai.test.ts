@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  checkModel, complete, completionRequest, emptySettings, KINDS, listModels, parseJsonAnswer, parseSettings, REASONING_ALLOWANCE, resolveRoute,
+  checkModel, complete, completionRequest, completionUsage, emptySettings, KINDS, listModels, parseJsonAnswer, parseSettings, REASONING_ALLOWANCE, resolveRoute,
   type AiSettings, type HttpRequest, type HttpResponse, type ProviderConfig, type ProviderKind,
 } from "../src/index.ts";
 
@@ -25,8 +25,23 @@ describe("completion requests", () => {
     expect(req.auth).toBe("x-api-key");
     expect(req.headers["anthropic-version"]).toBe("2023-06-01");
     const body = JSON.parse(req.body!);
-    expect(body.messages[0].content[0]).toEqual({ type: "image", source: { type: "base64", media_type: "image/png", data: "AAAA" } });
-    expect(body.system).toMatch(/JSON object/);
+    expect(body.messages[0].content[0]).toEqual({ type: "image", source: { type: "base64", media_type: "image/png", data: "AAAA" }, cache_control: { type: "ephemeral" } });
+    expect(body.system[0].text).toMatch(/JSON object/);
+    expect(body.system[0].cache_control).toEqual({ type: "ephemeral" });
+  });
+
+  it("Anthropic: Claude 5 gets thinking room on top of max_tokens and the effort asked", () => {
+    const body = JSON.parse(completionRequest(provider("anthropic"), { model: "claude-opus-5-5", maxTokens: 4096, effort: "high", content: [] }).body!);
+    expect(body.max_tokens).toBe(4096 + REASONING_ALLOWANCE);
+    expect(body.output_config).toEqual({ effort: "high" });
+    const older = JSON.parse(completionRequest(provider("anthropic"), { model: "claude-x", maxTokens: 4096, effort: "high", content: [] }).body!);
+    expect(older.max_tokens).toBe(4096);
+    expect(older.output_config).toBeUndefined();
+  });
+
+  it("Anthropic: usage counts cache writes and reads as input", () => {
+    const usage = completionUsage(provider("anthropic"), { usage: { input_tokens: 100, output_tokens: 50, cache_creation_input_tokens: 3000, cache_read_input_tokens: 2000 } });
+    expect(usage).toEqual({ input: 5100, output: 50, cacheWritten: 3000, cacheRead: 2000 });
   });
 
   it("OpenAI-compatible: chat completions, data URL image, json_object format, no key for Ollama", () => {
@@ -79,6 +94,15 @@ describe("completion requests", () => {
   it("uses the edited base URL without a trailing slash", () => {
     const req = completionRequest(provider("lmstudio", { baseUrl: "http://10.0.0.5:1234/v1/" }), { model: "m", content: [] });
     expect(req.url).toBe("http://10.0.0.5:1234/v1/chat/completions");
+  });
+});
+
+describe("token usage", () => {
+  it("reads billed tokens per wire format", () => {
+    expect(completionUsage(provider("anthropic"), { usage: { input_tokens: 10, output_tokens: 3 } })).toEqual({ input: 10, output: 3 });
+    expect(completionUsage(provider("openai"), { usage: { prompt_tokens: 7, completion_tokens: 2 } })).toEqual({ input: 7, output: 2 });
+    expect(completionUsage(provider("google"), { usageMetadata: { promptTokenCount: 5, candidatesTokenCount: 1 } })).toEqual({ input: 5, output: 1 });
+    expect(completionUsage(provider("ollama"), {})).toBeUndefined();
   });
 });
 

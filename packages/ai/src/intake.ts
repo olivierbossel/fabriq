@@ -4,7 +4,7 @@ import {
 } from "@timbr/engine";
 import { complete } from "./adapters.ts";
 import { habitsText } from "./habits.ts";
-import { ProviderError, type ContentPart, type ProviderConfig, type Transport } from "./types.ts";
+import { ProviderError, type CompleteRequest, type ContentPart, type ProviderConfig, type TokenUsage, type Transport } from "./types.ts";
 
 /**
  * Drawing intake: a drawing image goes to a vision model, which proposes a design.
@@ -31,6 +31,8 @@ export interface IntakeAttempt {
   text: string;
   ms: number;
   problems: IntakeProblem[];
+  /** Tokens billed for this attempt, when the provider reports them. */
+  usage?: TokenUsage;
 }
 
 export type IntakeResult =
@@ -65,6 +67,15 @@ export interface IntakeOptions {
   habits?: readonly AnyDesignInput[];
   /** The workshop's industry defaults (settings). Default `INDUSTRY_DEFAULTS`. */
   defaults?: IntakeDefaults;
+  /**
+   * Draws a reading as the software sees it (front views side by side, labelled c1, c2…). Given, every accepted
+   * reading is shown back to the model next to the drawing, `checks` times, to compare and correct.
+   */
+  drawReading?: (design: Design) => Promise<DrawingImage | null>;
+  /** Check rounds with `drawReading`. Default 1. */
+  checks?: number;
+  /** Reasoning effort for models that take it (Claude 5); high when absent. */
+  effort?: CompleteRequest["effort"];
 }
 
 /** A past job of the workshop, read and checked by a person: a short description and its design. */
@@ -79,6 +90,8 @@ export const MAX_EXAMPLES = 2;
 
 export const DEFAULT_MAX_REPAIRS = 2;
 const MAX_TOKENS = 4096;
+/** Reading a drawing is hard spatial reasoning: high effort read better than the medium default (bench, Opus 5.5: 158 → 163–165 of 431 fields). */
+const INTAKE_EFFORT = "high";
 /** Repairs run slightly warmer than the first reading, so that a model does not repeat a rejected answer word for word. */
 const REPAIR_TEMPERATURE = 0.3;
 
@@ -136,10 +149,18 @@ export const RULES = `Rules:
 - Give a cabinet "slope" only when its top visibly runs at an angle in the front view (one side lower than the other, as under a roof). The cabinet's "height" is then its HIGHER side and the slope's "height" its lower side. Do not combine a slope with column heights or depths.
 - If the drawing shows several separate cabinets, describe each one as its own cabinet.
 - Do not compute parts, materials, hardware or prices. Only describe the furniture.
-- If a value is not readable, give your best guess and list its path in "uncertain".
+- If a value is not readable or cannot be deduced, take the workshop's habit or the industry default (never a size measured on the drawing) and list its path in "uncertain".
+
+How to get every size (never measure the drawing):
+- NEVER estimate a size from the length of a line: lines in a drawing, above all a sketch, are not drawn to scale.
+- Every size is either WRITTEN on the drawing, or DEDUCED from the written sizes by arithmetic. Write down which in "units" ("width: 1438 written, minus two 19 end panels, halved").
+- A unit or module without its own dimension is a multiple or simple ratio of the main module size: units are built in ROUND sizes (multiples of 50 mm; 600 is the most common module, units drawn twice as wide are 2 modules = 1200). A module that is not such a ratio has its size written on the drawing.
+- To deduce the units' widths from a written overall size: take away the end panels, then share what is left between the modules drawn alike. If that gives a round size, it is the answer (1438 − 2×19 = 1400, two equal units → 700 each). If it does not (3290 − 2×19 = 3252, four units drawn alike → 813, not round), the units are the standard round module (here 800) and the rest (52) is in filler strips at the ends of the runs (a narrow strip next to a wall or a tall unit): never spread the rest over the units.
+- A height that is neither written nor deducible from written sizes (for example base units under a worktop when only the overall height is given) takes the workshop's habits, else the industry default below. Never a value read off the drawing's proportions.
 
 How furniture is built (read the drawing with this in mind):
 - Panel furniture is built from separate units (carcasses), each with its own two sides, placed side by side or stacked. A run drawn as one long block is usually several units: split it at the vertical lines that run the full height of the run, into units of 300 to 1200 mm (a unit has one or two doors, or one stack of drawers, per column; one or two columns). Describe each unit as its own cabinet.
+- Stacked units: a horizontal line that crosses the whole run, every column of it, with different fronts above and below (doors below and open shelves above, tall doors below and short doors above), separates two rows of units, one standing on the other. Describe the upper row as its own cabinet(s), not as sections of tall cabinets. When some unit of the run goes up through that line (a tall door from the floor to the top), the line does not split the units next to it: each of their columns is one tall cabinet with sections (a door, an open niche, a door).
 - Order the cabinets: first those standing on the floor, from left to right; then those above them (wall units, units standing on other units, a desk or box fixed higher up), from left to right. A cabinet above others has its own height (its carcass only), not the height from the floor.
 - An overall dimension often includes parts that are not units: a visible end panel at each free end of a run, filler strips, a worktop on top, a fascia board. A double line at the end of a run is an end panel. Subtract them: the cabinets' widths add up to the overall width minus these parts.
 - A worktop or top board drawn over the units is not part of their height.`;
@@ -161,6 +182,8 @@ export interface IntakeDefaults {
   endPanel: number;
   /** Worktop thickness. */
   worktop: number;
+  /** Height of a fascia board (bandeau) between tall units and the ceiling, when it is drawn but not dimensioned. */
+  fascia: number;
 }
 
 export const INDUSTRY_DEFAULTS: IntakeDefaults = {
@@ -170,6 +193,7 @@ export const INDUSTRY_DEFAULTS: IntakeDefaults = {
   wallUnitHeight: 720,
   endPanel: 19,
   worktop: 40,
+  fascia: 100,
 };
 
 /** The defaults block of the intake prompt. */
@@ -178,7 +202,7 @@ export function defaultsText(d: IntakeDefaults = INDUSTRY_DEFAULTS): string {
 - Depth (doors excluded): kitchen base and tall units ${d.depth.kitchen}; wardrobes and dressing units ${d.depth.wardrobe}; sideboards and low units ${d.depth.sideboard}; wall units ${d.depth.wall}; shelving and bookcases ${d.depth.shelving}; desks ${d.depth.desk}.
 - Kitchen base units standing on the floor: ${d.baseUnitHeight} high, base included (on a ${d.plinth} plinth), when only the worktop height is given.
 - Wall units: ${d.wallUnitHeight} high.
-- Visible end panels ${d.endPanel} thick; worktops ${d.worktop} thick.
+- Visible end panels ${d.endPanel} thick; worktops ${d.worktop} thick; a fascia board drawn above tall units (a band up to the ceiling) ${d.fascia} high. A unit's height includes its plinth, never the fascia or worktop above it: a tall unit under a fascia is the overall height minus the fascia.
 - Drawers: equal fronts unless drawn otherwise.`;
 }
 
@@ -187,7 +211,8 @@ const ANSWER = `Answer with ONE JSON object and nothing else. Write "units" FIRS
   "units": [                     // every separate unit (carcass) you see, before writing the design
     {
       "what": "base unit with 3 drawers",          // short description
-      "from": "left end of the run, 0–900 of 1838", // where it is in the drawing (outline, position along the overall dimension)
+      "from": "left end of the run, first of two equal modules", // where it is in the drawing, in terms of the written dimensions
+      "sizes": "width (1438 − 2×19) / 2 = 700; height 760 written, minus worktop 40 = 720; depth: habit", // how each size was written or deduced
       "on": "floor"              // "floor", or what it stands on or hangs above ("on the base units", "wall, above the worktop")
     }
   ],
@@ -414,7 +439,7 @@ const NOT_JSON: IntakeProblem = { path: "", code: "not_json", message: "the answ
  * Asks the model for a design: the first request carries `firstText`, then every rejected answer goes back with its
  * problems, up to `maxRepairs` times. Shared by the first reading and by rework rounds.
  */
-async function askDesign(o: IntakeOptions, system: string, firstText: string): Promise<IntakeResult> {
+async function askDesign(o: IntakeOptions, system: string, firstText: string, extra: readonly DrawingImage[] = []): Promise<IntakeResult> {
   const profile = parseProfile(o.profile as CompanyProfileInput);
   const maxAttempts = 1 + Math.max(0, o.maxRepairs ?? DEFAULT_MAX_REPAIRS);
   const now = o.now ?? (() => Date.now());
@@ -427,23 +452,23 @@ async function askDesign(o: IntakeOptions, system: string, firstText: string): P
     o.onProgress?.({ attempt: n, maxAttempts, correcting: problems });
     const text = n === 1 ? firstText : repairText(previous, problems);
     const started = now();
-    let answer: { text: string; data?: unknown };
+    let answer: { text: string; data?: unknown; usage?: TokenUsage };
     try {
       answer = await abortable(
-        complete(o.transport, o.provider, { model: o.model, system, json: true, maxTokens: MAX_TOKENS, temperature: n === 1 ? 0 : REPAIR_TEMPERATURE, content: [o.image, { type: "text", text }] }),
+        complete(o.transport, o.provider, { model: o.model, system, json: true, maxTokens: MAX_TOKENS, temperature: n === 1 ? 0 : REPAIR_TEMPERATURE, effort: o.effort ?? INTAKE_EFFORT, content: [o.image, ...extra, { type: "text", text }] }),
         o.signal,
       );
     } catch (e) {
       if (e instanceof Cancelled) return { status: "cancelled", attempts };
       if (e instanceof ProviderError && e.answer !== undefined) {
-        answer = { text: e.answer }; // answered, but not with JSON: repairable
+        answer = { text: e.answer, ...(e.usage ? { usage: e.usage } : {}) }; // answered, but not with JSON: repairable
       } else {
         const error = e instanceof Error ? e.message : String(e);
         attempts.push({ number: n, text: "", ms: now() - started, problems: [] });
         return { status: "provider_error", error, attempts };
       }
     }
-    const attempt: IntakeAttempt = { number: n, text: answer.text, ms: now() - started, problems: [] };
+    const attempt: IntakeAttempt = { number: n, text: answer.text, ms: now() - started, problems: [], ...(answer.usage ? { usage: answer.usage } : {}) };
     attempts.push(attempt);
     if (answer.data === undefined) {
       problems = [NOT_JSON];
@@ -463,8 +488,30 @@ async function askDesign(o: IntakeOptions, system: string, firstText: string): P
 }
 
 /** Reads a drawing into a validated design proposal, repairing rejected answers up to `maxRepairs` times. */
+/** The check round's text: the previous answer and how the second image shows it. */
+export function checkText(design: Design): string {
+  const v1 = downgradeDesign(design);
+  return [
+    "The FIRST image is the drawing. The SECOND image is your previous reading, drawn by the software: the front view of every cabinet of your answer, side by side in the order of \"cabinets\", labelled under each one (c1, c2… with width × height). Cabinets you placed above others are drawn next to them, on the floor line.",
+    `Your previous design:\n${JSON.stringify(v1 ?? design)}`,
+    "Compare the two images carefully, unit by unit: how many units and where the drawing splits them, which stand on others, columns, fronts (doors and their leaves, drawers and their count, open spaces), fixed shelves, proportions, and every dimension written on the drawing. Then answer again with the complete corrected object, in the same format, units survey first. If your reading was right, give it again unchanged.",
+  ].join("\n\n");
+}
+
 export async function runIntake(o: IntakeOptions): Promise<IntakeResult> {
-  return askDesign(o, intakeSystemPrompt(o.profile, o), INTAKE_INSTRUCTION);
+  const system = intakeSystemPrompt(o.profile, o);
+  let r = await askDesign(o, system, INTAKE_INSTRUCTION);
+  for (let k = 0; k < (o.drawReading ? o.checks ?? 1 : 0) && r.status === "ok"; k++) {
+    if (o.signal?.aborted) break;
+    const drawn = await o.drawReading!(r.design).catch(() => null);
+    if (!drawn) break;
+    const checked = await askDesign(o, system, checkText(r.design), [drawn]);
+    // A check that fails keeps the reading it was checking; its attempts are still listed (they were paid for).
+    const attempts = [...r.attempts, ...checked.attempts];
+    if (checked.status === "cancelled") return { ...checked, attempts };
+    r = checked.status === "ok" ? { ...checked, attempts } : { ...r, attempts };
+  }
+  return r;
 }
 
 /* ---------- rework ---------- */

@@ -1,4 +1,4 @@
-import { KINDS, ProviderError, type CompleteRequest, type CompleteResult, type HttpRequest, type ProviderConfig, type Transport } from "./types.ts";
+import { KINDS, ProviderError, type CompleteRequest, type CompleteResult, type HttpRequest, type ProviderConfig, type TokenUsage, type Transport } from "./types.ts";
 
 const trim = (url: string) => url.replace(/\/+$/, "");
 
@@ -14,6 +14,7 @@ export function request(p: ProviderConfig, method: HttpRequest["method"], path: 
 }
 
 export const ANTHROPIC_HEADERS = { "anthropic-version": "2023-06-01" };
+const CACHE = { type: "ephemeral" } as const;
 
 /** Short readable text from a provider's error body. */
 function errorText(status: number, body: string): string {
@@ -68,14 +69,20 @@ export function completionRequest(p: ProviderConfig, r: CompleteRequest): HttpRe
     case "anthropic":
       return request(p, "POST", "/v1/messages", {
         model: r.model,
-        max_tokens: maxTokens,
+        // Claude 5 models always think, and thinking counts against max_tokens: leave room for it on top of the answer.
+        max_tokens: ANTHROPIC_NO_TEMPERATURE.test(r.model) ? maxTokens + REASONING_ALLOWANCE : maxTokens,
         ...(r.temperature === undefined || ANTHROPIC_NO_TEMPERATURE.test(r.model) ? {} : { temperature: r.temperature }),
-        ...(r.system || r.json ? { system: [r.system, r.json ? jsonHint : ""].filter(Boolean).join("\n\n") } : {}),
+        ...(r.effort && ANTHROPIC_NO_TEMPERATURE.test(r.model) ? { output_config: { effort: r.effort } } : {}),
+        // Cache breakpoints after the system prompt and after the first block (the drawing): repairs and checks resend both.
+        ...(r.system || r.json ? { system: [{ type: "text", text: [r.system, r.json ? jsonHint : ""].filter(Boolean).join("\n\n"), cache_control: CACHE }] } : {}),
         messages: [{
           role: "user",
-          content: r.content.map((c) => c.type === "text"
-            ? { type: "text", text: c.text }
-            : { type: "image", source: { type: "base64", media_type: c.mediaType, data: c.base64 } }),
+          content: r.content.map((c, i) => ({
+            ...(c.type === "text"
+              ? { type: "text", text: c.text }
+              : { type: "image", source: { type: "base64", media_type: c.mediaType, data: c.base64 } }),
+            ...(i === 0 && c.type === "image" && r.content.length > 1 ? { cache_control: CACHE } : {}),
+          })),
         }],
       }, ANTHROPIC_HEADERS);
     case "openai":
@@ -148,14 +155,39 @@ export function parseJsonAnswer(text: string): unknown {
   }
 }
 
+/** Tokens billed, per wire format, when the response reports them. Exported for tests. */
+export function completionUsage(p: ProviderConfig, body: unknown): TokenUsage | undefined {
+  const b = body as Record<string, any>;
+  const pair = (input: unknown, output: unknown) => (typeof input === "number" && typeof output === "number" ? { input, output } : undefined);
+  switch (KINDS[p.kind].wire) {
+    case "anthropic": {
+      // input_tokens leaves out what was written to or read from the prompt cache.
+      const u = pair(b.usage?.input_tokens, b.usage?.output_tokens);
+      if (!u) return undefined;
+      const written = Number(b.usage.cache_creation_input_tokens) || 0;
+      const read = Number(b.usage.cache_read_input_tokens) || 0;
+      return { input: u.input + written + read, output: u.output, ...(written ? { cacheWritten: written } : {}), ...(read ? { cacheRead: read } : {}) };
+    }
+    case "openai":
+      return pair(b.usage?.prompt_tokens, b.usage?.completion_tokens);
+    case "google":
+      return pair(b.usageMetadata?.promptTokenCount, b.usageMetadata?.candidatesTokenCount);
+  }
+}
+
 export async function complete(transport: Transport, p: ProviderConfig, r: CompleteRequest): Promise<CompleteResult> {
   const body = await send(transport, completionRequest(p, r));
   const text = cleanAnswer(completionText(p, body));
-  if (!r.json) return { text };
+  const usage = completionUsage(p, body);
+  const billed = usage ? { usage } : {};
+  if (!r.json) return { text, ...billed };
   try {
-    return { text, data: parseJsonAnswer(text) };
+    return { text, data: parseJsonAnswer(text), ...billed };
   } catch (e) {
-    if (e instanceof ProviderError) e.answer = text;
+    if (e instanceof ProviderError) {
+      e.answer = text;
+      if (usage) e.usage = usage;
+    }
     throw e;
   }
 }

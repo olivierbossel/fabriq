@@ -12,16 +12,27 @@ describe("workshop habits", () => {
     expect(habitsText([])).toBe("");
   });
 
-  it("learns runs of several units, widths and depths by height band", () => {
+  it("learns runs of several units and families of units by height and depth", () => {
     const text = habitsText([
       job(unit("c1", 900, 880, 559), unit("c2", 900, 880, 559)),
       job(unit("c1", 600, 882, 552), unit("c2", 600, 2279, 552)),
       job(unit("c1", 1200, 2040, 550)),
     ]);
     expect(text).toMatch(/2 of 3 jobs are built from several units/);
-    expect(text).toMatch(/Low units[^\n]*depth most often 559 \(2×\)/);
-    expect(text).toMatch(/Tall units[^\n]*height 2040, 2279/);
-    expect(text).not.toMatch(/Middle-height/);
+    // 880 and 882 high, 559 and 552 deep: one family; the two tall units differ by more than 5 % in height.
+    expect(text).toMatch(/88[02] high × 55[29] deep: widths 900 \(2×\), 600 \(3 units\)/);
+    expect(text).toMatch(/2279 high × 552 deep/);
+    expect(text).toMatch(/2040 high × 550 deep/);
+  });
+
+  it("learns how wide units with two door leaves are split", () => {
+    const leaf = (door: "left" | "right" | "double") => ({ sections: [{ kind: "door" as const, door }] });
+    const wide = (id: string, columns: ReturnType<typeof leaf>[]) => ({ id, width: 1200, height: 2000, depth: 580, columns });
+    const text = habitsText([
+      { schemaVersion: 1, cabinets: [wide("c1", [leaf("left"), leaf("right")])] },
+      { schemaVersion: 1, cabinets: [wide("c1", [leaf("left"), leaf("right")]), wide("c2", [leaf("double")])] },
+    ]);
+    expect(text).toMatch(/two door leaves: 2 of 3 are built as two columns/);
   });
 
   it("unreadable designs are skipped", () => {

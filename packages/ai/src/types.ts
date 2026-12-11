@@ -112,12 +112,27 @@ export interface CompleteRequest {
   json?: boolean;
   maxTokens?: number;
   temperature?: number;
+  /** How hard a reasoning model thinks, where the provider takes it (Claude 5 models). Provider default when absent. */
+  effort?: "low" | "medium" | "high" | "xhigh" | "max";
 }
 
 export interface CompleteResult {
   text: string;
   /** Parsed object when `json` was asked and the answer parsed. */
   data?: unknown;
+  /** Tokens billed, when the provider reports them. */
+  usage?: TokenUsage;
+}
+
+/** Tokens a request used: what the provider bills. */
+export interface TokenUsage {
+  /** All input tokens, cached ones included. */
+  input: number;
+  output: number;
+  /** Input tokens written to the provider's prompt cache (billed a little above input). */
+  cacheWritten?: number;
+  /** Input tokens read from the prompt cache (billed at a tenth of input). */
+  cacheRead?: number;
 }
 
 /** Error from a provider, with the HTTP status when there was one. */
@@ -127,6 +142,8 @@ export class ProviderError extends Error {
   code: string | undefined;
   /** The answer's text, when the provider answered but the answer could not be used (for example not JSON). */
   answer: string | undefined;
+  /** Tokens billed for that answer, when reported. */
+  usage: TokenUsage | undefined;
   constructor(message: string, status?: number) {
     super(message);
     this.name = "ProviderError";
