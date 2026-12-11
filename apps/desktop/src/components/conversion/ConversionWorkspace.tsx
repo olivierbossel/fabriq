@@ -1,5 +1,5 @@
 import { resolveRoute, runIntake, runRework, type IntakeExample } from "@timbr/ai";
-import { diffDesigns, type Build, type CompanyProfile, type DesignChange, type DesignInput } from "@timbr/engine";
+import { diffDesigns, type AnyDesignInput, type Build, type CompanyProfile, type DesignChange, type DesignInput } from "@timbr/engine";
 import { ChevronLeft, ChevronRight, Crosshair, FileImage, GitCompareArrows, PencilLine, Send, X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
@@ -31,7 +31,7 @@ import { evaluate } from "../../lib/evaluate";
 import { initHistory, canRedo, canUndo, record, redo, undo, type History } from "../../lib/history";
 import { messageText, pathText } from "../../lib/labels";
 import { exampleOf } from "../../lib/library/job-text";
-import { pickExamples } from "../../lib/library/service";
+import { pickExamples, workshopDesigns } from "../../lib/library/service";
 import { useNav } from "../../lib/nav";
 import { platform } from "../../lib/platform";
 import { saveDesign } from "../../lib/project-files";
@@ -127,17 +127,19 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
 
   /* Reading and rework rounds --------------------------------------------------------------------- */
   const [failure, setFailure] = useState<FailedReading | null>(null);
-  const examples = useRef<{ list: IntakeExample[]; titles: string[] | null } | null>(null);
+  const examples = useRef<{ list: IntakeExample[]; titles: string[] | null; habits: AnyDesignInput[] } | null>(null);
   const loadExamples = async () => {
     if (examples.current) return examples.current;
-    let out: { list: IntakeExample[]; titles: string[] | null } = { list: [], titles: null };
+    // Habits are learned from every reviewed past job, whether or not examples are shown.
+    const habits = await workshopDesigns().catch(() => []);
+    let out: { list: IntakeExample[]; titles: string[] | null; habits: AnyDesignInput[] } = { list: [], titles: null, habits };
     if (ai.settings.intakeExamples) {
       try {
         const jobs = await pickExamples(ai.settings, (id) => !!ai.keys[id], [start.origin?.projectName ?? "", baseName(start.file.name)].join(" "));
         const picked = jobs.flatMap((j) => { const e = exampleOf(j); return e ? [{ e, title: j.title }] : []; });
-        out = { list: picked.map((x) => x.e), titles: picked.map((x) => x.title) };
+        out = { list: picked.map((x) => x.e), titles: picked.map((x) => x.title), habits };
       } catch {
-        out = { list: [], titles: [] };
+        out = { list: [], titles: [], habits };
       }
     }
     examples.current = out;
@@ -156,6 +158,7 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
     const ex = await loadExamples();
     const r = await runIntake({
       ...(ex.list.length ? { examples: ex.list } : {}),
+      habits: ex.habits,
       transport: platform.transport, provider: route.provider, model: route.route.model, image: drawing.image, profile, signal: controller.signal,
       onProgress: (progress) => !controller.signal.aborted && dispatch({ type: "progress", progress }),
     });
@@ -180,6 +183,7 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
     const ex = await loadExamples();
     const r = await runRework({
       ...(ex.list.length ? { examples: ex.list } : {}),
+      habits: ex.habits,
       transport: platform.transport, provider: route.provider, model: route.route.model, image: drawing.image, profile, signal: controller.signal,
       onProgress: (progress) => !controller.signal.aborted && dispatch({ type: "progress", progress }),
       current: v.design, feedback: s.draft.feedback, pointed: s.draft.pointed, keep: v.locked, earlier: earlierFeedback(s),

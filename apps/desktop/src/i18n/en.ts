@@ -883,6 +883,7 @@ export const en = {
     provider: "Provider",
     choose: "Choose…",
     testFirst: "Test the connection to list models",
+    noVerified: "Check a model first: only those that pass are listed",
     ready: "Ready",
     reason: {
       no_route: "No model chosen.",

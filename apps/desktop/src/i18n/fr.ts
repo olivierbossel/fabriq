@@ -875,6 +875,7 @@ export const fr: Messages = {
     provider: "Fournisseur",
     choose: "Choisir…",
     testFirst: "Testez la connexion pour lister les modèles",
+    noVerified: "Contrôlez d’abord un modèle : seuls ceux qui passent sont listés",
     ready: "Prêt",
     reason: {
       no_route: "Aucun modèle choisi.",

@@ -580,7 +580,11 @@ function TaskRoutes({ settings, keys, listings, onRoute, onExamples }: {
           const listed = provider?.kind === "builtin"
             ? local.installed.map((i) => i.spec.id).filter((id) => catalogueModel(id)?.tasks.includes(task))
             : listing && listing !== "loading" && "models" in listing ? listing.models : [];
-          const models = provider ? [...new Set([...Object.keys(provider.checks), ...listed, ...(route?.model ? [route.model] : [])])].sort() : [];
+          const all = provider ? [...new Set([...Object.keys(provider.checks), ...listed, ...(route?.model ? [route.model] : [])])].sort() : [];
+          // Drawing intake lists only models whose check passed for every capability it needs (the chosen one stays, flagged by the badge).
+          const verifiedOnly = task === "drawing_intake";
+          const verified = (m: string) => TASKS[task].every((c: Capability) => provider?.checks[m]?.results[c]?.ok);
+          const models = verifiedOnly ? all.filter((m) => verified(m) || m === route?.model) : all;
           const groups: { label: string; providers: ProviderConfig[] }[] = [
             { label: t.localModels.tabs.local, providers: settings.providers.filter((p) => p.kind === "builtin") },
             { label: t.localModels.tabs.cloud, providers: settings.providers.filter((p) => KINDS[p.kind].location === "cloud") },
@@ -629,7 +633,7 @@ function TaskRoutes({ settings, keys, listings, onRoute, onExamples }: {
                     <Select value={route?.model || NONE} onValueChange={(v) => onRoute(task, { providerId: provider.id, model: v === NONE ? "" : v })}>
                       <SelectTrigger id={`route-${task}-model`} className={cn("w-full", provider.kind !== "builtin" && "font-mono")}><SelectValue /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value={NONE}>{models.length ? t.ai.choose : t.ai.testFirst}</SelectItem>
+                        <SelectItem value={NONE}>{models.length ? t.ai.choose : verifiedOnly && all.length ? t.ai.noVerified : t.ai.testFirst}</SelectItem>
                         {models.map((m) => <SelectItem key={m} value={m} className={cn(provider.kind !== "builtin" && "font-mono")}>{modelName(provider, m)}</SelectItem>)}
                       </SelectContent>
                     </Select>

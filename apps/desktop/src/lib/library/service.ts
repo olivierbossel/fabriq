@@ -309,6 +309,11 @@ export async function addQuoteToLibrary(o: { projectId: string; name: string; cu
  * Up to two reviewed jobs to show the intake model as examples, for a query (project name, customer, notes, file
  * name): by meaning when an embedding model is routed, else by words. None when nothing matches.
  */
+/** Designs of the workshop's reviewed past jobs: drawing intake learns the workshop's habits from them (`habitsText`). */
+export async function workshopDesigns(): Promise<NonNullable<Job["design"]>[]> {
+  return (await platform.library.list()).flatMap((j) => (j.status === "reviewed" && j.design ? [j.design] : []));
+}
+
 export async function pickExamples(settings: AiSettings, hasKey: (id: string) => boolean, query: string): Promise<Job[]> {
   const reviewed = (await platform.library.list()).filter((j) => j.status === "reviewed" && j.design);
   if (!reviewed.length || !query.trim()) return [];
