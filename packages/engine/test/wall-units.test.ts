@@ -116,4 +116,25 @@ describe("wall units, fascia and fillers from version 1", () => {
     const floor = migrateDesign({ ...read, cabinets: read.cabinets.slice(0, 2) });
     expect(alignToRaised(floor, profile)).toBe(floor);
   });
+
+  it("puts a unit standing on others over their side, so the fillers line up from floor to top", () => {
+    const profile = parseProfile(sampleSwissWorkshop);
+    // As read: the column on the base unit placed at 0, forgetting the base unit's left filler.
+    const read: DesignV1Input = {
+      schemaVersion: 1,
+      cabinets: [
+        { id: "b1", width: 1000, height: 392, depth: 559, fillers: { left: 50 }, columns: [{ sections: [{ kind: "drawers", drawers: 1 }] }] },
+        { id: "b2", width: 1000, height: 392, depth: 559, columns: [{ sections: [{ kind: "drawers", drawers: 1 }] }] },
+        { id: "t1", width: 600, height: 1797, depth: 559, placement: { x: 0, z: 392 }, fillers: { left: 50 }, columns: [{ sections: [{ kind: "door", door: "right" }] }] },
+        { id: "t2", width: 600, height: 1797, depth: 559, placement: { x: 1200, z: 392 }, columns: [{ sections: [{ kind: "door", door: "left" }] }] },
+      ],
+    };
+    const aligned = alignToRaised(migrateDesign(read), profile);
+    expect(aligned.cabinets[2]!.placement).toMatchObject({ x: 50, z: 392 });
+    // Its sides (1200, 1800) are not near a floor side (50, 1050, 2050): it stays.
+    expect(aligned.cabinets[3]!.placement).toMatchObject({ x: 1200 });
+    const b = createBuild(aligned, profile, { nesting: false });
+    const filler = (id: string) => b.layout.parts.find((p) => p.cabinetId === id && p.role === "filler")!.x;
+    expect(filler("t1")).toBe(filler("b1"));
+  });
 });

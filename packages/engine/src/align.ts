@@ -2,6 +2,39 @@ import type { Compartment, Design } from "./design.ts";
 import { resolvedCabinetOf } from "./edit.ts";
 import type { CompanyProfile } from "./profile.ts";
 
+/** How far a raised cabinet's side may be from a floor cabinet's side and still be taken as standing over it, mm. */
+export const SIDE_TOLERANCE = 100;
+
+/**
+ * Raised cabinets moved sideways onto the floor cabinets under them: a wall unit or a unit standing on others whose
+ * left side (or else right side) is within `SIDE_TOLERANCE` of a floor cabinet's side is put exactly over it, so their
+ * sides and fillers line up from the floor to the top. The floor cabinets stand side by side in design order, as the
+ * layout puts them.
+ */
+function alignSides(design: Design): Design {
+  const edges: number[] = [];
+  let cursor = 0;
+  for (const c of design.cabinets) {
+    if ((c.placement?.z ?? 0) > 0) continue;
+    const x = c.placement ? c.placement.x : cursor + (c.fillers?.left ?? 0);
+    if (!c.placement || (c.placement.rotation ?? 0) === 0) cursor = x + c.width + (c.fillers?.right ?? 0);
+    edges.push(x, x + c.width);
+  }
+  const near = (v: number) => edges.reduce<number | null>((best, e) => (Math.abs(e - v) <= SIDE_TOLERANCE && (best === null || Math.abs(e - v) < Math.abs(best - v)) ? e : best), null);
+  let changed = false;
+  const cabinets = design.cabinets.map((c) => {
+    const p = c.placement;
+    if (!p || !(p.z ?? 0) || (p.rotation ?? 0) !== 0) return c;
+    const left = near(p.x);
+    const right = left === null ? near(p.x + c.width) : null;
+    const x = left ?? (right === null ? null : right - c.width);
+    if (x === null || Math.abs(x - p.x) < 0.05) return c;
+    changed = true;
+    return { ...c, placement: { ...p, x: Math.round(x * 10) / 10 } };
+  });
+  return changed ? { ...design, cabinets } : design;
+}
+
 /** How far a split may be from a wall unit's underside and still be taken as lining up with it, mm. */
 export const ALIGN_TOLERANCE = 150;
 
@@ -10,7 +43,8 @@ export const ALIGN_TOLERANCE = 150;
  * fixed shelf under the top section of a tall unit sits at the height where the wall units start, so their fronts
  * line up. A split within `ALIGN_TOLERANCE` of a wall unit's underside, with one section above it, is moved there: the
  * section above gets the exact clear height, and the section just under it gives up a size it fixed, when every
- * section under the split has one (so the sizes still add up). Other splits and cabinets stay as they are.
+ * section under the split has one (so the sizes still add up). Other splits and cabinets stay as they are. Raised
+ * cabinets are first put over the floor cabinets' sides they nearly meet (`alignSides`).
  *
  * Drawing intake applies it to every reading: a model reads that the lines meet, but cannot know the workshop's plinth
  * and boards, so the sizes it writes rarely add up to the exact height.
@@ -18,7 +52,9 @@ export const ALIGN_TOLERANCE = 150;
 export function alignToRaised(design: Design, profile: CompanyProfile): Design {
   const lines = [...new Set(design.cabinets.map((c) => c.placement?.z ?? 0).filter((z) => z > 0))];
   if (!lines.length) return design;
-  let changed = false;
+  const sides = alignSides(design);
+  let changed = sides !== design;
+  design = sides;
   const cabinets = design.cabinets.map((cab) => {
     if ((cab.placement?.z ?? 0) > 0) return cab;
     const resolved = resolvedCabinetOf(design, cab.id, profile);
