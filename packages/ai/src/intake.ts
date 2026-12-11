@@ -3,6 +3,7 @@ import {
   valueAtPath, withValueAtPath, type AnyDesignInput, type CompanyProfile, type CompanyProfileInput, type Design, type InputIssue,
 } from "@timbr/engine";
 import { complete } from "./adapters.ts";
+import { habitsText } from "./habits.ts";
 import { ProviderError, type ContentPart, type ProviderConfig, type Transport } from "./types.ts";
 
 /**
@@ -60,6 +61,10 @@ export interface IntakeOptions {
   now?: () => number;
   /** Reviewed past jobs shown to the model as examples (at most two are used). */
   examples?: readonly IntakeExample[];
+  /** The workshop's validated designs, from which its habits are learned (`habitsText`). */
+  habits?: readonly AnyDesignInput[];
+  /** The workshop's industry defaults (settings). Default `INDUSTRY_DEFAULTS`. */
+  defaults?: IntakeDefaults;
 }
 
 /** A past job of the workshop, read and checked by a person: a short description and its design. */
@@ -131,11 +136,63 @@ export const RULES = `Rules:
 - Give a cabinet "slope" only when its top visibly runs at an angle in the front view (one side lower than the other, as under a roof). The cabinet's "height" is then its HIGHER side and the slope's "height" its lower side. Do not combine a slope with column heights or depths.
 - If the drawing shows several separate cabinets, describe each one as its own cabinet.
 - Do not compute parts, materials, hardware or prices. Only describe the furniture.
-- If a value is not readable, give your best guess and list its path in "uncertain".`;
+- If a value is not readable, give your best guess and list its path in "uncertain".
 
-const ANSWER = `Answer with ONE JSON object and nothing else:
+How furniture is built (read the drawing with this in mind):
+- Panel furniture is built from separate units (carcasses), each with its own two sides, placed side by side or stacked. A run drawn as one long block is usually several units: split it at the vertical lines that run the full height of the run, into units of 300 to 1200 mm (a unit has one or two doors, or one stack of drawers, per column; one or two columns). Describe each unit as its own cabinet.
+- Order the cabinets: first those standing on the floor, from left to right; then those above them (wall units, units standing on other units, a desk or box fixed higher up), from left to right. A cabinet above others has its own height (its carcass only), not the height from the floor.
+- An overall dimension often includes parts that are not units: a visible end panel at each free end of a run, filler strips, a worktop on top, a fascia board. A double line at the end of a run is an end panel. Subtract them: the cabinets' widths add up to the overall width minus these parts.
+- A worktop or top board drawn over the units is not part of their height.`;
+
+/**
+ * Industry defaults for what a drawing does not state, in mm. Data rather than prose, so that a workshop can edit
+ * them (settings) and the prompt is generated from them; learned habits and the drawing's own values override them.
+ */
+export interface IntakeDefaults {
+  /** Depth without doors, by kind of furniture. */
+  depth: { kitchen: number; wardrobe: number; sideboard: number; wall: number; shelving: number; desk: number };
+  /** Kitchen base unit height on the floor, base included, when only the worktop height is drawn. */
+  baseUnitHeight: number;
+  /** Plinth height under floor units. */
+  plinth: number;
+  /** Wall unit height. */
+  wallUnitHeight: number;
+  /** Visible end panel thickness. */
+  endPanel: number;
+  /** Worktop thickness. */
+  worktop: number;
+}
+
+export const INDUSTRY_DEFAULTS: IntakeDefaults = {
+  depth: { kitchen: 560, wardrobe: 580, sideboard: 450, wall: 320, shelving: 300, desk: 600 },
+  baseUnitHeight: 870,
+  plinth: 150,
+  wallUnitHeight: 720,
+  endPanel: 19,
+  worktop: 40,
+};
+
+/** The defaults block of the intake prompt. */
+export function defaultsText(d: IntakeDefaults = INDUSTRY_DEFAULTS): string {
+  return `Industry defaults, for every value the drawing does not state (the workshop's habits and examples, when given, override them):
+- Depth (doors excluded): kitchen base and tall units ${d.depth.kitchen}; wardrobes and dressing units ${d.depth.wardrobe}; sideboards and low units ${d.depth.sideboard}; wall units ${d.depth.wall}; shelving and bookcases ${d.depth.shelving}; desks ${d.depth.desk}.
+- Kitchen base units standing on the floor: ${d.baseUnitHeight} high, base included (on a ${d.plinth} plinth), when only the worktop height is given.
+- Wall units: ${d.wallUnitHeight} high.
+- Visible end panels ${d.endPanel} thick; worktops ${d.worktop} thick.
+- Drawers: equal fronts unless drawn otherwise.`;
+}
+
+const ANSWER = `Answer with ONE JSON object and nothing else. Write "units" FIRST: survey the drawing before describing it.
 {
-  "design": { …the design object… },
+  "units": [                     // every separate unit (carcass) you see, before writing the design
+    {
+      "what": "base unit with 3 drawers",          // short description
+      "from": "left end of the run, 0–900 of 1838", // where it is in the drawing (outline, position along the overall dimension)
+      "on": "floor"              // "floor", or what it stands on or hangs above ("on the base units", "wall, above the worktop")
+    }
+  ],
+  "outside": ["19 mm end panel at both ends", "worktop on top"],  // parts that are not units but are inside the overall dimensions
+  "design": { …the design object: ONE cabinet per entry of "units", in the same order (floor units left to right, then the others)… },
   "notes": ["short sentences for the person who checks your reading: what was unclear, what you assumed"],
   "uncertain": ["paths of values you guessed or could not read clearly, e.g. \\"cabinets.0.depth\\", \\"cabinets.0.columns.1.sections.0.drawers\\""]
 }
@@ -162,15 +219,25 @@ export function examplesText(examples: readonly IntakeExample[] = []): string {
   ].join("\n\n");
 }
 
-/** The system prompt for a profile, with optional examples from past jobs. */
-export function intakeSystemPrompt(profileInput: CompanyProfileInput | CompanyProfile, examples: readonly IntakeExample[] = []): string {
+/** What the prompt knows of the workshop beyond its profile: examples, designs to learn habits from, defaults. */
+export interface WorkshopKnowledge {
+  examples?: readonly IntakeExample[] | undefined;
+  habits?: readonly AnyDesignInput[] | undefined;
+  defaults?: IntakeDefaults | undefined;
+}
+
+/** The system prompt for a profile, with what is known of the workshop: defaults, learned habits, examples. */
+export function intakeSystemPrompt(profileInput: CompanyProfileInput | CompanyProfile, knowledge: readonly IntakeExample[] | WorkshopKnowledge = {}): string {
+  const k: WorkshopKnowledge = Array.isArray(knowledge) ? { examples: knowledge as readonly IntakeExample[] } : (knowledge as WorkshopKnowledge);
   const profile = parseProfile(profileInput as CompanyProfileInput);
   return [
     "You read technical drawings and sketches of panel furniture (cabinets, wardrobes, sideboards, shelving) for a joinery workshop, and describe the furniture as a structured design. The workshop's software computes the parts and the price from your description; you never do.",
     DESIGN_DESCRIPTION,
     RULES,
+    defaultsText(k.defaults),
+    habitsText(k.habits ?? []),
     boardsText(profile),
-    examplesText(examples),
+    examplesText(k.examples),
     ANSWER,
   ].filter(Boolean).join("\n\n");
 }
@@ -397,7 +464,7 @@ async function askDesign(o: IntakeOptions, system: string, firstText: string): P
 
 /** Reads a drawing into a validated design proposal, repairing rejected answers up to `maxRepairs` times. */
 export async function runIntake(o: IntakeOptions): Promise<IntakeResult> {
-  return askDesign(o, intakeSystemPrompt(o.profile, o.examples), INTAKE_INSTRUCTION);
+  return askDesign(o, intakeSystemPrompt(o.profile, o), INTAKE_INSTRUCTION);
 }
 
 /* ---------- rework ---------- */
@@ -493,7 +560,7 @@ export function enforceKept(design: Design, keep: readonly KeptValue[], profileI
 /** Reworks a design from the person's feedback: same validation and repair as the first reading, then kept values. */
 export async function runRework(o: ReworkOptions): Promise<ReworkResult> {
   const text = reworkText(o.current, o.feedback, o.pointed, o.keep, o.earlier);
-  const r = await askDesign(o, intakeSystemPrompt(o.profile, o.examples), text);
+  const r = await askDesign(o, intakeSystemPrompt(o.profile, o), text);
   if (r.status !== "ok") return r;
   const { design, conflicts } = enforceKept(r.design, o.keep ?? [], o.profile);
   return { ...r, design, uncertain: r.uncertain.filter((p) => pathExists(design, p)), conflicts };
