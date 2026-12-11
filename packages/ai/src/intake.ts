@@ -1,5 +1,5 @@
 import {
-  deriveParts, DESIGN_V1_VERSION, downgradeDesign, downgradeDesignPath, EngineInputError, migrateDesignPath, parseDesign, parseProfile,
+  alignToRaised, deriveParts, DESIGN_V1_VERSION, downgradeDesign, downgradeDesignPath, EngineInputError, migrateDesignPath, parseDesign, parseProfile,
   valueAtPath, withValueAtPath, type AnyDesignInput, type CompanyProfile, type CompanyProfileInput, type Design, type InputIssue,
 } from "@timbr/engine";
 import { complete } from "./adapters.ts";
@@ -508,7 +508,8 @@ async function askDesign(o: IntakeOptions, system: string, firstText: string, ex
       const v = validateProposal(a.design, profile);
       if (v.design) {
         const uncertain = uncertainPaths(a.design, v.design, a.uncertain);
-        return { status: "ok", design: v.design, notes: a.notes, uncertain, attempts };
+        // Splits lined up with the wall units' underside land exactly on it (the model cannot know the plinth and boards).
+        return { status: "ok", design: alignToRaised(v.design, profile), notes: a.notes, uncertain, attempts };
       }
       problems = v.problems;
     }

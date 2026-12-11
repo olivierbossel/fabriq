@@ -1,0 +1,51 @@
+import type { Compartment, Design } from "./design.ts";
+import { resolvedCabinetOf } from "./edit.ts";
+import type { CompanyProfile } from "./profile.ts";
+
+/** How far a split may be from a wall unit's underside and still be taken as lining up with it, mm. */
+export const ALIGN_TOLERANCE = 150;
+
+/**
+ * Splits of floor cabinets lined up with the underside of the raised cabinets (wall units), as a kitchen is built: the
+ * fixed shelf under the top section of a tall unit sits at the height where the wall units start, so their fronts
+ * line up. A split within `ALIGN_TOLERANCE` of a wall unit's underside, with one section above it, is moved there: the
+ * section above gets the exact clear height, and the section just under it gives up a size it fixed, when every
+ * section under the split has one (so the sizes still add up). Other splits and cabinets stay as they are.
+ *
+ * Drawing intake applies it to every reading: a model reads that the lines meet, but cannot know the workshop's plinth
+ * and boards, so the sizes it writes rarely add up to the exact height.
+ */
+export function alignToRaised(design: Design, profile: CompanyProfile): Design {
+  const lines = [...new Set(design.cabinets.map((c) => c.placement?.z ?? 0).filter((z) => z > 0))];
+  if (!lines.length) return design;
+  let changed = false;
+  const cabinets = design.cabinets.map((cab) => {
+    if ((cab.placement?.z ?? 0) > 0) return cab;
+    const resolved = resolvedCabinetOf(design, cab.id, profile);
+    if (!resolved) return cab;
+    let columns = cab.columns;
+    cab.columns.forEach((col, j) => {
+      const root = resolved.columns[j]?.root;
+      const kids = root?.split?.along === "height" && !root.front ? root.split.children : null;
+      const given = col.root.split?.along === "height" ? col.root.split.children : null;
+      if (!root || !kids || !given || kids.length < 2 || kids.length !== given.length) return;
+      // The boundary under the top section: the top of the section under it.
+      const under = kids[kids.length - 2]!;
+      const at = under.z + under.height;
+      const line = lines.reduce((best, z) => (Math.abs(z - at) < Math.abs(best - at) ? z : best));
+      const off = Math.abs(line - at);
+      if (off < 0.5 || off > ALIGN_TOLERANCE || line <= root.z || line >= root.z + root.height) return;
+      const top = Math.round((root.z + root.height - line - root.split!.thickness) * 10) / 10;
+      if (top <= 0) return;
+      const children: Compartment[] = given.map((k, i) => (i === given.length - 1 ? { ...k, size: top } : k));
+      if (children.slice(0, -1).every((k) => k.size !== undefined)) {
+        const { size: _drop, ...free } = children[children.length - 2]!;
+        children[children.length - 2] = free;
+      }
+      columns = columns.map((c, i) => (i === j ? { ...c, root: { ...c.root, split: { ...c.root.split!, children } } } : c));
+      changed = true;
+    });
+    return columns === cab.columns ? cab : { ...cab, columns };
+  });
+  return changed ? { ...design, cabinets } : design;
+}

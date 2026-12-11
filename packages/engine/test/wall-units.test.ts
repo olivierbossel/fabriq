@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createBuild, deriveParts, downgradeDesign, machineParts, migrateDesign, parseDesign, parseProfile, type DesignV1Input } from "../src/index.ts";
+import { alignToRaised, createBuild, deriveParts, downgradeDesign, machineParts, migrateDesign, parseDesign, parseProfile, type DesignV1Input } from "../src/index.ts";
 import { sampleSwissWorkshop } from "../src/samples/swiss-workshop.ts";
 
 /** A kitchen run: a tall unit, a base unit, a wall unit hung above the base unit, with a fascia and fillers. */
@@ -93,5 +93,27 @@ describe("wall units, fascia and fillers from version 1", () => {
     expect(downgradeDesign(v2)).toEqual({ schemaVersion: 1, cabinets: [{ ...up.cabinets[0], columns: [{ sections: [{ kind: "door", door: "up", shelves: 1 }] }] }] });
     const b = createBuild(up, sampleSwissWorkshop, { nesting: false });
     expect(b.layout.parts.some((p) => p.role === "flap")).toBe(true);
+  });
+
+  it("moves a tall unit's split to the wall units' underside, so their fronts line up", () => {
+    const profile = parseProfile(sampleSwissWorkshop);
+    // Sizes as a reading writes them: matched to the wall unit, not adding up with the workshop's plinth.
+    const read: DesignV1Input = {
+      schemaVersion: 1,
+      cabinets: [
+        { id: "t", width: 600, height: 2279, depth: 560, columns: [{ sections: [{ kind: "door", door: "left", height: 1390 }, { kind: "door", door: "up", height: 682 }] }] },
+        { id: "n", width: 600, height: 2279, depth: 560, columns: [{ sections: [{ kind: "door", door: "left", height: 701 }, { kind: "open" }, { kind: "door", door: "up", height: 682 }] }] },
+        { id: "w", width: 600, height: 720, depth: 320, placement: { x: 1200, z: 1559 }, columns: [{ sections: [{ kind: "door", door: "up" }] }] },
+      ],
+    };
+    const aligned = alignToRaised(migrateDesign(read), profile);
+    const b = createBuild(aligned, profile, { nesting: false });
+    const flapBottom = (id: string) => b.layout.parts.find((p) => p.cabinetId === id && p.role === "flap")!.z;
+    expect(flapBottom("t")).toBeCloseTo(flapBottom("w"), 1);
+    expect(flapBottom("n")).toBeCloseTo(flapBottom("w"), 1);
+    expect(b.messages.filter((m) => m.level === "blocking")).toEqual([]);
+    // Nothing to line up with: unchanged.
+    const floor = migrateDesign({ ...read, cabinets: read.cabinets.slice(0, 2) });
+    expect(alignToRaised(floor, profile)).toBe(floor);
   });
 });
