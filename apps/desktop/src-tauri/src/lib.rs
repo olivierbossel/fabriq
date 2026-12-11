@@ -52,19 +52,26 @@ pub fn run() {
             texture_browser::setup(app.handle());
             Ok(())
         })
-        .on_window_event(|window, event| {
+        .on_webview_event(|webview, event| {
             use tauri::Manager as _;
-            // A project file dropped on the window opens it; other files are remembered for the screen under the drop
-            // (intake, library), which reads them through `dropped_file_read`.
-            if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event {
+            // With the `unstable` feature (the mtextur child web view), every web view is a window child, so drops
+            // arrive here rather than as window events. A project file dropped on the app opens it; other files are
+            // remembered for the screen under the drop (intake, library), which reads them through `dropped_file_read`.
+            // Drops on the mtextur web view are the site's, not the app's.
+            if webview.label() != window_session::MAIN {
+                return;
+            }
+            if let tauri::WebviewEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event {
                 let files = project_files::project_paths(paths.iter().cloned());
-                if let Some(dropped) = window.app_handle().try_state::<dropped_files::DroppedFiles>() {
+                if let Some(dropped) = webview.app_handle().try_state::<dropped_files::DroppedFiles>() {
                     dropped.remember(paths.iter().filter(|p| !files.contains(p)).cloned());
                 }
                 if !files.is_empty() {
-                    project_files::request_open(window.app_handle(), files);
+                    project_files::request_open(webview.app_handle(), files);
                 }
             }
+        })
+        .on_window_event(|window, event| {
             window_session::on_window_event(window, event);
         })
         .invoke_handler(tauri::generate_handler![
