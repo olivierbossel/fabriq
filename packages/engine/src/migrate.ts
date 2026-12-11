@@ -1,5 +1,5 @@
 import type { AnyDesignInput, Cabinet, Column, Compartment, Design, Element, Front } from "./design.ts";
-import type { CabinetV1, ColumnV1, DesignV1Input, SectionV1 } from "./design-v1.ts";
+import type { CabinetV1, ColumnV1, DesignV1Input, InsideV1, PartV1, SectionV1 } from "./design-v1.ts";
 
 /**
  * Version 1 → version 2. Pure and total on the v1 shape: it maps whatever fields are there, without validating them
@@ -14,6 +14,9 @@ import type { CabinetV1, ColumnV1, DesignV1Input, SectionV1 } from "./design-v1.
  * - A column's own outside height and depth (lower or shallower than the cabinet) are kept as they are.
  * - A sloped top becomes the slope of a top board between the sides.
  * - Placement (x and height above the floor), fillers, fascia and the handles' direction and position carry over.
+ * - A base becomes the cabinet's base; an overhang a top board on the sides that overhangs them.
+ * - A section's `inside` becomes a split of the section's compartment (its door, if any, covers the split); parts are
+ *   `sec<k>p<i>` (nested: `sec<k>p<i>p<m>`); drawers behind a door are built as inner drawers by the engine.
  */
 export function migrateDesign(input: DesignV1Input): Design {
   const d = input as Partial<DesignV1Input>;
@@ -22,11 +25,27 @@ export function migrateDesign(input: DesignV1Input): Design {
 
 const DOOR: Record<NonNullable<SectionV1["door"]>, Front["kind"]> = { left: "hinged_left", right: "hinged_right", double: "double" };
 
+function migratePart(p: PartV1, id: string): Compartment {
+  const node: Compartment = { id };
+  if (p.size !== undefined) node.size = p.size;
+  if (p.inside) node.split = migrateInside(p.inside, id);
+  else if (p.drawers !== undefined) node.elements = [{ id: "drawers", type: "drawers", count: p.drawers }];
+  else if (p.shelves) node.elements = Array.from({ length: p.shelves }, (_, i): Element => ({ id: `shelf${i}`, type: "shelf" }));
+  return node;
+}
+
+function migrateInside(inside: InsideV1, id: string): NonNullable<Compartment["split"]> {
+  return { along: inside.along, children: (inside.parts ?? []).map((p, i) => migratePart(p, `${id}p${i}`)) };
+}
+
 function migrateSection(s: Partial<SectionV1>, k: number): Compartment {
   const node: Compartment = { id: `sec${k}` };
   if (s.height !== undefined) node.size = s.height;
   const elements: Element[] = [];
-  if (s.kind === "drawers") {
+  if (s.inside && s.kind !== "drawers") {
+    node.split = migrateInside(s.inside, node.id);
+    if (s.kind === "door" && s.door) node.front = { kind: DOOR[s.door] };
+  } else if (s.kind === "drawers") {
     const drawers: Element = { id: "drawers", type: "drawers" };
     if (s.drawers !== undefined) drawers.count = s.drawers;
     elements.push(drawers);
@@ -60,6 +79,8 @@ function migrateCabinet(c: Partial<CabinetV1>): Cabinet {
     if (c.frontBoardId !== undefined) out.materials.front = { boardId: c.frontBoardId };
   }
   if (c.slope !== undefined) out.top = { kind: "board", slope: { ...c.slope } };
+  if (c.overhang !== undefined) out.top = { ...out.top, kind: "board", overhang: { ...c.overhang } };
+  if (c.base !== undefined) out.base = { ...c.base };
   if (c.placement !== undefined) {
     out.placement = { x: c.placement.x, y: 0 };
     if (c.placement.z !== undefined) out.placement.z = c.placement.z;
@@ -123,7 +144,8 @@ export function downgradeDesignPath(path: string, design: Pick<Design, "cabinets
     return head;
   }
   if (key === "top" && parts[3] === "slope") return [`${head}.slope`, ...parts.slice(4)].join(".");
-  if (["placement", "fillers", "fascia", "handle"].includes(key)) return [head, ...parts.slice(2, 4)].join(".");
+  if (key === "top" && parts[3] === "overhang") return [`${head}.overhang`, ...parts.slice(4, 5)].join(".");
+  if (["placement", "fillers", "fascia", "handle", "base"].includes(key)) return [head, ...parts.slice(2, 4)].join(".");
   if (key !== "columns") return ["width", "height", "depth", "name", "id"].includes(key) ? `${head}.${key}` : head;
   if (parts[3] === undefined) return `${head}.columns`;
   const j = Number(parts[3]);
@@ -133,7 +155,7 @@ export function downgradeDesignPath(path: string, design: Pick<Design, "cabinets
   const root = design.cabinets[ci]?.columns[j]?.root;
   let section: string;
   let rest: string[];
-  if (root?.split) {
+  if (root?.split && !root.front) {
     if (parts[5] !== "split" || parts[6] !== "children" || parts[7] === undefined) return `${col}.sections`;
     section = `${col}.sections.${parts[7]}`;
     rest = parts.slice(8);
@@ -146,7 +168,7 @@ export function downgradeDesignPath(path: string, design: Pick<Design, "cabinets
   if (field === "size") return `${section}.height`;
   if (field === "front") return `${section}.door`;
   if (field === "elements") {
-    const node = root?.split ? root.split.children[Number(parts[7])] : root;
+    const node = root?.split && !root.front ? root.split.children[Number(parts[7])] : root;
     const el = rest[1] === undefined ? undefined : node?.elements?.[Number(rest[1])];
     if (el?.type === "drawers" || (rest[1] === undefined && node?.elements?.some((e) => e.type === "drawers"))) return `${section}.drawers`;
     return `${section}.shelves`;
@@ -176,10 +198,10 @@ export function downgradeDesign(input: AnyDesignInput): DesignV1Input | null {
   for (const c of input.cabinets) {
     // A top is version 1's only as a level or sloped board between the sides.
     const top = c.top;
-    if (top && (top.kind !== "board" || top.overhang !== undefined || Object.keys(top).some((k) => k !== "kind" && k !== "slope"))) return null;
+    if (top && (top.kind !== "board" || (top.overhang && top.slope) || Object.keys(top).some((k) => k !== "kind" && k !== "slope" && k !== "overhang"))) return null;
     if (c.back || c.doubleSided) return null;
-    // A base is version 1's only as the default, or none under a raised cabinet (its default too).
-    if (c.base && !(c.base.kind === "none" && Object.keys(c.base).length === 1 && c.placement?.z)) return null;
+    // A base is version 1's as a plinth, feet or none, with a height and a plinth setback.
+    if (c.base && Object.keys(c.base).some((k) => k !== "kind" && k !== "height" && k !== "setback")) return null;
     const p = c.placement;
     if (p && ((p.rotation ?? 0) !== 0 || p.y !== 0 || p.against === "free")) return null;
     const h = c.handle ? handleV1(c.handle) : undefined;
@@ -191,7 +213,8 @@ export function downgradeDesign(input: AnyDesignInput): DesignV1Input | null {
       if (col.materials && Object.keys(col.materials).length) return null;
       const root = col.root;
       let leaves: Compartment[];
-      if (!root.split) leaves = [root];
+      // A door over a split, or a width split, is one section with an `inside`.
+      if (!root.split || root.front || root.split.along === "width") leaves = [root];
       else if (root.split.along === "height" && !root.front && !root.split.divider && !root.materials) leaves = root.split.children;
       else return null;
       const sections: SectionV1[] = [];
@@ -210,6 +233,8 @@ export function downgradeDesign(input: AnyDesignInput): DesignV1Input | null {
     const out: CabinetV1 = { id: c.id, width: c.width, height: c.height, depth: c.depth, columns };
     if (c.name !== undefined) out.name = c.name;
     if (top?.slope) out.slope = { ...top.slope };
+    if (top?.overhang) out.overhang = { ...top.overhang };
+    if (c.base) out.base = { ...c.base };
     if (m.carcass) out.carcassBoardId = m.carcass.boardId;
     if (m.front) out.frontBoardId = m.front.boardId;
     if (p) out.placement = p.z ? { x: p.x, z: p.z } : { x: p.x };
@@ -230,13 +255,50 @@ function handleV1(h: Compartment["handle"]): NonNullable<SectionV1["handle"]> | 
   return out;
 }
 
+/** Plain adjustable shelves, as version 1 counts them; null when an element is anything else. */
+function plainShelves(els: readonly Element[]): number | null {
+  return els.every((e) => e.type === "shelf" && e.at === undefined && (e.mount ?? "adjustable") === "adjustable" && !e.depth && !e.glass && !e.material) ? els.length : null;
+}
+
+/** A split compartment as a version 1 `inside`; null when a part has more than shelves, plain drawers or a split. */
+function insideV1(split: NonNullable<Compartment["split"]>): InsideV1 | null {
+  if (split.divider) return null;
+  const parts: PartV1[] = [];
+  for (const c of split.children) {
+    if (c.front || c.handle || (c.materials && Object.keys(c.materials).length)) return null;
+    const p: PartV1 = {};
+    if (c.size !== undefined) p.size = c.size;
+    const els = c.elements ?? [];
+    if (c.split) {
+      const inner = insideV1(c.split);
+      if (!inner) return null;
+      p.inside = inner;
+    } else if (els.some((e) => e.type === "drawers")) {
+      const d = els[0]!;
+      if (els.length !== 1 || d.type !== "drawers" || d.runner || d.material || d.boxMaterial || d.handle) return null;
+      p.drawers = d.count ?? 1;
+    } else {
+      const n = plainShelves(els);
+      if (n === null) return null;
+      if (n) p.shelves = n;
+    }
+    parts.push(p);
+  }
+  return { along: split.along, parts };
+}
+
 function sectionV1(n: Compartment): SectionV1 | null {
-  if (n.split || (n.materials && Object.keys(n.materials).length)) return null;
+  if (n.materials && Object.keys(n.materials).length) return null;
   if (n.handle && !handleV1(n.handle)) return null;
   const els = n.elements ?? [];
   const f = n.front;
   let s: SectionV1;
-  if (els.some((e) => e.type === "drawers")) {
+  if (n.split) {
+    const inside = insideV1(n.split);
+    if (!inside) return null;
+    if (f && (!DOOR_V1[f.kind] || f.glass || f.position || f.opening || f.material)) return null;
+    s = f ? { kind: "door", shelves: 0, door: DOOR_V1[f.kind]!, inside } : { kind: "open", shelves: 0, inside };
+  } else if (els.some((e) => e.type === "drawers")) {
     const d = els[0]!;
     if (els.length !== 1 || d.type !== "drawers" || f || d.inner || d.runner || d.material || d.boxMaterial) return null;
     s = { kind: "drawers", shelves: 0, drawers: d.count ?? 1 };

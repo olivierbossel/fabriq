@@ -11,6 +11,47 @@ export const DESIGN_V1_VERSION = 1 as const;
 /** How handles are drawn: their direction and where on the front. */
 export const HandleV1Schema = z.object({ orientation: z.enum(["vertical", "horizontal"]).optional(), position: z.enum(["top", "middle", "bottom"]).optional() });
 
+/** One part of a split section (see `SectionV1.inside`): shelves, drawers, or a further split. */
+export interface PartV1 {
+  size?: number;
+  shelves?: number;
+  drawers?: number;
+  inside?: InsideV1;
+}
+export interface InsideV1 {
+  along: "height" | "width";
+  parts: PartV1[];
+}
+
+export const PartV1Schema: z.ZodType<PartV1, PartV1> = z.lazy(() =>
+  z
+    .object({
+      /** Clear size along the split (between boards). Omitted: shared equally. */
+      size: z.number().positive().optional(),
+      /** Adjustable shelves in this part. */
+      shelves: z.number().int().min(0).optional(),
+      /** Stacked drawers filling this part (behind the section's door: inner drawers). */
+      drawers: z.number().int().min(1).optional(),
+      /** This part split again. */
+      inside: InsideV1Schema.optional(),
+    })
+    .superRefine((p, ctx) => {
+      if ((p.drawers !== undefined || p.inside !== undefined) && (p.shelves ?? 0) > 0) {
+        ctx.addIssue({ code: "custom", message: "a part with drawers or a split has no shelves of its own", path: ["shelves"], params: { code: "part_exclusive" } });
+      }
+      if (p.drawers !== undefined && p.inside !== undefined) {
+        ctx.addIssue({ code: "custom", message: "a part holds drawers or a split, not both", path: ["inside"], params: { code: "part_exclusive" } });
+      }
+    }),
+);
+
+/**
+ * A section split by boards inside it: along `height` (parts bottom to top, e.g. inner drawers under shelves in a
+ * wardrobe) or `width` (parts left to right, e.g. a partial upright behind one door). A door section's door covers
+ * every part.
+ */
+export const InsideV1Schema: z.ZodType<InsideV1, InsideV1> = z.lazy(() => z.object({ along: z.enum(["height", "width"]), parts: z.array(PartV1Schema).min(2) }));
+
 export const SectionV1Schema = z
   .object({
     /** Clear height of the section (between boards). Omitted: shared equally. */
@@ -24,6 +65,8 @@ export const SectionV1Schema = z
     drawers: z.number().int().min(1).optional(),
     /** The handles of this section's fronts, when drawn otherwise than the cabinet's. */
     handle: HandleV1Schema.optional(),
+    /** Boards inside an open or door section splitting it into parts; the section's shelves then stay 0. */
+    inside: InsideV1Schema.optional(),
   })
   .superRefine((s, ctx) => {
     if (s.kind === "door" && !s.door) {
@@ -31,6 +74,9 @@ export const SectionV1Schema = z
     }
     if (s.kind === "drawers" && !s.drawers) {
       ctx.addIssue({ code: "custom", message: "a drawers section needs a drawer count", path: ["drawers"], params: { code: "drawers_required" } });
+    }
+    if (s.inside && (s.kind === "drawers" || s.shelves > 0)) {
+      ctx.addIssue({ code: "custom", message: "a split section is open or a door, and its shelves go in its parts", path: ["inside"], params: { code: "inside_exclusive" } });
     }
   });
 export type SectionV1 = z.infer<typeof SectionV1Schema>;
@@ -68,6 +114,10 @@ export const CabinetV1Schema = z.object({
   fillers: z.object({ left: z.number().positive().optional(), right: z.number().positive().optional() }).optional(),
   /** A fascia board on the cabinet's top, flush with its front, up to the ceiling. Not counted in the height. */
   fascia: z.object({ height: z.number().positive() }).optional(),
+  /** What the cabinet stands on: a plinth (front board set back by `setback`), feet, or none. Omitted: the workshop's. */
+  base: z.object({ kind: z.enum(["plinth", "feet", "none"]), height: z.number().nonnegative().optional(), setback: z.number().nonnegative().optional() }).optional(),
+  /** A top board on the sides, overhanging them by these amounts (a desk top, a worktop of its own). Not with a slope. */
+  overhang: z.object({ front: z.number().nonnegative().optional(), left: z.number().nonnegative().optional(), right: z.number().nonnegative().optional(), back: z.number().nonnegative().optional() }).optional(),
   /** The handles of the cabinet's fronts. Omitted: vertical in the middle of doors, horizontal at the top of drawers. */
   handle: HandleV1Schema.optional(),
   /** Columns from left to right, separated by full-height uprights. */
