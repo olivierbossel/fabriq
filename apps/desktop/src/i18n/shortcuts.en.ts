@@ -44,6 +44,7 @@ export const shortcutsEn = {
     leaveFocus: "Leave focus mode",
     readDrawing: "Read drawing",
     addToLibrary: "Add to library",
+    closeProject: "Close project",
     previousProject: "Previous project",
     nextProject: "Next project",
     openProject: "Open project",

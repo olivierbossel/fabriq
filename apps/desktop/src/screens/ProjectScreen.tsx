@@ -298,6 +298,8 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
     { id: "step.render", keys: p.render, label: stepNames.render, group: "steps", run: () => goStep("render") },
     { id: "step.build", keys: p.build, label: stepNames.build, group: "steps", run: () => goStep("build") },
     { id: "addToLibrary", keys: [], label: a.addToLibrary, group: "file", run: () => void toLibrary() },
+    // ⌘W on macOS is File › Close in the native menu (the key map keeps ⌘W for the system), which closes the project.
+    { id: "closeProject", keys: [], label: a.closeProject, group: "file", run: () => nav.closeProject() },
     { id: "focus", keys: p.focus, label: focus ? t.keys.focus.leave : a.focus, group: "view", run: () => setFocus(!focus) },
     // Esc leaves focus mode only when nothing in the step wants it (a selection, a drag, a render).
     { id: "leaveFocus", keys: p.leaveFocus, label: a.leaveFocus, group: "view", fallback: true, noPalette: true, when: () => focus, run: () => setFocus(false) },

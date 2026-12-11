@@ -169,15 +169,16 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
   const openModels = useCallback(() => openSettings("models"), [openSettings]);
   showMtextur.current = () => openOverlay("mtextur");
 
-  // The native menu (the mtextur webview has the focus): close the overlay, or a tab key.
+  // The native menu (File › Close ⌘W, or the mtextur webview has the focus): close the overlay or the project, or a tab key.
   const overlayRef = useRef(overlay);
   overlayRef.current = overlay;
   useEffect(() => platform.textureBrowser.onOverlayCommand((c) => {
     if (c.action === "close") closeOverlay();
+    else if (c.action === "closeProject") closeProject();
     else if (c.action === "convert") return; // the conversion provider's
     else if (c.tab === "mtextur" && overlayRef.current !== "mtextur") textureBrowser.show();
     else toggleOverlay(c.tab);
-  }), [closeOverlay, toggleOverlay, textureBrowser]);
+  }), [closeOverlay, closeProject, toggleOverlay, textureBrowser]);
   const menuLabels = useMemo(() => ({
     closePanel: t.overlay.closePanel,
     close: t.overlay.close,

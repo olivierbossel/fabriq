@@ -1,4 +1,4 @@
-import { ChevronDown, Download, File, FileCheck2, FileScan, FileWarning, FolderOpen, FolderSearch, History, LibraryBig, Save, SaveAll } from "lucide-react";
+import { ChevronDown, Download, File, FolderX, FileCheck2, FileScan, FileWarning, FolderOpen, FolderSearch, History, LibraryBig, Save, SaveAll } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub,
@@ -15,12 +15,15 @@ import { KEYMAP, keyText } from "../lib/shortcuts";
 
 export const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
+/** File › Close in the native menu (macOS desktop app only): it closes the project when no panel is open. */
+const closeKey = isMac && platform.files.native ? keyText("mod+w") : null;
+
 /** Whether the file is written now, waiting, or failed. */
 export type FileSaveState = "saved" | "saving" | { error: string };
 
 /**
  * The File menu of the project's top bar: the file the project is saved to (or "Not saved as a file") with its save
- * state, Save, Save as…, Open…, the recent files and Show in Finder. The browser preview downloads and uploads instead.
+ * state, Save, Save as…, Open…, the recent files, Show in Finder and Close project. The browser preview downloads and uploads instead.
  */
 export function ProjectFileMenu({ path, state, onSave, onSaveAs, onReadDrawing, onAddToLibrary }: {
   path: string | null;
@@ -82,6 +85,8 @@ export function ProjectFileMenu({ path, state, onSave, onSaveAs, onReadDrawing, 
         {(onReadDrawing || onAddToLibrary) && <DropdownMenuSeparator />}
         {onReadDrawing && <DropdownMenuItem onSelect={onReadDrawing}><FileScan />{t.conversion.convert}<DropdownMenuShortcut>{keyText(KEYMAP.global.convert)}</DropdownMenuShortcut></DropdownMenuItem>}
         {onAddToLibrary && <DropdownMenuItem onSelect={onAddToLibrary}><LibraryBig />{t.keys.a.addToLibrary}</DropdownMenuItem>}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={nav.closeProject}><FolderX />{t.keys.a.closeProject}{closeKey && <DropdownMenuShortcut>{closeKey}</DropdownMenuShortcut>}</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

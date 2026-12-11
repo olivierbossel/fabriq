@@ -77,7 +77,7 @@ export interface ViewRect {
 }
 
 /** What the native menu sends while the mtextur webview has the focus: close the overlay, or a tab key. */
-export type OverlayCommand = { action: "close" } | { action: "convert" } | { action: "tab"; tab: "projects" | "library" | "textures" | "mtextur" | "profile" | "settings" };
+export type OverlayCommand = { action: "close" } | { action: "closeProject" } | { action: "convert" } | { action: "tab"; tab: "projects" | "library" | "textures" | "mtextur" | "profile" | "settings" };
 
 /** The native menu's overlay items in the app's language (tabs in the overlay's order). */
 export interface OverlayMenuLabels {

@@ -4,7 +4,7 @@
 //! are also menu items there: Close panel (Esc) and its six tabs. They are enabled only while the mtextur webview is
 //! shown, and send `overlay-command` to `main`. A child WKWebView passes ⌘ keys on to the menu (wry), and an Esc the
 //! page does not handle reaches the menu through wry's parent view; File › Close (⌘W) closes the overlay when it is
-//! open, else the window, and is the sure way out of the mtextur tab.
+//! open, else the open project (the Projects tab then opens), and is the sure way out of the mtextur tab.
 //!
 //! Windows and Linux keep no menu (Tauri sets none there): the overlay's keys work in the main webview only.
 use std::sync::Mutex;
@@ -32,6 +32,7 @@ const TAB_PREFIX: &str = "overlay.tab.";
 #[serde(tag = "action", rename_all = "camelCase")]
 pub enum OverlayCommand {
     Close,
+    CloseProject,
     Convert,
     Tab { tab: String },
 }
@@ -75,6 +76,7 @@ pub enum MenuAction {
 #[derive(Debug, PartialEq, Eq)]
 pub enum OverlayCommandKind {
     Close,
+    CloseProject,
     Convert,
     Tab(&'static str),
 }
@@ -91,7 +93,8 @@ pub fn action(id: &str, open: bool, dismissible: bool) -> Option<MenuAction> {
         return match (open, dismissible) {
             (true, true) => Some(MenuAction::Command(OverlayCommandKind::Close)),
             (true, false) => None,
-            (false, _) => Some(MenuAction::CloseWindow),
+            (false, true) => Some(MenuAction::Command(OverlayCommandKind::CloseProject)),
+            (false, false) => Some(MenuAction::CloseWindow),
         };
     }
     let tab = id.strip_prefix(TAB_PREFIX)?;
@@ -181,6 +184,9 @@ pub fn on_event<R: Runtime>(app: &AppHandle<R>, id: &str) {
         Some(MenuAction::Command(OverlayCommandKind::Close)) => {
             let _ = app.emit_to(crate::window_session::MAIN, "overlay-command", OverlayCommand::Close);
         }
+        Some(MenuAction::Command(OverlayCommandKind::CloseProject)) => {
+            let _ = app.emit_to(crate::window_session::MAIN, "overlay-command", OverlayCommand::CloseProject);
+        }
         Some(MenuAction::Command(OverlayCommandKind::Convert)) => {
             let _ = app.emit_to(crate::window_session::MAIN, "overlay-command", OverlayCommand::Convert);
         }
@@ -256,10 +262,13 @@ mod tests {
     }
 
     #[test]
-    fn close_closes_the_overlay_first_then_the_window() {
+    fn close_closes_the_overlay_first_then_the_project() {
         assert_eq!(action(CLOSE, true, true), Some(MenuAction::Command(OverlayCommandKind::Close)));
+        assert_eq!(action(CLOSE, false, true), Some(MenuAction::Command(OverlayCommandKind::CloseProject)));
+        // No project: the Projects tab cannot be closed; with neither, the window closes.
         assert_eq!(action(CLOSE, true, false), None);
         assert_eq!(action(CLOSE, false, false), Some(MenuAction::CloseWindow));
+        assert_eq!(serde_json::to_value(OverlayCommand::CloseProject).unwrap(), serde_json::json!({ "action": "closeProject" }));
     }
 
     #[test]

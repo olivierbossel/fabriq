@@ -48,6 +48,7 @@ export const shortcutsFr: typeof shortcutsEn = {
     leaveFocus: "Quitter le mode concentration",
     readDrawing: "Lire le plan",
     addToLibrary: "Ajouter à la bibliothèque",
+    closeProject: "Fermer le projet",
     previousProject: "Projet précédent",
     nextProject: "Projet suivant",
     openProject: "Ouvrir le projet",

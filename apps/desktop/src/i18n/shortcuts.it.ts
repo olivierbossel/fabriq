@@ -46,6 +46,7 @@ export const shortcutsIt: typeof shortcutsEn = {
     leaveFocus: "Esci dalla modalità concentrazione",
     readDrawing: "Leggi il disegno",
     addToLibrary: "Aggiungi alla biblioteca",
+    closeProject: "Chiudi il progetto",
     previousProject: "Progetto precedente",
     nextProject: "Progetto successivo",
     openProject: "Apri il progetto",
