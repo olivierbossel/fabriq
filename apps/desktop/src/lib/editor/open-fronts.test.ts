@@ -495,3 +495,21 @@ describe("the user's last action is never undone (snap-back)", () => {
     }), { numRuns: 80, seed: 20261210 });
   }, 60_000);
 });
+
+describe("a hinged door and a flap that meet", () => {
+  it("the door turns less, the flap lifts fully", () => {
+    // A tall door hinged on the right opens past 90° in front of the next unit, whose top flap lifts there.
+    const b = build({
+      schemaVersion: 1,
+      cabinets: [
+        { id: "a", width: 600, height: 2279, depth: 560, columns: [{ sections: [{ kind: "door", door: "right" }] }] },
+        { id: "b", width: 600, height: 2279, depth: 560, columns: [{ sections: [{ kind: "open", height: 1400 }, { kind: "door", door: "up" }] }] },
+      ],
+    } as unknown as DesignInput);
+    const r = resolveOpenFronts({ layout: b.layout, cabinets: b.cabinets, motions: frontMotions(b.cabinets, b.layout), handles: sceneHandles(b.cabinets, b.layout), open: "all" });
+    const flap = [...r.amounts.keys()].find((s) => s.endsWith("/flap"))!;
+    const door = [...r.amounts.keys()].find((s) => s.startsWith("a/"))!;
+    expect(r.amounts.get(flap)).toBe(1);
+    expect(r.amounts.get(door)).toBeLessThan(1);
+  });
+});

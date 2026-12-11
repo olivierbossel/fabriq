@@ -9,7 +9,7 @@ import { frontMotions, sceneHandles, type FrontMotion, type SceneHandle } from "
  * hardware allows, then brings poses back until no two open fronts overlap and no open front meets a still part, a
  * closed front, the floor or an obstacle of the room (walls, ceiling, room objects), along its whole opening:
  *
- * 1. a door or flap opens less, 5° at a time down to 60°;
+ * 1. a door or flap opens less, 5° at a time down to 60° (a hinged door before a flap it meets);
  * 2. then a drawer or pull-out comes out less, 5 % of its runner at a time down to 40 %;
  * 3. then the front of lower priority stays closed.
  *
@@ -437,7 +437,10 @@ function resolveWith(input: ResolveInput, dropped: ReadonlySet<string>): { out: 
       // could not stay open in front of it (a pull-out behind its door): then the higher one does. A door with a
       // drawer out behind it does not open less (the drawer would meet it): the other front gives way.
       const holding = (m: Mover) => m.turn && open.some((x) => !x.turn && covering(m.source, x.source));
-      const pick = [lo, hi].find((m) => m.turn && !holding(m) && room(m, k.get(m.source)!)) ?? [lo, hi].find((m) => !m.turn && room(m, k.get(m.source)!));
+      // Between a hinged door and a flap, the door turns less first: a door at 90° looks right, a flap half up does not.
+      const side = (m: Mover) => m.full.kind === "turn" && m.full.axis === "y";
+      const turning = [lo, hi].filter((m) => m.turn && !holding(m) && room(m, k.get(m.source)!));
+      const pick = turning.find(side) ?? turning[0] ?? [lo, hi].find((m) => !m.turn && room(m, k.get(m.source)!));
       if (pick) k.set(pick.source, k.get(pick.source)! - pick.step);
       else {
         closed.add(hits(at.get(hi.source)!, closedOf.get(lo.source) ?? []) ? hi.source : lo.source);
