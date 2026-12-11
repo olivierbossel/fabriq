@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  checkModel, complete, completionRequest, emptySettings, KINDS, listModels, parseJsonAnswer, parseSettings, resolveRoute,
+  checkModel, complete, completionRequest, emptySettings, KINDS, listModels, parseJsonAnswer, parseSettings, REASONING_ALLOWANCE, resolveRoute,
   type AiSettings, type HttpRequest, type HttpResponse, type ProviderConfig, type ProviderKind,
 } from "../src/index.ts";
 
@@ -36,6 +36,35 @@ describe("completion requests", () => {
     const body = JSON.parse(req.body!);
     expect(body.response_format).toEqual({ type: "json_object" });
     expect(body.messages.at(-1).content[0]).toEqual({ type: "image_url", image_url: { url: "data:image/png;base64,AAAA" } });
+  });
+
+  it("OpenAI: max_completion_tokens, temperature kept for chat models", () => {
+    const body = JSON.parse(completionRequest(provider("openai"), { model: "gpt-4.1", maxTokens: 4096, temperature: 0, content: [] }).body!);
+    expect(body.max_completion_tokens).toBe(4096);
+    expect(body.max_tokens).toBeUndefined();
+    expect(body.temperature).toBe(0);
+  });
+
+  it("OpenAI reasoning models: no temperature, room for reasoning on top of the answer", () => {
+    for (const model of ["gpt-5-mini", "gpt-5.5", "o4-mini"]) {
+      const body = JSON.parse(completionRequest(provider("openai"), { model, maxTokens: 4096, temperature: 0, content: [] }).body!);
+      expect(body.max_completion_tokens).toBe(4096 + REASONING_ALLOWANCE);
+      expect(body.max_tokens).toBeUndefined();
+      expect(body.temperature).toBeUndefined();
+    }
+  });
+
+  it("Anthropic: no temperature for Claude 5 models, kept for older ones", () => {
+    const body = (model: string) => JSON.parse(completionRequest(provider("anthropic"), { model, temperature: 0, content: [] }).body!);
+    expect(body("claude-opus-5-5").temperature).toBeUndefined();
+    expect(body("claude-sonnet-5-5").temperature).toBeUndefined();
+    expect(body("claude-3-5-sonnet-latest").temperature).toBe(0);
+  });
+
+  it("other OpenAI-wire servers keep max_tokens and temperature", () => {
+    const body = JSON.parse(completionRequest(provider("lmstudio"), { model: "gpt-5-local", maxTokens: 512, temperature: 0, content: [] }).body!);
+    expect(body).toMatchObject({ max_tokens: 512, temperature: 0 });
+    expect(body.max_completion_tokens).toBeUndefined();
   });
 
   it("Google: generateContent with inline data and JSON mime type", () => {

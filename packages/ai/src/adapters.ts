@@ -42,6 +42,24 @@ export async function send(transport: Transport, req: HttpRequest): Promise<unkn
   }
 }
 
+/** OpenAI reasoning models (o1, o3, o4-mini, gpt-5…): they refuse a temperature other than the default. */
+const OPENAI_REASONING = /^(o\d|gpt-5)/i;
+/** Claude models from generation 5 on refuse `temperature`. */
+const ANTHROPIC_NO_TEMPERATURE = /^claude-(opus|sonnet|haiku|fable)-([5-9]|\d{2})/i;
+/** Hidden reasoning counts against the output limit: room for it on top of the answer's own budget. */
+export const REASONING_ALLOWANCE = 16_384;
+
+/**
+ * Output limit and temperature fields of an OpenAI-wire request. OpenAI itself takes `max_completion_tokens` (its newer
+ * models refuse `max_tokens`), and its reasoning models no temperature; local and other compatible servers keep `max_tokens`.
+ */
+function openaiLimits(p: ProviderConfig, r: CompleteRequest, maxTokens: number): Record<string, number> {
+  const temperature: Record<string, number> = r.temperature === undefined ? {} : { temperature: r.temperature };
+  if (p.kind !== "openai") return { max_tokens: maxTokens, ...temperature };
+  if (OPENAI_REASONING.test(r.model)) return { max_completion_tokens: maxTokens + REASONING_ALLOWANCE };
+  return { max_completion_tokens: maxTokens, ...temperature };
+}
+
 /** Build the request for a completion, per wire format. Exported for tests. */
 export function completionRequest(p: ProviderConfig, r: CompleteRequest): HttpRequest {
   const maxTokens = r.maxTokens ?? 1024;
@@ -51,7 +69,7 @@ export function completionRequest(p: ProviderConfig, r: CompleteRequest): HttpRe
       return request(p, "POST", "/v1/messages", {
         model: r.model,
         max_tokens: maxTokens,
-        ...(r.temperature === undefined ? {} : { temperature: r.temperature }),
+        ...(r.temperature === undefined || ANTHROPIC_NO_TEMPERATURE.test(r.model) ? {} : { temperature: r.temperature }),
         ...(r.system || r.json ? { system: [r.system, r.json ? jsonHint : ""].filter(Boolean).join("\n\n") } : {}),
         messages: [{
           role: "user",
@@ -63,8 +81,7 @@ export function completionRequest(p: ProviderConfig, r: CompleteRequest): HttpRe
     case "openai":
       return request(p, "POST", "/chat/completions", {
         model: r.model,
-        max_tokens: maxTokens,
-        ...(r.temperature === undefined ? {} : { temperature: r.temperature }),
+        ...openaiLimits(p, r, maxTokens),
         ...(r.json ? { response_format: { type: "json_object" } } : {}),
         messages: [
           ...(r.system || r.json ? [{ role: "system", content: [r.system, r.json ? jsonHint : ""].filter(Boolean).join("\n\n") }] : []),
