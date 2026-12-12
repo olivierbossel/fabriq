@@ -52,6 +52,14 @@ export const hardwareDe: typeof hardwareEn = {
     shelves: (cab, n) => `${cab} · Tablare ${n}`,
     other: (cab, n) => `${cab} · ${n}`,
   },
+  field: {
+    hingeModel: "Scharniermodell",
+    hingeCount: "Scharniere pro Flügel",
+    mechanism: "Klappenbeschlag",
+    series: "Auszugsserie",
+    feet: "Füsse",
+    hangers: "Schrankaufhänger",
+  },
   picker: {
     title: (role) => `Modell · ${role}`,
     change: "Modell ändern",

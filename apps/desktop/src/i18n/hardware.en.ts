@@ -54,6 +54,14 @@ export const hardwareEn = {
     shelves: (cab: string, n: number) => `${cab} · shelves ${n}`,
     other: (cab: string, n: number) => `${cab} · ${n}`,
   },
+  field: {
+    hingeModel: "Hinge model",
+    hingeCount: "Hinges per leaf",
+    mechanism: "Lift system",
+    series: "Runner series",
+    feet: "Feet",
+    hangers: "Wall hangers",
+  },
   /** The model picker. */
   picker: {
     title: (role: string) => `Model · ${role}`,

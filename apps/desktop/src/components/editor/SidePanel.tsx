@@ -1,6 +1,6 @@
 import {
   addColumnAt, columnMinWidth, setTopSlope, slopeHeightRange, slopeOf, columnSizeRange, equaliseColumns, setCabinetSize, setColumnSize, lookup, merge, mirrorCabinet, nudgeUpright, remove, resolvedNodeOf, setColumnWidth, setFront, setNodeSize, split,
-  TEMPLATE_IDS, updateCabinet, updateElement, type Design, type DesignRef, type Element, type Front, type FrontKind, type MaterialSlot,
+  pathOfRef, TEMPLATE_IDS, updateCabinet, updateElement, type Design, type DesignRef, type Element, type Front, type FrontKind, type MaterialSlot,
   type ResolvedCabinet, type TemplateId,
 } from "@timbr/engine";
 import {
@@ -30,6 +30,8 @@ import { ariaKeys, KEYMAP } from "../../lib/shortcuts";
 import { ColourField } from "./ColourField";
 import { useEditor } from "./context";
 import { HandleField } from "./HandleField";
+import { CountField, ModelField } from "../hardware/HardwareField";
+import { fittingAt, sourceMatches } from "../../lib/hardware-edit";
 import { Measure, MmField, Stepper } from "./fields";
 import { OPEN_PANEL_EVENT, slopeBlocked, slopeTop } from "../../lib/editor/slope";
 import { Group, OptionCards } from "./OptionCards";
@@ -310,6 +312,20 @@ function CabinetPanel({ panel, cabinet, back }: { panel: Exclude<Panel, "menu">;
           }} />
           {t.ed.base.skirting}
         </Label>
+        {base.kind === "feet" && (() => {
+          const feet = fittingAt(api.build, ["foot"], (s) => s === cab.id);
+          return feet.quantity > 0 && (
+            <CountField label={t.hw.field.feet} value={feet.quantity} rule={feet.rule} max={24}
+              onChange={(n) => set({ feet: n === undefined ? undefined : { count: n } })} />
+          );
+        })()}
+        {cabinet.hung && (() => {
+          const hangers = fittingAt(api.build, ["wallHanger"], (s) => s === cab.id);
+          return hangers.quantity > 0 && (
+            <CountField label={t.hw.field.hangers} value={hangers.quantity} rule={hangers.rule} max={8}
+              onChange={(n) => set({ hangers: n === undefined ? undefined : { count: n } })} />
+          );
+        })()}
         {base.skirting && (
           <div className="grid grid-cols-2 gap-3">
             <MmField label={t.ed.base.skirtingHeight} value={base.skirting.height} min={1} max={300} onCommit={(v) => set({ base: { ...base, skirting: { ...base.skirting!, height: v } } })} />
@@ -577,6 +593,34 @@ function Inspector({ sel, cabinet }: { sel: Selection; cabinet: ResolvedCabinet 
                 options={[{ value: "standard", label: f.standard, picture: fr.kind === "hinged_right" ? "hinged_right" : "hinged_left" }, { value: "wide", label: f.wide, picture: "double" }]} />
             </Group>
           )}
+          {fr.kind !== "panel" && (() => {
+            // The hinges of this front (and a flap's lift system): their model and count per leaf, from the build.
+            const at = pathOfRef(sel.ref);
+            const role = fr.glass ? "glassHinge" : fr.opening === "wide" ? "wideHinge" : "hinge";
+            const hinges = fittingAt(api.build, ["hinge", "wideHinge", "glassHinge"], (s) => s === at);
+            const leaves = fr.kind === "double" ? 2 : 1;
+            const setHinges = (patch: { hardwareId?: string | undefined; count?: number | undefined }) => {
+              const next = { ...(fr.hinges ?? {}), ...patch } as Record<string, unknown>;
+              for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k];
+              setF({ hinges: Object.keys(next).length ? next as Front["hinges"] : undefined });
+            };
+            const flapRole = fr.kind === "lift_up" ? "liftUp" : fr.kind === "drop_down" ? "dropDown" : null;
+            const mechanism = flapRole ? fittingAt(api.build, [flapRole], (s) => s === at) : null;
+            return (
+              <>
+                <ModelField role={role} label={t.hw.field.hingeModel} value={fr.hinges?.hardwareId} inherited={hinges.hardwareId}
+                  onChange={(id) => setHinges({ hardwareId: id })} />
+                {hinges.quantity > 0 && (
+                  <CountField label={t.hw.field.hingeCount} value={hinges.quantity / leaves} rule={hinges.rule !== undefined ? hinges.rule / leaves : undefined} max={8}
+                    onChange={(n) => setHinges({ count: n })} />
+                )}
+                {flapRole && (
+                  <ModelField role={flapRole} label={t.hw.field.mechanism} value={fr.mechanism?.hardwareId} inherited={mechanism?.hardwareId}
+                    onChange={(id) => setF({ mechanism: id ? { hardwareId: id } : undefined })} />
+                )}
+              </>
+            );
+          })()}
           {slots && <Measure label={f.span} value={f.slots(slots.last - slots.first + 1)} />}
           {colours}
           {handle && <HandleField target={handle} />}
@@ -662,6 +706,9 @@ function ElementBody({ el, at, height, floor, colours, handle }: { el: Element; 
             <OptionCards label={f.runner} value={el.runner ?? "standard"} onChange={(v) => set({ runner: v === "standard" ? undefined : v })}
               options={(["standard", "soft_close", "push"] as const).map((k) => ({ value: k, label: f.runners[k], picture: `runner_${k}` as PictureName }))} />
           </Group>
+          <ModelField role="slide" label={t.hw.field.series} value={el.slide?.hardwareId}
+            inherited={fittingAt(api.build, ["slide"], (s) => sourceMatches(pathOfRef({ ...sel.ref, elementId: undefined }), s)).hardwareId}
+            onChange={(id) => set({ slide: id ? { hardwareId: id } : undefined })} />
           <Group label={f.position}>
             <OptionCards label={f.position} columns={2} value={el.inner ? "inset" : "overlay"} onChange={(v) => set({ inner: v === "inset" ? true : undefined })}
               options={[{ value: "overlay", label: f.overlay, picture: "overlay" }, { value: "inset", label: f.inset, picture: "inset" }]} />

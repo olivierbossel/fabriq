@@ -1,4 +1,4 @@
-import { lookup, refOfPath, type Design, type HardwareRole } from "@timbr/engine";
+import { lookup, refOfPath, type Build, type Design, type HardwareRole } from "@timbr/engine";
 
 /** Roles whose count can be set per piece: a front's hinges, a cabinet's feet and wall hangers. */
 export const COUNTED_ROLES: ReadonlySet<HardwareRole> = new Set(["hinge", "wideHinge", "glassHinge", "foot", "wallHanger"]);
@@ -60,4 +60,21 @@ export function sourceMatches(piece: string, drawn: string): boolean {
   // Drawers: the hardware names `node/drawerK`, the drawing `node/element/drawerK`.
   const m = /^(.*)\/(drawer\d+)$/.exec(piece);
   return !!m && drawn.startsWith(`${m[1]}/`) && drawn.endsWith(`/${m[2]}`);
+}
+
+/** What the build gives a piece for some roles: its quantity, the rule's, and the model used (the first one). */
+export function fittingAt(build: Build, roles: readonly HardwareRole[], match: (source: string) => boolean): { quantity: number; rule: number | undefined; hardwareId: string | undefined } {
+  let quantity = 0;
+  let rule: number | undefined;
+  let hardwareId: string | undefined;
+  for (const l of build.hardware) {
+    if (!l.role || !(roles as readonly string[]).includes(l.role)) continue;
+    for (const p of l.pieces ?? []) {
+      if (!match(p.source)) continue;
+      quantity += p.quantity;
+      rule = (rule ?? 0) + (p.rule ?? p.quantity);
+      hardwareId ??= l.hardwareId;
+    }
+  }
+  return { quantity, rule, hardwareId };
 }
