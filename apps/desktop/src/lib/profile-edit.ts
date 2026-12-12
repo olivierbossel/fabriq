@@ -1,5 +1,5 @@
 import {
-  PROFILE_REFERENCE_KEYS, profileReferences, validateProfile,
+  PROFILE_REFERENCE_KEYS, dimensionStandard, profileReferences, validateProfile, type DimensionSystem,
   type Board, type AnyDesignInput, type CompanyProfileInput, type EdgeBand, type Hardware, type InputIssue, type Machine, type Market, type ProjectDesignInput,
 } from "@timbr/engine";
 
@@ -117,6 +117,17 @@ export function updateItem<L extends ItemList>(p: Profile, list: L, index: numbe
 }
 
 /* Construction ---------------------------------------------------------------------------------- */
+
+/** Sets (or, with undefined, removes) the size grid the workshop builds to. Changes nothing else. */
+export function setDimensionSystem(p: Profile, system: DimensionSystem | undefined): Profile {
+  return patched(p, { dimensionSystem: system });
+}
+
+/** Takes the base (kind and height) and the door gap of a dimension system into the construction standards. */
+export function applyDimensionSystem(p: Profile, system: DimensionSystem): Profile {
+  const s = dimensionStandard(system);
+  return updateConstruction(updateGroup(p, "base", { type: s.base.kind, height: s.base.height }), { doorGap: s.joints.door });
+}
 
 export function updateConstruction(p: Profile, patch: Patch<ConstructionInput>): Profile {
   return { ...p, construction: patched(p.construction, patch) };

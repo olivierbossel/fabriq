@@ -13,8 +13,10 @@ import { useGuess } from "./context";
  * A length in mm typed in the inspector: applied on Enter or when the field is left (not on every key, so a width is
  * not applied half typed). Arrow keys step by 1 mm, Shift by 10 mm. Out-of-range values show the range under the field.
  */
-export function MmField({ label, value, onCommit, min = 1, max = 5000, placeholder, readOnly = false, info, className, unit, guess, name }: {
+export function MmField({ label, value, onCommit, min = 1, max = 5000, placeholder, readOnly = false, info, className, unit, guess, name, suggestions }: {
   label: string;
+  /** Sizes offered in the field's list (the workshop's size grid); typing any other size still works. */
+  suggestions?: readonly number[] | undefined;
   /** Name of the input, for keys that focus it (`column-height`). */
   name?: string;
   /** Schema path: marked while a drawing conversion's guess there is still to check. */
@@ -32,7 +34,9 @@ export function MmField({ label, value, onCommit, min = 1, max = 5000, placehold
   const { t, intl } = useI18n();
   const id = useId();
   const hintId = useId();
+  const listId = useId();
   const g = useGuess(guess);
+  const offered = suggestions?.filter((x) => x >= min && x <= max) ?? [];
   const fmt = (v: number | undefined) => (v === undefined ? "" : new Intl.NumberFormat(intl, { maximumFractionDigits: 1, useGrouping: false }).format(v));
   const [text, setText] = useState(() => fmt(value));
   useEffect(() => setText(fmt(value)), [value]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -55,6 +59,7 @@ export function MmField({ label, value, onCommit, min = 1, max = 5000, placehold
       </span>
       <span className="relative">
         <Input id={id} name={name} type="text" inputMode="decimal" autoComplete="off" spellCheck={false} readOnly={readOnly}
+          list={offered.length && !readOnly ? listId : undefined}
           className={cn("pr-10 text-right tabular-nums", readOnly && "border-dashed bg-muted/50 text-muted-foreground", g.marked && "border-dashed border-faint")}
           value={text} placeholder={placeholder} aria-invalid={bad || undefined} aria-describedby={bad ? hintId : undefined}
           onChange={(e) => setText(e.target.value)}
@@ -63,7 +68,13 @@ export function MmField({ label, value, onCommit, min = 1, max = 5000, placehold
             if (readOnly) return;
             if (e.key === "Enter") commit();
             else if (e.key === "Escape") setText(fmt(value));
-            else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+            else if ((e.key === "ArrowUp" || e.key === "ArrowDown") && e.altKey && offered.length) {
+              // ⌥↑ / ⌥↓ (Alt on Windows): the next grid size above or below.
+              e.preventDefault();
+              const at = v !== undefined && !Number.isNaN(v) ? v : value ?? 0;
+              const next = e.key === "ArrowUp" ? offered.find((x) => x > at) : [...offered].reverse().find((x) => x < at);
+              if (next !== undefined) { setText(fmt(next)); commit(next); }
+            } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
               e.preventDefault();
               const base = v !== undefined && !Number.isNaN(v) ? v : value ?? 0;
               const next = Math.min(max, Math.max(min, base + (e.key === "ArrowUp" ? 1 : -1) * (e.shiftKey ? 10 : 1)));
@@ -73,6 +84,9 @@ export function MmField({ label, value, onCommit, min = 1, max = 5000, placehold
           }} />
         <span aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-faint">{unit ?? t.editor.mm}</span>
       </span>
+      {offered.length > 0 && !readOnly && (
+        <datalist id={listId}>{offered.map((x) => <option key={x} value={fmt(x)} />)}</datalist>
+      )}
       {bad && <span id={hintId} className="text-xs font-medium text-foreground" role="alert">{t.ed.invalid(fmt(min), fmt(max))}</span>}
     </div>
   );

@@ -1,7 +1,7 @@
 import { DESIGN_V1_VERSION, parseProfile, type CompanyProfile, type CompanyProfileInput, type Design } from "@timbr/engine";
 import { complete } from "./adapters.ts";
 import {
-  abortable, boardsText, Cancelled, DEFAULT_MAX_REPAIRS, DESIGN_DESCRIPTION, normalisePath, problemLines, uncertainPaths, RULES, validateProposal,
+  abortable, boardsText, Cancelled, DEFAULT_MAX_REPAIRS, DESIGN_DESCRIPTION, normalisePath, problemLines, uncertainPaths, rulesText, validateProposal,
   type DrawingImage, type IntakeAttempt, type IntakeProblem, type IntakeProgress,
 } from "./intake.ts";
 import { ProviderError, type ContentPart, type ProviderConfig, type Transport } from "./types.ts";
@@ -210,7 +210,7 @@ export function jobSystemPrompt(profileInput: CompanyProfileInput | CompanyProfi
   return [
     "You read documents of a joinery workshop's past jobs (quotes, invoices, order confirmations, drawings of panel furniture) and extract facts for the workshop's library of past jobs. The workshop's software computes parts and prices itself; you only report what the documents say.",
     `When the documents show the furniture's structure (columns, doors, drawers, shelves), also describe it as a design.\n\n${DESIGN_DESCRIPTION}`,
-    RULES,
+    rulesText(profile.dimensionSystem),
     boardsText(profile),
     JOB_ANSWER,
   ].join("\n\n");

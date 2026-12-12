@@ -1,6 +1,6 @@
 import {
   alignToRaised, deriveParts, handleDefaults, DESIGN_V1_VERSION, downgradeDesign, downgradeDesignPath, EngineInputError, migrateDesignPath, parseDesign, parseProfile,
-  valueAtPath, withValueAtPath, type AnyDesignInput, type CompanyProfile, type CompanyProfileInput, type Design, type InputIssue,
+  valueAtPath, withValueAtPath, dimensionStandard, gridWidths, type AnyDesignInput, type DimensionSystem, type CompanyProfile, type CompanyProfileInput, type Design, type InputIssue,
 } from "@timbr/engine";
 import { complete } from "./adapters.ts";
 import { habitsText } from "./habits.ts";
@@ -192,7 +192,7 @@ export const RULES = `Rules:
 How to get every size:
 - A size is WRITTEN on the drawing, DEDUCED from the written sizes by arithmetic, or else ESTIMATED from the proportions. Write down which in "units" ("width: 1438 written, minus two 19 end panels, halved"; "height: about a fifth of the 2400 overall, estimated 480").
 - Estimating: a sketch is not to scale, but its proportions are about right. Compare the part with a WRITTEN size next to it along the same direction (its share of the overall height, of the run's width), round to 10 mm, and list the path in "uncertain". Use it for what has no written size and no standard size that fits: a low unit much lower than a base unit, a drawer much lower than the door above it, a short top unit. Never give equal shares or the default height to parts drawn clearly unequal or clearly off the standard.
-- A unit or module without its own dimension is a multiple or simple ratio of the main module size: units are built in ROUND sizes (multiples of 50 mm; 600 is the most common module, units drawn twice as wide are 2 modules = 1200). A module that is not such a ratio has its size written on the drawing.
+- A unit or module without its own dimension is a multiple or simple ratio of the main module size: units are built in ROUND sizes ({module}). A module that is not such a ratio has its size written on the drawing.
 - To deduce the units' widths from a written overall size: take away the end panels, then share what is left between the modules drawn alike. If that gives a round size, it is the answer (1438 − 2×19 = 1400, two equal units → 700 each). If it does not (3290 − 2×19 = 3252, four units drawn alike → 813, not round), the units are the standard round module (here 800) and the rest (52) is in filler strips at the ends of the runs (a narrow strip next to a wall or a tall unit): never spread the rest over the units.
 - A height that is neither written nor deducible from written sizes, of a unit drawn as the standard kind (base units under a worktop when only the overall height is given, wall units over them), takes the workshop's habits, else the industry default below. A unit drawn clearly lower or higher than that standard is estimated from the proportions.
 
@@ -230,6 +230,8 @@ export interface IntakeDefaults {
   worktop: number;
   /** Height of a fascia board (bandeau) between tall units and the ceiling, when it is drawn but not dimensioned. */
   fascia: number;
+  /** Size grid the workshop builds to (all furniture): unit widths and heights follow it. None: round sizes. */
+  system?: DimensionSystem;
 }
 
 export const INDUSTRY_DEFAULTS: IntakeDefaults = {
@@ -242,6 +244,56 @@ export const INDUSTRY_DEFAULTS: IntakeDefaults = {
   fascia: 100,
 };
 
+/**
+ * The defaults of a workshop that builds to a dimension system (SMS, SMS+, EURO): its plinth, unit heights and depths,
+ * worktop; the other values stay the industry defaults. Without a system, `INDUSTRY_DEFAULTS`.
+ */
+export function defaultsFor(system: DimensionSystem | undefined): IntakeDefaults {
+  if (!system) return INDUSTRY_DEFAULTS;
+  const s = dimensionStandard(system);
+  return {
+    ...INDUSTRY_DEFAULTS,
+    depth: { ...INDUSTRY_DEFAULTS.depth, kitchen: s.baseUnit.depth, wall: s.wallUnit.depth },
+    baseUnitHeight: s.base.height + s.baseUnit.height,
+    plinth: s.base.height,
+    wallUnitHeight: s.wallUnit.heights[0]!,
+    worktop: s.worktop.thickness,
+    system,
+  };
+}
+
+const SYSTEM_NAMES: Record<DimensionSystem, string> = { sms: "SMS (Swiss)", sms_plus: "SMS+ (Swiss)", euro: "EURO (EN 1116)" };
+
+/** How units are sized: the module phrase of the rules, for the workshop's grid or round sizes without one. */
+export function moduleText(system: DimensionSystem | undefined): string {
+  if (!system) return "multiples of 50 mm; 600 is the most common module, units drawn twice as wide are 2 modules = 1200";
+  const s = dimensionStandard(system);
+  const main = s.widths.main[0]!;
+  return `the workshop's ${SYSTEM_NAMES[system]} grid below; ${main} is the most common module, units drawn twice as wide are 2 modules = ${2 * main}`;
+}
+
+/** The size grid block of the prompt, or an empty string without a system. Applies to every kind of furniture. */
+export function gridText(system: DimensionSystem | undefined): string {
+  if (!system) return "";
+  const s = dimensionStandard(system);
+  const lines = [
+    `Size grid: this workshop builds ALL its furniture (kitchens, wardrobes, sideboards, shelving…) to the ${SYSTEM_NAMES[system]} grid. A size that is not written takes the nearest grid size; a written size is kept as written.`,
+    `- Unit widths: ${s.widths.main.join(" and ")} (main), ${s.widths.secondary.join(", ")}; the widths of all grid sizes: ${gridWidths(system).join(", ")}. End panels and fillers are outside the grid widths.`,
+  ];
+  if (s.heightStep) {
+    lines.push(`- Heights above the plinth in sixths of ${s.heightStep} (${[1, 2, 3, 4, 5, 6].map((n) => n * s.heightStep!).join(", ")}…): base units ${s.baseUnit.height}, wall units ${s.wallUnit.heights.join(" or ")}, tall units ${s.tallUnit.heights.join(" or ")}. Door and drawer fronts take whole sixths${system === "sms_plus" ? ", the top drawer of a base unit 162 (one sixth + 35)" : ""}.`);
+  } else {
+    lines.push(`- Heights above the base: base units ${s.baseUnit.height}, wall units ${s.wallUnit.heights.join(" or ")}, tall units ${s.tallUnit.heights.join(" or ")}.`);
+  }
+  lines.push(`- Base: ${s.base.kind === "feet" ? "feet" : "plinth"} ${s.base.height} high, set back ${s.base.setback}. Worktops ${s.worktop.thickness} thick, ${s.worktop.overhang} over the fronts. Wall units at least ${s.wallUnit.depth} deep.`);
+  return lines.join("\n");
+}
+
+/** The reading rules, with the module phrase of the workshop's grid. */
+export function rulesText(system: DimensionSystem | undefined): string {
+  return RULES.replace("{module}", moduleText(system));
+}
+
 /** The defaults block of the intake prompt. */
 export function defaultsText(d: IntakeDefaults = INDUSTRY_DEFAULTS): string {
   return `Industry defaults, for every value the drawing does not state (the workshop's habits and examples, when given, override them):
@@ -249,7 +301,7 @@ export function defaultsText(d: IntakeDefaults = INDUSTRY_DEFAULTS): string {
 - Kitchen base units standing on the floor: ${d.baseUnitHeight} high, base included (on a ${d.plinth} plinth), when only the worktop height is given.
 - Wall units: ${d.wallUnitHeight} high.
 - Visible end panels ${d.endPanel} thick; worktops ${d.worktop} thick; a fascia board drawn above tall units (a band up to the ceiling) ${d.fascia} high. A unit's height includes its plinth, never the fascia or worktop above it: a tall unit under a fascia is the overall height minus the fascia (the fascia goes in "fascia").
-- Drawers: equal fronts unless drawn otherwise.`;
+- Drawers: equal fronts unless drawn otherwise.${d.system ? `\n${gridText(d.system)}` : ""}`;
 }
 
 const ANSWER = `Answer with ONE JSON object and nothing else. Write "units" FIRST: survey the drawing before describing it.
@@ -301,11 +353,12 @@ export interface WorkshopKnowledge {
 export function intakeSystemPrompt(profileInput: CompanyProfileInput | CompanyProfile, knowledge: readonly IntakeExample[] | WorkshopKnowledge = {}): string {
   const k: WorkshopKnowledge = Array.isArray(knowledge) ? { examples: knowledge as readonly IntakeExample[] } : (knowledge as WorkshopKnowledge);
   const profile = parseProfile(profileInput as CompanyProfileInput);
+  const defaults = k.defaults ?? defaultsFor(profile.dimensionSystem);
   return [
     "You read technical drawings and sketches of panel furniture (cabinets, wardrobes, sideboards, shelving) for a joinery workshop, and describe the furniture as a structured design. The workshop's software computes the parts and the price from your description; you never do.",
     DESIGN_DESCRIPTION,
-    RULES,
-    defaultsText(k.defaults),
+    rulesText(defaults.system),
+    defaultsText(defaults),
     habitsText(k.habits ?? []),
     boardsText(profile),
     examplesText(k.examples),

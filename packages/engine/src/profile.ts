@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { FinishSchema } from "./design.ts";
 import { isValidIban } from "./iban.ts";
+import { DIMENSION_SYSTEMS } from "./standards.ts";
 
 /**
  * Company profile: everything that is specific to one workshop.
@@ -369,6 +370,11 @@ export const CompanyProfileSchema = z.object({
   boards: z.array(BoardSchema),
   edgeBands: z.array(EdgeBandSchema),
   hardware: z.array(HardwareSchema),
+  /**
+   * Size grid the workshop builds to (SMS, SMS+, EURO), for every kind of furniture: default sizes when a drawing
+   * leaves them out, and suggested sizes in the editor. None: no grid.
+   */
+  dimensionSystem: z.enum(DIMENSION_SYSTEMS).optional(),
   construction: ConstructionSchema,
   pricing: PricingSchema,
   contact: ContactSchema.default({}),

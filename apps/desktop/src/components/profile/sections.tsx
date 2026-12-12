@@ -1,5 +1,5 @@
-import { FITTING_KEYS, isQrIban, isValidIban, MachiningSchema, normalizeIban } from "@timbr/engine";
-import { Library, Plus } from "lucide-react";
+import { DIMENSION_SYSTEMS, dimensionStandard, FITTING_KEYS, isQrIban, isValidIban, MachiningSchema, normalizeIban } from "@timbr/engine";
+import { Library, Plus, Ruler } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -11,7 +11,7 @@ import { platform } from "../../lib/platform";
 import {
   setConditions, updateContact, updateDocuments, updatePayment, type ConditionLanguage,
   addChannel, addHingeRow, addItem, addMarket, duplicateItem, duplicateMarket, issuesUnder, itemReferences, projectsUsingBoard, removeChannel,
-  removeHingeRow, removeItem, removeMarket, renameChannel, setChannel, updateConstruction, updateGroup, updateHingeRow, updateItem, updateMarket,
+  removeHingeRow, removeItem, setDimensionSystem, applyDimensionSystem, removeMarket, renameChannel, setChannel, updateConstruction, updateGroup, updateHingeRow, updateItem, updateMarket,
   updateNesting, updatePricing, type ItemList, type Profile,
   parseDistances, updateMachining, updateMachiningRoot, type MachiningGroup,
 } from "../../lib/profile-edit";
@@ -24,6 +24,7 @@ import { ColorField, FieldGrid, Flag, Group, LongText, Num, Pick, Text } from ".
 import { BoardFinish } from "../textures/BoardFinish";
 import { TextField } from "../Field";
 import { ItemTable, ListAction, RowActions } from "./ItemTable";
+import type { DimensionSystem } from "@timbr/engine";
 import { CatalogDialog } from "../hardware/CatalogDialog";
 
 const MACHINE_KINDS = ["panel_saw", "edge_bander", "cnc", "drill", "assembly", "other"] as const;
@@ -477,8 +478,24 @@ export function ConstructionSection() {
   );
   const back = c.back;
   const base = c.base;
+  const system = profile.dimensionSystem;
+  const std = system ? dimensionStandard(system) : null;
+  const applied = std !== null && base.type === std.base.kind && (base.height ?? 80) === std.base.height && (c.doorGap ?? 3) === std.joints.door;
   return (
     <div className="grid gap-8">
+      <Group title={pe.groups.grid} hint={pe.gridHint}>
+        <FieldGrid min="13rem">
+          <Pick path="dimensionSystem" value={system ?? ""}
+            choices={[{ value: "", label: pe.none }, ...DIMENSION_SYSTEMS.map((s) => ({ value: s, label: pe.dimensionSystems[s] ?? s }))]}
+            onChange={(v) => edit((p) => setDimensionSystem(p, (v || undefined) as DimensionSystem | undefined))} />
+        </FieldGrid>
+        {system && std && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+            <span>{pe.gridSummary(std.widths.main, std.base.kind === "feet" ? pe.baseType.feet ?? "" : pe.baseType.plinth ?? "", std.base.height, std.joints.door, std.heightStep)}</span>
+            {!applied && <ListAction icon={<Ruler />} label={pe.gridApply} onClick={() => edit((p) => applyDimensionSystem(p, system))} />}
+          </div>
+        )}
+      </Group>
       <Group title={pe.groups.materials}>
         <FieldGrid min="13rem">
           {ref("carcassBoardId")}

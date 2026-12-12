@@ -10,6 +10,7 @@ export {
   type MaterialLevel, type ValueSource, type ResolvedMaterial, type MaterialLevelEntry,
 } from "./materials.ts";
 export * from "./profile.ts";
+export { DIMENSION_SYSTEMS, DIMENSION_STANDARDS, dimensionStandard, gridWidths, gridHeights, nearestGridSize, type DimensionSystem, type DimensionStandard } from "./standards.ts";
 export * from "./errors.ts";
 export * from "./messages.ts";
 export { parseDesign, parseProfile, resolveCabinet, designStructureIssues, designReferenceIssues, resolvedNodes, cabinetNodes } from "./normalize.ts";

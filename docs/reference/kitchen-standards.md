@@ -2,6 +2,8 @@
 
 Dimension facts from **küche schweiz / Cuisine Suisse, *Manuel technique pour les cuisines*, edition 05/2023** (the Swiss kitchen trade association's technical manual). The manual itself is not in the repository; this file keeps only the figures, in our own words, with the manual's sheet number in brackets so each value can be checked.
 
+In the app: Profile › Construction › **Dimension standard** (SMS, SMS+, EURO or none) applies the grid to **all** furniture, not only kitchens: `packages/engine/src/standards.ts` holds the figures, drawing conversion takes its defaults and module from it, and the editor offers its sizes.
+
 Use: industry defaults for kitchen furniture when a drawing does not state a value (see the intake rule "unstated values take industry defaults"), size grids for snapping read values and editor suggestions, and checks. Workshop habits learned from validated jobs override these values.
 
 All sizes in mm. "Main" = the system's preferred size (*mesure principale*), "secondary" = also allowed (*mesure secondaire*). The manual gives recommendations, not binding rules; appliance makers' installation instructions always win.

@@ -1,7 +1,7 @@
 import { parseProfile, sampleSwissWorkshop, validateProfile, type DesignV1Input } from "@timbr/engine";
 import { describe, expect, it } from "vitest";
 import {
-  addChannel, addHingeRow, addItem, addMarket, duplicateItem, duplicateMarket, freeCode, itemReferences, profileProblems, projectsUsingBoard,
+  applyDimensionSystem, setDimensionSystem, addChannel, addHingeRow, addItem, addMarket, duplicateItem, duplicateMarket, freeCode, itemReferences, profileProblems, projectsUsingBoard,
   removeChannel, removeItem, removeMarket, renameChannel, setChannel, setConditions, updateContact, updateDocuments, updateGroup, updateItem,
   updateMarket, updatePayment, type Profile,
   parseDistances, updateMachining, updateMachiningRoot,
@@ -148,5 +148,21 @@ describe("workshop contact, payment and documents", () => {
     expect(parseDistances("37, 165; 261  300.5")).toEqual([37, 165, 261, 300.5]);
     expect(parseDistances("  ")).toBeUndefined();
     expect(parseDistances("37, x")).toEqual([37, Number.NaN]);
+  });
+});
+
+describe("dimension system", () => {
+  it("sets and removes the grid without changing the construction", () => {
+    const p = setDimensionSystem(sampleSwissWorkshop, "sms");
+    expect(p.dimensionSystem).toBe("sms");
+    expect(p.construction).toBe(sampleSwissWorkshop.construction);
+    expect("dimensionSystem" in setDimensionSystem(p, undefined)).toBe(false);
+  });
+
+  it("applies the system's base and door gap on request", () => {
+    const sms = applyDimensionSystem(sampleSwissWorkshop, "sms");
+    expect(sms.construction.base).toMatchObject({ type: "plinth", height: 110 });
+    expect(sms.construction.doorGap).toBe(4);
+    expect(applyDimensionSystem(sampleSwissWorkshop, "euro").construction.base).toMatchObject({ type: "feet", height: 100 });
   });
 });

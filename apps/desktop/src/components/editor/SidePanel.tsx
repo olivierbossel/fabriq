@@ -1,7 +1,7 @@
 import {
   addColumnAt, columnMinWidth, setTopSlope, slopeHeightRange, slopeOf, columnSizeRange, equaliseColumns, setCabinetSize, setColumnSize, lookup, merge, mirrorCabinet, nudgeUpright, remove, resolvedNodeOf, setColumnWidth, setFront, setNodeSize, split,
   pathOfRef, TEMPLATE_IDS, updateCabinet, updateElement, type Design, type DesignRef, type Element, type Front, type FrontKind, type MaterialSlot,
-  type ResolvedCabinet, type TemplateId,
+  type ResolvedCabinet, type TemplateId, dimensionStandard, gridHeights, gridWidths, type DimensionSystem,
 } from "@timbr/engine";
 import {
   ArrowLeft, ChevronRight, Copy, FlipHorizontal2, Layers, Move3d, PaintBucket, PanelTop, Plus, Settings2, SquareDashedBottom, Trash2, type LucideIcon,
@@ -202,6 +202,20 @@ function TemplateDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
+/**
+ * Sizes of the workshop's grid offered in a cabinet's fields: unit widths, heights above its base (the base added, as the
+ * cabinet's height includes it), unit depths. Null without a grid.
+ */
+function gridSuggestions(system: DimensionSystem | undefined, baseHeight: number) {
+  if (!system) return null;
+  const s = dimensionStandard(system);
+  return {
+    widths: gridWidths(system),
+    heights: gridHeights(system).map((h) => h + baseHeight),
+    depths: [...new Set([s.wallUnit.depth, s.baseUnit.depth, s.tallUnit.depth])].sort((a, b) => a - b),
+  };
+}
+
 function CabinetPanel({ panel, cabinet, back }: { panel: Exclude<Panel, "menu">; cabinet: ResolvedCabinet; back: () => void }) {
   const api = useEditor();
   const { t, intl } = useI18n();
@@ -210,14 +224,15 @@ function CabinetPanel({ panel, cabinet, back }: { panel: Exclude<Panel, "menu">;
   const sel = cabinetSelection(cab.id);
   const title = t.ed.menu[panel];
   const cp = schemaPathOf(api.design, { cabinetId: cab.id });
+  const grid = gridSuggestions(api.profile.dimensionSystem, cabinet.base.kind === "none" ? 0 : cabinet.base.height);
   let body: ReactNode = null;
   if (panel === "dimensions") {
     body = (
       <>
         <div className="grid grid-cols-2 gap-3">
-          <MmField label={t.ed.fields.width} value={cab.width} min={200} max={6000} guess={cp && `${cp}.width`} onCommit={(v) => api.changeWidth(cab.id, v)} />
-          <MmField label={t.ed.fields.height} value={cab.height} min={150} max={3000} guess={cp && `${cp}.height`} onCommit={(v) => api.apply(setCabinetSize(api.design, cab.id, "height", v))} />
-          <MmField label={t.ed.fields.depth} value={cab.depth} min={100} max={1200} guess={cp && `${cp}.depth`} onCommit={(v) => api.apply(setCabinetSize(api.design, cab.id, "depth", v))} />
+          <MmField label={t.ed.fields.width} value={cab.width} min={200} max={6000} guess={cp && `${cp}.width`} suggestions={grid?.widths} onCommit={(v) => api.changeWidth(cab.id, v)} />
+          <MmField label={t.ed.fields.height} value={cab.height} min={150} max={3000} guess={cp && `${cp}.height`} suggestions={grid?.heights} onCommit={(v) => api.apply(setCabinetSize(api.design, cab.id, "height", v))} />
+          <MmField label={t.ed.fields.depth} value={cab.depth} min={100} max={1200} guess={cp && `${cp}.depth`} suggestions={grid?.depths} onCommit={(v) => api.apply(setCabinetSize(api.design, cab.id, "depth", v))} />
           <Stepper label={t.ed.dims.columns} value={cab.columns.length} min={1} max={12} onChange={(n) => {
             if (n > cab.columns.length) {
               const r = addColumnAt(api.design, cab.id, cab.columns.length - 1, api.profile);
