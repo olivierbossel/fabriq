@@ -21,7 +21,7 @@ const STEPS_KEPT = 50;
 export const OVERLAY_TABS = ["projects", "library", "textures", "mtextur", "profile", "settings"] as const;
 export type OverlayTab = (typeof OVERLAY_TABS)[number];
 
-const TABS = ["parts", "design", "checks", "similar", "source"] as const;
+const TABS = ["parts", "hardware", "design", "checks", "similar", "source"] as const;
 export const PROFILE_SECTIONS = [
   "workshop", "machines", "boards", "edgeBands", "hardware", "construction", "machining", "pricing", "markets", "changes", "versions",
 ] as const;

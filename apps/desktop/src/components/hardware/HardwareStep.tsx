@@ -1,88 +1,17 @@
-import { HARDWARE_ROLES, hardwareOf, lookup, refOfPath, roleDefault, type Build, type CompanyProfile, type Design, type HardwareLine, type HardwareRole } from "@timbr/engine";
+import { roleDefault, type Build, type CompanyProfile, type Design, type HardwareRole } from "@timbr/engine";
 import { ChevronRight, Minus, Pencil, Plus, RotateCcw } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { useI18n, type Messages } from "../../i18n";
+import { useI18n } from "../../i18n";
 import { COUNTED_ROLES, leavesAt, sourceMatches, withPieceCount, withRoleModel } from "../../lib/hardware-edit";
 import { ariaKeys, KEYMAP, useShortcuts } from "../../lib/shortcuts";
 import { FurnitureElevation } from "../FurnitureElevation";
 import { TipWithKeys } from "../shell/Keys";
-import { HardwarePicker, modelName } from "./HardwarePicker";
-
-type GroupKey = HardwareRole | "handle" | "other";
-const ORDER: readonly GroupKey[] = [...HARDWARE_ROLES, "handle", "other"];
-/** Highest count a piece takes (the design's limits). */
-const MAX: Partial<Record<HardwareRole, number>> = { hinge: 8, wideHinge: 8, glassHinge: 8, foot: 24, wallHanger: 8 };
-
-interface Piece { cabinetId: string; source: string; quantity: number; rule?: number; hardwareId: string; label: string }
-interface Group { key: GroupKey; quantity: number; ids: string[]; pieces: Piece[] }
-
-const pickable = (k: GroupKey): k is HardwareRole => k !== "handle" && k !== "other";
-
-/** The groups of the list: one per role, in the order of roles, with their pieces labelled by cabinet. */
-function groupsOf(t: Messages, lines: HardwareLine[], design: Design, cabinets: Build["cabinets"]): Group[] {
-  const byKey = new Map<GroupKey, Group>();
-  const cabName = (id: string) => {
-    const i = cabinets.findIndex((c) => c.id === id);
-    return cabinets[i]?.name ?? `${t.editor.cabinet} ${i + 1}`;
-  };
-  for (const l of lines) {
-    const key: GroupKey = l.role && (HARDWARE_ROLES as readonly string[]).includes(l.role) ? (l.role as HardwareRole) : l.kind === "handle" ? "handle" : "other";
-    const g = byKey.get(key) ?? { key, quantity: 0, ids: [], pieces: [] };
-    byKey.set(key, g);
-    g.quantity += l.quantity;
-    if (!g.ids.includes(l.hardwareId)) g.ids.push(l.hardwareId);
-    const pieces: Array<{ source: string; quantity: number; rule?: number }> = l.pieces ?? l.sources.map((source) => ({ source, quantity: l.quantity / l.sources.length }));
-    for (const p of pieces) {
-      const known = g.pieces.find((x) => x.source === p.source);
-      if (known) known.quantity += p.quantity;
-      else g.pieces.push({ cabinetId: l.cabinetId, source: p.source, quantity: p.quantity, ...(p.rule !== undefined ? { rule: p.rule } : {}), hardwareId: l.hardwareId, label: "" });
-    }
-  }
-  // Labels: the cabinet, then the kind of piece and its number in that cabinet.
-  for (const g of byKey.values()) {
-    const seen = new Map<string, number>();
-    for (const p of g.pieces) {
-      const cab = cabName(p.cabinetId);
-      const ref = refOfPath(design, p.source);
-      let kind: keyof Messages["hw"]["piece"] = "other";
-      if (!ref || (ref.columnId === undefined)) kind = "cabinet";
-      else if (/\/drawer\d+$/.test(p.source) || g.key === "slide") kind = "drawer";
-      else if (g.key === "shelfPin") kind = "shelves";
-      else if (ref.nodeId !== undefined) {
-        const f = lookup(design, ref).hit?.node.front;
-        kind = f?.kind === "lift_up" || f?.kind === "drop_down" ? "flap" : f ? "door" : "other";
-      }
-      const n = (seen.get(`${p.cabinetId}|${kind}`) ?? 0) + 1;
-      seen.set(`${p.cabinetId}|${kind}`, n);
-      p.label = kind === "cabinet" ? t.hw.piece.cabinet(cab) : t.hw.piece[kind](cab, n);
-    }
-  }
-  return ORDER.filter((k) => byKey.has(k)).map((k) => byKey.get(k)!);
-}
-
-/** How the count of a role is worked out, for its tooltip. */
-function ruleText(t: Messages, profile: CompanyProfile, key: GroupKey): string {
-  const r = t.hw.rules;
-  const fig = (v: number) => String(v);
-  switch (key) {
-    case "hinge": case "wideHinge": case "glassHinge": {
-      const c = profile.construction;
-      const rows = c.hingeTable.map((row) => r.row(row.count, fig(row.maxDoorHeight))).join(", ");
-      const extra = c.hingeWidthExtra && c.hingeWidthExtra.add > 0 ? r.extra(c.hingeWidthExtra.add, fig(c.hingeWidthExtra.over)) : "";
-      return r.hinge(rows, extra);
-    }
-    case "slide": return r.slide;
-    case "shelfPin": return r.shelfPin;
-    case "connector": return r.connector;
-    case "foot": return r.foot(4);
-    case "wallHanger": return r.wallHanger(2);
-    default: return r.one;
-  }
-}
+import { HardwarePicker } from "./HardwarePicker";
+import { groupModel, groupsOf, MAX, pickable, ruleText, type Group, type GroupKey, type Piece } from "./groups";
 
 /** A row of the list: a group, or one of its pieces. */
 type Row = { group: number; piece?: number };
@@ -173,15 +102,7 @@ export function HardwareStep({ build, design, profile, doorGap, onChange }: {
     return { id, name: build.cabinets[i]?.name ?? `${t.editor.cabinet} ${i + 1}` };
   });
   const currentOf = (role: HardwareRole) => design.defaults?.hardware?.[role] ?? roleDefault(profile.construction, role);
-  const modelOf = (g: Group) => {
-    if (g.ids.length > 1 && g.key !== "slide") return h.picker.several;
-    if (g.key === "slide") {
-      const names = [...new Set(g.ids.map((id) => modelName(t, profile, "slide", id) ?? hardwareOf(profile, id)?.name ?? id))];
-      return names.length > 1 ? h.picker.several : names[0];
-    }
-    const id = g.ids[0];
-    return (pickable(g.key) ? modelName(t, profile, g.key, id) : undefined) ?? hardwareOf(profile, id)?.name ?? id;
-  };
+  const modelOf = (g: Group) => groupModel(t, profile, g);
 
   return (
     <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(26rem,38rem)]">

@@ -4,7 +4,7 @@ import type { OverlayTab, SettingsTab, Step } from "./session";
 export { OVERLAY_TABS, type OverlayTab } from "./session";
 
 /** Tabs of the project inspector (Build step); "design" is kept for sessions saved before steps. */
-export type InspectorTab = "parts" | "design" | "checks" | "similar" | "source";
+export type InspectorTab = "parts" | "hardware" | "design" | "checks" | "similar" | "source";
 
 /**
  * The project in the main window: its step and inspector tab. `opened` changes when the project was read again from its

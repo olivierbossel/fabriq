@@ -22,6 +22,7 @@ export const editor3dEn = {
     top: "Top",
     base: "Base",
     options: "Options",
+    hardware: "Hardware",
     colours: "Colours",
     handles: "Handles",
     addCabinet: "Add cabinet",

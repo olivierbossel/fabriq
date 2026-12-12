@@ -23,6 +23,7 @@ export const editor3dDe: typeof editor3dEn = {
     top: "Abdeckung",
     base: "Sockel",
     options: "Optionen",
+    hardware: "Beschläge",
     colours: "Farben",
     handles: "Griffe",
     addCabinet: "Korpus hinzufügen",

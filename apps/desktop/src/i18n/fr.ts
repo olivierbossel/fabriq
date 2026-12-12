@@ -979,7 +979,7 @@ export const fr: Messages = {
 
   inspector: {
     label: "Détails du projet",
-    tabs: { parts: "Pièces", design: "Conception", checks: "Contrôles", similar: "Similaires" },
+    tabs: { parts: "Pièces", hardware: "Ferrures", design: "Conception", checks: "Contrôles", similar: "Similaires" },
     noChecks: "Le moteur n’a rien à signaler pour cette conception.",
     info: "Note",
     zoomIn: "Zoom avant",

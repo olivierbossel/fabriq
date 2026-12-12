@@ -23,6 +23,7 @@ export const editor3dIt: typeof editor3dEn = {
     top: "Top",
     base: "Base",
     options: "Opzioni",
+    hardware: "Ferramenta",
     colours: "Colori",
     handles: "Maniglie",
     addCabinet: "Aggiungi modulo",

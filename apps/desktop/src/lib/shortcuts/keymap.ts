@@ -172,9 +172,10 @@ export const KEYMAP = {
     view3d: "3",
     sheets: "s",
     parts: "alt+1",
-    checks: "alt+2",
-    similar: "alt+3",
-    source: "alt+4",
+    hardware: "alt+2",
+    checks: "alt+3",
+    similar: "alt+4",
+    source: "alt+5",
     /** Every unit of the project together, or the selected one. */
     allMeubles: "a",
     /** The 2D view: the whole unit, then each cabinet in turn. */

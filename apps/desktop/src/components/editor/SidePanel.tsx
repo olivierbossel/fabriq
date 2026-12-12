@@ -4,7 +4,7 @@ import {
   type ResolvedCabinet, type TemplateId, dimensionStandard, gridHeights, gridWidths, type DimensionSystem,
 } from "@timbr/engine";
 import {
-  ArrowLeft, ChevronRight, Copy, FlipHorizontal2, Layers, Move3d, PaintBucket, PanelTop, Plus, Settings2, SquareDashedBottom, Trash2, type LucideIcon,
+  ArrowLeft, ChevronRight, Copy, FlipHorizontal2, Layers, Move3d, PaintBucket, PanelTop, Plus, Settings2, SquareDashedBottom, Trash2, Wrench, type LucideIcon,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -30,6 +30,7 @@ import { ariaKeys, KEYMAP } from "../../lib/shortcuts";
 import { ColourField } from "./ColourField";
 import { useEditor } from "./context";
 import { HandleField } from "./HandleField";
+import { CabinetHardware } from "../hardware/CabinetHardware";
 import { CountField, ModelField } from "../hardware/HardwareField";
 import { fittingAt, sourceMatches } from "../../lib/hardware-edit";
 import { Measure, MmField, Stepper } from "./fields";
@@ -37,7 +38,7 @@ import { OPEN_PANEL_EVENT, slopeBlocked, slopeTop } from "../../lib/editor/slope
 import { Group, OptionCards } from "./OptionCards";
 import { Picture, type PictureName } from "./pictures";
 
-type Panel = "menu" | "dimensions" | "top" | "base" | "options" | "colours" | "handles";
+type Panel = "menu" | "dimensions" | "top" | "base" | "options" | "hardware" | "colours" | "handles";
 
 /**
  * The editor's left column: the cabinet menu while the cabinet itself is selected (with its sub-panels), or the
@@ -124,6 +125,7 @@ function CabinetMenu({ cabinet, open }: { cabinet: ResolvedCabinet; open: (p: Pa
     );
   };
   const front = api.profile.boards.find((b) => b.id === cabinet.frontBoardId);
+  const hardwareCount = api.build.hardware.filter((l) => l.cabinetId === cabinet.id).reduce((n, l) => n + l.quantity, 0);
   return (
     <>
       <div className="flex min-h-14 items-center gap-2 border-b border-border-soft px-5 py-2">
@@ -149,6 +151,7 @@ function CabinetMenu({ cabinet, open }: { cabinet: ResolvedCabinet; open: (p: Pa
             {item("top", PanelTop, m.top, [cabinet.top.kind === "none" ? t.ed.top.none : t.ed.top.board, ...(cabinet.top.slope ? [t.ed.top.sloped] : [])].join(" · "))}
             {item("base", SquareDashedBottom, m.base, t.ed.base[cabinet.base.kind])}
             {item("options", Settings2, m.options)}
+            {item("hardware", Wrench, m.hardware, hardwareCount ? t.hw.pieces(hardwareCount) : undefined)}
           </ul>
         </div>
         <div className="grid gap-1">
@@ -406,6 +409,8 @@ function CabinetPanel({ panel, cabinet, back }: { panel: Exclude<Panel, "menu">;
         </Group>
       </>
     );
+  } else if (panel === "hardware") {
+    body = <CabinetHardware cabinetId={cab.id} />;
   } else if (panel === "handles") {
     body = <HandleField target={{ cabinetId: cab.id }} />;
   }

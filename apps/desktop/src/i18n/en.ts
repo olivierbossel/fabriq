@@ -987,7 +987,7 @@ export const en = {
 
   inspector: {
     label: "Project details",
-    tabs: { parts: "Parts", design: "Design", checks: "Checks", similar: "Similar" },
+    tabs: { parts: "Parts", hardware: "Hardware", design: "Design", checks: "Checks", similar: "Similar" },
     noChecks: "The engine has nothing to report for this design.",
     info: "Note",
     zoomIn: "Zoom in",

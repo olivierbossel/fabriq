@@ -53,6 +53,7 @@ import { canRedo, canUndo, initHistory, record, redo, undo, type History } from 
 import { useI18n, type Messages } from "../i18n";
 import { issueText, messageText } from "../lib/labels";
 import { useNav, type InspectorTab } from "../lib/nav";
+import { HardwareSummary } from "../components/hardware/HardwareSummary";
 import { useNesting } from "../lib/nesting";
 import { meubleSource, type ProjectAsset, type ProjectInput } from "../lib/projects";
 import type { Scene } from "@timbr/project-file";
@@ -419,6 +420,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
     { id: "view.3d", keys: kb.view3d, label: t.preview3d.threeD, group: "view", run: () => setView("3d") },
     { id: "view.sheets", keys: kb.sheets, label: t.sheets.mode, group: "view", run: () => setView("sheets") },
     { id: "tab.parts", keys: kb.parts, label: t.inspector.tabs.parts, group: "view", run: showTab("parts") },
+    { id: "tab.hardware", keys: kb.hardware, label: t.inspector.tabs.hardware, group: "view", run: showTab("hardware") },
     { id: "tab.checks", keys: kb.checks, label: t.inspector.tabs.checks, group: "view", run: showTab("checks") },
     { id: "tab.similar", keys: kb.similar, label: t.inspector.tabs.similar, group: "view", run: showTab("similar") },
     ...(source ? [{ id: "tab.source", keys: kb.source, label: t.files.source.tab, group: "view" as const, run: showTab("source") }] : []),
@@ -655,6 +657,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
           <Tabs value={tab} onValueChange={(v) => setTab(v as InspectorTab)} className="min-h-0 flex-1 gap-0">
             <TabsList variant="line" className="h-11! w-full shrink-0 justify-start gap-0 border-b px-2 py-0 short:h-10! @[440px]:gap-1 @[440px]:px-4">
               <TabTrigger value="parts" keys={kb.parts} label={t.inspector.tabs.parts} count={build.parts.length} />
+              <TabTrigger value="hardware" keys={kb.hardware} label={t.inspector.tabs.hardware} count={build.hardware.reduce((n, l) => n + l.quantity, 0) || undefined} />
               <TabTrigger value="checks" keys={kb.checks} label={t.inspector.tabs.checks} count={messages.length}
                 tone={blocking ? "block" : attention.length ? "warn" : undefined} />
               <TabTrigger value="similar" keys={kb.similar} label={t.inspector.tabs.similar} count={similar.ranked?.length} icon={<LibraryBig />} />
@@ -671,6 +674,10 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
                     {flaggedOnly && <MessageList t={t} messages={attention} parts={build.parts} onHover={setHoveredPart} compact />}
                   </>} />
               </div>
+            </TabsContent>
+
+            <TabsContent value="hardware" className={cn("min-h-0 overflow-auto", !current && "opacity-50")}>
+              <HardwareSummary build={build} design={design} profile={profile} cabinetId={cabIndex === null ? null : cab.id} />
             </TabsContent>
 
             <TabsContent value="checks" className="min-h-0 overflow-auto">
