@@ -3,6 +3,7 @@ import { calibrationEn } from "./calibration.en";
 import { editor3dEn } from "./editor3d.en";
 import { filesEn } from "./files.en";
 import { presentEn } from "./present.en";
+import { hardwareEn } from "./hardware.en";
 import { meublesEn } from "./meubles.en";
 import { conversionEn } from "./conversion.en";
 import { shortcutsEn } from "./shortcuts.en";
@@ -41,6 +42,7 @@ export const en = {
   files: filesEn,
   present: presentEn,
   meubles: meublesEn,
+  hw: hardwareEn,
   conversion: conversionEn,
   keys: shortcutsEn,
   rail: {

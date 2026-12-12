@@ -12,7 +12,7 @@ export const SESSION_SETTINGS = "session";
 export const SESSION_VERSION = 3;
 
 /** Steps of a project (DESIGN.md: Project screen). */
-export const STEPS = ["drawing", "design", "render", "build"] as const;
+export const STEPS = ["drawing", "design", "hardware", "render", "build"] as const;
 export type Step = (typeof STEPS)[number];
 /** Projects whose step is remembered, most recent first. */
 const STEPS_KEPT = 50;

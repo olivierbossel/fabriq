@@ -4,6 +4,7 @@ import { calibrationDe } from "./calibration.de";
 import { editor3dDe } from "./editor3d.de";
 import { filesDe } from "./files.de";
 import { presentDe } from "./present.de";
+import { hardwareDe } from "./hardware.de";
 import { meublesDe } from "./meubles.de";
 import { conversionDe } from "./conversion.de";
 import { shortcutsDe } from "./shortcuts.de";
@@ -38,6 +39,7 @@ export const de: Messages = {
   files: filesDe,
   present: presentDe,
   meubles: meublesDe,
+  hw: hardwareDe,
   conversion: conversionDe,
   keys: shortcutsDe,
   rail: {

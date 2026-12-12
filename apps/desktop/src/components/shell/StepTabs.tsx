@@ -5,13 +5,13 @@ import type { Step } from "../../lib/session";
 import { ariaKeys, KEYMAP } from "../../lib/shortcuts";
 import { Keys } from "./Keys";
 
-const STEPS: readonly Step[] = ["drawing", "design", "render", "build"];
+const STEPS: readonly Step[] = ["drawing", "design", "hardware", "render", "build"];
 
 /** The steps of a project in the centre of the top bar: a Muted track with the current step on a Card pill. */
 export function StepTabs({ value, onChange }: { value: Step; onChange: (step: Step) => void }) {
   const { t } = useI18n();
   const s = t.keys.steps;
-  const hint: Record<Step, string> = { drawing: s.drawingHint, design: s.designHint, render: s.renderHint, build: s.buildHint };
+  const hint: Record<Step, string> = { drawing: s.drawingHint, design: s.designHint, hardware: s.hardwareHint, render: s.renderHint, build: s.buildHint };
   return (
     <ToggleGroup type="single" value={value} onValueChange={(v) => v && onChange(v as Step)} aria-label={s.label}
       className="h-10 shrink-0 gap-0.5 rounded-lg bg-muted p-0.5 short:h-9">

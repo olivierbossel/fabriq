@@ -9,9 +9,16 @@ const M = { left: 52, right: 18, top: 24, bottom: 64 };
 /**
  * Front elevation of the whole furniture: every cabinet where the layout puts it (side by side and touching, wall units
  * and units standing on others at their height), with fillers, fascias and worktops, in the line technique of
- * `Elevation`. Dimensions: the floor units' widths, the overall width and the overall height. Read only.
+ * `Elevation`. Dimensions: the floor units' widths, the overall width and the overall height. Read only; with
+ * `highlight`, the pieces it names light up, and `onHoverSource` gives the front or cabinet under the pointer.
  */
-export function FurnitureElevation({ cabinets, doorGap, boards }: { cabinets: ResolvedCabinet[]; doorGap: number; boards: Board[] }) {
+export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHoverSource }: {
+  cabinets: ResolvedCabinet[];
+  doorGap: number;
+  boards: Board[];
+  highlight?: (source: string) => boolean;
+  onHoverSource?: (source: string | null) => void;
+}) {
   const { t, intl } = useI18n();
   const fig = (v: number) => new Intl.NumberFormat(intl, { maximumFractionDigits: 1, useGrouping: false }).format(v);
   const box = useRef<HTMLDivElement>(null);
@@ -36,6 +43,10 @@ export function FurnitureElevation({ cabinets, doorGap, boards }: { cabinets: Re
   const ox = M.left + Math.max(0, (size.w - M.left - M.right - total * s) / 2);
   const oy = M.top + Math.max(0, (size.h - M.top - M.bottom - top * s) / 2);
   const colorOf = (id: string | null) => boards.find((b) => b.id === id)?.color ?? "#d6d2c9";
+  const lit = (source: string) => highlight?.(source) ?? false;
+  const hover = (source: string) => onHoverSource
+    ? { onMouseEnter: () => onHoverSource(source), onMouseLeave: () => onHoverSource(null) }
+    : {};
 
   const units = drawn.map((c, i) => {
     const X = (x: number) => ox + (at[i]!.x + x - left) * s;
@@ -43,9 +54,10 @@ export function FurnitureElevation({ cabinets, doorGap, boards }: { cabinets: Re
     const pts = (points: Array<[number, number]>) => points.map(([x, z]) => `${X(x)},${Y(z)}`).join(" ");
     const box = (key: string, x: number, z: number, w: number, h: number, props: React.SVGProps<SVGRectElement>) =>
       <rect key={key} x={X(x)} y={Y(z + h)} width={Math.max(0, w * s)} height={Math.max(0, h * s)} {...props} />;
+    const pieceClass = (src: string) => (lit(src) ? "fill-primary-soft stroke-highlight" : "fill-transparent stroke-drawing");
     const piece = (r: ElevationRect) => (r.points
-      ? <polygon key={r.source} points={pts(r.points)} className="fill-transparent stroke-drawing" strokeWidth={1.2} />
-      : box(r.source + r.x + r.z, r.x, r.z, r.w, r.h, { className: "fill-transparent stroke-drawing", strokeWidth: 1.2 }));
+      ? <polygon key={r.source} points={pts(r.points)} className={pieceClass(r.source)} strokeWidth={1.2} />
+      : box(r.source + r.x + r.z, r.x, r.z, r.w, r.h, { className: pieceClass(r.source), strokeWidth: 1.2 }));
     const g = elevationGeometry(c, doorGap);
     const out: ReactNode[] = [...g.carcass.map(piece), ...g.inner.map(piece)];
     for (const sh of g.shelves) {
@@ -58,16 +70,21 @@ export function FurnitureElevation({ cabinets, doorGap, boards }: { cabinets: Re
         : box(k.source, k.x, k.z, k.w, k.h, { className: "fill-transparent stroke-dimension", strokeWidth: 1.2 }));
     }
     for (const f of g.fronts) {
+      const on = lit(f.source);
+      const stroke = on ? "stroke-highlight" : "stroke-drawing";
       out.push(
-        <g key={f.source}>
+        <g key={f.source} {...hover(f.source)}>
           {f.points
-            ? <polygon points={pts(f.points)} fill={colorOf(f.boardId)} fillOpacity={f.glass ? 0.45 : 1} className="stroke-drawing" strokeWidth={1.2} />
-            : box("r", f.x, f.z, f.w, f.h, { fill: colorOf(f.boardId), fillOpacity: f.glass ? 0.45 : 1, className: "stroke-drawing", strokeWidth: 1.2 })}
+            ? <polygon points={pts(f.points)} fill={colorOf(f.boardId)} fillOpacity={f.glass ? 0.45 : 1} className={stroke} strokeWidth={on ? 2.4 : 1.2} />
+            : box("r", f.x, f.z, f.w, f.h, { fill: colorOf(f.boardId), fillOpacity: f.glass ? 0.45 : 1, className: stroke, strokeWidth: on ? 2.4 : 1.2 })}
+          {on && (f.points
+            ? <polygon points={pts(f.points)} className="fill-primary-soft" fillOpacity={0.7} pointerEvents="none" />
+            : box("h", f.x, f.z, f.w, f.h, { className: "fill-primary-soft", fillOpacity: 0.7, pointerEvents: "none" }))}
           {f.handle && <line x1={X(f.handle.x1)} x2={X(f.handle.x2)} y1={Y(f.handle.z1)} y2={Y(f.handle.z2)} className="stroke-drawing" strokeWidth={2.4} strokeLinecap="round" />}
         </g>,
       );
     }
-    return <g key={c.id}><title>{`${c.name ?? c.id} · ${fig(c.width)} × ${fig(c.height)}`}</title>{out}</g>;
+    return <g key={c.id} {...hover(c.id)}><title>{`${c.name ?? c.id} · ${fig(c.width)} × ${fig(c.height)}`}</title>{out}</g>;
   });
 
   // Floor units' widths in a chain, the overall width under it, the overall height on the left.
