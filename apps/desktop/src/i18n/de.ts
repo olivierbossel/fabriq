@@ -334,6 +334,7 @@ export const de: Messages = {
 
   elevation: {
     aria: (w, h, cols) => `Frontansicht, ${w} auf ${h} Millimeter, ${plural(cols, "Spalte", "Spalten")}`,
+    furniture: (w, h, units) => `Frontansicht des ganzen Möbels, ${w} auf ${h} Millimeter, ${plural(units, "Element", "Elemente")}`,
   },
 
   preview3d: {

@@ -26,10 +26,11 @@ const n = (v: number) => (Math.round(v * 10) / 10).toString();
 /**
  * Where each cabinet's front starts (x from the first one's left, z its bottom above the floor), as the 3D layout puts
  * it: a placed cabinet where it says, the others side by side, `GAP` apart when no cabinet is placed (a clearer
- * picture of separate units). A raised cabinet (a wall unit) does not move the ones after it.
+ * picture of separate units; `spaced` false: touching, as built). A raised cabinet (a wall unit) does not move the ones
+ * after it.
  */
-function positions(cabinets: ResolvedCabinet[]): Array<{ x: number; z: number }> {
-  const gap = cabinets.some((c) => c.placement) ? 0 : GAP;
+export function positions(cabinets: ResolvedCabinet[], spaced = true): Array<{ x: number; z: number }> {
+  const gap = !spaced || cabinets.some((c) => c.placement) ? 0 : GAP;
   let cursor = 0;
   return cabinets.map((c) => {
     const z = c.placement?.z ?? 0;

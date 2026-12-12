@@ -339,6 +339,7 @@ export const en = {
 
   elevation: {
     aria: (w: number, h: number, cols: number) => `Front elevation, ${w} by ${h} millimetres, ${plural(cols, "column", "columns")}`,
+    furniture: (w: string, h: string, units: number) => `Front view of the whole furniture, ${w} by ${h} millimetres, ${plural(units, "unit", "units")}`,
   },
 
   preview3d: {

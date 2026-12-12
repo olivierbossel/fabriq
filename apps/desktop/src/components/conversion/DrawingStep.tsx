@@ -12,7 +12,7 @@ import { evaluate } from "../../lib/evaluate";
 import { pathText } from "../../lib/labels";
 import type { ProjectAsset } from "../../lib/projects";
 import { ariaKeys, KEYMAP, useShortcuts } from "../../lib/shortcuts";
-import { Elevation } from "../Elevation";
+import { FurnitureElevation } from "../FurnitureElevation";
 import { InfoTip } from "../InfoTip";
 import { IconButton, Screen } from "../shell/TopBar";
 import { TipWithKeys } from "../shell/Keys";
@@ -20,8 +20,8 @@ import { SourceView } from "../SourceView";
 import { railHeading } from "./parts";
 
 /**
- * The project's Drawing step (DESIGN.md: Drawing step): the selected meuble's drawing beside a small front view and the
- * record of its conversion — versions with their feedback, the version kept, the values still to check and what was
+ * The project's Drawing step (DESIGN.md: Drawing step): the selected meuble's drawing beside the front view of the whole
+ * furniture as converted, and the record of its conversion — versions with their feedback, the version kept, the values still to check and what was
  * edited since. Rework with AI (R) reopens the conversion; Replace drawing… converts another file into the meuble.
  * A meuble without a drawing shows a short hint: drawings are dropped anywhere or chosen with ⇧⌘O.
  */
@@ -96,7 +96,6 @@ export function DrawingStep({ origin, design, profile, source, record, readAsset
     );
   }
 
-  const cab = build?.cabinets[0];
   const date = (ms: number) => new Intl.DateTimeFormat(intl, { dateStyle: "medium", timeStyle: "short" }).format(ms);
   const kept = record?.versions.find((v) => v.n === record.kept);
   const checks = record ? toCheck(record, design) : [];
@@ -109,15 +108,16 @@ export function DrawingStep({ origin, design, profile, source, record, readAsset
         <section aria-label={t.files.source.tab} className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           <SourceView asset={source} read={readAsset} />
         </section>
-        <aside aria-label={ts.record} className="flex min-h-0 w-[clamp(320px,30vw,440px)] shrink-0 flex-col overflow-auto border-l">
-          <div className="canvas-grid relative h-[clamp(180px,30vh,280px)] shrink-0 border-b">
-            {cab && (
-              <div className="absolute inset-x-2 top-3 bottom-6">
-                <Elevation cabinet={cab} doorGap={profile.construction.doorGap} boards={profile.boards} highlight={new Set()} onHoverSource={() => {}} />
-              </div>
-            )}
-            <p className="absolute bottom-2 left-4 text-2xs text-muted-foreground">{ts.frontView}{build && build.cabinets.length > 1 ? ` · 1/${build.cabinets.length}` : ""}</p>
-          </div>
+        {/* The whole furniture as converted, beside the drawing it was read from. */}
+        <section aria-label={ts.frontView} className="canvas-grid relative min-h-0 min-w-0 flex-1 border-l">
+          {build && (
+            <div className="absolute inset-x-3 top-3 bottom-8">
+              <FurnitureElevation cabinets={build.cabinets} doorGap={profile.construction.doorGap} boards={profile.boards} />
+            </div>
+          )}
+          <p className="absolute bottom-2 left-4 text-2xs text-muted-foreground">{ts.frontView}</p>
+        </section>
+        <aside aria-label={ts.record} className="flex min-h-0 w-[clamp(260px,22vw,340px)] shrink-0 flex-col overflow-auto border-l">
 
           <section className="grid min-w-0 grid-cols-1 gap-6 px-6 py-5">
             <header className="grid gap-0.5">
