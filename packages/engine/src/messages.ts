@@ -22,6 +22,7 @@ export type MessageCode =
   | "overhang_exceeded"
   | "no_glass_board"
   | "fitting_not_set"
+  | "hinge_count_below_rule"
   | "column_exceeds_cabinet"
   | "column_sizes_with_overhang"
   | "column_depth_step_too_small"

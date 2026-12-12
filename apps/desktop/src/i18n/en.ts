@@ -475,6 +475,7 @@ export const en = {
     sloped_top_height: (p) => `Sloped top's low side ${p.height} mm: from ${p.min} to under ${p.max} mm`,
     sloped_top_too_steep: (p) => `Sloped top at ${p.angle}°: at most ${p.max}° for the saw`,
     sloped_top_joints: (p) => `${p.joints} joints at the sloped top: assembled by hand, not drilled`,
+    hinge_count_below_rule: (p): string => `${p.count} hinges per leaf, fewer than the ${p.rule} the rule gives for its size`,
     fitting_not_set: (p): string => {
       const label = (en.profileEditor.field as Record<string, unknown>)[p.fitting === "foot" ? "footId" : String(p.fitting)];
       return typeof label === "string" ? `${label} not chosen in the company profile` : "A fitting is not chosen in the company profile";
@@ -511,6 +512,7 @@ export const en = {
     sloped_top_height: "low side",
     sloped_top_too_steep: "too steep",
     sloped_top_joints: "hand joints",
+    hinge_count_below_rule: "hinges",
     fitting_not_set: "fitting",
   } satisfies Record<Code, string> as Record<Code, string>,
 

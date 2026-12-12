@@ -400,7 +400,26 @@
         "chest/col0/sec0/drawer1",
         "chest/col0/sec0/drawer2",
         "chest/col0/sec0/drawer3"
-      ]
+      ],
+      "pieces": [
+        {
+          "source": "chest/col0/sec0/drawer0",
+          "quantity": 1
+        },
+        {
+          "source": "chest/col0/sec0/drawer1",
+          "quantity": 1
+        },
+        {
+          "source": "chest/col0/sec0/drawer2",
+          "quantity": 1
+        },
+        {
+          "source": "chest/col0/sec0/drawer3",
+          "quantity": 1
+        }
+      ],
+      "role": "slide"
     },
     {
       "cabinetId": "chest",
@@ -413,7 +432,30 @@
         "chest/col0/sec0/drawer1",
         "chest/col0/sec0/drawer2",
         "chest/col0/sec0/drawer3"
-      ]
+      ],
+      "pieces": [
+        {
+          "source": "chest",
+          "quantity": 8
+        },
+        {
+          "source": "chest/col0/sec0/drawer0",
+          "quantity": 8
+        },
+        {
+          "source": "chest/col0/sec0/drawer1",
+          "quantity": 8
+        },
+        {
+          "source": "chest/col0/sec0/drawer2",
+          "quantity": 8
+        },
+        {
+          "source": "chest/col0/sec0/drawer3",
+          "quantity": 8
+        }
+      ],
+      "role": "connector"
     },
     {
       "cabinetId": "chest",
@@ -425,6 +467,24 @@
         "chest/col0/sec0/drawer1",
         "chest/col0/sec0/drawer2",
         "chest/col0/sec0/drawer3"
+      ],
+      "pieces": [
+        {
+          "source": "chest/col0/sec0/drawer0",
+          "quantity": 1
+        },
+        {
+          "source": "chest/col0/sec0/drawer1",
+          "quantity": 1
+        },
+        {
+          "source": "chest/col0/sec0/drawer2",
+          "quantity": 1
+        },
+        {
+          "source": "chest/col0/sec0/drawer3",
+          "quantity": 1
+        }
       ]
     }
   ],

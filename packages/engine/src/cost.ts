@@ -1,3 +1,4 @@
+import { hardwareOf } from "./hardware-catalog.ts";
 import type { DeriveResult } from "./engine.ts";
 import { fromMinor, toMinor } from "./money.ts";
 import type { NestingResult } from "./nesting.ts";
@@ -122,8 +123,7 @@ export function computeCost(d: Pick<DeriveResult, "parts" | "hardware" | "cabine
   const machinedPieces = machined.reduce((s, p) => s + p.quantity, 0);
   const operations = machined.reduce((s, p) => s + opsOf(p) * p.quantity, 0);
   const bandedPieces = parts.filter((p) => bandedParts.has(p.id)).reduce((s, p) => s + p.quantity, 0);
-  const hwById = new Map(profile.hardware.map((h) => [h.id, h]));
-  const mounting = d.hardware.reduce((s, h) => s + (hwById.get(h.hardwareId)?.mountMin ?? 0) * h.quantity, 0);
+  const mounting = d.hardware.reduce((s, h) => s + (hardwareOf(profile, h.hardwareId)?.mountMin ?? 0) * h.quantity, 0);
 
   for (const m of profile.machines) {
     let minutes = 0;
@@ -160,7 +160,9 @@ export function computeCost(d: Pick<DeriveResult, "parts" | "hardware" | "cabine
   // Hardware, across cabinets.
   const hwQty = new Map<string, number>();
   for (const h of d.hardware) hwQty.set(h.hardwareId, (hwQty.get(h.hardwareId) ?? 0) + h.quantity);
-  for (const h of profile.hardware) {
+  // The workshop's items in their order, then standard-catalog items it has not priced (at 0).
+  const items = [...profile.hardware, ...[...hwQty.keys()].filter((id) => !profile.hardware.some((h) => h.id === id)).map((id) => hardwareOf(profile, id)).filter((h) => h !== undefined)];
+  for (const h of items) {
     const q = hwQty.get(h.id);
     if (!q) continue;
     out.push(line({ category: "hardware", key: h.id, label: h.name, quantity: q, unit: "pcs", unitCost: h.unitPrice, totalMinor: toMinor(q * h.unitPrice), refs: [h.id] }));

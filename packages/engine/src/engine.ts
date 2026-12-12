@@ -23,6 +23,13 @@ function resolveWorktops(d: Design, cabinets: ResolvedCabinet[], profile: Compan
     if (!c.placement || (c.placement.rotation === 0 && !z)) cursor = x + c.width + c.fillers.right;
     xs.push(x);
   }
+  // A raised cabinet resting on no other cabinet's top hangs on the wall (it takes wall hangers).
+  cabinets.forEach((c, i) => {
+    const z = c.placement?.z ?? 0;
+    if (z <= 0) return;
+    const rests = cabinets.some((o, k) => k !== i && Math.abs((o.placement?.z ?? 0) + o.height - z) < 1 && xs[k]! < xs[i]! + c.width && xs[k]! + o.width > xs[i]!);
+    if (!rests) c.hung = true;
+  });
   d.cabinets.forEach((cab, i) => {
     const w = cab.worktop;
     const r = cabinets[i]!;

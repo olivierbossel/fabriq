@@ -469,6 +469,7 @@ export const fr: Messages = {
     sloped_top_height: (p) => `Côté bas du dessus incliné de ${p.height}${_}mm${_}: de ${p.min} à moins de ${p.max}${_}mm`,
     sloped_top_too_steep: (p) => `Dessus incliné à ${p.angle}°${_}: au plus ${p.max}° pour la scie`,
     sloped_top_joints: (p) => `${p.joints} assemblages au dessus incliné${_}: montés à la main, sans perçage`,
+    hinge_count_below_rule: (p): string => `${p.count} charnières par vantail, moins que les ${p.rule} de la règle pour sa taille`,
     fitting_not_set: (p): string => {
       const label = (fr.profileEditor.field as Record<string, unknown>)[p.fitting === "foot" ? "footId" : String(p.fitting)];
       return typeof label === "string" ? `${label}${_}: aucun modèle choisi dans le profil de l’entreprise` : "Une ferrure n’est pas choisie dans le profil de l’entreprise";
@@ -504,6 +505,7 @@ export const fr: Messages = {
     sloped_top_height: "côté bas",
     sloped_top_too_steep: "trop raide",
     sloped_top_joints: "assemblage manuel",
+    hinge_count_below_rule: "charnières",
     fitting_not_set: "ferrure",
   },
 

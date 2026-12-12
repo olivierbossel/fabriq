@@ -1,5 +1,6 @@
 import { columnRuns, runBack, uprightOf } from "./carcass.ts";
-import { hingeCount, selectSlide } from "./derive.ts";
+import { leafHinges, selectSlide } from "./derive.ts";
+import { hardwareOf } from "./hardware-catalog.ts";
 import { connectorStations, hingeCentres, machiningOf, shelfPinHeights } from "./drilling.ts";
 import { layoutParts, type Axis, type PartLayout, type PlacedPart } from "./layout.ts";
 import { cabinetNodes, type ResolvedCabinet, type ResolvedHandle, type ResolvedShelf } from "./normalize.ts";
@@ -467,7 +468,7 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
      */
     const handleBores = (handleRef: ResolvedHandle, p: PlacedPart, x: number, z: number, vertical: boolean, zTop?: number) => {
       if ((handleRef.kind !== "model" && handleRef.kind !== "predrill") || !handleRef.hardwareId) return;
-      const handle = profile.hardware.find((h) => h.id === handleRef.hardwareId);
+      const handle = hardwareOf(profile, handleRef.hardwareId);
       if (!handle) return;
       const s = handle.holeSpacing;
       const r = m.handles.diameter / 2;
@@ -534,7 +535,7 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
             const edges = f.rise ? leafEdges(f, leaf) : null;
             const hingeLength = edges ? round1(leafHingeHeight(f, leaf)) : door.dz;
             const freeLength = edges ? (hingedOnLeft ? edges.right : edges.left) : door.dz;
-            const count = hingeCount(profile, hingeLength);
+            const count = leafHinges(profile, f, hingeLength, door.dx, false).count;
             const cupX = hingedOnLeft ? lo(door, "x") + h.cupEdgeDistance : hi(door, "x") - h.cupEdgeDistance;
             const vertical = hingedOnLeft ? left : right;
             for (const zc of hingeCentres(hingeLength, count, h.endDistance)) {
@@ -547,7 +548,7 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
             handleBores(f.handle, door, hx, handleZ(f.handle, door, freeLength), f.handle.orientation !== "horizontal", edges ? door.z + freeLength : undefined);
           } else {
             const atTop = leaf.hinge === "top";
-            const count = hingeCount(profile, round1(door.dx));
+            const count = leafHinges(profile, f, round1(door.dx), door.dx, true).count;
             const cupZ = atTop ? hi(door, "z") - h.cupEdgeDistance : lo(door, "z") + h.cupEdgeDistance;
             const horizontal = atTop ? above : below;
             for (const xc of hingeCentres(door.dx, count, h.endDistance)) {
@@ -595,7 +596,7 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
         }
         if (e.type !== "drawers") continue;
         const available = round1(node.y + node.depth - e.boxY - c.drawer.rearClearance);
-        const slide = selectSlide(profile, available, e.runner);
+        const slide = selectSlide(profile, available, e.runner, e.slideId);
         for (let k = 0; k < e.count; k++) {
           const path = `${node.path}/drawer${k}`;
           const front = find("drawer_front", path);

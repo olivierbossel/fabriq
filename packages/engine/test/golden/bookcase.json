@@ -412,7 +412,18 @@
       "sources": [
         "bookcase/col0/sec0",
         "bookcase/col1/sec0"
-      ]
+      ],
+      "pieces": [
+        {
+          "source": "bookcase/col0/sec0",
+          "quantity": 16
+        },
+        {
+          "source": "bookcase/col1/sec0",
+          "quantity": 16
+        }
+      ],
+      "role": "shelfPin"
     },
     {
       "cabinetId": "bookcase",
@@ -421,7 +432,14 @@
       "quantity": 12,
       "sources": [
         "bookcase"
-      ]
+      ],
+      "pieces": [
+        {
+          "source": "bookcase",
+          "quantity": 12
+        }
+      ],
+      "role": "connector"
     }
   ],
   "messages": [],

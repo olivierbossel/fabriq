@@ -10,6 +10,10 @@ import { layoutParts as legacyLayout } from "./legacy-v1/layout.ts";
 import { machineParts as legacyMachine } from "./legacy-v1/machining.ts";
 import { profileWith } from "./helpers.ts";
 
+/** The older engines have no width rule for hinges: compared with them, it is off. */
+const noWidthRule = <P extends { construction: { hingeWidthExtra?: unknown } }>(p: P): P => ({ ...p, construction: { ...p.construction, hingeWidthExtra: { over: 600, add: 0 } } });
+
+
 const section = fc.oneof(
   fc.record({ kind: fc.constant("open" as const), shelves: fc.integer({ min: 0, max: 4 }) }, { requiredKeys: ["kind"] }),
   fc.record({ kind: fc.constant("door" as const), door: fc.constantFrom("left" as const, "right" as const, "double" as const), shelves: fc.integer({ min: 0, max: 3 }) }, { requiredKeys: ["kind", "door"] }),
@@ -43,11 +47,12 @@ const designs = fc.array(cabinet, { minLength: 1, maxLength: 3 }).map((cabs): De
 describe("v1 → v2 migration", () => {
   it("derives exactly the parts, hardware, messages, layout and machining of the v1 engine", () => {
     fc.assert(fc.property(designs, profiles, (design, profileInput) => {
-      const profile = parseProfile(profileInput);
+      const profile = noWidthRule(parseProfile(profileInput));
       const now = deriveParts(design, profile);
       const before = legacyDerive(design, profile);
       expect(now.parts).toEqual(before.parts);
-      expect(now.hardware).toEqual(before.hardware);
+      // Lines gained `role` and `pieces` (hardware step); the older engines have neither.
+      expect(now.hardware.map(({ role: _r, pieces: _p, ...l }) => l)).toEqual(before.hardware);
       expect(now.messages).toEqual(before.messages);
       expect(now.manufacturable).toBe(before.manufacturable);
       // The migrated design itself gives the same result.

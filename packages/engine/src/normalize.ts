@@ -1,6 +1,6 @@
 import {
   DesignSchema, SUPPORTED_SCHEMA_VERSION,
-  type Cabinet, type Column, type Compartment, type Design, type Element, type Front, type FrontKind, type HandleRef, type MaterialRef, type SplitAxis,
+  type Cabinet, type Column, type Compartment, type Design, type Element, type Front, type FrontKind, type HandleRef, type HardwareChoices, type MaterialRef, type SplitAxis,
 } from "./design.ts";
 import { DESIGN_V1_VERSION, DesignV1Schema } from "./design-v1.ts";
 import { EngineInputError, issuesFromZod, type InputIssue } from "./errors.ts";
@@ -10,6 +10,7 @@ import { migrateDesign } from "./migrate.ts";
 import { CompanyProfileSchema, type Board, type CompanyProfile, type CompanyProfileInput } from "./profile.ts";
 import { round1 } from "./units.ts";
 import { slopeMinHeight } from "./limits.ts";
+import { hardwareOf, ROLE_KIND, type HardwareRole } from "./hardware-catalog.ts";
 import { ceilingAt, nodeRiseAt, slopeOf, type SlopeGeometry } from "./slope.ts";
 
 /* Resolved design ------------------------------------------------------------------------------------ */
@@ -60,6 +61,10 @@ export interface ResolvedFront {
    * negative where an overlay front reaches past the compartment's lower corner). See `leafEdges` in slope.ts.
    */
   rise?: { left: number; right: number };
+  /** Hinges as the design gives them for this front (model, count per leaf); else the furniture's and the rule. */
+  hinges?: { hardwareId?: string; count?: number };
+  /** Lift system or stay of a lift-up or drop-down front, as the design gives it. */
+  mechanismId?: string;
 }
 
 export interface ResolvedShelf {
@@ -109,6 +114,8 @@ export interface ResolvedDrawers {
   path: string;
   count: number;
   runner?: "standard" | "soft_close" | "push";
+  /** Slide model the design names (its series is used, at the length that fits). */
+  slideId?: string;
   /** Fronts inside the opening (behind a door, or set inset). */
   inner: boolean;
   boardId: string;
@@ -236,6 +243,13 @@ export interface ResolvedCabinet {
   doubleSided: boolean;
   /** As given in the design; without one the layout puts the cabinet after the previous one. */
   placement?: { x: number; y: number; z?: number; rotation: 0 | 90 | 180 | 270; against: "wall" | "free" };
+  /** Hardware model per role chosen in the design (its defaults, then this cabinet's); absent when none is. */
+  hardware?: HardwareChoices;
+  /** Counts the design gives: feet under the cabinet, hangers of a hung cabinet. */
+  feet?: number;
+  hangers?: number;
+  /** Hung on the wall (raised, resting on no other cabinet): it takes wall hangers. Set by the engine, which sees them all. */
+  hung?: boolean;
   columns: ResolvedColumn[];
 }
 
@@ -272,7 +286,8 @@ export function profileReferenceIssues(p: CompanyProfile): InputIssue[] {
   }
   const boards = new Set(p.boards.map((b) => b.id));
   const edges = new Set(p.edgeBands.map((e) => e.id));
-  const hw = new Map(p.hardware.map((h) => [h.id, h]));
+  // Construction settings may name the workshop's items or the standard catalog's.
+  const hw = { has: (id: string) => hardwareOf(p, id) !== undefined, get: (id: string) => hardwareOf(p, id) };
   const c = p.construction;
   for (const key of ["carcassBoardId", "frontBoardId", "backBoardId", "drawerBoxBoardId", "drawerBottomBoardId"] as const) {
     if (!boards.has(c[key])) issues.push({ path: `construction.${key}`, message: `unknown board ${c[key]}`, code: "unknown_board", params: { boardId: c[key] } });
@@ -398,8 +413,19 @@ export function parseDesign(input: unknown): Design {
 /** Boards and handle hardware the design names that are not in the profile. */
 export function designReferenceIssues(d: Design, profile: CompanyProfile): InputIssue[] {
   const boards = new Set(profile.boards.map((b) => b.id));
-  const hw = new Map(profile.hardware.map((h) => [h.id, h]));
+  const hw = { get: (id: string) => hardwareOf(profile, id) };
   const issues: InputIssue[] = [];
+  /** A hardware model the design chooses: it exists and is of the kind its role takes. */
+  const choice = (id: string | undefined, path: string, role: HardwareRole) => {
+    if (id === undefined) return;
+    const item = hardwareOf(profile, id);
+    const expected = ROLE_KIND[role];
+    if (!item) issues.push({ path, message: `unknown hardware ${id}`, code: "unknown_hardware", params: { hardwareId: id } });
+    else if (item.kind !== expected) issues.push({ path, message: `hardware ${id} is a ${item.kind}, expected ${expected}`, code: "wrong_hardware_kind", params: { hardwareId: id, kind: item.kind, expected } });
+  };
+  const choices = (cs: Partial<Record<HardwareRole, string>> | undefined, path: string) => {
+    for (const [role, id] of Object.entries(cs ?? {})) choice(id, `${path}.${role}`, role as HardwareRole);
+  };
   const material = (m: MaterialRef | undefined, path: string) => {
     if (m && !boards.has(m.boardId)) issues.push({ path: `${path}.boardId`, message: `unknown board ${m.boardId}`, code: "unknown_board", params: { boardId: m.boardId } });
   };
@@ -414,10 +440,12 @@ export function designReferenceIssues(d: Design, profile: CompanyProfile): Input
   };
   materials(d.defaults?.materials, "defaults.materials");
   handle(d.defaults?.handle, "defaults.handle");
+  choices(d.defaults?.hardware, "defaults.hardware");
   d.cabinets.forEach((cab, ci) => {
     const cp = `cabinets.${ci}`;
     materials(cab.materials, `${cp}.materials`);
     handle(cab.handle, `${cp}.handle`);
+    choices(cab.hardware, `${cp}.hardware`);
     cab.columns.forEach((col, coi) => {
       materials(col.materials, `${cp}.columns.${coi}.materials`);
       handle(col.handle, `${cp}.columns.${coi}.handle`);
@@ -427,11 +455,14 @@ export function designReferenceIssues(d: Design, profile: CompanyProfile): Input
         material(n.split?.divider, `${path}.split.divider`);
         material(n.front?.material, `${path}.front.material`);
         handle(n.front?.handle, `${path}.front.handle`);
+        choice(n.front?.hinges?.hardwareId, `${path}.front.hinges.hardwareId`, "hinge");
+        choice(n.front?.mechanism?.hardwareId, `${path}.front.mechanism.hardwareId`, "liftUp");
         (n.elements ?? []).forEach((e, k) => {
           if ("material" in e) material(e.material, `${path}.elements.${k}.material`);
           if (e.type === "drawers") {
             material(e.boxMaterial, `${path}.elements.${k}.boxMaterial`);
             handle(e.handle, `${path}.elements.${k}.handle`);
+            choice(e.slide?.hardwareId, `${path}.elements.${k}.slide.hardwareId`, "slide");
           }
         });
         n.split?.children.forEach((c, k) => visit(c, `${path}.split.children.${k}`));
@@ -545,6 +576,8 @@ function resolveFront(f: Front, path: string, x: number, z: number, width: numbe
     ...r, y: position === "overlay" ? -thickness : 0, leaves,
   };
   if (isFlap(f.kind) && handle.kind === "model" && !handle.orientation) out.handle = { ...handle, orientation: "horizontal" };
+  if (f.hinges && (f.hinges.hardwareId || f.hinges.count)) out.hinges = { ...f.hinges };
+  if (f.mechanism?.hardwareId) out.mechanismId = f.mechanism.hardwareId;
   return out;
 }
 
@@ -627,6 +660,7 @@ function resolveElements(n: Compartment, path: string, node: Omit<ResolvedNode, 
           handle: resolveHandleRef(resolveHandleAlong(levels, profile).handle, profile), fronts, frontY, boxY: inner ? frontY + thickness : 0,
         };
         if (e.runner) r.runner = e.runner;
+        if (e.slide?.hardwareId) r.slideId = e.slide.hardwareId;
         if (spacer > 0) r.spacer = spacer;
         out.push(r);
         break;
@@ -866,6 +900,10 @@ export function resolveCabinet(cab: Cabinet, profile: CompanyProfile, messages: 
   }
   if (cab.fascia) r.fascia = cab.fascia.height;
   if (cab.name !== undefined) r.name = cab.name;
+  const choices = { ...design.defaults?.hardware, ...cab.hardware };
+  if (Object.keys(choices).length) r.hardware = choices;
+  if (cab.feet?.count) r.feet = cab.feet.count;
+  if (cab.hangers?.count) r.hangers = cab.hangers.count;
   // Keep the v1 key order first (readable snapshots).
   return r;
 }

@@ -1,4 +1,4 @@
-import type { AnyDesignInput, Cabinet, Column, Compartment, Design, Element, Front } from "./design.ts";
+import type { AnyDesignInput, Cabinet, Column, Compartment, Design, DesignInput, Element, Front } from "./design.ts";
 import type { CabinetV1, ColumnV1, DesignV1Input, InsideV1, PartV1, SectionV1 } from "./design-v1.ts";
 
 /**
@@ -195,6 +195,8 @@ const DOOR_V1: Partial<Record<Front["kind"], NonNullable<SectionV1["door"]>>> = 
 export function downgradeDesign(input: AnyDesignInput): DesignV1Input | null {
   if (input.schemaVersion === 1) return input;
   if (input.defaults?.materials && Object.keys(input.defaults.materials).length) return null;
+  // Version 1 (the intake's shape) has no hardware choices or counts.
+  if (hasHardwareChoices(input)) return null;
   const cabinets: CabinetV1[] = [];
   for (const c of input.cabinets) {
     // A top is version 1's only as a level or sloped board between the sides.
@@ -316,4 +318,12 @@ function sectionV1(n: Compartment): SectionV1 | null {
   if (n.size !== undefined) s.height = n.size;
   if (n.handle) s.handle = handleV1(n.handle)!;
   return s;
+}
+
+/** Whether a version 2 design chooses hardware models or counts (defaults, cabinets, fronts, drawers). */
+function hasHardwareChoices(d: DesignInput): boolean {
+  if (d.defaults?.hardware && Object.keys(d.defaults.hardware).length) return true;
+  const node = (n: Compartment): boolean =>
+    !!n.front?.hinges || !!n.front?.mechanism || (n.elements ?? []).some((e) => e.type === "drawers" && !!e.slide) || (n.split?.children ?? []).some(node);
+  return d.cabinets.some((c) => (c.hardware && Object.keys(c.hardware).length) || c.feet || c.hangers || c.columns.some((col) => node(col.root as unknown as Compartment)));
 }

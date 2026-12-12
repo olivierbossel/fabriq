@@ -11,6 +11,10 @@ import { layoutParts as legacyLayout } from "./legacy-v2/layout.ts";
 import { machineParts as legacyMachine } from "./legacy-v2/machining.ts";
 import { profileWith } from "./helpers.ts";
 
+/** The older engines have no width rule for hinges: compared with them, it is off. */
+const noWidthRule = <P extends { construction: { hingeWidthExtra?: unknown } }>(p: P): P => ({ ...p, construction: { ...p.construction, hingeWidthExtra: { over: 600, add: 0 } } });
+
+
 /* Generators -------------------------------------------------------------------------------------------------------- */
 
 const section = fc.oneof(
@@ -143,11 +147,12 @@ function sound(design: Design, profileInput: CompanyProfileInput) {
 describe("column sizes: designs without them", () => {
   it("derive exactly the parts, hardware, messages, layout and machining of the engine before column sizes", () => {
     fc.assert(fc.property(plainDesigns, profiles, (design, profileInput) => {
-      const profile = parseProfile(profileInput);
+      const profile = noWidthRule(parseProfile(profileInput));
       const now = deriveParts(design, profile);
       const before = legacyDerive(design, profile);
       expect(now.parts).toEqual(before.parts);
-      expect(now.hardware).toEqual(before.hardware);
+      // Lines gained `role` and `pieces` (hardware step); the older engines have neither.
+      expect(now.hardware.map(({ role: _r, pieces: _p, ...l }) => l)).toEqual(before.hardware);
       expect(now.messages).toEqual(before.messages);
       expect(layoutParts(now, profile)).toEqual(legacyLayout(before, profile));
       if (now.manufacturable) expect(machineParts(now, profile).programs).toEqual(legacyMachine(before, profile).programs);

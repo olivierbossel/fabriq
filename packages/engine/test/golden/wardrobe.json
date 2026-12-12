@@ -727,7 +727,18 @@
       "sources": [
         "wardrobe/col0/sec0",
         "wardrobe/col1/sec1"
-      ]
+      ],
+      "pieces": [
+        {
+          "source": "wardrobe/col0/sec0",
+          "quantity": 10
+        },
+        {
+          "source": "wardrobe/col1/sec1",
+          "quantity": 8
+        }
+      ],
+      "role": "hinge"
     },
     {
       "cabinetId": "wardrobe",
@@ -737,7 +748,18 @@
       "sources": [
         "wardrobe/col1/sec0/drawer0",
         "wardrobe/col1/sec0/drawer1"
-      ]
+      ],
+      "pieces": [
+        {
+          "source": "wardrobe/col1/sec0/drawer0",
+          "quantity": 1
+        },
+        {
+          "source": "wardrobe/col1/sec0/drawer1",
+          "quantity": 1
+        }
+      ],
+      "role": "slide"
     },
     {
       "cabinetId": "wardrobe",
@@ -747,7 +769,18 @@
       "sources": [
         "wardrobe/col0/sec0",
         "wardrobe/col1/sec1"
-      ]
+      ],
+      "pieces": [
+        {
+          "source": "wardrobe/col0/sec0",
+          "quantity": 12
+        },
+        {
+          "source": "wardrobe/col1/sec1",
+          "quantity": 8
+        }
+      ],
+      "role": "shelfPin"
     },
     {
       "cabinetId": "wardrobe",
@@ -758,7 +791,22 @@
         "wardrobe",
         "wardrobe/col1/sec0/drawer0",
         "wardrobe/col1/sec0/drawer1"
-      ]
+      ],
+      "pieces": [
+        {
+          "source": "wardrobe",
+          "quantity": 16
+        },
+        {
+          "source": "wardrobe/col1/sec0/drawer0",
+          "quantity": 8
+        },
+        {
+          "source": "wardrobe/col1/sec0/drawer1",
+          "quantity": 8
+        }
+      ],
+      "role": "connector"
     },
     {
       "cabinetId": "wardrobe",
@@ -770,6 +818,24 @@
         "wardrobe/col1/sec0/drawer0",
         "wardrobe/col1/sec0/drawer1",
         "wardrobe/col1/sec1"
+      ],
+      "pieces": [
+        {
+          "source": "wardrobe/col0/sec0",
+          "quantity": 2
+        },
+        {
+          "source": "wardrobe/col1/sec0/drawer0",
+          "quantity": 1
+        },
+        {
+          "source": "wardrobe/col1/sec0/drawer1",
+          "quantity": 1
+        },
+        {
+          "source": "wardrobe/col1/sec1",
+          "quantity": 2
+        }
       ]
     }
   ],

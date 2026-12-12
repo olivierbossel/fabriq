@@ -1,3 +1,4 @@
+import { HARDWARE_ROLES } from "./hardware-catalog.ts";
 import { z } from "zod";
 import type { DesignV1Input } from "./design-v1.ts";
 
@@ -95,6 +96,10 @@ export const HandleRefSchema = z.discriminatedUnion("kind", [
 ]);
 export type HandleRef = z.infer<typeof HandleRefSchema>;
 
+/** A hardware model (an id of the workshop's catalog or the standard one) per role: hinges, slides, lift systems… */
+export const HardwareChoicesSchema = z.partialRecord(z.enum(HARDWARE_ROLES), z.string().min(1));
+export type HardwareChoices = z.infer<typeof HardwareChoicesSchema>;
+
 /* Elements -------------------------------------------------------------------------------------- */
 
 const at = z.number().nonnegative().optional();
@@ -139,6 +144,8 @@ export const DrawersElementSchema = z.object({
   type: z.literal("drawers"),
   count: z.number().int().min(1).max(12).optional(),
   runner: z.enum(["standard", "soft_close", "push"]).optional(),
+  /** Slide model: any length of a series (the length that fits is picked within the series). Default: the workshop's slides. */
+  slide: z.object({ hardwareId: z.string().min(1).optional() }).optional(),
   inner: z.boolean().optional(),
   /** Front material (slot `front`). */
   material: MaterialRefSchema.optional(),
@@ -201,6 +208,10 @@ export const FrontSchema = z.object({
   opening: z.enum(["standard", "wide"]).optional(),
   material: MaterialRefSchema.optional(),
   handle: HandleRefSchema.optional(),
+  /** Hinges of a door or flap: their model and count per leaf (default: the furniture's model, the workshop's count rule). */
+  hinges: z.object({ hardwareId: z.string().min(1).optional(), count: z.number().int().min(1).max(8).optional() }).optional(),
+  /** Lift system or stay of a lift-up door or drop-down flap (default: the furniture's model). */
+  mechanism: z.object({ hardwareId: z.string().min(1).optional() }).optional(),
 });
 export type Front = z.infer<typeof FrontSchema>;
 
@@ -354,6 +365,12 @@ export const CabinetSchema = z.object({
   }).optional(),
   /** Used from both sides (room divider): no back, rear edges banded. */
   doubleSided: z.boolean().optional(),
+  /** Hardware model per role for this cabinet, over the design's and the workshop's. */
+  hardware: HardwareChoicesSchema.optional(),
+  /** Feet under a cabinet on feet: their count (default 4, and 2 more per extra column). */
+  feet: z.object({ count: z.number().int().min(1).max(24).optional() }).optional(),
+  /** Hangers of a cabinet hung on the wall: their count (default 2). */
+  hangers: z.object({ count: z.number().int().min(1).max(8).optional() }).optional(),
   materials: MaterialsSchema.optional(),
   handle: HandleRefSchema.optional(),
   /** Columns from left to right. */
@@ -364,7 +381,7 @@ export type Cabinet = z.infer<typeof CabinetSchema>;
 export const DesignSchema = z.object({
   schemaVersion: z.literal(SUPPORTED_SCHEMA_VERSION),
   /** Defaults of this design, between the cabinets and the company profile. */
-  defaults: z.object({ materials: MaterialsSchema.optional(), handle: HandleRefSchema.optional() }).optional(),
+  defaults: z.object({ materials: MaterialsSchema.optional(), handle: HandleRefSchema.optional(), hardware: HardwareChoicesSchema.optional() }).optional(),
   cabinets: z.array(CabinetSchema).min(1),
 });
 export type Design = z.infer<typeof DesignSchema>;

@@ -97,4 +97,8 @@ export interface HardwareLine {
   kind: (typeof HARDWARE_ORDER)[number];
   quantity: number;
   sources: string[];
+  /** What the item does (hinge, slide, foot…), when the engine knows it. */
+  role?: string;
+  /** Per piece (a door, a drawer, the cabinet): its quantity, and the rule's when the design overrides it. */
+  pieces?: Array<{ source: string; quantity: number; rule?: number }>;
 }

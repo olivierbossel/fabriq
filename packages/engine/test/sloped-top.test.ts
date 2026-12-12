@@ -11,6 +11,10 @@ import { layoutParts as legacyLayout } from "./legacy-0.6/layout.ts";
 import { machineParts as legacyMachine } from "./legacy-0.6/machining.ts";
 import { profileWith } from "./helpers.ts";
 
+/** The older engines have no width rule for hinges: compared with them, it is off. */
+const noWidthRule = <P extends { construction: { hingeWidthExtra?: unknown } }>(p: P): P => ({ ...p, construction: { ...p.construction, hingeWidthExtra: { over: 600, add: 0 } } });
+
+
 /* Generators -------------------------------------------------------------------------------------------------------- */
 
 const section = fc.oneof(
@@ -165,11 +169,12 @@ function sound(design: Design, profileInput: CompanyProfileInput) {
 describe("sloped tops: designs without one", () => {
   it("derive exactly the parts, hardware, messages, layout and machining of the engine before sloped tops", () => {
     fc.assert(fc.property(fc.oneof(levelDesigns, levelDesigns.chain(withColumnSizes)), profiles, (design, profileInput) => {
-      const profile = parseProfile(profileInput);
+      const profile = noWidthRule(parseProfile(profileInput));
       const now = deriveParts(design, profile);
       const before = legacyDerive(design, profile);
       expect(now.parts).toEqual(before.parts);
-      expect(now.hardware).toEqual(before.hardware);
+      // Lines gained `role` and `pieces` (hardware step); the older engines have neither.
+      expect(now.hardware.map(({ role: _r, pieces: _p, ...l }) => l)).toEqual(before.hardware);
       expect(now.messages).toEqual(before.messages);
       expect(now.cabinets).toEqual(before.cabinets);
       expect(layoutParts(now, profile)).toEqual(legacyLayout(before, profile));
@@ -180,7 +185,7 @@ describe("sloped tops: designs without one", () => {
   it("parse unchanged, and levelling a sloped top gives the level design back", () => {
     fc.assert(fc.property(levelDesigns, slopedDesigns, (level, sloped) => {
       expect(parseDesign(level)).toEqual(level);
-      const profile = parseProfile(sampleSwissWorkshop);
+      const profile = noWidthRule(parseProfile(sampleSwissWorkshop));
       let d = sloped;
       for (const c of d.cabinets) d = setTopSlope(d, c.id, null, profile);
       expect(d.cabinets.every((c) => !c.top?.slope)).toBe(true);

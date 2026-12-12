@@ -58,6 +58,7 @@ export const sampleSwissWorkshop: CompanyProfileInput = {
     { id: "stay-flap", name: "Drop-down flap stay (set)", kind: "other", unitPrice: 24, mountMin: 8 },
     { id: "latch-push", name: "Push-to-open latch", kind: "other", unitPrice: 5.5, mountMin: 1 },
     { id: "clip-panel", name: "Front panel clip", kind: "other", unitPrice: 0.9, mountMin: 0.5 },
+    { id: "hanger-wall", name: "Wall-unit hanger with rail", kind: "other", unitPrice: 3.2, mountMin: 2 },
   ],
   construction: {
     carcassBoardId: "W1000-19",
@@ -88,7 +89,7 @@ export const sampleSwissWorkshop: CompanyProfileInput = {
     glassBoardId: "GLASS-6",
     fittings: {
       rail: "rail-oval", railFoldDown: "rail-lift", railPullOut: "rail-pullout", liftUpStay: "stay-lift", dropDownStay: "stay-flap",
-      pushLatch: "latch-push", glassHinge: "hinge-glass", wideHinge: "hinge-165", panelClip: "clip-panel",
+      pushLatch: "latch-push", glassHinge: "hinge-glass", wideHinge: "hinge-165", panelClip: "clip-panel", wallHanger: "hanger-wall",
     },
     drawer: { minFrontHeight: 90, boxWidthDeduction: 42, boxHeightDeduction: 40, rearClearance: 10, bottomOffset: 10, innerSpacer: 16 },
   },

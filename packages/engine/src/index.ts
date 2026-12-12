@@ -19,7 +19,8 @@ export type {
 } from "./normalize.ts";
 export { sampleSwissWorkshop } from "./samples/swiss-workshop.ts";
 export * from "./parts.ts";
-export { hingeCount, selectSlide, handleHoleCount, hingeOf, type FittingKey } from "./derive.ts";
+export { hingeCount, selectSlide, handleHoleCount, hingeOf, leafHinges, feetRule, WALL_HANGERS, type FittingKey } from "./derive.ts";
+export { HARDWARE_ROLES, ROLE_KIND, STANDARD_HARDWARE, STANDARD_PREFIX, hardwareFor, hardwareOf, roleDefault, roleOf, type HardwareRole } from "./hardware-catalog.ts";
 export { deriveParts, type DeriveResult } from "./engine.ts";
 export * from "./money.ts";
 export { computeCost, type CostLine, type CostResult, type CostCategory, type CostUnit } from "./cost.ts";

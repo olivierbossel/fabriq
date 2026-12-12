@@ -86,6 +86,20 @@ export const HardwareSchema = z.object({
   holeSpacing: z.number().positive().optional(),
   /** For slides: the runner type, matched with the drawers' `runner` (any slide fits when none matches). */
   runner: z.enum(["standard", "soft_close", "push"]).optional(),
+  /** Maker, for display and filtering ("Blum", "Hettich", "Grass"). */
+  brand: z.string().optional(),
+  /** Product range ("CLIP top BLUMOTION", "Actro 5D"): slides of one series are picked by length within it. */
+  series: z.string().optional(),
+  /** What it does in a cabinet (see `HardwareRole`): narrows the choices offered for a piece. */
+  role: z.string().optional(),
+  /** Hinges: opening angle (°). */
+  angle: z.number().positive().optional(),
+  /** Hinges, slides, lift systems: closes softly. */
+  softClose: z.boolean().optional(),
+  /** Lift systems: how the front moves. */
+  liftType: z.enum(["stay", "bifold", "parallel", "up_over"]).optional(),
+  /** Slides: rated load per pair (kg). */
+  maxLoadKg: z.number().positive().optional(),
 });
 export type Hardware = z.infer<typeof HardwareSchema>;
 
@@ -121,6 +135,8 @@ export const ConstructionSchema = z.object({
   maxDoorWidth: z.number().positive().default(600),
   /** Number of hinges by door height (sorted ascending by maxDoorHeight). */
   hingeTable: z.array(z.object({ maxDoorHeight: z.number().positive(), count: z.number().int().positive() })),
+  /** Doors wider than `over` take `add` more hinges (makers' rule for wide or heavy doors). */
+  hingeWidthExtra: z.object({ over: z.number().positive(), add: z.number().int().nonnegative() }).default({ over: 600, add: 1 }),
   hingeId: z.string(),
   shelfPinId: z.string(),
   connectorId: z.string(),
@@ -149,6 +165,8 @@ export const ConstructionSchema = z.object({
     wideHinge: z.string().optional(),
     /** Clip of a fixed front panel, four per panel. */
     panelClip: z.string().optional(),
+    /** Hanger of a unit hung on the wall, two per unit. */
+    wallHanger: z.string().optional(),
   }).optional(),
   /** Limits checked by the manufacturing rules. */
   limits: z.object({
