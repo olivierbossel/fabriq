@@ -53,6 +53,7 @@ export const de: Messages = {
     warnings: (n) => plural(n, "Warnung", "Warnungen"),
     showing: " · angezeigt",
     noWarnings: "Keine Warnungen",
+    notices: { label: "Hinweise", hide: "Ausblenden", hideHint: "Ausblenden, bis sich etwas ändert", show: "Warnungen und zu prüfende Werte zeigen" },
     readDrawing: "Zeichnung lesen",
     readDrawingShort: "Zeichnung",
     readDrawingHint: "Gescannte Zeichnung, Foto oder PDF mit einem KI-Modell in eine Konstruktion einlesen",

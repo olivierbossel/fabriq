@@ -1,26 +1,25 @@
-import { Check } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Check, ListChecks } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useI18n } from "../../i18n";
 import { pathText } from "../../lib/labels";
 import { InfoTip } from "../InfoTip";
+import { Notice, noticeBody } from "../project/Notices";
 
 /**
  * The Design step's count of values still to check from the meuble's conversion (DESIGN.md: Values to check in
- * Design): a dashed pill in the top bar; it opens the list, each with its confirm control.
+ * Design): a dashed notice over the work, which can be closed; it opens the list, each with its confirm control.
  */
-export function ToCheckPill({ paths, onConfirm }: { paths: readonly string[]; onConfirm: (path: string) => void }) {
+export function ToCheckPill({ paths, onConfirm, onClose }: { paths: readonly string[]; onConfirm: (path: string) => void; onClose: () => void }) {
   const { t } = useI18n();
   const d = t.conversion.design;
   if (!paths.length) return null;
   return (
+    <Notice onClose={onClose}>
     <Popover>
       <PopoverTrigger asChild>
-        <Badge asChild variant="outline" className="shrink-0 cursor-pointer border-dashed border-faint text-foreground">
-          <button type="button">{d.toCheck(paths.length)}</button>
-        </Badge>
+        <button type="button" className={noticeBody}><ListChecks aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />{d.toCheck(paths.length)}</button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="grid w-80 gap-2 p-4"
+      <PopoverContent side="top" align="end" className="grid w-80 gap-2 p-4"
         // The first confirm control takes the focus (not the info tip, which would open its tooltip).
         onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement).querySelector<HTMLElement>("[data-confirm]")?.focus(); }}>
         <div className="flex items-center gap-2">
@@ -40,5 +39,6 @@ export function ToCheckPill({ paths, onConfirm }: { paths: readonly string[]; on
         </ul>
       </PopoverContent>
     </Popover>
+    </Notice>
   );
 }

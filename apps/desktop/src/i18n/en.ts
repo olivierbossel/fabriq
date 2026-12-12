@@ -56,6 +56,7 @@ export const en = {
     warnings: (n: number) => plural(n, "warning", "warnings"),
     showing: " · showing",
     noWarnings: "No warnings",
+    notices: { label: "Notices", hide: "Hide", hideHint: "Hide until it changes", show: "Show warnings and values to check" },
     readDrawing: "Read drawing",
     readDrawingShort: "Drawing",
     readDrawingHint: "Read a scanned drawing, photo or PDF into a design with an AI model",

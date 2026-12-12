@@ -3,6 +3,7 @@ import {
   renameMeuble, templateDesign, withMeubleDesign, type Build, type CompanyProfile, type Design, type DesignInput, type EngineMessage, type InputIssue,
   type ProjectDesignInput,
 } from "@timbr/engine";
+import { Notice, NoticeStack, noticeBody } from "../components/project/Notices";
 import { meublePreview } from "../lib/meuble-preview";
 import { HardwareStep } from "../components/hardware/HardwareStep";
 import { FileImage, Layers, LibraryBig, TriangleAlert } from "lucide-react";
@@ -291,6 +292,8 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
     const timer = setTimeout(() => void keepRecord(id, withConfirmed(convRecord, edited)), 1200);
     return () => clearTimeout(timer);
   }, [convRecord, design, meubleId, keepRecord]);
+  const [closedNotices, setClosedNotices] = useState<Record<string, string>>({});
+  const closedNoticesRef = useRef(closedNotices);
   const p = KEYMAP.project;
   const a = t.keys.a;
   const stepNames = t.keys.steps;
@@ -301,6 +304,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
     { id: "step.render", keys: p.render, label: stepNames.render, group: "steps", run: () => goStep("render") },
     { id: "step.build", keys: p.build, label: stepNames.build, group: "steps", run: () => goStep("build") },
     { id: "addToLibrary", keys: [], label: a.addToLibrary, group: "file", run: () => void toLibrary() },
+    { id: "notices.show", keys: [], label: t.project.notices.show, group: "view", when: () => Object.keys(closedNoticesRef.current).length > 0, run: () => setClosedNotices({}) },
     // ⌘W on macOS is File › Close in the native menu (the key map keeps ⌘W for the system), which closes the project.
     { id: "closeProject", keys: [], label: a.closeProject, group: "file", run: () => nav.closeProject() },
     { id: "focus", keys: p.focus, label: focus ? t.keys.focus.leave : a.focus, group: "view", run: () => setFocus(!focus) },
@@ -433,27 +437,33 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   };
 
 
-  function statusPill() {
-    return !current ? (
-      <Badge variant="outline" className="shrink-0" title={t.editor.incompleteHint}>{t.editor.incomplete}</Badge>
-    ) : attention.length > 0 ? (
-      <Badge asChild variant={blocking ? "block" : "warn"} className={cn("shrink-0 cursor-pointer", flaggedOnly && "ring-2 ring-current/40")}>
-        <button type="button" aria-pressed={flaggedOnly} title={attention.map((m) => messageText(t, m)).join("\n")}
-          aria-label={`${blocking ? t.project.blocking(blocking) : t.project.warnings(attention.length)}${flaggedOnly ? t.project.showing : ""}`}
-          onClick={() => { setFlaggedOnly((v) => !v); setTab("parts"); goStep("build"); }}>
-          {/* Below a 90 rem top bar the count alone leaves the project name its room. */}
-          <TriangleAlert aria-hidden="true" className="size-3.5 @[90rem]/top:hidden" />
-          <span aria-hidden="true" className="@[90rem]/top:hidden">{blocking || attention.length}</span>
-          <span aria-hidden="true" className="hidden @[90rem]/top:inline">
+  // Notices at the bottom right: the build's warnings and, in Design, the values to check. A closed one stays closed
+  // while what it says is unchanged (its signature).
+  closedNoticesRef.current = closedNotices;
+  const closeNotice = (id: string, signature: string) => setClosedNotices((c) => ({ ...c, [id]: signature }));
+  const warningSig = `${projectId}:${meubleId}:${current}:${blocking}:${attention.length}`;
+  const toCheckSig = `${projectId}:${meubleId}:${marks.length}`;
+  const showWarnings = !!build && (!current || attention.length > 0) && closedNotices.warnings !== warningSig;
+  const showToCheck = step === "design" && marks.length > 0 && closedNotices.toCheck !== toCheckSig;
+  const notices = (showWarnings || showToCheck) && !focus ? (
+    <NoticeStack>
+      {showToCheck && <ToCheckPill paths={marks} onConfirm={confirmMark} onClose={() => closeNotice("toCheck", toCheckSig)} />}
+      {showWarnings && (!current ? (
+        <Notice onClose={() => closeNotice("warnings", warningSig)}>
+          <span className={noticeBody} title={t.editor.incompleteHint}>{t.editor.incomplete}</span>
+        </Notice>
+      ) : (
+        <Notice tone={blocking ? "block" : "warn"} onClose={() => closeNotice("warnings", warningSig)}>
+          <button type="button" aria-pressed={flaggedOnly} title={attention.map((m) => messageText(t, m)).join("\n")} className={noticeBody}
+            onClick={() => { setFlaggedOnly((v) => !v); setTab("parts"); goStep("build"); }}>
+            <TriangleAlert aria-hidden="true" className="size-4 shrink-0" />
             {blocking ? t.project.blocking(blocking) : t.project.warnings(attention.length)}
             {flaggedOnly ? t.project.showing : ""}
-          </span>
-        </button>
-      </Badge>
-    ) : (
-      <Badge variant="outline" className="shrink-0 text-muted-foreground">{t.project.noWarnings}</Badge>
-    );
-  }
+          </button>
+        </Notice>
+      ))}
+    </NoticeStack>
+  ) : null;
   const switcher = (
     <MeubleSwitcher meubles={projectDesign.meubles} selected={meubleId} onSelect={selectMeuble} onAdd={addNewMeuble}
       previewOf={(id) => meublePreview(projectDesign, id, profile)}
@@ -468,7 +478,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   );
   const top = (bar: { status?: ReactNode; actions?: ReactNode } = {}) => focus ? <FocusChrome /> : (
     <TopBar crumbs={[{ label: project.name }]}
-      status={<div className="flex min-w-0 items-center gap-2">{switcher}{bar.status ?? (build ? statusPill() : null)}{step === "design" && marks.length > 0 && <ToCheckPill paths={marks} onConfirm={confirmMark} />}{meubleDialogs}</div>}
+      status={<div className="flex min-w-0 items-center gap-2">{switcher}{bar.status}{meubleDialogs}{notices}</div>}
       center={<StepTabs value={step} onChange={goStep} />}>
       {bar.actions}
       <ProjectFileMenu path={file.path} state={fileState} onSave={() => void saveFile("save")} onSaveAs={() => void saveFile("saveAs")}

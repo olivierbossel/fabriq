@@ -53,6 +53,7 @@ export const it: Messages = {
     warnings: (n) => plural(n, "avviso", "avvisi"),
     showing: " · visualizzati",
     noWarnings: "Nessun avviso",
+    notices: { label: "Avvisi", hide: "Nascondi", hideHint: "Nascondi fino alla prossima modifica", show: "Mostra avvisi e valori da verificare" },
     readDrawing: "Leggi disegno",
     readDrawingShort: "Disegno",
     readDrawingHint: "Leggi un disegno scansionato, una foto o un PDF in una configurazione con un modello IA",
