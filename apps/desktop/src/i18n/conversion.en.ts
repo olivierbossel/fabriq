@@ -127,6 +127,7 @@ export const conversionEn = {
     replace: "Replace drawing…",
     replaceHint: "Convert another drawing into this unit",
     openDesign: "Open in Design",
+    actions: "Drawing actions",
     record: "Conversion",
     noRecord: "Converted before records were kept",
     keptVersion: (n: number) => `v${n} kept`,

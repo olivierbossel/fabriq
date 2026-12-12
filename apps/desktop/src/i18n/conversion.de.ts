@@ -122,6 +122,7 @@ export const conversionDe: typeof conversionEn = {
     replace: "Zeichnung ersetzen…",
     replaceHint: "Eine andere Zeichnung in dieses Möbel umwandeln",
     openDesign: "In Entwurf öffnen",
+    actions: "Aktionen zum Plan",
     record: "Umwandlung",
     noRecord: "Umgewandelt, bevor ein Verlauf geführt wurde",
     keptVersion: (n) => `v${n} übernommen`,

@@ -122,6 +122,7 @@ export const conversionIt: typeof conversionEn = {
     replace: "Sostituisci disegno…",
     replaceHint: "Converti un altro disegno in questo mobile",
     openDesign: "Apri in Progetto",
+    actions: "Azioni del disegno",
     record: "Conversione",
     noRecord: "Convertito prima che si tenesse lo storico",
     keptVersion: (n) => `v${n} tenuta`,

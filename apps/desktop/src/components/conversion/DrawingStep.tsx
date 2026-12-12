@@ -14,7 +14,7 @@ import type { ProjectAsset } from "../../lib/projects";
 import { ariaKeys, KEYMAP, useShortcuts } from "../../lib/shortcuts";
 import { FurnitureElevation } from "../FurnitureElevation";
 import { InfoTip } from "../InfoTip";
-import { IconButton, Screen } from "../shell/TopBar";
+import { Screen } from "../shell/TopBar";
 import { TipWithKeys } from "../shell/Keys";
 import { SourceView } from "../SourceView";
 import { railHeading } from "./parts";
@@ -58,22 +58,36 @@ export function DrawingStep({ origin, design, profile, source, record, readAsset
   ] : null, t.keys.steps.drawing);
 
   const build = useMemo(() => evaluate(design, profile, false).build, [design, profile]);
-  // Replace and Open in Design stay icons so the project's name and meuble keep their room; Rework is the step's action.
+  // The step's actions head its record column (not the top bar, which is the same for every step).
   const actions = source && (
-    <>
-      <IconButton label={ts.replace} hint={<TipWithKeys label={ts.replaceHint} keys={KEYMAP.drawing.replace} />} onClick={replace}
-        aria-keyshortcuts={ariaKeys(KEYMAP.drawing.replace)}><Replace /></IconButton>
-      <IconButton label={ts.openDesign} hint={<TipWithKeys label={ts.openDesign} keys={KEYMAP.project.design} />} onClick={onOpenDesign}
-        aria-keyshortcuts={ariaKeys(KEYMAP.project.design)}><PencilRuler /></IconButton>
+    <div role="group" aria-label={ts.actions} className="grid gap-2">
       <Tooltip>
         <TooltipTrigger asChild>
-          <Button variant="outline" className="shrink-0" onClick={() => void rework()} aria-keyshortcuts={ariaKeys(KEYMAP.drawing.read)} aria-label={ts.reworkAi}>
-            <Sparkles /><span className="hidden @[84rem]/top:inline">{ts.reworkAi}</span>
+          <Button className="w-full" onClick={() => void rework()} aria-keyshortcuts={ariaKeys(KEYMAP.drawing.read)}>
+            <Sparkles />{ts.reworkAi}
           </Button>
         </TooltipTrigger>
         <TooltipContent><TipWithKeys label={ts.reworkAiHint} keys={KEYMAP.drawing.read} /></TooltipContent>
       </Tooltip>
-    </>
+      <div className="grid grid-cols-2 gap-2">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button variant="outline" size="sm" className="min-w-0" onClick={replace} aria-keyshortcuts={ariaKeys(KEYMAP.drawing.replace)}>
+              <Replace /><span className="truncate">{ts.replace}</span>
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent><TipWithKeys label={ts.replaceHint} keys={KEYMAP.drawing.replace} /></TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button variant="outline" size="sm" className="min-w-0" onClick={onOpenDesign} aria-keyshortcuts={ariaKeys(KEYMAP.project.design)}>
+              <PencilRuler /><span className="truncate">{ts.openDesign}</span>
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent><TipWithKeys label={ts.openDesign} keys={KEYMAP.project.design} /></TooltipContent>
+        </Tooltip>
+      </div>
+    </div>
   );
 
   if (!source) {
@@ -103,7 +117,7 @@ export function DrawingStep({ origin, design, profile, source, record, readAsset
   const fmt = (v: unknown) => (typeof v === "number" ? new Intl.NumberFormat(intl, { maximumFractionDigits: 1 }).format(v) : v === undefined ? "–" : typeof v === "object" ? "…" : String(v));
 
   return (
-    <Screen top={top({ actions })} full>
+    <Screen top={top({})} full>
       <div className="flex min-h-0 min-w-0 flex-1 bg-card">
         <section aria-label={t.files.source.tab} className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           <SourceView asset={source} read={readAsset} />
@@ -120,6 +134,7 @@ export function DrawingStep({ origin, design, profile, source, record, readAsset
         <aside aria-label={ts.record} className="flex min-h-0 w-[clamp(260px,22vw,340px)] shrink-0 flex-col overflow-auto border-l">
 
           <section className="grid min-w-0 grid-cols-1 gap-6 px-6 py-5">
+            {actions}
             <header className="grid gap-0.5">
               <div className="flex items-center gap-2">
                 <h2 className="text-base font-semibold">{ts.record}</h2>

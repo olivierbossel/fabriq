@@ -123,6 +123,7 @@ export const conversionFr: typeof conversionEn = {
     replace: "Remplacer le dessin…",
     replaceHint: "Convertir un autre dessin dans ce meuble",
     openDesign: "Ouvrir dans Conception",
+    actions: "Actions du plan",
     record: "Conversion",
     noRecord: "Converti avant la tenue de l’historique",
     keptVersion: (n) => `v${n} gardée`,
