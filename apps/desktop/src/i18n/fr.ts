@@ -959,6 +959,10 @@ export const fr: Messages = {
   },
 
   palette: {
+    pickCabinet: "Caisson à modifier",
+    pickCabinetHint: "Chercher un caisson…",
+    pickMeuble: "Meuble à modifier",
+    pickMeubleHint: "Chercher un meuble…",
     title: "Recherche et commandes",
     placeholder: "Trouver un projet, une section ou une commande…",
     empty: "Aucun résultat.",

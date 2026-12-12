@@ -967,6 +967,10 @@ export const en = {
   },
 
   palette: {
+    pickCabinet: "Cabinet to edit",
+    pickCabinetHint: "Find a cabinet…",
+    pickMeuble: "Unit to edit",
+    pickMeubleHint: "Find a unit…",
     title: "Search and commands",
     placeholder: "Find a project, a section or a command…",
     empty: "Nothing found.",

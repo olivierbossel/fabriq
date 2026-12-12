@@ -959,6 +959,10 @@ export const it: Messages = {
   },
 
   palette: {
+    pickCabinet: "Modulo da modificare",
+    pickCabinetHint: "Cerca un modulo…",
+    pickMeuble: "Mobile da modificare",
+    pickMeubleHint: "Cerca un mobile…",
     title: "Ricerca e comandi",
     placeholder: "Trova un progetto, una sezione o un comando…",
     empty: "Nessun risultato.",

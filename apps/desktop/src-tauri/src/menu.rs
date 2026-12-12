@@ -14,7 +14,7 @@ use tauri::{AppHandle, Emitter, Manager, Runtime};
 
 /// The overlay's tabs, with their menu ids and accelerators (the same keys as the front end's key map).
 pub const TABS: [(&str, &str); 6] = [
-    ("projects", "CmdOrCtrl+Shift+P"),
+    ("projects", "CmdOrCtrl+Shift+H"),
     ("library", "CmdOrCtrl+Shift+L"),
     ("textures", "CmdOrCtrl+Shift+T"),
     ("mtextur", "CmdOrCtrl+Alt+T"),

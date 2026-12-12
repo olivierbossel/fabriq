@@ -12,7 +12,7 @@ export const KEYMAP = {
     newProject: "mod+n",
     open: "mod+o",
     settings: "mod+,",
-    projects: "mod+shift+p",
+    projects: "mod+shift+h",
     library: "mod+shift+l",
     textures: "mod+shift+t",
     importTexture: "mod+shift+i",
@@ -56,6 +56,8 @@ export const KEYMAP = {
     meuble7: "mod+alt+7",
     meuble8: "mod+alt+8",
     meuble9: "mod+alt+9",
+    /** A palette of the project's units, to pick the one to edit. */
+    pickMeuble: "mod+shift+p",
     addMeuble: "mod+alt+n",
     duplicateMeuble: "mod+shift+alt+n",
     renameMeuble: "mod+alt+r",
@@ -119,6 +121,8 @@ export const KEYMAP = {
     slopeLeft: "shift+l",
     slopeRight: "shift+r",
     slopeHeight: "shift+s",
+    /** A palette of the unit's cabinets (and the whole unit), to pick the one to edit. */
+    pickCabinet: "mod+p",
     /** The cabinet menu's panels (the selection's cabinet). */
     dimensionsPanel: "shift+m",
     topPanel: "shift+t",

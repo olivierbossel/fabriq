@@ -54,6 +54,7 @@ import { useI18n, type Messages } from "../i18n";
 import { issueText, messageText } from "../lib/labels";
 import { useNav, type InspectorTab } from "../lib/nav";
 import { HardwareSummary } from "../components/hardware/HardwareSummary";
+import { PickerDialog } from "../components/shell/PickerDialog";
 import { useNesting } from "../lib/nesting";
 import { meubleSource, type ProjectAsset, type ProjectInput } from "../lib/projects";
 import type { Scene } from "@timbr/project-file";
@@ -376,10 +377,12 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
     toast.success(tm.deleted(name), { action: { label: t.keys.a.undo, onClick: doUndo } });
   };
   const pk = KEYMAP.project;
+  const [pickingMeuble, setPickingMeuble] = useState(false);
   useShortcuts("screen", [
     ...projectDesign.meubles.slice(0, MEUBLE_KEYS.length).map((m, i) => ({
       id: `meuble${i + 1}`, keys: MEUBLE_KEYS[i]!, label: tm.select(m.name), group: "view" as const, run: () => selectMeuble(m.id),
     })),
+    { id: "pickMeuble", keys: pk.pickMeuble, label: t.palette.pickMeuble, group: "view", run: () => setPickingMeuble(true) },
     { id: "addMeuble", keys: pk.addMeuble, label: tm.add, group: "add", run: addNewMeuble },
     { id: "duplicateMeuble", keys: pk.duplicateMeuble, label: tm.duplicate, group: "add", run: duplicateSelected },
     { id: "renameMeuble", keys: pk.renameMeuble, label: tm.rename, group: "edit", run: () => setRenaming(true) },
@@ -491,6 +494,16 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
       <RenameMeubleDialog name={meuble.name} open={renaming} onClose={() => setRenaming(false)}
         onRename={(name) => changeProject(renameMeuble(historyRef.current.present, meubleIdRef.current, name))} />
       <DeleteMeubleDialog name={meuble.name} open={deleting} onClose={() => setDeleting(false)} onDelete={deleteSelected} />
+      <PickerDialog open={pickingMeuble} onOpenChange={setPickingMeuble} title={t.palette.pickMeuble} placeholder={t.palette.pickMeubleHint}
+        current={meubleId} onPick={selectMeuble}
+        items={pickingMeuble ? projectDesign.meubles.map((m) => {
+          const p = meublePreview(projectDesign, m.id, profile);
+          return {
+            id: m.id, label: m.name,
+            detail: p ? `${p.width} × ${p.height} mm` : undefined,
+            picture: p ? <img src={p.src} alt="" className="h-9 w-14 shrink-0 rounded-sm border bg-background object-contain p-0.5" /> : undefined,
+          };
+        }) : []} />
     </>
   );
   const top = (bar: { status?: ReactNode; actions?: ReactNode } = {}) => focus ? <FocusChrome /> : (

@@ -28,6 +28,7 @@ import { KeyTab, TipWithKeys } from "../shell/Keys";
 import { IconButton } from "../shell/TopBar";
 import { CABINET_PANELS, EditorContext, type CabinetPanel, type EditorApi, type EditorTab } from "./context";
 import { ElevationEditor } from "./ElevationEditor";
+import { PickerDialog } from "../shell/PickerDialog";
 import { FurnitureElevation } from "../FurnitureElevation";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { OptionCards } from "./OptionCards";
@@ -119,6 +120,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
   const cabinet = shownBuild.cabinets.find((c) => c.id === cabinetId) ?? shownBuild.cabinets[0]!;
   // The 2D view shows the whole unit by default; one cabinet alone on request (the menu, [ and ], a double click).
   const [alone, setAlone] = useState(false);
+  const [picking, setPicking] = useState(false);
   const whole = !alone && shownBuild.cabinets.length > 1;
   const showCabinet = useCallback((id: string | null) => {
     if (id === null) return setAlone(false);
@@ -336,6 +338,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
       if (sel.kind !== "cabinet") setSelection(cabinetSelection(cabinetId));
       setPanel(p);
     } })),
+    ...(design.cabinets.length > 1 ? [{ id: "cabinet.pick", keys: k.pickCabinet, label: t.palette.pickCabinet, group: "view" as const, run: () => setPicking(true) }] : []),
     { id: "cabinet.previous", keys: k.previousCabinet, label: t.project.previousCabinet, group: "view", run: () => stepCabinet(-1) },
     { id: "cabinet.next", keys: k.nextCabinet, label: t.project.nextCabinet, group: "view", run: () => stepCabinet(1) },
   ], t.keys.steps.design);
@@ -463,6 +466,12 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
           )}
         </WorkPanels>
       </div>
+      <PickerDialog open={picking} onOpenChange={setPicking} title={t.palette.pickCabinet} placeholder={t.palette.pickCabinetHint}
+        current={whole ? "all" : cabinetId} onPick={(id) => showCabinet(id === "all" ? null : id)}
+        items={[
+          { id: "all", label: t.project.wholeUnit, detail: t.project.cabinets(shownBuild.cabinets.length) },
+          ...shownBuild.cabinets.map((c, i) => ({ id: c.id, label: t.editor.cabinetOption(i + 1, c.name || c.id), detail: `${mm(c.width, intl)} × ${mm(c.height, intl)} × ${mm(c.depth, intl)}` })),
+        ]} />
       {askWidth && (
         <WidthDialog from={design.cabinets.find((c) => c.id === askWidth.cabinetId)?.width ?? 0} to={askWidth.width} onClose={() => setAskWidth(null)}
           onApply={(policy) => {
