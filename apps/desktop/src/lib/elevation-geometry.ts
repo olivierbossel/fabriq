@@ -142,7 +142,7 @@ export function rowSummary(row: ResolvedNode): { front: FrontKind | null; drawer
 /** The fascia board on the cabinet's top, across it and its fillers, and the worktop it carries (over the next cabinets too). */
 function fascia(c: ResolvedCabinet): ElevationRect[] {
   const out: ElevationRect[] = [];
-  if (c.fascia) out.push({ source: `${c.id}/fascia`, x: -c.fillers.left, z: c.height, w: c.fillers.left + c.width + c.fillers.right, h: c.fascia });
+  if (c.fascia) out.push({ source: `${c.id}/fascia`, x: c.fasciaRun?.x ?? -c.fillers.left, z: c.height, w: c.fasciaRun?.length ?? c.fillers.left + c.width + c.fillers.right, h: c.fascia });
   if (c.worktop) out.push({ source: `${c.id}/worktop`, x: c.worktop.x, z: c.worktop.z, w: c.worktop.length, h: c.worktop.thickness });
   return out;
 }

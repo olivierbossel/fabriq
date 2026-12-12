@@ -1,4 +1,5 @@
 import type { AnyDesignInput, Design } from "./design.ts";
+import { fasciaRun, type FrontEdge } from "./align.ts";
 import { deriveCabinet, mergeHardware, mergeParts, type DerivedCabinet } from "./derive.ts";
 import { isManufacturable, type EngineMessage } from "./messages.ts";
 import { EngineInputError } from "./errors.ts";
@@ -10,7 +11,7 @@ import { runRules } from "./rules.ts";
 import { ENGINE_VERSION } from "./version.ts";
 
 /**
- * The worktops of a design, resolved on the cabinet that carries each one: from the left of the first cabinet it covers
+ * The worktops and fascias of a design, resolved on the cabinet that carries each one: from the left of the first cabinet it covers
  * to the right of the last (fillers included), plus the overhangs; on the highest of them; as deep as the deepest plus
  * the overhangs. Cabinets stand where the layout puts them (side by side in design order, or where placed).
  */
@@ -29,6 +30,18 @@ function resolveWorktops(d: Design, cabinets: ResolvedCabinet[], profile: Compan
     if (z <= 0) return;
     const rests = cabinets.some((o, k) => k !== i && Math.abs((o.placement?.z ?? 0) + o.height - z) < 1 && xs[k]! < xs[i]! + c.width && xs[k]! + o.width > xs[i]!);
     if (!rests) c.hung = true;
+  });
+  // A fascia over `span` cabinets along its top line: one board from its left (fillers included) to the run's right.
+  const edges: FrontEdge[] = cabinets.map((c, k) => ({
+    left: xs[k]! - c.fillers.left, right: xs[k]! + c.width + c.fillers.right, top: (c.placement?.z ?? 0) + c.height, turned: !!c.placement?.rotation,
+  }));
+  d.cabinets.forEach((cab, i) => {
+    const f = cab.fascia;
+    const r = cabinets[i]!;
+    if (!f || r.placement?.rotation) return;
+    const run = fasciaRun(edges, i, f.span ?? 1);
+    const right = edges[run[run.length - 1]!]!.right;
+    r.fasciaRun = { x: Math.round((edges[i]!.left - xs[i]!) * 10) / 10, length: Math.round((right - edges[i]!.left) * 10) / 10 };
   });
   d.cabinets.forEach((cab, i) => {
     const w = cab.worktop;

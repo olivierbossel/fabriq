@@ -1,5 +1,5 @@
 import {
-  alignToRaised, deriveParts, handleDefaults, DESIGN_V1_VERSION, downgradeDesign, downgradeDesignPath, EngineInputError, migrateDesignPath, parseDesign, parseProfile,
+  alignToRaised, deriveParts, handleDefaults, mergeFascias, DESIGN_V1_VERSION, downgradeDesign, downgradeDesignPath, EngineInputError, migrateDesignPath, parseDesign, parseProfile,
   valueAtPath, withValueAtPath, dimensionStandard, gridWidths, type AnyDesignInput, type DimensionSystem, type CompanyProfile, type CompanyProfileInput, type Design, type InputIssue,
 } from "@timbr/engine";
 import { complete } from "./adapters.ts";
@@ -138,7 +138,7 @@ export const DESIGN_DESCRIPTION = `The design object (JSON):
         "z": 1644                // its bottom above the floor: for a wall unit under the same top line as tall units, the tall units' height minus its own
       },
       "fillers": { "left": 50, "right": 50 },  // optional: width of a filler strip (a narrow fixed strip in the front plane, no door) at the cabinet's left or right; omit when none
-      "fascia": { "height": 110 },             // optional: a fascia board (band) drawn ON this cabinet's top, up to the ceiling or the run's top line; NOT part of "height"
+      "fascia": { "height": 110, "span": 3 },  // optional: a fascia board (band) drawn ON this cabinet's top, up to the ceiling or the run's top line; NOT part of "height". ONE board: "span" = how many cabinets it covers along that top line, this one (the leftmost) and the next ones to its right
       "base": {                  // optional: what the cabinet stands on, when the drawing shows or states it; omit for the workshop's usual plinth
         "kind": "plinth",        // "plinth" (a recessed board under the carcass), "feet" (adjustable feet, open under the carcass) or "none" (sides to the floor)
         "height": 100,           // its height in mm (INCLUDED in the cabinet's "height"); omit when not given
@@ -210,7 +210,7 @@ How furniture is built (read the drawing with this in mind):
 - Order the cabinets: first those standing on the floor, from left to right; then those above them (wall units, units standing on other units, a desk or box fixed higher up), from left to right.
 - An overall dimension often includes parts that are not units: a visible end panel at each free end of a run, filler strips, a worktop on top, a fascia board. A double line at the end of a run is an end panel. Subtract them: the cabinets' widths add up to the overall width minus these parts.
 - Filler strips: a narrow strip without a door or handle at the end of a run of units (next to a wall, a tall unit or the run's end) is a filler: give it in that cabinet's "fillers" (on a wall unit too when the strip goes up beside it), never as a cabinet or a column.
-- Fascia: a band drawn across the top of the units, from the units' top line up to the run's top line, is a fascia board: give "fascia" on every cabinet it sits on (the tall units, and the wall units when it runs over them), not a cabinet and not part of any height.
+- Fascia: a band drawn across the top of the units, from the units' top line up to the run's top line, is a fascia board: it is ONE board over the whole band: give "fascia" once, on the leftmost cabinet under it, with "span" the number of cabinets it covers (the tall units, and the wall units when it runs over them); not a cabinet and not part of any height.
 - A worktop or top board drawn over the units is not part of their height: give it as "worktop" on the first cabinet it covers, with "span" the number of cabinets under it (count units standing on others too when it rests on them). A written overall width measured along the worktop is the worktop's length: its overhangs are that length minus the cabinets' widths. Only a top that belongs to ONE cabinet and lies on its sides (a desk top, a box's lid sticking out over its fronts) is that cabinet's "overhang", and then it is part of its height. In the front view it shows as a band across the unit's full width ABOVE its fronts (a strip between the unit's top line and the top edge of its drawers or doors, as thick as a board): that band is the top lying on the sides, so give "overhang" (front 20 unless drawn otherwise, and left or right where it sticks out past the sides). It is the usual top of a desk and of a box. Fronts reaching the unit's top line have no such top.
 - Base: a recessed band under the fronts at the floor is a plinth; its height when written goes in "base" (part of the cabinet's height, never added to it). Feet drawn under a unit (or "pieds", "Füsse" written) are "base": {"kind": "feet"}. A unit hung on the wall or standing on others has no base: do not give one.
 - Inside a door: when the drawing or a note shows what is behind a door (dashed lines, "2 tiroirs intérieurs", "inner drawers", a vertical board in a view with the doors open), describe it in that section's "inside": inner drawers at the bottom of a wardrobe under shelves are "along": "height" with a drawers part then a shelves part; a vertical board splitting the space behind one door (two stacks of shelves) is "along": "width". A part with its own fixed boards above it is split again ("inside" in the part). Never make inner drawers a section of their own: they have no front of their own.
@@ -611,8 +611,10 @@ async function askDesign(o: IntakeOptions, system: string, firstText: string, ex
       if (v.design) {
         const uncertain = uncertainPaths(a.design, v.design, a.uncertain);
         const boxes = boxesFor(v.design, a.boxes);
-        // Splits lined up with the wall units' underside land exactly on it (the model cannot know the plinth and boards).
-        return { status: "ok", design: handleDefaults(alignToRaised(v.design, profile), profile), notes: a.notes, uncertain, attempts, ...(a.frame ? { frame: a.frame } : {}), ...(boxes ? { boxes } : {}) };
+        // Splits lined up with the wall units' underside land exactly on it (the model cannot know the plinth and boards);
+        // a fascia given on each cabinet of a run becomes one board over them.
+        const design = mergeFascias(handleDefaults(alignToRaised(v.design, profile), profile));
+        return { status: "ok", design, notes: a.notes, uncertain: uncertain.filter((p) => pathExists(design, p)), attempts, ...(a.frame ? { frame: a.frame } : {}), ...(boxes ? { boxes } : {}) };
       }
       problems = v.problems;
     }

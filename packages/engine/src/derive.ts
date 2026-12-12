@@ -451,7 +451,7 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
   if (cab.fillers.left > 0) part("filler", front, firstRun.carcassHeight, cab.fillers.left, frontEdges(), ops(), `${id}/fillerL`);
   if (cab.fillers.right > 0) part("filler", front, lastRun.carcassHeight, cab.fillers.right, frontEdges(), ops(), `${id}/fillerR`);
   // The fascia covers the cabinet and its fillers; fixed with brackets on assembly, no machining.
-  if (cab.fascia) part("fascia", front, cab.fillers.left + cab.width + cab.fillers.right, cab.fascia, frontEdges(), ops(), `${id}/fascia`);
+  if (cab.fascia) part("fascia", front, cab.fasciaRun?.length ?? cab.fillers.left + cab.width + cab.fillers.right, cab.fascia, frontEdges(), ops(), `${id}/fascia`);
   // The worktop: its own thickness on its board; fixed from below on assembly, no machining.
   const w = cab.worktop;
   if (w) part("worktop", { ...boardOf(profile, w.boardId), thickness: w.thickness }, w.length, w.depth, frontEdges(), ops(), `${id}/worktop`);

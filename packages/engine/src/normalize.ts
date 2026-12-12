@@ -235,6 +235,8 @@ export interface ResolvedCabinet {
   fillers: { left: number; right: number };
   /** Height of the fascia board on the top; absent without one. */
   fascia?: number;
+  /** Where the fascia board runs, in the cabinet's frame: from `x` (its left end), `length` long (over `span` cabinets). */
+  fasciaRun?: { x: number; length: number };
   /**
    * The worktop this cabinet carries (over it and the next ones): its lower left front corner in the cabinet's frame
    * (x from its left outer face, y from its carcass front, z from its own floor), its sizes and board.

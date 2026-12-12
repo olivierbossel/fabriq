@@ -136,3 +136,69 @@ function findCompartment(n: Compartment | undefined, id: string): Compartment | 
   }
   return undefined;
 }
+
+/** A cabinet's extent in the front view, fillers included, and its top line (mm from the floor). */
+export interface FrontEdge { left: number; right: number; top: number; turned: boolean }
+
+/**
+ * The cabinets a fascia on cabinet `i` with `span` covers: `i`, then each next cabinet to its right that touches the
+ * last one (its left edge on the last one's right edge) and shares its top line, `span` in all at most. A run follows
+ * the top line, whatever the design order (floor units come before wall units there).
+ */
+export function fasciaRun(edges: readonly FrontEdge[], i: number, span: number): number[] {
+  const run = [i];
+  const at = edges[i]!;
+  while (run.length < span) {
+    const last = edges[run[run.length - 1]!]!;
+    const k = edges.findIndex((e, j) => !run.includes(j) && !e.turned && Math.abs(e.top - at.top) < 1 && Math.abs(e.left - last.right) < 1);
+    if (k < 0) break;
+    run.push(k);
+  }
+  return run;
+}
+
+/** The front edges of a design's cabinets where the layout puts them (side by side in design order, or where placed). */
+export function frontEdges(design: Pick<Design, "cabinets">): FrontEdge[] {
+  let cursor = 0;
+  return design.cabinets.map((c) => {
+    const z = c.placement?.z ?? 0;
+    const x = c.placement ? c.placement.x : cursor + (c.fillers?.left ?? 0);
+    if (!c.placement || ((c.placement.rotation ?? 0) === 0 && !z)) cursor = x + c.width + (c.fillers?.right ?? 0);
+    return { left: x - (c.fillers?.left ?? 0), right: x + c.width + (c.fillers?.right ?? 0), top: z + c.height, turned: !!c.placement?.rotation };
+  });
+}
+
+/**
+ * Fascias drawn as one band over several cabinets become ONE board: along a top line, cabinets side by side with a
+ * fascia of the same height and no span of their own give theirs to the leftmost, with `span` their count. A fascia
+ * is one board across the run in the workshop, not a piece per cabinet.
+ *
+ * Drawing intake applies it to every reading: a model gives the band on each cabinet it sits on.
+ */
+export function mergeFascias(design: Design): Design {
+  const edges = frontEdges(design);
+  const free = (j: number) => !!design.cabinets[j]!.fascia && design.cabinets[j]!.fascia!.span === undefined && !edges[j]!.turned;
+  const taken = new Set<number>();
+  const cabinets = design.cabinets.map((c) => ({ ...c }));
+  let changed = false;
+  // From the left: a cabinet with a fascia and no neighbour on its left with one starts a run.
+  const order = design.cabinets.map((_, j) => j).filter(free).sort((a, b) => edges[a]!.left - edges[b]!.left);
+  for (const i of order) {
+    if (taken.has(i)) continue;
+    const h = design.cabinets[i]!.fascia!.height;
+    const run = [i];
+    for (;;) {
+      const last = edges[run[run.length - 1]!]!;
+      const k = order.find((j) => !taken.has(j) && !run.includes(j) && Math.abs(edges[j]!.top - edges[i]!.top) < 1
+        && Math.abs(edges[j]!.left - last.right) < 1 && Math.abs(design.cabinets[j]!.fascia!.height - h) < 1);
+      if (k === undefined) break;
+      run.push(k);
+    }
+    run.forEach((j) => taken.add(j));
+    if (run.length < 2) continue;
+    changed = true;
+    cabinets[i]!.fascia = { ...cabinets[i]!.fascia!, span: run.length };
+    for (const j of run.slice(1)) delete cabinets[j]!.fascia;
+  }
+  return changed ? { ...design, cabinets } : design;
+}

@@ -112,8 +112,11 @@ export const CabinetV1Schema = z.object({
   placement: z.object({ x: z.number(), z: z.number().nonnegative().optional() }).optional(),
   /** Filler strips in the front plane, left and right of the cabinet (to close a gap to a wall or a tall unit). */
   fillers: z.object({ left: z.number().positive().optional(), right: z.number().positive().optional() }).optional(),
-  /** A fascia board on the cabinet's top, flush with its front, up to the ceiling. Not counted in the height. */
-  fascia: z.object({ height: z.number().positive() }).optional(),
+  /**
+   * A fascia board on the cabinet's top, flush with its front, up to the ceiling; with `span`, one board over `span`
+   * cabinets along its top line (this one, then the next ones to its right that touch it with the same top). Not counted in the height.
+   */
+  fascia: z.object({ height: z.number().positive(), span: z.number().int().min(1).optional() }).optional(),
   /** What the cabinet stands on: a plinth (front board set back by `setback`), feet, or none. Omitted: the workshop's. */
   base: z.object({ kind: z.enum(["plinth", "feet", "none"]), height: z.number().nonnegative().optional(), setback: z.number().nonnegative().optional() }).optional(),
   /** A top board on the sides, overhanging them by these amounts (a desk top, a worktop of its own). Not with a slope. */

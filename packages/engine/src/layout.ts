@@ -199,7 +199,7 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
     place("plinth", `${cab.id}/plinthRear`, FACING, (s) => [0, rear - s.y, 0]);
     place("filler", `${cab.id}/fillerL`, DOOR, (s) => [-s.x, -s.y, B]);
     place("filler", `${cab.id}/fillerR`, DOOR, (s) => [W, -s.y, B]);
-    place("fascia", `${cab.id}/fascia`, FACING, () => [-cab.fillers.left, 0, H]);
+    place("fascia", `${cab.id}/fascia`, FACING, () => [cab.fasciaRun?.x ?? -cab.fillers.left, 0, H]);
     if (cab.worktop) place("worktop", `${cab.id}/worktop`, HORIZONTAL, () => [cab.worktop!.x, cab.worktop!.y, cab.worktop!.z]);
 
     // Compartments in v1 order: each child after the board above (or right of) it; in a leaf, shelves, the front, then drawers.

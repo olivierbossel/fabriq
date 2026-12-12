@@ -348,9 +348,10 @@ export const CabinetSchema = z.object({
   fillers: z.object({ left: z.number().positive().optional(), right: z.number().positive().optional() }).optional(),
   /**
    * A fascia board standing on the cabinet's top, flush with the carcass front, as wide as the cabinet and its fillers:
-   * it closes the gap up to the ceiling. Not counted in the cabinet's height.
+   * it closes the gap up to the ceiling. With `span`, ONE board over `span` cabinets along its top line: this one and the
+   * next ones to its right that touch it and share its top line (whatever their design order), across their fillers. Not counted in the cabinet's height.
    */
-  fascia: z.object({ height: z.number().positive() }).optional(),
+  fascia: z.object({ height: z.number().positive(), span: z.number().int().min(1).optional() }).optional(),
   /**
    * A worktop resting on this cabinet and the next ones: one board over `span` cabinets in design order (this one
    * included, default 1), across them and their fillers, on the highest of them, overhanging the carcasses by

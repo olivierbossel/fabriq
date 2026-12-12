@@ -75,6 +75,18 @@ describe("intake pipeline", () => {
     expect(JSON.parse(t.calls[0]!.body!).messages[0].content).toContain('"boxes"');
   });
 
+  it("makes one fascia board of a band given on each cabinet of a run, and drops guesses on the merged ones", async () => {
+    const one = structuredClone((valid as { cabinets: Array<Record<string, unknown>> }).cabinets[0]!);
+    const two = { ...structuredClone(one), id: "c2" };
+    const design = { ...(valid as object), cabinets: [{ ...one, fascia: { height: 100 } }, { ...two, fascia: { height: 100 } }] };
+    const r = await run(scripted(answer({ design, notes: [], uncertain: ["cabinets.1.fascia.height", "cabinets.0.fascia.height"] })).transport);
+    expect(r.status).toBe("ok");
+    if (r.status !== "ok") return;
+    expect(r.design.cabinets[0]!.fascia).toEqual({ height: 100, span: 2 });
+    expect(r.design.cabinets[1]!.fascia).toBeUndefined();
+    expect(r.uncertain).toEqual(["cabinets.0.fascia.height"]);
+  });
+
   it("reads no boxes from an answer without them", async () => {
     const r = await run(scripted(answer({ design: valid, notes: [], uncertain: [] })).transport);
     expect(r.status === "ok" && r.boxes).toBeUndefined();
