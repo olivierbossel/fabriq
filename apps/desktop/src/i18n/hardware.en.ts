@@ -1,8 +1,6 @@
 /** The Hardware step and the hardware pickers: hinges, runners, lift systems and other fittings (English, the reference). */
 export const hardwareEn = {
   title: "Hardware",
-  list: "Hardware of the furniture",
-  empty: "No hardware yet",
   emptyHint: "Doors, drawers, shelves and feet bring their fittings here.",
   /** Each role, as a group name. */
   roles: {
@@ -40,11 +38,7 @@ export const hardwareEn = {
   pieces: (n: number) => (n === 1 ? "1 piece" : `${n} pieces`),
   rule: (n: number) => `rule ${n}`,
   ruleHint: "The count was changed here; the rule gives another.",
-  more: "One more",
-  less: "One less",
   reset: "Back to the rule",
-  open: "Show the pieces",
-  close: "Hide the pieces",
   /** A piece of the furniture, by its cabinet. */
   piece: {
     cabinet: (cab: string) => cab,
@@ -92,15 +86,5 @@ export const hardwareEn = {
     softClose: "soft close",
     load: (kg: number) => `${kg} kg`,
     lift: { stay: "stay", bifold: "bi-fold", parallel: "parallel lift", up_over: "up and over" },
-  },
-  keys: {
-    previous: "Previous row",
-    next: "Next row",
-    open: "Show the pieces",
-    close: "Hide the pieces",
-    pick: "Choose the model",
-    more: "One more",
-    less: "One less",
-    reset: "Back to the rule",
   },
 };

@@ -2,8 +2,6 @@ import type { hardwareEn } from "./hardware.en";
 
 export const hardwareFr: typeof hardwareEn = {
   title: "Ferrures",
-  list: "Ferrures du meuble",
-  empty: "Pas encore de ferrures",
   emptyHint: "Les portes, tiroirs, tablettes et pieds amènent leurs ferrures ici.",
   roles: {
     hinge: "Charnières",
@@ -39,11 +37,7 @@ export const hardwareFr: typeof hardwareEn = {
   pieces: (n) => (n === 1 ? "1 pièce" : `${n} pièces`),
   rule: (n) => `règle ${n}`,
   ruleHint: "Le nombre a été changé ici ; la règle en donne un autre.",
-  more: "Une de plus",
-  less: "Une de moins",
   reset: "Revenir à la règle",
-  open: "Afficher les pièces",
-  close: "Masquer les pièces",
   piece: {
     cabinet: (cab) => cab,
     door: (cab, n) => `${cab} · porte ${n}`,
@@ -89,15 +83,5 @@ export const hardwareFr: typeof hardwareEn = {
     softClose: "amortie",
     load: (kg) => `${kg} kg`,
     lift: { stay: "compas", bifold: "pliant", parallel: "levage parallèle", up_over: "basculant" },
-  },
-  keys: {
-    previous: "Ligne précédente",
-    next: "Ligne suivante",
-    open: "Afficher les pièces",
-    close: "Masquer les pièces",
-    pick: "Choisir le modèle",
-    more: "Une de plus",
-    less: "Une de moins",
-    reset: "Revenir à la règle",
   },
 };

@@ -6,7 +6,6 @@ import {
 import { FurnitureElevation } from "../components/FurnitureElevation";
 import { Notice, NoticeStack, noticeBody } from "../components/project/Notices";
 import { meublePreview } from "../lib/meuble-preview";
-import { HardwareStep } from "../components/hardware/HardwareStep";
 import { FileImage, Layers, LibraryBig, TriangleAlert } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -304,7 +303,6 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   useShortcuts("screen", [
     { id: "step.drawing", keys: p.drawing, label: stepNames.drawing, group: "steps", run: () => goStep("drawing") },
     { id: "step.design", keys: p.design, label: stepNames.design, group: "steps", run: () => goStep("design") },
-    { id: "step.hardware", keys: p.hardware, label: stepNames.hardware, group: "steps", run: () => goStep("hardware") },
     { id: "step.render", keys: p.render, label: stepNames.render, group: "steps", run: () => goStep("render") },
     { id: "step.build", keys: p.build, label: stepNames.build, group: "steps", run: () => goStep("build") },
     { id: "addToLibrary", keys: [], label: a.addToLibrary, group: "file", run: () => void toLibrary() },
@@ -394,10 +392,6 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
     { id: "undo", keys: KEYMAP.design.undo, label: t.keys.a.undo, group: "edit", inFields: false, run: doUndo },
     { id: "redo", keys: KEYMAP.design.redo, label: t.keys.a.redo, group: "edit", inFields: false, run: doRedo },
   ] : null, t.keys.steps.design);
-  useShortcuts("step", step === "hardware" ? [
-    { id: "undo", keys: KEYMAP.hardware.undo, label: t.keys.a.undo, group: "edit", inFields: false, run: doUndo },
-    { id: "redo", keys: KEYMAP.hardware.redo, label: t.keys.a.redo, group: "edit", inFields: false, run: doRedo },
-  ] : null, t.keys.steps.hardware);
 
   // Build: ⌘\ folds the inspector; 2, 3 and S switch the view; ⌥1–4 the inspector's tabs.
   const inspectorRef = usePanelRef();
@@ -563,15 +557,6 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
               selected={meubleId} onSelect={selectMeuble} onSceneChange={setScene} />
           </Suspense>
         </ErrorBoundary>
-      </Screen>
-    );
-  }
-
-  if (step === "hardware" && lastParsed.current) {
-    return (
-      <Screen top={top()} full>
-        <HardwareStep build={build} design={lastParsed.current} profile={profile} doorGap={profile.construction.doorGap}
-          onChange={(next) => change(next as DesignInput, null)} />
       </Screen>
     );
   }

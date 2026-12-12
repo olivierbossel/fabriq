@@ -2,8 +2,6 @@ import type { hardwareEn } from "./hardware.en";
 
 export const hardwareIt: typeof hardwareEn = {
   title: "Ferramenta",
-  list: "Ferramenta del mobile",
-  empty: "Ancora nessuna ferramenta",
   emptyHint: "Ante, cassetti, ripiani e piedini portano qui la loro ferramenta.",
   roles: {
     hinge: "Cerniere",
@@ -39,11 +37,7 @@ export const hardwareIt: typeof hardwareEn = {
   pieces: (n) => (n === 1 ? "1 pezzo" : `${n} pezzi`),
   rule: (n) => `regola ${n}`,
   ruleHint: "Il numero è stato cambiato qui; la regola ne dà un altro.",
-  more: "Uno in più",
-  less: "Uno in meno",
   reset: "Torna alla regola",
-  open: "Mostra i pezzi",
-  close: "Nascondi i pezzi",
   piece: {
     cabinet: (cab) => cab,
     door: (cab, n) => `${cab} · anta ${n}`,
@@ -89,15 +83,5 @@ export const hardwareIt: typeof hardwareEn = {
     softClose: "ammortizzata",
     load: (kg) => `${kg} kg`,
     lift: { stay: "compasso", bifold: "pieghevole", parallel: "sollevamento parallelo", up_over: "basculante" },
-  },
-  keys: {
-    previous: "Riga precedente",
-    next: "Riga successiva",
-    open: "Mostra i pezzi",
-    close: "Nascondi i pezzi",
-    pick: "Scegli il modello",
-    more: "Uno in più",
-    less: "Uno in meno",
-    reset: "Torna alla regola",
   },
 };

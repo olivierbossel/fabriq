@@ -35,9 +35,8 @@ export const KEYMAP = {
   project: {
     drawing: "mod+1",
     design: "mod+2",
-    hardware: "mod+3",
-    render: "mod+4",
-    build: "mod+5",
+    render: "mod+3",
+    build: "mod+4",
     save: "mod+s",
     saveAs: "mod+shift+s",
     export: "mod+e",
@@ -194,19 +193,7 @@ export const KEYMAP = {
     previousCabinet: "[",
     nextCabinet: "]",
   },
-  /** The Hardware step: rows of the list, a piece's count, the model picker. */
-  hardware: {
-    previous: "arrowup",
-    next: "arrowdown",
-    open: "arrowright",
-    close: "arrowleft",
-    pick: "enter",
-    more: ["plus", "="],
-    less: "-",
-    reset: ["backspace", "delete"],
-    undo: "mod+z",
-    redo: ["mod+shift+z", "mod+y"],
-  },
+
   /** The 3D view of the Build step. */
   build3d: {
     open: "o",
@@ -242,7 +229,6 @@ export const ACTIVE_TOGETHER: ReadonlyArray<readonly KeymapScope[]> = [
   ["global", "project", "drawing"],
   ["global", "project", "design", "design3d"],
   ["global", "project", "render"],
-  ["global", "project", "hardware"],
   ["global", "project", "build", "build3d"],
   ["global", "tool"],
   ["global", "conversion"],

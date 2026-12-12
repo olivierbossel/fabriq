@@ -2,8 +2,6 @@ import type { hardwareEn } from "./hardware.en";
 
 export const hardwareDe: typeof hardwareEn = {
   title: "Beschläge",
-  list: "Beschläge des Möbels",
-  empty: "Noch keine Beschläge",
   emptyHint: "Türen, Schubladen, Tablare und Füsse bringen ihre Beschläge hierher.",
   roles: {
     hinge: "Scharniere",
@@ -39,11 +37,7 @@ export const hardwareDe: typeof hardwareEn = {
   pieces: (n) => (n === 1 ? "1 Teil" : `${n} Teile`),
   rule: (n) => `Regel ${n}`,
   ruleHint: "Die Anzahl wurde hier geändert; die Regel ergibt eine andere.",
-  more: "Einer mehr",
-  less: "Einer weniger",
   reset: "Zurück zur Regel",
-  open: "Teile zeigen",
-  close: "Teile ausblenden",
   piece: {
     cabinet: (cab) => cab,
     door: (cab, n) => `${cab} · Tür ${n}`,
@@ -89,15 +83,5 @@ export const hardwareDe: typeof hardwareEn = {
     softClose: "gedämpft",
     load: (kg) => `${kg} kg`,
     lift: { stay: "Klappenhalter", bifold: "Faltklappe", parallel: "Hochlift", up_over: "Schwenklift" },
-  },
-  keys: {
-    previous: "Vorherige Zeile",
-    next: "Nächste Zeile",
-    open: "Teile zeigen",
-    close: "Teile ausblenden",
-    pick: "Modell wählen",
-    more: "Einer mehr",
-    less: "Einer weniger",
-    reset: "Zurück zur Regel",
   },
 };

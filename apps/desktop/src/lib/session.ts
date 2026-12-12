@@ -12,7 +12,7 @@ export const SESSION_SETTINGS = "session";
 export const SESSION_VERSION = 3;
 
 /** Steps of a project (DESIGN.md: Project screen). */
-export const STEPS = ["drawing", "design", "hardware", "render", "build"] as const;
+export const STEPS = ["drawing", "design", "render", "build"] as const;
 export type Step = (typeof STEPS)[number];
 /** Projects whose step is remembered, most recent first. */
 const STEPS_KEPT = 50;
@@ -42,7 +42,8 @@ const sessionSchema = z.object({
   profileSection: z.enum(PROFILE_SECTIONS).catch("workshop"),
   settingsTab: z.enum(SETTINGS_TABS).catch("general"),
   /** The step each project was left on. */
-  steps: z.record(id, z.enum(STEPS)).catch({}),
+  // The Hardware step is gone (its lists are in Design and Build): a project left on it reopens in Design.
+  steps: z.record(id, z.preprocess((v) => (v === "hardware" ? "design" : v), z.enum(STEPS))).catch({}),
   /** Sizes of resizable panels by layout: panel id → percentage of its group (0 when collapsed). */
   panes: z.record(z.string().min(1).max(60), z.record(z.string().min(1).max(60), z.number().min(0).max(100))).catch({}),
 });
