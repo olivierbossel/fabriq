@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Copy, Pencil, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, Copy, Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n";
 import { ariaKeys, KEYMAP, keyText } from "../../lib/shortcuts";
 import { TipWithKeys } from "../shell/Keys";
+import type { MeublePreview } from "../../lib/meuble-preview";
 
 export interface MeubleItem {
   id: string;
@@ -28,11 +29,11 @@ export const MEUBLE_KEYS = [
 ] as const;
 
 /**
- * The project's meubles in the top bar (DESIGN.md: Meubles): a plain "+" while the project has one, a segmented
- * control for two to four on a wide bar, else a menu with the selected meuble's name. The menu also holds the meuble
- * commands (add, duplicate, rename, delete), each with its key.
+ * The project's meubles in the top bar (DESIGN.md: Meubles): a plain "+" while the project has one; else a menu
+ * button with the selected meuble's front view, name and place ("2/3"). The menu shows each meuble's front view, name
+ * and overall size, then the meuble commands (add, duplicate, rename, delete), each with its key.
  */
-export function MeubleSwitcher({ meubles, selected, onSelect, onAdd, onDuplicate, onRename, onDelete }: {
+export function MeubleSwitcher({ meubles, selected, onSelect, onAdd, onDuplicate, onRename, onDelete, previewOf }: {
   meubles: readonly MeubleItem[];
   selected: string;
   onSelect: (id: string) => void;
@@ -40,11 +41,15 @@ export function MeubleSwitcher({ meubles, selected, onSelect, onAdd, onDuplicate
   onDuplicate: () => void;
   onRename: () => void;
   onDelete: () => void;
+  /** A meuble's front view (drawn when shown). */
+  previewOf?: ((id: string) => MeublePreview | null) | undefined;
 }) {
-  const { t } = useI18n();
+  const { t, intl } = useI18n();
   const m = t.meubles;
   const k = KEYMAP.project;
   const current = meubles.find((x) => x.id === selected) ?? meubles[0]!;
+  const index = meubles.findIndex((x) => x.id === current.id);
+  const fig = (v: number) => new Intl.NumberFormat(intl, { maximumFractionDigits: 1, useGrouping: false }).format(v);
 
   if (meubles.length === 1) {
     return (
@@ -60,34 +65,40 @@ export function MeubleSwitcher({ meubles, selected, onSelect, onAdd, onDuplicate
     );
   }
 
-  const menu = (wide: boolean) => (
+  const shown = previewOf?.(current.id) ?? null;
+  return (
     <DropdownMenu modal={false}>
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
-            {wide ? (
-              <Button variant="ghost" size="icon" aria-label={m.more} className="size-8! shrink-0 text-muted-foreground"><ChevronDown /></Button>
-            ) : (
-              <Button variant="outline" aria-label={`${m.switcher}: ${current.name}`}
-                className="h-8! max-w-48 min-w-0 shrink gap-1.5 px-2.5 font-normal">
-                <span className="min-w-0 truncate">{current.name}</span>
-                <span className="shrink-0 text-2xs text-muted-foreground tabular-nums">{meubles.findIndex((x) => x.id === current.id) + 1}/{meubles.length}</span>
-                <ChevronDown className="size-3.5 opacity-60" />
-              </Button>
-            )}
+            <Button variant="outline" aria-label={`${m.switcher}: ${current.name}`}
+              className="h-8! max-w-64 min-w-0 shrink gap-2 pr-2 pl-1 font-normal">
+              <Preview preview={shown} className="h-6 w-9" />
+              <span className="min-w-0 truncate">{current.name}</span>
+              <span className="shrink-0 text-2xs text-muted-foreground tabular-nums">{index + 1}/{meubles.length}</span>
+              <ChevronDown className="size-3.5 opacity-60" />
+            </Button>
           </DropdownMenuTrigger>
         </TooltipTrigger>
-        <TooltipContent>{wide ? m.more : <TipWithKeys label={`${m.more} · ${m.count(meubles.length)}`} keys={MEUBLE_KEYS[Math.min(meubles.findIndex((x) => x.id === current.id), MEUBLE_KEYS.length - 1)]!} />}</TooltipContent>
+        <TooltipContent><TipWithKeys label={`${m.more} · ${m.count(meubles.length)}`} keys={MEUBLE_KEYS[Math.min(index, MEUBLE_KEYS.length - 1)]!} /></TooltipContent>
       </Tooltip>
-      <DropdownMenuContent align="start" className="min-w-64">
+      <DropdownMenuContent align="start" className="w-80">
         <DropdownMenuLabel className="text-xs text-muted-foreground">{m.label}</DropdownMenuLabel>
-        {meubles.map((x, i) => (
-          <DropdownMenuItem key={x.id} onSelect={() => onSelect(x.id)} aria-current={x.id === current.id ? "true" : undefined}>
-            <Check className={cn(x.id === current.id ? "text-primary" : "invisible")} />
-            <span className="min-w-0 truncate">{x.name}</span>
-            {i < MEUBLE_KEYS.length && <DropdownMenuShortcut>{keyText(MEUBLE_KEYS[i]!)}</DropdownMenuShortcut>}
-          </DropdownMenuItem>
-        ))}
+        {meubles.map((x, i) => {
+          const p = previewOf?.(x.id) ?? null;
+          const on = x.id === current.id;
+          return (
+            <DropdownMenuItem key={x.id} onSelect={() => onSelect(x.id)} aria-current={on ? "true" : undefined}
+              className={cn("gap-3 py-1.5", on && "bg-primary-soft/60")}>
+              <Preview preview={p} className={cn("h-11 w-16", on && "ring-2 ring-primary")} />
+              <span className="grid min-w-0 flex-1 gap-0.5">
+                <span className={cn("truncate", on && "font-medium")}>{x.name}</span>
+                {p && <span className="text-xs text-muted-foreground tabular-nums">{fig(p.width)} × {fig(p.height)} mm</span>}
+              </span>
+              {i < MEUBLE_KEYS.length && <DropdownMenuShortcut>{keyText(MEUBLE_KEYS[i]!)}</DropdownMenuShortcut>}
+            </DropdownMenuItem>
+          );
+        })}
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={onAdd}><Plus />{m.add}<DropdownMenuShortcut>{keyText(k.addMeuble)}</DropdownMenuShortcut></DropdownMenuItem>
         <DropdownMenuItem onSelect={onDuplicate}><Copy />{m.duplicate}<DropdownMenuShortcut>{keyText(k.duplicateMeuble)}</DropdownMenuShortcut></DropdownMenuItem>
@@ -96,31 +107,14 @@ export function MeubleSwitcher({ meubles, selected, onSelect, onAdd, onDuplicate
       </DropdownMenuContent>
     </DropdownMenu>
   );
+}
 
+/** A meuble's front view on its white sheet, fitted in the box; an empty sheet while it cannot be drawn. */
+function Preview({ preview, className }: { preview: MeublePreview | null; className?: string }) {
   return (
-    <div className="flex min-w-0 items-center gap-0.5" role="group" aria-label={m.label}>
-      {meubles.length <= 4 && (
-        <div role="radiogroup" aria-label={m.switcher} className="hidden shrink-0 gap-0.5 rounded-lg border bg-muted p-0.5 @[84rem]/top:flex">
-          {meubles.map((x, i) => (
-            <Tooltip key={x.id}>
-              <TooltipTrigger asChild>
-                <button type="button" role="radio" aria-checked={x.id === current.id} aria-keyshortcuts={ariaKeys(MEUBLE_KEYS[i]!)} onClick={() => onSelect(x.id)}
-                  className="h-7 max-w-36 truncate rounded-md px-2.5 text-xs text-muted-foreground outline-hidden transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-checked:bg-card aria-checked:text-foreground aria-checked:shadow-xs dark:aria-checked:bg-input">
-                  {x.name}
-                </button>
-              </TooltipTrigger>
-              <TooltipContent><TipWithKeys label={x.name} keys={MEUBLE_KEYS[i]!} /></TooltipContent>
-            </Tooltip>
-          ))}
-        </div>
-      )}
-      {meubles.length <= 4 ? (
-        <>
-          <div className="hidden @[84rem]/top:flex">{menu(true)}</div>
-          <div className="flex min-w-0 @[84rem]/top:hidden">{menu(false)}</div>
-        </>
-      ) : menu(false)}
-    </div>
+    <span aria-hidden="true" className={cn("grid shrink-0 place-items-center overflow-hidden rounded-sm border bg-white", className)}>
+      {preview && <img src={preview.src} alt="" draggable={false} className="size-full object-contain" />}
+    </span>
   );
 }
 

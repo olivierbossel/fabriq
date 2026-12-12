@@ -3,6 +3,7 @@ import {
   renameMeuble, templateDesign, withMeubleDesign, type Build, type CompanyProfile, type Design, type DesignInput, type EngineMessage, type InputIssue,
   type ProjectDesignInput,
 } from "@timbr/engine";
+import { meublePreview } from "../lib/meuble-preview";
 import { HardwareStep } from "../components/hardware/HardwareStep";
 import { FileImage, Layers, LibraryBig, TriangleAlert } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -455,6 +456,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   }
   const switcher = (
     <MeubleSwitcher meubles={projectDesign.meubles} selected={meubleId} onSelect={selectMeuble} onAdd={addNewMeuble}
+      previewOf={(id) => meublePreview(projectDesign, id, profile)}
       onDuplicate={duplicateSelected} onRename={() => setRenaming(true)} onDelete={askDelete} />
   );
   const meubleDialogs = (
