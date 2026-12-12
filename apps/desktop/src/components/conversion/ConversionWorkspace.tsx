@@ -165,7 +165,7 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
     if (abort.current !== controller) return;
     abort.current = null;
     if (r.status === "ok") {
-      dispatch({ type: "read", design: r.design, notes: r.notes, uncertain: r.uncertain, model: route.route.model, ms: Date.now() - started, at: Date.now() });
+      dispatch({ type: "read", design: r.design, notes: r.notes, uncertain: r.uncertain, ...(r.boxes ? { boxes: r.boxes } : {}), model: route.route.model, ms: Date.now() - started, at: Date.now() });
     } else {
       setFailure({ status: r.status, attempts: r.attempts.length, error: r.status === "provider_error" ? r.error : undefined, problems: r.status === "invalid" ? r.problems : undefined });
       dispatch(r.status === "cancelled" ? { type: "cancelled" } : { type: "failed", ...(r.status === "provider_error" ? { error: r.error } : { problems: r.problems }) });
@@ -191,7 +191,7 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
     if (abort.current !== controller) return;
     abort.current = null;
     if (r.status === "ok") {
-      dispatch({ type: "read", design: r.design, notes: r.notes, uncertain: r.uncertain, conflicts: r.conflicts, model: route.route.model, ms: Date.now() - started, at: Date.now() });
+      dispatch({ type: "read", design: r.design, notes: r.notes, uncertain: r.uncertain, conflicts: r.conflicts, ...(r.boxes ? { boxes: r.boxes } : {}), model: route.route.model, ms: Date.now() - started, at: Date.now() });
     } else {
       setFailure({ status: r.status, attempts: r.attempts.length, error: r.status === "provider_error" ? r.error : undefined, problems: r.status === "invalid" ? r.problems : undefined });
       dispatch(r.status === "cancelled" ? { type: "cancelled" } : { type: "failed", ...(r.status === "provider_error" ? { error: r.error } : { problems: r.problems }) });

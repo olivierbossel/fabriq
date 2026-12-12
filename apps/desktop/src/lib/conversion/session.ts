@@ -1,4 +1,4 @@
-import type { IntakeProblem, IntakeProgress, KeptConflict, KeptValue, ReworkPart } from "@timbr/ai";
+import type { DrawingBoxes, IntakeProblem, IntakeProgress, KeptConflict, KeptValue, ReworkPart } from "@timbr/ai";
 import { diffDesigns, valueAtPath, type DesignInput } from "@timbr/engine";
 
 /**
@@ -28,6 +28,8 @@ export interface Version {
   locked: KeptValue[];
   /** Kept values the model tried to change in this round. */
   conflicts?: KeptConflict[];
+  /** Where each cabinet is drawn in the drawing, by cabinet id (thousandths of the image); edits keep their base's. */
+  boxes?: DrawingBoxes;
   model?: string;
   ms?: number;
   at: number;
@@ -54,7 +56,7 @@ export type ConversionAction =
   | { type: "progress"; progress: IntakeProgress }
   | { type: "failed"; error?: string; problems?: IntakeProblem[] }
   | { type: "cancelled" }
-  | { type: "read"; design: DesignInput; notes: string[]; uncertain: string[]; conflicts?: KeptConflict[]; model?: string; ms?: number; at: number }
+  | { type: "read"; design: DesignInput; notes: string[]; uncertain: string[]; conflicts?: KeptConflict[]; boxes?: DrawingBoxes; model?: string; ms?: number; at: number }
   | { type: "edit"; design: DesignInput; at: number }
   | { type: "open"; n: number }
   | { type: "step"; by: -1 | 1 }
@@ -137,6 +139,7 @@ export function conversionReducer(s: ConversionState, a: ConversionAction): Conv
       if (rework && s.draft.feedback.trim()) v.feedback = s.draft.feedback.trim();
       if (rework && s.draft.pointed.length) v.pointed = s.draft.pointed;
       if (a.conflicts?.length) v.conflicts = a.conflicts;
+      if (a.boxes) v.boxes = a.boxes;
       if (a.model) v.model = a.model;
       if (a.ms !== undefined) v.ms = a.ms;
       return {
@@ -164,6 +167,7 @@ export function conversionReducer(s: ConversionState, a: ConversionAction): Conv
         n, by: "edit", basedOn: cur.n, design: a.design, notes: [], at: a.at,
         uncertain: cur.uncertain.filter((p) => !touched.has(p) && valueAtPath(a.design, p) !== undefined),
         locked: lockedAfterEdit(cur, a.design),
+        ...(cur.boxes ? { boxes: cur.boxes } : {}),
       };
       return { ...s, versions: [...s.versions, v], current: n };
     }

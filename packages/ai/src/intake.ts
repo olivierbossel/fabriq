@@ -38,8 +38,14 @@ export interface IntakeAttempt {
 /** The furniture's outer outline in the drawing, in pixels: [left, top, right, bottom]. */
 export type DrawingFrame = [number, number, number, number];
 
+/**
+ * Where each cabinet is drawn in the front view, by cabinet id: [left, top, right, bottom] in thousandths of the
+ * image's width and height (0–1000, origin top left), so it holds whatever size the image is shown at.
+ */
+export type DrawingBoxes = Record<string, [number, number, number, number]>;
+
 export type IntakeResult =
-  | { status: "ok"; design: Design; notes: string[]; uncertain: string[]; attempts: IntakeAttempt[]; frame?: DrawingFrame }
+  | { status: "ok"; design: Design; notes: string[]; uncertain: string[]; attempts: IntakeAttempt[]; frame?: DrawingFrame; boxes?: DrawingBoxes }
   | { status: "invalid"; problems: IntakeProblem[]; attempts: IntakeAttempt[] }
   | { status: "provider_error"; error: string; attempts: IntakeAttempt[] }
   | { status: "cancelled"; attempts: IntakeAttempt[] };
@@ -317,7 +323,8 @@ const ANSWER = `Answer with ONE JSON object and nothing else. Write "units" FIRS
   "outside": ["19 mm end panel at both ends", "worktop on top"],  // parts that are not units but are inside the overall dimensions
   "design": { …the design object: ONE cabinet per entry of "units", in the same order (floor units left to right, then the others)… },
   "notes": ["short sentences for the person who checks your reading: what was unclear, what you assumed"],
-  "uncertain": ["paths of values you guessed or could not read clearly, e.g. \\"cabinets.0.depth\\", \\"cabinets.0.columns.1.sections.0.drawers\\""]
+  "uncertain": ["paths of values you guessed or could not read clearly, e.g. \\"cabinets.0.depth\\", \\"cabinets.0.columns.1.sections.0.drawers\\""],
+  "boxes": { "c1": [120, 300, 560, 910] }  // per cabinet id: the box of its outline in the drawing's front view, [left, top, right, bottom] in thousandths of the image's width and height (0–1000, origin top left); leave out a cabinet drawn in no front view
 }
 Paths use dots and zero-based indexes: cabinets.<i>.columns.<j>.sections.<k>.<field>. Values not listed in "uncertain" are taken as read from the drawing.`;
 
@@ -416,7 +423,7 @@ export function normalisePath(path: string): string {
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x.trim() !== "").map((x) => x.trim()) : typeof v === "string" && v.trim() ? [v.trim()] : []);
 
 /** The parts of an answer that are used: the design (as given), notes and uncertain paths. Everything else is dropped. */
-export function extractAnswer(data: unknown): { design: unknown; notes: string[]; uncertain: string[]; frame?: DrawingFrame } {
+export function extractAnswer(data: unknown): { design: unknown; notes: string[]; uncertain: string[]; frame?: DrawingFrame; boxes?: DrawingBoxes } {
   const o = (data && typeof data === "object" && !Array.isArray(data) ? data : {}) as Record<string, unknown>;
   // A model may answer with the design itself.
   let design: unknown = "design" in o ? o.design : "cabinets" in o ? o : undefined;
@@ -425,7 +432,27 @@ export function extractAnswer(data: unknown): { design: unknown; notes: string[]
   }
   const f = o.frame;
   const frame = Array.isArray(f) && f.length === 4 && f.every((v) => typeof v === "number" && Number.isFinite(v)) && f[0] < f[2] && f[1] < f[3] ? (f as DrawingFrame) : undefined;
-  return { design, notes: strings(o.notes), uncertain: strings(o.uncertain).map(normalisePath), ...(frame ? { frame } : {}) };
+  const boxes = boxesOf(o.boxes);
+  return { design, notes: strings(o.notes), uncertain: strings(o.uncertain).map(normalisePath), ...(frame ? { frame } : {}), ...(boxes ? { boxes } : {}) };
+}
+
+/** The answer's "boxes", keeping only well-formed ones (four numbers within 0–1000, left < right, top < bottom). */
+export function boxesOf(v: unknown): DrawingBoxes | undefined {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return undefined;
+  const out: DrawingBoxes = {};
+  for (const [id, b] of Object.entries(v as Record<string, unknown>)) {
+    if (!Array.isArray(b) || b.length !== 4 || !b.every((x) => typeof x === "number" && Number.isFinite(x) && x >= 0 && x <= 1000)) continue;
+    const [l, t, r, bt] = b as number[];
+    if (l! < r! && t! < bt!) out[id] = [l!, t!, r!, bt!];
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** The boxes of the cabinets the design has (a box under an id the design lost is dropped). */
+function boxesFor(design: Design, boxes: DrawingBoxes | undefined): DrawingBoxes | undefined {
+  if (!boxes) return undefined;
+  const kept = Object.fromEntries(design.cabinets.filter((c) => boxes[c.id]).map((c) => [c.id, boxes[c.id]!]));
+  return Object.keys(kept).length ? kept : undefined;
 }
 
 /** What the overlay check asks for besides the design: where the furniture is in the drawing. */
@@ -583,8 +610,9 @@ async function askDesign(o: IntakeOptions, system: string, firstText: string, ex
       const v = validateProposal(a.design, profile);
       if (v.design) {
         const uncertain = uncertainPaths(a.design, v.design, a.uncertain);
+        const boxes = boxesFor(v.design, a.boxes);
         // Splits lined up with the wall units' underside land exactly on it (the model cannot know the plinth and boards).
-        return { status: "ok", design: handleDefaults(alignToRaised(v.design, profile), profile), notes: a.notes, uncertain, attempts, ...(a.frame ? { frame: a.frame } : {}) };
+        return { status: "ok", design: handleDefaults(alignToRaised(v.design, profile), profile), notes: a.notes, uncertain, attempts, ...(a.frame ? { frame: a.frame } : {}), ...(boxes ? { boxes } : {}) };
       }
       problems = v.problems;
     }
@@ -629,7 +657,9 @@ export async function runIntake(o: IntakeOptions): Promise<IntakeResult> {
     // A check that fails keeps the reading it was checking; its attempts are still listed (they were paid for).
     const attempts = [...r.attempts, ...checked.attempts];
     if (checked.status === "cancelled") return { ...checked, attempts };
-    r = checked.status === "ok" ? { ...checked, attempts, ...(checked.frame ?? frame ? { frame: (checked.frame ?? frame)! } : {}) } : { ...r, attempts };
+    // A check answer without boxes keeps the reading's (for the cabinets it still has).
+    const boxes = checked.status === "ok" ? checked.boxes ?? boxesFor(checked.design, r.boxes) : undefined;
+    r = checked.status === "ok" ? { ...checked, attempts, ...(checked.frame ?? frame ? { frame: (checked.frame ?? frame)! } : {}), ...(boxes ? { boxes } : {}) } : { ...r, attempts };
   }
   return r;
 }
@@ -698,7 +728,7 @@ export function reworkText(current: Design | AnyDesignInput, feedback: string, p
   lines.push(`Correction asked now:\n${feedback.trim()}`);
   if (pointed.length) lines.push(`Parts the person pointed at:\n${pointed.map((p) => `- ${path(p.path)}: ${p.label}`).join("\n")}`);
   if (keep.length) lines.push(`Values the person set by hand: keep them exactly.\n${keep.map((k) => `- ${path(k.path)} = ${JSON.stringify(shown(k))}`).join("\n")}`);
-  lines.push("Look at the drawing again, apply the correction, and return the complete corrected JSON object (design, notes, uncertain). Change only what the correction needs.");
+  lines.push("Look at the drawing again, apply the correction, and return the complete corrected JSON object (design, notes, uncertain, boxes). Change only what the correction needs.");
   return lines.join("\n\n");
 }
 

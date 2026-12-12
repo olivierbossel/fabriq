@@ -26,6 +26,7 @@ const versionSchema = z.object({
   uncertain: z.array(z.string()),
   locked: z.array(kept),
   conflicts: z.array(conflict).optional(),
+  boxes: z.record(z.string(), z.tuple([z.number(), z.number(), z.number(), z.number()])).optional(),
   model: z.string().optional(),
   ms: z.number().optional(),
   at: z.number(),
@@ -88,6 +89,7 @@ export function sessionFromRecord(r: ConversionRecord, design: DesignInput | nul
     n: Math.max(...r.versions.map((x) => x.n)) + 1, by: "edit", basedOn: base.n, design, notes: [], at: now,
     uncertain: base.uncertain.filter((p) => !changed.has(p) && valueAtPath(design, p) !== undefined),
     locked: lockedAfterEdit(base, design),
+    ...(base.boxes ? { boxes: base.boxes } : {}),
   };
   return { ...restored, versions: [...restored.versions, v], current: v.n };
 }

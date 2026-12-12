@@ -1,13 +1,16 @@
 import { Minus, Plus, Scan } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useI18n } from "../i18n";
 import { percent } from "../lib/format";
 import { fitView, zoomAt, type View } from "../lib/viewport";
 
 import { IconButton } from "./shell/TopBar";
 
-/** A scanned drawing with zoom (wheel, buttons) and pan (drag). Starts fitted to the box. */
-export function ScanViewer({ src, width, height, alt }: { src: string; width: number; height: number; alt: string }) {
+/**
+ * A scanned drawing with zoom (wheel, buttons) and pan (drag). Starts fitted to the box. `overlay` draws over the image
+ * in its own pixels (it moves and scales with it), given the scale to keep its strokes the same width on screen.
+ */
+export function ScanViewer({ src, width, height, alt, overlay }: { src: string; width: number; height: number; alt: string; overlay?: (scale: number) => ReactNode }) {
   const { t, intl } = useI18n();
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -64,6 +67,12 @@ export function ScanViewer({ src, width, height, alt }: { src: string; width: nu
         {current && (
           <img src={src} alt={alt} draggable={false} className="pointer-events-none absolute top-0 left-0 max-w-none origin-top-left select-none"
             style={{ width, height, transform: `translate(${current.x}px, ${current.y}px) scale(${current.scale})` }} />
+        )}
+        {current && overlay && (
+          <div className="pointer-events-none absolute top-0 left-0 origin-top-left"
+            style={{ width, height, transform: `translate(${current.x}px, ${current.y}px) scale(${current.scale})` }}>
+            {overlay(current.scale)}
+          </div>
         )}
       </div>
       {/* Zoom pill, top right (DESIGN.md: Floating control). */}

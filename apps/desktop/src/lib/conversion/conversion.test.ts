@@ -53,6 +53,18 @@ describe("conversion session", () => {
     expect(v.uncertain).toEqual([DRAWERS]);
   });
 
+  it("keeps where each cabinet is drawn: edits inherit it, and the record saves it", () => {
+    const boxes = { c1: [100, 200, 600, 900] as [number, number, number, number] };
+    let s = run(initialConversion, { type: "reading", started: 0, rework: false }, read(d1, { boxes }));
+    expect(currentVersion(s)!.boxes).toEqual(boxes);
+    s = run(s, { type: "edit", design: set(d1, "cabinets.0.width", 1300), at: 2 });
+    expect(currentVersion(s)).toMatchObject({ by: "edit", boxes });
+    const r = toRecord(s, { source: "abc", fileName: "s.png", kept: 2 });
+    expect(parseRecord(recordBytes(r))!.versions[1]!.boxes).toEqual(boxes);
+    // Reopened after more edits in Design: the new edit version keeps them too.
+    expect(currentVersion(sessionFromRecord(r, set(d1, "cabinets.0.depth", 600), 9))!.boxes).toEqual(boxes);
+  });
+
   it("locks are inherited by rework rounds", () => {
     let s = run(first(), { type: "edit", design: set(d1, "cabinets.0.depth", 600), at: 2 });
     s = run(s, { type: "feedback", text: "x" }, { type: "reading", started: 0, rework: true }, read(set(set(d1, "cabinets.0.depth", 600), DRAWERS, 4)));

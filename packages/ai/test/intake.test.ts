@@ -65,6 +65,21 @@ describe("intake pipeline", () => {
     expect(body.messages.at(-1).content[0].type).toBe("image_url");
   });
 
+  it("keeps each cabinet's box in the drawing, dropping malformed ones and unknown ids", async () => {
+    const id = (valid as { cabinets: Array<{ id: string }> }).cabinets[0]!.id;
+    const t = scripted(answer({ design: valid, notes: [], uncertain: [], boxes: { [id]: [100, 200, 600, 950], ghost: [0, 0, 10, 10], bad: [500, 0, 100, 10] } }));
+    const r = await run(t.transport);
+    expect(r.status).toBe("ok");
+    if (r.status !== "ok") return;
+    expect(r.boxes).toEqual({ [id]: [100, 200, 600, 950] });
+    expect(JSON.parse(t.calls[0]!.body!).messages[0].content).toContain('"boxes"');
+  });
+
+  it("reads no boxes from an answer without them", async () => {
+    const r = await run(scripted(answer({ design: valid, notes: [], uncertain: [] })).transport);
+    expect(r.status === "ok" && r.boxes).toBeUndefined();
+  });
+
   it("sends the engine's issues back and accepts the repaired answer", async () => {
     const broken = structuredClone(valid) as { cabinets: Array<{ columns: Array<{ sections: Array<Record<string, unknown>> }> }> };
     delete broken.cabinets[0]!.columns[0]!.sections[0]!.door;

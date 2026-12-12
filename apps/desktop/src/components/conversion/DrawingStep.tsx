@@ -1,13 +1,13 @@
 import type { CompanyProfile, DesignInput } from "@timbr/engine";
 import { Crosshair, FileImage, FileUp, PencilRuler, Replace, Sparkles } from "lucide-react";
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n";
 import { useConversion, type ConversionOrigin } from "../../lib/conversion/context";
-import { editedSince, sessionFromRecord, toCheck, type ConversionRecord } from "../../lib/conversion/record";
+import { editedSince, keptVersion, sessionFromRecord, toCheck, type ConversionRecord } from "../../lib/conversion/record";
 import { evaluate } from "../../lib/evaluate";
 import { pathText } from "../../lib/labels";
 import type { ProjectAsset } from "../../lib/projects";
@@ -58,6 +58,16 @@ export function DrawingStep({ origin, design, profile, source, record, readAsset
   ] : null, t.keys.steps.drawing);
 
   const build = useMemo(() => evaluate(design, profile, false).build, [design, profile]);
+  // Each cabinet's place in the drawing (from the reading kept), for the cabinets the meuble still has: pointing at one
+  // in the drawing or in the front view lights it in the other.
+  const [litCabinet, setLitCabinet] = useState<string | null>(null);
+  const boxes = useMemo(() => {
+    const all = record ? keptVersion(record).boxes : undefined;
+    if (!all) return undefined;
+    const ids = new Set(design.cabinets.map((c) => c.id));
+    const kept = Object.fromEntries(Object.entries(all).filter(([id]) => ids.has(id)));
+    return Object.keys(kept).length ? kept : undefined;
+  }, [record, design]);
   // The step's actions head its record column (not the top bar, which is the same for every step).
   const actions = source && (
     <div role="group" aria-label={ts.actions} className="grid gap-2">
@@ -120,13 +130,14 @@ export function DrawingStep({ origin, design, profile, source, record, readAsset
     <Screen top={top({})} full>
       <div className="flex min-h-0 min-w-0 flex-1 bg-card">
         <section aria-label={t.files.source.tab} className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-          <SourceView asset={source} read={readAsset} />
+          <SourceView asset={source} read={readAsset} page={record?.page} boxes={boxes} lit={litCabinet} onHoverBox={setLitCabinet} />
         </section>
         {/* The whole furniture as converted, beside the drawing it was read from. */}
         <section aria-label={ts.frontView} className="canvas-grid relative min-h-0 min-w-0 flex-1 border-l">
           {build && (
             <div className="absolute inset-x-3 top-3 bottom-8">
-              <FurnitureElevation cabinets={build.cabinets} doorGap={profile.construction.doorGap} boards={profile.boards} />
+              <FurnitureElevation cabinets={build.cabinets} doorGap={profile.construction.doorGap} boards={profile.boards}
+                highlight={(src) => src === litCabinet} onHoverCabinet={boxes ? setLitCabinet : undefined} />
             </div>
           )}
           <p className="absolute bottom-2 left-4 text-2xs text-muted-foreground">{ts.frontView}</p>

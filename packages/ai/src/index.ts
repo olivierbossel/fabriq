@@ -8,7 +8,7 @@ export {
   runRework, reworkText, enforceKept, MAX_EARLIER, checkText, overlayCheckText, frameText,
   DESIGN_DESCRIPTION, INTAKE_INSTRUCTION, DEFAULT_MAX_REPAIRS, EXAMPLES_HEADING, MAX_EXAMPLES, INDUSTRY_DEFAULTS, defaultsText, defaultsFor, gridText, moduleText, rulesText,
   type IntakeDefaults, type WorkshopKnowledge,
-  type DrawingImage, type IntakeAttempt, type IntakeExample, type IntakeOptions, type IntakeProblem, type IntakeProgress, type IntakeResult, type DrawingFrame,
+  type DrawingImage, type IntakeAttempt, type IntakeExample, type IntakeOptions, type IntakeProblem, type IntakeProgress, type IntakeResult, type DrawingFrame, type DrawingBoxes, boxesOf,
   type ReworkOptions, type ReworkPart, type KeptValue, type KeptConflict, type ReworkResult,
 } from "./intake.ts";
 export { embed, embeddingRequest, embeddingVectors, probeEmbedding, hasEmbeddings, cosineSimilarity } from "./embeddings.ts";
