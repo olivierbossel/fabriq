@@ -69,4 +69,30 @@ describe("draw-and-compare check", () => {
     const text = checkText({ schemaVersion: 2, cabinets: [] } as unknown as Design);
     expect(text).toMatch(/FIRST image is the drawing/);
   });
+
+  it("overlay: asks for the furniture's frame, lays the reading over the drawing there, and keeps the frame", async () => {
+    const framed = (design: unknown, frame?: unknown): HttpResponse => ({
+      status: 200,
+      body: JSON.stringify({ choices: [{ message: { content: JSON.stringify({ units: [], design, notes: [], uncertain: [], ...(frame ? { frame } : {}) }) } }] }),
+    });
+    const s = scripted(framed(oneBlock, [100, 50, 900, 750]), framed(twoUnits));
+    const frames: number[][] = [];
+    const r = await runIntake({ transport: s.transport, provider, model: "m", image, profile, overlay: { width: 1000, height: 800, draw: async (_d, f) => { frames.push(f); return drawn; } } });
+    expect(r.status).toBe("ok");
+    if (r.status !== "ok") return;
+    expect(r.design.cabinets).toHaveLength(2);
+    expect(frames).toEqual([[100, 50, 900, 750]]);
+    expect(r.frame).toEqual([100, 50, 900, 750]);
+    const text = (i: number) => JSON.stringify(JSON.parse(s.calls[i]!.body!).messages.at(-1).content);
+    expect(text(0)).toMatch(/frame.*1000 × 800 px/);
+    expect(text(1)).toMatch(/drawn over it in RED/);
+    expect(s.images(1)).toEqual(["DRAWING", "READING"]);
+  });
+
+  it("overlay without a frame in the answer: no check round", async () => {
+    const s = scripted(answer(oneBlock));
+    const r = await runIntake({ transport: s.transport, provider, model: "m", image, profile, overlay: { width: 1000, height: 800, draw: async () => drawn } });
+    expect(r.status).toBe("ok");
+    expect(s.calls).toHaveLength(1);
+  });
 });

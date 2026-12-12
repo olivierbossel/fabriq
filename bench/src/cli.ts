@@ -18,7 +18,7 @@ import { parseArgs } from "node:util";
 import { embed, KINDS, MAX_EXAMPLES, PROVIDER_KINDS, runIntake, type IntakeExample, type HttpRequest, type IntakeResult, type ProviderConfig, type ProviderKind, type Transport } from "@timbr/ai";
 import { deriveParts, designFeatures, designSimilarity, ENGINE_VERSION, parseProfile, sampleSwissWorkshop, type Design, type AnyDesignInput, type DesignV1Input } from "@timbr/engine";
 import { designSummary, exampleOf, jobText, loadLibrary, pickExamples, queryOf, similarities, type LibraryJob } from "./examples.ts";
-import { DRAWING_EXT, drawReading, loadDrawing } from "./load.ts";
+import { DRAWING_EXT, drawOverlay, drawReading, loadDrawing } from "./load.ts";
 import { score, type Score } from "./score.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -32,6 +32,7 @@ const { values } = parseArgs({
     match: { type: "string" },
     learn: { type: "string" },
     check: { type: "string" },
+    overlay: { type: "boolean" },
     effort: { type: "string" },
     "design-examples": { type: "string" },
     out: { type: "string" },
@@ -105,6 +106,8 @@ interface Row {
   proposal: AnyDesignInput | null;
   answers: string[];
   examples?: string[];
+  /** The furniture's outline in the drawing as the model gave it (overlay check). */
+  frame?: number[];
 }
 
 const dir = join(root, "drawings");
@@ -120,6 +123,8 @@ if (cases.length === 0) {
 }
 
 const profile = sampleSwissWorkshop;
+const outDir = resolve(values.out ?? join(root, "results"));
+mkdirSync(outDir, { recursive: true });
 const rows: Row[] = [];
 for (const c of cases) {
   const expected = JSON.parse(readFileSync(join(dir, `${c.name}.expected.json`), "utf8")) as DesignV1Input;
@@ -128,13 +133,24 @@ for (const c of cases) {
   const picked = await examplesFor(c.name);
   if (library) process.stdout.write(`examples: ${picked.map((j) => j.title).join(", ") || "none"} … `);
   const started = Date.now();
+  let overlays = 0;
   // Leave-one-out: habits come from the other drawings' expected designs, never from the one being read.
   const learned = values.learn && c.name.startsWith(values.learn) ? readdirSync(dir).filter((f) => f.endsWith(".expected.json") && f.startsWith(values.learn!) && f !== `${c.name}.expected.json`).sort().map((f) => JSON.parse(readFileSync(join(dir, f), "utf8")) as DesignV1Input) : [];
   const read = (examples: IntakeExample[]) => runIntake({
     transport, provider, model, image, profile,
     ...(learned.length ? { habits: learned } : {}),
     ...(examples.length ? { examples } : {}),
-    ...(values.check ? { checks: Number(values.check), drawReading: (d: Design) => drawReading(deriveParts(d, profile).cabinets, parseProfile(profile).boards) } : {}),
+    ...(values.overlay ? {
+      checks: Number(values.check ?? 1),
+      overlay: {
+        width, height,
+        draw: async (d: Design, frame: [number, number, number, number]) => {
+          const img = await drawOverlay(image, deriveParts(d, profile).cabinets, parseProfile(profile).boards, frame);
+          if (img) writeFileSync(join(outDir, `${c.name}-overlay-${++overlays}.png`), Buffer.from(img.base64, "base64"));
+          return img;
+        },
+      },
+    } : values.check ? { checks: Number(values.check), drawReading: (d: Design) => drawReading(deriveParts(d, profile).cabinets, parseProfile(profile).boards) } : {}),
     ...(values.repairs !== undefined ? { maxRepairs: Number(values.repairs) } : {}),
     ...(values.effort ? { effort: values.effort as "high" } : {}),
     onProgress: (p) => p.attempt > 1 && process.stdout.write(`repair ${p.attempt - 1} … `),
@@ -167,7 +183,7 @@ for (const c of cases) {
     ...(library ? { examples: picked.map((j) => j.title) } : {}),
     ...(byDesign ? { examples: byDesign } : {}),
   };
-  if (r.status === "ok") Object.assign(row, { notes: r.notes, uncertain: r.uncertain });
+  if (r.status === "ok") Object.assign(row, { notes: r.notes, uncertain: r.uncertain, ...(r.frame ? { frame: r.frame } : {}) });
   if (r.status === "invalid") row.problems = r.problems.map((p) => `${p.path} · ${p.code} · ${p.message}`);
   if (r.status === "provider_error") row.error = r.error;
   rows.push(row);
@@ -211,9 +227,7 @@ const md = [
   ].filter((l, i, a) => l !== "" || a[i - 1] !== "")),
 ].join("\n");
 
-const outDir = resolve(values.out ?? join(root, "results"));
-mkdirSync(outDir, { recursive: true });
-const base = join(outDir, `${kind}-${model.replace(/[^a-z0-9.-]+/gi, "_")}${library ? "-examples" : ""}${values.learn ? "-habits" : ""}${values["design-examples"] ? "-design-examples" : ""}${values.check ? `-check${values.check}` : ""}`);
+const base = join(outDir, `${kind}-${model.replace(/[^a-z0-9.-]+/gi, "_")}${library ? "-examples" : ""}${values.learn ? "-habits" : ""}${values["design-examples"] ? "-design-examples" : ""}${values.overlay ? `-overlay${values.check ?? 1}` : values.check ? `-check${values.check}` : ""}`);
 writeFileSync(`${base}.md`, md + "\n");
 writeFileSync(`${base}.json`, JSON.stringify({ date, provider: kind, model, baseUrl, engineVersion: ENGINE_VERSION, profile: `${profile.id} v${profile.version}`, examples: library ? { dir: values.examples, jobs: library.length, embedModel: embedModel || null } : null, summary: { fields: total, layout, tokens, dollars: dollars(tokens), dimensions: dims, structure: struct, partsEqual: rows.filter((r) => r.score.partsEqual).length, drawings: rows.length }, rows }, null, 2) + "\n");
 console.log(`\nFields ${total.correct}/${total.total} (${pct(total.correct, total.total)}) · layout ${layout.matched}/${layout.expected} (${pct(layout.matched, layout.expected)}) · ${tokensText(tokens)} · report ${base}.md`);

@@ -35,8 +35,11 @@ export interface IntakeAttempt {
   usage?: TokenUsage;
 }
 
+/** The furniture's outer outline in the drawing, in pixels: [left, top, right, bottom]. */
+export type DrawingFrame = [number, number, number, number];
+
 export type IntakeResult =
-  | { status: "ok"; design: Design; notes: string[]; uncertain: string[]; attempts: IntakeAttempt[] }
+  | { status: "ok"; design: Design; notes: string[]; uncertain: string[]; attempts: IntakeAttempt[]; frame?: DrawingFrame }
   | { status: "invalid"; problems: IntakeProblem[]; attempts: IntakeAttempt[] }
   | { status: "provider_error"; error: string; attempts: IntakeAttempt[] }
   | { status: "cancelled"; attempts: IntakeAttempt[] };
@@ -72,8 +75,14 @@ export interface IntakeOptions {
    * reading is shown back to the model next to the drawing, `checks` times, to compare and correct.
    */
   drawReading?: (design: Design) => Promise<DrawingImage | null>;
-  /** Check rounds with `drawReading`. Default 1. */
+  /** Check rounds with `drawReading` or `overlay`. Default 1. */
   checks?: number;
+  /**
+   * Overlay check (in place of `drawReading`'s side by side): the model also gives the furniture's outline in the
+   * drawing (`frame`, pixels of the `width` × `height` image), and `draw` lays the reading over the drawing in that
+   * box, which is shown back to the model `checks` times to compare and correct.
+   */
+  overlay?: { width: number; height: number; draw: (design: Design, frame: DrawingFrame) => Promise<DrawingImage | null> };
   /** Reasoning effort for models that take it (Claude 5); high when absent. */
   effort?: CompleteRequest["effort"];
 }
@@ -354,14 +363,21 @@ export function normalisePath(path: string): string {
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x.trim() !== "").map((x) => x.trim()) : typeof v === "string" && v.trim() ? [v.trim()] : []);
 
 /** The parts of an answer that are used: the design (as given), notes and uncertain paths. Everything else is dropped. */
-export function extractAnswer(data: unknown): { design: unknown; notes: string[]; uncertain: string[] } {
+export function extractAnswer(data: unknown): { design: unknown; notes: string[]; uncertain: string[]; frame?: DrawingFrame } {
   const o = (data && typeof data === "object" && !Array.isArray(data) ? data : {}) as Record<string, unknown>;
   // A model may answer with the design itself.
   let design: unknown = "design" in o ? o.design : "cabinets" in o ? o : undefined;
   if (design && typeof design === "object" && !Array.isArray(design) && !("schemaVersion" in design)) {
     design = { schemaVersion: DESIGN_V1_VERSION, ...(design as object) };
   }
-  return { design, notes: strings(o.notes), uncertain: strings(o.uncertain).map(normalisePath) };
+  const f = o.frame;
+  const frame = Array.isArray(f) && f.length === 4 && f.every((v) => typeof v === "number" && Number.isFinite(v)) && f[0] < f[2] && f[1] < f[3] ? (f as DrawingFrame) : undefined;
+  return { design, notes: strings(o.notes), uncertain: strings(o.uncertain).map(normalisePath), ...(frame ? { frame } : {}) };
+}
+
+/** What the overlay check asks for besides the design: where the furniture is in the drawing. */
+export function frameText(width: number, height: number): string {
+  return `Also give "frame": [left, top, right, bottom], the box of the furniture's outer outline in the drawing, in pixels of the image (${width} × ${height} px, origin top left): everything the overall dimensions cover (end panels, plinth, fascia, worktop), not the dimension lines, notes or title.`;
 }
 
 /** Whether a dotted path names something in the design. */
@@ -515,7 +531,7 @@ async function askDesign(o: IntakeOptions, system: string, firstText: string, ex
       if (v.design) {
         const uncertain = uncertainPaths(a.design, v.design, a.uncertain);
         // Splits lined up with the wall units' underside land exactly on it (the model cannot know the plinth and boards).
-        return { status: "ok", design: handleDefaults(alignToRaised(v.design, profile), profile), notes: a.notes, uncertain, attempts };
+        return { status: "ok", design: handleDefaults(alignToRaised(v.design, profile), profile), notes: a.notes, uncertain, attempts, ...(a.frame ? { frame: a.frame } : {}) };
       }
       problems = v.problems;
     }
@@ -536,18 +552,31 @@ export function checkText(design: Design): string {
   ].join("\n\n");
 }
 
+/** The overlay check round's text: the previous answer and how the second image lays it over the drawing. */
+export function overlayCheckText(design: Design, width: number, height: number): string {
+  const v1 = downgradeDesign(design);
+  return [
+    "The FIRST image is the drawing. The SECOND image is the same drawing with your previous reading drawn over it in RED by the software: the front view of every cabinet of your answer, stretched so that its outer outline fills the \"frame\" you gave.",
+    `Your previous design:\n${JSON.stringify(v1 ?? design)}`,
+    "A sketch is not to scale, so red and pencil lines never meet exactly, and a small offset everywhere only means the frame was a little off. Look for REAL differences, unit by unit: a red unit, column, split, front, drawer or shelf where the drawing has none, or a pencil one with no red over it; a red line far from the pencil line it stands for (more than about 5 % of the overall height or width), which means a size or a proportion is wrong; a unit drawn in red where the drawing has empty space. Fix those, keeping every written dimension. Where the red follows the pencil, keep your reading. Then answer again with the complete corrected object, in the same format, units survey first.",
+    frameText(width, height),
+  ].join("\n\n");
+}
+
 export async function runIntake(o: IntakeOptions): Promise<IntakeResult> {
   const system = intakeSystemPrompt(o.profile, o);
-  let r = await askDesign(o, system, INTAKE_INSTRUCTION);
-  for (let k = 0; k < (o.drawReading ? o.checks ?? 1 : 0) && r.status === "ok"; k++) {
+  const ov = o.overlay;
+  let r = await askDesign(o, system, ov ? `${INTAKE_INSTRUCTION}\n\n${frameText(ov.width, ov.height)}` : INTAKE_INSTRUCTION);
+  for (let k = 0; k < (o.drawReading || ov ? o.checks ?? 1 : 0) && r.status === "ok"; k++) {
     if (o.signal?.aborted) break;
-    const drawn = await o.drawReading!(r.design).catch(() => null);
+    const frame = r.frame;
+    const drawn = ov ? (frame ? await ov.draw(r.design, frame).catch(() => null) : null) : await o.drawReading!(r.design).catch(() => null);
     if (!drawn) break;
-    const checked = await askDesign(o, system, checkText(r.design), [drawn]);
+    const checked = await askDesign(o, system, ov ? overlayCheckText(r.design, ov.width, ov.height) : checkText(r.design), [drawn]);
     // A check that fails keeps the reading it was checking; its attempts are still listed (they were paid for).
     const attempts = [...r.attempts, ...checked.attempts];
     if (checked.status === "cancelled") return { ...checked, attempts };
-    r = checked.status === "ok" ? { ...checked, attempts } : { ...r, attempts };
+    r = checked.status === "ok" ? { ...checked, attempts, ...(checked.frame ?? frame ? { frame: (checked.frame ?? frame)! } : {}) } : { ...r, attempts };
   }
   return r;
 }

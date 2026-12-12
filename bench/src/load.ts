@@ -64,3 +64,44 @@ export async function drawReading(cabinets: Parameters<typeof thumbnailSvg>[0], 
   canvas.getContext("2d").drawImage(img, 0, 0, drawing.width, drawing.height);
   return { type: "image", mediaType: "image/png", base64: canvas.toBuffer("image/png").toString("base64") };
 }
+
+/**
+ * A reading laid over the drawing, as the overlay check shows it to the model: the front views (as `drawReading`,
+ * without labels) in red, stretched so that their outer outline fills `frame` ([left, top, right, bottom], pixels of
+ * the drawing), over the drawing itself.
+ */
+export async function drawOverlay(drawing: DrawingImage, cabinets: Parameters<typeof thumbnailSvg>[0], boards: Parameters<typeof thumbnailSvg>[1], frame: [number, number, number, number]): Promise<DrawingImage | null> {
+  // Labelled for its fine lines (unlabelled thumbnails have icon-thick ones), without the labels' text.
+  const svg = thumbnailSvg(cabinets, boards, { side: 1600, labels: true });
+  if (!svg) return null;
+  const base = await loadImage(Buffer.from(drawing.base64, "base64"));
+  const reading = await loadImage(Buffer.from(svg.svg.replace(/<text\b[^>]*>[\s\S]*?<\/text>/g, "")));
+  const rc = createCanvas(svg.width, svg.height);
+  const rx = rc.getContext("2d");
+  rx.fillStyle = "#ffffff";
+  rx.fillRect(0, 0, svg.width, svg.height);
+  rx.drawImage(reading, 0, 0, svg.width, svg.height);
+  // The reading's ink: red, as opaque as it is dark (light front fills nearly vanish); its box is the outline.
+  const px = rx.getImageData(0, 0, svg.width, svg.height);
+  let x0 = svg.width, y0 = svg.height, x1 = -1, y1 = -1;
+  for (let y = 0; y < svg.height; y++) {
+    for (let x = 0; x < svg.width; x++) {
+      const i = (y * svg.width + x) * 4;
+      const dark = 255 - (px.data[i]! * 0.3 + px.data[i + 1]! * 0.59 + px.data[i + 2]! * 0.11);
+      const a = dark < 40 ? 0 : Math.min(255, dark * 1.6);
+      px.data[i] = 230; px.data[i + 1] = 20; px.data[i + 2] = 20; px.data[i + 3] = a;
+      if (a > 0) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    }
+  }
+  if (x1 < x0 || y1 < y0) return null;
+  rx.putImageData(px, 0, 0);
+  const out = createCanvas(base.width, base.height);
+  const ctx = out.getContext("2d");
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, base.width, base.height);
+  ctx.drawImage(base, 0, 0);
+  ctx.globalAlpha = 0.8;
+  const [l, t, r, b] = frame;
+  ctx.drawImage(rc, x0, y0, x1 - x0 + 1, y1 - y0 + 1, l, t, r - l, b - t);
+  return { type: "image", mediaType: "image/png", base64: out.toBuffer("image/png").toString("base64") };
+}

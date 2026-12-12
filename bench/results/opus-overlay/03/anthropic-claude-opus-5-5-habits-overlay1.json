@@ -1,0 +1,661 @@
+{
+  "date": "2026-12-12T00:17:25.564Z",
+  "provider": "anthropic",
+  "model": "claude-opus-5-5",
+  "baseUrl": "https://api.anthropic.com",
+  "engineVersion": "0.7.0",
+  "profile": "atelier-demo v1",
+  "examples": null,
+  "summary": {
+    "fields": {
+      "correct": 16,
+      "total": 51
+    },
+    "layout": {
+      "matched": 2,
+      "expected": 4
+    },
+    "tokens": {
+      "input": 18481,
+      "output": 8528,
+      "cacheWritten": 8067,
+      "cacheRead": 8067
+    },
+    "dollars": 0.22350979999999998,
+    "dimensions": {
+      "correct": 4,
+      "total": 28
+    },
+    "structure": {
+      "correct": 12,
+      "total": 23
+    },
+    "partsEqual": 0,
+    "drawings": 1
+  },
+  "rows": [
+    {
+      "name": "croquis-03",
+      "file": "croquis-03.jpg",
+      "status": "ok",
+      "attempts": 2,
+      "seconds": 79.6,
+      "tokens": {
+        "input": 18481,
+        "output": 8528,
+        "cacheWritten": 8067,
+        "cacheRead": 8067
+      },
+      "score": {
+        "fields": [
+          {
+            "path": "cabinets.length",
+            "group": "structure",
+            "expected": 4,
+            "got": 4,
+            "ok": true
+          },
+          {
+            "path": "cabinets.0.width",
+            "group": "dimension",
+            "expected": 681,
+            "got": 600,
+            "ok": false
+          },
+          {
+            "path": "cabinets.0.height",
+            "group": "dimension",
+            "expected": 441,
+            "got": 630,
+            "ok": false
+          },
+          {
+            "path": "cabinets.0.depth",
+            "group": "dimension",
+            "expected": 550,
+            "got": 550,
+            "ok": true
+          },
+          {
+            "path": "cabinets.0.base.kind",
+            "group": "structure",
+            "expected": "plinth",
+            "got": "plinth",
+            "ok": true
+          },
+          {
+            "path": "cabinets.0.base.height",
+            "group": "dimension",
+            "expected": 90,
+            "got": 140,
+            "ok": false
+          },
+          {
+            "path": "cabinets.0.columns.length",
+            "group": "structure",
+            "expected": 1,
+            "got": 1,
+            "ok": true
+          },
+          {
+            "path": "cabinets.0.columns.0.width",
+            "group": "dimension",
+            "expected": 643,
+            "got": 562,
+            "ok": false
+          },
+          {
+            "path": "cabinets.0.columns.0.sections.length",
+            "group": "structure",
+            "expected": 1,
+            "got": 1,
+            "ok": true
+          },
+          {
+            "path": "cabinets.0.columns.0.sections.0.height",
+            "group": "dimension",
+            "expected": 313,
+            "got": 452,
+            "ok": false
+          },
+          {
+            "path": "cabinets.0.columns.0.sections.0.kind",
+            "group": "structure",
+            "expected": "drawers",
+            "got": "drawers",
+            "ok": true
+          },
+          {
+            "path": "cabinets.0.columns.0.sections.0.drawers",
+            "group": "structure",
+            "expected": 2,
+            "got": 2,
+            "ok": true
+          },
+          {
+            "path": "cabinets.1.width",
+            "group": "dimension",
+            "expected": 1000,
+            "got": 1100,
+            "ok": false
+          },
+          {
+            "path": "cabinets.1.height",
+            "group": "dimension",
+            "expected": 1791,
+            "got": 1700,
+            "ok": false
+          },
+          {
+            "path": "cabinets.1.depth",
+            "group": "dimension",
+            "expected": 550,
+            "got": 550,
+            "ok": true
+          },
+          {
+            "path": "cabinets.1.fillers.right",
+            "group": "dimension",
+            "expected": 100,
+            "got": 100,
+            "ok": true
+          },
+          {
+            "path": "cabinets.1.base.kind",
+            "group": "structure",
+            "expected": "plinth",
+            "got": "plinth",
+            "ok": true
+          },
+          {
+            "path": "cabinets.1.base.height",
+            "group": "dimension",
+            "expected": 90,
+            "got": 140,
+            "ok": false
+          },
+          {
+            "path": "cabinets.1.columns.length",
+            "group": "structure",
+            "expected": 1,
+            "got": 2,
+            "ok": false
+          },
+          {
+            "path": "cabinets.1.columns.0.width",
+            "group": "dimension",
+            "expected": 962,
+            "got": null,
+            "ok": false
+          },
+          {
+            "path": "cabinets.1.columns.0.sections.length",
+            "group": "structure",
+            "expected": 1,
+            "got": null,
+            "ok": false
+          },
+          {
+            "path": "cabinets.1.columns.0.sections.0.height",
+            "group": "dimension",
+            "expected": 1663,
+            "got": null,
+            "ok": false
+          },
+          {
+            "path": "cabinets.1.columns.0.sections.0.kind",
+            "group": "structure",
+            "expected": "door",
+            "got": null,
+            "ok": false
+          },
+          {
+            "path": "cabinets.1.columns.0.sections.0.door",
+            "group": "structure",
+            "expected": "double",
+            "got": null,
+            "ok": false
+          },
+          {
+            "path": "cabinets.1.columns.0.sections.0.inside",
+            "group": "structure",
+            "expected": "height[drawers:2,shelves:2]",
+            "got": null,
+            "ok": false
+          },
+          {
+            "path": "cabinets.1.columns.0.sections.0.shelves",
+            "group": "structure",
+            "expected": 0,
+            "got": null,
+            "ok": false
+          },
+          {
+            "path": "cabinets.2.width",
+            "group": "dimension",
+            "expected": 681,
+            "got": 600,
+            "ok": false
+          },
+          {
+            "path": "cabinets.2.height",
+            "group": "dimension",
+            "expected": 500,
+            "got": 540,
+            "ok": false
+          },
+          {
+            "path": "cabinets.2.depth",
+            "group": "dimension",
+            "expected": 579,
+            "got": 550,
+            "ok": false
+          },
+          {
+            "path": "cabinets.2.placement.z",
+            "group": "dimension",
+            "expected": 1810,
+            "got": 1700,
+            "ok": false
+          },
+          {
+            "path": "cabinets.2.fascia",
+            "group": "dimension",
+            "expected": 100,
+            "got": 160,
+            "ok": false
+          },
+          {
+            "path": "cabinets.2.columns.length",
+            "group": "structure",
+            "expected": 1,
+            "got": 1,
+            "ok": true
+          },
+          {
+            "path": "cabinets.2.columns.0.width",
+            "group": "dimension",
+            "expected": 643,
+            "got": 562,
+            "ok": false
+          },
+          {
+            "path": "cabinets.2.columns.0.sections.length",
+            "group": "structure",
+            "expected": 1,
+            "got": 1,
+            "ok": true
+          },
+          {
+            "path": "cabinets.2.columns.0.sections.0.height",
+            "group": "dimension",
+            "expected": 462,
+            "got": 502,
+            "ok": false
+          },
+          {
+            "path": "cabinets.2.columns.0.sections.0.kind",
+            "group": "structure",
+            "expected": "door",
+            "got": "door",
+            "ok": true
+          },
+          {
+            "path": "cabinets.2.columns.0.sections.0.door",
+            "group": "structure",
+            "expected": "double",
+            "got": "double",
+            "ok": true
+          },
+          {
+            "path": "cabinets.2.columns.0.sections.0.shelves",
+            "group": "structure",
+            "expected": 1,
+            "got": 1,
+            "ok": true
+          },
+          {
+            "path": "cabinets.3.width",
+            "group": "dimension",
+            "expected": 1000,
+            "got": 1100,
+            "ok": false
+          },
+          {
+            "path": "cabinets.3.height",
+            "group": "dimension",
+            "expected": 500,
+            "got": 540,
+            "ok": false
+          },
+          {
+            "path": "cabinets.3.depth",
+            "group": "dimension",
+            "expected": 579,
+            "got": 550,
+            "ok": false
+          },
+          {
+            "path": "cabinets.3.placement.z",
+            "group": "dimension",
+            "expected": 1810,
+            "got": 1700,
+            "ok": false
+          },
+          {
+            "path": "cabinets.3.fascia",
+            "group": "dimension",
+            "expected": 100,
+            "got": 160,
+            "ok": false
+          },
+          {
+            "path": "cabinets.3.fillers.right",
+            "group": "dimension",
+            "expected": 100,
+            "got": 100,
+            "ok": true
+          },
+          {
+            "path": "cabinets.3.columns.length",
+            "group": "structure",
+            "expected": 1,
+            "got": 2,
+            "ok": false
+          },
+          {
+            "path": "cabinets.3.columns.0.width",
+            "group": "dimension",
+            "expected": 962,
+            "got": null,
+            "ok": false
+          },
+          {
+            "path": "cabinets.3.columns.0.sections.length",
+            "group": "structure",
+            "expected": 1,
+            "got": null,
+            "ok": false
+          },
+          {
+            "path": "cabinets.3.columns.0.sections.0.height",
+            "group": "dimension",
+            "expected": 462,
+            "got": null,
+            "ok": false
+          },
+          {
+            "path": "cabinets.3.columns.0.sections.0.kind",
+            "group": "structure",
+            "expected": "door",
+            "got": null,
+            "ok": false
+          },
+          {
+            "path": "cabinets.3.columns.0.sections.0.door",
+            "group": "structure",
+            "expected": "double",
+            "got": null,
+            "ok": false
+          },
+          {
+            "path": "cabinets.3.columns.0.sections.0.shelves",
+            "group": "structure",
+            "expected": 1,
+            "got": null,
+            "ok": false
+          }
+        ],
+        "correct": 16,
+        "total": 51,
+        "dimensions": {
+          "correct": 4,
+          "total": 28
+        },
+        "structure": {
+          "correct": 12,
+          "total": 23
+        },
+        "partsEqual": false,
+        "partLines": {
+          "matched": 0,
+          "expected": 39,
+          "proposed": 36
+        },
+        "layout": {
+          "matched": 2,
+          "expected": 4
+        }
+      },
+      "proposal": {
+        "schemaVersion": 2,
+        "cabinets": [
+          {
+            "id": "c1",
+            "name": "Drawer unit",
+            "width": 600,
+            "height": 630,
+            "depth": 550,
+            "base": {
+              "kind": "plinth",
+              "height": 140
+            },
+            "columns": [
+              {
+                "id": "col0",
+                "root": {
+                  "id": "sec0",
+                  "elements": [
+                    {
+                      "id": "drawers",
+                      "type": "drawers",
+                      "count": 2
+                    }
+                  ],
+                  "handle": {
+                    "kind": "model",
+                    "orientation": "horizontal",
+                    "position": "middle"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": "c2",
+            "name": "Wardrobe",
+            "width": 1100,
+            "height": 1700,
+            "depth": 550,
+            "base": {
+              "kind": "plinth",
+              "height": 140
+            },
+            "fillers": {
+              "right": 100
+            },
+            "columns": [
+              {
+                "id": "col0",
+                "root": {
+                  "id": "sec0",
+                  "elements": [
+                    {
+                      "id": "shelf0",
+                      "type": "shelf"
+                    },
+                    {
+                      "id": "shelf1",
+                      "type": "shelf"
+                    },
+                    {
+                      "id": "shelf2",
+                      "type": "shelf"
+                    }
+                  ],
+                  "front": {
+                    "kind": "hinged_left"
+                  }
+                }
+              },
+              {
+                "id": "col1",
+                "root": {
+                  "id": "sec0",
+                  "elements": [
+                    {
+                      "id": "shelf0",
+                      "type": "shelf"
+                    },
+                    {
+                      "id": "shelf1",
+                      "type": "shelf"
+                    },
+                    {
+                      "id": "shelf2",
+                      "type": "shelf"
+                    }
+                  ],
+                  "front": {
+                    "kind": "hinged_right"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": "c3",
+            "name": "Wall unit over niche",
+            "width": 600,
+            "height": 540,
+            "depth": 550,
+            "placement": {
+              "x": 0,
+              "y": 0,
+              "z": 1700
+            },
+            "fascia": {
+              "height": 160
+            },
+            "handle": {
+              "kind": "model",
+              "orientation": "vertical",
+              "position": "bottom"
+            },
+            "columns": [
+              {
+                "id": "col0",
+                "root": {
+                  "id": "sec0",
+                  "elements": [
+                    {
+                      "id": "shelf0",
+                      "type": "shelf"
+                    }
+                  ],
+                  "front": {
+                    "kind": "double"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": "c4",
+            "name": "Top unit over wardrobe",
+            "width": 1100,
+            "height": 540,
+            "depth": 550,
+            "placement": {
+              "x": 600,
+              "y": 0,
+              "z": 1700
+            },
+            "fillers": {
+              "right": 100
+            },
+            "fascia": {
+              "height": 160
+            },
+            "handle": {
+              "kind": "model",
+              "orientation": "vertical",
+              "position": "bottom"
+            },
+            "columns": [
+              {
+                "id": "col0",
+                "root": {
+                  "id": "sec0",
+                  "elements": [
+                    {
+                      "id": "shelf0",
+                      "type": "shelf"
+                    }
+                  ],
+                  "front": {
+                    "kind": "hinged_left"
+                  }
+                }
+              },
+              {
+                "id": "col1",
+                "root": {
+                  "id": "sec0",
+                  "elements": [
+                    {
+                      "id": "shelf0",
+                      "type": "shelf"
+                    }
+                  ],
+                  "front": {
+                    "kind": "hinged_right"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "answers": [
+        "{\"units\":[{\"what\":\"low drawer unit with 2 drawers (bench/shoe unit under the coat niche)\",\"from\":\"left end of the run, under the empty coat niche\",\"sizes\":\"width: drawn ~0.32 of the 1800, the 600 module (1800 − 1100 − 100 filler = 600); height: about 0.27 of the 2400, estimated 630 incl. plinth; plinth about 0.06 of 2400, estimated 140; depth: habit 550\",\"on\":\"floor\"},{\"what\":\"tall wardrobe unit, two tall doors (two columns, one door each)\",\"from\":\"right of the drawer unit, from the plinth up to the line under the short top doors\",\"sizes\":\"width: drawn ~0.59 of the 1800, estimated 1100 (round module, rest 100 in the right filler); height: 2400 − fascia 160 − top unit 540 = 1700 incl. plinth 140; depth: habit 550\",\"on\":\"floor\"},{\"what\":\"wall unit with double door\",\"from\":\"top left, above the empty coat niche, under the fascia\",\"sizes\":\"width 600 like the drawer unit below; height: about 0.22 of 2400, estimated 540; z = 2240 − 540 = 1700; depth: habit 550\",\"on\":\"wall, above the coat niche\"},{\"what\":\"top unit with two short doors (two columns)\",\"from\":\"top right, standing on the tall wardrobe unit, under the fascia\",\"sizes\":\"width 1100 like the tall unit; height 540 like the left wall unit (same lines); z = 1700; depth: habit 550\",\"on\":\"on the tall wardrobe unit\"}],\"outside\":[\"fascia board across the whole top, estimated 160 high\",\"filler strip about 100 wide at the right end, from the fascia down to the plinth\",\"plinth band under the floor units (part of their height)\"],\"design\":{\"schemaVersion\":1,\"cabinets\":[{\"id\":\"c1\",\"name\":\"Drawer unit\",\"width\":600,\"height\":630,\"depth\":550,\"base\":{\"kind\":\"plinth\",\"height\":140},\"columns\":[{\"sections\":[{\"kind\":\"drawers\",\"drawers\":2,\"handle\":{\"orientation\":\"horizontal\",\"position\":\"middle\"}}]}]},{\"id\":\"c2\",\"name\":\"Wardrobe\",\"width\":1100,\"height\":1700,\"depth\":550,\"fillers\":{\"right\":100},\"base\":{\"kind\":\"plinth\",\"height\":140},\"columns\":[{\"sections\":[{\"kind\":\"door\",\"door\":\"left\",\"shelves\":3}]},{\"sections\":[{\"kind\":\"door\",\"door\":\"right\",\"shelves\":3}]}]},{\"id\":\"c3\",\"name\":\"Wall unit over niche\",\"width\":600,\"height\":540,\"depth\":550,\"placement\":{\"x\":0,\"z\":1700},\"fascia\":{\"height\":160},\"handle\":{\"orientation\":\"vertical\",\"position\":\"bottom\"},\"columns\":[{\"sections\":[{\"kind\":\"door\",\"door\":\"double\",\"shelves\":1}]}]},{\"id\":\"c4\",\"name\":\"Top unit over wardrobe\",\"width\":1100,\"height\":540,\"depth\":550,\"placement\":{\"x\":600,\"z\":1700},\"fillers\":{\"right\":100},\"fascia\":{\"height\":160},\"handle\":{\"orientation\":\"vertical\",\"position\":\"bottom\"},\"columns\":[{\"sections\":[{\"kind\":\"door\",\"door\":\"left\",\"shelves\":1}]},{\"sections\":[{\"kind\":\"door\",\"door\":\"right\",\"shelves\":1}]}]}]},\"notes\":[\"Only the overall 1800 × 2400 is written; all other sizes are estimated from the sketch's proportions and rounded to modules.\",\"The tall empty area on the left between the drawer unit and the wall unit has nothing drawn in it: read as a free coat niche, not described.\",\"The line under the short top doors crosses the whole run, so the short doors over the wardrobe are read as a separate unit standing on it.\",\"The narrow strip at the right end, from the fascia down to the plinth, is read as a filler of about 100 mm; the small double line at the left edge is read as sketch stroke, not an end panel.\",\"The pairs of doors (1100 wide) are built as two columns with one door each, following the workshop's habit.\",\"Depth 550 taken from the workshop's habit for tall wardrobe units and applied to all units for flush fronts. Shelf counts behind the doors are assumed.\",\"Fascia band (estimated 160) and plinth (estimated 140) are drawn clearly thicker than the industry default fascia of 100.\"],\"uncertain\":[\"cabinets.0.width\",\"cabinets.0.height\",\"cabinets.0.depth\",\"cabinets.0.base.height\",\"cabinets.1.width\",\"cabinets.1.height\",\"cabinets.1.depth\",\"cabinets.1.fillers.right\",\"cabinets.1.base.height\",\"cabinets.1.columns.0.sections.0.shelves\",\"cabinets.1.columns.1.sections.0.shelves\",\"cabinets.2.height\",\"cabinets.2.depth\",\"cabinets.2.placement.z\",\"cabinets.2.fascia.height\",\"cabinets.2.columns.0.sections.0.shelves\",\"cabinets.3.width\",\"cabinets.3.height\",\"cabinets.3.depth\",\"cabinets.3.placement.z\",\"cabinets.3.fillers.right\",\"cabinets.3.fascia.height\",\"cabinets.3.columns.0.sections.0.shelves\",\"cabinets.3.columns.1.sections.0.shelves\"],\"frame\":[413,170,907,753]}",
+        "{\"units\":[{\"what\":\"low unit with 2 drawers under an empty coat niche\",\"from\":\"left column of the run, under the open niche\",\"sizes\":\"width: the left column is about a third of the 1800 overall, so 600 (standard module, estimated); height: about 155 px of the 583 px for 2400, estimated 630 including a 140 plinth; depth: habit 550\",\"on\":\"floor\"},{\"what\":\"two-door wardrobe, two columns with one door each\",\"from\":\"right part of the run, between the left column and the right filler strip\",\"sizes\":\"width 1800 − 600 − 100 filler = 1100 (deduced); height 2400 − 160 fascia − 540 top unit = 1700 (deduced from estimates); depth: habit 550\",\"on\":\"floor\"},{\"what\":\"top unit with 2 doors over the niche\",\"from\":\"top left, above the empty niche, under the fascia\",\"sizes\":\"width 600 like the drawer unit below; height about 128 px of 583 px for 2400, estimated 540; z 1700, the wardrobe's top line; depth: same as the wardrobe, 550\",\"on\":\"wall, above the niche, top line with the wardrobe top unit\"},{\"what\":\"top unit with 2 doors over the wardrobe\",\"from\":\"top right, standing on the wardrobe, under the fascia\",\"sizes\":\"width 1100 like the wardrobe; height 540 estimated, same row as the left top unit; depth 550\",\"on\":\"on the wardrobe\"}],\"outside\":[\"fascia board about 160 high across the whole top\",\"filler strip about 100 wide at the right end, from plinth to fascia\",\"plinth about 140 high under the floor units (inside their heights)\"],\"design\":{\"schemaVersion\":1,\"cabinets\":[{\"id\":\"c1\",\"name\":\"Drawer unit\",\"width\":600,\"height\":630,\"depth\":550,\"base\":{\"kind\":\"plinth\",\"height\":140},\"columns\":[{\"sections\":[{\"kind\":\"drawers\",\"shelves\":0,\"drawers\":2,\"handle\":{\"orientation\":\"horizontal\",\"position\":\"middle\"}}]}]},{\"id\":\"c2\",\"name\":\"Wardrobe\",\"width\":1100,\"height\":1700,\"depth\":550,\"base\":{\"kind\":\"plinth\",\"height\":140},\"fillers\":{\"right\":100},\"columns\":[{\"sections\":[{\"kind\":\"door\",\"shelves\":3,\"door\":\"left\"}]},{\"sections\":[{\"kind\":\"door\",\"shelves\":3,\"door\":\"right\"}]}]},{\"id\":\"c3\",\"name\":\"Wall unit over niche\",\"width\":600,\"height\":540,\"depth\":550,\"placement\":{\"x\":0,\"z\":1700},\"fascia\":{\"height\":160},\"handle\":{\"orientation\":\"vertical\",\"position\":\"bottom\"},\"columns\":[{\"sections\":[{\"kind\":\"door\",\"shelves\":1,\"door\":\"double\"}]}]},{\"id\":\"c4\",\"name\":\"Top unit over wardrobe\",\"width\":1100,\"height\":540,\"depth\":550,\"placement\":{\"x\":600,\"z\":1700},\"fillers\":{\"right\":100},\"fascia\":{\"height\":160},\"handle\":{\"orientation\":\"vertical\",\"position\":\"bottom\"},\"columns\":[{\"sections\":[{\"kind\":\"door\",\"shelves\":1,\"door\":\"left\"}]},{\"sections\":[{\"kind\":\"door\",\"shelves\":1,\"door\":\"right\"}]}]}]},\"notes\":[\"The red overlay follows the pencil unit by unit, so the previous reading is kept.\",\"Only 1800 and 2400 are written. The unit widths, the fascia, the plinth, the top unit height and the drawer unit height are estimated from the proportions.\",\"The tall area between the drawer unit and the left top unit has nothing drawn in it. It is read as an open coat niche, not a cabinet.\",\"The right strip is read as a 100 mm filler beside the wardrobe and its top unit.\",\"No depth is given. The habit depth of 550 is used for all units, the top units included, since they line up over the wardrobe.\",\"The shelf counts behind the doors are not drawn and are assumed.\"],\"uncertain\":[\"cabinets.0.width\",\"cabinets.0.height\",\"cabinets.0.depth\",\"cabinets.0.base.height\",\"cabinets.1.depth\",\"cabinets.1.base.height\",\"cabinets.1.fillers.right\",\"cabinets.1.columns.0.sections.0.shelves\",\"cabinets.1.columns.1.sections.0.shelves\",\"cabinets.2.height\",\"cabinets.2.depth\",\"cabinets.2.fascia.height\",\"cabinets.2.columns.0.sections.0.shelves\",\"cabinets.3.height\",\"cabinets.3.depth\",\"cabinets.3.fascia.height\",\"cabinets.3.fillers.right\",\"cabinets.3.columns.0.sections.0.shelves\",\"cabinets.3.columns.1.sections.0.shelves\"],\"frame\":[413,170,906,753]}"
+      ],
+      "notes": [
+        "The red overlay follows the pencil unit by unit, so the previous reading is kept.",
+        "Only 1800 and 2400 are written. The unit widths, the fascia, the plinth, the top unit height and the drawer unit height are estimated from the proportions.",
+        "The tall area between the drawer unit and the left top unit has nothing drawn in it. It is read as an open coat niche, not a cabinet.",
+        "The right strip is read as a 100 mm filler beside the wardrobe and its top unit.",
+        "No depth is given. The habit depth of 550 is used for all units, the top units included, since they line up over the wardrobe.",
+        "The shelf counts behind the doors are not drawn and are assumed."
+      ],
+      "uncertain": [
+        "cabinets.0.width",
+        "cabinets.0.height",
+        "cabinets.0.depth",
+        "cabinets.0.base.height",
+        "cabinets.1.depth",
+        "cabinets.1.base.height",
+        "cabinets.1.fillers.right",
+        "cabinets.1.columns.0.root.elements",
+        "cabinets.1.columns.1.root.elements",
+        "cabinets.2.height",
+        "cabinets.2.depth",
+        "cabinets.2.fascia.height",
+        "cabinets.2.columns.0.root.elements",
+        "cabinets.3.height",
+        "cabinets.3.depth",
+        "cabinets.3.fascia.height",
+        "cabinets.3.fillers.right",
+        "cabinets.3.columns.0.root.elements",
+        "cabinets.3.columns.1.root.elements"
+      ],
+      "frame": [
+        413,
+        170,
+        906,
+        753
+      ]
+    }
+  ]
+}
