@@ -1,5 +1,5 @@
 import { FITTING_KEYS, isQrIban, isValidIban, MachiningSchema, normalizeIban } from "@timbr/engine";
-import { Plus } from "lucide-react";
+import { Library, Plus } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -24,6 +24,7 @@ import { ColorField, FieldGrid, Flag, Group, LongText, Num, Pick, Text } from ".
 import { BoardFinish } from "../textures/BoardFinish";
 import { TextField } from "../Field";
 import { ItemTable, ListAction, RowActions } from "./ItemTable";
+import { CatalogDialog } from "../hardware/CatalogDialog";
 
 const MACHINE_KINDS = ["panel_saw", "edge_bander", "cnc", "drill", "assembly", "other"] as const;
 const BOARD_KINDS = ["chipboard", "mdf", "plywood", "hdf", "solid", "glass", "other"] as const;
@@ -367,8 +368,14 @@ export function HardwareSection() {
   const h = rows[sel];
   const at = `hardware.${sel}`;
   const up = (patch: Parameters<typeof updateItem<"hardware">>[3]) => edit((p) => updateItem(p, "hardware", sel, patch));
+  const [catalog, setCatalog] = useState(false);
   return (
-    <ItemTable label={pe.section.hardware} rows={rows} selected={sel} onSelect={setSel} codeOf={(r) => r.id}
+    <>
+    {catalog && (
+      <CatalogDialog own={new Set(rows.map((r) => r.id))} onClose={() => setCatalog(false)}
+        onAdd={(item) => { edit((p) => ({ ...p, hardware: [...p.hardware, structuredClone(item)] })); setSel(rows.length); }} />
+    )}
+    <ItemTable label={pe.section.hardware} actions={<ListAction icon={<Library />} label={t.hw.catalog.add} onClick={() => setCatalog(true)} />} rows={rows} selected={sel} onSelect={setSel} codeOf={(r) => r.id}
       problemsOf={(i) => count(issues, `hardware.${i}`)}
       onAdd={() => { edit((p) => addItem(p, "hardware")); setSel(rows.length); }}
       onDuplicate={() => { edit((p) => duplicateItem(p, "hardware", sel)); setSel(sel + 1); }}
@@ -398,6 +405,26 @@ export function HardwareSection() {
               <Num path={`${at}.holeSpacing`} optional decimals={1} value={h.holeSpacing} onChange={(v) => up({ holeSpacing: v })} />
             )}
           </FieldGrid>
+          <FieldGrid>
+            <Text path={`${at}.brand`} optional label={t.hw.item.brand} value={h.brand} onChange={(v) => up({ brand: v })} />
+            <Text path={`${at}.series`} optional label={t.hw.item.series} value={h.series} onChange={(v) => up({ series: v })} />
+            {(h.kind === "hinge" || h.angle !== undefined) && (
+              <Num path={`${at}.angle`} optional integer unit="°" label={t.hw.item.angle} value={h.angle} onChange={(v) => up({ angle: v })} />
+            )}
+            {(h.kind === "slide" || h.maxLoadKg !== undefined) && (
+              <Num path={`${at}.maxLoadKg`} optional decimals={0} unit="kg" label={t.hw.item.load} value={h.maxLoadKg} onChange={(v) => up({ maxLoadKg: v })} />
+            )}
+            {(h.kind === "other" || h.liftType !== undefined) && (
+              <Pick path={`${at}.liftType`} label={t.hw.item.liftType} value={h.liftType ?? ""}
+                choices={[{ value: "", label: pe.none }, ...(["stay", "bifold", "parallel", "up_over"] as const).map((k) => ({ value: k, label: t.hw.spec.lift[k] }))]}
+                onChange={(v) => up({ liftType: (v || undefined) as typeof h.liftType })} />
+            )}
+            {(h.kind === "hinge" || h.kind === "slide" || h.kind === "other" || h.softClose !== undefined) && (
+              <Pick path={`${at}.softClose`} label={t.hw.item.softClose} value={h.softClose ? "yes" : ""}
+                choices={[{ value: "", label: t.hw.item.no }, { value: "yes", label: t.hw.item.yes }]}
+                onChange={(v) => up({ softClose: v === "yes" ? true : undefined })} />
+            )}
+          </FieldGrid>
           {(h.kind === "slide" || h.mountHoles !== undefined || h.mountHeight !== undefined) && (
             <Group title={t.machining.fields.machining}>
               <FieldGrid min="13rem">
@@ -408,6 +435,7 @@ export function HardwareSection() {
           )}
         </div>
       )} />
+    </>
   );
 }
 
@@ -503,6 +531,12 @@ export function ConstructionSection() {
         <Group title={pe.groups.hinges}>
           <Pick path="construction.hingeId" value={c.hingeId} choices={hw("hinge")} onChange={(v) => set({ hingeId: v })} />
           <HingeTable />
+          <FieldGrid min="11rem">
+            <Num path="construction.hingeWidthExtra.over" decimals={1} label={t.hw.item.wideFrom} value={c.hingeWidthExtra?.over ?? 600}
+              onChange={(v) => set({ hingeWidthExtra: { over: v as number, add: c.hingeWidthExtra?.add ?? 1 } })} />
+            <Num path="construction.hingeWidthExtra.add" integer unit="" label={t.hw.item.wideAdd} value={c.hingeWidthExtra?.add ?? 1}
+              onChange={(v) => set({ hingeWidthExtra: { over: c.hingeWidthExtra?.over ?? 600, add: v as number } })} />
+          </FieldGrid>
         </Group>
         <Group title={pe.groups.hardware}>
           <FieldGrid min="11rem">

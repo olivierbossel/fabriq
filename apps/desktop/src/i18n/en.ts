@@ -734,6 +734,7 @@ export const en = {
       glassHinge: "Glass door hinge",
       wideHinge: "Wide-opening hinge",
       panelClip: "Front panel clip",
+      wallHanger: "Wall hanger",
       drawer: "Drawers",
       minFrontHeight: "Min front height",
       boxWidthDeduction: "Box width deduction",

@@ -727,6 +727,7 @@ export const fr: Messages = {
       glassHinge: "Charnière pour verre",
       wideHinge: "Charnière grand angle",
       panelClip: "Clip de panneau",
+      wallHanger: "Suspente murale",
       drawer: "Tiroirs",
       minFrontHeight: "Hauteur min. de façade",
       boxWidthDeduction: "Déduction en largeur du caisson",

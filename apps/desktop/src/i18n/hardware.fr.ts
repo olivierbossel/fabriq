@@ -75,6 +75,15 @@ export const hardwareFr: typeof hardwareEn = {
     several: "Plusieurs modèles",
     lengths: (from, to) => `${from}–${to} mm`,
   },
+  catalog: {
+    add: "Ajouter du catalogue standard…",
+    title: "Catalogue standard",
+    hint: "Blum, Hettich, Grass et pièces génériques. L'article est copié dans votre liste, où vous pouvez fixer son prix et sa référence.",
+  },
+  item: {
+    brand: "Marque", series: "Série", angle: "Angle d'ouverture", load: "Charge max.", liftType: "Type de relevage", softClose: "Amortie",
+    yes: "Oui", no: "Non", wideFrom: "Portes larges dès", wideAdd: "Charnières en plus",
+  },
   spec: {
     angle: (deg) => `${deg}°`,
     softClose: "amortie",

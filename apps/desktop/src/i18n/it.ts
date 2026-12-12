@@ -726,6 +726,7 @@ export const it: Messages = {
       glassHinge: "Cerniera per vetro",
       wideHinge: "Cerniera grandangolare",
       panelClip: "Clip per pannello",
+      wallHanger: "Attaccaglia",
       drawer: "Cassetti",
       minFrontHeight: "Altezza min. frontale",
       boxWidthDeduction: "Detrazione larghezza cassetto",

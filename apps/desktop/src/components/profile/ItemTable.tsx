@@ -40,7 +40,7 @@ export function ListAction({ icon, label, onClick, disabledReason }: { icon: Rea
  * A list of profile items as a table of their main columns, with the selected item's full form under it
  * (master–detail). Add, Duplicate and Remove act on the selection; Remove may be blocked with a reason.
  */
-export function ItemTable<T>({ label, rows, columns, selected, onSelect, codeOf, problemsOf, onAdd, onDuplicate, onRemove, removeBlocked, detail }: {
+export function ItemTable<T>({ label, rows, columns, selected, onSelect, codeOf, problemsOf, onAdd, onDuplicate, onRemove, removeBlocked, detail, actions }: {
   label: string;
   rows: readonly T[];
   columns: Column<T>[];
@@ -53,6 +53,8 @@ export function ItemTable<T>({ label, rows, columns, selected, onSelect, codeOf,
   onRemove: () => void;
   removeBlocked: string | null;
   detail: ReactNode;
+  /** More list actions after Add, Duplicate and Remove. */
+  actions?: ReactNode;
 }) {
   const { t } = useI18n();
   const { readOnly } = useEditing();
@@ -65,6 +67,7 @@ export function ItemTable<T>({ label, rows, columns, selected, onSelect, codeOf,
             <ListAction icon={<Plus />} label={pe.add} onClick={onAdd} />
             {rows.length > 0 && <ListAction icon={<Copy />} label={pe.duplicate} onClick={onDuplicate} />}
             {rows.length > 0 && <ListAction icon={<Trash2 />} label={pe.remove} onClick={onRemove} disabledReason={removeBlocked} />}
+            {actions}
             {removeBlocked && <span className="ml-auto hidden min-w-0 truncate pr-2 text-2xs text-muted-foreground @[36rem]/items:block" title={removeBlocked}>{removeBlocked}</span>}
           </div>
         )}

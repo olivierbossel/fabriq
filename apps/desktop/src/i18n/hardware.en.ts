@@ -78,6 +78,15 @@ export const hardwareEn = {
     several: "Several models",
     lengths: (from: number, to: number) => `${from}–${to} mm`,
   },
+  catalog: {
+    add: "Add from the standard catalog…",
+    title: "Standard catalog",
+    hint: "Blum, Hettich, Grass and generic parts. The item is copied to your list, where you can set its price and order reference.",
+  },
+  item: {
+    brand: "Brand", series: "Series", angle: "Opening angle", load: "Max load", liftType: "Lift type", softClose: "Soft close",
+    yes: "Yes", no: "No", wideFrom: "Wide doors from", wideAdd: "Extra hinges",
+  },
   spec: {
     angle: (deg: number) => `${deg}°`,
     softClose: "soft close",

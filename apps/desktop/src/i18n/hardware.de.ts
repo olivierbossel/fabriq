@@ -75,6 +75,15 @@ export const hardwareDe: typeof hardwareEn = {
     several: "Mehrere Modelle",
     lengths: (from, to) => `${from}–${to} mm`,
   },
+  catalog: {
+    add: "Aus dem Standardkatalog hinzufügen…",
+    title: "Standardkatalog",
+    hint: "Blum, Hettich, Grass und allgemeine Teile. Der Artikel wird in Ihre Liste kopiert, wo Sie Preis und Bestellnummer setzen.",
+  },
+  item: {
+    brand: "Marke", series: "Serie", angle: "Öffnungswinkel", load: "Max. Last", liftType: "Klappenart", softClose: "Gedämpft",
+    yes: "Ja", no: "Nein", wideFrom: "Breite Türen ab", wideAdd: "Zusätzliche Scharniere",
+  },
   spec: {
     angle: (deg) => `${deg}°`,
     softClose: "gedämpft",

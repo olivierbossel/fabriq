@@ -75,6 +75,15 @@ export const hardwareIt: typeof hardwareEn = {
     several: "Più modelli",
     lengths: (from, to) => `${from}–${to} mm`,
   },
+  catalog: {
+    add: "Aggiungi dal catalogo standard…",
+    title: "Catalogo standard",
+    hint: "Blum, Hettich, Grass e parti generiche. L'articolo viene copiato nella tua lista, dove puoi impostare prezzo e codice d'ordine.",
+  },
+  item: {
+    brand: "Marca", series: "Serie", angle: "Angolo di apertura", load: "Carico max.", liftType: "Tipo di ribalta", softClose: "Ammortizzata",
+    yes: "Sì", no: "No", wideFrom: "Ante larghe da", wideAdd: "Cerniere in più",
+  },
   spec: {
     angle: (deg) => `${deg}°`,
     softClose: "ammortizzata",

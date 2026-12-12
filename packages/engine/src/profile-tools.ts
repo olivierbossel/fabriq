@@ -132,7 +132,7 @@ export function diffProfiles(before: CompanyProfileInput | unknown, after: Compa
 export type ProfileItemKind = "board" | "edgeBand" | "hardware";
 
 /** Fittings of the construction standards (`construction.fittings.<key>`), each a hardware reference. */
-export const FITTING_KEYS = ["rail", "railFoldDown", "railPullOut", "liftUpStay", "dropDownStay", "pushLatch", "glassHinge", "wideHinge", "panelClip"] as const;
+export const FITTING_KEYS = ["rail", "railFoldDown", "railPullOut", "liftUpStay", "dropDownStay", "pushLatch", "glassHinge", "wideHinge", "panelClip", "wallHanger"] as const;
 
 const USES: Record<ProfileItemKind, readonly string[]> = {
   board: ["carcassBoardId", "frontBoardId", "backBoardId", "drawerBoxBoardId", "drawerBottomBoardId", "glassBoardId"],

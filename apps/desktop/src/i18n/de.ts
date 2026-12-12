@@ -726,6 +726,7 @@ export const de: Messages = {
       glassHinge: "Glastürband",
       wideHinge: "Weitwinkelband",
       panelClip: "Blendenclip",
+      wallHanger: "Schrankaufhänger",
       drawer: "Schubladen",
       minFrontHeight: "Min. Fronthöhe",
       boxWidthDeduction: "Abzug Zargenbreite",
