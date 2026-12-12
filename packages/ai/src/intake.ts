@@ -430,10 +430,31 @@ export function extractAnswer(data: unknown): { design: unknown; notes: string[]
   if (design && typeof design === "object" && !Array.isArray(design) && !("schemaVersion" in design)) {
     design = { schemaVersion: DESIGN_V1_VERSION, ...(design as object) };
   }
+  design = tidyDesign(design);
   const f = o.frame;
   const frame = Array.isArray(f) && f.length === 4 && f.every((v) => typeof v === "number" && Number.isFinite(v)) && f[0] < f[2] && f[1] < f[3] ? (f as DrawingFrame) : undefined;
   const boxes = boxesOf(o.boxes);
   return { design, notes: strings(o.notes), uncertain: strings(o.uncertain).map(normalisePath), ...(frame ? { frame } : {}), ...(boxes ? { boxes } : {}) };
+}
+
+/**
+ * Leaves out what a model writes for "none" where the design takes only a positive size: a filler of 0 mm (models
+ * write `"fillers": {"left": 0}` for a side without one), and then an empty `fillers`. Saves a repair round for it.
+ */
+export function tidyDesign(design: unknown): unknown {
+  const cabinets = (design as { cabinets?: unknown } | null)?.cabinets;
+  if (!Array.isArray(cabinets)) return design;
+  let changed = false;
+  const tidy = cabinets.map((c) => {
+    const f = (c as { fillers?: unknown } | null)?.fillers;
+    if (!f || typeof f !== "object" || Array.isArray(f)) return c;
+    const kept = Object.fromEntries(Object.entries(f as Record<string, unknown>).filter(([, v]) => !(typeof v === "number" && v <= 0)));
+    if (Object.keys(kept).length === Object.keys(f).length) return c;
+    changed = true;
+    const { fillers: _, ...rest } = c as Record<string, unknown>;
+    return Object.keys(kept).length ? { ...rest, fillers: kept } : rest;
+  });
+  return changed ? { ...(design as object), cabinets: tidy } : design;
 }
 
 /** The answer's "boxes", keeping only well-formed ones (four numbers within 0–1000, left < right, top < bottom). */

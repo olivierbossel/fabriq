@@ -197,10 +197,22 @@ describe("a fascia over several cabinets", () => {
     expect(tall.fasciaRun).toEqual({ x: 0, length: 1300 });
   });
 
-  it("leaves fascias of different heights or top lines apart", () => {
+  it("stretches a fascia over the whole top line, whatever span the reading gave or where it gave it", () => {
+    // Given on the tall unit only, or with a span counting other cabinets (the base unit between them in design order).
+    for (const fascia of [{ height: 110 }, { height: 110, span: 4 }]) {
+      const d = migrateDesign(kitchen);
+      d.cabinets[0]!.fascia = fascia;
+      delete d.cabinets[2]!.fascia;
+      expect(mergeFascias(d).cabinets[0]!.fascia).toEqual({ height: 110, span: 2 });
+    }
+  });
+
+  it("keeps cabinets on another top line out of the band", () => {
     const d = migrateDesign(kitchen);
-    d.cabinets[2]!.fascia = { height: 80 };
-    expect(mergeFascias(d)).toBe(d);
+    d.cabinets[2]!.placement = { ...d.cabinets[2]!.placement!, z: 1500 };
+    const merged = mergeFascias(d);
+    expect(merged.cabinets[0]!.fascia).toEqual({ height: 110 });
+    expect(merged.cabinets[2]!.fascia).toEqual({ height: 110 });
   });
 
   it("keeps the span through version 1", () => {

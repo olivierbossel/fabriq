@@ -169,36 +169,34 @@ export function frontEdges(design: Pick<Design, "cabinets">): FrontEdge[] {
 }
 
 /**
- * Fascias drawn as one band over several cabinets become ONE board: along a top line, cabinets side by side with a
- * fascia of the same height and no span of their own give theirs to the leftmost, with `span` their count. A fascia
- * is one board across the run in the workshop, not a piece per cabinet.
+ * A fascia is ONE board over the whole band it belongs to: the cabinets side by side along its top line (each one's
+ * left edge on the last one's right edge, the same top), whether the band was given on each of them, once with a
+ * span, or with a span that counts other cabinets. The leftmost cabinet of the band carries it, with `span` their
+ * count (1 when it stands alone); the others lose theirs. Its height is the one given on that leftmost cabinet, or
+ * else the first one given.
  *
- * Drawing intake applies it to every reading: a model gives the band on each cabinet it sits on.
+ * Drawing intake applies it to every reading: a band is drawn across the whole top line, and a model either gives it
+ * on each cabinet or miscounts its span.
  */
 export function mergeFascias(design: Design): Design {
   const edges = frontEdges(design);
-  const free = (j: number) => !!design.cabinets[j]!.fascia && design.cabinets[j]!.fascia!.span === undefined && !edges[j]!.turned;
-  const taken = new Set<number>();
+  const level = (a: number, b: number) => Math.abs(edges[a]!.top - edges[b]!.top) < 1;
+  const next = (j: number, dir: 1 | -1) => edges.findIndex((e, k) => k !== j && !e.turned && level(j, k)
+    && Math.abs(dir === 1 ? e.left - edges[j]!.right : edges[j]!.left - e.right) < 1);
   const cabinets = design.cabinets.map((c) => ({ ...c }));
-  let changed = false;
-  // From the left: a cabinet with a fascia and no neighbour on its left with one starts a run.
-  const order = design.cabinets.map((_, j) => j).filter(free).sort((a, b) => edges[a]!.left - edges[b]!.left);
-  for (const i of order) {
-    if (taken.has(i)) continue;
-    const h = design.cabinets[i]!.fascia!.height;
-    const run = [i];
-    for (;;) {
-      const last = edges[run[run.length - 1]!]!;
-      const k = order.find((j) => !taken.has(j) && !run.includes(j) && Math.abs(edges[j]!.top - edges[i]!.top) < 1
-        && Math.abs(edges[j]!.left - last.right) < 1 && Math.abs(design.cabinets[j]!.fascia!.height - h) < 1);
-      if (k === undefined) break;
-      run.push(k);
-    }
-    run.forEach((j) => taken.add(j));
-    if (run.length < 2) continue;
-    changed = true;
-    cabinets[i]!.fascia = { ...cabinets[i]!.fascia!, span: run.length };
-    for (const j of run.slice(1)) delete cabinets[j]!.fascia;
+  const done = new Set<number>();
+  for (let i = 0; i < design.cabinets.length; i++) {
+    if (!design.cabinets[i]!.fascia || edges[i]!.turned || done.has(i)) continue;
+    // The whole band: from i to the leftmost touching cabinet on its line, then to the rightmost.
+    let first = i;
+    for (let k = next(first, -1); k >= 0 && !done.has(k); k = next(first, -1)) first = k;
+    const run = [first];
+    for (let k = next(first, 1); k >= 0 && !run.includes(k) && !done.has(k); k = next(run[run.length - 1]!, 1)) run.push(k);
+    run.forEach((k) => done.add(k));
+    const height = (design.cabinets[first]!.fascia ?? design.cabinets[run.find((k) => design.cabinets[k]!.fascia)!]!.fascia)!.height;
+    for (const k of run) delete cabinets[k]!.fascia;
+    cabinets[first]!.fascia = run.length > 1 ? { height, span: run.length } : { height };
   }
+  const changed = cabinets.some((c, k) => JSON.stringify(c.fascia) !== JSON.stringify(design.cabinets[k]!.fascia));
   return changed ? { ...design, cabinets } : design;
 }

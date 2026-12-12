@@ -87,6 +87,17 @@ describe("intake pipeline", () => {
     expect(r.uncertain).toEqual(["cabinets.0.fascia.height"]);
   });
 
+  it("drops fillers of 0 mm instead of rejecting the answer", async () => {
+    const one = structuredClone((valid as { cabinets: Array<Record<string, unknown>> }).cabinets[0]!);
+    const design = { ...(valid as object), cabinets: [{ ...one, fillers: { left: 0, right: 50 } }] };
+    const t = scripted(answer({ design, notes: [], uncertain: [] }));
+    const r = await run(t.transport);
+    expect(r.status).toBe("ok");
+    if (r.status !== "ok") return;
+    expect(r.attempts).toHaveLength(1);
+    expect(r.design.cabinets[0]!.fillers).toEqual({ right: 50 });
+  });
+
   it("reads no boxes from an answer without them", async () => {
     const r = await run(scripted(answer({ design: valid, notes: [], uncertain: [] })).transport);
     expect(r.status === "ok" && r.boxes).toBeUndefined();
