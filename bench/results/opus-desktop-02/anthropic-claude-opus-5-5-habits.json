@@ -1,0 +1,384 @@
+{
+  "date": "2026-12-12T00:31:20.994Z",
+  "provider": "anthropic",
+  "model": "claude-opus-5-5",
+  "baseUrl": "https://api.anthropic.com",
+  "engineVersion": "0.7.0",
+  "profile": "atelier-demo v1",
+  "examples": null,
+  "summary": {
+    "fields": {
+      "correct": 22,
+      "total": 30
+    },
+    "layout": {
+      "matched": 3,
+      "expected": 3
+    },
+    "tokens": {
+      "input": 8239,
+      "output": 2275,
+      "cacheWritten": 8205,
+      "cacheRead": 0
+    },
+    "dollars": 0.086661,
+    "dimensions": {
+      "correct": 9,
+      "total": 15
+    },
+    "structure": {
+      "correct": 13,
+      "total": 15
+    },
+    "partsEqual": 0,
+    "drawings": 1
+  },
+  "rows": [
+    {
+      "name": "croquis-02",
+      "file": "croquis-02.jpg",
+      "status": "ok",
+      "attempts": 1,
+      "seconds": 22.2,
+      "tokens": {
+        "input": 8239,
+        "output": 2275,
+        "cacheWritten": 8205,
+        "cacheRead": 0
+      },
+      "score": {
+        "fields": [
+          {
+            "path": "cabinets.length",
+            "group": "structure",
+            "expected": 2,
+            "got": 2,
+            "ok": true
+          },
+          {
+            "path": "cabinets.0.width",
+            "group": "dimension",
+            "expected": 600,
+            "got": 638,
+            "ok": false
+          },
+          {
+            "path": "cabinets.0.height",
+            "group": "dimension",
+            "expected": 2040,
+            "got": 2040,
+            "ok": true
+          },
+          {
+            "path": "cabinets.0.depth",
+            "group": "dimension",
+            "expected": 550,
+            "got": 580,
+            "ok": false
+          },
+          {
+            "path": "cabinets.0.base.kind",
+            "group": "structure",
+            "expected": "feet",
+            "got": "plinth",
+            "ok": false
+          },
+          {
+            "path": "cabinets.0.base.height",
+            "group": "dimension",
+            "expected": 90,
+            "got": 80,
+            "ok": false
+          },
+          {
+            "path": "cabinets.0.columns.length",
+            "group": "structure",
+            "expected": 1,
+            "got": 1,
+            "ok": true
+          },
+          {
+            "path": "cabinets.0.columns.0.width",
+            "group": "dimension",
+            "expected": 562,
+            "got": 600,
+            "ok": false
+          },
+          {
+            "path": "cabinets.0.columns.0.sections.length",
+            "group": "structure",
+            "expected": 1,
+            "got": 1,
+            "ok": true
+          },
+          {
+            "path": "cabinets.0.columns.0.sections.0.height",
+            "group": "dimension",
+            "expected": 1912,
+            "got": 1922,
+            "ok": true
+          },
+          {
+            "path": "cabinets.0.columns.0.sections.0.kind",
+            "group": "structure",
+            "expected": "door",
+            "got": "door",
+            "ok": true
+          },
+          {
+            "path": "cabinets.0.columns.0.sections.0.door",
+            "group": "structure",
+            "expected": "right",
+            "got": "right",
+            "ok": true
+          },
+          {
+            "path": "cabinets.0.columns.0.sections.0.inside",
+            "group": "structure",
+            "expected": "height[width[shelves:4,shelves:4],shelves:0]",
+            "got": null,
+            "ok": false
+          },
+          {
+            "path": "cabinets.0.columns.0.sections.0.shelves",
+            "group": "structure",
+            "expected": 0,
+            "got": 0,
+            "ok": true
+          },
+          {
+            "path": "cabinets.1.width",
+            "group": "dimension",
+            "expected": 1200,
+            "got": 1200,
+            "ok": true
+          },
+          {
+            "path": "cabinets.1.height",
+            "group": "dimension",
+            "expected": 184,
+            "got": 184,
+            "ok": true
+          },
+          {
+            "path": "cabinets.1.depth",
+            "group": "dimension",
+            "expected": 560,
+            "got": 600,
+            "ok": false
+          },
+          {
+            "path": "cabinets.1.placement.z",
+            "group": "dimension",
+            "expected": 870,
+            "got": 940,
+            "ok": false
+          },
+          {
+            "path": "cabinets.1.top.overhang.front",
+            "group": "dimension",
+            "expected": 21,
+            "got": 20,
+            "ok": true
+          },
+          {
+            "path": "cabinets.1.columns.length",
+            "group": "structure",
+            "expected": 2,
+            "got": 2,
+            "ok": true
+          },
+          {
+            "path": "cabinets.1.columns.0.width",
+            "group": "dimension",
+            "expected": 571.5,
+            "got": 571.5,
+            "ok": true
+          },
+          {
+            "path": "cabinets.1.columns.0.sections.length",
+            "group": "structure",
+            "expected": 1,
+            "got": 1,
+            "ok": true
+          },
+          {
+            "path": "cabinets.1.columns.0.sections.0.height",
+            "group": "dimension",
+            "expected": 146,
+            "got": 146,
+            "ok": true
+          },
+          {
+            "path": "cabinets.1.columns.0.sections.0.kind",
+            "group": "structure",
+            "expected": "drawers",
+            "got": "drawers",
+            "ok": true
+          },
+          {
+            "path": "cabinets.1.columns.0.sections.0.drawers",
+            "group": "structure",
+            "expected": 1,
+            "got": 1,
+            "ok": true
+          },
+          {
+            "path": "cabinets.1.columns.1.width",
+            "group": "dimension",
+            "expected": 571.5,
+            "got": 571.5,
+            "ok": true
+          },
+          {
+            "path": "cabinets.1.columns.1.sections.length",
+            "group": "structure",
+            "expected": 1,
+            "got": 1,
+            "ok": true
+          },
+          {
+            "path": "cabinets.1.columns.1.sections.0.height",
+            "group": "dimension",
+            "expected": 146,
+            "got": 146,
+            "ok": true
+          },
+          {
+            "path": "cabinets.1.columns.1.sections.0.kind",
+            "group": "structure",
+            "expected": "drawers",
+            "got": "drawers",
+            "ok": true
+          },
+          {
+            "path": "cabinets.1.columns.1.sections.0.drawers",
+            "group": "structure",
+            "expected": 1,
+            "got": 1,
+            "ok": true
+          }
+        ],
+        "correct": 22,
+        "total": 30,
+        "dimensions": {
+          "correct": 9,
+          "total": 15
+        },
+        "structure": {
+          "correct": 13,
+          "total": 15
+        },
+        "partsEqual": false,
+        "partLines": {
+          "matched": 3,
+          "expected": 18,
+          "proposed": 17
+        },
+        "layout": {
+          "matched": 3,
+          "expected": 3
+        }
+      },
+      "proposal": {
+        "schemaVersion": 2,
+        "cabinets": [
+          {
+            "id": "c1",
+            "name": "Armoire",
+            "width": 638,
+            "height": 2040,
+            "depth": 580,
+            "base": {
+              "kind": "plinth"
+            },
+            "columns": [
+              {
+                "id": "col0",
+                "root": {
+                  "id": "sec0",
+                  "front": {
+                    "kind": "hinged_right"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": "c2",
+            "name": "Bureau",
+            "width": 1200,
+            "height": 184,
+            "depth": 600,
+            "placement": {
+              "x": 638,
+              "y": 0,
+              "z": 940
+            },
+            "top": {
+              "kind": "board",
+              "overhang": {
+                "front": 20,
+                "left": 0,
+                "right": 0,
+                "back": 0
+              }
+            },
+            "handle": {
+              "kind": "model",
+              "orientation": "horizontal",
+              "position": "middle"
+            },
+            "columns": [
+              {
+                "id": "col0",
+                "root": {
+                  "id": "sec0",
+                  "elements": [
+                    {
+                      "id": "drawers",
+                      "type": "drawers",
+                      "count": 1
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "col1",
+                "root": {
+                  "id": "sec0",
+                  "elements": [
+                    {
+                      "id": "drawers",
+                      "type": "drawers",
+                      "count": 1
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "answers": [
+        "{\"units\":[{\"what\":\"tall cupboard with one door, hinged on the right (handle drawn at its left edge), on a plinth\",\"from\":\"left of the drawing, 638 part of the 1838 overall\",\"sizes\":\"width 638 written; height 2040 written (plinth included); depth not given, wardrobe/cupboard default 580\",\"on\":\"floor\"},{\"what\":\"desk box with a top board over two side-by-side drawers\",\"from\":\"right of the tall cupboard, 1200 part of the 1838 overall\",\"sizes\":\"width 1200 written; height 184 written; depth not given, desk default 600; bottom height not given, estimated from the drawing at about 46% of the 2040 height = about 940\",\"on\":\"wall, beside the tall cupboard, with free space under it\"}],\"outside\":[],\"design\":{\"schemaVersion\":1,\"cabinets\":[{\"id\":\"c1\",\"name\":\"Armoire\",\"width\":638,\"height\":2040,\"depth\":580,\"base\":{\"kind\":\"plinth\"},\"columns\":[{\"sections\":[{\"kind\":\"door\",\"door\":\"right\",\"shelves\":0}]}]},{\"id\":\"c2\",\"name\":\"Bureau\",\"width\":1200,\"height\":184,\"depth\":600,\"placement\":{\"x\":638,\"z\":940},\"overhang\":{\"front\":20,\"left\":0,\"right\":0,\"back\":0},\"handle\":{\"orientation\":\"horizontal\",\"position\":\"middle\"},\"columns\":[{\"sections\":[{\"kind\":\"drawers\",\"drawers\":1}]},{\"sections\":[{\"kind\":\"drawers\",\"drawers\":1}]}]}]},\"notes\":[\"Sketch titled 'Bureau' (ref. Berlschy): a 638 tall cupboard and a 1200 x 184 hung desk box with two drawers; 638 + 1200 = 1838 written overall, so no end panels or fillers.\",\"The tall cupboard door has its handle at its left edge, so it is read as hinged on the right.\",\"The band under the cupboard door is read as a plinth. Its height is not written, so it is left to the workshop's usual plinth.\",\"No shelves are drawn behind the cupboard door. 0 is assumed; please confirm how many shelves are wanted.\",\"The band above the drawers is read as the desk top lying on the box's sides, with a 20 mm front overhang.\",\"The desk box's height above the floor is not written. About 940 mm to its underside is estimated from the drawing's proportions. A seated desk would normally have its top at about 750, so please check this height.\",\"Depths are not given: 580 for the cupboard and 600 for the desk are industry defaults.\"],\"uncertain\":[\"cabinets.0.depth\",\"cabinets.0.columns.0.sections.0.shelves\",\"cabinets.1.depth\",\"cabinets.1.placement.z\",\"cabinets.1.overhang.front\"]}"
+      ],
+      "notes": [
+        "Sketch titled 'Bureau' (ref. Berlschy): a 638 tall cupboard and a 1200 x 184 hung desk box with two drawers; 638 + 1200 = 1838 written overall, so no end panels or fillers.",
+        "The tall cupboard door has its handle at its left edge, so it is read as hinged on the right.",
+        "The band under the cupboard door is read as a plinth. Its height is not written, so it is left to the workshop's usual plinth.",
+        "No shelves are drawn behind the cupboard door. 0 is assumed; please confirm how many shelves are wanted.",
+        "The band above the drawers is read as the desk top lying on the box's sides, with a 20 mm front overhang.",
+        "The desk box's height above the floor is not written. About 940 mm to its underside is estimated from the drawing's proportions. A seated desk would normally have its top at about 750, so please check this height.",
+        "Depths are not given: 580 for the cupboard and 600 for the desk are industry defaults."
+      ],
+      "uncertain": [
+        "cabinets.0.depth",
+        "cabinets.0.columns.0.root.elements",
+        "cabinets.1.depth",
+        "cabinets.1.placement.z",
+        "cabinets.1.overhang.front"
+      ]
+    }
+  ]
+}
