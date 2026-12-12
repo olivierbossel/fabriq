@@ -4,6 +4,10 @@ import type { Selection } from "../../lib/editor/selection";
 
 export type EditorTab = "interior" | "fronts" | "back";
 
+/** The cabinet menu's panels, in the order of the menu. */
+export const CABINET_PANELS = ["dimensions", "top", "base", "options", "hardware", "colours", "handles"] as const;
+export type CabinetPanel = (typeof CABINET_PANELS)[number];
+
 /** Everything the editor's panels share: the design and its build, the selection and the ways to change them. */
 export interface EditorApi {
   /** The design shown (a drag's live design while one is under way). */
@@ -21,6 +25,9 @@ export interface EditorApi {
   /** Ends a drag: records the live design as one step. */
   commit: () => void;
   tab: EditorTab;
+  /** The side panel with the cabinet selected: its menu, or one of its panels. */
+  panel: CabinetPanel | "menu";
+  setPanel: (p: CabinetPanel | "menu") => void;
   setTab: (t: EditorTab) => void;
   /** Asks how the columns share a width change, then applies it. */
   changeWidth: (cabinetId: string, width: number) => void;

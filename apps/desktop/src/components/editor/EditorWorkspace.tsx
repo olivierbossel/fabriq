@@ -26,7 +26,7 @@ import { InfoTip } from "../InfoTip";
 import { Segmented } from "../Field";
 import { KeyTab, TipWithKeys } from "../shell/Keys";
 import { IconButton } from "../shell/TopBar";
-import { EditorContext, type EditorApi, type EditorTab } from "./context";
+import { CABINET_PANELS, EditorContext, type CabinetPanel, type EditorApi, type EditorTab } from "./context";
 import { ElevationEditor } from "./ElevationEditor";
 import { FurnitureElevation } from "../FurnitureElevation";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -109,6 +109,13 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
   // After undo, a removal or a change elsewhere the selection may be gone: its nearest remaining ancestor takes over.
   const sel = useMemo(() => settle(shown, selection), [shown, selection]);
   const cabinetId = sel.ref.cabinetId;
+  // The side panel's cabinet menu or one of its panels; a selection below the cabinet goes back to the menu.
+  const [panel, setPanel] = useState<CabinetPanel | "menu">("menu");
+  const [panelKind, setPanelKind] = useState(sel.kind);
+  if (panelKind !== sel.kind) {
+    setPanelKind(sel.kind);
+    if (sel.kind !== "cabinet" && panel !== "menu") setPanel("menu");
+  }
   const cabinet = shownBuild.cabinets.find((c) => c.id === cabinetId) ?? shownBuild.cabinets[0]!;
   // The 2D view shows the whole unit by default; one cabinet alone on request (the menu, [ and ], a double click).
   const [alone, setAlone] = useState(false);
@@ -161,6 +168,8 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
     commit,
     tab,
     setTab,
+    panel,
+    setPanel,
     changeWidth,
     recentBoards,
     recentHandles,
@@ -169,7 +178,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
     hasGlass: profile.boards.some((b) => b.kind === "glass"),
     dragging,
     guesses,
-  }), [shown, profile, shownBuild, cabinetId, sel, apply, commit, tab, setTab, changeWidth, recentBoards, recentHandles, guesses]);
+  }), [shown, profile, shownBuild, cabinetId, sel, apply, commit, tab, setTab, panel, changeWidth, recentBoards, recentHandles, guesses]);
 
   // The selected niche (a compartment without parts of its own) takes the quick-add keys.
   const niche = sel.kind === "compartment" && !lookup(design, sel.ref).hit?.node.split ? sel.ref : null;
@@ -309,6 +318,8 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
     { id: "divideAcross", keys: k.divideAcross, label: ka.divideAcross, group: "add", run: divide("width") },
     { id: "divideHeight", keys: k.divideHeight, label: ka.divideHeight, group: "add", run: divide("height") },
     { id: "parent", keys: k.parent, label: t.keys.a.parent, group: "selection", run: () => {
+      // An open panel of the cabinet menu closes first.
+      if (sel.kind === "cabinet" && panel !== "menu") return setPanel("menu");
       const up = parentSelection(design, sel);
       if (up) return setSelection(up);
       // The cabinet itself selected, shown alone: back to the whole unit.
@@ -321,6 +332,10 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
       onChange(r.design);
       setSelection(r.select);
     } },
+    ...CABINET_PANELS.map((p) => ({ id: `panel.${p}`, keys: k[`${p}Panel`], label: t.ed.menu[p], group: "view" as const, run: () => {
+      if (sel.kind !== "cabinet") setSelection(cabinetSelection(cabinetId));
+      setPanel(p);
+    } })),
     { id: "cabinet.previous", keys: k.previousCabinet, label: t.project.previousCabinet, group: "view", run: () => stepCabinet(-1) },
     { id: "cabinet.next", keys: k.nextCabinet, label: t.project.nextCabinet, group: "view", run: () => stepCabinet(1) },
   ], t.keys.steps.design);

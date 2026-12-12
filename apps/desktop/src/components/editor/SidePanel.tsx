@@ -28,7 +28,7 @@ import { Keys, TipWithKeys } from "../shell/Keys";
 import { IconButton } from "../shell/TopBar";
 import { ariaKeys, KEYMAP } from "../../lib/shortcuts";
 import { ColourField } from "./ColourField";
-import { useEditor } from "./context";
+import { useEditor, type CabinetPanel } from "./context";
 import { HandleField } from "./HandleField";
 import { CabinetHardware } from "../hardware/CabinetHardware";
 import { CountField, ModelField } from "../hardware/HardwareField";
@@ -38,7 +38,7 @@ import { OPEN_PANEL_EVENT, slopeBlocked, slopeTop } from "../../lib/editor/slope
 import { Group, OptionCards } from "./OptionCards";
 import { Picture, type PictureName } from "./pictures";
 
-type Panel = "menu" | "dimensions" | "top" | "base" | "options" | "hardware" | "colours" | "handles";
+type Panel = CabinetPanel | "menu";
 
 /**
  * The editor's left column: the cabinet menu while the cabinet itself is selected (with its sub-panels), or the
@@ -46,25 +46,19 @@ type Panel = "menu" | "dimensions" | "top" | "base" | "options" | "hardware" | "
  */
 export function SidePanel({ cabinet }: { cabinet: ResolvedCabinet }) {
   const api = useEditor();
-  const [panel, setPanel] = useState<Panel>("menu");
+  const { panel, setPanel } = api;
   const sel = api.selection;
-  // A new selection below the cabinet shows its inspector; coming back to the cabinet shows the menu.
   // A key may ask for a panel (⇧S: the Top panel's Low side field).
   useEffect(() => {
-    const on = (e: Event) => setPanel((e as CustomEvent<Exclude<Panel, "menu">>).detail);
+    const on = (e: Event) => setPanel((e as CustomEvent<CabinetPanel>).detail);
     window.addEventListener(OPEN_PANEL_EVENT, on);
     return () => window.removeEventListener(OPEN_PANEL_EVENT, on);
-  }, []);
-  const [lastKind, setLastKind] = useState(sel.kind);
-  if (lastKind !== sel.kind) {
-    setLastKind(sel.kind);
-    if (sel.kind !== "cabinet" && panel !== "menu") setPanel("menu");
-  }
+  }, [setPanel]);
   return (
     <ScrollArea className="min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:block!">
       <div className="grid grid-cols-1 gap-0 pb-6">
         {sel.kind === "cabinet"
-          ? panel === "menu" ? <CabinetMenu cabinet={cabinet} open={setPanel} /> : <CabinetPanel panel={panel} cabinet={cabinet} back={() => setPanel("menu")} />
+          ? panel === "menu" ? <CabinetMenu cabinet={cabinet} open={setPanel} /> : <CabinetPanelView panel={panel} cabinet={cabinet} back={() => setPanel("menu")} />
           : <Inspector sel={sel} cabinet={cabinet} />}
       </div>
     </ScrollArea>
@@ -113,7 +107,9 @@ function CabinetMenu({ cabinet, open }: { cabinet: ResolvedCabinet; open: (p: Pa
     const Icon = icon;
     return (
       <li key={p}>
-        <button type="button" onClick={() => open(p)}
+        <Tooltip>
+        <TooltipTrigger asChild>
+        <button type="button" onClick={() => open(p)} aria-keyshortcuts={p === "menu" ? undefined : ariaKeys(KEYMAP.design[`${p}Panel`])}
           className="flex h-11 w-full min-w-0 items-center gap-3 rounded-md px-3 text-left transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50">
           <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
           <span className="shrink-0">{label}</span>
@@ -121,6 +117,9 @@ function CabinetMenu({ cabinet, open }: { cabinet: ResolvedCabinet; open: (p: Pa
           {meta ? <span className="min-w-0 flex-1 truncate text-right text-xs text-muted-foreground tabular-nums">{meta}</span> : <span className="flex-1" />}
           <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-faint" />
         </button>
+        </TooltipTrigger>
+        {p !== "menu" && <TooltipContent side="right"><TipWithKeys label={label} keys={KEYMAP.design[`${p}Panel`]} /></TooltipContent>}
+        </Tooltip>
       </li>
     );
   };
@@ -219,7 +218,7 @@ function gridSuggestions(system: DimensionSystem | undefined, baseHeight: number
   };
 }
 
-function CabinetPanel({ panel, cabinet, back }: { panel: Exclude<Panel, "menu">; cabinet: ResolvedCabinet; back: () => void }) {
+function CabinetPanelView({ panel, cabinet, back }: { panel: CabinetPanel; cabinet: ResolvedCabinet; back: () => void }) {
   const api = useEditor();
   const { t, intl } = useI18n();
   const cab = api.design.cabinets.find((c) => c.id === cabinet.id)!;

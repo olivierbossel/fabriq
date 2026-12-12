@@ -1,3 +1,4 @@
+import type { CabinetPanel } from "../../components/editor/context";
 import { setTopSlope, slopeHeightRange, type CompanyProfile, type Design } from "@timbr/engine";
 
 /** Why a cabinet's top cannot slope (the engine refuses it), or null. */
@@ -27,6 +28,6 @@ export function slopeTop(design: Design, cabinetId: string, low: "left" | "right
 
 /** Opens one of the cabinet menu's panels in the side panel (a key that goes to a field there). */
 export const OPEN_PANEL_EVENT = "timbr:editor-panel";
-export function openCabinetPanel(panel: "dimensions" | "top" | "base" | "options" | "colours" | "handles"): void {
+export function openCabinetPanel(panel: CabinetPanel): void {
   if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(OPEN_PANEL_EVENT, { detail: panel }));
 }

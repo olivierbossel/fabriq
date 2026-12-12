@@ -119,6 +119,14 @@ export const KEYMAP = {
     slopeLeft: "shift+l",
     slopeRight: "shift+r",
     slopeHeight: "shift+s",
+    /** The cabinet menu's panels (the selection's cabinet). */
+    dimensionsPanel: "shift+m",
+    topPanel: "shift+t",
+    basePanel: "shift+b",
+    optionsPanel: "shift+o",
+    hardwarePanel: "shift+f",
+    coloursPanel: "shift+c",
+    handlesPanel: "shift+p",
     /** The 2D view: the whole unit, then each cabinet alone. */
     previousCabinet: "[",
     nextCabinet: "]",
