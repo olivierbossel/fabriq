@@ -310,8 +310,10 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
     { id: "divideHeight", keys: k.divideHeight, label: ka.divideHeight, group: "add", run: divide("height") },
     { id: "parent", keys: k.parent, label: t.keys.a.parent, group: "selection", run: () => {
       const up = parentSelection(design, sel);
-      if (!up) return false;
-      setSelection(up);
+      if (up) return setSelection(up);
+      // The cabinet itself selected, shown alone: back to the whole unit.
+      if (whole || design.cabinets.length < 2) return false;
+      setAlone(false);
     } },
     { id: "remove", keys: k.remove, label: t.keys.a.remove, group: "selection", run: () => {
       const r = deleteSelection(design, sel, profile);
