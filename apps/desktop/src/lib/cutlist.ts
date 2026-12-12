@@ -1,4 +1,4 @@
-import { boardUse, edgeUse, type Build, type CompanyProfile } from "@timbr/engine";
+import { boardUse, edgeUse, hardwareOf, type Build, type CompanyProfile } from "@timbr/engine";
 import type { Messages } from "../i18n";
 
 /**
@@ -34,7 +34,7 @@ export function cutListSheets(build: CutListBuild, t: Messages, profile: CutList
   const c = t.exports.col;
   const boardName = (id: string) => profile.boards.find((b) => b.id === id)?.name ?? "";
   const band = (id: string) => profile.edgeBands.find((e) => e.id === id);
-  const hardwareName = (id: string) => profile.hardware.find((h) => h.id === id)?.name ?? "";
+  const hardwareName = (id: string) => hardwareOf(profile, id)?.name ?? "";
   const cabinet = (id: string) => {
     const cab = build.cabinets.find((x) => x.id === id);
     return cab?.name ? `${id} · ${cab.name}` : id;
@@ -66,10 +66,12 @@ export function cutListSheets(build: CutListBuild, t: Messages, profile: CutList
 
   const hardware: Sheet = {
     name: t.exports.sheet.hardware,
-    columns: [text(c.cabinet, 18), text(c.code, 14), text(c.name, 30), text(c.kind, 14), num(c.qty, "int", 6)],
-    rows: build.hardware.map((h) => [
-      cabinet(h.cabinetId), h.hardwareId, hardwareName(h.hardwareId), t.profileEditor.hardwareKind[h.kind] ?? h.kind, h.quantity,
-    ]),
+    columns: [text(c.cabinet, 18), text(c.code, 14), text(c.name, 30), text(t.hw.item.brand, 12), text(t.hw.item.series, 18), text(c.kind, 14), num(c.qty, "int", 6)],
+    rows: build.hardware.map((h) => {
+      const item = hardwareOf(profile, h.hardwareId);
+      const kind = h.role ? t.hw.roles[h.role as keyof typeof t.hw.roles] : undefined;
+      return [cabinet(h.cabinetId), h.hardwareId, hardwareName(h.hardwareId), item?.brand ?? "", item?.series ?? "", kind ?? t.profileEditor.hardwareKind[h.kind] ?? h.kind, h.quantity];
+    }),
   };
 
   const boards: Sheet = {

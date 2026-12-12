@@ -1,4 +1,4 @@
-import type { Build, CompanyProfile, ResolvedCabinet } from "@timbr/engine";
+import { hardwareOf, type Build, type CompanyProfile, type ResolvedCabinet } from "@timbr/engine";
 import type { PDFFont, PDFImage, PDFPage, RGB } from "pdf-lib";
 import type { Messages } from "../i18n";
 import { elevationGeometry } from "./elevation-geometry";
@@ -112,7 +112,7 @@ export function sheetMaterials(build: ClientSheetDocument["build"], profile: Com
   const handles = new Map<string, number>();
   for (const h of build.hardware) if (h.kind === "handle") handles.set(h.hardwareId, (handles.get(h.hardwareId) ?? 0) + h.quantity);
   for (const [id, quantity] of handles) {
-    const hw = profile.hardware.find((x) => x.id === id);
+    const hw = hardwareOf(profile, id);
     out.push({ kind: "handle", name: hw?.name ?? id, uses: [], quantity });
   }
   return out;

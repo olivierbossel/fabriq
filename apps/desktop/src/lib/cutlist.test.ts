@@ -41,7 +41,7 @@ describe("cut list model", () => {
     expect(edging!.rows[0]![2]).toBe(1);
     const material = cost.lines.filter((l) => l.category === "material");
     expect(boards!.rows.map((r) => [r[0], r[4], r[5]])).toEqual(material.map((l) => [l.key, l.details!.netM2, l.details!.sheets]));
-    expect(hardware!.rows.reduce((s, r) => s + (r[4] as number), 0)).toBe(build.hardware.reduce((s, h) => s + h.quantity, 0));
+    expect(hardware!.rows.reduce((s, r) => s + (r[6] as number), 0)).toBe(build.hardware.reduce((s, h) => s + h.quantity, 0));
   });
 
   it("names boards, bands and hardware from the profile", () => {
