@@ -1,3 +1,4 @@
+import { cn } from "../lib/utils";
 import type { Board, ResolvedCabinet } from "@timbr/engine";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useI18n } from "../i18n";
@@ -12,12 +13,18 @@ const M = { left: 52, right: 18, top: 24, bottom: 64 };
  * `Elevation`. Dimensions: the floor units' widths, the overall width and the overall height. Read only; with
  * `highlight`, the pieces it names light up, and `onHoverSource` gives the front or cabinet under the pointer.
  */
-export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHoverSource }: {
+export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHoverSource, onPick, onOpen, fronts = true }: {
   cabinets: ResolvedCabinet[];
   doorGap: number;
   boards: Board[];
   highlight?: (source: string) => boolean;
   onHoverSource?: (source: string | null) => void;
+  /** A click on a front, a piece or a cabinet, with its source path (a cabinet's is its id). */
+  onPick?: (source: string) => void;
+  /** A double click on a cabinet: show it alone. */
+  onOpen?: (cabinetId: string) => void;
+  /** False draws the carcasses and interiors without their fronts (Design's Interior tab). */
+  fronts?: boolean;
 }) {
   const { t, intl } = useI18n();
   const fig = (v: number) => new Intl.NumberFormat(intl, { maximumFractionDigits: 1, useGrouping: false }).format(v);
@@ -55,9 +62,12 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
     const box = (key: string, x: number, z: number, w: number, h: number, props: React.SVGProps<SVGRectElement>) =>
       <rect key={key} x={X(x)} y={Y(z + h)} width={Math.max(0, w * s)} height={Math.max(0, h * s)} {...props} />;
     const pieceClass = (src: string) => (lit(src) ? "fill-primary-soft stroke-highlight" : "fill-transparent stroke-drawing");
+    const pick = (source: string) => onPick
+      ? { onClick: (e: React.MouseEvent) => { e.stopPropagation(); onPick(source); }, className: "cursor-pointer" }
+      : {};
     const piece = (r: ElevationRect) => (r.points
-      ? <polygon key={r.source} points={pts(r.points)} className={pieceClass(r.source)} strokeWidth={1.2} />
-      : box(r.source + r.x + r.z, r.x, r.z, r.w, r.h, { className: pieceClass(r.source), strokeWidth: 1.2 }));
+      ? <polygon key={r.source} points={pts(r.points)} className={cn(pieceClass(r.source), onPick && "cursor-pointer")} strokeWidth={1.2} onClick={pick(r.source).onClick} />
+      : box(r.source + r.x + r.z, r.x, r.z, r.w, r.h, { className: cn(pieceClass(r.source), onPick && "cursor-pointer"), strokeWidth: 1.2, onClick: pick(r.source).onClick }));
     const g = elevationGeometry(c, doorGap);
     const out: ReactNode[] = [...g.carcass.map(piece), ...g.inner.map(piece)];
     for (const sh of g.shelves) {
@@ -69,11 +79,11 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
         ? <circle key={k.source} cx={X(k.x + k.w / 2)} cy={Y(k.z + k.h / 2)} r={Math.max(1, (k.w / 2) * s)} className="fill-transparent stroke-dimension" strokeWidth={1.2} />
         : box(k.source, k.x, k.z, k.w, k.h, { className: "fill-transparent stroke-dimension", strokeWidth: 1.2 }));
     }
-    for (const f of g.fronts) {
+    for (const f of fronts ? g.fronts : []) {
       const on = lit(f.source);
       const stroke = on ? "stroke-highlight" : "stroke-drawing";
       out.push(
-        <g key={f.source} {...hover(f.source)}>
+        <g key={f.source} {...hover(f.source)} {...pick(f.source)}>
           {f.points
             ? <polygon points={pts(f.points)} fill={colorOf(f.boardId)} fillOpacity={f.glass ? 0.45 : 1} className={stroke} strokeWidth={on ? 2.4 : 1.2} />
             : box("r", f.x, f.z, f.w, f.h, { fill: colorOf(f.boardId), fillOpacity: f.glass ? 0.45 : 1, className: stroke, strokeWidth: on ? 2.4 : 1.2 })}
@@ -84,7 +94,16 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
         </g>,
       );
     }
-    return <g key={c.id} {...hover(c.id)}><title>{`${c.name ?? c.id} · ${fig(c.width)} × ${fig(c.height)}`}</title>{out}</g>;
+    // The whole cabinet, under its pieces: clicking an empty spot of it selects it, a double click shows it alone.
+    const whole = lit(c.id);
+    return (
+      <g key={c.id} {...hover(c.id)} {...pick(c.id)} onDoubleClick={onOpen ? () => onOpen(c.id) : undefined}>
+        <title>{`${c.name ?? c.id} · ${fig(c.width)} × ${fig(c.height)}`}</title>
+        {onPick && box("hit", 0, 0, c.width, c.height, { className: "fill-transparent", pointerEvents: "all" })}
+        {out}
+        {whole && box("sel", -3, -3, c.width + 6, c.height + 6, { className: "fill-none stroke-highlight", strokeWidth: 2, strokeDasharray: "6 4", pointerEvents: "none" })}
+      </g>
+    );
   });
 
   // Floor units' widths in a chain, the overall width under it, the overall height on the left.

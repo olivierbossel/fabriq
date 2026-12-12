@@ -18,7 +18,7 @@ import { cabinetSelection, childSelection, parentSelection, selectionMatcher, se
 import { duplicateCabinet } from "../../lib/design-edit";
 import { evaluate } from "../../lib/evaluate";
 import { mm } from "../../lib/format";
-import { KEYMAP, useShortcuts } from "../../lib/shortcuts";
+import { ariaKeys, KEYMAP, useShortcuts } from "../../lib/shortcuts";
 import { focusField, selectionColumn } from "../../lib/editor/column-size";
 import { openCabinetPanel, slopeTop } from "../../lib/editor/slope";
 import { ErrorBoundary } from "../ErrorBoundary";
@@ -28,6 +28,8 @@ import { KeyTab, TipWithKeys } from "../shell/Keys";
 import { IconButton } from "../shell/TopBar";
 import { EditorContext, type EditorApi, type EditorTab } from "./context";
 import { ElevationEditor } from "./ElevationEditor";
+import { FurnitureElevation } from "../FurnitureElevation";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { OptionCards } from "./OptionCards";
 import { SidePanel } from "./SidePanel";
 import { WarningsPanel } from "./WarningsPanel";
@@ -108,6 +110,14 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
   const sel = useMemo(() => settle(shown, selection), [shown, selection]);
   const cabinetId = sel.ref.cabinetId;
   const cabinet = shownBuild.cabinets.find((c) => c.id === cabinetId) ?? shownBuild.cabinets[0]!;
+  // The 2D view shows the whole unit by default; one cabinet alone on request (the menu, [ and ], a double click).
+  const [alone, setAlone] = useState(false);
+  const whole = !alone && shownBuild.cabinets.length > 1;
+  const showCabinet = useCallback((id: string | null) => {
+    if (id === null) return setAlone(false);
+    setAlone(true);
+    setSelection((s) => (s.ref.cabinetId === id ? s : cabinetSelection(id)));
+  }, []);
 
   const setTab = useCallback((next: EditorTab) => {
     setTabState(next);
@@ -215,6 +225,15 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
   // Escape in the tool scope, above this one). Letters work outside text fields.
   const k = KEYMAP.design;
   const ka = t.keys.a;
+  // [ and ]: the whole unit, then each cabinet in turn.
+  const stepCabinet = (by: number) => {
+    const ids = design.cabinets.map((c) => c.id);
+    const n = ids.length;
+    if (n < 2) return false;
+    const i = whole ? 0 : ids.indexOf(cabinetId) + 1;
+    const at = (((i + by) % (n + 1)) + n + 1) % (n + 1);
+    showCabinet(at === 0 ? null : ids[at - 1]!);
+  };
   useShortcuts("step", [
     { id: "tab.interior", keys: k.interior, label: ka.interior, group: "view", run: () => setTab("interior") },
     { id: "tab.fronts", keys: k.fronts, label: ka.fronts, group: "view", run: () => setTab("fronts") },
@@ -300,6 +319,8 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
       onChange(r.design);
       setSelection(r.select);
     } },
+    { id: "cabinet.previous", keys: k.previousCabinet, label: t.project.previousCabinet, group: "view", run: () => stepCabinet(-1) },
+    { id: "cabinet.next", keys: k.nextCabinet, label: t.project.nextCabinet, group: "view", run: () => stepCabinet(1) },
   ], t.keys.steps.design);
 
   const isSelected = useMemo(() => selectionMatcher(shown, sel), [shown, sel]);
@@ -333,24 +354,36 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
             <KeyTab value="back" label={t.ed.tabs.back} keys={k.back} />
           </TabsList>
         </Tabs>
+        {shownBuild.cabinets.length > 1 && (
+          <Select value={whole ? "all" : cabinetId} onValueChange={(v) => showCabinet(v === "all" ? null : v)}>
+            <SelectTrigger size="sm" aria-label={t.editor.cabinet} aria-keyshortcuts={ariaKeys(k.nextCabinet)} className="floating h-9 min-w-0 shadow-none"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{t.project.wholeUnit}</SelectItem>
+              {shownBuild.cabinets.map((c, i) => <SelectItem key={c.id} value={c.id}>{t.editor.cabinetOption(i + 1, c.name || c.id)}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        )}
         <div className="flex-1" />
         {compact && (
           <Segmented label={t.ed.panes.label} value={single} onChange={setSingle} className="floating"
             options={[{ value: "2d", label: t.ed.panes.view2d, keys: k.only2d }, { value: "3d", label: t.ed.panes.view3d, keys: k.only3d }]} />
         )}
-        <Toggle pressed={ruler} onPressedChange={setRuler} size="sm" className="floating h-9 px-2.5 text-muted-foreground data-[state=on]:text-foreground">
+        {!whole && <Toggle pressed={ruler} onPressedChange={setRuler} size="sm" className="floating h-9 px-2.5 text-muted-foreground data-[state=on]:text-foreground">
           {t.ed.view.ruler}
-        </Toggle>
+        </Toggle>}
       </div>
       <div className={cn("relative min-h-0 flex-1", !current && !draft && "opacity-60")}>
-        <ElevationEditor cabinet={cabinet} ruler={ruler} />
+        {whole
+          ? <FurnitureElevation cabinets={shownBuild.cabinets} doorGap={profile.construction.doorGap} boards={profile.boards} fronts={tab !== "interior"}
+              highlight={(src) => (sel.kind === "cabinet" ? src === cabinetId : isSelected(src))} onPick={selectSource} onOpen={showCabinet} />
+          : <ElevationEditor cabinet={cabinet} ruler={ruler} />}
       </div>
       {!current && !draft ? (
         <p className="shrink-0 truncate px-4 pb-2.5 text-2xs text-muted-foreground">{t.editor.lastValid}</p>
       ) : (
         <p className="flex shrink-0 items-center gap-0.5 px-4 pb-1.5 text-2xs text-muted-foreground">
-          <span className="min-w-0 truncate">{t.ed.hint}</span>
-          <InfoTip label={t.ed.hint}>{t.ed.hintTip}</InfoTip>
+          <span className="min-w-0 truncate">{whole ? t.ed.wholeHint : t.ed.hint}</span>
+          <InfoTip label={whole ? t.ed.wholeHint : t.ed.hint}>{whole ? t.ed.wholeHintTip : t.ed.hintTip}</InfoTip>
         </p>
       )}
     </section>

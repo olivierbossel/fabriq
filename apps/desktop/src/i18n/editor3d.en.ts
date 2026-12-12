@@ -12,6 +12,8 @@ export const editor3dEn = {
   panes: { label: "Preview", view3d: "3D", parts: "Parts", view2d: "2D" },
   hint: "Click a niche or a piece",
   hintTip: "Click a niche to add to it, a piece to edit it. Esc goes up one level.",
+  wholeHint: "Double-click a cabinet to edit it",
+  wholeHintTip: "The whole unit. Click a piece to select it; double-click a cabinet, or press ] or pick it in the menu, to see it alone and drag its parts.",
 
   menu: {
     edit: "Edit",

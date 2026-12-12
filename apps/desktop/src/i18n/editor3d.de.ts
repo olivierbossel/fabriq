@@ -13,6 +13,8 @@ export const editor3dDe: typeof editor3dEn = {
   panes: { label: "Vorschau", view3d: "3D", parts: "Teile", view2d: "2D" },
   hint: "Nische oder Teil anklicken",
   hintTip: "Nische anklicken zum Hinzufügen, Teil zum Bearbeiten. Esc geht eine Ebene höher.",
+  wholeHint: "Korpus doppelklicken zum Bearbeiten",
+  wholeHintTip: "Das ganze Möbel. Teil anklicken zum Auswählen; Korpus doppelklicken, ] drücken oder im Menü wählen, um ihn allein zu sehen und seine Teile zu ziehen.",
 
   menu: {
     edit: "Bearbeiten",

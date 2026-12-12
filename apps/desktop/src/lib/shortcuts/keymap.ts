@@ -119,6 +119,9 @@ export const KEYMAP = {
     slopeLeft: "shift+l",
     slopeRight: "shift+r",
     slopeHeight: "shift+s",
+    /** The 2D view: the whole unit, then each cabinet alone. */
+    previousCabinet: "[",
+    nextCabinet: "]",
     undo: "mod+z",
     redo: ["mod+shift+z", "mod+y"],
   },
