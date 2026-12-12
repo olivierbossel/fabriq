@@ -15,8 +15,8 @@ export const editor3dFr: typeof editor3dEn = {
   panes: { label: "Aperçu", view3d: "3D", parts: "Pièces", view2d: "2D" },
   hint: "Cliquez une niche ou une pièce",
   hintTip: "Cliquez une niche pour y ajouter, une pièce pour la modifier. Échap remonte d’un niveau.",
-  wholeHint: "Double-cliquez un caisson pour le modifier",
-  wholeHintTip: "Le meuble entier. Cliquez une pièce pour la sélectionner ; double-cliquez un caisson, appuyez sur ] ou choisissez-le dans le menu pour le voir seul et déplacer ses pièces.",
+  wholeHint: "Cliquez un caisson pour le modifier",
+  wholeHintTip: "Le meuble entier. Le caisson pointé s’allume en 3D ; cliquez-le (ou appuyez sur ], ou choisissez-le dans le menu) pour le voir seul et le modifier.",
 
   menu: {
     edit: "Modifier",

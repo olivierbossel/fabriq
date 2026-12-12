@@ -324,6 +324,17 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
   ], t.keys.steps.design);
 
   const isSelected = useMemo(() => selectionMatcher(shown, sel), [shown, sel]);
+  // The whole-unit view: the cabinet under the pointer lights up in 3D; a click opens it for editing, with the piece
+  // clicked (a door, a shelf) selected.
+  const [overCabinet, setOverCabinet] = useState<string | null>(null);
+  const openSource = useCallback((src: string) => {
+    const s = selectionOfPath(design, src);
+    const id = s?.ref.cabinetId ?? src.split("/")[0]!;
+    if (!design.cabinets.some((c) => c.id === id)) return;
+    setAlone(true);
+    setOverCabinet(null);
+    setSelection(s ?? cabinetSelection(id));
+  }, [design]);
   const selectSource = useCallback((src: string) => {
     const s = selectionOfPath(design, src);
     if (s) setSelection(s);
@@ -337,7 +348,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
       <Suspense fallback={<p className="absolute inset-x-4 top-16 text-xs text-muted-foreground" role="status">{t.preview3d.loading}</p>}>
         <Preview3D keys="design" layout={shownBuild.layout} cabinets={shownBuild.cabinets} boards={profile.boards} finishOf={finishOf} activePart={hovered} onHoverPart={setHovered}
           fittings={fittings}
-          onSelectSource={selectSource} isSelected={isSelected} focus={cabinetId} open={open} onOpenChange={setOpen}>
+          onSelectSource={selectSource} isSelected={isSelected} litCabinet={whole ? overCabinet : null} focus={cabinetId} open={open} onOpenChange={setOpen}>
           <WarningsPanel design={design} build={build} onSelect={setSelection} />
         </Preview3D>
       </Suspense>
@@ -375,7 +386,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
       <div className={cn("relative min-h-0 flex-1", !current && !draft && "opacity-60")}>
         {whole
           ? <FurnitureElevation cabinets={shownBuild.cabinets} doorGap={profile.construction.doorGap} boards={profile.boards} fronts={tab !== "interior"}
-              highlight={(src) => (sel.kind === "cabinet" ? src === cabinetId : isSelected(src))} onPick={selectSource} onOpen={showCabinet} />
+              highlight={(src) => (sel.kind === "cabinet" ? src === cabinetId : isSelected(src))} onHoverCabinet={setOverCabinet} onPick={openSource} />
           : <ElevationEditor cabinet={cabinet} ruler={ruler} />}
       </div>
       {!current && !draft ? (
