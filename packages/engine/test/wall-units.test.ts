@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alignToRaised, createBuild, deriveParts, downgradeDesign, machineParts, migrateDesign, parseDesign, parseProfile, type DesignV1Input } from "../src/index.ts";
+import { alignToRaised, createBuild, handleDefaults, deriveParts, downgradeDesign, machineParts, migrateDesign, parseDesign, parseProfile, type DesignV1Input } from "../src/index.ts";
 import { sampleSwissWorkshop } from "../src/samples/swiss-workshop.ts";
 
 /** A kitchen run: a tall unit, a base unit, a wall unit hung above the base unit, with a fascia and fillers. */
@@ -152,5 +152,27 @@ describe("wall units, fascia and fillers from version 1", () => {
     expect(line).toMatchObject({ length: 1975, width: 700, thickness: 36, quantity: 1 });
     expect(b.layout.parts.find((p) => p.role === "worktop")).toMatchObject({ x: -64, y: -41, z: 884, dx: 1975, dy: 700, dz: 36 });
     expect(migrateDesign(downgradeDesign(migrateDesign(d))!)).toEqual(migrateDesign(d));
+  });
+
+  it("puts the handles of high doors near their bottom and of base-unit doors near their top, unless given", () => {
+    const profile = parseProfile(sampleSwissWorkshop);
+    const read: DesignV1Input = {
+      schemaVersion: 1,
+      cabinets: [
+        { id: "tall", width: 600, height: 2200, depth: 560, columns: [{ sections: [{ kind: "door", door: "left", height: 1300 }, { kind: "door", door: "left" }] }] },
+        { id: "base", width: 600, height: 880, depth: 560, columns: [{ sections: [{ kind: "door", door: "double" }] }] },
+        { id: "wall", width: 600, height: 700, depth: 320, placement: { x: 600, z: 1600 }, columns: [{ sections: [{ kind: "door", door: "right" }] }] },
+        { id: "given", width: 600, height: 700, depth: 320, placement: { x: 0, z: 1600 }, handle: { position: "middle" }, columns: [{ sections: [{ kind: "door", door: "right" }] }] },
+        { id: "drawers", width: 600, height: 880, depth: 560, columns: [{ sections: [{ kind: "drawers", drawers: 3 }] }] },
+      ],
+    };
+    const d = handleDefaults(migrateDesign(read), profile);
+    const fronts = (id: string) => d.cabinets.find((c) => c.id === id)!.columns.flatMap((c) => (c.root.split?.children ?? [c.root]).map((n) => n.front?.handle));
+    expect(fronts("tall")).toEqual([undefined, { kind: "model", position: "bottom" }]);
+    expect(fronts("base")).toEqual([{ kind: "model", position: "top" }]);
+    expect(fronts("wall")).toEqual([{ kind: "model", position: "bottom" }]);
+    expect(fronts("given")).toEqual([undefined]);
+    expect(fronts("drawers")).toEqual([undefined]);
+    expect(createBuild(d, profile, { nesting: false }).messages.filter((m) => m.level === "blocking")).toEqual([]);
   });
 });

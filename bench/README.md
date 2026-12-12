@@ -91,6 +91,7 @@ What it still cannot say, so a reading cannot match the STEP model there:
 | `claude-fable-5-2-high` | claude-fable-5-2 | as opus-high | 170/431 (39 %) | 26/42 | |
 | `opus-wall` (+`-synthetic`) | claude-opus-5-5 | + wall units (placement), fillers, fascia and handle direction in the design; split heights from aligned lines | 187/461 ¶ (on the old 431: 180) | **29/42** | 71/73 |
 | `opus-flaps-05` | claude-opus-5-5 | + doors opening up (lift-up flaps); front plinth under the fillers; sketch 05 only | 05: all five upper fronts read as lift-up flaps; base units 1+2 read as one 1200 double-door unit this time, which shifts the per-index score (60/136) | 5/10 | |
+| `opus-ratios-03` | claude-opus-5-5 | + sizes without a written value estimated from the proportions (not equal shares); a tall empty area is free space, not a section; door handles high up at the bottom, low down at the top; sketch 03 only | 03: 13/51 (was 10/46): the low drawer unit is its own cabinet (630, key 441, the drawing ~520), nothing above it, the top units raised | 2/4 (was 1/4) | |
 
 ¶ From `opus-wall` on, the score also checks where a raised unit hangs (`placement.z`), fascias, fillers and horizontal handles, wherever the STEP model has them (30 more fields). On 05 the reading now matches the sketch's structure: wall units hung under the fascia, the tall column split at the wall units' underside, horizontal handles, the right fillers. The values it misses are not on the drawing: the wall units' 635 (it takes the learned 812), the fascia's 110 (default 100), 06's base height 392.
 

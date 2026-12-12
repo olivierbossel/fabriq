@@ -1,5 +1,6 @@
-import type { Compartment, Design } from "./design.ts";
-import { resolvedCabinetOf } from "./edit.ts";
+import type { Compartment, Design, HandleRef } from "./design.ts";
+import { resolvedCabinetOf, updateNode } from "./edit.ts";
+import { resolvedNodes } from "./normalize.ts";
 import type { CompanyProfile } from "./profile.ts";
 
 /** How far a raised cabinet's side may be from a floor cabinet's side and still be taken as standing over it, mm. */
@@ -84,4 +85,54 @@ export function alignToRaised(design: Design, profile: CompanyProfile): Design {
     return columns === cab.columns ? cab : { ...cab, columns };
   });
   return changed ? { ...design, cabinets } : design;
+}
+
+/** A door whose bottom edge is at least this high is reached from below: its handle goes near the bottom, mm. */
+export const HIGH_DOOR = 1400;
+/** A door whose top edge is at most this high is reached from above: its handle goes near the top, mm. */
+export const LOW_DOOR = 1000;
+
+/**
+ * Handle positions as the workshop fits them when the drawing does not say: a hinged door high up (a wall unit, the
+ * top of a tall unit) gets its handle near its bottom edge, a door of a base unit near its top edge. Doors in between,
+ * flaps, drawers and handles whose position is given stay as they are. The position is written on the door's front,
+ * with the handle it already resolves to.
+ */
+export function handleDefaults(design: Design, profile: CompanyProfile): Design {
+  let out = design;
+  for (const cab of design.cabinets) {
+    const resolved = resolvedCabinetOf(design, cab.id, profile);
+    if (!resolved) continue;
+    const z0 = cab.placement?.z ?? 0;
+    for (const col of resolved.columns) {
+      for (const n of resolvedNodes(col.root)) {
+        const f = n.front;
+        if (!f || !["hinged_left", "hinged_right", "double"].includes(f.kind)) continue;
+        const h = f.handle;
+        if (h.kind !== "model" || h.position) continue;
+        const bottom = z0 + f.z;
+        const position = bottom >= HIGH_DOOR ? "bottom" : bottom + f.height <= LOW_DOOR ? "top" : null;
+        if (!position) continue;
+        const node = findCompartment(cab.columns.find((c) => c.id === col.id)?.root, n.id);
+        if (!node?.front) continue;
+        const handle: HandleRef = { kind: "model", position };
+        if (h.hardwareId && h.hardwareId !== profile.construction.handleId) handle.hardwareId = h.hardwareId;
+        if (h.orientation) handle.orientation = h.orientation;
+        if (h.style) handle.style = h.style;
+        if (h.finish) handle.finish = h.finish;
+        out = updateNode(out, { cabinetId: cab.id, columnId: col.id, nodeId: n.id }, { front: { ...node.front, handle } });
+      }
+    }
+  }
+  return out;
+}
+
+function findCompartment(n: Compartment | undefined, id: string): Compartment | undefined {
+  if (!n) return undefined;
+  if (n.id === id) return n;
+  for (const k of n.split?.children ?? []) {
+    const hit = findCompartment(k, id);
+    if (hit) return hit;
+  }
+  return undefined;
 }

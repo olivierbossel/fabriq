@@ -1,5 +1,5 @@
 import {
-  alignToRaised, deriveParts, DESIGN_V1_VERSION, downgradeDesign, downgradeDesignPath, EngineInputError, migrateDesignPath, parseDesign, parseProfile,
+  alignToRaised, deriveParts, handleDefaults, DESIGN_V1_VERSION, downgradeDesign, downgradeDesignPath, EngineInputError, migrateDesignPath, parseDesign, parseProfile,
   valueAtPath, withValueAtPath, type AnyDesignInput, type CompanyProfile, type CompanyProfileInput, type Design, type InputIssue,
 } from "@timbr/engine";
 import { complete } from "./adapters.ts";
@@ -172,25 +172,26 @@ export const RULES = `Rules:
 - Sections are listed from the BOTTOM of the column to the TOP. Example: a column with drawers at the bottom and an open shelf space above is [{"kind":"drawers",…},{"kind":"open",…}].
 - Columns are listed from LEFT to RIGHT as seen from the front.
 - A horizontal board that divides a column into separate fronts or openings is a fixed shelf between two sections. Adjustable shelves inside one opening are counted in "shelves".
-- Column "width" and section "height" are CLEAR sizes between boards, always smaller than the outside sizes. Give one only when the drawing states that clear size (for example a dimension chain between the boards). When in doubt, OMIT it: the software then shares the space equally, which is usually right.
+- Column "width" and section "height" are CLEAR sizes between boards, always smaller than the outside sizes. Give one when the drawing states that clear size (for example a dimension chain between the boards), or when the parts are drawn clearly unequal (a low drawer under a tall door): then estimate it from the proportions (see "How to get every size"). OMIT it when they are drawn about equal: the software then shares the space equally.
 - Never put the cabinet's outside width into a column width.
 - Give a column "height" or "depth" only when that column is visibly lower or shallower than the rest of the cabinet (a stepped top in the front view, a shallower part in the side or top view). They are OUTSIDE sizes like the cabinet's, never larger: the cabinet's "height" and "depth" are those of its tallest and deepest column.
 - Give a cabinet "slope" only when its top visibly runs at an angle in the front view (one side lower than the other, as under a roof). The cabinet's "height" is then its HIGHER side and the slope's "height" its lower side. Do not combine a slope with column heights or depths.
 - If the drawing shows several separate cabinets, describe each one as its own cabinet.
 - Do not compute parts, materials, hardware or prices. Only describe the furniture.
-- If a value is not readable or cannot be deduced, take the workshop's habit or the industry default (never a size measured on the drawing) and list its path in "uncertain".
+- If a value is not readable or cannot be deduced, take the workshop's habit, the industry default or the drawing's proportions (see "How to get every size") and list its path in "uncertain".
 
-How to get every size (never measure the drawing):
-- NEVER estimate a size from the length of a line: lines in a drawing, above all a sketch, are not drawn to scale.
-- Every size is either WRITTEN on the drawing, or DEDUCED from the written sizes by arithmetic. Write down which in "units" ("width: 1438 written, minus two 19 end panels, halved").
+How to get every size:
+- A size is WRITTEN on the drawing, DEDUCED from the written sizes by arithmetic, or else ESTIMATED from the proportions. Write down which in "units" ("width: 1438 written, minus two 19 end panels, halved"; "height: about a fifth of the 2400 overall, estimated 480").
+- Estimating: a sketch is not to scale, but its proportions are about right. Compare the part with a WRITTEN size next to it along the same direction (its share of the overall height, of the run's width), round to 10 mm, and list the path in "uncertain". Use it for what has no written size and no standard size that fits: a low unit much lower than a base unit, a drawer much lower than the door above it, a short top unit. Never give equal shares or the default height to parts drawn clearly unequal or clearly off the standard.
 - A unit or module without its own dimension is a multiple or simple ratio of the main module size: units are built in ROUND sizes (multiples of 50 mm; 600 is the most common module, units drawn twice as wide are 2 modules = 1200). A module that is not such a ratio has its size written on the drawing.
 - To deduce the units' widths from a written overall size: take away the end panels, then share what is left between the modules drawn alike. If that gives a round size, it is the answer (1438 − 2×19 = 1400, two equal units → 700 each). If it does not (3290 − 2×19 = 3252, four units drawn alike → 813, not round), the units are the standard round module (here 800) and the rest (52) is in filler strips at the ends of the runs (a narrow strip next to a wall or a tall unit): never spread the rest over the units.
-- A height that is neither written nor deducible from written sizes (for example base units under a worktop when only the overall height is given) takes the workshop's habits, else the industry default below. Never a value read off the drawing's proportions.
+- A height that is neither written nor deducible from written sizes, of a unit drawn as the standard kind (base units under a worktop when only the overall height is given, wall units over them), takes the workshop's habits, else the industry default below. A unit drawn clearly lower or higher than that standard is estimated from the proportions.
 
 How furniture is built (read the drawing with this in mind):
 - Panel furniture is built from separate units (carcasses), each with its own two sides, placed side by side or stacked. A run drawn as one long block is usually several units: split it at the vertical lines that run the full height of the run, into units of 300 to 1200 mm (a unit has one or two doors, or one stack of drawers, per column; one or two columns). Describe each unit as its own cabinet.
 - Stacked units: a horizontal line that crosses the whole run, every column of it, with different fronts above and below (doors below and open shelves above, tall doors below and short doors above), separates two rows of units, one standing on the other. Describe the upper row as its own cabinet(s), not as sections of tall cabinets. When some unit of the run goes up through that line (a tall door from the floor to the top), the line does not split the units next to it: each of their columns is one tall cabinet with sections (a door, an open niche, a door).
 - Wall units: units drawn high up with empty wall under them (above base units, a worktop or a sink) are wall units, NOT units standing on the floor. Give each one a "placement": "x" from the floor units below it (the widths and fillers of the floor cabinets to its left added up; a unit standing right over a floor unit has that unit's x, after the floor unit's left filler), "z" its bottom above the floor. A wall unit whose top lines up with the tall units' top has z = the tall units' height minus the wall unit's height. Its "height" is its own carcass only.
+- Empty spaces: a tall area with NOTHING drawn in it (no front, no handle, no shelf, no hanging rail), between a low unit on the floor and a unit above it, is free space (for coats, a bench, a niche in the wall), not a cabinet and not an open section: do not describe it. The low unit is its own cabinet with its own height, and the unit above is a raised cabinet with its "placement" (x, and z its bottom above the floor). Only an opening with shelves drawn in it, or a short niche between fronts of one tall unit, is an "open" section.
 - Order the cabinets: first those standing on the floor, from left to right; then those above them (wall units, units standing on other units, a desk or box fixed higher up), from left to right.
 - An overall dimension often includes parts that are not units: a visible end panel at each free end of a run, filler strips, a worktop on top, a fascia board. A double line at the end of a run is an end panel. Subtract them: the cabinets' widths add up to the overall width minus these parts.
 - Filler strips: a narrow strip without a door or handle at the end of a run of units (next to a wall, a tall unit or the run's end) is a filler: give it in that cabinet's "fillers" (on a wall unit too when the strip goes up beside it), never as a cabinet or a column.
@@ -514,7 +515,7 @@ async function askDesign(o: IntakeOptions, system: string, firstText: string, ex
       if (v.design) {
         const uncertain = uncertainPaths(a.design, v.design, a.uncertain);
         // Splits lined up with the wall units' underside land exactly on it (the model cannot know the plinth and boards).
-        return { status: "ok", design: alignToRaised(v.design, profile), notes: a.notes, uncertain, attempts };
+        return { status: "ok", design: handleDefaults(alignToRaised(v.design, profile), profile), notes: a.notes, uncertain, attempts };
       }
       problems = v.problems;
     }
