@@ -1,4 +1,5 @@
 import type { Build, CompanyProfile, Design, HandleRef, MaterialRef, Redistribution } from "@timbr/engine";
+import { sceneFittings } from "../../lib/editor/scene-fittings";
 import { addElementAt, equaliseColumns, lookup, columnSizeRange, setCabinetWidth, setColumnSize, setFront, split, type NewElement } from "@timbr/engine";
 import { Redo2, Undo2 } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -308,10 +309,13 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
   }, [design]);
 
   const finishOf = useFinishOf(design, profile);
+  // The hardware in the 3D view: hinges, runners, shelf pins, feet, hangers and lift systems.
+  const fittings = useMemo(() => sceneFittings(shownBuild, profile), [shownBuild, profile]);
   const preview3d = (
     <ErrorBoundary fallback={<p className="absolute inset-x-4 top-16 text-xs text-foreground" role="status">{t.preview3d.unavailable}</p>}>
       <Suspense fallback={<p className="absolute inset-x-4 top-16 text-xs text-muted-foreground" role="status">{t.preview3d.loading}</p>}>
         <Preview3D keys="design" layout={shownBuild.layout} cabinets={shownBuild.cabinets} boards={profile.boards} finishOf={finishOf} activePart={hovered} onHoverPart={setHovered}
+          fittings={fittings}
           onSelectSource={selectSource} isSelected={isSelected} focus={cabinetId} open={open} onOpenChange={setOpen}>
           <WarningsPanel design={design} build={build} onSelect={setSelection} />
         </Preview3D>

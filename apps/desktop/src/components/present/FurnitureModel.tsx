@@ -7,6 +7,8 @@ import { motionAt, sceneHandles, type FrontMotion } from "../../lib/editor/motio
 import type { FrontTransitions } from "../three/useFrontTransitions";
 import { sceneBox, type Vec3 } from "../../lib/preview3d";
 import { HandleMesh } from "../three/HandleMesh";
+import { FittingMesh } from "../three/FittingMesh";
+import type { SceneFitting } from "../../lib/editor/scene-fittings";
 import { useTexturesVersion, type FinishOf } from "../../lib/textures/service";
 import type { MaterialKit } from "./materials";
 import { shapedGeometry } from "../three/shapedGeometry";
@@ -84,7 +86,7 @@ interface Piece {
 /** Pointer handlers for the still parts (the carcass): Render drags a meuble by them. */
 export type CarcassHandlers = Partial<Pick<ThreeElements["mesh"], "onPointerDown" | "onPointerMove" | "onPointerUp" | "onPointerCancel" | "onPointerOver" | "onPointerOut">>;
 
-export function FurnitureModel({ layout, cabinets, boards, finishOf, kit, motions, fronts, carcass, onReady }: {
+export function FurnitureModel({ layout, cabinets, boards, finishOf, kit, motions, fronts, carcass, onReady, fittings = [] }: {
   layout: PartLayout;
   cabinets: readonly ResolvedCabinet[];
   boards: readonly Board[];
@@ -97,6 +99,8 @@ export function FurnitureModel({ layout, cabinets, boards, finishOf, kit, motion
   /** Handlers for the still parts, in place of `fronts.still` (they must stop a press too). */
   carcass?: CarcassHandlers | undefined;
   onReady: () => void;
+  /** Hardware on the furniture (hinge cups move with their door, runners with their drawer). */
+  fittings?: readonly SceneFitting[] | undefined;
 }) {
   const handles = useMemo(() => sceneHandles(cabinets, layout), [cabinets, layout]);
   // Library texture records arrive asynchronously: the pieces are made again with their real mapping.
@@ -145,10 +149,12 @@ export function FurnitureModel({ layout, cabinets, boards, finishOf, kit, motion
             {...fronts.handlers(source)}>
             {list.map((x) => mesh(x, pivot))}
             {handles.filter((h) => h.source === source).map((h, j) => <HandleMesh key={j} h={h} pivot={pivot} material={kit.handle(h.finish)} />)}
+            {fittings.filter((f) => f.source === source).map((f, j) => <FittingMesh key={`f${j}`} f={f} pivot={pivot} material={kit.handle(f.finish)} />)}
           </group>
         );
       })}
       {handles.filter((h) => !motions.has(h.source)).map((h, j) => <HandleMesh key={`s${j}`} h={h} pivot={[0, 0, 0]} material={kit.handle(h.finish)} />)}
+      {fittings.filter((f) => !f.source || !motions.has(f.source)).map((f, j) => <FittingMesh key={`fs${j}`} f={f} pivot={[0, 0, 0]} material={kit.handle(f.finish)} />)}
     </>
   );
 }

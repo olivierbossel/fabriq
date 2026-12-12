@@ -1,4 +1,5 @@
 import type { Board, PartLayout, ResolvedCabinet } from "@timbr/engine";
+import type { SceneFitting } from "../../lib/editor/scene-fittings";
 import { placementOf, type MeublePlacement, type SceneSettings } from "@timbr/project-file";
 import { CameraControls } from "@react-three/drei";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
@@ -56,6 +57,8 @@ export interface FurnitureInput {
   boards: readonly Board[];
   /** The finish of each part (design over board). */
   finishOf?: FinishOf | undefined;
+  /** The hardware shown on the furniture (hinges, runners, feet…). */
+  fittings?: readonly SceneFitting[] | undefined;
 }
 
 const BACKDROP = "#d8d5cf";
@@ -572,7 +575,7 @@ function MeubleStage({ m, at, placed, rest, placement, kit, busy, onReady, carca
   return (
     <group position={at.position} rotation-y={(at.rotation * Math.PI) / 180}>
       <group ref={root} position={[-at.pivot[0], -at.pivot[1], -at.pivot[2]]}>
-        <FurnitureModel layout={m.layout} cabinets={m.cabinets} boards={m.boards} finishOf={m.finishOf} kit={kit} motions={full} fronts={moving} carcass={carcass} onReady={onReady} />
+        <FurnitureModel fittings={m.fittings} layout={m.layout} cabinets={m.cabinets} boards={m.boards} finishOf={m.finishOf} kit={kit} motions={full} fronts={moving} carcass={carcass} onReady={onReady} />
         {placement.styling && <ShelfDecor cabinets={m.cabinets} placements={m.layout.cabinets} kit={kit} onReady={onReady} />}
       </group>
     </group>

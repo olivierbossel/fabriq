@@ -1,4 +1,5 @@
 import type { Board, PartLayout, PlacedPart, ResolvedCabinet } from "@timbr/engine";
+import type { SceneFitting } from "../lib/editor/scene-fittings";
 import { CameraControls, Html, Line } from "@react-three/drei";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { Boxes, DoorOpen, Maximize, Minus, PanelTopOpen, Plus, Ruler, Video } from "lucide-react";
@@ -36,6 +37,7 @@ import { IconButton } from "./shell/TopBar";
 import { TipWithKeys } from "./shell/Keys";
 import { ariaKeys, KEYMAP, useShortcuts, type Keys } from "../lib/shortcuts";
 import { HandleMesh, unitBox } from "./three/HandleMesh";
+import { FittingMesh } from "./three/FittingMesh";
 import { shapedGeometry } from "./three/shapedGeometry";
 
 /**
@@ -74,6 +76,8 @@ interface Props {
   keys?: "design" | "build" | undefined;
   /** The finish of each part (design over board): textured parts show their decor. */
   finishOf?: FinishOf | undefined;
+  /** Hardware to show (hinges, runners, shelf pins, feet…), from `sceneFittings`. */
+  fittings?: readonly SceneFitting[] | undefined;
 }
 
 /** A toolbar toggle with its name and key in a tooltip. */
@@ -100,7 +104,7 @@ function webglAvailable(): boolean {
 }
 
 /** 3D view of the placed parts. Loaded on demand (three.js is a separate chunk). */
-export default function Preview3D({ layout, boards, cabinets, activePart, onHoverPart, onSelectSource, isSelected, focus, open: openProp, onOpenChange, children, keys: keyStep, finishOf }: Props) {
+export default function Preview3D({ layout, boards, cabinets, activePart, onHoverPart, onSelectSource, isSelected, focus, open: openProp, onOpenChange, children, keys: keyStep, finishOf, fittings }: Props) {
   const { t } = useI18n();
   const [hideFronts, setHideFronts] = useState(false);
   const [exploded, setExploded] = useState(false);
@@ -172,7 +176,7 @@ export default function Preview3D({ layout, boards, cabinets, activePart, onHove
         className={onSelectSource ? "cursor-pointer" : "cursor-grab"}>
         <Lights layout={layout} />
         <Camera layout={layout} view={view} exploded={exploded} zoom={zoom} reducedMotion={reducedMotion} open={open ? motions : undefined} />
-        <Parts layout={layout} boards={boards} finishOf={finishOf} activePart={activePart} hideFronts={hideFronts} exploded={exploded} open={open} full={full} amounts={resolved?.amounts ?? EMPTY}
+        <Parts fittings={fittings ?? NO_FITTINGS} layout={layout} boards={boards} finishOf={finishOf} activePart={activePart} hideFronts={hideFronts} exploded={exploded} open={open} full={full} amounts={resolved?.amounts ?? EMPTY}
           info={info} frontsScene={frontsScene} interact={interact} handles={handles} reducedMotion={reducedMotion} onHoverPart={onHoverPart} onSelectSource={onSelectSource} isSelected={isSelected} colors={colors} />
         {dimensions && <Dimensions layout={cabinetLayout(layout, focus)} />}
       </Canvas>
@@ -326,8 +330,9 @@ interface SceneColors {
 
 const EMPTY: ReadonlyMap<string, number> = new Map();
 
-function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, open, full: motions, amounts, info, frontsScene, interact, handles, reducedMotion, onHoverPart, onSelectSource, isSelected, colors }: {
+function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, open, full: motions, amounts, info, frontsScene, interact, handles, reducedMotion, onHoverPart, onSelectSource, isSelected, colors, fittings }: {
   colors: SceneColors;
+  fittings: readonly SceneFitting[];
   layout: PartLayout;
   boards: Board[];
   finishOf?: FinishOf | undefined;
@@ -538,15 +543,19 @@ function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, ope
           <group key={source} ref={fronts.register(source)} position={at.position} rotation={at.rotation} {...fronts.handlers(source)}>
             {list.map((x) => part(x, pivot))}
             {!(hideFronts && front) && handles.filter((h) => h.source === source).map((h, j) => <HandleMesh key={j} h={h} pivot={pivot} material={materials.handle(h.finish)} />)}
+            {!(hideFronts && front) && fittings.filter((f) => f.source === source).map((f, j) => <FittingMesh key={`f${j}`} f={f} pivot={pivot} material={materials.handle(f.finish)} />)}
           </group>
         );
       })}
       {/* Handles of fronts that do not move (cabinets turned in the room). */}
       {handles.filter((h) => !motions.has(h.source)).map((h, j) => <HandleMesh key={`s${j}`} h={h} pivot={[0, 0, 0]} material={materials.handle(h.finish)} />)}
+      {/* Hardware fixed to the cabinets, and on fronts that do not move. */}
+      {fittings.filter((f) => !f.source || !motions.has(f.source)).map((f, j) => <FittingMesh key={`fs${j}`} f={f} pivot={[0, 0, 0]} material={materials.handle(f.finish)} />)}
     </group>
   );
 }
 
+const NO_FITTINGS: readonly SceneFitting[] = [];
 /** Overall width, height and depth of the framed cabinets as dimension lines with labels. */
 function Dimensions({ layout }: { layout: PartLayout }) {
   const { intl } = useI18n();

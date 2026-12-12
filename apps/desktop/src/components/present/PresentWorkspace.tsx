@@ -1,4 +1,5 @@
 import { meubleDesign, type CompanyProfile, type DesignInput, type ProjectDesignInput } from "@timbr/engine";
+import { sceneFittings } from "../../lib/editor/scene-fittings";
 import { finishOfDesign } from "../../lib/textures/service";
 import {
   ASPECTS, BACKGROUNDS, CAMERA_PRESETS, ENVIRONMENTS, OUTPUT_SIZES, placementOf, ROOM_PRESETS, SAMPLE_COUNTS, sceneSettings,
@@ -64,7 +65,9 @@ function builtMeuble(design: DesignInput, profile: CompanyProfile): Omit<Furnitu
   const known = builtCache.get(design);
   if (known && known.profile === profile) return known.value;
   const r = evaluate(design, profile, false);
-  const value = r.build ? { layout: r.build.layout, cabinets: r.build.cabinets, boards: profile.boards, finishOf: finishOfDesign(design, profile) } : null;
+  const value = r.build
+    ? { layout: r.build.layout, cabinets: r.build.cabinets, boards: profile.boards, finishOf: finishOfDesign(design, profile), fittings: sceneFittings(r.build, profile) }
+    : null;
   builtCache.set(design, { profile, value });
   return value;
 }
