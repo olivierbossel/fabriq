@@ -317,6 +317,7 @@ function Stage({ settings, meubles, handle, onFreeCamera, busy, onFronts, onFron
     const controls = useRef<CameraControls>(null);
   const pose: CameraPose = useMemo(() => cameraPose(cam.preset, cam, rest.furniture, rest), [cam, rest]);
   const settingCamera = useRef(false);
+  const applied = useRef<string | null>(null);
   useEffect(() => {
     camera.fov = pose.fov;
     camera.aspect = aspectRatio(cam.aspect);
@@ -325,6 +326,10 @@ function Stage({ settings, meubles, handle, onFreeCamera, busy, onFronts, onFron
     camera.updateProjectionMatrix();
     const c = controls.current;
     if (!c) return;
+    // The same pose again (a door opened, a meuble shown: the scene changed, not the view) leaves the camera where it is.
+    const key = `${pose.position.join()}|${pose.target.join()}`;
+    if (applied.current === key) return;
+    applied.current = key;
     settingCamera.current = true;
     void c.setLookAt(pose.position[0] / 1000, pose.position[1] / 1000, pose.position[2] / 1000, pose.target[0] / 1000, pose.target[1] / 1000, pose.target[2] / 1000, false).then(() => {
       settingCamera.current = false;
@@ -499,12 +504,17 @@ function Stage({ settings, meubles, handle, onFreeCamera, busy, onFronts, onFron
   return (
     <>
       <CameraControls ref={controls} makeDefault enabled={!busy} minDistance={0.3} maxDistance={14} smoothTime={0.2} draggingSmoothTime={0.06}
-        onEnd={() => {
+        // Kept once the camera settles, whatever moved it: a drag, or the wheel (which reports no start or end).
+        onRest={() => {
           const c = controls.current;
           if (!c || settingCamera.current) return;
           const p = c.getPosition(new Vector3());
           const t = c.getTarget(new Vector3());
-          onFreeCamera({ position: [p.x * 1000, p.y * 1000, p.z * 1000], target: [t.x * 1000, t.y * 1000, t.z * 1000] });
+          const free = { position: [p.x * 1000, p.y * 1000, p.z * 1000] as Vec3, target: [t.x * 1000, t.y * 1000, t.z * 1000] as Vec3 };
+          const near = (a: Vec3, b: Vec3) => a.every((v, i) => Math.abs(v - b[i]) < 0.5);
+          if (near(free.position, pose.position) && near(free.target, pose.target)) return;
+          applied.current = `${free.position.join()}|${free.target.join()}`;
+          onFreeCamera(free);
         }}
         onChange={() => invalidate()} />
       <hemisphereLight ref={bounce} visible={false} />
