@@ -174,6 +174,9 @@ export const KEYMAP = {
     source: "alt+4",
     /** Every unit of the project together, or the selected one. */
     allMeubles: "a",
+    /** The 2D view: the whole unit, then each cabinet in turn. */
+    previousCabinet: "[",
+    nextCabinet: "]",
   },
   /** The Hardware step: rows of the list, a piece's count, the model picker. */
   hardware: {

@@ -3,6 +3,7 @@ import {
   renameMeuble, templateDesign, withMeubleDesign, type Build, type CompanyProfile, type Design, type DesignInput, type EngineMessage, type InputIssue,
   type ProjectDesignInput,
 } from "@timbr/engine";
+import { FurnitureElevation } from "../components/FurnitureElevation";
 import { Notice, NoticeStack, noticeBody } from "../components/project/Notices";
 import { meublePreview } from "../lib/meuble-preview";
 import { HardwareStep } from "../components/hardware/HardwareStep";
@@ -179,7 +180,8 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   const [allMeubles, setAllMeubles] = useState(false);
   const showAll = step === "build" && allMeubles && multi;
   const buildDesign = useMemo(() => (showAll ? flattenProject(projectDesign) : design), [showAll, projectDesign, design]);
-  const [cabinetIndex, setCabinetIndex] = useState(0);
+  // Build's 2D view: the whole unit (null), or one cabinet.
+  const [cabinetIndex, setCabinetIndex] = useState<number | null>(null);
   const [view, setView] = useState<"2d" | "3d" | "sheets">(() => session.current().canvasView);
   const nesting = useNesting();
   // Reopened at the next launch: the project's tab, and the canvas view everywhere.
@@ -339,7 +341,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   const [deleting, setDeleting] = useState(false);
   const selectMeuble = useCallback((id: string) => {
     setMeubleChoice(id);
-    setCabinetIndex(0);
+    setCabinetIndex(null);
   }, []);
   const addNewMeuble = () => {
     const p = historyRef.current.present;
@@ -397,6 +399,17 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   const inspectorRef = usePanelRef();
   usePanelKeys(t.keys.steps.build, step === "build" ? { ref: inspectorRef, size: 460 } : null);
   const kb = KEYMAP.build;
+  // [ and ]: the whole unit, then each cabinet in turn.
+  const stepCabinet = (by: number) => {
+    const n = build?.cabinets.length ?? 0;
+    if (n < 2) return false;
+    setCabinetIndex((i) => {
+      const at = (i === null ? 0 : i + 1) + by;
+      const k = ((at % (n + 1)) + n + 1) % (n + 1);
+      return k === 0 ? null : k - 1;
+    });
+    return true;
+  };
   const showTab = (next: InspectorTab) => () => {
     if (inspectorRef.current?.isCollapsed()) inspectorRef.current.expand();
     setTab(next);
@@ -409,7 +422,9 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
     { id: "tab.checks", keys: kb.checks, label: t.inspector.tabs.checks, group: "view", run: showTab("checks") },
     { id: "tab.similar", keys: kb.similar, label: t.inspector.tabs.similar, group: "view", run: showTab("similar") },
     ...(source ? [{ id: "tab.source", keys: kb.source, label: t.files.source.tab, group: "view" as const, run: showTab("source") }] : []),
-    ...(multi ? [{ id: "allMeubles", keys: kb.allMeubles, label: tm.all, group: "view" as const, run: () => { setAllMeubles((v) => !v); setCabinetIndex(0); } }] : []),
+    { id: "cabinet.previous", keys: kb.previousCabinet, label: t.project.previousCabinet, group: "view", when: () => view === "2d", run: () => stepCabinet(-1) },
+    { id: "cabinet.next", keys: kb.nextCabinet, label: t.project.nextCabinet, group: "view", when: () => view === "2d", run: () => stepCabinet(1) },
+    ...(multi ? [{ id: "allMeubles", keys: kb.allMeubles, label: tm.all, group: "view" as const, run: () => { setAllMeubles((v) => !v); setCabinetIndex(null); } }] : []),
   ] : null, t.keys.steps.build);
 
   const similarText = useMemo(() => jobText({ title: project.name, customer: project.customer, tags: [], notes: project.notes, design }), [project.name, project.customer, project.notes, design]);
@@ -500,8 +515,15 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   }
   if (!build) return <InvalidDesign top={top()} issues={result.issues} />;
 
-  const cabIndex = Math.min(cabinetIndex, build.cabinets.length - 1);
-  const cab = build.cabinets[cabIndex]!;
+  const cabIndex = cabinetIndex === null || build.cabinets.length < 2 ? null : Math.min(cabinetIndex, build.cabinets.length - 1);
+  const cab = build.cabinets[cabIndex ?? 0]!;
+  // The whole unit's size: the extent of its cabinets as placed.
+  const placed = build.layout.cabinets;
+  const overall = {
+    width: Math.round((Math.max(...placed.map((c) => c.x + c.width)) - Math.min(...placed.map((c) => c.x))) * 10) / 10,
+    height: Math.round(Math.max(...placed.map((c) => c.z + c.height)) * 10) / 10,
+    depth: Math.round(Math.max(...placed.map((c) => c.y + c.depth)) * 10) / 10,
+  };
 
   const parts = build.parts.filter((p) => (!board || p.boardId === board) && (!flaggedOnly || flagged.has(p.id)));
   const partOfSource = hoveredSource ? build.parts.find((p) => p.sources.includes(hoveredSource))?.id ?? null : null;
@@ -568,7 +590,9 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
               </ErrorBoundary>
             ) : (
               <div className="absolute inset-x-3 top-14 bottom-7">
-                <Elevation cabinet={cab} doorGap={profile.construction.doorGap} boards={profile.boards} highlight={highlight} onHoverSource={setHoveredSource} />
+                {cabIndex === null
+                  ? <FurnitureElevation cabinets={build.cabinets} doorGap={profile.construction.doorGap} boards={profile.boards} highlight={(src) => highlight.has(src)} onHoverSource={setHoveredSource} />
+                  : <Elevation cabinet={cab} doorGap={profile.construction.doorGap} boards={profile.boards} highlight={highlight} onHoverSource={setHoveredSource} />}
               </div>
             )}
           </div>
@@ -580,7 +604,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button variant="ghost" size="sm" aria-pressed={allMeubles} aria-keyshortcuts={ariaKeys(kb.allMeubles)}
-                    onClick={() => { setAllMeubles((v) => !v); setCabinetIndex(0); }}
+                    onClick={() => { setAllMeubles((v) => !v); setCabinetIndex(null); }}
                     className={cn("shrink-0 text-muted-foreground", allMeubles && "bg-primary-soft text-primary hover:bg-primary-soft hover:text-primary")}>
                     <Layers />{tm.all}
                   </Button>
@@ -589,9 +613,10 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
               </Tooltip>
             )}
             {view === "2d" && build.cabinets.length > 1 && (
-              <Select value={String(cabIndex)} onValueChange={(v) => setCabinetIndex(Number(v))}>
-                <SelectTrigger size="sm" aria-label={t.editor.cabinet} className="min-w-0 border-0 shadow-none dark:bg-transparent"><SelectValue /></SelectTrigger>
+              <Select value={cabIndex === null ? "all" : String(cabIndex)} onValueChange={(v) => setCabinetIndex(v === "all" ? null : Number(v))}>
+                <SelectTrigger size="sm" aria-label={t.editor.cabinet} aria-keyshortcuts={ariaKeys(kb.nextCabinet)} className="min-w-0 border-0 shadow-none dark:bg-transparent"><SelectValue /></SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="all">{t.project.wholeUnit}</SelectItem>
                   {build.cabinets.map((c, k) => <SelectItem key={c.id} value={String(k)}>{t.editor.cabinetOption(k + 1, c.name || c.id)}</SelectItem>)}
                 </SelectContent>
               </Select>
@@ -619,7 +644,9 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
               {multi && <p className="mt-0.5 truncate text-sm font-medium" title={showAll ? tm.all : meuble.name}>{showAll ? tm.count(projectDesign.meubles.length) : meuble.name}</p>}
               {project.customer && <p className="mt-1 truncate text-xs text-muted-foreground">{project.customer}</p>}
               <p className="truncate text-xs text-muted-foreground">
-                {showAll && cab.name ? `${cab.name} · ` : ""}{cab.width} × {cab.height} × {cab.depth} mm · {t.project.columns(cab.columns.length)}
+                {cabIndex === null
+                  ? <>{overall.width} × {overall.height} × {overall.depth} mm{build.cabinets.length > 1 ? ` · ${t.project.cabinets(build.cabinets.length)}` : ` · ${t.project.columns(cab.columns.length)}`}</>
+                  : <>{cab.name ? `${cab.name} · ` : ""}{cab.width} × {cab.height} × {cab.depth} mm · {t.project.columns(cab.columns.length)}</>}
               </p>
             </div>
             <Chip color={front} size="header" />
