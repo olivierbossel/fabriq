@@ -70,6 +70,8 @@ export class SceneRenderer {
   private stopRequested = false;
   /** True while the path tracer owns the canvas. */
   tracing = false;
+  /** Samples the path tracer has drawn: until the first one, the preview keeps the canvas (its image would be black). */
+  private traced = 0;
 
   constructor(private readonly renderer: WebGPURenderer) {}
 
@@ -81,7 +83,7 @@ export class SceneRenderer {
 
   /** The interactive preview: rasterised with soft shadows, GTAO and the grade. */
   preview(scene: Scene, camera: Camera) {
-    if (this.tracing) {
+    if (this.tracing && this.traced > 0) {
       this.showTrace();
       return;
     }
@@ -234,6 +236,7 @@ export class SceneRenderer {
         }
         tracer.renderSample();
         await device.queue.onSubmittedWorkDone();
+        this.traced++;
         const now = performance.now();
         if (now - lastShown > 200) {
           lastShown = now;
@@ -270,6 +273,7 @@ export class SceneRenderer {
 
   private release() {
     this.tracing = false;
+    this.traced = 0;
     this.tracer?.dispose();
     this.tracer = null;
     this.hdr?.dispose();

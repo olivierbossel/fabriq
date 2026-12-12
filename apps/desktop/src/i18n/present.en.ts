@@ -111,6 +111,7 @@ export const presentEn = {
     elapsed: (time: string) => `${time} elapsed`,
     remaining: (time: string) => `about ${time} left`,
     saved: "Render saved to the project",
+    shown: "Last render · move the view to go back to the preview",
     failed: (reason: string) => `Render failed. ${reason}`,
   },
   gallery: {

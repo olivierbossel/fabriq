@@ -139,6 +139,12 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
     ...s, placements: { ...s.placements, [id]: { ...placementOf(s, id), ...patch } },
   })), [update]);
   const busy = progress !== null;
+  // The last render stays over the preview, until the view is acted on or the scene changes.
+  const [still, setStill] = useState<{ url: string; key: string } | null>(null);
+  const leaveStill = useCallback(() => setStill(null), []);
+  useEffect(() => () => { if (still) URL.revokeObjectURL(still.url); }, [still]);
+  const sceneKey = JSON.stringify(settings);
+  const shownStill = still && still.key === sceneKey ? still : null;
   // The fronts' resolved poses of each meuble (from the viewport), shown in the Fronts list; a click on a front toggles it.
   const [frontsBy, setFrontsBy] = useState<ReadonlyMap<string, ResolvedFronts>>(new Map());
   const resolvers = useRef(new Map<string, (open: readonly OpenEntry[]) => ResolvedFronts>());
@@ -312,6 +318,7 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
       const hdBytes = used.render.engine === "pathtraced" && hd.present.has(hdName) ? await platform.sceneAssets.read(hdName).catch(() => null) : null;
       const image = await view.current.render(setProgress, hdBytes);
       if (!image) return;
+      setStill({ url: URL.createObjectURL(new Blob([image.png as BlobPart], { type: "image/png" })), key: JSON.stringify(used) });
       const record: Omit<RenderRecord, "sha256" | "mediaType"> = {
         id: newRenderId(), width: image.width, height: image.height, createdAt: new Date().toISOString(), engine: used.render.engine,
         samples: image.samples, denoised: image.denoised, durationMs: Math.round(image.durationMs), settings: used,
@@ -384,6 +391,7 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
           <section aria-label={p.viewport} className="canvas-grid relative min-h-0 flex-1 overflow-hidden">
             {gpu ? (
               <Viewport settings={settings} meubles={meubles} handle={view} busy={busy}
+                still={!busy && shownStill ? { url: shownStill.url, label: p.render.shown } : null} onLeaveStill={leaveStill}
                 onFreeCamera={(pose) => set("camera", { preset: "free", free: pose })} onFronts={onFronts} onFrontClick={clickFront} onFrontDrag={dragFront} onFrontRefuse={refuseFront}
                 onSelectMeuble={onSelect} onPlaceMeuble={placeMeuble} onPlaced={setPlaced} />
             ) : (
@@ -885,7 +893,9 @@ function Gallery({ projectId, projectName, renders, thumbnail, intl, onDelete, o
           {renders.map((r) => (
             <li key={r.id} className="shrink-0">
               <button type="button" onClick={() => setOpen(r.id)} aria-label={thumbnail === r.id ? `${g.open(index(r.id))}, ${g.thumbnail}` : g.open(index(r.id))}
-                className="relative block h-16 overflow-hidden rounded-md border bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50" style={{ aspectRatio: `${r.width} / ${r.height}` }}>
+                className="relative block h-16 overflow-hidden rounded-md border bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                // A width of its own: an aspect ratio alone can come out 0 wide in a shrink-to-fit list (WebKit).
+                style={{ width: Math.round((64 * r.width) / r.height) }}>
                 {urls[r.sha256] && <img src={urls[r.sha256]} alt="" className="size-full object-cover" draggable={false} />}
                 {thumbnail === r.id && <Star className="absolute top-1 right-1 size-3.5 fill-current text-white drop-shadow" aria-hidden="true" />}
               </button>

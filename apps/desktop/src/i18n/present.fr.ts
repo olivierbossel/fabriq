@@ -115,6 +115,7 @@ export const presentFr: typeof presentEn = {
     elapsed: (time: string) => `${time} écoulé`,
     remaining: (time: string) => `encore ${time} environ`,
     saved: "Rendu enregistré dans le projet",
+    shown: "Dernier rendu · bougez la vue pour revenir à l’aperçu",
     failed: (reason: string) => `Échec du rendu. ${reason}`,
   },
   gallery: {

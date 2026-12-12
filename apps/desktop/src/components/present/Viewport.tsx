@@ -96,7 +96,7 @@ export interface FrontsEvents {
   onPlaced?: ((placed: readonly PlacedMeuble[]) => void) | undefined;
 }
 
-export function Viewport({ settings, meubles, handle, onFreeCamera, busy, ...events }: {
+export function Viewport({ settings, meubles, handle, onFreeCamera, busy, still, onLeaveStill, ...events }: {
   settings: SceneSettings;
   /** Every meuble of the project (the scene shows those its placements leave visible). */
   meubles: readonly FurnitureInput[];
@@ -105,6 +105,9 @@ export function Viewport({ settings, meubles, handle, onFreeCamera, busy, ...eve
   onFreeCamera: (pose: { position: Vec3; target: Vec3 }) => void;
   /** A render is under way: the camera stays put. */
   busy: boolean;
+  /** The last render, shown over the preview until the view is pressed, scrolled or zoomed (`onLeaveStill`). */
+  still?: { url: string; label: string } | null | undefined;
+  onLeaveStill?: (() => void) | undefined;
 } & FrontsEvents) {
   const box = useRef<HTMLDivElement>(null);
   const [space, setSpace] = useState({ width: 0, height: 0 });
@@ -127,12 +130,20 @@ export function Viewport({ settings, meubles, handle, onFreeCamera, busy, ...eve
   return (
     <div ref={box} className="absolute inset-0">
       {frame.width > 0 && (
-        <div className="absolute overflow-hidden rounded-md shadow-sm ring-1 ring-border" style={{ left: frame.x, top: frame.y, width: frame.width, height: frame.height }}>
+        <div className="absolute overflow-hidden rounded-md shadow-sm ring-1 ring-border" style={{ left: frame.x, top: frame.y, width: frame.width, height: frame.height }}
+          // Acting on the view brings the preview back; the press, scroll or zoom still goes through to it.
+          onPointerDownCapture={still ? onLeaveStill : undefined} onWheelCapture={still ? onLeaveStill : undefined}>
           <Canvas
             frameloop="demand" shadows="percentage" flat linear dpr={[1, 2]} camera={camera}
             gl={createRenderer}>
             <Stage settings={settings} meubles={meubles} handle={handle} onFreeCamera={onFreeCamera} busy={busy} {...events} />
           </Canvas>
+          {still && (
+            <>
+              <img src={still.url} alt="" draggable={false} className="pointer-events-none absolute inset-0 size-full object-contain" />
+              <p role="status" className="pointer-events-none absolute top-2 left-2 rounded-md bg-black/55 px-2 py-1 text-xs text-white">{still.label}</p>
+            </>
+          )}
         </div>
       )}
     </div>

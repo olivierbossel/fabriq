@@ -113,6 +113,7 @@ export const presentDe: typeof presentEn = {
     elapsed: (time: string) => `${time} vergangen`,
     remaining: (time: string) => `noch etwa ${time}`,
     saved: "Rendering im Projekt gespeichert",
+    shown: "Letztes Rendering · Ansicht bewegen, um zur Vorschau zurückzukehren",
     failed: (reason: string) => `Rendern fehlgeschlagen. ${reason}`,
   },
   gallery: {
