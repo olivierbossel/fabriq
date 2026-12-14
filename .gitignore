@@ -11,3 +11,4 @@ audit/reference/dtm-ui-strings-fr.txt
 # Impeccable working material (mocks, scratch)
 apps/desktop/.impeccable/mocks/
 apps/desktop/.impeccable/tmp/
+dist-linux/
