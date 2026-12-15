@@ -95,9 +95,16 @@ export async function commitConversion(deps: CommitDeps, input: CommitInput): Pr
       if (!m) throw new Error(`no meuble ${id} in project ${projectId}`);
       // The meuble keeps its id (its place in the room), its name and its own defaults (its styling).
       const own = meubleDesign(stored.design, id).defaults;
+      // Its cabinets and its trims (fascias, plinths, fillers) are the reading's, built as a new meuble would be: the old
+      // trims referred to the old cabinets and go with them.
+      const read = addMeuble({ ...stored.design, meubles: [] }, version.design, m.name, { id }).project.meubles[0]!;
       design = {
         ...stored.design,
-        meubles: stored.design.meubles.map((x) => (x.id === id ? { ...x, ...(own ? { defaults: own } : {}), cabinets: version.design.cabinets, sourceAssetSha: sha } : x)),
+        meubles: stored.design.meubles.map((x) => {
+          if (x.id !== id) return x;
+          const { trims: _old, ...rest } = x;
+          return { ...rest, ...(own ? { defaults: own } : {}), cabinets: read.cabinets, ...(read.trims?.length ? { trims: read.trims } : {}), sourceAssetSha: sha };
+        }),
       };
     }
   }

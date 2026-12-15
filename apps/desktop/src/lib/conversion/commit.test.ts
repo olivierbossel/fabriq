@@ -72,6 +72,21 @@ describe("commitConversion", () => {
     expect(parseRecord(await store.readAsset(p.id, recordAsset(assets, id)!.sha256))!.kept).toBe(2);
   });
 
+  it("updates a meuble whose trims refer to cabinets the reading does not have", async () => {
+    const { store, deps } = setup();
+    const p = await existing(store);
+    const id = p.design.meubles[0]!.id;
+    const m = p.design.meubles[0]!;
+    const c10 = { ...m.cabinets[0]!, id: "c10" };
+    const withTrim = { ...p.design, meubles: [{ ...m, cabinets: [...m.cabinets, c10], trims: [{ id: "f", kind: "filler" as const, cabinet: "c10", side: "left" as const, width: 40 }] }] };
+    await store.update(p.id, { design: withTrim });
+    await commitConversion(deps, { target: { kind: "update", projectId: p.id, meubleId: id }, session, kept: 1, drawing: drawing("a"), meubleName: "x" });
+    const after = (await store.get(p.id))!.design.meubles[0]!;
+    expect(after.cabinets.map((c) => c.id)).toEqual(["c1"]);
+    expect(after).not.toHaveProperty("trims");
+    expect(after.name).toBe("Bookcase");
+  });
+
   it("removes what it added when storing fails", async () => {
     const { store } = setup();
     const p = await existing(store);

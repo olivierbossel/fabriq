@@ -121,7 +121,7 @@ export const conversionIt: typeof conversionEn = {
     addOpen: (project) => `Aggiungi a ${project}`,
     addOther: "Aggiungi a un altro progetto",
     newProject: "Nuovo progetto",
-    update: (unit, project) => `Aggiorna ${unit} in ${project}`,
+    update: (unit, project) => (unit.trim().toLowerCase() === project.trim().toLowerCase() ? `Aggiorna ${unit}` : `Aggiorna ${unit} in ${project}`),
     updateNote: "I suoi corpi vengono sostituiti. Nome, posto nella stanza e finitura restano.",
     projectName: "Nome del progetto",
     customer: "Cliente",

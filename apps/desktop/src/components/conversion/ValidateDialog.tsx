@@ -87,7 +87,7 @@ export function ValidateDialog({ open, onOpenChange, unitName, fileBase, origin,
       <div className="flex items-center gap-2.5">
         <RadioGroupItem value={value} id={`${id}-${value}`} />
         <Label htmlFor={`${id}-${value}`} className="min-w-0 flex-1 cursor-pointer text-sm font-medium text-foreground">
-          <span className="truncate">{label}</span>
+          <span className="break-words">{label}</span>
         </Label>
       </div>
       {choice === value && extra}
@@ -98,7 +98,7 @@ export function ValidateDialog({ open, onOpenChange, unitName, fileBase, origin,
     <Dialog open={open} onOpenChange={(v) => !busy && onOpenChange(v)}>
       <DialogContent className="sm:max-w-lg" closeLabel={t.shell.close}
         onOpenAutoFocus={(e) => { e.preventDefault(); (nameRef.current ?? (e.currentTarget as HTMLElement).querySelector<HTMLElement>("button[type=submit]"))?.focus(); }}>
-        <form className="grid gap-5" onSubmit={(e) => { e.preventDefault(); void submit(); }}
+        <form className="grid min-w-0 gap-5" onSubmit={(e) => { e.preventDefault(); void submit(); }}
           // ↵ on a choice confirms it, as in a field.
           onKeyDown={(e) => { if (e.key === "Enter" && (e.target as HTMLElement).getAttribute("role") === "radio" && ready && !busy) { e.preventDefault(); void submit(); } }}>
           <DialogHeader>
@@ -116,7 +116,7 @@ export function ValidateDialog({ open, onOpenChange, unitName, fileBase, origin,
             </div>
           )}
 
-          <fieldset className="grid gap-1.5">
+          <fieldset className="grid min-w-0 gap-1.5">
             <legend className="mb-1.5 text-sm font-medium text-muted-foreground">{d.where}</legend>
             <RadioGroup value={choice} onValueChange={(v) => setChoice(v as Choice)} className="gap-2">
               {origin && option("update", d.update(origin.meubleName, origin.projectName), <p className="pl-7 text-xs text-muted-foreground">{d.updateNote}</p>)}
@@ -153,7 +153,7 @@ export function ValidateDialog({ open, onOpenChange, unitName, fileBase, origin,
           </fieldset>
 
           {rules.length > 0 && (
-            <fieldset className="grid gap-1.5">
+            <fieldset className="grid min-w-0 gap-1.5">
               <legend className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
                 {d.rules}
                 <InfoTip label={d.rules}>{d.rulesHint}</InfoTip>
@@ -169,7 +169,7 @@ export function ValidateDialog({ open, onOpenChange, unitName, fileBase, origin,
           )}
 
           {choice === "other" && !other && <p className="text-xs text-muted-foreground">{d.chooseProject}</p>}
-          {error && <p className="text-xs font-medium text-foreground" role="alert">{d.failed(error)}</p>}
+          {error && <p className="text-xs font-medium break-words text-foreground" role="alert">{d.failed(error)}</p>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>{d.cancel}</Button>
             <Button type="submit" disabled={!ready || busy}>{d.confirm[choice === "update" ? "update" : choice === "new" ? "new" : "add"]}</Button>

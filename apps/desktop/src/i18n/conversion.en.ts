@@ -125,7 +125,7 @@ export const conversionEn = {
     addOpen: (project: string) => `Add to ${project}`,
     addOther: "Add to another project",
     newProject: "New project",
-    update: (unit: string, project: string) => `Update ${unit} in ${project}`,
+    update: (unit: string, project: string) => (unit.trim().toLowerCase() === project.trim().toLowerCase() ? `Update ${unit}` : `Update ${unit} in ${project}`),
     updateNote: "Its cabinets are replaced. Its name, place in the room and styling stay.",
     projectName: "Project name",
     customer: "Customer",
