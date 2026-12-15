@@ -135,14 +135,15 @@ pub fn build(app: &AppHandle<tauri::Wry>) -> tauri::Result<tauri::menu::Menu<tau
                 pkg.name.clone(),
                 true,
                 &[
-                    &PredefinedMenuItem::about(app, None, Some(about))?,
+                    // Named after the app: left to macOS, these items take the binary's name ("desktop" in dev).
+                    &PredefinedMenuItem::about(app, Some(&format!("About {}", pkg.name)), Some(about))?,
                     &PredefinedMenuItem::separator(app)?,
                     &PredefinedMenuItem::services(app, None)?,
                     &PredefinedMenuItem::separator(app)?,
-                    &PredefinedMenuItem::hide(app, None)?,
+                    &PredefinedMenuItem::hide(app, Some(&format!("Hide {}", pkg.name)))?,
                     &PredefinedMenuItem::hide_others(app, None)?,
                     &PredefinedMenuItem::separator(app)?,
-                    &PredefinedMenuItem::quit(app, None)?,
+                    &PredefinedMenuItem::quit(app, Some(&format!("Quit {}", pkg.name)))?,
                 ],
             )?,
             &Submenu::with_items(app, "File", true, &[&convert, &PredefinedMenuItem::separator(app)?, &close])?,
