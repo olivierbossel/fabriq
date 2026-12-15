@@ -12,7 +12,7 @@ export {
   type ReworkOptions, type ReworkPart, type KeptValue, type KeptConflict, type ReworkResult,
 } from "./intake.ts";
 export {
-  BUILTIN_TOKENS, BUILTIN_GROUPS, isBuiltinToken, tokenValues, defaultsOf, tokenText, resolveTokens,
+  BUILTIN_TOKENS, BUILTIN_GROUPS, UNGROUPED, isBuiltinToken, tokenValues, defaultsOf, tokenText, resolveTokens,
   type BuiltinToken, type TokenGroup, type TokenValue,
 } from "./tokens.ts";
 export { embed, embeddingRequest, embeddingVectors, probeEmbedding, hasEmbeddings, cosineSimilarity } from "./embeddings.ts";

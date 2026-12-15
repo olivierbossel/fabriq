@@ -49,7 +49,7 @@ export function ValuesSection() {
     return [...values.values()].filter((v) => !q || norm(`${label(v.key)} ${v.key}`).includes(q));
   }, [values, query, label]);
 
-  /** A new value of the workshop's own, in `group` when given (a group of the workshop's or a built-in one). */
+  /** A new value of the workshop's own, in `group` when given, else in its usual group ("custom", or none once removed). */
   const add = (group?: string) => {
     const key = freeTokenKey(profile, tv.newKey);
     const inGroup = group && group !== "custom" ? { group } : {};
@@ -114,7 +114,7 @@ export function ValuesSection() {
       <DropdownMenuContent align="end" className="min-w-48">
         <DropdownMenuLabel className="text-xs text-muted-foreground">{tv.moveTo}</DropdownMenuLabel>
         <DropdownMenuRadioGroup value={v.group} onValueChange={(g) => edit((p) => moveToken(p, v.key, g))}>
-          {groups.map((g) => <DropdownMenuRadioItem key={g.id} value={g.id}>{g.name}</DropdownMenuRadioItem>)}
+          {groups.filter((g) => g.own).map((g) => <DropdownMenuRadioItem key={g.id} value={g.id}>{g.name}</DropdownMenuRadioItem>)}
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -136,17 +136,18 @@ export function ValuesSection() {
 
       {groups.map((g) => {
         const items = shown.filter((v) => v.group === g.id);
-        // Empty groups show only when not searching: the workshop's own (to fill) and its values' place.
-        if (!items.length && (query || (!g.own && g.id !== "custom"))) return null;
-        const gi = tokenGroupsOf(profile).findIndex((x) => x.id === g.id);
+        // Empty groups show only when not searching, to be filled; "ungrouped" only when it has values.
+        if (!items.length && (query || !g.own)) return null;
+        const groupLabel = tokenGroupsOf(profile).find((x) => x.id === g.id)?.label;
         return (
           <section key={g.id} className="grid gap-1.5" aria-label={g.name}>
             {g.own ? (
               <div className="flex items-center gap-1">
-                <Input aria-label={tv.groupName} value={tokenGroupsOf(profile)[gi]?.label ?? ""} readOnly={readOnly} maxLength={60}
+                {/* A starting group not renamed shows its usual name as the placeholder; left blank, it takes it again. */}
+                <Input aria-label={tv.groupName} value={groupLabel ?? ""} placeholder={g.name} readOnly={readOnly} maxLength={60}
                   autoFocus={g.id === freshGroup} onFocus={(e) => g.id === freshGroup && e.currentTarget.select()}
-                  aria-invalid={!tokenGroupsOf(profile)[gi]?.label.trim() || undefined}
-                  className="h-7 w-auto max-w-72 min-w-24 border-transparent bg-transparent px-1 text-xs font-medium text-muted-foreground shadow-none field-sizing-content hover:border-input focus-visible:text-foreground dark:bg-transparent"
+                  aria-invalid={(groupLabel !== undefined && !groupLabel.trim()) || undefined}
+                  className="h-7 w-auto max-w-72 min-w-24 border-transparent bg-transparent px-1 text-xs font-medium text-muted-foreground shadow-none field-sizing-content placeholder:text-muted-foreground hover:border-input focus-visible:text-foreground dark:bg-transparent"
                   onChange={(e) => edit((p) => renameTokenGroup(p, g.id, e.target.value))} />
                 {!readOnly && (
                   <>
@@ -166,7 +167,7 @@ export function ValuesSection() {
                 )}
               </div>
             ) : <h3 className="px-1 text-xs font-medium text-muted-foreground">{g.name}</h3>}
-            {!items.length && <p className="rounded-lg border border-dashed px-4 py-4 text-sm text-muted-foreground">{g.own ? tv.emptyGroup : tv.noOwn}</p>}
+            {!items.length && <p className="rounded-lg border border-dashed px-4 py-4 text-sm text-muted-foreground">{tv.emptyGroup}</p>}
             <ul className="grid gap-1.5">
               {items.map((v) => {
                 const uses = rules(v.key);

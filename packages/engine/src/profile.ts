@@ -405,13 +405,20 @@ export const IntakeTokenSchema = z.object({
 export type IntakeToken = z.infer<typeof IntakeTokenSchema>;
 export type IntakeTokenInput = z.input<typeof IntakeTokenSchema>;
 
-/** A group of values the workshop made in Settings › Values, to organise them; it changes nothing else. */
+/**
+ * A group of values in Settings › Values, to organise them; it changes nothing else. The starting groups have the
+ * ids of the built-in ones (`depth`, `height`, `thickness`, `module`, `custom`) and no label until renamed (the
+ * interface names them); the workshop's new ones are `g1`, `g2`…
+ */
 export const IntakeTokenGroupSchema = z.object({
   id: z.string().regex(TOKEN_KEY),
-  label: z.string().trim().min(1).max(60),
+  label: z.string().trim().min(1).max(60).optional(),
 });
 export type IntakeTokenGroup = z.infer<typeof IntakeTokenGroupSchema>;
 export type IntakeTokenGroupInput = z.input<typeof IntakeTokenGroupSchema>;
+
+/** The groups of a profile that never changed them, in order. */
+export const DEFAULT_TOKEN_GROUPS: readonly IntakeTokenGroup[] = [{ id: "depth" }, { id: "height" }, { id: "thickness" }, { id: "module" }, { id: "custom" }];
 
 export const CompanyProfileSchema = z.object({
   id: z.string(),
@@ -438,8 +445,8 @@ export const CompanyProfileSchema = z.object({
   intakeRules: z.array(IntakeRuleSchema).default([]),
   /** Values the rules refer to, and overrides of the built-in ones (see `IntakeTokenSchema`). */
   intakeTokens: z.array(IntakeTokenSchema).default([]),
-  /** The workshop's own groups of values, in their order (see `IntakeTokenGroupSchema`). */
-  intakeTokenGroups: z.array(IntakeTokenGroupSchema).default([]),
+  /** The groups the values are listed in, in order (see `IntakeTokenGroupSchema`). */
+  intakeTokenGroups: z.array(IntakeTokenGroupSchema).default(() => DEFAULT_TOKEN_GROUPS.map((g) => ({ ...g }))),
 });
 export type CompanyProfile = z.infer<typeof CompanyProfileSchema>;
 export type CompanyProfileInput = z.input<typeof CompanyProfileSchema>;

@@ -1,5 +1,5 @@
 import { isBuiltinToken, tokenText, tokenValues, type TokenValue } from "@timbr/ai";
-import { freeRuleId, IntakeRuleSchema, IntakeTokenSchema, tokensIn, type CompanyProfileInput, type InputIssue, type IntakeRuleInput, type IntakeTokenGroupInput, type IntakeTokenInput } from "@timbr/engine";
+import { DEFAULT_TOKEN_GROUPS, freeRuleId, IntakeRuleSchema, IntakeTokenSchema, tokensIn, type CompanyProfileInput, type InputIssue, type IntakeRuleInput, type IntakeTokenGroupInput, type IntakeTokenInput } from "@timbr/engine";
 import { z } from "zod";
 import type { ProfileStore, ProfileVersion } from "./profiles";
 
@@ -148,7 +148,8 @@ export function setBuiltinToken(p: CompanyProfileInput, key: string, value: numb
 /* Groups (display only) ------------------------------------------------------------------------------------------ */
 
 type Groups = IntakeTokenGroupInput[];
-export const tokenGroupsOf = (p: CompanyProfileInput): Groups => (p as { intakeTokenGroups?: Groups }).intakeTokenGroups ?? [];
+/** The groups values are listed in; a profile that never changed them has the starting ones. */
+export const tokenGroupsOf = (p: CompanyProfileInput): Groups => (p as { intakeTokenGroups?: Groups }).intakeTokenGroups ?? DEFAULT_TOKEN_GROUPS.map((g) => ({ ...g }));
 const withGroups = (p: CompanyProfileInput, intakeTokenGroups: Groups): CompanyProfileInput => ({ ...p, intakeTokenGroups } as CompanyProfileInput);
 
 /** A new group of values, after the others; returns its id (`g1`, `g2`…). */
@@ -160,8 +161,10 @@ export function addTokenGroup(p: CompanyProfileInput, label: string): { profile:
   return { profile: withGroups(p, [...tokenGroupsOf(p), { id, label }]), id };
 }
 
+/** Renames a group; a starting group left blank takes its usual name again. */
 export function renameTokenGroup(p: CompanyProfileInput, id: string, label: string): CompanyProfileInput {
-  return withGroups(p, tokenGroupsOf(p).map((g) => (g.id === id ? { ...g, label } : g)));
+  const starting = DEFAULT_TOKEN_GROUPS.some((g) => g.id === id);
+  return withGroups(p, tokenGroupsOf(p).map((g) => (g.id !== id ? g : starting && !label.trim() ? { id } : { ...g, label })));
 }
 
 /** Lists a value in a group; `null` or its usual group puts it back there. */
@@ -177,7 +180,7 @@ export function moveToken(p: CompanyProfileInput, key: string, group: string | n
   return withTokens(p, keep ? tokensOf(p).map((t) => (t.key === key ? next : t)) : tokensOf(p).filter((t) => t.key !== key));
 }
 
-/** Removes a group: its values go back to their usual groups. */
+/** Removes a group: its values go back to their usual groups, or to none when that group is gone too. */
 export function removeTokenGroup(p: CompanyProfileInput, id: string): CompanyProfileInput {
   const moved = tokensOf(p).filter((t) => t.group === id).reduce((q, t) => moveToken(q, t.key, null), p);
   return withGroups(moved, tokenGroupsOf(p).filter((g) => g.id !== id));
@@ -209,7 +212,7 @@ export function tokenProblems(p: CompanyProfileInput): InputIssue[] {
     }
   });
   tokenGroupsOf(p).forEach((g, i) => {
-    if (!g.label?.trim()) issues.push({ path: `intakeTokenGroups.${i}.label`, message: "required", code: "required" });
+    if (g.label !== undefined && !g.label.trim()) issues.push({ path: `intakeTokenGroups.${i}.label`, message: "required", code: "required" });
   });
   rulesOf(p).forEach((r, i) => {
     const unknown = tokensIn(r.text).filter((k) => !known.has(k));

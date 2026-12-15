@@ -45,6 +45,9 @@ describe("intake tokens in the profile", () => {
 
   it("defaults to none", () => {
     expect(parseProfile(sampleSwissWorkshop).intakeTokens).toEqual([]);
+    // Groups of values: a profile that never changed them has the starting five, with no names of their own.
+    expect(parseProfile(sampleSwissWorkshop).intakeTokenGroups).toEqual([{ id: "depth" }, { id: "height" }, { id: "thickness" }, { id: "module" }, { id: "custom" }]);
+    expect(diffProfiles(sampleSwissWorkshop, { ...sampleSwissWorkshop, intakeTokenGroups: [{ id: "depth" }, { id: "height" }, { id: "thickness" }, { id: "module" }, { id: "custom" }] })).toEqual([]);
   });
 
   it("checks key syntax and unique keys", () => {

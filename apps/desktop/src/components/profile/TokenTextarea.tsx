@@ -1,5 +1,5 @@
-import { BUILTIN_GROUPS, resolveTokens, tokenText, tokenValues, type TokenValue } from "@timbr/ai";
-import { tokensIn, type IntakeTokenGroupInput, type IntakeTokenInput } from "@timbr/engine";
+import { resolveTokens, UNGROUPED, tokenText, tokenValues, type TokenValue } from "@timbr/ai";
+import { DEFAULT_TOKEN_GROUPS, tokensIn, type IntakeTokenGroupInput, type IntakeTokenInput } from "@timbr/engine";
 import { Braces } from "lucide-react";
 import { Fragment, useCallback, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -9,11 +9,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils";
 import { useI18n, type Messages } from "../../i18n";
 
-/** A group of values as listed: a built-in group, one of the workshop's own, or "custom" (its values), with its name. */
+/** A group of values as listed, with its name: one of the profile's groups, or "ungrouped" (values whose group is gone). */
 export interface TokenGroupView {
   id: string;
   name: string;
-  /** The workshop's own group (renamed and removed in Settings › Values). */
+  /** One of the profile's groups (renamed and removed in Settings › Values); false for "ungrouped". */
   own: boolean;
 }
 
@@ -30,11 +30,16 @@ export function useTokens(profile: TokenProfile) {
   const values = useMemo(() => tokenValues(profile as never), [profile]);
   const label = useCallback((key: string) => tokenLabel(t, values.get(key), key), [t, values]);
   const groups = useMemo<TokenGroupView[]>(() => [
-    ...BUILTIN_GROUPS.map((id) => ({ id, name: tv.group[id], own: false })),
-    ...(profile.intakeTokenGroups ?? []).map((g) => ({ id: g.id, name: g.label.trim() || tv.unnamedGroup, own: true })),
-    { id: "custom", name: tv.group.custom, own: false },
+    ...(profile.intakeTokenGroups ?? DEFAULT_TOKEN_GROUPS).map((g) => ({ id: g.id, name: groupName(tv, g), own: true })),
+    { id: UNGROUPED, name: tv.ungrouped, own: false },
   ], [profile.intakeTokenGroups, tv]);
   return { values, label, groups };
+}
+
+/** A group's name: its own, else the usual name of a starting group. */
+export function groupName(tv: Messages["profileEditor"]["values"], g: IntakeTokenGroupInput): string {
+  if (g.label?.trim()) return g.label.trim();
+  return g.id in tv.group ? tv.group[g.id as keyof typeof tv.group] : tv.unnamedGroup;
 }
 
 export function tokenLabel(t: Messages, v: TokenValue | undefined, key: string): string {

@@ -1,4 +1,4 @@
-import { tokenValues } from "@timbr/ai";
+import { tokenValues, UNGROUPED } from "@timbr/ai";
 import { parseDesign, sampleSwissWorkshop, type CompanyProfileInput, type IntakeRuleInput } from "@timbr/engine";
 import { describe, expect, it } from "vitest";
 import { conversionReducer, initialConversion, pendingSuggestions } from "./conversion/session";
@@ -232,6 +232,7 @@ describe("numbers written as values", () => {
 });
 
 describe("groups of values", () => {
+  const DEFAULTS = [{ id: "depth" }, { id: "height" }, { id: "thickness" }, { id: "module" }, { id: "custom" }];
   const p0 = { ...sampleSwissWorkshop, intakeTokens: [{ key: "desk_height", label: "Hauteur bureau", value: 750, unit: "mm" }] } as CompanyProfileInput;
 
   it("adds, renames and lists values in a group of the workshop's own", () => {
@@ -239,7 +240,7 @@ describe("groups of values", () => {
     expect(id).toBe("g1");
     expect(addTokenGroup(p1, "x").id).toBe("g2");
     const p2 = moveToken(moveToken(renameTokenGroup(p1, id, "Bureau"), "desk_height", id), "desk_depth", id);
-    expect(tokenGroupsOf(p2)).toEqual([{ id: "g1", label: "Bureau" }]);
+    expect(tokenGroupsOf(p2)).toEqual([...DEFAULTS, { id: "g1", label: "Bureau" }]);
     const values = tokenValues(p2 as never);
     expect(values.get("desk_height")).toMatchObject({ group: "g1", home: "custom", value: 750 });
     // A built-in value moved keeps its standard value: only its group is stored.
@@ -262,7 +263,7 @@ describe("groups of values", () => {
   it("removing a group puts its values back in their usual groups", () => {
     const { profile, id } = addTokenGroup(p0, "Bureaux");
     const p = removeTokenGroup(moveToken(moveToken(profile, "desk_height", id), "desk_depth", id), id);
-    expect(tokenGroupsOf(p)).toEqual([]);
+    expect(tokenGroupsOf(p)).toEqual(DEFAULTS);
     expect(tokensOf(p)).toEqual([{ key: "desk_height", label: "Hauteur bureau", value: 750, unit: "mm" }]);
     // A group that is gone (an edited file) lists the value where it usually is.
     const stray = { ...p0, intakeTokens: [{ key: "desk_height", label: "H", value: 750, unit: "mm", group: "g9" }] } as CompanyProfileInput;
@@ -271,7 +272,31 @@ describe("groups of values", () => {
 
   it("flags a group without a name and a value of the workshop's without a value", () => {
     const { profile } = addTokenGroup({ ...p0, intakeTokens: [{ key: "x", label: "X" }] } as CompanyProfileInput, " ");
-    expect(tokenProblems(profile).map((i) => i.path).sort()).toEqual(["intakeTokenGroups.0.label", "intakeTokens.0.value"]);
+    expect(tokenProblems(profile).map((i) => i.path).sort()).toEqual(["intakeTokenGroups.5.label", "intakeTokens.0.value"]);
+  });
+
+  it("starts with the usual groups, which can be renamed, filled and removed like any other", () => {
+    expect(tokenGroupsOf(p0)).toEqual(DEFAULTS);
+    // Renamed, then left blank: a starting group takes its usual name again (no problem to fix).
+    const renamed = renameTokenGroup(p0, "height", "Hauteurs standard");
+    expect(tokenGroupsOf(renamed)[1]).toEqual({ id: "height", label: "Hauteurs standard" });
+    expect(tokenGroupsOf(renameTokenGroup(renamed, "height", " "))[1]).toEqual({ id: "height" });
+    // A value of the workshop's added in a starting group.
+    const added = moveToken(p0, "desk_height", "height");
+    expect(tokenValues(added as never).get("desk_height")).toMatchObject({ group: "height", home: "custom" });
+    // Removing a starting group: its built-in values have no usual group left, so they are ungrouped; the
+    // workshop's value goes back to its own usual group.
+    const p = removeTokenGroup(added, "height");
+    expect(tokenGroupsOf(p).map((g) => g.id)).toEqual(["depth", "thickness", "module", "custom"]);
+    const values = tokenValues(p as never);
+    expect(values.get("plinth_height")!.group).toBe(UNGROUPED);
+    expect(values.get("desk_height")!.group).toBe("custom");
+    expect(values.get("kitchen_depth")!.group).toBe("depth");
+    // Moving an ungrouped value into a group lists it there.
+    expect(tokenValues(moveToken(p, "plinth_height", "depth") as never).get("plinth_height")!.group).toBe("depth");
+    // With "custom" removed too, the workshop's own values are ungrouped.
+    expect(tokenValues(removeTokenGroup(p, "custom") as never).get("desk_height")!.group).toBe(UNGROUPED);
+    expect(tokenProblems(p)).toEqual([]);
   });
 
   it("leaves groups out of the rules file", () => {

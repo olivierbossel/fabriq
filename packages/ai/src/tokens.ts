@@ -1,4 +1,4 @@
-import type { CompanyProfile, IntakeTokenGroupInput, IntakeTokenInput } from "@timbr/engine";
+import { DEFAULT_TOKEN_GROUPS, type CompanyProfile, type IntakeTokenGroupInput, type IntakeTokenInput } from "@timbr/engine";
 import { defaultsFor, type IntakeDefaults } from "./intake.ts";
 
 /**
@@ -10,8 +10,11 @@ import { defaultsFor, type IntakeDefaults } from "./intake.ts";
  */
 
 export type TokenGroup = "depth" | "height" | "thickness" | "module";
-/** The built-in groups, in their order; the workshop's own groups come after them, and "custom" (its values) last. */
+/** The built-in values' usual groups (the profile lists its groups in `intakeTokenGroups`, these among them until removed). */
 export const BUILTIN_GROUPS: readonly TokenGroup[] = ["depth", "height", "thickness", "module"];
+
+/** Where a value is listed when neither its group nor its usual group exists any more. */
+export const UNGROUPED = "ungrouped";
 
 export interface BuiltinToken {
   key: string;
@@ -55,7 +58,7 @@ export interface TokenValue {
   /** The workshop's own value's name; built-in values are named by the interface. */
   label?: string;
   builtin: boolean;
-  /** The group it is listed in: a built-in group, one of the workshop's (`intakeTokenGroups`), or "custom". */
+  /** The group it is listed in: one of the profile's `intakeTokenGroups`, or "ungrouped" when its group is gone. */
   group: string;
   /** Its usual group, where it goes back when it leaves a group. */
   home: TokenGroup | "custom";
@@ -72,14 +75,17 @@ type TokenSource = Pick<CompanyProfile, "dimensionSystem"> & {
 /** Every value of a profile: the built-in ones (standard, or overridden) then the workshop's own, with later layers on top. */
 export function tokenValues(profile: TokenSource, ...layers: ReadonlyArray<readonly IntakeTokenInput[]>): Map<string, TokenValue> {
   const d = defaultsFor(profile.dimensionSystem);
-  const groups = new Set<string>([...BUILTIN_GROUPS, ...(profile.intakeTokenGroups ?? []).map((g) => g.id), "custom"]);
+  const groups = new Set<string>((profile.intakeTokenGroups ?? DEFAULT_TOKEN_GROUPS).map((g) => g.id));
+  // Its own group if it still exists, else its usual group, else none.
+  const placed = (group: string | undefined, home: string) => (group && groups.has(group) ? group : groups.has(home) ? home : UNGROUPED);
   const out = new Map<string, TokenValue>();
-  for (const t of BUILTIN_TOKENS) out.set(t.key, { key: t.key, value: t.get(d), unit: "mm", builtin: true, group: t.group, home: t.group, standard: t.get(d), overridden: false });
+  for (const t of BUILTIN_TOKENS) {
+    out.set(t.key, { key: t.key, value: t.get(d), unit: "mm", builtin: true, group: placed(undefined, t.group), home: t.group, standard: t.get(d), overridden: false });
+  }
   for (const layer of [profile.intakeTokens ?? [], ...layers]) {
     for (const t of layer) {
       const b = out.get(t.key);
-      // A group that is gone lists the value in its usual group again.
-      const group = (home: string) => (t.group && groups.has(t.group) ? t.group : home);
+      const group = (home: string) => placed(t.group, home);
       if (b?.builtin) {
         // A built-in value stays a number in mm: anything else is a problem in the settings, not a value.
         const value = typeof t.value === "number" ? { value: t.value, overridden: t.value !== b.standard } : {};

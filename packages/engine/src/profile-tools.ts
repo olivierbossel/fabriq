@@ -3,7 +3,7 @@ import { parseProfile } from "./normalize.ts";
 import {
   BoardSchema, CompanyProfileSchema, ConstructionSchema, ContactSchema, DocumentsSchema, EdgeBandSchema, HardwareSchema, IntakeRuleSchema, IntakeTokenGroupSchema, IntakeTokenSchema, MachineSchema, MarketSchema, PaymentSchema,
   PricingSchema,
-  MAX_INTAKE_RULES,
+  DEFAULT_TOKEN_GROUPS, MAX_INTAKE_RULES,
   type CompanyProfileInput,
 } from "./profile.ts";
 
@@ -76,7 +76,7 @@ function normalised(p: unknown): unknown {
   out.hardware = list(p.hardware, HardwareSchema as unknown as Schema);
   out.intakeRules = list(p.intakeRules ?? [], IntakeRuleSchema as unknown as Schema);
   out.intakeTokens = list(p.intakeTokens ?? [], IntakeTokenSchema as unknown as Schema);
-  out.intakeTokenGroups = list(p.intakeTokenGroups ?? [], IntakeTokenGroupSchema as unknown as Schema);
+  out.intakeTokenGroups = list(p.intakeTokenGroups ?? DEFAULT_TOKEN_GROUPS, IntakeTokenGroupSchema as unknown as Schema);
   out.construction = lenient(ConstructionSchema as unknown as Schema, p.construction);
   out.contact = lenient(ContactSchema as unknown as Schema, p.contact ?? {});
   out.payment = lenient(PaymentSchema as unknown as Schema, p.payment ?? {});
