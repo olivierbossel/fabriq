@@ -143,7 +143,7 @@ export function RulesSection() {
                 <Switch className="mt-1.5" checked={on} disabled={readOnly} aria-label={pr.enabled(r.id)} onCheckedChange={(v) => update(i, { enabled: v })} />
                 <div className="grid min-w-0 gap-1">
                   <TokenTextarea ariaLabel={pr.text(r.id)} value={r.text} readOnly={readOnly} maxLength={MAX_RULE_LENGTH} placeholder={pr.placeholder}
-                    autoFocus={r.id === fresh} values={tokens.values} label={tokens.label} invalid={!!err} className={cn(!on && "text-muted-foreground")}
+                    autoFocus={r.id === fresh} values={tokens.values} label={tokens.label} groups={tokens.groups} invalid={!!err} className={cn(!on && "text-muted-foreground")}
                     onChange={(text) => update(i, { text })}
                     footer={err && err.code !== "unknown_token" ? <span className="text-xs font-medium text-foreground" role="alert">{pr.textRequired}</span> : null} />
                   <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs text-muted-foreground">

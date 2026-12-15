@@ -396,11 +396,22 @@ export const TOKEN_UNITS = ["mm", "°", "%"] as const;
 export const IntakeTokenSchema = z.object({
   key: z.string().regex(TOKEN_KEY),
   label: z.string().trim().min(1).optional(),
-  value: z.union([z.number(), z.string().trim().min(1)]),
+  /** Needed by the workshop's own values; a built-in value without one keeps its standard (only its group moved). */
+  value: z.union([z.number(), z.string().trim().min(1)]).optional(),
   unit: z.enum(TOKEN_UNITS).optional(),
+  /** The group it is listed in (a built-in group or one of `intakeTokenGroups`); none: its usual group. Display only. */
+  group: z.string().regex(TOKEN_KEY).optional(),
 });
 export type IntakeToken = z.infer<typeof IntakeTokenSchema>;
 export type IntakeTokenInput = z.input<typeof IntakeTokenSchema>;
+
+/** A group of values the workshop made in Settings › Values, to organise them; it changes nothing else. */
+export const IntakeTokenGroupSchema = z.object({
+  id: z.string().regex(TOKEN_KEY),
+  label: z.string().trim().min(1).max(60),
+});
+export type IntakeTokenGroup = z.infer<typeof IntakeTokenGroupSchema>;
+export type IntakeTokenGroupInput = z.input<typeof IntakeTokenGroupSchema>;
 
 export const CompanyProfileSchema = z.object({
   id: z.string(),
@@ -427,6 +438,8 @@ export const CompanyProfileSchema = z.object({
   intakeRules: z.array(IntakeRuleSchema).default([]),
   /** Values the rules refer to, and overrides of the built-in ones (see `IntakeTokenSchema`). */
   intakeTokens: z.array(IntakeTokenSchema).default([]),
+  /** The workshop's own groups of values, in their order (see `IntakeTokenGroupSchema`). */
+  intakeTokenGroups: z.array(IntakeTokenGroupSchema).default([]),
 });
 export type CompanyProfile = z.infer<typeof CompanyProfileSchema>;
 export type CompanyProfileInput = z.input<typeof CompanyProfileSchema>;

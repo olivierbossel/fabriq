@@ -1,10 +1,11 @@
+import { tokenValues } from "@timbr/ai";
 import { parseDesign, sampleSwissWorkshop, type CompanyProfileInput, type IntakeRuleInput } from "@timbr/engine";
 import { describe, expect, it } from "vitest";
 import { conversionReducer, initialConversion, pendingSuggestions } from "./conversion/session";
 import { parseRecord, recordBytes, toRecord } from "./conversion/record";
 import {
   applyRuleChange, countUse, freeTokenKey, isUnused, mergeRules, mergeTokens, parseRulesFile, parseRulesFileTokens, publishRuleChange, removeToken, renameToken,
-  rulesFile, rulesToTokens, rulesUsing, setBuiltinToken, valuesToTokens, applyRulesToTokens, tokenProblems, tokensOf, UNUSED_AFTER,
+  rulesFile, rulesToTokens, addTokenGroup, moveToken, removeTokenGroup, renameTokenGroup, tokenGroupsOf, rulesUsing, setBuiltinToken, valuesToTokens, applyRulesToTokens, tokenProblems, tokensOf, UNUSED_AFTER,
 } from "./intake-rules";
 import { localProfileStore } from "./profiles";
 
@@ -218,14 +219,65 @@ describe("numbers written as values", () => {
 
   it("leaves numbers no value's name fits, or that several fit equally", () => {
     const values = new Map([
-      ["worktop_thickness", { key: "worktop_thickness", value: 40, unit: "mm", builtin: true, group: "thickness" as const }],
-      ["a_one", { key: "a_one", value: 45, unit: "°", label: "Angle one", builtin: false, group: "custom" as const }],
-      ["a_two", { key: "a_two", value: 45, unit: "°", label: "Angle two", builtin: false, group: "custom" as const }],
+      ["worktop_thickness", { key: "worktop_thickness", value: 40, unit: "mm", builtin: true, group: "thickness", home: "thickness" as const }],
+      ["a_one", { key: "a_one", value: 45, unit: "°", label: "Angle one", builtin: false, group: "custom", home: "custom" as const }],
+      ["a_two", { key: "a_two", value: 45, unit: "°", label: "Angle two", builtin: false, group: "custom", home: "custom" as const }],
     ]);
     const label = (k: string) => values.get(k)?.label ?? k.replace(/_/g, " ");
     expect(valuesToTokens("Handles sit 40 from the edge.", values, label).swaps).toEqual([]);
     expect(valuesToTokens("The worktop is 40 mm thick.", values, label).text).toBe("The worktop is {worktop_thickness} thick.");
     expect(valuesToTokens("The angle is 45°.", values, label).swaps).toEqual([]);
     expect(valuesToTokens("Angle one is 45 here, not 2×40 or r40.", values, label).swaps).toEqual([]);
+  });
+});
+
+describe("groups of values", () => {
+  const p0 = { ...sampleSwissWorkshop, intakeTokens: [{ key: "desk_height", label: "Hauteur bureau", value: 750, unit: "mm" }] } as CompanyProfileInput;
+
+  it("adds, renames and lists values in a group of the workshop's own", () => {
+    const { profile: p1, id } = addTokenGroup(p0, "Bureaux");
+    expect(id).toBe("g1");
+    expect(addTokenGroup(p1, "x").id).toBe("g2");
+    const p2 = moveToken(moveToken(renameTokenGroup(p1, id, "Bureau"), "desk_height", id), "desk_depth", id);
+    expect(tokenGroupsOf(p2)).toEqual([{ id: "g1", label: "Bureau" }]);
+    const values = tokenValues(p2 as never);
+    expect(values.get("desk_height")).toMatchObject({ group: "g1", home: "custom", value: 750 });
+    // A built-in value moved keeps its standard value: only its group is stored.
+    expect(values.get("desk_depth")).toMatchObject({ group: "g1", home: "depth", value: 600, overridden: false });
+    expect(tokensOf(p2).find((t) => t.key === "desk_depth")).toEqual({ key: "desk_depth", group: "g1" });
+    expect(tokenProblems(p2)).toEqual([]);
+  });
+
+  it("keeps the group when a built-in value changes or is reset, and drops the empty entry when it moves back", () => {
+    const { profile, id } = addTokenGroup(p0, "Bureaux");
+    let p = moveToken(profile, "desk_depth", id);
+    p = setBuiltinToken(p, "desk_depth", 650);
+    expect(tokensOf(p).find((t) => t.key === "desk_depth")).toEqual({ key: "desk_depth", value: 650, unit: "mm", group: id });
+    p = setBuiltinToken(p, "desk_depth", 600);
+    expect(tokensOf(p).find((t) => t.key === "desk_depth")).toEqual({ key: "desk_depth", group: id });
+    p = moveToken(p, "desk_depth", "depth");
+    expect(tokensOf(p).some((t) => t.key === "desk_depth")).toBe(false);
+  });
+
+  it("removing a group puts its values back in their usual groups", () => {
+    const { profile, id } = addTokenGroup(p0, "Bureaux");
+    const p = removeTokenGroup(moveToken(moveToken(profile, "desk_height", id), "desk_depth", id), id);
+    expect(tokenGroupsOf(p)).toEqual([]);
+    expect(tokensOf(p)).toEqual([{ key: "desk_height", label: "Hauteur bureau", value: 750, unit: "mm" }]);
+    // A group that is gone (an edited file) lists the value where it usually is.
+    const stray = { ...p0, intakeTokens: [{ key: "desk_height", label: "H", value: 750, unit: "mm", group: "g9" }] } as CompanyProfileInput;
+    expect(tokenValues(stray as never).get("desk_height")!.group).toBe("custom");
+  });
+
+  it("flags a group without a name and a value of the workshop's without a value", () => {
+    const { profile } = addTokenGroup({ ...p0, intakeTokens: [{ key: "x", label: "X" }] } as CompanyProfileInput, " ");
+    expect(tokenProblems(profile).map((i) => i.path).sort()).toEqual(["intakeTokenGroups.0.label", "intakeTokens.0.value"]);
+  });
+
+  it("leaves groups out of the rules file", () => {
+    const { profile, id } = addTokenGroup(p0, "Bureaux");
+    const p = moveToken(profile, "desk_height", id);
+    const file = JSON.parse(rulesFile([{ id: "r1", text: "Les bureaux font {desk_height}." }], tokensOf(p)));
+    expect(file.tokens).toEqual([{ key: "desk_height", label: "Hauteur bureau", value: 750, unit: "mm" }]);
   });
 });

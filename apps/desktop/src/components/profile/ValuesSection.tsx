@@ -1,22 +1,23 @@
 import { tokenText, type TokenValue } from "@timbr/ai";
 import { TOKEN_KEY, type IntakeTokenInput } from "@timbr/engine";
-import { Plus, RotateCcw, Search, TriangleAlert } from "lucide-react";
+import { FolderInput, FolderPlus, Plus, RotateCcw, Search, Trash2, TriangleAlert } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n";
-import { freeTokenKey, removeToken, renameToken, rulesUsing, setBuiltinToken, tokensOf } from "../../lib/intake-rules";
+import { addTokenGroup, freeTokenKey, moveToken, removeToken, removeTokenGroup, renameToken, renameTokenGroup, rulesUsing, setBuiltinToken, tokenGroupsOf, tokensOf } from "../../lib/intake-rules";
 import { SelectField, TextField } from "../Field";
 import { useEditing } from "./editing";
 import { Num } from "./fields";
 import { ListAction, RowActions } from "./ItemTable";
-import { TOKEN_GROUPS, TokenMarks, useTokens } from "./TokenTextarea";
+import { TokenMarks, useTokens } from "./TokenTextarea";
 
 type Unit = "mm" | "°" | "%" | "text";
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
@@ -31,7 +32,7 @@ export function ValuesSection() {
   const { t } = useI18n();
   const tv = t.profileEditor.values;
   const { profile, edit, readOnly } = useEditing();
-  const { values, label } = useTokens(profile);
+  const { values, label, groups } = useTokens(profile);
   const own = tokensOf(profile);
   const [query, setQuery] = useState("");
   const [removing, setRemoving] = useState<string | null>(null);
@@ -39,6 +40,8 @@ export function ValuesSection() {
   const [autoKey, setAutoKey] = useState<ReadonlySet<string>>(new Set());
   /** The row of the value just added, whose name field takes the focus. */
   const [fresh, setFresh] = useState<number | null>(null);
+  /** The group just added, whose name field takes the focus. */
+  const [freshGroup, setFreshGroup] = useState<string | null>(null);
 
   const rules = (key: string) => rulesUsing(profile, key);
   const shown = useMemo(() => {
@@ -46,9 +49,11 @@ export function ValuesSection() {
     return [...values.values()].filter((v) => !q || norm(`${label(v.key)} ${v.key}`).includes(q));
   }, [values, query, label]);
 
-  const add = () => {
+  /** A new value of the workshop's own, in `group` when given (a group of the workshop's or a built-in one). */
+  const add = (group?: string) => {
     const key = freeTokenKey(profile, tv.newKey);
-    edit((p) => ({ ...p, intakeTokens: [...tokensOf(p), { key, label: "", value: 0, unit: "mm" }] }));
+    const inGroup = group && group !== "custom" ? { group } : {};
+    edit((p) => ({ ...p, intakeTokens: [...tokensOf(p), { key, label: "", value: 0, unit: "mm", ...inGroup }] }));
     setAutoKey((s) => new Set(s).add(key));
     setFresh(own.length);
     setQuery("");
@@ -82,6 +87,39 @@ export function ValuesSection() {
     toast.success(tv.removed(`{${key}}`), { action: { label: tv.undo, onClick: () => edit((p) => ({ ...p, intakeTokens: before })) } });
   };
 
+  const addGroup = () => {
+    const r = addTokenGroup(profile, tv.newGroup);
+    edit(() => r.profile);
+    setFreshGroup(r.id);
+    setQuery("");
+  };
+  // Removing a group only moves its values back where they were: an undo is enough.
+  const removeGroup = (id: string, name: string) => {
+    const before = { intakeTokens: tokensOf(profile), intakeTokenGroups: tokenGroupsOf(profile) };
+    edit((p) => removeTokenGroup(p, id));
+    toast.success(tv.groupRemoved(name), { action: { label: tv.undo, onClick: () => edit((p) => ({ ...p, ...before })) } });
+  };
+  const moveMenu = (v: TokenValue) => readOnly ? null : (
+    <DropdownMenu>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" variant="ghost" size="icon-xs" aria-label={`${tv.moveTo} · ${v.key}`} className="text-muted-foreground hover:text-foreground">
+              <FolderInput />
+            </Button>
+          </DropdownMenuTrigger>
+        </TooltipTrigger>
+        <TooltipContent>{tv.moveTo}</TooltipContent>
+      </Tooltip>
+      <DropdownMenuContent align="end" className="min-w-48">
+        <DropdownMenuLabel className="text-xs text-muted-foreground">{tv.moveTo}</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={v.group} onValueChange={(g) => edit((p) => moveToken(p, v.key, g))}>
+          {groups.map((g) => <DropdownMenuRadioItem key={g.id} value={g.id}>{g.name}</DropdownMenuRadioItem>)}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+
   const removingUses = removing ? rules(removing) : [];
   const removingValue = removing ? values.get(removing) : undefined;
 
@@ -92,16 +130,43 @@ export function ValuesSection() {
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input aria-label={tv.search} placeholder={tv.search} value={query} onChange={(e) => setQuery(e.target.value)} className="pl-8" />
         </div>
-        {!readOnly && <ListAction icon={<Plus />} label={tv.add} onClick={add} />}
+        {!readOnly && <ListAction icon={<Plus />} label={tv.add} onClick={() => add()} />}
+        {!readOnly && <ListAction icon={<FolderPlus />} label={tv.addGroup} onClick={addGroup} />}
       </div>
 
-      {TOKEN_GROUPS.map((g) => {
-        const items = shown.filter((v) => v.group === g);
-        if (!items.length && (g !== "custom" || query)) return null;
+      {groups.map((g) => {
+        const items = shown.filter((v) => v.group === g.id);
+        // Empty groups show only when not searching: the workshop's own (to fill) and its values' place.
+        if (!items.length && (query || (!g.own && g.id !== "custom"))) return null;
+        const gi = tokenGroupsOf(profile).findIndex((x) => x.id === g.id);
         return (
-          <section key={g} className="grid gap-1.5" aria-label={tv.group[g]}>
-            <h3 className="px-1 text-xs font-medium text-muted-foreground">{tv.group[g]}</h3>
-            {g === "custom" && !items.length && <p className="rounded-lg border border-dashed px-4 py-4 text-sm text-muted-foreground">{tv.noOwn}</p>}
+          <section key={g.id} className="grid gap-1.5" aria-label={g.name}>
+            {g.own ? (
+              <div className="flex items-center gap-1">
+                <Input aria-label={tv.groupName} value={tokenGroupsOf(profile)[gi]?.label ?? ""} readOnly={readOnly} maxLength={60}
+                  autoFocus={g.id === freshGroup} onFocus={(e) => g.id === freshGroup && e.currentTarget.select()}
+                  aria-invalid={!tokenGroupsOf(profile)[gi]?.label.trim() || undefined}
+                  className="h-7 w-auto max-w-72 min-w-24 border-transparent bg-transparent px-1 text-xs font-medium text-muted-foreground shadow-none field-sizing-content hover:border-input focus-visible:text-foreground dark:bg-transparent"
+                  onChange={(e) => edit((p) => renameTokenGroup(p, g.id, e.target.value))} />
+                {!readOnly && (
+                  <>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button type="button" variant="ghost" size="icon-xs" aria-label={`${tv.addHere} · ${g.name}`} className="text-muted-foreground hover:text-foreground" onClick={() => add(g.id)}><Plus /></Button>
+                      </TooltipTrigger>
+                      <TooltipContent>{tv.addHere}</TooltipContent>
+                    </Tooltip>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button type="button" variant="ghost" size="icon-xs" aria-label={`${tv.removeGroup} · ${g.name}`} className="text-muted-foreground hover:text-foreground" onClick={() => removeGroup(g.id, g.name)}><Trash2 /></Button>
+                      </TooltipTrigger>
+                      <TooltipContent className="max-w-64">{tv.removeGroupHint}</TooltipContent>
+                    </Tooltip>
+                  </>
+                )}
+              </div>
+            ) : <h3 className="px-1 text-xs font-medium text-muted-foreground">{g.name}</h3>}
+            {!items.length && <p className="rounded-lg border border-dashed px-4 py-4 text-sm text-muted-foreground">{g.own ? tv.emptyGroup : tv.noOwn}</p>}
             <ul className="grid gap-1.5">
               {items.map((v) => {
                 const uses = rules(v.key);
@@ -129,7 +194,7 @@ export function ValuesSection() {
                     </div>
                     <Num hideLabel label={label(v.key)} path={`intakeTokens.${i < 0 ? "x" : i}.value`} value={v.value as number} unit="mm" decimals={1}
                       onChange={(n) => n !== undefined && Number.isFinite(n) && edit((p) => setBuiltinToken(p, v.key, n))} />
-                    <span className="flex w-8 justify-end">
+                    <span className="flex w-14 items-center justify-end">
                       {v.overridden && !readOnly && (
                         <Tooltip>
                           <TooltipTrigger asChild>
@@ -141,6 +206,7 @@ export function ValuesSection() {
                           <TooltipContent>{tv.resetHint(tokenText({ value: v.standard!, unit: "mm" }))}</TooltipContent>
                         </Tooltip>
                       )}
+                      {moveMenu(v)}
                     </span>
                   </li>
                 ) : (
@@ -157,6 +223,7 @@ export function ValuesSection() {
                       : <TextField label={tv.value} hideLabel value={String(v.value)} onChange={(text) => updateOwn(v.key, { value: text })} />}
                     <span className="col-span-2 flex items-center justify-end gap-1 pt-1.5 @2xl/section:col-span-1">
                       {usedBy}
+                      {moveMenu(v)}
                       <RowActions code={v.key} onRemove={() => remove(v.key)} />
                     </span>
                   </li>

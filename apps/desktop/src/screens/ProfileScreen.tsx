@@ -68,7 +68,7 @@ function sectionOf(path: string): SectionKey {
   if (head === "pricing") return path.startsWith("pricing.markets") ? "markets" : "pricing";
   if (head === "nesting") return "pricing";
   if (head === "intakeRules") return "rules";
-  if (head === "intakeTokens") return "values";
+  if (head === "intakeTokens" || head === "intakeTokenGroups") return "values";
   if (head === "machines" || head === "boards" || head === "edgeBands" || head === "hardware" || head === "construction" || head === "machining") return head;
   return "workshop";
 }
@@ -161,7 +161,8 @@ export function ProfileScreen() {
   const sizes: Partial<Record<SectionKey, number>> = {
     machines: shown.machines.length, boards: shown.boards.length, edgeBands: shown.edgeBands.length, hardware: shown.hardware.length,
     markets: shown.pricing.markets.length, versions: versions.length, rules: (shown as { intakeRules?: unknown[] }).intakeRules?.length ?? 0,
-    values: (shown as { intakeTokens?: unknown[] }).intakeTokens?.length ?? 0,
+    // Changed and own values; a built-in value that only moved to a group is not counted.
+    values: ((shown as { intakeTokens?: Array<{ value?: unknown }> }).intakeTokens ?? []).filter((x) => x.value !== undefined).length,
   };
 
   /* Actions --------------------------------------------------------------------------------------- */

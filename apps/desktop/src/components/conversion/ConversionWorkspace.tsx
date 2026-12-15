@@ -49,7 +49,7 @@ import { ScanViewer } from "../ScanViewer";
 import { Keys, TipWithKeys } from "../shell/Keys";
 import { Failed, NoModel, PageSelect, Reading, type FailedReading } from "./parts";
 import { ValidateDialog } from "./ValidateDialog";
-import { TokenMarks, TokenTextarea, useTokens } from "../profile/TokenTextarea";
+import { TokenMarks, type TokenGroupView, TokenTextarea, useTokens } from "../profile/TokenTextarea";
 
 const Preview3D = lazy(() => import("../Preview3D"));
 
@@ -558,7 +558,7 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
         </TabsList>
         <TabsContent value="rework" className="flex min-h-0 flex-col">
           <Thread s={s} examples={examples.current?.titles ?? null} onOpen={(n) => !reading && dispatch({ type: "open", n })}
-            rules={{ text: ruleText, values: tokens.values, label: tokens.label, editing: editingRule, last: lastPending, onKeep: (n, text) => void keepRule(n, text), onEdit: setEditingRule, onDismiss: dismissRule }} />
+            rules={{ text: ruleText, values: tokens.values, label: tokens.label, groups: tokens.groups, editing: editingRule, last: lastPending, onKeep: (n, text) => void keepRule(n, text), onEdit: setEditingRule, onDismiss: dismissRule }} />
           <div className="grid shrink-0 gap-3 border-t bg-card px-5 py-4">
             {!ai.loaded ? null : !route.ok ? (
               <NoModel reason={route} provider={ai.settings.providers.find((p) => p.id === route.route?.providerId)} onOpenModels={onOpenModels} />
@@ -711,6 +711,7 @@ interface ThreadRules {
   /** The workshop's values, for the `{key}` references in a suggested rule. */
   values: ReadonlyMap<string, TokenValue>;
   label: (key: string) => string;
+  groups: readonly TokenGroupView[];
   editing: number | null;
   /** The newest pending suggestion: the keys act on it. */
   last: number | null;
@@ -879,7 +880,7 @@ function RuleSuggestionCard({ n, card, rules }: { n: number; card: RuleCard; rul
       </span>
       {editing ? (
         <TokenTextarea ariaLabel={tc.rule.title} value={draft} autoFocus className="[&_textarea]:bg-card" maxLength={MAX_RULE_LENGTH}
-          values={rules.values} label={rules.label} onChange={setDraft}
+          values={rules.values} label={rules.label} groups={rules.groups} onChange={setDraft}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey && draft.trim()) { e.preventDefault(); rules.onKeep(n, draft); }
             if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); rules.onEdit(null); }

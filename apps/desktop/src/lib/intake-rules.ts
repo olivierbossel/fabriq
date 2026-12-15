@@ -1,5 +1,5 @@
 import { isBuiltinToken, tokenText, tokenValues, type TokenValue } from "@timbr/ai";
-import { freeRuleId, IntakeRuleSchema, IntakeTokenSchema, tokensIn, type CompanyProfileInput, type InputIssue, type IntakeRuleInput, type IntakeTokenInput } from "@timbr/engine";
+import { freeRuleId, IntakeRuleSchema, IntakeTokenSchema, tokensIn, type CompanyProfileInput, type InputIssue, type IntakeRuleInput, type IntakeTokenGroupInput, type IntakeTokenInput } from "@timbr/engine";
 import { z } from "zod";
 import type { ProfileStore, ProfileVersion } from "./profiles";
 
@@ -138,8 +138,49 @@ export function removeToken(p: CompanyProfileInput, key: string): CompanyProfile
 /** A built-in value set to `value`; its standard value removes the override. */
 export function setBuiltinToken(p: CompanyProfileInput, key: string, value: number): CompanyProfileInput {
   const standard = tokenValues({ ...(p as object), intakeTokens: [] } as never).get(key)?.standard;
+  const own = tokensOf(p).find((t) => t.key === key);
   const rest = tokensOf(p).filter((t) => t.key !== key);
-  return withTokens(p, value === standard ? rest : [...rest, { key, value, unit: "mm" }]);
+  // The standard value is no override; the entry stays only for the group the value was moved to.
+  const entry: IntakeTokenInput = { key, ...(value === standard ? {} : { value, unit: "mm" as const }), ...(own?.group ? { group: own.group } : {}) };
+  return withTokens(p, entry.value === undefined && !entry.group ? rest : [...rest, entry]);
+}
+
+/* Groups (display only) ------------------------------------------------------------------------------------------ */
+
+type Groups = IntakeTokenGroupInput[];
+export const tokenGroupsOf = (p: CompanyProfileInput): Groups => (p as { intakeTokenGroups?: Groups }).intakeTokenGroups ?? [];
+const withGroups = (p: CompanyProfileInput, intakeTokenGroups: Groups): CompanyProfileInput => ({ ...p, intakeTokenGroups } as CompanyProfileInput);
+
+/** A new group of values, after the others; returns its id (`g1`, `g2`…). */
+export function addTokenGroup(p: CompanyProfileInput, label: string): { profile: CompanyProfileInput; id: string } {
+  const used = new Set(tokenGroupsOf(p).map((g) => g.id));
+  let n = 1;
+  while (used.has(`g${n}`)) n++;
+  const id = `g${n}`;
+  return { profile: withGroups(p, [...tokenGroupsOf(p), { id, label }]), id };
+}
+
+export function renameTokenGroup(p: CompanyProfileInput, id: string, label: string): CompanyProfileInput {
+  return withGroups(p, tokenGroupsOf(p).map((g) => (g.id === id ? { ...g, label } : g)));
+}
+
+/** Lists a value in a group; `null` or its usual group puts it back there. */
+export function moveToken(p: CompanyProfileInput, key: string, group: string | null): CompanyProfileInput {
+  const home = tokenValues(p as never).get(key)?.home;
+  const to = group === home ? null : group;
+  const own = tokensOf(p).find((t) => t.key === key);
+  if (!own) return to && isBuiltinToken(key) ? withTokens(p, [...tokensOf(p), { key, group: to }]) : p;
+  const { group: _g, ...rest } = own;
+  const next: IntakeTokenInput = to ? { ...rest, group: to } : rest;
+  // A built-in value with neither its own value nor a group is the standard one: no entry.
+  const keep = !(isBuiltinToken(key) && next.value === undefined && !next.group);
+  return withTokens(p, keep ? tokensOf(p).map((t) => (t.key === key ? next : t)) : tokensOf(p).filter((t) => t.key !== key));
+}
+
+/** Removes a group: its values go back to their usual groups. */
+export function removeTokenGroup(p: CompanyProfileInput, id: string): CompanyProfileInput {
+  const moved = tokensOf(p).filter((t) => t.group === id).reduce((q, t) => moveToken(q, t.key, null), p);
+  return withGroups(moved, tokenGroupsOf(p).filter((g) => g.id !== id));
 }
 
 /** A key free for a new value, from its label ("Hauteur bureau" → "hauteur_bureau", then "_2"…). */
@@ -161,8 +202,14 @@ export function tokenProblems(p: CompanyProfileInput): InputIssue[] {
   const known = tokenValues(p as never);
   tokensOf(p).forEach((t, i) => {
     if (isBuiltinToken(t.key)) {
-      if (typeof t.value !== "number") issues.push({ path: `intakeTokens.${i}.value`, message: "a number is required", code: "token_number" });
-    } else if (!t.label?.trim()) issues.push({ path: `intakeTokens.${i}.label`, message: "required", code: "required" });
+      if (t.value !== undefined && typeof t.value !== "number") issues.push({ path: `intakeTokens.${i}.value`, message: "a number is required", code: "token_number" });
+    } else {
+      if (!t.label?.trim()) issues.push({ path: `intakeTokens.${i}.label`, message: "required", code: "required" });
+      if (t.value === undefined || t.value === "") issues.push({ path: `intakeTokens.${i}.value`, message: "required", code: "required" });
+    }
+  });
+  tokenGroupsOf(p).forEach((g, i) => {
+    if (!g.label?.trim()) issues.push({ path: `intakeTokenGroups.${i}.label`, message: "required", code: "required" });
   });
   rulesOf(p).forEach((r, i) => {
     const unknown = tokensIn(r.text).filter((k) => !known.has(k));
@@ -182,7 +229,8 @@ const RulesFileSchema = z.union([
 /** The rules file: the rules, and the workshop's own values they refer to (built-in values exist everywhere). */
 export function rulesFile(rules: Rules, tokens: Tokens = []): string {
   const used = new Set(rules.flatMap((r) => tokensIn(r.text)));
-  const own = tokens.filter((t) => used.has(t.key) && !isBuiltinToken(t.key));
+  // Groups belong to this profile's Values: the file carries the values without them.
+  const own = tokens.filter((t) => used.has(t.key) && !isBuiltinToken(t.key)).map(({ group: _g, ...t }) => t);
   return `${JSON.stringify({ schema: RULES_FILE_SCHEMA, rules, tokens: own }, null, 2)}\n`;
 }
 
@@ -199,7 +247,7 @@ export function parseRulesFileTokens(text: string): Tokens | null {
 /** `incoming` values added after `existing`; a key already there keeps its value. */
 export function mergeTokens(existing: Tokens, incoming: Tokens): { tokens: Tokens; added: number; kept: number } {
   const keys = new Set(existing.map((t) => t.key));
-  const add = incoming.filter((t) => !keys.has(t.key));
+  const add = incoming.filter((t) => !keys.has(t.key)).map(({ group: _g, ...t }) => t);
   return { tokens: [...existing, ...add], added: add.length, kept: incoming.length - add.length };
 }
 

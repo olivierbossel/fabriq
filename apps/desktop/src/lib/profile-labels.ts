@@ -62,7 +62,7 @@ export function profileIssueText(t: Messages, i: InputIssue): string {
 }
 
 const SECTION_OF: Record<string, keyof Messages["profileEditor"]["section"]> = {
-  machines: "machines", boards: "boards", edgeBands: "edgeBands", hardware: "hardware", construction: "construction", machining: "machining", intakeRules: "rules", intakeTokens: "values",
+  machines: "machines", boards: "boards", edgeBands: "edgeBands", hardware: "hardware", construction: "construction", machining: "machining", intakeRules: "rules", intakeTokens: "values", intakeTokenGroups: "values",
 };
 
 /** "Boards › W1000-19 › Sheet price": where a change or a problem is, with item codes rather than positions. */
@@ -119,7 +119,8 @@ export function issuePath(profile: Profile, dotted: string): string[] {
   const parts = dotted.split(".").filter((x) => x !== "");
   const [head, idx, ...rest] = parts;
   const list = head === "machines" || head === "boards" || head === "edgeBands" || head === "hardware" ? profile[head]
-    : head === "intakeRules" ? (profile as { intakeRules?: Array<{ id: string }> }).intakeRules ?? null : null;
+    : head === "intakeRules" ? (profile as { intakeRules?: Array<{ id: string }> }).intakeRules ?? null
+    : head === "intakeTokenGroups" ? (profile as { intakeTokenGroups?: Array<{ id: string }> }).intakeTokenGroups ?? null : null;
   if (head === "intakeTokens" && idx !== undefined) {
     const tok = (profile as { intakeTokens?: Array<{ key: string }> }).intakeTokens?.[Number(idx)];
     return [head, tok?.key || `#${Number(idx) + 1}`, ...rest];

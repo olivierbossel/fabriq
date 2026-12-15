@@ -1,5 +1,5 @@
-import { resolveTokens, tokenText, tokenValues, type TokenValue } from "@timbr/ai";
-import { tokensIn, type IntakeTokenInput } from "@timbr/engine";
+import { BUILTIN_GROUPS, resolveTokens, tokenText, tokenValues, type TokenValue } from "@timbr/ai";
+import { tokensIn, type IntakeTokenGroupInput, type IntakeTokenInput } from "@timbr/engine";
 import { Braces } from "lucide-react";
 import { Fragment, useCallback, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -9,15 +9,32 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils";
 import { useI18n, type Messages } from "../../i18n";
 
-/** Group order of the values, as in Settings › Values. */
-export const TOKEN_GROUPS = ["depth", "height", "thickness", "module", "custom"] as const;
+/** A group of values as listed: a built-in group, one of the workshop's own, or "custom" (its values), with its name. */
+export interface TokenGroupView {
+  id: string;
+  name: string;
+  /** The workshop's own group (renamed and removed in Settings › Values). */
+  own: boolean;
+}
 
-/** The values of a profile with their names in the interface language. */
-export function useTokens(profile: { dimensionSystem?: string | undefined; intakeTokens?: readonly IntakeTokenInput[] | undefined }) {
+type TokenProfile = {
+  dimensionSystem?: string | undefined;
+  intakeTokens?: readonly IntakeTokenInput[] | undefined;
+  intakeTokenGroups?: readonly IntakeTokenGroupInput[] | undefined;
+};
+
+/** The values of a profile with their names in the interface language, and the groups they are listed in, in order. */
+export function useTokens(profile: TokenProfile) {
   const { t } = useI18n();
+  const tv = t.profileEditor.values;
   const values = useMemo(() => tokenValues(profile as never), [profile]);
   const label = useCallback((key: string) => tokenLabel(t, values.get(key), key), [t, values]);
-  return { values, label };
+  const groups = useMemo<TokenGroupView[]>(() => [
+    ...BUILTIN_GROUPS.map((id) => ({ id, name: tv.group[id], own: false })),
+    ...(profile.intakeTokenGroups ?? []).map((g) => ({ id: g.id, name: g.label.trim() || tv.unnamedGroup, own: true })),
+    { id: "custom", name: tv.group.custom, own: false },
+  ], [profile.intakeTokenGroups, tv]);
+  return { values, label, groups };
 }
 
 export function tokenLabel(t: Messages, v: TokenValue | undefined, key: string): string {
@@ -52,11 +69,13 @@ export function TokenMarks({ text, values, label }: { text: string; values: Read
  * Typing "{" opens the list of values, filtered by what is typed after it (↑ ↓ choose, ↵ or Tab inserts, Esc keeps the text); the braces button opens it too and
  * inserts at the cursor. Under the field, the sentence as the AI reads it, and the unknown names.
  */
-export function TokenTextarea({ value, onChange, values, label, ariaLabel, placeholder, readOnly, maxLength, invalid, autoFocus, onKeyDown, className, footer }: {
+export function TokenTextarea({ value, onChange, values, label, groups: groupList, ariaLabel, placeholder, readOnly, maxLength, invalid, autoFocus, onKeyDown, className, footer }: {
   value: string;
   onChange: (text: string) => void;
   values: ReadonlyMap<string, TokenValue>;
   label: (key: string) => string;
+  /** The groups the list is sorted into (`useTokens`). */
+  groups: readonly TokenGroupView[];
   ariaLabel: string;
   placeholder?: string;
   readOnly?: boolean;
@@ -83,8 +102,8 @@ export function TokenTextarea({ value, onChange, values, label, ariaLabel, place
   const unknown = used.filter((k) => !values.has(k));
   const typed = open?.brace != null ? value.slice(open.brace + 1, Math.max(open.brace + 1, caret)) : search;
   const q = norm(typed);
-  const groups = TOKEN_GROUPS
-    .map((g) => ({ g, items: [...values.values()].filter((v) => v.group === g && (!q || norm(`${label(v.key)} ${v.key}`).includes(q))) }))
+  const groups = groupList
+    .map((g) => ({ g, items: [...values.values()].filter((v) => v.group === g.id && (!q || norm(`${label(v.key)} ${v.key}`).includes(q))) }))
     .filter((x) => x.items.length);
   const keys = groups.flatMap((x) => x.items.map((v) => v.key));
   const current = keys.includes(selected) ? selected : (keys[0] ?? "");
@@ -188,7 +207,7 @@ export function TokenTextarea({ value, onChange, values, label, ariaLabel, place
             <CommandList className="max-h-72">
               <CommandEmpty>{tv.none}</CommandEmpty>
               {groups.map(({ g, items }) => (
-                <CommandGroup key={g} heading={tv.group[g]}>
+                <CommandGroup key={g.id} heading={g.name}>
                   {items.map((v) => (
                     <CommandItem key={v.key} value={v.key} onSelect={() => insert(v.key)}>
                       <span className="min-w-0 flex-1 truncate">{label(v.key)}</span>

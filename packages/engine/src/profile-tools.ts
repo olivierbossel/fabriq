@@ -1,7 +1,7 @@
 import { EngineInputError, type InputIssue } from "./errors.ts";
 import { parseProfile } from "./normalize.ts";
 import {
-  BoardSchema, CompanyProfileSchema, ConstructionSchema, ContactSchema, DocumentsSchema, EdgeBandSchema, HardwareSchema, IntakeRuleSchema, IntakeTokenSchema, MachineSchema, MarketSchema, PaymentSchema,
+  BoardSchema, CompanyProfileSchema, ConstructionSchema, ContactSchema, DocumentsSchema, EdgeBandSchema, HardwareSchema, IntakeRuleSchema, IntakeTokenGroupSchema, IntakeTokenSchema, MachineSchema, MarketSchema, PaymentSchema,
   PricingSchema,
   MAX_INTAKE_RULES,
   type CompanyProfileInput,
@@ -38,7 +38,7 @@ export interface ProfileChange {
 }
 
 /** Lists matched by a key field rather than by position. */
-const KEYED: Record<string, string> = { machines: "id", boards: "id", edgeBands: "id", hardware: "id", intakeRules: "id", intakeTokens: "key", "pricing.markets": "code" };
+const KEYED: Record<string, string> = { machines: "id", boards: "id", edgeBands: "id", hardware: "id", intakeRules: "id", intakeTokens: "key", intakeTokenGroups: "id", "pricing.markets": "code" };
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -76,6 +76,7 @@ function normalised(p: unknown): unknown {
   out.hardware = list(p.hardware, HardwareSchema as unknown as Schema);
   out.intakeRules = list(p.intakeRules ?? [], IntakeRuleSchema as unknown as Schema);
   out.intakeTokens = list(p.intakeTokens ?? [], IntakeTokenSchema as unknown as Schema);
+  out.intakeTokenGroups = list(p.intakeTokenGroups ?? [], IntakeTokenGroupSchema as unknown as Schema);
   out.construction = lenient(ConstructionSchema as unknown as Schema, p.construction);
   out.contact = lenient(ContactSchema as unknown as Schema, p.contact ?? {});
   out.payment = lenient(PaymentSchema as unknown as Schema, p.payment ?? {});
