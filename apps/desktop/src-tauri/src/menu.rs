@@ -106,7 +106,13 @@ pub fn action(id: &str, open: bool, dismissible: bool) -> Option<MenuAction> {
 pub fn build(app: &AppHandle<tauri::Wry>) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
     use tauri::menu::{AboutMetadata, Menu, MenuItem, PredefinedMenuItem, Submenu};
     let pkg = app.package_info();
-    let about = AboutMetadata { name: Some(pkg.name.clone()), version: Some(pkg.version.to_string()), ..Default::default() };
+    // The icon given here, so the dev build (no bundle, hence no app icon for macOS) shows it too.
+    let about = AboutMetadata {
+        name: Some(pkg.name.clone()),
+        version: Some(pkg.version.to_string()),
+        icon: Some(tauri::include_image!("icons/icon.png")),
+        ..Default::default()
+    };
     let close_panel = MenuItem::with_id(app, CLOSE_PANEL, "Close panel", false, Some("Escape"))?;
     let close = MenuItem::with_id(app, CLOSE, "Close", true, Some("CmdOrCtrl+W"))?;
     let convert = MenuItem::with_id(app, CONVERT, "Convert a drawing…", true, Some("CmdOrCtrl+Shift+O"))?;
