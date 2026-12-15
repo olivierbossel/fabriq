@@ -18,14 +18,14 @@
   --radius: 0.625rem;
 
   /* Ground, panels, overlays */
-  --background: #f0f0ee;
-  --foreground: #1f2322;
+  --background: #eef0f3;
+  --foreground: #1f2229;
   --card: #ffffff;
   --card-foreground: var(--foreground);
   --popover: #ffffff;
   --popover-foreground: var(--foreground);
-  --canvas: #f7f7f5;
-  --grid: rgb(31 35 34 / 0.055);
+  --canvas: #f5f7fa;
+  --grid: rgb(31 34 41 / 0.055);
 
   /* Accent (forest) and its derived shades */
   --primary: var(--forest);
@@ -36,16 +36,16 @@
   --ring: color-mix(in oklab, var(--forest) 75%, white);
 
   /* Neutrals */
-  --secondary: #f3f3f1;
+  --secondary: #f1f3f6;
   --secondary-foreground: var(--foreground);
-  --muted: #f4f4f2;
-  --muted-foreground: #5b605d;
-  --faint: #6c716e;
-  --accent: #efefec;
+  --muted: #f2f4f7;
+  --muted-foreground: #5b5f67;
+  --faint: #6c7078;
+  --accent: #edeff2;
   --accent-foreground: var(--foreground);
-  --border: #e2e2de;
-  --border-soft: #ededea;
-  --input: #d9d9d4;
+  --border: #e0e2e5;
+  --border-soft: #ebedf0;
+  --input: #d7d9dc;
 
   /* Engine messages only: amber for warnings, brick for blocking */
   --warn-soft: #f7ecd4;
@@ -59,12 +59,12 @@
   --destructive: #b3362a;
 
   /* Drawing */
-  --drawing: #3f4442;
-  --dimension: #6c716e;
-  --scale: #cfcdc6;
+  --drawing: #3f434a;
+  --dimension: #6c7078;
+  --scale: #cbcdd0;
   --chip-border: rgb(0 0 0 / 0.16);
-  --panel-shadow: 0 1px 2px rgb(20 28 24 / 0.04), 0 2px 8px -2px rgb(20 28 24 / 0.05);
-  --float-shadow: 0 1px 2px rgb(20 28 24 / 0.06), 0 6px 16px -6px rgb(20 28 24 / 0.12);
+  --panel-shadow: 0 1px 2px rgb(22 26 38 / 0.04), 0 2px 8px -2px rgb(22 26 38 / 0.05);
+  --float-shadow: 0 1px 2px rgb(22 26 38 / 0.06), 0 6px 16px -6px rgb(22 26 38 / 0.12);
 
   /* Sidebar (shadcn) */
   --sidebar: var(--card);
@@ -78,32 +78,32 @@
 }
 
 .dark {
-  --background: #0f1211;
-  --foreground: #e5e8e6;
-  --card: #191c1b;
+  --background: #0c111d;
+  --foreground: #e4e7f0;
+  --card: #161b28;
   --card-foreground: var(--foreground);
-  --popover: #1e2220;
+  --popover: #1c212e;
   --popover-foreground: var(--foreground);
-  --canvas: #141716;
+  --canvas: #111622;
   --grid: rgb(255 255 255 / 0.045);
 
   --primary: var(--forest);
   --primary-foreground: #ffffff;
-  --primary-soft: color-mix(in oklab, var(--forest) 32%, #191c1b);
+  --primary-soft: color-mix(in oklab, var(--forest) 32%, #161b28);
   --primary-ink: color-mix(in oklab, var(--forest) 48%, white);
   --highlight: color-mix(in oklab, var(--forest) 55%, white);
   --ring: color-mix(in oklab, var(--forest) 60%, white);
 
-  --secondary: #232726;
+  --secondary: #202633;
   --secondary-foreground: var(--foreground);
-  --muted: #1f2322;
-  --muted-foreground: #a2a9a5;
-  --faint: #858b88;
-  --accent: #262b29;
+  --muted: #1d222f;
+  --muted-foreground: #a4a7af;
+  --faint: #868991;
+  --accent: #242937;
   --accent-foreground: var(--foreground);
-  --border: #2b302e;
-  --border-soft: #232726;
-  --input: #363c39;
+  --border: #292e3c;
+  --border-soft: #202633;
+  --input: #343a48;
 
   --warn-soft: #3a2f17;
   --warn-row: #261f12;
@@ -115,9 +115,9 @@
   --block-foreground: #f4a497;
   --destructive: #d9584b;
 
-  --drawing: #c8cecb;
-  --dimension: #8b928e;
-  --scale: #4b514e;
+  --drawing: #c9ccd5;
+  --dimension: #8d9098;
+  --scale: #494f5e;
   --chip-border: rgb(255 255 255 / 0.3);
   --panel-shadow: none;
   --float-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 20px -8px rgb(0 0 0 / 0.6);

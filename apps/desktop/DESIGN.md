@@ -3,26 +3,26 @@ name: timbr
 description: Desktop workbench that turns a scanned joinery drawing into a checked parts list, a cutting plan and production files.
 colors:
   forest: "#2f6b4f"
-  background: "#f0f0ee"
-  foreground: "#1f2322"
+  background: "#eef0f3"
+  foreground: "#1f2229"
   card: "#ffffff"
   popover: "#ffffff"
-  canvas: "#f7f7f5"
-  grid: "rgb(31 35 34 / 0.055)"
+  canvas: "#f5f7fa"
+  grid: "rgb(31 34 41 / 0.055)"
   primary: "#2f6b4f"
   primary-foreground: "#ffffff"
   primary-soft: "#e7eeea"
   primary-ink: "#204e38"
   highlight: "#2f6b4f"
   ring: "#638e78"
-  secondary: "#f3f3f1"
-  muted: "#f4f4f2"
-  muted-foreground: "#5b605d"
-  faint: "#6c716e"
-  accent: "#efefec"
-  border: "#e2e2de"
-  border-soft: "#ededea"
-  input: "#d9d9d4"
+  secondary: "#f1f3f6"
+  muted: "#f2f4f7"
+  muted-foreground: "#5b5f67"
+  faint: "#6c7078"
+  accent: "#edeff2"
+  border: "#e0e2e5"
+  border-soft: "#ebedf0"
+  input: "#d7d9dc"
   warn-soft: "#f7ecd4"
   warn-row: "#fcf6e9"
   warn-border: "#e6cd94"
@@ -32,28 +32,28 @@ colors:
   block-border: "#ebb8b0"
   block-foreground: "#9b2c22"
   destructive: "#b3362a"
-  drawing: "#3f4442"
-  dimension: "#6c716e"
-  scale: "#cfcdc6"
+  drawing: "#3f434a"
+  dimension: "#6c7078"
+  scale: "#cbcdd0"
   chip-border: "rgb(0 0 0 / 0.16)"
-  dark-background: "#0f1211"
-  dark-foreground: "#e5e8e6"
-  dark-card: "#191c1b"
-  dark-popover: "#1e2220"
-  dark-canvas: "#141716"
+  dark-background: "#0c111d"
+  dark-foreground: "#e4e7f0"
+  dark-card: "#161b28"
+  dark-popover: "#1c212e"
+  dark-canvas: "#111622"
   dark-grid: "rgb(255 255 255 / 0.045)"
   dark-primary-soft: "#22342b"
   dark-primary-ink: "#9ab6a6"
   dark-highlight: "#8cab9a"
   dark-ring: "#82a491"
-  dark-secondary: "#232726"
-  dark-muted: "#1f2322"
-  dark-muted-foreground: "#a2a9a5"
-  dark-faint: "#858b88"
-  dark-accent: "#262b29"
-  dark-border: "#2b302e"
-  dark-border-soft: "#232726"
-  dark-input: "#363c39"
+  dark-secondary: "#202633"
+  dark-muted: "#1d222f"
+  dark-muted-foreground: "#a4a7af"
+  dark-faint: "#868991"
+  dark-accent: "#242937"
+  dark-border: "#292e3c"
+  dark-border-soft: "#202633"
+  dark-input: "#343a48"
   dark-warn-soft: "#3a2f17"
   dark-warn-row: "#261f12"
   dark-warn-border: "#6d5527"
@@ -63,9 +63,9 @@ colors:
   dark-block-border: "#74392f"
   dark-block-foreground: "#f4a497"
   dark-destructive: "#d9584b"
-  dark-drawing: "#c8cecb"
-  dark-dimension: "#8b928e"
-  dark-scale: "#4b514e"
+  dark-drawing: "#c9ccd5"
+  dark-dimension: "#8d9098"
+  dark-scale: "#494f5e"
   dark-chip-border: "rgb(255 255 255 / 0.3)"
 typography:
   heading:
@@ -271,12 +271,12 @@ Tokens use shadcn's variable scheme (`background`, `card`, `primary`, `muted`, `
 - **Ring** (forest 75 % with white; dark: 60 %): focus rings.
 
 ### Neutrals
-- **Background** (#f0f0ee / dark #0f1211): the ground between panels, with a hint of warmth so the decor chips' warm whites do not look dirty.
-- **Card** (#ffffff / #191c1b): every panel; **Popover** (#ffffff / #1e2220): menus, selects, dialogs.
-- **Canvas** (#f7f7f5 / #141716) with **Grid** (5.5 % ink / 4.5 % white) lines every 24 px.
-- **Foreground** (#1f2322 / #e5e8e6), **Muted Foreground** (#5b605d / #a2a9a5), **Faint** (#6c716e / #858b88): text in three steps; all three pass 4.5:1 on their panel.
-- **Muted** and **Secondary**: tracks of segmented controls, count badges, the model-notes block. **Accent** (#efefec / #262b29): shadcn's neutral hover fill in menus, ghost buttons and inactive tabs. It is not the brand colour.
-- **Border** (#e2e2de / #2b302e), **Border Soft** (#ededea / #232726), **Input** (#d9d9d4 / #363c39): panel edges; dividers and row rules inside a panel; field borders.
+- **Background** (#eef0f3 / dark #0c111d): the ground between panels. Every grey carries the blue-grey of the app icon's tile (OKLCH hue 268): faint in light (chroma 0.005), clearly in dark (0.026 for surfaces, 0.012 for text), so the warm decor chips and wood stand out against a cool ground.
+- **Card** (#ffffff / #161b28): every panel; **Popover** (#ffffff / #1c212e): menus, selects, dialogs.
+- **Canvas** (#f5f7fa / #111622) with **Grid** (5.5 % ink / 4.5 % white) lines every 24 px.
+- **Foreground** (#1f2229 / #e4e7f0), **Muted Foreground** (#5b5f67 / #a4a7af), **Faint** (#6c7078 / #868991): text in three steps; all three pass 4.5:1 on their panel.
+- **Muted** and **Secondary**: tracks of segmented controls, count badges, the model-notes block. **Accent** (#edeff2 / #242937): shadcn's neutral hover fill in menus, ghost buttons and inactive tabs. It is not the brand colour.
+- **Border** (#e0e2e5 / #292e3c), **Border Soft** (#ebedf0 / #202633), **Input** (#d7d9dc / #343a48): panel edges; dividers and row rules inside a panel; field borders.
 
 ### Engine messages
 - **Amber warning** (`warn-soft`, `warn-row`, `warn-border`, `warn-foreground`): pill and flag fill, the wash on a flagged row, borders, text. Dark: text #f1c76e on #3a2f17 (8.2:1).

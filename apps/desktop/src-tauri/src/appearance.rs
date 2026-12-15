@@ -11,8 +11,8 @@ use tauri::{AppHandle, Manager, Runtime, Theme, WebviewWindow};
 pub const SETTINGS: &str = "appearance";
 
 /// The `--background` token of each theme (DESIGN.md): the ground between the panels.
-const LIGHT: Color = Color(0xf0, 0xf0, 0xee, 0xff);
-const DARK: Color = Color(0x0f, 0x12, 0x11, 0xff);
+const LIGHT: Color = Color(0xee, 0xf0, 0xf3, 0xff);
+const DARK: Color = Color(0x0c, 0x11, 0x1d, 0xff);
 
 /// The theme shown for a saved preference: `light` and `dark` as saved, anything else (system, missing, invalid)
 /// follows the system.
@@ -82,7 +82,7 @@ mod tests {
 
     #[test]
     fn backgrounds_are_the_design_tokens() {
-        assert_eq!(background(Theme::Dark), Color(0x0f, 0x12, 0x11, 0xff));
-        assert_eq!(background(Theme::Light), Color(0xf0, 0xf0, 0xee, 0xff));
+        assert_eq!(background(Theme::Dark), Color(0x0c, 0x11, 0x1d, 0xff));
+        assert_eq!(background(Theme::Light), Color(0xee, 0xf0, 0xf3, 0xff));
     }
 }

@@ -44,7 +44,7 @@ import { shapedGeometry } from "./three/shapedGeometry";
  * Colours inside the canvas (three.js cannot read CSS variables). Edges draw on the boards, whose decor colours are the
  * same in both themes, so they stay dark graphite; the highlight follows the `--highlight` token of the theme.
  */
-const EDGE = { light: { color: "#45484a", opacity: 0.4 }, dark: { color: "#101211", opacity: 0.5 } } as const;
+const EDGE = { light: { color: "#45484a", opacity: 0.4 }, dark: { color: "#0c111d", opacity: 0.5 } } as const;
 const FOV = 30;
 /**
  * Fronts move with the transitions of `lib/editor/front-transitions.ts` (a spring on each front's opening, doors before
