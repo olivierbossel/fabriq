@@ -396,7 +396,7 @@ The values the model was unsure of in the kept version stay marked in the design
 
 ### Company profile
 - **Top bar**: the status pill ("Published · v3", "Draft · 2 changes from v3", "Draft · 1 problem" with an ink border, or a lock and "v2 · read-only"), Import and Export icon buttons, Discard draft (ghost) and Publish (primary; `aria-disabled` with the reason in a tooltip while the draft has problems or no change). An opened version replaces both with "Back to the current profile" (outline).
-- **Section list** (panel, 240 px, 40 px items): Workshop, Machines, Boards, Edge bands, Hardware, Construction, Machining, Changes, Versions (Pricing and Markets are hidden while pricing is out of the interface) with icons; a count badge, or an ink-bordered problem count when the section has problems.
+- **Section list** (panel, 240 px, 40 px items): Workshop, Machines, Boards, Edge bands, Hardware, Construction, Machining, Changes, Versions (Pricing and Markets are hidden while pricing is out of the interface; Workshop, Changes and Versions while `PROFILE_ADMIN_UI` is off and Machining while `MACHINING_UI` is off, so the workshop's test shows Machines, Boards, Edge bands, Hardware and Construction, opening on Machines, Publish unchanged) with icons; a count badge, or an ink-bordered problem count when the section has problems.
 - **Section panel** (flexible, a size container): title with its intro in an info tooltip, then the editor. Large records (machines, boards, hardware) are a table of main columns (the selected row in Primary Soft, a problem count after the code) with the selected item's full form under it; small records (edge bands, hinge rows) are edited in their rows with the column head naming the field. Add, Duplicate and Remove are quiet ghost buttons; a blocked Remove stays focusable and gives its reason in a tooltip and beside the toolbar. Units sit inside the number fields (mm, min, %, kg/m³); ratios are edited in percent. A board's colour is a legend chip over the native colour picker, the hex text and a clear button.
 - **Impact panel**: hidden while pricing is out of the interface (it compares prices between the published version and the draft).
 - An opened version disables the whole editor (`fieldset disabled`) under a muted banner with its number, date and note. Problems stay neutral (ink), never amber or brick: they are input errors, not engine messages.
@@ -552,6 +552,8 @@ Short and functional. Colour changes on hover and selection (150 ms). Overlays u
 - **Don't** add shadows in dark; separate by border and tone.
 - **Don't** add a second typeface or uppercase tracked labels.
 - **Don't** show a price, market, channel or quote on any screen while pricing is out of the interface (`PRICING_UI` in `lib/features.ts`).
+- **Don't** show machining (the profile's Machining section, a machine's export format, the CNC programs in Export, the parts list's machining preview) while `MACHINING_UI` is off.
+- **Don't** write "Ferrures" in French: the word is "Quincaillerie" everywhere, as the workshop says it.
 - **Don't** write pixel font sizes, or text below 12 px.
 - **Don't** nest bordered boxes: use space and a Muted surface.
 - **Don't** put paragraphs of explanation on a screen.

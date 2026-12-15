@@ -28,7 +28,7 @@ import { platform } from "../lib/platform";
 import { isSampleProfile, useProfile } from "../lib/profile-context";
 import { profileProblems, type Profile } from "../lib/profile-edit";
 import { changePathText, issuePath, profileIssueText } from "../lib/profile-labels";
-import { PRICING_UI } from "../lib/features";
+import { MACHINING_UI, PRICING_UI, PROFILE_ADMIN_UI } from "../lib/features";
 import { useSession } from "../lib/session";
 import { exportName, type ProfileDraft, type ProfileVersion, type ProfileVersionSummary } from "../lib/profiles";
 
@@ -50,7 +50,13 @@ const SECTIONS: Array<{ key: SectionKey; icon: typeof Cog }> = [
 
 /** Sections that only matter for pricing, hidden while pricing is out of the interface. */
 const PRICING_SECTIONS: ReadonlySet<SectionKey> = new Set(["pricing", "markets"]);
-const VISIBLE_SECTIONS = SECTIONS.filter((s) => PRICING_UI || !PRICING_SECTIONS.has(s.key));
+/** Sections hidden while the workshop tries the app (see `PROFILE_ADMIN_UI`). */
+const ADMIN_SECTIONS: ReadonlySet<SectionKey> = new Set(["workshop", "changes", "versions"]);
+const VISIBLE_SECTIONS = SECTIONS.filter((s) => (PRICING_UI || !PRICING_SECTIONS.has(s.key))
+  && (PROFILE_ADMIN_UI || !ADMIN_SECTIONS.has(s.key)) && (MACHINING_UI || s.key !== "machining"));
+const FIRST_SECTION = VISIBLE_SECTIONS[0]!.key;
+/** A section shown in the list: a hidden one's problems go to the first section, so none is out of sight. */
+const visibleSection = (key: SectionKey): SectionKey => (VISIBLE_SECTIONS.some((s) => s.key === key) ? key : FIRST_SECTION);
 
 /** The section a problem's path belongs to. */
 function sectionOf(path: string): SectionKey {
@@ -78,7 +84,7 @@ export function ProfileScreen() {
   const session = useSession();
   const [section, setSection] = useState<SectionKey>(() => {
     const saved = session.current().profileSection;
-    return VISIBLE_SECTIONS.some((s) => s.key === saved) ? saved : "workshop";
+    return visibleSection(saved);
   });
   useEffect(() => session.update({ profileSection: section }), [session, section]);
   const [viewing, setViewing] = useState<{ version: ProfileVersion; previous: ProfileVersion | null } | null>(null);
@@ -141,7 +147,7 @@ export function ProfileScreen() {
   const counts = useMemo(() => {
     const c: Partial<Record<SectionKey, number>> = {};
     for (const i of issues) {
-      const s = sectionOf(i.path);
+      const s = visibleSection(sectionOf(i.path));
       c[s] = (c[s] ?? 0) + 1;
     }
     return c;

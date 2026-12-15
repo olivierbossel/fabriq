@@ -46,7 +46,7 @@ export const editor3dFr: typeof editor3dEn = {
     top: "Dessus",
     base: "Socle",
     options: "Options",
-    hardware: "Ferrures",
+    hardware: "Quincaillerie",
     colours: "Couleurs",
     handles: "Poignées",
     addCabinet: "Ajouter un caisson",

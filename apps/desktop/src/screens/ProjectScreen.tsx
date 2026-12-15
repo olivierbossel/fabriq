@@ -59,6 +59,7 @@ import { meubleSource, type ProjectAsset, type ProjectInput } from "../lib/proje
 import type { Scene } from "@timbr/project-file";
 import { useSession, withStep, type Step } from "../lib/session";
 import { useFinishOf } from "../lib/textures/service";
+import { MACHINING_UI } from "../lib/features";
 
 /** three.js is large: the 3D view is its own chunk, loaded the first time 3D is chosen. */
 const Preview3D = lazy(() => import("../components/Preview3D"));
@@ -430,7 +431,8 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   const similar = useSimilarJobs({ design: current ? design : null, text: similarText, profile });
 
   // The parts list's machining preview: the parts shown and the profile they were derived with.
-  const machiningSource = useMemo(() => (build && result.build ? { build, profile } : null), [build, result.build, profile]);
+  // The parts list shows a line's machining only while machining is in the interface.
+  const machiningSource = useMemo(() => (MACHINING_UI && build && result.build ? { build, profile } : null), [build, result.build, profile]);
   const boards = useMemo(() => (build ? boardUse(build, profile) : []), [build, profile]);
   const messages = current && build ? build.messages : [];
   const attention = messages.filter((m) => m.level !== "info");

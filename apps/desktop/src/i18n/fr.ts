@@ -476,7 +476,7 @@ export const fr: Messages = {
     hinge_count_below_rule: (p): string => `${p.count} charnières par vantail, moins que les ${p.rule} de la règle pour sa taille`,
     fitting_not_set: (p): string => {
       const label = (fr.profileEditor.field as Record<string, unknown>)[p.fitting === "foot" ? "footId" : String(p.fitting)];
-      return typeof label === "string" ? `${label}${_}: aucun modèle choisi dans le profil de l’entreprise` : "Une ferrure n’est pas choisie dans le profil de l’entreprise";
+      return typeof label === "string" ? `${label}${_}: aucun modèle choisi dans le profil de l’entreprise` : "Un article de quincaillerie n’est pas choisi dans le profil de l’entreprise";
     },
   },
 
@@ -510,7 +510,7 @@ export const fr: Messages = {
     sloped_top_too_steep: "trop raide",
     sloped_top_joints: "assemblage manuel",
     hinge_count_below_rule: "charnières",
-    fitting_not_set: "ferrure",
+    fitting_not_set: "quincaillerie",
   },
 
   profileEditor: {
@@ -631,7 +631,7 @@ export const fr: Messages = {
       doors: "Portes et tablettes",
       hinges: "Charnières selon la hauteur de porte",
       hardware: "Quincaillerie",
-      fittings: "Verre et ferrures",
+      fittings: "Verre et quincaillerie",
       drawers: "Tiroirs",
       fixed: "Frais fixes",
       material: "Matière des panneaux",
@@ -980,7 +980,7 @@ export const fr: Messages = {
 
   inspector: {
     label: "Détails du projet",
-    tabs: { parts: "Pièces", hardware: "Ferrures", design: "Conception", checks: "Contrôles", similar: "Similaires" },
+    tabs: { parts: "Pièces", hardware: "Quincaillerie", design: "Conception", checks: "Contrôles", similar: "Similaires" },
     noChecks: "Le moteur n’a rien à signaler pour cette conception.",
     info: "Note",
     zoomIn: "Zoom avant",

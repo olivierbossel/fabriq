@@ -1,8 +1,8 @@
 import type { hardwareEn } from "./hardware.en";
 
 export const hardwareFr: typeof hardwareEn = {
-  title: "Ferrures",
-  emptyHint: "Les portes, tiroirs, tablettes et pieds amènent leurs ferrures ici.",
+  title: "Quincaillerie",
+  emptyHint: "Les portes, tiroirs, tablettes et pieds amènent leur quincaillerie ici.",
   roles: {
     hinge: "Charnières",
     wideHinge: "Charnières grand angle",

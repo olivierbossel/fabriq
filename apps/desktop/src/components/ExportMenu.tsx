@@ -13,11 +13,12 @@ import { cutListSheets, loadCsvFormat, toCsv, toXlsx } from "../lib/cutlist";
 import { exportName, saveDocument } from "../lib/export-file";
 import { ariaKeys, KEYMAP, useShortcuts } from "../lib/shortcuts";
 import { TipWithKeys } from "./shell/Keys";
+import { MACHINING_UI } from "../lib/features";
 
 /**
  * The Export menu of the project screen's top bar: the cut list as CSV or Excel, the furniture as STEP (one loose
- * solid per piece), the machining programs (woodWOP MPR, bSolid CIX, DXF layers) and the cutting plan as PDF, all
- * from the engine's build of the design shown, and the client sheet with the project's renders.
+ * solid per piece), the machining programs (woodWOP MPR, bSolid CIX, DXF layers; while `MACHINING_UI` is on) and the
+ * cutting plan as PDF, all from the engine's build of the design shown, and the client sheet with the project's renders.
  */
 export function ExportMenu({ project, build, profile, finishOf, disabled, planReason, sheet, meubles }: {
   project: string;
@@ -145,20 +146,24 @@ export function ExportMenu({ project, build, profile, finishOf, disabled, planRe
         <DropdownMenuItem disabled={!!disabled} onSelect={() => void step()}><Box />{e.model3d}</DropdownMenuItem>
         <p className="max-w-64 px-2 py-1 text-2xs text-muted-foreground">{disabled ?? e.cadHint}</p>
         <DropdownMenuSeparator />
-        {MACHINE_FORMATS.map((format) => {
-          const names = machinesFor(format);
-          return (
-            <DropdownMenuItem key={format} disabled={!!disabled} onSelect={() => void machining(format)}>
-              <Drill />
-              <span className="flex min-w-0 flex-col">
-                <span>{t.machining.menu[format]}</span>
-                {names.length > 0 && <span className="truncate text-2xs text-muted-foreground">{t.machining.menu.usedBy(names.join(", "))}</span>}
-              </span>
-            </DropdownMenuItem>
-          );
-        })}
-        <p className="max-w-64 px-2 py-1 text-2xs text-muted-foreground">{disabled ?? t.machining.menu.note}</p>
-        <DropdownMenuSeparator />
+        {MACHINING_UI && (
+          <>
+            {MACHINE_FORMATS.map((format) => {
+              const names = machinesFor(format);
+              return (
+                <DropdownMenuItem key={format} disabled={!!disabled} onSelect={() => void machining(format)}>
+                  <Drill />
+                  <span className="flex min-w-0 flex-col">
+                    <span>{t.machining.menu[format]}</span>
+                    {names.length > 0 && <span className="truncate text-2xs text-muted-foreground">{t.machining.menu.usedBy(names.join(", "))}</span>}
+                  </span>
+                </DropdownMenuItem>
+              );
+            })}
+            <p className="max-w-64 px-2 py-1 text-2xs text-muted-foreground">{disabled ?? t.machining.menu.note}</p>
+            <DropdownMenuSeparator />
+          </>
+        )}
         <DropdownMenuItem disabled={!!disabled || !plan} onSelect={() => void planPdf()}><LayoutPanelLeft />{t.cutPlan.menu}</DropdownMenuItem>
         {!disabled && !plan && planReason && <p className="max-w-64 px-2 py-1 text-2xs text-muted-foreground">{planReason}</p>}
       </DropdownMenuContent>

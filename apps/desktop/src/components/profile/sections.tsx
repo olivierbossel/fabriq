@@ -6,7 +6,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n";
-import { PRICING_UI } from "../../lib/features";
+import { MACHINING_UI, PRICING_UI } from "../../lib/features";
 import { platform } from "../../lib/platform";
 import {
   setConditions, updateContact, updateDocuments, updatePayment, type ConditionLanguage,
@@ -165,7 +165,7 @@ export function MachinesSection() {
               <Num path={`${at}.perOperationMin`} decimals={3} value={m.perOperationMin} onChange={(v) => up({ perOperationMin: v as number })} />
             </FieldGrid>
           </Group>
-          {(m.kind === "cnc" || m.kind === "drill" || m.exportFormat !== undefined) && (
+          {MACHINING_UI && (m.kind === "cnc" || m.kind === "drill" || m.exportFormat !== undefined) && (
             <Group title={t.machining.fields.exportFormat} hint={t.machining.menu.note}>
               <FieldGrid min="13rem">
                 <Pick path={`${at}.exportFormat`} value={m.exportFormat ?? ""}
