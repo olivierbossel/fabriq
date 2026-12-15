@@ -8,7 +8,7 @@ import type { Choice } from "../Field";
 export interface ProfileEditing {
   profile: Profile;
   issues: InputIssue[];
-  /** Applies a pure edit to the draft (creating it on the first edit). Never called while read-only. */
+  /** Applies a pure edit to the profile being edited. Never called while read-only. */
   edit: (f: (p: Profile) => Profile) => void;
   readOnly: boolean;
   currency: string;

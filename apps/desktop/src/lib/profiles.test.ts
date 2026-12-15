@@ -1,6 +1,6 @@
 import { sampleSwissWorkshop, type CompanyProfileInput } from "@timbr/engine";
 import { describe, expect, it } from "vitest";
-import { exportName, localProfileStore } from "./profiles";
+import { applyProfile, exportName, localProfileStore } from "./profiles";
 
 function memoryStorage() {
   const m = new Map<string, string>();
@@ -71,9 +71,31 @@ describe("browser profile store", () => {
 });
 
 describe("exportName", () => {
-  it("names the file after the profile and version", () => {
-    expect(exportName({ id: "atelier-demo" }, 3)).toBe("profile-atelier-demo-v3.json");
-    expect(exportName({ id: "Atelier Müller/2" }, "draft")).toBe("profile-Atelier-Müller-2-draft.json");
-    expect(exportName({}, 1)).toBe("profile-profile-v1.json");
+  it("names the file after the profile", () => {
+    expect(exportName({ id: "atelier-demo" })).toBe("profile-atelier-demo.json");
+    expect(exportName({ id: "Atelier Müller/2" })).toBe("profile-Atelier-Müller-2.json");
+    expect(exportName({})).toBe("profile-profile.json");
+  });
+});
+
+describe("applyProfile", () => {
+  const sample = sampleSwissWorkshop as unknown as CompanyProfileInput;
+
+  it("puts an edited profile in use and drops the edits that change nothing", async () => {
+    const store = localProfileStore(memoryStorage());
+    await store.seed(sample, "seed");
+    const v1 = (await store.current())!;
+    await store.saveDraft(v1.profile, 1);
+    // Same as the profile in use: no snapshot, the leftover edits are dropped.
+    expect(await applyProfile(store, v1.profile)).toBeNull();
+    expect(await store.getDraft()).toBeNull();
+    expect((await store.versions()).length).toBe(1);
+    // Changed: stored as the next snapshot, now the one in use, and the edits are gone.
+    const edited = { ...v1.profile, name: "Atelier modifié" } as CompanyProfileInput;
+    await store.saveDraft(edited, 1);
+    const v2 = await applyProfile(store, edited);
+    expect(v2?.version).toBe(2);
+    expect((await store.current())!.name).toBe("Atelier modifié");
+    expect(await store.getDraft()).toBeNull();
   });
 });

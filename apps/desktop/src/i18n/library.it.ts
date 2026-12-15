@@ -103,7 +103,7 @@ export const libraryIt: typeof libraryEn = {
     designInvalid: "La configurazione è incompleta.",
     elevationCaption: "Vista frontale · dalla configurazione del lavoro · mm",
     engine: "Motore oggi",
-    engineHint: "Ciò che il motore calcola per questa configurazione con il profilo pubblicato. Alla verifica viene salvato con il lavoro.",
+    engineHint: "Ciò che il motore calcola per questa configurazione con il profilo aziendale. Alla verifica viene salvato con il lavoro.",
     engineStored: (version, date) => `Salvato alla verifica · profilo v${version} · ${date}`,
     parts: (n) => plural(n, "pezzo", "pezzi"),
     noEngine: "Nessun risultato del motore: il lavoro non ha una configurazione valida.",

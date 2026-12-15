@@ -107,7 +107,7 @@ export const editor3dEn = {
     noBack: "No back here",
     holeRound: "Round hole",
     holeRect: "Rectangular hole",
-    noGlass: "No glass board in the company profile. Add a board of kind Glass in Company profile › Boards, then publish.",
+    noGlass: "No glass board in the company profile. Add a board of kind Glass in Company profile › Boards.",
     covered: "Behind a front: open the Interior tab to fill it.",
     hasFront: "This niche already has a front",
     atHeight: (h: string) => `at ${h} mm`,

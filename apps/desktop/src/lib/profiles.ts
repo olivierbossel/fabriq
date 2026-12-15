@@ -1,7 +1,9 @@
-import type { CompanyProfileInput } from "@timbr/engine";
+import { diffProfiles, type CompanyProfileInput } from "@timbr/engine";
 
 /**
- * The workshop's company profile: published versions that never change, and at most one draft being edited.
+ * The workshop's company profile. The interface shows one profile, edited in place and put in use by `applyProfile`;
+ * underneath, the store keeps each profile put in use as a snapshot that never changes (records point to it), and
+ * the edits not yet put in use (with problems to fix, or not yet applied) as one draft.
  * On the desktop they live in SQLite in the Rust shell; in the browser preview in one localStorage document.
  * Publishing stores the draft as the next version (its `version` field set to that number) and removes the draft.
  */
@@ -136,9 +138,22 @@ export function localProfileStore(storage: Pick<Storage, "getItem" | "setItem">,
   };
 }
 
-/** A file name for an exported profile: `profile-atelier-demo-v3.json`, `…-draft.json`. */
-export function exportName(profile: { id?: unknown }, version: number | "draft"): string {
+/** A file name for an exported profile: `profile-atelier-demo.json`. */
+export function exportName(profile: { id?: unknown }): string {
   const id = typeof profile.id === "string" && profile.id.trim() ? profile.id.trim() : "profile";
-  const slug = id.replace(/[^\p{L}\p{N}._-]+/gu, "-");
-  return `profile-${slug}-${version === "draft" ? "draft" : `v${version}`}.json`;
+  return `profile-${id.replace(/[^\p{L}\p{N}._-]+/gu, "-")}.json`;
+}
+
+/**
+ * Puts an edited profile in use. The interface has no versions: each profile put in use is still stored as the next
+ * snapshot, because jobs, quotes and calibration runs point to the profile they were made with. Nothing is stored
+ * when the profile is the one in use already (the leftover edits are dropped).
+ */
+export async function applyProfile(store: ProfileStore, profile: CompanyProfileInput): Promise<ProfileVersion | null> {
+  const current = await store.current();
+  if (current && diffProfiles(current.profile, profile).length === 0) {
+    await store.discardDraft();
+    return null;
+  }
+  return store.publish(profile, "");
 }

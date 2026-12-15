@@ -23,7 +23,7 @@ export type OverlayTab = (typeof OVERLAY_TABS)[number];
 
 const TABS = ["parts", "hardware", "design", "checks", "similar", "source"] as const;
 export const PROFILE_SECTIONS = [
-  "workshop", "machines", "boards", "edgeBands", "hardware", "construction", "rules", "values", "machining", "pricing", "markets", "changes", "versions",
+  "workshop", "machines", "boards", "edgeBands", "hardware", "construction", "rules", "values", "machining", "pricing", "markets",
 ] as const;
 /** Settings pages; AI models moved here from a section of its own. */
 const SETTINGS_TABS = ["general", "models", "about"] as const;

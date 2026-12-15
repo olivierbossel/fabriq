@@ -108,7 +108,7 @@ export const editor3dIt: typeof editor3dEn = {
     noBack: "Nessuno schienale qui",
     holeRound: "Foro tondo",
     holeRect: "Foro rettangolare",
-    noGlass: "Nessun vetro nel profilo aziendale. Aggiungi un pannello di tipo Vetro in Profilo aziendale › Pannelli, poi pubblica.",
+    noGlass: "Nessun vetro nel profilo aziendale. Aggiungi un pannello di tipo Vetro in Profilo aziendale › Pannelli.",
     covered: "Dietro un frontale: apri la scheda Interno per riempirla.",
     hasFront: "Questa nicchia ha già un frontale",
     atHeight: (h: string) => `a ${h} mm`,

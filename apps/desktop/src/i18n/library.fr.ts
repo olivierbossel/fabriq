@@ -105,7 +105,7 @@ export const libraryFr: typeof libraryEn = {
     designInvalid: "La conception est incomplète.",
     elevationCaption: "Vue de face · selon la conception du travail · mm",
     engine: "Moteur aujourd’hui",
-    engineHint: "Ce que le moteur calcule pour cette conception avec le profil publié. À la vérification, le résultat est enregistré avec le travail.",
+    engineHint: "Ce que le moteur calcule pour cette conception avec le profil de l’entreprise. À la vérification, le résultat est enregistré avec le travail.",
     engineStored: (version, date) => `Enregistré à la vérification · profil v${version} · ${date}`,
     parts: (n) => plural(n, "pièce", "pièces"),
     noEngine: `Pas de résultat du moteur${_}: le travail n’a pas de conception valable.`,

@@ -3,7 +3,8 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { useI18n } from "../i18n";
 import { platform } from "./platform";
 import { ProfileContext } from "./profile-context";
-import type { ProfileVersion } from "./profiles";
+import { applyProfile, type ProfileVersion } from "./profiles";
+import { profileProblems } from "./profile-edit";
 
 /** The bundled sample is stored as version 1 on the first start, once. */
 let seeding: Promise<unknown> | null = null;
@@ -15,7 +16,18 @@ function ensureSeeded(note: string) {
   return seeding;
 }
 
-/** The published company profile, for every screen. */
+/**
+ * Edits left from the last session (the app closed before they were put in use) are put in use at the start when
+ * they have no problem; with problems, they wait in the Profile screen to be fixed.
+ */
+let leftover: Promise<unknown> | null = null;
+function applyLeftoverEdits() {
+  leftover ??= platform.profiles.getDraft().then((d) => (d && profileProblems(d.profile).length === 0 ? applyProfile(platform.profiles, d.profile) : null))
+    .catch(() => null);
+  return leftover;
+}
+
+/** The company profile in use, for every screen. */
 export function ProfileProvider({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   const [published, setPublished] = useState<ProfileVersion | undefined>(undefined);
@@ -24,6 +36,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   const reload = useCallback(async () => {
     try {
       await ensureSeeded(seedNote);
+      await applyLeftoverEdits();
       const current = await platform.profiles.current();
       if (!current) throw new Error("no published profile");
       setPublished(current);
@@ -45,7 +58,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
       return undefined;
     }
   }, [published]);
-  const parseError = published && !profile ? "the published profile is not valid for this engine" : null;
+  const parseError = published && !profile ? "the profile is not valid for this engine" : null;
   const value = useMemo(() => ({ published, profile, error: error ?? parseError, reload }), [published, profile, error, parseError, reload]);
   return <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>;
 }

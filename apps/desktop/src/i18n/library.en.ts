@@ -101,7 +101,7 @@ export const libraryEn = {
     designInvalid: "The design is incomplete.",
     elevationCaption: "Front elevation · from the job’s design · mm",
     engine: "Engine today",
-    engineHint: "What the engine computes for this design with the published profile. At review it is stored with the job.",
+    engineHint: "What the engine computes for this design with the company profile. At review it is stored with the job.",
     engineStored: (version: number, date: string) => `Stored at review · profile v${version} · ${date}`,
     parts: (n: number) => plural(n, "part", "parts"),
     noEngine: "No engine result: the job has no valid design.",

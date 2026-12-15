@@ -110,7 +110,7 @@ export const editor3dFr: typeof editor3dEn = {
     noBack: "Pas de dos ici",
     holeRound: "Trou rond",
     holeRect: "Trou rectangulaire",
-    noGlass: "Aucun verre dans le profil de l’entreprise. Ajoutez un panneau de type Verre dans Profil de l’entreprise › Panneaux, puis publiez.",
+    noGlass: "Aucun verre dans le profil de l’entreprise. Ajoutez un panneau de type Verre dans Profil de l’entreprise › Panneaux.",
     covered: `Derrière une façade${_}: ouvrez l’onglet Intérieur pour la remplir.`,
     hasFront: "Cette niche a déjà une façade",
     atHeight: (h: string) => `à ${h} mm`,

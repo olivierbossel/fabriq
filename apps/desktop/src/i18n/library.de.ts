@@ -103,7 +103,7 @@ export const libraryDe: typeof libraryEn = {
     designInvalid: "Die Konstruktion ist unvollständig.",
     elevationCaption: "Frontansicht · aus der Konstruktion des Auftrags · mm",
     engine: "Engine heute",
-    engineHint: "Was die Engine für diese Konstruktion mit dem veröffentlichten Profil berechnet. Bei der Prüfung wird es mit dem Auftrag gespeichert.",
+    engineHint: "Was die Engine für diese Konstruktion mit dem Firmenprofil berechnet. Bei der Prüfung wird es mit dem Auftrag gespeichert.",
     engineStored: (version, date) => `Bei der Prüfung gespeichert · Profil v${version} · ${date}`,
     parts: (n) => plural(n, "Teil", "Teile"),
     noEngine: "Kein Ergebnis der Engine: der Auftrag hat keine gültige Konstruktion.",

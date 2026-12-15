@@ -6,12 +6,12 @@ import type { ProfileVersion } from "./profiles";
 export const isSampleProfile = (profileId: string | undefined) => profileId === sampleSwissWorkshop.id;
 
 export interface ProfileState {
-  /** The latest published version; undefined until loaded. */
+  /** The profile in use (the store's latest snapshot); undefined until loaded. */
   published: ProfileVersion | undefined;
   /** The same, parsed by the engine (defaults filled in): what projects, quotes and intake use. */
   profile: CompanyProfile | undefined;
   error: string | null;
-  /** Reads the published version again (after publishing). */
+  /** Reads the profile in use again (after it changed). */
   reload: () => Promise<void>;
 }
 

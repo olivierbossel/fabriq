@@ -15,9 +15,8 @@ export const PRICING_UI = false as boolean;
 export const MACHINING_UI = false as boolean;
 
 /**
- * The profile's Workshop, Changes and Versions sections are out of the interface for now (same feedback: the workshop
- * keeps Machines, Boards, Edge bands, Hardware and Construction). Drafts and Publish work as before; the code stays
- * behind this switch.
+ * The profile's Workshop section is out of the interface for now (same feedback: the workshop keeps Machines, Boards,
+ * Edge bands, Hardware and Construction); the code stays behind this switch.
  */
 export const PROFILE_ADMIN_UI = false as boolean;
 

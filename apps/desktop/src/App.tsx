@@ -276,7 +276,7 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
 
   const profileTip = published && (
     <span className="grid">
-      <span>{published.name.replace(/\s*\(.*\)$/, "")} · {t.rail.profileVersion(published.version)}</span>
+      <span>{published.name.replace(/\s*\(.*\)$/, "")}</span>
       {isSampleProfile(published.profileId) && <span>{t.rail.sampleData}</span>}
     </span>
   );
