@@ -1,7 +1,13 @@
 import { createContext, useContext } from "react";
-import type { OverlayTab, SettingsTab, Step } from "./session";
+import { LIBRARY_UI } from "./features";
+import { OVERLAY_TABS, type OverlayTab, type SettingsTab, type Step } from "./session";
 
 export { OVERLAY_TABS, type OverlayTab } from "./session";
+
+/** The overlay's tabs as shown: the library's is left out while `LIBRARY_UI` is off. */
+export const SHOWN_OVERLAY_TABS: readonly OverlayTab[] = OVERLAY_TABS.filter((t) => LIBRARY_UI || t !== "library");
+/** A tab that is shown: a hidden one (a restored session) opens Projects instead. */
+export const shownTab = (tab: OverlayTab): OverlayTab => (SHOWN_OVERLAY_TABS.includes(tab) ? tab : "projects");
 
 /** Tabs of the project inspector (Build step); "design" is kept for sessions saved before steps. */
 export type InspectorTab = "parts" | "hardware" | "design" | "checks" | "similar" | "source";

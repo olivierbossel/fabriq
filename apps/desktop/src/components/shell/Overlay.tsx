@@ -7,7 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n";
-import { cycledTab, OVERLAY_TABS, type OverlayTab } from "../../lib/nav";
+import { cycledTab, SHOWN_OVERLAY_TABS, type OverlayTab } from "../../lib/nav";
 import { ariaKeys, KEYMAP, ScreenScopeContext, useShortcuts, type Keys } from "../../lib/shortcuts";
 import { ScreenLoading } from "../ScreenLoading";
 import { Keys as KeyCaps, TipWithKeys } from "./Keys";
@@ -74,11 +74,11 @@ export function Overlay({ tab, dismissible, onTab, onClose, render, tabHints }: 
   useShortcuts("overlay", open ? [
     // Esc is Radix's (inner layers close first): listed here, and the key goes on.
     { id: "overlay.close", keys: KEYMAP.overlay.close, label: a.closeOverlay, group: "general", noPalette: true, run: () => false, when: () => dismissible },
-    { id: "overlay.nextTab", keys: KEYMAP.overlay.nextTab, label: a.nextTab, group: "goTo", onControls: true, run: () => onTab(cycledTab(OVERLAY_TABS, tab!, 1)) },
-    { id: "overlay.previousTab", keys: KEYMAP.overlay.previousTab, label: a.previousTab, group: "goTo", onControls: true, run: () => onTab(cycledTab(OVERLAY_TABS, tab!, -1)) },
+    { id: "overlay.nextTab", keys: KEYMAP.overlay.nextTab, label: a.nextTab, group: "goTo", onControls: true, run: () => onTab(cycledTab(SHOWN_OVERLAY_TABS, tab!, 1)) },
+    { id: "overlay.previousTab", keys: KEYMAP.overlay.previousTab, label: a.previousTab, group: "goTo", onControls: true, run: () => onTab(cycledTab(SHOWN_OVERLAY_TABS, tab!, -1)) },
   ] : null, open ? o.tabs[tab] : undefined);
 
-  const states = useMemo(() => new Map(OVERLAY_TABS.map((id) => [id, {
+  const states = useMemo(() => new Map(SHOWN_OVERLAY_TABS.map((id) => [id, {
     state: { tab: id, label: o.tabs[id], active: id === tab, actions } satisfies OverlayTabState,
     scope: { scope: "overlay" as const, active: id === tab, context: o.tabs[id] },
   }])), [o, tab, actions]);
@@ -116,7 +116,7 @@ export function Overlay({ tab, dismissible, onTab, onClose, render, tabHints }: 
               className="absolute inset-x-6 top-14 bottom-6 gap-0 overflow-hidden rounded-xl border bg-background shadow-2xl max-[1100px]:inset-x-4 max-[1100px]:bottom-4 short:top-12 dark:shadow-none">
               <header className="flex h-14 shrink-0 items-center gap-4 border-b bg-card pr-3 pl-3 short:h-12">
                 <TabsList aria-label={o.label} className="h-10 shrink-0 gap-0.5 rounded-lg bg-muted p-0.5 short:h-9">
-                  {OVERLAY_TABS.map((id) => (
+                  {SHOWN_OVERLAY_TABS.map((id) => (
                     <Tooltip key={id}>
                       <TooltipTrigger asChild>
                         <TabsTrigger value={id} aria-keyshortcuts={ariaKeys(TAB_KEYS[id])}
@@ -152,7 +152,7 @@ export function Overlay({ tab, dismissible, onTab, onClose, render, tabHints }: 
                 )}
               </header>
               <div ref={body} className="relative min-h-0 flex-1">
-                {OVERLAY_TABS.filter((id) => visited.has(id) || id === tab).map((id) => (
+                {SHOWN_OVERLAY_TABS.filter((id) => visited.has(id) || id === tab).map((id) => (
                   <TabsContent key={id} value={id} forceMount tabIndex={-1} data-overlay-tab={id}
                     className="absolute inset-0 flex min-h-0 flex-col outline-none data-[state=inactive]:hidden">
                     <OverlayTabContext.Provider value={states.get(id)!.state}>

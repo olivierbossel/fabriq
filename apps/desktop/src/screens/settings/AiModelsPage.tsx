@@ -27,7 +27,7 @@ import {
   cancelDownload, clearError, deleteModel, downloadModel, refreshLocalModels, retest, useLocalModels, type DownloadState,
 } from "../../lib/local-models";
 import { parseDownloadError } from "../../lib/download-error";
-import { EXTRA_AI_TASKS_UI } from "../../lib/features";
+import { EXTRA_AI_TASKS_UI, LIBRARY_UI } from "../../lib/features";
 import { platform } from "../../lib/platform";
 
 /** Radix Select reserves the empty value: "no provider" and "no model" use this. */
@@ -645,7 +645,8 @@ function TaskRoutes({ settings, keys, listings, onRoute, onExamples }: {
                 {task === "embedding" && provider?.kind === "anthropic" && (
                   <p className="font-medium text-foreground" role="note">{t.library.embedding.anthropic}</p>
                 )}
-                {task === "drawing_intake" && (
+                {/* Examples come from the library's reviewed jobs: hidden with it. */}
+                {task === "drawing_intake" && LIBRARY_UI && (
                   <div className="flex items-center gap-2 border-t border-border-soft pt-3">
                     <Checkbox id="intake-examples" checked={settings.intakeExamples} onCheckedChange={(v) => onExamples(v === true)} />
                     <Label htmlFor="intake-examples">{t.library.examples.setting}</Label>

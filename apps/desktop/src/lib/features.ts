@@ -27,3 +27,10 @@ export const PROFILE_ADMIN_UI = false as boolean;
  * this switch.
  */
 export const EXTRA_AI_TASKS_UI = false as boolean;
+
+/**
+ * The library is out of the interface for now (2026-12-15): its overlay tab and key (⇧⌘L), the macOS menu item, Add to
+ * library, and Build's Similar tab. Its data stays, and the drawing intake still reads the workshop's past designs
+ * for examples. The code stays behind this switch (the native menu needs its Library item back in `menu.rs`).
+ */
+export const LIBRARY_UI = false as boolean;

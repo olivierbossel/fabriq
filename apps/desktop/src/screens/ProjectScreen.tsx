@@ -59,7 +59,7 @@ import { meubleSource, type ProjectAsset, type ProjectInput } from "../lib/proje
 import type { Scene } from "@timbr/project-file";
 import { useSession, withStep, type Step } from "../lib/session";
 import { useFinishOf } from "../lib/textures/service";
-import { MACHINING_UI } from "../lib/features";
+import { LIBRARY_UI, MACHINING_UI } from "../lib/features";
 
 /** three.js is large: the 3D view is its own chunk, loaded the first time 3D is chosen. */
 const Preview3D = lazy(() => import("../components/Preview3D"));
@@ -116,7 +116,7 @@ function useAutosave(design: ProjectDesignInput, valid: boolean, save: ((d: Proj
 
 /**
  * The project screen (DESIGN.md: Project screen): a top bar, the drawing canvas with floating controls, and the
- * inspector with the project summary, tabs (Parts, Design, Checks, Similar) and a line of build figures. The engine's
+ * inspector with the project summary, tabs (Parts, Design, Checks, Similar while the library is shown) and a line of build figures. The engine's
  * build of the design (parts, layout, cutting plan) is shown live; no cost and no price (pricing is out of the
  * interface for now).
  */
@@ -173,7 +173,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   const editing = step === "design";
   // Render's scene is kept here between visits of the step.
   const [scene, setScene] = useState(storedScene);
-  const [tab, setTab] = useState<InspectorTab>(() => (initialTab && initialTab !== "design" && (initialTab !== "source" || sources.length > 0) ? initialTab : "parts"));
+  const [tab, setTab] = useState<InspectorTab>(() => (initialTab && initialTab !== "design" && (initialTab !== "source" || sources.length > 0) && (initialTab !== "similar" || LIBRARY_UI) ? initialTab : "parts"));
   // The assets change here when a meuble's conversion record is rewritten (a value confirmed in Design).
   const [assets, setAssets] = useState(sources);
   const source = meubleSource(assets, meuble, !multi);
@@ -306,7 +306,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
     { id: "step.design", keys: p.design, label: stepNames.design, group: "steps", run: () => goStep("design") },
     { id: "step.render", keys: p.render, label: stepNames.render, group: "steps", run: () => goStep("render") },
     { id: "step.build", keys: p.build, label: stepNames.build, group: "steps", run: () => goStep("build") },
-    { id: "addToLibrary", keys: [], label: a.addToLibrary, group: "file", run: () => void toLibrary() },
+    ...(LIBRARY_UI ? [{ id: "addToLibrary", keys: [], label: a.addToLibrary, group: "file" as const, run: () => void toLibrary() }] : []),
     { id: "notices.show", keys: [], label: t.project.notices.show, group: "view", when: () => Object.keys(closedNoticesRef.current).length > 0, run: () => setClosedNotices({}) },
     // ⌘W on macOS is File › Close in the native menu (the key map keeps ⌘W for the system), which closes the project.
     { id: "closeProject", keys: [], label: a.closeProject, group: "file", run: () => nav.closeProject() },
@@ -420,7 +420,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
     { id: "tab.parts", keys: kb.parts, label: t.inspector.tabs.parts, group: "view", run: showTab("parts") },
     { id: "tab.hardware", keys: kb.hardware, label: t.inspector.tabs.hardware, group: "view", run: showTab("hardware") },
     { id: "tab.checks", keys: kb.checks, label: t.inspector.tabs.checks, group: "view", run: showTab("checks") },
-    { id: "tab.similar", keys: kb.similar, label: t.inspector.tabs.similar, group: "view", run: showTab("similar") },
+    ...(LIBRARY_UI ? [{ id: "tab.similar", keys: kb.similar, label: t.inspector.tabs.similar, group: "view" as const, run: showTab("similar") }] : []),
     ...(source ? [{ id: "tab.source", keys: kb.source, label: t.files.source.tab, group: "view" as const, run: showTab("source") }] : []),
     { id: "cabinet.previous", keys: kb.previousCabinet, label: t.project.previousCabinet, group: "view", when: () => view === "2d", run: () => stepCabinet(-1) },
     { id: "cabinet.next", keys: kb.nextCabinet, label: t.project.nextCabinet, group: "view", when: () => view === "2d", run: () => stepCabinet(1) },
@@ -428,7 +428,8 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   ] : null, t.keys.steps.build);
 
   const similarText = useMemo(() => jobText({ title: project.name, customer: project.customer, tags: [], notes: project.notes, design }), [project.name, project.customer, project.notes, design]);
-  const similar = useSimilarJobs({ design: current ? design : null, text: similarText, profile });
+  // No search while the library is out of the interface (nothing would show it).
+  const similar = useSimilarJobs({ design: LIBRARY_UI && current ? design : null, text: similarText, profile });
 
   // The parts list's machining preview: the parts shown and the profile they were derived with.
   // The parts list shows a line's machining only while machining is in the interface.
@@ -508,7 +509,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
       center={<StepTabs value={step} onChange={goStep} />}>
       {bar.actions}
       <ProjectFileMenu path={file.path} state={fileState} onSave={() => void saveFile("save")} onSaveAs={() => void saveFile("saveAs")}
-        onReadDrawing={readDrawing} onAddToLibrary={() => void toLibrary()} />
+        onReadDrawing={readDrawing} onAddToLibrary={LIBRARY_UI ? () => void toLibrary() : undefined} />
       {build && (
         <ExportMenu project={showAll || !multi ? project.name : tm.ofProject(project.name, meuble.name)} build={build} profile={profile} finishOf={finishOf}
           meubles={multi ? () => meubleBuilds(projectDesign, profile) : undefined}
@@ -660,7 +661,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
               <TabTrigger value="hardware" keys={kb.hardware} label={t.inspector.tabs.hardware} count={build.hardware.reduce((n, l) => n + l.quantity, 0) || undefined} />
               <TabTrigger value="checks" keys={kb.checks} label={t.inspector.tabs.checks} count={messages.length}
                 tone={blocking ? "block" : attention.length ? "warn" : undefined} />
-              <TabTrigger value="similar" keys={kb.similar} label={t.inspector.tabs.similar} count={similar.ranked?.length} icon={<LibraryBig />} />
+              {LIBRARY_UI && <TabTrigger value="similar" keys={kb.similar} label={t.inspector.tabs.similar} count={similar.ranked?.length} icon={<LibraryBig />} />}
               {source && <TabTrigger value="source" keys={kb.source} label={t.files.source.tab} icon={<FileImage />} />}
             </TabsList>
 
@@ -696,9 +697,11 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
               </TabsContent>
             )}
 
-            <TabsContent value="similar" className="min-h-0 overflow-auto px-6 py-4">
-              <SimilarList ranked={similar.ranked} loading={similar.loading} model={similar.model} design={current ? design : null} prices={false} />
-            </TabsContent>
+            {LIBRARY_UI && (
+              <TabsContent value="similar" className="min-h-0 overflow-auto px-6 py-4">
+                <SimilarList ranked={similar.ranked} loading={similar.loading} model={similar.model} design={current ? design : null} prices={false} />
+              </TabsContent>
+            )}
           </Tabs>
 
           <BuildSummary build={build} use={boards} current={current} pending={planPending} profile={profile} />

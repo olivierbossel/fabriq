@@ -1,3 +1,4 @@
+import { LIBRARY_UI } from "../features";
 import type { Keys } from "./registry";
 
 /**
@@ -191,8 +192,9 @@ export const KEYMAP = {
     parts: "alt+1",
     hardware: "alt+2",
     checks: "alt+3",
-    similar: "alt+4",
-    source: "alt+5",
+    // The Similar tab is hidden with the library: Source takes its place.
+    similar: LIBRARY_UI ? "alt+4" : "alt+5",
+    source: LIBRARY_UI ? "alt+5" : "alt+4",
     /** Every unit of the project together, or the selected one. */
     allMeubles: "a",
     /** The 2D view: the whole unit, then each cabinet in turn. */

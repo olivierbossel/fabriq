@@ -12,7 +12,8 @@ import { TextureBrowserProvider, useTextureBrowser } from "./components/textures
 import { TextureImportProvider, useTextureImport } from "./components/textures/TextureImport";
 import { useI18n } from "./i18n";
 import { AiSettingsProvider } from "./lib/AiSettingsProvider";
-import { NavContext, toggledOverlay, type LibraryPage, type LibraryView, type Nav, type OverlayTab, type ProjectView, type ProjectsView } from "./lib/nav";
+import { LIBRARY_UI } from "./lib/features";
+import { NavContext, shownTab, toggledOverlay, type LibraryPage, type LibraryView, type Nav, type OverlayTab, type ProjectView, type ProjectsView } from "./lib/nav";
 import { platform } from "./lib/platform";
 import { isSampleProfile, useProfile } from "./lib/profile-context";
 import { fileErrorText, fileName, importProjectFile, openProjectFile } from "./lib/project-files";
@@ -100,7 +101,7 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
   // The project in the main window, and the overlay over it (Projects, and not dismissible, while there is none).
   const [project, setProject] = useState<ProjectView | null>(restored.project);
   const [overlay, setOverlay] = useState<OverlayTab | null>(restored.project ? null : "projects");
-  const [lastTab, setLastTab] = useState<OverlayTab>(restored.overlayTab);
+  const [lastTab, setLastTab] = useState<OverlayTab>(shownTab(restored.overlayTab));
   const [libraryView, setLibraryView] = useState<LibraryPage>({ kind: "list" });
   const [textureId, setTextureId] = useState<string | undefined>(undefined);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>(restored.settingsTab);
@@ -159,6 +160,7 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
       setTextureId(view.id);
       return openOverlay("textures");
     }
+    if (!LIBRARY_UI) return;
     setLibraryView(view);
     openOverlay("library");
   }, [openOverlay]);
@@ -177,12 +179,13 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
     else if (c.action === "closeProject") closeProject();
     else if (c.action === "convert") return; // the conversion provider's
     else if (c.tab === "mtextur" && overlayRef.current !== "mtextur") textureBrowser.show();
-    else toggleOverlay(c.tab);
+    else toggleOverlay(shownTab(c.tab));
   }), [closeOverlay, closeProject, toggleOverlay, textureBrowser]);
   const menuLabels = useMemo(() => ({
     closePanel: t.overlay.closePanel,
     close: t.overlay.close,
-    tabs: [t.keys.a.projects, t.keys.a.library, t.keys.a.textures, t.keys.a.browseMtextur, t.keys.a.profile, t.keys.a.settings],
+    // In the native menu's order (`menu.rs` TABS), which has no Library item while the library is out of the interface.
+    tabs: [t.keys.a.projects, ...(LIBRARY_UI ? [t.keys.a.library] : []), t.keys.a.textures, t.keys.a.browseMtextur, t.keys.a.profile, t.keys.a.settings],
     convert: t.conversion.convert,
   }), [t]);
   useEffect(() => {
@@ -264,7 +267,7 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
     { id: "newProject", keys: g.newProject, label: a.newProject, group: "file", inDialog: true, run: () => setNewProjectOpen(true) },
     { id: "open", keys: g.open, label: a.open, group: "file", inDialog: true, run: () => void openFile() },
     { id: "goProjects", keys: g.projects, label: a.projects, group: "goTo", inDialog: true, run: () => toggleOverlay("projects") },
-    { id: "goLibrary", keys: g.library, label: a.library, group: "goTo", inDialog: true, run: () => toggleOverlay("library") },
+    ...(LIBRARY_UI ? [{ id: "goLibrary", keys: g.library, label: a.library, group: "goTo" as const, inDialog: true, run: () => toggleOverlay("library") }] : []),
     { id: "goTextures", keys: g.textures, label: a.textures, group: "goTo", inDialog: true, run: () => toggleOverlay("textures") },
     { id: "browseMtextur", keys: g.browseMtextur, label: a.browseMtextur, group: "goTo", inDialog: true,
       run: () => (overlay === "mtextur" ? closeOverlay() : textureBrowser.show()) },

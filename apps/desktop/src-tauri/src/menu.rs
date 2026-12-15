@@ -1,7 +1,8 @@
 //! The app menu (macOS): Tauri's default menu, with a View › panel group for the overlay and File › Close (⌘W).
 //!
 //! Keys pressed while the mtextur webview has the focus never reach the main webview's JavaScript, so the overlay's keys
-//! are also menu items there: Close panel (Esc) and its six tabs. They are enabled only while the mtextur webview is
+//! are also menu items there: Close panel (Esc) and its tabs (no Library while the library is out of the interface, `LIBRARY_UI` in
+//! `features.ts`: add `("library", "CmdOrCtrl+Shift+L")` and its name back with it). They are enabled only while the mtextur webview is
 //! shown, and send `overlay-command` to `main`. A child WKWebView passes ⌘ keys on to the menu (wry), and an Esc the
 //! page does not handle reaches the menu through wry's parent view; File › Close (⌘W) closes the overlay when it is
 //! open, else the open project (the Projects tab then opens), and is the sure way out of the mtextur tab.
@@ -13,9 +14,8 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 
 /// The overlay's tabs, with their menu ids and accelerators (the same keys as the front end's key map).
-pub const TABS: [(&str, &str); 6] = [
+pub const TABS: [(&str, &str); 5] = [
     ("projects", "CmdOrCtrl+Shift+H"),
-    ("library", "CmdOrCtrl+Shift+L"),
     ("textures", "CmdOrCtrl+Shift+T"),
     ("mtextur", "CmdOrCtrl+Alt+T"),
     ("profile", "CmdOrCtrl+Shift+U"),
@@ -110,7 +110,7 @@ pub fn build(app: &AppHandle<tauri::Wry>) -> tauri::Result<tauri::menu::Menu<tau
     let close_panel = MenuItem::with_id(app, CLOSE_PANEL, "Close panel", false, Some("Escape"))?;
     let close = MenuItem::with_id(app, CLOSE, "Close", true, Some("CmdOrCtrl+W"))?;
     let convert = MenuItem::with_id(app, CONVERT, "Convert a drawing…", true, Some("CmdOrCtrl+Shift+O"))?;
-    let names = ["Projects", "Library", "Textures", "mtextur", "Company profile", "Settings"];
+    let names = ["Projects", "Textures", "mtextur", "Company profile", "Settings"];
     let tabs = TABS
         .iter()
         .zip(names)
@@ -273,7 +273,8 @@ mod tests {
 
     #[test]
     fn tab_items_name_their_tab() {
-        assert_eq!(action("overlay.tab.library", true, true), Some(MenuAction::Command(OverlayCommandKind::Tab("library"))));
+        assert_eq!(action("overlay.tab.textures", true, true), Some(MenuAction::Command(OverlayCommandKind::Tab("textures"))));
+        assert_eq!(action("overlay.tab.library", true, true), None);
         assert_eq!(action("overlay.tab.mtextur", false, false), Some(MenuAction::Command(OverlayCommandKind::Tab("mtextur"))));
         assert_eq!(action("overlay.tab.nowhere", true, true), None);
         assert_eq!(action("something.else", true, true), None);
