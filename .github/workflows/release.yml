@@ -1,0 +1,69 @@
+# Release: a tag v* (or Run workflow on a tag) runs the end-to-end tests, then, only if they pass, builds Windows,
+# macOS and Linux, and puts every installer in one draft GitHub release named after the tag. Publish the draft by hand.
+# Run on a branch, it tests and builds without making a release.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      intel:
+        description: Also build for Intel Macs (x86_64)
+        type: boolean
+        default: false
+      arm64:
+        description: Also build for Linux ARM64 (aarch64)
+        type: boolean
+        default: false
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    uses: ./.github/workflows/e2e.yml
+
+  windows:
+    needs: e2e
+    uses: ./.github/workflows/windows.yml
+    with:
+      tested: true
+
+  macos:
+    needs: e2e
+    uses: ./.github/workflows/macos.yml
+    secrets: inherit # Developer ID signing and notarization, when the secrets exist
+    with:
+      tested: true
+      intel: ${{ inputs.intel || false }}
+
+  linux:
+    needs: e2e
+    uses: ./.github/workflows/linux.yml
+    with:
+      tested: true
+      arm64: ${{ inputs.arm64 || false }}
+
+  release:
+    needs: [windows, macos, linux]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: timbr-*
+          path: dist
+          merge-multiple: true
+      - run: ls -lh dist
+      - uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          name: timbr ${{ github.ref_name }}
+          files: dist/*

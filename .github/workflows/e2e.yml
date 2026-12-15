@@ -1,5 +1,6 @@
 # End-to-end tests (e2e/, Playwright in Chromium against the browser preview) on every push to main and every pull
-# request. The HTML report is attached to the run when a test fails.
+# request, and before every build: release.yml and the platform builds call this workflow first. The HTML report is
+# attached to the run when a test fails.
 name: E2E tests
 
 on:
@@ -7,9 +8,10 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  workflow_call:
 
 concurrency:
-  group: e2e-${{ github.ref }}
+  group: e2e-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

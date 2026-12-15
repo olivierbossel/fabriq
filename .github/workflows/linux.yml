@@ -1,7 +1,8 @@
 # Builds the Linux release of the desktop app (.deb, .rpm, .AppImage) on Ubuntu 22.04 (glibc 2.35: runs on Ubuntu
 # 22.04+, Debian 12+, Fedora 36+ and similar): x86_64 always, ARM64 when asked.
-# Start it from the Actions tab (Run workflow, tick "ARM64" for an aarch64 build too) or by pushing a tag v* (x86_64
-# only). The packages are attached to the run as "timbr-linux-<arch>"; on a tag also to a draft release.
+# Start it from the Actions tab (Run workflow, tick "ARM64" for an aarch64 build too): the e2e tests run first and the
+# build only starts if they pass. A tag v* builds it through release.yml. The packages are attached to the run as
+# "timbr-linux-<arch>".
 # Same environment as the local container build, apps/desktop/scripts/linux/.
 name: Linux build
 
@@ -12,18 +13,34 @@ on:
         description: Also build for ARM64 (aarch64)
         type: boolean
         default: false
-  push:
-    tags: ["v*"]
+  # Called by release.yml, after its e2e tests.
+  workflow_call:
+    inputs:
+      arm64:
+        description: Also build for ARM64 (aarch64)
+        type: boolean
+        default: false
+      tested:
+        description: The e2e tests already passed in the calling workflow (the release)
+        type: boolean
+        default: false
 
 concurrency:
   group: linux-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  # The end-to-end tests first, unless the release that calls this workflow already ran them.
+  e2e:
+    if: ${{ !inputs.tested }}
+    uses: ./.github/workflows/e2e.yml
+
   build:
+    needs: e2e
+    if: ${{ !cancelled() && (needs.e2e.result == 'success' || needs.e2e.result == 'skipped') }}
     strategy:
       fail-fast: false
       matrix:
@@ -82,16 +99,6 @@ jobs:
           name: timbr-linux-${{ matrix.arch }}
           if-no-files-found: error
           path: |
-            apps/desktop/src-tauri/target/release/bundle/deb/*.deb
-            apps/desktop/src-tauri/target/release/bundle/rpm/*.rpm
-            apps/desktop/src-tauri/target/release/bundle/appimage/*.AppImage
-
-      - name: Draft release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          draft: true
-          files: |
             apps/desktop/src-tauri/target/release/bundle/deb/*.deb
             apps/desktop/src-tauri/target/release/bundle/rpm/*.rpm
             apps/desktop/src-tauri/target/release/bundle/appimage/*.AppImage

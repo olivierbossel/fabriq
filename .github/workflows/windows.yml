@@ -1,23 +1,35 @@
 # Builds the Windows release of the desktop app (NSIS installer .exe and .msi) on a Windows runner.
-# Start it from the Actions tab (Run workflow) or by pushing a tag v*. The installers are attached to the run as the
-# artifact "timbr-windows"; on a tag they are also attached to a draft GitHub release.
+# Start it from the Actions tab (Run workflow): the e2e tests run first and the build only starts if they pass. A tag v*
+# builds it through release.yml. The installers are attached to the run as the artifact "timbr-windows".
 # The installers are not code-signed: Windows SmartScreen warns on first launch ("More info" › "Run anyway").
 name: Windows build
 
 on:
   workflow_dispatch:
-  push:
-    tags: ["v*"]
+  # Called by release.yml, after its e2e tests.
+  workflow_call:
+    inputs:
+      tested:
+        description: The e2e tests already passed in the calling workflow (the release)
+        type: boolean
+        default: false
 
 concurrency:
   group: windows-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  # The end-to-end tests first, unless the release that calls this workflow already ran them.
+  e2e:
+    if: ${{ !inputs.tested }}
+    uses: ./.github/workflows/e2e.yml
+
   build:
+    needs: e2e
+    if: ${{ !cancelled() && (needs.e2e.result == 'success' || needs.e2e.result == 'skipped') }}
     runs-on: windows-latest
     timeout-minutes: 90
     steps:
@@ -62,14 +74,5 @@ jobs:
           name: timbr-windows
           if-no-files-found: error
           path: |
-            apps/desktop/src-tauri/target/release/bundle/nsis/*.exe
-            apps/desktop/src-tauri/target/release/bundle/msi/*.msi
-
-      - name: Draft release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          draft: true
-          files: |
             apps/desktop/src-tauri/target/release/bundle/nsis/*.exe
             apps/desktop/src-tauri/target/release/bundle/msi/*.msi

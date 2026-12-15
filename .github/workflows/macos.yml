@@ -1,6 +1,7 @@
 # Builds the macOS release of the desktop app (.dmg) on a macOS runner: Apple Silicon always, Intel when asked.
-# Start it from the Actions tab (Run workflow, tick "Intel" for an x86_64 build too) or by pushing a tag v* (Apple
-# Silicon only). The disk images are attached to the run as "timbr-macos-<arch>"; on a tag also to a draft release.
+# Start it from the Actions tab (Run workflow, tick "Intel" for an x86_64 build too): the e2e tests run first and the
+# build only starts if they pass. A tag v* builds it through release.yml. The disk images are attached to the run as
+# "timbr-macos-<arch>".
 #
 # Signing: with the repository secrets below the app is signed with a Developer ID and notarized, and opens without a
 # warning. Without them it is signed ad hoc: after downloading, the first launch needs System Settings › Privacy &
@@ -16,18 +17,34 @@ on:
         description: Also build for Intel Macs (x86_64)
         type: boolean
         default: false
-  push:
-    tags: ["v*"]
+  # Called by release.yml, after its e2e tests.
+  workflow_call:
+    inputs:
+      intel:
+        description: Also build for Intel Macs (x86_64)
+        type: boolean
+        default: false
+      tested:
+        description: The e2e tests already passed in the calling workflow (the release)
+        type: boolean
+        default: false
 
 concurrency:
   group: macos-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  # The end-to-end tests first, unless the release that calls this workflow already ran them.
+  e2e:
+    if: ${{ !inputs.tested }}
+    uses: ./.github/workflows/e2e.yml
+
   build:
+    needs: e2e
+    if: ${{ !cancelled() && (needs.e2e.result == 'success' || needs.e2e.result == 'skipped') }}
     strategy:
       fail-fast: false
       matrix:
@@ -89,10 +106,3 @@ jobs:
           name: timbr-macos-${{ matrix.arch }}
           if-no-files-found: error
           path: apps/desktop/src-tauri/target/release/bundle/dmg/*.dmg
-
-      - name: Draft release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          draft: true
-          files: apps/desktop/src-tauri/target/release/bundle/dmg/*.dmg
