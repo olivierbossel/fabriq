@@ -27,6 +27,7 @@ import {
   cancelDownload, clearError, deleteModel, downloadModel, refreshLocalModels, retest, useLocalModels, type DownloadState,
 } from "../../lib/local-models";
 import { parseDownloadError } from "../../lib/download-error";
+import { EXTRA_AI_TASKS_UI } from "../../lib/features";
 import { platform } from "../../lib/platform";
 
 /** Radix Select reserves the empty value: "no provider" and "no model" use this. */
@@ -37,7 +38,9 @@ type Listing = { models: string[] } | { error: string };
 
 type PageTab = "local" | "cloud" | "routes";
 
-const GROUPS: Task[] = ["drawing_intake", "extraction", "embedding"];
+/** The tasks the page shows: drawing intake only while EXTRA_AI_TASKS_UI is off. */
+const SHOWN_TASKS: Task[] = EXTRA_AI_TASKS_UI ? (Object.keys(TASKS) as Task[]) : ["drawing_intake"];
+const GROUPS: Task[] = EXTRA_AI_TASKS_UI ? ["drawing_intake", "extraction", "embedding"] : ["drawing_intake"];
 /** A model's group: the first task it serves (vision models read drawings and also extract). */
 const groupOf = (m: CatalogueModel): Task => m.tasks[0]!;
 
@@ -230,7 +233,7 @@ function ModelCard({ model: m, settings, installed, running, partial, download, 
   const bytes = useBytes();
   const [confirming, setConfirming] = useState(false);
   const size = downloadSize(m);
-  const usedFor = (Object.keys(TASKS) as Task[]).filter((task) => {
+  const usedFor = SHOWN_TASKS.filter((task) => {
     const r = settings.routes[task];
     return r?.providerId === BUILTIN_ID && r.model === m.id;
   });
@@ -572,7 +575,7 @@ function TaskRoutes({ settings, keys, listings, onRoute, onExamples }: {
     <section aria-labelledby="tasks-h" className="grid gap-3">
       <h2 className="sr-only" id="tasks-h">{t.localModels.tabs.routes}</h2>
       <div className="grid items-start gap-3 @2xl:grid-cols-2 @5xl:grid-cols-3">
-        {(Object.keys(TASKS) as Task[]).map((task) => {
+        {SHOWN_TASKS.map((task) => {
           const route = settings.routes[task];
           const status = resolveRoute(settings, task, (id) => !!keys[id]);
           const provider = settings.providers.find((p) => p.id === route?.providerId);

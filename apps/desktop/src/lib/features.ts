@@ -20,3 +20,11 @@ export const MACHINING_UI = false as boolean;
  * behind this switch.
  */
 export const PROFILE_ADMIN_UI = false as boolean;
+
+/**
+ * The AI models settings show only the drawing intake task (2026-12-15): the document extraction and embeddings tasks,
+ * and their local model groups, are out of the interface. Text documents are read by the drawing intake model when no
+ * extraction route is set, and the library compares structure and words without embeddings. The code stays behind
+ * this switch.
+ */
+export const EXTRA_AI_TASKS_UI = false as boolean;

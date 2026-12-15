@@ -108,8 +108,9 @@ export function chooseRoute(
   if (docs.image && vision.ok) return { ok: true, value: { route: vision.route, provider: vision.provider, vision: true } };
   if (docs.text && text.ok) return { ok: true, value: { route: text.route, provider: text.provider, vision: false } };
   if (docs.text && vision.ok) return { ok: true, value: { route: vision.route, provider: vision.provider, vision: true } };
-  const task = docs.image ? "drawing_intake" : "extraction";
-  return { ok: false, status: (docs.image ? vision : text) as Extract<RouteStatus, { ok: false }>, task };
+  // With no extraction route set, a text document waits for the drawing intake model (the one the settings offer).
+  const task = docs.image || !text.ok && text.reason === "no_route" ? "drawing_intake" : "extraction";
+  return { ok: false, status: (task === "drawing_intake" ? vision : text) as Extract<RouteStatus, { ok: false }>, task };
 }
 
 /** Text and first image of a job's documents (3D models skipped). */
