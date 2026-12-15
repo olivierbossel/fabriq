@@ -1,7 +1,7 @@
 import { resolveTokens, tokenText, tokenValues, type TokenValue } from "@timbr/ai";
 import { tokensIn, type IntakeTokenInput } from "@timbr/engine";
 import { Braces } from "lucide-react";
-import { Fragment, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useCallback, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
@@ -16,7 +16,7 @@ export const TOKEN_GROUPS = ["depth", "height", "thickness", "module", "custom"]
 export function useTokens(profile: { dimensionSystem?: string | undefined; intakeTokens?: readonly IntakeTokenInput[] | undefined }) {
   const { t } = useI18n();
   const values = useMemo(() => tokenValues(profile as never), [profile]);
-  const label = (key: string) => tokenLabel(t, values.get(key), key);
+  const label = useCallback((key: string) => tokenLabel(t, values.get(key), key), [t, values]);
   return { values, label };
 }
 

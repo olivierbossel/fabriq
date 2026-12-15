@@ -1,12 +1,16 @@
 import { activeRules, freeRuleId, MAX_INTAKE_RULES, MAX_RULE_LENGTH, type IntakeRuleInput } from "@timbr/engine";
-import { Download, ListPlus, Plus, Upload } from "lucide-react";
+import { Braces, Download, ListPlus, Plus, Upload } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n";
-import { isUnused, loadUsage, mergeRules, mergeTokens, parseRulesFile, parseRulesFileTokens, rulesFile, rulesFileName, tokensOf } from "../../lib/intake-rules";
+import { applyRulesToTokens, isUnused, loadUsage, mergeRules, rulesToTokens, mergeTokens, parseRulesFile, parseRulesFileTokens, rulesFile, rulesFileName, tokensOf } from "../../lib/intake-rules";
 import { issueAt } from "../../lib/profile-edit";
 import { platform } from "../../lib/platform";
 import { starterRules } from "../../lib/starter-rules";
@@ -14,7 +18,7 @@ import { Segmented } from "../Field";
 import { InfoTip } from "../InfoTip";
 import { useEditing } from "./editing";
 import { ListAction, RowActions } from "./ItemTable";
-import { TokenTextarea, useTokens } from "./TokenTextarea";
+import { TokenMarks, TokenTextarea, useTokens } from "./TokenTextarea";
 
 type Filter = "all" | "unused" | "off";
 
@@ -48,6 +52,19 @@ export function RulesSection() {
     const merged = mergeRules(rules, starters);
     if (merged.added) setRules(() => merged.rules);
     toast.success(pr.starterAdded(merged.added, merged.skipped));
+  };
+
+  // Numbers in the rules that a value stands for: written as that value once the user has checked each rule.
+  const toValues = useMemo(() => rulesToTokens(profile, tokens.label), [profile, tokens.label]);
+  // The list is kept as it was opened, so it does not empty while the dialog closes.
+  const [review, setReview] = useState<{ changes: typeof toValues; chosen: ReadonlySet<string> }>({ changes: [], chosen: new Set() });
+  const [reviewing, setReviewing] = useState(false);
+  const openReview = () => { setReview({ changes: toValues, chosen: new Set(toValues.map((c) => c.id)) }); setReviewing(true); };
+  const applyValues = () => {
+    const chosen = review.changes.filter((c) => review.chosen.has(c.id));
+    edit((p) => applyRulesToTokens(p, chosen));
+    setReviewing(false);
+    toast.success(pr.toValuesDone(chosen.length));
   };
 
   const doExport = async () => {
@@ -95,6 +112,11 @@ export function RulesSection() {
             disabledReason={missingStarters === 0 ? pr.starterDone : null} />
         )}
         {!readOnly && <InfoTip label={pr.starter}>{pr.starterHint}</InfoTip>}
+        {!readOnly && (
+          <ListAction icon={<Braces />} label={pr.toValues} onClick={openReview}
+            disabledReason={toValues.length ? null : pr.toValuesNone} />
+        )}
+        {!readOnly && <InfoTip label={pr.toValues}>{pr.toValuesHint}</InfoTip>}
         {!readOnly && <ListAction icon={<Upload />} label={pr.importFile} onClick={() => fileInput.current?.click()} />}
         <ListAction icon={<Download />} label={pr.exportFile} disabledReason={rules.length ? null : pr.nothingToExport} onClick={() => void doExport()} />
         <input ref={fileInput} type="file" accept="application/json,.json" className="hidden"
@@ -138,6 +160,35 @@ export function RulesSection() {
           })}
         </ul>
       )}
+      <AlertDialog open={reviewing} onOpenChange={setReviewing}>
+        <AlertDialogContent className="sm:max-w-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle>{pr.toValuesTitle}</AlertDialogTitle>
+            <AlertDialogDescription>{pr.toValuesIntro}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <ul className="grid max-h-[55vh] gap-1.5 overflow-auto">
+            {review.changes.map((c) => {
+              const on = review.chosen.has(c.id);
+              return (
+                <li key={c.id}>
+                  <label className="flex cursor-pointer items-start gap-3 rounded-md border px-3 py-2 text-sm has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50">
+                    <Checkbox className="mt-0.5" checked={on} aria-label={pr.toValuesRule(c.id)}
+                      onCheckedChange={(v) => setReview((r) => { const n = new Set(r.chosen); if (v === true) n.add(c.id); else n.delete(c.id); return { ...r, chosen: n }; })} />
+                    <span className="grid min-w-0 gap-1">
+                      <span><span className="mr-2 font-mono text-2xs text-muted-foreground">{c.id}</span><TokenMarks text={c.after} values={tokens.values} label={tokens.label} /></span>
+                      <span className="text-xs text-muted-foreground">{c.swaps.map((x) => `${x.from} → {${x.key}}`).join(" · ")}</span>
+                    </span>
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t.profileEditor.values.cancel}</AlertDialogCancel>
+            <AlertDialogAction disabled={!review.chosen.size} onClick={applyValues}>{pr.toValuesConfirm(review.chosen.size)}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

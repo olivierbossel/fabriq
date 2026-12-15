@@ -4,7 +4,7 @@ import { conversionReducer, initialConversion, pendingSuggestions } from "./conv
 import { parseRecord, recordBytes, toRecord } from "./conversion/record";
 import {
   applyRuleChange, countUse, freeTokenKey, isUnused, mergeRules, mergeTokens, parseRulesFile, parseRulesFileTokens, publishRuleChange, removeToken, renameToken,
-  rulesFile, rulesUsing, setBuiltinToken, tokenProblems, tokensOf, UNUSED_AFTER,
+  rulesFile, rulesToTokens, rulesUsing, setBuiltinToken, valuesToTokens, applyRulesToTokens, tokenProblems, tokensOf, UNUSED_AFTER,
 } from "./intake-rules";
 import { localProfileStore } from "./profiles";
 
@@ -174,5 +174,58 @@ describe("values (tokens)", () => {
     expect(m).toMatchObject({ added: 0, kept: 1 });
     expect(m.tokens[0]!.value).toBe(760);
     expect(parseRulesFileTokens(JSON.stringify({ schema: 1, rules: [] }))).toEqual([]);
+  });
+});
+
+describe("numbers written as values", () => {
+  // The starter rules as they were added before values existed (French, standard values).
+  const old = [
+    "Les meubles bas de cuisine et les colonnes font 560 de profondeur, portes non comprises, sauf indication contraire sur le dessin.",
+    "Les armoires et dressings font 580 de profondeur, portes non comprises, sauf indication contraire sur le dessin. ",
+    "Les buffets et meubles bas font 450 de profondeur sauf indication contraire sur le dessin.",
+    "Les meubles hauts font 320 de profondeur et 720 de haut sauf indication contraire sur le dessin.",
+    "Les étagères et bibliothèques font 300 de profondeur sauf indication contraire sur le dessin.",
+    "Les bureaux font 600 de profondeur sauf indication contraire sur le dessin.",
+    "Les meubles bas de cuisine font 870 de haut, socle de 150 compris, quand seule la hauteur du plan de travail est donnée.",
+    "Les joues de finition font 19 mm d'épaisseur, les plans de travail 40 mm, les bandeaux au-dessus des colonnes 100 mm de haut.",
+    "Les caissons se font en multiples de 50 mm ; le module courant est 600, un caisson dessiné deux fois plus large fait 1200.",
+    "Le reste d'une largeur va dans des fileurs en bout de ligne, jamais réparti sur les caissons.",
+    "Le plateau d'un bureau dépasse de 20 mm à l'avant.",
+  ];
+  const profile = { ...sampleSwissWorkshop, dimensionSystem: undefined, intakeRules: old.map((text, i) => ({ id: `r${i + 1}`, text })) } as CompanyProfileInput;
+
+  it("writes the old starter rules with the values they stand for", async () => {
+    const { fr } = await import("../i18n/fr");
+    const label = (k: string) => (fr.profileEditor.values.builtin as Record<string, string>)[k] ?? k;
+    const changes = rulesToTokens(profile, label);
+    const after = Object.fromEntries(changes.map((c) => [c.id, c.after]));
+    expect(after.r1).toContain("font {kitchen_depth} de profondeur");
+    expect(after.r2).toContain("{wardrobe_depth}");
+    expect(after.r3).toContain("{sideboard_depth}");
+    expect(after.r4).toBe("Les meubles hauts font {wall_depth} de profondeur et {wall_unit_height} de haut sauf indication contraire sur le dessin.");
+    expect(after.r5).toContain("{shelving_depth}");
+    expect(after.r6).toContain("{desk_depth}");
+    expect(after.r7).toContain("font {base_unit_height} de haut, socle de {plinth_height} compris");
+    expect(after.r8).toBe("Les joues de finition font {end_panel} d'épaisseur, les plans de travail {worktop_thickness}, les bandeaux au-dessus des colonnes {fascia_height} de haut.");
+    // 1200 is no value: it stays.
+    expect(after.r9).toBe("Les caissons se font en multiples de {module_step} ; le module courant est {module}, un caisson dessiné deux fois plus large fait 1200.");
+    expect(after.r10).toBeUndefined();
+    expect(after.r11).toBe("Le plateau d'un bureau dépasse de {desk_overhang} à l'avant.");
+    const next = applyRulesToTokens(profile, changes);
+    expect(tokenProblems(next)).toEqual([]);
+    expect(rules(next)[9]!.text).toBe(old[9]);
+  });
+
+  it("leaves numbers no value's name fits, or that several fit equally", () => {
+    const values = new Map([
+      ["worktop_thickness", { key: "worktop_thickness", value: 40, unit: "mm", builtin: true, group: "thickness" as const }],
+      ["a_one", { key: "a_one", value: 45, unit: "°", label: "Angle one", builtin: false, group: "custom" as const }],
+      ["a_two", { key: "a_two", value: 45, unit: "°", label: "Angle two", builtin: false, group: "custom" as const }],
+    ]);
+    const label = (k: string) => values.get(k)?.label ?? k.replace(/_/g, " ");
+    expect(valuesToTokens("Handles sit 40 from the edge.", values, label).swaps).toEqual([]);
+    expect(valuesToTokens("The worktop is 40 mm thick.", values, label).text).toBe("The worktop is {worktop_thickness} thick.");
+    expect(valuesToTokens("The angle is 45°.", values, label).swaps).toEqual([]);
+    expect(valuesToTokens("Angle one is 45 here, not 2×40 or r40.", values, label).swaps).toEqual([]);
   });
 });

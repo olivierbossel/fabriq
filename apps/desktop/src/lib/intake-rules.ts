@@ -1,4 +1,4 @@
-import { isBuiltinToken, tokenText, tokenValues } from "@timbr/ai";
+import { isBuiltinToken, tokenText, tokenValues, type TokenValue } from "@timbr/ai";
 import { freeRuleId, IntakeRuleSchema, IntakeTokenSchema, tokensIn, type CompanyProfileInput, type InputIssue, type IntakeRuleInput, type IntakeTokenInput } from "@timbr/engine";
 import { z } from "zod";
 import type { ProfileStore, ProfileVersion } from "./profiles";
@@ -64,6 +64,56 @@ const keyPattern = (key: string) => new RegExp(`\\{${key}\\}`, "g");
 /** Rules that refer to `key`, with their positions in the list. */
 export function rulesUsing(p: CompanyProfileInput, key: string): Array<{ index: number; rule: IntakeRuleInput }> {
   return rulesOf(p).map((rule, index) => ({ index, rule })).filter(({ rule }) => tokensIn(rule.text).includes(key));
+}
+
+/** A number in a rule replaced by the value it stands for. */
+export interface ValueSwap {
+  /** The text replaced, as written ("560", "19 mm"). */
+  from: string;
+  key: string;
+}
+
+const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+/** The first four letters of each word of four letters or more: "bureaux" and "bureau" meet on "bure". */
+const stems = (s: string) => new Set(fold(s).split(/[^a-z]+/).filter((w) => w.length >= 4).map((w) => w.slice(0, 4)));
+/** A number standing alone (not in "2×19", "r3" or "1,5"), with its unit if it has one. */
+const NUMBER = /(?<![\p{L}\d.,×\/{_])(\d+(?:[.,]\d+)?)(?:\s?(mm|°|%)(?!\p{L}))?(?![\p{L}\d}_]|[.,]\d)/gu;
+
+/**
+ * A rule's numbers written as the values they stand for: a number becomes `{key}` when a value has it (same unit,
+ * mm when none is written) and the rule's words name that value (its name or key: "bureaux … 600" is the desk depth,
+ * "module courant est 600" the module). A number no value has, or that several values fit equally, stays as written.
+ */
+export function valuesToTokens(text: string, values: ReadonlyMap<string, TokenValue>, label: (key: string) => string): { text: string; swaps: ValueSwap[] } {
+  const words = stems(text);
+  const swaps: ValueSwap[] = [];
+  const out = text.replace(NUMBER, (match, num: string, unit: string | undefined) => {
+    const n = Number(num.replace(",", "."));
+    const scored = [...values.values()]
+      .filter((v) => typeof v.value === "number" && v.value === n && (unit ? v.unit === unit : v.unit === "mm"))
+      .map((v) => ({ key: v.key, score: [...stems(`${label(v.key)} ${v.key.replace(/_/g, " ")}`)].filter((w) => words.has(w)).length }))
+      .sort((a, b) => b.score - a.score);
+    const best = scored[0];
+    if (!best || best.score === 0 || scored[1]?.score === best.score) return match;
+    swaps.push({ from: match, key: best.key });
+    return `{${best.key}}`;
+  });
+  return { text: out, swaps };
+}
+
+/** The rules whose numbers can be written as values, with their new text (see `valuesToTokens`). */
+export function rulesToTokens(p: CompanyProfileInput, label: (key: string) => string): Array<{ index: number; id: string; before: string; after: string; swaps: ValueSwap[] }> {
+  const values = tokenValues(p as never);
+  return rulesOf(p).flatMap((r, index) => {
+    const { text, swaps } = valuesToTokens(r.text, values, label);
+    return swaps.length ? [{ index, id: r.id, before: r.text, after: text, swaps }] : [];
+  });
+}
+
+/** The chosen rules (by id) get their new text. */
+export function applyRulesToTokens(p: CompanyProfileInput, changes: ReadonlyArray<{ id: string; after: string }>): CompanyProfileInput {
+  const next = new Map(changes.map((c) => [c.id, c.after]));
+  return withRules(p, rulesOf(p).map((r) => (next.has(r.id) ? { ...r, text: next.get(r.id)! } : r)));
 }
 
 /** A value's key changed, and every rule that refers to it with it. */
