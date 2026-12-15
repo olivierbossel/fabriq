@@ -41,6 +41,7 @@ import { useProjects } from "../../lib/projects-context";
 import { ariaKeys, KEYMAP, useShortcuts, type ShortcutDef } from "../../lib/shortcuts";
 import { DesignEditor } from "../DesignEditor";
 import { Elevation } from "../Elevation";
+import { FurnitureElevation } from "../FurnitureElevation";
 import { ErrorBoundary } from "../ErrorBoundary";
 import { Segmented } from "../Field";
 import { InfoTip } from "../InfoTip";
@@ -239,6 +240,8 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
   /* Model pane: view, pointing, compare ----------------------------------------------------------- */
   const [view, setView] = useState<"3d" | "front">("3d");
   const [selection, setSelection] = useState<Selection>({ cabinet: 0, column: 0, section: null });
+  /** The face view shows the whole unit (default) or the selected cabinet. */
+  const [whole, setWhole] = useState(true);
   const [rail, setRail] = useState<"rework" | "values">("rework");
   const alt = useRef(false);
   useEffect(() => {
@@ -489,6 +492,11 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
                   onSelectSource={valid ? onSource : undefined} isSelected={isLit} />
               </Suspense>
             </ErrorBoundary>
+          ) : whole || build.cabinets.length < 2 ? (
+            <div className="absolute inset-x-3 top-14 bottom-8">
+              <FurnitureElevation cabinets={build.cabinets} doorGap={profile.construction.doorGap} boards={profile.boards} highlight={isLit} onHoverSource={() => {}}
+                onPick={valid ? onSource : undefined} />
+            </div>
           ) : build.cabinets[cabIndex] ? (
             <div className="absolute inset-x-3 top-14 bottom-8">
               <Elevation cabinet={build.cabinets[cabIndex]!} doorGap={profile.construction.doorGap} boards={profile.boards} highlight={lit} onHoverSource={() => {}}
@@ -507,9 +515,11 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
           options={[{ value: "3d", label: tc.threeD, keys: km.view }, { value: "front", label: tc.front, keys: km.view }]} />
         {pointToggle}
         {view === "front" && build && build.cabinets.length > 1 && (
-          <Select value={String(cabIndex)} onValueChange={(v) => setSelection({ cabinet: Number(v), column: 0, section: null })}>
+          <Select value={whole ? "all" : String(cabIndex)}
+            onValueChange={(v) => { setWhole(v === "all"); if (v !== "all") setSelection({ cabinet: Number(v), column: 0, section: null }); }}>
             <SelectTrigger size="sm" aria-label={t.editor.cabinet} className="min-w-0 border-0 shadow-none dark:bg-transparent"><SelectValue /></SelectTrigger>
             <SelectContent>
+              <SelectItem value="all">{t.project.wholeUnit}</SelectItem>
               {build.cabinets.map((c, k) => <SelectItem key={c.id} value={String(k)}>{t.editor.cabinetOption(k + 1, c.name || c.id)}</SelectItem>)}
             </SelectContent>
           </Select>
