@@ -55,9 +55,14 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+      actions: read
     steps:
+      # Through the API (run-id + token), so a rerun of one failed build still collects the other builds' files
+      # from the earlier attempt.
       - uses: actions/download-artifact@v4
         with:
+          run-id: ${{ github.run_id }}
+          github-token: ${{ github.token }}
           pattern: timbr-*
           path: dist
           merge-multiple: true
