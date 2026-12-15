@@ -1,9 +1,10 @@
 import {
   alignToRaised, deriveParts, handleDefaults, mergeFascias, DESIGN_V1_VERSION, downgradeDesign, downgradeDesignPath, EngineInputError, migrateDesignPath, parseDesign, parseProfile,
-  valueAtPath, withValueAtPath, dimensionStandard, gridWidths, activeRules, MAX_RULE_LENGTH, type IntakeRule, type AnyDesignInput, type DimensionSystem, type CompanyProfile, type CompanyProfileInput, type Design, type InputIssue,
+  valueAtPath, withValueAtPath, dimensionStandard, gridWidths, activeRules, MAX_RULE_LENGTH, type IntakeRule, type IntakeTokenInput, type AnyDesignInput, type DimensionSystem, type CompanyProfile, type CompanyProfileInput, type Design, type InputIssue,
 } from "@timbr/engine";
 import { complete } from "./adapters.ts";
 import { habitsText } from "./habits.ts";
+import { defaultsOf, resolveTokens, tokenText, tokenValues, type TokenValue } from "./tokens.ts";
 import { ProviderError, type CompleteRequest, type ContentPart, type ProviderConfig, type TokenUsage, type Transport } from "./types.ts";
 
 /**
@@ -89,7 +90,7 @@ export interface IntakeOptions {
   examples?: readonly IntakeExample[];
   /** The workshop's validated designs, from which its habits are learned (`habitsText`). */
   habits?: readonly AnyDesignInput[];
-  /** The workshop's industry defaults (settings). Default `INDUSTRY_DEFAULTS`. */
+  /** The workshop's industry defaults. Default: the profile's values (`defaultsOf`). */
   defaults?: IntakeDefaults;
   /**
    * Draws a reading as the software sees it (front views side by side, labelled c1, c2…). Given, every accepted
@@ -106,6 +107,8 @@ export interface IntakeOptions {
   overlay?: { width: number; height: number; draw: (design: Design, frame: DrawingFrame) => Promise<DrawingImage | null> };
   /** Reasoning effort for models that take it (Claude 5); high when absent. */
   effort?: CompleteRequest["effort"];
+  /** Overrides of the profile's values, nearest last (a project's, later): see `tokenValues`. */
+  tokenLayers?: ReadonlyArray<readonly IntakeTokenInput[]>;
 }
 
 /** A past job of the workshop, read and checked by a person: a short description and its design. */
@@ -226,7 +229,7 @@ How furniture is built (read the drawing with this in mind):
 - An overall dimension often includes parts that are not units: a visible end panel at each free end of a run, filler strips, a worktop on top, a fascia board. A double line at the end of a run is an end panel. Subtract them: the cabinets' widths add up to the overall width minus these parts.
 - Filler strips: a narrow strip without a door or handle at the end of a run of units (next to a wall, a tall unit or the run's end) is a filler: give it in that cabinet's "fillers" (on a wall unit too when the strip goes up beside it), never as a cabinet or a column.
 - Fascia: a band drawn across the top of the units, from the units' top line up to the run's top line, is a fascia board: it is ONE board over the whole band: give "fascia" once, on the leftmost cabinet under it, with "span" the number of cabinets it covers (the tall units, and the wall units when it runs over them); not a cabinet and not part of any height.
-- A worktop or top board drawn over the units is not part of their height: give it as "worktop" on the first cabinet it covers, with "span" the number of cabinets under it (count units standing on others too when it rests on them). A written overall width measured along the worktop is the worktop's length: its overhangs are that length minus the cabinets' widths. Only a top that belongs to ONE cabinet and lies on its sides (a desk top, a box's lid sticking out over its fronts) is that cabinet's "overhang", and then it is part of its height. In the front view it shows as a band across the unit's full width ABOVE its fronts (a strip between the unit's top line and the top edge of its drawers or doors, as thick as a board): that band is the top lying on the sides, so give "overhang" (front 20 unless drawn otherwise, and left or right where it sticks out past the sides). It is the usual top of a desk and of a box. Fronts reaching the unit's top line have no such top.
+- A worktop or top board drawn over the units is not part of their height: give it as "worktop" on the first cabinet it covers, with "span" the number of cabinets under it (count units standing on others too when it rests on them). A written overall width measured along the worktop is the worktop's length: its overhangs are that length minus the cabinets' widths. Only a top that belongs to ONE cabinet and lies on its sides (a desk top, a box's lid sticking out over its fronts) is that cabinet's "overhang", and then it is part of its height. In the front view it shows as a band across the unit's full width ABOVE its fronts (a strip between the unit's top line and the top edge of its drawers or doors, as thick as a board): that band is the top lying on the sides, so give "overhang" (front {desk_overhang} unless drawn otherwise, and left or right where it sticks out past the sides). It is the usual top of a desk and of a box. Fronts reaching the unit's top line have no such top.
 - Base: a recessed band under the fronts at the floor is a plinth; its height when written goes in "base" (part of the cabinet's height, never added to it). Feet drawn under a unit (or "pieds", "Füsse" written) are "base": {"kind": "feet"}. A unit hung on the wall or standing on others has no base: do not give one.
 - Inside a door: when the drawing or a note shows what is behind a door (dashed lines, "2 tiroirs intérieurs", "inner drawers", a vertical board in a view with the doors open), describe it in that section's "inside": inner drawers at the bottom of a wardrobe under shelves are "along": "height" with a drawers part then a shelves part; a vertical board splitting the space behind one door (two stacks of shelves) is "along": "width". A part with its own fixed boards above it is split again ("inside" in the part). Never make inner drawers a section of their own: they have no front of their own.
 - Handles: a handle drawn as a horizontal line is "orientation": "horizontal"; a handle drawn near the bottom (or top) edge of the fronts is "position": "bottom" (or "top"). A door high up (a wall unit, or the top door of a tall unit) drawn with a horizontal handle along its bottom edge opens upwards: "door": "up" (it then needs no "handle"). Give "handle" on the cabinet when all its fronts are drawn that way, else on each section drawn that way (an upper door with a horizontal handle above a lower door with a vertical one).
@@ -251,6 +254,12 @@ export interface IntakeDefaults {
   worktop: number;
   /** Height of a fascia board (bandeau) between tall units and the ceiling, when it is drawn but not dimensioned. */
   fascia: number;
+  /** The most common unit width (module), without a size grid. */
+  module: number;
+  /** Units are built in multiples of this, without a size grid. */
+  moduleStep: number;
+  /** How far a desk top (a cabinet's own top on its sides) sticks out at the front, unless drawn otherwise. */
+  deskOverhang: number;
   /** Size grid the workshop builds to (all furniture): unit widths and heights follow it. None: round sizes. */
   system?: DimensionSystem;
 }
@@ -263,6 +272,9 @@ export const INDUSTRY_DEFAULTS: IntakeDefaults = {
   endPanel: 19,
   worktop: 40,
   fascia: 100,
+  module: 600,
+  moduleStep: 50,
+  deskOverhang: 20,
 };
 
 /**
@@ -279,6 +291,7 @@ export function defaultsFor(system: DimensionSystem | undefined): IntakeDefaults
     plinth: s.base.height,
     wallUnitHeight: s.wallUnit.heights[0]!,
     worktop: s.worktop.thickness,
+    module: s.widths.main[0]!,
     system,
   };
 }
@@ -286,8 +299,8 @@ export function defaultsFor(system: DimensionSystem | undefined): IntakeDefaults
 const SYSTEM_NAMES: Record<DimensionSystem, string> = { sms: "SMS (Swiss)", sms_plus: "SMS+ (Swiss)", euro: "EURO (EN 1116)" };
 
 /** How units are sized: the module phrase of the rules, for the workshop's grid or round sizes without one. */
-export function moduleText(system: DimensionSystem | undefined): string {
-  if (!system) return "multiples of 50 mm; 600 is the most common module, units drawn twice as wide are 2 modules = 1200";
+export function moduleText(system: DimensionSystem | undefined, d: Pick<IntakeDefaults, "module" | "moduleStep"> = INDUSTRY_DEFAULTS): string {
+  if (!system) return `multiples of ${d.moduleStep} mm; ${d.module} is the most common module, units drawn twice as wide are 2 modules = ${2 * d.module}`;
   const s = dimensionStandard(system);
   const main = s.widths.main[0]!;
   return `the workshop's ${SYSTEM_NAMES[system]} grid below; ${main} is the most common module, units drawn twice as wide are 2 modules = ${2 * main}`;
@@ -310,9 +323,9 @@ export function gridText(system: DimensionSystem | undefined): string {
   return lines.join("\n");
 }
 
-/** The reading rules, with the module phrase of the workshop's grid. */
-export function rulesText(system: DimensionSystem | undefined): string {
-  return RULES.replace("{module}", moduleText(system));
+/** The reading rules, with the module phrase of the workshop's grid and its desk top overhang. */
+export function rulesText(system: DimensionSystem | undefined, d: IntakeDefaults = defaultsFor(system)): string {
+  return RULES.replace("{module}", moduleText(system, d)).replace("{desk_overhang}", String(d.deskOverhang));
 }
 
 /** The defaults block of the intake prompt. */
@@ -347,12 +360,12 @@ Paths use dots and zero-based indexes: cabinets.<i>.columns.<j>.sections.<k>.<fi
  * The workshop's own rules for reading drawings (settings, or approved from corrections): active rules only, the newest
  * when there are more than `MAX_INTAKE_RULES`; "" without any.
  */
-export function workshopRulesText(rules: readonly (Pick<IntakeRule, "id" | "text"> & { enabled?: boolean })[] | undefined): string {
+export function workshopRulesText(rules: readonly (Pick<IntakeRule, "id" | "text"> & { enabled?: boolean })[] | undefined, values: ReadonlyMap<string, Pick<TokenValue, "value" | "unit">> = new Map()): string {
   const active = activeRules(rules);
   if (!active.length) return "";
   return [
     "Rules of this workshop, set by its people. They override the industry defaults and the learned habits; the values written on the drawing override them. Follow each rule that applies to this drawing.",
-    ...active.map((r) => `- [${r.id}] ${r.text.replace(/\s+/g, " ").trim()}`),
+    ...active.map((r) => `- [${r.id}] ${resolveTokens(r.text, values).replace(/\s+/g, " ").trim()}`),
     `Add "rulesApplied": ["r3", …] to your answer: the ids of the rules that changed your reading ([] when none did).`,
   ].join("\n");
 }
@@ -383,20 +396,23 @@ export interface WorkshopKnowledge {
   examples?: readonly IntakeExample[] | undefined;
   habits?: readonly AnyDesignInput[] | undefined;
   defaults?: IntakeDefaults | undefined;
+  /** Overrides of the profile's values, nearest last (see `tokenValues`). */
+  tokenLayers?: ReadonlyArray<readonly IntakeTokenInput[]> | undefined;
 }
 
 /** The system prompt for a profile, with what is known of the workshop: defaults, learned habits, examples. */
 export function intakeSystemPrompt(profileInput: CompanyProfileInput | CompanyProfile, knowledge: readonly IntakeExample[] | WorkshopKnowledge = {}): string {
   const k: WorkshopKnowledge = Array.isArray(knowledge) ? { examples: knowledge as readonly IntakeExample[] } : (knowledge as WorkshopKnowledge);
   const profile = parseProfile(profileInput as CompanyProfileInput);
-  const defaults = k.defaults ?? defaultsFor(profile.dimensionSystem);
+  const layers = k.tokenLayers ?? [];
+  const defaults = k.defaults ?? defaultsOf(profile, ...layers);
   return [
     "You read technical drawings and sketches of panel furniture (cabinets, wardrobes, sideboards, shelving) for a joinery workshop, and describe the furniture as a structured design. The workshop's software computes the parts and the price from your description; you never do.",
     DESIGN_DESCRIPTION,
-    rulesText(defaults.system),
+    rulesText(defaults.system, defaults),
     defaultsText(defaults),
     habitsText(k.habits ?? []),
-    workshopRulesText(profile.intakeRules),
+    workshopRulesText(profile.intakeRules, tokenValues(profile, ...layers)),
     boardsText(profile),
     examplesText(k.examples),
     ANSWER,
@@ -813,9 +829,12 @@ const RULE_LANGUAGES: Record<string, string> = { en: "English", fr: "French", de
  * Asks a rework answer for a rule the workshop could keep, so the same correction is not needed on the next drawing.
  * The rule is written in the workshop's language (`locale`, e.g. "fr"): its people read and edit it.
  */
-export function ruleAsk(locale = "en"): string {
+export function ruleAsk(locale = "en", values: ReadonlyMap<string, TokenValue> = new Map()): string {
   const language = RULE_LANGUAGES[locale.slice(0, 2).toLowerCase()] ?? "English";
-  return `${RULE_ASK} Write the rule's "text" in ${language}.`;
+  const ask = `${RULE_ASK} Write the rule's "text" in ${language}.`;
+  if (!values.size) return ask;
+  const list = [...values.values()].map((v) => `{${v.key}} = ${tokenText(v)}`).join(", ");
+  return `${ask} The workshop names some of its values; where the rule uses one of them, write its name in braces instead of the number, e.g. "{kitchen_depth}": ${list}.`;
 }
 
 export const RULE_ASK = `Also add "rule" to the object: when this correction shows a general habit or preference of the workshop that would apply to its other drawings too (how it builds, sizes or reads something), one short sentence stating it as a rule for reading its drawings, e.g. {"text": "End panels drawn at the ends of a run are 19 mm boards of the run, never separate cabinets."}; give "replaces": "<id>" when it refines one of the workshop's rules. Otherwise "rule": null: a value that only this drawing has is not a rule. When one of the workshop's rules led to the mistake, add "ruleConflict": "<id>".`;
@@ -826,7 +845,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
  * User-turn text of a rework round. The current design is shown in the version 1 shape the model knows, with paths in
  * that shape, when version 1 can describe it; otherwise in version 2, and the model is asked to keep that shape.
  */
-export function reworkText(current: Design | AnyDesignInput, feedback: string, pointed: readonly ReworkPart[] = [], keep: readonly KeptValue[] = [], earlier: readonly string[] = [], locale = "en"): string {
+export function reworkText(current: Design | AnyDesignInput, feedback: string, pointed: readonly ReworkPart[] = [], keep: readonly KeptValue[] = [], earlier: readonly string[] = [], locale = "en", values: ReadonlyMap<string, TokenValue> = new Map()): string {
   const v2 = (current.schemaVersion === DESIGN_V1_VERSION ? parseDesign(current) : current) as Design;
   const v1 = downgradeDesign(v2);
   const path = (p: string) => (v1 ? downgradeDesignPath(p, v2) : p);
@@ -847,7 +866,7 @@ export function reworkText(current: Design | AnyDesignInput, feedback: string, p
   if (pointed.length) lines.push(`Parts the person pointed at:\n${pointed.map((p) => `- ${path(p.path)}: ${p.label}`).join("\n")}`);
   if (keep.length) lines.push(`Values the person set by hand: keep them exactly.\n${keep.map((k) => `- ${path(k.path)} = ${JSON.stringify(shown(k))}`).join("\n")}`);
   lines.push("Look at the drawing again, apply the correction, and return the complete corrected JSON object (design, notes, uncertain, boxes). Change only what the correction needs.");
-  lines.push(ruleAsk(locale));
+  lines.push(ruleAsk(locale, values));
   return lines.join("\n\n");
 }
 
@@ -875,7 +894,8 @@ export function enforceKept(design: Design, keep: readonly KeptValue[], profileI
 
 /** Reworks a design from the person's feedback: same validation and repair as the first reading, then kept values. */
 export async function runRework(o: ReworkOptions): Promise<ReworkResult> {
-  const text = reworkText(o.current, o.feedback, o.pointed, o.keep, o.earlier, o.locale);
+  const values = tokenValues(parseProfile(o.profile as CompanyProfileInput), ...(o.tokenLayers ?? []));
+  const text = reworkText(o.current, o.feedback, o.pointed, o.keep, o.earlier, o.locale, values);
   const r = await askDesign(o, intakeSystemPrompt(o.profile, o), text);
   if (r.status !== "ok") return r;
   const { design, conflicts } = enforceKept(r.design, o.keep ?? [], o.profile);

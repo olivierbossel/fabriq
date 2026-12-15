@@ -11,6 +11,10 @@ export {
   type DrawingImage, type IntakeAttempt, type IntakeExample, type IntakeOptions, type IntakeProblem, type IntakeProgress, type IntakeResult, type DrawingFrame, type DrawingBoxes, boxesOf,
   type ReworkOptions, type ReworkPart, type KeptValue, type KeptConflict, type ReworkResult,
 } from "./intake.ts";
+export {
+  BUILTIN_TOKENS, isBuiltinToken, tokenValues, defaultsOf, tokenText, resolveTokens,
+  type BuiltinToken, type TokenGroup, type TokenValue,
+} from "./tokens.ts";
 export { embed, embeddingRequest, embeddingVectors, probeEmbedding, hasEmbeddings, cosineSimilarity } from "./embeddings.ts";
 export {
   runJobExtraction, runPriceListExtraction, jobSystemPrompt, jobUserText, priceListSystemPrompt, priceItem, parseAmount, parseDate,

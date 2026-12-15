@@ -1,4 +1,5 @@
-import { freeRuleId, IntakeRuleSchema, type CompanyProfileInput, type IntakeRuleInput } from "@timbr/engine";
+import { isBuiltinToken, tokenText, tokenValues } from "@timbr/ai";
+import { freeRuleId, IntakeRuleSchema, IntakeTokenSchema, tokensIn, type CompanyProfileInput, type InputIssue, type IntakeRuleInput, type IntakeTokenInput } from "@timbr/engine";
 import { z } from "zod";
 import type { ProfileStore, ProfileVersion } from "./profiles";
 
@@ -53,13 +54,103 @@ export async function publishRuleChange(store: ProfileStore, c: RuleChange, note
   return v;
 }
 
+/* Values (tokens) ------------------------------------------------------------------------------- */
+
+type Tokens = IntakeTokenInput[];
+export const tokensOf = (p: CompanyProfileInput): Tokens => (p as { intakeTokens?: Tokens }).intakeTokens ?? [];
+const withTokens = (p: CompanyProfileInput, intakeTokens: Tokens): CompanyProfileInput => ({ ...p, intakeTokens } as CompanyProfileInput);
+const keyPattern = (key: string) => new RegExp(`\\{${key}\\}`, "g");
+
+/** Rules that refer to `key`, with their positions in the list. */
+export function rulesUsing(p: CompanyProfileInput, key: string): Array<{ index: number; rule: IntakeRuleInput }> {
+  return rulesOf(p).map((rule, index) => ({ index, rule })).filter(({ rule }) => tokensIn(rule.text).includes(key));
+}
+
+/** A value's key changed, and every rule that refers to it with it. */
+export function renameToken(p: CompanyProfileInput, from: string, to: string): CompanyProfileInput {
+  if (from === to) return p;
+  const tokens = tokensOf(p).map((t) => (t.key === from ? { ...t, key: to } : t));
+  const rules = rulesOf(p).map((r) => (tokensIn(r.text).includes(from) ? { ...r, text: r.text.replace(keyPattern(from), `{${to}}`) } : r));
+  return withRules(withTokens(p, tokens), rules);
+}
+
+/**
+ * The workshop's own value removed. The rules that referred to it get its value written in its place ("750 mm"), so
+ * they keep their meaning.
+ */
+export function removeToken(p: CompanyProfileInput, key: string): CompanyProfileInput {
+  const v = tokenValues(p as never).get(key);
+  const text = v ? tokenText(v) : key;
+  const rules = rulesOf(p).map((r) => (tokensIn(r.text).includes(key) ? { ...r, text: r.text.replace(keyPattern(key), text) } : r));
+  return withRules(withTokens(p, tokensOf(p).filter((t) => t.key !== key)), rules);
+}
+
+/** A built-in value set to `value`; its standard value removes the override. */
+export function setBuiltinToken(p: CompanyProfileInput, key: string, value: number): CompanyProfileInput {
+  const standard = tokenValues({ ...(p as object), intakeTokens: [] } as never).get(key)?.standard;
+  const rest = tokensOf(p).filter((t) => t.key !== key);
+  return withTokens(p, value === standard ? rest : [...rest, { key, value, unit: "mm" }]);
+}
+
+/** A key free for a new value, from its label ("Hauteur bureau" → "hauteur_bureau", then "_2"…). */
+export function freeTokenKey(p: CompanyProfileInput, label: string): string {
+  const base = label.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^[^a-z]+|_+$/g, "") || "valeur";
+  const used = new Set([...tokensOf(p).map((t) => t.key), ...tokenValues({ dimensionSystem: undefined }).keys()]);
+  if (!used.has(base)) return base;
+  let n = 2;
+  while (used.has(`${base}_${n}`)) n++;
+  return `${base}_${n}`;
+}
+
+/**
+ * Problems of the values and of the rules' references the engine cannot see (it does not know the built-in values):
+ * a rule naming an unknown value, the workshop's own value without a name, a built-in value that is not a number.
+ */
+export function tokenProblems(p: CompanyProfileInput): InputIssue[] {
+  const issues: InputIssue[] = [];
+  const known = tokenValues(p as never);
+  tokensOf(p).forEach((t, i) => {
+    if (isBuiltinToken(t.key)) {
+      if (typeof t.value !== "number") issues.push({ path: `intakeTokens.${i}.value`, message: "a number is required", code: "token_number" });
+    } else if (!t.label?.trim()) issues.push({ path: `intakeTokens.${i}.label`, message: "required", code: "required" });
+  });
+  rulesOf(p).forEach((r, i) => {
+    const unknown = tokensIn(r.text).filter((k) => !known.has(k));
+    if (unknown.length) issues.push({ path: `intakeRules.${i}.text`, message: `unknown value ${unknown.join(", ")}`, code: "unknown_token", params: { keys: unknown.join(", ") } });
+  });
+  return issues;
+}
+
 /* Rules file ------------------------------------------------------------------------------------ */
 
-export const RULES_FILE_SCHEMA = 1;
-const RulesFileSchema = z.object({ schema: z.literal(RULES_FILE_SCHEMA), rules: z.array(IntakeRuleSchema) });
+export const RULES_FILE_SCHEMA = 2;
+const RulesFileSchema = z.union([
+  z.object({ schema: z.literal(1), rules: z.array(IntakeRuleSchema) }),
+  z.object({ schema: z.literal(2), rules: z.array(IntakeRuleSchema), tokens: z.array(IntakeTokenSchema).default([]) }),
+]);
 
-export function rulesFile(rules: Rules): string {
-  return `${JSON.stringify({ schema: RULES_FILE_SCHEMA, rules }, null, 2)}\n`;
+/** The rules file: the rules, and the workshop's own values they refer to (built-in values exist everywhere). */
+export function rulesFile(rules: Rules, tokens: Tokens = []): string {
+  const used = new Set(rules.flatMap((r) => tokensIn(r.text)));
+  const own = tokens.filter((t) => used.has(t.key) && !isBuiltinToken(t.key));
+  return `${JSON.stringify({ schema: RULES_FILE_SCHEMA, rules, tokens: own }, null, 2)}\n`;
+}
+
+/** The values of a rules file, or null when it is not one. */
+export function parseRulesFileTokens(text: string): Tokens | null {
+  try {
+    const r = RulesFileSchema.safeParse(JSON.parse(text));
+    return r.success ? ("tokens" in r.data ? r.data.tokens : []) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** `incoming` values added after `existing`; a key already there keeps its value. */
+export function mergeTokens(existing: Tokens, incoming: Tokens): { tokens: Tokens; added: number; kept: number } {
+  const keys = new Set(existing.map((t) => t.key));
+  const add = incoming.filter((t) => !keys.has(t.key));
+  return { tokens: [...existing, ...add], added: add.length, kept: incoming.length - add.length };
 }
 
 export const rulesFileName = (profileId: string) => `${profileId.replace(/[^\w.-]+/g, "-")}.rules.json`;

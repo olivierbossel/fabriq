@@ -52,6 +52,8 @@ export function profileIssueText(t: Messages, i: InputIssue): string {
     case "wrong_hardware_kind": return e.wrong_hardware_kind(String(p.hardwareId), t.profileEditor.hardwareKind[String(p.kind)] ?? String(p.kind));
     case "foot_required": return e.foot_required;
     case "hinge_table_empty": return e.hinge_table_empty;
+    case "unknown_token": return e.unknown_token(String(p.keys));
+    case "token_number": return e.token_number;
     case "too_small":
       if (p.origin === "array") return e.atLeastOne;
       return issueText(t, i);
@@ -60,7 +62,7 @@ export function profileIssueText(t: Messages, i: InputIssue): string {
 }
 
 const SECTION_OF: Record<string, keyof Messages["profileEditor"]["section"]> = {
-  machines: "machines", boards: "boards", edgeBands: "edgeBands", hardware: "hardware", construction: "construction", machining: "machining", intakeRules: "rules",
+  machines: "machines", boards: "boards", edgeBands: "edgeBands", hardware: "hardware", construction: "construction", machining: "machining", intakeRules: "rules", intakeTokens: "values",
 };
 
 /** "Boards › W1000-19 › Sheet price": where a change or a problem is, with item codes rather than positions. */
@@ -118,6 +120,10 @@ export function issuePath(profile: Profile, dotted: string): string[] {
   const [head, idx, ...rest] = parts;
   const list = head === "machines" || head === "boards" || head === "edgeBands" || head === "hardware" ? profile[head]
     : head === "intakeRules" ? (profile as { intakeRules?: Array<{ id: string }> }).intakeRules ?? null : null;
+  if (head === "intakeTokens" && idx !== undefined) {
+    const tok = (profile as { intakeTokens?: Array<{ key: string }> }).intakeTokens?.[Number(idx)];
+    return [head, tok?.key || `#${Number(idx) + 1}`, ...rest];
+  }
   if (list && idx !== undefined) {
     const item = list[Number(idx)];
     return [head!, item?.id || `#${Number(idx) + 1}`, ...rest];

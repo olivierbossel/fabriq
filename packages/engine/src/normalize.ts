@@ -300,6 +300,11 @@ export function profileReferenceIssues(p: CompanyProfile): InputIssue[] {
       seen.add(item.id);
     });
   }
+  const tokenKeys = new Set<string>();
+  p.intakeTokens.forEach((t, i) => {
+    if (tokenKeys.has(t.key)) issues.push({ path: `intakeTokens.${i}.key`, message: `duplicate key ${t.key}`, code: "duplicate_id", params: { id: t.key } });
+    tokenKeys.add(t.key);
+  });
   const boards = new Set(p.boards.map((b) => b.id));
   const edges = new Set(p.edgeBands.map((e) => e.id));
   // Construction settings may name the workshop's items or the standard catalog's.

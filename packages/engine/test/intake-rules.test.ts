@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeRules, diffProfiles, freeRuleId, MAX_INTAKE_RULES, parseProfile, sampleSwissWorkshop, validateProfile } from "../src/index.ts";
+import { activeRules, diffProfiles, freeRuleId, MAX_INTAKE_RULES, parseProfile, sampleSwissWorkshop, tokensIn, validateProfile } from "../src/index.ts";
 
 const withRules = (intakeRules: unknown[]) => ({ ...JSON.parse(JSON.stringify(sampleSwissWorkshop)), intakeRules });
 
@@ -37,5 +37,27 @@ describe("activeRules", () => {
     expect(active).toHaveLength(MAX_INTAKE_RULES);
     expect(active.at(-1)!.id).toBe(`r${MAX_INTAKE_RULES + 3}`);
     expect(active.some((r) => r.id === "r1")).toBe(false);
+  });
+});
+
+describe("intake tokens in the profile", () => {
+  const withTokens = (intakeTokens: unknown[]) => ({ ...JSON.parse(JSON.stringify(sampleSwissWorkshop)), intakeTokens });
+
+  it("defaults to none", () => {
+    expect(parseProfile(sampleSwissWorkshop).intakeTokens).toEqual([]);
+  });
+
+  it("checks key syntax and unique keys", () => {
+    expect(validateProfile(withTokens([{ key: "Desk height", value: 750 }]))).toEqual([expect.objectContaining({ path: "intakeTokens.0.key" })]);
+    expect(validateProfile(withTokens([{ key: "a", value: 1 }, { key: "a", value: 2 }]))).toEqual([expect.objectContaining({ path: "intakeTokens.1.key", code: "duplicate_id" })]);
+    expect(validateProfile(withTokens([{ key: "decor", label: "Décor", value: "W1000" }, { key: "kitchen_depth", value: 600, unit: "mm" }]))).toEqual([]);
+  });
+
+  it("diffs tokens by key", () => {
+    expect(diffProfiles(withTokens([{ key: "a", value: 1 }]), withTokens([{ key: "a", value: 2 }]))).toEqual([{ path: ["intakeTokens", "a", "value"], kind: "changed", before: 1, after: 2 }]);
+  });
+
+  it("finds the keys a text refers to", () => {
+    expect(tokensIn("{kitchen_depth} deep, {a} and {kitchen_depth}; not { x} nor {X}")).toEqual(["kitchen_depth", "a"]);
   });
 });

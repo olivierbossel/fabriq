@@ -1,3 +1,4 @@
+import { tokenProblems } from "./intake-rules";
 import {
   PROFILE_REFERENCE_KEYS, dimensionStandard, profileReferences, validateProfile, type DimensionSystem,
   type Board, type AnyDesignInput, type CompanyProfileInput, type EdgeBand, type Hardware, type InputIssue, type Machine, type Market, type ProjectDesignInput,
@@ -291,6 +292,8 @@ export function profileProblems(p: Profile): InputIssue[] {
     need(`pricing.markets.${i}.currency`, m.currency);
   });
   Object.keys(p.pricing?.channels ?? {}).forEach((k) => need(`pricing.channels.${k}`, k));
+  // Values and the rules' references to them (the engine does not know the built-in values).
+  for (const i of tokenProblems(p)) if (!has.has(i.path)) issues.push(i);
   return issues;
 }
 

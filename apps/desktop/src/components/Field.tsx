@@ -103,8 +103,9 @@ export function NumberField({ label, value, onChange, placeholder, error, unit, 
   );
 }
 
-export function TextField({ label, value, onChange, error, title, className, guess, hideLabel, placeholder }: {
+export function TextField({ label, value, onChange, error, title, className, guess, hideLabel, placeholder, autoFocus }: {
   label: string;
+  autoFocus?: boolean;
   hideLabel?: boolean;
   placeholder?: string | undefined;
   guess?: Guess | undefined;
@@ -118,7 +119,7 @@ export function TextField({ label, value, onChange, error, title, className, gue
   const inputId = useId();
   return (
     <Labelled label={label} inputId={inputId} error={error} errorId={errorId} guess={guess} className={className} hideLabel={hideLabel}>
-      <Input id={inputId} type="text" className={cn(guess && guessedClass)} value={value} title={title} spellCheck={false} placeholder={placeholder}
+      <Input id={inputId} type="text" className={cn(guess && guessedClass)} value={value} title={title} spellCheck={false} placeholder={placeholder} autoFocus={autoFocus}
         aria-invalid={error ? true : undefined} aria-describedby={error ? errorId : undefined}
         onChange={(e) => onChange(e.target.value)} />
     </Labelled>

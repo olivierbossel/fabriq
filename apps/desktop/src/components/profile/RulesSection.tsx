@@ -4,10 +4,9 @@ import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n";
-import { isUnused, loadUsage, mergeRules, parseRulesFile, rulesFile, rulesFileName } from "../../lib/intake-rules";
+import { isUnused, loadUsage, mergeRules, mergeTokens, parseRulesFile, parseRulesFileTokens, rulesFile, rulesFileName, tokensOf } from "../../lib/intake-rules";
 import { issueAt } from "../../lib/profile-edit";
 import { platform } from "../../lib/platform";
 import { starterRules } from "../../lib/starter-rules";
@@ -15,6 +14,7 @@ import { Segmented } from "../Field";
 import { InfoTip } from "../InfoTip";
 import { useEditing } from "./editing";
 import { ListAction, RowActions } from "./ItemTable";
+import { TokenTextarea, useTokens } from "./TokenTextarea";
 
 type Filter = "all" | "unused" | "off";
 
@@ -29,8 +29,11 @@ export function RulesSection() {
   const { profile, edit, readOnly, issues } = useEditing();
   const rules: IntakeRuleInput[] = (profile as { intakeRules?: IntakeRuleInput[] }).intakeRules ?? [];
   const usage = useMemo(() => loadUsage(profile.id), [profile.id]);
+  const tokens = useTokens(profile);
   const [filter, setFilter] = useState<Filter>("all");
   const fileInput = useRef<HTMLInputElement>(null);
+  /** The rule just added, whose field takes the focus. */
+  const [fresh, setFresh] = useState<string | null>(null);
   const date = new Intl.DateTimeFormat(intl, { day: "numeric", month: "short", year: "numeric" });
   const active = activeRules(rules).length;
   const onCount = rules.filter((r) => r.enabled !== false).length;
@@ -50,7 +53,7 @@ export function RulesSection() {
   const doExport = async () => {
     const name = rulesFileName(profile.id);
     try {
-      const path = await platform.saveFile(name, rulesFile(rules), "application/json");
+      const path = await platform.saveFile(name, rulesFile(rules, tokensOf(profile)), "application/json");
       if (path) toast.success(pr.exported(path), { action: { label: t.profileEditor.showInFolder, onClick: () => void platform.revealFile(path) } });
       else toast.success(pr.downloaded(name));
     } catch (e) {
@@ -58,14 +61,17 @@ export function RulesSection() {
     }
   };
   const onFile = async (file: File) => {
-    const incoming = parseRulesFile(await file.text());
+    const text = await file.text();
+    const incoming = parseRulesFile(text);
+    const incomingTokens = parseRulesFileTokens(text) ?? [];
     if (!incoming) {
       toast.error(pr.notRulesFile(file.name));
       return;
     }
     const merged = mergeRules(rules, incoming);
-    if (merged.added) setRules(() => merged.rules);
-    toast.success(pr.imported(merged.added, merged.skipped));
+    const values = mergeTokens(tokensOf(profile), incomingTokens);
+    if (merged.added || values.added) edit((p) => ({ ...p, intakeRules: merged.rules, intakeTokens: values.tokens }));
+    toast.success(pr.imported(merged.added, merged.skipped), values.added || values.kept ? { description: pr.importedValues(values.added, values.kept) } : undefined);
   };
 
   const shown = rules.map((r, i) => ({ r, i })).filter(({ r }) =>
@@ -77,7 +83,12 @@ export function RulesSection() {
         {!readOnly && (
           <ListAction icon={<Plus />} label={pr.add}
             disabledReason={onCount >= MAX_INTAKE_RULES ? pr.full(MAX_INTAKE_RULES) : null}
-            onClick={() => setRules((rs) => [...rs, { id: freeRuleId(rs), text: "", enabled: true, created: new Date().toISOString().slice(0, 10) }])} />
+            onClick={() => {
+              const id = freeRuleId(rules);
+              setRules((rs) => [...rs, { id, text: "", enabled: true, created: new Date().toISOString().slice(0, 10) }]);
+              setFilter("all");
+              setFresh(id);
+            }} />
         )}
         {!readOnly && (
           <ListAction icon={<ListPlus />} label={pr.starter} onClick={addStarters}
@@ -109,11 +120,10 @@ export function RulesSection() {
               <li key={r.id} className={cn("grid grid-cols-[auto_1fr_auto] items-start gap-3 rounded-lg border px-3 py-2.5", !on && "bg-muted/40")}>
                 <Switch className="mt-1.5" checked={on} disabled={readOnly} aria-label={pr.enabled(r.id)} onCheckedChange={(v) => update(i, { enabled: v })} />
                 <div className="grid min-w-0 gap-1">
-                  <Textarea aria-label={pr.text(r.id)} rows={2} value={r.text} readOnly={readOnly} maxLength={MAX_RULE_LENGTH} placeholder={pr.placeholder}
-                    aria-invalid={err ? true : undefined}
-                    className={cn("field-sizing-content min-h-9 resize-none py-1.5 text-sm", !on && "text-muted-foreground")}
-                    onChange={(e) => update(i, { text: e.target.value })} />
-                  {err && <span className="text-xs font-medium text-foreground" role="alert">{pr.textRequired}</span>}
+                  <TokenTextarea ariaLabel={pr.text(r.id)} value={r.text} readOnly={readOnly} maxLength={MAX_RULE_LENGTH} placeholder={pr.placeholder}
+                    autoFocus={r.id === fresh} values={tokens.values} label={tokens.label} invalid={!!err} className={cn(!on && "text-muted-foreground")}
+                    onChange={(text) => update(i, { text })}
+                    footer={err && err.code !== "unknown_token" ? <span className="text-xs font-medium text-foreground" role="alert">{pr.textRequired}</span> : null} />
                   <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs text-muted-foreground">
                     <span className="font-mono">{r.id}</span>
                     {r.source ? <span className="truncate">{pr.from(r.source.fileName, r.source.version)}</span> : <span>{r.starter ? pr.starterLabel : pr.byHand}</span>}

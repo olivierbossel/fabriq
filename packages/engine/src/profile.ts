@@ -384,6 +384,24 @@ export const IntakeRuleSchema = z.object({
 export type IntakeRule = z.infer<typeof IntakeRuleSchema>;
 export type IntakeRuleInput = z.input<typeof IntakeRuleSchema>;
 
+/** A value rules refer to as `{key}` (DESIGN.md: Values): lowercase letters, digits and "_", starting with a letter. */
+export const TOKEN_KEY = /^[a-z][a-z0-9_]*$/;
+export const TOKEN_UNITS = ["mm", "°", "%"] as const;
+
+/**
+ * A named value of the workshop (DESIGN.md: Values). With the key of a built-in value (an industry default, see
+ * `@timbr/ai` tokens) it overrides it; any other key is the workshop's own value and needs a label. The same shape
+ * will serve a project's overrides later.
+ */
+export const IntakeTokenSchema = z.object({
+  key: z.string().regex(TOKEN_KEY),
+  label: z.string().trim().min(1).optional(),
+  value: z.union([z.number(), z.string().trim().min(1)]),
+  unit: z.enum(TOKEN_UNITS).optional(),
+});
+export type IntakeToken = z.infer<typeof IntakeTokenSchema>;
+export type IntakeTokenInput = z.input<typeof IntakeTokenSchema>;
+
 export const CompanyProfileSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -407,6 +425,8 @@ export const CompanyProfileSchema = z.object({
   machining: MachiningSchema.prefault({}),
   /** Rules for reading drawings (see `IntakeRuleSchema`). */
   intakeRules: z.array(IntakeRuleSchema).default([]),
+  /** Values the rules refer to, and overrides of the built-in ones (see `IntakeTokenSchema`). */
+  intakeTokens: z.array(IntakeTokenSchema).default([]),
 });
 export type CompanyProfile = z.infer<typeof CompanyProfileSchema>;
 export type CompanyProfileInput = z.input<typeof CompanyProfileSchema>;

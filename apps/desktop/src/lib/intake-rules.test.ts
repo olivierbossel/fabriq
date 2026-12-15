@@ -2,7 +2,10 @@ import { parseDesign, sampleSwissWorkshop, type CompanyProfileInput, type Intake
 import { describe, expect, it } from "vitest";
 import { conversionReducer, initialConversion, pendingSuggestions } from "./conversion/session";
 import { parseRecord, recordBytes, toRecord } from "./conversion/record";
-import { applyRuleChange, countUse, isUnused, mergeRules, parseRulesFile, publishRuleChange, rulesFile, UNUSED_AFTER } from "./intake-rules";
+import {
+  applyRuleChange, countUse, freeTokenKey, isUnused, mergeRules, mergeTokens, parseRulesFile, parseRulesFileTokens, publishRuleChange, removeToken, renameToken,
+  rulesFile, rulesUsing, setBuiltinToken, tokenProblems, tokensOf, UNUSED_AFTER,
+} from "./intake-rules";
 import { localProfileStore } from "./profiles";
 
 const now = new Date("2026-12-15T10:00:00Z");
@@ -105,11 +108,71 @@ describe("starter rules", () => {
     const { starterRules } = await import("./starter-rules");
     const { fr } = await import("../i18n/fr");
     const starters = starterRules({ dimensionSystem: undefined }, fr.profileEditor.rules.starterTexts);
-    expect(starters[0]).toMatchObject({ text: expect.stringContaining("560 de profondeur"), starter: true, enabled: true });
-    expect(starters.some((r) => r.text.includes("multiples de 50"))).toBe(true);
+    expect(starters[0]).toMatchObject({ text: expect.stringContaining("{kitchen_depth} de profondeur"), starter: true, enabled: true });
+    expect(starters.some((r) => r.text.includes("multiples de {module_step}"))).toBe(true);
+    // Every value a starter rule names exists.
+    const p = { ...base, intakeRules: starters } as CompanyProfileInput;
+    expect(tokenProblems(p)).toEqual([]);
     const once = mergeRules([], starters, now);
     expect(once.added).toBe(starters.length);
     expect(mergeRules(once.rules, starters, now).added).toBe(0);
-    expect(starterRules({ dimensionSystem: "sms" }, fr.profileEditor.rules.starterTexts).some((r) => r.text.includes("multiples de 50"))).toBe(false);
+    expect(starterRules({ dimensionSystem: "sms" }, fr.profileEditor.rules.starterTexts).some((r) => r.text.includes("multiples de"))).toBe(false);
+  });
+});
+
+describe("values (tokens)", () => {
+  const withValues = {
+    ...base,
+    intakeTokens: [{ key: "desk_height", label: "Hauteur bureau", value: 750, unit: "mm" }],
+    intakeRules: [{ id: "r1", text: "Plateau à {desk_height}, profondeur {kitchen_depth}." }, { id: "r2", text: "Autre." }],
+  } as CompanyProfileInput;
+
+  it("finds the rules using a value", () => {
+    expect(rulesUsing(withValues, "desk_height").map((u) => u.rule.id)).toEqual(["r1"]);
+    expect(rulesUsing(withValues, "kitchen_depth").map((u) => u.rule.id)).toEqual(["r1"]);
+  });
+
+  it("renames a key in the value and in every rule", () => {
+    const p = renameToken(withValues, "desk_height", "bureau");
+    expect(tokensOf(p)[0]!.key).toBe("bureau");
+    expect(rules(p)[0]!.text).toBe("Plateau à {bureau}, profondeur {kitchen_depth}.");
+  });
+
+  it("deletes a value, writing it into the rules that used it", () => {
+    const p = removeToken(withValues, "desk_height");
+    expect(tokensOf(p)).toEqual([]);
+    expect(rules(p)[0]!.text).toBe("Plateau à 750 mm, profondeur {kitchen_depth}.");
+    expect(tokenProblems(p)).toEqual([]);
+  });
+
+  it("overrides a built-in value, and its standard value removes the override", () => {
+    const p = setBuiltinToken(withValues, "kitchen_depth", 600);
+    expect(tokensOf(p)).toContainEqual({ key: "kitchen_depth", value: 600, unit: "mm" });
+    expect(tokensOf(setBuiltinToken(p, "kitchen_depth", 560)).some((t) => t.key === "kitchen_depth")).toBe(false);
+  });
+
+  it("makes a free key from a name", () => {
+    expect(freeTokenKey(withValues, "Hauteur bureau")).toBe("hauteur_bureau");
+    expect(freeTokenKey(withValues, "Desk height")).toBe("desk_height_2");
+    expect(freeTokenKey(withValues, "Profondeur")).toBe("profondeur");
+    expect(freeTokenKey(withValues, "Kitchen depth")).toBe("kitchen_depth_2");
+  });
+
+  it("flags unknown values, nameless values and a built-in that is not a number", () => {
+    const p = { ...withValues, intakeTokens: [{ key: "x", value: 1 }, { key: "kitchen_depth", value: "deep" }], intakeRules: [{ id: "r1", text: "{nope} et {x}" }] } as CompanyProfileInput;
+    expect(tokenProblems(p).map((i) => [i.path, i.code])).toEqual([
+      ["intakeTokens.0.label", "required"], ["intakeTokens.1.value", "token_number"], ["intakeRules.0.text", "unknown_token"],
+    ]);
+  });
+
+  it("exports the workshop's own values the rules use, and imports them without overwriting", () => {
+    const file = rulesFile(rules(withValues), tokensOf(withValues));
+    expect(parseRulesFile(file)).toHaveLength(2);
+    expect(parseRulesFileTokens(file)).toEqual([{ key: "desk_height", label: "Hauteur bureau", value: 750, unit: "mm" }]);
+    expect(rulesFile(rules(withValues).slice(1), tokensOf(withValues))).toContain('"tokens": []');
+    const m = mergeTokens([{ key: "desk_height", label: "Mine", value: 760 }], parseRulesFileTokens(file)!);
+    expect(m).toMatchObject({ added: 0, kept: 1 });
+    expect(m.tokens[0]!.value).toBe(760);
+    expect(parseRulesFileTokens(JSON.stringify({ schema: 1, rules: [] }))).toEqual([]);
   });
 });

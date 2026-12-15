@@ -1,5 +1,5 @@
-import { resolveRoute, runIntake, runRework, type IntakeExample } from "@timbr/ai";
-import { diffDesigns, type AnyDesignInput, type Build, type CompanyProfile, type DesignChange, type DesignInput } from "@timbr/engine";
+import { resolveRoute, resolveTokens, runIntake, runRework, type IntakeExample, type TokenValue } from "@timbr/ai";
+import { diffDesigns, MAX_RULE_LENGTH, type AnyDesignInput, type Build, type CompanyProfile, type DesignChange, type DesignInput } from "@timbr/engine";
 import { ChevronLeft, ChevronRight, Crosshair, FileImage, GitCompareArrows, PencilLine, ScrollText, Send, X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
@@ -48,6 +48,7 @@ import { ScanViewer } from "../ScanViewer";
 import { Keys, TipWithKeys } from "../shell/Keys";
 import { Failed, NoModel, PageSelect, Reading, type FailedReading } from "./parts";
 import { ValidateDialog } from "./ValidateDialog";
+import { TokenMarks, TokenTextarea, useTokens } from "../profile/TokenTextarea";
 
 const Preview3D = lazy(() => import("../Preview3D"));
 
@@ -327,6 +328,7 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
   const { reload: reloadProfile } = useProfile();
   const [editingRule, setEditingRule] = useState<number | null>(null);
   const ruleText = (id: string | undefined) => profile.intakeRules.find((r) => r.id === id)?.text;
+  const tokens = useTokens(profile);
   const keepRule = async (n: number, text?: string) => {
     const card = versionOf(s, n)?.suggestion;
     if (!card || card.state !== "pending") return;
@@ -546,7 +548,7 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
         </TabsList>
         <TabsContent value="rework" className="flex min-h-0 flex-col">
           <Thread s={s} examples={examples.current?.titles ?? null} onOpen={(n) => !reading && dispatch({ type: "open", n })}
-            rules={{ text: ruleText, editing: editingRule, last: lastPending, onKeep: (n, text) => void keepRule(n, text), onEdit: setEditingRule, onDismiss: dismissRule }} />
+            rules={{ text: ruleText, values: tokens.values, label: tokens.label, editing: editingRule, last: lastPending, onKeep: (n, text) => void keepRule(n, text), onEdit: setEditingRule, onDismiss: dismissRule }} />
           <div className="grid shrink-0 gap-3 border-t bg-card px-5 py-4">
             {!ai.loaded ? null : !route.ok ? (
               <NoModel reason={route} provider={ai.settings.providers.find((p) => p.id === route.route?.providerId)} onOpenModels={onOpenModels} />
@@ -696,6 +698,9 @@ function ChangeList({ base, changes }: { base: Version | null; changes: DesignCh
 /** The Rework tab's thread: every version, its feedback and pointed parts, the model's notes and what it changed. */
 interface ThreadRules {
   text: (id: string | undefined) => string | undefined;
+  /** The workshop's values, for the `{key}` references in a suggested rule. */
+  values: ReadonlyMap<string, TokenValue>;
+  label: (key: string) => string;
   editing: number | null;
   /** The newest pending suggestion: the keys act on it. */
   last: number | null;
@@ -863,13 +868,18 @@ function RuleSuggestionCard({ n, card, rules }: { n: number; card: RuleCard; rul
         <InfoTip label={tc.rule.title}>{tc.rule.hint}</InfoTip>
       </span>
       {editing ? (
-        <Textarea aria-label={tc.rule.title} rows={2} value={draft} autoFocus className="min-h-14 resize-none bg-card text-sm"
-          onChange={(e) => setDraft(e.target.value)}
+        <TokenTextarea ariaLabel={tc.rule.title} value={draft} autoFocus className="[&_textarea]:bg-card" maxLength={MAX_RULE_LENGTH}
+          values={rules.values} label={rules.label} onChange={setDraft}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey && draft.trim()) { e.preventDefault(); rules.onKeep(n, draft); }
             if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); rules.onEdit(null); }
           }} />
-      ) : card.text ? <span className="text-sm text-foreground">{card.text}</span> : null}
+      ) : card.text ? (
+        <span className="grid gap-0.5">
+          <span className="text-sm text-foreground"><TokenMarks text={card.text} values={rules.values} label={rules.label} /></span>
+          {/\{[a-z]/.test(card.text) && <span className="text-xs text-muted-foreground">→ {resolveTokens(card.text, rules.values)}</span>}
+        </span>
+      ) : null}
       {card.replaces && replaced && <span className="text-xs text-muted-foreground">{tc.rule.replaces(card.replaces, replaced)}</span>}
       {card.conflict && against && <span className="text-xs text-foreground">{tc.rule.conflict(card.conflict, against)}</span>}
       <span className="flex flex-wrap items-center gap-1.5">

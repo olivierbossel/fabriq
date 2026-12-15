@@ -1,0 +1,214 @@
+import { resolveTokens, tokenText, tokenValues, type TokenValue } from "@timbr/ai";
+import { tokensIn, type IntakeTokenInput } from "@timbr/engine";
+import { Braces } from "lucide-react";
+import { Fragment, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
+import { useI18n, type Messages } from "../../i18n";
+
+/** Group order of the values, as in Settings › Values. */
+export const TOKEN_GROUPS = ["depth", "height", "thickness", "module", "custom"] as const;
+
+/** The values of a profile with their names in the interface language. */
+export function useTokens(profile: { dimensionSystem?: string | undefined; intakeTokens?: readonly IntakeTokenInput[] | undefined }) {
+  const { t } = useI18n();
+  const values = useMemo(() => tokenValues(profile as never), [profile]);
+  const label = (key: string) => tokenLabel(t, values.get(key), key);
+  return { values, label };
+}
+
+export function tokenLabel(t: Messages, v: TokenValue | undefined, key: string): string {
+  if (!v) return key;
+  return v.builtin ? t.profileEditor.values.builtin[key as keyof Messages["profileEditor"]["values"]["builtin"]] ?? key : v.label ?? key;
+}
+
+const TOKEN = /(\{[a-z][a-z0-9_]*\})/g;
+const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+/** A text with its `{key}` references marked: known ones in Primary Soft, unknown ones underlined. */
+export function TokenMarks({ text, values, label }: { text: string; values: ReadonlyMap<string, TokenValue>; label?: (key: string) => string }) {
+  return (
+    <>
+      {text.split(TOKEN).map((part, i) => {
+        const key = /^\{([a-z][a-z0-9_]*)\}$/.exec(part)?.[1];
+        if (!key) return <Fragment key={i}>{part}</Fragment>;
+        const v = values.get(key);
+        return (
+          <mark key={i} title={v ? `${label?.(key) ?? key} · ${tokenText(v)}` : undefined}
+            className={cn("rounded-[3px] text-inherit", v ? "bg-primary-soft" : "bg-transparent underline decoration-dashed decoration-foreground underline-offset-2")}>
+            {part}
+          </mark>
+        );
+      })}
+    </>
+  );
+}
+
+/**
+ * The text of a rule (DESIGN.md: Values): a textarea over a copy of its text with the `{key}` references marked.
+ * Typing "{" opens the list of values, filtered by what is typed after it (↑ ↓ choose, ↵ or Tab inserts, Esc keeps the text); the braces button opens it too and
+ * inserts at the cursor. Under the field, the sentence as the AI reads it, and the unknown names.
+ */
+export function TokenTextarea({ value, onChange, values, label, ariaLabel, placeholder, readOnly, maxLength, invalid, autoFocus, onKeyDown, className, footer }: {
+  value: string;
+  onChange: (text: string) => void;
+  values: ReadonlyMap<string, TokenValue>;
+  label: (key: string) => string;
+  ariaLabel: string;
+  placeholder?: string;
+  readOnly?: boolean;
+  maxLength?: number;
+  invalid?: boolean;
+  autoFocus?: boolean;
+  onKeyDown?: (e: KeyboardEvent<HTMLTextAreaElement>) => void;
+  className?: string;
+  /** Under the preview (an error message). */
+  footer?: ReactNode;
+}) {
+  const { t } = useI18n();
+  const tv = t.profileEditor.values;
+  const area = useRef<HTMLTextAreaElement>(null);
+  /**
+   * Open from a typed "{" at `brace`: the text typed after it filters the list and stays in the field (↑ ↓ ↵ Tab Esc
+   * are read there). Open from the button (`brace` null): a search field in the list, the value goes in at `at`.
+   */
+  const [open, setOpen] = useState<{ brace: number | null; at: number } | null>(null);
+  const [search, setSearch] = useState("");
+  const [caret, setCaret] = useState(0);
+  const [selected, setSelected] = useState("");
+  const used = tokensIn(value);
+  const unknown = used.filter((k) => !values.has(k));
+  const typed = open?.brace != null ? value.slice(open.brace + 1, Math.max(open.brace + 1, caret)) : search;
+  const q = norm(typed);
+  const groups = TOKEN_GROUPS
+    .map((g) => ({ g, items: [...values.values()].filter((v) => v.group === g && (!q || norm(`${label(v.key)} ${v.key}`).includes(q))) }))
+    .filter((x) => x.items.length);
+  const keys = groups.flatMap((x) => x.items.map((v) => v.key));
+  const current = keys.includes(selected) ? selected : (keys[0] ?? "");
+
+  const show = (next: { brace: number | null; at: number }) => {
+    setSearch("");
+    setSelected("");
+    setOpen(next);
+  };
+  const close = (refocus = true) => {
+    setOpen(null);
+    if (refocus) requestAnimationFrame(() => area.current?.focus());
+  };
+  const insert = (key: string) => {
+    if (!open) return;
+    const start = open.brace ?? open.at;
+    // From a typed brace, the brace and what was typed after it are replaced (and a closing brace already there).
+    let end = open.brace !== null ? open.brace + 1 + typed.length : open.at;
+    if (open.brace !== null && value[end] === "}") end += 1;
+    const next = `${value.slice(0, start)}{${key}}${value.slice(end)}`;
+    onChange(maxLength ? next.slice(0, maxLength) : next);
+    const at = start + key.length + 2;
+    setOpen(null);
+    requestAnimationFrame(() => {
+      area.current?.focus();
+      area.current?.setSelectionRange(at, at);
+    });
+  };
+  /** The list opened by a brace follows the cursor: it closes once the cursor leaves the name being typed. */
+  const follow = (el: HTMLTextAreaElement) => {
+    const at = el.selectionStart;
+    setCaret(at);
+    if (open?.brace == null) return;
+    const name = el.value.slice(open.brace + 1, at);
+    if (el.value[open.brace] !== "{" || at <= open.brace || /[\s{}]/.test(name)) setOpen(null);
+  };
+  const keyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (open?.brace != null) {
+      const move = (d: number) => {
+        if (!keys.length) return;
+        e.preventDefault();
+        setSelected(keys[(keys.indexOf(current) + d + keys.length) % keys.length]!);
+      };
+      if (e.key === "ArrowDown") return move(1);
+      if (e.key === "ArrowUp") return move(-1);
+      if ((e.key === "Enter" || e.key === "Tab") && !e.shiftKey && current) { e.preventDefault(); return insert(current); }
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); return close(false); }
+    }
+    onKeyDown?.(e);
+  };
+
+  const shared = "col-start-1 row-start-1 w-full whitespace-pre-wrap break-words rounded-md border px-3 py-1.5 text-sm leading-[1.55]";
+  return (
+    <div className={cn("grid min-w-0 gap-1", className)}>
+      <Popover open={open !== null} onOpenChange={(o) => !o && close()}>
+        <div className="flex items-start gap-1">
+          <PopoverAnchor asChild>
+            <div className="grid min-w-0 flex-1">
+              {/* The copy under the field: same box and type, the text transparent, the references marked. */}
+              <div aria-hidden="true" className={cn(shared, "pointer-events-none border-transparent text-transparent")}>
+                <TokenMarks text={value} values={values} />{"​"}
+              </div>
+              <textarea ref={area} aria-label={ariaLabel} value={value} placeholder={placeholder} readOnly={readOnly} maxLength={maxLength} rows={1}
+                autoFocus={autoFocus} aria-invalid={invalid || unknown.length > 0 || undefined} spellCheck
+                className={cn(shared, "field-sizing-content min-h-9 resize-none border-input bg-transparent shadow-xs outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-foreground")}
+                onChange={(e) => {
+                  const el = e.target;
+                  const at = el.selectionStart;
+                  onChange(el.value);
+                  setCaret(at);
+                  // A "{" just typed opens the list; it is replaced by the chosen value.
+                  if (!readOnly && el.value.length === value.length + 1 && el.value[at - 1] === "{") show({ brace: at - 1, at });
+                  else follow(el);
+                }}
+                onSelect={(e) => follow(e.currentTarget)}
+                onKeyDown={keyDown} />
+            </div>
+          </PopoverAnchor>
+          {!readOnly && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button type="button" variant="ghost" size="icon-sm" aria-label={tv.insert} className="mt-0.5 text-muted-foreground hover:text-foreground"
+                  onClick={() => show({ brace: null, at: area.current?.selectionStart ?? value.length })}>
+                  <Braces />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{tv.insertHint}</TooltipContent>
+            </Tooltip>
+          )}
+        </div>
+        <PopoverContent align="start" className="w-[min(26rem,90vw)] p-0" onOpenAutoFocus={(e) => { if (open?.brace != null) e.preventDefault(); }}
+          onCloseAutoFocus={(e) => e.preventDefault()}>
+          <Command label={tv.insert} loop shouldFilter={false} value={current} onValueChange={setSelected}>
+            {open?.brace == null && (
+              <CommandInput autoFocus placeholder={tv.search} value={search} onValueChange={setSearch}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); }
+                  if (e.key === "Tab" && current) { e.preventDefault(); insert(current); }
+                }} />
+            )}
+            <CommandList className="max-h-72">
+              <CommandEmpty>{tv.none}</CommandEmpty>
+              {groups.map(({ g, items }) => (
+                <CommandGroup key={g} heading={tv.group[g]}>
+                  {items.map((v) => (
+                    <CommandItem key={v.key} value={v.key} onSelect={() => insert(v.key)}>
+                      <span className="min-w-0 flex-1 truncate">{label(v.key)}</span>
+                      <span className="shrink-0 font-mono text-2xs text-muted-foreground">{`{${v.key}}`}</span>
+                      <span className="w-16 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{tokenText(v)}</span>
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              ))}
+            </CommandList>
+          </Command>
+        </PopoverContent>
+      </Popover>
+      {used.length > 0 && (
+        <span className="text-xs text-muted-foreground">
+          <span aria-hidden="true">→ </span><span className="sr-only">{tv.reads} </span>{resolveTokens(value, values)}
+        </span>
+      )}
+      {unknown.length > 0 && <span className="text-xs font-medium text-foreground" role="alert">{tv.unknown(unknown.map((k) => `{${k}}`).join(", "))}</span>}
+      {footer}
+    </div>
+  );
+}
