@@ -1,0 +1,35 @@
+# timbr end-to-end tests
+
+Playwright tests of the app's front end in its browser preview: the desktop app's React UI served by Vite, with
+`platform.kind === "browser"` (projects, profile and settings in localStorage; files by download and upload).
+
+```sh
+pnpm e2e                                   # from the repository root: every test, headless
+pnpm --filter @timbr/e2e e2e:ui            # Playwright's UI mode
+pnpm --filter @timbr/e2e exec playwright test design   # one file
+```
+
+The first time: `pnpm --filter @timbr/e2e exec playwright install chromium`.
+
+- Playwright starts its own Vite server on port 1530 (`--bypass-lock`, so a `pnpm dev` on 1520 can keep running).
+- Each test gets a fresh browser context, so an empty localStorage: a first launch with the sample project
+  "Living-room wall unit" and the sample profile. Tests use roles and accessible names in English (`locale: en-US`).
+- A test fails on any uncaught error in the page (`tests/fixtures.ts`).
+- Shortcuts use `ControlOrMeta`, so the same tests run on macOS (⌘) and Windows/Linux (Ctrl).
+
+| File | Covers |
+|---|---|
+| `projects.spec.ts` | first launch, new / edit / duplicate / delete project, .timbr download and open, close |
+| `design.spec.ts` | dimensions, width-change dialog, undo / redo, autosave, add cabinet, niches, cabinet menu, 3D tools, checks |
+| `units.spec.ts` | add / rename / duplicate / delete / switch units, "All units" in Build |
+| `build.spec.ts` | front view, parts list, board filter, Hardware and Checks tabs, 2D / 3D / Sheets, warnings notice |
+| `export.spec.ts` | Export menu: client sheet PDF, CSV (both separators), Excel, STEP (one solid per piece), cutting plan PDF |
+| `drawing.spec.ts` | Drawing step, conversion without an AI model, refused files |
+| `render.spec.ts` | Render step: room, walls, window, scene tabs, renderers, empty gallery |
+| `profile.spec.ts` | visible sections, editing (kept after reload), add / remove a board, JSON export, bad import |
+| `settings.spec.ts` | theme, French interface, AI models (drawing intake only, cloud service), About |
+| `navigation.spec.ts` | command palette, keyboard steps, shortcuts help, focus mode, overlay, session restore, Textures |
+
+Not covered (desktop only): saving to a path, recent files, Show in Finder / Explorer, the native menu, native file
+drops, local models, the keychain, the mtextur webview. Not covered on purpose: an actual AI reading (needs a cloud key)
+and a path-traced render (needs WebGPU). The mtextur tab is never opened.

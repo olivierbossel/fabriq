@@ -1,0 +1,86 @@
+import { expect, test } from "./fixtures";
+
+test.describe("Command palette, shortcuts and navigation", () => {
+  test("the palette finds projects and commands, and runs a step change", async ({ app, page }) => {
+    await app.openSample();
+    const palette = await app.palette();
+    await palette.getByRole("combobox").fill("buil");
+    await expect(palette.getByRole("option", { name: /^Build/ })).toBeVisible();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("radio", { name: "Build" })).toBeChecked();
+
+    const again = await app.palette();
+    await again.getByRole("combobox").fill("zzzz-nothing");
+    await expect(again.getByText("Nothing found.")).toBeVisible();
+  });
+
+  test("the palette switches the theme", async ({ app, page }) => {
+    await app.launch();
+    const palette = await app.palette();
+    await palette.getByRole("combobox").fill("dark");
+    await palette.getByRole("option", { name: "Theme · Dark" }).click();
+    await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+  });
+
+  test("keyboard: steps, palette and shortcuts help", async ({ app, page }) => {
+    await app.openSample();
+    await page.getByRole("main").click({ position: { x: 5, y: 5 } }); // focus out of any field
+    await page.keyboard.press("ControlOrMeta+4");
+    await expect(page.getByRole("radio", { name: "Build" })).toBeChecked();
+    await page.keyboard.press("ControlOrMeta+1");
+    await expect(page.getByRole("radio", { name: "Drawing" })).toBeChecked();
+    await page.keyboard.press("ControlOrMeta+2");
+    await expect(page.getByRole("radio", { name: "Design" })).toBeChecked();
+
+    await page.keyboard.press("ControlOrMeta+k");
+    await expect(page.getByRole("dialog", { name: "Search and commands" })).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
+    const help = page.getByRole("dialog", { name: /^Keyboard shortcuts/ });
+    await expect(help).toBeVisible();
+    await help.getByRole("textbox", { name: "Filter shortcuts" }).fill("focus");
+    await expect(help.getByRole("listitem").filter({ hasText: "Focus mode" })).toBeVisible();
+    await help.getByRole("textbox", { name: "Filter shortcuts" }).fill("zzzz");
+    await expect(help.getByText("No shortcut matches.")).toBeVisible();
+  });
+
+  test("focus mode hides the top bar until left", async ({ app, page }) => {
+    await app.openSample();
+    await app.command("Focus mode");
+    await expect(page.getByRole("radiogroup", { name: "Steps" })).toBeHidden();
+    await page.getByRole("button", { name: "Leave focus mode" }).click();
+    await expect(page.getByRole("radiogroup", { name: "Steps" })).toBeVisible();
+  });
+
+  test("the overlay closes with Esc over a project, and reopens on the last step after a reload", async ({ app, page }) => {
+    await app.openSample();
+    await app.step("Build");
+    await app.command("Settings");
+    await expect(app.panels).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(app.panels).toBeHidden();
+
+    await page.waitForTimeout(500); // the session is written 300 ms after a change
+    await page.reload();
+    await expect(page.getByRole("heading", { level: 1, name: "Living-room wall unit" })).toBeVisible();
+    await expect(page.getByRole("radio", { name: "Build" })).toBeChecked();
+  });
+
+  test("with no project open, the Projects panel cannot be dismissed", async ({ app, page }) => {
+    await app.launch();
+    await page.keyboard.press("Escape");
+    await expect(app.panels).toBeVisible();
+    await expect(app.panels.getByRole("button", { name: "Close" })).toHaveCount(0);
+  });
+});
+
+test.describe("Textures", () => {
+  test("the library starts empty and offers an import", async ({ app }) => {
+    await app.launch();
+    const textures = await app.overlayTab("Textures");
+    await expect(textures.getByText("No textures yet")).toBeVisible();
+    await expect(textures.getByRole("searchbox", { name: "Search textures" })).toBeVisible();
+    await expect(textures.getByRole("button", { name: /^Import…/ })).toBeVisible();
+  });
+});
