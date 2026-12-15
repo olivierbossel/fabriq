@@ -1,13 +1,8 @@
 import { createBuild, deriveParts, parseProfile, sampleSwissWorkshop, type Build, type Design } from "@timbr/engine";
-import DxfParser from "dxf-parser";
-import { validateBytes } from "gltf-validator";
 import { describe, expect, it } from "vitest";
 import { en } from "../i18n/en";
 import { fr } from "../i18n/fr";
 import { sampleDesign } from "../sample-project";
-import { cadLabels } from "./cad/export";
-import { panelDxfFiles } from "./cad/dxf";
-import { toGlb } from "./cad/gltf";
 import { toStep } from "./cad/step";
 import { cutListSheets, toCsv } from "./cutlist";
 import { elevationGeometry, outlineOf } from "./elevation-geometry";
@@ -92,35 +87,11 @@ describe("a sloped top through the desktop", () => {
     expect(fcut!.rows[build.parts.indexOf(top)]!.join("|")).toContain("7,1");
   });
 
-  it("draws a face-cut part as its trapezoid in its DXF, with the cut in words", () => {
-    const files = panelDxfFiles(src, cadLabels(en));
-    const parser = new DxfParser();
-    const back = angled.find((p) => p.cuts!.some((c) => c.kind === "face"))!;
-    const file = files[build.parts.indexOf(back)]!;
-    const dxf = parser.parseSync(file.text)!;
-    const poly = dxf.entities.find((e) => e.layer === "OUTLINE") as unknown as { vertices: Array<{ x: number; y: number }> };
-    expect(poly.vertices).toHaveLength(4);
-    const cut = back.cuts![0]!;
-    const xs = poly.vertices.map((v) => v.x);
-    const ys = poly.vertices.map((v) => v.y);
-    expect(Math.max(...xs)).toBeCloseTo(back.length);
-    expect(Math.max(...ys)).toBeCloseTo(back.width);
-    expect(poly.vertices.some((v) => Math.abs(v.x - cut.short) < 0.01 || Math.abs(v.y - cut.short) < 0.01)).toBe(true);
-    const texts = dxf.entities.filter((e) => e.type === "TEXT").map((e) => (e as unknown as { text: string }).text).join("\n");
-    expect(texts).toContain("7.1°");
-  });
-
   it("writes a STEP file whose references all exist, with sloped faces", () => {
     const text = toStep(src, { timestamp: new Date("2026-12-10T10:00:00Z"), fileName: "sloped.step" });
     const ids = new Set(text.match(/^#\d+(?==)/gm));
     for (const r of text.match(/#\d+(?!=)/g)!) expect(ids.has(r)).toBe(true);
     // The top's faces lean by 7.1°: a direction with sin 7.1° ≈ 0.1236 in it.
     expect(text).toMatch(/DIRECTION\('',\([^)]*0\.12[34]/);
-  });
-
-  it("writes a glTF file that passes the Khronos validator", async () => {
-    const report = await validateBytes(toGlb(src));
-    expect(report.issues.numErrors).toBe(0);
-    expect(report.issues.numWarnings).toBe(0);
   });
 });

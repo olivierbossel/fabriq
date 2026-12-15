@@ -1,14 +1,12 @@
 import { isLibraryTextureId, type Build, type CompanyProfile } from "@timbr/engine";
 import type { RenderRecord } from "@timbr/project-file";
-import { Box, Download, Drill, FileImage, FileSpreadsheet, FileText, LayoutPanelLeft, Layers, Shapes } from "lucide-react";
+import { Box, Download, Drill, FileImage, FileSpreadsheet, FileText, LayoutPanelLeft } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useI18n, type Locale } from "../i18n";
-import type { CadFormat } from "../lib/cad/export";
-import type { CadTextures } from "../lib/cad/model";
 import { loadTexture, peekTexture, type FinishOf } from "../lib/textures/service";
 import { MACHINE_FORMATS, type MachineFormat, type MachiningSource } from "../lib/machining/programs";
 import { cutListSheets, loadCsvFormat, toCsv, toXlsx } from "../lib/cutlist";
@@ -17,16 +15,16 @@ import { ariaKeys, KEYMAP, useShortcuts } from "../lib/shortcuts";
 import { TipWithKeys } from "./shell/Keys";
 
 /**
- * The Export menu of the project screen's top bar: the cut list as CSV or Excel, the furniture as STEP, DXF per panel
- * or glTF, the machining programs (woodWOP MPR, bSolid CIX, DXF layers) and the cutting plan as PDF, all from the
- * engine's build of the design shown, and the client sheet with the project's renders.
+ * The Export menu of the project screen's top bar: the cut list as CSV or Excel, the furniture as STEP (one loose
+ * solid per piece), the machining programs (woodWOP MPR, bSolid CIX, DXF layers) and the cutting plan as PDF, all
+ * from the engine's build of the design shown, and the client sheet with the project's renders.
  */
 export function ExportMenu({ project, build, profile, finishOf, disabled, planReason, sheet, meubles }: {
   project: string;
   build: Build;
   /** The profile the parts were derived with: names, the CAD layout's standards, board colours and grain. */
   profile: CompanyProfile;
-  /** The finish of each part: library textures go into the glTF export and the client sheet. */
+  /** The finish of each part: library textures go into the client sheet. */
   finishOf?: FinishOf | undefined;
   /** Why nothing can be exported now (an invalid design shows the last valid result). */
   disabled?: string | null;
@@ -56,17 +54,11 @@ export function ExportMenu({ project, build, profile, finishOf, disabled, planRe
     }
   };
 
-  const cad = async (format: CadFormat) => {
+  const step = async () => {
     try {
       const { cadFile } = await import("../lib/cad/export");
-      const what = format === "dxf" ? e.file.panels : e.file.model;
-      const fileName = (extension: string) => exportName(project, what, extension);
-      let textures: CadTextures | undefined;
-      if (format === "glb" && finishOf) {
-        const { prepareGlbTextures } = await import("../lib/cad/glb-textures");
-        textures = await prepareGlbTextures(build.layout?.parts ?? [], finishOf);
-      }
-      await saveDocument(t, await cadFile(format, { t, project, build, profile, fileName, textures }));
+      const fileName = (extension: string) => exportName(project, e.file.model, extension);
+      await saveDocument(t, await cadFile({ t, project, build, profile, fileName }));
     } catch (err) {
       toast.error(e.error(err instanceof Error ? err.message : String(err)));
     }
@@ -150,9 +142,7 @@ export function ExportMenu({ project, build, profile, finishOf, disabled, planRe
         <DropdownMenuItem disabled={!!disabled} onSelect={() => void csv()}><FileText />{e.cutListCsv}</DropdownMenuItem>
         <DropdownMenuItem disabled={!!disabled} onSelect={() => void xlsx()}><FileSpreadsheet />{e.cutListXlsx}</DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem disabled={!!disabled} onSelect={() => void cad("step")}><Box />{e.model3d}</DropdownMenuItem>
-        <DropdownMenuItem disabled={!!disabled} onSelect={() => void cad("dxf")}><Layers />{e.panelsDxf}</DropdownMenuItem>
-        <DropdownMenuItem disabled={!!disabled} onSelect={() => void cad("glb")}><Shapes />{e.modelGltf}</DropdownMenuItem>
+        <DropdownMenuItem disabled={!!disabled} onSelect={() => void step()}><Box />{e.model3d}</DropdownMenuItem>
         <p className="max-w-64 px-2 py-1 text-2xs text-muted-foreground">{disabled ?? e.cadHint}</p>
         <DropdownMenuSeparator />
         {MACHINE_FORMATS.map((format) => {

@@ -1,6 +1,6 @@
 import { zipSync } from "fflate";
 import { machiningOf } from "@timbr/engine";
-import { cp1252, machiningDxf } from "../cad/dxf";
+import { cp1252, machiningDxf } from "./dxf";
 import { toCix } from "./cix";
 import type { MachiningFileLabels } from "./labels";
 import { toMpr } from "./mpr";

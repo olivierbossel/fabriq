@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { en } from "../../i18n/en";
 import { fr } from "../../i18n/fr";
 import { sampleDesign } from "../../sample-project";
-import { layerName } from "../cad/dxf";
+import { cp1252, escape, layerName } from "./dxf";
 import { machineFiles, machiningZip } from "./export";
 import { machiningLabels } from "./index";
 import { parseCix, parseMpr, programSvg, type ReadOp } from "./parsers";
@@ -144,6 +144,11 @@ describe("bSolid CIX", () => {
 });
 
 describe("DXF with machining layers", () => {
+  it("writes text in Windows-1252, other characters escaped", () => {
+    expect(escape("Ω ok € é\n")).toBe("\\U+03A9 ok € é ");
+    expect([...cp1252("€é")]).toEqual([0x80, 0xe9]);
+  });
+
   it("names layers from the profile's convention", () => {
     expect(layerName("DRILL_V_D{d}_T{t}", { d: 5, t: 12.5 })).toBe("DRILL_V_D5_T12P5");
     expect(layerName("DRILL_H_{edge}_D{d}_T{t}", { d: 8, t: 34, edge: "XL" })).toBe("DRILL_H_XL_D8_T34");

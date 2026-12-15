@@ -5,14 +5,13 @@ import { shapedFaces } from "../shaped-piece";
  * STEP (ISO 10303-21) of the whole furniture, schema AP214 (AUTOMOTIVE_DESIGN), written here in TypeScript (no CAD
  * kernel in the app, see design.md). Units: millimetres.
  *
- * Structure: one root assembly (the project) → one sub-assembly per cabinet → one part per parts-list line, used once
- * per piece (NEXT_ASSEMBLY_USAGE_OCCURRENCE with its placement), so a CAD bill of materials counts the same quantities
- * as the cut list. Each part is a rectangular box B-rep in its own frame (X along the length/grain, Y along the width,
- * Z through the thickness): holes, grooves and edge banding are not modelled. A line of shaped pieces (under a sloped
- * top, shaped-units) gets one part per piece instead, its solid the piece's outline extruded, in the cabinet's
- * coordinates (mirrored pieces cannot share one solid). Its colour is the board's decor colour
- * (STYLED_ITEM on the solid). Entity numbers follow the model order, so the same furniture gives the same file except
- * for the timestamp in the header.
+ * Structure: one product (the project) whose shape is every piece as its own solid, placed in the furniture's
+ * coordinates: no assemblies and no shared definitions, so a CAD program opens loose bodies, one per piece, with
+ * nothing to explode (a workshop's request). Each solid is named like the cut list ("P01 Side", "(2/3)" when a line
+ * has several pieces) and coloured with its board's decor colour (STYLED_ITEM). A piece is a rectangular box B-rep
+ * (holes, grooves and edge banding are not modelled); a shaped piece (under a sloped top, shaped-units) is its outline
+ * extruded. Entity numbers follow the model order, so the same furniture gives the same file except for the
+ * timestamp in the header.
  */
 
 export interface StepOptions {
@@ -41,35 +40,6 @@ export function toStep(src: CadSource, opts: StepOptions): string {
       `GLOBAL_UNIT_ASSIGNED_CONTEXT((${ref(mm)},${ref(rad)},${ref(sr)})) REPRESENTATION_CONTEXT('Context #1','3D Context with UNIT and UNCERTAINTY') )`,
   );
 
-  const products: number[] = [];
-  const styled: number[] = [];
-
-  /** PRODUCT … SHAPE_DEFINITION_REPRESENTATION; `rep` is reserved by the caller. */
-  const product = (id: string, name: string, description: string, rep: number) => {
-    const p = w.add(`PRODUCT(${str(id)},${str(name)},${str(description)},(${ref(productCtx)}))`);
-    products.push(p);
-    const pdf = w.add(`PRODUCT_DEFINITION_FORMATION('','',${ref(p)})`);
-    const pd = w.add(`PRODUCT_DEFINITION('design','',${ref(pdf)},${ref(pdCtx)})`);
-    const pds = w.add(`PRODUCT_DEFINITION_SHAPE('','',${ref(pd)})`);
-    w.add(`SHAPE_DEFINITION_REPRESENTATION(${ref(pds)},${ref(rep)})`);
-    return pd;
-  };
-  const axis = (origin: Vec3, z: Vec3 = [0, 0, 1], x: Vec3 = [1, 0, 0]) => {
-    const o = w.add(`CARTESIAN_POINT('',${vec(origin)})`);
-    const dz = w.add(`DIRECTION('',${vec(z)})`);
-    const dx = w.add(`DIRECTION('',${vec(x)})`);
-    return w.add(`AXIS2_PLACEMENT_3D('',${ref(o)},${ref(dz)},${ref(dx)})`);
-  };
-  /** Places the child (its origin axis `childOrigin`) at `placement` in the parent. */
-  const occurrence = (o: { id: string; name: string; parentPd: number; parentRep: number; childPd: number; childRep: number; childOrigin: number; placement: number }) => {
-    const nauo = w.add(`NEXT_ASSEMBLY_USAGE_OCCURRENCE(${str(o.id)},${str(o.name)},'',${ref(o.parentPd)},${ref(o.childPd)},$)`);
-    const pds = w.add(`PRODUCT_DEFINITION_SHAPE('','',${ref(nauo)})`);
-    const idt = w.add(`ITEM_DEFINED_TRANSFORMATION('','',${ref(o.childOrigin)},${ref(o.placement)})`);
-    const rr = w.add(
-      `( REPRESENTATION_RELATIONSHIP('','',${ref(o.childRep)},${ref(o.parentRep)}) REPRESENTATION_RELATIONSHIP_WITH_TRANSFORMATION(${ref(idt)}) SHAPE_REPRESENTATION_RELATIONSHIP() )`,
-    );
-    w.add(`CONTEXT_DEPENDENT_SHAPE_REPRESENTATION(${ref(rr)},${ref(pds)})`);
-  };
   // One surface style per decor colour.
   const styles = new Map<string, number>();
   const style = (hex: string, label: string) => {
@@ -88,70 +58,46 @@ export function toStep(src: CadSource, opts: StepOptions): string {
     return psa;
   };
 
-  // Root assembly ---------------------------------------------------------------------------------------------------
-  const rootRep = w.reserve();
-  const rootOrigin = axis([0, 0, 0]);
-  const rootPd = product(model.name, model.name, "", rootRep);
-  const rootItems = [rootOrigin];
+  // The one product -------------------------------------------------------------------------------------------------
+  const rep = w.reserve();
+  const product = w.add(`PRODUCT(${str(model.name)},${str(model.name)},'',(${ref(productCtx)}))`);
+  const pdf = w.add(`PRODUCT_DEFINITION_FORMATION('','',${ref(product)})`);
+  const pd = w.add(`PRODUCT_DEFINITION('design','',${ref(pdf)},${ref(pdCtx)})`);
+  const pds = w.add(`PRODUCT_DEFINITION_SHAPE('','',${ref(pd)})`);
+  w.add(`SHAPE_DEFINITION_REPRESENTATION(${ref(pds)},${ref(rep)})`);
+  const o = w.add(`CARTESIAN_POINT('',${vec([0, 0, 0])})`);
+  const dz = w.add(`DIRECTION('',${vec([0, 0, 1])})`);
+  const dx = w.add(`DIRECTION('',${vec([1, 0, 0])})`);
+  const origin = w.add(`AXIS2_PLACEMENT_3D('',${ref(o)},${ref(dz)},${ref(dx)})`);
 
-  model.cabinets.forEach((cab, ci) => {
-    const cabRep = w.reserve();
-    const cabOrigin = axis([0, 0, 0]);
-    const cabPd = product(cab.cabinet.id, cab.name, `${cab.cabinet.width} × ${cab.cabinet.height} × ${cab.cabinet.depth} mm`, cabRep);
-    // The cabinet's origin: left outer face, carcass front face, floor (pieces are laid out in furniture coordinates).
-    const at: Vec3 = [cab.placement.x, cab.placement.y, cab.placement.z];
-    const cabPlacement = axis(at);
-    rootItems.push(cabPlacement);
-    occurrence({ id: `${ci + 1}`, name: cab.name, parentPd: rootPd, parentRep: rootRep, childPd: cabPd, childRep: cabRep, childOrigin: cabOrigin, placement: cabPlacement });
-
-    const cabItems = [cabOrigin];
+  const solids: number[] = [];
+  const styled: number[] = [];
+  for (const cab of model.cabinets) {
     for (const part of cab.parts) {
-      const { line } = part;
-      if (part.pieces.some((p) => p.outline)) {
-        part.pieces.forEach((piece, i) => {
-          const faces = shapedFaces(piece, 0, true);
-          if (!faces) return;
-          const name = part.pieces.length > 1 ? `${part.name} (${i + 1}/${part.pieces.length})` : part.name;
-          const partRep = w.reserve();
-          const partOrigin = axis([0, 0, 0]);
-          const board = part.board ? `${part.board.id} ${part.board.name}` : line.boardId;
-          const partPd = product(`${line.id}.${i + 1}`, name, `${board} · ${num(line.length)} × ${num(line.width)} × ${num(line.thickness)} mm`, partRep);
-          const solid = polyhedron(w, name, faces.map((f) => f.map((v): Vec3 => [v[0] - at[0], v[1] - at[1], v[2] - at[2]])));
-          w.set(partRep, `ADVANCED_BREP_SHAPE_REPRESENTATION(${str(name)},(${ref(partOrigin)},${ref(solid)}),${ref(ctx)})`);
-          styled.push(w.add(`STYLED_ITEM('color',(${ref(style(part.color, part.board?.id ?? line.boardId))}),${ref(solid)})`));
-          const placement = axis([0, 0, 0]);
-          cabItems.push(placement);
-          occurrence({ id: `${line.id}.${i + 1}`, name, parentPd: cabPd, parentRep: cabRep, childPd: partPd, childRep: partRep, childOrigin: partOrigin, placement });
-        });
-        continue;
-      }
-      const partRep = w.reserve();
-      const partOrigin = axis([0, 0, 0]);
-      const board = part.board ? `${part.board.id} ${part.board.name}` : line.boardId;
-      const partPd = product(line.id, part.name, `${board} · ${num(line.length)} × ${num(line.width)} × ${num(line.thickness)} mm`, partRep);
-      const solid = box(w, part.name, line.length, line.width, line.thickness);
-      w.set(partRep, `ADVANCED_BREP_SHAPE_REPRESENTATION(${str(part.name)},(${ref(partOrigin)},${ref(solid)}),${ref(ctx)})`);
-      styled.push(w.add(`STYLED_ITEM('color',(${ref(style(part.color, part.board?.id ?? line.boardId))}),${ref(solid)})`));
-
+      const label = part.board?.id ?? part.line.boardId;
       part.pieces.forEach((piece, i) => {
-        const f = pieceFrame(piece);
-        const placement = axis([f.origin[0] - at[0], f.origin[1] - at[1], f.origin[2] - at[2]], f.zDir, f.xDir);
-        cabItems.push(placement);
         const name = part.pieces.length > 1 ? `${part.name} (${i + 1}/${part.pieces.length})` : part.name;
-        occurrence({ id: `${line.id}.${i + 1}`, name, parentPd: cabPd, parentRep: cabRep, childPd: partPd, childRep: partRep, childOrigin: partOrigin, placement });
+        let solid: number | null;
+        if (piece.outline) {
+          const faces = shapedFaces(piece, 0, true);
+          solid = faces ? polyhedron(w, name, faces) : null;
+        } else {
+          solid = box(w, name, pieceFrame(piece), part.line.length, part.line.width, part.line.thickness);
+        }
+        if (solid === null) return;
+        solids.push(solid);
+        styled.push(w.add(`STYLED_ITEM('color',(${ref(style(part.color, label))}),${ref(solid)})`));
       });
     }
-    w.set(cabRep, `SHAPE_REPRESENTATION(${str(cab.name)},(${cabItems.map(ref).join(",")}),${ref(ctx)})`);
-  });
-  w.set(rootRep, `SHAPE_REPRESENTATION(${str(model.name)},(${rootItems.map(ref).join(",")}),${ref(ctx)})`);
-
-  w.add(`PRODUCT_RELATED_PRODUCT_CATEGORY('part',$,(${products.map(ref).join(",")}))`);
+  }
+  w.set(rep, `ADVANCED_BREP_SHAPE_REPRESENTATION(${str(model.name)},(${[origin, ...solids].map(ref).join(",")}),${ref(ctx)})`);
+  w.add(`PRODUCT_RELATED_PRODUCT_CATEGORY('part',$,(${ref(product)}))`);
   if (styled.length) w.add(`MECHANICAL_DESIGN_GEOMETRIC_PRESENTATION_REPRESENTATION('',(${styled.map(ref).join(",")}),${ref(ctx)})`);
 
   const header = [
     "ISO-10303-21;",
     "HEADER;",
-    `FILE_DESCRIPTION((${str(`${model.name}: furniture model, one solid per panel`)}),'2;1');`,
+    `FILE_DESCRIPTION((${str(`${model.name}: furniture model, one solid per piece`)}),'2;1');`,
     `FILE_NAME(${str(opts.fileName)},${str(opts.timestamp.toISOString().slice(0, 19))},(''),(''),'timbr','timbr','');`,
     "FILE_SCHEMA(('AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }'));",
     "ENDSEC;",
@@ -161,11 +107,16 @@ export function toStep(src: CadSource, opts: StepOptions): string {
 }
 
 /**
- * A box [0, l] × [0, w] × [0, t] as a manifold solid B-rep: 8 vertices, 12 edges on lines, 6 planar faces whose loops
- * run counter-clockwise seen from outside (normals point out).
+ * A box [0, l] × [0, w] × [0, t] in the piece's own frame, placed by `frame` in the furniture, as a manifold solid
+ * B-rep: 8 vertices, 12 edges on lines, 6 planar faces whose loops run counter-clockwise seen from outside (normals
+ * point out; the frame is right-handed, so this holds once placed).
  */
-function box(w: Writer, name: string, l: number, wd: number, t: number): number {
-  const at = (i: number, j: number, k: number): Vec3 => [i * l, j * wd, k * t];
+function box(w: Writer, name: string, frame: { origin: Vec3; xDir: Vec3; yDir: Vec3; zDir: Vec3 }, l: number, wd: number, t: number): number {
+  const along = (v: Vec3): Vec3 => [0, 1, 2].map((a) => v[0] * frame.xDir[a]! + v[1] * frame.yDir[a]! + v[2] * frame.zDir[a]!) as Vec3;
+  const at = (i: number, j: number, k: number): Vec3 => {
+    const d = along([i * l, j * wd, k * t]);
+    return [frame.origin[0] + d[0], frame.origin[1] + d[1], frame.origin[2] + d[2]];
+  };
   const vertices = new Map<string, number>();
   const vertex = (i: number, j: number, k: number) => {
     const key = `${i}${j}${k}`;
@@ -201,7 +152,7 @@ function box(w: Writer, name: string, l: number, wd: number, t: number): number 
     return w.add(`ORIENTED_EDGE('',*,*,${ref(edge)},${forward ? ".T." : ".F."})`);
   };
   type C = [number, number, number];
-  // Corner loops, counter-clockwise from outside, with the outward normal and an in-plane reference direction.
+  // Corner loops, counter-clockwise from outside, with the outward normal and an in-plane reference direction (local).
   const faces: Array<{ loop: C[]; normal: Vec3; ref: Vec3 }> = [
     { loop: [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]], normal: [0, 0, -1], ref: [1, 0, 0] },
     { loop: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], normal: [0, 0, 1], ref: [1, 0, 0] },
@@ -215,8 +166,8 @@ function box(w: Writer, name: string, l: number, wd: number, t: number): number 
     const loop = w.add(`EDGE_LOOP('',(${oe.map(ref).join(",")}))`);
     const bound = w.add(`FACE_OUTER_BOUND('',${ref(loop)},.T.)`);
     const o = w.add(`CARTESIAN_POINT('',${vec(at(...f.loop[0]!))})`);
-    const n = w.add(`DIRECTION('',${vec(f.normal)})`);
-    const r = w.add(`DIRECTION('',${vec(f.ref)})`);
+    const n = w.add(`DIRECTION('',${vec(along(f.normal))})`);
+    const r = w.add(`DIRECTION('',${vec(along(f.ref))})`);
     const ax = w.add(`AXIS2_PLACEMENT_3D('',${ref(o)},${ref(n)},${ref(r)})`);
     const plane = w.add(`PLANE('',${ref(ax)})`);
     return w.add(`ADVANCED_FACE('',(${ref(bound)}),${ref(plane)},.T.)`);
@@ -323,7 +274,6 @@ export function real(n: number): string {
 }
 
 const vec = (v: Vec3) => `(${v.map(real).join(",")})`;
-const num = (n: number) => String(Math.round(n * 10) / 10);
 
 /**
  * A STEP string: apostrophes and backslashes doubled, characters outside printable ASCII written as \X2\…\X0\ (UTF-16
