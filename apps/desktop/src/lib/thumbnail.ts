@@ -1,5 +1,5 @@
 import type { Board, CompanyProfile, DesignInput, ResolvedCabinet } from "@timbr/engine";
-import { elevationGeometry } from "./elevation-geometry";
+import { elevationGeometry, unitRuns } from "./elevation-geometry";
 import { evaluate } from "./evaluate";
 
 /**
@@ -73,7 +73,7 @@ export function thumbnailSvg(cabinets: ResolvedCabinet[], boards: Board[], opts:
     const piece = (r: { x: number; z: number; w: number; h: number; points?: Array<[number, number]> | undefined }, attrs: string) => (r.points
       ? `<polygon points="${r.points.map(([x, z]) => `${X(x)},${Y(z)}`).join(" ")}" ${attrs}/>`
       : rect(r.x, r.z, r.w, r.h, attrs));
-    for (const r of [...g.carcass, ...g.inner]) out.push(piece(r, `fill="none" stroke="${INK}"`));
+    for (const r of [...g.carcass, ...unitRuns(c), ...g.inner]) out.push(piece(r, `fill="none" stroke="${INK}"`));
     for (const sh of g.shelves) {
       out.push(`<line x1="${X(sh.x1)}" x2="${X(sh.x2)}" y1="${Y(sh.z)}" y2="${Y(sh.z)}" stroke="${DIM}" stroke-width="${n(stroke * 0.6)}" stroke-dasharray="${sh.kind === "rail" ? "none" : `${n(stroke * 3)} ${n(stroke * 2)}`}"/>`);
     }

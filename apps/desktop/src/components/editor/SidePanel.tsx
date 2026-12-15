@@ -1,6 +1,6 @@
 import {
   addColumnAt, columnMinWidth, setTopSlope, slopeHeightRange, slopeOf, columnSizeRange, equaliseColumns, setCabinetSize, setColumnSize, lookup, merge, mirrorCabinet, nudgeUpright, remove, resolvedNodeOf, setColumnWidth, setFront, setNodeSize, split,
-  pathOfRef, TEMPLATE_IDS, updateCabinet, updateElement, type Design, type DesignRef, type Element, type Front, type FrontKind, type MaterialSlot,
+  fillersOf, frontEdges, removeTrim, setFiller, topBand, unitSource, updateTrim, pathOfRef, TEMPLATE_IDS, updateCabinet, updateElement, type Design, type DesignRef, type Element, type Front, type FrontKind, type MaterialSlot,
   type ResolvedCabinet, type TemplateId, dimensionStandard, gridHeights, gridWidths, type DimensionSystem,
 } from "@timbr/engine";
 import {
@@ -36,6 +36,7 @@ import { fittingAt, sourceMatches } from "../../lib/hardware-edit";
 import { Measure, MmField, Stepper } from "./fields";
 import { OPEN_PANEL_EVENT, slopeBlocked, slopeTop } from "../../lib/editor/slope";
 import { Group, OptionCards } from "./OptionCards";
+import { Segmented } from "../Field";
 import { Picture, type PictureName } from "./pictures";
 
 type Panel = CabinetPanel | "menu";
@@ -57,7 +58,8 @@ export function SidePanel({ cabinet }: { cabinet: ResolvedCabinet }) {
   return (
     <ScrollArea className="min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:block!">
       <div className="grid grid-cols-1 gap-0 pb-6">
-        {sel.kind === "cabinet"
+        {api.trim ? <TrimPanel key={api.trim} id={api.trim} />
+          : sel.kind === "cabinet"
           ? panel === "menu" ? <CabinetMenu cabinet={cabinet} open={setPanel} /> : <CabinetPanelView panel={panel} cabinet={cabinet} back={() => setPanel("menu")} />
           : <Inspector sel={sel} cabinet={cabinet} />}
       </div>
@@ -91,6 +93,105 @@ function Header({ title, info, onBack, onDelete, deleteReason, after }: {
 }
 
 const Body = ({ children }: { children: ReactNode }) => <div className="grid grid-cols-1 gap-5 px-5 pt-4">{children}</div>;
+
+/* Pieces of the unit ------------------------------------------------------------------------------------------------- */
+
+/**
+ * A piece of the whole unit, not of a cabinet: a fascia (its height, and the cabinets it runs from and to along its top
+ * line), a filler (its width, beside which cabinet) or a plinth front (the height and setback of every cabinet's plinth
+ * under it). Esc goes back to the cabinet; delete removes a fascia or a filler.
+ */
+function TrimPanel({ id }: { id: string }) {
+  const api = useEditor();
+  const { t, intl } = useI18n();
+  const u = t.ed.unit;
+  const design = api.design;
+  const trim = design.trims?.find((x) => x.id === id);
+  const back = () => api.selectTrim(null);
+  const cabinetName = (cid: string) => {
+    const k = design.cabinets.findIndex((c) => c.id === cid);
+    return t.editor.cabinetOption(k + 1, design.cabinets[k]?.name || cid);
+  };
+  const line = api.build.parts.find((p) => p.sources.includes(unitSource(id)));
+  const facts = line && (line.quantity > 1 ? u.joined(line.quantity, mm(line.length, intl)) : u.length(mm(line.length, intl)));
+  const remove = () => {
+    api.apply(removeTrim(design, id));
+    back();
+  };
+  const cabinetSelect = (label: string, value: string, options: string[], onChange: (v: string) => void) => (
+    <div className="grid gap-1.5">
+      <Label className="text-xs text-muted-foreground">{label}</Label>
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger size="sm" aria-label={label} className="w-full min-w-0"><SelectValue /></SelectTrigger>
+        <SelectContent>{options.map((c) => <SelectItem key={c} value={c}>{cabinetName(c)}</SelectItem>)}</SelectContent>
+      </Select>
+    </div>
+  );
+
+  if (!trim) {
+    // A plinth front: one board under the floor cabinets beside each other on the same plinth.
+    const under = api.build.cabinets.filter((c) => c.plinthId === id);
+    const first = under[0];
+    if (!first) return null;
+    const setBase = (patch: { height?: number; setback?: number }) => {
+      let next = design;
+      for (const c of under) {
+        const cab = next.cabinets.find((x) => x.id === c.id);
+        if (cab) next = updateCabinet(next, c.id, { base: { ...cab.base, kind: "plinth", ...patch } });
+      }
+      api.apply(next);
+    };
+    return (
+      <>
+        <Header title={u.plinth} info={u.plinthHint} onBack={back} deleteReason={u.keep} />
+        <Body>
+          <p className="text-sm text-muted-foreground">{u.under(under.length)}{facts ? ` · ${facts}` : ""}</p>
+          <div className="grid grid-cols-2 gap-3">
+            <MmField label={u.height} value={first.baseHeight} min={1} max={300} onCommit={(v) => setBase({ height: v })} />
+            <MmField label={u.setback} value={first.base.setback} min={0} max={200} onCommit={(v) => setBase({ setback: v })} />
+          </div>
+        </Body>
+      </>
+    );
+  }
+
+  if (trim.kind === "filler") {
+    return (
+      <>
+        <Header title={u.filler} info={u.fillerHint} onBack={back} onDelete={remove} />
+        <Body>
+          {facts && <p className="text-sm text-muted-foreground">{facts}</p>}
+          <MmField label={u.width} value={trim.width} min={1} max={300} onCommit={(v) => api.apply(updateTrim(design, id, { width: v }))} />
+          {cabinetSelect(u.beside, trim.cabinet, design.cabinets.map((c) => c.id), (v) => api.apply(updateTrim(design, id, { cabinet: v })))}
+          <div className="grid gap-1.5">
+            <Label className="text-xs text-muted-foreground">{u.side}</Label>
+            <Segmented label={u.side} value={trim.side} onChange={(side) => api.apply(updateTrim(design, id, { side }))} className="w-full [&>*]:flex-1"
+              options={(["left", "right"] as const).map((v) => ({ value: v, label: u[v] }))} />
+          </div>
+        </Body>
+      </>
+    );
+  }
+
+  // A fascia runs along one top line: it starts and ends on cabinets of that band, left to right.
+  const edges = frontEdges(design);
+  const at = design.cabinets.findIndex((c) => c.id === trim.from);
+  const band = at < 0 ? [trim.from] : topBand(edges, at).map((k) => design.cabinets[k]!.id);
+  const to = trim.to ?? trim.from;
+  return (
+    <>
+      <Header title={u.fascia} info={u.fasciaHint} onBack={back} onDelete={remove} />
+      <Body>
+        {facts && <p className="text-sm text-muted-foreground">{facts}</p>}
+        <MmField label={u.height} value={trim.height} min={1} max={1000} onCommit={(v) => api.apply(updateTrim(design, id, { height: v }))} />
+        <div className="grid grid-cols-2 gap-3">
+          {cabinetSelect(u.from, trim.from, band.slice(0, band.indexOf(to) + 1), (v) => api.apply(updateTrim(design, id, { from: v })))}
+          {cabinetSelect(u.to, to, band.slice(band.indexOf(trim.from)), (v) => api.apply(updateTrim(design, id, { to: v })))}
+        </div>
+      </Body>
+    </>
+  );
+}
 
 /* Cabinet menu ------------------------------------------------------------------------------------------------------ */
 
@@ -353,12 +454,9 @@ function CabinetPanelView({ panel, cabinet, back }: { panel: CabinetPanel; cabin
     );
   } else if (panel === "options") {
     const o = t.ed.options;
-    const fillers = cab.fillers ?? {};
-    const setFiller = (side: "left" | "right", v: number) => {
-      const next = { ...fillers, [side]: v };
-      if (v === 0) delete next[side];
-      set({ fillers: Object.keys(next).length ? next : undefined });
-    };
+    // Fillers are pieces of the unit; these fields add, size or remove the ones beside this cabinet.
+    const fillers = fillersOf(api.design, cab.id);
+    const setSideFiller = (side: "left" | "right", v: number) => api.apply(setFiller(api.design, cab.id, side, v));
     body = (
       <>
         <Group label={o.back}>
@@ -367,8 +465,8 @@ function CabinetPanelView({ panel, cabinet, back }: { panel: CabinetPanel; cabin
         </Group>
         <Group label={o.fillers}>
           <div className="grid grid-cols-2 gap-3">
-            <MmField label={o.left} value={fillers.left ?? 0} min={0} max={300} onCommit={(v) => setFiller("left", v)} />
-            <MmField label={o.right} value={fillers.right ?? 0} min={0} max={300} onCommit={(v) => setFiller("right", v)} />
+            <MmField label={o.left} value={fillers.left} min={0} max={300} onCommit={(v) => setSideFiller("left", v)} />
+            <MmField label={o.right} value={fillers.right} min={0} max={300} onCommit={(v) => setSideFiller("right", v)} />
           </div>
         </Group>
         <Label className="flex items-center gap-2 text-sm font-normal text-foreground">

@@ -2,7 +2,7 @@ import { cn } from "../lib/utils";
 import type { Board, ResolvedCabinet } from "@timbr/engine";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useI18n } from "../i18n";
-import { elevationGeometry, type ElevationRect } from "../lib/elevation-geometry";
+import { elevationGeometry, unitRuns, type ElevationRect } from "../lib/elevation-geometry";
 import { positions } from "../lib/thumbnail";
 
 const M = { left: 52, right: 18, top: 24, bottom: 64 };
@@ -56,6 +56,9 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
     : {};
 
   const [over, setOver] = useState<string | null>(null);
+  // The unit's pieces (plinth boards, fillers, fascias) belong to no cabinet: drawn once each, above the cabinets, they
+  // light up and are picked on their own.
+  const pieces: ReactNode[] = [];
   const units = drawn.map((c, i) => {
     const X = (x: number) => ox + (at[i]!.x + x - left) * s;
     const Y = (z: number) => oy + (top - at[i]!.z - z) * s;
@@ -71,6 +74,15 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
       : box(r.source + r.x + r.z, r.x, r.z, r.w, r.h, { className: cn(pieceClass(r.source), onPick && "cursor-pointer"), strokeWidth: 1.2, onClick: pick(r.source).onClick }));
     const g = elevationGeometry(c, doorGap);
     const out: ReactNode[] = [...g.carcass.map(piece), ...g.inner.map(piece)];
+    for (const r of unitRuns(c)) {
+      const on = lit(r.source) || over === r.source;
+      const enter = () => { setOver(r.source); onHoverSource?.(r.source); };
+      const leave = () => { setOver(null); onHoverSource?.(null); };
+      pieces.push(box(r.source, r.x, r.z, r.w, r.h, {
+        className: cn(on ? "fill-primary-soft stroke-highlight" : "fill-card stroke-drawing", onPick && "cursor-pointer"), strokeWidth: on ? 2 : 1.2,
+        onPointerEnter: enter, onPointerLeave: leave, ...(onPick ? { onClick: (e: React.MouseEvent) => { e.stopPropagation(); onPick(r.source); } } : {}),
+      }));
+    }
     for (const sh of g.shelves) {
       out.push(<line key={sh.source} x1={X(sh.x1)} x2={X(sh.x2)} y1={Y(sh.z)} y2={Y(sh.z)} className="stroke-dimension"
         strokeWidth={sh.kind === "rail" ? 2.4 : 1.2} strokeDasharray={sh.kind === "rail" ? undefined : sh.kind === "glass" ? "2 3" : "5 3"} strokeLinecap="round" />);
@@ -124,6 +136,7 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
       {s > 0 && (
         <svg width={size.w} height={size.h} role="img" aria-label={t.elevation.furniture(fig(total), fig(top), drawn.length)} className="text-2xs" strokeLinejoin="round">
           {units}
+          <g>{pieces}</g>
           <g className="stroke-dimension" strokeWidth={1} pointerEvents="none">
             {floor.length > 1 && floor.map(({ c, x }) => (
               <g key={c.id}>

@@ -81,6 +81,7 @@ export const shortcutsEn = {
     slopeLeft: "Slope down to the left",
     slopeRight: "Slope down to the right",
     slopeHeight: "Low side of the slope",
+    addFascia: "Add a fascia",
     undo: "Undo",
     redo: "Redo",
     openFronts: "Open fronts",

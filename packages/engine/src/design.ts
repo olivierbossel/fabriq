@@ -344,14 +344,6 @@ export const CabinetSchema = z.object({
   base: BaseSpecSchema.optional(),
   top: TopSpecSchema.optional(),
   back: BackSpecSchema.optional(),
-  /** Filler strips in the front plane, left and right of the carcass (for example to close a gap to a wall). */
-  fillers: z.object({ left: z.number().positive().optional(), right: z.number().positive().optional() }).optional(),
-  /**
-   * A fascia board standing on the cabinet's top, flush with the carcass front, as wide as the cabinet and its fillers:
-   * it closes the gap up to the ceiling. With `span`, ONE board over `span` cabinets along its top line: this one and the
-   * next ones to its right that touch it and share its top line (whatever their design order), across their fillers. Not counted in the cabinet's height.
-   */
-  fascia: z.object({ height: z.number().positive(), span: z.number().int().min(1).optional() }).optional(),
   /**
    * A worktop resting on this cabinet and the next ones: one board over `span` cabinets in design order (this one
    * included, default 1), across them and their fillers, on the highest of them, overhanging the carcasses by
@@ -379,11 +371,37 @@ export const CabinetSchema = z.object({
 });
 export type Cabinet = z.infer<typeof CabinetSchema>;
 
+const TrimIdSchema = z.string().min(1).regex(/^[^/]+$/, { message: "may not contain /" });
+
+/**
+ * A piece of the furniture that belongs to no cabinet: it runs along them, and the cut list, the views and the editor
+ * show it as a piece of the whole unit.
+ *
+ * - `fascia`: ONE board standing on the cabinets' top line, flush with the carcass fronts, closing the gap up to the
+ *   ceiling: from the left of cabinet `from` to the right of cabinet `to` (default `from`), across the fillers at its
+ *   ends. Not counted in any cabinet's height.
+ * - `filler`: a strip in the front plane beside cabinet `cabinet`, on its `side` (for example to close a gap to a
+ *   wall), from the cabinet's base to its top. It moves the cabinets after it like a cabinet's width does.
+ *
+ * The plinth's front board is a piece of the unit too, with no entry here: one board under every floor cabinet that
+ * stands beside the next on the same plinth (`plinth-<first cabinet id>`).
+ */
+export const TrimSchema = z.discriminatedUnion("kind", [
+  z.object({ id: TrimIdSchema, kind: z.literal("fascia"), from: z.string().min(1), to: z.string().min(1).optional(), height: z.number().positive() }),
+  z.object({ id: TrimIdSchema, kind: z.literal("filler"), cabinet: z.string().min(1), side: z.enum(["left", "right"]), width: z.number().positive() }),
+]);
+export type Trim = z.infer<typeof TrimSchema>;
+export type FasciaTrim = Extract<Trim, { kind: "fascia" }>;
+export type FillerTrim = Extract<Trim, { kind: "filler" }>;
+export const TrimsSchema = z.array(TrimSchema);
+
 export const DesignSchema = z.object({
   schemaVersion: z.literal(SUPPORTED_SCHEMA_VERSION),
   /** Defaults of this design, between the cabinets and the company profile. */
   defaults: z.object({ materials: MaterialsSchema.optional(), handle: HandleRefSchema.optional(), hardware: HardwareChoicesSchema.optional() }).optional(),
   cabinets: z.array(CabinetSchema).min(1),
+  /** The pieces of the unit that belong to no cabinet: fascias and fillers. */
+  trims: TrimsSchema.optional(),
 });
 export type Design = z.infer<typeof DesignSchema>;
 /** The same shape as `Design` (version 2 has no defaults filled in by the schema); kept for drafts being edited. */

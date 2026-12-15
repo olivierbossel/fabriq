@@ -1,5 +1,5 @@
 import type { AnyDesignInput, Design } from "./design.ts";
-import { fasciaRun, type FrontEdge } from "./align.ts";
+import { fasciasOf, type FrontEdge } from "./trims.ts";
 import { deriveCabinet, mergeHardware, mergeParts, type DerivedCabinet } from "./derive.ts";
 import { isManufacturable, type EngineMessage } from "./messages.ts";
 import { EngineInputError } from "./errors.ts";
@@ -11,7 +11,7 @@ import { runRules } from "./rules.ts";
 import { ENGINE_VERSION } from "./version.ts";
 
 /**
- * The worktops and fascias of a design, resolved on the cabinet that carries each one: from the left of the first cabinet it covers
+ * The worktops, fascias and plinth boards of a design, resolved on the cabinet that carries each one: from the left of the first cabinet it covers
  * to the right of the last (fillers included), plus the overhangs; on the highest of them; as deep as the deepest plus
  * the overhangs. Cabinets stand where the layout puts them (side by side in design order, or where placed).
  */
@@ -31,18 +31,42 @@ function resolveWorktops(d: Design, cabinets: ResolvedCabinet[], profile: Compan
     const rests = cabinets.some((o, k) => k !== i && Math.abs((o.placement?.z ?? 0) + o.height - z) < 1 && xs[k]! < xs[i]! + c.width && xs[k]! + o.width > xs[i]!);
     if (!rests) c.hung = true;
   });
-  // A fascia over `span` cabinets along its top line: one board from its left (fillers included) to the run's right.
+  // A fascia: one board from the left of its first cabinet (fillers included) to the right of its last.
   const edges: FrontEdge[] = cabinets.map((c, k) => ({
     left: xs[k]! - c.fillers.left, right: xs[k]! + c.width + c.fillers.right, top: (c.placement?.z ?? 0) + c.height, turned: !!c.placement?.rotation,
   }));
-  d.cabinets.forEach((cab, i) => {
-    const f = cab.fascia;
+  const index = new Map(cabinets.map((c, k) => [c.id, k]));
+  for (const f of fasciasOf(d)) {
+    const i = index.get(f.from)!;
+    const j = index.get(f.to ?? f.from)!;
     const r = cabinets[i]!;
-    if (!f || r.placement?.rotation) return;
-    const run = fasciaRun(edges, i, f.span ?? 1);
-    const right = edges[run[run.length - 1]!]!.right;
+    if (r.placement?.rotation) continue;
+    const right = Math.max(edges[i]!.right, edges[j]!.right);
     r.fasciaRun = { x: Math.round((edges[i]!.left - xs[i]!) * 10) / 10, length: Math.round((right - edges[i]!.left) * 10) / 10 };
-  });
+    // Every cabinet under it on its top line knows it (the views draw its share over each).
+    edges.forEach((e, k) => {
+      if (!e.turned && Math.abs(e.top - edges[i]!.top) < 1 && e.left >= edges[i]!.left - 1 && e.right <= right + 1) cabinets[k]!.fasciaOver = { id: f.id, height: f.height };
+    });
+  }
+  // The plinth front: one board under the floor cabinets side by side on the same plinth (height, setback, front line).
+  const floor = cabinets.map((_, k) => k).filter((k) => {
+    const c = cabinets[k]!;
+    return c.plinthFront && !(c.placement?.z ?? 0) && !c.placement?.rotation;
+  }).sort((a, b) => edges[a]!.left - edges[b]!.left);
+  const same = (a: ResolvedCabinet, b: ResolvedCabinet) => a.baseHeight === b.baseHeight && a.base.setback === b.base.setback && (a.placement?.y ?? 0) === (b.placement?.y ?? 0);
+  for (let n = 0; n < floor.length;) {
+    const first = floor[n]!;
+    let last = first;
+    let m = n + 1;
+    while (m < floor.length && Math.abs(edges[floor[m]!]!.left - edges[last]!.right) < 1 && same(cabinets[first]!, cabinets[floor[m]!]!)) last = floor[m++]!;
+    for (let k = n + 1; k < m; k++) {
+      delete cabinets[floor[k]!]!.plinthFront;
+      cabinets[floor[k]!]!.plinthId = cabinets[first]!.plinthFront!.id;
+    }
+    const c = cabinets[first]!;
+    c.plinthFront = { id: c.plinthFront!.id, x: Math.round((edges[first]!.left - xs[first]!) * 10) / 10, length: Math.round((edges[last]!.right - edges[first]!.left) * 10) / 10 };
+    n = m;
+  }
   d.cabinets.forEach((cab, i) => {
     const w = cab.worktop;
     const r = cabinets[i]!;

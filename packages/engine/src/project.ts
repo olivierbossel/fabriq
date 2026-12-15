@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { createBuild, type Build, type BuildOptions } from "./build.ts";
 import { computeCost, type CostLine } from "./cost.ts";
-import { CabinetSchema, HandleRefSchema, MaterialsSchema, SUPPORTED_SCHEMA_VERSION, type Design, type DesignInput, type Placement } from "./design.ts";
+import { CabinetSchema, HandleRefSchema, MaterialsSchema, SUPPORTED_SCHEMA_VERSION, TrimsSchema, type Design, type DesignInput, type Placement, type Trim } from "./design.ts";
+import { fillersOf, liftTrims, renameTrims } from "./trims.ts";
 
 type CabinetInputOf = DesignInput["cabinets"][number];
 import { DESIGN_V1_VERSION, type DesignV1Input } from "./design-v1.ts";
@@ -47,6 +48,8 @@ export const MeubleSchema = z.object({
   /** SHA-256 of the drawing the meuble was read from (an asset of the project). */
   sourceAssetSha: z.string().regex(/^[0-9a-f]{64}$/).optional(),
   cabinets: z.array(CabinetSchema).min(1),
+  /** The pieces of the meuble that belong to no cabinet: fascias and fillers. */
+  trims: TrimsSchema.optional(),
 });
 export type Meuble = z.infer<typeof MeubleSchema>;
 export type MeubleInput = z.input<typeof MeubleSchema>;
@@ -77,10 +80,17 @@ export function isProjectDesign(input: unknown): input is ProjectDesignInput {
  */
 export function migrateProjectDesign(stored: unknown, name: string): ProjectDesignInput {
   const v = (stored as { schemaVersion?: unknown } | null)?.schemaVersion;
-  if (v === PROJECT_SCHEMA_VERSION) return stored as ProjectDesignInput;
+  if (v === PROJECT_SCHEMA_VERSION) {
+    // Meubles written before trims carry their fillers and fascias on the cabinets.
+    const p = stored as ProjectDesignInput;
+    if (!Array.isArray(p.meubles)) return p;
+    const meubles = p.meubles.map((m) => liftTrims(m));
+    return meubles.some((m, i) => m !== p.meubles[i]) ? { ...p, meubles } : p;
+  }
   if (v !== DESIGN_V1_VERSION && v !== SUPPORTED_SCHEMA_VERSION) return stored as ProjectDesignInput;
-  const d = (v === DESIGN_V1_VERSION ? migrateDesign(stored as DesignV1Input) : stored) as DesignInput;
+  const d = liftTrims((v === DESIGN_V1_VERSION ? migrateDesign(stored as DesignV1Input) : stored) as DesignInput);
   const meuble: MeubleInput = { id: LEGACY_MEUBLE_ID, name: meubleName(name), cabinets: d.cabinets ?? [] };
+  if (d.trims?.length) meuble.trims = d.trims;
   return d.defaults ? { schemaVersion: PROJECT_SCHEMA_VERSION, defaults: d.defaults, meubles: [meuble] } : { schemaVersion: PROJECT_SCHEMA_VERSION, meubles: [meuble] };
 }
 
@@ -117,7 +127,7 @@ export function meubleDesign(project: ProjectDesignInput, meubleId: string): Des
   const m = project.meubles.find((x) => x.id === meubleId);
   if (!m) throw new Error(`no meuble ${meubleId}`);
   const defaults = mergedDefaults(project, m);
-  const d: DesignInput = defaults ? { schemaVersion: SUPPORTED_SCHEMA_VERSION, defaults, cabinets: m.cabinets } : { schemaVersion: SUPPORTED_SCHEMA_VERSION, cabinets: m.cabinets };
+  const d: DesignInput = { schemaVersion: SUPPORTED_SCHEMA_VERSION, ...(defaults ? { defaults } : {}), cabinets: m.cabinets, ...(m.trims ? { trims: m.trims } : {}) };
   byId.set(meubleId, d);
   return d;
 }
@@ -150,7 +160,8 @@ export function withMeubleDesign(project: ProjectDesignInput, meubleId: string, 
   const m = project.meubles[i]!;
   const { defaults: _old, ...rest } = m;
   const own = JSON.stringify(design.defaults) === JSON.stringify(project.defaults) ? undefined : design.defaults;
-  const next: MeubleInput = own ? { ...rest, defaults: own, cabinets: design.cabinets } : { ...rest, cabinets: design.cabinets };
+  const { trims: _trims, ...base } = rest;
+  const next: MeubleInput = { ...base, ...(own ? { defaults: own } : {}), cabinets: design.cabinets, ...(design.trims?.length ? { trims: design.trims } : {}) };
   const out: ProjectDesignInput = { ...project, meubles: project.meubles.map((x, k) => (k === i ? next : x)) };
   // The meuble's design is the one given: the editor gets its own object back.
   meubleDesigns.set(out, new Map([[meubleId, design]]));
@@ -196,7 +207,9 @@ export function addMeuble(project: ProjectDesignInput, design: DesignInput | Des
   if (project.meubles.length >= MAX_MEUBLES) throw new EngineInputError("too many meubles", [{ path: "meubles", message: `at most ${MAX_MEUBLES} meubles`, code: "too_many_meubles", params: { max: MAX_MEUBLES } }]);
   const d = ((design as { schemaVersion?: unknown }).schemaVersion === DESIGN_V1_VERSION ? migrateDesign(design as DesignV1Input) : design) as DesignInput;
   const id = opts.id ?? newMeubleId(project);
-  const m: MeubleInput = { id, name: freeMeubleName(project, name), cabinets: d.cabinets };
+  const lifted = liftTrims(d);
+  const m: MeubleInput = { id, name: freeMeubleName(project, name), cabinets: lifted.cabinets };
+  if (lifted.trims?.length) m.trims = lifted.trims;
   if (d.defaults) m.defaults = d.defaults;
   if (opts.sourceAssetSha) m.sourceAssetSha = opts.sourceAssetSha;
   return { project: { ...project, meubles: [...project.meubles, m] }, id };
@@ -278,14 +291,13 @@ export function parseProjectDesign(input: unknown, name = "Meuble"): ProjectDesi
 export const flatCabinetId = (meubleIndex: number, cabinetId: string) => `${meubleIndex + 1}.${cabinetId}`;
 
 /** Rough horizontal extent of a meuble's cabinets as the layout places them (x from its left, mm). */
-function meubleExtent(cabinets: readonly CabinetInputOf[]): { minX: number; maxX: number; placements: Placement[] } {
+function meubleExtent(cabinets: readonly CabinetInputOf[], trims: MeubleInput["trims"]): { minX: number; maxX: number; placements: Placement[] } {
   let cursor = 0;
   let minX = Infinity;
   let maxX = -Infinity;
   const placements: Placement[] = [];
   for (const c of cabinets) {
-    const left = c.fillers?.left ?? 0;
-    const right = c.fillers?.right ?? 0;
+    const { left, right } = fillersOf({ trims }, c.id);
     const p: Placement = c.placement ? { ...c.placement } : { x: cursor + left, y: 0 };
     const r = c.placement?.rotation ?? 0;
     if (!c.placement || (r === 0 && !c.placement.z)) cursor = p.x + c.width + right;
@@ -308,9 +320,10 @@ function meubleExtent(cabinets: readonly CabinetInputOf[]): { minX: number; maxX
 export function flattenProject(project: ProjectDesignInput): DesignInput {
   if (project.meubles.length === 1) return meubleDesign(project, project.meubles[0]!.id);
   const cabinets: CabinetInputOf[] = [];
+  const trims: Trim[] = [];
   let offset = 0;
   project.meubles.forEach((m, i) => {
-    const ext = meubleExtent(m.cabinets);
+    const ext = meubleExtent(m.cabinets, m.trims);
     const shift = offset - ext.minX;
     const defaults = m.defaults;
     m.cabinets.forEach((c, k) => {
@@ -324,9 +337,10 @@ export function flattenProject(project: ProjectDesignInput): DesignInput {
       if (defaults?.handle && !c.handle) flat.handle = defaults.handle;
       cabinets.push(flat);
     });
+    if (m.trims) trims.push(...renameTrims(m.trims, (id) => flatCabinetId(i, id), (id) => flatCabinetId(i, id)));
     offset += ext.maxX - ext.minX + MEUBLE_GAP;
   });
-  return project.defaults ? { schemaVersion: SUPPORTED_SCHEMA_VERSION, defaults: project.defaults, cabinets } : { schemaVersion: SUPPORTED_SCHEMA_VERSION, cabinets };
+  return { schemaVersion: SUPPORTED_SCHEMA_VERSION, ...(project.defaults ? { defaults: project.defaults } : {}), cabinets, ...(trims.length ? { trims } : {}) };
 }
 
 /** The meuble a cabinet of the whole-project build belongs to (its id in a one-meuble project). */

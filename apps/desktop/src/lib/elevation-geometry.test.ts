@@ -8,7 +8,9 @@ describe("elevation geometry", () => {
   const g = elevationGeometry(cab, 3);
 
   it("has the carcass, the fixed and adjustable shelves and every front of the sample", () => {
-    expect(g.carcass.map((r) => r.source)).toEqual(["c1/sideL", "c1/sideR", "c1/top", "c1/bottom", "c1/upright1", "c1/upright2", "c1/plinthFront"]);
+    expect(g.carcass.map((r) => r.source)).toEqual(["c1/sideL", "c1/sideR", "c1/top", "c1/bottom", "c1/upright1", "c1/upright2"]);
+    // The plinth front is a piece of the unit: the cabinet's share of it, named after it.
+    expect(g.unit.map((r) => r.source)).toEqual(["@unit/plinth-c1"]);
     expect(g.inner).toHaveLength(3);
     expect(g.shelves).toHaveLength(2 * 3 + 2);
     expect(g.fronts.filter((f) => f.kind === "door")).toHaveLength(4);
@@ -39,7 +41,7 @@ describe("elevation geometry", () => {
     expect(v.cutouts).toEqual([expect.objectContaining({ source: "c1/col1/sec0/cutout0", shape: "round", w: 60 })]);
     expect(v.openings.map((o) => [o.path, o.column, o.section])).toEqual([["c1/col0/sec0", 0, 0], ["c1/col1/sec0", 1, 0], ["c1/col2/a", 2, 0], ["c1/col2/b", 2, 0]]);
     // Feet: no plinth front.
-    expect(v.carcass.map((x) => x.source)).not.toContain("c1/plinthFront");
+    expect(v.unit.map((x) => x.source)).not.toContain("@unit/plinth-c1");
   });
 });
 

@@ -1,12 +1,12 @@
 import {
-  DesignSchema, SUPPORTED_SCHEMA_VERSION,
+  SUPPORTED_SCHEMA_VERSION,
   type Cabinet, type Column, type Compartment, type Design, type Element, type Front, type FrontKind, type HandleRef, type MaterialRef, type SplitAxis,
 } from "../../src/design.ts";
 import { DESIGN_V1_VERSION, DesignV1Schema } from "../../src/design-v1.ts";
 import { EngineInputError, issuesFromZod, type InputIssue } from "../../src/errors.ts";
 import { chainOf, elementEntry, elementSlot, frontSlot, resolveHandleAlong, resolveSlot, type MaterialLevelEntry } from "../../src/materials.ts";
 import type { EngineMessage } from "../../src/messages.ts";
-import { migrateDesign } from "../../src/migrate.ts";
+import { LegacyDesignSchema as DesignSchema, legacyMigrateDesign as migrateDesign } from "../legacy-schema.ts";
 import { CompanyProfileSchema, type Board, type CompanyProfile, type CompanyProfileInput } from "../../src/profile.ts";
 import { round1 } from "../../src/units.ts";
 
@@ -747,7 +747,7 @@ export function resolveCabinet(cab: Cabinet, profile: CompanyProfile, messages: 
     top: { kind: topKind, overhang },
     back: { kind: backKind, boardId: backBoard.id, thickness: bt },
     sideDepth, innerDepth,
-    fillers: { left: cab.fillers?.left ?? 0, right: cab.fillers?.right ?? 0 },
+    fillers: { left: (cab as LegacyFillers).fillers?.left ?? 0, right: (cab as LegacyFillers).fillers?.right ?? 0 },
     doubleSided,
     columns,
   };
@@ -757,3 +757,6 @@ export function resolveCabinet(cab: Cabinet, profile: CompanyProfile, messages: 
   // Keep the v1 key order first (readable snapshots).
   return r;
 }
+
+/** Engines before trims read the fillers on the cabinet. */
+type LegacyFillers = { fillers?: { left?: number; right?: number } };

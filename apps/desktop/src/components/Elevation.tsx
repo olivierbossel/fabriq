@@ -62,7 +62,8 @@ export function Elevation({ cabinet: c, doorGap, boards, highlight, onHoverSourc
   const pts = (points: Array<[number, number]>) => points.map(([x, z]) => `${X(x)},${Y(z)}`).join(" ");
 
   const g = elevationGeometry(c, doorGap);
-  const carcass = g.carcass.map(piece);
+  // Alone, the cabinet shows its share of the unit's pieces (the plinth under it, its fillers, the fascia over it).
+  const carcass = [...g.carcass, ...g.unit].map(piece);
   const inner: React.ReactNode[] = g.inner.map(piece);
 
   // Editing: every opening is clickable (an open section without shelves has no piece of its own), drawn under the pieces.

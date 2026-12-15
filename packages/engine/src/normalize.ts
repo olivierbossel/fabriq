@@ -12,6 +12,7 @@ import { round1 } from "./units.ts";
 import { slopeMinHeight } from "./limits.ts";
 import { hardwareOf, ROLE_KIND, type HardwareRole } from "./hardware-catalog.ts";
 import { ceilingAt, nodeRiseAt, slopeOf, type SlopeGeometry } from "./slope.ts";
+import { fasciasOf, fillerOf, fillersOf, liftTrims, plinthId } from "./trims.ts";
 
 /* Resolved design ------------------------------------------------------------------------------------ */
 
@@ -232,11 +233,23 @@ export interface ResolvedCabinet {
   /** Depth of the sides, and depth in front of the back (the usable depth). */
   sideDepth: number;
   innerDepth: number;
+  /** Widths of the filler trims beside the cabinet (0 without one), and their ids. */
   fillers: { left: number; right: number };
-  /** Height of the fascia board on the top; absent without one. */
+  fillerIds?: { left?: string; right?: string };
+  /** Height of the fascia trim starting on this cabinet; absent without one. */
   fascia?: number;
-  /** Where the fascia board runs, in the cabinet's frame: from `x` (its left end), `length` long (over `span` cabinets). */
+  /** That fascia's id, and where it runs in this cabinet's frame: from `x` (its left end), `length` long (to its last cabinet). */
+  fasciaId?: string;
   fasciaRun?: { x: number; length: number };
+  /**
+   * The plinth front board starting under this cabinet, in its frame: from `x`, `length` long (under the next floor
+   * cabinets on the same plinth too). Absent when the cabinet has no plinth, or stands on the board of a cabinet to its left.
+   */
+  plinthFront?: { id: string; x: number; length: number };
+  /** The plinth front board under this cabinet (its own, or one starting under a cabinet to its left). */
+  plinthId?: string;
+  /** The fascia over this cabinet (starting on it, or on a cabinet to its left): its id and height. */
+  fasciaOver?: { id: string; height: number };
   /**
    * The worktop this cabinet carries (over it and the next ones): its lower left front corner in the cabinet's frame
    * (x from its left outer face, y from its carcass front, z from its own floor), its sizes and board.
@@ -378,6 +391,25 @@ export function designStructureIssues(d: Design): InputIssue[] {
       };
       visit(col.root, `cabinets.${ci}.columns.${coi}.root`, false);
     });
+    if (cab.id.startsWith("@")) issues.push({ path: `cabinets.${ci}.id`, message: "a cabinet id may not start with @", code: "reserved_id", params: { id: cab.id } });
+  });
+  const trimIds = new Set<string>();
+  const sides = new Set<string>();
+  const missing = (path: string, id: string) => issues.push({ path, message: `unknown cabinet ${id}`, code: "unknown_cabinet", params: { id } });
+  (d.trims ?? []).forEach((t, k) => {
+    const path = `trims.${k}`;
+    if (trimIds.has(t.id)) dup(`${path}.id`, t.id);
+    trimIds.add(t.id);
+    if (t.id.startsWith("plinth-")) issues.push({ path: `${path}.id`, message: "plinth- names the plinth boards", code: "reserved_id", params: { id: t.id } });
+    if (t.kind === "filler") {
+      if (!cabIds.has(t.cabinet)) missing(`${path}.cabinet`, t.cabinet);
+      const key = `${t.cabinet}|${t.side}`;
+      if (sides.has(key)) issues.push({ path, message: `two fillers on the ${t.side} of ${t.cabinet}`, code: "duplicate_filler", params: { id: t.cabinet, side: t.side } });
+      sides.add(key);
+    } else {
+      if (!cabIds.has(t.from)) missing(`${path}.from`, t.from);
+      if (t.to !== undefined && !cabIds.has(t.to)) missing(`${path}.to`, t.to);
+    }
   });
   return issues;
 }
@@ -405,7 +437,8 @@ export function parseDesign(input: unknown): Design {
       { path: "schemaVersion", message: "unsupported schema version", code: "unsupported_version", params: { version: String(version), supported: SUPPORTED_SCHEMA_VERSION } },
     ]);
   }
-  const parsed = DesignSchema.safeParse(input);
+  // Files written before trims carry their fillers and fascias on the cabinets.
+  const parsed = DesignSchema.safeParse(liftTrims(input));
   if (!parsed.success) throw new EngineInputError("invalid design", issuesFromZod(parsed.error));
   const issues = designStructureIssues(parsed.data);
   if (issues.length) throw new EngineInputError("invalid design", issues);
@@ -767,7 +800,7 @@ function underSlope(cab: ResolvedCabinet, g: SlopeGeometry, messages: EngineMess
 }
 
 /** `index` is the cabinet's position in the design, used in the path of input issues. */
-export function resolveCabinet(cab: Cabinet, profile: CompanyProfile, messages: EngineMessage[], index = 0, design: Pick<Design, "defaults"> = {}): ResolvedCabinet {
+export function resolveCabinet(cab: Cabinet, profile: CompanyProfile, messages: EngineMessage[], index = 0, design: Pick<Design, "defaults" | "trims"> = {}): ResolvedCabinet {
   const c = profile.construction;
   const cabChain = chainOf(design, cab, undefined, []);
   const slotBoard = (slot: "carcass" | "front" | "back") => {
@@ -890,7 +923,7 @@ export function resolveCabinet(cab: Cabinet, profile: CompanyProfile, messages: 
     top: slope ? { kind: topKind, overhang, slope } : { kind: topKind, overhang },
     back: { kind: backKind, boardId: backBoard.id, thickness: bt },
     sideDepth, innerDepth,
-    fillers: { left: cab.fillers?.left ?? 0, right: cab.fillers?.right ?? 0 },
+    fillers: fillersOf(design, cab.id),
     doubleSided,
     columns,
   };
@@ -900,7 +933,21 @@ export function resolveCabinet(cab: Cabinet, profile: CompanyProfile, messages: 
     r.placement = { x: cab.placement.x, y: cab.placement.y, rotation: cab.placement.rotation ?? 0, against: cab.placement.against ?? "wall" };
     if (cab.placement.z) r.placement.z = cab.placement.z;
   }
-  if (cab.fascia) r.fascia = cab.fascia.height;
+  const fl = fillerOf(design, cab.id, "left");
+  const fr = fillerOf(design, cab.id, "right");
+  if (fl || fr) r.fillerIds = { ...(fl ? { left: fl.id } : {}), ...(fr ? { right: fr.id } : {}) };
+  // Alone, the fascia covers this cabinet and the plinth board runs under it; the engine, which sees every cabinet, extends them.
+  const fascia = fasciasOf(design).find((f) => f.from === cab.id);
+  if (fascia) {
+    r.fascia = fascia.height;
+    r.fasciaId = fascia.id;
+    r.fasciaRun = { x: -r.fillers.left, length: round1(r.fillers.left + cab.width + r.fillers.right) };
+    r.fasciaOver = { id: fascia.id, height: fascia.height };
+  }
+  if (baseKind === "plinth" && baseHeight > 0) {
+    r.plinthFront = { id: plinthId(cab.id), x: -r.fillers.left, length: round1(r.fillers.left + cab.width + r.fillers.right) };
+    r.plinthId = r.plinthFront.id;
+  }
   if (cab.name !== undefined) r.name = cab.name;
   const choices = { ...design.defaults?.hardware, ...cab.hardware };
   if (Object.keys(choices).length) r.hardware = choices;

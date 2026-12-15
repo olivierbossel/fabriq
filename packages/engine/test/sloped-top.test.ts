@@ -9,7 +9,8 @@ import {
 import { deriveParts as legacyDerive } from "./legacy-0.6/engine.ts";
 import { layoutParts as legacyLayout } from "./legacy-0.6/layout.ts";
 import { machineParts as legacyMachine } from "./legacy-0.6/machining.ts";
-import { profileWith } from "./helpers.ts";
+import { profileWith, withoutUnitPieces } from "./helpers.ts";
+import { liftTrims } from "../src/trims.ts";
 
 /** The older engines have no width rule for hinges: compared with them, it is off. */
 const noWidthRule = <P extends { construction: { hingeWidthExtra?: unknown } }>(p: P): P => ({ ...p, construction: { ...p.construction, hingeWidthExtra: { over: 600, add: 0 } } });
@@ -172,24 +173,29 @@ describe("sloped tops: designs without one", () => {
       const profile = noWidthRule(parseProfile(profileInput));
       const now = deriveParts(design, profile);
       const before = legacyDerive(design, profile);
-      expect(now.parts).toEqual(before.parts);
+      const n = (v: unknown) => withoutUnitPieces(v, now.parts);
+      const b = (v: unknown) => withoutUnitPieces(v, before.parts);
+      expect(n(now.parts)).toEqual(b(before.parts));
       // Lines gained `role` and `pieces` (hardware step); the older engines have neither.
-      expect(now.hardware.map(({ role: _r, pieces: _p, ...l }) => l)).toEqual(before.hardware);
-      expect(now.messages).toEqual(before.messages);
-      expect(now.cabinets).toEqual(before.cabinets);
-      expect(layoutParts(now, profile)).toEqual(legacyLayout(before, profile));
-      if (now.manufacturable) expect(machineParts(now, profile).programs).toEqual(legacyMachine(before, profile).programs);
+      expect(n(now.hardware.map(({ role: _r, pieces: _p, ...l }) => l))).toEqual(b(before.hardware));
+      expect(n(now.messages)).toEqual(b(before.messages));
+      expect(n(now.cabinets)).toEqual(b(before.cabinets));
+      expect(n(layoutParts(now, profile))).toEqual(b(legacyLayout(before, profile)));
+      if (now.manufacturable) expect(n(machineParts(now, profile).programs)).toEqual(b(legacyMachine(before, profile).programs));
     }), runs(120));
   }, PROPERTY_TIMEOUT);
 
   it("parse unchanged, and levelling a sloped top gives the level design back", () => {
     fc.assert(fc.property(levelDesigns, slopedDesigns, (level, sloped) => {
-      expect(parseDesign(level)).toEqual(level);
+      // Fillers given on the cabinets (files before trims) are lifted into trims.
+      expect(parseDesign(level)).toEqual(liftTrims(level));
       const profile = noWidthRule(parseProfile(sampleSwissWorkshop));
       let d = sloped;
       for (const c of d.cabinets) d = setTopSlope(d, c.id, null, profile);
       expect(d.cabinets.every((c) => !c.top?.slope)).toBe(true);
-      expect(deriveParts(d, profile).parts).toEqual(legacyDerive(d, profile).parts);
+      const now = deriveParts(d, profile).parts;
+      const before = legacyDerive(d, profile).parts;
+      expect(withoutUnitPieces(now, now)).toEqual(withoutUnitPieces(before, before));
     }), runs(40));
   }, PROPERTY_TIMEOUT);
 });

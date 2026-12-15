@@ -85,6 +85,7 @@ export const shortcutsFr: typeof shortcutsEn = {
     slopeLeft: "Pente vers la gauche",
     slopeRight: "Pente vers la droite",
     slopeHeight: "Côté bas de la pente",
+    addFascia: "Ajouter un bandeau",
     undo: "Annuler",
     redo: "Rétablir",
     openFronts: "Ouvrir les façades",

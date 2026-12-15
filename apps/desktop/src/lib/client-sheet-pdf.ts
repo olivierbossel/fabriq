@@ -1,7 +1,7 @@
 import { hardwareOf, type Build, type CompanyProfile, type ResolvedCabinet } from "@timbr/engine";
 import type { PDFFont, PDFImage, PDFPage, RGB } from "pdf-lib";
 import type { Messages } from "../i18n";
-import { elevationGeometry } from "./elevation-geometry";
+import { elevationGeometry, unitRuns } from "./elevation-geometry";
 import { REPLACE } from "./quote-pdf";
 
 /**
@@ -382,7 +382,8 @@ export async function clientSheetPdf(doc: ClientSheetDocument): Promise<Uint8Arr
         ? page.drawSvgPath(r.points.map(([x, z], i) => `${i ? "L" : "M"}${X(cx + x)} ${A4.h - Y(cz + z)}`).join(" ") + " Z", { x: 0, y: A4.h, borderColor: strokeC, borderWidth: 0.6, ...(fill ? { color: fill } : {}) })
         : box(r.x, r.z, r.w, r.h, fill));
       const carcass = hexColor(boardOf(cab.carcassBoardId)?.color);
-      for (const r of g.carcass) piece(r, carcass);
+      // The unit's pieces (plinth boards, fillers, fascias) once each, whole, from the cabinet they start at.
+      for (const r of [...g.carcass, ...unitRuns(cab)]) piece(r, carcass);
       for (const r of g.inner) piece(r, carcass);
       for (const sh of g.shelves) page.drawLine({ start: { x: X(cx + sh.x1), y: Y(cz + sh.z) }, end: { x: X(cx + sh.x2), y: Y(cz + sh.z) }, thickness: 0.5, color: dimC, dashArray: [2.5, 1.5] });
       for (const f of g.fronts) {

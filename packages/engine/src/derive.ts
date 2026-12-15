@@ -1,3 +1,4 @@
+import { unitSource } from "./trims.ts";
 import type { EngineMessage } from "./messages.ts";
 import { columnRuns, runBack, uprightOf } from "./carcass.ts";
 import { cabinetNodes, type ResolvedCabinet, type ResolvedFront, type ResolvedHandle, type ResolvedNode, type ResolvedShelf } from "./normalize.ts";
@@ -28,6 +29,20 @@ export interface DerivedCabinet {
 
 const noEdges = (): PartEdges => ({ length1: null, length2: null, width1: null, width2: null });
 const ops = (o: Partial<PartOperations> = {}): PartOperations => ({ holes: 0, hingeCups: 0, grooves: 0, ...o });
+
+/**
+ * How a piece of the unit `length` long is cut: in one, or in `count` equal lengths joined on site when it is longer
+ * than its board's sheet (after trim, turned when the board has no grain) or a machine that handles it takes.
+ */
+export function joinedLengths(profile: CompanyProfile, board: Board, length: number): { count: number; length: number } {
+  const L = board.sheetLength - 2 * board.sheetTrim;
+  const W = board.sheetWidth - 2 * board.sheetTrim;
+  const machines = profile.machines.filter((m) => m.kind !== "assembly" && m.kind !== "other" && m.maxPartLength !== undefined).map((m) => m.maxPartLength!);
+  const max = Math.min(board.grain ? L : Math.max(L, W), ...machines);
+  if (!(max > 0) || length <= max) return { count: 1, length };
+  const count = Math.ceil(length / max);
+  return { count, length: Math.floor((length / count) * 10) / 10 };
+}
 
 function boardOf(profile: CompanyProfile, id: string): Board {
   const b = profile.boards.find((x) => x.id === id);
@@ -438,8 +453,12 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
 
   if (cab.base.kind === "plinth" && cab.baseHeight > 0) {
     // Plinth boards are fixed with brackets on assembly: no machining.
-    // The front board runs under the fillers too, so it ends where they do.
-    part("plinth", carcass, cab.fillers.left + cab.width + cab.fillers.right, cab.baseHeight, { ...noEdges(), length1: ce }, ops(), `${id}/plinthFront`);
+    // The front board is a piece of the unit: one under every cabinet beside this one on the same plinth, and the fillers.
+    const pf = cab.plinthFront;
+    if (pf) {
+      const j = joinedLengths(profile, carcass, pf.length);
+      for (let k = 0; k < j.count; k++) part("plinth", carcass, j.length, cab.baseHeight, { ...noEdges(), length1: ce }, ops(), unitSource(pf.id));
+    }
     part("plinth", carcass, cab.width, cab.baseHeight, noEdges(), ops(), `${id}/plinthRear`);
   } else if (cab.base.kind === "feet") {
     fitting("foot", cab.feet ?? feetRule(n), id, undefined, feetRule(n));
@@ -448,10 +467,16 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
 
   const front = boardOf(profile, cab.frontBoardId);
   // Fillers as high as the column next to them.
-  if (cab.fillers.left > 0) part("filler", front, firstRun.carcassHeight, cab.fillers.left, frontEdges(), ops(), `${id}/fillerL`);
-  if (cab.fillers.right > 0) part("filler", front, lastRun.carcassHeight, cab.fillers.right, frontEdges(), ops(), `${id}/fillerR`);
-  // The fascia covers the cabinet and its fillers; fixed with brackets on assembly, no machining.
-  if (cab.fascia) part("fascia", front, cab.fasciaRun?.length ?? cab.fillers.left + cab.width + cab.fillers.right, cab.fascia, frontEdges(), ops(), `${id}/fascia`);
+  // Fillers and the fascia are pieces of the unit, named after their trim.
+  const fl = cab.fillerIds?.left;
+  const fr = cab.fillerIds?.right;
+  if (cab.fillers.left > 0 && fl) part("filler", front, firstRun.carcassHeight, cab.fillers.left, frontEdges(), ops(), unitSource(fl));
+  if (cab.fillers.right > 0 && fr) part("filler", front, lastRun.carcassHeight, cab.fillers.right, frontEdges(), ops(), unitSource(fr));
+  // The fascia covers its cabinets and their fillers; fixed with brackets on assembly, no machining.
+  if (cab.fascia && cab.fasciaId) {
+    const j = joinedLengths(profile, front, cab.fasciaRun?.length ?? cab.fillers.left + cab.width + cab.fillers.right);
+    for (let k = 0; k < j.count; k++) part("fascia", front, j.length, cab.fascia, frontEdges(), ops(), unitSource(cab.fasciaId));
+  }
   // The worktop: its own thickness on its board; fixed from below on assembly, no machining.
   const w = cab.worktop;
   if (w) part("worktop", { ...boardOf(profile, w.boardId), thickness: w.thickness }, w.length, w.depth, frontEdges(), ops(), `${id}/worktop`);

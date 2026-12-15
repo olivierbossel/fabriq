@@ -131,7 +131,7 @@ const everything: AnyDesignInput = {
   cabinets: [{
     id: "c1", width: 1800, height: 2000, depth: 560,
     base: { kind: "feet", height: 100, skirting: { height: 90, depth: 16 } }, top: { kind: "board", overhang: { front: 20, left: 50 } },
-    fillers: { left: 40 }, placement: { x: 100, y: 0, rotation: 90 },
+    placement: { x: 100, y: 0, rotation: 90 },
     columns: [
       { id: "a", root: { id: "r", split: { along: "height", children: [
         { id: "low", size: 700, front: { kind: "double", position: "inset" }, elements: [{ id: "p0", type: "pullout_shelf" }, { id: "s0", type: "shelf", mount: "fixed" }] },
@@ -150,6 +150,7 @@ const everything: AnyDesignInput = {
       { id: "d", root: { id: "r", front: { kind: "hinged_right", opening: "wide" }, elements: [{ id: "drs", type: "drawers", count: 2 }] } },
     ],
   }],
+  trims: [{ id: "f", kind: "filler", cabinet: "c1", side: "left", width: 40 }],
 };
 
 const sample: AnyDesignInput = {

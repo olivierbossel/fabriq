@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alignToRaised, createBuild, handleDefaults, mergeFascias, deriveParts, downgradeDesign, machineParts, migrateDesign, parseDesign, parseProfile, type DesignV1Input } from "../src/index.ts";
+import { alignToRaised, createBuild, fasciasOf, handleDefaults, mergeFascias, remove, deriveParts, downgradeDesign, machineParts, migrateDesign, parseDesign, parseProfile, type DesignV1Input } from "../src/index.ts";
 import { sampleSwissWorkshop } from "../src/samples/swiss-workshop.ts";
 
 /** A kitchen run: a tall unit, a base unit, a wall unit hung above the base unit, with a fascia and fillers. */
@@ -28,9 +28,15 @@ describe("wall units, fascia and fillers from version 1", () => {
     const v2 = migrateDesign(kitchen);
     const wall = v2.cabinets[2]!;
     expect(wall.placement).toEqual({ x: 600, y: 0, z: 1644 });
-    expect(wall.fascia).toEqual({ height: 110 });
     expect(wall.handle).toEqual({ kind: "model", orientation: "horizontal", position: "bottom" });
-    expect(parseDesign(v2).cabinets[2]!.fillers).toEqual({ right: 100 });
+    // Fillers and fascias become pieces of the unit.
+    expect(v2.trims).toEqual([
+      { id: "base-fillerR", kind: "filler", cabinet: "base", side: "right", width: 100 },
+      { id: "wall-fillerR", kind: "filler", cabinet: "wall", side: "right", width: 100 },
+      { id: "tall-fascia", kind: "fascia", from: "tall", height: 110 },
+      { id: "wall-fascia", kind: "fascia", from: "wall", height: 110 },
+    ]);
+    expect(parseDesign(v2)).toEqual(v2);
     expect(migrateDesign(downgradeDesign(v2)!)).toEqual(v2);
   });
 
@@ -81,9 +87,26 @@ describe("wall units, fascia and fillers from version 1", () => {
     }
   });
 
-  it("runs the front plinth under the fillers", () => {
-    const plinth = parts("base").find((p) => p.source === "base/plinthFront")!;
-    expect(plinth).toMatchObject({ x: 600, dx: 700 });
+  it("runs one front plinth under the floor cabinets side by side and their fillers, as a piece of the unit", () => {
+    const plinths = build.layout.parts.filter((p) => p.role === "plinth" && p.source.startsWith("@unit/"));
+    expect(plinths).toHaveLength(1);
+    expect(plinths[0]).toMatchObject({ source: "@unit/plinth-tall", x: 0, dx: 1700 });
+    expect(build.parts.filter((p) => p.sources.includes("@unit/plinth-tall"))).toMatchObject([{ length: 1700, quantity: 1 }]);
+  });
+
+  it("starts a new plinth board where the plinth changes", () => {
+    const d = migrateDesign(kitchen);
+    d.cabinets[3]!.base = { kind: "plinth", height: 120 };
+    const b = createBuild(d, sampleSwissWorkshop, { nesting: false });
+    expect(b.layout.parts.filter((p) => p.role === "plinth" && p.source.startsWith("@unit/")).map((p) => [p.source, p.x, p.dx])).toEqual([["@unit/plinth-tall", 0, 1300], ["@unit/plinth-after", 1300, 400]]);
+  });
+
+  it("cuts a piece of the unit longer than a board in equal lengths, end to end", () => {
+    const d: DesignV1Input = { schemaVersion: 1, cabinets: [1, 2, 3, 4, 5].map((n) => ({ id: `c${n}`, width: 800, height: 720, depth: 560, columns: [{ sections: [{ kind: "open" as const }] }] })) };
+    const b = createBuild(d, sampleSwissWorkshop, { nesting: false });
+    expect(b.parts.filter((p) => p.sources.includes("@unit/plinth-c1"))).toMatchObject([{ length: 2000, quantity: 2 }]);
+    expect(b.layout.parts.filter((p) => p.source === "@unit/plinth-c1").map((p) => [p.x, p.dx])).toEqual([[0, 2000], [2000, 2000]]);
+    expect(b.messages.filter((m) => m.level === "blocking")).toEqual([]);
   });
 
   it("reads a door opening upwards as a lift-up flap, and back", () => {
@@ -178,47 +201,65 @@ describe("wall units, fascia and fillers from version 1", () => {
 });
 
 describe("a fascia over several cabinets", () => {
-  it("merges the fascias of a run into one board on its leftmost cabinet, whatever the design order", () => {
+  it("merges the fascias of a band into one, from its leftmost cabinet to its rightmost, whatever the design order", () => {
     // The tall unit and the wall unit share the top line and touch; the base unit lies between them in design order.
     const merged = mergeFascias(migrateDesign(kitchen));
-    expect(merged.cabinets[0]!.fascia).toEqual({ height: 110, span: 2 });
-    expect(merged.cabinets[2]!.fascia).toBeUndefined();
+    expect(fasciasOf(merged)).toEqual([{ id: "tall-fascia", kind: "fascia", from: "tall", to: "wall", height: 110 }]);
     // Nothing more to merge.
     expect(mergeFascias(merged)).toBe(merged);
   });
 
-  it("cuts one fascia part across the run, fillers included, and places it from the leftmost cabinet", () => {
+  it("cuts one fascia part across the band, fillers included, named after the unit", () => {
     const merged = mergeFascias(migrateDesign(kitchen));
     const build = createBuild(merged, sampleSwissWorkshop, { nesting: false });
     const fascias = build.parts.filter((p) => p.role === "fascia");
     expect(fascias).toHaveLength(1);
-    expect(fascias[0]!).toMatchObject({ length: 1300, width: 110, quantity: 1 });
+    expect(fascias[0]!).toMatchObject({ length: 1300, width: 110, quantity: 1, sources: ["@unit/tall-fascia"] });
     const tall = build.cabinets.find((c) => c.id === "tall")!;
     expect(tall.fasciaRun).toEqual({ x: 0, length: 1300 });
   });
 
-  it("stretches a fascia over the whole top line, whatever span the reading gave or where it gave it", () => {
-    // Given on the tall unit only, or with a span counting other cabinets (the base unit between them in design order).
-    for (const fascia of [{ height: 110 }, { height: 110, span: 4 }]) {
+  it("stretches a fascia over the whole top line, whatever cabinets the reading gave it", () => {
+    for (const to of [undefined, "base", "after"]) {
       const d = migrateDesign(kitchen);
-      d.cabinets[0]!.fascia = fascia;
-      delete d.cabinets[2]!.fascia;
-      expect(mergeFascias(d).cabinets[0]!.fascia).toEqual({ height: 110, span: 2 });
+      d.trims = [...d.trims!.filter((t) => t.kind !== "fascia"), { id: "f", kind: "fascia", from: "wall", ...(to ? { to } : {}), height: 110 }];
+      expect(fasciasOf(mergeFascias(d))).toEqual([{ id: "f", kind: "fascia", from: "tall", to: "wall", height: 110 }]);
     }
   });
 
   it("keeps cabinets on another top line out of the band", () => {
     const d = migrateDesign(kitchen);
     d.cabinets[2]!.placement = { ...d.cabinets[2]!.placement!, z: 1500 };
-    const merged = mergeFascias(d);
-    expect(merged.cabinets[0]!.fascia).toEqual({ height: 110 });
-    expect(merged.cabinets[2]!.fascia).toEqual({ height: 110 });
+    expect(fasciasOf(mergeFascias(d)).map((f) => [f.from, f.to])).toEqual([["tall", undefined], ["wall", undefined]]);
   });
 
-  it("keeps the span through version 1", () => {
+  it("keeps the band through version 1", () => {
     const merged = mergeFascias(migrateDesign(kitchen));
     const v1 = downgradeDesign(merged)!;
     expect(v1.cabinets[0]!.fascia).toEqual({ height: 110, span: 2 });
-    expect(migrateDesign(v1).cabinets[0]!.fascia).toEqual({ height: 110, span: 2 });
+    expect(fasciasOf(migrateDesign(v1))).toEqual([{ id: "tall-fascia", kind: "fascia", from: "tall", to: "wall", height: 110 }]);
+  });
+
+  it("lifts the fillers and fascias of files written before trims", () => {
+    const old = { schemaVersion: 2, cabinets: [
+      { id: "a", width: 600, height: 2000, depth: 560, fillers: { left: 40 }, fascia: { height: 100, span: 2 }, columns: [{ id: "col0", root: { id: "r" } }] },
+      { id: "b", width: 600, height: 2000, depth: 560, columns: [{ id: "col0", root: { id: "r" } }] },
+    ] };
+    const d = parseDesign(old);
+    expect(d.cabinets.every((c) => !("fillers" in c) && !("fascia" in c))).toBe(true);
+    expect(d.trims).toEqual([
+      { id: "a-fillerL", kind: "filler", cabinet: "a", side: "left", width: 40 },
+      { id: "a-fascia", kind: "fascia", from: "a", to: "b", height: 100 },
+    ]);
+  });
+
+  it("removes a cabinet's fillers with it, and ends a fascia over it on its neighbour", () => {
+    const profile = parseProfile(sampleSwissWorkshop);
+    const merged = mergeFascias(migrateDesign(kitchen));
+    const d = remove(merged, { cabinetId: "wall" }, profile);
+    expect(d.trims).toEqual([
+      { id: "base-fillerR", kind: "filler", cabinet: "base", side: "right", width: 100 },
+      { id: "tall-fascia", kind: "fascia", from: "tall", height: 110 },
+    ]);
   });
 });

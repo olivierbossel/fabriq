@@ -205,3 +205,29 @@ describe("project quote", () => {
     expect(Object.isFrozen(q.lines[0])).toBe(true);
   });
 });
+
+describe("pieces of the unit in a project", () => {
+  const cab = (id: string) => ({ id, width: 600, height: 2000, depth: 560, columns: [{ id: "col0", root: { id: "r" } }] });
+  const trims = [{ id: "f", kind: "fascia" as const, from: "a", to: "b", height: 100 }, { id: "g", kind: "filler" as const, cabinet: "b", side: "right" as const, width: 40 }];
+  const project = { schemaVersion: 3 as const, meubles: [{ id: "m1", name: "One", cabinets: [cab("a"), cab("b")], trims }, { id: "m2", name: "Two", cabinets: [cab("a")] }] };
+
+  it("keeps a meuble's trims in its design, and writes them back", () => {
+    const d = meubleDesign(project, "m1");
+    expect(d.trims).toEqual(trims);
+    const next = withMeubleDesign(project, "m1", { ...d, trims: [trims[0]!] });
+    expect(next.meubles[0]!.trims).toEqual([trims[0]]);
+    expect(withMeubleDesign(next, "m1", { ...meubleDesign(next, "m1"), trims: [] }).meubles[0]).not.toHaveProperty("trims");
+  });
+
+  it("renames them with the cabinets in the whole project", () => {
+    expect(flattenProject(project).trims).toEqual([
+      { id: "1.f", kind: "fascia", from: "1.a", to: "1.b", height: 100 },
+      { id: "1.g", kind: "filler", cabinet: "1.b", side: "right", width: 40 },
+    ]);
+  });
+
+  it("lifts the fillers of meubles written before trims", () => {
+    const old = { schemaVersion: 3, meubles: [{ id: "m1", name: "One", cabinets: [{ ...cab("a"), fillers: { left: 30 } }] }] };
+    expect(migrateProjectDesign(old, "x").meubles[0]!.trims).toEqual([{ id: "a-fillerL", kind: "filler", cabinet: "a", side: "left", width: 30 }]);
+  });
+});

@@ -83,6 +83,7 @@ export const shortcutsIt: typeof shortcutsEn = {
     slopeLeft: "Inclinazione a sinistra",
     slopeRight: "Inclinazione a destra",
     slopeHeight: "Lato basso dell’inclinazione",
+    addFascia: "Aggiungi una fascia",
     undo: "Annulla",
     redo: "Ripeti",
     openFronts: "Apri i frontali",

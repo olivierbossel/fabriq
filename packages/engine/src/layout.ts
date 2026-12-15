@@ -1,3 +1,4 @@
+import { unitSource } from "./trims.ts";
 import { columnRuns, columnSize, runBack, uprightOf } from "./carcass.ts";
 import type { ResolvedCabinet, ResolvedNode } from "./normalize.ts";
 import type { PartLine, PartRole } from "./parts.ts";
@@ -193,13 +194,20 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
       const e = g ? slopedBackEdges(cab, b, c.back.grooveDepth) : null;
       place("back", r.back, FACING, (s) => [b.x, cab.back.kind === "inset" ? r.depth - c.back.insetFromRear - s.y : r.depth - s.y, b.z], e ? across(b.x, b.x + b.width, b.z, e.left, e.right) : undefined);
     });
-    place("plinth", `${cab.id}/plinthFront`, FACING, () => [-cab.fillers.left, cab.base.setback, 0]);
+    // A piece of the unit longer than a board comes in equal lengths, end to end.
+    if (cab.plinthFront) {
+      const src = unitSource(cab.plinthFront.id);
+      for (let k = 0, x = cab.plinthFront.x; peek("plinth", src); k++) place("plinth", src, FACING, (s) => [x + k * s.x, cab.base.setback, 0]);
+    }
     // The rear plinth board stands under the back of the shallowest column.
     const rear = Math.min(...cab.columns.map((col) => columnSize(cab, col).depth));
     place("plinth", `${cab.id}/plinthRear`, FACING, (s) => [0, rear - s.y, 0]);
-    place("filler", `${cab.id}/fillerL`, DOOR, (s) => [-s.x, -s.y, B]);
-    place("filler", `${cab.id}/fillerR`, DOOR, (s) => [W, -s.y, B]);
-    place("fascia", `${cab.id}/fascia`, FACING, () => [cab.fasciaRun?.x ?? -cab.fillers.left, 0, H]);
+    if (cab.fillerIds?.left) place("filler", unitSource(cab.fillerIds.left), DOOR, (s) => [-s.x, -s.y, B]);
+    if (cab.fillerIds?.right) place("filler", unitSource(cab.fillerIds.right), DOOR, (s) => [W, -s.y, B]);
+    if (cab.fasciaId) {
+      const src = unitSource(cab.fasciaId);
+      for (let k = 0, x = cab.fasciaRun?.x ?? -cab.fillers.left; peek("fascia", src); k++) place("fascia", src, FACING, (s) => [x + k * s.x, 0, H]);
+    }
     if (cab.worktop) place("worktop", `${cab.id}/worktop`, HORIZONTAL, () => [cab.worktop!.x, cab.worktop!.y, cab.worktop!.z]);
 
     // Compartments in v1 order: each child after the board above (or right of) it; in a leaf, shelves, the front, then drawers.

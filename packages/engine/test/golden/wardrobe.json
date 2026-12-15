@@ -299,7 +299,13 @@
             }
           }
         }
-      ]
+      ],
+      "plinthFront": {
+        "id": "plinth-wardrobe",
+        "x": 0,
+        "length": 2000
+      },
+      "plinthId": "plinth-wardrobe"
     }
   ],
   "parts": [
@@ -529,7 +535,7 @@
       "id": "P09",
       "quantity": 1,
       "sources": [
-        "wardrobe/plinthFront"
+        "@unit/plinth-wardrobe"
       ]
     },
     {

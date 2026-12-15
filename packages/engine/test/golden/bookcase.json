@@ -190,7 +190,13 @@
             ]
           }
         }
-      ]
+      ],
+      "plinthFront": {
+        "id": "plinth-bookcase",
+        "x": 0,
+        "length": 1600
+      },
+      "plinthId": "plinth-bookcase"
     }
   ],
   "parts": [
@@ -374,7 +380,7 @@
       "id": "P07",
       "quantity": 1,
       "sources": [
-        "bookcase/plinthFront"
+        "@unit/plinth-bookcase"
       ]
     },
     {

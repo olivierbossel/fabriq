@@ -9,7 +9,8 @@ import {
 import { deriveParts as legacyDerive } from "./legacy-v2/engine.ts";
 import { layoutParts as legacyLayout } from "./legacy-v2/layout.ts";
 import { machineParts as legacyMachine } from "./legacy-v2/machining.ts";
-import { profileWith } from "./helpers.ts";
+import { profileWith, withoutUnitPieces } from "./helpers.ts";
+import { liftTrims } from "../src/trims.ts";
 
 /** The older engines have no width rule for hinges: compared with them, it is off. */
 const noWidthRule = <P extends { construction: { hingeWidthExtra?: unknown } }>(p: P): P => ({ ...p, construction: { ...p.construction, hingeWidthExtra: { over: 600, add: 0 } } });
@@ -150,12 +151,14 @@ describe("column sizes: designs without them", () => {
       const profile = noWidthRule(parseProfile(profileInput));
       const now = deriveParts(design, profile);
       const before = legacyDerive(design, profile);
-      expect(now.parts).toEqual(before.parts);
+      const n = (v: unknown) => withoutUnitPieces(v, now.parts);
+      const b = (v: unknown) => withoutUnitPieces(v, before.parts);
+      expect(n(now.parts)).toEqual(b(before.parts));
       // Lines gained `role` and `pieces` (hardware step); the older engines have neither.
-      expect(now.hardware.map(({ role: _r, pieces: _p, ...l }) => l)).toEqual(before.hardware);
-      expect(now.messages).toEqual(before.messages);
-      expect(layoutParts(now, profile)).toEqual(legacyLayout(before, profile));
-      if (now.manufacturable) expect(machineParts(now, profile).programs).toEqual(legacyMachine(before, profile).programs);
+      expect(n(now.hardware.map(({ role: _r, pieces: _p, ...l }) => l))).toEqual(b(before.hardware));
+      expect(n(now.messages)).toEqual(b(before.messages));
+      expect(n(layoutParts(now, profile))).toEqual(b(legacyLayout(before, profile)));
+      if (now.manufacturable) expect(n(machineParts(now, profile).programs)).toEqual(b(legacyMachine(before, profile).programs));
     }), runs(120));
   }, PROPERTY_TIMEOUT);
 
@@ -175,7 +178,8 @@ describe("column sizes: designs without them", () => {
 
   it("parse unchanged, and old snapshots without column sizes still lay out and machine the same", () => {
     fc.assert(fc.property(plainDesigns, profiles, (design, profileInput) => {
-      expect(parseDesign(design)).toEqual(design);
+      // Fillers given on the cabinets (files before trims) are lifted into trims.
+      expect(parseDesign(design)).toEqual(liftTrims(design));
       const profile = parseProfile(profileInput);
       const now = deriveParts(design, profile);
       // A stored result of engine 0.5 has columns without height and depth.

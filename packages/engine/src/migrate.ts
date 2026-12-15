@@ -1,4 +1,5 @@
 import type { AnyDesignInput, Cabinet, Column, Compartment, Design, DesignInput, Element, Front } from "./design.ts";
+import { fasciasOf, fillersOf, frontEdges, liftTrims, topBand } from "./trims.ts";
 import type { CabinetV1, ColumnV1, DesignV1Input, InsideV1, PartV1, SectionV1 } from "./design-v1.ts";
 
 /**
@@ -20,7 +21,8 @@ import type { CabinetV1, ColumnV1, DesignV1Input, InsideV1, PartV1, SectionV1 } 
  */
 export function migrateDesign(input: DesignV1Input): Design {
   const d = input as Partial<DesignV1Input>;
-  return { schemaVersion: 2, cabinets: (d.cabinets ?? []).map((c) => migrateCabinet(c as CabinetV1)) };
+  // Fillers and fascias are carried on the cabinets, then lifted into the design's trims.
+  return liftTrims({ schemaVersion: 2, cabinets: (d.cabinets ?? []).map((c) => migrateCabinet(c as CabinetV1)) });
 }
 
 const DOOR: Record<NonNullable<SectionV1["door"]>, Front["kind"]> = { left: "hinged_left", right: "hinged_right", double: "double", up: "lift_up", down: "drop_down" };
@@ -71,7 +73,7 @@ function migrateColumn(col: Partial<ColumnV1>, j: number): Column {
 }
 
 function migrateCabinet(c: Partial<CabinetV1>): Cabinet {
-  const out: Cabinet = { id: c.id as string, width: c.width as number, height: c.height as number, depth: c.depth as number, columns: (c.columns ?? []).map((col, j) => migrateColumn(col, j)) };
+  const out: Cabinet & Pick<CabinetV1, "fillers" | "fascia"> = { id: c.id as string, width: c.width as number, height: c.height as number, depth: c.depth as number, columns: (c.columns ?? []).map((col, j) => migrateColumn(col, j)) };
   if (c.name !== undefined) out.name = c.name;
   if (c.carcassBoardId !== undefined || c.frontBoardId !== undefined) {
     out.materials = {};
@@ -99,7 +101,7 @@ function migrateCabinet(c: Partial<CabinetV1>): Cabinet {
  * Used to carry over the paths drawing intake marks as guessed. Paths that have no v2 counterpart map to the nearest
  * containing value.
  */
-export function migrateDesignPath(path: string, migrated: Pick<Design, "cabinets">): string {
+export function migrateDesignPath(path: string, migrated: Pick<Design, "cabinets" | "trims">): string {
   const parts = path.split(".");
   if (parts[0] !== "cabinets" || parts[1] === undefined) return path;
   const ci = Number(parts[1]);
@@ -107,6 +109,13 @@ export function migrateDesignPath(path: string, migrated: Pick<Design, "cabinets
   const head = `cabinets.${ci}`;
   const key = parts[2];
   if (key === undefined) return head;
+  // Fillers and fascias are pieces of the unit in version 2.
+  if ((key === "fillers" || key === "fascia") && cab) {
+    const k = (migrated.trims ?? []).findIndex((t) => key === "fillers" ? t.kind === "filler" && t.cabinet === cab.id && t.side === parts[3] : t.kind === "fascia" && t.from === cab.id);
+    if (k < 0) return head;
+    if (key === "fillers") return parts[3] === undefined ? `trims.${k}` : `trims.${k}.width`;
+    return parts[3] === "height" ? `trims.${k}.height` : parts[3] === "span" ? `trims.${k}.to` : `trims.${k}`;
+  }
   if (key === "carcassBoardId") return `${head}.materials.carcass.boardId`;
   if (key === "frontBoardId") return `${head}.materials.front.boardId`;
   if (key === "slope") return [`${head}.top.slope`, ...parts.slice(3)].join(".");
@@ -132,8 +141,16 @@ export function migrateDesignPath(path: string, migrated: Pick<Design, "cabinets
  * can describe: drawing intake names pointed parts and kept values to a model that reads version 1. A path with no
  * version 1 field maps to the nearest containing section, column or cabinet.
  */
-export function downgradeDesignPath(path: string, design: Pick<Design, "cabinets">): string {
+export function downgradeDesignPath(path: string, design: Pick<Design, "cabinets" | "trims">): string {
   const parts = path.split(".");
+  if (parts[0] === "trims" && parts[1] !== undefined) {
+    // A piece of the unit is a field of the cabinet it stands on in version 1.
+    const t = design.trims?.[Number(parts[1])];
+    const ci = t ? design.cabinets.findIndex((c) => c.id === (t.kind === "filler" ? t.cabinet : t.from)) : -1;
+    if (!t || ci < 0) return path;
+    if (t.kind === "filler") return `cabinets.${ci}.fillers.${t.side}`;
+    return parts[2] === "to" ? `cabinets.${ci}.fascia.span` : `cabinets.${ci}.fascia.height`;
+  }
   if (parts[0] !== "cabinets" || parts[1] === undefined) return path;
   const ci = Number(parts[1]);
   const head = `cabinets.${ci}`;
@@ -146,7 +163,8 @@ export function downgradeDesignPath(path: string, design: Pick<Design, "cabinets
   }
   if (key === "top" && parts[3] === "slope") return [`${head}.slope`, ...parts.slice(4)].join(".");
   if (key === "top" && parts[3] === "overhang") return [`${head}.overhang`, ...parts.slice(4, 5)].join(".");
-  if (["placement", "fillers", "fascia", "handle", "base", "worktop"].includes(key)) return [head, ...parts.slice(2, 4)].join(".");
+  if (key === "fillers" || key === "fascia") return head;
+  if (["placement", "handle", "base", "worktop"].includes(key)) return [head, ...parts.slice(2, 4)].join(".");
   if (key !== "columns") return ["width", "height", "depth", "name", "id"].includes(key) ? `${head}.${key}` : head;
   if (parts[3] === undefined) return `${head}.columns`;
   const j = Number(parts[3]);
@@ -198,7 +216,8 @@ export function downgradeDesign(input: AnyDesignInput): DesignV1Input | null {
   // Version 1 (the intake's shape) has no hardware choices or counts.
   if (hasHardwareChoices(input)) return null;
   const cabinets: CabinetV1[] = [];
-  for (const c of input.cabinets) {
+  const edges = frontEdges(input);
+  for (const [ci, c] of input.cabinets.entries()) {
     // A top is version 1's only as a level or sloped board between the sides.
     const top = c.top;
     if (top && (top.kind !== "board" || (top.overhang && top.slope) || Object.keys(top).some((k) => k !== "kind" && k !== "slope" && k !== "overhang"))) return null;
@@ -241,8 +260,16 @@ export function downgradeDesign(input: AnyDesignInput): DesignV1Input | null {
     if (m.carcass) out.carcassBoardId = m.carcass.boardId;
     if (m.front) out.frontBoardId = m.front.boardId;
     if (p) out.placement = p.z ? { x: p.x, z: p.z } : { x: p.x };
-    if (c.fillers) out.fillers = { ...c.fillers };
-    if (c.fascia) out.fascia = { ...c.fascia };
+    const f = fillersOf(input, c.id);
+    if (f.left || f.right) out.fillers = { ...(f.left ? { left: f.left } : {}), ...(f.right ? { right: f.right } : {}) };
+    const fascia = fasciasOf(input).find((t) => t.from === c.id);
+    if (fascia) {
+      // Version 1 counts a fascia's cabinets along its top line, from this one.
+      const band = topBand(edges, ci).map((k) => input.cabinets[k]!.id);
+      const span = band.indexOf(fascia.to ?? c.id) - band.indexOf(c.id) + 1;
+      if (span < 1) return null;
+      out.fascia = span > 1 ? { height: fascia.height, span } : { height: fascia.height };
+    }
     if (c.worktop) {
       // A worktop of its own board is not version 1's.
       if (c.worktop.material) return null;

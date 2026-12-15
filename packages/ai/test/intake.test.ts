@@ -82,9 +82,10 @@ describe("intake pipeline", () => {
     const r = await run(scripted(answer({ design, notes: [], uncertain: ["cabinets.1.fascia.height", "cabinets.0.fascia.height"] })).transport);
     expect(r.status).toBe("ok");
     if (r.status !== "ok") return;
-    expect(r.design.cabinets[0]!.fascia).toEqual({ height: 100, span: 2 });
-    expect(r.design.cabinets[1]!.fascia).toBeUndefined();
-    expect(r.uncertain).toEqual(["cabinets.0.fascia.height"]);
+    // One fascia, a piece of the unit over both cabinets; the guess on the merged one goes with it.
+    expect(r.design.trims).toEqual([{ id: "c1-fascia", kind: "fascia", from: "c1", to: "c2", height: 100 }]);
+    expect(r.design.cabinets.every((c) => !("fascia" in c))).toBe(true);
+    expect(r.uncertain).toEqual(["trims.0.height"]);
   });
 
   it("drops fillers of 0 mm instead of rejecting the answer", async () => {
@@ -95,7 +96,7 @@ describe("intake pipeline", () => {
     expect(r.status).toBe("ok");
     if (r.status !== "ok") return;
     expect(r.attempts).toHaveLength(1);
-    expect(r.design.cabinets[0]!.fillers).toEqual({ right: 50 });
+    expect(r.design.trims).toEqual([{ id: "c1-fillerR", kind: "filler", cabinet: "c1", side: "right", width: 50 }]);
   });
 
   it("reads no boxes from an answer without them", async () => {

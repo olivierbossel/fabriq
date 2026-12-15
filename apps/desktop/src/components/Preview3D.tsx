@@ -1,4 +1,4 @@
-import type { Board, PartLayout, PlacedPart, ResolvedCabinet } from "@timbr/engine";
+import { trimIdOfSource, type Board, type PartLayout, type PlacedPart, type ResolvedCabinet } from "@timbr/engine";
 import type { SceneFitting } from "../lib/editor/scene-fittings";
 import { CameraControls, Html, Line } from "@react-three/drei";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
@@ -67,6 +67,8 @@ interface Props {
   isSelected?: ((source: string) => boolean) | undefined;
   /** A whole cabinet lit like a pointed part (pointed at in the 2D whole-unit view). */
   litCabinet?: string | null | undefined;
+  /** A part lit by its source (a piece of the unit pointed at in the 2D view), or null. */
+  litSource?: string | null | undefined;
   /** Cabinet the dimension lines measure (all when omitted). The camera always frames the whole furniture. */
   focus?: string | null | undefined;
   /** Fronts open (controlled); without it the view keeps its own toggle. */
@@ -106,7 +108,7 @@ function webglAvailable(): boolean {
 }
 
 /** 3D view of the placed parts. Loaded on demand (three.js is a separate chunk). */
-export default function Preview3D({ layout, boards, cabinets, activePart, onHoverPart, onSelectSource, isSelected, litCabinet, focus, open: openProp, onOpenChange, children, keys: keyStep, finishOf, fittings }: Props) {
+export default function Preview3D({ layout, boards, cabinets, activePart, onHoverPart, onSelectSource, isSelected, litCabinet, litSource, focus, open: openProp, onOpenChange, children, keys: keyStep, finishOf, fittings }: Props) {
   const { t } = useI18n();
   const [hideFronts, setHideFronts] = useState(false);
   const [exploded, setExploded] = useState(false);
@@ -179,7 +181,7 @@ export default function Preview3D({ layout, boards, cabinets, activePart, onHove
         <Lights layout={layout} />
         <Camera layout={layout} view={view} exploded={exploded} zoom={zoom} reducedMotion={reducedMotion} open={open ? motions : undefined} />
         <Parts fittings={fittings ?? NO_FITTINGS} layout={layout} boards={boards} finishOf={finishOf} activePart={activePart} hideFronts={hideFronts} exploded={exploded} open={open} full={full} amounts={resolved?.amounts ?? EMPTY}
-          info={info} frontsScene={frontsScene} interact={interact} handles={handles} reducedMotion={reducedMotion} onHoverPart={onHoverPart} onSelectSource={onSelectSource} isSelected={isSelected} litCabinet={litCabinet ?? null} colors={colors} />
+          info={info} frontsScene={frontsScene} interact={interact} handles={handles} reducedMotion={reducedMotion} onHoverPart={onHoverPart} onSelectSource={onSelectSource} isSelected={isSelected} litCabinet={litCabinet ?? null} litSource={litSource ?? null} colors={colors} />
         {dimensions && <Dimensions layout={cabinetLayout(layout, focus)} />}
       </Canvas>
 
@@ -332,7 +334,7 @@ interface SceneColors {
 
 const EMPTY: ReadonlyMap<string, number> = new Map();
 
-function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, open, full: motions, amounts, info, frontsScene, interact, handles, reducedMotion, onHoverPart, onSelectSource, isSelected, litCabinet, colors, fittings }: {
+function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, open, full: motions, amounts, info, frontsScene, interact, handles, reducedMotion, onHoverPart, onSelectSource, isSelected, litCabinet, litSource, colors, fittings }: {
   colors: SceneColors;
   fittings: readonly SceneFitting[];
   layout: PartLayout;
@@ -354,6 +356,7 @@ function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, ope
   onSelectSource?: ((source: string) => void) | undefined;
   isSelected?: ((source: string) => boolean) | undefined;
   litCabinet: string | null;
+  litSource: string | null;
 }) {
   const invalidate = useThree((s) => s.invalidate);
   const progress = useRef(exploded ? 1 : 0);
@@ -473,7 +476,7 @@ function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, ope
     || (!!isSelected && !open && layout.parts.some((p) => isSelected(p.source) && !FRONT_ROLES.has(p.role) && p.role !== "side" && p.role !== "top"));
   const position = (center: Vec3, offset: Vec3, k: number): Vec3 => [center[0] + offset[0] * k, center[1] + offset[1] * k, center[2] + offset[2] * k];
 
-  useEffect(() => invalidate(), [exploded, hideFronts, activePart, litCabinet, layout, edges, isSelected, open, invalidate]);
+  useEffect(() => invalidate(), [exploded, hideFronts, activePart, litCabinet, litSource, layout, edges, isSelected, open, invalidate]);
   // With rendering on demand, the first frame after a pause gets the whole pause as dt: it counts as one frame.
   const running = useRef(false);
   useFrame((_, rawDt) => {
@@ -510,7 +513,8 @@ function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, ope
   const part = (x: (typeof placed)[number], pivot: Vec3) => {
     const { i, p, center, size, offset, color, finish, textured, shaped } = x;
     if (hideFronts && FRONT_ROLES.has(p.role)) return null;
-    const lit = p.partId === activePart || p.cabinetId === litCabinet;
+    // A cabinet lights up without the unit's pieces it carries (a plinth board, a fascia run along other cabinets too).
+    const lit = p.partId === activePart || p.source === litSource || (p.cabinetId === litCabinet && trimIdOfSource(p.source) === null);
     const chosen = isSelected?.(p.source) ?? false;
     const glass = glassBoards.has(p.boardId) || p.role === "glass_shelf";
     const ghosted = litInside && FRONT_ROLES.has(p.role);

@@ -113,7 +113,13 @@
             ]
           }
         }
-      ]
+      ],
+      "plinthFront": {
+        "id": "plinth-chest",
+        "x": 0,
+        "length": 900
+      },
+      "plinthId": "plinth-chest"
     }
   ],
   "parts": [
@@ -240,7 +246,7 @@
       "id": "P05",
       "quantity": 1,
       "sources": [
-        "chest/plinthFront"
+        "@unit/plinth-chest"
       ]
     },
     {

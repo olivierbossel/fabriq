@@ -1,4 +1,4 @@
-import { boardUse, edgeUse, hardwareOf, type Build, type CompanyProfile } from "@timbr/engine";
+import { boardUse, edgeUse, hardwareOf, trimIdOfSource, type Build, type CompanyProfile } from "@timbr/engine";
 import type { Messages } from "../i18n";
 
 /**
@@ -51,7 +51,8 @@ export function cutListSheets(build: CutListBuild, t: Messages, profile: CutList
       num(c.holes, "int", 8), num(c.hingeCups, "int", 8), num(c.grooves, "int", 8), text(c.cuts, 30), text(c.notes, 24),
     ],
     rows: build.parts.map((p) => [
-      p.id, t.role[p.role], cabinet(p.cabinetId), p.boardId, boardName(p.boardId), p.thickness,
+      // A piece of the unit (plinth front, filler, fascia) belongs to no cabinet.
+      p.id, t.role[p.role], p.sources.every((x) => trimIdOfSource(x) !== null) ? t.project.wholeUnit : cabinet(p.cabinetId), p.boardId, boardName(p.boardId), p.thickness,
       p.length, p.width, p.quantity, p.grain === "length" ? t.exports.grainAlong : "",
       p.edges.length1 ?? "", p.edges.length2 ?? "", p.edges.width1 ?? "", p.edges.width2 ?? "",
       p.operations.holes, p.operations.hingeCups, p.operations.grooves, (p.cuts ?? []).map(t.exports.cut).join("; "), notes(p.id),

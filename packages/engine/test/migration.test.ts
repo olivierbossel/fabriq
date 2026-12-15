@@ -8,7 +8,7 @@ import {
 import { deriveParts as legacyDerive } from "./legacy-v1/engine.ts";
 import { layoutParts as legacyLayout } from "./legacy-v1/layout.ts";
 import { machineParts as legacyMachine } from "./legacy-v1/machining.ts";
-import { profileWith } from "./helpers.ts";
+import { profileWith, withoutUnitPieces } from "./helpers.ts";
 
 /** The older engines have no width rule for hinges: compared with them, it is off. */
 const noWidthRule = <P extends { construction: { hingeWidthExtra?: unknown } }>(p: P): P => ({ ...p, construction: { ...p.construction, hingeWidthExtra: { over: 600, add: 0 } } });
@@ -50,10 +50,13 @@ describe("v1 → v2 migration", () => {
       const profile = noWidthRule(parseProfile(profileInput));
       const now = deriveParts(design, profile);
       const before = legacyDerive(design, profile);
-      expect(now.parts).toEqual(before.parts);
+      // The pieces of the unit (one plinth board per run) are compared in their own tests.
+      const n = (v: unknown) => withoutUnitPieces(v, now.parts);
+      const b = (v: unknown) => withoutUnitPieces(v, before.parts);
+      expect(n(now.parts)).toEqual(b(before.parts));
       // Lines gained `role` and `pieces` (hardware step); the older engines have neither.
-      expect(now.hardware.map(({ role: _r, pieces: _p, ...l }) => l)).toEqual(before.hardware);
-      expect(now.messages).toEqual(before.messages);
+      expect(n(now.hardware.map(({ role: _r, pieces: _p, ...l }) => l))).toEqual(b(before.hardware));
+      expect(n(now.messages)).toEqual(b(before.messages));
       expect(now.manufacturable).toBe(before.manufacturable);
       // The migrated design itself gives the same result.
       const migrated = deriveParts(migrateDesign(design), profile);
@@ -61,9 +64,9 @@ describe("v1 → v2 migration", () => {
       expect(migrated.messages).toEqual(now.messages);
       const layout = layoutParts(now, profile);
       const old = legacyLayout(before, profile);
-      expect(layout.parts).toEqual(old.parts);
+      expect(n(layout.parts)).toEqual(b(old.parts));
       expect(layout.cabinets.map(({ rotation, ...c }) => (expect(rotation).toBe(0), c))).toEqual(old.cabinets);
-      if (now.manufacturable) expect(machineParts(now, profile).programs).toEqual(legacyMachine(before, profile).programs);
+      if (now.manufacturable) expect(n(machineParts(now, profile).programs)).toEqual(b(legacyMachine(before, profile).programs));
     }), runs(150));
   }, PROPERTY_TIMEOUT);
 

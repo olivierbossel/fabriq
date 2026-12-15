@@ -1,6 +1,6 @@
 import {
   addColumnAt, ceilingAt, columnMinWidth, columnRuns, columnSizeRange, merge, nudge, nudgeUpright, remove, setCabinetSize, setColumnSize, setColumnWidth, setNodeSize, setSpan,
-  slopeOf, updateElement, type Design, type DesignRef, type ResolvedCabinet, type ResolvedColumn,
+  slopeOf, trimIdOfSource, unitSource, updateElement, type Design, type DesignRef, type ResolvedCabinet, type ResolvedColumn,
 } from "@timbr/engine";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Plus, Trash2 } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
@@ -88,7 +88,9 @@ export function ElevationEditor({ cabinet: c, ruler }: { cabinet: ResolvedCabine
 
   const g = useMemo(() => elevationGeometry(c), [c]);
   const targets = useMemo(() => editorTargets(c), [c]);
-  const selected = useMemo(() => selectionMatcher(api.design, api.selection), [api.design, api.selection]);
+  const matcher = useMemo(() => selectionMatcher(api.design, api.selection), [api.design, api.selection]);
+  // A piece of the unit selected (fascia, filler, plinth front) is the only piece lit.
+  const selected = useMemo(() => (api.trim ? (src: string) => src === unitSource(api.trim!) : matcher), [api.trim, matcher]);
   const sel = api.selection;
   const tab = api.tab;
   const boards = api.profile.boards;
@@ -98,6 +100,12 @@ export function ElevationEditor({ cabinet: c, ruler }: { cabinet: ResolvedCabine
   const pick = (source: string) => (e: React.MouseEvent) => {
     e.stopPropagation();
     if (drag?.moved) return;
+    const piece = trimIdOfSource(source);
+    if (piece) {
+      api.selectTrim(piece);
+      setAdd(null);
+      return;
+    }
     const next = selectionOfPath(api.design, source);
     if (next) api.select(next);
     setAdd(null);
@@ -268,7 +276,7 @@ export function ElevationEditor({ cabinet: c, ruler }: { cabinet: ResolvedCabine
     : <rect key={key} x={X(r.x)} y={Y(r.z + r.h)} width={Math.max(0, r.w * s)} height={Math.max(0, r.h * s)} {...props} />);
   const sl = slopeOf(c);
   const interiorDim = tab !== "interior";
-  const carcass = g.carcass.map((r) => outlined(r, { key: r.source, strokeWidth: 1.2, className: tone(r.source, "fill-card stroke-drawing"), ...piece(r.source) }));
+  const carcass = [...g.carcass, ...g.unit].map((r) => outlined(r, { key: r.source, strokeWidth: 1.2, className: tone(r.source, "fill-card stroke-drawing"), ...piece(r.source) }));
   const inner = g.inner.map((r) => outlined(r, { key: r.source, strokeWidth: 1.2, className: tone(r.source, "fill-card stroke-drawing"), ...(interiorDim ? {} : piece(r.source)) }));
   const shelves = g.shelves.map((sh) => (
     <g key={sh.source} {...(interiorDim ? {} : piece(sh.source))}>

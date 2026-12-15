@@ -1,4 +1,5 @@
-import type { Cabinet, Column, Compartment, Design, Element, Front, HandleRef, MaterialRef, MaterialSlot, SplitAxis, TopSlope } from "./design.ts";
+import type { Cabinet, Column, Compartment, Design, Element, FasciaTrim, FillerTrim, Front, HandleRef, MaterialRef, MaterialSlot, SplitAxis, TopSlope, Trim } from "./design.ts";
+import { fillerOf, freeTrimId, trimsWithout } from "./trims.ts";
 import { slopeHeightRange } from "./limits.ts";
 import { elementSlot, frontSlot, slotOfRef } from "./materials.ts";
 import type { EngineMessage } from "./messages.ts";
@@ -218,7 +219,13 @@ export function remove(design: Design, ref: DesignRef, profile: CompanyProfile):
     return withCabinet(design, ref.cabinetId, (c) => (c.columns.length <= 1 ? c : { ...c, columns: c.columns.filter((x) => x.id !== ref.columnId) }));
   }
   if (design.cabinets.length <= 1) return design;
-  return { ...design, cabinets: design.cabinets.filter((c) => c.id !== ref.cabinetId) };
+  // Its fillers go with it; a fascia over it ends on its neighbour.
+  const trims = trimsWithout(design, ref.cabinetId);
+  const out: Design = { ...design, cabinets: design.cabinets.filter((c) => c.id !== ref.cabinetId) };
+  if (trims === undefined) return out;
+  if (trims.length) out.trims = trims;
+  else delete out.trims;
+  return out;
 }
 
 /**
@@ -709,14 +716,8 @@ export function mirrorCabinet(design: Design, cabinetId: string, profile: Compan
     }
     return out;
   };
-  return withCabinet(design, cabinetId, (c) => {
+  const mirrored = withCabinet(design, cabinetId, (c) => {
     const out: Cabinet = { ...c, columns: [...c.columns].reverse().map((col) => ({ ...col, root: node(col.root, `${c.id}/${col.id}/${col.root.id}`) })) };
-    if (c.fillers) {
-      const f: NonNullable<Cabinet["fillers"]> = {};
-      if (c.fillers.right !== undefined) f.left = c.fillers.right;
-      if (c.fillers.left !== undefined) f.right = c.fillers.left;
-      out.fillers = f;
-    }
     if (c.top?.overhang) {
       const o = { ...c.top.overhang };
       delete o.left;
@@ -728,7 +729,52 @@ export function mirrorCabinet(design: Design, cabinetId: string, profile: Compan
     if (c.top?.slope) out.top = { ...(out.top ?? c.top), slope: { ...c.top.slope, low: c.top.slope.low === "left" ? "right" : "left" } };
     return out;
   });
+  // Its fillers change sides.
+  if (!design.trims?.some((t) => t.kind === "filler" && t.cabinet === cabinetId)) return mirrored;
+  return { ...mirrored, trims: design.trims.map((t) => (t.kind === "filler" && t.cabinet === cabinetId ? { ...t, side: t.side === "left" ? "right" : "left" } : t)) };
 }
+
+/* Pieces of the unit ----------------------------------------------------------------------------- */
+
+const withTrims = (design: Design, trims: Trim[]): Design => {
+  if (trims.length) return { ...design, trims };
+  const { trims: _, ...rest } = design;
+  return rest;
+};
+
+/** The design with trim `id` changed by `patch` (unchanged when there is no such trim). */
+export function updateTrim(design: Design, id: string, patch: Partial<Omit<FasciaTrim, "id" | "kind">> | Partial<Omit<FillerTrim, "id" | "kind">>): Design {
+  if (!design.trims?.some((t) => t.id === id)) return design;
+  return withTrims(design, design.trims.map((t) => {
+    if (t.id !== id) return t;
+    const next = { ...t, ...patch } as Trim;
+    // A fascia ending where it starts has no `to`.
+    if (next.kind === "fascia" && (next.to === undefined || next.to === next.from)) delete next.to;
+    return next;
+  }));
+}
+
+/** The design with a new trim (its id made unique from `base`); returns the id given. */
+export function addTrim(design: Design, trim: DistributiveOmit<Trim, "id">, base: string = trim.kind): { design: Design; id: string } {
+  const id = freeTrimId(design, base);
+  return { design: withTrims(design, [...(design.trims ?? []), { ...trim, id } as Trim]), id };
+}
+
+/** The design without trim `id`. */
+export function removeTrim(design: Design, id: string): Design {
+  if (!design.trims?.some((t) => t.id === id)) return design;
+  return withTrims(design, design.trims.filter((t) => t.id !== id));
+}
+
+/** The filler beside a cabinet set to `width` mm (added when missing), or removed with 0. */
+export function setFiller(design: Design, cabinetId: string, side: "left" | "right", width: number): Design {
+  const f = fillerOf(design, cabinetId, side);
+  if (width <= 0) return f ? removeTrim(design, f.id) : design;
+  if (f) return f.width === width ? design : updateTrim(design, f.id, { width });
+  return addTrim(design, { kind: "filler", cabinet: cabinetId, side, width }, "filler").design;
+}
+
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
 /* Materials and handles -------------------------------------------------------------------------- */
 

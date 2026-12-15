@@ -354,7 +354,7 @@ describe("mirror", () => {
     expect(cab.columns[0]!.root.split!.children[0]!.front?.kind).toBe("hinged_left");
     const cut = cab.columns[0]!.root.split!.children[1]!.elements![0]!;
     expect(cut.type === "cutout" && cut.u).toBe(150);
-    expect(cab.fillers).toEqual({ right: 30 });
+    expect(m.trims).toEqual([{ id: "c1-fillerL", kind: "filler", cabinet: "c1", side: "right", width: 30 }]);
     expect(cab.top?.overhang).toEqual({ left: 20 });
     valid(m);
   });

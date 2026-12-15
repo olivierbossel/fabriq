@@ -1,6 +1,6 @@
 import {
-  addCabinetFromTemplate, freshId, isLeaf, nextCabinetId, nodeIds, setMaterial, updateCabinet as engineUpdateCabinet, updateColumn as engineUpdateColumn,
-  type Cabinet, type Column, type Compartment, type DesignInput, type Element, type FrontKind, type InputIssue, type TemplateId, type TemplateOptions,
+  addCabinetFromTemplate, freshId, trimsWithout, isLeaf, nextCabinetId, nodeIds, setMaterial, updateCabinet as engineUpdateCabinet, updateColumn as engineUpdateColumn,
+  type Cabinet, type Column, type Compartment, type Design, type DesignInput, type Element, type FrontKind, type InputIssue, type TemplateId, type TemplateOptions,
 } from "@timbr/engine";
 
 /**
@@ -213,7 +213,12 @@ export function duplicateCabinet(d: DesignInput, ci: number, name?: string): { d
 
 export function removeCabinet(d: DesignInput, ci: number): DesignInput {
   if (d.cabinets.length <= 1 || !d.cabinets[ci]) return d;
-  return withCabinets(d, d.cabinets.filter((_, i) => i !== ci));
+  const next = withCabinets(d, d.cabinets.filter((_, i) => i !== ci));
+  // Its fillers go with it; a fascia over it ends on its neighbour.
+  const trims = trimsWithout(d as Design, d.cabinets[ci]!.id);
+  if (trims === undefined) return next;
+  const { trims: _, ...rest } = next;
+  return trims.length ? { ...rest, trims } : rest;
 }
 
 export function updateCabinet(d: DesignInput, ci: number, patch: Patch<Omit<CabinetInput, "columns">>): DesignInput {

@@ -83,6 +83,7 @@ export const shortcutsDe: typeof shortcutsEn = {
     slopeLeft: "Schräge nach links",
     slopeRight: "Schräge nach rechts",
     slopeHeight: "Tiefe Seite der Schräge",
+    addFascia: "Blende hinzufügen",
     undo: "Widerrufen",
     redo: "Wiederholen",
     openFronts: "Fronten öffnen",

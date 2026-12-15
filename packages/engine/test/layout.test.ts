@@ -64,8 +64,11 @@ function check({ result, profile, layout }: ReturnType<typeof run>) {
   for (const p of ps) {
     const cab = layout.cabinets.find((c) => c.cabinetId === p.cabinetId)!;
     const label = `${p.role} ${p.source}`;
-    expect(p.x, label).toBeGreaterThanOrEqual(cab.x - TOL);
-    expect(p.x + p.dx, label).toBeLessThanOrEqual(cab.x + cab.width + TOL);
+    // A piece of the unit (the plinth front) runs under the cabinets beside this one: within the whole row.
+    const unit = p.source.startsWith("@unit/");
+    const row = unit ? layout.cabinets.reduce((r, c) => ({ min: Math.min(r.min, c.x), max: Math.max(r.max, c.x + c.width) }), { min: Infinity, max: -Infinity }) : { min: cab.x, max: cab.x + cab.width };
+    expect(p.x, label).toBeGreaterThanOrEqual(row.min - TOL);
+    expect(p.x + p.dx, label).toBeLessThanOrEqual(row.max + TOL);
     expect(p.z, label).toBeGreaterThanOrEqual(-TOL);
     expect(p.z + p.dz, label).toBeLessThanOrEqual(cab.height + TOL);
     if (FRONTS.has(p.role)) {
@@ -113,7 +116,7 @@ describe("part layout", () => {
     expect(top).toMatchObject({ x: 19, z: 781, dx: 562, dz: 19 });
     expect(bottom).toMatchObject({ x: 19, z: 80 });
     // Plinth boards under the bottom, front and rear.
-    expect(find(layout, "c1/plinthFront")[0]).toMatchObject({ x: 0, y: 0, z: 0, dx: 600, dy: 19, dz: 80 });
+    expect(find(layout, "@unit/plinth-c1")[0]).toMatchObject({ x: 0, y: 0, z: 0, dx: 600, dy: 19, dz: 80 });
     expect(find(layout, "c1/plinthRear")[0]).toMatchObject({ y: 541, z: 0 });
   });
 

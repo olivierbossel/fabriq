@@ -635,7 +635,8 @@ async function askDesign(o: IntakeOptions, system: string, firstText: string, ex
         // Splits lined up with the wall units' underside land exactly on it (the model cannot know the plinth and boards);
         // a fascia given on each cabinet of a run becomes one board over them.
         const design = mergeFascias(handleDefaults(alignToRaised(v.design, profile), profile));
-        return { status: "ok", design, notes: a.notes, uncertain: uncertain.filter((p) => pathExists(design, p)), attempts, ...(a.frame ? { frame: a.frame } : {}), ...(boxes ? { boxes } : {}) };
+        const kept = trimPathsAfter(uncertain, v.design, design);
+        return { status: "ok", design, notes: a.notes, uncertain: kept.filter((p) => pathExists(design, p)), attempts, ...(a.frame ? { frame: a.frame } : {}), ...(boxes ? { boxes } : {}) };
       }
       problems = v.problems;
     }
@@ -643,6 +644,25 @@ async function askDesign(o: IntakeOptions, system: string, firstText: string, ex
     previous = answer.text;
   }
   return { status: "invalid", problems, attempts };
+}
+
+/**
+ * Paths into the trims (`trims.2.height`) carried over a change of the trims list: each follows its trim by id, and
+ * goes when its trim went (a fascia merged into another).
+ */
+export function trimPathsAfter(paths: readonly string[], before: Pick<Design, "trims">, after: Pick<Design, "trims">): string[] {
+  const out: string[] = [];
+  for (const p of paths) {
+    const m = /^trims\.(\d+)(.*)$/.exec(p);
+    if (!m) {
+      out.push(p);
+      continue;
+    }
+    const id = before.trims?.[Number(m[1])]?.id;
+    const k = after.trims?.findIndex((t) => t.id === id) ?? -1;
+    if (id !== undefined && k >= 0) out.push(`trims.${k}${m[2]}`);
+  }
+  return [...new Set(out)];
 }
 
 /** Reads a drawing into a validated design proposal, repairing rejected answers up to `maxRepairs` times. */

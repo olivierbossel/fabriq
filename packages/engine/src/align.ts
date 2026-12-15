@@ -2,6 +2,7 @@ import type { Compartment, Design, HandleRef } from "./design.ts";
 import { resolvedCabinetOf, updateNode } from "./edit.ts";
 import { resolvedNodes } from "./normalize.ts";
 import type { CompanyProfile } from "./profile.ts";
+import { fillersOf } from "./trims.ts";
 
 /** How far a raised cabinet's side may be from a floor cabinet's side and still be taken as standing over it, mm. */
 export const SIDE_TOLERANCE = 100;
@@ -17,8 +18,9 @@ function alignSides(design: Design): Design {
   let cursor = 0;
   for (const c of design.cabinets) {
     if ((c.placement?.z ?? 0) > 0) continue;
-    const x = c.placement ? c.placement.x : cursor + (c.fillers?.left ?? 0);
-    if (!c.placement || (c.placement.rotation ?? 0) === 0) cursor = x + c.width + (c.fillers?.right ?? 0);
+    const f = fillersOf(design, c.id);
+    const x = c.placement ? c.placement.x : cursor + f.left;
+    if (!c.placement || (c.placement.rotation ?? 0) === 0) cursor = x + c.width + f.right;
     edges.push(x, x + c.width);
   }
   const near = (v: number) => edges.reduce<number | null>((best, e) => (Math.abs(e - v) <= SIDE_TOLERANCE && (best === null || Math.abs(e - v) < Math.abs(best - v)) ? e : best), null);
@@ -137,66 +139,4 @@ function findCompartment(n: Compartment | undefined, id: string): Compartment | 
   return undefined;
 }
 
-/** A cabinet's extent in the front view, fillers included, and its top line (mm from the floor). */
-export interface FrontEdge { left: number; right: number; top: number; turned: boolean }
-
-/**
- * The cabinets a fascia on cabinet `i` with `span` covers: `i`, then each next cabinet to its right that touches the
- * last one (its left edge on the last one's right edge) and shares its top line, `span` in all at most. A run follows
- * the top line, whatever the design order (floor units come before wall units there).
- */
-export function fasciaRun(edges: readonly FrontEdge[], i: number, span: number): number[] {
-  const run = [i];
-  const at = edges[i]!;
-  while (run.length < span) {
-    const last = edges[run[run.length - 1]!]!;
-    const k = edges.findIndex((e, j) => !run.includes(j) && !e.turned && Math.abs(e.top - at.top) < 1 && Math.abs(e.left - last.right) < 1);
-    if (k < 0) break;
-    run.push(k);
-  }
-  return run;
-}
-
-/** The front edges of a design's cabinets where the layout puts them (side by side in design order, or where placed). */
-export function frontEdges(design: Pick<Design, "cabinets">): FrontEdge[] {
-  let cursor = 0;
-  return design.cabinets.map((c) => {
-    const z = c.placement?.z ?? 0;
-    const x = c.placement ? c.placement.x : cursor + (c.fillers?.left ?? 0);
-    if (!c.placement || ((c.placement.rotation ?? 0) === 0 && !z)) cursor = x + c.width + (c.fillers?.right ?? 0);
-    return { left: x - (c.fillers?.left ?? 0), right: x + c.width + (c.fillers?.right ?? 0), top: z + c.height, turned: !!c.placement?.rotation };
-  });
-}
-
-/**
- * A fascia is ONE board over the whole band it belongs to: the cabinets side by side along its top line (each one's
- * left edge on the last one's right edge, the same top), whether the band was given on each of them, once with a
- * span, or with a span that counts other cabinets. The leftmost cabinet of the band carries it, with `span` their
- * count (1 when it stands alone); the others lose theirs. Its height is the one given on that leftmost cabinet, or
- * else the first one given.
- *
- * Drawing intake applies it to every reading: a band is drawn across the whole top line, and a model either gives it
- * on each cabinet or miscounts its span.
- */
-export function mergeFascias(design: Design): Design {
-  const edges = frontEdges(design);
-  const level = (a: number, b: number) => Math.abs(edges[a]!.top - edges[b]!.top) < 1;
-  const next = (j: number, dir: 1 | -1) => edges.findIndex((e, k) => k !== j && !e.turned && level(j, k)
-    && Math.abs(dir === 1 ? e.left - edges[j]!.right : edges[j]!.left - e.right) < 1);
-  const cabinets = design.cabinets.map((c) => ({ ...c }));
-  const done = new Set<number>();
-  for (let i = 0; i < design.cabinets.length; i++) {
-    if (!design.cabinets[i]!.fascia || edges[i]!.turned || done.has(i)) continue;
-    // The whole band: from i to the leftmost touching cabinet on its line, then to the rightmost.
-    let first = i;
-    for (let k = next(first, -1); k >= 0 && !done.has(k); k = next(first, -1)) first = k;
-    const run = [first];
-    for (let k = next(first, 1); k >= 0 && !run.includes(k) && !done.has(k); k = next(run[run.length - 1]!, 1)) run.push(k);
-    run.forEach((k) => done.add(k));
-    const height = (design.cabinets[first]!.fascia ?? design.cabinets[run.find((k) => design.cabinets[k]!.fascia)!]!.fascia)!.height;
-    for (const k of run) delete cabinets[k]!.fascia;
-    cabinets[first]!.fascia = run.length > 1 ? { height, span: run.length } : { height };
-  }
-  const changed = cabinets.some((c, k) => JSON.stringify(c.fascia) !== JSON.stringify(design.cabinets[k]!.fascia));
-  return changed ? { ...design, cabinets } : design;
-}
+export { frontEdges, mergeFascias, topBand, type FrontEdge } from "./trims.ts";
