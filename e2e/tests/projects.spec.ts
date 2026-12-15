@@ -20,9 +20,12 @@ test.describe("Projects", () => {
     await app.createProject("Kitchen Rossi", "Famille Rossi");
     await expect(page.getByRole("heading", { level: 1, name: "Kitchen Rossi" })).toBeVisible();
 
+    await expect.poll(async () => JSON.stringify(await app.storage("timbr.projects"))).toContain("Kitchen Rossi");
     await page.reload();
+    await expect(page.getByRole("heading", { level: 1, name: "Kitchen Rossi" })).toBeVisible(); // reopened
     await app.command("Projects");
-    await expect(page.getByRole("row", { name: /Kitchen Rossi/ })).toContainText("Famille Rossi");
+    await expect(app.panels.getByRole("button", { name: "Open Kitchen Rossi" })).toBeVisible();
+    await expect(app.panels.getByRole("row").filter({ hasText: "Kitchen Rossi" })).toContainText("Famille Rossi");
     await expect(page.getByRole("button", { name: `Open ${SAMPLE}` })).toBeVisible();
   });
 
