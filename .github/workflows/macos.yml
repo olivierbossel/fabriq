@@ -1,0 +1,98 @@
+# Builds the macOS release of the desktop app (.dmg) on a macOS runner: Apple Silicon always, Intel when asked.
+# Start it from the Actions tab (Run workflow, tick "Intel" for an x86_64 build too) or by pushing a tag v* (Apple
+# Silicon only). The disk images are attached to the run as "timbr-macos-<arch>"; on a tag also to a draft release.
+#
+# Signing: with the repository secrets below the app is signed with a Developer ID and notarized, and opens without a
+# warning. Without them it is signed ad hoc: after downloading, the first launch needs System Settings › Privacy &
+# Security › "Open Anyway" (or `xattr -dr com.apple.quarantine /Applications/timbr.app`).
+#   APPLE_CERTIFICATE (base64 .p12), APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY,
+#   APPLE_ID, APPLE_PASSWORD (app-specific password), APPLE_TEAM_ID
+name: macOS build
+
+on:
+  workflow_dispatch:
+    inputs:
+      intel:
+        description: Also build for Intel Macs (x86_64)
+        type: boolean
+        default: false
+  push:
+    tags: ["v*"]
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(inputs.intel && '[{"runner":"macos-latest","target":"aarch64-apple-darwin","arch":"apple-silicon"},{"runner":"macos-15-intel","target":"x86_64-apple-darwin","arch":"intel"}]' || '[{"runner":"macos-latest","target":"aarch64-apple-darwin","arch":"apple-silicon"}]') }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4 # version from package.json "packageManager"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.19.0
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+          key: ${{ matrix.target }}
+
+      # llama-server (llama.cpp, the local models' sidecar) is built from source by scripts/fetch-llama-server.mjs;
+      # it skips the build when the binary for the pinned commit is already there.
+      - name: Pinned llama.cpp commit
+        id: llama
+        run: echo "commit=$(grep -oE 'LLAMA_COMMIT = "[0-9a-f]+"' apps/desktop/scripts/fetch-llama-server.mjs | grep -oE '[0-9a-f]{40}')" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            apps/desktop/src-tauri/binaries/llama-server-${{ matrix.target }}
+            apps/desktop/src-tauri/binaries/llama-server-${{ matrix.target }}.version
+          key: llama-server-${{ matrix.target }}-${{ steps.llama.outputs.commit }}
+
+      - run: pnpm install --frozen-lockfile
+
+      # beforeBuildCommand builds llama-server (Xcode tools + CMake, both on the runner) and the front end.
+      - name: Build
+        working-directory: apps/desktop
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ -n "$APPLE_CERTIFICATE" ]; then
+            pnpm tauri build --bundles app,dmg
+          else
+            unset APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID
+            pnpm tauri build --bundles app,dmg --config '{"bundle":{"macOS":{"signingIdentity":"-"}}}'
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: timbr-macos-${{ matrix.arch }}
+          if-no-files-found: error
+          path: apps/desktop/src-tauri/target/release/bundle/dmg/*.dmg
+
+      - name: Draft release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          files: apps/desktop/src-tauri/target/release/bundle/dmg/*.dmg
