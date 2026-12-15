@@ -1,6 +1,7 @@
 import { Check } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -19,7 +20,7 @@ type Choice = "update" | "open" | "other" | "new";
  * Validate… (DESIGN.md: Conversion workspace): the meuble's name and where it goes — the meuble it was reopened from,
  * the open project, another stored project (a searchable list) or a new project.
  */
-export function ValidateDialog({ open, onOpenChange, unitName, fileBase, origin, openProject, projects, onConfirm }: {
+export function ValidateDialog({ open, onOpenChange, unitName, fileBase, origin, openProject, projects, onConfirm, rules = [] }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Default meuble name: the first cabinet's name, else the file's. */
@@ -29,7 +30,9 @@ export function ValidateDialog({ open, onOpenChange, unitName, fileBase, origin,
   /** The project open in the window, if any. */
   openProject: { id: string; name: string; customer: string } | null;
   projects: ProjectSummary[];
-  onConfirm: (target: ConversionTarget, unitName: string) => Promise<void>;
+  /** Rule suggestions still waiting for a decision, by version: the ticked ones are kept on confirm. */
+  rules?: ReadonlyArray<{ n: number; text: string }>;
+  onConfirm: (target: ConversionTarget, unitName: string, keepRules: number[]) => Promise<void>;
 }) {
   const { t } = useI18n();
   const d = t.conversion.dialog;
@@ -42,6 +45,7 @@ export function ValidateDialog({ open, onOpenChange, unitName, fileBase, origin,
   const [project, setProject] = useState({ name: fileBase, customer: "" });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [keep, setKeep] = useState<ReadonlySet<number>>(new Set());
   const nameRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -50,6 +54,7 @@ export function ValidateDialog({ open, onOpenChange, unitName, fileBase, origin,
     setOther(null);
     setProject({ name: fileBase, customer: openProject?.customer ?? "" });
     setError(null);
+    setKeep(new Set(rules.map((r) => r.n)));
     // Reset when opened.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -68,7 +73,7 @@ export function ValidateDialog({ open, onOpenChange, unitName, fileBase, origin,
     setBusy(true);
     setError(null);
     try {
-      await onConfirm(target, name.trim());
+      await onConfirm(target, name.trim(), rules.filter((r) => keep.has(r.n)).map((r) => r.n));
       onOpenChange(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -146,6 +151,22 @@ export function ValidateDialog({ open, onOpenChange, unitName, fileBase, origin,
               ))}
             </RadioGroup>
           </fieldset>
+
+          {rules.length > 0 && (
+            <fieldset className="grid gap-1.5">
+              <legend className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
+                {d.rules}
+                <InfoTip label={d.rules}>{d.rulesHint}</InfoTip>
+              </legend>
+              {rules.map((r) => (
+                <div key={r.n} className="flex items-start gap-2.5">
+                  <Checkbox id={`${id}-rule-${r.n}`} checked={keep.has(r.n)} className="mt-0.5"
+                    onCheckedChange={(v) => setKeep((k) => { const next = new Set(k); if (v === true) next.add(r.n); else next.delete(r.n); return next; })} />
+                  <Label htmlFor={`${id}-rule-${r.n}`} className="cursor-pointer text-sm font-normal leading-snug text-foreground">{r.text}</Label>
+                </div>
+              ))}
+            </fieldset>
+          )}
 
           {choice === "other" && !other && <p className="text-xs text-muted-foreground">{d.chooseProject}</p>}
           {error && <p className="text-xs font-medium text-foreground" role="alert">{d.failed(error)}</p>}

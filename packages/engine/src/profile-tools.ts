@@ -1,8 +1,9 @@
 import { EngineInputError, type InputIssue } from "./errors.ts";
 import { parseProfile } from "./normalize.ts";
 import {
-  BoardSchema, CompanyProfileSchema, ConstructionSchema, ContactSchema, DocumentsSchema, EdgeBandSchema, HardwareSchema, MachineSchema, MarketSchema, PaymentSchema,
+  BoardSchema, CompanyProfileSchema, ConstructionSchema, ContactSchema, DocumentsSchema, EdgeBandSchema, HardwareSchema, IntakeRuleSchema, MachineSchema, MarketSchema, PaymentSchema,
   PricingSchema,
+  MAX_INTAKE_RULES,
   type CompanyProfileInput,
 } from "./profile.ts";
 
@@ -37,7 +38,7 @@ export interface ProfileChange {
 }
 
 /** Lists matched by a key field rather than by position. */
-const KEYED: Record<string, string> = { machines: "id", boards: "id", edgeBands: "id", hardware: "id", "pricing.markets": "code" };
+const KEYED: Record<string, string> = { machines: "id", boards: "id", edgeBands: "id", hardware: "id", intakeRules: "id", "pricing.markets": "code" };
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -73,6 +74,7 @@ function normalised(p: unknown): unknown {
   out.boards = list(p.boards, BoardSchema as unknown as Schema);
   out.edgeBands = list(p.edgeBands, EdgeBandSchema as unknown as Schema);
   out.hardware = list(p.hardware, HardwareSchema as unknown as Schema);
+  out.intakeRules = list(p.intakeRules ?? [], IntakeRuleSchema as unknown as Schema);
   out.construction = lenient(ConstructionSchema as unknown as Schema, p.construction);
   out.contact = lenient(ContactSchema as unknown as Schema, p.contact ?? {});
   out.payment = lenient(PaymentSchema as unknown as Schema, p.payment ?? {});
@@ -154,3 +156,14 @@ export function profileReferences(profile: Pick<CompanyProfileInput, "constructi
 
 /** The construction setting keys that hold a reference of each kind. */
 export const PROFILE_REFERENCE_KEYS = USES;
+
+/** The next free rule id (`r1`, `r2`…), never reusing a number in use. */
+export function freeRuleId(rules: readonly { id: string }[]): string {
+  const used = rules.map((r) => /^r(\d+)$/.exec(r.id)).filter((m): m is RegExpExecArray => m !== null).map((m) => Number(m[1]));
+  return `r${used.length ? Math.max(...used) + 1 : 1}`;
+}
+
+/** Active rules, newest last, at most `MAX_INTAKE_RULES` (the newest kept). */
+export function activeRules<T extends { enabled?: boolean }>(rules: readonly T[] | undefined): T[] {
+  return (rules ?? []).filter((r) => r.enabled !== false).slice(-MAX_INTAKE_RULES);
+}

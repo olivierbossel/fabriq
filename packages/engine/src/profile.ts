@@ -361,6 +361,27 @@ export const MachiningSchema = z.object({
 });
 export type Machining = z.infer<typeof MachiningSchema>;
 
+/** At most this many rules are active: more would crowd the drawing-reading prompt. */
+export const MAX_INTAKE_RULES = 40;
+export const MAX_RULE_LENGTH = 300;
+
+/**
+ * A rule the AI follows when it reads a drawing, written or approved by the workshop (DESIGN.md: Drawing rules). Rules
+ * override the industry defaults and the habits learned from past jobs; what a drawing writes overrides them.
+ */
+export const IntakeRuleSchema = z.object({
+  /** `r1`, `r2`…: stable, the model reports the rules it applied by id. */
+  id: z.string().min(1),
+  text: z.string().trim().min(1).max(MAX_RULE_LENGTH),
+  enabled: z.boolean().default(true),
+  /** ISO date the rule was added. */
+  created: z.string().optional(),
+  /** The conversion the rule was suggested in. */
+  source: z.object({ fileName: z.string(), version: z.number().int().positive() }).optional(),
+});
+export type IntakeRule = z.infer<typeof IntakeRuleSchema>;
+export type IntakeRuleInput = z.input<typeof IntakeRuleSchema>;
+
 export const CompanyProfileSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -382,6 +403,8 @@ export const CompanyProfileSchema = z.object({
   documents: DocumentsSchema.prefault({}),
   nesting: NestingSchema.prefault({}),
   machining: MachiningSchema.prefault({}),
+  /** Rules for reading drawings (see `IntakeRuleSchema`). */
+  intakeRules: z.array(IntakeRuleSchema).default([]),
 });
 export type CompanyProfile = z.infer<typeof CompanyProfileSchema>;
 export type CompanyProfileInput = z.input<typeof CompanyProfileSchema>;

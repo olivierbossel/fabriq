@@ -1,4 +1,4 @@
-import type { DrawingBoxes, IntakeProblem, IntakeProgress, KeptConflict, KeptValue, ReworkPart } from "@timbr/ai";
+import type { DrawingBoxes, IntakeProblem, IntakeProgress, KeptConflict, KeptValue, ReworkPart, RuleSuggestion } from "@timbr/ai";
 import { diffDesigns, valueAtPath, type DesignInput } from "@timbr/engine";
 
 /**
@@ -9,6 +9,19 @@ import { diffDesigns, valueAtPath, type DesignInput } from "@timbr/engine";
 
 /** A part the person pointed at: version 2 path of the version's design and a short description. */
 export type PointedPart = ReworkPart;
+
+/**
+ * A workshop rule the model proposed in a rework round (DESIGN.md: Drawing rules), and what the person did with it.
+ * `text` empty: no new rule, only `conflict`, a rule that led to the corrected mistake.
+ */
+export interface RuleCard {
+  text: string;
+  /** Id of the rule the new one replaces. */
+  replaces?: string;
+  /** Id of a rule that went against the correction. */
+  conflict?: string;
+  state: "pending" | "kept" | "dismissed";
+}
 
 export interface Version {
   /** 1, 2, … in order of creation. */
@@ -33,6 +46,10 @@ export interface Version {
   model?: string;
   ms?: number;
   at: number;
+  /** Ids of the workshop rules the model says it followed. */
+  rulesApplied?: string[];
+  /** A rule the model proposed from this round's correction. */
+  suggestion?: RuleCard;
 }
 
 export type Stage =
@@ -56,7 +73,11 @@ export type ConversionAction =
   | { type: "progress"; progress: IntakeProgress }
   | { type: "failed"; error?: string; problems?: IntakeProblem[] }
   | { type: "cancelled" }
-  | { type: "read"; design: DesignInput; notes: string[]; uncertain: string[]; conflicts?: KeptConflict[]; boxes?: DrawingBoxes; model?: string; ms?: number; at: number }
+  | {
+    type: "read"; design: DesignInput; notes: string[]; uncertain: string[]; conflicts?: KeptConflict[]; boxes?: DrawingBoxes; model?: string; ms?: number; at: number;
+    rulesApplied?: string[]; rule?: RuleSuggestion; ruleConflict?: string;
+  }
+  | { type: "suggestion"; n: number; state: RuleCard["state"]; text?: string }
   | { type: "edit"; design: DesignInput; at: number }
   | { type: "open"; n: number }
   | { type: "step"; by: -1 | 1 }
@@ -142,6 +163,10 @@ export function conversionReducer(s: ConversionState, a: ConversionAction): Conv
       if (a.boxes) v.boxes = a.boxes;
       if (a.model) v.model = a.model;
       if (a.ms !== undefined) v.ms = a.ms;
+      if (a.rulesApplied?.length) v.rulesApplied = a.rulesApplied;
+      if (rework && (a.rule || a.ruleConflict)) {
+        v.suggestion = { text: a.rule?.text ?? "", state: "pending", ...(a.rule?.replaces ? { replaces: a.rule.replaces } : {}), ...(a.ruleConflict ? { conflict: a.ruleConflict } : {}) };
+      }
       return {
         ...s, versions: [...s.versions, v], current: n, stage: { kind: "idle" },
         draft: rework ? { feedback: "", pointed: [] } : s.draft, pointMode: rework ? false : s.pointMode,
@@ -197,6 +222,13 @@ export function conversionReducer(s: ConversionState, a: ConversionAction): Conv
       if (!cur) return s;
       return { ...s, versions: s.versions.map((v) => (v.n === cur.n ? { ...v, uncertain: v.uncertain.filter((p) => p !== a.path) } : v)) };
     }
+    case "suggestion":
+      return {
+        ...s,
+        versions: s.versions.map((v) => (v.n === a.n && v.suggestion
+          ? { ...v, suggestion: { ...v.suggestion, state: a.state, ...(a.text !== undefined ? { text: a.text.trim() } : {}) } }
+          : v)),
+      };
     case "restore":
       return { ...initialConversion, versions: a.versions, current: a.current };
   }
@@ -205,4 +237,9 @@ export function conversionReducer(s: ConversionState, a: ConversionAction): Conv
 /** Whether feedback can be sent now. */
 export function canSend(s: ConversionState): boolean {
   return s.stage.kind !== "reading" && currentVersion(s) !== null && s.draft.feedback.trim() !== "";
+}
+
+/** Rule suggestions still waiting for the person's decision, newest last. */
+export function pendingSuggestions(s: ConversionState): Array<{ n: number; card: RuleCard }> {
+  return s.versions.filter((v) => v.suggestion?.state === "pending").map((v) => ({ n: v.n, card: v.suggestion! }));
 }

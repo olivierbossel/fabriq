@@ -86,6 +86,10 @@ export const KEYMAP = {
     reworkTab: "alt+1",
     valuesTab: "alt+2",
     discard: "escape",
+    /** The newest rule suggestion (DESIGN.md: Drawing rules). */
+    keepRule: "k",
+    editRule: "e",
+    dismissRule: "x",
   },
   design: {
     interior: "i",

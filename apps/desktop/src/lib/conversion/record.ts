@@ -30,6 +30,10 @@ const versionSchema = z.object({
   model: z.string().optional(),
   ms: z.number().optional(),
   at: z.number(),
+  rulesApplied: z.array(z.string()).optional(),
+  suggestion: z.object({
+    text: z.string(), replaces: z.string().optional(), conflict: z.string().optional(), state: z.enum(["pending", "kept", "dismissed"]),
+  }).optional(),
 });
 
 export const ConversionRecordSchema = z.object({

@@ -1,6 +1,6 @@
 import { resolveRoute, runIntake, runRework, type IntakeExample } from "@timbr/ai";
 import { diffDesigns, type AnyDesignInput, type Build, type CompanyProfile, type DesignChange, type DesignInput } from "@timbr/engine";
-import { ChevronLeft, ChevronRight, Crosshair, FileImage, GitCompareArrows, PencilLine, Send, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Crosshair, FileImage, GitCompareArrows, PencilLine, ScrollText, Send, X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -23,8 +23,10 @@ import { commitConversion, type ConversionTarget } from "../../lib/conversion/co
 import type { ConversionStart } from "../../lib/conversion/context";
 import { isChanged, isPointed, pointOfSource, rowContent, rowOf, type PointTarget } from "../../lib/conversion/pointing";
 import {
-  canSend, compareBase, conversionReducer, currentVersion, earlierFeedback, initialConversion, versionOf, type Version,
+  canSend, compareBase, conversionReducer, currentVersion, earlierFeedback, initialConversion, pendingSuggestions, versionOf, type RuleCard, type Version,
 } from "../../lib/conversion/session";
+import { countUse, loadUsage, publishRuleChange, saveUsage, type RuleChange } from "../../lib/intake-rules";
+import { useProfile } from "../../lib/profile-context";
 import type { Selection } from "../../lib/design-edit";
 import { baseName, DrawingFileError, openDrawing, type OpenedDrawing, type PreparedDrawing } from "../../lib/drawing-file";
 import { evaluate } from "../../lib/evaluate";
@@ -165,7 +167,7 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
     if (abort.current !== controller) return;
     abort.current = null;
     if (r.status === "ok") {
-      dispatch({ type: "read", design: r.design, notes: r.notes, uncertain: r.uncertain, ...(r.boxes ? { boxes: r.boxes } : {}), model: route.route.model, ms: Date.now() - started, at: Date.now() });
+      dispatch({ type: "read", design: r.design, notes: r.notes, uncertain: r.uncertain, ...(r.boxes ? { boxes: r.boxes } : {}), ...(r.rulesApplied ? { rulesApplied: r.rulesApplied } : {}), model: route.route.model, ms: Date.now() - started, at: Date.now() });
     } else {
       setFailure({ status: r.status, attempts: r.attempts.length, error: r.status === "provider_error" ? r.error : undefined, problems: r.status === "invalid" ? r.problems : undefined });
       dispatch(r.status === "cancelled" ? { type: "cancelled" } : { type: "failed", ...(r.status === "provider_error" ? { error: r.error } : { problems: r.problems }) });
@@ -191,7 +193,11 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
     if (abort.current !== controller) return;
     abort.current = null;
     if (r.status === "ok") {
-      dispatch({ type: "read", design: r.design, notes: r.notes, uncertain: r.uncertain, conflicts: r.conflicts, ...(r.boxes ? { boxes: r.boxes } : {}), model: route.route.model, ms: Date.now() - started, at: Date.now() });
+      dispatch({
+        type: "read", design: r.design, notes: r.notes, uncertain: r.uncertain, conflicts: r.conflicts, ...(r.boxes ? { boxes: r.boxes } : {}),
+        ...(r.rulesApplied ? { rulesApplied: r.rulesApplied } : {}), ...(r.rule ? { rule: r.rule } : {}), ...(r.ruleConflict ? { ruleConflict: r.ruleConflict } : {}),
+        model: route.route.model, ms: Date.now() - started, at: Date.now(),
+      });
     } else {
       setFailure({ status: r.status, attempts: r.attempts.length, error: r.status === "provider_error" ? r.error : undefined, problems: r.status === "invalid" ? r.problems : undefined });
       dispatch(r.status === "cancelled" ? { type: "cancelled" } : { type: "failed", ...(r.status === "provider_error" ? { error: r.error } : { problems: r.problems }) });
@@ -294,8 +300,12 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
   };
   const openId = nav.project?.id ?? null;
   const openSummary = openId ? projects.projects?.find((p) => p.id === openId) ?? null : null;
-  const commit = async (target: ConversionTarget, unitName: string) => {
+  const commit = async (target: ConversionTarget, unitName: string, keepRules: readonly number[] = []) => {
     if (!cur) return;
+    for (const n of keepRules) await keepRule(n);
+    // Use counts: every active rule was offered to this conversion; the kept version says which it followed.
+    const active = profile.intakeRules.filter((r) => r.enabled).map((r) => r.id);
+    if (active.length) saveUsage(profile.id, countUse(loadUsage(profile.id), active, cur.rulesApplied ?? []));
     const into = target.kind === "new" ? null : target.projectId;
     if (into && into === openId) await flushOpenProject();
     const r = await commitConversion(
@@ -313,6 +323,34 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
     onClose();
   };
 
+  /* Rule suggestions (DESIGN.md: Drawing rules) ---------------------------------------------------- */
+  const { reload: reloadProfile } = useProfile();
+  const [editingRule, setEditingRule] = useState<number | null>(null);
+  const ruleText = (id: string | undefined) => profile.intakeRules.find((r) => r.id === id)?.text;
+  const keepRule = async (n: number, text?: string) => {
+    const card = versionOf(s, n)?.suggestion;
+    if (!card || card.state !== "pending") return;
+    const t2 = (text ?? card.text).trim();
+    const change: RuleChange = t2
+      ? { text: t2, ...(card.replaces ? { replaces: card.replaces } : {}), source: { fileName: start.file.name, version: n } }
+      : card.conflict ? { disable: card.conflict } : {};
+    try {
+      await publishRuleChange(platform.profiles, change, t2 ? tc.rule.note(start.file.name, n) : tc.rule.offNote(card.conflict ?? "", start.file.name));
+      await reloadProfile();
+      dispatch({ type: "suggestion", n, state: "kept", ...(text !== undefined ? { text } : {}) });
+      setEditingRule(null);
+      toast.success(t2 ? tc.rule.added(t2) : tc.rule.turnedOff(card.conflict ?? ""));
+    } catch (e) {
+      toast.error(tc.rule.failed(e instanceof Error ? e.message : String(e)));
+    }
+  };
+  const dismissRule = (n: number) => {
+    dispatch({ type: "suggestion", n, state: "dismissed" });
+    setEditingRule(null);
+  };
+  const pendingRules = pendingSuggestions(s);
+  const lastPending = pendingRules[pendingRules.length - 1]?.n ?? null;
+
   /* Keys ------------------------------------------------------------------------------------------- */
   const km = KEYMAP.conversion;
   const keys: ShortcutDef[] = [
@@ -325,6 +363,9 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
     { id: "conversion.rework", keys: km.reworkTab, label: tc.rework, group: "view", when: onTop, run: () => setRail("rework") },
     { id: "conversion.values", keys: km.valuesTab, label: tc.values, group: "view", when: onTop, run: () => setRail("values") },
     { id: "conversion.discard", keys: km.discard, label: tc.keys.discard, group: "file", when: onTop, run: discard },
+    { id: "conversion.keepRule", keys: km.keepRule, label: tc.keys.keepRule, group: "tools", when: () => onTop() && lastPending !== null && editingRule === null, run: () => lastPending !== null && void keepRule(lastPending) },
+    { id: "conversion.editRule", keys: km.editRule, label: tc.keys.editRule, group: "tools", when: () => onTop() && lastPending !== null && editingRule === null, run: () => { setRail("rework"); setEditingRule(lastPending); } },
+    { id: "conversion.dismissRule", keys: km.dismissRule, label: tc.keys.dismissRule, group: "tools", when: () => onTop() && lastPending !== null && editingRule === null, run: () => lastPending !== null && dismissRule(lastPending) },
   ];
   useShortcuts("tool", keys, tc.keys.scope);
 
@@ -504,7 +545,8 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
           <RailTab value="values" label={tc.values} keys={km.valuesTab} count={cur?.uncertain.length || undefined} />
         </TabsList>
         <TabsContent value="rework" className="flex min-h-0 flex-col">
-          <Thread s={s} examples={examples.current?.titles ?? null} onOpen={(n) => !reading && dispatch({ type: "open", n })} />
+          <Thread s={s} examples={examples.current?.titles ?? null} onOpen={(n) => !reading && dispatch({ type: "open", n })}
+            rules={{ text: ruleText, editing: editingRule, last: lastPending, onKeep: (n, text) => void keepRule(n, text), onEdit: setEditingRule, onDismiss: dismissRule }} />
           <div className="grid shrink-0 gap-3 border-t bg-card px-5 py-4">
             {!ai.loaded ? null : !route.ok ? (
               <NoModel reason={route} provider={ai.settings.providers.find((p) => p.id === route.route?.providerId)} onOpenModels={onOpenModels} />
@@ -574,7 +616,7 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
           </AlertDialog>
           <ValidateDialog open={validating} onOpenChange={setValidating} unitName={unitName} fileBase={fileBase} origin={start.origin}
             openProject={openSummary ? { id: openSummary.id, name: openSummary.name, customer: openSummary.customer } : null}
-            projects={projects.projects ?? []} onConfirm={commit} />
+            projects={projects.projects ?? []} onConfirm={commit} rules={pendingRules.map(({ n, card }) => ({ n, text: card.text || tc.rule.offLabel(card.conflict ?? "", ruleText(card.conflict) ?? "") }))} />
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
@@ -652,7 +694,17 @@ function ChangeList({ base, changes }: { base: Version | null; changes: DesignCh
 }
 
 /** The Rework tab's thread: every version, its feedback and pointed parts, the model's notes and what it changed. */
-function Thread({ s, examples, onOpen }: { s: ReturnType<typeof conversionReducer>; examples: string[] | null; onOpen: (n: number) => void }) {
+interface ThreadRules {
+  text: (id: string | undefined) => string | undefined;
+  editing: number | null;
+  /** The newest pending suggestion: the keys act on it. */
+  last: number | null;
+  onKeep: (n: number, text?: string) => void;
+  onEdit: (n: number | null) => void;
+  onDismiss: (n: number) => void;
+}
+
+function Thread({ s, examples, onOpen, rules }: { s: ReturnType<typeof conversionReducer>; examples: string[] | null; onOpen: (n: number) => void; rules: ThreadRules }) {
   const { t, intl } = useI18n();
   const tc = t.conversion;
   const text = useValueText();
@@ -703,7 +755,11 @@ function Thread({ s, examples, onOpen }: { s: ReturnType<typeof conversionReduce
               {v.n === 1 && v.by === "ai" && examples && (
                 <span className="text-2xs text-muted-foreground">{examples.length ? tc.examples(examples.join(", ")) : tc.noExamples}</span>
               )}
+              {v.rulesApplied && v.rulesApplied.length > 0 && (
+                <span className="text-2xs text-muted-foreground" title={v.rulesApplied.map((id) => `${id} · ${rules.text(id) ?? ""}`).join("\n")}>{tc.rule.used(v.rulesApplied.length)}</span>
+              )}
             </button>
+            {v.suggestion && <RuleSuggestionCard n={v.n} card={v.suggestion} rules={rules} />}
           </li>
         );
       })}
@@ -772,6 +828,81 @@ function Composer({ s, disabled, onText, onUnpoint, onSend, pointToggle }: {
           <TooltipContent><TipWithKeys label={tc.sendHint} keys="enter" /></TooltipContent>
         </Tooltip>
       </div>
+    </div>
+  );
+}
+
+/**
+ * A rule the model proposed from a correction (DESIGN.md: Drawing rules): Keep adds it to the workshop's rules (a new
+ * profile version), Edit changes its words first, Dismiss drops it. Only the conflict, with no new rule: Keep turns the
+ * rule that went against the correction off.
+ */
+function RuleSuggestionCard({ n, card, rules }: { n: number; card: RuleCard; rules: ThreadRules }) {
+  const { t } = useI18n();
+  const tc = t.conversion;
+  const km = KEYMAP.conversion;
+  const editing = rules.editing === n;
+  const [draft, setDraft] = useState(card.text);
+  useEffect(() => { if (editing) setDraft(card.text); }, [editing, card.text]);
+  const keys = rules.last === n;
+  const replaced = card.replaces ? rules.text(card.replaces) : undefined;
+  const against = card.conflict ? rules.text(card.conflict) : undefined;
+  if (card.state !== "pending") {
+    return (
+      <p className="mt-1 flex items-center gap-1.5 px-3.5 text-2xs text-muted-foreground">
+        <ScrollText className="size-3 shrink-0" />
+        <span className="truncate">{card.state === "kept" ? tc.rule.keptState(card.text || card.conflict || "") : tc.rule.dismissedState}</span>
+      </p>
+    );
+  }
+  return (
+    <div role="group" aria-label={tc.rule.title} className="mt-1.5 grid gap-2 rounded-lg border border-highlight/60 bg-primary-soft/40 px-3.5 py-3">
+      <span className="flex items-center gap-1.5 text-xs font-medium text-primary-ink">
+        <ScrollText className="size-3.5 shrink-0" />
+        {card.text ? tc.rule.title : tc.rule.conflictTitle}
+        <InfoTip label={tc.rule.title}>{tc.rule.hint}</InfoTip>
+      </span>
+      {editing ? (
+        <Textarea aria-label={tc.rule.title} rows={2} value={draft} autoFocus className="min-h-14 resize-none bg-card text-sm"
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey && draft.trim()) { e.preventDefault(); rules.onKeep(n, draft); }
+            if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); rules.onEdit(null); }
+          }} />
+      ) : card.text ? <span className="text-sm text-foreground">{card.text}</span> : null}
+      {card.replaces && replaced && <span className="text-xs text-muted-foreground">{tc.rule.replaces(card.replaces, replaced)}</span>}
+      {card.conflict && against && <span className="text-xs text-foreground">{tc.rule.conflict(card.conflict, against)}</span>}
+      <span className="flex flex-wrap items-center gap-1.5">
+        {editing ? (
+          <>
+            <Button size="sm" disabled={!draft.trim()} onClick={() => rules.onKeep(n, draft)}>{tc.rule.save}</Button>
+            <Button size="sm" variant="ghost" onClick={() => rules.onEdit(null)}>{tc.rule.cancel}</Button>
+          </>
+        ) : (
+          <>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button size="sm" onClick={() => rules.onKeep(n)}>{card.text ? tc.rule.keep : tc.rule.turnOff}</Button>
+              </TooltipTrigger>
+              <TooltipContent>{keys ? <TipWithKeys label={card.text ? tc.rule.keepHint : tc.rule.turnOffHint} keys={km.keepRule} /> : card.text ? tc.rule.keepHint : tc.rule.turnOffHint}</TooltipContent>
+            </Tooltip>
+            {card.text && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button size="sm" variant="outline" onClick={() => rules.onEdit(n)}>{tc.rule.edit}</Button>
+                </TooltipTrigger>
+                <TooltipContent>{keys ? <TipWithKeys label={tc.rule.editHint} keys={km.editRule} /> : tc.rule.editHint}</TooltipContent>
+              </Tooltip>
+            )}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button size="sm" variant="ghost" onClick={() => rules.onDismiss(n)}>{tc.rule.dismiss}</Button>
+              </TooltipTrigger>
+              <TooltipContent>{keys ? <TipWithKeys label={tc.rule.dismissHint} keys={km.dismissRule} /> : tc.rule.dismissHint}</TooltipContent>
+            </Tooltip>
+          </>
+        )}
+      </span>
     </div>
   );
 }

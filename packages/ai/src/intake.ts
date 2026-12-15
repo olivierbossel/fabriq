@@ -1,6 +1,6 @@
 import {
   alignToRaised, deriveParts, handleDefaults, mergeFascias, DESIGN_V1_VERSION, downgradeDesign, downgradeDesignPath, EngineInputError, migrateDesignPath, parseDesign, parseProfile,
-  valueAtPath, withValueAtPath, dimensionStandard, gridWidths, type AnyDesignInput, type DimensionSystem, type CompanyProfile, type CompanyProfileInput, type Design, type InputIssue,
+  valueAtPath, withValueAtPath, dimensionStandard, gridWidths, activeRules, MAX_RULE_LENGTH, type IntakeRule, type AnyDesignInput, type DimensionSystem, type CompanyProfile, type CompanyProfileInput, type Design, type InputIssue,
 } from "@timbr/engine";
 import { complete } from "./adapters.ts";
 import { habitsText } from "./habits.ts";
@@ -44,8 +44,23 @@ export type DrawingFrame = [number, number, number, number];
  */
 export type DrawingBoxes = Record<string, [number, number, number, number]>;
 
+/** A workshop rule the model proposes from a correction (rework rounds): kept only when the person approves it. */
+export interface RuleSuggestion {
+  text: string;
+  /** Id of the existing rule this one refines, in place of adding another. */
+  replaces?: string;
+}
+
 export type IntakeResult =
-  | { status: "ok"; design: Design; notes: string[]; uncertain: string[]; attempts: IntakeAttempt[]; frame?: DrawingFrame; boxes?: DrawingBoxes }
+  | {
+    status: "ok"; design: Design; notes: string[]; uncertain: string[]; attempts: IntakeAttempt[]; frame?: DrawingFrame; boxes?: DrawingBoxes;
+    /** Ids of the workshop rules the model says it followed (known ids only). */
+    rulesApplied?: string[];
+    /** Rework rounds: a general rule the correction teaches, to propose to the person. */
+    rule?: RuleSuggestion;
+    /** Rework rounds: the id of a rule that led to the mistake being corrected. */
+    ruleConflict?: string;
+  }
   | { status: "invalid"; problems: IntakeProblem[]; attempts: IntakeAttempt[] }
   | { status: "provider_error"; error: string; attempts: IntakeAttempt[] }
   | { status: "cancelled"; attempts: IntakeAttempt[] };
@@ -328,6 +343,20 @@ const ANSWER = `Answer with ONE JSON object and nothing else. Write "units" FIRS
 }
 Paths use dots and zero-based indexes: cabinets.<i>.columns.<j>.sections.<k>.<field>. Values not listed in "uncertain" are taken as read from the drawing.`;
 
+/**
+ * The workshop's own rules for reading drawings (settings, or approved from corrections): active rules only, the newest
+ * when there are more than `MAX_INTAKE_RULES`; "" without any.
+ */
+export function workshopRulesText(rules: readonly (Pick<IntakeRule, "id" | "text"> & { enabled?: boolean })[] | undefined): string {
+  const active = activeRules(rules);
+  if (!active.length) return "";
+  return [
+    "Rules of this workshop, set by its people. They override the industry defaults and the learned habits; the values written on the drawing override them. Follow each rule that applies to this drawing.",
+    ...active.map((r) => `- [${r.id}] ${r.text.replace(/\s+/g, " ").trim()}`),
+    `Add "rulesApplied": ["r3", …] to your answer: the ids of the rules that changed your reading ([] when none did).`,
+  ].join("\n");
+}
+
 export function boardsText(profile: CompanyProfile): string {
   const lines = profile.boards.map((b) => `- "${b.id}": ${b.name}${b.supplierRef ? ` (${b.supplierRef})` : ""}, ${b.thickness} mm`);
   return `Boards of this workshop (use an id only if the drawing names that board or decor; otherwise omit carcassBoardId and frontBoardId):
@@ -367,6 +396,7 @@ export function intakeSystemPrompt(profileInput: CompanyProfileInput | CompanyPr
     rulesText(defaults.system),
     defaultsText(defaults),
     habitsText(k.habits ?? []),
+    workshopRulesText(profile.intakeRules),
     boardsText(profile),
     examplesText(k.examples),
     ANSWER,
@@ -423,7 +453,10 @@ export function normalisePath(path: string): string {
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x.trim() !== "").map((x) => x.trim()) : typeof v === "string" && v.trim() ? [v.trim()] : []);
 
 /** The parts of an answer that are used: the design (as given), notes and uncertain paths. Everything else is dropped. */
-export function extractAnswer(data: unknown): { design: unknown; notes: string[]; uncertain: string[]; frame?: DrawingFrame; boxes?: DrawingBoxes } {
+export function extractAnswer(data: unknown): {
+  design: unknown; notes: string[]; uncertain: string[]; frame?: DrawingFrame; boxes?: DrawingBoxes;
+  rulesApplied?: string[]; rule?: RuleSuggestion; ruleConflict?: string;
+} {
   const o = (data && typeof data === "object" && !Array.isArray(data) ? data : {}) as Record<string, unknown>;
   // A model may answer with the design itself.
   let design: unknown = "design" in o ? o.design : "cabinets" in o ? o : undefined;
@@ -434,7 +467,33 @@ export function extractAnswer(data: unknown): { design: unknown; notes: string[]
   const f = o.frame;
   const frame = Array.isArray(f) && f.length === 4 && f.every((v) => typeof v === "number" && Number.isFinite(v)) && f[0] < f[2] && f[1] < f[3] ? (f as DrawingFrame) : undefined;
   const boxes = boxesOf(o.boxes);
-  return { design, notes: strings(o.notes), uncertain: strings(o.uncertain).map(normalisePath), ...(frame ? { frame } : {}), ...(boxes ? { boxes } : {}) };
+  const rule = ruleOf(o.rule);
+  const conflict = typeof o.ruleConflict === "string" && o.ruleConflict.trim() ? o.ruleConflict.trim() : undefined;
+  const applied = [...new Set(strings(o.rulesApplied).map((s) => s.trim()))];
+  return {
+    design, notes: strings(o.notes), uncertain: strings(o.uncertain).map(normalisePath), ...(frame ? { frame } : {}), ...(boxes ? { boxes } : {}),
+    ...(applied.length ? { rulesApplied: applied } : {}), ...(rule ? { rule } : {}), ...(conflict ? { ruleConflict: conflict } : {}),
+  };
+}
+
+/** A rule suggestion from an answer: `{ text, replaces? }` or a bare string; anything else (null, empty) is none. */
+function ruleOf(v: unknown): RuleSuggestion | undefined {
+  const o = typeof v === "string" ? { text: v } : v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+  const text = typeof o?.text === "string" ? o.text.replace(/\s+/g, " ").trim().slice(0, MAX_RULE_LENGTH) : "";
+  if (!text) return undefined;
+  const replaces = typeof o?.replaces === "string" && o.replaces.trim() ? o.replaces.trim() : undefined;
+  return { text, ...(replaces ? { replaces } : {}) };
+}
+
+/** The rule fields of an answer, with only ids of the profile's rules. */
+function ruleFields(a: ReturnType<typeof extractAnswer>, profile: CompanyProfile): Pick<Extract<IntakeResult, { status: "ok" }>, "rulesApplied" | "rule" | "ruleConflict"> {
+  const known = new Set(profile.intakeRules.map((r) => r.id));
+  const rule = a.rule && a.rule.replaces !== undefined && !known.has(a.rule.replaces) ? { text: a.rule.text } : a.rule;
+  return {
+    ...(known.size ? { rulesApplied: (a.rulesApplied ?? []).filter((id) => known.has(id)) } : {}),
+    ...(rule ? { rule } : {}),
+    ...(a.ruleConflict && known.has(a.ruleConflict) ? { ruleConflict: a.ruleConflict } : {}),
+  };
 }
 
 /**
@@ -636,7 +695,7 @@ async function askDesign(o: IntakeOptions, system: string, firstText: string, ex
         // a fascia given on each cabinet of a run becomes one board over them.
         const design = mergeFascias(handleDefaults(alignToRaised(v.design, profile), profile));
         const kept = trimPathsAfter(uncertain, v.design, design);
-        return { status: "ok", design, notes: a.notes, uncertain: kept.filter((p) => pathExists(design, p)), attempts, ...(a.frame ? { frame: a.frame } : {}), ...(boxes ? { boxes } : {}) };
+        return { status: "ok", design, notes: a.notes, uncertain: kept.filter((p) => pathExists(design, p)), attempts, ...(a.frame ? { frame: a.frame } : {}), ...(boxes ? { boxes } : {}), ...ruleFields(a, profile) };
       }
       problems = v.problems;
     }
@@ -745,6 +804,9 @@ export type ReworkResult =
 
 export const MAX_EARLIER = 3;
 
+/** Asks a rework answer for a rule the workshop could keep, so the same correction is not needed on the next drawing. */
+export const RULE_ASK = `Also add "rule" to the object: when this correction shows a general habit or preference of the workshop that would apply to its other drawings too (how it builds, sizes or reads something), one short sentence stating it as a rule for reading its drawings, e.g. {"text": "End panels drawn at the ends of a run are 19 mm boards of the run, never separate cabinets."}; give "replaces": "<id>" when it refines one of the workshop's rules. Otherwise "rule": null: a value that only this drawing has is not a rule. When one of the workshop's rules led to the mistake, add "ruleConflict": "<id>".`;
+
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
@@ -772,6 +834,7 @@ export function reworkText(current: Design | AnyDesignInput, feedback: string, p
   if (pointed.length) lines.push(`Parts the person pointed at:\n${pointed.map((p) => `- ${path(p.path)}: ${p.label}`).join("\n")}`);
   if (keep.length) lines.push(`Values the person set by hand: keep them exactly.\n${keep.map((k) => `- ${path(k.path)} = ${JSON.stringify(shown(k))}`).join("\n")}`);
   lines.push("Look at the drawing again, apply the correction, and return the complete corrected JSON object (design, notes, uncertain, boxes). Change only what the correction needs.");
+  lines.push(RULE_ASK);
   return lines.join("\n\n");
 }
 

@@ -1,6 +1,6 @@
 import { diffProfiles } from "@timbr/engine";
 import {
-  Building2, Coins, Cog, Download, Drill, GitCompareArrows, Globe, History, Layers, Lock, RectangleHorizontal, Ruler, Upload, Wrench, X,
+  Building2, Coins, Cog, Download, Drill, GitCompareArrows, Globe, History, Layers, Lock, RectangleHorizontal, Ruler, ScrollText, Upload, Wrench, X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -20,6 +20,7 @@ import { ImpactPanel } from "../components/profile/ImpactPanel";
 import {
   BoardsSection, ConstructionSection, EdgeBandsSection, HardwareSection, MachinesSection, MachiningSection, MarketsSection, PricingSection, WorkshopSection,
 } from "../components/profile/sections";
+import { RulesSection } from "../components/profile/RulesSection";
 import { IconButton, Screen, TopBar } from "../components/shell/TopBar";
 import { useMediaQuery } from "../hooks/use-media-query";
 import { InfoTip } from "../components/InfoTip";
@@ -41,6 +42,7 @@ const SECTIONS: Array<{ key: SectionKey; icon: typeof Cog }> = [
   { key: "edgeBands", icon: RectangleHorizontal },
   { key: "hardware", icon: Wrench },
   { key: "construction", icon: Ruler },
+  { key: "rules", icon: ScrollText },
   { key: "machining", icon: Drill },
   { key: "pricing", icon: Coins },
   { key: "markets", icon: Globe },
@@ -63,6 +65,7 @@ function sectionOf(path: string): SectionKey {
   const head = path.split(".")[0] ?? "";
   if (head === "pricing") return path.startsWith("pricing.markets") ? "markets" : "pricing";
   if (head === "nesting") return "pricing";
+  if (head === "intakeRules") return "rules";
   if (head === "machines" || head === "boards" || head === "edgeBands" || head === "hardware" || head === "construction" || head === "machining") return head;
   return "workshop";
 }
@@ -154,7 +157,7 @@ export function ProfileScreen() {
   }, [issues]);
   const sizes: Partial<Record<SectionKey, number>> = {
     machines: shown.machines.length, boards: shown.boards.length, edgeBands: shown.edgeBands.length, hardware: shown.hardware.length,
-    markets: shown.pricing.markets.length, versions: versions.length,
+    markets: shown.pricing.markets.length, versions: versions.length, rules: (shown as { intakeRules?: unknown[] }).intakeRules?.length ?? 0,
   };
 
   /* Actions --------------------------------------------------------------------------------------- */
@@ -305,6 +308,7 @@ export function ProfileScreen() {
     edgeBands: () => <EdgeBandsSection />,
     hardware: () => <HardwareSection />,
     construction: () => <ConstructionSection />,
+    rules: () => <RulesSection />,
     machining: () => <MachiningSection />,
     pricing: () => <PricingSection />,
     markets: () => <MarketsSection />,

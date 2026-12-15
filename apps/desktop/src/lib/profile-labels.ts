@@ -60,7 +60,7 @@ export function profileIssueText(t: Messages, i: InputIssue): string {
 }
 
 const SECTION_OF: Record<string, keyof Messages["profileEditor"]["section"]> = {
-  machines: "machines", boards: "boards", edgeBands: "edgeBands", hardware: "hardware", construction: "construction", machining: "machining",
+  machines: "machines", boards: "boards", edgeBands: "edgeBands", hardware: "hardware", construction: "construction", machining: "machining", intakeRules: "rules",
 };
 
 /** "Boards › W1000-19 › Sheet price": where a change or a problem is, with item codes rather than positions. */
@@ -116,7 +116,8 @@ export function changePathText(t: Messages, path: readonly string[]): string {
 export function issuePath(profile: Profile, dotted: string): string[] {
   const parts = dotted.split(".").filter((x) => x !== "");
   const [head, idx, ...rest] = parts;
-  const list = head === "machines" || head === "boards" || head === "edgeBands" || head === "hardware" ? profile[head] : null;
+  const list = head === "machines" || head === "boards" || head === "edgeBands" || head === "hardware" ? profile[head]
+    : head === "intakeRules" ? (profile as { intakeRules?: Array<{ id: string }> }).intakeRules ?? null : null;
   if (list && idx !== undefined) {
     const item = list[Number(idx)];
     return [head!, item?.id || `#${Number(idx) + 1}`, ...rest];
