@@ -57,20 +57,20 @@ describe("construction checks", () => {
   });
 
   it("door_too_wide warns for a 700 mm leaf with {width: 700, max: 600}", () => {
-    // opening 684 + 19 - 3 = 700
-    const r = deriveParts(one({ width: 722, height: 700, depth: 400, columns: [{ sections: [{ kind: "door", door: "left" }] }] }), flat);
+    // one door over the whole cabinet, less the gap: 703 - 3 = 700
+    const r = deriveParts(one({ width: 703, height: 700, depth: 400, columns: [{ sections: [{ kind: "door", door: "left" }] }] }), flat);
     expect(r.messages).toContainEqual(expect.objectContaining({ code: "door_too_wide", level: "warning", params: { width: 700, max: 600 } }));
   });
 
   it("door_too_tall blocks a leaf above the hinge table", () => {
     const p = profileWith((x) => { x.construction.base = { type: "none", height: 0 }; x.construction.hingeTable = [{ maxDoorHeight: 900, count: 2 }, { maxDoorHeight: 1600, count: 3 }]; });
     const r = deriveParts(one({ width: 500, height: 1800, depth: 400, columns: [{ sections: [{ kind: "door", door: "right" }] }] }), p);
-    expect(r.messages).toContainEqual(expect.objectContaining({ code: "door_too_tall", level: "blocking", params: { height: 1778, max: 1600 } }));
+    expect(r.messages).toContainEqual(expect.objectContaining({ code: "door_too_tall", level: "blocking", params: { height: 1797, max: 1600 } }));
   });
 
   it("drawer_front_too_small blocks fronts below the minimum", () => {
     const r = deriveParts(one({ width: 600, height: 400, depth: 500, columns: [{ sections: [{ kind: "drawers", drawers: 5 }] }] }), flat);
-    expect(r.messages).toContainEqual(expect.objectContaining({ code: "drawer_front_too_small", level: "blocking", params: { height: 73.2, min: 90 } }));
+    expect(r.messages).toContainEqual(expect.objectContaining({ code: "drawer_front_too_small", level: "blocking", params: { height: 77, min: 90 } }));
   });
 
   it("no_slide_fits blocks when the depth is too shallow for the shortest slide", () => {

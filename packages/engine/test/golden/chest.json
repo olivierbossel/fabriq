@@ -1,5 +1,5 @@
 {
-  "engineVersion": "0.7.0",
+  "engineVersion": "0.8.0",
   "profileId": "atelier-demo",
   "profileVersion": 1,
   "cabinets": [
@@ -83,28 +83,28 @@
                 },
                 "fronts": [
                   {
-                    "x": 11,
-                    "z": 91,
-                    "width": 878,
-                    "height": 197.25
+                    "x": 1.5,
+                    "z": 81.5,
+                    "width": 897,
+                    "height": 202
                   },
                   {
-                    "x": 11,
-                    "z": 291.25,
-                    "width": 878,
-                    "height": 197.25
+                    "x": 1.5,
+                    "z": 286.5,
+                    "width": 897,
+                    "height": 202
                   },
                   {
-                    "x": 11,
+                    "x": 1.5,
                     "z": 491.5,
-                    "width": 878,
-                    "height": 197.25
+                    "width": 897,
+                    "height": 202
                   },
                   {
-                    "x": 11,
-                    "z": 691.75,
-                    "width": 878,
-                    "height": 197.25
+                    "x": 1.5,
+                    "z": 696.5,
+                    "width": 897,
+                    "height": 202
                   }
                 ],
                 "frontY": -19,
@@ -278,8 +278,8 @@
       "cabinetId": "chest",
       "role": "drawer_front",
       "boardId": "W1000-19",
-      "length": 878,
-      "width": 197.3,
+      "length": 897,
+      "width": 202,
       "thickness": 19,
       "grain": "none",
       "edges": {
@@ -307,7 +307,7 @@
       "role": "drawer_side",
       "boardId": "W1000-16",
       "length": 450,
-      "width": 157.3,
+      "width": 162,
       "thickness": 16,
       "grain": "none",
       "edges": {
@@ -339,7 +339,7 @@
       "role": "drawer_box_end",
       "boardId": "W1000-16",
       "length": 788,
-      "width": 157.3,
+      "width": 162,
       "thickness": 16,
       "grain": "none",
       "edges": {

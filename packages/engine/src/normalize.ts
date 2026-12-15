@@ -589,8 +589,21 @@ function innerSpacer(cover: Cover, ctx: Ctx): number {
   return cover.inset ? Math.max(base + cover.thickness, protrusion + 1) : Math.max(base, protrusion + 1);
 }
 
-function resolveFront(f: Front, path: string, x: number, z: number, width: number, height: number, chain: MaterialLevelEntry[], ctx: Ctx): ResolvedFront {
-  const { t, gap, profile } = ctx;
+/**
+ * How far an overlay front reaches past each edge of its opening: the whole of an outer board of the carcass (side, top,
+ * bottom), half of an inner one (upright, fixed shelf), less half the door gap either way, so fronts of cabinets side by
+ * side keep one gap between them, as inside a cabinet. Past an edge with no board (no top) it stops half a gap short.
+ */
+export function overlayReach(bounds: ResolvedNode["bounds"], ctx: Pick<Ctx, "cab" | "t" | "gap">): { left: number; right: number; below: number; above: number } {
+  const { cab, t, gap } = ctx;
+  const own = `${cab.id}/`;
+  const outer = (b: string) => b.startsWith(own) && /^(sideL|sideR|bottom\d*|top\d*)$/.test(b.slice(own.length));
+  const reach = (b: string | null) => (b === null ? -gap / 2 : outer(b) ? t - gap / 2 : (t - gap) / 2);
+  return { left: reach(bounds.left), right: reach(bounds.right), below: reach(bounds.below), above: reach(bounds.above) };
+}
+
+function resolveFront(f: Front, path: string, x: number, z: number, width: number, height: number, bounds: ResolvedNode["bounds"], chain: MaterialLevelEntry[], ctx: Ctx): ResolvedFront {
+  const { gap, profile } = ctx;
   const glass = f.glass ?? false;
   const slot = frontSlot(f);
   const levels = [elementEntry(f, slot), ...chain];
@@ -598,9 +611,10 @@ function resolveFront(f: Front, path: string, x: number, z: number, width: numbe
   const boardId = board?.boardId ?? null;
   const thickness = boardId ? boardOf(profile, boardId).thickness : 0;
   const position = f.position ?? "overlay";
-  // Overlay: half the boards around the opening, less half the gap on each side. Inset: inside the opening, a gap all round.
+  // Overlay: over the boards around the opening (see `overlayReach`). Inset: inside the opening, a gap all round.
+  const o = overlayReach(bounds, ctx);
   const r = position === "overlay"
-    ? { x: x - t / 2 + gap / 2, z: z - t / 2 + gap / 2, width: width + t - gap, height: height + t - gap }
+    ? { x: x - o.left, z: z - o.below, width: width + o.left + o.right, height: height + o.below + o.above }
     : { x: x + gap, z: z + gap, width: width - 2 * gap, height: height - 2 * gap };
   const leaves: ResolvedLeaf[] = f.kind === "double"
     ? [{ suffix: "L", x: r.x, width: (r.width - gap) / 2, hinge: "left" }, { suffix: "R", x: r.x + (r.width + gap) / 2, width: (r.width - gap) / 2, hinge: "right" }]
@@ -635,7 +649,7 @@ function spread<T extends { at?: number | undefined }>(list: T[], z: number, hei
 }
 
 function resolveElements(n: Compartment, path: string, node: Omit<ResolvedNode, "elements">, chain: MaterialLevelEntry[], cover: Cover | null, ctx: Ctx): ResolvedElement[] {
-  const { profile, t, gap } = ctx;
+  const { profile, gap } = ctx;
   const out: ResolvedElement[] = [];
   const elements = n.elements ?? [];
   const at = (e: Element) => `${path}/${e.id}`;
@@ -682,11 +696,12 @@ function resolveElements(n: Compartment, path: string, node: Omit<ResolvedNode, 
           const fh = (node.height - (count + 1) * gap) / count;
           for (let k = 0; k < count; k++) fronts.push({ x: node.x + side, z: node.z + gap + k * (fh + gap), width: node.width - 2 * side, height: fh });
         } else {
-          // Overlay, as v1: the stack covers half the boards around the opening.
-          const fh = (node.height + t) / count - gap;
-          const fw = node.width + t - gap;
-          const fx = node.x - t / 2 + gap / 2;
-          const fz = node.z - t / 2 + gap / 2;
+          // Overlay: the stack covers the boards around the opening as a door would (see `overlayReach`).
+          const o = overlayReach(node.bounds, ctx);
+          const fh = (node.height + o.below + o.above - (count - 1) * gap) / count;
+          const fw = node.width + o.left + o.right;
+          const fx = node.x - o.left;
+          const fz = node.z - o.below;
           for (let k = 0; k < count; k++) fronts.push({ x: fx, z: fz + k * (fh + gap), width: fw, height: fh });
         }
         const frontY = inner ? node.y + (cover?.inset ? gap : 0) : -thickness;
@@ -729,7 +744,7 @@ function resolveNode(n: Compartment, rect: { x: number; z: number; width: number
   const path = `${ctx.colPath}/${n.id}`;
   const chain = chainOf(ctx.design, cab, col, [n, ...[...ancestors].reverse()]);
   const carcassBoardId = resolveSlot(chain, "carcass", profile)!.boardId;
-  const front = n.front ? resolveFront(n.front, path, rect.x, rect.z, rect.width, rect.height, chain, ctx) : undefined;
+  const front = n.front ? resolveFront(n.front, path, rect.x, rect.z, rect.width, rect.height, bounds, chain, ctx) : undefined;
   const covering: Cover | null = front
     ? { path, inset: front.position === "inset", thickness: front.thickness, hinged: front.leaves.some((l) => l.hinge === "left" || l.hinge === "right") }
     : cover;

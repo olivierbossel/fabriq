@@ -49,7 +49,7 @@ The carcass height SHALL equal the overall height minus the base height. The bac
 - **THEN** the parts include 2 sides 720×560×19, a top and a bottom 562×560×19, and front and rear plinth boards
 
 ### Requirement: Fronts
-Doors and drawer fronts SHALL be full overlay and sized from the section opening plus half of each surrounding board, minus the profile door gap.
+Overlay doors and drawer fronts SHALL be sized from the section opening plus, at each edge, the whole of an outer carcass board (side, top, bottom) or half of an inner one (upright, fixed shelf, divider), less half the profile door gap; past an edge with no board (no top) they SHALL stop half a gap short. Fronts of cabinets standing side by side SHALL therefore keep one door gap between them, as inside one cabinet (a 600 mm one-door cabinet with a 3 mm gap: a 597 mm door).
 - A double door SHALL be split into two leaves separated by the door gap.
 - Stacked drawer fronts SHALL share the section height equally, with the door gap between them.
 - Fronts SHALL be banded on all four sides with the front edge band. Carcass parts SHALL be banded on their visible front edge with the carcass edge band.
@@ -106,6 +106,10 @@ Part paths SHALL use the ids of the tree (cabinet/column/compartment/element). A
 
 ### Requirement: Inner drawers clear of the hinges
 Drawers behind a hinged door (single leaf or pair) SHALL stand on spacers, as real inner drawers do: on each side of the opening the fronts and the boxes SHALL keep clear by the profile's inner drawer spacer (`construction.drawer.innerSpacer`, 16 mm in the sample profile), widened when the door turned 90° or more would still reach them (an overlay leaf: its thickness less half the carcass board plus half the gap; an inset leaf adds its own thickness), plus 1 mm. Fronts SHALL be the opening's width less two spacers, boxes that width less the box width deduction, centred in the opening. Drawers behind a flap or a panel, and inner drawers with no door, SHALL keep the door gap as before.
+
+#### Scenario: Cabinets side by side
+- **WHEN** a two-column cabinet of doors and a cabinet of drawers, each 600 mm wide, stand side by side with a 3 mm gap
+- **THEN** every front is 3 mm from the next one, across the upright and across the two cabinets' sides, and the outer fronts end 1.5 mm inside the furniture's ends
 
 #### Scenario: A pair of doors over inner drawers
 - **WHEN** a 762 mm opening behind a pair of doors holds two drawers with the sample profile

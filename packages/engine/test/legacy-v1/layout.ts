@@ -151,10 +151,14 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
           }
         }
 
-        // Fronts: half overlay on the surrounding boards, minus the gap (as derived and drawn).
-        const fx = col.x - t / 2 + gap / 2;
-        const fw = col.width + t - gap;
-        const fz = sec.z - t / 2 + gap / 2;
+        // Fronts (updated with the current engine): all of an outer board, half of an inner one, less half the gap.
+        const reach = (outer: boolean) => (outer ? t - gap / 2 : (t - gap) / 2);
+        const rl = reach(col.index === 0);
+        const fx = col.x - rl;
+        const fw = col.width + rl + reach(col.index === cab.columns.length - 1);
+        const rb = reach(si === 0);
+        const fz = sec.z - rb;
+        const fhAll = sec.height + rb + reach(si === col.sections.length - 1);
         if (sec.kind === "door") {
           if (sec.door === "double") {
             place("door", `${sec.path}/doorL`, DOOR, (s) => [fx, -s.y, fz]);
@@ -165,7 +169,7 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
         }
         if (sec.kind === "drawers") {
           const n = sec.drawers ?? 1;
-          const fh = (sec.height + t) / n - gap;
+          const fh = (fhAll - (n - 1) * gap) / n;
           for (let k = 0; k < n; k++) {
             const path = `${sec.path}/drawer${k}`;
             const frontZ = fz + k * (fh + gap);

@@ -21,7 +21,7 @@ Pieces SHALL be placed with the construction standards the parts were derived wi
 
 #### Scenario: Door in front of its opening
 - **WHEN** a single-column cabinet with one left door section is laid out
-- **THEN** the door lies in front of the carcass (y below 0), covering the opening and half of the surrounding boards minus the door gap
+- **THEN** the door lies in front of the carcass (y below 0), covering the opening and the whole of the surrounding outer boards, less half the door gap at each edge
 
 #### Scenario: Inset back in its grooves
 - **WHEN** a cabinet is laid out with an inset back

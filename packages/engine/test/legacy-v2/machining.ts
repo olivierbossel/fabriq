@@ -132,6 +132,12 @@ const lo = (p: PlacedPart, a: Axis) => p[a];
 const ext = (p: PlacedPart, a: Axis) => ({ x: p.dx, y: p.dy, z: p.dz })[a];
 const hi = (p: PlacedPart, a: Axis) => lo(p, a) + ext(p, a);
 const near = (a: number, b: number) => Math.abs(a - b) < 0.05;
+// Updated with the current engine: a hinge stays where its plate holes are on the hinge-side board.
+const onBoard = (at: number, board: PlacedPart, a: Axis, half: number, r: number) => {
+  const min = lo(board, a) + half + r;
+  const max = hi(board, a) - half - r;
+  return min > max ? at : Math.min(max, Math.max(min, at));
+};
 
 /** The frame of a piece whose machining face points along `normal` (± its thickness axis). */
 export function machiningFrame(p: PlacedPart, normal: V): PieceFrame {
@@ -468,7 +474,7 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
             const cupX = hingedOnLeft ? lo(door, "x") + h.cupEdgeDistance : hi(door, "x") - h.cupEdgeDistance;
             const vertical = hingedOnLeft ? left : right;
             for (const zc of hingeCentres(door.dz, count, h.endDistance)) {
-              const z = door.z + zc;
+              const z = vertical ? onBoard(door.z + zc, vertical, "z", h.plateHoles === 2 ? h.plateHoleSpacing / 2 : 0, m.screwHoles.diameter / 2) : door.z + zc;
               if (!f.glass) addBore(door, { at: [cupX, hi(door, "y"), z], dir: [0, -1, 0], diameter: h.cupDiameter, depth: h.cupDepth, through: false, purpose: "hinge_cup" });
               const plate = h.plateHoles === 1 ? [z] : h.plateHoles === 2 ? [z - h.plateHoleSpacing / 2, z + h.plateHoleSpacing / 2] : [];
               for (const pz of plate) intoVertical(vertical, hingedOnLeft, h.plateFrontDistance, pz, m.screwHoles.diameter, m.screwHoles.depth, "hinge_plate");
@@ -481,7 +487,7 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
             const cupZ = atTop ? hi(door, "z") - h.cupEdgeDistance : lo(door, "z") + h.cupEdgeDistance;
             const horizontal = atTop ? above : below;
             for (const xc of hingeCentres(door.dx, count, h.endDistance)) {
-              const x = door.x + xc;
+              const x = horizontal ? onBoard(door.x + xc, horizontal, "x", h.plateHoles === 2 ? h.plateHoleSpacing / 2 : 0, m.screwHoles.diameter / 2) : door.x + xc;
               if (!f.glass) addBore(door, { at: [x, hi(door, "y"), cupZ], dir: [0, -1, 0], diameter: h.cupDiameter, depth: h.cupDepth, through: false, purpose: "hinge_cup" });
               const plate = h.plateHoles === 1 ? [x] : h.plateHoles === 2 ? [x - h.plateHoleSpacing / 2, x + h.plateHoleSpacing / 2] : [];
               for (const px of plate) intoHorizontal(horizontal, !atTop, px, h.plateFrontDistance, m.screwHoles.diameter, m.screwHoles.depth, "hinge_plate");

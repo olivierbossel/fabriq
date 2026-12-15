@@ -131,7 +131,7 @@ describe("resolving open fronts", () => {
   });
 
   it("a pull-out behind a door never stays out with its door closed, and a door limited by a wall gives way", () => {
-    // One column: a door hinged on the left over a pull-out shelf; a wall 30 mm left of the cabinet keeps the door under
+    // One column: a door hinged on the left over a pull-out shelf; a wall 40 mm left of the cabinet keeps the door under
     // 90° (its handle would hit the wall). Whatever the order, the door stays open and the pull-out still fits.
     const d: DesignInput = {
       schemaVersion: 2,
@@ -141,7 +141,7 @@ describe("resolving open fronts", () => {
     const full = fullOf(b);
     const [door, pullout] = ["c1/a/r/door", "c1/a/r/p0"];
     expect(full.has(door) && full.has(pullout)).toBe(true);
-    const wall = boxOBB([-230, 0, -1000], [-30, 3000, 3000]);
+    const wall = boxOBB([-230, 0, -1000], [-40, 3000, 3000]);
     // Without the wall both open: the door turns past the shelf.
     const free = resolveOpenFronts({ layout: b.layout, cabinets: b.cabinets, open: [door, pullout] });
     expect(collisions(b, free)).toEqual([]);

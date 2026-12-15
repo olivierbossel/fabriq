@@ -1,5 +1,5 @@
 {
-  "engineVersion": "0.7.0",
+  "engineVersion": "0.8.0",
   "profileId": "atelier-demo",
   "profileVersion": 1,
   "cabinets": [
@@ -114,22 +114,22 @@
                 "kind": "model",
                 "hardwareId": "handle-160"
               },
-              "x": 11,
-              "z": 91,
-              "width": 987.5,
-              "height": 2198,
+              "x": 1.5,
+              "z": 81.5,
+              "width": 997,
+              "height": 2217,
               "y": -19,
               "leaves": [
                 {
                   "suffix": "L",
-                  "x": 11,
-                  "width": 492.25,
+                  "x": 1.5,
+                  "width": 497,
                   "hinge": "left"
                 },
                 {
                   "suffix": "R",
-                  "x": 506.25,
-                  "width": 492.25,
+                  "x": 501.5,
+                  "width": 497,
                   "hinge": "right"
                 }
               ]
@@ -204,15 +204,15 @@
                       "fronts": [
                         {
                           "x": 1001.5,
-                          "z": 91,
-                          "width": 987.5,
-                          "height": 206.5
+                          "z": 81.5,
+                          "width": 997,
+                          "height": 211.25
                         },
                         {
                           "x": 1001.5,
-                          "z": 300.5,
-                          "width": 987.5,
-                          "height": 206.5
+                          "z": 295.75,
+                          "width": 997,
+                          "height": 211.25
                         }
                       ],
                       "frontY": -19,
@@ -275,20 +275,20 @@
                     },
                     "x": 1001.5,
                     "z": 510,
-                    "width": 987.5,
-                    "height": 1779,
+                    "width": 997,
+                    "height": 1788.5,
                     "y": -19,
                     "leaves": [
                       {
                         "suffix": "L",
                         "x": 1001.5,
-                        "width": 492.25,
+                        "width": 497,
                         "hinge": "left"
                       },
                       {
                         "suffix": "R",
-                        "x": 1496.75,
-                        "width": 492.25,
+                        "x": 1501.5,
+                        "width": 497,
                         "hinge": "right"
                       }
                     ]
@@ -567,8 +567,8 @@
       "cabinetId": "wardrobe",
       "role": "door",
       "boardId": "W1000-19",
-      "length": 2198,
-      "width": 492.3,
+      "length": 2217,
+      "width": 497,
       "thickness": 19,
       "grain": "none",
       "edges": {
@@ -593,8 +593,8 @@
       "cabinetId": "wardrobe",
       "role": "door",
       "boardId": "W1000-19",
-      "length": 1779,
-      "width": 492.3,
+      "length": 1788.5,
+      "width": 497,
       "thickness": 19,
       "grain": "none",
       "edges": {
@@ -619,8 +619,8 @@
       "cabinetId": "wardrobe",
       "role": "drawer_front",
       "boardId": "W1000-19",
-      "length": 987.5,
-      "width": 206.5,
+      "length": 997,
+      "width": 211.3,
       "thickness": 19,
       "grain": "none",
       "edges": {
@@ -646,7 +646,7 @@
       "role": "drawer_side",
       "boardId": "W1000-16",
       "length": 550,
-      "width": 166.5,
+      "width": 171.3,
       "thickness": 16,
       "grain": "none",
       "edges": {
@@ -674,7 +674,7 @@
       "role": "drawer_box_end",
       "boardId": "W1000-16",
       "length": 897.5,
-      "width": 166.5,
+      "width": 171.3,
       "thickness": 16,
       "grain": "none",
       "edges": {

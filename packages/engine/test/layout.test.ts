@@ -120,11 +120,24 @@ describe("part layout", () => {
     expect(find(layout, "c1/plinthRear")[0]).toMatchObject({ y: 541, z: 0 });
   });
 
-  it("puts a door in front of its opening, half over the surrounding boards minus the gap", () => {
+  it("puts a door in front of its opening, over the outer boards and half the inner ones, minus half the gap", () => {
     const { layout } = run(one({ width: 600, height: 800, depth: 560, columns: [{ sections: [{ kind: "door", door: "left" }] }] }));
     const [door] = find(layout, "c1/col0/sec0/door");
-    // Opening: x 19..581, z 99..781; door = opening + t/2 on each side - gap/2.
-    expect(door).toMatchObject({ x: 19 - 9.5 + 1.5, y: -19, z: 99 - 9.5 + 1.5, dx: 578, dy: 19, dz: 698, axes: { length: "z", width: "x", thickness: "y" } });
+    // Opening: x 19..581, z 99..781, all round outer boards: door = carcass (x 0..600, z 80..800) less gap/2 each side.
+    expect(door).toMatchObject({ x: 1.5, y: -19, z: 81.5, dx: 597, dy: 19, dz: 717, axes: { length: "z", width: "x", thickness: "y" } });
+  });
+
+  it("keeps one gap between the fronts of cabinets side by side, as between the fronts of one cabinet", () => {
+    const { layout } = run({ schemaVersion: 1, cabinets: [
+      { id: "a", width: 600, height: 800, depth: 560, columns: [{ sections: [{ kind: "door", door: "left" }] }, { sections: [{ kind: "door", door: "right" }] }] },
+      { id: "b", width: 600, height: 800, depth: 560, columns: [{ sections: [{ kind: "drawers", drawers: 2 }] }] },
+    ] } as AnyDesignInput);
+    const fronts = layout.parts.filter((p) => p.role === "door" || p.role === "drawer_front").sort((p, q) => p.x - q.x);
+    const gaps = fronts.slice(1).map((p, i) => p.x - (fronts[i]!.x + fronts[i]!.dx)).filter((g) => g > 0);
+    expect(gaps).toEqual([expect.closeTo(3, 6), expect.closeTo(3, 6)]);
+    // An inner upright: half of it each side; the outer sides: all of them.
+    expect(fronts[0]!.x).toBeCloseTo(1.5, 6);
+    expect(fronts.at(-1)!.x + fronts.at(-1)!.dx).toBeCloseTo(1200 - 1.5, 6);
   });
 
   it("splits a double door into two leaves separated by the gap", () => {

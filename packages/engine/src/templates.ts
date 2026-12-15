@@ -63,7 +63,7 @@ const PRESETS: Record<TemplateId, () => Preset> = {
   }),
   /** Doors left and right (one in glass, with a glass shelf) around a stack of drawers, on a set-back plinth. */
   sideboard: () => ({
-    name: "Sideboard", width: 1800, height: 850, depth: 450,
+    name: "Sideboard", width: 1790, height: 850, depth: 450,
     base: { kind: "plinth", height: 80, setback: 30 },
     columns: [
       { id: "col0", root: { id: "sec0", front: { kind: "hinged_left" }, elements: [{ id: "shelf0", type: "shelf" }] } },

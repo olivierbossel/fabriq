@@ -55,18 +55,18 @@ describe("carcass", () => {
 describe("fronts and drawers", () => {
   const p = profileWith((x) => { x.construction.back.type = "none"; x.construction.base = { type: "none", height: 0 }; });
 
-  it("single door from a 562x682 opening is 578x698", () => {
-    // width 600 -> opening 562; height 720 -> opening 682
+  it("single door over a 600x720 carcass is 597x717", () => {
+    // over the whole carcass (its sides, top and bottom are outer boards), less half the gap at each edge
     const r = deriveParts(one({ width: 600, height: 720, depth: 560, columns: [{ sections: [{ kind: "door", door: "left" }] }] }), p);
     const [door] = byRole(r.parts, "door");
-    expect([door!.width, door!.length, door!.quantity]).toEqual([578, 698, 1]);
+    expect([door!.width, door!.length, door!.quantity]).toEqual([597, 717, 1]);
     expect(door!.edges).toEqual({ length1: "ABS-W1000-2", length2: "ABS-W1000-2", width1: "ABS-W1000-2", width2: "ABS-W1000-2" });
   });
 
   it("double door splits into two leaves separated by the gap", () => {
     const r = deriveParts(one({ width: 600, height: 720, depth: 560, columns: [{ sections: [{ kind: "door", door: "double" }] }] }), p);
     const [door] = byRole(r.parts, "door");
-    expect([door!.width, door!.quantity]).toEqual([287.5, 2]);
+    expect([door!.width, door!.quantity]).toEqual([297, 2]); // (597 - 3) / 2
   });
 
   it("selects the longest slide that fits: 540 depth, 10 clearance -> 500", () => {
@@ -76,8 +76,8 @@ describe("fronts and drawers", () => {
     expect(r.hardware.find((h) => h.kind === "slide")).toMatchObject({ hardwareId: "slide-500", quantity: 3 });
     const fronts = byRole(r.parts, "drawer_front");
     expect(fronts).toHaveLength(1);
-    // (682 + 19) / 3 - 3
-    expect([fronts[0]!.length, fronts[0]!.width, fronts[0]!.quantity]).toEqual([578, 230.7, 3]);
+    // (720 - 3 - 2 × 3) / 3
+    expect([fronts[0]!.length, fronts[0]!.width, fronts[0]!.quantity]).toEqual([597, 237, 3]);
     expect(qty(r.parts, "drawer_side")).toBe(6);
     expect(byRole(r.parts, "drawer_side")[0]!.length).toBe(500);
     expect(qty(r.parts, "drawer_bottom")).toBe(3);

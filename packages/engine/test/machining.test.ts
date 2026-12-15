@@ -197,7 +197,7 @@ describe("machining", () => {
 
   it("puts the hinge cups on the hinge side and the plates on the matching side", () => {
     for (const door of ["left", "right"] as const) {
-      const { machining, profile } = run(one({ width: 600, height: 1000, depth: 500, columns: [{ sections: [{ kind: "door", door, shelves: 0 }] }] }));
+      const { machining, profile } = run(one({ width: 600, height: 980, depth: 500, columns: [{ sections: [{ kind: "door", door, shelves: 0 }] }] }));
       const d = machining.pieces.find((p) => p.piece.role === "door")!;
       const h = profile.machining.hinges;
       const cups = d.operations.filter((o): o is Bore => o.kind === "bore" && o.purpose === "hinge_cup");

@@ -43,8 +43,8 @@ export const ALIGN_TOLERANCE = 150;
 
 /**
  * Splits of floor cabinets lined up with the underside of the raised cabinets (wall units), as a kitchen is built: the
- * fixed shelf under the top section of a tall unit sits at the height where the wall units start, so their fronts
- * line up. A split within `ALIGN_TOLERANCE` of a wall unit's underside, with one section above it, is moved there: the
+ * fixed shelf under the top section of a tall unit is centred at the height where the wall units start, so their
+ * fronts line up. A split within `ALIGN_TOLERANCE` of a wall unit's underside, with one section above it, is moved there: the
  * section above gets the exact clear height, and the section just under it gives up a size it fixed, when every
  * section under the split has one (so the sizes still add up). Other splits and cabinets stay as they are. Raised
  * cabinets are first put over the floor cabinets' sides they nearly meet (`alignSides`).
@@ -68,13 +68,15 @@ export function alignToRaised(design: Design, profile: CompanyProfile): Design {
       const kids = root?.split?.along === "height" && !root.front ? root.split.children : null;
       const given = col.root.split?.along === "height" ? col.root.split.children : null;
       if (!root || !kids || !given || kids.length < 2 || kids.length !== given.length) return;
-      // The boundary under the top section: the top of the section under it.
+      // The middle of the fixed shelf under the top section: fronts cover half of it (an inner board) and all of a wall
+      // unit's bottom (an outer board), so the middle on the wall units' underside lines the fronts up.
       const under = kids[kids.length - 2]!;
-      const at = under.z + under.height;
+      const half = root.split!.thickness / 2;
+      const at = under.z + under.height + half;
       const line = lines.reduce((best, z) => (Math.abs(z - at) < Math.abs(best - at) ? z : best));
       const off = Math.abs(line - at);
-      if (off < 0.5 || off > ALIGN_TOLERANCE || line <= root.z || line >= root.z + root.height) return;
-      const top = Math.round((root.z + root.height - line - root.split!.thickness) * 10) / 10;
+      if (off < 0.5 || off > ALIGN_TOLERANCE || line - half <= root.z || line + half >= root.z + root.height) return;
+      const top = Math.round((root.z + root.height - line - half) * 10) / 10;
       if (top <= 0) return;
       const children: Compartment[] = given.map((k, i) => (i === given.length - 1 ? { ...k, size: top } : k));
       if (children.slice(0, -1).every((k) => k.size !== undefined)) {

@@ -1,2 +1,2 @@
 /** Version of the calculation engine. Stored in every result so it can be reproduced. */
-export const ENGINE_VERSION = "0.7.0";
+export const ENGINE_VERSION = "0.8.0";

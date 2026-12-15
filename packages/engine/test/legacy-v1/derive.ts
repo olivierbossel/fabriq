@@ -115,14 +115,17 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
         vHoles[left]! += pins;
         vHoles[right]! += pins;
       }
-      if (sec.kind === "door") deriveDoor(sec, col.width, left, right);
-      if (sec.kind === "drawers") deriveDrawers(sec, col.width, left, right);
+      // Updated with the current engine: overlay fronts cover all of an outer board, half of an inner one, less half the gap.
+      const reach = (outer: boolean) => (outer ? t - c.doorGap / 2 : (t - c.doorGap) / 2);
+      const over = { w: reach(left === 0) + reach(right === n), h: reach(si === 0) + reach(si === col.sections.length - 1) };
+      if (sec.kind === "door") deriveDoor(sec, col.width, left, right, over);
+      if (sec.kind === "drawers") deriveDrawers(sec, col.width, left, right, over);
     });
   }
 
-  function deriveDoor(sec: ResolvedSection, openingWidth: number, left: number, right: number) {
-    const single = openingWidth + t - c.doorGap;
-    const height = sec.height + t - c.doorGap;
+  function deriveDoor(sec: ResolvedSection, openingWidth: number, left: number, right: number, over: { w: number; h: number }) {
+    const single = openingWidth + over.w;
+    const height = sec.height + over.h;
     const leaves = sec.door === "double" ? 2 : 1;
     const leafWidth = leaves === 2 ? (single - c.doorGap) / 2 : single;
     const hinges = hingeCount(profile, round1(height));
@@ -136,10 +139,10 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
     }
   }
 
-  function deriveDrawers(sec: ResolvedSection, openingWidth: number, left: number, right: number) {
+  function deriveDrawers(sec: ResolvedSection, openingWidth: number, left: number, right: number, over: { w: number; h: number }) {
     const count = sec.drawers ?? 1;
-    const frontHeight = (sec.height + t) / count - c.doorGap;
-    const frontWidth = openingWidth + t - c.doorGap;
+    const frontHeight = (sec.height + over.h - (count - 1) * c.doorGap) / count;
+    const frontWidth = openingWidth + over.w;
     const available = round1(innerDepth - c.drawer.rearClearance);
     const slide = selectSlide(profile, available);
     if (!slide) {
