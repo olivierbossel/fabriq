@@ -162,7 +162,7 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
     const r = await runIntake({
       ...(ex.list.length ? { examples: ex.list } : {}),
       habits: ex.habits,
-      transport: platform.transport, provider: route.provider, model: route.route.model, image: drawing.image, profile, signal: controller.signal,
+      transport: platform.transport, provider: route.provider, model: route.route.model, image: drawing.image, profile, signal: controller.signal, locale,
       onProgress: (progress) => !controller.signal.aborted && dispatch({ type: "progress", progress }),
     });
     if (abort.current !== controller) return;

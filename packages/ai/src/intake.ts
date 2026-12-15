@@ -92,6 +92,8 @@ export interface IntakeOptions {
   habits?: readonly AnyDesignInput[];
   /** The workshop's industry defaults. Default: the profile's values (`defaultsOf`). */
   defaults?: IntakeDefaults;
+  /** The interface's locale ("fr", "de"…): the notes are written in its language. Default English. */
+  locale?: string;
   /**
    * Draws a reading as the software sees it (front views side by side, labelled c1, c2…). Given, every accepted
    * reading is shown back to the model next to the drawing, `checks` times, to compare and correct.
@@ -420,6 +422,20 @@ export function intakeSystemPrompt(profileInput: CompanyProfileInput | CompanyPr
 }
 
 export const INTAKE_INSTRUCTION = "Read this drawing and describe the furniture as the design object. Answer with the JSON object only.";
+
+/** Languages the notes and a suggested rule can be written in, by the interface's locale code. */
+const RULE_LANGUAGES: Record<string, string> = { en: "English", fr: "French", de: "German", it: "Italian" };
+const languageOf = (locale = "en") => RULE_LANGUAGES[locale.slice(0, 2).toLowerCase()] ?? "English";
+
+/**
+ * Asks for the notes in the interface's language: the person checking the reading reads them. In the user turn, so
+ * the system prompt stays the same (and cached) whatever the language; nothing for English, the prompt's own language.
+ */
+export function notesLanguage(locale = "en"): string {
+  const language = languageOf(locale);
+  return language === "English" ? "" : `Write the "notes" in ${language}.`;
+}
+const withLanguage = (text: string, locale?: string) => { const l = notesLanguage(locale); return l ? `${text} ${l}` : text; };
 
 /** A hint on how to fix a problem, for the codes models most often get wrong. */
 function hint(p: IntakeProblem): string {
@@ -765,7 +781,8 @@ export function overlayCheckText(design: Design, width: number, height: number):
 export async function runIntake(o: IntakeOptions): Promise<IntakeResult> {
   const system = intakeSystemPrompt(o.profile, o);
   const ov = o.overlay;
-  let r = await askDesign(o, system, ov ? `${INTAKE_INSTRUCTION}\n\n${frameText(ov.width, ov.height)}` : INTAKE_INSTRUCTION);
+  const ask = withLanguage(INTAKE_INSTRUCTION, o.locale);
+  let r = await askDesign(o, system, ov ? `${ask}\n\n${frameText(ov.width, ov.height)}` : ask);
   for (let k = 0; k < (o.drawReading || ov ? o.checks ?? 1 : 0) && r.status === "ok"; k++) {
     if (o.signal?.aborted) break;
     const frame = r.frame;
@@ -822,15 +839,12 @@ export type ReworkResult =
 
 export const MAX_EARLIER = 3;
 
-/** Languages a suggested rule can be written in, by the interface's locale code. */
-const RULE_LANGUAGES: Record<string, string> = { en: "English", fr: "French", de: "German", it: "Italian" };
-
 /**
  * Asks a rework answer for a rule the workshop could keep, so the same correction is not needed on the next drawing.
  * The rule is written in the workshop's language (`locale`, e.g. "fr"): its people read and edit it.
  */
 export function ruleAsk(locale = "en", values: ReadonlyMap<string, TokenValue> = new Map()): string {
-  const language = RULE_LANGUAGES[locale.slice(0, 2).toLowerCase()] ?? "English";
+  const language = languageOf(locale);
   const ask = `${RULE_ASK} Write the rule's "text" in ${language}.`;
   if (!values.size) return ask;
   const list = [...values.values()].map((v) => `{${v.key}} = ${tokenText(v)}`).join(", ");
@@ -865,7 +879,7 @@ export function reworkText(current: Design | AnyDesignInput, feedback: string, p
   lines.push(`Correction asked now:\n${feedback.trim()}`);
   if (pointed.length) lines.push(`Parts the person pointed at:\n${pointed.map((p) => `- ${path(p.path)}: ${p.label}`).join("\n")}`);
   if (keep.length) lines.push(`Values the person set by hand: keep them exactly.\n${keep.map((k) => `- ${path(k.path)} = ${JSON.stringify(shown(k))}`).join("\n")}`);
-  lines.push("Look at the drawing again, apply the correction, and return the complete corrected JSON object (design, notes, uncertain, boxes). Change only what the correction needs.");
+  lines.push(withLanguage("Look at the drawing again, apply the correction, and return the complete corrected JSON object (design, notes, uncertain, boxes). Change only what the correction needs.", locale));
   lines.push(ruleAsk(locale, values));
   return lines.join("\n\n");
 }

@@ -48,3 +48,16 @@ describe("values (tokens)", () => {
     expect(ruleAsk("fr")).not.toContain("{kitchen_depth}");
   });
 });
+
+describe("notes language", () => {
+  it("asks for the notes in the interface language, nothing for English", async () => {
+    const { notesLanguage, reworkText } = await import("../src/index.ts");
+    expect(notesLanguage("fr")).toBe('Write the "notes" in French.');
+    expect(notesLanguage("de-CH")).toBe('Write the "notes" in German.');
+    expect(notesLanguage("en")).toBe("");
+    expect(notesLanguage()).toBe("");
+    const design = { version: 1, name: "x", cabinets: [] } as never;
+    expect(reworkText(design, "plus haut", [], [], [], "fr")).toContain('Write the "notes" in French.');
+    expect(reworkText(design, "taller", [], [], [], "en")).not.toContain('Write the "notes"');
+  });
+});

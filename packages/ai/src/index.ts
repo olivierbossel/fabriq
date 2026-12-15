@@ -6,7 +6,7 @@ export { habitsText, unitFamilies, MIN_HABIT_DESIGNS } from "./habits.ts";
 export {
   runIntake, validateProposal, extractAnswer, normalisePath, pathExists, uncertainPaths, intakeSystemPrompt, repairText, examplesText,
   runRework, reworkText, enforceKept, MAX_EARLIER, RULE_ASK, ruleAsk, workshopRulesText, type RuleSuggestion, checkText, overlayCheckText, frameText,
-  DESIGN_DESCRIPTION, INTAKE_INSTRUCTION, DEFAULT_MAX_REPAIRS, EXAMPLES_HEADING, MAX_EXAMPLES, INDUSTRY_DEFAULTS, defaultsText, defaultsFor, gridText, moduleText, rulesText,
+  DESIGN_DESCRIPTION, INTAKE_INSTRUCTION, notesLanguage, DEFAULT_MAX_REPAIRS, EXAMPLES_HEADING, MAX_EXAMPLES, INDUSTRY_DEFAULTS, defaultsText, defaultsFor, gridText, moduleText, rulesText,
   type IntakeDefaults, type WorkshopKnowledge,
   type DrawingImage, type IntakeAttempt, type IntakeExample, type IntakeOptions, type IntakeProblem, type IntakeProgress, type IntakeResult, type DrawingFrame, type DrawingBoxes, boxesOf,
   type ReworkOptions, type ReworkPart, type KeptValue, type KeptConflict, type ReworkResult,
