@@ -16,7 +16,7 @@ export function Welcome() {
       {/* The title bar's drag region, as the project's top bar would be. */}
       <div data-tauri-drag-region className={cn("flex h-14 shrink-0 items-center gap-2.5 short:h-12", inset ? "pl-[84px]" : "pl-5")}>
         <BrandMark />
-        <span className="text-base font-bold tracking-tight">timbr</span>
+        <span className="text-base font-bold tracking-tight">Timbr</span>
       </div>
     </main>
   );

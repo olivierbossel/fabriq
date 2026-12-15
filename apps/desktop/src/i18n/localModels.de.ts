@@ -4,12 +4,12 @@ const list = (items: string[]) => (items.length < 2 ? items.join("") : `${items.
 
 /** Einstellungen › KI-Modelle (Deutsch, Schweizer Schreibweise). */
 export const localModelsDe: typeof localModelsEn = {
-  tabs: { local: "Auf diesem Computer", cloud: "Online-Dienste", routes: "Verwendung in timbr" },
+  tabs: { local: "Auf diesem Computer", cloud: "Online-Dienste", routes: "Verwendung in Timbr" },
   provider: "Auf diesem Computer",
   system: (disk, memory) => `${disk} frei auf der Festplatte · ${memory} Arbeitsspeicher`,
   unknown: "unbekannt",
   browserOnly: "Lokale Modelle brauchen die Desktop-App.",
-  runtimeMissing: "Die Modell-Laufzeit (llama-server) fehlt in dieser Installation. Bauen Sie sie mit pnpm --filter @timbr/desktop fetch:llama-server und starten Sie timbr neu.",
+  runtimeMissing: "Die Modell-Laufzeit (llama-server) fehlt in dieser Installation. Bauen Sie sie mit pnpm --filter @timbr/desktop fetch:llama-server und starten Sie Timbr neu.",
   groups: {
     drawing_intake: { title: "Pläne lesen", hint: "Bildmodelle: Sie lesen einen gescannten Plan in eine Möbelkonstruktion und lesen auch Preislisten und Offerten." },
     extraction: { title: "Text auslesen", hint: "Textmodelle für Preislisten und frühere Offerten, wenn kein Bildmodell installiert ist." },
@@ -52,7 +52,7 @@ export const localModelsDe: typeof localModelsEn = {
   removeBody: (size) => `Die Dateien des Modells (${size}) werden von diesem Computer gelöscht. Aufgaben, die es verwenden, brauchen ein anderes Modell. Sie können es später wieder herunterladen.`,
   taskName: { drawing_intake: "das Lesen von Plänen", extraction: "das Auslesen von Dokumenten", embedding: "die Suche in der Bibliothek" },
   readyFor: (name, tasks) => `${name} ist bereit und wird jetzt für ${list(tasks)} verwendet.`,
-  readyNoRoute: (name) => `${name} ist bereit. Ihre Aufgaben behalten ihre Modelle; wählen Sie es unter Verwendung in timbr.`,
+  readyNoRoute: (name) => `${name} ist bereit. Ihre Aufgaben behalten ihre Modelle; wählen Sie es unter Verwendung in Timbr.`,
   failedChecks: (name, caps) => `${name} ist installiert, hat aber die Prüfung nicht bestanden: ${caps}.`,
   undo: "Rückgängig",
   errors: {

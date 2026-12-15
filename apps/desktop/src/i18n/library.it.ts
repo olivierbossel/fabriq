@@ -82,7 +82,7 @@ export const libraryIt: typeof libraryEn = {
     textPreview: "Testo letto dal documento",
     noPreview: "Nessuna anteprima per questo file.",
     modelFile: "Modello 3D conservato come allegato",
-    modelHint: "timbr salva il file con il lavoro e non ne legge la geometria. Descrivete il mobile nella scheda Configurazione.",
+    modelHint: "Timbr salva il file con il lavoro e non ne legge la geometria. Descrivete il mobile nella scheda Configurazione.",
     previewError: "Questo documento non può essere mostrato.",
     reading: (n, of) => `Lettura dei documenti · tentativo ${n} di ${of}`,
     correcting: (n, of) => `Correzione della lettura · tentativo ${n} di ${of}`,
@@ -143,7 +143,7 @@ export const libraryIt: typeof libraryEn = {
 
   priceList: {
     title: "Importa listino prezzi",
-    intro: "Scegliete il listino prezzi di un fornitore (PDF, CSV o xlsx). Il modello ne legge i prezzi; timbr li abbina a pannelli, bordi e ferramenta del profilo aziendale. Scegliete voi le modifiche che entrano nella bozza del profilo; il profilo pubblicato non cambia finché non pubblicate.",
+    intro: "Scegliete il listino prezzi di un fornitore (PDF, CSV o xlsx). Il modello ne legge i prezzi; Timbr li abbina a pannelli, bordi e ferramenta del profilo aziendale. Scegliete voi le modifiche che entrano nella bozza del profilo; il profilo pubblicato non cambia finché non pubblicate.",
     choose: "Scegli un listino prezzi",
     chooseOther: "Scegli un altro file",
     drop: "Trascinare qui un listino prezzi",

@@ -1011,7 +1011,7 @@ export const en = {
     traceBefore: "Every result names the engine version that computed it, so it can always be traced back to ",
     traceAfter: ".",
     window: "Window",
-    windowHint: "How timbr opens: it always comes back to the screen, section and project you left.",
+    windowHint: "How Timbr opens: it always comes back to the screen, section and project you left.",
     sameDesktop: "Reopen on the same desktop",
     sameDesktopHint: "Opens the window on the macOS desktop (Space) where it was when you quit. Uses an undocumented macOS function: if a macOS update changes it, the window simply opens on the current desktop.",
   },

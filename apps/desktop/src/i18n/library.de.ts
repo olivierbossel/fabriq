@@ -82,7 +82,7 @@ export const libraryDe: typeof libraryEn = {
     textPreview: "Aus dem Dokument gelesener Text",
     noPreview: "Keine Vorschau für diese Datei.",
     modelFile: "3D-Modell als Anhang aufbewahrt",
-    modelHint: "timbr speichert die Datei mit dem Auftrag und liest ihre Geometrie nicht. Beschreiben Sie das Möbel im Reiter Konstruktion.",
+    modelHint: "Timbr speichert die Datei mit dem Auftrag und liest ihre Geometrie nicht. Beschreiben Sie das Möbel im Reiter Konstruktion.",
     previewError: "Dieses Dokument kann nicht angezeigt werden.",
     reading: (n, of) => `Dokumente werden gelesen · Versuch ${n} von ${of}`,
     correcting: (n, of) => `Lesung wird korrigiert · Versuch ${n} von ${of}`,
@@ -143,7 +143,7 @@ export const libraryDe: typeof libraryEn = {
 
   priceList: {
     title: "Preisliste importieren",
-    intro: "Wählen Sie die Preisliste eines Lieferanten (PDF, CSV oder xlsx). Das Modell liest ihre Preise; timbr ordnet sie den Platten, Kanten und Beschlägen des Firmenprofils zu. Sie wählen die Änderungen, die in den Profilentwurf kommen; das veröffentlichte Profil ändert sich erst beim Veröffentlichen.",
+    intro: "Wählen Sie die Preisliste eines Lieferanten (PDF, CSV oder xlsx). Das Modell liest ihre Preise; Timbr ordnet sie den Platten, Kanten und Beschlägen des Firmenprofils zu. Sie wählen die Änderungen, die in den Profilentwurf kommen; das veröffentlichte Profil ändert sich erst beim Veröffentlichen.",
     choose: "Preisliste wählen",
     chooseOther: "Andere Datei wählen",
     drop: "Preisliste hier ablegen",

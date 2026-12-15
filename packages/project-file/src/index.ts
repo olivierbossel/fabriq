@@ -122,7 +122,7 @@ export interface ProjectFileContents {
 export type ProjectFileErrorCode =
   /** Not a zip, no manifest, or a manifest that does not validate. */
   | "invalid"
-  /** Written by a newer version of timbr (format or design schema). */
+  /** Written by a newer version of Timbr (format or design schema). */
   | "newer"
   /** The design does not validate. */
   | "design"
@@ -221,9 +221,9 @@ function parseJson(bytes: Uint8Array | undefined, what: string): unknown {
 /** Reads the manifest's format fields only: for a quick check, and to name a newer version. */
 function checkFormat(raw: unknown): void {
   const f = FormatSchema.safeParse(raw);
-  if (!f.success) throw new ProjectFileError("invalid", "not a timbr project (manifest.json has no timbr format id)");
+  if (!f.success) throw new ProjectFileError("invalid", "not a Timbr project (manifest.json has no timbr format id)");
   if (f.data.formatVersion > FORMAT_VERSION) {
-    throw new ProjectFileError("newer", `the file was saved by a newer version of timbr (format ${f.data.formatVersion}, this version reads ${FORMAT_VERSION})`, f.data.formatVersion);
+    throw new ProjectFileError("newer", `the file was saved by a newer version of Timbr (format ${f.data.formatVersion}, this version reads ${FORMAT_VERSION})`, f.data.formatVersion);
   }
 }
 
@@ -268,7 +268,7 @@ export async function readProjectFile(bytes: Uint8Array): Promise<ProjectFileCon
   } catch (e) {
     if (e instanceof ProjectFileError) throw e;
     const issue = e instanceof EngineInputError ? e.issues[0] : undefined;
-    if (issue?.code === "unsupported_version") throw new ProjectFileError("newer", `the design was saved by a newer version of timbr (${e instanceof Error ? e.message : ""})`);
+    if (issue?.code === "unsupported_version") throw new ProjectFileError("newer", `the design was saved by a newer version of Timbr (${e instanceof Error ? e.message : ""})`);
     throw new ProjectFileError("design", `design.json is not a valid design${issue ? ` (${issue.path}: ${issue.message})` : ""}`);
   }
 

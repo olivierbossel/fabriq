@@ -14,7 +14,7 @@ import { imageThumbnail, pngDataUrl, renderThumbnail, type Thumbnail } from "./t
  * (design, assets, thumbnail), opening copies the file into the row it is linked to (or a new one).
  */
 
-export const APP = { name: "timbr", version } as const;
+export const APP = { name: "Timbr", version } as const;
 
 /** What the command palette asks of the open project (a `timbr:file` event on the window). */
 export type FileCommand = "save" | "saveAs";

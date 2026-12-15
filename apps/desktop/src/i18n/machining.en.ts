@@ -40,7 +40,7 @@ export const machiningEn = {
     face2: "second face: the part turned over about its length",
     warning: "NOT VALIDATED ON A MACHINE: check before production",
     readme: {
-      title: (project: string) => `${project}: machining programs from timbr`,
+      title: (project: string) => `${project}: machining programs from Timbr`,
       intro: [
         "These programs have NOT been validated on a machine or in woodWOP or bSolid.",
         "Open each one in your machine software, check the reference corner, the tools and every position, and drill a test piece before production.",

@@ -4,13 +4,13 @@ const list = (items: string[]) => (items.length < 2 ? items.join("") : `${items.
 
 /** Settings › AI models: local models, cloud services and task routes (English, the reference). */
 export const localModelsEn = {
-  tabs: { local: "On this computer", cloud: "Cloud services", routes: "Use in timbr" },
+  tabs: { local: "On this computer", cloud: "Cloud services", routes: "Use in Timbr" },
   /** The built-in provider's name in route selects. */
   provider: "On this computer",
   system: (disk: string, memory: string) => `${disk} free on disk · ${memory} of memory`,
   unknown: "unknown",
   browserOnly: "Local models need the desktop app.",
-  runtimeMissing: "The model runtime (llama-server) is missing from this installation. Build it with pnpm --filter @timbr/desktop fetch:llama-server, then restart timbr.",
+  runtimeMissing: "The model runtime (llama-server) is missing from this installation. Build it with pnpm --filter @timbr/desktop fetch:llama-server, then restart Timbr.",
   groups: {
     drawing_intake: { title: "Read drawings", hint: "Vision models: they read a scanned drawing into a cabinet design, and also read price lists and quotes." },
     extraction: { title: "Extract text", hint: "Text models for price lists and past quotes when no vision model is installed." },
@@ -53,7 +53,7 @@ export const localModelsEn = {
   removeBody: (size: string) => `The model's files (${size}) are deleted from this computer. Tasks that use it will need another model. You can download it again later.`,
   taskName: { drawing_intake: "drawing intake", extraction: "document extraction", embedding: "library search" } as Record<Task, string>,
   readyFor: (name: string, tasks: string[]) => `${name} is ready and now used for ${list(tasks)}.`,
-  readyNoRoute: (name: string) => `${name} is ready. Your tasks keep the models they use; choose it under Use in timbr.`,
+  readyNoRoute: (name: string) => `${name} is ready. Your tasks keep the models they use; choose it under Use in Timbr.`,
   failedChecks: (name: string, caps: string) => `${name} is installed but failed the check: ${caps}.`,
   undo: "Undo",
   errors: {

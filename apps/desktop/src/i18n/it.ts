@@ -1003,7 +1003,7 @@ export const it: Messages = {
     traceBefore: "Ogni risultato indica la versione del motore che l’ha calcolato, così può sempre essere ricondotto a ",
     traceAfter: ".",
     window: "Finestra",
-    windowHint: "Come si apre timbr: torna sempre alla schermata, alla sezione e al progetto che avete lasciato.",
+    windowHint: "Come si apre Timbr: torna sempre alla schermata, alla sezione e al progetto che avete lasciato.",
     sameDesktop: "Riapri sulla stessa scrivania",
     sameDesktopHint: "Apre la finestra sulla scrivania macOS (Space) in cui si trovava quando avete chiuso. Usa una funzione macOS non documentata: se un aggiornamento di macOS la modifica, la finestra si apre semplicemente sulla scrivania attuale.",
   },

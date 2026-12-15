@@ -72,7 +72,7 @@ export function localTextureStore(
     const raw = storage.getItem(KEY);
     if (raw === null) return { schemaVersion: SCHEMA_VERSION, rows: [] };
     const doc = JSON.parse(raw) as Doc;
-    if (doc.schemaVersion > SCHEMA_VERSION) throw new Error("the texture library was written by a newer version of timbr");
+    if (doc.schemaVersion > SCHEMA_VERSION) throw new Error("the texture library was written by a newer version of Timbr");
     return doc;
   };
   const write = (doc: Doc) => storage.setItem(KEY, JSON.stringify(doc));

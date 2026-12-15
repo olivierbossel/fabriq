@@ -39,7 +39,7 @@ export const machiningDe: typeof machiningEn = {
     face2: "zweite Seite: das Teil über seine Länge gewendet",
     warning: "NICHT AUF EINER MASCHINE GEPRÜFT: vor der Produktion kontrollieren",
     readme: {
-      title: (project) => `${project}: Bearbeitungsprogramme aus timbr`,
+      title: (project) => `${project}: Bearbeitungsprogramme aus Timbr`,
       intro: [
         "Diese Programme wurden NICHT auf einer Maschine, in woodWOP oder in bSolid geprüft.",
         "Öffnen Sie jedes in der Software Ihrer Maschine, kontrollieren Sie Referenzecke, Werkzeuge und jede Position, und bohren Sie vor der Produktion ein Probeteil.",

@@ -80,7 +80,7 @@ export const libraryEn = {
     textPreview: "Text read from the document",
     noPreview: "No preview for this file.",
     modelFile: "3D model kept as an attachment",
-    modelHint: "timbr stores the file with the job and does not read its geometry. Describe the furniture in the Design tab.",
+    modelHint: "Timbr stores the file with the job and does not read its geometry. Describe the furniture in the Design tab.",
     previewError: "This document could not be shown.",
     reading: (n: number, of: number) => `Reading the documents · attempt ${n} of ${of}`,
     correcting: (n: number, of: number) => `Correcting the reading · attempt ${n} of ${of}`,
@@ -141,7 +141,7 @@ export const libraryEn = {
 
   priceList: {
     title: "Import price list",
-    intro: "Choose a supplier’s price list (PDF, CSV or xlsx). The model lists its prices; timbr matches them to the boards, edge bands and hardware of the company profile. You choose the changes that go into the profile draft; the published profile does not change until you publish.",
+    intro: "Choose a supplier’s price list (PDF, CSV or xlsx). The model lists its prices; Timbr matches them to the boards, edge bands and hardware of the company profile. You choose the changes that go into the profile draft; the published profile does not change until you publish.",
     choose: "Choose a price list",
     chooseOther: "Choose another file",
     drop: "Drop a price list here",

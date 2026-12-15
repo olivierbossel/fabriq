@@ -75,7 +75,7 @@ export function localProfileStore(storage: Pick<Storage, "getItem" | "setItem">,
     if (raw === null) return { schemaVersion: SCHEMA_VERSION, versions: [], draft: null };
     const doc = JSON.parse(raw) as Doc;
     if (doc.schemaVersion > SCHEMA_VERSION) {
-      throw new Error(`the profile was written by a newer version of timbr (schema ${doc.schemaVersion}, this version knows ${SCHEMA_VERSION})`);
+      throw new Error(`the profile was written by a newer version of Timbr (schema ${doc.schemaVersion}, this version knows ${SCHEMA_VERSION})`);
     }
     return doc;
   };

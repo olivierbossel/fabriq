@@ -53,7 +53,7 @@ export const texturesFr: typeof texturesEn = {
     productRef: "Référence",
     url: "Page source",
     licence: "Note de licence",
-    licenceHint: `D’où viennent les fichiers et ce que leurs conditions permettent. timbr ne fournit aucune texture${_}: les fichiers restent les vôtres.`,
+    licenceHint: `D’où viennent les fichiers et ce que leurs conditions permettent. Timbr ne fournit aucune texture${_}: les fichiers restent les vôtres.`,
   },
   dialog: {
     title: "Importer une texture",
@@ -116,7 +116,7 @@ export const texturesFr: typeof texturesEn = {
     previewHint: "Ouvre mtextur dans un nouvel onglet. Déposez le fichier téléchargé sur Textures.",
     off: "Désactivé tant que les conditions de mtextur ne sont pas confirmées. Activez-le dans Réglages › Général, ou pressez",
     settingsTitle: "Navigateur mtextur",
-    settingsHint: `Parcourez mtextur.com dans un onglet de timbr. Les textures téléchargées s’ouvrent dans l’import${_}; timbr ne lit jamais les pages.`,
+    settingsHint: `Parcourez mtextur.com dans un onglet de Timbr. Les textures téléchargées s’ouvrent dans l’import${_}; Timbr ne lit jamais les pages.`,
     enable: "Utiliser le navigateur mtextur",
     accepted: (date: string) => `Conditions confirmées le ${date}`,
     watch: "Surveiller les Téléchargements",

@@ -69,7 +69,7 @@ export function SettingsScreen() {
           )}
           {tab === "about" && (
             <div className="grid max-w-5xl items-start gap-3 lg:grid-cols-2">
-              <Facts title={t.settings.about} rows={[[t.settings.application, `timbr ${APP_VERSION}`], [t.settings.engine, t.project.engine(ENGINE_VERSION)]]} />
+              <Facts title={t.settings.about} rows={[[t.settings.application, `Timbr ${APP_VERSION}`], [t.settings.engine, t.project.engine(ENGINE_VERSION)]]} />
               <Facts title={t.settings.presentCredits} rows={SCENE_CREDITS.map((c) => [c.asset, c.source])} />
             </div>
           )}

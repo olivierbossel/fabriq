@@ -1,5 +1,5 @@
 ---
-name: timbr
+name: Timbr
 description: Desktop workbench that turns a scanned joinery drawing into a checked parts list, a cutting plan and production files.
 colors:
   forest: "#2f6b4f"
@@ -236,13 +236,13 @@ components:
     height: "30px"
 ---
 
-# Design System: timbr
+# Design System: Timbr
 
 ## Overview
 
 **Creative North Star: "The Drafting Table"**
 
-timbr is a drafting table under good light. The work fills the window: a quiet white top bar with the project's name and its steps (Drawing, Design, Hardware, Render, Build), then the step edge to edge, with panels meeting on 1 px rules. In Design the elevation is the surface the cabinet is built on, with its inspector on the left and the live 3D beside it; in Build a canvas on a faint 24 px grid shows the cabinet in line technique next to an inspector with the parts, the checks and similar past jobs. There is no sidebar: Projects, the library, textures, the profile and settings open in one overlay over the project and Esc puts it back, and every frequent action has a key. The canvas is the work; everything else is a tool laid next to it.
+Timbr is a drafting table under good light. The work fills the window: a quiet white top bar with the project's name and its steps (Drawing, Design, Hardware, Render, Build), then the step edge to edge, with panels meeting on 1 px rules. In Design the elevation is the surface the cabinet is built on, with its inspector on the left and the live 3D beside it; in Build a canvas on a faint 24 px grid shows the cabinet in line technique next to an inspector with the parts, the checks and similar past jobs. There is no sidebar: Projects, the library, textures, the profile and settings open in one overlay over the project and Esc puts it back, and every frequent action has a key. The canvas is the work; everything else is a tool laid next to it.
 
 The interface carries almost no colour of its own. The colour comes from the boards: every board in the company profile has its real decor colour, and that colour travels as a small chip with every part, board row, drawn front and 3D face that uses it. One forest green marks what is selected, linked or ready to go (the hovered part, the selected column, the primary action). Amber and brick appear only when the engine issues a warning or a blocking message.
 
@@ -260,7 +260,7 @@ The components are shadcn/ui (Radix primitives, copied into `src/components/ui/`
 
 ## Colors
 
-Tokens use shadcn's variable scheme (`background`, `card`, `primary`, `muted`, `accent`, `border`, `ring`…) plus timbr extensions. Light values are on `:root`, dark values on `.dark`; components use the token names only (`bg-card`, `text-muted-foreground`, `stroke-drawing`) and never branch on the theme.
+Tokens use shadcn's variable scheme (`background`, `card`, `primary`, `muted`, `accent`, `border`, `ring`…) plus Timbr extensions. Light values are on `:root`, dark values on `.dark`; components use the token names only (`bg-card`, `text-muted-foreground`, `stroke-drawing`) and never branch on the theme.
 
 ### Accent
 - **Forest** (`--forest`, #2f6b4f): the one place the green is written. Changing the accent is one line.
@@ -426,7 +426,7 @@ Projects and Settings are overlay tabs with panels (Cards). The Projects list ha
 
 **File menu** (project top bar, before the action icons): a ghost button with the file icon, the file name from a 72 rem top bar and "Saved" / "Saving…" in Faint from 84 rem; a save error always shows its short word in ink. The menu holds Save (⌘S), Save as… (⇧⌘S), Open… (⌘O), Recent files and Show in Finder. The inspector's Source tab shows the meuble's drawing, in the scan viewer. Settings has a page list (224 px panel, like the Company profile's sections): General, AI models, About. Explanations sit in an info-icon tooltip beside a card title, not in sentences under it.
 
-**AI models** (Settings › AI models): default tabs On this computer | Cloud services | Use in timbr. On this computer: free disk and memory on one line, then the catalogue by task (Read drawings, Extract text, Library search), a card per model with its name, an info tooltip (description, memory, licence), Recommended / Too large / Installed / Running badges, a kind badge, the download size, a licence link icon and an outline Download (Resume with the bytes already there). While downloading: a `Progress` bar, bytes, speed and time left, Cancel download. Installed: the tasks it serves as Primary Soft badges, Check again, Delete (AlertDialog); its checks in the Installed badge's tooltip. Cloud services: Add service (primary) and the provider cards; Advanced: own model servers (Ollama, LM Studio, llama.cpp, compatible). Use in timbr: one card per task with a short status badge (Ready, Not set, Not checked…; the reason in its tooltip).
+**AI models** (Settings › AI models): default tabs On this computer | Cloud services | Use in Timbr. On this computer: free disk and memory on one line, then the catalogue by task (Read drawings, Extract text, Library search), a card per model with its name, an info tooltip (description, memory, licence), Recommended / Too large / Installed / Running badges, a kind badge, the download size, a licence link icon and an outline Download (Resume with the bytes already there). While downloading: a `Progress` bar, bytes, speed and time left, Cancel download. Installed: the tasks it serves as Primary Soft badges, Check again, Delete (AlertDialog); its checks in the Installed badge's tooltip. Cloud services: Add service (primary) and the provider cards; Advanced: own model servers (Ollama, LM Studio, llama.cpp, compatible). Use in Timbr: one card per task with a short status badge (Ready, Not set, Not checked…; the reason in its tooltip).
 
 ### mtextur tab
 The overlay's mtextur tab shows mtextur.com in a native view of the main window, placed over a box in the tab: the site keeps its own look, its login and its downloads (each one opens the texture import). The app never reads or scripts the page. Under the box a 56 px footer names the site on the left and the close keys (Esc, ⌘W) on the right; toasts sit in that row, since nothing can be drawn over a native view. Before the terms are accepted the tab shows the terms panel (a link to mtextur.com, "I have read the terms", Turn on); with the browser turned off in Settings, a panel with Open Settings (⌘,); in the browser preview, a panel that opens the site in a browser tab. While a dialog (import, palette, shortcuts) is open the native view hides so the dialog shows. From the site, ⌘W (File › Close) closes the overlay, and Esc and the tab keys work through the View menu.

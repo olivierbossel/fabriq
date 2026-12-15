@@ -403,7 +403,7 @@ impl Store {
         let known = MIGRATIONS.len() as i64;
         if current > known {
             return Err(format!(
-                "the database was written by a newer version of timbr (schema {current}, this version knows {known})"
+                "the database was written by a newer version of Timbr (schema {current}, this version knows {known})"
             ));
         }
         if current == known {

@@ -41,7 +41,7 @@ export const machiningFr: typeof machiningEn = {
     face2: "deuxième face : la pièce retournée sur sa longueur",
     warning: "NON VALIDÉ SUR UNE MACHINE : à contrôler avant la production",
     readme: {
-      title: (project) => `${project} : programmes d’usinage de timbr`,
+      title: (project) => `${project} : programmes d’usinage de Timbr`,
       intro: [
         "Ces programmes n’ont PAS été validés sur une machine, ni dans woodWOP ou bSolid.",
         "Ouvrez chacun dans le logiciel de votre machine, contrôlez le coin de référence, les outils et chaque position, et percez une pièce d’essai avant la production.",
