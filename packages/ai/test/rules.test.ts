@@ -1,6 +1,6 @@
 import { sampleSwissWorkshop, migrateDesign, type DesignV1Input } from "@timbr/engine";
 import { describe, expect, it } from "vitest";
-import { extractAnswer, intakeSystemPrompt, KINDS, RULE_ASK, reworkText, runRework, workshopRulesText, type HttpRequest, type HttpResponse, type ProviderConfig } from "../src/index.ts";
+import { extractAnswer, intakeSystemPrompt, KINDS, RULE_ASK, ruleAsk, reworkText, runRework, workshopRulesText, type HttpRequest, type HttpResponse, type ProviderConfig } from "../src/index.ts";
 
 const provider: ProviderConfig = { id: "p-ollama", kind: "ollama", name: "Ollama", baseUrl: KINDS.ollama.defaultBaseUrl, checks: {} };
 const image = { type: "image" as const, mediaType: "image/png" as const, base64: "AAAA" };
@@ -36,8 +36,11 @@ describe("rule fields of an answer", () => {
     expect(extractAnswer({ design: v1, rule: { text: " " } }).rule).toBeUndefined();
   });
 
-  it("asks for a rule in every rework round", () => {
+  it("asks for a rule in every rework round, in the interface's language", () => {
     expect(reworkText(migrateDesign(v1), "x")).toContain(RULE_ASK);
+    expect(reworkText(migrateDesign(v1), "x")).toContain('Write the rule\'s "text" in English.');
+    expect(reworkText(migrateDesign(v1), "x", [], [], [], "fr-CH")).toContain('Write the rule\'s "text" in French.');
+    expect(ruleAsk("xx")).toContain("in English.");
   });
 
   it("keeps only the profile's rule ids", async () => {

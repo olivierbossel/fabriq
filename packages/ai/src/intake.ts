@@ -788,6 +788,8 @@ export interface ReworkOptions extends IntakeOptions {
   keep?: readonly KeptValue[];
   /** Feedback of the earlier rounds, oldest first; the last three are sent. */
   earlier?: readonly string[];
+  /** The interface's locale ("fr", "de"…): a suggested rule is written in its language. Default English. */
+  locale?: string;
 }
 
 /** A kept value the model's answer did not have: `kept` says whether it was written back. */
@@ -804,7 +806,18 @@ export type ReworkResult =
 
 export const MAX_EARLIER = 3;
 
-/** Asks a rework answer for a rule the workshop could keep, so the same correction is not needed on the next drawing. */
+/** Languages a suggested rule can be written in, by the interface's locale code. */
+const RULE_LANGUAGES: Record<string, string> = { en: "English", fr: "French", de: "German", it: "Italian" };
+
+/**
+ * Asks a rework answer for a rule the workshop could keep, so the same correction is not needed on the next drawing.
+ * The rule is written in the workshop's language (`locale`, e.g. "fr"): its people read and edit it.
+ */
+export function ruleAsk(locale = "en"): string {
+  const language = RULE_LANGUAGES[locale.slice(0, 2).toLowerCase()] ?? "English";
+  return `${RULE_ASK} Write the rule's "text" in ${language}.`;
+}
+
 export const RULE_ASK = `Also add "rule" to the object: when this correction shows a general habit or preference of the workshop that would apply to its other drawings too (how it builds, sizes or reads something), one short sentence stating it as a rule for reading its drawings, e.g. {"text": "End panels drawn at the ends of a run are 19 mm boards of the run, never separate cabinets."}; give "replaces": "<id>" when it refines one of the workshop's rules. Otherwise "rule": null: a value that only this drawing has is not a rule. When one of the workshop's rules led to the mistake, add "ruleConflict": "<id>".`;
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -813,7 +826,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
  * User-turn text of a rework round. The current design is shown in the version 1 shape the model knows, with paths in
  * that shape, when version 1 can describe it; otherwise in version 2, and the model is asked to keep that shape.
  */
-export function reworkText(current: Design | AnyDesignInput, feedback: string, pointed: readonly ReworkPart[] = [], keep: readonly KeptValue[] = [], earlier: readonly string[] = []): string {
+export function reworkText(current: Design | AnyDesignInput, feedback: string, pointed: readonly ReworkPart[] = [], keep: readonly KeptValue[] = [], earlier: readonly string[] = [], locale = "en"): string {
   const v2 = (current.schemaVersion === DESIGN_V1_VERSION ? parseDesign(current) : current) as Design;
   const v1 = downgradeDesign(v2);
   const path = (p: string) => (v1 ? downgradeDesignPath(p, v2) : p);
@@ -834,7 +847,7 @@ export function reworkText(current: Design | AnyDesignInput, feedback: string, p
   if (pointed.length) lines.push(`Parts the person pointed at:\n${pointed.map((p) => `- ${path(p.path)}: ${p.label}`).join("\n")}`);
   if (keep.length) lines.push(`Values the person set by hand: keep them exactly.\n${keep.map((k) => `- ${path(k.path)} = ${JSON.stringify(shown(k))}`).join("\n")}`);
   lines.push("Look at the drawing again, apply the correction, and return the complete corrected JSON object (design, notes, uncertain, boxes). Change only what the correction needs.");
-  lines.push(RULE_ASK);
+  lines.push(ruleAsk(locale));
   return lines.join("\n\n");
 }
 
@@ -862,7 +875,7 @@ export function enforceKept(design: Design, keep: readonly KeptValue[], profileI
 
 /** Reworks a design from the person's feedback: same validation and repair as the first reading, then kept values. */
 export async function runRework(o: ReworkOptions): Promise<ReworkResult> {
-  const text = reworkText(o.current, o.feedback, o.pointed, o.keep, o.earlier);
+  const text = reworkText(o.current, o.feedback, o.pointed, o.keep, o.earlier, o.locale);
   const r = await askDesign(o, intakeSystemPrompt(o.profile, o), text);
   if (r.status !== "ok") return r;
   const { design, conflicts } = enforceKept(r.design, o.keep ?? [], o.profile);

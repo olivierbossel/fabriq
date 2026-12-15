@@ -76,7 +76,7 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
   flushOpenProject: () => Promise<void>;
   onClose: () => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const tc = t.conversion;
   const ai = useAiSettings();
   const route = resolveRoute(ai.settings, "drawing_intake", (id) => !!ai.keys[id]);
@@ -188,7 +188,7 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
       habits: ex.habits,
       transport: platform.transport, provider: route.provider, model: route.route.model, image: drawing.image, profile, signal: controller.signal,
       onProgress: (progress) => !controller.signal.aborted && dispatch({ type: "progress", progress }),
-      current: v.design, feedback: s.draft.feedback, pointed: s.draft.pointed, keep: v.locked, earlier: earlierFeedback(s),
+      current: v.design, feedback: s.draft.feedback, pointed: s.draft.pointed, keep: v.locked, earlier: earlierFeedback(s), locale,
     });
     if (abort.current !== controller) return;
     abort.current = null;
