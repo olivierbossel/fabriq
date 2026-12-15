@@ -1,3 +1,4 @@
+import type { IntakeDefaults } from "@timbr/ai";
 import type { AngledCut, EngineMessage, FrontKind, PartRole } from "@timbr/engine";
 import { calibrationEn } from "./calibration.en";
 import { editor3dEn } from "./editor3d.en";
@@ -647,6 +648,26 @@ export const en = {
       channels: "Sales channels",
     },
     rules: {
+      starter: "Add starter rules",
+      starterHint: "The industry defaults the AI already uses, written as rules you can reword: change a value here to change how drawings are read.",
+      starterDone: "Every starter rule is already in the list",
+      starterAdded: (added: number, skipped: number) => `${added === 1 ? "1 starter rule" : `${added} starter rules`} added${skipped ? ` · ${skipped} already there` : ""}. Publish to use them.`,
+      starterLabel: "Starter rule",
+      starterTexts: (d: IntakeDefaults, grid: boolean): string[] => [
+        `Kitchen base units and tall units are ${d.depth.kitchen} deep, doors excluded, unless the drawing says otherwise.`,
+        `Wardrobes and dressing units are ${d.depth.wardrobe} deep, doors excluded, unless the drawing says otherwise.`,
+        `Sideboards and low units are ${d.depth.sideboard} deep unless the drawing says otherwise.`,
+        `Wall units are ${d.depth.wall} deep and ${d.wallUnitHeight} high unless the drawing says otherwise.`,
+        `Shelving and bookcases are ${d.depth.shelving} deep unless the drawing says otherwise.`,
+        `Desks are ${d.depth.desk} deep unless the drawing says otherwise.`,
+        `Kitchen base units are ${d.baseUnitHeight} high, plinth of ${d.plinth} included, when only the worktop height is given.`,
+        `Visible end panels are ${d.endPanel} mm thick, worktops ${d.worktop} mm, fascia boards above tall units ${d.fascia} mm high.`,
+        ...(grid ? [] : ["Units are built in multiples of 50 mm; the usual module is 600, a unit drawn twice as wide is 1200."]),
+        "The rest of a width goes into filler strips at the ends of the run, never shared over the units.",
+        "A desk top sticks out 20 mm at the front.",
+        "Handles are vertical, in the middle of the doors, unless drawn otherwise.",
+        "Drawer fronts are equal unless drawn otherwise.",
+      ],
       add: "Add rule",
       importFile: "Import rules…",
       exportFile: "Export rules",
@@ -659,7 +680,7 @@ export const en = {
       unused: "Unused",
       unusedHint: "Rules the AI never followed in the last validated conversions",
       off: "Off",
-      empty: "No rules yet. Keep a rule the AI suggests while you rework a drawing, or add one here.",
+      empty: "No rules yet. Add the starter rules, keep a rule the AI suggests while you rework a drawing, or write one here.",
       noneFiltered: "No rule matches this filter.",
       enabled: (id: string) => `Use rule ${id}`,
       text: (id: string) => `Rule ${id}`,

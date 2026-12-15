@@ -378,6 +378,8 @@ export const IntakeRuleSchema = z.object({
   created: z.string().optional(),
   /** The conversion the rule was suggested in. */
   source: z.object({ fileName: z.string(), version: z.number().int().positive() }).optional(),
+  /** Added from the starter rules (the industry defaults written as rules), not by the workshop's people. */
+  starter: z.boolean().optional(),
 });
 export type IntakeRule = z.infer<typeof IntakeRuleSchema>;
 export type IntakeRuleInput = z.input<typeof IntakeRuleSchema>;

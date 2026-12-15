@@ -1,3 +1,4 @@
+import type { IntakeDefaults } from "@timbr/ai";
 import type { AngledCut } from "@timbr/engine";
 import type { Messages } from "./en";
 import { calibrationIt } from "./calibration.it";
@@ -639,6 +640,26 @@ export const it: Messages = {
       channels: "Canali di vendita",
     },
     rules: {
+      starter: "Aggiungi le regole di partenza",
+      starterHint: "Gli standard del settore che l'IA usa già, scritti come regole che puoi riformulare: cambia un valore qui per cambiare la lettura dei disegni.",
+      starterDone: "Tutte le regole di partenza sono già nell'elenco",
+      starterAdded: (added: number, skipped: number) => `${added === 1 ? "1 regola di partenza aggiunta" : `${added} regole di partenza aggiunte`}${skipped ? ` · ${skipped} già presenti` : ""}. Pubblica per usarle.`,
+      starterLabel: "Regola di partenza",
+      starterTexts: (d: IntakeDefaults, grid: boolean): string[] => [
+        `I mobili bassi da cucina e le colonne sono profondi ${d.depth.kitchen}, ante escluse, salvo indicazione contraria sul disegno.`,
+        `Armadi e cabine armadio sono profondi ${d.depth.wardrobe}, ante escluse, salvo indicazione contraria sul disegno.`,
+        `Credenze e mobili bassi sono profondi ${d.depth.sideboard} salvo indicazione contraria sul disegno.`,
+        `I pensili sono profondi ${d.depth.wall} e alti ${d.wallUnitHeight} salvo indicazione contraria sul disegno.`,
+        `Scaffali e librerie sono profondi ${d.depth.shelving} salvo indicazione contraria sul disegno.`,
+        `Le scrivanie sono profonde ${d.depth.desk} salvo indicazione contraria sul disegno.`,
+        `I mobili bassi da cucina sono alti ${d.baseUnitHeight}, zoccolo di ${d.plinth} compreso, quando è data solo l'altezza del piano di lavoro.`,
+        `I fianchi di finitura sono spessi ${d.endPanel} mm, i piani di lavoro ${d.worktop} mm, le velette sopra le colonne alte ${d.fascia} mm.`,
+        ...(grid ? [] : ["I moduli si fanno in multipli di 50 mm; il modulo usuale è 600, un modulo disegnato largo il doppio è 1200."]),
+        "Il resto di una larghezza va in compensatori alle estremità della composizione, mai ripartito sui moduli.",
+        "Il piano di una scrivania sporge di 20 mm sul davanti.",
+        "Le maniglie sono verticali, al centro delle ante, salvo se disegnate diversamente.",
+        "I frontali dei cassetti sono uguali salvo se disegnati diversamente.",
+      ],
       add: "Aggiungi regola",
       importFile: "Importa regole…",
       exportFile: "Esporta regole",
@@ -651,7 +672,7 @@ export const it: Messages = {
       unused: "Inutilizzate",
       unusedHint: "Regole che l'IA non ha mai seguito nelle ultime conversioni convalidate",
       off: "Disattivate",
-      empty: "Ancora nessuna regola. Tieni una regola suggerita dall'IA mentre rielabori un disegno, oppure aggiungila qui.",
+      empty: "Ancora nessuna regola. Aggiungi le regole di partenza, tieni una regola suggerita dall'IA mentre rielabori un disegno, oppure scrivila qui.",
       noneFiltered: "Nessuna regola corrisponde a questo filtro.",
       enabled: (id: string) => `Usa la regola ${id}`,
       text: (id: string) => `Regola ${id}`,

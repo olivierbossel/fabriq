@@ -99,3 +99,17 @@ describe("rule suggestions in a conversion", () => {
     expect(back?.versions[1]).toMatchObject({ rulesApplied: ["r1"], suggestion: { state: "kept" } });
   });
 });
+
+describe("starter rules", () => {
+  it("writes the prompt's defaults as rules in the interface language, once", async () => {
+    const { starterRules } = await import("./starter-rules");
+    const { fr } = await import("../i18n/fr");
+    const starters = starterRules({ dimensionSystem: undefined }, fr.profileEditor.rules.starterTexts);
+    expect(starters[0]).toMatchObject({ text: expect.stringContaining("560 de profondeur"), starter: true, enabled: true });
+    expect(starters.some((r) => r.text.includes("multiples de 50"))).toBe(true);
+    const once = mergeRules([], starters, now);
+    expect(once.added).toBe(starters.length);
+    expect(mergeRules(once.rules, starters, now).added).toBe(0);
+    expect(starterRules({ dimensionSystem: "sms" }, fr.profileEditor.rules.starterTexts).some((r) => r.text.includes("multiples de 50"))).toBe(false);
+  });
+});

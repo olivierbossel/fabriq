@@ -1,5 +1,5 @@
 import { activeRules, freeRuleId, MAX_INTAKE_RULES, MAX_RULE_LENGTH, type IntakeRuleInput } from "@timbr/engine";
-import { Download, Plus, Upload } from "lucide-react";
+import { Download, ListPlus, Plus, Upload } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -10,7 +10,9 @@ import { useI18n } from "../../i18n";
 import { isUnused, loadUsage, mergeRules, parseRulesFile, rulesFile, rulesFileName } from "../../lib/intake-rules";
 import { issueAt } from "../../lib/profile-edit";
 import { platform } from "../../lib/platform";
+import { starterRules } from "../../lib/starter-rules";
 import { Segmented } from "../Field";
+import { InfoTip } from "../InfoTip";
 import { useEditing } from "./editing";
 import { ListAction, RowActions } from "./ItemTable";
 
@@ -35,6 +37,15 @@ export function RulesSection() {
 
   const setRules = (f: (rules: IntakeRuleInput[]) => IntakeRuleInput[]) => edit((p) => ({ ...p, intakeRules: f((p as { intakeRules?: IntakeRuleInput[] }).intakeRules ?? []) }));
   const update = (i: number, patch: Partial<IntakeRuleInput>) => setRules((rs) => rs.map((r, k) => (k === i ? { ...r, ...patch } : r)));
+
+  // Starter rules not yet in the list (same text), written in the interface language with this profile's values.
+  const starters = starterRules(profile, pr.starterTexts);
+  const missingStarters = mergeRules(rules, starters).added;
+  const addStarters = () => {
+    const merged = mergeRules(rules, starters);
+    if (merged.added) setRules(() => merged.rules);
+    toast.success(pr.starterAdded(merged.added, merged.skipped));
+  };
 
   const doExport = async () => {
     const name = rulesFileName(profile.id);
@@ -68,6 +79,11 @@ export function RulesSection() {
             disabledReason={onCount >= MAX_INTAKE_RULES ? pr.full(MAX_INTAKE_RULES) : null}
             onClick={() => setRules((rs) => [...rs, { id: freeRuleId(rs), text: "", enabled: true, created: new Date().toISOString().slice(0, 10) }])} />
         )}
+        {!readOnly && (
+          <ListAction icon={<ListPlus />} label={pr.starter} onClick={addStarters}
+            disabledReason={missingStarters === 0 ? pr.starterDone : null} />
+        )}
+        {!readOnly && <InfoTip label={pr.starter}>{pr.starterHint}</InfoTip>}
         {!readOnly && <ListAction icon={<Upload />} label={pr.importFile} onClick={() => fileInput.current?.click()} />}
         <ListAction icon={<Download />} label={pr.exportFile} disabledReason={rules.length ? null : pr.nothingToExport} onClick={() => void doExport()} />
         <input ref={fileInput} type="file" accept="application/json,.json" className="hidden"
@@ -100,7 +116,7 @@ export function RulesSection() {
                   {err && <span className="text-xs font-medium text-foreground" role="alert">{pr.textRequired}</span>}
                   <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs text-muted-foreground">
                     <span className="font-mono">{r.id}</span>
-                    {r.source ? <span className="truncate">{pr.from(r.source.fileName, r.source.version)}</span> : <span>{pr.byHand}</span>}
+                    {r.source ? <span className="truncate">{pr.from(r.source.fileName, r.source.version)}</span> : <span>{r.starter ? pr.starterLabel : pr.byHand}</span>}
                     {r.created && <span>{date.format(new Date(r.created))}</span>}
                     <span className="tabular-nums">{u?.uses ? pr.used(u.uses, u.last ? date.format(new Date(u.last)) : "") : pr.neverUsed}</span>
                     {isUnused(u) && <Badge variant="outline" className="h-4 px-1.5 text-2xs font-normal">{pr.unusedBadge(u!.seen)}</Badge>}

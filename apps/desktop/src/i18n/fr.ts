@@ -1,3 +1,4 @@
+import type { IntakeDefaults } from "@timbr/ai";
 import type { AngledCut } from "@timbr/engine";
 import type { Messages } from "./en";
 import { calibrationFr } from "./calibration.fr";
@@ -640,6 +641,26 @@ export const fr: Messages = {
       channels: "Canaux de vente",
     },
     rules: {
+      starter: "Ajouter les règles de départ",
+      starterHint: "Les standards du métier que l'IA utilise déjà, écrits en règles que vous pouvez reformuler : changez une valeur ici pour changer la lecture des dessins.",
+      starterDone: "Toutes les règles de départ sont déjà dans la liste",
+      starterAdded: (added: number, skipped: number) => `${added === 1 ? "1 règle de départ ajoutée" : `${added} règles de départ ajoutées`}${skipped ? ` · ${skipped} déjà présentes` : ""}. Publiez pour les utiliser.`,
+      starterLabel: "Règle de départ",
+      starterTexts: (d: IntakeDefaults, grid: boolean): string[] => [
+        `Les meubles bas de cuisine et les colonnes font ${d.depth.kitchen} de profondeur, portes non comprises, sauf indication contraire sur le dessin.`,
+        `Les armoires et dressings font ${d.depth.wardrobe} de profondeur, portes non comprises, sauf indication contraire sur le dessin.`,
+        `Les buffets et meubles bas font ${d.depth.sideboard} de profondeur sauf indication contraire sur le dessin.`,
+        `Les meubles hauts font ${d.depth.wall} de profondeur et ${d.wallUnitHeight} de haut sauf indication contraire sur le dessin.`,
+        `Les étagères et bibliothèques font ${d.depth.shelving} de profondeur sauf indication contraire sur le dessin.`,
+        `Les bureaux font ${d.depth.desk} de profondeur sauf indication contraire sur le dessin.`,
+        `Les meubles bas de cuisine font ${d.baseUnitHeight} de haut, socle de ${d.plinth} compris, quand seule la hauteur du plan de travail est donnée.`,
+        `Les joues de finition font ${d.endPanel} mm d'épaisseur, les plans de travail ${d.worktop} mm, les bandeaux au-dessus des colonnes ${d.fascia} mm de haut.`,
+        ...(grid ? [] : ["Les caissons se font en multiples de 50 mm ; le module courant est 600, un caisson dessiné deux fois plus large fait 1200."]),
+        "Le reste d'une largeur va dans des fileurs en bout de ligne, jamais réparti sur les caissons.",
+        "Le plateau d'un bureau dépasse de 20 mm à l'avant.",
+        "Les poignées sont verticales, au milieu des portes, sauf si elles sont dessinées autrement.",
+        "Les façades de tiroirs sont égales sauf si elles sont dessinées autrement.",
+      ],
       add: "Ajouter une règle",
       importFile: "Importer des règles…",
       exportFile: "Exporter les règles",
@@ -652,7 +673,7 @@ export const fr: Messages = {
       unused: "Inutilisées",
       unusedHint: "Règles que l'IA n'a jamais suivies dans les dernières conversions validées",
       off: "Désactivées",
-      empty: "Aucune règle pour l'instant. Gardez une règle suggérée par l'IA pendant que vous retravaillez un dessin, ou ajoutez-en une ici.",
+      empty: "Aucune règle pour l'instant. Ajoutez les règles de départ, gardez une règle suggérée par l'IA pendant que vous retravaillez un dessin, ou écrivez-en une ici.",
       noneFiltered: "Aucune règle ne correspond à ce filtre.",
       enabled: (id: string) => `Utiliser la règle ${id}`,
       text: (id: string) => `Règle ${id}`,

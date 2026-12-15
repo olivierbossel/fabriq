@@ -1,3 +1,4 @@
+import type { IntakeDefaults } from "@timbr/ai";
 import type { AngledCut } from "@timbr/engine";
 import type { Messages } from "./en";
 import { calibrationDe } from "./calibration.de";
@@ -639,6 +640,26 @@ export const de: Messages = {
       channels: "Verkaufskanäle",
     },
     rules: {
+      starter: "Startregeln hinzufügen",
+      starterHint: "Die Branchenstandards, die die KI schon verwendet, als Regeln, die Sie umformulieren können: Ändern Sie hier einen Wert, um das Lesen der Zeichnungen zu ändern.",
+      starterDone: "Alle Startregeln sind schon in der Liste",
+      starterAdded: (added: number, skipped: number) => `${added === 1 ? "1 Startregel" : `${added} Startregeln`} hinzugefügt${skipped ? ` · ${skipped} schon vorhanden` : ""}. Veröffentlichen, um sie zu verwenden.`,
+      starterLabel: "Startregel",
+      starterTexts: (d: IntakeDefaults, grid: boolean): string[] => [
+        `Küchenunterschränke und Hochschränke sind ${d.depth.kitchen} tief, ohne Türen, wenn die Zeichnung nichts anderes sagt.`,
+        `Kleiderschränke und Ankleiden sind ${d.depth.wardrobe} tief, ohne Türen, wenn die Zeichnung nichts anderes sagt.`,
+        `Sideboards und niedrige Möbel sind ${d.depth.sideboard} tief, wenn die Zeichnung nichts anderes sagt.`,
+        `Oberschränke sind ${d.depth.wall} tief und ${d.wallUnitHeight} hoch, wenn die Zeichnung nichts anderes sagt.`,
+        `Regale und Bücherregale sind ${d.depth.shelving} tief, wenn die Zeichnung nichts anderes sagt.`,
+        `Schreibtische sind ${d.depth.desk} tief, wenn die Zeichnung nichts anderes sagt.`,
+        `Küchenunterschränke sind ${d.baseUnitHeight} hoch, Sockel von ${d.plinth} inbegriffen, wenn nur die Arbeitshöhe angegeben ist.`,
+        `Sichtseiten sind ${d.endPanel} mm dick, Arbeitsplatten ${d.worktop} mm, Blenden über Hochschränken ${d.fascia} mm hoch.`,
+        ...(grid ? [] : ["Korpusse werden in Vielfachen von 50 mm gebaut; das übliche Modul ist 600, ein doppelt so breit gezeichneter Korpus ist 1200."]),
+        "Der Rest einer Breite geht in Passleisten an den Enden der Zeile, nie auf die Korpusse verteilt.",
+        "Eine Schreibtischplatte steht vorne 20 mm über.",
+        "Griffe sind senkrecht, in der Mitte der Türen, wenn sie nicht anders gezeichnet sind.",
+        "Schubladenfronten sind gleich hoch, wenn sie nicht anders gezeichnet sind.",
+      ],
       add: "Regel hinzufügen",
       importFile: "Regeln importieren…",
       exportFile: "Regeln exportieren",
@@ -651,7 +672,7 @@ export const de: Messages = {
       unused: "Unbenutzt",
       unusedHint: "Regeln, die die KI in den letzten bestätigten Umwandlungen nie befolgt hat",
       off: "Aus",
-      empty: "Noch keine Regeln. Behalten Sie eine von der KI vorgeschlagene Regel, während Sie eine Zeichnung überarbeiten, oder fügen Sie hier eine hinzu.",
+      empty: "Noch keine Regeln. Fügen Sie die Startregeln hinzu, behalten Sie eine von der KI vorgeschlagene Regel, während Sie eine Zeichnung überarbeiten, oder schreiben Sie hier eine.",
       noneFiltered: "Keine Regel passt zu diesem Filter.",
       enabled: (id: string) => `Regel ${id} verwenden`,
       text: (id: string) => `Regel ${id}`,
