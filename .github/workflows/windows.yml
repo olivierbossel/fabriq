@@ -1,0 +1,75 @@
+# Builds the Windows release of the desktop app (NSIS installer .exe and .msi) on a Windows runner.
+# Start it from the Actions tab (Run workflow) or by pushing a tag v*. The installers are attached to the run as the
+# artifact "timbr-windows"; on a tag they are also attached to a draft GitHub release.
+# The installers are not code-signed: Windows SmartScreen warns on first launch ("More info" › "Run anyway").
+name: Windows build
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4 # version from package.json "packageManager"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.19.0
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+
+      # llama-server (llama.cpp, the local models' sidecar) is built from source by scripts/fetch-llama-server.mjs;
+      # it skips the build when the binary for the pinned commit is already there.
+      - name: Pinned llama.cpp commit
+        id: llama
+        shell: bash
+        run: echo "commit=$(grep -oE 'LLAMA_COMMIT = "[0-9a-f]+"' apps/desktop/scripts/fetch-llama-server.mjs | grep -oE '[0-9a-f]{40}')" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            apps/desktop/src-tauri/binaries/llama-server-x86_64-pc-windows-msvc.exe
+            apps/desktop/src-tauri/binaries/llama-server-x86_64-pc-windows-msvc.version
+          key: llama-server-windows-x64-${{ steps.llama.outputs.commit }}
+
+      - run: pnpm install --frozen-lockfile
+
+      # beforeBuildCommand builds llama-server (MSVC + CMake, both on the runner) and the front end.
+      - name: Build
+        working-directory: apps/desktop
+        run: pnpm tauri build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: timbr-windows
+          if-no-files-found: error
+          path: |
+            apps/desktop/src-tauri/target/release/bundle/nsis/*.exe
+            apps/desktop/src-tauri/target/release/bundle/msi/*.msi
+
+      - name: Draft release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          files: |
+            apps/desktop/src-tauri/target/release/bundle/nsis/*.exe
+            apps/desktop/src-tauri/target/release/bundle/msi/*.msi
