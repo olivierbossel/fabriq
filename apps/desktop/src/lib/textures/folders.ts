@@ -2,10 +2,10 @@ import { useSyncExternalStore } from "react";
 import { foldersApi, type ConnectedFolder, type FolderLocation } from "../folders/api";
 import { folderErrorCode, type FolderErrorCode } from "../folders/errors";
 import { platform } from "../platform";
-import { keysTouched, settingsApplied, settingsTouched } from "../sharing/events";
+import { keysTouched, settingsApplied, settingsTouched, sharesTouched } from "../sharing/events";
 import type { FileEntry } from "./archive";
 import { baseName } from "./detect";
-import { DEFAULT_TILE, folderLabel, parseTextureFolders, TEXTURE_FOLDERS_SETTINGS, type TextureFolder } from "./folder-list";
+import { DEFAULT_TILE, folderLabel, movedTo, parseTextureFolders, TEXTURE_FOLDERS_SETTINGS, type TextureFolder } from "./folder-list";
 import { folderTree, groupTextures, searchable, type FolderNode, type FolderTexture } from "./group";
 import { expandFiles, draftFromFiles, importFromFolder } from "./import";
 import { refreshTextures, rememberTexture } from "./service";
@@ -60,6 +60,13 @@ settingsApplied.on(() => {
   void refreshTextureFolders();
 });
 
+// The folders on a share follow it: to its new server, or off this computer.
+sharesTouched.on(() => {
+  if (!loaded) return;
+  loaded = null;
+  void refreshTextureFolders(true);
+});
+
 const empty = (folder: TextureFolder): FolderSource => ({ folder, textures: [], tree: [], scannedAt: null, truncated: false, scanning: null, error: null, missing: false });
 
 function indexed(folder: TextureFolder, files: Parameters<typeof groupTextures>[0]): Pick<FolderSource, "textures" | "tree"> {
@@ -71,9 +78,11 @@ function indexed(folder: TextureFolder, files: Parameters<typeof groupTextures>[
 export function loadTextureFolders(): Promise<void> {
   loaded ??= (async () => {
     if (!foldersApi.available) return;
-    const list = parseTextureFolders(await platform.readSettings(TEXTURE_FOLDERS_SETTINGS).catch(() => null));
+    const stored = parseTextureFolders(await platform.readSettings(TEXTURE_FOLDERS_SETTINGS).catch(() => null));
+    const here = new Map((await foldersApi.locations().catch((): ConnectedFolder[] => [])).map((f) => [f.id, f]));
+    const list = stored.map((f) => movedTo(f, here.get(f.id)));
     set(list.map(empty));
-    const here = new Set((await foldersApi.locations().catch((): ConnectedFolder[] => [])).map((f) => f.id));
+    if (list.some((f, i) => f !== stored[i])) await save();
     for (const f of list) {
       const index = await foldersApi.index(f.id).catch(() => null);
       patch(f.id, {
@@ -107,7 +116,7 @@ export async function refreshTextureFolders(force = false): Promise<void> {
   await Promise.all(sources.filter((s) => force || !s.scannedAt || Date.now() - s.scannedAt > STALE_MS).map((s) => scanTextureFolder(s.folder.id)));
 }
 
-const locationOf = ({ id: _id, ...location }: ConnectedFolder): FolderLocation => location as FolderLocation;
+const locationOf = ({ id: _id, connection: _connection, ...location }: ConnectedFolder): FolderLocation => location as FolderLocation;
 /** Adds a folder just connected, or takes the new place of one already listed; then scans it. */
 export async function addTextureFolder(c: ConnectedFolder): Promise<TextureFolder> {
   await loadTextureFolders();

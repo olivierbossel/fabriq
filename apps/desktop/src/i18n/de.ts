@@ -1000,7 +1000,7 @@ export const de: Messages = {
   settings: {
     title: "Einstellungen",
     pages: "Einstellungsseiten",
-    page: { general: "Allgemein", models: "KI-Modelle", about: "Über" },
+    page: { general: "Allgemein", shares: "SMB-Freigaben", models: "KI-Modelle", about: "Über" },
     language: "Sprache",
     languageHint: "Die Sprache der Oberfläche. Teile behalten ihre Zahlen, nur die Wörter ändern sich.",
     about: "Über",

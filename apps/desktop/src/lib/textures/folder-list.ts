@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { FolderLocation } from "../folders/api";
+import type { ConnectedFolder, FolderLocation } from "../folders/api";
 
 /** The texture folders the workshop connected, as they are stored: name, default size and place. Pure. */
 
@@ -30,6 +30,18 @@ export function parseTextureFolders(raw: unknown): TextureFolder[] {
     seen.add(p.data.id);
     return [p.data];
   });
+}
+
+const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+/**
+ * A folder where its share now is, or as it was. Only another server, share or path counts: a login of this computer is
+ * not a change of the profile the folder belongs to.
+ */
+export function movedTo(f: TextureFolder, now: ConnectedFolder | undefined): TextureFolder {
+  if (now?.kind !== "smb" || f.location.kind !== "smb") return f;
+  const { server, share, path, username } = now;
+  if (same(f.location.server, server) && same(f.location.share, share) && f.location.path === path) return f;
+  return { ...f, location: { kind: "smb", server, share, path, username } };
 }
 
 /** A first name for a folder: its own, or the share's. */

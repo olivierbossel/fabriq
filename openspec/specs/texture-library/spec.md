@@ -68,8 +68,27 @@ Textures SHALL be a tab of the overlay (⇧⌘T). It SHALL list the places textu
 - **WHEN** a texture's sheet is open and the user presses Esc twice
 - **THEN** the sheet closes, then the overlay
 
+### Requirement: SMB shares
+The settings SHALL have a page SMB shares that lists the shares of this computer (SMB 2 or 3), each with its server, its share, its user name or guest, its state and what uses it. The user SHALL be able to add several shares of a server with one login, including one the server does not list, to change the server and login of a share, and to remove it. Every place that connects a folder, the texture folders and the profiles folder, SHALL offer these shares without asking for the login again, and SHALL keep there a share added from it. A folder SHALL follow the server and login of its share. Passwords SHALL be kept in the system's credential store, SHALL NOT return to the interface, and SHALL only be sent to the server they were given for. SMB folders connected before this list existed SHALL appear in it with their login.
+
+#### Scenario: One share, two uses
+- **WHEN** the share "atelier" is set up and the user chooses it for a texture folder, then for the profiles folder
+- **THEN** no login is asked, and the page says both use it
+
+#### Scenario: Changed password
+- **WHEN** the server refuses the login of a share and the user enters the new password in the settings
+- **THEN** the folders on it are read again without being connected again
+
+#### Scenario: Remove a share in use
+- **WHEN** the user removes a share
+- **THEN** the application first says what uses it; those folders are then disconnected and nothing is deleted on the server
+
+#### Scenario: A colleague's own login
+- **WHEN** a shared profile names a folder on a share this computer already has with another user name
+- **THEN** the folder opens with the login of this computer
+
 ### Requirement: Texture folders
-The desktop app SHALL let the user connect folders of textures: a folder of the computer, chosen in the system's dialog, or a folder of an SMB share (SMB 2 or 3), reached with a server name, a user name and password or as a guest, then chosen from the server's shares and folders. Passwords SHALL be kept in the system's credential store and SHALL NOT return to the interface. The app SHALL only read these folders. Each folder SHALL have a name and a default real size. The app SHALL list the files of a folder in the background after launch, on request, and when textures are shown and the last listing is over 10 minutes old, without reading their content, and SHALL group them into textures from their names: maps that share a name in a directory, a lone image, a zip archive or a glb. Thumbnails SHALL be made only for the textures on screen. The last listing and the thumbnails SHALL stay visible while the folder is offline, with its state shown.
+The desktop app SHALL let the user connect folders of textures: a folder of the computer, chosen in the system's dialog, or a folder of an SMB share set up on the computer (see SMB shares). The app SHALL only read these folders. Each folder SHALL have a name and a default real size. The app SHALL list the files of a folder in the background after launch, on request, and when textures are shown and the last listing is over 10 minutes old, without reading their content, and SHALL group them into textures from their names: maps that share a name in a directory, a lone image, a zip archive or a glb. Thumbnails SHALL be made only for the textures on screen. The last listing and the thumbnails SHALL stay visible while the folder is offline, with its state shown.
 
 #### Scenario: Connect a share
 - **WHEN** the user enters a server, a user name and a password, then chooses the share "atelier" and its folder "Textures"

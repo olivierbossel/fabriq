@@ -16,6 +16,8 @@ export const settingsApplied = channel();
 export const settingsTouched = channel();
 /** A key or a share's password was changed on this computer. */
 export const keysTouched = channel();
+/** An SMB share was changed or removed in the settings: the folders on it may be somewhere else, or gone. */
+export const sharesTouched = channel();
 
 let generation = 0;
 /** Grows each time the profile in use is replaced: edits made to an older one must not be saved over the new one. */

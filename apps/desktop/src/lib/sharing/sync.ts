@@ -334,6 +334,19 @@ export function createSync(d: SyncDeps) {
       await saveComputer({ known: [...new Set([...computer.known, ...(state.found ?? []).map((p) => p.id)])] });
       set({ fresh: null });
     }),
+    /** The share the folder is on was changed or removed: finds the folder again, or goes on without it. */
+    folderMoved: () => one(async () => {
+      if (!state.folder) return;
+      const id = state.folder.id;
+      const folder = (await d.folders.locations()).find((f) => f.id === id) ?? null;
+      if (folder) {
+        set({ folder });
+        await tryCheck();
+      } else {
+        set({ folder: null, found: null, update: null, fresh: null, offline: null, needsTimbr: false });
+        await saveComputer({ folderId: null });
+      }
+    }),
     /** Leaves the folder; the profiles stay on this computer as they are. */
     disconnect: () => one(async () => {
       const old = state.folder;

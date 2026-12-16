@@ -6,7 +6,7 @@ import { flushPendingSaves } from "../../lib/pending-saves";
 import { platform } from "../../lib/platform";
 import { useProfile } from "../../lib/profile-context";
 import { ProfilesContext, sharingErrorText, type Profiles } from "../../lib/sharing/context";
-import { keysTouched, settingsTouched } from "../../lib/sharing/events";
+import { keysTouched, settingsTouched, sharesTouched } from "../../lib/sharing/events";
 import type { SharedVersion } from "../../lib/sharing/files";
 import { applySettings, captureSettings } from "../../lib/sharing/places";
 import { changeCount, createSync } from "../../lib/sharing/sync";
@@ -70,10 +70,12 @@ export function ProfilesProvider({ children }: { children: ReactNode }) {
       timer = setTimeout(() => void sync.changed().catch(() => {}), 300);
     });
     const stopKeys = keysTouched.on(() => void sync.keysChanged().catch(() => {}));
+    const stopShares = sharesTouched.on(() => void sync.folderMoved().catch(() => {}));
     return () => {
       clearTimeout(timer);
       stop();
       stopKeys();
+      stopShares();
     };
   }, [sync]);
   const folderId = state.folder?.id;

@@ -35,13 +35,22 @@ pub fn read(provider_id: &str) -> Result<Option<String>, String> {
     read_entry(&entry(provider_id)?)
 }
 
-/// The password of a connected SMB folder (`folders/`). Kept as typed: spaces may be part of it.
-pub fn read_folder(id: &str) -> Result<Option<String>, String> {
-    read_entry(&entry_of("folder", id)?)
+/// The password of an SMB share (`folders/shares.rs`). Kept as typed: spaces may be part of it.
+pub fn read_share(id: &str) -> Result<Option<String>, String> {
+    read_entry(&entry_of("share", id)?)
 }
 
-pub fn set_folder(id: &str, password: &str) -> Result<(), String> {
-    entry_of("folder", id)?.set_password(password).map_err(|e| e.to_string())
+pub fn set_share(id: &str, password: &str) -> Result<(), String> {
+    entry_of("share", id)?.set_password(password).map_err(|e| e.to_string())
+}
+
+pub fn delete_share(id: &str) -> Result<(), String> {
+    delete_entry(&entry_of("share", id)?)
+}
+
+/// The password an SMB folder had of its own before shares were kept: moved to its share once, then deleted.
+pub fn read_folder(id: &str) -> Result<Option<String>, String> {
+    read_entry(&entry_of("folder", id)?)
 }
 
 pub fn delete_folder(id: &str) -> Result<(), String> {

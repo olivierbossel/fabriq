@@ -3,7 +3,8 @@ import type { Page } from "@playwright/test";
 /**
  * Connected folders for the browser preview, which has none: the module that calls the shell
  * (`src/lib/folders/api.ts`) is replaced by one over `files` (path → colour, or text). What a test sees of it is in
- * `window.folders`: `offline` cuts the connection, `reads` lists the files read, `files` can be changed.
+ * `window.folders`: `offline` cuts the connection, `reads` lists the files read, `files` can be changed, and `password`
+ * is the one the server takes (kept after a reload).
  *
  * `disk`: files written in a shared folder, kept by the test so that two pages (two computers) see the same.
  */
@@ -16,7 +17,7 @@ export async function withFolders(page: Page, files: Record<string, string>, dis
     return true;
   });
   await page.addInitScript((given) => {
-    Object.assign(window, { folders: { files: { ...given }, offline: false, reads: [], connected: JSON.parse(localStorage.getItem("fake.connected") ?? "[]") } });
+    Object.assign(window, { folders: { files: { ...given }, offline: false, reads: [], password: localStorage.getItem("fake.server") ?? "secret", shares: JSON.parse(localStorage.getItem("fake.shares") ?? "[]"), connected: JSON.parse(localStorage.getItem("fake.connected") ?? "[]") } });
   }, files);
   await page.addInitScript((name) => Object.assign(window, { sharedUser: name }), user);
   await page.route("**/src/lib/folders/api.ts*", (route) => route.fulfill({
@@ -26,6 +27,13 @@ export async function withFolders(page: Page, files: Record<string, string>, dis
       const index = {}, thumbs = {};
       const keep = (f) => { s.connected = [...s.connected.filter((c) => c.id !== f.id), f]; localStorage.setItem("fake.connected", JSON.stringify(s.connected)); return f; };
       const online = () => { if (s.offline) throw "offline: no answer"; };
+      const keepShares = () => localStorage.setItem("fake.shares", JSON.stringify(s.shares));
+      const login = (l) => { online(); if (l.username && l.password !== s.password) throw "auth: refused"; };
+      const shareOf = (id) => { const c = s.shares.find((x) => x.id === id); if (!c) throw "not_found: share"; login(c); return c; };
+      const plain = ({ password, ...c }) => c;
+      /** A connected folder with the server and login of its share. */
+      const seen = (f) => { if (f.kind !== "smb") return f; const c = s.shares.find((x) => x.id === f.connection); return c && { ...f, server: c.server, share: c.share, username: c.username }; };
+      const reach = (id) => { online(); const f = s.connected.find((c) => c.id === id); if (f?.kind === "smb") shareOf(f.connection); };
       const size = (p) => s.files[p].length;
       const bytes = async (p) => {
         const v = s.files[p];
@@ -39,22 +47,40 @@ export async function withFolders(page: Page, files: Record<string, string>, dis
       };
       export const foldersApi = {
         available: true,
-        locations: async () => s.connected,
+        locations: async () => s.connected.map(seen).filter(Boolean),
         pickLocal: async (id) => keep({ id: id ?? "local1", kind: "local", path: "/Users/anna/Decors" }),
-        smbShares: async (l) => { online(); if (l.username && l.password !== "secret") throw "auth: refused"; return ["atelier", "public"]; },
-        smbBrowse: async (l, share, path) => { online(); if (share === "nope") throw "not_found: share"; return path ? [] : ["Textures", "Photos"]; },
-        addSmb: async (l, share, path, id) => keep({ id: id ?? "smb1", kind: "smb", server: l.server, share, path, username: l.username }),
+        shares: {
+          list: async () => s.shares.map(plain),
+          onServer: async (l) => { login(l); return ["atelier", "public"]; },
+          add: async (l, names) => {
+            login(l);
+            if (names.includes("nope")) throw "not_found: share";
+            return names.map((share) => {
+              let c = s.shares.find((x) => x.server === l.server && x.share === share && x.username === l.username);
+              if (c) c.password = l.password; else s.shares.push(c = { id: crypto.randomUUID().replaceAll("-", ""), share, ...l });
+              keepShares();
+              return plain(c);
+            });
+          },
+          update: async (id, l) => { login(l); const c = s.shares.find((x) => x.id === id); Object.assign(c, l); keepShares(); return plain(c); },
+          remove: async (id) => {
+            s.shares = s.shares.filter((c) => c.id !== id); keepShares();
+            s.connected = s.connected.filter((c) => c.connection !== id); localStorage.setItem("fake.connected", JSON.stringify(s.connected));
+          },
+          browse: async (id, path) => { shareOf(id); return path ? [] : ["Textures", "Photos"]; },
+        },
+        addSmb: async (share, path, id) => { const c = plain(shareOf(share)); return keep({ id: id ?? "smb" + (s.connected.length + 1), kind: "smb", server: c.server, share: c.share, path, username: c.username, connection: share }); },
         remove: async (id) => { s.connected = s.connected.filter((c) => c.id !== id); localStorage.setItem("fake.connected", JSON.stringify(s.connected)); },
         read: async (id, p) => { online(); s.reads.push(p); const d = await window.sharedDisk("read", p); return d === null ? bytes(p) : Uint8Array.from(atob(d), (c) => c.charCodeAt(0)); },
         index: async (id) => index[id] ?? null,
-        scan: async (id, found) => { online(); const files = Object.keys(s.files).map((path) => ({ path, size: size(path), modified: 1 })); found(files.length); return (index[id] = { scannedAt: Date.now(), files, truncated: false }); },
+        scan: async (id, found) => { reach(id); const files = Object.keys(s.files).map((path) => ({ path, size: size(path), modified: 1 })); found(files.length); return (index[id] = { scannedAt: Date.now(), files, truncated: false }); },
         thumbs: async (id, keys) => Object.fromEntries(keys.filter((k) => thumbs[k]).map((k) => [k, thumbs[k]])),
         putThumb: async (id, k, image) => { thumbs[k] = image; },
         forget: async () => {},
         adopt: async (f) => { keep(f); },
         userName: async () => window.sharedUser,
         list: async (id, path) => {
-          online();
+          reach(id);
           const at = path ? path + "/" : "";
           const inside = (await window.sharedDisk("list", "")).filter(([n]) => n.startsWith(at)).map(([n, size]) => [n.slice(at.length), size]);
           if (path && !inside.length) throw "not_found: " + path;
@@ -80,8 +106,13 @@ export async function withFolders(page: Page, files: Record<string, string>, dis
   }));
 }
 
-interface Fake { files: Record<string, string>; offline: boolean; reads: string[] }
+interface Fake { files: Record<string, string>; offline: boolean; reads: string[]; password: string }
 export const fake = {
   offline: (page: Page, offline: boolean) => page.evaluate((v) => { (window as unknown as { folders: Fake }).folders.offline = v; }, offline),
+  /** The server takes another password from now on. */
+  password: (page: Page, password: string) => page.evaluate((v) => {
+    (window as unknown as { folders: Fake }).folders.password = v;
+    localStorage.setItem("fake.server", v);
+  }, password),
   reads: (page: Page) => page.evaluate(() => (window as unknown as { folders: Fake }).folders.reads),
 };

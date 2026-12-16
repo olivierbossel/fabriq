@@ -1,4 +1,4 @@
-import { Bot, Download, File, FolderOpen, Monitor, Moon, Sun, Target } from "lucide-react";
+import { Bot, Download, File, FolderOpen, Monitor, Moon, Network, Sun, Target } from "lucide-react";
 import { useMemo } from "react";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from "@/components/ui/command";
 import { useI18n } from "../../i18n";
@@ -69,6 +69,10 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
           const items = commands.filter((s) => HEADING[s.group] === h);
           const extra = h === "goTo" ? (
             <>
+              <CommandItem value={`goto ${t.settings.title} ${t.settings.page.shares}`} onSelect={run(() => nav.openSettings("shares"))}>
+                <Network />
+                {t.settings.title} › {t.settings.page.shares}
+              </CommandItem>
               <CommandItem value={`goto ${t.settings.title} ${t.settings.page.models}`} onSelect={run(() => nav.openSettings("models"))}>
                 <Bot />
                 {t.settings.title} › {t.settings.page.models}

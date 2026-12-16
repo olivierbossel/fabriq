@@ -1000,7 +1000,7 @@ export const fr: Messages = {
   settings: {
     title: "Réglages",
     pages: "Pages des réglages",
-    page: { general: "Général", models: "Modèles d’IA", about: "À propos" },
+    page: { general: "Général", shares: "Partages SMB", models: "Modèles d’IA", about: "À propos" },
     language: "Langue",
     languageHint: "La langue de l’interface. Les pièces gardent leurs chiffres, seuls les mots changent.",
     about: "À propos",

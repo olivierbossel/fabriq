@@ -20,7 +20,7 @@ async function connect(app: App, page: Page): Promise<{ tab: Locator; place: Loc
   const tab = await app.overlayTab("Profile");
   await menu(page, "Profiles folder…");
   const dialog = page.getByRole("dialog", { name: /^Choose the profiles folder/ });
-  await dialog.getByRole("button", { name: /^SMB share…/ }).click();
+  await dialog.getByRole("button", { name: /^New SMB share…/ }).click();
   await dialog.getByRole("textbox", { name: "Server" }).fill("nas.local");
   await dialog.getByRole("textbox", { name: "User name" }).fill("anna");
   await dialog.getByRole("textbox", { name: "Password" }).fill("secret");

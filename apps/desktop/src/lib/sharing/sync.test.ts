@@ -48,6 +48,7 @@ async function computer(disk: Disk, name: string) {
     keys: new Map<string, string>(),
     passwords: new Map<string, string>(),
     online: true,
+    locations: [FOLDER] as ConnectedFolder[],
     textures, maps,
     profiles: localProfileStore({ getItem: (k) => memory.get(k) ?? null, setItem: (k, v) => void memory.set(k, v) }),
     settings,
@@ -58,7 +59,7 @@ async function computer(disk: Disk, name: string) {
     return run(...a);
   };
   const folders = {
-    available: true, locations: async () => [FOLDER], remove: async () => {}, adopt: async () => {}, userName: async () => name,
+    available: true, locations: async () => me.locations, remove: async () => {}, adopt: async () => {}, userName: async () => name,
     list: up(f.list), read: up(f.read), create: up(f.create),
     keys: {
       hasPassword: async (id: string) => me.passwords.has(id),
@@ -288,6 +289,20 @@ describe("shared profiles", () => {
     } as unknown as Parameters<typeof createSync>[0]);
     await sync.start();
     expect(marc.me.live.theme).toBe("system");
+  });
+});
+
+describe("the share of the profiles folder", () => {
+  it("moved, the folder is read at its new place; removed, the profiles go on without it", async () => {
+    const { marc } = await pair();
+    const moved = { id: FOLDER.id, kind: "smb", server: "nas2", share: "profiles", path: "", username: "marc", connection: "s" } as const;
+    marc.me.locations = [moved];
+    await marc.sync.folderMoved();
+    expect(marc.sync.state()).toMatchObject({ folder: moved, offline: null });
+    marc.me.locations = [];
+    await marc.sync.folderMoved();
+    expect(marc.sync.state()).toMatchObject({ folder: null, found: null });
+    expect(await nameOf(marc)).toBeTruthy();
   });
 });
 

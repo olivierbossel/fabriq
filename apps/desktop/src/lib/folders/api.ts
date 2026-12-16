@@ -6,7 +6,17 @@ export type FolderLocation =
   | { kind: "local"; path: string }
   | { kind: "smb"; server: string; share: string; path: string; username: string };
 
-export type ConnectedFolder = { id: string } & FolderLocation;
+/** `connection`: the SMB share of this computer it is on (its server and login come from there). */
+export type ConnectedFolder = { id: string; connection?: string } & FolderLocation;
+
+/** An SMB share set up on this computer (Settings › SMB shares). Its password stays in the shell. */
+export interface SmbShare {
+  id: string;
+  server: string;
+  share: string;
+  /** Empty: a guest. */
+  username: string;
+}
 
 /** An SMB login; an empty user name is a guest. */
 export interface SmbLogin {
@@ -40,13 +50,12 @@ export interface FoldersApi {
   locations(): Promise<ConnectedFolder[]>;
   /** The system's folder dialog; null when cancelled. With an id, that folder is found again elsewhere. */
   pickLocal(id?: string): Promise<ConnectedFolder | null>;
-  smbShares(login: SmbLogin): Promise<string[]>;
-  /** The folders at a path of a share. */
-  smbBrowse(login: SmbLogin, share: string, path: string): Promise<string[]>;
-  addSmb(login: SmbLogin, share: string, path: string, id?: string): Promise<ConnectedFolder>;
+  shares: SmbSharesApi;
+  /** Connects a folder of a share set up here. */
+  addSmb(share: string, path: string, id?: string): Promise<ConnectedFolder>;
   /** Disconnects a folder; its files stay. */
   remove(id: string): Promise<void>;
-  /** Connects an SMB folder named by a shared profile. A password kept for that id at another place is dropped. */
+  /** Connects an SMB folder named by a shared profile. It opens with this computer's login for that server and share. */
   adopt(folder: ConnectedFolder): Promise<void>;
   list(id: string, path: string): Promise<FolderEntry[]>;
   /** Creates a file and the folders it is in; rejects with `exists:` when there is one (nothing is ever replaced). */
@@ -63,6 +72,20 @@ export interface FoldersApi {
   keys: ProfileKeysApi;
   /** The name of the computer's user, to sign versions with. */
   userName(): Promise<string>;
+}
+
+export interface SmbSharesApi {
+  list(): Promise<SmbShare[]>;
+  /** The names of a server's shares for a login. */
+  onServer(login: SmbLogin): Promise<string[]>;
+  /** Keeps shares of a server, once each opens. */
+  add(login: SmbLogin, names: string[]): Promise<SmbShare[]>;
+  /** Another server or login for a share, once it opens; the folders on it follow. */
+  update(id: string, login: SmbLogin): Promise<SmbShare>;
+  /** Forgets a share, its password and the folders connected on it; files stay. */
+  remove(id: string): Promise<void>;
+  /** The folders at a path of a share. */
+  browse(id: string, path: string): Promise<string[]>;
 }
 
 /** An AI service and the address its key is for: a key is only ever written back for the same one. */
@@ -84,9 +107,15 @@ const tauri: FoldersApi = {
   available: true,
   locations: () => invoke("folder_locations"),
   pickLocal: (id) => invoke("folder_pick_local", { id: id ?? null }),
-  smbShares: (login) => invoke("folder_smb_shares", { login }),
-  smbBrowse: (login, share, path) => invoke("folder_smb_browse", { login, share, path }),
-  addSmb: (login, share, path, id) => invoke("folder_add_smb", { login, share, path, id: id ?? null }),
+  shares: {
+    list: () => invoke("smb_shares"),
+    onServer: (login) => invoke("smb_server_shares", { login }),
+    add: (login, names) => invoke("smb_share_add", { login, names }),
+    update: (id, login) => invoke("smb_share_update", { id, login }),
+    remove: (id) => invoke("smb_share_remove", { id }),
+    browse: (id, path) => invoke("smb_share_browse", { id, path }),
+  },
+  addSmb: (share, path, id) => invoke("folder_add_smb", { share, path, id: id ?? null }),
   remove: (id) => invoke("folder_remove", { id }),
   adopt: (folder) => invoke("folder_adopt", { folder }),
   list: (id, path) => invoke("folder_list", { id, path }),
@@ -114,8 +143,9 @@ const refuse = () => Promise.reject(new Error("failed: desktop only"));
 const none: FoldersApi = {
   available: false,
   locations: async () => [],
-  pickLocal: refuse, smbShares: refuse, smbBrowse: refuse, addSmb: refuse, remove: refuse, read: refuse, scan: refuse, putThumb: refuse, forget: refuse, adopt: refuse, list: refuse, create: refuse,
+  pickLocal: refuse, addSmb: refuse, remove: refuse, read: refuse, scan: refuse, putThumb: refuse, forget: refuse, adopt: refuse, list: refuse, create: refuse,
   keys: { hasPassword: async () => false, setPassword: refuse, seal: refuse, open: refuse },
+  shares: { list: async () => [], onServer: refuse, add: refuse, update: refuse, remove: refuse, browse: refuse },
   userName: async () => "",
   index: async () => null,
   thumbs: async () => ({}),

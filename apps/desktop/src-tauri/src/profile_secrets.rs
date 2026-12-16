@@ -132,8 +132,9 @@ pub fn profile_secrets_seal(app: AppHandle, id: String, services: Vec<Service>, 
     }
     for f in folders {
         let Ok(folder) = folders::find(&app, &f) else { continue };
-        if let (Location::Smb { .. }, Some(password)) = (&folder.location, secrets::read_folder(&f)?) {
-            plain.shares.push(SharePassword { folder, password });
+        let (Location::Smb { .. }, Some(share)) = (&folder.location, &folder.connection) else { continue };
+        if let Some(password) = secrets::read_share(share)? {
+            plain.shares.push(SharePassword { folder: folder.plain(), password });
         }
     }
     if plain.services.is_empty() && plain.shares.is_empty() {
@@ -172,7 +173,7 @@ pub fn profile_secrets_open(
         }
     }
     for s in plain.shares {
-        if shares.contains(&s.folder) {
+        if shares.iter().any(|f| f.id == s.folder.id && f.location.same_place(&s.folder.location)) {
             folders::adopt(&app, &folders, s.folder, Some(&s.password))?;
         }
     }
@@ -187,7 +188,7 @@ mod tests {
         Secrets {
             services: vec![ServiceKey { id: "p1".into(), endpoint: "anthropic|".into(), key: "sk-é".into() }],
             shares: vec![SharePassword {
-                folder: Folder { id: "f1".into(), location: Location::Smb { server: "nas".into(), share: "Decors".into(), path: "".into(), username: "anna".into() } },
+                folder: Folder { id: "f1".into(), location: Location::Smb { server: "nas".into(), share: "Decors".into(), path: "".into(), username: "anna".into() }, connection: None },
                 password: " s p ".into(),
             }],
         }

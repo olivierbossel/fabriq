@@ -50,7 +50,7 @@ export interface Nav {
   libraryView: LibraryPage;
   /** The texture open in the Textures tab's sheet. */
   textureId: string | undefined;
-  /** The Settings page: General, AI models or About. */
+  /** The Settings page: General, SMB shares, AI models or About. */
   settingsTab: SettingsTab;
   /** Opens the overlay on a tab, or switches to it. */
   openOverlay: (tab: OverlayTab) => void;

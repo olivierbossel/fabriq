@@ -16,7 +16,7 @@ async function connectShare(app: App, page: Page) {
   const tab = await app.overlayTab("Textures");
   await tab.getByRole("button", { name: "Add a folder…" }).click();
   const dialog = page.getByRole("dialog", { name: /^Add a texture folder/ });
-  await dialog.getByRole("button", { name: /^SMB share…/ }).click();
+  await dialog.getByRole("button", { name: /^New SMB share…/ }).click();
   await dialog.getByRole("textbox", { name: "Server" }).fill("nas.local");
   await dialog.getByRole("textbox", { name: "User name" }).fill("anna");
   await dialog.getByRole("textbox", { name: "Password" }).fill("wrong");
