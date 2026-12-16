@@ -1,7 +1,7 @@
 import {
-  addMeuble, boardUse, duplicateMeuble, edgeUse, flattenProject, MAX_MEUBLES, meubleDesign, meubleOf, parseDesign, parseProjectDesign, removeMeuble,
+  addMeuble, boardUse, canTurn, duplicateMeuble, edgeUse, flattenProject, MAX_MEUBLES, meubleDesign, meubleOf, parseDesign, parseProjectDesign, removeMeuble,
   renameMeuble, templateDesign, withMeubleDesign, type Build, type CompanyProfile, type Design, type DesignInput, type EngineMessage, type InputIssue,
-  type ProjectDesignInput,
+  type PartLine, type ProjectDesignInput,
 } from "@timbr/engine";
 import { FurnitureElevation } from "../components/FurnitureElevation";
 import { Notice, NoticeStack, noticeBody } from "../components/project/Notices";
@@ -26,6 +26,7 @@ import { ExportMenu } from "../components/ExportMenu";
 import { TipWithKeys } from "../components/shell/Keys";
 import { Segmented } from "../components/Field";
 import { PartsList } from "../components/PartsList";
+import { turnLine } from "../lib/editor/grain";
 import { ProjectFileMenu, type FileSaveState } from "../components/ProjectFileMenu";
 import { SourceView } from "../components/SourceView";
 import { DrawingStep } from "../components/conversion/DrawingStep";
@@ -562,10 +563,15 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   const bandThickness = (id: string) => profile.edgeBands.find((e) => e.id === id)?.thickness;
   const front = profile.boards.find((b) => b.id === cab.frontBoardId)?.color;
 
+  const turnable = (p: PartLine) => canTurn(p, profile.boards.find((b) => b.id === p.boardId)?.kind);
+  // With every unit shown the lines add up several designs: a piece is turned in its own unit.
+  const turnPart = current && result.build && lastParsed.current && !showAll
+    ? (p: PartLine) => change(turnLine(lastParsed.current!, build, profile, p) as DesignInput, null)
+    : undefined;
 
   const partsList = (
     <PartsList parts={parts} total={build.parts.length} boards={profile.boards} messages={messages}
-      hovered={activePart} onHover={setHoveredPart} bandThickness={bandThickness} machining={machiningSource}
+      hovered={activePart} onHover={setHoveredPart} bandThickness={bandThickness} machining={machiningSource} onTurn={turnPart} canTurn={turnable}
       before={<BoardLegend boards={profile.boards} use={boards} selected={board} onSelect={setBoard} />} />
   );
 
@@ -687,7 +693,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
               <div className={cn("flex min-h-0 flex-1 flex-col", !current && "opacity-50")}>
                 {/* The legend and the flagged parts scroll with the table, so a short window gives the rows the room. */}
                 <PartsList parts={parts} total={build.parts.length} boards={profile.boards} messages={messages}
-                  hovered={activePart} onHover={setHoveredPart} bandThickness={bandThickness} machining={machiningSource}
+                  hovered={activePart} onHover={setHoveredPart} bandThickness={bandThickness} machining={machiningSource} onTurn={turnPart} canTurn={turnable}
                   before={<>
                     <BoardLegend boards={profile.boards} use={boards} selected={board} onSelect={setBoard} />
                     {flaggedOnly && <MessageList t={t} messages={attention} parts={build.parts} onHover={setHoveredPart} compact />}

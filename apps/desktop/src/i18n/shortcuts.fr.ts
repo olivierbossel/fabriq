@@ -77,6 +77,8 @@ export const shortcutsFr: typeof shortcutsEn = {
     divideHeight: "Diviser en hauteur",
     backPanel: "Panneau de dos",
     equalise: "Largeurs égales",
+    turnGrain: "Inverser le fil",
+    turnFronts: "Inverser le fil, toutes les façades",
     columnHeight: "Hauteur de colonne",
     columnDepth: "Profondeur de colonne",
     columnFullSize: "Colonne pleine taille",

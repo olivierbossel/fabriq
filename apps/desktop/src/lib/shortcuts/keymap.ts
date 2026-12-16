@@ -126,6 +126,9 @@ export const KEYMAP = {
     slopeLeft: "shift+l",
     slopeRight: "shift+r",
     slopeHeight: "shift+s",
+    /** The grain of the targeted piece, and of every front of the cabinet shown (or the whole unit). */
+    turnGrain: "shift+g",
+    turnFronts: "shift+alt+g",
     /** A fascia on the cabinet's top line, stretched over the whole band (a piece of the unit). */
     addFascia: "shift+a",
     /** A palette of the unit's cabinets (and the whole unit), to pick the one to edit. */

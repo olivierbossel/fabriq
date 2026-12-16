@@ -115,3 +115,10 @@ The 3D view SHALL draw shaped pieces as their true solids (the outline extruded 
 #### Scenario: Sloped unit in 3D
 - **WHEN** a unit has a sloped top
 - **THEN** the 3D view shows the top tilted, the sides and back cut along it and the doors as trapezoids
+
+### Requirement: Decor along the part's length
+A decor SHALL lie with its grain along each part's length, for the built-in woods as for library textures, in the 3D view and in renders.
+
+#### Scenario: Built-in oak on a door
+- **WHEN** a door in built-in oak is shown
+- **THEN** its grain is vertical, and horizontal once the door is turned

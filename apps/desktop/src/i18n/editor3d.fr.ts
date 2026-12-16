@@ -249,6 +249,17 @@ export const editor3dFr: typeof editor3dEn = {
     inUse: "Dans ce caisson",
   },
 
+  grain: {
+    label: "Fil",
+    turn: "Inverser le fil",
+    turnHint: "Échange longueur et largeur",
+    allFronts: "Toutes les façades",
+    allFrontsHint: "Inverser le fil de toutes les façades affichées",
+    lengthIsGrain: "La longueur suit le fil",
+    fixed: "Le sens de cette pièce est fixe.",
+    oversize: (l: string, w: string) => `Trop grande pour le panneau avec ce fil (${l} × ${w})`,
+  },
+
   view: {
     camera: "Vue",
     presets: { front: "Face", threeQuarter: "3/4", side: "Côté", top: "Dessus" },

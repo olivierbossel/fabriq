@@ -1,3 +1,4 @@
+import { unturned } from "./grain.ts";
 import { unitSource } from "./trims.ts";
 import { columnRuns, columnSize, runBack, uprightOf } from "./carcass.ts";
 import type { ResolvedCabinet, ResolvedNode } from "./normalize.ts";
@@ -131,9 +132,11 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
 
     const peek = (role: PartRole, source: string) => pool.get(key(cab.id, role, source))?.[0];
     /** Takes the next piece of `role` from `source` and places it; `at` gets the oriented size. */
-    const place = (role: PartRole, source: string, axes: Axes, at: (s: Size) => [number, number, number], shape?: Shape) => {
+    const place = (role: PartRole, source: string, usual: Axes, at: (s: Size) => [number, number, number], shape?: Shape) => {
       const line = pool.get(key(cab.id, role, source))?.shift();
       if (!line) return;
+      // A turned grain: the length runs where the width usually does; the piece stays where it is.
+      const axes = line.turned ? { ...usual, length: usual.width, width: usual.length } : usual;
       const s = { x: 0, y: 0, z: 0 } as Size;
       s[axes.length] = line.length;
       s[axes.width] = line.width;
@@ -252,8 +255,9 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
         e.fronts.forEach((fr, k) => {
           const path = `${node.path}/drawer${k}`;
           place("drawer_front", path, FACING, (s) => [fr.x, e.inner ? e.frontY : -s.y, fr.z]);
-          const side = peek("drawer_side", path);
-          if (!side) return; // no slide fits: the engine derived no box
+          const peeked = peek("drawer_side", path);
+          if (!peeked) return; // no slide fits: the engine derived no box
+          const side = unturned(peeked);
           const len = side.length;
           const boxH = side.width;
           const st = side.thickness;

@@ -1,5 +1,5 @@
 import { Minus, Plus } from "lucide-react";
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -38,7 +38,14 @@ export function MmField({ label, value, onCommit, min = 1, max = 5000, placehold
   const g = useGuess(guess);
   const offered = suggestions?.filter((x) => x >= min && x <= max) ?? [];
   const fmt = (v: number | undefined) => (v === undefined ? "" : new Intl.NumberFormat(intl, { maximumFractionDigits: 1, useGrouping: false }).format(v));
-  const [text, setText] = useState(() => fmt(value));
+  const [text, write] = useState(() => fmt(value));
+  // Typed since the text was last set from the design: only that is applied on leaving the field. Without it, leaving
+  // right after Enter would write the old value back over the one just applied.
+  const typed = useRef(false);
+  const setText = (next: string, byHand = false) => {
+    typed.current = byHand;
+    write(next);
+  };
   useEffect(() => setText(fmt(value)), [value]); // eslint-disable-line react-hooks/exhaustive-deps
   const v = parseNumber(text);
   const bad = text !== "" && (v === undefined || Number.isNaN(v) || v < min || v > max);
@@ -62,8 +69,8 @@ export function MmField({ label, value, onCommit, min = 1, max = 5000, placehold
           list={offered.length && !readOnly ? listId : undefined}
           className={cn("pr-10 text-right tabular-nums", readOnly && "border-dashed bg-muted/50 text-muted-foreground", g.marked && "border-dashed border-faint")}
           value={text} placeholder={placeholder} aria-invalid={bad || undefined} aria-describedby={bad ? hintId : undefined}
-          onChange={(e) => setText(e.target.value)}
-          onBlur={() => { if (!bad) commit(); else setText(fmt(value)); }}
+          onChange={(e) => setText(e.target.value, true)}
+          onBlur={() => { if (!typed.current) return; if (!bad) commit(); else setText(fmt(value)); }}
           onKeyDown={(e) => {
             if (readOnly) return;
             if (e.key === "Enter") commit();

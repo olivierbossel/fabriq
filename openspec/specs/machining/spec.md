@@ -58,3 +58,10 @@ Joints between the sloped top and the pieces under it SHALL not be drilled. The 
 #### Scenario: Door under the slope
 - **WHEN** a door is hinged on the low side of a sloped unit
 - **THEN** its hinges are spaced along the low edge's height and its handle stays on the free edge
+
+### Requirement: Machining of turned pieces
+The operations of a turned piece SHALL fall on the same points of the furniture as before, written in the frame of the piece with its length and width swapped, with the same machining face.
+
+#### Scenario: Any choice of turned pieces
+- **WHEN** any pieces of a design are turned
+- **THEN** every bore, groove and cut-out is at the same point and direction in the furniture

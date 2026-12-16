@@ -1,3 +1,4 @@
+import { mirrorTurned } from "./grain.ts";
 import type { Cabinet, Column, Compartment, Design, Element, FasciaTrim, FillerTrim, Front, HandleRef, MaterialRef, MaterialSlot, SplitAxis, TopSlope, Trim } from "./design.ts";
 import { fillerOf, freeTrimId, trimsWithout } from "./trims.ts";
 import { slopeHeightRange } from "./limits.ts";
@@ -726,6 +727,7 @@ export function mirrorCabinet(design: Design, cabinetId: string, profile: Compan
       if (c.top.overhang.left !== undefined) o.right = c.top.overhang.left;
       out.top = { ...c.top, overhang: o };
     }
+    if (c.turned) out.turned = mirrorTurned(c.turned, c.columns.length - 1);
     if (c.top?.slope) out.top = { ...(out.top ?? c.top), slope: { ...c.top.slope, low: c.top.slope.low === "left" ? "right" : "left" } };
     return out;
   });

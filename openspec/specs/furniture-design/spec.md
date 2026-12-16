@@ -186,3 +186,14 @@ Setting a slope SHALL clamp its low side to the range the profile allows: at lea
 #### Scenario: Mirror
 - **WHEN** a cabinet whose top is low on the left is mirrored
 - **THEN** its top is low on the right at the same height
+
+### Requirement: Turned pieces
+A part's length SHALL be its grain direction. A design SHALL record the pieces whose grain is turned from their role's usual direction: a cabinet in `turned` (source without the cabinet's id, and role), a fascia or a filler in its own `turned` flag, a plinth front on its first cabinet. Designs without them SHALL read and derive as before. Turning a piece twice SHALL give back the same design.
+
+#### Scenario: Mirrored cabinet
+- **WHEN** a cabinet whose left side is turned is mirrored
+- **THEN** its right side is turned
+
+#### Scenario: Rework by a model
+- **WHEN** a design with turned pieces is reworked with AI
+- **THEN** the request does not mention them and the pieces still there keep their grain

@@ -75,6 +75,8 @@ export const shortcutsIt: typeof shortcutsEn = {
     divideHeight: "Dividi in altezza",
     backPanel: "Schienale",
     equalise: "Larghezze uguali",
+    turnGrain: "Ruota venatura",
+    turnFronts: "Ruota venatura, tutti i frontali",
     columnHeight: "Altezza colonna",
     columnDepth: "Profondità colonna",
     columnFullSize: "Colonna a misura piena",

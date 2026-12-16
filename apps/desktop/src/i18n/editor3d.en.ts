@@ -246,6 +246,17 @@ export const editor3dEn = {
     inUse: "In this cabinet",
   },
 
+  grain: {
+    label: "Grain",
+    turn: "Turn grain",
+    turnHint: "Swaps length and width",
+    allFronts: "All fronts",
+    allFrontsHint: "Turn the grain of every front shown",
+    lengthIsGrain: "Length runs along the grain",
+    fixed: "The direction of this piece is fixed.",
+    oversize: (l: string, w: string) => `Too large for the sheet with this grain (${l} × ${w})`,
+  },
+
   view: {
     camera: "View",
     presets: { front: "Front", threeQuarter: "3/4", side: "Side", top: "Top" },

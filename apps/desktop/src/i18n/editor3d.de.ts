@@ -247,6 +247,17 @@ export const editor3dDe: typeof editor3dEn = {
     inUse: "In diesem Korpus",
   },
 
+  grain: {
+    label: "Faserrichtung",
+    turn: "Faser drehen",
+    turnHint: "Tauscht Länge und Breite",
+    allFronts: "Alle Fronten",
+    allFrontsHint: "Faser aller gezeigten Fronten drehen",
+    lengthIsGrain: "Die Länge folgt der Faser",
+    fixed: "Die Richtung dieses Teils ist fest.",
+    oversize: (l: string, w: string) => `Mit dieser Faser zu gross für die Platte (${l} × ${w})`,
+  },
+
   view: {
     camera: "Ansicht",
     presets: { front: "Vorne", threeQuarter: "3/4", side: "Seite", top: "Oben" },

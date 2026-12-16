@@ -420,6 +420,7 @@ export const en = {
     head: { part: "Part", board: "Board", length: "Length", width: "Width", qty: "Qty", scale: "Length to scale", edges: "Edges" },
     edgesAll: "all",
     /** Edge sides: length 1/2, width 1/2. */
+    turn: "Turn grain (swap length and width)",
     side: { length1: "L1", length2: "L2", width1: "W1", width2: "W2" },
   },
 

@@ -75,6 +75,8 @@ export const shortcutsDe: typeof shortcutsEn = {
     divideHeight: "In der Höhe teilen",
     backPanel: "Rückwand",
     equalise: "Gleiche Breiten",
+    turnGrain: "Faser drehen",
+    turnFronts: "Faser drehen, alle Fronten",
     columnHeight: "Spaltenhöhe",
     columnDepth: "Spaltentiefe",
     columnFullSize: "Spalte volle Grösse",
