@@ -40,6 +40,8 @@ test.describe("Command palette, shortcuts and navigation", () => {
 
     await page.waitForTimeout(1000); // the session is written a moment after a change
     await page.reload();
+    // The keys are heard once the project is back on screen.
+    await expect(page.getByRole("heading", { name: "Living-room wall unit", level: 1 })).toBeVisible();
     await app.command("Company profile");
     await expect(heading("Edge bands")).toBeVisible();
   });
