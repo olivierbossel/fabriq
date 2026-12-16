@@ -166,10 +166,10 @@ export async function clientSheetPdf(doc: ClientSheetDocument): Promise<Uint8Arr
   const charset = new Set(regular.getCharacterSet());
   const clean = (v: string) => [...v].map((ch) => REPLACE[ch] ?? ch).join("").split("").filter((ch) => charset.has(ch.codePointAt(0)!) || ch === " ").join("");
 
-  const ink = rgb(0.12, 0.137, 0.133);
-  const muted = rgb(0.36, 0.376, 0.365);
-  const rule = rgb(0.82, 0.82, 0.8);
-  const forest = rgb(0.125, 0.306, 0.22);
+  const ink = rgb(0.086, 0.125, 0.2);
+  const muted = rgb(0.325, 0.37, 0.45);
+  const rule = rgb(0.8, 0.83, 0.88);
+  const blue = rgb(0.012, 0.31, 0.765);
 
   const pages: PDFPage[] = [];
   let page!: PDFPage;
@@ -209,7 +209,7 @@ export async function clientSheetPdf(doc: ClientSheetDocument): Promise<Uint8Arr
   const contact = [c.phone, c.email, c.website].filter((l): l is string => !!l?.trim());
   contact.forEach((l, i) => text(l, right, y + 2 + i * 11.5, 8.5, { color: muted, align: "right" }));
   y += Math.max(19 + address.length * 11.5, 2 + contact.length * 11.5) + 5;
-  hline(left, right, y, forest, 1.2);
+  hline(left, right, y, blue, 1.2);
   y += 14;
 
   /* Title -------------------------------------------------------------------------------------- */

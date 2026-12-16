@@ -74,10 +74,10 @@ export async function quotePdf(doc: QuoteDocument): Promise<{ bytes: Uint8Array;
   const charset = new Set(regular.getCharacterSet());
   const clean = (s: string) => [...s].map((ch) => REPLACE[ch] ?? ch).join("").split("").filter((ch) => charset.has(ch.codePointAt(0)!) || ch === " " || ch === "\n").join("");
 
-  const ink = rgb(0.12, 0.137, 0.133);
-  const muted = rgb(0.36, 0.376, 0.365);
-  const rule = rgb(0.82, 0.82, 0.8);
-  const forest = rgb(0.125, 0.306, 0.22);
+  const ink = rgb(0.086, 0.125, 0.2);
+  const muted = rgb(0.325, 0.37, 0.45);
+  const rule = rgb(0.8, 0.83, 0.88);
+  const blue = rgb(0.012, 0.31, 0.765);
   const black = rgb(0, 0, 0);
   const white = rgb(1, 1, 1);
 
@@ -138,7 +138,7 @@ export async function quotePdf(doc: QuoteDocument): Promise<{ bytes: Uint8Array;
   const contactLines = [c.phone, c.email, c.website, c.vatNumber ? d.vatNumber(c.vatNumber) : undefined].filter((l): l is string => !!l?.trim());
   contactLines.forEach((l, i) => text(l, right, y + 2 + i * 12, 9, { color: muted, align: "right" }));
   y += Math.max(21 + address.length * 12, 2 + contactLines.length * 12) + 6;
-  hline(left, right, y, forest, 1.2);
+  hline(left, right, y, blue, 1.2);
   y += 16;
 
   /* Customer, title, facts ---------------------------------------------------------------------- */
@@ -239,7 +239,7 @@ export async function quotePdf(doc: QuoteDocument): Promise<{ bytes: Uint8Array;
       }
       const size = strong ? 11 : 9.5;
       text(k, i < firstVat ? left : left + contentW * 0.5, y, size, strong ? { font: bold } : {});
-      text(v, right, y, size, { align: "right", ...(strong ? { font: bold, color: forest } : {}) });
+      text(v, right, y, size, { align: "right", ...(strong ? { font: bold, color: blue } : {}) });
       y += strong ? 18 : 15;
     });
     y += 8;

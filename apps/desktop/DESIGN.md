@@ -2,27 +2,27 @@
 name: Fabriq
 description: Desktop workbench that turns a scanned joinery drawing into a checked parts list, a cutting plan and production files.
 colors:
-  forest: "#2f6b4f"
-  background: "#eef0f3"
-  foreground: "#1f2229"
+  ink: "#034fc3"
+  background: "#ecf0f8"
+  foreground: "#152238"
   card: "#ffffff"
   popover: "#ffffff"
-  canvas: "#f5f7fa"
-  grid: "rgb(31 34 41 / 0.055)"
-  primary: "#2f6b4f"
+  canvas: "#f3f7ff"
+  grid: "rgb(3 79 195 / 0.075)"
+  primary: "#034fc3"
   primary-foreground: "#ffffff"
-  primary-soft: "#e7eeea"
-  primary-ink: "#204e38"
-  highlight: "#2f6b4f"
-  ring: "#638e78"
-  secondary: "#f1f3f6"
-  muted: "#f2f4f7"
-  muted-foreground: "#5b5f67"
-  faint: "#6c7078"
-  accent: "#edeff2"
-  border: "#e0e2e5"
-  border-soft: "#ebedf0"
-  input: "#d7d9dc"
+  primary-soft: "#e4ecfa"
+  primary-ink: "#023890"
+  highlight: "#034fc3"
+  ring: "#4b7ed6"
+  secondary: "#eff3fb"
+  muted: "#f0f4fc"
+  muted-foreground: "#546073"
+  faint: "#647185"
+  accent: "#ebeff7"
+  border: "#dbe2ee"
+  border-soft: "#e9edf5"
+  input: "#d2d9e5"
   warn-soft: "#f7ecd4"
   warn-row: "#fcf6e9"
   warn-border: "#e6cd94"
@@ -32,28 +32,29 @@ colors:
   block-border: "#ebb8b0"
   block-foreground: "#9b2c22"
   destructive: "#b3362a"
-  drawing: "#3f434a"
-  dimension: "#6c7078"
-  scale: "#cbcdd0"
+  drawing: "#33435e"
+  dimension: "#637188"
+  scale: "#c6cdd9"
   chip-border: "rgb(0 0 0 / 0.16)"
-  dark-background: "#0c111d"
-  dark-foreground: "#e4e7f0"
-  dark-card: "#161b28"
-  dark-popover: "#1c212e"
-  dark-canvas: "#111622"
-  dark-grid: "rgb(255 255 255 / 0.045)"
-  dark-primary-soft: "#22342b"
-  dark-primary-ink: "#9ab6a6"
-  dark-highlight: "#8cab9a"
-  dark-ring: "#82a491"
-  dark-secondary: "#202633"
-  dark-muted: "#1d222f"
-  dark-muted-foreground: "#a4a7af"
-  dark-faint: "#868991"
-  dark-accent: "#242937"
-  dark-border: "#292e3c"
-  dark-border-soft: "#202633"
-  dark-input: "#343a48"
+  dark-background: "#061125"
+  dark-foreground: "#e1e8f4"
+  dark-card: "#0f1b30"
+  dark-popover: "#152137"
+  dark-canvas: "#0a162b"
+  dark-grid: "rgb(140 180 255 / 0.065)"
+  dark-primary: "#306ace"
+  dark-primary-soft: "#102d5e"
+  dark-primary-ink: "#91b2e9"
+  dark-highlight: "#7aa1e3"
+  dark-ring: "#6e98e0"
+  dark-secondary: "#19263c"
+  dark-muted: "#152238"
+  dark-muted-foreground: "#9da8b9"
+  dark-faint: "#7f8a9c"
+  dark-accent: "#1c2a40"
+  dark-border: "#212f45"
+  dark-border-soft: "#19263c"
+  dark-input: "#2d3a52"
   dark-warn-soft: "#3a2f17"
   dark-warn-row: "#261f12"
   dark-warn-border: "#6d5527"
@@ -63,9 +64,9 @@ colors:
   dark-block-border: "#74392f"
   dark-block-foreground: "#f4a497"
   dark-destructive: "#d9584b"
-  dark-drawing: "#c9ccd5"
-  dark-dimension: "#8d9098"
-  dark-scale: "#494f5e"
+  dark-drawing: "#c1cde0"
+  dark-dimension: "#8491a6"
+  dark-scale: "#415068"
   dark-chip-border: "rgb(255 255 255 / 0.3)"
 typography:
   heading:
@@ -244,7 +245,7 @@ components:
 
 Fabriq is a drafting table under good light. The work fills the window: a quiet white top bar with the project's name and its steps (Drawing, Design, Hardware, Render, Build), then the step edge to edge, with panels meeting on 1 px rules. In Design the elevation is the surface the cabinet is built on, with its inspector on the left and the live 3D beside it; in Build a canvas on a faint 24 px grid shows the cabinet in line technique next to an inspector with the parts, the checks and similar past jobs. There is no sidebar: Projects, the library, textures, the profile and settings open in one overlay over the project and Esc puts it back, and every frequent action has a key. The canvas is the work; everything else is a tool laid next to it.
 
-The interface carries almost no colour of its own. The colour comes from the boards: every board in the company profile has its real decor colour, and that colour travels as a small chip with every part, board row, drawn front and 3D face that uses it. One forest green marks what is selected, linked or ready to go (the hovered part, the selected column, the primary action). Amber and brick appear only when the engine issues a warning or a blocking message.
+The interface carries almost no colour of its own. The colour comes from the boards: every board in the company profile has its real decor colour, and that colour travels as a small chip with every part, board row, drawn front and 3D face that uses it. One ink blue marks what is selected, linked or ready to go (the hovered part, the selected column, the primary action). Amber and brick appear only when the engine issues a warning or a blocking message.
 
 Calm and readable rather than dense: staff compare a drawing with a parts list for long sessions, often at arm's length, so the body is 15 px Public Sans with tabular figures everywhere, controls are 40 px, panels breathe with 24–32 px gutters, and secondary columns appear only when their panel is wide enough. The copy is short: labels, not sentences; explanations wait in tooltips.
 
@@ -254,7 +255,7 @@ The components are shadcn/ui (Radix primitives, copied into `src/components/ui/`
 - The work edge to edge under a 56 px top bar: panels meet on 1 px rules; list pages keep white cards (dark: raised graphite) with 14 px corners on the grey ground.
 - A canvas on a grid with controls floating over it; an inspector with tabs and count badges.
 - Decor chips in real board colours; the interface stays neutral around them.
-- One accent, forest, written once (`--forest`); every other green is derived from it.
+- One accent, the ink blue of the app icon, written once (`--ink`); every other blue is derived from it. The whole interface reads as blue ink on white paper; dark, as a blueprint.
 - Amber and brick only for engine messages, with their own dark values.
 - One typeface (Public Sans), tabular figures on every surface.
 
@@ -263,20 +264,20 @@ The components are shadcn/ui (Radix primitives, copied into `src/components/ui/`
 Tokens use shadcn's variable scheme (`background`, `card`, `primary`, `muted`, `accent`, `border`, `ring`…) plus Fabriq extensions. Light values are on `:root`, dark values on `.dark`; components use the token names only (`bg-card`, `text-muted-foreground`, `stroke-drawing`) and never branch on the theme.
 
 ### Accent
-- **Forest** (`--forest`, #2f6b4f): the one place the green is written. Changing the accent is one line.
-- **Primary** (= forest in both themes): fill of the primary button; white text on it is 6.3:1.
-- **Primary Soft** (forest 11 % into white; dark: 32 % into the panel): the wash on the hovered part row, the selected column and section, the highlighted piece in the drawing, the selected board in the legend, the selected option card, the pressed Edit button.
-- **Primary Ink** (forest 80 % with black; dark: 48 % with white): forest as text: the total, link buttons. Forest itself is too dark as text on the dark panel.
-- **Highlight** (forest; dark: 55 % with white): forest as a line on the canvas and as the selection ring.
-- **Ring** (forest 75 % with white; dark: 60 %): focus rings.
+- **Ink** (`--ink`, #034fc3): the ink of `assets/fabriq-app-icon.png`, the one place the blue is written. Changing the accent is one line.
+- **Primary** (= ink; dark: 86 % with white, to stand out on navy): fill of the primary button, white text. `src/theme/contrast.test.ts` checks every text and ground of both themes (4.5:1).
+- **Primary Soft** (ink 11 % into white; dark: 34 % into the panel): the wash on the hovered part row, the selected column and section, the highlighted piece in the drawing, the selected board in the legend, the selected option card, the pressed Edit button.
+- **Primary Ink** (ink 80 % with black; dark: 45 % with white): the accent as text: the total, link buttons. Ink itself is too dark as text on the dark panel.
+- **Highlight** (ink; dark: 55 % with white): the accent as a line on the canvas and as the selection ring.
+- **Ring** (ink 75 % with white; dark: 60 %): focus rings.
 
 ### Neutrals
-- **Background** (#eef0f3 / dark #0c111d): the ground between panels. Every grey carries a blue-grey (OKLCH hue 268), near the ink of the app icon: faint in light (chroma 0.005), clearly in dark (0.026 for surfaces, 0.012 for text), so the warm decor chips and wood stand out against a cool ground.
-- **Card** (#ffffff / #161b28): every panel; **Popover** (#ffffff / #1c212e): menus, selects, dialogs.
-- **Canvas** (#f5f7fa / #111622) with **Grid** (5.5 % ink / 4.5 % white) lines every 24 px.
-- **Foreground** (#1f2229 / #e4e7f0), **Muted Foreground** (#5b5f67 / #a4a7af), **Faint** (#6c7078 / #868991): text in three steps; all three pass 4.5:1 on their panel.
-- **Muted** and **Secondary**: tracks of segmented controls, count badges, the model-notes block. **Accent** (#edeff2 / #242937): shadcn's neutral hover fill in menus, ghost buttons and inactive tabs. It is not the brand colour.
-- **Border** (#e0e2e5 / #292e3c), **Border Soft** (#ebedf0 / #202633), **Input** (#d7d9dc / #343a48): panel edges; dividers and row rules inside a panel; field borders.
+- **Background** (#ecf0f8 / dark #061125): the ground between panels. Every neutral has the ink's hue (OKLCH 260.5): a tint in light (chroma 0.011 to 0.018, text up to 0.05), navy in dark (0.045 for surfaces, about 0.02 to 0.03 for text), so the warm decor chips and wood stand out against a cool ground.
+- **Card** (#ffffff / #0f1b30): every panel; **Popover** (#ffffff / #152137): menus, selects, dialogs.
+- **Canvas** (#f3f7ff / #0a162b) with **Grid** (7.5 % ink / 6.5 % light blue) lines every 24 px.
+- **Foreground** (#152238 / #e1e8f4), **Muted Foreground** (#546073 / #9da8b9), **Faint** (#647185 / #7f8a9c): text in three steps; all three pass 4.5:1 on their panel.
+- **Muted** and **Secondary**: tracks of segmented controls, count badges, the model-notes block. **Accent** (#ebeff7 / #1c2a40): shadcn's neutral hover fill in menus, ghost buttons and inactive tabs. It is not the brand colour.
+- **Border** (#dbe2ee / #212f45), **Border Soft** (#e9edf5 / #19263c), **Input** (#d2d9e5 / #2d3a52): panel edges; dividers and row rules inside a panel; field borders.
 
 ### Engine messages
 - **Amber warning** (`warn-soft`, `warn-row`, `warn-border`, `warn-foreground`): pill and flag fill, the wash on a flagged row, borders, text. Dark: text #f1c76e on #3a2f17 (8.2:1).
@@ -284,13 +285,13 @@ Tokens use shadcn's variable scheme (`background`, `card`, `primary`, `muted`, `
 - **Destructive** (#b3362a / #d9584b): the confirm button of a delete or remove alert dialog only.
 
 ### Drawing
-- **Drawing** (#3f4442 / #c8cecb): carcass, handles, door swings in the elevation. **Dimension** (#6c716e / #8b928e): dimension lines, figures and dashed shelves. **Scale** (#cfcdc6 / #4b514e): to-scale bars, scrollbar thumbs.
+- **Drawing** (#33435e / #c1cde0): carcass, handles, door swings in the elevation. **Dimension** (#637188 / #8491a6): dimension lines, figures and dashed shelves. **Scale** (#c6cdd9 / #415068): to-scale bars, scrollbar thumbs.
 - **Chip Border** (16 % black / 30 % white): the edge of every decor chip, so a white or a walnut chip keeps an outline on either panel.
 
 ### Named Rules
 **The Board Is Data Rule.** Board colours are never tokens and never change with the theme. A chip, a drawn front or a 3D face takes its colour from the board's `color` in the company profile. A board without colour shows the neutral fallback #d6d2c9.
 
-**The One Forest Rule.** Green means "selected, linked or go": the hovered part and its pieces, the selected column, section and board, the single primary button, the total. Never decoration, never a status.
+**The One Ink Rule.** Saturated blue means "selected, linked or go": the hovered part and its pieces, the selected column, section and board, the single primary button, the total. Never decoration, never a status.
 
 **The Two Alarms Rule.** Amber and brick are the engine's. Input errors, guesses and info messages stay neutral.
 
@@ -484,7 +485,7 @@ Everything a pointer does often has a key, and every key is discoverable. The ap
 - **Panel** (`.panel`): 1 px Border, 14 px corners, and in light a two-layer shadow at 4–5 % (`0 1px 2px`, `0 2px 8px -2px`). In dark, border only: shadows do not read on a dark ground.
 - **Floating control** (`.floating`): 10 px corners and a slightly stronger shadow (`0 6px 16px -6px` at 12 %; dark 60 % black) so it lifts off the drawing.
 - Menus, selects, popovers and dialogs are shadcn overlays on Popover with their own shadow; dialogs dim the window with a 50 % scrim.
-- Selected states are a 1 px Highlight border plus a 1 px ring (2 px of green), never a lift.
+- Selected states are a 1 px Highlight border plus a 1 px ring (2 px of blue), never a lift.
 
 ## Shapes
 
@@ -497,7 +498,7 @@ The **decor chip** is the system's signature form: a 3:2 rectangle with a 1 px C
 All interactive components are shadcn/ui on Radix, so they are keyboard-operable and labelled. Focus shows a 3 px Ring at 50 % (2 px on tabs); elements outside shadcn (table rows, SVG pieces) keep a 2 px Ring outline.
 
 ### Buttons
-- **Primary** (forest, white text, 40 px): one per screen. New project (projects list), Read drawing (intake), Apply to project (review), Add service (Settings › AI models › Cloud services). Disabled primary keeps its look with `aria-disabled` and gives the reason in a tooltip.
+- **Primary** (ink, white text, 40 px): one per screen. New project (projects list), Read drawing (intake), Apply to project (review), Add service (Settings › AI models › Cloud services). Disabled primary keeps its look with `aria-disabled` and gives the reason in a tooltip.
 - **Outline** (card fill, border): secondary actions next to a primary (New project on the review, Choose another file).
 - **Ghost**: tertiary actions (Discard, Cancel in menus); the "quiet" 28 px ghost buttons in the design editor (Add cabinet, Duplicate, Remove).
 - **Icon button** (40 px ghost, muted icon; 32 px `icon-sm` in pane strips and headers): top bar actions (Read drawing, Edit, Search), with the name in a tooltip and as `aria-label`. Toggles set `aria-pressed`.
@@ -508,8 +509,8 @@ All interactive components are shadcn/ui on Radix, so they are keyboard-operable
 - **Label**: 13 px medium muted, above the control with 6 px between, truncated with a title so marked and unmarked fields align.
 - **Error**: neutral. The border turns Foreground and the message sits under the field in 13 px medium ink; `aria-invalid` is set. Never amber or brick.
 - **Select** (shadcn Select): cabinet, boards (with the decor chip before each option), door type, language, provider type (grouped), task provider and model, PDF page. Radix reserves the empty value, so "workshop default" and "none" use a sentinel. No native selects.
-- **Checkbox** (shadcn, 18 px, forest when checked): yes/no settings of the company profile (grain, whole sheets), with the label beside it and its explanation in an info tooltip.
-- **Segmented** (ToggleGroup, single, cannot be emptied): a Muted track, the chosen option on a Card pill with a light shadow. 2D | 3D | Sheets, 3D | Parts, a section's kind, Light | Dark | System. Neutral by design: forest is for data.
+- **Checkbox** (shadcn, 18 px, ink when checked): yes/no settings of the company profile (grain, whole sheets), with the label beside it and its explanation in an info tooltip.
+- **Segmented** (ToggleGroup, single, cannot be emptied): a Muted track, the chosen option on a Card pill with a light shadow. 2D | 3D | Sheets, 3D | Parts, a section's kind, Light | Dark | System. Neutral by design: ink is for data.
 - **Option cards** (`editor/OptionCards.tsx`): a choice among a few kinds as picture cards instead of a select (door kind, runners, base, rail, width policy). A single ToggleGroup that cannot be emptied, in 2–4 columns with 6 px gaps; each card has 10 px corners, a 48 × 32 line drawing over a 13 px label of at most two lines. Hover: Input border and Accent fill. Selected: Highlight border, 1 px ring and Primary Soft. Unavailable: 50 % opacity, still focusable, the reason in a tooltip.
 - **Line drawings** (`editor/pictures.tsx`): 64 × 44 unit SVGs in the elevation's own technique: Drawing strokes 1.2–1.4 on Card or Muted fills, door swings dashed in Dimension, handles round-capped. No lucide icon stands in for a cabinet part.
 - **Mm field** (`editor/fields.tsx`): right-aligned figures with "mm" in Faint inside the right edge; applied on Enter or blur, arrows step 1 mm (Shift 10); with a workshop size grid (Profile › Construction › Dimension standard) the cabinet width, height and depth fields list the grid sizes and ⌥↑ / ⌥↓ (Alt on Windows) jump to the next or previous one; out of range shows the range under it in ink. Read-only values sit on `bg-muted/60` without a border.
@@ -538,7 +539,7 @@ All interactive components are shadcn/ui on Radix, so they are keyboard-operable
 - **Command palette** (cmdk, Ctrl/⌘ K): projects (first on the Projects tab and the welcome canvas), Go to (the overlay's tabs), Company profile and Settings (each section or page, "Company profile › Values", with its icon; found without accents too; `lib/sections.ts`), Actions (new project), Theme.
 
 ### Board legend
-One compact row per board in use, and per texture when the design cuts one board in several (the chip shows the texture, its name follows the thickness): the legend chip, the board code and thickness, the name (wide inspector), the net area, a 4 px forest fill bar and the sheet count. Rows are toggle buttons: pressed, they filter the parts table and take the Highlight border, ring and Primary Soft wash.
+One compact row per board in use, and per texture when the design cuts one board in several (the chip shows the texture, its name follows the thickness): the legend chip, the board code and thickness, the name (wide inspector), the net area, a 4 px ink fill bar and the sheet count. Rows are toggle buttons: pressed, they filter the parts table and take the Highlight border, ring and Primary Soft wash.
 
 ### Parts table
 Guide words above ("P01 Side — P13 Drawer front", line and part counts), a sticky head in 13 px muted medium, 15 px rows (about 38 px, 32 px on short windows) on Border Soft rules. Each row: number and role (the role may wrap), row chip with thickness (and board code when wide), length, width, quantity, a to-scale bar and the edges (when wide). Flagged rows take the warn or block row wash with a flag; the hovered or focused row takes Primary Soft and lights its pieces in the drawing and the 3D view, and the reverse. Rows are focusable. Before the width, a 24 px ⇄ button turns the grain of the line (length and width swap); pressed (Primary Soft, Primary Ink) it marks a turned line. Glass and a sloped top have none. In Design and for one unit in Build, the row chip is a button ("Texture of these pieces") that opens the texture picker for all the pieces of the line.
@@ -571,7 +572,7 @@ The front elevation in the line technique of a joinery drawing on the canvas: ca
 ### 3D view
 Each part is a box in its board's decor colour on a lit `MeshStandardMaterial` (roughness 0.72), under soft light that is the same in both themes: ambient, hemisphere, a room environment for gentle reflections, one key light casting a single PCF shadow onto a floor that only catches shadow (12 %), and a weak fill. Glass is clear (28 %) and shows the interior. Handles are modelled (bar on posts, knob, edge pull) in their finish colour (`FINISH_COLORS`: steel, black, brass, white; data, like boards). Edge lines are dark graphite at 40 % (dark theme 50 % of a deeper graphite) because they draw on the boards; a lit part's edges take the Highlight token. The canvas is transparent over the grid.
 
-The tint of a selected (35 %) or pointed (50 %) part mixes the decor with a fixed forest #2f6b4f, not the theme token: the faces are data. Fronts turn translucent when a lit part sits behind them. Floating controls: the camera group top right, the toolbar bottom left (see Project screen); Dimensions draws overall W, H, D with Card chips. Drag turns, the wheel and the zoom buttons dolly, right-drag pans; in the editor a click selects.
+The tint of a selected (50 %) or pointed (60 %) part mixes the decor with a fixed #3d82f0, not the theme token: the faces are data, and a little dark blue over wood turns it grey. Fronts turn translucent when a lit part sits behind them. Floating controls: the camera group top right, the toolbar bottom left (see Project screen); Dimensions draws overall W, H, D with Card chips. Drag turns, the wheel and the zoom buttons dolly, right-drag pans; in the editor a click selects.
 
 **Piece bar** (`PieceBar.tsx`, `lib/editor/grain.ts`, `lib/editor/piece-texture.ts`): the piece clicked, or the front or board the selection names, carries a two-way arrow in the Highlight token along its length, drawn over what is in front. A floating bar above the toolbar gives its name (semibold), ⟷ length × width (muted), **Turn grain** (a toggle, ⇧G), on a front **All fronts** (⌥⇧G), then **Texture…** (⇧X; not on glass), which opens the texture picker for that piece alone. Under them, when it applies: "Texture of its own" (muted) with **Back to the group's texture**; "Too large for the sheet with this grain (2800 × 2070)" in block ink, or that the direction is fixed. With the fronts open, a click still opens or shuts the front and targets it.
 
@@ -588,7 +589,7 @@ Short and functional. Colour changes on hover and selection (150 ms). Overlays u
 - **Do** put the work on the canvas and the tools in panels beside it; let controls float over the canvas.
 - **Do** take every material colour from the board data and show it through the decor chip.
 - **Do** use tokens only (`bg-card`, `text-muted-foreground`, `stroke-drawing`), so both themes work without branches.
-- **Do** keep forest for selection, the part-to-drawing link, the single primary action and the total.
+- **Do** keep saturated blue for selection, the part-to-drawing link, the single primary action and the total.
 - **Do** offer a few kinds as option cards with line drawings, and keep editing direct on the elevation (click to add, drag grips, double-click a figure to type).
 - **Do** reveal secondary columns by the width of their panel (container queries), not by the window.
 - **Do** give every icon button a name (tooltip and `aria-label`) and every confirmation an AlertDialog.
@@ -599,8 +600,8 @@ Short and functional. Colour changes on hover and selection (150 ms). Overlays u
 ### Don't
 - **Don't** make board colours tokens or change them with the theme.
 - **Don't** use amber or brick for anything but engine messages; input errors stay ink.
-- **Don't** use shadcn's `accent` as the brand colour: it is a neutral hover fill. Forest is `primary`.
-- **Don't** write a green other than through `--forest`.
+- **Don't** use shadcn's `accent` as the brand colour: it is a neutral hover fill. The ink is `primary`.
+- **Don't** write an accent blue other than through `--ink`.
 - **Don't** put two primary buttons on a screen, or a primary inside a menu.
 - **Don't** add shadows in dark; separate by border and tone.
 - **Don't** add a second typeface or uppercase tracked labels.

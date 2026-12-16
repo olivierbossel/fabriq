@@ -45,13 +45,14 @@ import { shapedGeometry } from "./three/shapedGeometry";
  * Colours inside the canvas (three.js cannot read CSS variables). Edges draw on the boards, whose decor colours are the
  * same in both themes, so they stay dark graphite; the highlight follows the `--highlight` token of the theme.
  */
-const EDGE = { light: { color: "#45484a", opacity: 0.4 }, dark: { color: "#0c111d", opacity: 0.5 } } as const;
+const EDGE = { light: { color: "#3b485e", opacity: 0.4 }, dark: { color: "#061125", opacity: 0.5 } } as const;
 const FOV = 30;
 /**
  * Fronts move with the transitions of `lib/editor/front-transitions.ts` (a spring on each front's opening, doors before
  * the drawers behind them). The exploded view eases out over 0.25 s.
  */
-const SELECT_TINT = "#2f6b4f";
+/** Lighter than the ink and strong: a little dark blue over wood turns it grey. */
+const SELECT_TINT = "#3d82f0";
 const easeOut = (x: number) => 1 - (1 - x) ** 3;
 
 interface Props {
@@ -126,7 +127,7 @@ export default function Preview3D({ layout, boards, cabinets, activePart, onHove
   const [gl] = useState(webglAvailable);
   const reducedMotion = useReducedMotion();
   const { theme } = useTheme();
-  const colors = useMemo(() => ({ edge: EDGE[theme], highlight: resolveCssColor("var(--highlight)", "#2f6b4f") }), [theme]);
+  const colors = useMemo(() => ({ edge: EDGE[theme], highlight: resolveCssColor("var(--highlight)", "#034fc3") }), [theme]);
   const handles = useMemo(() => (cabinets ? sceneHandles(cabinets, layout) : []), [cabinets, layout]);
   // Every front opens as far as it can without meeting another front, the furniture or the floor. With the fronts
   // open, a front can be clicked (open or shut) or dragged (set ajar): the view keeps that list until Open is toggled.
@@ -528,11 +529,11 @@ function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, ope
     const chosen = isSelected?.(p.source) ?? false;
     const glass = glassBoards.has(p.boardId) || p.role === "glass_shelf";
     const ghosted = litInside && FRONT_ROLES.has(p.role);
-    // Boards are data: the tint of a selected or pointed part is the same forest in both themes, not the theme token.
-    const shade = chosen ? mixColor(color, SELECT_TINT, 0.35) : lit ? mixColor(color, SELECT_TINT, 0.5) : color;
+    // Boards are data: the tint of a selected or pointed part is the same blue in both themes, not the theme token.
+    const shade = chosen ? mixColor(color, SELECT_TINT, 0.5) : lit ? mixColor(color, SELECT_TINT, 0.6) : color;
     const material = textured
       ? (chosen || lit || ghosted ? kit.variant(textured.face as never, `${chosen ? "c" : lit ? "l" : ""}${ghosted ? "g" : ""}`, (m) => {
-        if (chosen || lit) m.color.set(mixColor("#ffffff", SELECT_TINT, chosen ? 0.35 : 0.5));
+        if (chosen || lit) m.color.set(mixColor("#ffffff", SELECT_TINT, chosen ? 0.5 : 0.6));
         if (ghosted) Object.assign(m, { transparent: true, opacity: 0.22, depthWrite: false });
       }) : textured.face)
       : materials.get(shade, { glass, ghost: ghosted, ...(finish?.roughness !== undefined ? { roughness: finish.roughness } : {}) });
@@ -599,7 +600,7 @@ function Dimensions({ layout }: { layout: PartLayout }) {
   const { min, max } = sceneBounds(layout);
   const fig = (v: number) => new Intl.NumberFormat(intl, { maximumFractionDigits: 0, useGrouping: false }).format(v);
   const off = 70;
-  const color = resolveCssColor("var(--dimension)", "#6c716e");
+  const color = resolveCssColor("var(--dimension)", "#637188");
   const lines: Array<{ a: Vec3; b: Vec3; value: number }> = [
     { a: [min[0], 0, max[2] + off], b: [max[0], 0, max[2] + off], value: max[0] - min[0] },
     { a: [min[0] - off, min[1], max[2]], b: [min[0] - off, max[1], max[2]], value: max[1] - min[1] },
