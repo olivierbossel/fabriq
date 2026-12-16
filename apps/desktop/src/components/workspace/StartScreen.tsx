@@ -16,14 +16,13 @@ import { registry, type Workspace } from "../../lib/workspace/registry";
 import { BrandMark } from "../BrandMark";
 import { PasswordForm } from "./WorkspaceDialogs";
 
-/** The window before any workspace is open: the grid, the wordmark and one panel in the middle. */
+/** The window before any workspace is open: the grid, the logo and one panel in the middle. */
 function Frame({ children, label }: { children: React.ReactNode; label: string }) {
   const inset = useTitleBarInset();
   return (
     <main className="canvas-grid flex h-svh min-h-0 flex-col overflow-auto">
-      <div data-tauri-drag-region className={cn("flex h-14 shrink-0 items-center gap-2.5 short:h-12", inset ? "pl-[84px]" : "pl-5")}>
+      <div data-tauri-drag-region className={cn("flex h-14 shrink-0 items-center short:h-12", inset ? "pl-[84px]" : "pl-5")}>
         <BrandMark />
-        <span className="text-base font-bold tracking-tight">Fabriq</span>
       </div>
       <section aria-label={label} className="panel m-auto grid w-[min(36rem,calc(100vw-2rem))] gap-6 p-8">{children}</section>
     </main>
