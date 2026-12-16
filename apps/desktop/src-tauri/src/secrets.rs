@@ -48,6 +48,19 @@ pub fn delete_folder(id: &str) -> Result<(), String> {
     delete_entry(&entry_of("folder", id)?)
 }
 
+/// The password that protects the keys in a shared profile (`profile_secrets.rs`).
+pub fn read_profile(id: &str) -> Result<Option<String>, String> {
+    read_entry(&entry_of("profile", id)?)
+}
+
+pub fn set_profile(id: &str, password: &str) -> Result<(), String> {
+    entry_of("profile", id)?.set_password(password).map_err(|e| e.to_string())
+}
+
+pub fn delete_profile(id: &str) -> Result<(), String> {
+    delete_entry(&entry_of("profile", id)?)
+}
+
 #[tauri::command]
 pub fn secret_set(provider_id: String, key: String) -> Result<(), String> {
     let key = key.trim();

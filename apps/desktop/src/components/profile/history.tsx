@@ -6,8 +6,8 @@ import { useI18n } from "../../i18n";
 import type { Profile } from "../../lib/profile-edit";
 import { changeRows } from "../../lib/profile-labels";
 
-/** Field-level changes from `before` to `after`, as a table: what, before, after. */
-export function ChangesView({ before, after, title, empty }: { before: Profile | null; after: Profile; title: string; empty: string }) {
+/** Field-level changes from `before` to `after`, as a table: what, before, after. `also`: what else changed, by name. */
+export function ChangesView({ before, after, title, empty, also = [] }: { before: Profile | null; after: Profile; title: string; empty: string; also?: string[] }) {
   const { t, intl } = useI18n();
   const pe = t.profileEditor;
   const currency = after.pricing?.costCurrency ?? "";
@@ -15,7 +15,7 @@ export function ChangesView({ before, after, title, empty }: { before: Profile |
   return (
     <div className="grid gap-2">
       <p className="text-xs font-semibold text-muted-foreground">{title}</p>
-      {!before || rows.length === 0 ? (
+      {!before || rows.length + also.length === 0 ? (
         <p className="text-muted-foreground">{before ? empty : pe.changes.first}</p>
       ) : (
         <div className="overflow-hidden rounded-lg border">
@@ -36,6 +36,13 @@ export function ChangesView({ before, after, title, empty }: { before: Profile |
                   </td>
                   <td className={cn("px-2 py-1.5 text-right tabular-nums text-muted-foreground", r.kind === "removed" && "line-through")}>{r.before}</td>
                   <td className="py-1.5 pr-3 pl-2 text-right font-medium tabular-nums">{r.after}</td>
+                </tr>
+              ))}
+              {also.map((what) => (
+                <tr key={what} className="border-t border-border-soft">
+                  <td className="py-1.5 pr-2 pl-3">{what}</td>
+                  <td />
+                  <td className="py-1.5 pr-3 pl-2 text-right font-medium">{t.sharing.settingChanged}</td>
                 </tr>
               ))}
             </tbody>

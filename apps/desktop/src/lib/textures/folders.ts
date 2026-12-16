@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { foldersApi, type ConnectedFolder, type FolderLocation } from "../folders/api";
 import { folderErrorCode, type FolderErrorCode } from "../folders/errors";
 import { platform } from "../platform";
+import { keysTouched, settingsApplied, settingsTouched } from "../sharing/events";
 import type { FileEntry } from "./archive";
 import { baseName } from "./detect";
 import { DEFAULT_TILE, folderLabel, parseTextureFolders, TEXTURE_FOLDERS_SETTINGS, type TextureFolder } from "./folder-list";
@@ -48,7 +49,16 @@ const set = (next: readonly FolderSource[]) => {
   for (const l of listeners) l();
 };
 const patch = (id: string, p: Partial<FolderSource>) => set(sources.map((s) => (s.folder.id === id ? { ...s, ...p } : s)));
-const save = () => platform.writeSettings(TEXTURE_FOLDERS_SETTINGS, sources.map((s) => s.folder));
+const save = async () => {
+  await platform.writeSettings(TEXTURE_FOLDERS_SETTINGS, sources.map((s) => s.folder));
+  settingsTouched.emit();
+};
+// Another profile's folders: read again.
+settingsApplied.on(() => {
+  if (!loaded) return;
+  loaded = null;
+  void refreshTextureFolders();
+});
 
 const empty = (folder: TextureFolder): FolderSource => ({ folder, textures: [], tree: [], scannedAt: null, truncated: false, scanning: null, error: null, missing: false });
 
@@ -106,6 +116,7 @@ export async function addTextureFolder(c: ConnectedFolder): Promise<TextureFolde
   if (known) patch(c.id, { folder, missing: false, error: null });
   else set([...sources, empty(folder)]);
   await save();
+  if (c.kind === "smb") keysTouched.emit();
   void scanTextureFolder(c.id);
   return folder;
 }

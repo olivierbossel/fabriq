@@ -15,6 +15,13 @@ export interface SmbLogin {
   password: string;
 }
 
+export interface FolderEntry {
+  name: string;
+  dir: boolean;
+  size: number;
+  modified: number;
+}
+
 export interface FolderIndex {
   /** ms since the epoch. */
   scannedAt: number;
@@ -39,6 +46,11 @@ export interface FoldersApi {
   addSmb(login: SmbLogin, share: string, path: string, id?: string): Promise<ConnectedFolder>;
   /** Disconnects a folder; its files stay. */
   remove(id: string): Promise<void>;
+  /** Connects an SMB folder named by a shared profile. A password kept for that id at another place is dropped. */
+  adopt(folder: ConnectedFolder): Promise<void>;
+  list(id: string, path: string): Promise<FolderEntry[]>;
+  /** Creates a file and the folders it is in; rejects with `exists:` when there is one (nothing is ever replaced). */
+  create(id: string, path: string, bytes: Uint8Array): Promise<void>;
   read(id: string, path: string): Promise<Uint8Array>;
   /** The last scan, also while the folder is offline. */
   index(id: string): Promise<FolderIndex | null>;
@@ -47,6 +59,25 @@ export interface FoldersApi {
   putThumb(id: string, key: string, image: string): Promise<void>;
   /** Drops the scan and thumbnails kept of a folder. */
   forget(id: string): Promise<void>;
+  /** The keys of a shared profile, encrypted with its password. Keys and stored passwords never reach the interface. */
+  keys: ProfileKeysApi;
+  /** The name of the computer's user, to sign versions with. */
+  userName(): Promise<string>;
+}
+
+/** An AI service and the address its key is for: a key is only ever written back for the same one. */
+export interface KeyedService {
+  id: string;
+  endpoint: string;
+}
+
+export interface ProfileKeysApi {
+  hasPassword(profileId: string): Promise<boolean>;
+  setPassword(profileId: string, password: string): Promise<void>;
+  /** This computer's keys for those services and folders, encrypted; null when there are none. `no_password:` without one. */
+  seal(profileId: string, services: KeyedService[], folders: string[]): Promise<string | null>;
+  /** Puts the keys in this computer's credential store. `password`: just typed, kept when right. `no_password:`, `wrong_password:`. */
+  open(profileId: string, sealed: string, services: KeyedService[], shares: ConnectedFolder[], password?: string): Promise<string[]>;
 }
 
 const tauri: FoldersApi = {
@@ -57,6 +88,9 @@ const tauri: FoldersApi = {
   smbBrowse: (login, share, path) => invoke("folder_smb_browse", { login, share, path }),
   addSmb: (login, share, path, id) => invoke("folder_add_smb", { login, share, path, id: id ?? null }),
   remove: (id) => invoke("folder_remove", { id }),
+  adopt: (folder) => invoke("folder_adopt", { folder }),
+  list: (id, path) => invoke("folder_list", { id, path }),
+  create: (id, path, bytes) => invoke("folder_create", bytes, { headers: { "x-id": id, "x-path": encodeURIComponent(path) } }),
   read: async (id, path) => new Uint8Array(await invoke<ArrayBuffer>("folder_read", { id, path })),
   index: (id) => invoke("texture_folder_index", { id }),
   scan: (id, onFound) => {
@@ -67,13 +101,22 @@ const tauri: FoldersApi = {
   thumbs: (id, keys) => invoke("texture_folder_thumbs", { id, keys }),
   putThumb: (id, key, image) => invoke("texture_folder_thumb_put", { id, key, image }),
   forget: (id) => invoke("texture_folder_forget", { id }),
+  keys: {
+    hasPassword: (id) => invoke("profile_password_status", { id }),
+    setPassword: (id, password) => invoke("profile_password_set", { id, password }),
+    seal: (id, services, folders) => invoke("profile_secrets_seal", { id, services, folders }),
+    open: (id, sealed, services, shares, password) => invoke("profile_secrets_open", { id, sealed, services, shares, password: password ?? null }),
+  },
+  userName: () => invoke("folder_user_name"),
 };
 
 const refuse = () => Promise.reject(new Error("failed: desktop only"));
 const none: FoldersApi = {
   available: false,
   locations: async () => [],
-  pickLocal: refuse, smbShares: refuse, smbBrowse: refuse, addSmb: refuse, remove: refuse, read: refuse, scan: refuse, putThumb: refuse, forget: refuse,
+  pickLocal: refuse, smbShares: refuse, smbBrowse: refuse, addSmb: refuse, remove: refuse, read: refuse, scan: refuse, putThumb: refuse, forget: refuse, adopt: refuse, list: refuse, create: refuse,
+  keys: { hasPassword: async () => false, setPassword: refuse, seal: refuse, open: refuse },
+  userName: async () => "",
   index: async () => null,
   thumbs: async () => ({}),
 };

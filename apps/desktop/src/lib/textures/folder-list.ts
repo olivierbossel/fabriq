@@ -3,7 +3,7 @@ import type { FolderLocation } from "../folders/api";
 
 /** The texture folders the workshop connected, as they are stored: name, default size and place. Pure. */
 
-export const TEXTURE_FOLDERS_SETTINGS = "textureFolders";
+export const TEXTURE_FOLDERS_SETTINGS = "texture-folders";
 export const DEFAULT_TILE = { width: 1000, height: 1000 };
 
 const LocationSchema = z.discriminatedUnion("kind", [

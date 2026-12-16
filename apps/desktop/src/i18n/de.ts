@@ -11,6 +11,7 @@ import { shortcutsDe } from "./shortcuts.de";
 import { libraryDe } from "./library.de";
 import { texturesDe } from "./textures.de";
 import { foldersDe } from "./folders.de";
+import { sharingDe } from "./sharing.de";
 import { localModelsDe } from "./localModels.de";
 import { updatesDe } from "./updates.de";
 import { machiningDe } from "./machining.de";
@@ -35,6 +36,7 @@ export const de: Messages = {
   library: libraryDe,
   textures: texturesDe,
   folders: foldersDe,
+  sharing: sharingDe,
   localModels: localModelsDe,
   updates: updatesDe,
   calibration: calibrationDe,
@@ -730,6 +732,7 @@ export const de: Messages = {
       imported: (added: number, skipped: number) => `${added === 1 ? "1 Regel" : `${added} Regeln`} hinzugefügt${skipped ? ` · ${skipped} schon vorhanden` : ""}`,
     },
     field: {
+      finish: "Textur",
       text: "Text",
       enabled: "Aktiv",
       id: "Code",

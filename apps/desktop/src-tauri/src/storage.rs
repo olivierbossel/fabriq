@@ -151,6 +151,37 @@ const MIGRATIONS: &[&str] = &[
     // 8: the meuble a project asset belongs to (a source drawing per meuble); NULL for assets of the whole project and
     // for every asset stored before projects had several meubles
     "ALTER TABLE project_assets ADD COLUMN meuble_id TEXT;",
+    // 9: several profiles on a computer (`profiles.rs`). Every version and the draft kept so far become those of the
+    // first one. Versions keep one numbering over all profiles, since quotes and calibration runs name them by it. A
+    // project remembers the profile it was made with (JSON: id, name, version).
+    "CREATE TABLE profiles (
+       id TEXT PRIMARY KEY,
+       name TEXT NOT NULL,
+       created_at TEXT NOT NULL,
+       active INTEGER NOT NULL DEFAULT 0,
+       removed INTEGER NOT NULL DEFAULT 0,
+       settings TEXT NOT NULL DEFAULT '{}',
+       shared TEXT
+     );
+     CREATE UNIQUE INDEX profiles_active ON profiles(active) WHERE active = 1;
+     INSERT INTO profiles (id, name, created_at, active) VALUES (
+       lower(hex(randomblob(8))), COALESCE((SELECT name FROM profile_versions ORDER BY version DESC LIMIT 1), ''), strftime('%Y-%m-%dT%H:%M:%fZ','now'), 1);
+     DROP TRIGGER profile_versions_immutable;
+     ALTER TABLE profile_versions ADD COLUMN slot TEXT NOT NULL DEFAULT '';
+     UPDATE profile_versions SET slot = (SELECT id FROM profiles);
+     CREATE TRIGGER profile_versions_immutable BEFORE UPDATE ON profile_versions
+     BEGIN SELECT RAISE(ABORT, 'published profile versions cannot be changed'); END;
+     CREATE INDEX profile_versions_slot ON profile_versions(slot, version);
+     ALTER TABLE profile_draft RENAME TO profile_draft_single;
+     CREATE TABLE profile_draft (
+       slot TEXT PRIMARY KEY REFERENCES profiles(id),
+       based_on INTEGER NOT NULL,
+       updated_at TEXT NOT NULL,
+       profile TEXT NOT NULL
+     );
+     INSERT INTO profile_draft SELECT (SELECT id FROM profiles), based_on, updated_at, profile FROM profile_draft_single;
+     DROP TABLE profile_draft_single;
+     ALTER TABLE projects ADD COLUMN profile_link TEXT;",
 ];
 
 #[cfg(test)]
@@ -181,6 +212,8 @@ pub struct Project {
     pub modified: Option<String>,
     /// The presentation scene as JSON; None until Present mode is first used.
     pub scene_json: Option<String>,
+    /// The profile the project was made with (JSON: id, name, version); None for projects from before profiles.
+    pub profile_link_json: Option<String>,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -237,7 +270,7 @@ pub struct ProjectInput {
     pub design_json: String,
 }
 
-#[derive(Deserialize, Debug, Clone, Default)]
+#[derive(Deserialize, Debug, Clone, Default, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectPatch {
     pub name: Option<String>,
@@ -248,6 +281,8 @@ pub struct ProjectPatch {
     pub thumbnail: Option<String>,
     /// A new presentation scene (JSON); the stored one is kept when absent.
     pub scene_json: Option<String>,
+    /// The profile the project is made with (JSON); the stored one is kept when absent.
+    pub profile_link_json: Option<String>,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -450,7 +485,7 @@ impl Store {
         self.conn
             .query_row(
                 &format!(
-                    "SELECT id, name, customer, notes, design, created_at, updated_at, file_path, thumbnail, modified, scene FROM projects WHERE {clause} = ?1"
+                    "SELECT id, name, customer, notes, design, created_at, updated_at, file_path, thumbnail, modified, scene, profile_link FROM projects WHERE {clause} = ?1"
                 ),
                 [value],
                 |r| {
@@ -466,6 +501,7 @@ impl Store {
                         thumbnail: r.get(8)?,
                         modified: r.get(9)?,
                         scene_json: r.get(10)?,
+                        profile_link_json: r.get(11)?,
                     })
                 },
             )
@@ -525,12 +561,19 @@ impl Store {
             check_json(sc, "scene")?;
             p.scene_json = Some(sc.clone());
         }
+        if let Some(l) = &patch.profile_link_json {
+            check_json(l, "profile link")?;
+            p.profile_link_json = Some(l.clone());
+        }
+        // The profile a project was opened with is not a change of the project: the list keeps its order.
+        let changed = ProjectPatch { profile_link_json: None, ..patch.clone() } != ProjectPatch::default() || patch.profile_link_json.is_none();
+        let updated = if changed { NOW } else { "updated_at" };
         self.conn
             .execute(
                 &format!(
-                    "UPDATE projects SET name = ?2, customer = ?3, notes = ?4, design = ?5, thumbnail = ?6, scene = ?7, updated_at = {NOW} WHERE id = ?1"
+                    "UPDATE projects SET name = ?2, customer = ?3, notes = ?4, design = ?5, thumbnail = ?6, scene = ?7, profile_link = ?8, updated_at = {updated} WHERE id = ?1"
                 ),
-                params![id, p.name, p.customer, p.notes, p.design_json, p.thumbnail, p.scene_json],
+                params![id, p.name, p.customer, p.notes, p.design_json, p.thumbnail, p.scene_json, p.profile_link_json],
             )
             .map_err(err)?;
         self.require_project(id)
@@ -570,8 +613,8 @@ impl Store {
         let new_id: Option<String> = tx
             .query_row(
                 &format!(
-                    "INSERT INTO projects (id, name, customer, notes, design, thumbnail, scene, created_at, updated_at)
-                     SELECT {NEW_ID}, ?2, customer, notes, design, thumbnail, scene, {NOW}, {NOW} FROM projects WHERE id = ?1
+                    "INSERT INTO projects (id, name, customer, notes, design, thumbnail, scene, profile_link, created_at, updated_at)
+                     SELECT {NEW_ID}, ?2, customer, notes, design, thumbnail, scene, profile_link, {NOW}, {NOW} FROM projects WHERE id = ?1
                      RETURNING id"
                 ),
                 params![id, name],
@@ -582,7 +625,7 @@ impl Store {
         let new_id = new_id.ok_or_else(|| format!("no project {id}"))?;
         tx.execute(
             "INSERT INTO project_assets (project_id, sha256, name, media_type, size, role, added_at, meuble_id)
-             SELECT ?2, sha256, name, media_type, size, role, added_at, meuble_id FROM project_assets WHERE project_id = ?1",
+             SELECT ?2, sha256, name, media_type, size, role, added_at, meuble_id FROM project_assets WHERE project_id = ?1 ORDER BY added_at, rowid",
             params![id, new_id],
         )
         .map_err(err)?;
@@ -839,6 +882,11 @@ fn profile_identity(json: &str) -> Result<(Value, String, String), String> {
     Ok((v, id, name))
 }
 
+/// The profile in use.
+pub(crate) fn active_slot(conn: &Connection) -> Result<String, String> {
+    conn.query_row("SELECT id FROM profiles WHERE active = 1", [], |r| r.get(0)).map_err(err)
+}
+
 const VERSION_COLS: &str = "version, profile_id, name, published_at, note";
 
 fn version_summary(r: &rusqlite::Row) -> rusqlite::Result<ProfileVersionSummary> {
@@ -846,7 +894,8 @@ fn version_summary(r: &rusqlite::Row) -> rusqlite::Result<ProfileVersionSummary>
 }
 
 impl Store {
-    fn insert_version(tx: &rusqlite::Transaction, json: &str, note: &str) -> Result<i64, String> {
+    /// The next version of a profile (`slot`), numbered over all of them.
+    pub(crate) fn insert_version(tx: &rusqlite::Transaction, slot: &str, json: &str, note: &str) -> Result<i64, String> {
         let (mut v, id, name) = profile_identity(json)?;
         let version: i64 = tx
             .query_row("SELECT COALESCE(MAX(version), 0) + 1 FROM profile_versions", [], |r| r.get(0))
@@ -854,8 +903,8 @@ impl Store {
         // The stored profile carries its own number, so the quotes priced with it state the same version.
         v["version"] = Value::from(version);
         tx.execute(
-            &format!("INSERT INTO profile_versions (version, profile_id, name, published_at, note, profile) VALUES (?1, ?2, ?3, {NOW}, ?4, ?5)"),
-            params![version, id, name, note.trim(), v.to_string()],
+            &format!("INSERT INTO profile_versions (version, profile_id, name, published_at, note, profile, slot) VALUES (?1, ?2, ?3, {NOW}, ?4, ?5, ?6)"),
+            params![version, id, name, note.trim(), v.to_string(), slot],
         )
         .map_err(err)?;
         Ok(version)
@@ -864,28 +913,35 @@ impl Store {
     /// Stores the profile as version 1 when no version exists yet.
     pub fn seed_profile(&mut self, json: &str, note: &str) -> Result<Option<ProfileVersion>, String> {
         let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate).map_err(err)?;
+        let slot = active_slot(&tx)?;
         let count: i64 = tx.query_row("SELECT COUNT(*) FROM profile_versions", [], |r| r.get(0)).map_err(err)?;
         if count > 0 {
             return Ok(None);
         }
-        let version = Store::insert_version(&tx, json, note)?;
+        let version = Store::insert_version(&tx, &slot, json, note)?;
+        tx.execute("UPDATE profiles SET name = (SELECT name FROM profile_versions WHERE version = ?1) WHERE id = ?2 AND name = ''", params![version, slot]).map_err(err)?;
         tx.commit().map_err(err)?;
         self.get_profile_version(version)
     }
 
-    /// The latest published version.
+    /// The latest published version of the profile in use.
     pub fn current_profile(&self) -> Result<Option<ProfileVersion>, String> {
-        let latest: Option<i64> = self.conn.query_row("SELECT MAX(version) FROM profile_versions", [], |r| r.get(0)).map_err(err)?;
+        self.latest_profile(&active_slot(&self.conn)?)
+    }
+
+    /// The latest version of a profile of this computer.
+    pub fn latest_profile(&self, slot: &str) -> Result<Option<ProfileVersion>, String> {
+        let latest: Option<i64> = self.conn.query_row("SELECT MAX(version) FROM profile_versions WHERE slot = ?1", [slot], |r| r.get(0)).map_err(err)?;
         match latest {
             Some(v) => self.get_profile_version(v),
             None => Ok(None),
         }
     }
 
-    /// Published versions, newest first.
+    /// Published versions of the profile in use, newest first.
     pub fn list_profile_versions(&self) -> Result<Vec<ProfileVersionSummary>, String> {
-        let mut st = self.conn.prepare(&format!("SELECT {VERSION_COLS} FROM profile_versions ORDER BY version DESC")).map_err(err)?;
-        let rows = st.query_map([], version_summary).map_err(err)?;
+        let mut st = self.conn.prepare(&format!("SELECT {VERSION_COLS} FROM profile_versions WHERE slot = ?1 ORDER BY version DESC")).map_err(err)?;
+        let rows = st.query_map([active_slot(&self.conn)?], version_summary).map_err(err)?;
         rows.collect::<Result<_, _>>().map_err(err)
     }
 
@@ -899,8 +955,12 @@ impl Store {
     }
 
     pub fn get_profile_draft(&self) -> Result<Option<ProfileDraft>, String> {
+        self.profile_draft_of(&active_slot(&self.conn)?)
+    }
+
+    pub fn profile_draft_of(&self, slot: &str) -> Result<Option<ProfileDraft>, String> {
         self.conn
-            .query_row("SELECT based_on, updated_at, profile FROM profile_draft WHERE id = 1", [], |r| {
+            .query_row("SELECT based_on, updated_at, profile FROM profile_draft WHERE slot = ?1", [slot], |r| {
                 Ok(ProfileDraft { based_on: r.get(0)?, updated_at: r.get(1)?, profile_json: r.get(2)? })
             })
             .optional()
@@ -916,24 +976,25 @@ impl Store {
         self.conn
             .execute(
                 &format!(
-                    "INSERT INTO profile_draft (id, based_on, updated_at, profile) VALUES (1, ?1, {NOW}, ?2)
-                     ON CONFLICT(id) DO UPDATE SET based_on = excluded.based_on, updated_at = excluded.updated_at, profile = excluded.profile"
+                    "INSERT INTO profile_draft (slot, based_on, updated_at, profile) VALUES (?3, ?1, {NOW}, ?2)
+                     ON CONFLICT(slot) DO UPDATE SET based_on = excluded.based_on, updated_at = excluded.updated_at, profile = excluded.profile"
                 ),
-                params![based_on, json],
+                params![based_on, json, active_slot(&self.conn)?],
             )
             .map_err(err)?;
         self.get_profile_draft()?.ok_or_else(|| "draft not stored".into())
     }
 
     pub fn discard_profile_draft(&mut self) -> Result<(), String> {
-        self.conn.execute("DELETE FROM profile_draft", []).map_err(err).map(|_| ())
+        self.conn.execute("DELETE FROM profile_draft WHERE slot = ?1", [active_slot(&self.conn)?]).map_err(err).map(|_| ())
     }
 
     /// Stores the profile as the next version and removes the draft, in one transaction.
     pub fn publish_profile(&mut self, json: &str, note: &str) -> Result<ProfileVersion, String> {
         let tx = self.conn.transaction_with_behavior(TransactionBehavior::Immediate).map_err(err)?;
-        let version = Store::insert_version(&tx, json, note)?;
-        tx.execute("DELETE FROM profile_draft", []).map_err(err)?;
+        let slot = active_slot(&tx)?;
+        let version = Store::insert_version(&tx, &slot, json, note)?;
+        tx.execute("DELETE FROM profile_draft WHERE slot = ?1", [&slot]).map_err(err)?;
         tx.commit().map_err(err)?;
         self.get_profile_version(version)?.ok_or_else(|| "version not stored".into())
     }
@@ -1288,6 +1349,42 @@ mod tests {
     }
 
     #[test]
+    fn version_8_profiles_become_the_first_of_several() {
+        let path = std::env::temp_dir().join(format!("timbr-test-v8-{}.db", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        {
+            let conn = Connection::open(&path).unwrap();
+            conn.execute_batch("CREATE TABLE schema_version (version INTEGER NOT NULL); INSERT INTO schema_version VALUES (8);").unwrap();
+            for m in &MIGRATIONS[..8] {
+                conn.execute_batch(m).unwrap();
+            }
+            for (v, name) in [(1, "Sample"), (2, "Menuiserie Roth")] {
+                conn.execute("INSERT INTO profile_versions VALUES (?1, 'roth', ?2, 't', '', ?3)", params![v, name, PROFILE]).unwrap();
+            }
+            conn.execute("INSERT INTO profile_draft VALUES (1, 2, 't', '{\"id\":\"roth\"}')", []).unwrap();
+            conn.execute("INSERT INTO projects (id, name, design, created_at, updated_at) VALUES ('p', 'Kept', '{}', 't', 't')", []).unwrap();
+        }
+        let mut s = Store::open(&path).unwrap();
+        let slots = s.profile_slots().unwrap();
+        assert_eq!((slots.len(), slots[0].name.as_str(), slots[0].active, slots[0].id.len()), (1, "Menuiserie Roth", true, 16));
+        assert_eq!(s.current_profile().unwrap().unwrap().summary.version, 2);
+        assert_eq!(s.list_profile_versions().unwrap().len(), 2);
+        assert_eq!(s.get_profile_draft().unwrap().unwrap().based_on, 2);
+        assert!(s.conn.execute("UPDATE profile_versions SET note = 'x'", []).is_err(), "versions are still immutable");
+        assert_eq!(s.publish_profile(PROFILE, "").unwrap().summary.version, 3);
+        assert_eq!(s.get_project("p").unwrap().unwrap().profile_link_json, None);
+        let link = r#"{"id":"a","name":"Roth","version":3}"#;
+        let before = s.get_project("p").unwrap().unwrap().updated_at;
+        let p = s.update_project("p", &ProjectPatch { profile_link_json: Some(link.into()), ..Default::default() }).unwrap();
+        assert_eq!(p.updated_at, before, "opening a project with a profile is not a change of it");
+        assert_eq!(s.duplicate_project("p", "Copy").unwrap().profile_link_json.as_deref(), Some(link));
+        drop(s);
+        for ext in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{ext}", path.display()));
+        }
+    }
+
+    #[test]
     fn version_1_database_gets_the_profile_tables() {
         let path = std::env::temp_dir().join(format!("timbr-test-v1-{}.db", std::process::id()));
         let _ = std::fs::remove_file(&path);
@@ -1354,7 +1451,7 @@ mod tests {
             .unwrap();
         }
         let mut s = Store::open(&path).unwrap();
-        assert_eq!(s.schema_version().unwrap(), 8);
+        assert_eq!(s.schema_version().unwrap(), MIGRATIONS.len() as i64);
         let assets = s.list_assets("p").unwrap();
         assert_eq!(assets.len(), 1);
         assert_eq!(assets[0].meuble_id, None, "an old asset belongs to the whole project");

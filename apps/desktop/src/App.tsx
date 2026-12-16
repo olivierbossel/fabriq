@@ -28,6 +28,8 @@ import { refreshTextureFolders } from "./lib/textures/folders";
 import { sampleDesign } from "./sample-project";
 import { projectOf } from "@timbr/engine";
 import { ProjectHost } from "./screens/ProjectHost";
+import { ProfilesProvider } from "./components/sharing/ProfilesProvider";
+import { useProfiles } from "./lib/sharing/context";
 import { UpdatesProvider } from "./components/updates/UpdatesProvider";
 import { usePendingSave } from "./lib/pending-saves";
 import { ConversionProvider } from "./components/conversion/ConversionProvider";
@@ -47,7 +49,9 @@ export default function App() {
         <ProfileProvider>
           <ProjectsProvider>
             <AiSettingsProvider>
-              <Shell />
+              <ProfilesProvider>
+                <Shell />
+              </ProfilesProvider>
             </AiSettingsProvider>
           </ProjectsProvider>
         </ProfileProvider>
@@ -98,6 +102,7 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
   const { t } = useI18n();
   const projects = useProjects();
   const { profile, published, error: profileError } = useProfile();
+  const { state: profiles } = useProfiles();
   const { saver } = restored;
   const textureImport = useTextureImport();
   const textureBrowser = useTextureBrowser();
@@ -291,7 +296,7 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
 
   const profileTip = published && (
     <span className="grid">
-      <span>{published.name.replace(/\s*\(.*\)$/, "")}</span>
+      <span>{(profiles.active?.name ?? published.name).replace(/\s*\(.*\)$/, "")}</span>
       {isSampleProfile(published.profileId) && <span>{t.rail.sampleData}</span>}
     </span>
   );
@@ -305,7 +310,7 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
       case "projects": return <ProjectList onOpen={(id) => openProject({ id })} profile={profile} />;
       case "library": return <LibrarySection view={libraryView} onView={openLibrary} profile={profile} onOpenModels={openModels} />;
       case "textures": return <TexturesScreen openId={textureId} onView={openLibrary} />;
-      case "profile": return <ProfileScreen />;
+      case "profile": return <ProfileScreen key={profiles.generation} />;
     }
   };
 

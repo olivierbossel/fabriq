@@ -8,7 +8,7 @@ import { extensionOf } from "./detect";
  * browses it in a window (desktop) or a tab (preview), and only the files they download reach the import dialog.
  */
 
-export const TEXTURE_BROWSER_SETTINGS = "textureBrowser";
+export const TEXTURE_BROWSER_SETTINGS = "texture-browser";
 /** mtextur's home page; its terms are linked from every page. */
 export const MTEXTUR_HOME = "https://www.mtextur.com/";
 

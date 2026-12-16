@@ -214,11 +214,14 @@ impl Store {
     /// The names of the boards of the published profile and of the draft that use the texture.
     fn texture_users(&self) -> Result<Vec<Value>, String> {
         let mut profiles = Vec::new();
-        if let Some(p) = self.current_profile()? {
-            profiles.push(p.profile_json);
-        }
-        if let Some(d) = self.get_profile_draft()? {
-            profiles.push(d.profile_json);
+        // Every profile of this computer, not only the one in use.
+        for slot in self.profile_slots()? {
+            if let Some(p) = self.latest_profile(&slot.id)? {
+                profiles.push(p.profile_json);
+            }
+            if let Some(d) = self.profile_draft_of(&slot.id)? {
+                profiles.push(d.profile_json);
+            }
         }
         // A profile that is not JSON uses no texture (it cannot be published or edited either).
         Ok(profiles.iter().filter_map(|p| serde_json::from_str(p).ok()).collect())

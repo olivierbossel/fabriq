@@ -11,6 +11,7 @@ import { shortcutsFr } from "./shortcuts.fr";
 import { libraryFr } from "./library.fr";
 import { texturesFr } from "./textures.fr";
 import { foldersFr } from "./folders.fr";
+import { sharingFr } from "./sharing.fr";
 import { localModelsFr } from "./localModels.fr";
 import { updatesFr } from "./updates.fr";
 import { machiningFr } from "./machining.fr";
@@ -36,6 +37,7 @@ export const fr: Messages = {
   library: libraryFr,
   textures: texturesFr,
   folders: foldersFr,
+  sharing: sharingFr,
   localModels: localModelsFr,
   updates: updatesFr,
   calibration: calibrationFr,
@@ -731,6 +733,7 @@ export const fr: Messages = {
       imported: (added: number, skipped: number) => `${added === 1 ? "1 règle ajoutée" : `${added} règles ajoutées`}${skipped ? ` · ${skipped} déjà présentes` : ""}`,
     },
     field: {
+      finish: "Texture",
       text: "Texte",
       enabled: "Active",
       id: "Code",

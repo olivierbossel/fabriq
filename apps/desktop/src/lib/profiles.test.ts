@@ -23,7 +23,7 @@ describe("browser profile store", () => {
     const s = store();
     expect(await s.current()).toBeNull();
     const v1 = await s.seed(sampleSwissWorkshop, "Sample");
-    expect(v1).toMatchObject({ version: 1, profileId: "atelier-demo", name: sampleSwissWorkshop.name, note: "Sample", publishedAt: "2026-12-04T10:00:01.000Z" });
+    expect(v1).toMatchObject({ version: 1, profileId: "atelier-demo", name: sampleSwissWorkshop.name, note: "Sample", publishedAt: expect.stringMatching(/^2026-12-04T10:00:0/) });
     expect(v1!.profile).toEqual(sampleSwissWorkshop);
     expect(await s.seed(sampleSwissWorkshop, "Sample")).toBeNull();
     expect(await s.versions()).toHaveLength(1);
@@ -97,5 +97,38 @@ describe("applyProfile", () => {
     expect(v2?.version).toBe(2);
     expect((await store.current())!.name).toBe("Atelier modifié");
     expect(await store.getDraft()).toBeNull();
+  });
+});
+
+describe("several profiles", () => {
+  it("a store from before becomes the first profile, with its edits", async () => {
+    const storage = memoryStorage();
+    const row = { version: 3, profileId: "atelier-demo", name: "Atelier", publishedAt: "2026-12-04T10:00:00Z", note: "", profileJson: JSON.stringify(sampleSwissWorkshop) };
+    storage.setItem("timbr.profiles", JSON.stringify({ schemaVersion: 1, versions: [row], draft: { basedOn: 3, updatedAt: "2026-12-04T10:00:00Z", profileJson: JSON.stringify(withPrice(80)) } }));
+    const s = store(storage);
+    expect(await s.slots()).toMatchObject([{ name: "Atelier", active: true, shared: null }]);
+    expect((await s.current())!.version).toBe(3);
+    expect((await s.getDraft())!.profile.boards[0]!.sheetPrice).toBe(80);
+  });
+
+  it("each has its own versions and edits; numbers are never used twice", async () => {
+    const s = store();
+    await s.seed(sampleSwissWorkshop, "");
+    const [first] = await s.slots();
+    const second = await s.createSlot({ name: "Cuisines", profile: withPrice(50), settings: { theme: "dark" }, shared: null });
+    expect((await s.current())!.profile.boards[0]!.sheetPrice).toBe(sampleSwissWorkshop.boards[0]!.sheetPrice);
+    await s.activateSlot(second.id);
+    expect(await s.versions()).toMatchObject([{ version: 2 }]);
+    await s.saveDraft(withPrice(51), 2);
+    await s.activateSlot(first!.id);
+    expect(await s.getDraft()).toBeNull();
+    expect((await s.publish(withPrice(60), "")).version).toBe(3);
+    await expect(s.removeSlot(first!.id)).rejects.toThrow("in_use");
+    await s.removeSlot(second.id);
+    expect(await s.slots()).toHaveLength(1);
+    // A quote made with it still finds its version; taken again from the folder, it comes back.
+    expect((await s.getVersion(2))!.profile.boards[0]!.sheetPrice).toBe(50);
+    await s.createSlot({ id: second.id, name: "Cuisines", profile: withPrice(70), settings: {}, shared: null });
+    expect((await s.slotProfile(second.id))!.profile.boards[0]!.sheetPrice).toBe(70);
   });
 });

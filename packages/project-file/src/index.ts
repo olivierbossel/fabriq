@@ -60,6 +60,9 @@ export type AssetEntry = z.infer<typeof AssetEntrySchema>;
 /** Only the fields that identify the format; checked first so that a newer file gets the right message. */
 const FormatSchema = z.object({ format: z.literal(FORMAT), formatVersion: z.number().int().positive() });
 
+/** The workshop profile a project was made with. `version` is its version in the shared folder, null when it has none. */
+export const ProfileLinkSchema = z.object({ id: z.string().min(1).max(64), name: z.string().max(200), version: z.number().int().positive().nullable() });
+
 export const ManifestSchema = z.object({
   format: z.literal(FORMAT),
   formatVersion: z.literal(FORMAT_VERSION),
@@ -76,8 +79,11 @@ export const ManifestSchema = z.object({
   textures: z.literal("textures.json").optional(),
   thumbnail: z.object({ path: z.literal("thumbnail.png"), width: z.number().int().positive(), height: z.number().int().positive() }).nullable(),
   assets: z.array(AssetEntrySchema),
+  /** Absent in files from before several profiles; one that cannot be read never stops a project from opening. */
+  profile: ProfileLinkSchema.optional().catch(undefined),
 });
 export type Manifest = z.infer<typeof ManifestSchema>;
+export type ProfileLink = z.infer<typeof ProfileLinkSchema>;
 
 /** An asset of a project: bytes and what the manifest says about them. */
 export interface Asset {
@@ -101,6 +107,7 @@ export interface ProjectFileInput {
   /** Library textures the project uses; their maps must be among `assets` (role "texture"). */
   textures?: TextureInput[];
   thumbnail: { png: Uint8Array; width: number; height: number } | null;
+  profile?: ProfileLink | null;
   /** Kept from the file the project was opened from; now when the project was never saved. */
   createdAt?: string;
   app: { name: string; version: string };
@@ -196,6 +203,7 @@ export async function writeProjectFile(input: ProjectFileInput): Promise<Uint8Ar
     ...(textures.length ? { textures: "textures.json" as const } : {}),
     thumbnail: input.thumbnail ? { path: "thumbnail.png", width: input.thumbnail.width, height: input.thumbnail.height } : null,
     assets: entries,
+    ...(input.profile ? { profile: input.profile } : {}),
   };
   return zipSync({
     // The manifest first, so that a reader (or a person) finds it at once.

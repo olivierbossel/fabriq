@@ -29,6 +29,8 @@ import { changePathText, issuePath, profileIssueText } from "../lib/profile-labe
 import { MACHINING_UI, PRICING_UI, PROFILE_ADMIN_UI } from "../lib/features";
 import { useSession } from "../lib/session";
 import { applyProfile, exportName } from "../lib/profiles";
+import { profileGeneration } from "../lib/sharing/events";
+import { ProfileMenu, ProfileShareActions, ProfileStatus } from "../components/sharing/ProfileMenu";
 
 type SectionKey = keyof Messages["profileEditor"]["section"];
 
@@ -100,6 +102,7 @@ export function ProfileScreen() {
   }, []);
 
   /* Edits: kept in memory, saved shortly after the last change, put in use after a pause, flushed when leaving. */
+  const [generation] = useState(profileGeneration);
   const editedRef = useRef<Profile | null>(null);
   editedRef.current = edited ?? null;
   const pubRef = useRef(pub);
@@ -113,7 +116,8 @@ export function ProfileScreen() {
     saveTimer.current = null;
     const p = pending.current;
     pending.current = null;
-    if (!p) return;
+    // Another profile was put in use: these edits are not for it.
+    if (!p || profileGeneration() !== generation) return;
     setSaving("saving");
     const write = (async () => {
       try {
@@ -126,7 +130,7 @@ export function ProfileScreen() {
     })();
     writing.current = write;
     await write;
-  }, []);
+  }, [generation]);
   // Before a restart the edits are kept as a draft, which the next launch puts in use.
   usePendingSave(async () => {
     await writing.current;
@@ -138,7 +142,7 @@ export function ProfileScreen() {
     applyTimer.current = null;
     await save();
     const p = editedRef.current;
-    if (!p || profileProblems(p).length) return;
+    if (!p || profileGeneration() !== generation || profileProblems(p).length) return;
     try {
       await applyProfile(platform.profiles, p);
       await reload();
@@ -147,7 +151,7 @@ export function ProfileScreen() {
     } catch (e) {
       setSaving({ error: message(e) });
     }
-  }, [save, reload]);
+  }, [save, reload, generation]);
   useEffect(() => () => void apply(true), [apply]);
 
   const edit = useCallback((f: (p: Profile) => Profile) => {
@@ -230,8 +234,8 @@ export function ProfileScreen() {
 
   /* Top bar --------------------------------------------------------------------------------------- */
 
-  // Only edits with problems have a status: everything else is in use.
-  const status = edited && issues.length > 0 && (
+  // Which profile, then what there is to say: edits with problems first, else the state of sharing.
+  const problems = edited && issues.length > 0 && (
     <Tooltip>
       <TooltipTrigger asChild>
         <Badge variant="outline" className="shrink-0 border-foreground/40 font-semibold" tabIndex={0}>{pe.status.problems(issues.length)}</Badge>
@@ -241,9 +245,10 @@ export function ProfileScreen() {
   );
 
   const top = (
-    <TopBar crumbs={[{ label: t.profile.title }]} status={status || undefined}>
+    <TopBar crumbs={[{ label: t.profile.title }]} status={<div className="flex min-w-0 items-center gap-2"><ProfileMenu />{problems || <ProfileStatus />}</div>}>
       {typeof saving === "object" && <span className="hidden max-w-64 truncate text-xs font-medium lg:block" role="alert" title={saving.error}>{pe.status.saveError(saving.error)}</span>}
       {saving === "saving" && <span className="sr-only" role="status">{pe.status.saving}</span>}
+      <ProfileShareActions />
       <IconButton label={pe.importFile} onClick={() => fileInput.current?.click()}><Upload /></IconButton>
       <IconButton label={pe.exportFile} onClick={() => void doExport()}><Download /></IconButton>
       <input ref={fileInput} type="file" accept=".json,application/json" className="hidden" tabIndex={-1} aria-hidden="true"

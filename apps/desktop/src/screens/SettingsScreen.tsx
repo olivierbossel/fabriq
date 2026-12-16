@@ -13,6 +13,7 @@ import { Page, Screen, TopBar } from "../components/shell/TopBar";
 import { LOCALES, useI18n, type Locale } from "../i18n";
 import { csvNumber, loadCsvFormat, saveCsvFormat, type CsvFormat } from "../lib/cutlist";
 import { platform } from "../lib/platform";
+import { settingsApplied, settingsTouched } from "../lib/sharing/events";
 import { APP_VERSION } from "../lib/version";
 import { UpdatesCard } from "../components/updates/UpdatesCard";
 import { useNav } from "../lib/nav";
@@ -125,10 +126,12 @@ function CsvCard() {
   const { t } = useI18n();
   const c = t.exports.csv;
   const [format, setFormat] = useState<CsvFormat>(loadCsvFormat);
+  useEffect(() => settingsApplied.on(() => setFormat(loadCsvFormat())), []);
   const change = (patch: Partial<CsvFormat>) => {
     const next = { ...format, ...patch };
     setFormat(next);
     saveCsvFormat(next);
+    settingsTouched.emit();
   };
   const n = (v: number) => csvNumber(v, "length", format.decimal);
   const quoted = (s: string) => (s.includes(format.separator) ? `"${s}"` : s);

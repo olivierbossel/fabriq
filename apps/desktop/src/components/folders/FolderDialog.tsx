@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { useI18n } from "../../i18n";
 import { foldersApi, type ConnectedFolder, type SmbLogin } from "../../lib/folders/api";
 import { folderErrorCode } from "../../lib/folders/errors";
-import { InfoTip } from "../InfoTip";
+import { focusDialog, InfoTip } from "../InfoTip";
 
 /**
  * Connects a folder: one of this computer (the system's dialog) or one of an SMB share (login, then the share and the
@@ -74,7 +74,7 @@ export function FolderDialog({ title, hint, again, onClose, onConnected }: {
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="grid max-h-[calc(100vh-4rem)] grid-rows-[auto_minmax(0,1fr)] gap-5 sm:max-w-lg">
+      <DialogContent onOpenAutoFocus={focusDialog} className="grid max-h-[calc(100vh-4rem)] grid-rows-[auto_minmax(0,1fr)] gap-5 sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-1">{title}<InfoTip label={title}>{hint}</InfoTip></DialogTitle>
           <DialogDescription className="sr-only">{hint}</DialogDescription>

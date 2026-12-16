@@ -6,6 +6,8 @@ mod dropped_files;
 mod export;
 mod folders;
 mod library;
+mod profile_secrets;
+mod profiles;
 mod project_files;
 mod scene_assets;
 mod local_models;
@@ -124,6 +126,16 @@ pub fn run() {
             storage::profile_draft_save,
             storage::profile_draft_discard,
             storage::profile_publish,
+            profiles::profile_slots,
+            profiles::profile_slot_create,
+            profiles::profile_slot_profile,
+            profiles::profile_slot_activate,
+            profiles::profile_slot_update,
+            profiles::profile_slot_remove,
+            profile_secrets::profile_password_status,
+            profile_secrets::profile_password_set,
+            profile_secrets::profile_secrets_seal,
+            profile_secrets::profile_secrets_open,
             library::library_list,
             library::library_get,
             library::library_create,
@@ -175,6 +187,9 @@ pub fn run() {
             folders::folder_remove,
             folders::folder_list,
             folders::folder_read,
+            folders::folder_create,
+            folders::folder_adopt,
+            folders::folder_user_name,
             texture_folders::texture_folder_index,
             texture_folders::texture_folder_scan,
             texture_folders::texture_folder_thumbs,

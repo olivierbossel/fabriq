@@ -274,9 +274,61 @@ pub fn folder_remove(app: AppHandle, folders: State<'_, Folders>, id: String) ->
     crate::secrets::delete_folder(&id)
 }
 
+/// The name of the computer's user, to sign the versions of a shared profile with.
+#[tauri::command]
+pub fn folder_user_name() -> String {
+    ["USER", "USERNAME"].into_iter().find_map(|k| std::env::var(k).ok()).unwrap_or_default()
+}
+
 #[tauri::command]
 pub async fn folder_list(app: AppHandle, id: String, path: String) -> Result<Vec<Entry>, String> {
     list(&app, &id, &path).await
+}
+
+/// Creates a file (the raw body) at `x-path` in the folder `x-id`, with the folders it is in. Refused with `exists:`
+/// when there is one: nothing is ever replaced.
+#[tauri::command]
+pub async fn folder_create(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<(), String> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("invalid: expected the file as binary data".into());
+    };
+    let header = |name: &str| -> Result<String, String> {
+        let v = request.headers().get(name).and_then(|v| v.to_str().ok()).ok_or_else(|| format!("invalid: missing {name}"))?;
+        Ok(crate::export::percent_decode(v))
+    };
+    let (id, path) = (header("x-id")?, header("x-path")?);
+    let names = parts(&path)?;
+    for n in 1..names.len() {
+        create_dir(&app, &id, &names[..n].join("/")).await?;
+    }
+    create_new(&app, &id, &path, bytes.clone()).await
+}
+
+/// Connects an SMB folder named by a shared profile, under its id. A password kept for that id at another place is
+/// dropped first: it was not given for this one.
+#[tauri::command(async)]
+pub fn folder_adopt(app: AppHandle, folders: State<'_, Folders>, folder: Folder) -> Result<(), String> {
+    adopt(&app, &folders, folder, None)
+}
+
+pub(crate) fn adopt(app: &AppHandle, folders: &Folders, folder: Folder, password: Option<&str>) -> Result<(), String> {
+    checked_id(Some(folder.id.clone()))?;
+    let Location::Smb { server, path, .. } = &folder.location else {
+        return Err("invalid: a folder of this computer is chosen in its dialog".into());
+    };
+    smb::server_name(server)?;
+    parts(path)?;
+    let known = find(app, &folder.id).ok();
+    if known.as_ref() != Some(&folder) {
+        folders.forget_connection(&folder.id);
+        crate::secrets::delete_folder(&folder.id)?;
+        register(app, folders, &folder)?;
+    }
+    if let Some(p) = password {
+        folders.forget_connection(&folder.id);
+        crate::secrets::set_folder(&folder.id, p)?;
+    }
+    Ok(())
 }
 
 #[tauri::command]

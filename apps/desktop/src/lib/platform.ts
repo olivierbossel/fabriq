@@ -6,7 +6,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { localCalibrationStore, runBody, type CalibrationRun, type CalibrationStore } from "./calibration/store";
 import { currentJob, indexedDbBlobStore, localLibraryStore, type FileAdded, type Job, type JobInput, type LibraryStore } from "./library/store";
-import { localProfileStore, type ProfileDraft, type ProfileStore, type ProfileVersion, type ProfileVersionSummary } from "./profiles";
+import { localProfileStore, type ProfileDraft, type ProfileSlot, type ProfileStore, type ProfileVersion, type ProfileVersionSummary } from "./profiles";
 import { boardsUsingTexture, fromRow as fromTextureRow, localTextureStore, type StoredTexture, type TextureRow, type TextureStore } from "./textures/store";
 import { currentDesign, localProjectStore, storedScene, type Project, type ProjectAsset, type ProjectStore, type QuoteSummary } from "./projects";
 
@@ -285,8 +285,8 @@ export interface ExportFile {
 }
 
 /** A project as the Rust store returns it: the design travels as JSON text. */
-type ProjectRow = Omit<Project, "design" | "scene"> & { designJson: string; sceneJson: string | null };
-const fromRow = ({ designJson, sceneJson, ...p }: ProjectRow): Project => ({ ...p, design: currentDesign(JSON.parse(designJson), p.name), scene: storedScene(sceneJson) });
+type ProjectRow = Omit<Project, "design" | "scene" | "profileLink"> & { designJson: string; sceneJson: string | null; profileLinkJson: string | null };
+const fromRow = ({ designJson, sceneJson, profileLinkJson, ...p }: ProjectRow): Project => ({ ...p, profileLink: profileLinkJson ? JSON.parse(profileLinkJson) as Project["profileLink"] : null, design: currentDesign(JSON.parse(designJson), p.name), scene: storedScene(sceneJson) });
 const fromRowOrNull = (row: ProjectRow | null) => row && fromRow(row);
 const designJson = (design: ProjectDesignInput | undefined) => (design === undefined ? undefined : JSON.stringify(design));
 
@@ -297,8 +297,8 @@ const sqliteProjects: ProjectStore = {
     return row && fromRow(row);
   },
   create: async ({ design, ...input }) => fromRow(await invoke("project_create", { input: { ...input, designJson: designJson(design) } })),
-  update: async (id, { design, scene, ...patch }) => fromRow(await invoke("project_update", {
-    id, patch: { ...patch, designJson: designJson(design), sceneJson: scene === undefined ? undefined : JSON.stringify(scene) },
+  update: async (id, { design, scene, profileLink, ...patch }) => fromRow(await invoke("project_update", {
+    id, patch: { ...patch, designJson: designJson(design), sceneJson: scene === undefined ? undefined : JSON.stringify(scene), profileLinkJson: profileLink && JSON.stringify(profileLink) },
   })),
   remove: (id) => invoke("project_delete", { id }),
   duplicate: async (id, name) => fromRow(await invoke("project_duplicate", { id, name })),
@@ -341,6 +341,9 @@ const fromDraft = (row: DraftRow | null): ProfileDraft | null => {
   return { ...s, profile: JSON.parse(profileJson) };
 };
 
+type SlotRow = Omit<ProfileSlot, "settings" | "shared"> & { settingsJson: string; sharedJson: string | null };
+const fromSlot = ({ settingsJson, sharedJson, ...s }: SlotRow): ProfileSlot => ({ ...s, settings: JSON.parse(settingsJson), shared: sharedJson && JSON.parse(sharedJson) });
+
 const sqliteProfiles: ProfileStore = {
   seed: async (profile, note) => fromVersion(await invoke("profile_seed", { profileJson: JSON.stringify(profile), note })),
   current: async () => fromVersion(await invoke("profile_current")),
@@ -350,6 +353,19 @@ const sqliteProfiles: ProfileStore = {
   saveDraft: async (profile, basedOn) => fromDraft(await invoke("profile_draft_save", { profileJson: JSON.stringify(profile), basedOn }))!,
   discardDraft: () => invoke("profile_draft_discard"),
   publish: async (profile, note) => fromVersion(await invoke("profile_publish", { profileJson: JSON.stringify(profile), note }))!,
+  slots: async () => (await invoke<SlotRow[]>("profile_slots")).map(fromSlot),
+  createSlot: async ({ id, name, profile, note = "", settings, shared }) => fromSlot(await invoke("profile_slot_create", {
+    slot: { id: id ?? null, name, profileJson: JSON.stringify(profile), note, settingsJson: JSON.stringify(settings), sharedJson: shared ? JSON.stringify(shared) : null },
+  })),
+  activateSlot: async (id) => void (await invoke("profile_slot_activate", { id })),
+  updateSlot: async (id, { name, settings, shared }) => void (await invoke("profile_slot_update", {
+    id, patch: {
+      ...(name !== undefined ? { name } : {}), ...(settings !== undefined ? { settingsJson: JSON.stringify(settings) } : {}),
+      ...(shared !== undefined ? { sharedJson: shared ? JSON.stringify(shared) : null } : {}),
+    },
+  })),
+  removeSlot: (id) => invoke("profile_slot_remove", { id }),
+  slotProfile: async (id) => fromVersion(await invoke("profile_slot_profile", { id })),
 };
 
 /** A job as the Rust store returns it: design, engine result and extraction travel as JSON text. */
@@ -549,6 +565,11 @@ const desktop: Platform = {
   drops: nativeDrops,
 };
 
+/** Refuses what the shell refuses (`settings.rs`: names are file names), so that the preview and its tests notice. */
+function settingsKey(name: string): string {
+  if (!/^[a-z0-9_-]+$/.test(name)) throw new Error("invalid settings name");
+  return `timbr.settings.${name}`;
+}
 const memoryKeys = new Map<string, string>();
 
 function download(name: string, blob: Blob) {
@@ -604,11 +625,11 @@ const browserFiles: ProjectFilesApi = {
 const browser: Platform = {
   kind: "browser",
   async readSettings(name) {
-    const raw = localStorage.getItem(`timbr.settings.${name}`);
+    const raw = localStorage.getItem(settingsKey(name));
     return raw === null ? null : JSON.parse(raw);
   },
   async writeSettings(name, value) {
-    localStorage.setItem(`timbr.settings.${name}`, JSON.stringify(value));
+    localStorage.setItem(settingsKey(name), JSON.stringify(value));
   },
   async setSecret(providerId, key) {
     memoryKeys.set(providerId, key.trim());

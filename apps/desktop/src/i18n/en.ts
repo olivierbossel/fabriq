@@ -10,6 +10,7 @@ import { shortcutsEn } from "./shortcuts.en";
 import { libraryEn } from "./library.en";
 import { texturesEn } from "./textures.en";
 import { foldersEn } from "./folders.en";
+import { sharingEn } from "./sharing.en";
 import { localModelsEn } from "./localModels.en";
 import { updatesEn } from "./updates.en";
 import { machiningEn } from "./machining.en";
@@ -38,6 +39,7 @@ export const en = {
   library: libraryEn,
   textures: texturesEn,
   folders: foldersEn,
+  sharing: sharingEn,
   localModels: localModelsEn,
   updates: updatesEn,
   calibration: calibrationEn,
@@ -738,6 +740,7 @@ export const en = {
       imported: (added: number, skipped: number) => `${added === 1 ? "1 rule" : `${added} rules`} added${skipped ? ` · ${skipped} already there` : ""}`,
     },
     field: {
+      finish: "Texture",
       text: "Text",
       enabled: "On",
       id: "Code",

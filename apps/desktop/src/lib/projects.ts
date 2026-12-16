@@ -1,5 +1,5 @@
 import { flattenProject, isProjectDesign, migrateDesign, migrateProjectDesign, type DesignInput, type DesignV1Input, type ProjectDesignInput, type Quote } from "@timbr/engine";
-import { defaultScene, parseScene, type Scene } from "@timbr/project-file";
+import { defaultScene, parseScene, type ProfileLink, type Scene } from "@timbr/project-file";
 
 /**
  * Projects and their stored quotes. On the desktop they live in SQLite in the Rust shell;
@@ -45,9 +45,11 @@ export interface Project extends ProjectInput {
   modified: string | null;
   /** The presentation scene (the default scene until Present mode is used). */
   scene: Scene;
+  /** The profile it was made with; null for a project from before several profiles. */
+  profileLink: ProfileLink | null;
 }
 
-export type ProjectPatch = Partial<ProjectInput> & { thumbnail?: string; scene?: Scene };
+export type ProjectPatch = Partial<ProjectInput> & { thumbnail?: string; scene?: Scene; profileLink?: ProfileLink };
 
 /** A stored scene (JSON text or nothing) as a scene. */
 export const storedScene = (json: string | null | undefined): Scene => (json ? parseScene(JSON.parse(json)) : defaultScene());
@@ -219,6 +221,8 @@ interface ProjectRow {
   thumbnail?: string | null;
   /** Absent before presentation scenes. */
   sceneJson?: string | null;
+  /** Absent before several profiles. */
+  profileLink?: ProfileLink | null;
 }
 type QuoteRow = QuoteSummary & { quoteJson: string };
 type AssetRow = ProjectAsset & { projectId: string };
@@ -235,7 +239,7 @@ interface Doc {
 const toProject = (r: ProjectRow): Project => ({
   id: r.id, name: r.name, customer: r.customer, notes: r.notes,
   design: currentDesign(JSON.parse(r.designJson), r.name), createdAt: r.createdAt, updatedAt: r.updatedAt,
-  filePath: null, thumbnail: r.thumbnail ?? null, modified: null, scene: storedScene(r.sceneJson),
+  filePath: null, thumbnail: r.thumbnail ?? null, modified: null, scene: storedScene(r.sceneJson), profileLink: r.profileLink ?? null,
 });
 const toAsset = ({ projectId: _, ...a }: AssetRow): ProjectAsset => ({ ...a, meubleId: a.meubleId ?? null });
 const toSummary = ({ quoteJson: _, ...s }: QuoteRow): QuoteSummary => s;
@@ -302,7 +306,9 @@ export function localProjectStore(
         designJson: patch.design !== undefined ? JSON.stringify(patch.design) : p.designJson,
         thumbnail: patch.thumbnail ?? p.thumbnail ?? null,
         sceneJson: patch.scene !== undefined ? JSON.stringify(patch.scene) : p.sceneJson ?? null,
-        updatedAt: now().toISOString(),
+        profileLink: patch.profileLink ?? p.profileLink ?? null,
+        // The profile it was opened with is not a change of the project.
+        updatedAt: Object.keys(patch).every((k) => k === "profileLink") ? p.updatedAt : now().toISOString(),
       };
       doc.projects[doc.projects.indexOf(p)] = next;
       write(doc);

@@ -11,6 +11,7 @@ import { shortcutsIt } from "./shortcuts.it";
 import { libraryIt } from "./library.it";
 import { texturesIt } from "./textures.it";
 import { foldersIt } from "./folders.it";
+import { sharingIt } from "./sharing.it";
 import { localModelsIt } from "./localModels.it";
 import { updatesIt } from "./updates.it";
 import { machiningIt } from "./machining.it";
@@ -35,6 +36,7 @@ export const it: Messages = {
   library: libraryIt,
   textures: texturesIt,
   folders: foldersIt,
+  sharing: sharingIt,
   localModels: localModelsIt,
   updates: updatesIt,
   calibration: calibrationIt,
@@ -730,6 +732,7 @@ export const it: Messages = {
       imported: (added: number, skipped: number) => `${added === 1 ? "1 regola aggiunta" : `${added} regole aggiunte`}${skipped ? ` · ${skipped} già presenti` : ""}`,
     },
     field: {
+      finish: "Texture",
       text: "Testo",
       enabled: "Attiva",
       id: "Codice",
