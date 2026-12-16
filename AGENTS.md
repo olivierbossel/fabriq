@@ -7,3 +7,13 @@
 - End-to-end tests go through the interface (roles and accessible names), and check the result the user sees, not only that a button exists. Cover the main path, undo or cancel, and what is kept after a reload when the feature saves something. Add the file or the new coverage to the table in `e2e/README.md`.
 - What the browser preview cannot run (native dialogs, keychain, network shares, a real AI reading…) is replaced by a fake in the test. When that is not possible, list it under "Not covered" in `e2e/README.md` and say so in the report.
 - A feature is finished when `pnpm typecheck`, `pnpm test` and `pnpm e2e` pass. Say which of them ran, and report any failure as it is.
+
+## Commits
+
+- Commit automatically, without being asked, as soon as a feature, a fix or any other self-contained change (refactor, docs, tests, build) is finished as defined above. Do not leave finished work uncommitted.
+- One commit per feature or fix, with its tests and docs; do not mix unrelated changes. A large feature may be several commits, each of which works by itself.
+- Messages follow the history: `feat(scope): …`, `fix(scope): …`, `docs: …`, `test(e2e): …`.
+- Work on a branch, never directly on `main`.
+- Commit only your own changes: leave out those of the user or of another session, and say so. Do not commit into a merge or rebase that someone else has under way.
+- Never commit secrets, or temporary files.
+- Committing is automatic; pushing, merging into `main` and releasing are not: do them only when asked.
