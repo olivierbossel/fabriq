@@ -1,5 +1,5 @@
 //! Folders the user connected: a folder of this computer or an SMB share (Samba, a NAS, Windows), read and written the
-//! same way. Texture folders and the profiles folder both go through here.
+//! same way. Texture folders and the workspace's folder both go through here.
 //!
 //! The interface never gives a path: it names a folder by its id and a path inside it (`/` between names). The
 //! registry (`folders.json` in the config folder, written only here) says where each id is. A folder of this computer
@@ -33,18 +33,6 @@ pub enum Location {
     Smb { server: String, share: String, path: String, username: String },
 }
 
-impl Location {
-    /// The same folder of the same share, whoever logs in.
-    pub fn same_place(&self, other: &Location) -> bool {
-        match (self, other) {
-            (Location::Smb { server: a, share: b, path: c, .. }, Location::Smb { server: x, share: y, path: z, .. }) => {
-                a.eq_ignore_ascii_case(x) && b.eq_ignore_ascii_case(y) && c == z
-            }
-            _ => self == other,
-        }
-    }
-}
-
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct Folder {
     pub id: String,
@@ -53,13 +41,6 @@ pub struct Folder {
     /// The share of this computer an SMB folder is on (`shares.rs`): its server and login win over those kept here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub connection: Option<String>,
-}
-
-impl Folder {
-    /// As it is named outside this computer, where the id of its share means nothing.
-    pub fn plain(self) -> Folder {
-        Folder { connection: None, ..self }
-    }
 }
 
 /// A file or folder inside a connected folder.
@@ -134,7 +115,12 @@ fn write_json<T: Serialize>(path: &std::path::Path, all: &[T]) -> Result<(), Str
     write().map_err(|e| format!("failed: {e}"))
 }
 
-fn new_id() -> String {
+/// The open workspace, if any.
+fn workspace(app: &AppHandle) -> Option<String> {
+    crate::workspaces::active(app).ok().map(|w| w.id)
+}
+
+pub(crate) fn new_id() -> String {
     let mut bytes = [0u8; 8];
     getrandom::fill(&mut bytes).expect("the system's random source");
     bytes.iter().map(|b| format!("{b:02x}")).collect()
@@ -142,11 +128,11 @@ fn new_id() -> String {
 
 /// Puts each SMB folder that has no share yet on one (folders connected before shares were kept). Returns the folders
 /// that were changed, with the share each is on.
-fn link(folders: &mut [Folder], shares: &mut Vec<shares::SmbShare>) -> Vec<(String, String)> {
+fn link(folders: &mut [Folder], shares: &mut Vec<shares::SmbShare>, workspace: Option<&str>) -> Vec<(String, String)> {
     let mut moved = Vec::new();
     for f in folders.iter_mut().filter(|f| f.connection.is_none()) {
         if let Location::Smb { server, share, username, .. } = &f.location {
-            let (id, _) = shares::find_or_add(shares, server, share, username);
+            let (id, _) = shares::find_or_add(shares, workspace, server, share, username);
             moved.push((f.id.clone(), id.clone()));
             f.connection = Some(id);
         }
@@ -188,11 +174,12 @@ impl Folders {
 
     /// The connected folders, each on its share.
     fn linked(&self, app: &AppHandle) -> Result<Vec<Folder>, String> {
+        let workspace = workspace(app);
         let _guard = self.lock()?;
         let (path, shares_path) = (registry_path(app)?, shares::file(app)?);
         let mut all: Vec<Folder> = read_json(&path)?;
         let mut shares = shares::read(&shares_path)?;
-        let moved = link(&mut all, &mut shares);
+        let moved = link(&mut all, &mut shares, workspace.as_deref());
         if !moved.is_empty() {
             for (folder, share) in &moved {
                 if let Some(p) = crate::secrets::read_folder(folder)? {
@@ -210,7 +197,7 @@ impl Folders {
         Ok(all.into_iter().filter_map(|f| resolve(f, &shares)).collect())
     }
 
-    fn forget_connection(&self, share: &str) {
+    pub(crate) fn forget_connection(&self, share: &str) {
         if let Ok(mut c) = self.connections.lock() {
             c.remove(share);
         }
@@ -240,7 +227,7 @@ fn place(app: &AppHandle, id: &str) -> Result<Place, String> {
     Ok(match f.location {
         Location::Local { path } => Place::Local(path),
         Location::Smb { server, share, path, username } => {
-            let s = shares::SmbShare { id: f.connection.unwrap_or_default(), server, share, username };
+            let s = shares::SmbShare { id: f.connection.unwrap_or_default(), server, share, username, workspace: None };
             Place::Smb(app.state::<Folders>().open(&s)?, path)
         }
     })
@@ -408,46 +395,45 @@ pub async fn folder_delete(app: AppHandle, id: String, path: String) -> Result<(
     delete(&app, &id, &path).await
 }
 
-/// Connects an SMB folder named by a shared profile, under its id, on this computer's login for that server and share. A
-/// new one has no password yet; a password kept for another server or share is never used for it.
+/// Connects an SMB folder named by the workspace, under its id, on this computer's login for that server and share. A new
+/// one has no password yet; a password kept for another server or share is never used for it.
 #[tauri::command(async)]
 pub fn folder_adopt(app: AppHandle, folders: State<'_, Folders>, folder: Folder) -> Result<(), String> {
-    adopt(&app, &folders, folder, None)
-}
-
-pub(crate) fn adopt(app: &AppHandle, folders: &Folders, folder: Folder, password: Option<&str>) -> Result<(), String> {
     checked_id(Some(folder.id.clone()))?;
     let Location::Smb { server, path, share, username } = &folder.location else {
         return Err("invalid: a folder of this computer is chosen in its dialog".into());
     };
     let server = smb::server_name(server)?;
-    let folder_id = folder.id.clone();
     parts(path)?;
-    folders.linked(app)?;
+    folders.linked(&app)?;
+    let workspace = workspace(&app);
     let _guard = folders.lock()?;
-    let shares_path = shares::file(app)?;
+    let shares_path = shares::file(&app)?;
     let mut all = shares::read(&shares_path)?;
     let before = all.len();
-    let id = shares::choose(&mut all, &server, share, username, password.is_some(), shares::usable);
+    let id = shares::choose(&mut all, workspace.as_deref(), &server, share, username, shares::usable);
     if all.len() != before {
         write_json(&shares_path, &all)?;
     }
-    if let Some(p) = password.filter(|_| all.iter().any(|s| s.id == id && s.username == *username)) {
-        folders.forget_connection(&id);
-        crate::secrets::set_share(&id, p)?;
+    register(&app, &Folder { connection: Some(id), ..folder })
+}
+
+/// Moves a connected folder into one of its folders, made when it is missing: a workspace goes in a folder of its own
+/// when the one chosen is not empty.
+#[tauri::command]
+pub async fn folder_enter(app: AppHandle, folders: State<'_, Folders>, id: String, name: String) -> Result<Folder, String> {
+    if parts(&name)?.len() != 1 {
+        return Err(format!("invalid: {name} is not the name of a folder"));
     }
-    let folders_before: Vec<Folder> = read_json(&registry_path(app)?)?;
-    let old = folders_before.iter().find(|f| f.id == folder.id).and_then(|f| f.connection.clone()).filter(|o| *o != id);
-    register(app, &Folder { connection: Some(id), ..folder })?;
-    // The share it was on until now, if it never had a login and nothing else is on it.
-    if let Some(old) = old.filter(|o| !folders_before.iter().any(|f| f.id != folder_id && f.connection.as_ref() == Some(o))) {
-        let before = all.len();
-        all.retain(|s| s.id != old || shares::usable(s));
-        if all.len() != before {
-            write_json(&shares_path, &all)?;
-        }
+    create_dir(&app, &id, &name).await?;
+    let mut f = find(&app, &id)?;
+    match &mut f.location {
+        Location::Local { path } => *path = path.join(&name),
+        Location::Smb { path, .. } => *path = joined(path, &name),
     }
-    Ok(())
+    let _guard = folders.lock()?;
+    register(&app, &f)?;
+    Ok(f)
 }
 
 #[tauri::command]
@@ -456,7 +442,7 @@ pub async fn folder_read(app: AppHandle, id: String, path: String) -> Result<tau
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     #[test]
@@ -496,28 +482,24 @@ mod tests {
             smb("a", "Decors", "Egger", "anna"), smb("b", "Decors", "Pfleiderer", "anna"), smb("c", "Decors", "", ""),
         ];
         let mut shares = Vec::new();
-        assert_eq!(link(&mut all, &mut shares).len(), 3);
+        assert_eq!(link(&mut all, &mut shares, None).len(), 3);
         assert_eq!(shares.len(), 2);
         assert_eq!(all[0].connection, None);
         assert_eq!(all[1].connection, all[2].connection);
         assert_ne!(all[1].connection, all[3].connection);
-        assert!(link(&mut all, &mut shares).is_empty(), "only once");
+        assert!(link(&mut all, &mut shares, None).is_empty(), "only once");
     }
 
     #[test]
     fn a_folder_follows_its_share() {
         let mut all = vec![smb("a", "Decors", "Egger", "anna")];
         let mut shares = Vec::new();
-        link(&mut all, &mut shares);
+        link(&mut all, &mut shares, None);
         shares[0].server = "nas2".into();
         shares[0].username = "ben".into();
         let f = resolve(all[0].clone(), &shares).unwrap();
         assert_eq!(f.location, Location::Smb { server: "nas2".into(), share: "Decors".into(), path: "Egger".into(), username: "ben".into() });
         assert_eq!(resolve(all[0].clone(), &[]), None, "its share was removed");
-        assert!(smb("a", "Decors", "Egger", "ben").location.same_place(&smb("a", "decors", "Egger", "anna").location));
-        assert!(!smb("a", "Decors", "Egger", "anna").location.same_place(&smb("a", "Decors", "Unis", "anna").location));
-        assert!(!f.location.same_place(&smb("a", "Decors", "Egger", "ben").location), "another server");
-        assert!(serde_json::to_value(f.plain()).unwrap().get("connection").is_none());
     }
 
     pub(crate) fn tempdir() -> PathBuf {

@@ -10,7 +10,7 @@ import { shortcutsEn } from "./shortcuts.en";
 import { libraryEn } from "./library.en";
 import { texturesEn } from "./textures.en";
 import { foldersEn } from "./folders.en";
-import { sharingEn } from "./sharing.en";
+import { workspaceEn } from "./workspace.en";
 import { localModelsEn } from "./localModels.en";
 import { updatesEn } from "./updates.en";
 import { machiningEn } from "./machining.en";
@@ -39,7 +39,7 @@ export const en = {
   library: libraryEn,
   textures: texturesEn,
   folders: foldersEn,
-  sharing: sharingEn,
+  workspace: workspaceEn,
   localModels: localModelsEn,
   updates: updatesEn,
   calibration: calibrationEn,

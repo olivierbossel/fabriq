@@ -69,10 +69,10 @@ Textures SHALL be a tab of the overlay (⇧⌘T). It SHALL list the places textu
 - **THEN** the sheet closes, then the overlay
 
 ### Requirement: SMB shares
-The settings SHALL have a page SMB shares that lists the shares of this computer (SMB 2 or 3), each with its server, its share, its user name or guest, its state and what uses it. The user SHALL be able to add several shares of a server with one login, including one the server does not list, to change the server and login of a share, and to remove it. Every place that connects a folder, the texture folders and the profiles folder, SHALL offer these shares without asking for the login again, and SHALL keep there a share added from it. A folder SHALL follow the server and login of its share. Passwords SHALL be kept in the system's credential store, SHALL NOT return to the interface, and SHALL only be sent to the server they were given for. SMB folders connected before this list existed SHALL appear in it with their login.
+The settings SHALL have a page SMB shares that lists the shares of this computer (SMB 2 or 3), each with its server, its share, its user name or guest, its state and what uses it. The user SHALL be able to add several shares of a server with one login, including one the server does not list, to change the server and login of a share, and to remove it. Every place that connects a folder, the texture folders and the workspace's folder, SHALL offer these shares without asking for the login again, and SHALL keep there a share added from it. A folder SHALL follow the server and login of its share. Passwords SHALL be kept in the system's credential store, SHALL NOT return to the interface, and SHALL only be sent to the server they were given for. SMB folders connected before this list existed SHALL appear in it with their login.
 
 #### Scenario: One share, two uses
-- **WHEN** the share "atelier" is set up and the user chooses it for a texture folder, then for the profiles folder
+- **WHEN** the share "atelier" is set up and the user chooses it for a texture folder, then for the workspace's folder
 - **THEN** no login is asked, and the page says both use it
 
 #### Scenario: Changed password
@@ -84,7 +84,7 @@ The settings SHALL have a page SMB shares that lists the shares of this computer
 - **THEN** the application first says what uses it; those folders are then disconnected and nothing is deleted on the server
 
 #### Scenario: A colleague's own login
-- **WHEN** a shared profile names a folder on a share this computer already has with another user name
+- **WHEN** the workspace names a folder on a share this computer already has with another user name
 - **THEN** the folder opens with the login of this computer
 
 ### Requirement: Texture folders

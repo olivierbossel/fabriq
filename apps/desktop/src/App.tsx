@@ -28,8 +28,11 @@ import { refreshTextureFolders } from "./lib/textures/folders";
 import { sampleDesign } from "./sample-project";
 import { projectOf } from "@timbr/engine";
 import { ProjectHost } from "./screens/ProjectHost";
-import { ProfilesProvider } from "./components/sharing/ProfilesProvider";
-import { useProfiles } from "./lib/sharing/context";
+import { WorkspaceRoot } from "./components/workspace/WorkspaceRoot";
+import { useFolderOffer } from "./components/workspace/WorkspaceMenu";
+import { foldersApi } from "./lib/folders/api";
+import { useWorkspace } from "./lib/workspace/context";
+import { leaving } from "./lib/workspace/events";
 import { UpdatesProvider } from "./components/updates/UpdatesProvider";
 import { usePendingSave } from "./lib/pending-saves";
 import { ConversionProvider } from "./components/conversion/ConversionProvider";
@@ -46,15 +49,15 @@ export default function App() {
   return (
     <TooltipProvider delayDuration={400}>
       <ShortcutsProvider>
-        <ProfileProvider>
-          <ProjectsProvider>
-            <AiSettingsProvider>
-              <ProfilesProvider>
+        <WorkspaceRoot>
+          <ProfileProvider>
+            <ProjectsProvider>
+              <AiSettingsProvider>
                 <Shell />
-              </ProfilesProvider>
-            </AiSettingsProvider>
-          </ProjectsProvider>
-        </ProfileProvider>
+              </AiSettingsProvider>
+            </ProjectsProvider>
+          </ProfileProvider>
+        </WorkspaceRoot>
       </ShortcutsProvider>
     </TooltipProvider>
   );
@@ -80,7 +83,7 @@ function Shell() {
         // Unreadable: start from the defaults.
       }
       const project = await restoreProject(session, platform.projects);
-      const saver = sessionSaver((s) => platform.writeSettings(SESSION_SETTINGS, s), session);
+      const saver = sessionSaver((s) => (leaving.now ? undefined : platform.writeSettings(SESSION_SETTINGS, s)), session);
       if (live) setRestored({ saver, project, overlayTab: session.overlayTab, settingsTab: session.settingsTab });
     })();
     return () => {
@@ -101,8 +104,9 @@ function Shell() {
 function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtextur: React.RefObject<() => void> }) {
   const { t } = useI18n();
   const projects = useProjects();
-  const { profile, published, error: profileError } = useProfile();
-  const { state: profiles } = useProfiles();
+  const { profile, published, error: profileError, generation } = useProfile();
+  const workspace = useWorkspace();
+  useFolderOffer();
   const { saver } = restored;
   const textureImport = useTextureImport();
   const textureBrowser = useTextureBrowser();
@@ -194,7 +198,7 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
   useEffect(() => platform.textureBrowser.onOverlayCommand((c) => {
     if (c.action === "close") closeOverlay();
     else if (c.action === "closeProject") closeProject();
-    else if (c.action === "convert") return; // the conversion provider's
+    else if (c.action === "convert" || c.action === "workspace") return; // the conversion provider's, the workspace's
     else if (c.tab === "mtextur" && overlayRef.current !== "mtextur") textureBrowser.show();
     else toggleOverlay(shownTab(c.tab));
   }), [closeOverlay, closeProject, toggleOverlay, textureBrowser]);
@@ -204,6 +208,7 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
     // In the native menu's order (`menu.rs` TABS), which has no Library item while the library is out of the interface.
     tabs: [t.keys.a.projects, ...(LIBRARY_UI ? [t.keys.a.library] : []), t.keys.a.textures, t.keys.a.browseMtextur, t.keys.a.profile, t.keys.a.settings],
     convert: t.conversion.convert,
+    workspace: t.workspace.open,
   }), [t]);
   useEffect(() => {
     void platform.textureBrowser.overlayState(overlay !== null, hasProject, menuLabels).catch(() => {});
@@ -290,13 +295,18 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
       run: () => (overlay === "mtextur" ? closeOverlay() : textureBrowser.show()) },
     { id: "goProfile", keys: g.profile, label: a.profile, group: "goTo", inDialog: true, run: () => toggleOverlay("profile") },
     { id: "goSettings", keys: g.settings, label: a.settings, group: "goTo", inDialog: true, run: () => toggleOverlay("settings") },
+    ...(foldersApi.available ? [
+      { id: "workspaceOpen", keys: [], label: t.workspace.open, group: "file" as const, inDialog: true, run: () => workspace.show("open") },
+      { id: "workspaceNew", keys: [], label: t.workspace.create, group: "file" as const, inDialog: true, run: () => workspace.show("new") },
+      { id: "workspaceClose", keys: [], label: t.workspace.leave, group: "file" as const, inDialog: true, run: () => workspace.goTo(null) },
+    ] : []),
     { id: "importTexture", keys: g.importTexture, label: a.importTexture, group: "file", inDialog: true, run: () => textureImport.choose() },
   ];
   useShortcuts("global", globals, t.keys.scopes.global);
 
   const profileTip = published && (
     <span className="grid">
-      <span>{(profiles.active?.name ?? published.name).replace(/\s*\(.*\)$/, "")}</span>
+      <span>{published.name.replace(/\s*\(.*\)$/, "")}</span>
       {isSampleProfile(published.profileId) && <span>{t.rail.sampleData}</span>}
     </span>
   );
@@ -310,7 +320,7 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
       case "projects": return <ProjectList onOpen={(id) => openProject({ id })} profile={profile} />;
       case "library": return <LibrarySection view={libraryView} onView={openLibrary} profile={profile} onOpenModels={openModels} />;
       case "textures": return <TexturesScreen openId={textureId} onView={openLibrary} />;
-      case "profile": return <ProfileScreen key={profiles.generation} />;
+      case "profile": return <ProfileScreen key={generation} />;
     }
   };
 

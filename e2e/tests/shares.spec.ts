@@ -87,32 +87,27 @@ test.describe("SMB shares", () => {
     await all();
   });
 
-  test("a share serves the textures and the profiles folder, and takes them along when removed", async ({ app, page }) => {
+  test("a share serves the textures and the workspace, and takes them along when removed", async ({ app, page }) => {
     await withFolders(page, DECORS);
     await app.launch();
     await add(await sharesPage(app), page, ["atelier"]);
     await textureFolder(app, page);
 
-    await app.overlayTab("Profile");
-    const profiles = async () => {
-      await page.getByRole("button", { name: /^Profile in use/ }).click();
-      await page.getByRole("menuitem", { name: "Profiles folder…" }).click();
-    };
-    await profiles();
-    const choose = page.getByRole("dialog", { name: /^Choose the profiles folder/ });
+    await page.getByRole("button", { name: /^Workspace: / }).click();
+    await page.getByRole("menuitem", { name: "Choose its folder…" }).click();
+    const choose = page.getByRole("dialog", { name: "Folder of the workspace" });
     await expect(choose).toBeVisible();
     await page.waitForTimeout(300);
     await page.screenshot({ path: test.info().outputPath("choose.png") });
     await choose.getByRole("button", { name: /^atelier/ }).click();
     await choose.getByRole("button", { name: "Use atelier" }).click();
-    await expect(page.getByRole("dialog", { name: /^Profiles folder/ }).getByText("No profile yet.")).toBeVisible();
-    await page.keyboard.press("Escape");
+    await expect(page.getByText("The workspace is in its folder")).toBeVisible();
 
     let settings = await sharesPage(app);
-    await expect(row(settings, "atelier")).toContainText("Used by Textures, the profiles folder");
+    await expect(row(settings, "atelier")).toContainText("Used by Textures, the workspace");
     await settings.getByRole("button", { name: "Remove atelier" }).click();
     const confirm = page.getByRole("alertdialog", { name: "Remove atelier?" });
-    await expect(confirm).toContainText("Textures, the profiles folder");
+    await expect(confirm).toContainText("Textures, the workspace");
     await confirm.getByRole("button", { name: "Cancel" }).click();
     await expect(row(settings, "atelier")).toBeVisible();
     await settings.getByRole("button", { name: "Remove atelier" }).click();
@@ -125,9 +120,8 @@ test.describe("SMB shares", () => {
       await tab.getByRole("button", { name: "Textures: options" }).click();
       await expect(page.getByRole("menuitem", { name: "Locate…" })).toBeVisible();
       await page.keyboard.press("Escape");
-      await app.overlayTab("Profile");
-      await profiles();
-      await expect(choose).toBeVisible();
+      await page.getByRole("button", { name: /^Workspace: / }).click();
+      await expect(page.getByRole("menuitem", { name: "Choose its folder…" })).toBeVisible();
       await page.keyboard.press("Escape");
     };
     await gone();

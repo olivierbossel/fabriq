@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { foldersApi, type ConnectedFolder, type FolderLocation } from "../folders/api";
 import { folderErrorCode, type FolderErrorCode } from "../folders/errors";
 import { platform } from "../platform";
-import { keysTouched, settingsApplied, settingsTouched, sharesTouched } from "../sharing/events";
+import { keysTouched, settingsApplied, settingsTouched, sharesTouched } from "../workspace/events";
 import type { FileEntry } from "./archive";
 import { baseName } from "./detect";
 import { DEFAULT_TILE, folderLabel, movedTo, parseTextureFolders, TEXTURE_FOLDERS_SETTINGS, type TextureFolder } from "./folder-list";

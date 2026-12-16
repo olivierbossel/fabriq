@@ -1,5 +1,5 @@
 import { createBuild, ENGINE_VERSION, flattenProject, textureMaps, texturesUsed, type CompanyProfile, type Design, type DesignInput, type ProjectDesignInput, type Texture } from "@timbr/engine";
-import { projectFileName, ProjectFileError, readProjectFile, sceneTextures, writeProjectFile, type ProfileLink, type ProjectFileContents, type RenderRecord, type Scene } from "@timbr/project-file";
+import { projectFileName, ProjectFileError, readProjectFile, sceneTextures, writeProjectFile, type ProjectFileContents, type RenderRecord, type Scene } from "@timbr/project-file";
 import { version } from "../../package.json";
 import type { Messages } from "../i18n";
 import { platform, type Platform } from "./platform";
@@ -136,13 +136,13 @@ export function saveProject(id: string, profile: CompanyProfile, { as = false } 
 
 /**
  * The autosave of a project: the design (with a new thumbnail) into the store, then, for a project with a file, the
- * whole project into the file. `link`: the profile it was changed with, now the project's.
+ * whole project into the file.
  */
-export function saveDesign(id: string, design: ProjectDesignInput, profile: CompanyProfile, deps: Deps = platform, link?: ProfileLink): Promise<Project> {
+export function saveDesign(id: string, design: ProjectDesignInput, profile: CompanyProfile, deps: Deps = platform): Promise<Project> {
   return queued(id, async () => {
     const stored = await deps.projects.get(id);
     const thumbnail = stored ? await projectThumbnail(stored, design, profile, deps) : await renderThumbnail(flattenProject(design), profile);
-    const project = await deps.projects.update(id, { design, ...(thumbnail ? { thumbnail: thumbnail.dataUrl } : {}), ...(link ? { profileLink: link } : {}) });
+    const project = await deps.projects.update(id, { design, ...(thumbnail ? { thumbnail: thumbnail.dataUrl } : {}) });
     if (!project.filePath || !deps.files.native) return project;
     return writeTo(project, project.filePath, profile, deps, thumbnail);
   });

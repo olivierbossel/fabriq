@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { platform } from "../lib/platform";
 import { APPEARANCE_SETTINGS, applyTheme, DARK_QUERY, readThemePreference, resolveTheme, writeThemePreference, type ThemePreference } from "../lib/theme";
-import { settingsApplied, settingsTouched } from "../lib/sharing/events";
+import { settingsApplied, settingsTouched } from "../lib/workspace/events";
 import { ThemeContext } from "./context";
 
 const storage = () => {

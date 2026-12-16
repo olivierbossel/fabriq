@@ -29,8 +29,7 @@ import { changePathText, issuePath, profileIssueText } from "../lib/profile-labe
 import { MACHINING_UI, PRICING_UI, PROFILE_ADMIN_UI } from "../lib/features";
 import { useSession } from "../lib/session";
 import { applyProfile, exportName } from "../lib/profiles";
-import { profileGeneration } from "../lib/sharing/events";
-import { ProfileMenu, ProfileShareActions, ProfileStatus } from "../components/sharing/ProfileMenu";
+import { profileGeneration } from "../lib/workspace/events";
 
 type SectionKey = keyof Messages["profileEditor"]["section"];
 
@@ -234,7 +233,6 @@ export function ProfileScreen() {
 
   /* Top bar --------------------------------------------------------------------------------------- */
 
-  // Which profile, then what there is to say: edits with problems first, else the state of sharing.
   const problems = edited && issues.length > 0 && (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -245,10 +243,9 @@ export function ProfileScreen() {
   );
 
   const top = (
-    <TopBar crumbs={[{ label: t.profile.title }]} status={<div className="flex min-w-0 items-center gap-2"><ProfileMenu />{problems || <ProfileStatus />}</div>}>
+    <TopBar crumbs={[{ label: t.profile.title }]} status={problems || undefined}>
       {typeof saving === "object" && <span className="hidden max-w-64 truncate text-xs font-medium lg:block" role="alert" title={saving.error}>{pe.status.saveError(saving.error)}</span>}
       {saving === "saving" && <span className="sr-only" role="status">{pe.status.saving}</span>}
-      <ProfileShareActions />
       <IconButton label={pe.importFile} onClick={() => fileInput.current?.click()}><Upload /></IconButton>
       <IconButton label={pe.exportFile} onClick={() => void doExport()}><Download /></IconButton>
       <input ref={fileInput} type="file" accept=".json,application/json" className="hidden" tabIndex={-1} aria-hidden="true"

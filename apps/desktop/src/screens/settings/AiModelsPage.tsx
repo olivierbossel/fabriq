@@ -29,6 +29,9 @@ import {
 import { parseDownloadError } from "../../lib/download-error";
 import { EXTRA_AI_TASKS_UI, LIBRARY_UI } from "../../lib/features";
 import { platform } from "../../lib/platform";
+import { useWorkspace } from "../../lib/workspace/context";
+import { settingsApplied } from "../../lib/workspace/events";
+import { readWorkspaceFile } from "../../lib/workspace/places";
 
 /** Radix Select reserves the empty value: "no provider" and "no model" use this. */
 const NONE = "__none__";
@@ -164,9 +167,16 @@ function LocalModels() {
   const ai = useAiSettings();
   const afterInstall = useAfterInstall();
 
+  // The models the workspace uses, on any of its computers.
+  const [inWorkspace, setInWorkspace] = useState<readonly string[]>([]);
   useEffect(() => {
     void refreshLocalModels().catch(() => {});
   }, []);
+  useEffect(() => {
+    const read = () => void readWorkspaceFile().then((w) => setInWorkspace(w.localModels), () => {});
+    read();
+    return settingsApplied.on(read);
+  }, [local.installed]);
 
   const recommended = recommend(CATALOGUE, local.system?.totalMemory);
   const sys = local.system;
@@ -195,6 +205,7 @@ function LocalModels() {
             {CATALOGUE.filter((m) => groupOf(m) === group).map((m) => (
               <ModelCard key={m.id} model={m} settings={ai.settings}
                 installed={local.installed.some((i) => i.spec.id === m.id)}
+                inWorkspace={inWorkspace.includes(m.id)}
                 running={!!sys?.running.includes(m.id)}
                 partial={sys?.partial[m.id] ?? 0}
                 download={local.downloads[m.id]}
@@ -215,10 +226,11 @@ function LocalModels() {
   );
 }
 
-function ModelCard({ model: m, settings, installed, running, partial, download, recommended, tooLarge: big, disabled, onDownload, onRetest, onDelete }: {
+function ModelCard({ model: m, settings, installed, inWorkspace, running, partial, download, recommended, tooLarge: big, disabled, onDownload, onRetest, onDelete }: {
   model: CatalogueModel;
   settings: AiSettings;
   installed: boolean;
+  inWorkspace: boolean;
   running: boolean;
   partial: number;
   download: DownloadState | undefined;
@@ -273,6 +285,7 @@ function ModelCard({ model: m, settings, installed, running, partial, download, 
             </span>
           </InfoTip>
           <span className="flex-1" />
+          {inWorkspace && !installed && <Badge variant="outline">{t.workspace.modelInUse}</Badge>}
           {recommended && !installed && <Badge className="bg-primary-soft text-primary-ink">{t.localModels.recommended}</Badge>}
           {big && <Badge variant="outline">{t.localModels.tooLarge}</Badge>}
           {installed && (
@@ -353,11 +366,18 @@ const SERVER_KINDS = PROVIDER_KINDS.filter((k) => k !== "builtin" && KINDS[k].lo
 function Providers({ listings, onTest }: { listings: Record<string, Listing | "loading">; onTest: (p: ProviderConfig) => void }) {
   const { t } = useI18n();
   const ai = useAiSettings();
+  const space = useWorkspace();
   const cloud = ai.settings.providers.filter((p) => KINDS[p.kind].location === "cloud");
   const servers = ai.settings.providers.filter((p) => p.kind !== "builtin" && KINDS[p.kind].location !== "cloud");
   return (
     <div className="grid gap-3">
       <AddProvider kinds={CLOUD_KINDS} label={t.localModels.addCloud} primary ai={ai} />
+      {space.state.folder && !space.state.protected && cloud.length > 0 && (
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-muted-foreground">
+          {t.workspace.keys.outside}
+          <Button variant="link" className="h-auto p-0" onClick={() => space.show("password")}>{t.workspace.keys.outsideAction}</Button>
+        </p>
+      )}
       {cloud.length === 0 && <p className="panel px-5 py-4 leading-relaxed text-muted-foreground">{t.localModels.noCloud}</p>}
       <div className="grid items-start gap-3 @4xl:grid-cols-2">
         {cloud.map((p) => <ProviderItem key={p.id} provider={p} listing={listings[p.id]} onTest={() => onTest(p)} ai={ai} />)}

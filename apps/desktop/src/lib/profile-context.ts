@@ -13,6 +13,8 @@ export interface ProfileState {
   error: string | null;
   /** Reads the profile in use again (after it changed). */
   reload: () => Promise<void>;
+  /** Grows when the profile was replaced by the workspace's: screens that edit it start again. */
+  generation: number;
 }
 
 export const ProfileContext = createContext<ProfileState | null>(null);

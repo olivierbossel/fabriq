@@ -23,6 +23,7 @@ import { Elevation } from "../components/Elevation";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { DeleteMeubleDialog, MEUBLE_KEYS, MeubleSwitcher, RenameMeubleDialog } from "../components/project/MeubleSwitcher";
 import { ExportMenu } from "../components/ExportMenu";
+import { ReadOnlyBadge } from "../components/project/ReadOnlyBadge";
 import { TipWithKeys } from "../components/shell/Keys";
 import { Segmented } from "../components/Field";
 import { PartsList } from "../components/PartsList";
@@ -130,7 +131,12 @@ function useAutosave(design: ProjectDesignInput, valid: boolean, save: ((d: Proj
 
   useEffect(() => () => void flush(), [flush]);
 
-  return { status: (valid ? status : "invalid") as SaveStatus, flush };
+  /** The stored design was replaced by one from elsewhere: there is nothing of it to save. */
+  const accept = useCallback((d: ProjectDesignInput) => {
+    stored.current = d;
+  }, []);
+
+  return { status: (valid ? status : "invalid") as SaveStatus, flush, accept };
 }
 
 /**
@@ -146,7 +152,8 @@ export function ProjectScreen(props: Parameters<typeof ProjectBody>[0]) {
   return <WorkLayoutContext.Provider value={layout}><ProjectBody {...props} /></WorkLayoutContext.Provider>;
 }
 
-function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, initialStep, initialMeuble, file, sources, readAsset, scene: storedScene }: {
+function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, initialStep, initialMeuble, file, sources, readAsset, scene: storedScene, reader }: {
+  /** Another object once it was changed from elsewhere (the workspace's folder): then shown, with `scene` and `sources`. */
   project: ProjectInput;
   /** The presentation scene stored with the project (room, light, camera, renders). */
   scene: Scene;
@@ -165,6 +172,8 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   /** The project's assets as opened: source drawings and conversion records (read again after a record changes). */
   sources: ProjectAsset[];
   readAsset: (sha256: string) => Promise<Uint8Array>;
+  /** Someone else has the project open: it is shown, not changed. `onEdit` takes it from them. */
+  reader: { by: string; onEdit: () => Promise<void> } | null;
 }) {
   const { t } = useI18n();
   const [board, setBoard] = useState<string | null>(null);
@@ -192,6 +201,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   const editing = step === "design";
   // Render's scene is kept here between visits of the step.
   const [scene, setScene] = useState(storedScene);
+  const [sceneRevision, setSceneRevision] = useState(0);
   const [tab, setTab] = useState<InspectorTab>(() => (initialTab && initialTab !== "design" && (initialTab !== "source" || sources.length > 0) && (initialTab !== "similar" || LIBRARY_UI) && (initialTab !== "checks" || CHECKS_UI) ? initialTab : "parts"));
   // The assets change here when a meuble's conversion record is rewritten (a value confirmed in Design).
   const [assets, setAssets] = useState(sources);
@@ -235,6 +245,29 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
     }
   }, [projectDesign, project.name]);
   const autosave = useAutosave(projectDesign, current && projectValid, onSaveDesign);
+  // Read again from the workspace: shown in place, so the step, the selection and the view stay.
+  const shownProject = useRef(project);
+  const { accept } = autosave;
+  useEffect(() => {
+    if (shownProject.current === project) return;
+    shownProject.current = project;
+    setScene(storedScene);
+    setSceneRevision((n) => n + 1);
+    setAssets(sources);
+    if (JSON.stringify(historyRef.current.present) === JSON.stringify(project.design)) return;
+    accept(project.design);
+    setHistory(initHistory(project.design));
+  }, [project, storedScene, sources, accept]);
+  // Every change goes through here: while someone else has the project, it is refused and says why.
+  const readOnly = reader !== null;
+  const readerRef = useRef(reader);
+  readerRef.current = reader;
+  const tw = t.workspace.project;
+  const refused = useCallback((): boolean => {
+    const r = readerRef.current;
+    if (r) toast(tw.readOnly(r.by), { id: "read-only", description: tw.hint });
+    return r !== null;
+  }, [tw]);
   // The editor works on the parsed design (defaults filled in); while the stored one is invalid, on the last valid one.
   const lastParsed = useRef<Design | null>(null);
   // One parsed design per history step, so undo gives the editor back the very object it had (its selection is keyed by it).
@@ -284,7 +317,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   useConversionFlush(autosave.flush);
   const conversion = useConversion();
   const origin = { projectId, projectName: project.name, meubleId, meubleName: meuble.name };
-  const readDrawing = () => conversion.choose(origin);
+  const readDrawing = () => void (refused() || conversion.choose(origin));
 
   // Values to check (DESIGN.md: Values to check in Design): the kept version's unsure values not edited or confirmed.
   const marks = useMemo(() => (convRecord ? toCheck(convRecord, design) : []), [convRecord, design]);
@@ -303,18 +336,19 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
     }
   }, [projectId]);
   const confirmMark = useCallback((path: string) => {
+    if (refused()) return;
     if (convRecord) void keepRecord(meubleIdRef.current, withConfirmed(convRecord, [path]));
-  }, [convRecord, keepRecord]);
+  }, [convRecord, keepRecord, refused]);
   // An edited unsure value is no longer to check, also after undo: the record is rewritten once the edits settle.
   useEffect(() => {
-    if (!convRecord) return;
+    if (!convRecord || readOnly) return;
     const unsure = new Set(convRecord.versions.find((v) => v.n === convRecord.kept)?.uncertain ?? []);
     const edited = editedSince(convRecord, design).map((c) => c.path).filter((p) => unsure.has(p));
     if (edited.length === 0) return;
     const id = meubleId;
     const timer = setTimeout(() => void keepRecord(id, withConfirmed(convRecord, edited)), 1200);
     return () => clearTimeout(timer);
-  }, [convRecord, design, meubleId, keepRecord]);
+  }, [convRecord, design, meubleId, keepRecord, readOnly]);
   const [closedNotices, setClosedNotices] = useState<Record<string, string>>({});
   const closedNoticesRef = useRef(closedNotices);
   const p = KEYMAP.project;
@@ -339,19 +373,21 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
     : manual === "saving" || auto === "saving" || auto === "pending" ? "saving" : "saved";
 
   const change = useCallback((next: DesignInput, key: string | null) => {
+    if (refused()) return;
     const id = meubleIdRef.current;
     setHistory((h) => record(h, withMeubleDesign(h.present, id, next), key === null ? null : `${id}:${key}`, Date.now()));
-  }, []);
+  }, [refused]);
   const changeProject = useCallback((next: ProjectDesignInput) => setHistory((h) => record(h, next, null, Date.now())), []);
   // Undo and redo show the meuble they change.
   const stepHistory = useCallback((f: (h: History<ProjectDesignInput>) => History<ProjectDesignInput>) => {
+    if (refused()) return;
     const before = historyRef.current;
     const after = f(before);
     if (after === before) return;
     setHistory(after);
     const changed = changedMeuble(before.present, after.present);
     if (changed) setMeubleChoice(changed);
-  }, []);
+  }, [refused]);
   const doUndo = useCallback(() => stepHistory(undo), [stepHistory]);
   const doRedo = useCallback(() => stepHistory(redo), [stepHistory]);
 
@@ -364,6 +400,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
     setCabinetIndex(null);
   }, []);
   const addNewMeuble = () => {
+    if (refused()) return;
     const p = historyRef.current.present;
     if (p.meubles.length >= MAX_MEUBLES) return void toast.error(tm.tooMany(MAX_MEUBLES));
     const { project: next, id } = addMeuble(p, templateDesign("bookcase"), tm.selectN(p.meubles.length + 1));
@@ -372,6 +409,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
     toast.success(tm.added(meubleOf(next, id).name));
   };
   const duplicateSelected = () => {
+    if (refused()) return;
     const p = historyRef.current.present;
     if (p.meubles.length >= MAX_MEUBLES) return void toast.error(tm.tooMany(MAX_MEUBLES));
     const r = duplicateMeuble(p, meubleIdRef.current);
@@ -380,7 +418,9 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
     selectMeuble(r.id);
     toast.success(tm.added(meubleOf(r.project, r.id).name));
   };
+  const askRename = () => void (refused() || setRenaming(true));
   const askDelete = () => {
+    if (refused()) return;
     if (historyRef.current.present.meubles.length <= 1) return void toast.error(tm.lastOne);
     setDeleting(true);
   };
@@ -403,7 +443,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
     { id: "pickMeuble", keys: pk.pickMeuble, label: t.palette.pickMeuble, group: "view", run: () => setPickingMeuble(true) },
     { id: "addMeuble", keys: pk.addMeuble, label: tm.add, group: "add", run: addNewMeuble },
     { id: "duplicateMeuble", keys: pk.duplicateMeuble, label: tm.duplicate, group: "add", run: duplicateSelected },
-    { id: "renameMeuble", keys: pk.renameMeuble, label: tm.rename, group: "edit", run: () => setRenaming(true) },
+    { id: "renameMeuble", keys: pk.renameMeuble, label: tm.rename, group: "edit", run: askRename },
     { id: "deleteMeuble", keys: pk.deleteMeuble, label: tm.delete, group: "edit", inFields: false, run: askDelete },
   ], t.keys.screens.project);
 
@@ -503,7 +543,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   const switcher = (
     <MeubleSwitcher meubles={projectDesign.meubles} selected={meubleId} onSelect={selectMeuble} onAdd={addNewMeuble}
       previewOf={(id) => meublePreview(projectDesign, id, profile)}
-      onDuplicate={duplicateSelected} onRename={() => setRenaming(true)} onDelete={askDelete} />
+      onDuplicate={duplicateSelected} onRename={askRename} onDelete={askDelete} />
   );
   const meubleDialogs = (
     <>
@@ -527,6 +567,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
       status={<div className="flex min-w-0 items-center gap-2">{switcher}{bar.status}{meubleDialogs}{notices}</div>}
       center={<StepTabs value={step} onChange={goStep} />}>
       {bar.actions}
+      {reader && <ReadOnlyBadge by={reader.by} onEdit={reader.onEdit} />}
       <ProjectFileMenu path={file.path} state={fileState} onSave={() => void saveFile("save")} onSaveAs={() => void saveFile("saveAs")}
         onReadDrawing={readDrawing} onAddToLibrary={LIBRARY_UI ? () => void toLibrary() : undefined} />
       {build && (
@@ -541,7 +582,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   if (step === "drawing") {
     return (
       <DrawingStep key={meubleId} origin={origin} design={design} profile={profile} source={source} record={source && convRecord?.source === source.sha256 ? convRecord : null}
-        readAsset={readAsset} top={top} flush={() => flushRef.current()} onOpenDesign={() => goStep("design")} />
+        readAsset={readAsset} top={top} refused={refused} flush={() => flushRef.current()} onOpenDesign={() => goStep("design")} />
     );
   }
   if (!build) return <InvalidDesign top={top()} issues={result.issues} />;
@@ -566,7 +607,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   const turnable = (p: PartLine) => canTurn(p, profile.boards.find((b) => b.id === p.boardId)?.kind);
   // With every unit shown the lines add up several designs: a piece is turned in its own unit.
   const turnPart = current && result.build && lastParsed.current && !showAll
-    ? (p: PartLine) => change(turnLine(lastParsed.current!, build, profile, p) as DesignInput, null)
+    && !readOnly ? (p: PartLine) => change(turnLine(lastParsed.current!, build, profile, p) as DesignInput, null)
     : undefined;
 
   const partsList = (
@@ -581,7 +622,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
         <ErrorBoundary fallback={<p className="p-4 text-sm text-foreground" role="status">{t.present.unavailable}</p>}>
           <Suspense fallback={<p className="p-4 text-sm text-muted-foreground" role="status">{t.present.loading}</p>}>
             <PresentWorkspace projectId={projectId} projectName={project.name} scene={scene} project={projectDesign} profile={profile}
-              selected={meubleId} onSelect={selectMeuble} onSceneChange={setScene} />
+              selected={meubleId} onSelect={selectMeuble} onSceneChange={setScene} revision={sceneRevision} readOnly={readOnly} />
           </Suspense>
         </ErrorBoundary>
       </Screen>
@@ -593,7 +634,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
       <Screen top={top()} full>
         <EditorWorkspace design={lastParsed.current} profile={profile} build={build} current={current}
           onChange={(next) => change(next as DesignInput, null)}
-          undo={{ canUndo: canUndo(history), canRedo: canRedo(history), onUndo: doUndo, onRedo: doRedo }}
+          undo={{ canUndo: !readOnly && canUndo(history), canRedo: !readOnly && canRedo(history), onUndo: doUndo, onRedo: doRedo }}
           parts={partsList} guesses={convRecord ? { paths: markSet, onConfirm: confirmMark } : undefined} />
       </Screen>
     );

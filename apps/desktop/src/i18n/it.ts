@@ -11,7 +11,7 @@ import { shortcutsIt } from "./shortcuts.it";
 import { libraryIt } from "./library.it";
 import { texturesIt } from "./textures.it";
 import { foldersIt } from "./folders.it";
-import { sharingIt } from "./sharing.it";
+import { workspaceIt } from "./workspace.it";
 import { localModelsIt } from "./localModels.it";
 import { updatesIt } from "./updates.it";
 import { machiningIt } from "./machining.it";
@@ -36,7 +36,7 @@ export const it: Messages = {
   library: libraryIt,
   textures: texturesIt,
   folders: foldersIt,
-  sharing: sharingIt,
+  workspace: workspaceIt,
   localModels: localModelsIt,
   updates: updatesIt,
   calibration: calibrationIt,

@@ -5,6 +5,7 @@ import { platform } from "./platform";
 import { ProfileContext } from "./profile-context";
 import { applyProfile, type ProfileVersion } from "./profiles";
 import { profileProblems } from "./profile-edit";
+import { itemsPulled, profileGeneration } from "./workspace/events";
 
 /** The bundled sample is stored as version 1 on the first start, once. */
 let seeding: Promise<unknown> | null = null;
@@ -32,6 +33,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   const [published, setPublished] = useState<ProfileVersion | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
+  const [generation, setGeneration] = useState(profileGeneration);
   const seedNote = t.profileEditor.seedNote;
   const reload = useCallback(async () => {
     try {
@@ -50,6 +52,10 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void reload();
   }, [reload]);
+  useEffect(() => itemsPulled.on((keys) => {
+    if (!keys.has("profile.main")) return;
+    void reload().then(() => setGeneration(profileGeneration()));
+  }), [reload]);
   const profile = useMemo(() => {
     if (!published) return undefined;
     try {
@@ -59,6 +65,6 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     }
   }, [published]);
   const parseError = published && !profile ? "the profile is not valid for this engine" : null;
-  const value = useMemo(() => ({ published, profile, error: error ?? parseError, reload }), [published, profile, error, parseError, reload]);
+  const value = useMemo(() => ({ published, profile, error: error ?? parseError, reload, generation }), [published, profile, error, parseError, reload, generation]);
   return <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>;
 }

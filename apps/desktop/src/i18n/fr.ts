@@ -11,7 +11,7 @@ import { shortcutsFr } from "./shortcuts.fr";
 import { libraryFr } from "./library.fr";
 import { texturesFr } from "./textures.fr";
 import { foldersFr } from "./folders.fr";
-import { sharingFr } from "./sharing.fr";
+import { workspaceFr } from "./workspace.fr";
 import { localModelsFr } from "./localModels.fr";
 import { updatesFr } from "./updates.fr";
 import { machiningFr } from "./machining.fr";
@@ -37,7 +37,7 @@ export const fr: Messages = {
   library: libraryFr,
   textures: texturesFr,
   folders: foldersFr,
-  sharing: sharingFr,
+  workspace: workspaceFr,
   localModels: localModelsFr,
   updates: updatesFr,
   calibration: calibrationFr,

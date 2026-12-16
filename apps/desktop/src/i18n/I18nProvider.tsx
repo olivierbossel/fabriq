@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { settingsApplied, settingsTouched } from "../lib/sharing/events";
+import { settingsApplied, settingsTouched } from "../lib/workspace/events";
 import { I18nContext } from "./context";
 import { initialLocale, intlOf, loadedMessages, loadMessages, STORAGE_KEY, type Locale, type Messages } from "./locales";
 

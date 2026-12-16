@@ -42,7 +42,7 @@ export function ChangesView({ before, after, title, empty, also = [] }: { before
                 <tr key={what} className="border-t border-border-soft">
                   <td className="py-1.5 pr-2 pl-3">{what}</td>
                   <td />
-                  <td className="py-1.5 pr-3 pl-2 text-right font-medium">{t.sharing.settingChanged}</td>
+                  <td className="py-1.5 pr-3 pl-2 text-right font-medium">{t.workspace.settingChanged}</td>
                 </tr>
               ))}
             </tbody>

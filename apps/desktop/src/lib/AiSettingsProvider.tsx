@@ -2,7 +2,7 @@ import { emptySettings, parseSettings, type AiSettings } from "@timbr/ai";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AiSettingsContext } from "./ai-settings";
 import { platform } from "./platform";
-import { keysTouched, settingsApplied, settingsTouched } from "./sharing/events";
+import { keysTouched, settingsApplied, settingsTouched } from "./workspace/events";
 
 const NAME = "ai";
 

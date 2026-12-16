@@ -25,6 +25,8 @@ pub const CLOSE_PANEL: &str = "overlay.close";
 pub const CLOSE: &str = "file.close";
 /// File › Convert a drawing… (⇧⌘O): always enabled, sent to the front end.
 pub const CONVERT: &str = "file.convert";
+/// File › Open a workspace…: always enabled, sent to the front end.
+pub const WORKSPACE: &str = "file.workspace";
 const TAB_PREFIX: &str = "overlay.tab.";
 
 /// What the front end sends to `main` from the menu.
@@ -34,6 +36,7 @@ pub enum OverlayCommand {
     Close,
     CloseProject,
     Convert,
+    Workspace,
     Tab { tab: String },
 }
 
@@ -50,6 +53,7 @@ struct Items<R: Runtime> {
     close_panel: tauri::menu::MenuItem<R>,
     close: tauri::menu::MenuItem<R>,
     convert: tauri::menu::MenuItem<R>,
+    workspace: tauri::menu::MenuItem<R>,
     tabs: Vec<tauri::menu::MenuItem<R>>,
 }
 
@@ -62,6 +66,9 @@ pub struct MenuLabels {
     /// File › Convert a drawing… (absent from older front ends).
     #[serde(default)]
     pub convert: Option<String>,
+    /// File › Open a workspace…
+    #[serde(default)]
+    pub workspace: Option<String>,
     /// In the order of `TABS`.
     pub tabs: Vec<String>,
 }
@@ -78,6 +85,7 @@ pub enum OverlayCommandKind {
     Close,
     CloseProject,
     Convert,
+    Workspace,
     Tab(&'static str),
 }
 
@@ -85,6 +93,9 @@ pub enum OverlayCommandKind {
 pub fn action(id: &str, open: bool, dismissible: bool) -> Option<MenuAction> {
     if id == CONVERT {
         return Some(MenuAction::Command(OverlayCommandKind::Convert));
+    }
+    if id == WORKSPACE {
+        return Some(MenuAction::Command(OverlayCommandKind::Workspace));
     }
     if id == CLOSE_PANEL {
         return (open && dismissible).then_some(MenuAction::Command(OverlayCommandKind::Close));
@@ -116,6 +127,7 @@ pub fn build(app: &AppHandle<tauri::Wry>) -> tauri::Result<tauri::menu::Menu<tau
     let close_panel = MenuItem::with_id(app, CLOSE_PANEL, "Close panel", false, Some("Escape"))?;
     let close = MenuItem::with_id(app, CLOSE, "Close", true, Some("CmdOrCtrl+W"))?;
     let convert = MenuItem::with_id(app, CONVERT, "Convert a drawing…", true, Some("CmdOrCtrl+Shift+O"))?;
+    let workspace = MenuItem::with_id(app, WORKSPACE, "Open a workspace…", true, None::<&str>)?;
     let names = ["Projects", "Textures", "mtextur", "Company profile", "Settings"];
     let tabs = TABS
         .iter()
@@ -152,7 +164,7 @@ pub fn build(app: &AppHandle<tauri::Wry>) -> tauri::Result<tauri::menu::Menu<tau
                     &PredefinedMenuItem::quit(app, Some(&format!("Quit {}", pkg.name)))?,
                 ],
             )?,
-            &Submenu::with_items(app, "File", true, &[&convert, &PredefinedMenuItem::separator(app)?, &close])?,
+            &Submenu::with_items(app, "File", true, &[&convert, &PredefinedMenuItem::separator(app)?, &workspace, &PredefinedMenuItem::separator(app)?, &close])?,
             &Submenu::with_items(
                 app,
                 "Edit",
@@ -179,7 +191,7 @@ pub fn build(app: &AppHandle<tauri::Wry>) -> tauri::Result<tauri::menu::Menu<tau
     if let Some(state) = app.try_state::<OverlayState>()
         && let Ok(mut items) = state.items.lock()
     {
-        *items = Some(Items { close_panel, close, convert, tabs });
+        *items = Some(Items { close_panel, close, convert, workspace, tabs });
     }
     Ok(menu)
 }
@@ -196,6 +208,9 @@ pub fn on_event<R: Runtime>(app: &AppHandle<R>, id: &str) {
         }
         Some(MenuAction::Command(OverlayCommandKind::Convert)) => {
             let _ = app.emit_to(crate::window_session::MAIN, "overlay-command", OverlayCommand::Convert);
+        }
+        Some(MenuAction::Command(OverlayCommandKind::Workspace)) => {
+            let _ = app.emit_to(crate::window_session::MAIN, "overlay-command", OverlayCommand::Workspace);
         }
         Some(MenuAction::Command(OverlayCommandKind::Tab(tab))) => {
             let _ = app.emit_to(crate::window_session::MAIN, "overlay-command", OverlayCommand::Tab { tab: tab.into() });
@@ -247,6 +262,9 @@ pub fn overlay_state<R: Runtime>(app: AppHandle<R>, open: bool, dismissible: boo
         if let Some(convert) = &labels.convert {
             let _ = items.convert.set_text(convert);
         }
+        if let Some(workspace) = &labels.workspace {
+            let _ = items.workspace.set_text(workspace);
+        }
         for (item, text) in items.tabs.iter().zip(&labels.tabs) {
             let _ = item.set_text(text);
         }
@@ -276,6 +294,14 @@ mod tests {
         assert_eq!(action(CLOSE, true, false), None);
         assert_eq!(action(CLOSE, false, false), Some(MenuAction::CloseWindow));
         assert_eq!(serde_json::to_value(OverlayCommand::CloseProject).unwrap(), serde_json::json!({ "action": "closeProject" }));
+    }
+
+    #[test]
+    fn a_workspace_can_be_opened_from_anywhere() {
+        for (open, dismissible) in [(true, true), (true, false), (false, false)] {
+            assert_eq!(action(WORKSPACE, open, dismissible), Some(MenuAction::Command(OverlayCommandKind::Workspace)));
+        }
+        assert_eq!(serde_json::to_value(OverlayCommand::Workspace).unwrap(), serde_json::json!({ "action": "workspace" }));
     }
 
     #[test]

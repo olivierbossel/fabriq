@@ -97,10 +97,3 @@ A project file SHALL carry the library textures its design, the profile boards i
 #### Scenario: Older file
 - **WHEN** a file saved before this change is opened
 - **THEN** it opens as before, with no textures
-
-### Requirement: The project's profile
-A project and its file SHALL record the id, name and shared version of the profile it was made with (manifest `profile`, optional). Opened under another profile that is available, the application SHALL ask whether to switch to it or to open with the one in use, which then becomes the project's. When it is not available, the project SHALL open with a notice. A project without a recorded profile SHALL take the one in use without asking, and an unreadable record SHALL never stop a file from opening.
-
-#### Scenario: Made with another profile
-- **WHEN** the user opens a project made with "Atelier" while "Essais" is in use
-- **THEN** Switch to Atelier and Open with Essais are offered before the project shows

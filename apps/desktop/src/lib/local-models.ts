@@ -1,5 +1,6 @@
 import { CATALOGUE, modelSpec, type CatalogueModel } from "@timbr/ai";
 import { useSyncExternalStore } from "react";
+import { forgetModel, rememberModels } from "./workspace/places";
 import { platform, type DownloadEvent, type InstalledModel, type LocalSystemInfo } from "./platform";
 
 /** A download in progress (or its last error), per model id. */
@@ -59,6 +60,7 @@ export async function downloadModel(m: CatalogueModel, afterInstall: (m: Catalog
   try {
     await platform.localModels.download(modelSpec(m), onEvent);
     await refreshLocalModels();
+    await rememberModels([m.id]).catch(() => {});
     setDownload(m.id, { phase: "testing" });
     await afterInstall(m);
     setDownload(m.id, null);
@@ -72,6 +74,7 @@ export const cancelDownload = (id: string) => platform.localModels.cancel(id);
 
 export async function deleteModel(id: string) {
   await platform.localModels.remove(id);
+  await forgetModel(id).catch(() => {});
   setDownload(id, null);
   await refreshLocalModels();
 }

@@ -14,8 +14,8 @@ import { useI18n } from "../../i18n";
 import { foldersApi, type ConnectedFolder, type SmbLogin, type SmbShare } from "../../lib/folders/api";
 import { folderErrorCode, type FolderErrorCode } from "../../lib/folders/errors";
 import { useNav } from "../../lib/nav";
-import { useProfiles } from "../../lib/sharing/context";
-import { keysTouched, sharesTouched } from "../../lib/sharing/events";
+import { useWorkspace } from "../../lib/workspace/context";
+import { keysTouched, sharesTouched } from "../../lib/workspace/events";
 import { loadTextureFolders, useTextureFolders } from "../../lib/textures/folders";
 
 type Status = "checking" | "ok" | FolderErrorCode;
@@ -31,7 +31,7 @@ export function SharesPage() {
   const [edit, setEdit] = useState<SmbShare | null>(null);
   const [remove, setRemove] = useState<SmbShare | null>(null);
   const textures = useTextureFolders();
-  const { state } = useProfiles();
+  const { state } = useWorkspace();
 
   const check = useCallback(async (id: string) => {
     const put = (s: Status) => setStatus((all) => ({ ...all, [id]: s }));
@@ -59,7 +59,7 @@ export function SharesPage() {
   const usedBy = (s: SmbShare): string => {
     const on = new Set(folders.filter((f) => f.connection === s.id).map((f) => f.id));
     const names = textures.filter((f) => on.has(f.folder.id)).map((f) => f.folder.name);
-    if (state.folder && on.has(state.folder.id)) names.push(x.profiles);
+    if (state.folder && on.has(state.folder.id)) names.push(x.workspace);
     return names.join(", ");
   };
   return (

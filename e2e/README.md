@@ -29,7 +29,8 @@ The first time: `pnpm --filter @timbr/e2e exec playwright install chromium`.
 | `render.spec.ts` | Render step: room, walls, window, scene tabs, renderers, empty gallery |
 | `profile.spec.ts` | visible sections, editing (kept after reload), add / remove a board, JSON export, bad import |
 | `settings.spec.ts` | theme, French interface, AI models (drawing intake only, cloud service), About |
-| `shares.spec.ts` | Settings › SMB shares: add, wrong password, hidden share, edit the login, remove with what uses it, kept after reload; chosen for textures and the profiles folder without a login (the shell's folders are replaced by fake ones) |
+| `shares.spec.ts` | Settings › SMB shares: add, wrong password, hidden share, edit the login, remove with what uses it, kept after reload; chosen for textures and the workspace without a login (the shell's folders are replaced by fake ones) |
+| `workspaces.spec.ts` | start screen, new workspace on a share, opened on a second simulated computer; projects, profile and settings both ways, deletion; read-only project, Edit anyway, freed; offline, conflict copy; password of the keys (wrong, skipped, right); switching, rename, remove; history and Restore; kept after reload; the folder offered once (fake folders, as above) |
 | `updates.spec.ts` | update notice, install, Later, Check for updates, failures, last change saved first (the shell's updater is replaced by a fake one) |
 | `navigation.spec.ts` | command palette, keyboard steps, shortcuts help, focus mode, overlay, session restore, Textures |
 

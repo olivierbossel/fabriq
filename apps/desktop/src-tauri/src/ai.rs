@@ -41,11 +41,13 @@ fn forbidden(name: &str) -> bool {
 #[tauri::command]
 pub async fn ai_http(app: tauri::AppHandle, req: HttpRequest) -> Result<HttpResponse, String> {
     use tauri::Manager;
-    send(req, app.try_state::<LocalModels>().as_deref()).await
+    let key = |provider: &str| crate::secrets::read(&crate::workspaces::secret_id(&app, provider)?);
+    send(req, app.try_state::<LocalModels>().as_deref(), key).await
 }
 
 /// Sends a request. `http://timbr.local/v1/…` goes to the built-in runtime (see `local_models::proxy`).
-pub async fn send(mut req: HttpRequest, local: Option<&LocalModels>) -> Result<HttpResponse, String> {
+/// `key_of`: the stored key of a provider, if any.
+pub async fn send(mut req: HttpRequest, local: Option<&LocalModels>, key_of: impl Fn(&str) -> Result<Option<String>, String>) -> Result<HttpResponse, String> {
     let mut url = reqwest::Url::parse(&req.url).map_err(|e| format!("invalid URL: {e}"))?;
     if url.scheme() != "http" && url.scheme() != "https" {
         return Err("only http and https URLs are allowed".into());
@@ -83,7 +85,7 @@ pub async fn send(mut req: HttpRequest, local: Option<&LocalModels>) -> Result<H
     }
     // A key is optional for custom compatible endpoints: send it only if one is stored.
     if req.auth != "none"
-        && let Some(key) = crate::secrets::read(&req.provider_id)?
+        && let Some(key) = key_of(&req.provider_id)?
         && let Some((name, value)) = auth_header(&req.auth, &key)?
     {
         builder = builder.header(name, value);
@@ -110,6 +112,10 @@ pub async fn send(mut req: HttpRequest, local: Option<&LocalModels>) -> Result<H
 mod tests {
     use super::*;
 
+    pub(super) fn no_key(_: &str) -> Result<Option<String>, String> {
+        Ok(None)
+    }
+
     #[test]
     fn key_header_per_scheme() {
         assert_eq!(auth_header("bearer", "k").unwrap(), Some(("authorization", "Bearer k".to_string())));
@@ -130,6 +136,7 @@ mod tests {
 #[cfg(test)]
 mod live {
     use super::*;
+    use super::tests::no_key;
 
     /// Needs Ollama on localhost:11434: run with `cargo test -- --ignored`.
     #[test]
@@ -143,7 +150,7 @@ mod live {
             headers: HashMap::new(),
             body: None,
         };
-        let res = tauri::async_runtime::block_on(send(req, None)).unwrap();
+        let res = tauri::async_runtime::block_on(send(req, None, no_key)).unwrap();
         assert_eq!(res.status, 200);
         assert!(res.body.contains("\"data\""));
     }
@@ -160,11 +167,11 @@ mod live {
             url: format!("http://timbr.local/v1{path}"), headers: HashMap::from([("content-type".into(), "application/json".into())]), body,
         };
         tauri::async_runtime::block_on(async {
-            let list = send(req("GET", "/models", None), Some(&local)).await.unwrap();
+            let list = send(req("GET", "/models", None), Some(&local), no_key).await.unwrap();
             assert!(list.body.contains("nomic-embed-text-v1.5"), "{}", list.body);
             assert!(local.runner.running().await.is_empty());
             let body = r#"{"model":"nomic-embed-text-v1.5","input":["Korpus Eiche 1920 mm","armoire chêne"]}"#.to_string();
-            let res = send(req("POST", "/embeddings", Some(body)), Some(&local)).await.unwrap();
+            let res = send(req("POST", "/embeddings", Some(body)), Some(&local), no_key).await.unwrap();
             assert_eq!(res.status, 200, "{}", res.body);
             let v: serde_json::Value = serde_json::from_str(&res.body).unwrap();
             assert_eq!(v["data"].as_array().unwrap().len(), 2);
@@ -192,7 +199,7 @@ mod live {
                     headers: serde_json::from_value(r["headers"].clone()).unwrap(), body: r["body"].as_str().map(str::to_string),
                 };
                 let started = std::time::Instant::now();
-                let res = send(req, Some(&local)).await.unwrap();
+                let res = send(req, Some(&local), no_key).await.unwrap();
                 let v: serde_json::Value = serde_json::from_str(&res.body).unwrap_or_default();
                 println!("{name}: {} in {:.1}s → {}", res.status, started.elapsed().as_secs_f32(), v["choices"][0]["message"]["content"]);
                 assert_eq!(res.status, 200, "{}", res.body);
@@ -207,6 +214,6 @@ mod live {
             provider_id: "x".into(), auth: "none".into(), method: "GET".into(),
             url: "file:///etc/passwd".into(), headers: HashMap::new(), body: None,
         };
-        assert!(tauri::async_runtime::block_on(send(req, None)).is_err());
+        assert!(tauri::async_runtime::block_on(send(req, None, no_key)).is_err());
     }
 }

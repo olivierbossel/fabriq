@@ -13,7 +13,7 @@ import { Page, Screen, TopBar } from "../components/shell/TopBar";
 import { LOCALES, useI18n, type Locale } from "../i18n";
 import { csvNumber, loadCsvFormat, saveCsvFormat, type CsvFormat } from "../lib/cutlist";
 import { platform } from "../lib/platform";
-import { settingsApplied, settingsTouched } from "../lib/sharing/events";
+import { settingsApplied, settingsTouched } from "../lib/workspace/events";
 import { APP_VERSION } from "../lib/version";
 import { UpdatesCard } from "../components/updates/UpdatesCard";
 import { useNav } from "../lib/nav";

@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { useI18n } from "../../i18n";
 import { foldersApi, type ConnectedFolder, type SmbLogin, type SmbShare } from "../../lib/folders/api";
 import { folderErrorCode, type FolderErrorCode } from "../../lib/folders/errors";
-import { keysTouched, sharesTouched } from "../../lib/sharing/events";
+import { keysTouched, sharesTouched } from "../../lib/workspace/events";
 import { focusDialog, InfoTip } from "../InfoTip";
 import { SmbLoginForm } from "./SmbLoginForm";
 
@@ -22,12 +22,14 @@ type Step =
  * Connects a folder: one of this computer (the system's dialog) or one of an SMB share. The shares set up in the
  * settings open without a login; a new one is kept there. `again` finds a known folder at a new place; it keeps its id.
  */
-export function FolderDialog({ title, hint, again, onClose, onConnected }: {
+export function FolderDialog({ title, hint, again, explain, onClose, onConnected }: {
   title: string;
   hint: string;
   again?: ConnectedFolder | undefined;
   onClose: () => void;
-  onConnected: (f: ConnectedFolder) => void;
+  /** Rejects when the folder is not a right one: the dialog says why (`explain`) and stays. */
+  onConnected: (f: ConnectedFolder) => void | Promise<void>;
+  explain?: (e: unknown) => string;
 }) {
   const { t } = useI18n();
   const x = t.folders.dialog;
@@ -37,7 +39,7 @@ export function FolderDialog({ title, hint, again, onClose, onConnected }: {
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   /** What went wrong, and the share it was with. */
-  const [error, setError] = useState<{ code: FolderErrorCode; share?: SmbShare | undefined } | null>(null);
+  const [error, setError] = useState<{ code: FolderErrorCode; share?: SmbShare | undefined; text?: string | undefined } | null>(null);
   useEffect(() => {
     if (step.at === "where") void foldersApi.shares.list().then(setKnown, () => {});
   }, [step.at]);
@@ -49,7 +51,7 @@ export function FolderDialog({ title, hint, again, onClose, onConnected }: {
     try {
       await work();
     } catch (e) {
-      setError({ code: folderErrorCode(e), share });
+      setError({ code: folderErrorCode(e), share, text: explain?.(e) });
     } finally {
       setBusy(false);
     }
@@ -63,7 +65,7 @@ export function FolderDialog({ title, hint, again, onClose, onConnected }: {
 
   const pickLocal = () => run(async () => {
     const f = await foldersApi.pickLocal(again?.id);
-    if (f) onConnected(f);
+    if (f) await onConnected(f);
   });
   const login = async (l: SmbLogin) => {
     if (step.at === "login" && step.share) {
@@ -81,7 +83,7 @@ export function FolderDialog({ title, hint, again, onClose, onConnected }: {
   });
   const alert = error && (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <p className="text-sm font-medium" role="alert">{error.code === "auth" && error.share ? `${error.share.share}: ${t.folders.errors.auth}` : t.folders.errors[error.code]}</p>
+      <p className="text-sm font-medium" role="alert">{error.code === "auth" && error.share ? `${error.share.share}: ${t.folders.errors.auth}` : error.text ?? t.folders.errors[error.code]}</p>
       {error.share && (error.code === "auth" || error.code === "denied" || error.code === "offline") && (
         <Button type="button" variant="outline" size="sm" onClick={() => go({ at: "login", share: error.share! })}>{t.folders.shares.edit}</Button>
       )}
@@ -157,7 +159,7 @@ export function FolderDialog({ title, hint, again, onClose, onConnected }: {
             {alert}
             <DialogFooter className="sm:justify-between">
               <Button type="button" variant="ghost" disabled={busy} onClick={() => (parts.length ? void browse(step.share, parts.slice(0, -1).join("/")) : go({ at: "where" }))}><ChevronLeft />{x.back}</Button>
-              <Button type="button" className="min-w-0" disabled={busy} onClick={() => void run(async () => onConnected(await foldersApi.addSmb(step.share.id, step.path, again?.id)), step.share)}>
+              <Button type="button" className="min-w-0" disabled={busy} onClick={() => void run(async () => void (await onConnected(await foldersApi.addSmb(step.share.id, step.path, again?.id))), step.share)}>
                 {busy && <LoaderCircle className="animate-spin" />}<span className="max-w-56 truncate">{x.use(parts[parts.length - 1] ?? step.share.share)}</span>
               </Button>
             </DialogFooter>
