@@ -27,7 +27,7 @@ The first time: `pnpm --filter @timbr/e2e exec playwright install chromium`.
 | `export.spec.ts` | Export menu: client sheet PDF, CSV (both separators), Excel, STEP (one solid per piece), cutting plan PDF |
 | `drawing.spec.ts` | Drawing step, conversion without an AI model, instructions before the reading (fake model), refused files |
 | `scene.spec.ts` | Scene step: room type, walls, window kept after reload; its place before Render, tabs and step keys; objects hidden, removed, added, turned, placed automatically again, kept after reload; one switch for them all, in Render too |
-| `room-plan.spec.ts` | plan of the real room: drawn from the room on screen, wall lengths typed, used, kept after reload, back to a standard room; add, undo, redo, delete, move by key; problems hold it back; cancel |
+| `room-plan.spec.ts` | plan of the real room: drawn from the room on screen, wall lengths typed, used, kept after reload, back to a standard room; add, undo, redo, delete, move by key; problems hold it back; a unit that does not fit its place; cancel |
 | `render.spec.ts` | Render step: Light and Camera tabs, renderers, empty gallery |
 | `profile.spec.ts` | visible sections, editing (kept after reload), add / remove a board, JSON export, bad import |
 | `base-rules.spec.ts` | Profile › Drawing rules: the predefined pack Swiss kitchens (cancelled, added for EURO with one rule left out, in its own group or the one shown), its values without touching one already there, the whole group off and on, changed to SMS; the Group select, new rule in the group shown, rule moved, group removed and undone, the only group kept; kept after reload |

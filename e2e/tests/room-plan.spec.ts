@@ -106,4 +106,21 @@ test.describe("Room plan", () => {
     await expect(dialog).toBeHidden();
     await expect(settingsOf(app).getByRole("button", { name: "Draw a plan" })).toBeVisible();
   });
+
+  test("says when the unit does not fit its place, on the plan and in the Room tab", async ({ app, page }) => {
+    await page.keyboard.press("p");
+    const dialog = windowOf(app);
+    const unfit = dialog.getByRole("list", { name: "Doesn't fit" });
+    await expect(unfit).toHaveCount(0);
+    await choose(app, "Wall unit");
+    const width = dialog.getByRole("textbox", { name: "Width" });
+    const was = Number((await width.inputValue()).replace(/\D/g, ""));
+    await width.fill(String(was - 100));
+    await width.press("Enter");
+    await expect(unfit).toContainText("Wall unit is 100 mm wider than its place");
+    // It can still be used: the line stays in the Room tab and leads to the unit.
+    await dialog.getByRole("button", { name: "Use this room" }).click();
+    await settingsOf(app).getByRole("button", { name: /is 100 mm wider than its place/ }).click();
+    await expect(settingsOf(app).getByRole("tabpanel", { name: "Units" })).toBeVisible();
+  });
 });

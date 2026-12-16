@@ -8,13 +8,13 @@ import { Color, RectAreaLight, Vector3, type DirectionalLight, type Group, type 
 import { PhysicalCamera } from "three-gpu-pathtracer";
 import { WebGPURenderer } from "three/webgpu";
 import { frontMotions, sceneHandles } from "../../lib/editor/motion";
-import { customBase, frontList, frontScene, openRequest, requestFront, resolveOpenFronts, type OBB, type OpenEntry, type ResolvedFronts } from "../../lib/editor/open-fronts";
+import { customBase, frontList, frontScene, openRequest, requestFront, resolveOpenFronts, type OpenEntry, type ResolvedFronts } from "../../lib/editor/open-fronts";
 import { useReducedMotion } from "../../lib/use-reduced-motion";
 import { useFrontTransitions, type FrontInteraction, type FrontTransitions } from "../three/useFrontTransitions";
 import { sceneBounds, type Vec3 } from "../../lib/preview3d";
 import { aspectRatio, cameraDepth, cameraPose, fitFrame, focusDistance, framePose, hiddenFrom, outputSize, type CameraPose } from "../../lib/scene/camera";
 import { moveObject, roomObjects, shownObjects, type ObjectMove } from "../../lib/scene/objects";
-import { moveTowards, placeAt, placeExactly, turn, type Blocked, type Move, type PlacedMeuble, type RoomLimits } from "../../lib/scene/placement";
+import { moveTowards, placeAt, placeExactly, toLocal, turn, type Blocked, type Move, type PlacedMeuble, type RoomLimits } from "../../lib/scene/placement";
 import { ENVIRONMENT_SPECS } from "../../lib/scene/presets";
 import { frontObstacles, limitsOf, roomLayout, windowsOf, type Box3, type RoomLayout } from "../../lib/scene/room";
 import { ShelfDecor } from "./Decor";
@@ -170,17 +170,6 @@ function boundsOf(layout: PartLayout): Box3 {
     boundsCache.set(layout, b);
   }
   return b;
-}
-
-/** A box in room coordinates seen in a placed meuble's own frame (its build's coordinates). */
-export function toLocal(o: OBB, m: PlacedMeuble): OBB {
-  const a = (m.rotation * Math.PI) / 180;
-  const c = Math.cos(a);
-  const s = Math.sin(a);
-  // The meuble's turn undone (a turn about Y by −rotation).
-  const inv = (v: Vec3): Vec3 => [v[0] * c - v[2] * s, v[1], v[0] * s + v[2] * c];
-  const l = inv([o.c[0] - m.position[0], o.c[1] - m.position[1], o.c[2] - m.position[2]]);
-  return { c: [l[0] + m.pivot[0], l[1] + m.pivot[1], l[2] + m.pivot[2]], u: [inv(o.u[0]), inv(o.u[1]), inv(o.u[2])], e: o.e };
 }
 
 type Drag = {

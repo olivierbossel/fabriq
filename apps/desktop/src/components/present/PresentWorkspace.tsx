@@ -3,9 +3,9 @@ import { sceneFittings } from "../../lib/editor/scene-fittings";
 import { finishOfDesign } from "../../lib/textures/service";
 import {
   ASPECTS, BACKGROUNDS, CAMERA_PRESETS, ENVIRONMENTS, OUTPUT_SIZES, placementOf, ROOM_PRESETS, SAMPLE_COUNTS, sceneSettings,
-  type Aspect, type CameraPreset, type EnvironmentId, type MeublePlacement, type RenderRecord, type RoomPreset, type Scene, type SceneObject, type SceneSettings,
+  type Aspect, type CameraPreset, type EnvironmentId, type MeublePlacement, type RenderRecord, type RoomPlan, type RoomPreset, type Scene, type SceneObject, type SceneSettings,
 } from "@timbr/project-file";
-import { Aperture, Armchair, Check, Download, DraftingCompass, Eye, EyeOff, Flower2, ImageIcon, RotateCcw, RotateCw, ScanSearch, Square, Star, Trash2 } from "lucide-react";
+import { Aperture, Armchair, Check, Download, DraftingCompass, Eye, EyeOff, Flower2, ImageIcon, RotateCcw, RotateCw, ScanSearch, Square, Star, Trash2, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
@@ -41,7 +41,7 @@ import { customBase, frontList, frontsMode, openAllEntries, refusalOf, setFrontA
 import { ariaKeys, KEYMAP, useShortcuts, type ShortcutDef } from "../../lib/shortcuts";
 import { KeyTab, TipWithKeys } from "../shell/Keys";
 import { ObjectsPanel } from "./ObjectsPanel";
-import { FrontsControl, refusalToast } from "./FrontsControl";
+import { FrontsControl, frontName, refusalToast } from "./FrontsControl";
 import { SurfaceButton, SurfacePickerDialog, type Surface } from "./SurfacePicker";
 import type { RenderProgress } from "./render";
 import { evaluate } from "../../lib/evaluate";
@@ -54,6 +54,8 @@ import { planFromLayout, planToEdit, withPlan, type PlanUnit } from "../../lib/s
 import { addObject, placeObject, removeObject, roomObjects, turnObject, type ObjectMove } from "../../lib/scene/objects";
 import type { PropKind } from "../../lib/scene/presets";
 import { roomLayout, type RoomLayout } from "../../lib/scene/room";
+import { roomFit, type FitIssue } from "../../lib/scene/fit";
+import { piecesOf } from "../../lib/scene/plan-pieces";
 import { planShell } from "../../lib/scene/plan-layout";
 import { Viewport, type FurnitureInput, type ViewportHandle } from "./Viewport";
 
@@ -343,6 +345,25 @@ export default function PresentWorkspace({ mode, projectId, projectName, scene: 
     update((s) => withPlan({ ...s, room: { ...s.room, preset } }, { ...plan, active: true }, height));
     setPlanDraft(null);
   };
+  // What does not fit, for the plan window (as the plan would place the units) and the Room tab (as they stand).
+  const fitText = useCallback((i: FitIssue, plan: RoomPlan) => {
+    const f = t.roomPlan.fit;
+    const name = nameOf(i.unit);
+    const fig = (v: number) => new Intl.NumberFormat(intl, { maximumFractionDigits: 0, useGrouping: false }).format(v);
+    switch (i.kind) {
+      case "wider": case "narrower": case "deeper": case "tall": return f[i.kind](name, fig(i.by));
+      case "wall": return f.wall(name);
+      case "built": return f.built(name, t.roomPlan.kinds[i.what]);
+      case "front": return f.front(name, `${p.room.column(i.front.column + 1)} · ${frontName(i.front, p.room)}`);
+      case "swing": return f.swing(t.roomPlan.numbered(t.roomPlan.kinds.door, piecesOf(plan).find((q) => q.id === i.item)?.n ?? 1), name);
+    }
+  }, [t, p, intl, nameOf]);
+  const planChecks = useCallback(({ plan, height }: PlanDraft) => {
+    const s = withPlan(settings, { ...plan, active: true }, height);
+    const boxes = meubles.filter((m) => placementOf(s, m.id).visible).map((m) => ({ id: m.id, bounds: sceneBounds(m.layout), placement: placementOf(s, m.id) }));
+    return roomFit(roomLayout({ ...s.room, props: false }, boxes), plan, meubles).map((i, n) => ({ key: `${i.unit}${i.kind}${n}`, text: fitText(i, plan), item: plan.spots.find((q) => q.meuble === i.unit)?.id ?? null }));
+  }, [settings, meubles, fitText]);
+  const misfits = useMemo(() => (inScene && settings.room.plan?.active ? roomFit(layout, settings.room.plan, meubles).map((i) => ({ unit: i.unit, text: fitText(i, settings.room.plan!) })) : []), [inScene, layout, settings.room.plan, meubles, fitText]);
   const panelRef = useRef(panel);
   panelRef.current = panel;
   const ks = KEYMAP.scene;
@@ -479,7 +500,7 @@ export default function PresentWorkspace({ mode, projectId, projectName, scene: 
             </TabsList>
           </div>
           <ScrollArea type="always" className="min-h-0 flex-1">
-            <TabsContent value="room" className="grid gap-4 px-5 pt-3 pb-6"><RoomPanel settings={settings} set={set} update={update} onSurface={openSurface} onPlan={openPlan} disabled={busy} /></TabsContent>
+            <TabsContent value="room" className="grid gap-4 px-5 pt-3 pb-6"><RoomPanel misfits={misfits} onMisfit={(id) => { onSelect(id); setPanel("meubles"); }} settings={settings} set={set} update={update} onSurface={openSurface} onPlan={openPlan} disabled={busy} /></TabsContent>
             <TabsContent value="meubles" className="grid gap-4 px-5 pt-3 pb-6">
               <MeublesPanel meubles={meubles} selected={selId} onSelect={onSelect} settings={settings} placed={placed} blocked={blocked} disabled={busy}
                 onToggle={toggleVisible} onFocus={(id) => { onSelect(id); frameMeuble(id); }}
@@ -556,7 +577,7 @@ export default function PresentWorkspace({ mode, projectId, projectName, scene: 
         </ResizablePanel>
       </WorkPanels>
       {surface && <SurfacePickerDialog surface={surface} room={settings.room} onClose={() => setSurface(null)} onChange={(patch) => set("room", patch)} />}
-      {planDraft && <RoomPlanDialog start={planDraft} units={shownUnits} onUse={usePlan} onClose={() => setPlanDraft(null)} />}
+      {planDraft && <RoomPlanDialog start={planDraft} units={shownUnits} checks={planChecks} onUse={usePlan} onClose={() => setPlanDraft(null)} />}
     </div>
   );
 }
@@ -594,7 +615,10 @@ function SwitchRow({ id, label, hint, checked, disabled, onChange }: { id: strin
 
 const chip = "h-8 min-w-0 rounded-md border bg-card px-2 text-xs text-muted-foreground hover:text-foreground data-[state=on]:border-highlight data-[state=on]:bg-primary-soft data-[state=on]:text-primary-ink data-[state=on]:ring-1 data-[state=on]:ring-highlight";
 
-function RoomPanel({ settings, set, update, onSurface, onPlan, disabled }: {
+function RoomPanel({ misfits, onMisfit, settings, set, update, onSurface, onPlan, disabled }: {
+  /** Lines about the units that do not fit the plan. */
+  misfits: ReadonlyArray<{ unit: string; text: string }>;
+  onMisfit: (unit: string) => void;
   settings: SceneSettings;
   set: Set;
   update: (c: (s: SceneSettings) => SceneSettings) => void;
@@ -642,6 +666,16 @@ function RoomPanel({ settings, set, update, onSurface, onPlan, disabled }: {
             </Tooltip>
           )}
         </div>
+        {misfits.length > 0 && (
+          <ul aria-label={pl.fit.label} className="grid gap-1.5">
+            {misfits.map((m, i) => (
+              <li key={i} className="flex min-w-0 items-start gap-2 text-xs">
+                <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+                <button type="button" onClick={() => onMisfit(m.unit)} className="min-w-0 flex-1 rounded-sm text-left outline-hidden hover:underline focus-visible:ring-2 focus-visible:ring-ring">{m.text}</button>
+              </li>
+            ))}
+          </ul>
+        )}
         {onPlanNow && <SwitchRow id="present-cutaway" label={pl.cutaway} hint={pl.cutawayHint} checked={room.plan!.cutaway} onChange={(v) => set("room", { plan: { ...room.plan!, cutaway: v } })} />}
       </section>
       <Separator />

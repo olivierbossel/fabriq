@@ -97,6 +97,17 @@ export function placeAt(m: MeubleBox, at: { x: number; y: number | null; rotatio
   };
 }
 
+/** A box in room coordinates seen in a placed meuble's own frame (its build's coordinates). */
+export function toLocal(o: OBB, m: PlacedMeuble): OBB {
+  const a = (m.rotation * Math.PI) / 180;
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  // The meuble's turn undone (a turn about Y by −rotation).
+  const inv = (v: Vec3): Vec3 => [v[0] * c - v[2] * s, v[1], v[0] * s + v[2] * c];
+  const l = inv([o.c[0] - m.position[0], o.c[1] - m.position[1], o.c[2] - m.position[2]]);
+  return { c: [l[0] + m.pivot[0], l[1] + m.pivot[1], l[2] + m.pivot[2]], u: [inv(o.u[0]), inv(o.u[1]), inv(o.u[2])], e: o.e };
+}
+
 /** The room's inner limits a meuble must stay in: the walls (with the skirting gap) and the open side's depth. */
 export interface RoomLimits {
   width: number;

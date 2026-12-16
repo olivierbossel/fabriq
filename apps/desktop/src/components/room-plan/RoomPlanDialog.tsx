@@ -113,7 +113,7 @@ export function RoomPlanDialog({ start, units, sketch, aside, checks, dirty = fa
   ], r.scope);
 
   const unplaced = units.filter((u) => !plan.spots.some((s) => s.meuble === u.id));
-  const lines = checks && canUse ? checks(draft) : [];
+  const lines = useMemo(() => (checks && canUse ? checks(draft) : []), [checks, canUse, draft]);
   const addMenu = (
     <DropdownMenu>
       <DropdownMenuTrigger asChild><Button type="button" variant="outline" size="sm"><Plus />{r.add}</Button></DropdownMenuTrigger>
