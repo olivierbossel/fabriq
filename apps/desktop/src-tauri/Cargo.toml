@@ -28,6 +28,8 @@ keyring = { version = "3", features = ["apple-native", "windows-native", "sync-s
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "http2"] }
 rusqlite = { version = "0.43.0", features = ["bundled"] }
 tauri-plugin-window-state = "2"
+# Automatic updates (src/updates.rs).
+tauri-plugin-updater = "2"
 # Library: SHA-256 of stored documents; sqlite-vec compiled in for vector search (see src/library.rs).
 sha2 = "0.10"
 sqlite-vec = { version = "0.1.9", optional = true }

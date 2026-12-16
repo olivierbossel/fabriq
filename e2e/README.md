@@ -28,8 +28,9 @@ The first time: `pnpm --filter @timbr/e2e exec playwright install chromium`.
 | `render.spec.ts` | Render step: room, walls, window, scene tabs, renderers, empty gallery |
 | `profile.spec.ts` | visible sections, editing (kept after reload), add / remove a board, JSON export, bad import |
 | `settings.spec.ts` | theme, French interface, AI models (drawing intake only, cloud service), About |
+| `updates.spec.ts` | update notice, install, Later, Check for updates, failures, last change saved first (the shell's updater is replaced by a fake one) |
 | `navigation.spec.ts` | command palette, keyboard steps, shortcuts help, focus mode, overlay, session restore, Textures |
 
 Not covered (desktop only): saving to a path, recent files, Show in Finder / Explorer, the native menu, native file
-drops, local models, the keychain, the mtextur webview. Not covered on purpose: an actual AI reading (needs a cloud key)
+drops, local models, the keychain, the mtextur webview, downloading and installing an update. Not covered on purpose: an actual AI reading (needs a cloud key)
 and a path-traced render (needs WebGPU). The mtextur tab is never opened.

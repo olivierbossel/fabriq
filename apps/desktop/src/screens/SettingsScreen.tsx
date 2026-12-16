@@ -13,6 +13,8 @@ import { Page, Screen, TopBar } from "../components/shell/TopBar";
 import { LOCALES, useI18n, type Locale } from "../i18n";
 import { csvNumber, loadCsvFormat, saveCsvFormat, type CsvFormat } from "../lib/cutlist";
 import { platform } from "../lib/platform";
+import { APP_VERSION } from "../lib/version";
+import { UpdatesCard } from "../components/updates/UpdatesCard";
 import { useNav } from "../lib/nav";
 import type { SettingsTab } from "../lib/session";
 import { ScreenLoading } from "../components/ScreenLoading";
@@ -25,7 +27,6 @@ import { useTextureBrowser } from "../components/textures/TextureBrowser";
 // The AI models page loads on first use (its chunk carries the catalogue and the provider cards).
 const AiModelsPage = lazy(() => import("./settings/AiModelsPage").then((m) => ({ default: m.AiModelsPage })));
 
-const APP_VERSION = "0.1.0";
 const THEME_ICONS: Record<ThemePreference, typeof Sun> = { light: Sun, dark: Moon, system: Monitor };
 
 const PAGES: { key: SettingsTab; icon: typeof Sun }[] = [
@@ -70,6 +71,7 @@ export function SettingsScreen() {
           {tab === "about" && (
             <div className="grid max-w-5xl items-start gap-3 lg:grid-cols-2">
               <Facts title={t.settings.about} rows={[[t.settings.application, `Timbr ${APP_VERSION}`], [t.settings.engine, t.project.engine(ENGINE_VERSION)]]} />
+              <UpdatesCard />
               <Facts title={t.settings.presentCredits} rows={SCENE_CREDITS.map((c) => [c.asset, c.source])} />
             </div>
           )}

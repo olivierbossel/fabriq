@@ -12,6 +12,7 @@ import { useI18n } from "../../i18n";
 import { ConversionContext, type ConversionApi, type ConversionOrigin, type ConversionStart } from "../../lib/conversion/context";
 import { ACCEPT, drawingKind } from "../../lib/drawing-file";
 import { platform } from "../../lib/platform";
+import { usePendingSave } from "../../lib/pending-saves";
 import { KEYMAP, useShortcuts } from "../../lib/shortcuts";
 
 // The workspace loads on first use (with the AI request code).
@@ -36,6 +37,8 @@ export function ConversionProvider({ profile, onOpenModels, children }: {
   const flush = useRef<(() => Promise<void>) | null>(null);
   const openRef = useRef(false);
   openRef.current = current !== null;
+  // Its versions are only kept once validated.
+  usePendingSave(async () => (openRef.current ? "conversion" : null));
 
   const begin = useCallback((s: ConversionStart) => {
     versions.current = s.restored?.versions.length ?? 0;

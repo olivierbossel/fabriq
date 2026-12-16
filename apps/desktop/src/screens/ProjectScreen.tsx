@@ -60,6 +60,7 @@ import type { Scene } from "@timbr/project-file";
 import { useSession, withStep, type Step } from "../lib/session";
 import { useFinishOf } from "../lib/textures/service";
 import { LIBRARY_UI, MACHINING_UI } from "../lib/features";
+import { usePendingSave } from "../lib/pending-saves";
 
 /** three.js is large: the 3D view is its own chunk, loaded the first time 3D is chosen. */
 const Preview3D = lazy(() => import("../components/Preview3D"));
@@ -78,6 +79,7 @@ function useAutosave(design: ProjectDesignInput, valid: boolean, save: ((d: Proj
   const stored = useRef(design);
   const pending = useRef<ProjectDesignInput | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const writing = useRef<Promise<void>>(undefined);
   const saveRef = useRef(save);
   saveRef.current = save;
 
@@ -87,14 +89,30 @@ function useAutosave(design: ProjectDesignInput, valid: boolean, save: ((d: Proj
     if (!d || !saveRef.current) return;
     pending.current = null;
     setStatus("saving");
-    try {
-      await saveRef.current(d);
-      stored.current = d;
-      setStatus(pending.current ? "pending" : "saved");
-    } catch (e) {
-      setStatus({ error: e instanceof Error ? e.message : String(e) });
-    }
+    const write = (async () => {
+      try {
+        await saveRef.current?.(d);
+        stored.current = d;
+        setStatus(pending.current ? "pending" : "saved");
+      } catch (e) {
+        pending.current ??= d; // the next flush tries again
+        setStatus({ error: e instanceof Error ? e.message : String(e) });
+      }
+    })();
+    writing.current = write;
+    await write;
   }, []);
+
+  // Before a restart: also waits for a save under way, and for the design's check (`valid` is false while it runs).
+  const validRef = useRef(valid);
+  validRef.current = valid;
+  usePendingSave(async () => {
+    for (let i = 0; i < 40 && !validRef.current; i++) await new Promise((r) => setTimeout(r, 50));
+    await writing.current;
+    await flush();
+    if (!validRef.current) return "invalid";
+    return pending.current ? "failed" : null;
+  });
 
   useEffect(() => {
     if (!valid) return; // a valid change still pending is saved by its timer

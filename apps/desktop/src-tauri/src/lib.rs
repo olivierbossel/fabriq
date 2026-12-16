@@ -15,6 +15,7 @@ pub mod spaces;
 mod storage;
 mod textures;
 mod texture_browser;
+mod updates;
 mod window_session;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -32,6 +33,8 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         // Used from Rust only (export_save): the webview has no dialog permission.
         .plugin(tauri_plugin_dialog::init())
+        // Used from Rust only (updates.rs), like the dialogs.
+        .plugin(tauri_plugin_updater::Builder::new().build())
         // Size, position, maximised and fullscreen; restored by window_session before the window is shown.
         .plugin(window_session::plugin())
         .manage(storage::Storage::default())
@@ -41,6 +44,7 @@ pub fn run() {
         .manage(texture_browser::TextureBrowser::default())
         .manage(downloads_watch::DownloadsWatch::default())
         .manage(menu::OverlayState::default())
+        .manage(updates::Updates::default())
         .setup(|app| {
             window_session::open_main_window(app);
             // Windows and Linux pass the files to open as launch arguments (macOS sends RunEvent::Opened).
@@ -159,6 +163,9 @@ pub fn run() {
             local_models::local_model_cancel,
             local_models::local_model_delete,
             local_models::local_system_info,
+            updates::update_check,
+            updates::update_download,
+            updates::update_install,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

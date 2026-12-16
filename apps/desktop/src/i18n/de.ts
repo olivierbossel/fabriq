@@ -11,6 +11,7 @@ import { shortcutsDe } from "./shortcuts.de";
 import { libraryDe } from "./library.de";
 import { texturesDe } from "./textures.de";
 import { localModelsDe } from "./localModels.de";
+import { updatesDe } from "./updates.de";
 import { machiningDe } from "./machining.de";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -33,6 +34,7 @@ export const de: Messages = {
   library: libraryDe,
   textures: texturesDe,
   localModels: localModelsDe,
+  updates: updatesDe,
   calibration: calibrationDe,
   machining: machiningDe,
   ed: editor3dDe,

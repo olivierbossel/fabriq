@@ -146,7 +146,7 @@ export function sessionSaver(write: (s: Session) => Promise<void> | void, initia
   const flush = () => {
     if (timer !== null) clearTimeout(timer);
     timer = null;
-    void Promise.resolve(write(latest)).catch(() => {});
+    return Promise.resolve(write(latest)).catch(() => {});
   };
   return {
     current: () => latest,
@@ -155,10 +155,10 @@ export function sessionSaver(write: (s: Session) => Promise<void> | void, initia
       if (JSON.stringify(next) === JSON.stringify(latest)) return;
       latest = next;
       if (timer !== null) clearTimeout(timer);
-      timer = setTimeout(flush, delay);
+      timer = setTimeout(() => void flush(), delay);
     },
     flush() {
-      if (timer !== null) flush();
+      return timer !== null ? flush() : Promise.resolve();
     },
   };
 }

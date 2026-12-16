@@ -36,6 +36,7 @@ import { addDocuments, extractJob, libraryChanged, markReviewed } from "../../li
 import { cleanTags, jobInput, type Job, type JobInput, type LibraryFile } from "../../lib/library/store";
 import type { LibraryView } from "../../lib/nav";
 import { platform } from "../../lib/platform";
+import { usePendingSave } from "../../lib/pending-saves";
 import { FileDrop } from "../../components/FileDrop";
 import { useFilePicker } from "../../hooks/use-file-picker";
 import { addMessages } from "../../lib/library/add-messages";
@@ -108,9 +109,14 @@ function JobEditor({ initial, profile, onView, onOpenModels }: {
       setSave({ kind: "saved" });
       libraryChanged();
     } catch (e) {
+      dirty.current = true; // the next flush tries again
       setSave({ kind: "error", message: e instanceof Error ? e.message : String(e) });
     }
   }, [initial.id]);
+  usePendingSave(async () => {
+    await flush();
+    return dirty.current ? "failed" : null;
+  });
   useEffect(() => () => void flush(), [flush]);
 
   const edit = useCallback((change: (i: JobInput) => JobInput) => {

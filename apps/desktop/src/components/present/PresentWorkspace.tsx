@@ -30,6 +30,7 @@ import { useI18n } from "../../i18n";
 import { exportName, saveDocument } from "../../lib/export-file";
 import { addRender, deleteRender, saveScene, setThumbnailRender } from "../../lib/project-files";
 import { platform } from "../../lib/platform";
+import { usePendingSave } from "../../lib/pending-saves";
 import { outputSize } from "../../lib/scene/camera";
 import { ENVIRONMENT_SPECS, hdriPreviewUrl, hdUrl, ROOM_SPECS, WALL_COLOURS } from "../../lib/scene/presets";
 import { newRenderId } from "../../lib/scene/renders";
@@ -100,6 +101,7 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
   // Saving: the latest settings, a moment after the last change (and when Present closes).
   const pending = useRef<SceneSettings | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const writing = useRef<Promise<void>>(undefined);
   const latest = useRef({ profile, onSceneChange });
   latest.current = { profile, onSceneChange };
   const flush = useCallback(async () => {
@@ -107,13 +109,24 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
     const s = pending.current;
     if (!s) return;
     pending.current = null;
-    try {
-      const project = await saveScene(projectId, (old) => ({ ...old, ...s }), latest.current.profile);
-      latest.current.onSceneChange(project.scene);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : String(e));
-    }
+    const write = (async () => {
+      try {
+        const project = await saveScene(projectId, (old) => ({ ...old, ...s }), latest.current.profile);
+        latest.current.onSceneChange(project.scene);
+      } catch (e) {
+        pending.current ??= s; // the next flush tries again
+        toast.error(e instanceof Error ? e.message : String(e));
+      }
+    })();
+    writing.current = write;
+    await write;
   }, [projectId]);
+  usePendingSave(async () => {
+    if (progress !== null) return "render";
+    await writing.current;
+    await flush();
+    return pending.current ? "failed" : null;
+  });
   useEffect(() => () => void flush(), [flush]);
   const update = useCallback((change: (s: SceneSettings) => SceneSettings) => {
     setSettings((s) => {

@@ -10,6 +10,7 @@ import { shortcutsEn } from "./shortcuts.en";
 import { libraryEn } from "./library.en";
 import { texturesEn } from "./textures.en";
 import { localModelsEn } from "./localModels.en";
+import { updatesEn } from "./updates.en";
 import { machiningEn } from "./machining.en";
 
 type Params = EngineMessage["params"];
@@ -36,6 +37,7 @@ export const en = {
   library: libraryEn,
   textures: texturesEn,
   localModels: localModelsEn,
+  updates: updatesEn,
   calibration: calibrationEn,
   machining: machiningEn,
   ed: editor3dEn,

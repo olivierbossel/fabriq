@@ -34,6 +34,10 @@ Port 1520 (HMR 1521) is fixed for Tauri. It avoids 1420, the port other Tauri pr
 
 Settings › AI models › On this computer lists a catalogue of local models (vision, text, embeddings; `packages/ai/src/catalogue.ts`). Download fetches the GGUF files from a pinned Hugging Face commit, checks their sha256 and stores them in the app data folder (`models/`); timbr then checks the model and uses it for the tasks that had no working model. The models run in a bundled llama.cpp `llama-server` (MIT), built from a pinned tag by `apps/desktop/scripts/fetch-llama-server.mjs` into `apps/desktop/src-tauri/binaries/` (static, Metal on Apple Silicon). The built-in provider's address is `http://timbr.local/v1`: the Rust shell starts the model on first use and stops it after 10 idle minutes and when the app quits. Only macOS arm64 is verified; Windows and Linux builds are scripted.
 
+## Releases and updates
+
+Installed copies update themselves from the public repository [timbr-releases](https://github.com/olivierbossel/timbr-releases). See [docs/RELEASING.md](docs/RELEASING.md) to publish a version.
+
 ## Repository layout
 
 ```

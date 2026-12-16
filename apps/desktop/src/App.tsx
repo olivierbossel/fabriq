@@ -27,6 +27,8 @@ import { KEYMAP, ShortcutsProvider, useShortcuts, type ShortcutDef } from "./lib
 import { sampleDesign } from "./sample-project";
 import { projectOf } from "@timbr/engine";
 import { ProjectHost } from "./screens/ProjectHost";
+import { UpdatesProvider } from "./components/updates/UpdatesProvider";
+import { usePendingSave } from "./lib/pending-saves";
 import { ConversionProvider } from "./components/conversion/ConversionProvider";
 
 // Overlay tabs load on first use, each in a chunk of its own (start-up bundle).
@@ -117,7 +119,7 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
   const onCanvas = hasProject && overlay === null;
   // Quitting or reloading must not lose the last change still waiting to be written.
   useEffect(() => {
-    const flush = () => saver.flush();
+    const flush = () => void saver.flush();
     window.addEventListener("pagehide", flush);
     window.addEventListener("beforeunload", flush);
     return () => {
@@ -125,6 +127,10 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
       window.removeEventListener("beforeunload", flush);
     };
   }, [saver]);
+  usePendingSave(async () => {
+    await saver.flush();
+    return null; // where the app was is not worth stopping a restart
+  });
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [newProjectOpen, setNewProjectOpen] = useState(false);
@@ -300,6 +306,7 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
   return (
     <SessionContext.Provider value={saver}>
     <NavContext.Provider value={nav}>
+    <UpdatesProvider>
     <ConversionProvider profile={profile ?? null} onOpenModels={openModels}>
       <div className="flex h-svh min-h-0 min-w-0 flex-col overflow-hidden">
         <Suspense fallback={<ScreenLoading />}>
@@ -331,6 +338,7 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
       <Toaster position={onCanvas ? "bottom-left" : "bottom-center"}
         offset={onCanvas ? { left: 16, bottom: 68 } : overlay === "mtextur" ? { bottom: 16 } : undefined} />
     </ConversionProvider>
+    </UpdatesProvider>
     </NavContext.Provider>
     </SessionContext.Provider>
   );

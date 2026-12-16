@@ -22,6 +22,7 @@ import { useMediaQuery } from "../hooks/use-media-query";
 import { InfoTip } from "../components/InfoTip";
 import { useI18n, type Messages } from "../i18n";
 import { platform } from "../lib/platform";
+import { usePendingSave } from "../lib/pending-saves";
 import { isSampleProfile, useProfile } from "../lib/profile-context";
 import { profileProblems, type Profile } from "../lib/profile-edit";
 import { changePathText, issuePath, profileIssueText } from "../lib/profile-labels";
@@ -106,6 +107,7 @@ export function ProfileScreen() {
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const applyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pending = useRef<Profile | null>(null);
+  const writing = useRef<Promise<void>>(undefined);
   const save = useCallback(async () => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = null;
@@ -113,13 +115,24 @@ export function ProfileScreen() {
     pending.current = null;
     if (!p) return;
     setSaving("saving");
-    try {
-      await platform.profiles.saveDraft(p, pubRef.current.version);
-      setSaving("idle");
-    } catch (e) {
-      setSaving({ error: message(e) });
-    }
+    const write = (async () => {
+      try {
+        await platform.profiles.saveDraft(p, pubRef.current.version);
+        setSaving("idle");
+      } catch (e) {
+        pending.current ??= p; // the next save tries again
+        setSaving({ error: message(e) });
+      }
+    })();
+    writing.current = write;
+    await write;
   }, []);
+  // Before a restart the edits are kept as a draft, which the next launch puts in use.
+  usePendingSave(async () => {
+    await writing.current;
+    await save();
+    return pending.current ? "failed" : null;
+  });
   const apply = useCallback(async (leaving = false) => {
     if (applyTimer.current) clearTimeout(applyTimer.current);
     applyTimer.current = null;

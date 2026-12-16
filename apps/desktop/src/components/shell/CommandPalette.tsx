@@ -1,4 +1,4 @@
-import { Bot, File, FolderOpen, Monitor, Moon, Sun, Target } from "lucide-react";
+import { Bot, Download, File, FolderOpen, Monitor, Moon, Sun, Target } from "lucide-react";
 import { useMemo } from "react";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from "@/components/ui/command";
 import { useI18n } from "../../i18n";
@@ -9,6 +9,8 @@ import { useProjects } from "../../lib/projects-context";
 import { keyText, useShortcutStore, type ActiveShortcut, type ShortcutGroup } from "../../lib/shortcuts";
 import type { ThemePreference } from "../../lib/theme";
 import { useTheme } from "../../theme";
+import { useUpdates } from "../../lib/updates/context";
+import { offeredVersion } from "../../lib/updates/updater";
 
 const THEME_ICONS: Record<ThemePreference, typeof Sun> = { light: Sun, dark: Moon, system: Monitor };
 
@@ -29,6 +31,8 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   const store = useShortcutStore();
   const { projects, recent } = useProjects();
   const theme = useTheme();
+  const updates = useUpdates();
+  const update = offeredVersion(updates.state);
   // Projects first on the Projects tab and the welcome canvas, after the commands elsewhere.
   const onList = nav.overlay === "projects" || !nav.project;
   // Read when the palette opens: the commands of the screen behind it.
@@ -69,6 +73,16 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                 <Bot />
                 {t.settings.title} › {t.settings.page.models}
               </CommandItem>
+              {updates.available && (
+                <CommandItem value={`goto ${t.updates.check} ${t.updates.install}`} onSelect={run(() => {
+                  if (update) return updates.install();
+                  nav.openSettings("about"); // where the answer shows
+                  updates.check();
+                })}>
+                  <Download />
+                  {update ? `${t.updates.available(update)} › ${t.updates.install}` : t.updates.check}
+                </CommandItem>
+              )}
               {PRICING_UI && (
                 <CommandItem value={`goto ${t.nav.library} ${t.calibration.title}`} onSelect={run(() => nav.openLibrary({ kind: "calibration" }))}>
                   <Target />

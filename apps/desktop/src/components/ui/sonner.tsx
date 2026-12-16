@@ -10,6 +10,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       theme={theme}
       className="toaster group"
+      // An open dialog turns pointer events off on the page: the toasts over it still take clicks.
+      toastOptions={{ className: "pointer-events-auto" }}
       icons={{
         success: <CircleCheckIcon className="size-4 text-primary-ink" />,
         info: <InfoIcon className="size-4" />,
