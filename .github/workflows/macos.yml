@@ -8,6 +8,9 @@
 # Security › "Open Anyway" (or `xattr -dr com.apple.quarantine /Applications/timbr.app`).
 #   APPLE_CERTIFICATE (base64 .p12), APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY,
 #   APPLE_ID, APPLE_PASSWORD (app-specific password), APPLE_TEAM_ID
+# With the secrets TAURI_SIGNING_PRIVATE_KEY and TAURI_SIGNING_PRIVATE_KEY_PASSWORD each installer also gets its update
+# signature (.sig), which installed copies check before updating (docs/RELEASING.md).
+# For updates the app itself is also packed as .app.tar.gz.
 name: macOS build
 
 on:
@@ -93,16 +96,30 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
+          updater=()
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then updater=(--config src-tauri/tauri.updater.conf.json); fi
           if [ -n "$APPLE_CERTIFICATE" ]; then
-            pnpm tauri build --bundles app,dmg
+            pnpm tauri build --bundles app,dmg ${updater[@]+"${updater[@]}"}
           else
             unset APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID
-            pnpm tauri build --bundles app,dmg --config '{"bundle":{"macOS":{"signingIdentity":"-"}}}'
+            pnpm tauri build --bundles app,dmg ${updater[@]+"${updater[@]}"} --config '{"bundle":{"macOS":{"signingIdentity":"-"}}}'
+          fi
+          # The packed app has no version nor architecture in its name; the release holds one per architecture.
+          if [ ${#updater[@]} -gt 0 ]; then
+            cd src-tauri/target/release/bundle
+            name="Timbr_$(node -p "require('../../../../package.json').version")_$([ "${{ matrix.arch }}" = intel ] && echo x64 || echo aarch64).app.tar.gz"
+            mv macos/Timbr.app.tar.gz "macos/$name"
+            mv macos/Timbr.app.tar.gz.sig "macos/$name.sig"
           fi
 
       - uses: actions/upload-artifact@v4
         with:
           name: timbr-macos-${{ matrix.arch }}
           if-no-files-found: error
-          path: apps/desktop/src-tauri/target/release/bundle/dmg/*.dmg
+          path: |
+            apps/desktop/src-tauri/target/release/bundle/dmg/*.dmg
+            apps/desktop/src-tauri/target/release/bundle/macos/*.app.tar.gz
+            apps/desktop/src-tauri/target/release/bundle/macos/*.app.tar.gz.sig

@@ -4,6 +4,8 @@
 # build only starts if they pass. A tag v* builds it through release.yml. The packages are attached to the run as
 # "timbr-linux-<arch>".
 # Same environment as the local container build, apps/desktop/scripts/linux/.
+# With the secrets TAURI_SIGNING_PRIVATE_KEY and TAURI_SIGNING_PRIVATE_KEY_PASSWORD each installer also gets its update
+# signature (.sig), which installed copies check before updating (docs/RELEASING.md).
 name: Linux build
 
 on:
@@ -92,7 +94,20 @@ jobs:
       # beforeBuildCommand builds llama-server and the front end.
       - name: Build
         working-directory: apps/desktop
-        run: pnpm tauri build --bundles deb,rpm,appimage
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            pnpm tauri build --bundles deb,rpm,appimage
+            exit
+          fi
+          pnpm tauri build --bundles deb,rpm,appimage --config src-tauri/tauri.updater.conf.json
+          # Any package the bundler did not sign itself.
+          version=$(node -p "require('./package.json').version")
+          for f in src-tauri/target/release/bundle/{deb/*.deb,rpm/*.rpm,appimage/*.AppImage}; do
+            [ -f "$f.sig" ] || pnpm tauri signer sign --app-version "$version" "$f"
+          done
 
       - uses: actions/upload-artifact@v4
         with:
@@ -100,5 +115,8 @@ jobs:
           if-no-files-found: error
           path: |
             apps/desktop/src-tauri/target/release/bundle/deb/*.deb
+            apps/desktop/src-tauri/target/release/bundle/deb/*.deb.sig
             apps/desktop/src-tauri/target/release/bundle/rpm/*.rpm
+            apps/desktop/src-tauri/target/release/bundle/rpm/*.rpm.sig
             apps/desktop/src-tauri/target/release/bundle/appimage/*.AppImage
+            apps/desktop/src-tauri/target/release/bundle/appimage/*.AppImage.sig
