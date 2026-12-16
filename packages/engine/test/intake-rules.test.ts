@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeRules, diffProfiles, freeRuleId, MAX_INTAKE_RULES, parseProfile, sampleSwissWorkshop, tokensIn, validateProfile } from "../src/index.ts";
+import { activeRules, diffProfiles, freeRuleId, isBaseRule, MAX_INTAKE_RULES, parseProfile, sampleSwissWorkshop, tokensIn, validateProfile } from "../src/index.ts";
 
 const withRules = (intakeRules: unknown[]) => ({ ...JSON.parse(JSON.stringify(sampleSwissWorkshop)), intakeRules });
 
@@ -37,6 +37,29 @@ describe("activeRules", () => {
     expect(active).toHaveLength(MAX_INTAKE_RULES);
     expect(active.at(-1)!.id).toBe(`r${MAX_INTAKE_RULES + 3}`);
     expect(active.some((r) => r.id === "r1")).toBe(false);
+  });
+});
+
+describe("industry rules", () => {
+  type R = { id: string; enabled?: boolean; base?: string };
+  it("are left out first when there are too many rules, then the workshop's oldest", () => {
+    const own = (n: number): R[] => Array.from({ length: n }, (_, i) => ({ id: `r${i + 1}` }));
+    const industry: R[] = Array.from({ length: 20 }, (_, i) => ({ id: `b${i + 1}`, base: `k${i + 1}` }));
+    const active = activeRules([...own(MAX_INTAKE_RULES - 5), ...industry]);
+    expect(active).toHaveLength(MAX_INTAKE_RULES);
+    expect(active.slice(-5).map((r) => r.id)).toEqual(["b1", "b2", "b3", "b4", "b5"]);
+    expect(active[0]!.id).toBe("r1");
+    expect(activeRules([...industry, ...own(MAX_INTAKE_RULES + 1)]).map((r) => r.id)).toEqual(own(MAX_INTAKE_RULES + 1).slice(1).map((r) => r.id));
+    // Reworded, an industry rule counts as the workshop's.
+    expect(isBaseRule({ base: "k", changed: true })).toBe(false);
+  });
+
+  it("keep their groups in the profile, which must have their own ids", () => {
+    const p = withRules([{ id: "r1", text: "a", group: "base", base: "k" }]);
+    expect(parseProfile(p).intakeRuleGroups).toEqual([]);
+    expect(validateProfile({ ...p, intakeRuleGroups: [{ id: "base" }] })).toEqual([]);
+    expect(validateProfile({ ...p, intakeRuleGroups: [{ id: "g1", label: "A" }, { id: "g1", label: "B" }] })).toEqual([expect.objectContaining({ path: "intakeRuleGroups.1.id", code: "duplicate_id" })]);
+    expect(diffProfiles(p, { ...p, intakeRuleGroups: [{ id: "base" }] })).toEqual([expect.objectContaining({ path: ["intakeRuleGroups", "base"], kind: "added" })]);
   });
 });
 

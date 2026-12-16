@@ -22,6 +22,8 @@ import { TokenMarks, useTokens } from "./TokenTextarea";
 type Unit = "mm" | "°" | "%" | "text";
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
+const longText = (v: TokenValue) => !v.unit && String(v.value).length > 12;
+
 /**
  * Settings › Values (DESIGN.md: Values): the named values rules refer to as `{key}`. Built-in values are the AI's
  * industry defaults (standard from the industry or the size grid; changing one changes the defaults and the rules
@@ -221,8 +223,10 @@ export function ValuesSection() {
                     {v.unit
                       ? <Num hideLabel label={tv.value} path={`intakeTokens.${i}.value`} value={v.value as number} unit={v.unit} decimals={2}
                           onChange={(n) => updateOwn(v.key, { value: n ?? Number.NaN })} />
-                      : <TextField label={tv.value} hideLabel value={String(v.value)} onChange={(text) => updateOwn(v.key, { value: text })} />}
-                    <span className="col-span-2 flex items-center justify-end gap-1 pt-1.5 @2xl/section:col-span-1">
+                      : <TextField label={tv.value} hideLabel value={String(v.value)} onChange={(text) => updateOwn(v.key, { value: text })}
+                          // A long text (a list of widths) gets a line of its own.
+                          className={cn(longText(v) && "order-last col-span-full")} />}
+                    <span className={cn("flex items-center justify-end gap-1 pt-1.5", longText(v) ? "@2xl/section:col-span-2" : "col-span-2 @2xl/section:col-span-1")}>
                       {usedBy}
                       {moveMenu(v)}
                       <RowActions code={v.key} onRemove={() => remove(v.key)} />

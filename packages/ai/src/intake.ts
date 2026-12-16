@@ -1,6 +1,6 @@
 import {
   alignToRaised, deriveParts, handleDefaults, mergeFascias, DESIGN_V1_VERSION, downgradeDesign, downgradeDesignPath, EngineInputError, migrateDesignPath, parseDesign, parseProfile,
-  valueAtPath, withValueAtPath, dimensionStandard, gridWidths, activeRules, MAX_RULE_LENGTH, type IntakeRule, type IntakeTokenInput, type AnyDesignInput, type DimensionSystem, type CompanyProfile, type CompanyProfileInput, type Design, type InputIssue,
+  valueAtPath, withValueAtPath, dimensionStandard, gridWidths, activeRules, isBaseRule, MAX_RULE_LENGTH, type IntakeRule, type IntakeTokenInput, type AnyDesignInput, type DimensionSystem, type CompanyProfile, type CompanyProfileInput, type Design, type InputIssue,
 } from "@timbr/engine";
 import { complete } from "./adapters.ts";
 import { habitsText } from "./habits.ts";
@@ -358,17 +358,38 @@ const ANSWER = `Answer with ONE JSON object and nothing else. Write "units" FIRS
 }
 Paths use dots and zero-based indexes: cabinets.<i>.columns.<j>.sections.<k>.<field>. Values not listed in "uncertain" are taken as read from the drawing.`;
 
+type PromptRule = Pick<IntakeRule, "id" | "text" | "base" | "changed"> & { enabled?: boolean };
+type PromptValues = ReadonlyMap<string, Pick<TokenValue, "value" | "unit">>;
+const ruleLine = (r: PromptRule, values: PromptValues) => `- [${r.id}] ${resolveTokens(r.text, values).replace(/\s+/g, " ").trim()}`;
+const RULES_APPLIED = `Add "rulesApplied": ["r3", …] to your answer: the ids of the rules that changed your reading ([] when none did).`;
+
+/**
+ * The industry rules the workshop added (the "Base" rules, from the Cuisine Suisse manual) and has not reworded: they
+ * rank above the built-in defaults, below its habits and own rules. "" without any.
+ */
+export function baseRulesText(rules: readonly PromptRule[] | undefined, values: PromptValues = new Map()): string {
+  const active = activeRules(rules);
+  const base = active.filter(isBaseRule);
+  if (!base.length) return "";
+  return [
+    "Industry rules this workshop builds to, for all its furniture, when the drawing does not say otherwise. They override the industry defaults above; the workshop's learned habits and its own rules, when given below, override them, and so do the values written on the drawing. Those about an appliance apply only when it is drawn or named.",
+    ...base.map((r) => ruleLine(r, values)),
+    // Asked once: with the workshop's own rules when there are some.
+    ...(base.length === active.length ? [RULES_APPLIED] : []),
+  ].join("\n");
+}
+
 /**
  * The workshop's own rules for reading drawings (settings, or approved from corrections): active rules only, the newest
  * when there are more than `MAX_INTAKE_RULES`; "" without any.
  */
-export function workshopRulesText(rules: readonly (Pick<IntakeRule, "id" | "text"> & { enabled?: boolean })[] | undefined, values: ReadonlyMap<string, Pick<TokenValue, "value" | "unit">> = new Map()): string {
-  const active = activeRules(rules);
+export function workshopRulesText(rules: readonly PromptRule[] | undefined, values: PromptValues = new Map()): string {
+  const active = activeRules(rules).filter((r) => !isBaseRule(r));
   if (!active.length) return "";
   return [
     "Rules of this workshop, set by its people. They override the industry defaults and the learned habits; the values written on the drawing override them. Follow each rule that applies to this drawing.",
-    ...active.map((r) => `- [${r.id}] ${resolveTokens(r.text, values).replace(/\s+/g, " ").trim()}`),
-    `Add "rulesApplied": ["r3", …] to your answer: the ids of the rules that changed your reading ([] when none did).`,
+    ...active.map((r) => ruleLine(r, values)),
+    RULES_APPLIED,
   ].join("\n");
 }
 
@@ -413,6 +434,7 @@ export function intakeSystemPrompt(profileInput: CompanyProfileInput | CompanyPr
     DESIGN_DESCRIPTION,
     rulesText(defaults.system, defaults),
     defaultsText(defaults),
+    baseRulesText(profile.intakeRules, tokenValues(profile, ...layers)),
     habitsText(k.habits ?? []),
     workshopRulesText(profile.intakeRules, tokenValues(profile, ...layers)),
     boardsText(profile),

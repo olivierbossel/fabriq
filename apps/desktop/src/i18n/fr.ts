@@ -12,6 +12,7 @@ import { libraryFr } from "./library.fr";
 import { texturesFr } from "./textures.fr";
 import { foldersFr } from "./folders.fr";
 import { sharingFr } from "./sharing.fr";
+import { baseRulesFr } from "./base-rules.fr";
 import { localModelsFr } from "./localModels.fr";
 import { updatesFr } from "./updates.fr";
 import { machiningFr } from "./machining.fr";
@@ -38,6 +39,7 @@ export const fr: Messages = {
   textures: texturesFr,
   folders: foldersFr,
   sharing: sharingFr,
+  baseRules: baseRulesFr,
   localModels: localModelsFr,
   updates: updatesFr,
   calibration: calibrationFr,
@@ -631,7 +633,7 @@ export const fr: Messages = {
         wall_unit_height: "Hauteur meubles hauts", fascia_height: "Hauteur du bandeau", end_panel: "Épaisseur des joues", worktop_thickness: "Épaisseur du plan de travail",
         module: "Module courant", module_step: "Pas des modules", desk_overhang: "Dépassement du plateau de bureau",
       },
-      group: { depth: "Profondeurs", height: "Hauteurs", thickness: "Épaisseurs", module: "Modules", custom: "Vos valeurs" },
+      group: { depth: "Profondeurs", height: "Hauteurs", thickness: "Épaisseurs", module: "Modules", custom: "Vos valeurs", base: "Base" },
       insert: "Insérer une valeur",
       insertHint: "Insérer une valeur ({)",
       search: "Rechercher une valeur",
@@ -674,6 +676,24 @@ export const fr: Messages = {
       removeConfirm: (n: number) => (n === 1 ? "Supprimer et remplacer dans 1 règle" : `Supprimer et remplacer dans ${n} règles`),
     },
     rules: {
+      groups: {
+        add: "Ajouter un groupe",
+        fresh: "Nouveau groupe",
+        name: "Nom du groupe",
+        unnamed: "Groupe sans nom",
+        none: "Sans groupe",
+        addHere: "Ajouter une règle dans ce groupe",
+        remove: "Supprimer le groupe",
+        removeHint: "Ses règles restent, dans Sans groupe.",
+        removed: (name: string) => `Groupe « ${name} » supprimé`,
+        empty: "Groupe vide. Ajoutez-y une règle avec +, ou déplacez-en une ici depuis sa ligne.",
+        moveTo: "Déplacer vers",
+        on: (on: number, n: number) => `${on} sur ${n} ${on > 1 ? "actives" : "active"}`,
+        use: (name: string) => `Utiliser les règles de ${name}`,
+        fold: (name: string) => `Replier ${name}`,
+        unfold: (name: string) => `Déplier ${name}`,
+        undo: "Annuler",
+      },
       importedValues: (added: number, kept: number) => `${added === 1 ? "1 valeur ajoutée" : `${added} valeurs ajoutées`}${kept ? ` · ${kept} gardées telles quelles` : ""}`,
       starter: "Ajouter les règles de départ",
       starterHint: "Les standards du métier que l'IA utilise déjà, écrits en règles qui nomment les valeurs : changez une valeur dans Valeurs pour changer la lecture des dessins.",
@@ -709,7 +729,7 @@ export const fr: Messages = {
       nothingToExport: "Aucune règle à exporter",
       full: (max: number) => `${max} règles sont actives : désactivez-en ou supprimez-en une d'abord`,
       count: (n: number, max: number) => (n <= 1 ? `${n} règle active sur ${max}` : `${n} règles actives sur ${max}`),
-      over: (used: number, on: number) => `${on} règles actives : seules les ${used} plus récentes sont utilisées`,
+      over: (used: number, on: number) => `${on} règles actives : seules ${used} sont utilisées, les vôtres d'abord`,
       filter: "Afficher",
       all: "Toutes",
       unused: "Inutilisées",
@@ -733,6 +753,8 @@ export const fr: Messages = {
       imported: (added: number, skipped: number) => `${added === 1 ? "1 règle ajoutée" : `${added} règles ajoutées`}${skipped ? ` · ${skipped} déjà présentes` : ""}`,
     },
     field: {
+      group: "Groupe",
+      changed: "Reformulée",
       finish: "Texture",
       text: "Texte",
       enabled: "Active",

@@ -11,6 +11,7 @@ import { libraryEn } from "./library.en";
 import { texturesEn } from "./textures.en";
 import { foldersEn } from "./folders.en";
 import { sharingEn } from "./sharing.en";
+import { baseRulesEn } from "./base-rules.en";
 import { localModelsEn } from "./localModels.en";
 import { updatesEn } from "./updates.en";
 import { machiningEn } from "./machining.en";
@@ -40,6 +41,7 @@ export const en = {
   textures: texturesEn,
   folders: foldersEn,
   sharing: sharingEn,
+  baseRules: baseRulesEn,
   localModels: localModelsEn,
   updates: updatesEn,
   calibration: calibrationEn,
@@ -638,7 +640,7 @@ export const en = {
         wall_unit_height: "Wall unit height", fascia_height: "Fascia height", end_panel: "End panel thickness", worktop_thickness: "Worktop thickness",
         module: "Usual module", module_step: "Module step", desk_overhang: "Desk top overhang",
       },
-      group: { depth: "Depths", height: "Heights", thickness: "Thicknesses", module: "Modules", custom: "Your values" },
+      group: { depth: "Depths", height: "Heights", thickness: "Thicknesses", module: "Modules", custom: "Your values", base: "Base" },
       insert: "Insert a value",
       insertHint: "Insert a value ({)",
       search: "Search values",
@@ -681,6 +683,24 @@ export const en = {
       removeConfirm: (n: number) => (n === 1 ? "Delete and replace in 1 rule" : `Delete and replace in ${n} rules`),
     },
     rules: {
+      groups: {
+        add: "Add a group",
+        fresh: "New group",
+        name: "Group name",
+        unnamed: "Unnamed group",
+        none: "No group",
+        addHere: "Add a rule in this group",
+        remove: "Remove the group",
+        removeHint: "Its rules stay, under No group.",
+        removed: (name: string) => `Group “${name}” removed`,
+        empty: "Empty group. Add a rule with +, or move one here from its row.",
+        moveTo: "Move to",
+        on: (on: number, n: number) => `${on} of ${n} on`,
+        use: (name: string) => `Use the rules of ${name}`,
+        fold: (name: string) => `Fold ${name}`,
+        unfold: (name: string) => `Unfold ${name}`,
+        undo: "Undo",
+      },
       importedValues: (added: number, kept: number) => `${added === 1 ? "1 value" : `${added} values`} added${kept ? ` · ${kept} kept as they were` : ""}`,
       starter: "Add starter rules",
       starterHint: "The industry defaults the AI already uses, written as rules that name the values: change a value in Values to change how drawings are read.",
@@ -716,7 +736,7 @@ export const en = {
       nothingToExport: "No rules to export",
       full: (max: number) => `${max} rules are on: turn one off or remove one first`,
       count: (n: number, max: number) => `${n} of ${max} ${n === 1 ? "rule" : "rules"} on`,
-      over: (used: number, on: number) => `${on} rules on: only the newest ${used} are used`,
+      over: (used: number, on: number) => `${on} rules on: only ${used} are used, yours first`,
       filter: "Show",
       all: "All",
       unused: "Unused",
@@ -740,6 +760,8 @@ export const en = {
       imported: (added: number, skipped: number) => `${added === 1 ? "1 rule" : `${added} rules`} added${skipped ? ` · ${skipped} already there` : ""}`,
     },
     field: {
+      group: "Group",
+      changed: "Reworded",
       finish: "Texture",
       text: "Text",
       enabled: "On",

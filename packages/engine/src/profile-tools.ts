@@ -1,7 +1,7 @@
 import { EngineInputError, type InputIssue } from "./errors.ts";
 import { parseProfile } from "./normalize.ts";
 import {
-  BoardSchema, CompanyProfileSchema, ConstructionSchema, ContactSchema, DocumentsSchema, EdgeBandSchema, HardwareSchema, IntakeRuleSchema, IntakeTokenGroupSchema, IntakeTokenSchema, MachineSchema, MarketSchema, PaymentSchema,
+  BoardSchema, CompanyProfileSchema, ConstructionSchema, ContactSchema, DocumentsSchema, EdgeBandSchema, HardwareSchema, IntakeRuleGroupSchema, IntakeRuleSchema, IntakeTokenGroupSchema, IntakeTokenSchema, MachineSchema, MarketSchema, PaymentSchema,
   PricingSchema,
   DEFAULT_TOKEN_GROUPS, MAX_INTAKE_RULES,
   type CompanyProfileInput,
@@ -38,7 +38,7 @@ export interface ProfileChange {
 }
 
 /** Lists matched by a key field rather than by position. */
-const KEYED: Record<string, string> = { machines: "id", boards: "id", edgeBands: "id", hardware: "id", intakeRules: "id", intakeTokens: "key", intakeTokenGroups: "id", "pricing.markets": "code" };
+const KEYED: Record<string, string> = { machines: "id", boards: "id", edgeBands: "id", hardware: "id", intakeRules: "id", intakeRuleGroups: "id", intakeTokens: "key", intakeTokenGroups: "id", "pricing.markets": "code" };
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -75,6 +75,7 @@ function normalised(p: unknown): unknown {
   out.edgeBands = list(p.edgeBands, EdgeBandSchema as unknown as Schema);
   out.hardware = list(p.hardware, HardwareSchema as unknown as Schema);
   out.intakeRules = list(p.intakeRules ?? [], IntakeRuleSchema as unknown as Schema);
+  out.intakeRuleGroups = list(p.intakeRuleGroups ?? [], IntakeRuleGroupSchema as unknown as Schema);
   out.intakeTokens = list(p.intakeTokens ?? [], IntakeTokenSchema as unknown as Schema);
   out.intakeTokenGroups = list(p.intakeTokenGroups ?? DEFAULT_TOKEN_GROUPS, IntakeTokenGroupSchema as unknown as Schema);
   out.construction = lenient(ConstructionSchema as unknown as Schema, p.construction);
@@ -165,9 +166,19 @@ export function freeRuleId(rules: readonly { id: string }[]): string {
   return `r${used.length ? Math.max(...used) + 1 : 1}`;
 }
 
-/** Active rules, newest last, at most `MAX_INTAKE_RULES` (the newest kept). */
-export function activeRules<T extends { enabled?: boolean }>(rules: readonly T[] | undefined): T[] {
-  return (rules ?? []).filter((r) => r.enabled !== false).slice(-MAX_INTAKE_RULES);
+/** An industry rule as it came: it ranks below the workshop's habits and own rules. */
+export const isBaseRule = (r: { base?: string | undefined; changed?: boolean | undefined }): boolean => r.base !== undefined && !r.changed;
+
+/**
+ * Active rules in their order, at most `MAX_INTAKE_RULES`: with more, industry rules are left out first (the last
+ * ones), then the workshop's oldest.
+ */
+export function activeRules<T extends { enabled?: boolean; base?: string | undefined; changed?: boolean | undefined }>(rules: readonly T[] | undefined): T[] {
+  const on = (rules ?? []).filter((r) => r.enabled !== false);
+  if (on.length <= MAX_INTAKE_RULES) return on;
+  const own = on.filter((r) => !isBaseRule(r)).slice(-MAX_INTAKE_RULES);
+  const keep = new Set<T>([...own, ...on.filter(isBaseRule).slice(0, MAX_INTAKE_RULES - own.length)]);
+  return on.filter((r) => keep.has(r));
 }
 
 /** The keys a text refers to as `{key}`, in order, each once. */

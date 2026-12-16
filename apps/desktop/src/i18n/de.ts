@@ -12,6 +12,7 @@ import { libraryDe } from "./library.de";
 import { texturesDe } from "./textures.de";
 import { foldersDe } from "./folders.de";
 import { sharingDe } from "./sharing.de";
+import { baseRulesDe } from "./base-rules.de";
 import { localModelsDe } from "./localModels.de";
 import { updatesDe } from "./updates.de";
 import { machiningDe } from "./machining.de";
@@ -37,6 +38,7 @@ export const de: Messages = {
   textures: texturesDe,
   folders: foldersDe,
   sharing: sharingDe,
+  baseRules: baseRulesDe,
   localModels: localModelsDe,
   updates: updatesDe,
   calibration: calibrationDe,
@@ -630,7 +632,7 @@ export const de: Messages = {
         wall_unit_height: "Höhe Oberschränke", fascia_height: "Blendenhöhe", end_panel: "Dicke Sichtseiten", worktop_thickness: "Dicke Arbeitsplatte",
         module: "Übliches Modul", module_step: "Modulraster", desk_overhang: "Überstand Schreibtischplatte",
       },
-      group: { depth: "Tiefen", height: "Höhen", thickness: "Dicken", module: "Module", custom: "Ihre Werte" },
+      group: { depth: "Tiefen", height: "Höhen", thickness: "Dicken", module: "Module", custom: "Ihre Werte", base: "Base" },
       insert: "Wert einfügen",
       insertHint: "Wert einfügen ({)",
       search: "Werte suchen",
@@ -673,6 +675,24 @@ export const de: Messages = {
       removeConfirm: (n: number) => (n === 1 ? "Löschen und in 1 Regel ersetzen" : `Löschen und in ${n} Regeln ersetzen`),
     },
     rules: {
+      groups: {
+        add: "Gruppe hinzufügen",
+        fresh: "Neue Gruppe",
+        name: "Name der Gruppe",
+        unnamed: "Gruppe ohne Namen",
+        none: "Ohne Gruppe",
+        addHere: "Regel in dieser Gruppe hinzufügen",
+        remove: "Gruppe entfernen",
+        removeHint: "Ihre Regeln bleiben, unter Ohne Gruppe.",
+        removed: (name: string) => `Gruppe «${name}» entfernt`,
+        empty: "Leere Gruppe. Fügen Sie mit + eine Regel hinzu oder verschieben Sie eine aus ihrer Zeile hierher.",
+        moveTo: "Verschieben nach",
+        on: (on: number, n: number) => `${on} von ${n} aktiv`,
+        use: (name: string) => `Regeln von ${name} verwenden`,
+        fold: (name: string) => `${name} einklappen`,
+        unfold: (name: string) => `${name} ausklappen`,
+        undo: "Rückgängig",
+      },
       importedValues: (added: number, kept: number) => `${added === 1 ? "1 Wert" : `${added} Werte`} hinzugefügt${kept ? ` · ${kept} unverändert behalten` : ""}`,
       starter: "Startregeln hinzufügen",
       starterHint: "Die Branchenstandards, die die KI schon verwendet, als Regeln, die die Werte nennen: Ändern Sie einen Wert unter Werte, um das Lesen der Zeichnungen zu ändern.",
@@ -708,7 +728,7 @@ export const de: Messages = {
       nothingToExport: "Keine Regeln zum Exportieren",
       full: (max: number) => `${max} Regeln sind aktiv: zuerst eine ausschalten oder entfernen`,
       count: (n: number, max: number) => `${n} von ${max} ${n === 1 ? "Regel" : "Regeln"} aktiv`,
-      over: (used: number, on: number) => `${on} Regeln aktiv: nur die neuesten ${used} werden verwendet`,
+      over: (used: number, on: number) => `${on} Regeln aktiv: nur ${used} werden verwendet, Ihre zuerst`,
       filter: "Anzeigen",
       all: "Alle",
       unused: "Unbenutzt",
@@ -732,6 +752,8 @@ export const de: Messages = {
       imported: (added: number, skipped: number) => `${added === 1 ? "1 Regel" : `${added} Regeln`} hinzugefügt${skipped ? ` · ${skipped} schon vorhanden` : ""}`,
     },
     field: {
+      group: "Gruppe",
+      changed: "Umformuliert",
       finish: "Textur",
       text: "Text",
       enabled: "Aktiv",

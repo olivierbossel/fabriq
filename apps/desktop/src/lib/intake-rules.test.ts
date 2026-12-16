@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { conversionReducer, initialConversion, pendingSuggestions } from "./conversion/session";
 import { parseRecord, recordBytes, toRecord } from "./conversion/record";
 import {
+  addRuleGroup, groupOfRule, mergeRuleGroups, moveRule, parseRulesFileGroups, removeRuleGroup, renameRuleGroup, ruleGroupsOf, switchRuleGroup,
   applyRuleChange, countUse, freeTokenKey, isUnused, mergeRules, mergeTokens, parseRulesFile, parseRulesFileTokens, publishRuleChange, removeToken, renameToken,
   rulesFile, rulesToTokens, addTokenGroup, moveToken, removeTokenGroup, renameTokenGroup, tokenGroupsOf, rulesUsing, setBuiltinToken, valuesToTokens, applyRulesToTokens, tokenProblems, tokensOf, UNUSED_AFTER,
 } from "./intake-rules";
@@ -304,5 +305,45 @@ describe("groups of values", () => {
     const p = moveToken(profile, "desk_height", id);
     const file = JSON.parse(rulesFile([{ id: "r1", text: "Les bureaux font {desk_height}." }], tokensOf(p)));
     expect(file.tokens).toEqual([{ key: "desk_height", label: "Hauteur bureau", value: 750, unit: "mm" }]);
+  });
+});
+
+describe("groups of rules", () => {
+  const p0 = { ...base, intakeRules: [{ id: "r1", text: "A." }, { id: "r2", text: "B." }, { id: "r3", text: "C.", base: "c" }] } as CompanyProfileInput;
+
+  it("adds a group, moves rules, switches and removes it without losing a rule", () => {
+    const { profile, id } = addRuleGroup(p0, "Cuisine");
+    expect(id).toBe("g1");
+    let p = moveRule(moveRule(profile, "r1", id), "r2", id);
+    expect(rules(p).map((r) => groupOfRule(p, r))).toEqual(["g1", "g1", null]);
+    p = switchRuleGroup(p, id, false);
+    expect(rules(p).map((r) => r.enabled !== false)).toEqual([false, false, true]);
+    p = removeRuleGroup(p, id);
+    expect(ruleGroupsOf(p)).toEqual([]);
+    expect(rules(p).map((r) => [r.id, r.group])).toEqual([["r1", undefined], ["r2", undefined], ["r3", undefined]]);
+  });
+
+  it("flags a group without a name; the Base group takes its usual one again", () => {
+    const { profile, id } = addRuleGroup(p0, "x");
+    expect(tokenProblems(renameRuleGroup(profile, id, " ")).map((i) => i.path)).toEqual(["intakeRuleGroups.0.label"]);
+    const withBase = { ...p0, intakeRuleGroups: [{ id: "base", label: "Métier" }] } as CompanyProfileInput;
+    expect(ruleGroupsOf(renameRuleGroup(withBase, "base", ""))).toEqual([{ id: "base" }]);
+  });
+
+  it("makes a reworded industry rule the workshop's own", () => {
+    expect(rules(applyRuleChange(p0, { text: "C2.", replaces: "r3" }, now))[2]).toMatchObject({ base: "c", changed: true });
+    expect(rules(applyRuleChange(p0, { text: "A2.", replaces: "r1" }, now))[0]!.changed).toBeUndefined();
+  });
+
+  it("carries groups in the rules file and matches them by name", () => {
+    const file = rulesFile([{ id: "r1", text: "A.", group: "g1" }], [], [{ id: "g1", label: "Cuisine" }, { id: "base" }]);
+    expect(parseRulesFile(file)![0]!.group).toBe("g1");
+    const name = (g: { id: string; label?: string | undefined }) => g.label ?? "Base";
+    const m = mergeRuleGroups([{ id: "g1", label: "Bureau" }, { id: "g2", label: "cuisine" }], parseRulesFileGroups(file), name);
+    expect(m.groups).toEqual([{ id: "g1", label: "Bureau" }, { id: "g2", label: "cuisine" }, { id: "base" }]);
+    expect([...m.ids]).toEqual([["g1", "g2"], ["base", "base"]]);
+    // Older files have no groups.
+    expect(parseRulesFileGroups(JSON.stringify({ schema: 2, rules: [], tokens: [] }))).toEqual([]);
+    expect(parseRulesFile(JSON.stringify({ schema: 2, rules: [{ id: "r1", text: "A." }], tokens: [] }))).toHaveLength(1);
   });
 });

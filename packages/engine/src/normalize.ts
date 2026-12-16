@@ -305,11 +305,13 @@ export function profileReferenceIssues(p: CompanyProfile): InputIssue[] {
     if (tokenKeys.has(t.key)) issues.push({ path: `intakeTokens.${i}.key`, message: `duplicate key ${t.key}`, code: "duplicate_id", params: { id: t.key } });
     tokenKeys.add(t.key);
   });
-  const groupIds = new Set<string>();
-  p.intakeTokenGroups.forEach((g, i) => {
-    if (groupIds.has(g.id)) issues.push({ path: `intakeTokenGroups.${i}.id`, message: `duplicate id ${g.id}`, code: "duplicate_id", params: { id: g.id } });
-    groupIds.add(g.id);
-  });
+  for (const key of ["intakeRuleGroups", "intakeTokenGroups"] as const) {
+    const groupIds = new Set<string>();
+    p[key].forEach((g, i) => {
+      if (groupIds.has(g.id)) issues.push({ path: `${key}.${i}.id`, message: `duplicate id ${g.id}`, code: "duplicate_id", params: { id: g.id } });
+      groupIds.add(g.id);
+    });
+  }
   const boards = new Set(p.boards.map((b) => b.id));
   const edges = new Set(p.edgeBands.map((e) => e.id));
   // Construction settings may name the workshop's items or the standard catalog's.
