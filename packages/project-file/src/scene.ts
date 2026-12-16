@@ -1,5 +1,6 @@
 import { isLibraryTextureId, LEGACY_MEUBLE_ID } from "@timbr/engine";
 import { z } from "zod";
+import { RoomPlanSchema } from "./room-plan.ts";
 
 /**
  * The presentation scene of a project (`scene.json`): the room the furniture is shown in, the light, where the furniture
@@ -71,8 +72,13 @@ export const RoomSchema = z.object({
   wallTexture: surfaceTexture,
   window: z.boolean().default(true),
   door: z.boolean().default(false),
-  /** Furniture and objects of the preset that give the scale (sofa, stools, plant…). */
+  /** Furniture and objects placed automatically to give the scale (sofa, stools, plant…); see `objects` and `decor`. */
   props: z.boolean().default(true),
+  /**
+   * The plan of the real room; null: a standard room. One this version cannot read is dropped rather than failing the
+   * whole scene.
+   */
+  plan: RoomPlanSchema.nullable().default(null).catch(null),
 });
 export type Room = z.infer<typeof RoomSchema>;
 
@@ -118,12 +124,12 @@ export type FurniturePlacement = z.infer<typeof FurniturePlacementSchema>;
 /**
  * Where one meuble stands in the room and how it is shown, in room mm (X across the room from its middle, Y from the
  * back wall's face towards the camera). `x`: the centre of its footprint; null: automatic (the next free stretch of the
- * back wall). `y`: its back face from the back wall before it is turned; null: against the back wall. `rotation`:
+ * back wall). `y`: its back face from the back wall before it is turned; null: against the back wall; below 0 only in a room whose plan goes further back beside that wall. `rotation`:
  * degrees about the footprint's centre, counter-clockwise seen from above.
  */
 export const MeublePlacementSchema = z.object({
   x: z.number().min(-20000).max(20000).nullable().default(null),
-  y: z.number().min(0).max(20000).nullable().default(null),
+  y: z.number().min(-20000).max(20000).nullable().default(null),
   rotation: z.number().min(-360).max(360).default(0),
   visible: z.boolean().default(true),
   ...frontsFields,
@@ -166,6 +172,28 @@ export const CameraSchema = z.object({
 });
 export type SceneCamera = z.infer<typeof CameraSchema>;
 
+/**
+ * An object of the room chosen by the user. `kind` names a model of the app (one it does not know is skipped);
+ * `position` is in room coordinates, its height being what it stands on; `rotation` in degrees, counter-clockwise from
+ * above.
+ */
+export const SceneObjectSchema = z.object({
+  id: z.string().min(1).max(64),
+  kind: z.string().min(1).max(40),
+  position: vec3,
+  rotation: z.number().min(-360).max(360).default(0),
+  visible: z.boolean().default(true),
+});
+export type SceneObject = z.infer<typeof SceneObjectSchema>;
+
+/** A camera kept under a name. */
+export const SceneViewSchema = z.object({
+  id: z.string().min(1).max(64),
+  name: z.string().min(1).max(80),
+  camera: CameraSchema,
+});
+export type SceneView = z.infer<typeof SceneViewSchema>;
+
 export const RenderSettingsSchema = z.object({
   engine: z.enum(RENDER_ENGINES).default("pathtraced"),
   size: z.union([z.literal(1920), z.literal(2560), z.literal(3840)]).default(1920),
@@ -182,6 +210,11 @@ const settingsShape = {
   placements: z.record(z.string().min(1).max(64), MeublePlacementSchema).default({}),
   camera: CameraSchema.prefault({}),
   render: RenderSettingsSchema.prefault({}),
+  /** Shows what only dresses the scene: the objects of the room and those on the furniture. */
+  decor: z.boolean().default(true),
+  /** The objects of the room; null: placed automatically (while `room.props`). */
+  objects: z.array(SceneObjectSchema).max(200).nullable().default(null).catch(null),
+  views: z.array(SceneViewSchema).max(100).default([]).catch([]),
 };
 export const SceneSettingsSchema = z.preprocess(migrateSceneSettings, z.object(settingsShape));
 export type SceneSettings = z.infer<typeof SceneSettingsSchema>;
@@ -199,6 +232,8 @@ export const RenderRecordSchema = z.object({
   samples: z.number().int().nonnegative(),
   denoised: z.boolean().default(false),
   durationMs: z.number().nonnegative(),
+  /** The saved view it shows. */
+  name: z.string().max(80).optional(),
   settings: SceneSettingsSchema,
 });
 export type RenderRecord = z.infer<typeof RenderRecordSchema>;
@@ -246,7 +281,10 @@ export function parseScene(raw: unknown): Scene {
 
 /** The settings part of a scene (what a render keeps). */
 export function sceneSettings(s: Scene): SceneSettings {
-  return { room: s.room, environment: s.environment, placements: s.placements, camera: s.camera, render: s.render };
+  return {
+    room: s.room, environment: s.environment, placements: s.placements, camera: s.camera, render: s.render,
+    decor: s.decor, objects: s.objects, views: s.views,
+  };
 }
 
 /** The library textures the room uses (floor and walls), for project files and "Used by". */

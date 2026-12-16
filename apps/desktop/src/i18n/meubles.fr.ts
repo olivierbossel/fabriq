@@ -49,6 +49,7 @@ export const meublesFr: typeof meublesEn = {
   placeHint: "Glissez le caisson d’un meuble dans la scène pour le déplacer ; il s’aligne sur les murs et les autres meubles sans jamais les chevaucher. T le tourne de 90°.",
   reset: "Contre le mur",
   blockedWall: "Un mur est sur le chemin",
+  blockedBuilt: "Un élément de la pièce est sur le chemin",
   blockedMeuble: (name) => `${name} est sur le chemin`,
   none: "Aucun meuble affiché",
   fronts: "Façades",

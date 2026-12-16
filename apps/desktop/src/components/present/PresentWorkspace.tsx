@@ -3,9 +3,9 @@ import { sceneFittings } from "../../lib/editor/scene-fittings";
 import { finishOfDesign } from "../../lib/textures/service";
 import {
   ASPECTS, BACKGROUNDS, CAMERA_PRESETS, ENVIRONMENTS, OUTPUT_SIZES, placementOf, ROOM_PRESETS, SAMPLE_COUNTS, sceneSettings,
-  type Aspect, type CameraPreset, type EnvironmentId, type MeublePlacement, type RenderRecord, type RoomPreset, type Scene, type SceneSettings,
+  type Aspect, type CameraPreset, type EnvironmentId, type MeublePlacement, type RenderRecord, type RoomPlan, type RoomPreset, type Scene, type SceneCamera, type SceneObject, type SceneSettings,
 } from "@timbr/project-file";
-import { Aperture, Check, Download, Eye, EyeOff, ImageIcon, RotateCcw, RotateCw, ScanSearch, Square, Star, Trash2 } from "lucide-react";
+import { Aperture, Armchair, Check, Download, DraftingCompass, Eye, EyeOff, Flower2, ImageIcon, RotateCcw, RotateCw, ScanSearch, Square, Star, Trash2, ScanText, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
@@ -23,10 +23,12 @@ import { Separator } from "@/components/ui/separator";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList } from "@/components/ui/tabs";
+import { Toggle } from "@/components/ui/toggle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n";
+import { slug } from "../../lib/cutlist";
 import { exportName, saveDocument } from "../../lib/export-file";
 import { addRender, deleteRender, saveScene, setThumbnailRender } from "../../lib/project-files";
 import { platform } from "../../lib/platform";
@@ -39,7 +41,9 @@ import { InfoTip } from "../InfoTip";
 import { customBase, frontList, frontsMode, openAllEntries, refusalOf, setFrontAmount, toggleFront, type OpenEntry, type Refusal, type ResolvedFronts } from "../../lib/editor/open-fronts";
 import { ariaKeys, KEYMAP, useShortcuts, type ShortcutDef } from "../../lib/shortcuts";
 import { KeyTab, TipWithKeys } from "../shell/Keys";
-import { FrontsControl, refusalToast } from "./FrontsControl";
+import { SavedViews } from "./SavedViews";
+import { ObjectsPanel } from "./ObjectsPanel";
+import { FrontsControl, frontName, refusalToast } from "./FrontsControl";
 import { SurfaceButton, SurfacePickerDialog, type Surface } from "./SurfacePicker";
 import type { RenderProgress } from "./render";
 import { evaluate } from "../../lib/evaluate";
@@ -47,13 +51,27 @@ import { obbOverlap } from "../../lib/editor/open-fronts";
 import { sceneBounds } from "../../lib/preview3d";
 import { placeAt, type Blocked, type PlacedMeuble } from "../../lib/scene/placement";
 import { MEUBLE_KEYS } from "../project/MeubleSwitcher";
+import { KeptSketch, SketchReader } from "../room-plan/SketchReader";
+import { useFilePicker } from "@/hooks/use-file-picker";
+import { useRoomDrop } from "../../lib/conversion/context";
+import { ACCEPT, drawingKind, type PreparedDrawing } from "../../lib/drawing-file";
+import { RoomPlanDialog, type PlanDraft } from "../room-plan/RoomPlanDialog";
+import { planFromLayout, planToEdit, withPlan, type PlanUnit } from "../../lib/scene/plan-scene";
+import { addObject, placeObject, removeObject, roomObjects, turnObject, type ObjectMove } from "../../lib/scene/objects";
+import type { PropKind } from "../../lib/scene/presets";
+import { roomLayout, type RoomLayout } from "../../lib/scene/room";
+import { recordSettings, reuseSettings, saveView } from "../../lib/scene/views";
+import { roomFit, type FitIssue } from "../../lib/scene/fit";
+import { piecesOf } from "../../lib/scene/plan-pieces";
+import { planShell } from "../../lib/scene/plan-layout";
 import { Viewport, type FurnitureInput, type ViewportHandle } from "./Viewport";
 
 /**
- * Present mode (lazy chunk): the furniture in a room for the customer. The side panel sets the room, the light and the
- * camera, and starts renders (path traced by default); the viewport shows the scene framed at the output's format; the
- * gallery under it keeps the renders of the project (export, thumbnail, delete). Every change of the scene is saved
- * with the project (and its file) a moment after it is made.
+ * The Scene and Render steps (lazy chunk), one workspace that stays mounted between them: the furniture in a room for
+ * the customer. Scene: the side panel sets the room (or its plan) and the units in it, which can be dragged; its view is
+ * only for looking around. Render: light, camera and renders (path traced by default), the viewport framed as the image
+ * will be, and the gallery of the project's renders (export, thumbnail, delete). Every change of the scene is saved with
+ * the project (and its file) a moment after it is made.
  */
 
 const SAVE_DELAY_MS = 500;
@@ -73,7 +91,9 @@ function builtMeuble(design: DesignInput, profile: CompanyProfile): Omit<Furnitu
   return value;
 }
 
-export default function PresentWorkspace({ projectId, projectName, scene: initial, project, selected, onSelect, profile, onSceneChange, revision, readOnly }: {
+export default function PresentWorkspace({ mode, projectId, projectName, scene: initial, project, selected, onSelect, profile, onSceneChange, revision, readOnly }: {
+  /** The step shown. */
+  mode: "scene" | "render";
   projectId: string;
   projectName: string;
   scene: Scene;
@@ -93,7 +113,7 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
   const { t, intl } = useI18n();
   // ⌘\ folds the settings panel.
   const sideRef = usePanelRef();
-  usePanelKeys(t.keys.steps.render, { ref: sideRef, size: 320 });
+  usePanelKeys(t.keys.steps[mode], { ref: sideRef, size: 320 });
   const p = t.present;
   const [settings, setSettings] = useState<SceneSettings>(() => sceneSettings(initial));
   const [gallery, setGallery] = useState({ renders: initial.renders, thumbnailRender: initial.thumbnailRender });
@@ -156,7 +176,11 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
       return next;
     });
   }, [flush]);
-  const set = <K extends keyof SceneSettings>(key: K, patch: Partial<SceneSettings[K]>) => update((s) => ({ ...s, [key]: { ...s[key], ...patch } }));
+  const set = <K extends Group>(key: K, patch: Partial<SceneSettings[K]>) => update((s) => ({ ...s, [key]: { ...s[key], ...patch } }));
+
+  // The Scene step's own view: looking around there never moves the camera of the renders.
+  const [look, setLook] = useState<Look>(() => ({ preset: initial.camera.preset, free: initial.camera.free }));
+  const inScene = mode === "scene";
 
   const hd = useHdEnvironments();
   // Every meuble as built (the same object while its design is unchanged).
@@ -179,7 +203,10 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
   const leaveStill = useCallback(() => setStill(null), []);
   useEffect(() => () => { if (still) URL.revokeObjectURL(still.url); }, [still]);
   const sceneKey = JSON.stringify(settings);
-  const shownStill = still && still.key === sceneKey ? still : null;
+  const shownStill = !inScene && still && still.key === sceneKey ? still : null;
+  // While a render runs, its camera stays, whichever step is shown.
+  const [shot, setShot] = useState<SceneCamera | null>(null);
+  const viewed = useMemo(() => (shot ? { ...settings, camera: shot } : inScene && !busy ? { ...settings, camera: { ...settings.camera, ...look, depthOfField: false } } : settings), [shot, inScene, busy, settings, look]);
   // The fronts' resolved poses of each meuble (from the viewport), shown in the Fronts list; a click on a front toggles it.
   const [frontsBy, setFrontsBy] = useState<ReadonlyMap<string, ResolvedFronts>>(new Map());
   const resolvers = useRef(new Map<string, (open: readonly OpenEntry[]) => ResolvedFronts>());
@@ -225,14 +252,42 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
   }, [update, infoOf, onSelect]);
 
   // Meubles in the room: where each stands (from the viewport), and what stopped the last move.
-  const [placed, setPlaced] = useState<readonly PlacedMeuble[]>([]);
+  const [roomShown, setRoomShown] = useState<RoomLayout | null>(null);
   const [blocked, setBlocked] = useState<string | null>(null);
-  useEffect(() => setBlocked(null), [selId]);
-  const blockedText = useCallback((b: Blocked) => (b.by === "wall" ? t.meubles.blockedWall : t.meubles.blockedMeuble(nameOf(b.id))), [t, nameOf]);
+  const layout = useMemo(() => roomShown ?? roomLayout(settings.room, meubles.filter((m) => placementOf(settings, m.id).visible).map((m) => ({ id: m.id, bounds: sceneBounds(m.layout), placement: placementOf(settings, m.id) }))), [roomShown, settings, meubles]);
+  const placed = layout.meubles;
+  // The objects of the room: placed automatically until one is changed, then the whole list is the scene's.
+  const objects = useMemo(() => roomObjects({ objects: settings.objects }, layout), [settings.objects, layout]);
+  const [objectId, setObjectId] = useState<string | null>(null);
+  const object = objects.find((o) => o.id === objectId) ?? null;
+  useEffect(() => setBlocked(null), [selId, objectId]);
+  const blockedText = useCallback((b: Blocked) => (b.by === "wall" ? t.meubles.blockedWall : b.by === "built" ? t.meubles.blockedBuilt : t.meubles.blockedMeuble(nameOf(b.id))), [t, nameOf]);
   const placeMeuble = useCallback((id: string, at: Pick<MeublePlacement, "x" | "y">, b: Blocked | null) => {
     setPlacement(id, at);
     setBlocked(b ? blockedText(b) : null);
   }, [setPlacement, blockedText]);
+  const setObjects = useCallback((list: SceneObject[], b: Blocked | null = null) => {
+    update((s) => ({ ...s, objects: list }));
+    setBlocked(b ? blockedText(b) : null);
+  }, [update, blockedText]);
+  /** An object at a new place, or what keeps it where it is. */
+  const applyObject = (m: ObjectMove) => (m.blocked ? setBlocked(blockedText(m.blocked)) : setObjects(m.objects));
+  const pickObject = useCallback((id: string) => {
+    setObjectId(id);
+    setPanel("objects");
+  }, []);
+  const toggleObject = (id: string) => setObjects(objects.map((o) => (o.id === id ? { ...o, visible: !o.visible } : o)));
+  const dropObject = (id: string) => {
+    setObjects(removeObject(objects, id));
+    setObjectId(null);
+  };
+  const newObject = (kind: PropKind) => {
+    const made = addObject(objects, kind, layout);
+    // What was added is meant to be seen.
+    update((s) => ({ ...s, objects: made.objects, decor: true }));
+    setObjectId(made.id);
+  };
+  const setDecor = (decor: boolean) => update((s) => ({ ...s, decor }));
   const turnSelected = (by: number) => {
     const m = view.current?.turn(selId, by);
     if (!m) return;
@@ -258,9 +313,9 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
     setBlocked(null);
     setPlacement(selId, { x: m.x, y: m.y, rotation: m.rotation });
   };
-  const frameSelected = () => {
-    const pose = view.current?.frame(selId);
-    if (pose) set("camera", { preset: "free", free: pose });
+  const frameMeuble = (id: string) => {
+    const pose = view.current?.frame(id);
+    if (pose) setLook({ preset: "free", free: pose });
   };
   // Shown again where it was, unless a meuble now stands there: then it goes back to an automatic place.
   const toggleVisible = (id: string) => {
@@ -272,17 +327,78 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
     setPlacement(id, taken ? { visible: true, x: null, y: null } : { visible: true });
   };
 
-  // Render keys: ⌘↵ renders, Esc stops (keeping the image so far), 1–4 the quality, R/L/C the tabs, [ ] the room,
-  // , . the light, V the camera view, F the engine, O the fronts (closed, open, custom).
-  const [panel, setPanel] = useState<"room" | "meubles" | "light" | "camera">("room");
+  const [panel, setPanel] = useState<"room" | "meubles" | "objects">("room");
+  const [renderTab, setRenderTab] = useState<"light" | "camera">("light");
   // The floor's or the walls' texture picker (G, ⇧G).
   const [surface, setSurface] = useState<Surface | null>(null);
   const openSurface = (which: Surface) => {
     setPanel("room");
     setSurface(which);
   };
+  // The plan of the real room, edited in its own window: the one of the scene, or the room on screen to start from.
+  const units: PlanUnit[] = useMemo(() => meubles.map((m) => {
+    const b = sceneBounds(m.layout);
+    return { id: m.id, name: m.name, width: b.max[0] - b.min[0], height: b.max[1] - b.min[1], depth: b.max[2] - b.min[2] };
+  }), [meubles]);
+  const shownUnits = units.filter((u) => placementOf(settings, u.id).visible);
+  const [planDraft, setPlanDraft] = useState<PlanDraft | null>(null);
+  const openPlan = () => {
+    const boxes = meubles.filter((m) => placementOf(settings, m.id).visible).map((m) => ({ id: m.id, bounds: sceneBounds(m.layout), placement: placementOf(settings, m.id) }));
+    const now = roomLayout(settings.room, boxes);
+    const plan = settings.room.plan ? planToEdit(settings.room.plan, settings, now.meubles, shownUnits) : planFromLayout(now);
+    const preset = settings.room.preset === "studio" ? "living" : settings.room.preset;
+    setPlanDraft({ plan, height: settings.room.plan ? settings.room.height : now.height, preset });
+  };
+  const usePlan = ({ plan, height, preset }: PlanDraft) => {
+    update((s) => withPlan({ ...s, room: { ...s.room, preset } }, { ...plan, active: true }, height));
+    setPlanDraft(null);
+  };
+  // Or read from a sketch, which the project keeps beside the plan (in place of the one before).
+  const [sketch, setSketch] = useState<{ file: File; key: number } | null>(null);
+  const readSketch = useCallback((file: File) => {
+    if (!drawingKind(file.name, file.type)) return void toast.error(t.intake.unsupported(file.name));
+    setSketch((s) => ({ file, key: (s?.key ?? 0) + 1 }));
+  }, [t]);
+  const picker = useFilePicker(ACCEPT, false, (files) => files[0] && readSketch(files[0]));
+  const useSketch = async (draft: PlanDraft, drawing: PreparedDrawing) => {
+    let sourceSha: string | null = null;
+    try {
+      if (!readOnly) {
+        const before = settings.room.plan?.sourceSha ?? null;
+        const bytes = Uint8Array.from(atob(drawing.image.base64), (c) => c.charCodeAt(0));
+        sourceSha = (await platform.projects.addAsset(projectId, { name: drawing.fileName, mediaType: drawing.image.mediaType, role: "other", bytes })).sha256;
+        const old = before && before !== sourceSha ? (await platform.projects.listAssets(projectId)).find((a) => a.sha256 === before) : undefined;
+        if (old?.role === "other" && !old.meubleId) await platform.projects.removeAsset(projectId, old.sha256);
+      }
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e)); // the plan is still used, without its sketch
+    }
+    usePlan({ ...draft, plan: { ...draft.plan, sourceSha } });
+    setSketch(null);
+  };
+  useRoomDrop(!inScene ? null : busy || planDraft || sketch || surface ? "busy" : readSketch);
+  // What does not fit, for the plan window (as the plan would place the units) and the Room tab (as they stand).
+  const fitText = useCallback((i: FitIssue, plan: RoomPlan) => {
+    const f = t.roomPlan.fit;
+    const name = nameOf(i.unit);
+    const fig = (v: number) => new Intl.NumberFormat(intl, { maximumFractionDigits: 0, useGrouping: false }).format(v);
+    switch (i.kind) {
+      case "wider": case "narrower": case "deeper": case "tall": return f[i.kind](name, fig(i.by));
+      case "wall": return f.wall(name);
+      case "built": return f.built(name, t.roomPlan.kinds[i.what]);
+      case "front": return f.front(name, `${p.room.column(i.front.column + 1)} · ${frontName(i.front, p.room)}`);
+      case "swing": return f.swing(t.roomPlan.numbered(t.roomPlan.kinds.door, piecesOf(plan).find((q) => q.id === i.item)?.n ?? 1), name);
+    }
+  }, [t, p, intl, nameOf]);
+  const planChecks = useCallback(({ plan, height }: PlanDraft) => {
+    const s = withPlan(settings, { ...plan, active: true }, height);
+    const boxes = meubles.filter((m) => placementOf(s, m.id).visible).map((m) => ({ id: m.id, bounds: sceneBounds(m.layout), placement: placementOf(s, m.id) }));
+    return roomFit(roomLayout({ ...s.room, props: false }, boxes), plan, meubles).map((i, n) => ({ key: `${i.unit}${i.kind}${n}`, text: fitText(i, plan), item: plan.spots.find((q) => q.meuble === i.unit)?.id ?? null }));
+  }, [settings, meubles, fitText]);
+  const misfits = useMemo(() => (inScene && settings.room.plan?.active ? roomFit(layout, settings.room.plan, meubles).map((i) => ({ unit: i.unit, text: fitText(i, settings.room.plan!) })) : []), [inScene, layout, settings.room.plan, meubles, fitText]);
   const panelRef = useRef(panel);
   panelRef.current = panel;
+  const ks = KEYMAP.scene;
   const kr = KEYMAP.render;
   const a = t.keys.a;
   const cycle = <T,>(list: readonly T[], value: T, step: 1 | -1) => list[(list.indexOf(value) + step + list.length) % list.length]!;
@@ -300,75 +416,155 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
     else setPlacement(selId, { doorsOpen: false });
   };
   const tm = t.meubles;
-  const renderKeys: ShortcutDef[] = [
-    { id: "render", keys: kr.render, label: a.render, group: "render", run: () => {
-      if (busy || !gpu || readOnly) return false;
-      void render();
-    } },
+  const nextView = (current: CameraPreset, free: unknown) => cycle(CAMERA_PRESETS.filter((x) => x !== "free" || free), current, 1);
+  // Both steps: Esc stops a render under way (keeping the image so far), O the fronts (closed, open, custom).
+  const shared: ShortcutDef[] = [
     { id: "stop", keys: kr.stop, label: a.stop, group: "render", when: () => busy, run: () => {
-      if (traced && progress?.stage === "rendering") view.current?.stop();
-      else view.current?.cancel();
+      if (traced && progress?.stage === "rendering") stopRender();
+      else cancelRender();
     } },
-    ...(traced ? SAMPLE_COUNTS.map((n, i) => ({
-      id: `quality.${n}`, keys: [kr.draft, kr.standard, kr.high, kr.best][i]!, label: a.quality(p.render.qualities[n]!), group: "render" as const,
-      run: () => set("render", { samples: n }),
-    })) : []),
-    { id: "tab.room", keys: kr.room, label: a.roomTab, group: "view", run: () => setPanel("room") },
-    { id: "tab.light", keys: kr.light, label: a.lightTab, group: "view", run: () => setPanel("light") },
-    { id: "tab.camera", keys: kr.camera, label: a.cameraTab, group: "view", run: () => setPanel("camera") },
-    { id: "tab.meubles", keys: kr.meubles, label: tm.tab, group: "view", run: () => setPanel("meubles") },
-    ...(sel ? [
-      { id: "meuble.turn", keys: kr.turn, label: tm.turn, group: "render" as const, run: () => (busy ? false : turnSelected(90)) },
-      { id: "meuble.turnBack", keys: kr.turnBack, label: tm.turnBack, group: "render" as const, run: () => (busy ? false : turnSelected(-90)) },
-      { id: "meuble.toggle", keys: kr.toggleMeuble, label: tm.toggle, group: "render" as const, run: () => (busy ? false : toggleVisible(selId)) },
-      { id: "meuble.wall", keys: kr.wallMeuble, label: tm.reset, group: "render" as const, run: () => (busy || !placement.visible ? false : placeSelected({ x: null, y: null, rotation: 0 })) },
-      { id: "meuble.focus", keys: kr.focusMeuble, label: tm.focus, group: "render" as const, run: () => (busy || !placement.visible ? false : frameSelected()) },
-    ] : []),
-    { id: "room.floor", keys: kr.floorTexture, label: p.room.chooseFloor, group: "render", run: () => (busy ? false : openSurface("floor")) },
-    { id: "room.walls", keys: kr.wallTexture, label: p.room.chooseWalls, group: "render", run: () => (busy ? false : openSurface("walls")) },
-    { id: "room.previous", keys: kr.previousRoom, label: a.previousRoom, group: "render", run: room(-1) },
-    { id: "room.next", keys: kr.nextRoom, label: a.nextRoom, group: "render", run: room(1) },
-    { id: "light.previous", keys: kr.previousLight, label: a.previousLight, group: "render", run: light(-1) },
-    { id: "light.next", keys: kr.nextLight, label: a.nextLight, group: "render", run: light(1) },
-    { id: "view.next", keys: kr.nextView, label: a.nextView, group: "render", run: () => {
-      const views = CAMERA_PRESETS.filter((x) => x !== "free" || settings.camera.free);
-      set("camera", { preset: cycle(views, settings.camera.preset, 1) });
-    } },
-    { id: "engine", keys: kr.engine, label: a.engine, group: "render", run: () => set("render", { engine: traced ? "fast" : "pathtraced" }) },
     ...(frontInfo.length ? [{ id: "fronts", keys: kr.cycleFronts, label: a.cycleFronts, group: "render" as const, run: () => {
       // A render shows the fronts as they were when it started: they stay put until it ends.
       if (busy) return false;
       cycleFronts();
     } }] : []),
+    { id: "decor", keys: kr.decor, label: t.objects.toggle, group: "view", run: () => (busy ? false : setDecor(!settings.decor)) },
   ];
-  useShortcuts("step", renderKeys, t.keys.steps.render);
+  const onObject = inScene && panel === "objects" ? object : null;
+  // Scene: R/M the tabs, P the plan, G and ⇧G the textures, [ ] the room, V the view, T, ⇧T, H, Z and W the selected unit.
+  const sceneKeys = (): ShortcutDef[] => [
+    { id: "tab.room", keys: ks.room, label: a.roomTab, group: "view", run: () => setPanel("room") },
+    { id: "tab.meubles", keys: ks.meubles, label: tm.tab, group: "view", run: () => setPanel("meubles") },
+    { id: "tab.objects", keys: ks.objects, label: t.objects.tab, group: "view", run: () => setPanel("objects") },
+    { id: "look.next", keys: ks.nextView, label: a.nextView, group: "view", run: () => (busy ? false : setLook((l) => ({ ...l, preset: nextView(l.preset, l.free) }))) },
+    ...(onObject ? [
+      { id: "object.turn", keys: ks.turn, label: tm.turn, group: "render" as const, run: () => (busy ? false : applyObject(turnObject(objects, onObject.id, 90, layout))) },
+      { id: "object.turnBack", keys: ks.turnBack, label: tm.turnBack, group: "render" as const, run: () => (busy ? false : applyObject(turnObject(objects, onObject.id, -90, layout))) },
+      { id: "object.toggle", keys: ks.toggleMeuble, label: t.objects.toggleOne, group: "render" as const, run: () => (busy ? false : toggleObject(onObject.id)) },
+      { id: "object.remove", keys: ks.removeObject, label: t.objects.remove, group: "render" as const, run: () => (busy ? false : dropObject(onObject.id)) },
+      { id: "object.leave", keys: ks.leaveObject, label: t.objects.leave, group: "view" as const, when: () => !busy, run: () => setObjectId(null) },
+    ] : []),
+    ...(sel && !onObject ? [
+      { id: "meuble.turn", keys: ks.turn, label: tm.turn, group: "render" as const, run: () => (busy ? false : turnSelected(90)) },
+      { id: "meuble.turnBack", keys: ks.turnBack, label: tm.turnBack, group: "render" as const, run: () => (busy ? false : turnSelected(-90)) },
+      { id: "meuble.toggle", keys: ks.toggleMeuble, label: tm.toggle, group: "render" as const, run: () => (busy ? false : toggleVisible(selId)) },
+      { id: "meuble.wall", keys: ks.wallMeuble, label: tm.reset, group: "render" as const, run: () => (busy || !placement.visible ? false : placeSelected({ x: null, y: null, rotation: 0 })) },
+      { id: "meuble.focus", keys: ks.focusMeuble, label: tm.focus, group: "render" as const, run: () => (busy || !placement.visible ? false : frameMeuble(selId)) },
+    ] : []),
+    { id: "room.plan", keys: ks.plan, label: settings.room.plan ? t.roomPlan.edit : t.roomPlan.draw, group: "render", run: () => (busy ? false : openPlan()) },
+    { id: "room.sketch", keys: [], label: t.roomPlan.read, group: "render", run: () => (busy ? false : picker.open()) },
+    { id: "room.floor", keys: ks.floorTexture, label: p.room.chooseFloor, group: "render", run: () => (busy ? false : openSurface("floor")) },
+    { id: "room.walls", keys: ks.wallTexture, label: p.room.chooseWalls, group: "render", run: () => (busy ? false : openSurface("walls")) },
+    { id: "room.previous", keys: ks.previousRoom, label: a.previousRoom, group: "render", run: room(-1) },
+    { id: "room.next", keys: ks.nextRoom, label: a.nextRoom, group: "render", run: room(1) },
+  ];
+  // Render: ⌘↵ renders, 1–4 the quality, L/C the tabs, , . the light, V the camera view, F the engine.
+  const renderKeys = (): ShortcutDef[] => [
+    { id: "render", keys: kr.render, label: a.render, group: "render", run: () => {
+      if (busy || !gpu || readOnly) return false;
+      void render();
+    } },
+    ...(traced ? SAMPLE_COUNTS.map((n, i) => ({
+      id: `quality.${n}`, keys: [kr.draft, kr.standard, kr.high, kr.best][i]!, label: a.quality(p.render.qualities[n]!), group: "render" as const,
+      run: () => set("render", { samples: n }),
+    })) : []),
+    ...(settings.views.length ? [{ id: "render.all", keys: [], label: t.views.renderAll(settings.views.length), group: "render" as const, run: () => {
+      if (busy || !gpu || readOnly) return false;
+      void renderAll();
+    } }] : []),
+    { id: "view.save", keys: [], label: t.views.save, group: "view", run: () => (busy ? false : update((s) => ({ ...s, views: saveView(s.views, s.camera, t.views.defaultName).views }))) },
+    ...settings.views.map((v) => ({ id: `view.${v.id}`, keys: [], label: t.views.go(v.name), group: "view" as const, run: () => (busy ? false : set("camera", v.camera)) })),
+    { id: "tab.light", keys: kr.light, label: a.lightTab, group: "view", run: () => setRenderTab("light") },
+    { id: "tab.camera", keys: kr.camera, label: a.cameraTab, group: "view", run: () => setRenderTab("camera") },
+    { id: "light.previous", keys: kr.previousLight, label: a.previousLight, group: "render", run: light(-1) },
+    { id: "light.next", keys: kr.nextLight, label: a.nextLight, group: "render", run: light(1) },
+    { id: "view.next", keys: kr.nextView, label: a.nextView, group: "render", run: () => set("camera", { preset: nextView(settings.camera.preset, settings.camera.free) }) },
+    { id: "engine", keys: kr.engine, label: a.engine, group: "render", run: () => set("render", { engine: traced ? "fast" : "pathtraced" }) },
+  ];
+  useShortcuts("step", [...shared, ...(inScene ? sceneKeys() : renderKeys())], t.keys.steps[mode]);
 
+  /** Makes one image with a camera and adds it to the project; null: cancelled. */
+  const shoot = async (used: SceneSettings, name?: string) => {
+    const hdName = hdFile(used.environment.id);
+    const hdBytes = used.render.engine === "pathtraced" && hd.present.has(hdName) ? await platform.sceneAssets.read(hdName).catch(() => null) : null;
+    const image = await view.current!.render(setProgress, hdBytes);
+    if (!image) return null;
+    const record: Omit<RenderRecord, "sha256" | "mediaType"> = {
+      id: newRenderId(), width: image.width, height: image.height, createdAt: new Date().toISOString(), engine: used.render.engine,
+      samples: image.samples, denoised: image.denoised, durationMs: Math.round(image.durationMs), settings: recordSettings(used), ...(name ? { name } : {}),
+    };
+    await flush();
+    const project = await addRender(projectId, { bytes: image.png, mediaType: "image/png", name: `${record.id}.png` }, record, profile);
+    setGallery({ renders: project.scene.renders, thumbnailRender: project.scene.thumbnailRender });
+    onSceneChange(project.scene);
+    return image;
+  };
+  const starting = (samples: number): RenderProgress => ({ stage: "building", samples: 0, target: samples, elapsed: 0 });
+  const failed = (e: unknown) => {
+    const reason = e instanceof Error ? e.message : String(e);
+    setError(reason);
+    toast.error(p.render.failed(reason));
+  };
+  /** Cancelled, or asked to end at the image under way. */
+  const halted = useRef(false);
+  useEffect(() => () => { halted.current = true; }, []);
+  /** Waits for the 3D view, still loading just after the step opens; false: cancelled meanwhile. */
+  const viewReady = async () => {
+    while (!view.current && !halted.current) await frames(1);
+    return !halted.current;
+  };
   const render = async () => {
-    if (!view.current || busy) return;
+    if (busy) return;
     setError(null);
+    halted.current = false;
     const used = settings;
-    setProgress({ stage: "building", samples: 0, target: used.render.samples, elapsed: 0 });
+    setProgress(starting(used.render.samples));
     try {
-      const hdName = hdFile(used.environment.id);
-      const hdBytes = used.render.engine === "pathtraced" && hd.present.has(hdName) ? await platform.sceneAssets.read(hdName).catch(() => null) : null;
-      const image = await view.current.render(setProgress, hdBytes);
+      const image = (await viewReady()) && (await shoot(used));
       if (!image) return;
       setStill({ url: URL.createObjectURL(new Blob([image.png as BlobPart], { type: "image/png" })), key: JSON.stringify(used) });
-      const record: Omit<RenderRecord, "sha256" | "mediaType"> = {
-        id: newRenderId(), width: image.width, height: image.height, createdAt: new Date().toISOString(), engine: used.render.engine,
-        samples: image.samples, denoised: image.denoised, durationMs: Math.round(image.durationMs), settings: used,
-      };
-      await flush();
-      const project = await addRender(projectId, { bytes: image.png, mediaType: "image/png", name: `${record.id}.png` }, record, profile);
-      setGallery({ renders: project.scene.renders, thumbnailRender: project.scene.thumbnailRender });
-      onSceneChange(project.scene);
       toast.success(p.render.saved);
     } catch (e) {
-      const reason = e instanceof Error ? e.message : String(e);
-      setError(reason);
-      toast.error(p.render.failed(reason));
+      failed(e);
     } finally {
       setProgress(null);
+    }
+  };
+  // Every saved view, one after the other; Stop keeps the image under way and ends there, Cancel leaves it out.
+  const [batch, setBatch] = useState<{ name: string; at: number; of: number } | null>(null);
+  const stopRender = () => {
+    halted.current = true;
+    view.current?.stop();
+  };
+  const cancelRender = () => {
+    halted.current = true;
+    view.current?.cancel();
+  };
+  const renderAll = async () => {
+    if (busy || !settings.views.length) return;
+    setError(null);
+    halted.current = false;
+    const used = settings;
+    let made = 0;
+    try {
+      for (const [i, v] of used.views.entries()) {
+        setProgress(starting(used.render.samples));
+        setBatch({ name: v.name, at: i + 1, of: used.views.length });
+        setShot(v.camera);
+        if (!(await viewReady())) break;
+        // The view shows that camera, and hides the walls in front of it, before it is drawn.
+        await frames(6);
+        if (halted.current || !(await shoot({ ...used, camera: v.camera }, v.name))) break;
+        made += 1;
+        if (halted.current) break;
+      }
+    } catch (e) {
+      failed(e);
+    } finally {
+      setShot(null);
+      setBatch(null);
+      setProgress(null);
+      if (made) toast.success(t.views.saved(made));
     }
   };
 
@@ -382,38 +578,64 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
     }
   };
 
+  const tabsList = "w-full [&>button]:min-w-0 [&>button]:overflow-hidden [&>button]:px-1 [&>button]:text-xs";
+  const StepIcon = inScene ? Armchair : Aperture;
   const side = (
-    <aside aria-label={p.tabs.label} className="flex min-h-0 flex-1 flex-col">
+    <aside aria-label={inScene ? p.tabs.label : p.tabs.renderLabel} className="flex min-h-0 flex-1 flex-col">
       <div className="flex h-12 shrink-0 items-center gap-1 border-b border-border-soft px-5 short:h-11">
-        <h2 className="flex items-center gap-1.5 text-base font-semibold"><Aperture className="size-4 text-muted-foreground" />{p.title}</h2>
+        <h2 className="flex items-center gap-1.5 text-base font-semibold"><StepIcon className="size-4 text-muted-foreground" />{t.keys.steps[mode]}</h2>
       </div>
-      <Tabs value={panel} onValueChange={(v) => setPanel(v as typeof panel)} className="flex min-h-0 flex-1 flex-col gap-0">
-        <div className="shrink-0 px-5 pt-3">
-          <TabsList aria-label={p.tabs.label} className="w-full [&>button]:min-w-0 [&>button]:overflow-hidden [&>button]:px-1 [&>button]:text-xs">
-            <KeyTab value="room" label={p.tabs.room} keys={kr.room} />
-            <KeyTab value="meubles" label={tm.tab} keys={kr.meubles} />
-            <KeyTab value="light" label={p.tabs.light} keys={kr.light} />
-            <KeyTab value="camera" label={p.tabs.camera} keys={kr.camera} />
-          </TabsList>
-        </div>
-        <ScrollArea type="always" className="min-h-0 flex-1">
-          <TabsContent value="room" className="grid gap-4 px-5 pt-3 pb-6"><RoomPanel settings={settings} set={set} update={update} onSurface={openSurface} disabled={busy} /></TabsContent>
-          <TabsContent value="meubles" className="grid gap-4 px-5 pt-3 pb-6">
-            <MeublesPanel meubles={meubles} selected={selId} onSelect={onSelect} settings={settings} placed={placed} blocked={blocked} disabled={busy}
-              onToggle={toggleVisible} onFocus={(id) => { onSelect(id); const pose = view.current?.frame(id); if (pose) set("camera", { preset: "free", free: pose }); }}
-              onTurn={turnSelected} onPlace={placeSelected} onStyling={(v) => setPlacement(selId, { styling: v })}
-              fronts={sel && (
-                <FrontsControl placement={placement} onChange={(patch) => setPlacement(selId, patch)} furniture={sel} resolved={fronts} disabled={busy}
-                  resolve={(open) => resolvers.current.get(selId)?.(open) ?? null} refused={refused?.meuble === selId ? refused : null}
-                  onRefuse={(source, r) => refuseFront(selId, source, r)} />
-              )} />
-          </TabsContent>
-          <TabsContent value="light" className="grid gap-4 px-5 pt-3 pb-6"><LightPanel settings={settings} set={set} hd={hd} /></TabsContent>
-          <TabsContent value="camera" className="grid gap-4 px-5 pt-3 pb-6"><CameraPanel settings={settings} set={set} /></TabsContent>
-        </ScrollArea>
-      </Tabs>
-      <RenderPanel settings={settings} set={set} progress={progress} error={error} disabled={!gpu || readOnly}
-        onRender={() => void render()} onStop={() => view.current?.stop()} onCancel={() => view.current?.cancel()} />
+      {inScene ? (
+        <Tabs key="scene" value={panel} onValueChange={(v) => setPanel(v as typeof panel)} className="flex min-h-0 flex-1 flex-col gap-0">
+          <div className="shrink-0 px-5 pt-3">
+            <TabsList aria-label={p.tabs.label} className={tabsList}>
+              <KeyTab value="room" label={p.tabs.room} keys={ks.room} />
+              <KeyTab value="meubles" label={tm.tab} keys={ks.meubles} />
+              <KeyTab value="objects" label={t.objects.tab} keys={ks.objects} />
+            </TabsList>
+          </div>
+          <ScrollArea type="always" className="min-h-0 flex-1">
+            <TabsContent value="room" className="grid gap-4 px-5 pt-3 pb-6"><RoomPanel misfits={misfits} onMisfit={(id) => { onSelect(id); setPanel("meubles"); }} settings={settings} set={set} update={update} onSurface={openSurface} onPlan={openPlan} onSketch={picker.open} disabled={busy} /></TabsContent>
+            <TabsContent value="meubles" className="grid gap-4 px-5 pt-3 pb-6">
+              <MeublesPanel meubles={meubles} selected={selId} onSelect={onSelect} settings={settings} placed={placed} blocked={blocked} disabled={busy}
+                onToggle={toggleVisible} onFocus={(id) => { onSelect(id); frameMeuble(id); }}
+                onTurn={turnSelected} onPlace={placeSelected} onStyling={(v) => setPlacement(selId, { styling: v })}
+                fronts={sel && (
+                  <FrontsControl placement={placement} onChange={(patch) => setPlacement(selId, patch)} furniture={sel} resolved={fronts} disabled={busy}
+                    resolve={(open) => resolvers.current.get(selId)?.(open) ?? null} refused={refused?.meuble === selId ? refused : null}
+                    onRefuse={(source, r) => refuseFront(selId, source, r)} />
+                )} />
+            </TabsContent>
+            <TabsContent value="objects" className="grid gap-4 px-5 pt-3 pb-6">
+              <ObjectsPanel objects={objects} automatic={settings.objects === null && settings.room.props} decor={settings.decor} room={layout} selected={object?.id ?? null} blocked={blocked} disabled={busy}
+                onDecor={setDecor} onSelect={setObjectId} onToggle={toggleObject} onRemove={dropObject} onAdd={newObject}
+                onAutomatic={() => { update((s) => ({ ...s, objects: null, room: { ...s.room, props: true } })); setObjectId(null); }}
+                onPlace={(id, at) => applyObject(placeObject(objects, id, at, layout))} onTurn={(by) => object && applyObject(turnObject(objects, object.id, by, layout))} />
+            </TabsContent>
+          </ScrollArea>
+        </Tabs>
+      ) : (
+        <Tabs key="render" value={renderTab} onValueChange={(v) => setRenderTab(v as typeof renderTab)} className="flex min-h-0 flex-1 flex-col gap-0">
+          <div className="shrink-0 px-5 pt-3">
+            <TabsList aria-label={p.tabs.renderLabel} className={tabsList}>
+              <KeyTab value="light" label={p.tabs.light} keys={kr.light} />
+              <KeyTab value="camera" label={p.tabs.camera} keys={kr.camera} />
+            </TabsList>
+          </div>
+          <ScrollArea type="always" className="min-h-0 flex-1">
+            <TabsContent value="light" className="grid gap-4 px-5 pt-3 pb-6"><LightPanel settings={settings} set={set} hd={hd} /></TabsContent>
+            <TabsContent value="camera" className="grid gap-4 px-5 pt-3 pb-6">
+              <CameraPanel settings={settings} set={set} />
+              <Separator />
+              <SavedViews views={settings.views} camera={settings.camera} disabled={busy} onChange={(views) => update((s) => ({ ...s, views }))} onGo={(v) => set("camera", v.camera)} />
+            </TabsContent>
+          </ScrollArea>
+        </Tabs>
+      )}
+      {inScene
+        ? progress && <div className="shrink-0 border-t px-5 py-3"><RenderStatus progress={progress} traced={traced} batch={batch} onStop={stopRender} onCancel={cancelRender} /></div>
+        : <RenderPanel settings={settings} set={set} progress={progress} error={error} disabled={!gpu || readOnly}
+            onRender={() => void render()} onRenderAll={settings.views.length > 0 ? () => void renderAll() : undefined} views={settings.views.length} batch={batch} onStop={stopRender} onCancel={cancelRender} />}
     </aside>
   );
 
@@ -425,26 +647,55 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
         <ResizablePanel id="present-main" minSize={420} className="relative flex min-h-0 flex-col">
           <section aria-label={p.viewport} className="canvas-grid relative min-h-0 flex-1 overflow-hidden">
             {gpu ? (
-              <Viewport settings={settings} meubles={meubles} handle={view} busy={busy}
+              <Viewport settings={viewed} meubles={meubles} handle={view} busy={busy}
                 still={!busy && shownStill ? { url: shownStill.url, label: p.render.shown } : null} onLeaveStill={leaveStill}
-                onFreeCamera={(pose) => set("camera", { preset: "free", free: pose })} onFronts={onFronts} onFrontClick={clickFront} onFrontDrag={dragFront} onFrontRefuse={refuseFront}
-                onSelectMeuble={onSelect} onPlaceMeuble={placeMeuble} onPlaced={setPlaced} />
+                onFreeCamera={(pose) => (inScene ? setLook({ preset: "free", free: pose }) : set("camera", { preset: "free", free: pose }))} onFronts={onFronts} onFrontClick={clickFront} onFrontDrag={dragFront} onFrontRefuse={refuseFront}
+                onSelectMeuble={onSelect} onPlaceMeuble={inScene ? placeMeuble : undefined} onRoom={setRoomShown}
+                object={onObject?.id ?? null} onSelectObject={pickObject} onObjects={inScene ? setObjects : undefined} />
             ) : (
               <p className="absolute inset-x-4 top-4 text-sm text-foreground" role="status">{p.unavailable}</p>
             )}
+            {gpu && (
+              <div role="toolbar" aria-label={p.viewport} className="floating absolute bottom-3 left-3 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-1 p-1">
+                {inScene && <Segmented label={p.camera.view} value={look.preset} onChange={(v) => !busy && setLook((l) => ({ ...l, preset: v }))}
+                  options={CAMERA_PRESETS.filter((x) => x !== "free").map((x) => ({ value: x, label: p.camera.presets[x], keys: ks.nextView }))} />}
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Toggle size="sm" pressed={settings.decor} disabled={busy} onPressedChange={setDecor} aria-keyshortcuts={ariaKeys(ks.decor)}
+                      className="gap-1.5 px-2.5 text-xs text-muted-foreground hover:text-foreground aria-pressed:bg-primary-soft aria-pressed:text-primary-ink"><Flower2 />{t.objects.show}</Toggle>
+                  </TooltipTrigger>
+                  <TooltipContent><TipWithKeys label={t.objects.toggle} keys={ks.decor} /></TooltipContent>
+                </Tooltip>
+              </div>
+            )}
           </section>
-          <Gallery projectId={projectId} projectName={projectName} renders={gallery.renders} thumbnail={gallery.thumbnailRender} intl={intl} readOnly={readOnly}
+          {!inScene && <Gallery projectId={projectId} projectName={projectName} renders={gallery.renders} thumbnail={gallery.thumbnailRender} intl={intl} readOnly={readOnly}
             onDelete={(id) => void galleryAction(() => deleteRender(projectId, id, profile))}
             onThumbnail={(id) => void galleryAction(() => setThumbnailRender(projectId, id, profile))}
-            onUseSettings={(s) => update(() => s)} />
+            onUseSettings={(used) => update((s) => reuseSettings(s, used))} />}
         </ResizablePanel>
       </WorkPanels>
       {surface && <SurfacePickerDialog surface={surface} room={settings.room} onClose={() => setSurface(null)} onChange={(patch) => set("room", patch)} />}
+      {planDraft && <RoomPlanDialog start={planDraft} units={shownUnits} checks={planChecks} onUse={usePlan} onClose={() => setPlanDraft(null)}
+        sketch={planDraft.plan.sourceSha ? <KeptSketch projectId={projectId} sha={planDraft.plan.sourceSha} /> : undefined} />}
+      {picker.input}
+      {sketch && <SketchReader key={sketch.key} file={sketch.file} units={shownUnits} preset={settings.room.preset === "studio" ? "living" : settings.room.preset} checks={planChecks} onUse={(d, s) => void useSketch(d, s)}
+        onByHand={() => { setSketch(null); openPlan(); }} onClose={() => setSketch(null)} />}
     </div>
   );
 }
 
-type Set = <K extends keyof SceneSettings>(key: K, patch: Partial<SceneSettings[K]>) => void;
+/** Where the Scene step looks from. */
+type Look = Pick<SceneSettings["camera"], "preset" | "free">;
+
+/** Lets the view draw itself `n` times. */
+const frames = async (n: number) => {
+  for (let i = 0; i < n; i++) await new Promise((done) => requestAnimationFrame(done));
+};
+
+/** The settings kept in groups, changed field by field. */
+type Group = "room" | "environment" | "camera" | "render";
+type Set = <K extends Group>(key: K, patch: Partial<SceneSettings[K]>) => void;
 
 /** A label over its control, with an explanation behind an info tip. */
 function Row({ label, hint, htmlFor, children, aside }: { label: string; hint?: string; htmlFor?: string; children: ReactNode; aside?: ReactNode }) {
@@ -460,26 +711,32 @@ function Row({ label, hint, htmlFor, children, aside }: { label: string; hint?: 
   );
 }
 
-function SwitchRow({ id, label, hint, checked, onChange }: { id: string; label: string; hint?: string; checked: boolean; onChange: (v: boolean) => void }) {
+function SwitchRow({ id, label, hint, checked, disabled, onChange }: { id: string; label: string; hint?: string; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void }) {
   return (
     <div className="flex min-w-0 items-center gap-2">
       <Label htmlFor={id} className="min-w-0 truncate">{label}</Label>
       {hint && <InfoTip label={label}>{hint}</InfoTip>}
-      <Switch id={id} checked={checked} onCheckedChange={onChange} className="ml-auto" />
+      <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onChange} className="ml-auto" />
     </div>
   );
 }
 
 const chip = "h-8 min-w-0 rounded-md border bg-card px-2 text-xs text-muted-foreground hover:text-foreground data-[state=on]:border-highlight data-[state=on]:bg-primary-soft data-[state=on]:text-primary-ink data-[state=on]:ring-1 data-[state=on]:ring-highlight";
 
-function RoomPanel({ settings, set, update, onSurface, disabled }: {
+function RoomPanel({ misfits, onMisfit, settings, set, update, onSurface, onPlan, onSketch, disabled }: {
+  /** Lines about the units that do not fit the plan. */
+  misfits: ReadonlyArray<{ unit: string; text: string }>;
+  onMisfit: (unit: string) => void;
   settings: SceneSettings;
   set: Set;
   update: (c: (s: SceneSettings) => SceneSettings) => void;
   onSurface: (which: Surface) => void;
+  onPlan: () => void;
+  onSketch: () => void;
   disabled: boolean;
 }) {
-  const { t } = useI18n();
+  const { t, intl } = useI18n();
+  const pl = t.roomPlan;
   const r = t.present.room;
   const room = settings.room;
   const choosePreset = (preset: RoomPreset) => {
@@ -487,16 +744,62 @@ function RoomPanel({ settings, set, update, onSurface, disabled }: {
     // A preset brings its walls, floor and window; the sizes go back to automatic.
     update((s) => ({ ...s, room: { ...s.room, preset, wallColor: spec.wallColor, floor: spec.floor, floorTexture: null, wallTexture: null, window: spec.window, width: null, depth: null } }));
   };
+  const onPlanNow = !!room.plan?.active;
+  const fig = (v: number) => new Intl.NumberFormat(intl, { maximumFractionDigits: 0, useGrouping: false }).format(v);
+  const planSize = useMemo(() => {
+    if (!room.plan) return "";
+    const { outline } = planShell(room.plan, room.height);
+    const span = (i: 0 | 1) => Math.max(...outline.map((p) => p[i])) - Math.min(...outline.map((p) => p[i]));
+    return pl.size(fig(span(0)), fig(span(1)), fig(room.height));
+  }, [room.plan, room.height, pl]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
+      <section aria-label={pl.title} className="grid gap-3">
+        <div className="grid min-w-0 gap-0.5">
+          <h3 className="min-w-0 truncate text-sm font-semibold">{onPlanNow ? pl.mine : pl.title}</h3>
+          {onPlanNow && <p className="text-xs text-muted-foreground tabular-nums">{planSize}</p>}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Tooltip>
+            <TooltipTrigger asChild><Button type="button" variant="outline" size="sm" disabled={disabled} onClick={onSketch}><ScanText />{pl.read}</Button></TooltipTrigger>
+            <TooltipContent className="max-w-64">{pl.readHint}</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button type="button" variant="outline" size="sm" disabled={disabled} aria-keyshortcuts={ariaKeys(KEYMAP.scene.plan)} onClick={onPlan}><DraftingCompass />{room.plan ? pl.edit : pl.draw}</Button>
+            </TooltipTrigger>
+            <TooltipContent className="grid max-w-64 gap-1">{!room.plan && <span>{pl.drawHint}</span>}<TipWithKeys label={room.plan ? pl.edit : pl.draw} keys={KEYMAP.scene.plan} /></TooltipContent>
+          </Tooltip>
+          {room.plan && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={() => update((s) => withPlan(s, { ...s.room.plan!, active: !s.room.plan!.active }))}>{onPlanNow ? pl.standard : pl.usePlan}</Button>
+              </TooltipTrigger>
+              {onPlanNow && <TooltipContent>{pl.standardHint}</TooltipContent>}
+            </Tooltip>
+          )}
+        </div>
+        {misfits.length > 0 && (
+          <ul aria-label={pl.fit.label} className="grid gap-1.5">
+            {misfits.map((m, i) => (
+              <li key={i} className="flex min-w-0 items-start gap-2 text-xs">
+                <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+                <button type="button" onClick={() => onMisfit(m.unit)} className="min-w-0 flex-1 rounded-sm text-left outline-hidden hover:underline focus-visible:ring-2 focus-visible:ring-ring">{m.text}</button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {onPlanNow && <SwitchRow id="present-cutaway" label={pl.cutaway} hint={pl.cutawayHint} checked={room.plan!.cutaway} onChange={(v) => set("room", { plan: { ...room.plan!, cutaway: v } })} />}
+      </section>
+      <Separator />
       <Row label={r.preset}>
         <ToggleGroup type="single" value={room.preset} aria-label={r.preset} spacing={1.5} onValueChange={(v) => v && choosePreset(v as RoomPreset)} className="grid w-full grid-cols-2 gap-1.5">
-          {ROOM_PRESETS.map((x) => <ToggleGroupItem key={x} value={x} className={cn(chip, "justify-start")}>{r.presets[x]}</ToggleGroupItem>)}
+          {ROOM_PRESETS.filter((x) => !onPlanNow || x !== "studio").map((x) => <ToggleGroupItem key={x} value={x} className={cn(chip, "justify-start")}>{r.presets[x]}</ToggleGroupItem>)}
         </ToggleGroup>
       </Row>
       <Row label={r.walls}>
         <div className="grid gap-2">
-        <SurfaceButton surface="walls" room={room} keys={KEYMAP.render.wallTexture} disabled={disabled} onOpen={() => onSurface("walls")} />
+        <SurfaceButton surface="walls" room={room} keys={KEYMAP.scene.wallTexture} disabled={disabled} onOpen={() => onSurface("walls")} />
         {!room.wallTexture && <ToggleGroup type="single" value={room.wallColor} aria-label={r.walls} spacing={1} onValueChange={(v) => v && set("room", { wallColor: v })} className="flex flex-wrap gap-1.5">
           {WALL_COLOURS.map((c) => (
             <ToggleGroupItem key={c} value={c} aria-label={r.wallColour(c)} title={c}
@@ -507,9 +810,10 @@ function RoomPanel({ settings, set, update, onSurface, disabled }: {
         </div>
       </Row>
       <Row label={r.floor}>
-        <SurfaceButton surface="floor" room={room} keys={KEYMAP.render.floorTexture} disabled={disabled} onOpen={() => onSurface("floor")} />
+        <SurfaceButton surface="floor" room={room} keys={KEYMAP.scene.floorTexture} disabled={disabled} onOpen={() => onSurface("floor")} />
       </Row>
-      <Row label={r.size} hint={r.sizeHint}>
+      {/* A room from a plan has its sizes, windows and doors on the plan. */}
+      {!onPlanNow && <Row label={r.size} hint={r.sizeHint}>
         <div className="grid grid-cols-2 gap-2">
           <NumberField label={r.width} unit="mm" integer value={room.width ?? undefined} placeholder={r.auto}
             onChange={(v) => v === undefined ? set("room", { width: null }) : v >= 1500 && v <= 20000 && set("room", { width: Math.round(v) })} />
@@ -518,14 +822,13 @@ function RoomPanel({ settings, set, update, onSurface, disabled }: {
           <NumberField label={r.height} unit="mm" integer value={room.height}
             onChange={(v) => v !== undefined && v >= 2200 && v <= 5000 && set("room", { height: Math.round(v) })} />
         </div>
-      </Row>
-      {room.preset !== "studio" && (
+      </Row>}
+      {!onPlanNow && room.preset !== "studio" && (
         <div className="grid gap-3">
           <SwitchRow id="present-window" label={r.window} checked={room.window} onChange={(v) => set("room", { window: v })} />
           <SwitchRow id="present-door" label={r.door} checked={room.door} onChange={(v) => set("room", { door: v })} />
         </div>
       )}
-      <SwitchRow id="present-props" label={r.props} hint={r.propsHint} checked={room.props} onChange={(v) => set("room", { props: v })} />
     </>
   );
 }
@@ -553,7 +856,7 @@ function MeublesPanel({ meubles, selected, onSelect, settings, placed, blocked, 
   const { t, intl } = useI18n();
   const m = t.meubles;
   const r = t.present.room;
-  const kr = KEYMAP.render;
+  const kr = KEYMAP.scene;
   const sel = meubles.find((x) => x.id === selected) ?? null;
   const p = placementOf(settings, selected);
   const at = placed.find((x) => x.id === selected) ?? null;
@@ -641,7 +944,7 @@ function MeublesPanel({ meubles, selected, onSelect, settings, placed, blocked, 
       </div>
       <Separator />
       {fronts}
-      <SwitchRow id="present-styling" label={r.styling} hint={r.stylingHint} checked={p.styling} onChange={onStyling} />
+      <SwitchRow id="present-styling" label={r.styling} hint={settings.decor ? r.stylingHint : t.objects.off} disabled={!settings.decor} checked={p.styling} onChange={onStyling} />
     </>
   );
 }
@@ -787,23 +1090,56 @@ function duration(ms: number, intl: string): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-function RenderPanel({ settings, set, progress, error, disabled, onRender, onStop, onCancel }: {
+/** How far a render is, with Stop and Cancel. */
+function RenderStatus({ progress, batch, traced, onStop, onCancel }: { progress: RenderProgress; batch: { name: string; at: number; of: number } | null; traced: boolean; onStop: () => void; onCancel: () => void }) {
+  const { t, intl } = useI18n();
+  const r = t.present.render;
+  const num = (v: number) => new Intl.NumberFormat(intl).format(v);
+  const rate = progress.samples > 0 ? progress.elapsed / progress.samples : 0;
+  return (
+    <div className="grid gap-2" role="status" aria-live="polite">
+      {batch && <p className="truncate text-sm font-medium">{t.views.progress(batch.name, batch.at, batch.of)}</p>}
+      <Progress value={progress.target ? (100 * progress.samples) / progress.target : 0} aria-label={r.stages[progress.stage]} />
+      <p className="flex min-w-0 justify-between gap-2 text-xs text-muted-foreground tabular-nums">
+        <span className="truncate">{progress.stage === "rendering" ? r.progress(num(progress.samples), num(progress.target)) : r.stages[progress.stage]}</span>
+        <span className="shrink-0">
+          {rate > 0 && progress.stage === "rendering" ? r.remaining(duration(rate * (progress.target - progress.samples), intl)) : progress.elapsed > 0 ? r.elapsed(duration(progress.elapsed, intl)) : ""}
+        </span>
+      </p>
+      <div className="grid grid-cols-2 gap-2">
+        {traced && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button type="button" variant="outline" onClick={onStop} disabled={progress.stage !== "rendering"}><Square />{r.stop}</Button>
+            </TooltipTrigger>
+            <TooltipContent className="grid max-w-64 gap-1"><span>{r.stopHint}</span><TipWithKeys label={r.stop} keys={KEYMAP.render.stop} /></TooltipContent>
+          </Tooltip>
+        )}
+        <Button type="button" variant="ghost" onClick={onCancel} className={cn(!traced && "col-span-2")}>{r.cancel}</Button>
+      </div>
+    </div>
+  );
+}
+
+function RenderPanel({ settings, set, progress, batch, error, disabled, views, onRender, onRenderAll, onStop, onCancel }: {
   settings: SceneSettings;
   set: Set;
   progress: RenderProgress | null;
+  /** The view being rendered, of all those saved. */
+  batch: { name: string; at: number; of: number } | null;
   error: string | null;
   disabled: boolean;
+  views: number;
   onRender: () => void;
+  onRenderAll: (() => void) | undefined;
   onStop: () => void;
   onCancel: () => void;
 }) {
-  const { t, intl } = useI18n();
+  const { t } = useI18n();
   const r = t.present.render;
   const s = settings.render;
   const traced = s.engine === "pathtraced";
   const size = outputSize(settings.camera.aspect, s.size);
-  const num = (v: number) => new Intl.NumberFormat(intl).format(v);
-  const rate = progress && progress.samples > 0 ? progress.elapsed / progress.samples : 0;
   return (
     <div className="grid shrink-0 gap-3 border-t px-5 py-3">
       <div className="flex min-w-0 items-center gap-1">
@@ -821,26 +1157,7 @@ function RenderPanel({ settings, set, progress, error, disabled, onRender, onSto
       </div>
       {traced && <SwitchRow id="present-denoise" label={r.denoise} hint={r.denoiseHint} checked={s.denoise} onChange={(v) => set("render", { denoise: v })} />}
       {progress ? (
-        <div className="grid gap-2" role="status" aria-live="polite">
-          <Progress value={progress.target ? (100 * progress.samples) / progress.target : 0} aria-label={r.stages[progress.stage]} />
-          <p className="flex min-w-0 justify-between gap-2 text-xs text-muted-foreground tabular-nums">
-            <span className="truncate">{progress.stage === "rendering" ? r.progress(num(progress.samples), num(progress.target)) : r.stages[progress.stage]}</span>
-            <span className="shrink-0">
-              {rate > 0 && progress.stage === "rendering" ? r.remaining(duration(rate * (progress.target - progress.samples), intl)) : progress.elapsed > 0 ? r.elapsed(duration(progress.elapsed, intl)) : ""}
-            </span>
-          </p>
-          <div className="grid grid-cols-2 gap-2">
-            {traced && (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button type="button" variant="outline" onClick={onStop} disabled={progress.stage !== "rendering"}><Square />{r.stop}</Button>
-                </TooltipTrigger>
-                <TooltipContent className="grid max-w-64 gap-1"><span>{r.stopHint}</span><TipWithKeys label={r.stop} keys={KEYMAP.render.stop} /></TooltipContent>
-              </Tooltip>
-            )}
-            <Button type="button" variant="ghost" onClick={onCancel} className={cn(!traced && "col-span-2")}>{r.cancel}</Button>
-          </div>
-        </div>
+        <RenderStatus progress={progress} batch={batch} traced={traced} onStop={onStop} onCancel={onCancel} />
       ) : (
         <Tooltip>
           <TooltipTrigger asChild>
@@ -850,6 +1167,12 @@ function RenderPanel({ settings, set, progress, error, disabled, onRender, onSto
             </Button>
           </TooltipTrigger>
           <TooltipContent><TipWithKeys label={r.start} keys={KEYMAP.render.render} /></TooltipContent>
+        </Tooltip>
+      )}
+      {onRenderAll && !progress && (
+        <Tooltip>
+          <TooltipTrigger asChild><Button type="button" variant="outline" disabled={disabled} onClick={onRenderAll}>{t.views.renderAll(views)}</Button></TooltipTrigger>
+          <TooltipContent className="max-w-64">{t.views.renderAllHint}</TooltipContent>
         </Tooltip>
       )}
       {error && !progress && <p className="text-xs text-foreground" role="alert">{r.failed(error)}</p>}
@@ -893,6 +1216,7 @@ function Gallery({ projectId, projectName, renders, thumbnail, intl, readOnly, o
   const [open, setOpen] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
   const shown = renders.find((r) => r.id === open) ?? null;
+  const titleOf = (r: RenderRecord) => (r.name ? `${g.open(index(r.id))} · ${r.name}` : g.open(index(r.id)));
   const index = (id: string) => renders.length - renders.findIndex((r) => r.id === id);
   // In the viewer, ← and → step through the renders (newest first).
   const step = (by: 1 | -1) => () => {
@@ -917,7 +1241,7 @@ function Gallery({ projectId, projectName, renders, thumbnail, intl, readOnly, o
       out = new Uint8Array(await (await canvas.convertToBlob({ type: "image/jpeg", quality: 0.92 })).arrayBuffer());
     }
     const extension = type === "png" ? "png" : "jpg";
-    await saveDocument(t, { name: exportName(projectName, `${g.file}-${index(r.id)}`, extension), type: `image/${type}`, filter: { name: type.toUpperCase(), extension }, bytes: out });
+    await saveDocument(t, { name: exportName(projectName, `${g.file}-${index(r.id)}${r.name ? `-${slug(r.name)}` : ""}`, extension), type: `image/${type}`, filter: { name: type.toUpperCase(), extension }, bytes: out });
   };
 
   return (
@@ -928,7 +1252,7 @@ function Gallery({ projectId, projectName, renders, thumbnail, intl, readOnly, o
         <ul className="flex gap-2 overflow-x-auto pb-1">
           {renders.map((r) => (
             <li key={r.id} className="shrink-0">
-              <button type="button" onClick={() => setOpen(r.id)} aria-label={thumbnail === r.id ? `${g.open(index(r.id))}, ${g.thumbnail}` : g.open(index(r.id))}
+              <button type="button" onClick={() => setOpen(r.id)} aria-label={thumbnail === r.id ? `${titleOf(r)}, ${g.thumbnail}` : titleOf(r)}
                 className="relative block h-16 overflow-hidden rounded-md border bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 // A width of its own: an aspect ratio alone can come out 0 wide in a shrink-to-fit list (WebKit).
                 style={{ width: Math.round((64 * r.width) / r.height) }}>
@@ -943,13 +1267,13 @@ function Gallery({ projectId, projectName, renders, thumbnail, intl, readOnly, o
         {shown && (
           <DialogContent className="flex max-h-[92vh] flex-col gap-3 sm:max-w-[min(92vw,1400px)]">
             <DialogHeader>
-              <DialogTitle>{g.open(index(shown.id))}</DialogTitle>
+              <DialogTitle>{titleOf(shown)}</DialogTitle>
               <DialogDescription className="tabular-nums">
                 {g.details(shown.width, shown.height, samples(shown), duration(shown.durationMs, intl))} · {new Intl.DateTimeFormat(intl, { dateStyle: "medium", timeStyle: "short" }).format(new Date(shown.createdAt))}
               </DialogDescription>
             </DialogHeader>
             <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-md bg-muted">
-              {urls[shown.sha256] && <img src={urls[shown.sha256]} alt={g.open(index(shown.id))} className="max-h-[70vh] max-w-full object-contain" />}
+              {urls[shown.sha256] && <img src={urls[shown.sha256]} alt={titleOf(shown)} className="max-h-[70vh] max-w-full object-contain" />}
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Button type="button" variant="outline" size="sm" onClick={() => void exportImage(shown, "png")}><Download />{g.exportPng}</Button>

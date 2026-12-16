@@ -1,8 +1,10 @@
 import { useMemo, type ReactNode } from "react";
 import { Color, type Material } from "three";
+import { OBJECT_SIZES } from "../../lib/scene/objects";
 import type { PlacedProp } from "../../lib/scene/room";
+import type { CarcassHandlers } from "./FurnitureModel";
 import type { MaterialKit } from "./materials";
-import { COUNTER_LENGTH } from "../../lib/scene/room";
+import { COUNTER_LENGTH, type PropKind } from "../../lib/scene/presets";
 import { FloorPlant, foliageKit, type FoliageKit } from "./Foliage";
 import { Ball, Lathe, RBox, Rod } from "./shapes";
 
@@ -291,7 +293,10 @@ function Bench({ k }: { k: Kit }) {
 function Mirror({ k }: { k: Kit }) {
   return (
     <group>
-      <Lathe profile={[[0, 0], [360, 0], [360, 18], [0, 18]]} material={k.brass} segments={96} />
+      {/* Turned up to hang on the wall, like the glass. */}
+      <group rotation={[Math.PI / 2, 0, 0]}>
+        <Lathe profile={[[0, 0], [360, 0], [360, 18], [0, 18]]} material={k.brass} segments={96} />
+      </group>
       <group rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 19]}>
         <mesh material={k.mirror}>
           <cylinderGeometry args={[345, 345, 2, 96]} />
@@ -315,7 +320,30 @@ function CoatRack({ k }: { k: Kit }) {
   );
 }
 
-export function Props({ props, kit, ceiling, onReady }: { props: readonly PlacedProp[]; kit: MaterialKit; ceiling: number; onReady: () => void }) {
+/** The footprint of the object being edited, drawn on the floor. */
+function Footprint({ kind }: { kind: PropKind }) {
+  const { hx, hz } = OBJECT_SIZES[kind];
+  const w = 14;
+  const x = hx + 30;
+  const z = hz + 30;
+  const bar = (size: [number, number], at: [number, number]) => (
+    <mesh position={[at[0], 14, at[1]]} rotation-x={-Math.PI / 2}>
+      <planeGeometry args={size} />
+      <meshBasicMaterial color="#2f7d57" />
+    </mesh>
+  );
+  return <group>{bar([2 * x, w], [0, z])}{bar([2 * x, w], [0, -z])}{bar([w, 2 * z], [x, 0])}{bar([w, 2 * z], [-x, 0])}</group>;
+}
+
+/** The objects of the room; with `handlers` they can be picked and dragged (the Scene step). */
+export function Props({ props, kit, ceiling, selected = null, handlers, onReady }: {
+  props: readonly PlacedProp[];
+  kit: MaterialKit;
+  ceiling: number;
+  selected?: string | null;
+  handlers?: ((id: string) => CarcassHandlers | undefined) | undefined;
+  onReady: () => void;
+}) {
   const k = useKit(kit, onReady);
   const draw = (p: PlacedProp, i: number): ReactNode => {
     switch (p.kind) {
@@ -324,7 +352,7 @@ export function Props({ props, kit, ceiling, onReady }: { props: readonly Placed
       case "rug": return <Rug k={k} size={[2600, 1800]} />;
       case "runner": return <Rug k={k} size={[2200, 800]} />;
       // Seeded by its rank among the plants, so other props coming and going do not reshape it.
-      case "plant": return <Plant k={k} seed={7 + props.slice(0, i).filter((q) => q.kind === "plant").length} />;
+      case "plant": return <Plant k={k} seed={p.seed ?? 7 + props.slice(0, i).filter((q) => q.kind === "plant").length} />;
       case "floorLamp": return <FloorLamp k={k} />;
       case "counter": return <Counter k={k} />;
       case "stool": return <Stool k={k} />;
@@ -344,8 +372,9 @@ export function Props({ props, kit, ceiling, onReady }: { props: readonly Placed
   return (
     <>
       {props.map((p, i) => (
-        <group key={`${p.kind}${i}`} position={p.position} rotation={[0, p.rotation, 0]}>
+        <group key={p.id ?? `${p.kind}${i}`} position={p.position} rotation={[0, p.rotation, 0]} {...(p.id ? handlers?.(p.id) : undefined)}>
           {draw(p, i)}
+          {p.id && p.id === selected && p.kind !== "mirror" && p.kind !== "pendant" && <Footprint kind={p.kind} />}
         </group>
       ))}
     </>

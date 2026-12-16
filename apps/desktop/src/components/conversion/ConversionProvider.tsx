@@ -9,7 +9,7 @@ import {
 import { useFilePicker } from "@/hooks/use-file-picker";
 import { useGlobalDrawingDrop } from "@/hooks/use-global-drawing-drop";
 import { useI18n } from "../../i18n";
-import { ConversionContext, type ConversionApi, type ConversionOrigin, type ConversionStart } from "../../lib/conversion/context";
+import { ConversionContext, type ConversionApi, type ConversionOrigin, type ConversionStart, type RoomDrop } from "../../lib/conversion/context";
 import { ACCEPT, drawingKind } from "../../lib/drawing-file";
 import { platform } from "../../lib/platform";
 import { usePendingSave } from "../../lib/pending-saves";
@@ -75,19 +75,25 @@ export function ConversionProvider({ profile, onOpenModels, children }: {
     { id: "convert", keys: KEYMAP.global.convert, label: t.conversion.keys.convert, group: "file", inDialog: true, run: () => choose() },
   ], t.keys.scopes.global);
 
-  // A drawing dropped outside every drop area.
-  const over = useGlobalDrawingDrop({ disabled: !profile, onDrawing: (file) => start({ file }) });
+  // A drawing dropped outside every drop area: the room's sketch on the Scene step, else a piece of furniture.
+  const [roomDrop, setRoom] = useState<{ drop: RoomDrop } | null>(null);
+  const setRoomDrop = useCallback((drop: RoomDrop | null) => setRoom(drop && { drop }), []);
+  const room = current === null ? roomDrop?.drop ?? null : null;
+  const over = useGlobalDrawingDrop({ disabled: !profile, onDrawing: (file) => {
+    if (typeof room === "function") room(file);
+    else if (room === null) start({ file });
+  } });
 
   const setFlush = useCallback((f: (() => Promise<void>) | null) => {
     flush.current = f;
   }, []);
-  const api = useMemo<ConversionApi>(() => ({ start, choose, open: current !== null, setFlush }), [start, choose, current, setFlush]);
+  const api = useMemo<ConversionApi>(() => ({ start, choose, open: current !== null, setFlush, setRoomDrop }), [start, choose, current, setFlush, setRoomDrop]);
 
   return (
     <ConversionContext.Provider value={api}>
       {children}
       {picker.input}
-      {over && <DropVeil />}
+      {over && room !== "busy" && <DropVeil room={room !== null} />}
       {current && profile && (
         <Suspense fallback={null}>
           <ConversionWorkspace key={current.key} start={current.start} profile={profile} onOpenModels={onOpenModels}
@@ -113,15 +119,15 @@ export function ConversionProvider({ profile, onOpenModels, children }: {
 }
 
 /** While a drawing is dragged over the window outside any drop area that takes it. */
-function DropVeil() {
+function DropVeil({ room }: { room: boolean }) {
   const { t } = useI18n();
   return (
     <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[70] grid place-items-center bg-background/60 p-3 duration-100 animate-in fade-in-0 motion-reduce:animate-none dark:bg-background/70">
       <div className="grid size-full place-items-center rounded-xl border-2 border-dashed border-highlight bg-primary-soft/70">
         <div className="grid justify-items-center gap-2 text-center">
           <FileUp className="size-7 text-primary" />
-          <p className="text-lg font-semibold text-primary">{t.conversion.veil}</p>
-          <p className="text-sm text-muted-foreground">{t.conversion.veilHint}</p>
+          <p className="text-lg font-semibold text-primary">{room ? t.roomPlan.drop : t.conversion.veil}</p>
+          <p className="text-sm text-muted-foreground">{room ? t.roomPlan.dropHint : t.conversion.veilHint}</p>
         </div>
       </div>
     </div>

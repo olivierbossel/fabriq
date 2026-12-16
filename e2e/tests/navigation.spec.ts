@@ -55,7 +55,7 @@ test.describe("Command palette, shortcuts and navigation", () => {
   test("keyboard: steps, palette and shortcuts help", async ({ app, page }) => {
     await app.openSample();
     await page.getByRole("main").click({ position: { x: 5, y: 5 } }); // focus out of any field
-    await page.keyboard.press("ControlOrMeta+4");
+    await page.keyboard.press("ControlOrMeta+5");
     await expect(page.getByRole("radio", { name: "Build" })).toBeChecked();
     await page.keyboard.press("ControlOrMeta+1");
     await expect(page.getByRole("radio", { name: "Drawing" })).toBeChecked();

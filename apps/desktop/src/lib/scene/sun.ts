@@ -126,11 +126,21 @@ export function turnAzimuth(d: Vec3, a: number): Vec3 {
 export const SUN_AZIMUTH = Math.atan2(0.75, 1);
 
 /**
- * The turn of the environment (radians of azimuth added) that brings its sun from the front right, through a window in
- * the right wall onto the floor in front of the furniture; `extraDeg` is the user's turn, in degrees.
+ * Azimuth the sun is brought to for a window facing `out` (out of the room): as far off its axis as for the right wall,
+ * on the side nearer the camera (+Z), so that it falls in front of the furniture.
  */
-export function environmentTurn(sun: Sun | null, extraDeg: number): number {
-  const base = sun ? SUN_AZIMUTH - azimuth(sun.direction) : 0;
+export function sunAzimuth(out: Vec3): number {
+  const a = azimuth(out);
+  const [left, right] = [a - SUN_AZIMUTH, a + SUN_AZIMUTH];
+  return Math.sin(left) > Math.sin(right) + 1e-6 ? left : right;
+}
+
+/**
+ * The turn of the environment (radians of azimuth added) that brings its sun through the main window (facing `out`;
+ * the right wall's by default) onto the floor; `extraDeg` is the user's turn, in degrees.
+ */
+export function environmentTurn(sun: Sun | null, extraDeg: number, out: Vec3 = [1, 0, 0]): number {
+  const base = sun ? sunAzimuth(out) - azimuth(sun.direction) : 0;
   return base + (extraDeg * Math.PI) / 180;
 }
 

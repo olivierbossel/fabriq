@@ -363,6 +363,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   useShortcuts("screen", [
     { id: "step.drawing", keys: p.drawing, label: stepNames.drawing, group: "steps", run: () => goStep("drawing") },
     { id: "step.design", keys: p.design, label: stepNames.design, group: "steps", run: () => goStep("design") },
+    { id: "step.scene", keys: p.scene, label: stepNames.scene, group: "steps", run: () => goStep("scene") },
     { id: "step.render", keys: p.render, label: stepNames.render, group: "steps", run: () => goStep("render") },
     { id: "step.build", keys: p.build, label: stepNames.build, group: "steps", run: () => goStep("build") },
     ...(LIBRARY_UI ? [{ id: "addToLibrary", keys: [], label: a.addToLibrary, group: "file" as const, run: () => void toLibrary() }] : []),
@@ -634,12 +635,12 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
       before={<BoardLegend boards={profile.boards} use={boards} selected={board} onSelect={setBoard} />} />
   );
 
-  if (step === "render") {
+  if (step === "scene" || step === "render") {
     return (
       <Screen top={top()} full>
         <ErrorBoundary fallback={<p className="p-4 text-sm text-foreground" role="status">{t.present.unavailable}</p>}>
           <Suspense fallback={<p className="p-4 text-sm text-muted-foreground" role="status">{t.present.loading}</p>}>
-            <PresentWorkspace projectId={projectId} projectName={project.name} scene={scene} project={projectDesign} profile={profile}
+            <PresentWorkspace mode={step} projectId={projectId} projectName={project.name} scene={scene} project={projectDesign} profile={profile}
               selected={meubleId} onSelect={selectMeuble} onSceneChange={setScene} revision={sceneRevision} readOnly={readOnly} />
           </Suspense>
         </ErrorBoundary>

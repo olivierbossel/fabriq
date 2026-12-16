@@ -25,8 +25,8 @@ export interface PlacedEnvironment {
   texture: DataTexture;
   /** Unit vector towards the sun once turned, and its light. */
   sun: { direction: [number, number, number]; color: [number, number, number]; intensity: number } | null;
-  /** The sky's light through the window in the right wall (facing +X), for the path tracer's sky portal. */
-  portal: { color: [number, number, number]; radiance: number };
+  /** The sky's light through a window facing each way asked for (the main one first), for the path tracer's sky portals. */
+  portals: Array<{ color: [number, number, number]; radiance: number }>;
 }
 
 const lum = (c: readonly [number, number, number]) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
@@ -40,9 +40,13 @@ export function parseEnvironment(id: EnvironmentId, buffer: ArrayBuffer, hd: boo
   return { id, data, width: parsed.width, height: parsed.height, sun, hd };
 }
 
-/** The environment turned by `rotationDeg` past the turn that brings the sun through the window. */
-export function placeEnvironment(env: LoadedEnvironment, rotationDeg: number): PlacedEnvironment {
-  const turn = environmentTurn(env.sun, rotationDeg);
+/**
+ * The environment turned by `rotationDeg` past the turn that brings the sun through the main window. `windows`: the way
+ * each window looks out, the main one first (the right wall's when there is none).
+ */
+export function placeEnvironment(env: LoadedEnvironment, rotationDeg: number, windows: ReadonlyArray<[number, number, number]> = []): PlacedEnvironment {
+  const ways = windows.length ? windows : [[1, 0, 0] as [number, number, number]];
+  const turn = environmentTurn(env.sun, rotationDeg, ways[0]);
   const turned = rotateEquirect(env.data, env.width, env.height, 4, turn);
   const half = new Uint16Array(turned.length);
   for (let i = 0; i < turned.length; i++) half[i] = DataUtils.toHalfFloat(Math.min(turned[i]!, 65000));
@@ -57,7 +61,7 @@ export function placeEnvironment(env: LoadedEnvironment, rotationDeg: number): P
   const sun = env.sun
     ? { direction: turnAzimuth(env.sun.direction, turn), color: env.sun.color, intensity: env.sun.irradiance / Math.max(1e-6, lum(env.sun.color)) }
     : null;
-  return { texture, sun, portal: skyPortal(turned, env.width, env.height, [1, 0, 0]) };
+  return { texture, sun, portals: ways.map((n) => skyPortal(turned, env.width, env.height, n)) };
 }
 
 /** Environments read so far, kept while Present mode is open. */

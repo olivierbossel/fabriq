@@ -40,8 +40,9 @@ export const KEYMAP = {
   project: {
     drawing: "mod+1",
     design: "mod+2",
-    render: "mod+3",
-    build: "mod+4",
+    scene: "mod+3",
+    render: "mod+4",
+    build: "mod+5",
     save: "mod+s",
     saveAs: "mod+shift+s",
     export: "mod+e",
@@ -164,6 +165,34 @@ export const KEYMAP = {
     top: "alt+3",
     threeQuarter: "alt+4",
   },
+  /** The Scene step: the room, the units in it and the objects. */
+  scene: {
+    room: "r",
+    meubles: "m",
+    objects: "b",
+    /** The plan of the real room. */
+    plan: "p",
+    /** Shows or hides the objects, in the room and on the furniture. */
+    decor: "d",
+    /** The room's floor and walls texture pickers (G for ground). */
+    floorTexture: "g",
+    wallTexture: "shift+g",
+    previousRoom: "[",
+    nextRoom: "]",
+    nextView: "v",
+    /** Cycles the fronts of the selected unit: closed, open, custom. */
+    cycleFronts: "o",
+    /** The selected unit: turn by 90°, show or hide, frame it, back against the wall. */
+    turn: "t",
+    turnBack: "shift+t",
+    toggleMeuble: "h",
+    focusMeuble: "z",
+    wallMeuble: "w",
+    /** The selected object (Objects tab; T, ⇧T and H act on it too). */
+    removeObject: ["backspace", "delete"],
+    leaveObject: "escape",
+  },
+  /** The Render step: light, camera, renders. */
   render: {
     render: "mod+enter",
     stop: "escape",
@@ -171,29 +200,33 @@ export const KEYMAP = {
     standard: "2",
     high: "3",
     best: "4",
-    room: "r",
     light: "l",
     camera: "c",
-    /** The room's floor and walls texture pickers (G for ground). */
-    floorTexture: "g",
-    wallTexture: "shift+g",
-    previousRoom: "[",
-    nextRoom: "]",
     previousLight: ",",
     nextLight: ".",
     nextView: "v",
     engine: "f",
-    /** Cycles the fronts of the presented furniture: closed, open, custom. */
+    decor: "d",
     cycleFronts: "o",
     previousRender: "arrowleft",
     nextRender: "arrowright",
-    /** The Units tab, and the selected unit: turn by 90°, show or hide, frame it. */
-    meubles: "m",
+  },
+  /** The room plan window, over Scene (DESIGN.md: Scene, Room plan). */
+  roomPlan: {
+    use: "mod+enter",
+    undo: "mod+z",
+    redo: ["mod+shift+z", "mod+y"],
+    remove: ["backspace", "delete"],
     turn: "t",
-    turnBack: "shift+t",
-    toggleMeuble: "h",
-    focusMeuble: "z",
-    wallMeuble: "w",
+    /** Moves the chosen piece by 10 mm, by 100 with ⇧. */
+    left: "arrowleft",
+    right: "arrowright",
+    up: "arrowup",
+    down: "arrowdown",
+    farLeft: "shift+arrowleft",
+    farRight: "shift+arrowright",
+    farUp: "shift+arrowup",
+    farDown: "shift+arrowdown",
   },
   build: {
     view2d: "2",
@@ -244,10 +277,12 @@ export const ACTIVE_TOGETHER: ReadonlyArray<readonly KeymapScope[]> = [
   ["global", "projects"],
   ["global", "project", "drawing"],
   ["global", "project", "design", "design3d"],
+  ["global", "project", "scene"],
   ["global", "project", "render"],
   ["global", "project", "build", "build3d"],
   ["global", "tool"],
   ["global", "conversion"],
+  ["global", "roomPlan"],
   ["global", "textures"],
   ["global", "overlay"],
   ["global", "overlay", "projects"],

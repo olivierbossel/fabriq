@@ -5,12 +5,21 @@ import type { EnvironmentId, FloorKind, RoomPreset } from "@timbr/project-file";
  * 3D scene and the interface. Lengths in mm.
  */
 
-export type PropKind =
-  | "sofa" | "rug" | "plant" | "floorLamp" | "coffeeTable"
-  | "counter" | "stool" | "pendant" | "bowl"
-  | "bed" | "nightstand" | "tableLamp" | "sideTable"
-  | "desk" | "chair"
-  | "bench" | "mirror" | "runner" | "coatRack";
+/** The objects there are models of, in the order they are offered. */
+export const PROP_KINDS = [
+  "plant", "rug", "runner", "floorLamp", "tableLamp",
+  "sofa", "coffeeTable", "sideTable",
+  "counter", "stool", "pendant", "bowl",
+  "desk", "chair",
+  "bed", "nightstand",
+  "bench", "mirror", "coatRack",
+] as const;
+export type PropKind = (typeof PROP_KINDS)[number];
+
+/** Length of the kitchen counter prop along its wall (sink, crock and hob side by side). */
+export const COUNTER_LENGTH = 1800;
+/** How far the floor plant's stems and leaves reach from its pot's axis, mm; it stands that far (plus a gap) from the furniture. */
+export const FLOOR_PLANT_SPREAD = 380;
 
 export interface RoomPresetSpec {
   /** Smallest room for the preset (inside), mm. */

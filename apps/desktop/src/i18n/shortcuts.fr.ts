@@ -18,8 +18,8 @@ export const shortcutsFr: typeof shortcutsEn = {
   screens: { projects: "Projets", project: "Projet", library: "Bibliothèque", profile: "Profil de l’entreprise", settings: "Réglages", textures: "Textures", mtextur: "mtextur" },
   steps: {
     label: "Étapes",
-    drawing: "Plan", design: "Conception", render: "Rendu", build: "Fabrication",
-    drawingHint: "Le plan et sa lecture", designHint: "Modifier le meuble", renderHint: "Images pour le client", buildHint: "Pièces et plan de découpe",
+    drawing: "Plan", design: "Conception", scene: "Scène", render: "Rendu", build: "Fabrication",
+    drawingHint: "Le plan et sa lecture", designHint: "Modifier le meuble", sceneHint: "La pièce et ce qui s’y trouve", renderHint: "Images pour le client", buildHint: "Pièces et plan de découpe",
   },
   focus: { leave: "Quitter le mode concentration" },
   readAgain: "Relire",

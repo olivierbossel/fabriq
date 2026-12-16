@@ -2,13 +2,12 @@
 export const presentEn = {
   open: "Present",
   openHint: "Photorealistic renders of the furniture in a room, for the customer",
-  title: "Present",
   close: "Close",
   closeHint: "Back to the project",
   unavailable: "Present mode needs WebGPU, which this system does not offer.",
   loading: "Preparing the scene…",
   viewport: "Scene",
-  tabs: { label: "Scene settings", room: "Room", light: "Light", camera: "Camera" },
+  tabs: { label: "Scene settings", renderLabel: "Render settings", room: "Room", light: "Light", camera: "Camera" },
   room: {
     preset: "Room type",
     size: "Room size",
@@ -32,8 +31,6 @@ export const presentEn = {
     sizeHint: "Empty: sized to the furniture and the room, with space for the camera.",
     window: "Window",
     door: "Door opening",
-    props: "Room objects",
-    propsHint: "Sofa, plant, stools… They give the furniture its scale.",
     furniture: "Furniture",
     offset: "Offset along the wall",
     offsetHint: "From the middle of the back wall; positive to the right.",
