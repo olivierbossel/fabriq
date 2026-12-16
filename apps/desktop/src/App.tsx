@@ -20,8 +20,9 @@ import { fileErrorText, fileName, importProjectFile, openProjectFile } from "./l
 import { ProfileProvider } from "./lib/ProfileProvider";
 import { useProjects } from "./lib/projects-context";
 import { ProjectsProvider } from "./lib/ProjectsProvider";
+import { shownProfileSection } from "./lib/sections";
 import {
-  DEFAULT_SESSION, parseSession, restoreProject, SESSION_SETTINGS, SessionContext, sessionProject, sessionSaver, type Session, type SettingsTab,
+  DEFAULT_SESSION, parseSession, restoreProject, SESSION_SETTINGS, SessionContext, sessionProject, sessionSaver, type ProfileSectionKey, type Session, type SettingsTab,
 } from "./lib/session";
 import { KEYMAP, ShortcutsProvider, useShortcuts, type ShortcutDef } from "./lib/shortcuts";
 import { refreshTextureFolders } from "./lib/textures/folders";
@@ -67,6 +68,7 @@ interface Restored {
   saver: ReturnType<typeof sessionSaver>;
   project: ProjectView | null;
   overlayTab: OverlayTab;
+  profileSection: ProfileSectionKey;
   settingsTab: SettingsTab;
 }
 
@@ -83,7 +85,7 @@ function Shell() {
       }
       const project = await restoreProject(session, platform.projects);
       const saver = sessionSaver((s) => (leaving.now ? undefined : platform.writeSettings(SESSION_SETTINGS, s)), session);
-      if (live) setRestored({ saver, project, overlayTab: session.overlayTab, settingsTab: session.settingsTab });
+      if (live) setRestored({ saver, project, overlayTab: session.overlayTab, profileSection: session.profileSection, settingsTab: session.settingsTab });
     })();
     return () => {
       live = false;
@@ -114,12 +116,13 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
   const [lastTab, setLastTab] = useState<OverlayTab>(shownTab(restored.overlayTab));
   const [libraryView, setLibraryView] = useState<LibraryPage>({ kind: "list" });
   const [textureId, setTextureId] = useState<string | undefined>(undefined);
+  const [profileSection, setProfileSection] = useState<ProfileSectionKey>(shownProfileSection(restored.profileSection));
   const [settingsTab, setSettingsTab] = useState<SettingsTab>(restored.settingsTab);
   const hasProject = project !== null;
   const hasProjectRef = useRef(hasProject);
   hasProjectRef.current = hasProject;
 
-  useEffect(() => saver.update({ project: sessionProject(project), overlayTab: lastTab, settingsTab }), [saver, project, lastTab, settingsTab]);
+  useEffect(() => saver.update({ project: sessionProject(project), overlayTab: lastTab, profileSection, settingsTab }), [saver, project, lastTab, profileSection, settingsTab]);
   // The texture folders are read a moment after launch, so their textures are there when they are wanted.
   useEffect(() => {
     const timer = setTimeout(() => void refreshTextureFolders(), 3000);
@@ -182,6 +185,10 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
     if (!LIBRARY_UI) return;
     setLibraryView(view);
     openOverlay("library");
+  }, [openOverlay]);
+  const openProfile = useCallback((section: ProfileSectionKey) => {
+    setProfileSection(shownProfileSection(section));
+    openOverlay("profile");
   }, [openOverlay]);
   const openSettings = useCallback((tab: SettingsTab) => {
     setSettingsTab(tab);
@@ -260,6 +267,7 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
     overlay,
     libraryView,
     textureId,
+    profileSection,
     settingsTab,
     openOverlay,
     toggleOverlay,
@@ -268,6 +276,7 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
     closeProject,
     openProjects,
     openLibrary,
+    openProfile,
     openSettings,
     go: openOverlay,
     openPalette: () => setPaletteOpen(true),
@@ -275,8 +284,8 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
     openNewProject: () => setNewProjectOpen(true),
     openFile: () => void openFile(),
     openFileAt: (path) => void openFileAt(path),
-  }), [project, overlay, libraryView, textureId, settingsTab, openOverlay, toggleOverlay, closeOverlay, openProject, closeProject, openProjects,
-    openLibrary, openSettings, openFile, openFileAt]);
+  }), [project, overlay, libraryView, textureId, profileSection, settingsTab, openOverlay, toggleOverlay, closeOverlay, openProject, closeProject, openProjects,
+    openLibrary, openProfile, openSettings, openFile, openFileAt]);
 
   // Everywhere, also over the overlay and dialogs: the palette, the shortcuts, files, import and the overlay's tabs.
   const g = KEYMAP.global;

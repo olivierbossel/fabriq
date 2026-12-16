@@ -1,0 +1,3 @@
+# macOS: the development app is signed before it runs, so that the keychain knows it after each build (see the script).
+[target.'cfg(target_os = "macos")']
+runner = "../scripts/run-signed.sh"

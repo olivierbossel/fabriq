@@ -1,6 +1,6 @@
 import { ENGINE_VERSION } from "@timbr/engine";
 import { SCENE_CREDITS } from "../lib/scene/credits";
-import { Bot, Info, Layers2, Monitor, Moon, Network, SlidersHorizontal, Sun } from "lucide-react";
+import { Monitor, Moon, Sun } from "lucide-react";
 import { lazy, Suspense, useEffect, useId, useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,7 +17,7 @@ import { settingsApplied, settingsTouched } from "../lib/workspace/events";
 import { APP_VERSION } from "../lib/version";
 import { UpdatesCard } from "../components/updates/UpdatesCard";
 import { useNav } from "../lib/nav";
-import type { SettingsTab } from "../lib/session";
+import { SETTINGS_PAGES } from "../lib/sections";
 import { ScreenLoading } from "../components/ScreenLoading";
 import type { ThemePreference } from "../lib/theme";
 import { isMac, parseWindowSettings, WINDOW_SETTINGS, type WindowSettings } from "../lib/window-settings";
@@ -32,14 +32,6 @@ const AiModelsPage = lazy(() => import("./settings/AiModelsPage").then((m) => ({
 
 const THEME_ICONS: Record<ThemePreference, typeof Sun> = { light: Sun, dark: Moon, system: Monitor };
 
-const PAGES: { key: SettingsTab; icon: typeof Sun }[] = [
-  { key: "general", icon: SlidersHorizontal },
-  { key: "workspace", icon: Layers2 },
-  { key: "shares", icon: Network },
-  { key: "models", icon: Bot },
-  { key: "about", icon: Info },
-];
-
 /**
  * Settings: a list of pages beside the page (DESIGN.md: Settings), like the Company profile's sections. General
  * (language, theme, exports, window), Workspace, SMB shares, AI models (local models, cloud services, task routes) and About.
@@ -53,7 +45,7 @@ export function SettingsScreen() {
       <div className="flex min-h-0 flex-1 gap-3">
         <aside className="panel flex w-56 shrink-0 flex-col overflow-auto" aria-label={t.settings.pages}>
           <nav className="grid gap-0.5 p-2">
-            {PAGES.map(({ key, icon: Icon }) => {
+            {SETTINGS_PAGES.map(({ key, icon: Icon }) => {
               const active = tab === key;
               return (
                 <button key={key} type="button" onClick={() => nav.openSettings(key)} aria-current={active ? "page" : undefined}

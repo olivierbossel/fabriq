@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 import { LIBRARY_UI } from "./features";
-import { OVERLAY_TABS, type OverlayTab, type SettingsTab, type Step } from "./session";
+import { OVERLAY_TABS, type OverlayTab, type ProfileSectionKey, type SettingsTab, type Step } from "./session";
 
 export { OVERLAY_TABS, type OverlayTab } from "./session";
 
@@ -50,6 +50,8 @@ export interface Nav {
   libraryView: LibraryPage;
   /** The texture open in the Textures tab's sheet. */
   textureId: string | undefined;
+  /** The Company profile section. */
+  profileSection: ProfileSectionKey;
   /** The Settings page: General, SMB shares, AI models or About. */
   settingsTab: SettingsTab;
   /** Opens the overlay on a tab, or switches to it. */
@@ -66,6 +68,8 @@ export interface Nav {
   openProjects: (view: ProjectsView) => void;
   /** Opens the Library tab on a page, or the Textures tab. */
   openLibrary: (view: LibraryView) => void;
+  /** Opens the Company profile on a section. */
+  openProfile: (section: ProfileSectionKey) => void;
   openSettings: (tab: SettingsTab) => void;
   /** Opens the tab of a former section ("profile": Company profile). */
   go: (tab: OverlayTab) => void;

@@ -1,8 +1,10 @@
-import { Bot, Download, File, FolderOpen, Layers2, Monitor, Moon, Network, Sun, Target } from "lucide-react";
-import { useMemo } from "react";
+import { Download, File, FolderOpen, Monitor, Moon, Sun, Target } from "lucide-react";
+import { useMemo, useRef } from "react";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from "@/components/ui/command";
 import { useI18n } from "../../i18n";
 import { PRICING_UI } from "../../lib/features";
+import { paletteFilter } from "../../lib/palette-filter";
+import { sectionCommands, type SectionCommand } from "../../lib/sections";
 import { fileName } from "../../lib/project-files";
 import { useNav } from "../../lib/nav";
 import { useProjects } from "../../lib/projects-context";
@@ -23,7 +25,7 @@ const HEADINGS: readonly Heading[] = ["steps", "view", "tools", "file", "goTo"];
 
 /**
  * ⌘K / Ctrl+K: every command the screen offers (each shortcut active now, with its key, and the commands without one),
- * the projects (always), the overlay tabs, the recent files and the theme.
+ * the projects (always), the overlay tabs, each section of the Company profile and page of the Settings, the recent files and the theme.
  */
 export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { t } = useI18n();
@@ -42,7 +44,12 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
     // After the palette has let go of the focus, so a command that opens a menu or a dialog keeps it.
     setTimeout(f, 0);
   };
+  // A new dialog each time it opens: one still fading out would come back under the overlay it has just opened.
+  const opening = useRef({ open, n: 0 });
+  if (opening.current.open !== open) opening.current = { open, n: opening.current.n + (open ? 1 : 0) };
   const runShortcut = (s: ActiveShortcut) => run(() => void store.run(s.id));
+  const openSection = ({ target }: SectionCommand) => run(() => (target.screen === "profile" ? nav.openProfile(target.key) : nav.openSettings(target.key)));
+  const sections = useMemo(() => sectionCommands(t), [t]);
   const headingName: Record<Heading, string> = {
     steps: t.keys.groups.steps, view: t.keys.groups.view, tools: t.keys.groups.tools, file: t.keys.groups.file, goTo: t.keys.groups.goTo,
   };
@@ -50,7 +57,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   const projectGroup = projects && projects.length > 0 && (
     <CommandGroup heading={t.palette.projects}>
       {projects.map((p) => (
-        <CommandItem key={p.id} value={`project ${p.id} ${p.name} ${p.customer}`} onSelect={run(() => nav.openProject({ id: p.id }))}>
+        <CommandItem key={p.id} value={`project ${p.id} ${p.name} ${p.customer}`} keywords={[p.name, p.customer]} onSelect={run(() => nav.openProject({ id: p.id }))}>
           <FolderOpen />
           <span className="truncate">{p.name}</span>
           <span className="truncate text-xs text-muted-foreground">{p.customer}</span>
@@ -60,27 +67,15 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   );
 
   return (
-    <CommandDialog open={open} onOpenChange={onOpenChange} title={t.palette.title} description={t.palette.placeholder}>
+    <CommandDialog key={opening.current.n} open={open} onOpenChange={onOpenChange} filter={paletteFilter} title={t.palette.title} description={t.palette.placeholder}>
       <CommandInput placeholder={t.palette.placeholder} />
       <CommandList>
         <CommandEmpty>{t.palette.empty}</CommandEmpty>
         {onList && projectGroup}
         {HEADINGS.map((h) => {
           const items = commands.filter((s) => HEADING[s.group] === h);
-          const extra = h === "goTo" ? (
+          const extra = h === "goTo" && (updates.available || PRICING_UI) ? (
             <>
-              <CommandItem value={`goto ${t.settings.title} ${t.settings.page.workspace}`} onSelect={run(() => nav.openSettings("workspace"))}>
-                <Layers2 />
-                {t.settings.title} › {t.settings.page.workspace}
-              </CommandItem>
-              <CommandItem value={`goto ${t.settings.title} ${t.settings.page.shares}`} onSelect={run(() => nav.openSettings("shares"))}>
-                <Network />
-                {t.settings.title} › {t.settings.page.shares}
-              </CommandItem>
-              <CommandItem value={`goto ${t.settings.title} ${t.settings.page.models}`} onSelect={run(() => nav.openSettings("models"))}>
-                <Bot />
-                {t.settings.title} › {t.settings.page.models}
-              </CommandItem>
               {updates.available && (
                 <CommandItem value={`goto ${t.updates.check} ${t.updates.install}`} onSelect={run(() => {
                   if (update) return updates.install();
@@ -103,7 +98,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
           return (
             <CommandGroup key={h} heading={headingName[h]}>
               {items.map((s) => (
-                <CommandItem key={s.id} value={`${h} ${s.id} ${s.label}`} onSelect={runShortcut(s)}>
+                <CommandItem key={s.id} value={`${h} ${s.id} ${s.label}`} keywords={[s.label]} onSelect={runShortcut(s)}>
                   <span className="min-w-0 flex-1 truncate">{s.label}</span>
                   {keyText(s.keys) && <CommandShortcut>{keyText(s.keys)}</CommandShortcut>}
                 </CommandItem>
@@ -112,6 +107,16 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
             </CommandGroup>
           );
         })}
+        {(["profile", "settings"] as const).map((screen) => (
+          <CommandGroup key={screen} heading={t[screen].title}>
+            {sections.filter((s) => s.target.screen === screen).map((s) => (
+              <CommandItem key={s.value} value={s.value} keywords={s.keywords} onSelect={openSection(s)}>
+                <s.icon />
+                <span className="truncate">{s.label}</span>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        ))}
         {!onList && projectGroup}
         {recent.some((r) => !r.missing) && (
           <CommandGroup heading={t.files.palette.recent}>
