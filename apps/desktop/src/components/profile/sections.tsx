@@ -26,6 +26,8 @@ import { TextField } from "../Field";
 import { ItemTable, ListAction, RowActions } from "./ItemTable";
 import type { DimensionSystem } from "@timbr/engine";
 import { CatalogDialog } from "../hardware/CatalogDialog";
+import { GenericPanelsDialog } from "../GenericPanelsDialog";
+import { withGenericPanels } from "../../lib/generic-panels";
 
 const MACHINE_KINDS = ["panel_saw", "edge_bander", "cnc", "drill", "assembly", "other"] as const;
 const BOARD_KINDS = ["chipboard", "mdf", "plywood", "hdf", "solid", "glass", "other"] as const;
@@ -208,6 +210,7 @@ export function BoardsSection() {
   const rows = profile.boards;
   const [sel, setSel] = useSelection(rows.length);
   const [confirm, setConfirm] = useState<{ index: number; names: string[] } | null>(null);
+  const [generic, setGeneric] = useState(false);
   const b = rows[sel];
   const at = `boards.${sel}`;
   const up = (patch: Parameters<typeof updateItem<"boards">>[3]) => edit((p) => updateItem(p, "boards", sel, patch));
@@ -229,7 +232,11 @@ export function BoardsSection() {
 
   return (
     <>
-      <ItemTable label={pe.section.boards} rows={rows} selected={sel} onSelect={setSel} codeOf={(r) => r.id}
+      {generic && (
+        <GenericPanelsDialog own={new Set(rows.map((r) => r.id))} onClose={() => setGeneric(false)}
+          onAdd={(ids) => { edit((p) => withGenericPanels(p, t.panels.types, ids)); setSel(rows.length); }} />
+      )}
+      <ItemTable label={pe.section.boards} actions={<ListAction icon={<Library />} label={t.panels.add} onClick={() => setGeneric(true)} />} rows={rows} selected={sel} onSelect={setSel} codeOf={(r) => r.id}
         problemsOf={(i) => count(issues, `boards.${i}`)}
         onAdd={() => { edit((p) => addItem(p, "boards")); setSel(rows.length); }}
         onDuplicate={() => { edit((p) => duplicateItem(p, "boards", sel)); setSel(sel + 1); }}

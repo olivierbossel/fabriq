@@ -10,6 +10,7 @@ import { useI18n } from "../../i18n";
 import { cycledTab, SHOWN_OVERLAY_TABS, type OverlayTab } from "../../lib/nav";
 import { ariaKeys, KEYMAP, ScreenScopeContext, useShortcuts, type Keys } from "../../lib/shortcuts";
 import { ScreenLoading } from "../ScreenLoading";
+import { WorkspaceMenu } from "../workspace/WorkspaceMenu";
 import { Keys as KeyCaps, TipWithKeys } from "./Keys";
 
 /** The tab a screen is shown in, while it is shown in the overlay: whether it is the active tab, and its header slot. */
@@ -135,6 +136,7 @@ export function Overlay({ tab, dismissible, onTab, onClose, render, tabHints }: 
                   className={cn("ml-auto flex min-w-0 items-center justify-end gap-2",
                     "[&_[data-slot=button][data-size=default]]:h-9 [&_[data-slot=button][data-size=default]]:px-3.5 [&_[data-slot=button][data-size=icon]]:size-9",
                     "short:[&_[data-slot=button][data-size=default]]:h-8 short:[&_[data-slot=button][data-size=icon]]:size-8")} />
+                <WorkspaceMenu />
                 {dismissible && (
                   <Tooltip>
                     <TooltipTrigger asChild>

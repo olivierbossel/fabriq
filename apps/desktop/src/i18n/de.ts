@@ -5,11 +5,15 @@ import { editor3dDe } from "./editor3d.de";
 import { filesDe } from "./files.de";
 import { presentDe } from "./present.de";
 import { hardwareDe } from "./hardware.de";
+import { panelsDe } from "./panels.de";
 import { meublesDe } from "./meubles.de";
 import { conversionDe } from "./conversion.de";
 import { shortcutsDe } from "./shortcuts.de";
 import { libraryDe } from "./library.de";
 import { texturesDe } from "./textures.de";
+import { foldersDe } from "./folders.de";
+import { baseRulesDe } from "./base-rules.de";
+import { workspaceDe } from "./workspace.de";
 import { localModelsDe } from "./localModels.de";
 import { updatesDe } from "./updates.de";
 import { machiningDe } from "./machining.de";
@@ -33,6 +37,9 @@ export const de: Messages = {
 
   library: libraryDe,
   textures: texturesDe,
+  folders: foldersDe,
+  baseRules: baseRulesDe,
+  workspace: workspaceDe,
   localModels: localModelsDe,
   updates: updatesDe,
   calibration: calibrationDe,
@@ -42,6 +49,7 @@ export const de: Messages = {
   present: presentDe,
   meubles: meublesDe,
   hw: hardwareDe,
+  panels: panelsDe,
   conversion: conversionDe,
   keys: shortcutsDe,
   rail: {
@@ -58,7 +66,7 @@ export const de: Messages = {
     cabinets: (n) => plural(n, "Korpus", "Korpusse"),
     previousCabinet: "Vorheriger Korpus",
     nextCabinet: "Nächster Korpus",
-    notices: { label: "Hinweise", hide: "Ausblenden", hideHint: "Ausblenden, bis sich etwas ändert", show: "Warnungen und zu prüfende Werte zeigen" },
+    notices: { label: "Hinweise", hide: "Ausblenden", hideHint: "Ausblenden, bis sich etwas ändert", show: "Zu prüfende Werte zeigen" },
     readDrawing: "Zeichnung lesen",
     readDrawingShort: "Zeichnung",
     readDrawingHint: "Gescannte Zeichnung, Foto oder PDF mit einem KI-Modell in eine Konstruktion einlesen",
@@ -415,6 +423,7 @@ export const de: Messages = {
     head: { part: "Teil", board: "Platte", length: "Länge", width: "Breite", qty: "Anz.", scale: "Länge massstäblich", edges: "Kanten" },
     edgesAll: "alle",
     turn: "Faser drehen (Länge und Breite tauschen)",
+    texture: "Textur dieser Teile",
     side: { length1: "L1", length2: "L2", width1: "B1", width2: "B2" },
   },
 
@@ -627,7 +636,7 @@ export const de: Messages = {
         wall_unit_height: "Höhe Oberschränke", fascia_height: "Blendenhöhe", end_panel: "Dicke Sichtseiten", worktop_thickness: "Dicke Arbeitsplatte",
         module: "Übliches Modul", module_step: "Modulraster", desk_overhang: "Überstand Schreibtischplatte",
       },
-      group: { depth: "Tiefen", height: "Höhen", thickness: "Dicken", module: "Module", custom: "Ihre Werte" },
+      group: { depth: "Tiefen", height: "Höhen", thickness: "Dicken", module: "Module", custom: "Ihre Werte", base: "Schweizer Küchen" },
       insert: "Wert einfügen",
       insertHint: "Wert einfügen ({)",
       search: "Werte suchen",
@@ -670,9 +679,28 @@ export const de: Messages = {
       removeConfirm: (n: number) => (n === 1 ? "Löschen und in 1 Regel ersetzen" : `Löschen und in ${n} Regeln ersetzen`),
     },
     rules: {
+      groups: {
+        add: "Gruppe hinzufügen",
+        fresh: "Neue Gruppe",
+        name: "Name der Gruppe",
+        unnamed: "Gruppe ohne Namen",
+        general: "Allgemein",
+        addHere: "Regel in dieser Gruppe hinzufügen",
+        remove: "Gruppe entfernen",
+        removeHint: (to: string) => `Ihre Regeln bleiben, in ${to}.`,
+        removed: (name: string, to: string | null) => `Gruppe «${name}» entfernt${to ? `. Ihre Regeln sind in ${to}` : ""}`,
+        only: "Die einzige Gruppe: sie behält ihre Regeln",
+        show: "Gruppe",
+        every: "Alle Gruppen",
+        empty: "Leere Gruppe. Fügen Sie mit + eine Regel hinzu oder verschieben Sie eine aus ihrer Zeile hierher.",
+        moveTo: "Verschieben nach",
+        on: (on: number, n: number) => `${on} von ${n} aktiv`,
+        use: (name: string) => `Regeln von ${name} verwenden`,
+        fold: (name: string) => `${name} einklappen`,
+        unfold: (name: string) => `${name} ausklappen`,
+        undo: "Rückgängig",
+      },
       importedValues: (added: number, kept: number) => `${added === 1 ? "1 Wert" : `${added} Werte`} hinzugefügt${kept ? ` · ${kept} unverändert behalten` : ""}`,
-      starter: "Startregeln hinzufügen",
-      starterHint: "Die Branchenstandards, die die KI schon verwendet, als Regeln, die die Werte nennen: Ändern Sie einen Wert unter Werte, um das Lesen der Zeichnungen zu ändern.",
       toValues: "Werte verwenden",
       toValuesHint: "Schreibt die Zahlen Ihrer Regeln als den Wert, für den sie stehen ({kitchen_depth} für 560): Ändern Sie einen Wert unter Werte, ändern sich alle Regeln, die ihn verwenden. Sie prüfen jede Regel vorher.",
       toValuesNone: "Keine Zahl in den Regeln entspricht einem Wert",
@@ -681,37 +709,21 @@ export const de: Messages = {
       toValuesConfirm: (n: number) => (n === 1 ? "In 1 Regel ersetzen" : `In ${n} Regeln ersetzen`),
       toValuesDone: (n: number) => (n === 1 ? "1 Regel verwendet jetzt Werte" : `${n} Regeln verwenden jetzt Werte`),
       toValuesRule: (id: string) => `In ${id} ersetzen`,
-      starterDone: "Alle Startregeln sind schon in der Liste",
-      starterAdded: (added: number, skipped: number) => `${added === 1 ? "1 Startregel" : `${added} Startregeln`} hinzugefügt${skipped ? ` · ${skipped} schon vorhanden` : ""}`,
       starterLabel: "Startregel",
-      starterTexts: (grid: boolean): string[] => [
-        `Küchenunterschränke und Hochschränke sind {kitchen_depth} tief, ohne Türen, wenn die Zeichnung nichts anderes sagt.`,
-        `Kleiderschränke und Ankleiden sind {wardrobe_depth} tief, ohne Türen, wenn die Zeichnung nichts anderes sagt.`,
-        `Sideboards und niedrige Möbel sind {sideboard_depth} tief, wenn die Zeichnung nichts anderes sagt.`,
-        `Oberschränke sind {wall_depth} tief und {wall_unit_height} hoch, wenn die Zeichnung nichts anderes sagt.`,
-        `Regale und Bücherregale sind {shelving_depth} tief, wenn die Zeichnung nichts anderes sagt.`,
-        `Schreibtische sind {desk_depth} tief, wenn die Zeichnung nichts anderes sagt.`,
-        `Küchenunterschränke sind {base_unit_height} hoch, Sockel von {plinth_height} inbegriffen, wenn nur die Arbeitshöhe angegeben ist.`,
-        `Sichtseiten sind {end_panel} dick, Arbeitsplatten {worktop_thickness}, Blenden über Hochschränken {fascia_height} hoch.`,
-        ...(grid ? [] : ["Korpusse werden in Vielfachen von {module_step} gebaut; das übliche Modul ist {module}, ein doppelt so breit gezeichneter Korpus ist zwei Module."]),
-        "Der Rest einer Breite geht in Passleisten an den Enden der Zeile, nie auf die Korpusse verteilt.",
-        "Eine Schreibtischplatte steht vorne {desk_overhang} über.",
-        "Griffe sind senkrecht, in der Mitte der Türen, wenn sie nicht anders gezeichnet sind.",
-        "Schubladenfronten sind gleich hoch, wenn sie nicht anders gezeichnet sind.",
-      ],
       add: "Regel hinzufügen",
+      packs: "Vordefinierte Regeln hinzufügen…",
       importFile: "Regeln importieren…",
       exportFile: "Regeln exportieren",
       nothingToExport: "Keine Regeln zum Exportieren",
       full: (max: number) => `${max} Regeln sind aktiv: zuerst eine ausschalten oder entfernen`,
       count: (n: number, max: number) => `${n} von ${max} ${n === 1 ? "Regel" : "Regeln"} aktiv`,
-      over: (used: number, on: number) => `${on} Regeln aktiv: nur die neuesten ${used} werden verwendet`,
+      over: (used: number, on: number) => `${on} Regeln aktiv: nur ${used} werden verwendet, Ihre zuerst`,
       filter: "Anzeigen",
       all: "Alle",
       unused: "Unbenutzt",
       unusedHint: "Regeln, die die KI in den letzten bestätigten Umwandlungen nie befolgt hat",
       off: "Aus",
-      empty: "Noch keine Regeln. Fügen Sie die Startregeln hinzu, behalten Sie eine von der KI vorgeschlagene Regel, während Sie eine Zeichnung überarbeiten, oder schreiben Sie hier eine.",
+      empty: "Noch keine Regeln. Fügen Sie vordefinierte Regeln hinzu, behalten Sie eine von der KI vorgeschlagene Regel, während Sie eine Zeichnung überarbeiten, oder schreiben Sie hier eine.",
       noneFiltered: "Keine Regel passt zu diesem Filter.",
       enabled: (id: string) => `Regel ${id} verwenden`,
       text: (id: string) => `Regel ${id}`,
@@ -729,6 +741,9 @@ export const de: Messages = {
       imported: (added: number, skipped: number) => `${added === 1 ? "1 Regel" : `${added} Regeln`} hinzugefügt${skipped ? ` · ${skipped} schon vorhanden` : ""}`,
     },
     field: {
+      group: "Gruppe",
+      changed: "Umformuliert",
+      finish: "Textur",
       text: "Text",
       enabled: "Aktiv",
       id: "Code",
@@ -995,7 +1010,7 @@ export const de: Messages = {
   settings: {
     title: "Einstellungen",
     pages: "Einstellungsseiten",
-    page: { general: "Allgemein", models: "KI-Modelle", about: "Über" },
+    page: { general: "Allgemein", workspace: "Arbeitsbereich", shares: "SMB-Freigaben", models: "KI-Modelle", about: "Über" },
     language: "Sprache",
     languageHint: "Die Sprache der Oberfläche. Teile behalten ihre Zahlen, nur die Wörter ändern sich.",
     about: "Über",

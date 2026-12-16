@@ -1,8 +1,8 @@
-import { mirrorTurned } from "./grain.ts";
-import type { Cabinet, Column, Compartment, Design, Element, FasciaTrim, FillerTrim, Front, HandleRef, MaterialRef, MaterialSlot, SplitAxis, TopSlope, Trim } from "./design.ts";
+import { finishedPieces, mirrorPieces, pieceCarrier, setPieceFinish, slotOfRole, type PieceRef } from "./pieces.ts";
+import type { Cabinet, Column, Compartment, Design, Element, FasciaTrim, FillerTrim, Finish, Front, HandleRef, MaterialRef, MaterialSlot, SplitAxis, TopSlope, Trim } from "./design.ts";
 import { fillerOf, freeTrimId, trimsWithout } from "./trims.ts";
 import { slopeHeightRange } from "./limits.ts";
-import { elementSlot, frontSlot, slotOfRef } from "./materials.ts";
+import { elementSlot, frontSlot, resolveMaterial, slotOfRef } from "./materials.ts";
 import type { EngineMessage } from "./messages.ts";
 import { designStructureIssues, resolveCabinet, resolvedNodes, type ResolvedCabinet, type ResolvedNode } from "./normalize.ts";
 import type { CompanyProfile } from "./profile.ts";
@@ -727,7 +727,8 @@ export function mirrorCabinet(design: Design, cabinetId: string, profile: Compan
       if (c.top.overhang.left !== undefined) o.right = c.top.overhang.left;
       out.top = { ...c.top, overhang: o };
     }
-    if (c.turned) out.turned = mirrorTurned(c.turned, c.columns.length - 1);
+    if (c.turned) out.turned = mirrorPieces(c.turned, c.columns.length - 1);
+    if (c.finishes) out.finishes = mirrorPieces(c.finishes, c.columns.length - 1);
     if (c.top?.slope) out.top = { ...(out.top ?? c.top), slope: { ...c.top.slope, low: c.top.slope.low === "left" ? "right" : "left" } };
     return out;
   });
@@ -782,25 +783,33 @@ type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K>
 
 const DECOR_SLOTS: MaterialSlot[] = ["carcass", "shelf", "front"];
 
-/** Every place in a cabinet that can set `slot`, cleared. */
-function clearSlot(cab: Cabinet, slots: readonly MaterialSlot[]): Cabinet {
+/** Every place in a cabinet that can set `slot`, cleared, or rewritten by `keep` (undefined clears it). */
+function clearSlot(cab: Cabinet, slots: readonly MaterialSlot[], keep: (m: MaterialRef) => MaterialRef | undefined = () => undefined): Cabinet {
+  const own = <T extends object>(o: T, key: string & keyof T): T => {
+    const m = keep(o[key] as MaterialRef);
+    return m ? { ...o, [key]: m } : without(o, key as never);
+  };
   const clearMaterials = <T extends { materials?: Cabinet["materials"] }>(o: T): T => {
     if (!o.materials) return o;
     const m = { ...o.materials };
-    for (const s of slots) delete m[s];
+    for (const s of slots) {
+      const kept = m[s] && keep(m[s]);
+      if (kept) m[s] = kept;
+      else delete m[s];
+    }
     return Object.keys(m).length ? { ...o, materials: m } : without(o, "materials");
   };
   const node = (n: Compartment): Compartment => {
     let out = clearMaterials(n);
-    if (out.front?.material && slots.includes(frontSlot(out.front))) out = { ...out, front: without(out.front, "material") };
-    if (out.split?.divider && slots.includes("carcass")) out = { ...out, split: without(out.split, "divider") };
+    if (out.front?.material && slots.includes(frontSlot(out.front))) out = { ...out, front: own(out.front, "material") };
+    if (out.split?.divider && slots.includes("carcass")) out = { ...out, split: own(out.split, "divider") };
     if (out.elements) {
       out = {
         ...out,
         elements: out.elements.map((e) => {
           let next = e;
-          if ("material" in next && next.material && slots.includes(elementSlot(next))) next = without(next, "material" as never);
-          if (next.type === "drawers" && next.boxMaterial && slots.includes("drawerBox")) next = without(next, "boxMaterial");
+          if ("material" in next && next.material && slots.includes(elementSlot(next))) next = own(next, "material" as never);
+          if (next.type === "drawers" && next.boxMaterial && slots.includes("drawerBox")) next = own(next, "boxMaterial");
           return next;
         }),
       };
@@ -816,14 +825,84 @@ function clearSlot(cab: Cabinet, slots: readonly MaterialSlot[]): Cabinet {
  * - `type`: every element of the same kind in the cabinet (the cabinet's slot is set, the others' own values cleared);
  * - `cabinet`: the whole cabinet's decor (carcass, shelves and fronts; glass, backs and drawer boxes keep theirs unless
  *   the target is one of them).
- * `slot` defaults to the target's own slot (`carcass` for compartments, columns and cabinets).
+ * `slot` defaults to the target's own slot (`carcass` for compartments, columns and cabinets). The pieces it covers lose
+ * the finish of their own. To change only the board or only the texture: `setPanel`, `setTexture`.
  */
 export function setMaterial(design: Design, ref: DesignRef, material: MaterialRef | undefined, scope: ApplyScope, slot?: MaterialSlot): Design {
+  const s = slot ?? slotOfRef(design, ref);
+  return putMaterial(clearPieces(design, ref, scope, s), ref, material, scope, s);
+}
+
+const slotsFor = (scope: ApplyScope, s: MaterialSlot): MaterialSlot[] => (scope === "cabinet" && DECOR_SLOTS.includes(s) ? DECOR_SLOTS : [s]);
+
+/** The design without the finishes of the single pieces that a choice on `ref` covers. */
+function clearPieces(design: Design, ref: DesignRef, scope: ApplyScope, s: MaterialSlot): Design {
+  const slots = slotsFor(scope, s);
+  const whole = scope !== "element" || ref.columnId === undefined;
+  const covers = (p: PieceRef): boolean => {
+    if (!slots.includes(slotOfRole(p.role))) return false;
+    const at = pieceCarrier(design, p.source);
+    if (whole || !at) return at?.cabinetId === ref.cabinetId;
+    return at.columnId === ref.columnId && at.cabinetId === ref.cabinetId && (ref.nodeId === undefined || under(design, ref, at))
+      && (ref.elementId === undefined || at.elementId === ref.elementId) && (!ref.front || !!at.front);
+  };
+  const covered = finishedPieces(design).filter(covers);
+  return covered.length ? setPieceFinish(design, covered, undefined) : design;
+}
+
+/** `at` is in the compartment of `ref`, or in one of its children. */
+function under(design: Design, ref: DesignRef, at: DesignRef): boolean {
+  const { hit } = lookup(design, at);
+  return at.nodeId === ref.nodeId || !!hit?.ancestors.some((n) => n.id === ref.nodeId);
+}
+
+/**
+ * Change only the board, for the same scopes: every texture stays, those of the elements under it and of single pieces
+ * too.
+ */
+export function setPanel(design: Design, ref: DesignRef, boardId: string, scope: ApplyScope, profile: Pick<CompanyProfile, "construction" | "boards">, slot?: MaterialSlot): Design {
+  const s = slot ?? slotOfRef(design, ref);
+  const put = (f: Finish | undefined): MaterialRef => (f ? { boardId, finish: f } : { boardId });
+  if (scope === "element") return putMaterial(design, ref, put(resolveMaterial(design, ref, profile, s)?.finish), scope, s);
+  const cab = { cabinetId: ref.cabinetId };
+  return putSlots(design, ref.cabinetId, slotsFor(scope, s), (x) => put(resolveMaterial(design, cab, profile, x)?.finish), (m) => (m.finish ? put(m.finish) : undefined));
+}
+
+/**
+ * Change only the texture (the finish), for the same scopes; undefined: back to the board's own. Every board stays. The
+ * single pieces it covers take it too.
+ */
+export function setTexture(design: Design, ref: DesignRef, finish: Finish | undefined, scope: ApplyScope, profile: Pick<CompanyProfile, "construction" | "boards">, slot?: MaterialSlot): Design {
+  const s = slot ?? slotOfRef(design, ref);
+  const put = (boardId: string | undefined): MaterialRef | undefined => (boardId === undefined ? undefined : finish ? { boardId, finish } : { boardId });
+  const cleared = clearPieces(design, ref, scope, s);
+  if (scope === "element") {
+    const m = put(resolveMaterial(design, ref, profile, s)?.boardId);
+    return m ? putMaterial(cleared, ref, m, scope, s) : design;
+  }
+  const cab = { cabinetId: ref.cabinetId };
+  const board = (x: MaterialSlot) => resolveMaterial(design, cab, profile, x)?.boardId;
+  return putSlots(cleared, ref.cabinetId, slotsFor(scope, s), (x) => put(board(x)), (m) => put(m.boardId));
+}
+
+/** The cabinet's `slots` set to what `set` gives, and the own materials under it rewritten by `keep`. */
+function putSlots(design: Design, cabinetId: string, slots: readonly MaterialSlot[], set: (s: MaterialSlot) => MaterialRef | undefined, keep: (m: MaterialRef) => MaterialRef | undefined): Design {
+  return withCabinet(design, cabinetId, (c) => {
+    const next = clearSlot(c, slots, keep);
+    const materials = { ...next.materials };
+    for (const x of slots) {
+      const m = set(x);
+      if (m) materials[x] = m;
+    }
+    return Object.keys(materials).length ? { ...next, materials } : without(next, "materials");
+  });
+}
+
+function putMaterial(design: Design, ref: DesignRef, material: MaterialRef | undefined, scope: ApplyScope, s: MaterialSlot): Design {
   const { cabinet, column, hit, element } = lookup(design, ref);
   if (!cabinet) return design;
-  const s = slot ?? slotOfRef(design, ref);
   if (scope !== "element") {
-    const slots = scope === "type" || !DECOR_SLOTS.includes(s) ? [s] : DECOR_SLOTS;
+    const slots = slotsFor(scope, s);
     return withCabinet(design, cabinet.id, (c) => {
       const cleared = clearSlot(c, slots);
       if (!material) return cleared;

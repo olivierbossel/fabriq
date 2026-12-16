@@ -6,11 +6,15 @@ Exports a project's or a stored quote's cut list as CSV and Excel, with edge ban
 ## Requirements
 
 ### Requirement: Cut list content
-The cut list SHALL be built from the engine's build of the design (no cost or price) and the profile it was derived with. It SHALL have one row per parts-list line with: part id, role in the interface language, cabinet (reference and name), board code, board name, thickness, length, width, quantity, grain (along the length or none), the edge band code on each of the four sides (L1, L2 along the length, W1, W2 along the width; empty when not banded), holes, hinge cups, grooves, and notes listing the engine flags of the part in the interface language. Board, edge band and hardware names SHALL come from the profile. Lengths SHALL carry one decimal. Column headers SHALL be in the interface language.
+The cut list SHALL be built from the engine's build of the design (no cost or price) and the profile it was derived with. It SHALL have one row per parts-list line with: part id, role in the interface language, cabinet (reference and name), board code, board name, thickness, length, width, quantity, grain (along the length or none), the edge band code on each of the four sides (L1, L2 along the length, W1, W2 along the width; empty when not banded), holes, hinge cups, grooves, and notes listing the engine flags of the part in the interface language. Pieces of one board in different textures SHALL be on separate rows, and the board name SHALL then name the texture ("Melamine 19 · Halifax Oak (Egger H1180)"); a texture missing from the library SHALL be named as missing. Board, edge band and hardware names SHALL come from the profile. Lengths SHALL carry one decimal. Column headers SHALL be in the interface language.
 
 #### Scenario: Banded side
 - **WHEN** part P01 has band `ABS-W1000-1` on its front long side only
 - **THEN** its row shows `ABS-W1000-1` under L1 and leaves L2, W1 and W2 empty
+
+#### Scenario: Two textures on one board
+- **WHEN** one of two equal sides has a texture of its own
+- **THEN** they are two rows with the same board code, and the board name of one names the texture
 
 #### Scenario: Flagged part
 - **WHEN** the engine warns that shelf P06 may sag

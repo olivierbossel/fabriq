@@ -1,13 +1,12 @@
 import { sceneTextures } from "@timbr/project-file";
 import { MAP_ROLES, texturesUsed, type Design, type MapRole, type Texture } from "@timbr/engine";
-import { ExternalLink, FileImage, Plus, Search, Trash2, X } from "lucide-react";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { ExternalLink, FileImage, LoaderCircle, Plus, Trash2, X } from "lucide-react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -19,15 +18,20 @@ import { NumberField, Segmented, TextField } from "../../components/Field";
 import { InfoTip } from "../../components/InfoTip";
 import { Keys, TipWithKeys } from "../../components/shell/Keys";
 import { Page, Screen, TopBar } from "../../components/shell/TopBar";
+import { TextureBrowsePanel, TileFields } from "../../components/textures/TextureBrowsePanel";
+import { TextureImage, type TextureItem } from "../../components/textures/TextureGrid";
 import { filesToEntries, useTextureImport } from "../../components/textures/TextureImport";
 import { TintField } from "../../components/textures/TintField";
 import { useI18n } from "../../i18n";
 import type { LibraryView } from "../../lib/nav";
+import { foldersApi } from "../../lib/folders/api";
+import { folderErrorCode } from "../../lib/folders/errors";
 import { openLink } from "../../lib/open-link";
 import { platform } from "../../lib/platform";
 import { useProfile } from "../../lib/profile-context";
 import { ariaKeys, KEYMAP, useShortcuts } from "../../lib/shortcuts";
 import { extensionOf, isImageName, TILE_PRESETS } from "../../lib/textures/detect";
+import { pickedFrom, pickFolderTexture } from "../../lib/textures/folders";
 import { refreshTextures, rememberTexture, useTextureList } from "../../lib/textures/service";
 import type { StoredTexture } from "../../lib/textures/store";
 import { imageMime } from "../../lib/textures/thumbnail";
@@ -38,21 +42,13 @@ type SourceFilter = "all" | "file" | "mtextur" | "project";
 
 /** The Textures tab: the decors imported, searchable, each opening in a sheet with its preview and settings. */
 export function TexturesScreen({ openId, onView }: { openId: string | undefined; onView: (v: LibraryView) => void }) {
-  const { t, intl } = useI18n();
+  const { t } = useI18n();
   const x = t.textures;
   const list = useTextureList();
   const importer = useTextureImport();
-  const [query, setQuery] = useState("");
   const [source, setSource] = useState<SourceFilter>("all");
-  const num = (v: number) => new Intl.NumberFormat(intl, { maximumFractionDigits: 1, useGrouping: false }).format(v);
-
-  const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return (list ?? []).filter(({ texture: tx }) => {
-      if (source === "project" ? !tx.fromProject : source !== "all" && (tx.source.kind !== source || tx.fromProject)) return false;
-      return !q || [tx.name, tx.source.manufacturer, tx.source.productRef].filter(Boolean).join(" ").toLowerCase().includes(q);
-    });
-  }, [list, query, source]);
+  const [folderItem, setFolderItem] = useState<TextureItem | null>(null);
+  const keep = (tx: Texture) => source === "all" || (source === "project" ? !!tx.fromProject : tx.source.kind === source && !tx.fromProject);
   const open = openId ? list?.find((s) => s.texture.id === openId) : undefined;
 
   const drop = async (files: File[]) => importer.importFiles({ files: await filesToEntries(files) });
@@ -69,58 +65,99 @@ export function TexturesScreen({ openId, onView }: { openId: string | undefined;
       </TopBar>
     }>
       <FileDrop onFiles={(f) => void drop(f)} label={x.drop} className="flex min-h-0 flex-1 flex-col">
-        <Page className="grid content-start gap-4">
-          <section className="panel overflow-hidden" aria-labelledby="textures-h">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-6 pt-6 pb-4 xl:px-8">
-              <h2 id="textures-h" className="sr-only">{x.title}</h2>
-              <div className="relative min-w-48 flex-1">
-                <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={x.searchPlaceholder} aria-label={x.search} className="pl-9" />
-              </div>
-              <Select value={source} onValueChange={(v) => setSource(v as SourceFilter)}>
-                <SelectTrigger aria-label={x.source.label} className="min-w-36"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {(["all", "file", "mtextur", "project"] as const).map((s) => <SelectItem key={s} value={s}>{x.source[s]}</SelectItem>)}
-                </SelectContent>
-              </Select>
-              {list && list.length > 0 && <span className="text-sm text-muted-foreground tabular-nums" role="status">{x.count(shown.length)}</span>}
-              <InfoTip label={x.title}>{x.intro}</InfoTip>
-            </div>
-
-            {list === undefined ? null : list.length === 0 ? (
-              <div className="grid justify-items-start gap-3 px-6 pb-8 xl:px-8">
-                <p className="font-medium">{x.empty}</p>
-                <p className="max-w-prose text-muted-foreground">{x.emptyHint}</p>
-                <Button variant="outline" onClick={() => importer.choose()}><FileImage />{x.import}<Keys keys={KEYMAP.global.importTexture} className="ml-1" /></Button>
-              </div>
-            ) : shown.length === 0 ? (
-              <p className="px-6 pb-6 text-muted-foreground xl:px-8">{x.noMatch}</p>
-            ) : (
-              <ul className="grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-4 px-6 pb-6 xl:px-8">
-                {shown.map(({ texture: tx, thumbnail }) => (
-                  <li key={tx.id}>
-                    <button type="button" data-texture={tx.id} onClick={() => onView({ kind: "textures", id: tx.id })} aria-label={tx.name}
-                      className="group grid w-full content-start gap-2 rounded-lg p-1.5 text-left transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50">
-                      <span className="block aspect-[3/2] rounded-md border border-chip-border bg-muted bg-cover bg-center"
-                        style={thumbnail ? { backgroundImage: `url("${thumbnail}")` } : undefined} aria-hidden="true" />
-                      <span className="grid gap-0.5 px-0.5">
-                        <span className="truncate font-medium" title={tx.name}>{tx.name}</span>
-                        <span className="truncate text-xs text-muted-foreground">
-                          {[tx.source.manufacturer, x.size(num(tx.tile.width), num(tx.tile.height))].filter(Boolean).join(" · ")}
-                        </span>
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+        <Page className="flex min-h-0 flex-col">
+          <section className="panel h-full min-h-0 overflow-hidden p-6 xl:px-8" aria-labelledby="textures-h">
+            <h2 id="textures-h" className="sr-only">{x.title}</h2>
+            <TextureBrowsePanel large keep={keep}
+              filter={list && list.length > 0 && (
+                <Select value={source} onValueChange={(v) => setSource(v as SourceFilter)}>
+                  <SelectTrigger aria-label={x.source.label} className="min-w-36"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {(["all", "file", "mtextur", "project"] as const).map((s) => <SelectItem key={s} value={s}>{x.source[s]}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              )}
+              info={<InfoTip label={x.title}>{x.intro}</InfoTip>}
+              empty={(
+                <div className="grid justify-items-start gap-3">
+                  <p className="font-medium">{x.empty}</p>
+                  <p className="max-w-prose text-muted-foreground">{x.emptyHint} {foldersApi.available && t.folders.textures.emptyHint}</p>
+                  <Button variant="outline" onClick={() => importer.choose()}><FileImage />{x.import}<Keys keys={KEYMAP.global.importTexture} className="ml-1" /></Button>
+                </div>
+              )}
+              tile={(o) => (
+                <button key={o.key} type="button" data-texture={o.key} aria-label={o.name}
+                  onClick={() => {
+                    const there = o.folder && pickedFrom(list, o.folder.folder.id, o.folder.texture.path);
+                    if (o.folder && !there) setFolderItem(o);
+                    else onView({ kind: "textures", id: there?.texture.id ?? o.key });
+                  }}
+                  className="group grid w-full content-start gap-2 rounded-lg p-1.5 text-left transition-colors [content-visibility:auto] [contain-intrinsic-size:auto_11rem] hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50">
+                  <TextureImage item={o} />
+                  <span className="grid gap-0.5 px-0.5">
+                    <span className="truncate font-medium" title={o.name}>{o.name}</span>
+                    <span className="truncate text-xs text-muted-foreground">{o.detail}</span>
+                  </span>
+                </button>
+              )} />
           </section>
         </Page>
       </FileDrop>
       <Sheet open={!!open} onOpenChange={(o) => !o && onView({ kind: "textures" })}>
         {open && <TextureSheet key={open.texture.id} stored={open} onClose={() => onView({ kind: "textures" })} />}
       </Sheet>
+      <Sheet open={!!folderItem} onOpenChange={(o) => !o && setFolderItem(null)}>
+        {folderItem && <FolderTextureSheet key={folderItem.key} item={folderItem} onAdded={(id) => {
+          setFolderItem(null);
+          onView({ kind: "textures", id });
+        }} />}
+      </Sheet>
     </Screen>
+  );
+}
+
+/** A texture still in a connected folder: its image, where it is, and its real size before it is copied. */
+function FolderTextureSheet({ item, onAdded }: { item: TextureItem; onAdded: (id: string) => void }) {
+  const { t } = useI18n();
+  const x = t.folders.textures;
+  const { folder, texture } = item.folder!;
+  const [tile, setTile] = useState<{ width: number | undefined; height: number | undefined } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const size = tile ?? texture.tile ?? folder.tile;
+  const ok = !!size.width && !!size.height && size.width > 0 && size.height > 0;
+  const live = useRef(true);
+  useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
+  const add = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await pickFolderTexture(folder, texture, tile as { width: number; height: number } | null);
+      if (r.reused) toast(x.reused(r.stored.texture.name));
+      if (live.current) onAdded(r.stored.texture.id);
+    } catch (e) {
+      setError(x.failed(t.folders.errors[folderErrorCode(e)]));
+      setBusy(false);
+    }
+  };
+  return (
+    <SheetContent className="w-[min(28rem,calc(100vw-2rem))] gap-0 p-0 sm:max-w-none">
+      <SheetHeader className="border-b px-6 pt-5 pb-4">
+        <SheetTitle className="truncate pr-8 text-lg">{item.name}</SheetTitle>
+        <SheetDescription className="break-words">{[folder.name, ...texture.path.split("/")].join(" › ")}</SheetDescription>
+      </SheetHeader>
+      <form className="grid min-h-0 flex-1 content-start gap-6 overflow-y-auto px-6 py-5" onSubmit={(e) => { e.preventDefault(); if (ok && !busy) void add(); }}>
+        <TextureImage item={item} className="rounded-lg" />
+        <TileFields value={size} onChange={setTile} />
+        {error && <p className="text-sm font-medium" role="alert">{error}</p>}
+        <Button type="submit" disabled={busy || !ok}>{busy ? <LoaderCircle className="animate-spin" /> : <Plus />}{busy ? x.adding : x.addOne}</Button>
+      </form>
+    </SheetContent>
   );
 }
 
@@ -311,6 +348,7 @@ function TextureSheet({ stored, onClose }: { stored: StoredTexture; onClose: () 
 
         <section className="grid gap-3" aria-label={x.source.label}>
           <h3 className="text-sm font-semibold">{x.source.label}</h3>
+          {tx.source.folder && <p className="break-words text-muted-foreground">{t.folders.textures.from([tx.source.folder.name, ...tx.source.folder.path.split("/")].join(" › "))}</p>}
           <div className="grid grid-cols-2 gap-4">
             <TextField label={x.field.manufacturer} value={tx.source.manufacturer ?? ""} onChange={(v) => setSource({ manufacturer: v.trim() || undefined })} />
             <TextField label={x.field.productRef} value={tx.source.productRef ?? ""} onChange={(v) => setSource({ productRef: v.trim() || undefined })} />

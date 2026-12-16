@@ -1,3 +1,4 @@
+import { partDecor } from "./textures.ts";
 import type { AnyDesignInput, Design } from "./design.ts";
 import { fasciasOf, type FrontEdge } from "./trims.ts";
 import { deriveCabinet, mergeHardware, mergeParts, type DerivedCabinet } from "./derive.ts";
@@ -120,7 +121,10 @@ export function deriveParts(design: AnyDesignInput | unknown, profileInput: Comp
   const rawHw: DerivedCabinet["hardware"] = [];
   for (const cab of cabinets) {
     const r = deriveCabinet(cab, profile, messages);
-    raw.push(...r.parts);
+    for (const p of r.parts) {
+      const { decor, grain } = partDecor(d, profile, p);
+      raw.push({ ...p, ...(decor ? { decor } : {}), ...(grain ? { grain: "length" as const } : {}) });
+    }
     rawHw.push(...r.hardware);
   }
   const order = cabinets.map((c) => c.id);

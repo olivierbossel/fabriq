@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { settingsApplied, settingsTouched } from "../lib/workspace/events";
 import { I18nContext } from "./context";
-import { intlOf, loadedMessages, loadMessages, STORAGE_KEY, type Locale, type Messages } from "./locales";
+import { initialLocale, intlOf, loadedMessages, loadMessages, STORAGE_KEY, type Locale, type Messages } from "./locales";
 
 /**
  * The interface language. `initial` must already be loaded (`loadMessages` before the first render, see main.tsx);
@@ -12,7 +13,12 @@ export function I18nProvider({ initial, children }: { initial: Locale; children:
 
   useEffect(() => {
     document.documentElement.lang = locale;
+    settingsTouched.emit();
   }, [locale]);
+  useEffect(() => settingsApplied.on(() => {
+    const next = initialLocale();
+    void loadMessages(next).then((m) => setState({ locale: next, messages: m }));
+  }), []);
 
   const setLocale = useCallback((next: Locale) => {
     try {

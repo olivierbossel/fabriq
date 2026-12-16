@@ -53,8 +53,15 @@ A finish naming a library texture SHALL show it at real size: in Present renders
 - **WHEN** a texture is only used as the floor of project "Villa Rossi"
 - **THEN** its sheet lists "Villa Rossi" under Used by
 
+### Requirement: Grain kept with a chosen texture
+Choosing a library texture for a part, a slot or a board SHALL store with it whether the texture has a grain. A project file SHALL carry the textures used by single pieces.
+
+#### Scenario: Plain texture
+- **WHEN** a texture whose grain is None is chosen for a shelf of a board without grain
+- **THEN** the shelf may still be turned on the sheet
+
 ### Requirement: Textures interface
-Textures SHALL be a tab of the overlay (⇧⌘T), next to the Library. It SHALL list cards with thumbnail, name, manufacturer, size and source, with search and a source filter, a drop zone and an Import… button. A texture's detail sheet SHALL open inside the overlay and show a live preview on a sample panel in both grain directions, its maps (each replaceable by dropping a file), tile size, grain, rotation, default roughness and tint, source link and licence note, where it is used (profile boards, current project) and Delete; Esc SHALL close the sheet before the overlay. Profile › Boards SHALL have a Finish field: texture (library and built-in, or Import…), roughness and tint, the board colour staying the fallback and the 2D colour. The editor's colour field SHALL offer a Texture override for the selection's slot (element, type or cabinet scope), recent textures among the recent choices, and Reset to the board's.
+Textures SHALL be a tab of the overlay (⇧⌘T). It SHALL list the places textures come from (All, My textures, then each connected folder with its subfolders) beside cards with thumbnail, name, manufacturer and size, with one search over the place shown, a source filter for the library, a drop zone and an Import… button. The texture pickers SHALL show the same places, with the built-in textures, and the same search. A texture's detail sheet SHALL open inside the overlay and show a live preview on a sample panel in both grain directions, its maps (each replaceable by dropping a file), tile size, grain, rotation, default roughness and tint, source link and licence note, where it is used (profile boards, current project) and Delete; Esc SHALL close the sheet before the overlay. Profile › Boards SHALL have a Finish field: texture (library and built-in, or Import…), roughness and tint, the board colour staying the fallback and the 2D colour. The editor's colour field SHALL offer a Texture override for the selection's slot (element, type or cabinet scope), recent textures among the recent choices, and Reset to the board's.
 
 #### Scenario: Board finish
 - **WHEN** the user sets the texture "Halifax Oak" on a profile board and publishes
@@ -67,3 +74,56 @@ Textures SHALL be a tab of the overlay (⇧⌘T), next to the Library. It SHALL 
 #### Scenario: Sheet then overlay
 - **WHEN** a texture's sheet is open and the user presses Esc twice
 - **THEN** the sheet closes, then the overlay
+
+### Requirement: SMB shares
+The settings SHALL have a page SMB shares that lists the shares of this computer (SMB 2 or 3), each with its server, its share, its user name or guest, its state and what uses it. The user SHALL be able to add several shares of a server with one login, including one the server does not list, to change the server and login of a share, and to remove it. Every place that connects a folder, the texture folders and the workspace's folder, SHALL offer these shares without asking for the login again, and SHALL keep there a share added from it. A folder SHALL follow the server and login of its share. Passwords SHALL be kept in the system's credential store, SHALL NOT return to the interface, and SHALL only be sent to the server they were given for. SMB folders connected before this list existed SHALL appear in it with their login.
+
+#### Scenario: One share, two uses
+- **WHEN** the share "atelier" is set up and the user chooses it for a texture folder, then for the workspace's folder
+- **THEN** no login is asked, and the page says both use it
+
+#### Scenario: Changed password
+- **WHEN** the server refuses the login of a share and the user enters the new password in the settings
+- **THEN** the folders on it are read again without being connected again
+
+#### Scenario: Remove a share in use
+- **WHEN** the user removes a share
+- **THEN** the application first says what uses it; those folders are then disconnected and nothing is deleted on the server
+
+#### Scenario: A colleague's own login
+- **WHEN** the workspace names a folder on a share this computer already has with another user name
+- **THEN** the folder opens with the login of this computer
+
+### Requirement: Texture folders
+The desktop app SHALL let the user connect folders of textures: a folder of the computer, chosen in the system's dialog, or a folder of an SMB share set up on the computer (see SMB shares). The app SHALL only read these folders. Each folder SHALL have a name and a default real size. The app SHALL list the files of a folder in the background after launch, on request, and when textures are shown and the last listing is over 10 minutes old, without reading their content, and SHALL group them into textures from their names: maps that share a name in a directory, a lone image, a zip archive or a glb. Thumbnails SHALL be made only for the textures on screen. The last listing and the thumbnails SHALL stay visible while the folder is offline, with its state shown.
+
+#### Scenario: Connect a share
+- **WHEN** the user enters a server, a user name and a password, then chooses the share "atelier" and its folder "Textures"
+- **THEN** the folder appears under Folders and its textures are listed
+
+#### Scenario: Wrong password
+- **WHEN** the server refuses the login
+- **THEN** the dialog says the user name or password is wrong and keeps what was typed
+
+#### Scenario: Flat folder
+- **WHEN** a directory holds `oak_diff.jpg`, `oak_nor.jpg` and `walnut_diff.jpg`
+- **THEN** two textures are shown, Oak with two maps and Walnut
+
+#### Scenario: Search without accents
+- **WHEN** the user searches "chene bois"
+- **THEN** "Chêne Halifax" in the directory "Bois" is found
+
+#### Scenario: Offline
+- **WHEN** the server stops answering
+- **THEN** the textures already listed still show, the folder says it is offline, and picking one says why it was not added
+
+### Requirement: Picking from a folder
+Choosing a texture of a connected folder SHALL copy its files into the library before it is applied, so that projects never depend on the folder. Its real size SHALL be the one the user typed, else the one found in its files or their names, else the folder's default, and SHALL be shown before it is applied. When the same albedo image is already in the library, that texture SHALL be used with its own settings. The record SHALL keep the folder and the path it came from.
+
+#### Scenario: Folder unplugged later
+- **WHEN** a texture picked from a share is on a board and the share goes away
+- **THEN** 3D views, renders and exports still show it
+
+#### Scenario: Picked twice
+- **WHEN** the user picks a texture already copied from that folder
+- **THEN** the library's texture is applied and nothing is read from the folder

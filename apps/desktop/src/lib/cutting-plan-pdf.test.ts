@@ -1,4 +1,4 @@
-import { createBuild, parseProfile, sampleSwissWorkshop } from "@timbr/engine";
+import { createBuild, parseProfile, sampleSwissWorkshop, setPieceFinish } from "@timbr/engine";
 import { getDocument, GlobalWorkerOptions } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { describe, expect, it } from "vitest";
 import { en } from "../i18n/en";
@@ -72,5 +72,17 @@ describe("cutting plan PDF", () => {
     // Every piece of every sheet is listed somewhere.
     const all = pages.join(" ");
     for (const p of many.parts) expect(all).toContain(p.id);
+  });
+
+  it("gives each texture of a board its own line and sheets, named with it", async () => {
+    const design = setPieceFinish(sampleDesign, [{ source: `${sampleDesign.cabinets[0]!.id}/sideL`, role: "side" }], { textureId: "oak" });
+    const oak = createBuild(design, profile);
+    const pages = await pagesText(await cuttingPlanPdf({ ...base, build: { parts: oak.parts, nesting: oak.nesting! }, decor: () => "Oak veneer" }));
+    const id = oak.parts.find((p) => p.decor)!.id;
+    expect(pages[0]).toContain("Premium white · Oak veneer");
+    const own = pages.slice(1).filter((p) => p.includes("Premium white · Oak veneer"));
+    expect(own).toHaveLength(1);
+    expect(own[0]).toContain(id);
+    expect(own[0]).toContain("1 piece");
   });
 });

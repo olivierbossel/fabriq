@@ -4,11 +4,15 @@ import { editor3dEn } from "./editor3d.en";
 import { filesEn } from "./files.en";
 import { presentEn } from "./present.en";
 import { hardwareEn } from "./hardware.en";
+import { panelsEn } from "./panels.en";
 import { meublesEn } from "./meubles.en";
 import { conversionEn } from "./conversion.en";
 import { shortcutsEn } from "./shortcuts.en";
 import { libraryEn } from "./library.en";
 import { texturesEn } from "./textures.en";
+import { foldersEn } from "./folders.en";
+import { baseRulesEn } from "./base-rules.en";
+import { workspaceEn } from "./workspace.en";
 import { localModelsEn } from "./localModels.en";
 import { updatesEn } from "./updates.en";
 import { machiningEn } from "./machining.en";
@@ -36,6 +40,9 @@ export const en = {
   },
   library: libraryEn,
   textures: texturesEn,
+  folders: foldersEn,
+  baseRules: baseRulesEn,
+  workspace: workspaceEn,
   localModels: localModelsEn,
   updates: updatesEn,
   calibration: calibrationEn,
@@ -45,6 +52,7 @@ export const en = {
   present: presentEn,
   meubles: meublesEn,
   hw: hardwareEn,
+  panels: panelsEn,
   conversion: conversionEn,
   keys: shortcutsEn,
   rail: {
@@ -61,7 +69,7 @@ export const en = {
     cabinets: (n: number) => plural(n, "cabinet", "cabinets"),
     previousCabinet: "Previous cabinet",
     nextCabinet: "Next cabinet",
-    notices: { label: "Notices", hide: "Hide", hideHint: "Hide until it changes", show: "Show warnings and values to check" },
+    notices: { label: "Notices", hide: "Hide", hideHint: "Hide until it changes", show: "Show values to check" },
     readDrawing: "Read drawing",
     readDrawingShort: "Drawing",
     readDrawingHint: "Read a scanned drawing, photo or PDF into a design with an AI model",
@@ -421,6 +429,7 @@ export const en = {
     edgesAll: "all",
     /** Edge sides: length 1/2, width 1/2. */
     turn: "Turn grain (swap length and width)",
+    texture: "Texture of these pieces",
     side: { length1: "L1", length2: "L2", width1: "W1", width2: "W2" },
   },
 
@@ -635,7 +644,7 @@ export const en = {
         wall_unit_height: "Wall unit height", fascia_height: "Fascia height", end_panel: "End panel thickness", worktop_thickness: "Worktop thickness",
         module: "Usual module", module_step: "Module step", desk_overhang: "Desk top overhang",
       },
-      group: { depth: "Depths", height: "Heights", thickness: "Thicknesses", module: "Modules", custom: "Your values" },
+      group: { depth: "Depths", height: "Heights", thickness: "Thicknesses", module: "Modules", custom: "Your values", base: "Swiss kitchens" },
       insert: "Insert a value",
       insertHint: "Insert a value ({)",
       search: "Search values",
@@ -678,9 +687,28 @@ export const en = {
       removeConfirm: (n: number) => (n === 1 ? "Delete and replace in 1 rule" : `Delete and replace in ${n} rules`),
     },
     rules: {
+      groups: {
+        add: "Add a group",
+        fresh: "New group",
+        name: "Group name",
+        unnamed: "Unnamed group",
+        general: "General",
+        addHere: "Add a rule in this group",
+        remove: "Remove the group",
+        removeHint: (to: string) => `Its rules stay, in ${to}.`,
+        removed: (name: string, to: string | null) => `Group “${name}” removed${to ? `. Its rules are in ${to}` : ""}`,
+        only: "The only group: it keeps its rules",
+        show: "Group",
+        every: "All groups",
+        empty: "Empty group. Add a rule with +, or move one here from its row.",
+        moveTo: "Move to",
+        on: (on: number, n: number) => `${on} of ${n} on`,
+        use: (name: string) => `Use the rules of ${name}`,
+        fold: (name: string) => `Fold ${name}`,
+        unfold: (name: string) => `Unfold ${name}`,
+        undo: "Undo",
+      },
       importedValues: (added: number, kept: number) => `${added === 1 ? "1 value" : `${added} values`} added${kept ? ` · ${kept} kept as they were` : ""}`,
-      starter: "Add starter rules",
-      starterHint: "The industry defaults the AI already uses, written as rules that name the values: change a value in Values to change how drawings are read.",
       toValues: "Use values",
       toValuesHint: "Writes the numbers in your rules as the values they stand for ({kitchen_depth} for 560), so changing a value in Values changes every rule using it. You check each rule first.",
       toValuesNone: "No number in the rules matches a value",
@@ -689,37 +717,21 @@ export const en = {
       toValuesConfirm: (n: number) => (n === 1 ? "Replace in 1 rule" : `Replace in ${n} rules`),
       toValuesDone: (n: number) => (n === 1 ? "1 rule now uses values" : `${n} rules now use values`),
       toValuesRule: (id: string) => `Replace in ${id}`,
-      starterDone: "Every starter rule is already in the list",
-      starterAdded: (added: number, skipped: number) => `${added === 1 ? "1 starter rule" : `${added} starter rules`} added${skipped ? ` · ${skipped} already there` : ""}`,
       starterLabel: "Starter rule",
-      starterTexts: (grid: boolean): string[] => [
-        `Kitchen base units and tall units are {kitchen_depth} deep, doors excluded, unless the drawing says otherwise.`,
-        `Wardrobes and dressing units are {wardrobe_depth} deep, doors excluded, unless the drawing says otherwise.`,
-        `Sideboards and low units are {sideboard_depth} deep unless the drawing says otherwise.`,
-        `Wall units are {wall_depth} deep and {wall_unit_height} high unless the drawing says otherwise.`,
-        `Shelving and bookcases are {shelving_depth} deep unless the drawing says otherwise.`,
-        `Desks are {desk_depth} deep unless the drawing says otherwise.`,
-        `Kitchen base units are {base_unit_height} high, plinth of {plinth_height} included, when only the worktop height is given.`,
-        `Visible end panels are {end_panel} thick, worktops {worktop_thickness}, fascia boards above tall units {fascia_height} high.`,
-        ...(grid ? [] : ["Units are built in multiples of {module_step}; the usual module is {module}, a unit drawn twice as wide is two modules."]),
-        "The rest of a width goes into filler strips at the ends of the run, never shared over the units.",
-        "A desk top sticks out {desk_overhang} at the front.",
-        "Handles are vertical, in the middle of the doors, unless drawn otherwise.",
-        "Drawer fronts are equal unless drawn otherwise.",
-      ],
       add: "Add rule",
+      packs: "Add predefined rules…",
       importFile: "Import rules…",
       exportFile: "Export rules",
       nothingToExport: "No rules to export",
       full: (max: number) => `${max} rules are on: turn one off or remove one first`,
       count: (n: number, max: number) => `${n} of ${max} ${n === 1 ? "rule" : "rules"} on`,
-      over: (used: number, on: number) => `${on} rules on: only the newest ${used} are used`,
+      over: (used: number, on: number) => `${on} rules on: only ${used} are used, yours first`,
       filter: "Show",
       all: "All",
       unused: "Unused",
       unusedHint: "Rules the AI never followed in the last validated conversions",
       off: "Off",
-      empty: "No rules yet. Add the starter rules, keep a rule the AI suggests while you rework a drawing, or write one here.",
+      empty: "No rules yet. Add predefined rules, keep a rule the AI suggests while you rework a drawing, or write one here.",
       noneFiltered: "No rule matches this filter.",
       enabled: (id: string) => `Use rule ${id}`,
       text: (id: string) => `Rule ${id}`,
@@ -737,6 +749,9 @@ export const en = {
       imported: (added: number, skipped: number) => `${added === 1 ? "1 rule" : `${added} rules`} added${skipped ? ` · ${skipped} already there` : ""}`,
     },
     field: {
+      group: "Group",
+      changed: "Reworded",
+      finish: "Texture",
       text: "Text",
       enabled: "On",
       id: "Code",
@@ -1003,7 +1018,7 @@ export const en = {
   settings: {
     title: "Settings",
     pages: "Settings pages",
-    page: { general: "General", models: "AI models", about: "About" },
+    page: { general: "General", workspace: "Workspace", shares: "SMB shares", models: "AI models", about: "About" },
     language: "Language",
     languageHint: "The language of the interface. Parts keep their numbers; only the words change.",
     about: "About",

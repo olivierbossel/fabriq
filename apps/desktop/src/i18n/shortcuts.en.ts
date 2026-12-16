@@ -15,7 +15,7 @@ export const shortcutsEn = {
   steps: {
     label: "Steps",
     drawing: "Drawing", design: "Design", render: "Render", build: "Build",
-    drawingHint: "The drawing and reading it", designHint: "Edit the furniture", renderHint: "Pictures for the customer", buildHint: "Parts, checks and cutting plan",
+    drawingHint: "The drawing and reading it", designHint: "Edit the furniture", renderHint: "Pictures for the customer", buildHint: "Parts and cutting plan",
   },
   focus: { leave: "Leave focus mode" },
   readAgain: "Read again",
@@ -75,6 +75,7 @@ export const shortcutsEn = {
     equalise: "Equal widths",
     turnGrain: "Turn grain",
     turnFronts: "Turn grain, all fronts",
+    pieceTexture: "Piece texture",
     columnHeight: "Column height",
     columnDepth: "Column depth",
     columnFullSize: "Column full size",

@@ -73,7 +73,7 @@ function builtMeuble(design: DesignInput, profile: CompanyProfile): Omit<Furnitu
   return value;
 }
 
-export default function PresentWorkspace({ projectId, projectName, scene: initial, project, selected, onSelect, profile, onSceneChange }: {
+export default function PresentWorkspace({ projectId, projectName, scene: initial, project, selected, onSelect, profile, onSceneChange, revision, readOnly }: {
   projectId: string;
   projectName: string;
   scene: Scene;
@@ -85,6 +85,10 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
   profile: CompanyProfile;
   /** The scene as saved (kept by the project screen for the next time Present opens). */
   onSceneChange: (scene: Scene) => void;
+  /** Grows when the scene was changed from elsewhere: it is shown again as stored. */
+  revision: number;
+  /** Someone else has the project open: the room can be looked at and moved about, nothing is kept. */
+  readOnly: boolean;
 }) {
   const { t, intl } = useI18n();
   // ⌘\ folds the settings panel.
@@ -128,9 +132,24 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
     return pending.current ? "failed" : null;
   });
   useEffect(() => () => void flush(), [flush]);
+  const readOnlyRef = useRef(readOnly);
+  readOnlyRef.current = readOnly;
+  const shownRevision = useRef({ revision, readOnly });
+  const initialRef = useRef(initial);
+  initialRef.current = initial;
+  useEffect(() => {
+    const before = shownRevision.current;
+    shownRevision.current = { revision, readOnly };
+    // Also once it can be edited: what was only tried out goes.
+    if (before.revision === revision && !(before.readOnly && !readOnly)) return;
+    pending.current = null;
+    setSettings(sceneSettings(initialRef.current));
+    setGallery({ renders: initialRef.current.renders, thumbnailRender: initialRef.current.thumbnailRender });
+  }, [revision, readOnly]);
   const update = useCallback((change: (s: SceneSettings) => SceneSettings) => {
     setSettings((s) => {
       const next = change(s);
+      if (readOnlyRef.current) return next;
       pending.current = next;
       clearTimeout(timer.current);
       timer.current = setTimeout(() => void flush(), SAVE_DELAY_MS);
@@ -283,7 +302,7 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
   const tm = t.meubles;
   const renderKeys: ShortcutDef[] = [
     { id: "render", keys: kr.render, label: a.render, group: "render", run: () => {
-      if (busy || !gpu) return false;
+      if (busy || !gpu || readOnly) return false;
       void render();
     } },
     { id: "stop", keys: kr.stop, label: a.stop, group: "render", when: () => busy, run: () => {
@@ -393,7 +412,7 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
           <TabsContent value="camera" className="grid gap-4 px-5 pt-3 pb-6"><CameraPanel settings={settings} set={set} /></TabsContent>
         </ScrollArea>
       </Tabs>
-      <RenderPanel settings={settings} set={set} progress={progress} error={error} disabled={!gpu}
+      <RenderPanel settings={settings} set={set} progress={progress} error={error} disabled={!gpu || readOnly}
         onRender={() => void render()} onStop={() => view.current?.stop()} onCancel={() => view.current?.cancel()} />
     </aside>
   );
@@ -414,7 +433,7 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
               <p className="absolute inset-x-4 top-4 text-sm text-foreground" role="status">{p.unavailable}</p>
             )}
           </section>
-          <Gallery projectId={projectId} projectName={projectName} renders={gallery.renders} thumbnail={gallery.thumbnailRender} intl={intl}
+          <Gallery projectId={projectId} projectName={projectName} renders={gallery.renders} thumbnail={gallery.thumbnailRender} intl={intl} readOnly={readOnly}
             onDelete={(id) => void galleryAction(() => deleteRender(projectId, id, profile))}
             onThumbnail={(id) => void galleryAction(() => setThumbnailRender(projectId, id, profile))}
             onUseSettings={(s) => update(() => s)} />
@@ -857,12 +876,13 @@ function useRenderImages(projectId: string, renders: readonly RenderRecord[]) {
   return urls;
 }
 
-function Gallery({ projectId, projectName, renders, thumbnail, intl, onDelete, onThumbnail, onUseSettings }: {
+function Gallery({ projectId, projectName, renders, thumbnail, intl, readOnly, onDelete, onThumbnail, onUseSettings }: {
   projectId: string;
   projectName: string;
   renders: readonly RenderRecord[];
   thumbnail: string | null;
   intl: string;
+  readOnly: boolean;
   onDelete: (id: string) => void;
   onThumbnail: (id: string | null) => void;
   onUseSettings: (s: SceneSettings) => void;
@@ -934,12 +954,12 @@ function Gallery({ projectId, projectName, renders, thumbnail, intl, onDelete, o
             <div className="flex flex-wrap items-center gap-2">
               <Button type="button" variant="outline" size="sm" onClick={() => void exportImage(shown, "png")}><Download />{g.exportPng}</Button>
               <Button type="button" variant="outline" size="sm" onClick={() => void exportImage(shown, "jpeg")}><Download />{g.exportJpeg}</Button>
-              <Button type="button" variant="outline" size="sm" onClick={() => onThumbnail(thumbnail === shown.id ? null : shown.id)}>
+              <Button type="button" variant="outline" size="sm" disabled={readOnly} onClick={() => onThumbnail(thumbnail === shown.id ? null : shown.id)}>
                 <Star className={cn(thumbnail === shown.id && "fill-current")} />{thumbnail === shown.id ? g.clearThumbnail : g.setThumbnail}
               </Button>
               <Button type="button" variant="ghost" size="sm" onClick={() => { onUseSettings(shown.settings); setOpen(null); }}>{g.useSettings}</Button>
               <div className="flex-1" />
-              <Button type="button" variant="ghost" size="sm" onClick={() => setConfirm(shown.id)}><Trash2 />{g.delete}</Button>
+              <Button type="button" variant="ghost" size="sm" disabled={readOnly} onClick={() => setConfirm(shown.id)}><Trash2 />{g.delete}</Button>
             </div>
           </DialogContent>
         )}

@@ -2,8 +2,8 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { turnPart } from "../src/grain.ts";
 import {
-  carryTurned, deriveParts, layoutParts, machineParts, mirrorCabinet, parseDesign, parseProfile, pruneTurned, createBuild, sampleSwissWorkshop, setTurned, sideDirection, templateDesign, TEMPLATE_IDS,
-  toCabinet, withoutTurned, type CompanyProfileInput, type Design, type PartLine, type PieceRef, type PlacedPart,
+  carryPieces, deriveParts, layoutParts, machineParts, mirrorCabinet, parseDesign, parseProfile, prunePieces, createBuild, sampleSwissWorkshop, setTurned, sideDirection, templateDesign, TEMPLATE_IDS,
+  toCabinet, withoutPieces, type CompanyProfileInput, type Design, type PartLine, type PieceRef, type PlacedPart,
 } from "../src/index.ts";
 import { profileWith } from "./helpers.ts";
 import { PROPERTY_TIMEOUT, runs } from "./property.ts";
@@ -165,9 +165,9 @@ describe("turning the grain", () => {
   it("drops the pieces that are gone, and carries the others over a rework", () => {
     const d = unit();
     const next = setTurned(d, [line(d, "door"), line(d, "side")].map((p) => ({ source: p.sources[0]!, role: p.role })), true);
-    expect(pruneTurned(next, derive(next).parts)).toBe(next);
-    expect(pruneTurned(next, derive(next).parts.filter((p) => p.role !== "door")).cabinets.flatMap((c) => c.turned ?? []).map((t) => t.role)).toEqual(["side"]);
-    expect(withoutTurned(next)).toEqual(d);
-    expect(carryTurned(next, d)).toEqual(next);
+    expect(prunePieces(next, derive(next).parts)).toBe(next);
+    expect(prunePieces(next, derive(next).parts.filter((p) => p.role !== "door")).cabinets.flatMap((c) => c.turned ?? []).map((t) => t.role)).toEqual(["side"]);
+    expect(withoutPieces(next)).toEqual(d);
+    expect(carryPieces(next, d)).toEqual(next);
   });
 });

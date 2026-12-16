@@ -9,6 +9,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useI18n } from "../../i18n";
 import { openLink } from "../../lib/open-link";
 import { platform } from "../../lib/platform";
+import { settingsApplied, settingsTouched } from "../../lib/workspace/events";
 import { ariaKeys, KEYMAP } from "../../lib/shortcuts";
 import {
   DEFAULT_BROWSER_SETTINGS, downloadEntries, downloadSource, MTEXTUR_HOME, mtexturUrl, parseBrowserSettings, TEXTURE_BROWSER_SETTINGS,
@@ -58,20 +59,29 @@ export function TextureBrowserProvider({ children, onShow }: { children: ReactNo
 
   useEffect(() => {
     let live = true;
-    platform.readSettings(TEXTURE_BROWSER_SETTINGS).then((raw) => {
+    let watching = false;
+    const load = () => platform.readSettings(TEXTURE_BROWSER_SETTINGS).then((raw) => {
       if (!live) return;
       const s = parseBrowserSettings(raw);
       setSettings(s);
-      if (s.watchDownloads) void tb.watchDownloads(true).catch(() => {});
+      if (s.watchDownloads || watching) void tb.watchDownloads(s.watchDownloads).catch(() => {});
+      watching = s.watchDownloads;
     }).catch(() => {});
+    void load();
+    // Another profile's settings; watching may have been turned on since they were read.
+    const stop = settingsApplied.on(() => {
+      watching = true;
+      void load();
+    });
     return () => {
       live = false;
+      stop();
     };
   }, [tb]);
 
   const save = useCallback((next: TextureBrowserSettings) => {
     setSettings(next);
-    void platform.writeSettings(TEXTURE_BROWSER_SETTINGS, next).catch(() => {});
+    void platform.writeSettings(TEXTURE_BROWSER_SETTINGS, next).then(settingsTouched.emit).catch(() => {});
   }, []);
 
   // Downloads reach the import dialog; temporary files are deleted once their import is added or dismissed.

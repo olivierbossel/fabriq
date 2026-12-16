@@ -1,3 +1,4 @@
+import { materialsOf } from "./textures.ts";
 import type { PartLine } from "./parts.ts";
 import type { CompanyProfile } from "./profile.ts";
 
@@ -27,6 +28,8 @@ export interface NestingPart {
 
 export interface NestingBoardInput {
   boardId: string;
+  /** The texture of these sheets, when it is not the board's own. */
+  decor?: string;
   sheetLength: number;
   sheetWidth: number;
   /** Lost on every sheet edge before cutting. */
@@ -95,6 +98,8 @@ export interface NestedSheet {
 
 export interface BoardNesting {
   boardId: string;
+  /** As in the input: each decor of a board has its own sheets. */
+  decor?: string;
   sheetLength: number;
   sheetWidth: number;
   trim: number;
@@ -129,16 +134,14 @@ export function profileKerf(profile: Pick<CompanyProfile, "machines">): number {
 }
 
 /**
- * The nesting input of a parts list: per board in profile order, its valid parts in parts-list order. Parts on a board
- * with a grain, or with a grain of their own, keep their length along the sheet length.
+ * The nesting input of a parts list: per board and decor in profile order, its valid parts in parts-list order. Parts on
+ * a board with a grain, or with a grain of their own, keep their length along the sheet length.
  */
 export function nestingInput(parts: readonly PartLine[], profile: Pick<CompanyProfile, "machines" | "boards" | "nesting">): NestingInput {
   const boards: NestingBoardInput[] = [];
-  for (const b of profile.boards) {
-    const used = parts.filter((p) => p.boardId === b.id && p.length > 0 && p.width > 0 && p.quantity > 0);
-    if (used.length === 0) continue;
+  for (const { board: b, decor, parts: used } of materialsOf(parts.filter((p) => p.length > 0 && p.width > 0 && p.quantity > 0), profile.boards)) {
     boards.push({
-      boardId: b.id, sheetLength: b.sheetLength, sheetWidth: b.sheetWidth, trim: b.sheetTrim,
+      boardId: b.id, ...(decor ? { decor } : {}), sheetLength: b.sheetLength, sheetWidth: b.sheetWidth, trim: b.sheetTrim,
       parts: used.map((p) => ({ id: p.id, length: p.length, width: p.width, quantity: p.quantity, rotatable: !b.grain && p.grain !== "length" })),
     });
   }
@@ -163,7 +166,7 @@ function hash53(s: string): string {
 export function nestingKey(input: NestingInput): string {
   const canonical = JSON.stringify([
     NESTING_ALGORITHM, input.kerf, input.minOffcutLength, input.minOffcutWidth,
-    input.boards.map((b) => [b.boardId, b.sheetLength, b.sheetWidth, b.trim, b.parts.map((p) => [p.id, p.length, p.width, p.quantity, p.rotatable])]),
+    input.boards.map((b) => [b.boardId, b.sheetLength, b.sheetWidth, b.trim, b.parts.map((p) => [p.id, p.length, p.width, p.quantity, p.rotatable]), ...(b.decor ? [b.decor] : [])]),
   ]);
   return hash53(canonical);
 }
@@ -591,7 +594,7 @@ export function nestParts(input: NestingInput): NestingResult {
     const partArea = items.reduce((s, it) => s + it.area, 0);
     const usable = area.w * area.h;
     return {
-      boardId: b.boardId, sheetLength: b.sheetLength, sheetWidth: b.sheetWidth, trim: b.trim,
+      boardId: b.boardId, ...(b.decor ? { decor: b.decor } : {}), sheetLength: b.sheetLength, sheetWidth: b.sheetWidth, trim: b.trim,
       sheets, unplaced,
       partArea: m2(partArea),
       offcutArea: m2(sheets.reduce((s, x) => s + x.offcutArea * SCALE * SCALE * 1e6, 0)),

@@ -1,7 +1,7 @@
 import {
   addMeuble, boardUse, canTurn, duplicateMeuble, edgeUse, flattenProject, MAX_MEUBLES, meubleDesign, meubleOf, parseDesign, parseProjectDesign, removeMeuble,
   renameMeuble, templateDesign, withMeubleDesign, type Build, type CompanyProfile, type Design, type DesignInput, type EngineMessage, type InputIssue,
-  type PartLine, type ProjectDesignInput,
+  type PartLine, type ProjectDesignInput, materialKey,
 } from "@timbr/engine";
 import { FurnitureElevation } from "../components/FurnitureElevation";
 import { Notice, NoticeStack, noticeBody } from "../components/project/Notices";
@@ -23,6 +23,7 @@ import { Elevation } from "../components/Elevation";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { DeleteMeubleDialog, MEUBLE_KEYS, MeubleSwitcher, RenameMeubleDialog } from "../components/project/MeubleSwitcher";
 import { ExportMenu } from "../components/ExportMenu";
+import { ReadOnlyBadge } from "../components/project/ReadOnlyBadge";
 import { TipWithKeys } from "../components/shell/Keys";
 import { Segmented } from "../components/Field";
 import { PartsList } from "../components/PartsList";
@@ -60,7 +61,9 @@ import { meubleSource, type ProjectAsset, type ProjectInput } from "../lib/proje
 import type { Scene } from "@timbr/project-file";
 import { useSession, withStep, type Step } from "../lib/session";
 import { useFinishOf } from "../lib/textures/service";
-import { LIBRARY_UI, MACHINING_UI } from "../lib/features";
+import { PieceTextureDialog } from "../components/textures/PieceTextureDialog";
+import { piecesOfLine, takesTexture, type PieceEdit } from "../lib/editor/piece-texture";
+import { CHECKS_UI, LIBRARY_UI, MACHINING_UI } from "../lib/features";
 import { usePendingSave } from "../lib/pending-saves";
 
 /** three.js is large: the 3D view is its own chunk, loaded the first time 3D is chosen. */
@@ -130,7 +133,12 @@ function useAutosave(design: ProjectDesignInput, valid: boolean, save: ((d: Proj
 
   useEffect(() => () => void flush(), [flush]);
 
-  return { status: (valid ? status : "invalid") as SaveStatus, flush };
+  /** The stored design was replaced by one from elsewhere: there is nothing of it to save. */
+  const accept = useCallback((d: ProjectDesignInput) => {
+    stored.current = d;
+  }, []);
+
+  return { status: (valid ? status : "invalid") as SaveStatus, flush, accept };
 }
 
 /**
@@ -146,7 +154,8 @@ export function ProjectScreen(props: Parameters<typeof ProjectBody>[0]) {
   return <WorkLayoutContext.Provider value={layout}><ProjectBody {...props} /></WorkLayoutContext.Provider>;
 }
 
-function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, initialStep, initialMeuble, file, sources, readAsset, scene: storedScene }: {
+function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, initialStep, initialMeuble, file, sources, readAsset, scene: storedScene, reader }: {
+  /** Another object once it was changed from elsewhere (the workspace's folder): then shown, with `scene` and `sources`. */
   project: ProjectInput;
   /** The presentation scene stored with the project (room, light, camera, renders). */
   scene: Scene;
@@ -165,9 +174,15 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   /** The project's assets as opened: source drawings and conversion records (read again after a record changes). */
   sources: ProjectAsset[];
   readAsset: (sha256: string) => Promise<Uint8Array>;
+  /** Someone else has the project open: it is shown, not changed. `onEdit` takes it from them. */
+  reader: { by: string; onEdit: () => Promise<void> } | null;
 }) {
   const { t } = useI18n();
+  /** The material shown alone in the parts list (`materialKey`). */
   const [board, setBoard] = useState<string | null>(null);
+  /** The parts-list line whose texture is being chosen. */
+  const [texturing, setTexturing] = useState<PartLine | null>(null);
+  const latestEdit = useRef<((edit: PieceEdit) => void) | null>(null);
   const [flaggedOnly, setFlaggedOnly] = useState(false);
   const [hoveredPart, setHoveredPart] = useState<string | null>(null);
   const [hoveredSource, setHoveredSource] = useState<string | null>(null);
@@ -192,7 +207,8 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   const editing = step === "design";
   // Render's scene is kept here between visits of the step.
   const [scene, setScene] = useState(storedScene);
-  const [tab, setTab] = useState<InspectorTab>(() => (initialTab && initialTab !== "design" && (initialTab !== "source" || sources.length > 0) && (initialTab !== "similar" || LIBRARY_UI) ? initialTab : "parts"));
+  const [sceneRevision, setSceneRevision] = useState(0);
+  const [tab, setTab] = useState<InspectorTab>(() => (initialTab && initialTab !== "design" && (initialTab !== "source" || sources.length > 0) && (initialTab !== "similar" || LIBRARY_UI) && (initialTab !== "checks" || CHECKS_UI) ? initialTab : "parts"));
   // The assets change here when a meuble's conversion record is rewritten (a value confirmed in Design).
   const [assets, setAssets] = useState(sources);
   const source = meubleSource(assets, meuble, !multi);
@@ -235,6 +251,29 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
     }
   }, [projectDesign, project.name]);
   const autosave = useAutosave(projectDesign, current && projectValid, onSaveDesign);
+  // Read again from the workspace: shown in place, so the step, the selection and the view stay.
+  const shownProject = useRef(project);
+  const { accept } = autosave;
+  useEffect(() => {
+    if (shownProject.current === project) return;
+    shownProject.current = project;
+    setScene(storedScene);
+    setSceneRevision((n) => n + 1);
+    setAssets(sources);
+    if (JSON.stringify(historyRef.current.present) === JSON.stringify(project.design)) return;
+    accept(project.design);
+    setHistory(initHistory(project.design));
+  }, [project, storedScene, sources, accept]);
+  // Every change goes through here: while someone else has the project, it is refused and says why.
+  const readOnly = reader !== null;
+  const readerRef = useRef(reader);
+  readerRef.current = reader;
+  const tw = t.workspace.project;
+  const refused = useCallback((): boolean => {
+    const r = readerRef.current;
+    if (r) toast(tw.readOnly(r.by), { id: "read-only", description: tw.hint });
+    return r !== null;
+  }, [tw]);
   // The editor works on the parsed design (defaults filled in); while the stored one is invalid, on the last valid one.
   const lastParsed = useRef<Design | null>(null);
   // One parsed design per history step, so undo gives the editor back the very object it had (its selection is keyed by it).
@@ -284,7 +323,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   useConversionFlush(autosave.flush);
   const conversion = useConversion();
   const origin = { projectId, projectName: project.name, meubleId, meubleName: meuble.name };
-  const readDrawing = () => conversion.choose(origin);
+  const readDrawing = () => void (refused() || conversion.choose(origin));
 
   // Values to check (DESIGN.md: Values to check in Design): the kept version's unsure values not edited or confirmed.
   const marks = useMemo(() => (convRecord ? toCheck(convRecord, design) : []), [convRecord, design]);
@@ -303,18 +342,19 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
     }
   }, [projectId]);
   const confirmMark = useCallback((path: string) => {
+    if (refused()) return;
     if (convRecord) void keepRecord(meubleIdRef.current, withConfirmed(convRecord, [path]));
-  }, [convRecord, keepRecord]);
+  }, [convRecord, keepRecord, refused]);
   // An edited unsure value is no longer to check, also after undo: the record is rewritten once the edits settle.
   useEffect(() => {
-    if (!convRecord) return;
+    if (!convRecord || readOnly) return;
     const unsure = new Set(convRecord.versions.find((v) => v.n === convRecord.kept)?.uncertain ?? []);
     const edited = editedSince(convRecord, design).map((c) => c.path).filter((p) => unsure.has(p));
     if (edited.length === 0) return;
     const id = meubleId;
     const timer = setTimeout(() => void keepRecord(id, withConfirmed(convRecord, edited)), 1200);
     return () => clearTimeout(timer);
-  }, [convRecord, design, meubleId, keepRecord]);
+  }, [convRecord, design, meubleId, keepRecord, readOnly]);
   const [closedNotices, setClosedNotices] = useState<Record<string, string>>({});
   const closedNoticesRef = useRef(closedNotices);
   const p = KEYMAP.project;
@@ -339,19 +379,21 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
     : manual === "saving" || auto === "saving" || auto === "pending" ? "saving" : "saved";
 
   const change = useCallback((next: DesignInput, key: string | null) => {
+    if (refused()) return;
     const id = meubleIdRef.current;
     setHistory((h) => record(h, withMeubleDesign(h.present, id, next), key === null ? null : `${id}:${key}`, Date.now()));
-  }, []);
+  }, [refused]);
   const changeProject = useCallback((next: ProjectDesignInput) => setHistory((h) => record(h, next, null, Date.now())), []);
   // Undo and redo show the meuble they change.
   const stepHistory = useCallback((f: (h: History<ProjectDesignInput>) => History<ProjectDesignInput>) => {
+    if (refused()) return;
     const before = historyRef.current;
     const after = f(before);
     if (after === before) return;
     setHistory(after);
     const changed = changedMeuble(before.present, after.present);
     if (changed) setMeubleChoice(changed);
-  }, []);
+  }, [refused]);
   const doUndo = useCallback(() => stepHistory(undo), [stepHistory]);
   const doRedo = useCallback(() => stepHistory(redo), [stepHistory]);
 
@@ -364,6 +406,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
     setCabinetIndex(null);
   }, []);
   const addNewMeuble = () => {
+    if (refused()) return;
     const p = historyRef.current.present;
     if (p.meubles.length >= MAX_MEUBLES) return void toast.error(tm.tooMany(MAX_MEUBLES));
     const { project: next, id } = addMeuble(p, templateDesign("bookcase"), tm.selectN(p.meubles.length + 1));
@@ -372,6 +415,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
     toast.success(tm.added(meubleOf(next, id).name));
   };
   const duplicateSelected = () => {
+    if (refused()) return;
     const p = historyRef.current.present;
     if (p.meubles.length >= MAX_MEUBLES) return void toast.error(tm.tooMany(MAX_MEUBLES));
     const r = duplicateMeuble(p, meubleIdRef.current);
@@ -380,7 +424,9 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
     selectMeuble(r.id);
     toast.success(tm.added(meubleOf(r.project, r.id).name));
   };
+  const askRename = () => void (refused() || setRenaming(true));
   const askDelete = () => {
+    if (refused()) return;
     if (historyRef.current.present.meubles.length <= 1) return void toast.error(tm.lastOne);
     setDeleting(true);
   };
@@ -403,7 +449,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
     { id: "pickMeuble", keys: pk.pickMeuble, label: t.palette.pickMeuble, group: "view", run: () => setPickingMeuble(true) },
     { id: "addMeuble", keys: pk.addMeuble, label: tm.add, group: "add", run: addNewMeuble },
     { id: "duplicateMeuble", keys: pk.duplicateMeuble, label: tm.duplicate, group: "add", run: duplicateSelected },
-    { id: "renameMeuble", keys: pk.renameMeuble, label: tm.rename, group: "edit", run: () => setRenaming(true) },
+    { id: "renameMeuble", keys: pk.renameMeuble, label: tm.rename, group: "edit", run: askRename },
     { id: "deleteMeuble", keys: pk.deleteMeuble, label: tm.delete, group: "edit", inFields: false, run: askDelete },
   ], t.keys.screens.project);
 
@@ -438,7 +484,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
     { id: "view.sheets", keys: kb.sheets, label: t.sheets.mode, group: "view", run: () => setView("sheets") },
     { id: "tab.parts", keys: kb.parts, label: t.inspector.tabs.parts, group: "view", run: showTab("parts") },
     { id: "tab.hardware", keys: kb.hardware, label: t.inspector.tabs.hardware, group: "view", run: showTab("hardware") },
-    { id: "tab.checks", keys: kb.checks, label: t.inspector.tabs.checks, group: "view", run: showTab("checks") },
+    ...(CHECKS_UI ? [{ id: "tab.checks", keys: kb.checks, label: t.inspector.tabs.checks, group: "view" as const, run: showTab("checks") }] : []),
     ...(LIBRARY_UI ? [{ id: "tab.similar", keys: kb.similar, label: t.inspector.tabs.similar, group: "view" as const, run: showTab("similar") }] : []),
     ...(source ? [{ id: "tab.source", keys: kb.source, label: t.files.source.tab, group: "view" as const, run: showTab("source") }] : []),
     { id: "cabinet.previous", keys: kb.previousCabinet, label: t.project.previousCabinet, group: "view", when: () => view === "2d", run: () => stepCabinet(-1) },
@@ -454,7 +500,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   // The parts list shows a line's machining only while machining is in the interface.
   const machiningSource = useMemo(() => (MACHINING_UI && build && result.build ? { build, profile } : null), [build, result.build, profile]);
   const boards = useMemo(() => (build ? boardUse(build, profile) : []), [build, profile]);
-  const messages = current && build ? build.messages : [];
+  const messages = CHECKS_UI && current && build ? build.messages : [];
   const attention = messages.filter((m) => m.level !== "info");
   const blocking = attention.filter((m) => m.level === "blocking").length;
   const flagged = new Set(attention.map((m) => m.partId).filter(Boolean));
@@ -503,7 +549,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   const switcher = (
     <MeubleSwitcher meubles={projectDesign.meubles} selected={meubleId} onSelect={selectMeuble} onAdd={addNewMeuble}
       previewOf={(id) => meublePreview(projectDesign, id, profile)}
-      onDuplicate={duplicateSelected} onRename={() => setRenaming(true)} onDelete={askDelete} />
+      onDuplicate={duplicateSelected} onRename={askRename} onDelete={askDelete} />
   );
   const meubleDialogs = (
     <>
@@ -527,6 +573,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
       status={<div className="flex min-w-0 items-center gap-2">{switcher}{bar.status}{meubleDialogs}{notices}</div>}
       center={<StepTabs value={step} onChange={goStep} />}>
       {bar.actions}
+      {reader && <ReadOnlyBadge by={reader.by} onEdit={reader.onEdit} />}
       <ProjectFileMenu path={file.path} state={fileState} onSave={() => void saveFile("save")} onSaveAs={() => void saveFile("saveAs")}
         onReadDrawing={readDrawing} onAddToLibrary={LIBRARY_UI ? () => void toLibrary() : undefined} />
       {build && (
@@ -541,7 +588,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   if (step === "drawing") {
     return (
       <DrawingStep key={meubleId} origin={origin} design={design} profile={profile} source={source} record={source && convRecord?.source === source.sha256 ? convRecord : null}
-        readAsset={readAsset} top={top} flush={() => flushRef.current()} onOpenDesign={() => goStep("design")} />
+        readAsset={readAsset} top={top} refused={refused} flush={() => flushRef.current()} onOpenDesign={() => goStep("design")} />
     );
   }
   if (!build) return <InvalidDesign top={top()} issues={result.issues} />;
@@ -556,7 +603,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
     depth: Math.round(Math.max(...placed.map((c) => c.y + c.depth)) * 10) / 10,
   };
 
-  const parts = build.parts.filter((p) => (!board || p.boardId === board) && (!flaggedOnly || flagged.has(p.id)));
+  const parts = build.parts.filter((p) => (!board || materialKey(p) === board) && (!flaggedOnly || flagged.has(p.id)));
   const partOfSource = hoveredSource ? build.parts.find((p) => p.sources.includes(hoveredSource))?.id ?? null : null;
   const activePart = hoveredPart ?? partOfSource;
   const highlight = new Set(build.parts.find((p) => p.id === activePart)?.sources ?? []);
@@ -566,12 +613,24 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   const turnable = (p: PartLine) => canTurn(p, profile.boards.find((b) => b.id === p.boardId)?.kind);
   // With every unit shown the lines add up several designs: a piece is turned in its own unit.
   const turnPart = current && result.build && lastParsed.current && !showAll
-    ? (p: PartLine) => change(turnLine(lastParsed.current!, build, profile, p) as DesignInput, null)
+    && !readOnly ? (p: PartLine) => change(turnLine(lastParsed.current!, build, profile, p) as DesignInput, null)
     : undefined;
+  const texturable = (p: PartLine) => takesTexture(p, profile);
+  const textureLine = turnPart ? (p: PartLine) => setTexturing(p) : undefined;
+  latestEdit.current = (edit) => {
+    const from = lastParsed.current;
+    if (!from || !lastValid.current) return;
+    const next = edit(from, lastValid.current);
+    if (next !== from) change(next as DesignInput, null);
+  };
+  const textureDialog = texturing && turnPart && (
+    <PieceTextureDialog design={lastParsed.current!} profile={profile} line={texturing} pieces={piecesOfLine(texturing)}
+      onApply={(edit) => latestEdit.current?.(edit)} onClose={() => setTexturing(null)} />
+  );
 
   const partsList = (
     <PartsList parts={parts} total={build.parts.length} boards={profile.boards} messages={messages}
-      hovered={activePart} onHover={setHoveredPart} bandThickness={bandThickness} machining={machiningSource} onTurn={turnPart} canTurn={turnable}
+      hovered={activePart} onHover={setHoveredPart} bandThickness={bandThickness} machining={machiningSource} onTurn={turnPart} canTurn={turnable} onTexture={textureLine} canTexture={texturable}
       before={<BoardLegend boards={profile.boards} use={boards} selected={board} onSelect={setBoard} />} />
   );
 
@@ -581,7 +640,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
         <ErrorBoundary fallback={<p className="p-4 text-sm text-foreground" role="status">{t.present.unavailable}</p>}>
           <Suspense fallback={<p className="p-4 text-sm text-muted-foreground" role="status">{t.present.loading}</p>}>
             <PresentWorkspace projectId={projectId} projectName={project.name} scene={scene} project={projectDesign} profile={profile}
-              selected={meubleId} onSelect={selectMeuble} onSceneChange={setScene} />
+              selected={meubleId} onSelect={selectMeuble} onSceneChange={setScene} revision={sceneRevision} readOnly={readOnly} />
           </Suspense>
         </ErrorBoundary>
       </Screen>
@@ -593,8 +652,9 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
       <Screen top={top()} full>
         <EditorWorkspace design={lastParsed.current} profile={profile} build={build} current={current}
           onChange={(next) => change(next as DesignInput, null)}
-          undo={{ canUndo: canUndo(history), canRedo: canRedo(history), onUndo: doUndo, onRedo: doRedo }}
+          undo={{ canUndo: !readOnly && canUndo(history), canRedo: !readOnly && canRedo(history), onUndo: doUndo, onRedo: doRedo }}
           parts={partsList} guesses={convRecord ? { paths: markSet, onConfirm: confirmMark } : undefined} />
+        {textureDialog}
       </Screen>
     );
   }
@@ -683,8 +743,8 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
             <TabsList variant="line" className="h-11! w-full shrink-0 justify-start gap-0 border-b px-2 py-0 short:h-10! @[440px]:gap-1 @[440px]:px-4">
               <TabTrigger value="parts" keys={kb.parts} label={t.inspector.tabs.parts} count={build.parts.length} />
               <TabTrigger value="hardware" keys={kb.hardware} label={t.inspector.tabs.hardware} count={build.hardware.reduce((n, l) => n + l.quantity, 0) || undefined} />
-              <TabTrigger value="checks" keys={kb.checks} label={t.inspector.tabs.checks} count={messages.length}
-                tone={blocking ? "block" : attention.length ? "warn" : undefined} />
+              {CHECKS_UI && <TabTrigger value="checks" keys={kb.checks} label={t.inspector.tabs.checks} count={messages.length}
+                tone={blocking ? "block" : attention.length ? "warn" : undefined} />}
               {LIBRARY_UI && <TabTrigger value="similar" keys={kb.similar} label={t.inspector.tabs.similar} count={similar.ranked?.length} icon={<LibraryBig />} />}
               {source && <TabTrigger value="source" keys={kb.source} label={t.files.source.tab} icon={<FileImage />} />}
             </TabsList>
@@ -693,7 +753,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
               <div className={cn("flex min-h-0 flex-1 flex-col", !current && "opacity-50")}>
                 {/* The legend and the flagged parts scroll with the table, so a short window gives the rows the room. */}
                 <PartsList parts={parts} total={build.parts.length} boards={profile.boards} messages={messages}
-                  hovered={activePart} onHover={setHoveredPart} bandThickness={bandThickness} machining={machiningSource} onTurn={turnPart} canTurn={turnable}
+                  hovered={activePart} onHover={setHoveredPart} bandThickness={bandThickness} machining={machiningSource} onTurn={turnPart} canTurn={turnable} onTexture={textureLine} canTexture={texturable}
                   before={<>
                     <BoardLegend boards={profile.boards} use={boards} selected={board} onSelect={setBoard} />
                     {flaggedOnly && <MessageList t={t} messages={attention} parts={build.parts} onHover={setHoveredPart} compact />}
@@ -705,7 +765,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
               <HardwareSummary build={build} design={design} profile={profile} cabinetId={cabIndex === null ? null : cab.id} />
             </TabsContent>
 
-            <TabsContent value="checks" className="min-h-0 overflow-auto">
+            {CHECKS_UI && <TabsContent value="checks" className="min-h-0 overflow-auto">
               {!current ? (
                 <p className="px-6 py-4 text-xs font-medium text-foreground">{t.editor.incompleteHint}</p>
               ) : messages.length === 0 ? (
@@ -713,7 +773,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
               ) : (
                 <MessageList t={t} messages={messages} parts={build.parts} onHover={setHoveredPart} />
               )}
-            </TabsContent>
+            </TabsContent>}
 
             {source && (
               <TabsContent value="source" className="flex min-h-0 flex-col">
@@ -732,6 +792,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
         </aside>
         </ResizablePanel>
       </WorkPanels>
+      {textureDialog}
     </Screen>
   );
 }

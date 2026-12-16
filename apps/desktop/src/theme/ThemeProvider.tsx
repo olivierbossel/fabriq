@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { platform } from "../lib/platform";
 import { APPEARANCE_SETTINGS, applyTheme, DARK_QUERY, readThemePreference, resolveTheme, writeThemePreference, type ThemePreference } from "../lib/theme";
+import { settingsApplied, settingsTouched } from "../lib/workspace/events";
 import { ThemeContext } from "./context";
 
 const storage = () => {
@@ -37,7 +38,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const setPreference = useCallback((p: ThemePreference) => {
     setPref(p);
     writeThemePreference(storage(), p);
+    settingsTouched.emit();
   }, []);
+  useEffect(() => settingsApplied.on(() => setPref(readThemePreference(storage()))), []);
 
   const value = useMemo(() => ({ preference, theme, setPreference }), [preference, theme, setPreference]);
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

@@ -1,6 +1,6 @@
 import {
-  withoutTurned, alignToRaised, carryTurned, deriveParts, handleDefaults, mergeFascias, DESIGN_V1_VERSION, downgradeDesign, downgradeDesignPath, EngineInputError, migrateDesignPath, parseDesign, parseProfile,
-  valueAtPath, withValueAtPath, dimensionStandard, gridWidths, activeRules, MAX_RULE_LENGTH, type IntakeRule, type IntakeTokenInput, type AnyDesignInput, type DimensionSystem, type CompanyProfile, type CompanyProfileInput, type Design, type InputIssue,
+  profileReferences, withoutPieces, alignToRaised, carryPieces, deriveParts, handleDefaults, mergeFascias, DESIGN_V1_VERSION, downgradeDesign, downgradeDesignPath, EngineInputError, migrateDesignPath, parseDesign, parseProfile,
+  valueAtPath, withValueAtPath, dimensionStandard, gridWidths, activeRules, isBaseRule, MAX_RULE_LENGTH, type IntakeRule, type IntakeTokenInput, type AnyDesignInput, type DimensionSystem, type CompanyProfile, type CompanyProfileInput, type Design, type InputIssue,
 } from "@timbr/engine";
 import { complete } from "./adapters.ts";
 import { habitsText } from "./habits.ts";
@@ -360,22 +360,52 @@ const ANSWER = `Answer with ONE JSON object and nothing else. Write "units" FIRS
 }
 Paths use dots and zero-based indexes: cabinets.<i>.columns.<j>.sections.<k>.<field>. Values not listed in "uncertain" are taken as read from the drawing.`;
 
+type PromptRule = Pick<IntakeRule, "id" | "text" | "base" | "changed"> & { enabled?: boolean };
+type PromptValues = ReadonlyMap<string, Pick<TokenValue, "value" | "unit">>;
+const ruleLine = (r: PromptRule, values: PromptValues) => `- [${r.id}] ${resolveTokens(r.text, values).replace(/\s+/g, " ").trim()}`;
+const RULES_APPLIED = `Add "rulesApplied": ["r3", …] to your answer: the ids of the rules that changed your reading ([] when none did).`;
+
+/**
+ * The industry rules the workshop added (the "Base" rules, from the Cuisine Suisse manual) and has not reworded: they
+ * rank above the built-in defaults, below its habits and own rules. "" without any.
+ */
+export function baseRulesText(rules: readonly PromptRule[] | undefined, values: PromptValues = new Map()): string {
+  const active = activeRules(rules);
+  const base = active.filter(isBaseRule);
+  if (!base.length) return "";
+  return [
+    "Industry rules this workshop builds to, for all its furniture, when the drawing does not say otherwise. They override the industry defaults above; the workshop's learned habits and its own rules, when given below, override them, and so do the values written on the drawing. Those about an appliance apply only when it is drawn or named.",
+    ...base.map((r) => ruleLine(r, values)),
+    // Asked once: with the workshop's own rules when there are some.
+    ...(base.length === active.length ? [RULES_APPLIED] : []),
+  ].join("\n");
+}
+
 /**
  * The workshop's own rules for reading drawings (settings, or approved from corrections): active rules only, the newest
  * when there are more than `MAX_INTAKE_RULES`; "" without any.
  */
-export function workshopRulesText(rules: readonly (Pick<IntakeRule, "id" | "text"> & { enabled?: boolean })[] | undefined, values: ReadonlyMap<string, Pick<TokenValue, "value" | "unit">> = new Map()): string {
-  const active = activeRules(rules);
+export function workshopRulesText(rules: readonly PromptRule[] | undefined, values: PromptValues = new Map()): string {
+  const active = activeRules(rules).filter((r) => !isBaseRule(r));
   if (!active.length) return "";
   return [
     "Rules of this workshop, set by its people. They override the industry defaults and the learned habits; the values written on the drawing override them. Follow each rule that applies to this drawing.",
-    ...active.map((r) => `- [${r.id}] ${resolveTokens(r.text, values).replace(/\s+/g, " ").trim()}`),
-    `Add "rulesApplied": ["r3", …] to your answer: the ids of the rules that changed your reading ([] when none did).`,
+    ...active.map((r) => ruleLine(r, values)),
+    RULES_APPLIED,
   ].join("\n");
 }
 
+/**
+ * The boards a model hears of: the workshop's own decors. The generic panels, which no drawing names, only when the
+ * construction settings use them or there is nothing else.
+ */
+export function boardsToName(profile: CompanyProfile): CompanyProfile["boards"] {
+  const named = profile.boards.filter((b) => !b.generic || profileReferences(profile, "board", b.id).length > 0);
+  return named.some((b) => !b.generic) ? named : profile.boards;
+}
+
 export function boardsText(profile: CompanyProfile): string {
-  const lines = profile.boards.map((b) => `- "${b.id}": ${b.name}${b.supplierRef ? ` (${b.supplierRef})` : ""}, ${b.thickness} mm`);
+  const lines = boardsToName(profile).map((b) => `- "${b.id}": ${b.name}${b.supplierRef ? ` (${b.supplierRef})` : ""}, ${b.thickness} mm`);
   return `Boards of this workshop (use an id only if the drawing names that board or decor; otherwise omit carcassBoardId and frontBoardId):
 ${lines.join("\n")}`;
 }
@@ -415,6 +445,7 @@ export function intakeSystemPrompt(profileInput: CompanyProfileInput | CompanyPr
     DESIGN_DESCRIPTION,
     rulesText(defaults.system, defaults),
     defaultsText(defaults),
+    baseRulesText(profile.intakeRules, tokenValues(profile, ...layers)),
     habitsText(k.habits ?? []),
     workshopRulesText(profile.intakeRules, tokenValues(profile, ...layers)),
     boardsText(profile),
@@ -875,7 +906,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
  * that shape, when version 1 can describe it; otherwise in version 2, and the model is asked to keep that shape.
  */
 export function reworkText(current: Design | AnyDesignInput, feedback: string, pointed: readonly ReworkPart[] = [], keep: readonly KeptValue[] = [], earlier: readonly string[] = [], locale = "en", values: ReadonlyMap<string, TokenValue> = new Map()): string {
-  const v2 = (current.schemaVersion === DESIGN_V1_VERSION ? parseDesign(current) : withoutTurned(current as Design)) as Design;
+  const v2 = (current.schemaVersion === DESIGN_V1_VERSION ? parseDesign(current) : withoutPieces(current as Design)) as Design;
   const v1 = downgradeDesign(v2);
   const path = (p: string) => (v1 ? downgradeDesignPath(p, v2) : p);
   const shown = (k: KeptValue) => {
@@ -924,12 +955,12 @@ export function enforceKept(design: Design, keep: readonly KeptValue[], profileI
 /** Reworks a design from the person's feedback: same validation and repair as the first reading, then kept values. */
 export async function runRework(o: ReworkOptions): Promise<ReworkResult> {
   const values = tokenValues(parseProfile(o.profile as CompanyProfileInput), ...(o.tokenLayers ?? []));
-  const keep = (o.keep ?? []).filter((k) => !/\.turned(\.|$)/.test(k.path));
+  const keep = (o.keep ?? []).filter((k) => !/\.(turned|finishes)(\.|$)/.test(k.path));
   const text = reworkText(o.current, o.feedback, o.pointed, keep, o.earlier, o.locale, values);
   const r = await askDesign(o, intakeSystemPrompt(o.profile, o), text);
   if (r.status !== "ok") return r;
-  // The model knows nothing of the turned grains: the pieces that are still there keep theirs.
+  // The model knows nothing of the turned grains and the piece finishes: the pieces that are still there keep theirs.
   const from = o.current.schemaVersion === DESIGN_V1_VERSION ? null : (o.current as Design);
-  const { design, conflicts } = enforceKept(from ? carryTurned(from, r.design) : r.design, keep, o.profile);
+  const { design, conflicts } = enforceKept(from ? carryPieces(from, r.design) : r.design, keep, o.profile);
   return { ...r, design, uncertain: r.uncertain.filter((p) => pathExists(design, p)), conflicts };
 }

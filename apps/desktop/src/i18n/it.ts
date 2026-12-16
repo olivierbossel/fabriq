@@ -5,11 +5,15 @@ import { editor3dIt } from "./editor3d.it";
 import { filesIt } from "./files.it";
 import { presentIt } from "./present.it";
 import { hardwareIt } from "./hardware.it";
+import { panelsIt } from "./panels.it";
 import { meublesIt } from "./meubles.it";
 import { conversionIt } from "./conversion.it";
 import { shortcutsIt } from "./shortcuts.it";
 import { libraryIt } from "./library.it";
 import { texturesIt } from "./textures.it";
+import { foldersIt } from "./folders.it";
+import { baseRulesIt } from "./base-rules.it";
+import { workspaceIt } from "./workspace.it";
 import { localModelsIt } from "./localModels.it";
 import { updatesIt } from "./updates.it";
 import { machiningIt } from "./machining.it";
@@ -33,6 +37,9 @@ export const it: Messages = {
 
   library: libraryIt,
   textures: texturesIt,
+  folders: foldersIt,
+  baseRules: baseRulesIt,
+  workspace: workspaceIt,
   localModels: localModelsIt,
   updates: updatesIt,
   calibration: calibrationIt,
@@ -42,6 +49,7 @@ export const it: Messages = {
   present: presentIt,
   meubles: meublesIt,
   hw: hardwareIt,
+  panels: panelsIt,
   conversion: conversionIt,
   keys: shortcutsIt,
   rail: {
@@ -58,7 +66,7 @@ export const it: Messages = {
     cabinets: (n) => plural(n, "carcassa", "carcasse"),
     previousCabinet: "Carcassa precedente",
     nextCabinet: "Carcassa successiva",
-    notices: { label: "Avvisi", hide: "Nascondi", hideHint: "Nascondi fino alla prossima modifica", show: "Mostra avvisi e valori da verificare" },
+    notices: { label: "Avvisi", hide: "Nascondi", hideHint: "Nascondi fino alla prossima modifica", show: "Mostra valori da verificare" },
     readDrawing: "Leggi disegno",
     readDrawingShort: "Disegno",
     readDrawingHint: "Leggi un disegno scansionato, una foto o un PDF in una configurazione con un modello IA",
@@ -415,6 +423,7 @@ export const it: Messages = {
     head: { part: "Pezzo", board: "Pannello", length: "Lunghezza", width: "Larghezza", qty: "Qtà", scale: "Lunghezza in scala", edges: "Bordi" },
     edgesAll: "tutti",
     turn: "Ruota venatura (scambia lunghezza e larghezza)",
+    texture: "Texture di questi pezzi",
     side: { length1: "L1", length2: "L2", width1: "La1", width2: "La2" },
   },
 
@@ -627,7 +636,7 @@ export const it: Messages = {
         wall_unit_height: "Altezza pensili", fascia_height: "Altezza veletta", end_panel: "Spessore fianchi", worktop_thickness: "Spessore piano di lavoro",
         module: "Modulo usuale", module_step: "Passo dei moduli", desk_overhang: "Sporgenza piano scrivania",
       },
-      group: { depth: "Profondità", height: "Altezze", thickness: "Spessori", module: "Moduli", custom: "I tuoi valori" },
+      group: { depth: "Profondità", height: "Altezze", thickness: "Spessori", module: "Moduli", custom: "I tuoi valori", base: "Cucine Svizzere" },
       insert: "Inserisci un valore",
       insertHint: "Inserisci un valore ({)",
       search: "Cerca valori",
@@ -670,9 +679,28 @@ export const it: Messages = {
       removeConfirm: (n: number) => (n === 1 ? "Elimina e sostituisci in 1 regola" : `Elimina e sostituisci in ${n} regole`),
     },
     rules: {
+      groups: {
+        add: "Aggiungi un gruppo",
+        fresh: "Nuovo gruppo",
+        name: "Nome del gruppo",
+        unnamed: "Gruppo senza nome",
+        general: "Generale",
+        addHere: "Aggiungi una regola in questo gruppo",
+        remove: "Elimina il gruppo",
+        removeHint: (to: string) => `Le sue regole restano, in ${to}.`,
+        removed: (name: string, to: string | null) => `Gruppo «${name}» eliminato${to ? `. Le sue regole sono in ${to}` : ""}`,
+        only: "L'unico gruppo: tiene le sue regole",
+        show: "Gruppo",
+        every: "Tutti i gruppi",
+        empty: "Gruppo vuoto. Aggiungi una regola con +, o spostane una qui dalla sua riga.",
+        moveTo: "Sposta in",
+        on: (on: number, n: number) => `${on} di ${n} ${on === 1 ? "attiva" : "attive"}`,
+        use: (name: string) => `Usa le regole di ${name}`,
+        fold: (name: string) => `Comprimi ${name}`,
+        unfold: (name: string) => `Espandi ${name}`,
+        undo: "Annulla",
+      },
       importedValues: (added: number, kept: number) => `${added === 1 ? "1 valore aggiunto" : `${added} valori aggiunti`}${kept ? ` · ${kept} tenuti come erano` : ""}`,
-      starter: "Aggiungi le regole di partenza",
-      starterHint: "Gli standard del settore che l'IA usa già, scritti come regole che nominano i valori: cambia un valore in Valori per cambiare la lettura dei disegni.",
       toValues: "Usa i valori",
       toValuesHint: "Scrive i numeri delle regole come il valore che rappresentano ({kitchen_depth} per 560): cambiando un valore in Valori cambiano tutte le regole che lo usano. Controlli ogni regola prima.",
       toValuesNone: "Nessun numero delle regole corrisponde a un valore",
@@ -681,37 +709,21 @@ export const it: Messages = {
       toValuesConfirm: (n: number) => (n === 1 ? "Sostituisci in 1 regola" : `Sostituisci in ${n} regole`),
       toValuesDone: (n: number) => (n === 1 ? "1 regola ora usa i valori" : `${n} regole ora usano i valori`),
       toValuesRule: (id: string) => `Sostituisci in ${id}`,
-      starterDone: "Tutte le regole di partenza sono già nell'elenco",
-      starterAdded: (added: number, skipped: number) => `${added === 1 ? "1 regola di partenza aggiunta" : `${added} regole di partenza aggiunte`}${skipped ? ` · ${skipped} già presenti` : ""}`,
       starterLabel: "Regola di partenza",
-      starterTexts: (grid: boolean): string[] => [
-        `I mobili bassi da cucina e le colonne sono profondi {kitchen_depth}, ante escluse, salvo indicazione contraria sul disegno.`,
-        `Armadi e cabine armadio sono profondi {wardrobe_depth}, ante escluse, salvo indicazione contraria sul disegno.`,
-        `Credenze e mobili bassi sono profondi {sideboard_depth} salvo indicazione contraria sul disegno.`,
-        `I pensili sono profondi {wall_depth} e alti {wall_unit_height} salvo indicazione contraria sul disegno.`,
-        `Scaffali e librerie sono profondi {shelving_depth} salvo indicazione contraria sul disegno.`,
-        `Le scrivanie sono profonde {desk_depth} salvo indicazione contraria sul disegno.`,
-        `I mobili bassi da cucina sono alti {base_unit_height}, zoccolo di {plinth_height} compreso, quando è data solo l'altezza del piano di lavoro.`,
-        `I fianchi di finitura sono spessi {end_panel}, i piani di lavoro {worktop_thickness}, le velette sopra le colonne alte {fascia_height}.`,
-        ...(grid ? [] : ["I moduli si fanno in multipli di {module_step}; il modulo usuale è {module}, un modulo disegnato largo il doppio è due moduli."]),
-        "Il resto di una larghezza va in compensatori alle estremità della composizione, mai ripartito sui moduli.",
-        "Il piano di una scrivania sporge di {desk_overhang} sul davanti.",
-        "Le maniglie sono verticali, al centro delle ante, salvo se disegnate diversamente.",
-        "I frontali dei cassetti sono uguali salvo se disegnati diversamente.",
-      ],
       add: "Aggiungi regola",
+      packs: "Aggiungi regole predefinite…",
       importFile: "Importa regole…",
       exportFile: "Esporta regole",
       nothingToExport: "Nessuna regola da esportare",
       full: (max: number) => `${max} regole sono attive: prima disattivane o rimuovine una`,
       count: (n: number, max: number) => (n === 1 ? `1 di ${max} regole attiva` : `${n} di ${max} regole attive`),
-      over: (used: number, on: number) => `${on} regole attive: si usano solo le ${used} più recenti`,
+      over: (used: number, on: number) => `${on} regole attive: se ne usano solo ${used}, prima le tue`,
       filter: "Mostra",
       all: "Tutte",
       unused: "Inutilizzate",
       unusedHint: "Regole che l'IA non ha mai seguito nelle ultime conversioni convalidate",
       off: "Disattivate",
-      empty: "Ancora nessuna regola. Aggiungi le regole di partenza, tieni una regola suggerita dall'IA mentre rielabori un disegno, oppure scrivila qui.",
+      empty: "Ancora nessuna regola. Aggiungi regole predefinite, tieni una regola suggerita dall'IA mentre rielabori un disegno, oppure scrivila qui.",
       noneFiltered: "Nessuna regola corrisponde a questo filtro.",
       enabled: (id: string) => `Usa la regola ${id}`,
       text: (id: string) => `Regola ${id}`,
@@ -729,6 +741,9 @@ export const it: Messages = {
       imported: (added: number, skipped: number) => `${added === 1 ? "1 regola aggiunta" : `${added} regole aggiunte`}${skipped ? ` · ${skipped} già presenti` : ""}`,
     },
     field: {
+      group: "Gruppo",
+      changed: "Riformulata",
+      finish: "Texture",
       text: "Testo",
       enabled: "Attiva",
       id: "Codice",
@@ -995,7 +1010,7 @@ export const it: Messages = {
   settings: {
     title: "Impostazioni",
     pages: "Pagine delle impostazioni",
-    page: { general: "Generale", models: "Modelli IA", about: "Informazioni" },
+    page: { general: "Generale", workspace: "Area di lavoro", shares: "Condivisioni SMB", models: "Modelli IA", about: "Informazioni" },
     language: "Lingua",
     languageHint: "La lingua dell’interfaccia. I pezzi mantengono i loro numeri, cambiano solo le parole.",
     about: "Informazioni",

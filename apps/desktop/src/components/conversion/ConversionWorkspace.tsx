@@ -25,6 +25,7 @@ import { isChanged, isPointed, pointOfSource, rowContent, rowOf, type PointTarge
 import {
   canSend, compareBase, conversionReducer, currentVersion, earlierFeedback, firstInstructions, initialConversion, pendingSuggestions, versionOf, type RuleCard, type Version,
 } from "../../lib/conversion/session";
+import { CHECKS_UI } from "../../lib/features";
 import { countUse, loadUsage, publishRuleChange, saveUsage, type RuleChange } from "../../lib/intake-rules";
 import { useProfile } from "../../lib/profile-context";
 import type { Selection } from "../../lib/design-edit";
@@ -535,10 +536,10 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
       {!valid ? <p className="text-xs font-medium text-foreground">{tc.invalid}</p> : (
         <>
           <span className="mr-auto text-xs font-semibold text-muted-foreground">{tc.parts(partCount)}</span>
-          <Badge variant={blocking ? "block" : attention.length ? "warn" : "outline"} className={cn(!attention.length && "text-muted-foreground")}
+          {CHECKS_UI && <Badge variant={blocking ? "block" : attention.length ? "warn" : "outline"} className={cn(!attention.length && "text-muted-foreground")}
             title={attention.map((m) => messageText(t, m)).join("\n")}>
             {blocking ? t.project.blocking(blocking) : attention.length ? t.project.warnings(attention.length) : t.project.noWarnings}
-          </Badge>
+          </Badge>}
         </>
       )}
     </section>

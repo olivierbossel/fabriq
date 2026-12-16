@@ -1,3 +1,4 @@
+import { GENERIC_PANELS } from "./standard-boards.ts";
 import { z } from "zod";
 import { FinishSchema } from "./design.ts";
 import { isValidIban } from "./iban.ts";
@@ -38,6 +39,8 @@ export const BoardSchema = z.object({
   name: z.string(),
   kind: z.enum(["chipboard", "mdf", "plywood", "hdf", "solid", "glass", "other"]),
   supplierRef: z.string().optional(),
+  /** A generic panel (standard-boards.ts): its type. Its look comes from textures. */
+  generic: z.enum(GENERIC_PANELS).optional(),
   /** Decor colour (#rrggbb) shown on the board's chip in the UI. */
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   /** How the board looks in the 3D view (texture, roughness, tint). */
@@ -362,7 +365,7 @@ export const MachiningSchema = z.object({
 export type Machining = z.infer<typeof MachiningSchema>;
 
 /** At most this many rules are active: more would crowd the drawing-reading prompt. */
-export const MAX_INTAKE_RULES = 40;
+export const MAX_INTAKE_RULES = 60;
 export const MAX_RULE_LENGTH = 300;
 
 /**
@@ -380,6 +383,15 @@ export const IntakeRuleSchema = z.object({
   source: z.object({ fileName: z.string(), version: z.number().int().positive() }).optional(),
   /** Added from the starter rules (the industry defaults written as rules), not by the workshop's people. */
   starter: z.boolean().optional(),
+  /** The group it is listed in (one of `intakeRuleGroups`); none, or a group that is gone: ungrouped. Display only. */
+  group: z.string().regex(/^[a-z][a-z0-9_]*$/).optional(),
+  /**
+   * Key of the industry rule (the "Base" rules, from the Cuisine Suisse manual) this one is. Such a rule ranks below
+   * the workshop's habits and its own rules, until it is `changed`.
+   */
+  base: z.string().min(1).optional(),
+  /** An industry rule reworded by the workshop: it is then one of its own. */
+  changed: z.boolean().optional(),
 });
 export type IntakeRule = z.infer<typeof IntakeRuleSchema>;
 export type IntakeRuleInput = z.input<typeof IntakeRuleSchema>;
@@ -417,6 +429,14 @@ export const IntakeTokenGroupSchema = z.object({
 export type IntakeTokenGroup = z.infer<typeof IntakeTokenGroupSchema>;
 export type IntakeTokenGroupInput = z.input<typeof IntakeTokenGroupSchema>;
 
+/** A group of rules in Settings › Drawing rules: to organise them and switch them together; the AI never sees it. */
+export const IntakeRuleGroupSchema = IntakeTokenGroupSchema;
+export type IntakeRuleGroup = z.infer<typeof IntakeRuleGroupSchema>;
+export type IntakeRuleGroupInput = z.input<typeof IntakeRuleGroupSchema>;
+
+/** The id of the group of industry rules, and of their values: the interface names it until it is renamed. */
+export const BASE_GROUP = "base";
+
 /** The groups of a profile that never changed them, in order. */
 export const DEFAULT_TOKEN_GROUPS: readonly IntakeTokenGroup[] = [{ id: "depth" }, { id: "height" }, { id: "thickness" }, { id: "module" }, { id: "custom" }];
 
@@ -443,6 +463,8 @@ export const CompanyProfileSchema = z.object({
   machining: MachiningSchema.prefault({}),
   /** Rules for reading drawings (see `IntakeRuleSchema`). */
   intakeRules: z.array(IntakeRuleSchema).default([]),
+  /** The groups the rules are listed in, in order (see `IntakeRuleGroupSchema`). */
+  intakeRuleGroups: z.array(IntakeRuleGroupSchema).default([]),
   /** Values the rules refer to, and overrides of the built-in ones (see `IntakeTokenSchema`). */
   intakeTokens: z.array(IntakeTokenSchema).default([]),
   /** The groups the values are listed in, in order (see `IntakeTokenGroupSchema`). */

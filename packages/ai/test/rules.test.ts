@@ -1,6 +1,6 @@
 import { sampleSwissWorkshop, migrateDesign, type DesignV1Input } from "@timbr/engine";
 import { describe, expect, it } from "vitest";
-import { extractAnswer, intakeSystemPrompt, KINDS, RULE_ASK, ruleAsk, reworkText, runRework, workshopRulesText, type HttpRequest, type HttpResponse, type ProviderConfig } from "../src/index.ts";
+import { baseRulesText, extractAnswer, intakeSystemPrompt, KINDS, RULE_ASK, ruleAsk, reworkText, runRework, workshopRulesText, type HttpRequest, type HttpResponse, type ProviderConfig } from "../src/index.ts";
 
 const provider: ProviderConfig = { id: "p-ollama", kind: "ollama", name: "Ollama", baseUrl: KINDS.ollama.defaultBaseUrl, checks: {} };
 const image = { type: "image" as const, mediaType: "image/png" as const, base64: "AAAA" };
@@ -19,6 +19,25 @@ describe("workshop rules in the prompt", () => {
   it("adds nothing without rules", () => {
     expect(workshopRulesText([])).toBe("");
     expect(intakeSystemPrompt(sampleSwissWorkshop)).not.toContain("rulesApplied");
+  });
+});
+
+describe("industry rules in the prompt", () => {
+  const rules = [{ id: "r1", text: "Own rule." }, { id: "r2", text: "Gap of {wall_gap}.", base: "gap" }, { id: "r3", text: "Mine now.", base: "x", changed: true }];
+  const p = { ...sampleSwissWorkshop, intakeRules: rules, intakeTokens: [{ key: "wall_gap", label: "Gap", value: 478, unit: "mm" as const }] };
+
+  it("rank above the defaults, below the workshop's habits and rules", () => {
+    const text = intakeSystemPrompt(p);
+    const at = (x: string) => { expect(text).toContain(x); return text.indexOf(x); };
+    expect(at("Industry defaults, for every value")).toBeLessThan(at("- [r2] Gap of 478 mm."));
+    expect(at("- [r2] Gap of 478 mm.")).toBeLessThan(at("- [r1] Own rule."));
+    expect(at("- [r1] Own rule.")).toBeLessThan(at("- [r3] Mine now."));
+    expect(text.split('Add "rulesApplied"')).toHaveLength(2);
+  });
+
+  it("ask which were applied when there are no other rules, and say nothing without any", () => {
+    expect(intakeSystemPrompt({ ...p, intakeRules: [rules[1]!] }).split('Add "rulesApplied"')).toHaveLength(2);
+    expect(baseRulesText([rules[0]!])).toBe("");
   });
 });
 

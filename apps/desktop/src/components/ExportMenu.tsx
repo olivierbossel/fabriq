@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useI18n, type Locale } from "../i18n";
+import { decorNames, loadDecors } from "../lib/textures/decor";
 import { loadTexture, peekTexture, type FinishOf } from "../lib/textures/service";
 import { MACHINE_FORMATS, type MachineFormat, type MachiningSource } from "../lib/machining/programs";
 import { cutListSheets, loadCsvFormat, toCsv, toXlsx } from "../lib/cutlist";
@@ -41,14 +42,16 @@ export function ExportMenu({ project, build, profile, finishOf, disabled, planRe
   const plan = build.nesting ?? null;
 
   const csv = async () => {
-    const [cut] = cutListSheets(build, t, profile);
+    await loadDecors(build.parts);
+    const [cut] = cutListSheets(build, t, profile, decorNames(t));
     const name = exportName(project, e.file.cutList, "csv");
     await saveDocument(t, { name, type: "text/csv;charset=utf-8", filter: { name: "CSV", extension: "csv" }, bytes: new TextEncoder().encode(toCsv(cut!, loadCsvFormat())) });
   };
   const xlsx = async () => {
     const name = exportName(project, e.file.cutList, "xlsx");
     try {
-      const bytes = await toXlsx(cutListSheets(build, t, profile));
+      await loadDecors(build.parts);
+      const bytes = await toXlsx(cutListSheets(build, t, profile, decorNames(t)));
       await saveDocument(t, { name, type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", filter: { name: "Excel", extension: "xlsx" }, bytes });
     } catch (err) {
       toast.error(e.error(err instanceof Error ? err.message : String(err)));
@@ -82,7 +85,9 @@ export function ExportMenu({ project, build, profile, finishOf, disabled, planRe
     if (!plan) return;
     try {
       const { cuttingPlanPdf } = await import("../lib/cutting-plan-pdf");
+      await loadDecors(build.parts);
       const bytes = await cuttingPlanPdf({
+        decor: decorNames(t),
         build: { parts: build.parts, nesting: plan }, boards: profile.boards, project,
         workshop: profile.name, date: new Date().toISOString(), language: locale as Locale, t, intl,
       });
@@ -101,7 +106,7 @@ export function ExportMenu({ project, build, profile, finishOf, disabled, planRe
       const sections = meubles?.();
       const parts = sections ? sections.flatMap((m) => m.build.layout?.parts ?? []) : build.layout?.parts ?? [];
       if (finishOf) await Promise.all([...new Set(parts.map((p) => finishOf(p)?.textureId).filter((x): x is string => !!x && isLibraryTextureId(x)))].map(loadTexture));
-      const decors = finishOf ? sheetDecors(parts, finishOf, (id) => peekTexture(id)?.texture, (id) => profile.boards.find((b) => b.id === id)?.name ?? id) : [];
+      const decors = finishOf ? sheetDecors(parts, finishOf, (id) => peekTexture(id)?.texture ?? { name: decorNames(t)(id), source: {} }, (id) => profile.boards.find((b) => b.id === id)?.name ?? id) : [];
       const bytes = await clientSheetPdf({
         project: { name: sheet.name ?? project, customer: sheet.customer }, workshop: profile, build, renders, decors,
         ...(sections && sections.length > 1 ? { meubles: sections } : {}),

@@ -11,6 +11,7 @@ import {
   removeCabinet, removeColumn, removeRow, rowDrawers, rowFieldPaths, rowHasMore, rowKind, rowShelves, rowsOf, setCabinetBoard, setRowKind,
   updateCabinet, updateColumn, updateRow, type CabinetInput, type RowKind, type Selection,
 } from "../lib/design-edit";
+import { CHECKS_UI } from "../lib/features";
 import { mm } from "../lib/format";
 import { issueText, messageText } from "../lib/labels";
 import { Chip } from "./Chip";
@@ -87,7 +88,8 @@ export function GuessTag({ what, onConfirm }: { what: string; onConfirm: () => v
 }
 
 /** Edits every field of the design schema: cabinets, their columns and the sections of the selected column. */
-export function DesignEditor({ design, resolved, messages, issues, boards, defaults, selection, onSelect, onChange, undo, status, lead, intro, guesses }: Props) {
+export function DesignEditor({ design, resolved, messages: allMessages, issues, boards, defaults, selection, onSelect, onChange, undo, status, lead, intro, guesses }: Props) {
+  const messages = CHECKS_UI ? allMessages : [];
   const { t, intl } = useI18n();
   const marked = (path: string) => guesses?.paths.has(path) ?? false;
   /** Something inside this element is guessed. */

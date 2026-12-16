@@ -8,6 +8,8 @@ import { localCalibrationStore, runBody, type CalibrationRun, type CalibrationSt
 import { currentJob, indexedDbBlobStore, localLibraryStore, type FileAdded, type Job, type JobInput, type LibraryStore } from "./library/store";
 import { localProfileStore, type ProfileDraft, type ProfileStore, type ProfileVersion, type ProfileVersionSummary } from "./profiles";
 import { boardsUsingTexture, fromRow as fromTextureRow, localTextureStore, type StoredTexture, type TextureRow, type TextureStore } from "./textures/store";
+import { files } from "./workspace/events";
+import { previewName, previewStorage } from "./workspace/registry";
 import { currentDesign, localProjectStore, storedScene, type Project, type ProjectAsset, type ProjectStore, type QuoteSummary } from "./projects";
 
 /**
@@ -77,7 +79,7 @@ export interface ViewRect {
 }
 
 /** What the native menu sends while the mtextur webview has the focus: close the overlay, or a tab key. */
-export type OverlayCommand = { action: "close" } | { action: "closeProject" } | { action: "convert" } | { action: "tab"; tab: "projects" | "library" | "textures" | "mtextur" | "profile" | "settings" };
+export type OverlayCommand = { action: "close" } | { action: "closeProject" } | { action: "convert" } | { action: "workspace" } | { action: "tab"; tab: "projects" | "library" | "textures" | "mtextur" | "profile" | "settings" };
 
 /** The native menu's overlay items in the app's language (tabs in the overlay's order). */
 export interface OverlayMenuLabels {
@@ -86,6 +88,8 @@ export interface OverlayMenuLabels {
   tabs: string[];
   /** File › Convert a drawing… */
   convert?: string;
+  /** File › Open a workspace… */
+  workspace?: string;
 }
 
 export interface TextureBrowserApi {
@@ -285,10 +289,16 @@ export interface ExportFile {
 }
 
 /** A project as the Rust store returns it: the design travels as JSON text. */
-type ProjectRow = Omit<Project, "design" | "scene"> & { designJson: string; sceneJson: string | null };
-const fromRow = ({ designJson, sceneJson, ...p }: ProjectRow): Project => ({ ...p, design: currentDesign(JSON.parse(designJson), p.name), scene: storedScene(sceneJson) });
+type ProjectRow = Omit<Project, "design" | "scene" | "profileLink"> & { designJson: string; sceneJson: string | null; profileLinkJson: string | null };
+const fromRow = ({ designJson, sceneJson, profileLinkJson, ...p }: ProjectRow): Project => ({ ...p, profileLink: profileLinkJson ? JSON.parse(profileLinkJson) as Project["profileLink"] : null, design: currentDesign(JSON.parse(designJson), p.name), scene: storedScene(sceneJson) });
 const fromRowOrNull = (row: ProjectRow | null) => row && fromRow(row);
 const designJson = (design: ProjectDesignInput | undefined) => (design === undefined ? undefined : JSON.stringify(design));
+
+/** Reads a file; one that has not arrived from the workspace's folder yet is brought first. */
+const arrived = <T>(sha256: string, read: () => Promise<T>): Promise<T> => read().catch(async (e) => {
+  if (!(await files.fetch?.(sha256))) throw e;
+  return read();
+});
 
 const sqliteProjects: ProjectStore = {
   list: () => invoke("project_list"),
@@ -297,8 +307,8 @@ const sqliteProjects: ProjectStore = {
     return row && fromRow(row);
   },
   create: async ({ design, ...input }) => fromRow(await invoke("project_create", { input: { ...input, designJson: designJson(design) } })),
-  update: async (id, { design, scene, ...patch }) => fromRow(await invoke("project_update", {
-    id, patch: { ...patch, designJson: designJson(design), sceneJson: scene === undefined ? undefined : JSON.stringify(scene) },
+  update: async (id, { design, scene, profileLink, ...patch }) => fromRow(await invoke("project_update", {
+    id, patch: { ...patch, designJson: designJson(design), sceneJson: scene === undefined ? undefined : JSON.stringify(scene), profileLinkJson: profileLink && JSON.stringify(profileLink) },
   })),
   remove: (id) => invoke("project_delete", { id }),
   duplicate: async (id, name) => fromRow(await invoke("project_duplicate", { id, name })),
@@ -314,7 +324,7 @@ const sqliteProjects: ProjectStore = {
   setAssetMeuble: (projectId, sha256, meubleId) => invoke("project_asset_set_meuble", { projectId, sha256, meubleId }),
   listAssets: (projectId) => invoke("project_asset_list", { projectId }),
   removeAsset: (projectId, sha256) => invoke("project_asset_remove", { projectId, sha256 }),
-  readAsset: async (projectId, sha256) => new Uint8Array(await invoke<ArrayBuffer>("project_asset_read", { projectId, sha256 })),
+  readAsset: (projectId, sha256) => arrived(sha256, async () => new Uint8Array(await invoke<ArrayBuffer>("project_asset_read", { projectId, sha256 }))),
   seed: async ({ design, ...input }) => {
     const row = await invoke<ProjectRow | null>("project_seed", { input: { ...input, designJson: designJson(design) } });
     return row && fromRow(row);
@@ -460,7 +470,7 @@ const sqliteTextures: TextureStore = {
     return row;
   },
   remove: (id, force = false) => invoke("texture_delete", { id, force }),
-  readMap: async (sha256) => new Uint8Array(await invoke<ArrayBuffer>("texture_map_read", { sha256 })),
+  readMap: (sha256) => arrived(sha256, async () => new Uint8Array(await invoke<ArrayBuffer>("texture_map_read", { sha256 }))),
 };
 
 const nativeTextureFiles: TextureFilesApi = {
@@ -549,6 +559,11 @@ const desktop: Platform = {
   drops: nativeDrops,
 };
 
+/** Refuses what the shell refuses (`settings.rs`: names are file names), so that the preview and its tests notice. */
+function settingsKey(name: string): string {
+  if (!/^[a-z0-9_-]+$/.test(name)) throw new Error("invalid settings name");
+  return `timbr.settings.${name}`;
+}
 const memoryKeys = new Map<string, string>();
 
 function download(name: string, blob: Blob) {
@@ -601,14 +616,27 @@ const browserFiles: ProjectFilesApi = {
   upload: () => pickFile(".timbr,application/x-timbr-project,application/zip"),
 };
 
+const previewProjects = localProjectStore(previewStorage, undefined, undefined, indexedDbBlobStore(previewName("timbr-assets")));
+const readPreviewAsset = previewProjects.readAsset;
+previewProjects.readAsset = (id, sha) => arrived(sha, () => readPreviewAsset(id, sha));
+const previewTextures = localTextureStore(previewStorage, indexedDbBlobStore(previewName("timbr-textures")), async (id) => {
+    const profiles = localProfileStore(previewStorage);
+    const [current, draft] = await Promise.all([profiles.current(), profiles.getDraft()]);
+    return [...boardsUsingTexture(current?.profile as never, id), ...boardsUsingTexture(draft?.profile as never, id)];
+});
+const readPreviewMap = previewTextures.readMap;
+previewTextures.readMap = (sha) => arrived(sha, () => readPreviewMap(sha));
+/** Those of the open workspace, and those of this computer (`settings.rs`). */
+const settingsStore = (name: string) => (["ai", "texture-folders", "session", "workspace"].includes(name) ? previewStorage : localStorage);
+
 const browser: Platform = {
   kind: "browser",
   async readSettings(name) {
-    const raw = localStorage.getItem(`timbr.settings.${name}`);
+    const raw = settingsStore(name).getItem(settingsKey(name));
     return raw === null ? null : JSON.parse(raw);
   },
   async writeSettings(name, value) {
-    localStorage.setItem(`timbr.settings.${name}`, JSON.stringify(value));
+    settingsStore(name).setItem(settingsKey(name), JSON.stringify(value));
   },
   async setSecret(providerId, key) {
     memoryKeys.set(providerId, key.trim());
@@ -623,15 +651,11 @@ const browser: Platform = {
     const res = await fetch(req.url, { method: req.method, headers: { ...req.headers, ...keyHeader(req) }, body: req.body });
     return { status: res.status, body: await res.text() };
   },
-  projects: localProjectStore(localStorage, undefined, undefined, indexedDbBlobStore("timbr-assets")),
-  profiles: localProfileStore(localStorage),
-  library: localLibraryStore(localStorage, indexedDbBlobStore()),
-  calibration: localCalibrationStore(localStorage),
-  textures: localTextureStore(localStorage, indexedDbBlobStore("timbr-textures"), async (id) => {
-    const profiles = localProfileStore(localStorage);
-    const [current, draft] = await Promise.all([profiles.current(), profiles.getDraft()]);
-    return [...boardsUsingTexture(current?.profile as never, id), ...boardsUsingTexture(draft?.profile as never, id)];
-  }),
+  projects: previewProjects,
+  profiles: localProfileStore(previewStorage),
+  library: localLibraryStore(previewStorage, indexedDbBlobStore(previewName("timbr-library"))),
+  calibration: localCalibrationStore(previewStorage),
+  textures: previewTextures,
   textureFiles: noTextureFiles,
   textureBrowser: tabTextureBrowser,
   async saveFile(name, contents, type) {

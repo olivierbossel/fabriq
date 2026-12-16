@@ -3,7 +3,7 @@ import { KINDS, ProviderError, type HttpRequest, type ProbeResult, type Provider
 
 /**
  * Embeddings: one vector per text, used by the library to find past jobs close in meaning.
- * OpenAI-compatible providers (OpenAI, Mistral, Ollama, LM Studio, llama.cpp) use `POST /embeddings`;
+ * OpenAI-compatible providers (OpenAI, Mistral, Mammouth, Ollama, LM Studio, llama.cpp) use `POST /embeddings`;
  * Google uses `batchEmbedContents`; Anthropic has no embeddings API.
  */
 

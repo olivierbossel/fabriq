@@ -1,5 +1,5 @@
 import {
-  lookup, profileBoardOf, type Finish, resolveHandle, resolveMaterial, type Board, type CompanyProfile, type Design, type DesignRef, type HandleRef, type MaterialSlot,
+  GENERIC_PANELS, lookup, profileBoardOf, type Finish, resolveHandle, resolveMaterial, type Board, type CompanyProfile, type Design, type DesignRef, type HandleRef, type MaterialSlot,
   type ResolvedMaterial, type ValueSource,
 } from "@timbr/engine";
 import type { Selection } from "./selection";
@@ -71,10 +71,13 @@ export function boardsForSlot(boards: readonly Board[], slot: MaterialSlot): Boa
   return [...list].sort((a, b) => (a.kind === b.kind ? b.thickness - a.thickness || a.name.localeCompare(b.name) : a.kind.localeCompare(b.kind)));
 }
 
-/** Boards grouped by kind, for the colour picker. */
-export function boardGroups(boards: readonly Board[]): Array<{ kind: Board["kind"]; boards: Board[] }> {
-  const out: Array<{ kind: Board["kind"]; boards: Board[] }> = [];
+/** Boards for the panel picker: the generic ones first, then the others by kind. */
+export function boardGroups(boards: readonly Board[]): Array<{ kind: Board["kind"] | "generic"; boards: Board[] }> {
+  const out: Array<{ kind: Board["kind"] | "generic"; boards: Board[] }> = [];
+  const generic = GENERIC_PANELS.flatMap((type) => boards.filter((b) => b.generic === type).sort((a, b) => a.thickness - b.thickness));
+  if (generic.length) out.push({ kind: "generic", boards: generic });
   for (const b of boards) {
+    if (b.generic) continue;
     const g = out.find((x) => x.kind === b.kind);
     if (g) g.boards.push(b);
     else out.push({ kind: b.kind, boards: [b] });

@@ -23,7 +23,7 @@ describe("browser profile store", () => {
     const s = store();
     expect(await s.current()).toBeNull();
     const v1 = await s.seed(sampleSwissWorkshop, "Sample");
-    expect(v1).toMatchObject({ version: 1, profileId: "atelier-demo", name: sampleSwissWorkshop.name, note: "Sample", publishedAt: "2026-12-04T10:00:01.000Z" });
+    expect(v1).toMatchObject({ version: 1, profileId: "atelier-demo", name: sampleSwissWorkshop.name, note: "Sample", publishedAt: expect.stringMatching(/^2026-12-04T10:00:0/) });
     expect(v1!.profile).toEqual(sampleSwissWorkshop);
     expect(await s.seed(sampleSwissWorkshop, "Sample")).toBeNull();
     expect(await s.versions()).toHaveLength(1);

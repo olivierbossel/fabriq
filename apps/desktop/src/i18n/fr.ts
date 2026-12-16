@@ -5,11 +5,15 @@ import { editor3dFr } from "./editor3d.fr";
 import { filesFr } from "./files.fr";
 import { presentFr } from "./present.fr";
 import { hardwareFr } from "./hardware.fr";
+import { panelsFr } from "./panels.fr";
 import { meublesFr } from "./meubles.fr";
 import { conversionFr } from "./conversion.fr";
 import { shortcutsFr } from "./shortcuts.fr";
 import { libraryFr } from "./library.fr";
 import { texturesFr } from "./textures.fr";
+import { foldersFr } from "./folders.fr";
+import { baseRulesFr } from "./base-rules.fr";
+import { workspaceFr } from "./workspace.fr";
 import { localModelsFr } from "./localModels.fr";
 import { updatesFr } from "./updates.fr";
 import { machiningFr } from "./machining.fr";
@@ -34,6 +38,9 @@ export const fr: Messages = {
 
   library: libraryFr,
   textures: texturesFr,
+  folders: foldersFr,
+  baseRules: baseRulesFr,
+  workspace: workspaceFr,
   localModels: localModelsFr,
   updates: updatesFr,
   calibration: calibrationFr,
@@ -43,6 +50,7 @@ export const fr: Messages = {
   present: presentFr,
   meubles: meublesFr,
   hw: hardwareFr,
+  panels: panelsFr,
   conversion: conversionFr,
   keys: shortcutsFr,
   rail: {
@@ -59,7 +67,7 @@ export const fr: Messages = {
     cabinets: (n) => plural(n, "caisson", "caissons"),
     previousCabinet: "Caisson précédent",
     nextCabinet: "Caisson suivant",
-    notices: { label: "Avis", hide: "Masquer", hideHint: "Masquer jusqu'au prochain changement", show: "Afficher les avertissements et les valeurs à vérifier" },
+    notices: { label: "Avis", hide: "Masquer", hideHint: "Masquer jusqu'au prochain changement", show: "Afficher les valeurs à vérifier" },
     readDrawing: "Lire un plan",
     readDrawingShort: "Plan",
     readDrawingHint: "Lire un plan scanné, une photo ou un PDF en conception avec un modèle d’IA",
@@ -416,6 +424,7 @@ export const fr: Messages = {
     head: { part: "Pièce", board: "Panneau", length: "Longueur", width: "Largeur", qty: "Qté", scale: "Longueur à l’échelle", edges: "Chants" },
     edgesAll: "tous",
     turn: "Inverser le fil (échanger longueur et largeur)",
+    texture: "Texture de ces pièces",
     side: { length1: "L1", length2: "L2", width1: "l1", width2: "l2" },
   },
 
@@ -628,7 +637,7 @@ export const fr: Messages = {
         wall_unit_height: "Hauteur meubles hauts", fascia_height: "Hauteur du bandeau", end_panel: "Épaisseur des joues", worktop_thickness: "Épaisseur du plan de travail",
         module: "Module courant", module_step: "Pas des modules", desk_overhang: "Dépassement du plateau de bureau",
       },
-      group: { depth: "Profondeurs", height: "Hauteurs", thickness: "Épaisseurs", module: "Modules", custom: "Vos valeurs" },
+      group: { depth: "Profondeurs", height: "Hauteurs", thickness: "Épaisseurs", module: "Modules", custom: "Vos valeurs", base: "Cuisines Suisses" },
       insert: "Insérer une valeur",
       insertHint: "Insérer une valeur ({)",
       search: "Rechercher une valeur",
@@ -671,9 +680,28 @@ export const fr: Messages = {
       removeConfirm: (n: number) => (n === 1 ? "Supprimer et remplacer dans 1 règle" : `Supprimer et remplacer dans ${n} règles`),
     },
     rules: {
+      groups: {
+        add: "Ajouter un groupe",
+        fresh: "Nouveau groupe",
+        name: "Nom du groupe",
+        unnamed: "Groupe sans nom",
+        general: "Général",
+        addHere: "Ajouter une règle dans ce groupe",
+        remove: "Supprimer le groupe",
+        removeHint: (to: string) => `Ses règles restent, dans ${to}.`,
+        removed: (name: string, to: string | null) => `Groupe « ${name} » supprimé${to ? `. Ses règles sont dans ${to}` : ""}`,
+        only: "Le seul groupe : il garde ses règles",
+        show: "Groupe",
+        every: "Tous les groupes",
+        empty: "Groupe vide. Ajoutez-y une règle avec +, ou déplacez-en une ici depuis sa ligne.",
+        moveTo: "Déplacer vers",
+        on: (on: number, n: number) => `${on} sur ${n} ${on > 1 ? "actives" : "active"}`,
+        use: (name: string) => `Utiliser les règles de ${name}`,
+        fold: (name: string) => `Replier ${name}`,
+        unfold: (name: string) => `Déplier ${name}`,
+        undo: "Annuler",
+      },
       importedValues: (added: number, kept: number) => `${added === 1 ? "1 valeur ajoutée" : `${added} valeurs ajoutées`}${kept ? ` · ${kept} gardées telles quelles` : ""}`,
-      starter: "Ajouter les règles de départ",
-      starterHint: "Les standards du métier que l'IA utilise déjà, écrits en règles qui nomment les valeurs : changez une valeur dans Valeurs pour changer la lecture des dessins.",
       toValues: "Utiliser les valeurs",
       toValuesHint: "Écrit les nombres de vos règles avec la valeur qu'ils représentent ({kitchen_depth} pour 560) : changer une valeur dans Valeurs change alors toutes les règles qui l'utilisent. Vous vérifiez chaque règle avant.",
       toValuesNone: "Aucun nombre des règles ne correspond à une valeur",
@@ -682,37 +710,21 @@ export const fr: Messages = {
       toValuesConfirm: (n: number) => (n === 1 ? "Remplacer dans 1 règle" : `Remplacer dans ${n} règles`),
       toValuesDone: (n: number) => (n === 1 ? "1 règle utilise maintenant les valeurs" : `${n} règles utilisent maintenant les valeurs`),
       toValuesRule: (id: string) => `Remplacer dans ${id}`,
-      starterDone: "Toutes les règles de départ sont déjà dans la liste",
-      starterAdded: (added: number, skipped: number) => `${added === 1 ? "1 règle de départ ajoutée" : `${added} règles de départ ajoutées`}${skipped ? ` · ${skipped} déjà présentes` : ""}`,
       starterLabel: "Règle de départ",
-      starterTexts: (grid: boolean): string[] => [
-        `Les meubles bas de cuisine et les colonnes font {kitchen_depth} de profondeur, portes non comprises, sauf indication contraire sur le dessin.`,
-        `Les armoires et dressings font {wardrobe_depth} de profondeur, portes non comprises, sauf indication contraire sur le dessin.`,
-        `Les buffets et meubles bas font {sideboard_depth} de profondeur sauf indication contraire sur le dessin.`,
-        `Les meubles hauts font {wall_depth} de profondeur et {wall_unit_height} de haut sauf indication contraire sur le dessin.`,
-        `Les étagères et bibliothèques font {shelving_depth} de profondeur sauf indication contraire sur le dessin.`,
-        `Les bureaux font {desk_depth} de profondeur sauf indication contraire sur le dessin.`,
-        `Les meubles bas de cuisine font {base_unit_height} de haut, socle de {plinth_height} compris, quand seule la hauteur du plan de travail est donnée.`,
-        `Les joues de finition font {end_panel} d'épaisseur, les plans de travail {worktop_thickness}, les bandeaux au-dessus des colonnes {fascia_height} de haut.`,
-        ...(grid ? [] : ["Les caissons se font en multiples de {module_step} ; le module courant est {module}, un caisson dessiné deux fois plus large fait deux modules."]),
-        "Le reste d'une largeur va dans des fileurs en bout de ligne, jamais réparti sur les caissons.",
-        "Le plateau d'un bureau dépasse de {desk_overhang} à l'avant.",
-        "Les poignées sont verticales, au milieu des portes, sauf si elles sont dessinées autrement.",
-        "Les façades de tiroirs sont égales sauf si elles sont dessinées autrement.",
-      ],
       add: "Ajouter une règle",
+      packs: "Ajouter des règles prédéfinies…",
       importFile: "Importer des règles…",
       exportFile: "Exporter les règles",
       nothingToExport: "Aucune règle à exporter",
       full: (max: number) => `${max} règles sont actives : désactivez-en ou supprimez-en une d'abord`,
       count: (n: number, max: number) => (n <= 1 ? `${n} règle active sur ${max}` : `${n} règles actives sur ${max}`),
-      over: (used: number, on: number) => `${on} règles actives : seules les ${used} plus récentes sont utilisées`,
+      over: (used: number, on: number) => `${on} règles actives : seules ${used} sont utilisées, les vôtres d'abord`,
       filter: "Afficher",
       all: "Toutes",
       unused: "Inutilisées",
       unusedHint: "Règles que l'IA n'a jamais suivies dans les dernières conversions validées",
       off: "Désactivées",
-      empty: "Aucune règle pour l'instant. Ajoutez les règles de départ, gardez une règle suggérée par l'IA pendant que vous retravaillez un dessin, ou écrivez-en une ici.",
+      empty: "Aucune règle pour l'instant. Ajoutez des règles prédéfinies, gardez une règle suggérée par l'IA pendant que vous retravaillez un dessin, ou écrivez-en une ici.",
       noneFiltered: "Aucune règle ne correspond à ce filtre.",
       enabled: (id: string) => `Utiliser la règle ${id}`,
       text: (id: string) => `Règle ${id}`,
@@ -730,6 +742,9 @@ export const fr: Messages = {
       imported: (added: number, skipped: number) => `${added === 1 ? "1 règle ajoutée" : `${added} règles ajoutées`}${skipped ? ` · ${skipped} déjà présentes` : ""}`,
     },
     field: {
+      group: "Groupe",
+      changed: "Reformulée",
+      finish: "Texture",
       text: "Texte",
       enabled: "Active",
       id: "Code",
@@ -995,7 +1010,7 @@ export const fr: Messages = {
   settings: {
     title: "Réglages",
     pages: "Pages des réglages",
-    page: { general: "Général", models: "Modèles d’IA", about: "À propos" },
+    page: { general: "Général", workspace: "Espace de travail", shares: "Partages SMB", models: "Modèles d’IA", about: "À propos" },
     language: "Langue",
     languageHint: "La langue de l’interface. Les pièces gardent leurs chiffres, seuls les mots changent.",
     about: "À propos",

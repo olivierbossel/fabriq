@@ -19,7 +19,7 @@ export const shortcutsFr: typeof shortcutsEn = {
   steps: {
     label: "Étapes",
     drawing: "Plan", design: "Conception", render: "Rendu", build: "Fabrication",
-    drawingHint: "Le plan et sa lecture", designHint: "Modifier le meuble", renderHint: "Images pour le client", buildHint: "Pièces, contrôles et plan de découpe",
+    drawingHint: "Le plan et sa lecture", designHint: "Modifier le meuble", renderHint: "Images pour le client", buildHint: "Pièces et plan de découpe",
   },
   focus: { leave: "Quitter le mode concentration" },
   readAgain: "Relire",
@@ -79,6 +79,7 @@ export const shortcutsFr: typeof shortcutsEn = {
     equalise: "Largeurs égales",
     turnGrain: "Inverser le fil",
     turnFronts: "Inverser le fil, toutes les façades",
+    pieceTexture: "Texture de la pièce",
     columnHeight: "Hauteur de colonne",
     columnDepth: "Profondeur de colonne",
     columnFullSize: "Colonne pleine taille",

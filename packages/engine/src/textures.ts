@@ -1,11 +1,11 @@
 import { z } from "zod";
-import type { Design, Finish } from "./design.ts";
+import type { Design, Finish, MaterialRef } from "./design.ts";
 import type { PlacedPart } from "./layout.ts";
 import { resolveMaterial } from "./materials.ts";
-import type { MaterialSlot } from "./design.ts";
 import type { PartRole } from "./parts.ts";
-import type { CompanyProfile } from "./profile.ts";
-import { refOfPath } from "./tree.ts";
+import { pieceCarrier, pieceFinish, slotOfRole } from "./pieces.ts";
+import type { Board, CompanyProfile } from "./profile.ts";
+import { lookup, type DesignRef } from "./tree.ts";
 
 /**
  * Textures of the user's library: the image maps of a real decor (a manufacturer's board, a scanned veneer), with the
@@ -70,6 +70,8 @@ export const TextureSchema = z.object({
     manufacturer: z.string().max(200).optional(),
     productRef: z.string().max(200).optional(),
     licenceNote: z.string().max(2000).optional(),
+    /** Where it was picked in a connected texture folder: the folder's id, its name then, and the path in it. */
+    folder: z.object({ id: z.string().max(64), name: z.string().max(200), path: z.string().max(2000) }).optional(),
   }),
   /** Added to the library from a project file (not imported by the user). */
   fromProject: z.boolean().optional(),
@@ -120,18 +122,6 @@ export function faceUv(along: number, across: number, m: TextureMapping): [numbe
 
 /* Finishes of parts ------------------------------------------------------------------------------------------------ */
 
-/** The material slot a part role takes its board and finish from. */
-export function slotOfRole(role: PartRole): MaterialSlot {
-  switch (role) {
-    case "door": case "front_panel": case "flap": case "drawer_front": case "filler": return "front";
-    case "back": return "back";
-    case "drawer_side": case "drawer_box_end": case "drawer_bottom": return "drawerBox";
-    case "adjustable_shelf": case "pullout_shelf": return "shelf";
-    case "glass_shelf": return "glass";
-    default: return "carcass";
-  }
-}
-
 /** Merges a design finish over the board's own: what the design sets wins, the rest comes from the board. */
 export function mergeFinish(board: Finish | undefined, own: Finish | undefined): Finish | undefined {
   if (!board) return own;
@@ -142,20 +132,63 @@ export function mergeFinish(board: Finish | undefined, own: Finish | undefined):
 }
 
 /**
- * The finish a placed part is shown with: the finish set in the design along its material chain (element, compartment,
- * column, cabinet, design defaults) when that level also chose the part's board, over the board's own finish from the
- * profile.
+ * The finish a piece is shown with: its own (pieces.ts), else the one set in the design along its material chain
+ * (element, compartment, column, cabinet, design defaults) when that level also chose the piece's board, over the board's
+ * own finish from the profile. A piece of the unit (fascia, filler, plinth front) follows the cabinet that carries it.
  */
 export function partFinish(design: Design, profile: Pick<CompanyProfile, "construction" | "boards">, part: Pick<PlacedPart, "source" | "role" | "boardId">): Finish | undefined {
   const board = profile.boards.find((b) => b.id === part.boardId)?.finish;
-  const ref = refOfPath(design, part.source);
+  const own = pieceFinish(design, part);
+  if (own) return mergeFinish(board, own);
+  const ref = pieceCarrier(design, part.source);
   if (!ref) return board;
-  const r = resolveMaterial(design, ref, profile, slotOfRole(part.role));
+  const set = ownMaterial(design, ref, part.role);
+  const r = set ?? resolveMaterial(design, ref, profile, slotOfRole(part.role));
   return r && r.boardId === part.boardId ? mergeFinish(board, r.finish) : board;
 }
 
+/** Materials kept outside the slots: a worktop's, and a drawer's boxes. */
+function ownMaterial(design: Design, ref: DesignRef, role: PartRole): MaterialRef | undefined {
+  const { cabinet, element } = lookup(design, ref);
+  if (role === "worktop") return cabinet?.worktop?.material;
+  return element?.type === "drawers" && slotOfRole(role) === "drawerBox" ? element.boxMaterial : undefined;
+}
+
+/** The texture of a finish has a grain: stated when it was chosen; the built-in woods have one. */
+export const finishGrain = (f: Finish | undefined): boolean => f?.grain ?? (!!f?.textureId && isBuiltinTexture(f.textureId));
+
+/**
+ * The decor a piece is cut from: its texture, when the design gives it another one than its board's. Two decors of one
+ * board are two materials (`materialKey`). Glass has none.
+ */
+export function partDecor(design: Design, profile: Pick<CompanyProfile, "construction" | "boards">, part: Pick<PlacedPart, "source" | "role" | "boardId">): { decor?: string; grain: boolean } {
+  const board = profile.boards.find((b) => b.id === part.boardId);
+  if (!board || board.kind === "glass") return { grain: false };
+  const f = partFinish(design, profile, part);
+  if (!f?.textureId) return { grain: false };
+  return f.textureId === board.finish?.textureId ? { grain: finishGrain(f) } : { decor: f.textureId, grain: finishGrain(f) };
+}
+
+/** What a piece is cut from: its board, and its decor when the design gives it one. Pieces with the same key share sheets. */
+export const materialKey = (m: { boardId: string; decor?: string | undefined }): string => (m.decor ? `${m.boardId}#${m.decor}` : m.boardId);
+
+/** The materials `parts` are cut from, in profile order; a board without decor before its decors. Parts of unknown boards are left out. */
+export function materialsOf<P extends { boardId: string; decor?: string | undefined }>(parts: readonly P[], boards: readonly Board[]): Array<{ board: Board; decor?: string; parts: P[] }> {
+  const groups = new Map<string, P[]>();
+  for (const p of parts) {
+    const k = materialKey(p);
+    const g = groups.get(k);
+    if (g) g.push(p);
+    else groups.set(k, [p]);
+  }
+  return boards.flatMap((board) => [...groups.values()]
+    .filter((g) => g[0]!.boardId === board.id)
+    .sort((a, b) => ((a[0]!.decor ?? "") < (b[0]!.decor ?? "") ? -1 : 1))
+    .map((g) => ({ board, ...(g[0]!.decor ? { decor: g[0]!.decor } : {}), parts: g })));
+}
+
 /** Library textures named by a design (any level) and by the profile boards it uses: what a project file carries. */
-export function texturesUsed(design: Pick<Design, "cabinets" | "defaults">, profile?: Pick<CompanyProfile, "boards">, boardIds?: Iterable<string>): string[] {
+export function texturesUsed(design: Pick<Design, "cabinets" | "defaults" | "trims">, profile?: Pick<CompanyProfile, "boards">, boardIds?: Iterable<string>): string[] {
   const out = new Set<string>();
   const visit = (v: unknown) => {
     if (Array.isArray(v)) v.forEach(visit);
@@ -170,6 +203,7 @@ export function texturesUsed(design: Pick<Design, "cabinets" | "defaults">, prof
   };
   visit(design.cabinets);
   visit(design.defaults);
+  visit(design.trims);
   if (profile) {
     const used = boardIds ? new Set(boardIds) : null;
     for (const b of profile.boards) {

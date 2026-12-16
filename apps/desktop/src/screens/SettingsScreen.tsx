@@ -1,6 +1,6 @@
 import { ENGINE_VERSION } from "@timbr/engine";
 import { SCENE_CREDITS } from "../lib/scene/credits";
-import { Bot, Info, Monitor, Moon, SlidersHorizontal, Sun } from "lucide-react";
+import { Monitor, Moon, Sun } from "lucide-react";
 import { lazy, Suspense, useEffect, useId, useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,15 +13,18 @@ import { Page, Screen, TopBar } from "../components/shell/TopBar";
 import { LOCALES, useI18n, type Locale } from "../i18n";
 import { csvNumber, loadCsvFormat, saveCsvFormat, type CsvFormat } from "../lib/cutlist";
 import { platform } from "../lib/platform";
+import { settingsApplied, settingsTouched } from "../lib/workspace/events";
 import { APP_VERSION } from "../lib/version";
 import { UpdatesCard } from "../components/updates/UpdatesCard";
 import { useNav } from "../lib/nav";
-import type { SettingsTab } from "../lib/session";
+import { SETTINGS_PAGES } from "../lib/sections";
 import { ScreenLoading } from "../components/ScreenLoading";
 import type { ThemePreference } from "../lib/theme";
 import { isMac, parseWindowSettings, WINDOW_SETTINGS, type WindowSettings } from "../lib/window-settings";
 import { useTheme } from "../theme";
 import { Facts } from "./Facts";
+import { SharesPage } from "./settings/SharesPage";
+import { WorkspacePage } from "./settings/WorkspacePage";
 import { useTextureBrowser } from "../components/textures/TextureBrowser";
 
 // The AI models page loads on first use (its chunk carries the catalogue and the provider cards).
@@ -29,15 +32,9 @@ const AiModelsPage = lazy(() => import("./settings/AiModelsPage").then((m) => ({
 
 const THEME_ICONS: Record<ThemePreference, typeof Sun> = { light: Sun, dark: Moon, system: Monitor };
 
-const PAGES: { key: SettingsTab; icon: typeof Sun }[] = [
-  { key: "general", icon: SlidersHorizontal },
-  { key: "models", icon: Bot },
-  { key: "about", icon: Info },
-];
-
 /**
  * Settings: a list of pages beside the page (DESIGN.md: Settings), like the Company profile's sections. General
- * (language, theme, exports, window), AI models (local models, cloud services, task routes) and About.
+ * (language, theme, exports, window), Workspace, SMB shares, AI models (local models, cloud services, task routes) and About.
  */
 export function SettingsScreen() {
   const { t } = useI18n();
@@ -48,7 +45,7 @@ export function SettingsScreen() {
       <div className="flex min-h-0 flex-1 gap-3">
         <aside className="panel flex w-56 shrink-0 flex-col overflow-auto" aria-label={t.settings.pages}>
           <nav className="grid gap-0.5 p-2">
-            {PAGES.map(({ key, icon: Icon }) => {
+            {SETTINGS_PAGES.map(({ key, icon: Icon }) => {
               const active = tab === key;
               return (
                 <button key={key} type="button" onClick={() => nav.openSettings(key)} aria-current={active ? "page" : undefined}
@@ -63,6 +60,8 @@ export function SettingsScreen() {
         </aside>
         <Page className="min-w-0">
           {tab === "general" && <GeneralPage />}
+          {tab === "workspace" && <WorkspacePage />}
+          {tab === "shares" && <SharesPage />}
           {tab === "models" && (
             <Suspense fallback={<ScreenLoading />}>
               <AiModelsPage />
@@ -125,10 +124,12 @@ function CsvCard() {
   const { t } = useI18n();
   const c = t.exports.csv;
   const [format, setFormat] = useState<CsvFormat>(loadCsvFormat);
+  useEffect(() => settingsApplied.on(() => setFormat(loadCsvFormat())), []);
   const change = (patch: Partial<CsvFormat>) => {
     const next = { ...format, ...patch };
     setFormat(next);
     saveCsvFormat(next);
+    settingsTouched.emit();
   };
   const n = (v: number) => csvNumber(v, "length", format.decimal);
   const quoted = (s: string) => (s.includes(format.separator) ? `"${s}"` : s);

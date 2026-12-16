@@ -34,3 +34,11 @@ export const EXTRA_AI_TASKS_UI = false as boolean;
  * for examples. The code stays behind this switch (the native menu needs its Library item back in `menu.rs`).
  */
 export const LIBRARY_UI = false as boolean;
+
+/**
+ * The engine's checks are out of the interface for now (2026-12-16): the warnings notice, the 3D view's checks button,
+ * Build's Checks tab, the flags of the parts list, the design fields' messages and the conversion's warning count. The
+ * engine still checks, a design it rejects still says so, and the cut list file keeps its notes column. The code stays
+ * behind this switch.
+ */
+export const CHECKS_UI = false as boolean;

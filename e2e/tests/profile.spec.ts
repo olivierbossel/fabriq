@@ -45,7 +45,7 @@ test.describe("Company profile", () => {
     const table = profile.getByRole("table", { name: "Boards" });
     const rows = table.getByRole("row", { name: /^Select / });
     const before = await rows.count();
-    await profile.getByRole("group", { name: "Boards" }).getByRole("button", { name: "Add" }).click();
+    await profile.getByRole("group", { name: "Boards" }).getByRole("button", { name: "Add", exact: true }).click();
     await expect(rows).toHaveCount(before + 1);
     await profile.getByRole("group", { name: "Boards" }).getByRole("button", { name: "Remove" }).click();
     await expect(rows).toHaveCount(before);

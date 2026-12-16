@@ -68,6 +68,8 @@ export interface RawPart {
   cabinetId: string;
   role: PartRole;
   boardId: string;
+  /** Texture the piece is cut in, when the design gives it another one than its board's (`partDecor`). */
+  decor?: string;
   /** Main axis in mm: the grain direction when the board has one. */
   length: number;
   width: number;

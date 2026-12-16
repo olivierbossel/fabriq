@@ -1,18 +1,21 @@
 import { BUILTIN_TEXTURES, type BuiltinTexture } from "@timbr/engine";
-import { Check, FileImage, Search } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { FileImage, LoaderCircle } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n";
+import { folderErrorCode } from "../../lib/folders/errors";
 import { KEYMAP } from "../../lib/shortcuts";
+import { pickedFrom, pickFolderTexture } from "../../lib/textures/folders";
 import { textureThumb, useTextureList } from "../../lib/textures/service";
-import type { StoredTexture } from "../../lib/textures/store";
 import { InfoTip } from "../InfoTip";
 import { TipWithKeys } from "../shell/Keys";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { TextureBrowsePanel, TileFields, useStoredItem } from "./TextureBrowsePanel";
 import { MtexturButton, useTextureBrowser } from "./TextureBrowser";
+import { TextureImage, type TextureItem, type TextureSection } from "./TextureGrid";
 import { useTextureImport, type PendingTarget } from "./TextureImport";
 
 /** Textures picked recently in this session, most recent first (the editor's one-click circles). */
@@ -22,17 +25,13 @@ export function rememberTextureChoice(id: string): void {
   recent = [id, ...recent.filter((x) => x !== id)].slice(0, 8);
 }
 
-interface Option {
-  id: string;
-  name: string;
-  detail: string;
-  thumb: string | null;
-}
+const BUILTIN_ITEMS = (x: { finish: Record<BuiltinTexture | "builtin", string> }): TextureItem[] =>
+  BUILTIN_TEXTURES.map((id) => ({ key: id, name: x.finish[id], detail: x.finish.builtin, thumb: textureThumb(id) }));
 
 /**
- * Picks a texture: the board colour (no texture), the built-in veneers and the library, with search and Import… (the
- * imported texture is chosen at once). `aside` adds controls under the preview (the editor's scope); `onReset` shows
- * a reset button on the left.
+ * Picks a texture: the board colour (no texture), the built-in veneers, the library and the connected folders, with
+ * one search and Import… (the imported texture is chosen at once). A folder's texture is copied into the library when
+ * it is applied. `aside` adds controls under the preview (the editor's scope); `onReset` shows a reset button.
  */
 export function TexturePickerDialog({ title, current, onClose, onPick, onReset, resetLabel, aside, target, boardColor, extra, noneLabel, allowNone = true }: {
   title: string;
@@ -53,27 +52,35 @@ export function TexturePickerDialog({ title, current, onClose, onPick, onReset, 
   /** False: no "no texture" tile (a floor is always one of the options). */
   allowNone?: boolean;
 }) {
-  const { t, intl } = useI18n();
+  const { t } = useI18n();
   const x = t.textures;
+  const f = t.folders.textures;
   const list = useTextureList();
   const importer = useTextureImport();
   const browser = useTextureBrowser();
-  const [pick, setPick] = useState<string | undefined>(current);
-  const [query, setQuery] = useState("");
-  const num = (v: number) => new Intl.NumberFormat(intl, { maximumFractionDigits: 1, useGrouping: false }).format(v);
-
-  const builtins: Option[] = BUILTIN_TEXTURES.map((id: BuiltinTexture) => ({ id, name: x.finish[id], detail: x.finish.builtin, thumb: textureThumb(id) }));
-  const library: Option[] = useMemo(() => (list ?? []).map((s: StoredTexture) => ({
-    id: s.texture.id,
-    name: s.texture.name,
-    detail: [s.texture.source.manufacturer, x.size(num(s.texture.tile.width), num(s.texture.tile.height))].filter(Boolean).join(" · "),
-    thumb: s.thumbnail,
-  })), [list, x]); // eslint-disable-line react-hooks/exhaustive-deps
-  const q = query.trim().toLowerCase();
-  const match = (o: Option) => !q || `${o.name} ${o.detail}`.toLowerCase().includes(q);
-  const extras: Option[] = (extra?.options ?? []).map((o) => ({ ...o, detail: extra!.label }));
-  const all = [...extras, ...builtins, ...library];
-  const chosen = all.find((o) => o.id === pick);
+  const itemOf = useStoredItem();
+  const leading: TextureSection[] = [
+    ...(allowNone ? [{ id: "none", items: [{ key: "", name: noneLabel ?? x.finish.none, detail: "", color: boardColor }] }] : []),
+    ...(extra ? [{ id: "extra", label: extra.label, items: extra.options.map((o) => ({ key: o.id, name: o.name, detail: extra.label, thumb: o.thumb })) }] : []),
+    { id: "builtin", label: x.finish.builtin, items: BUILTIN_ITEMS(x) },
+  ];
+  const [pick, setPick] = useState<TextureItem | null>(null);
+  const stored = list?.find((s) => s.texture.id === current);
+  const key = pick?.key ?? current ?? "";
+  const chosen = pick ?? leading.flatMap((s) => s.items).find((o) => o.key === key) ?? (stored && itemOf(stored));
+  /** The size typed for a folder's texture; null: as found. */
+  const [tile, setTile] = useState<{ width: number | undefined; height: number | undefined } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const choose = (o: TextureItem) => {
+    setPick(o);
+    setTile(null);
+    setError(null);
+  };
+  const inFolder = chosen?.folder;
+  const picked = inFolder && pickedFrom(list, inFolder.folder.id, inFolder.texture.path);
+  const size = inFolder && (tile ?? inFolder.texture.tile ?? inFolder.folder.tile);
+  const sizeOk = !size || (!!size.width && !!size.height && size.width > 0 && size.height > 0);
 
   // An imported or downloaded texture goes straight to this slot.
   const pending: PendingTarget = {
@@ -88,19 +95,50 @@ export function TexturePickerDialog({ title, current, onClose, onPick, onReset, 
     importer.choose(pending);
   };
 
-  const apply = (id: string | undefined) => {
+  const done = (id: string | undefined) => {
     onPick(id);
     if (id) rememberTextureChoice(id);
     onClose();
   };
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
+  const apply = async (o: TextureItem | undefined, typed: typeof tile) => {
+    if (busy) return;
+    if (!o?.folder) return done(o ? o.key || undefined : current);
+    const { folder, texture } = o.folder;
+    const there = pickedFrom(list, folder.id, texture.path);
+    if (there) return done(there.texture.id);
+    if (typed && !(typed.width && typed.height && typed.width > 0 && typed.height > 0)) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await pickFolderTexture(folder, texture, typed as { width: number; height: number } | null);
+      // Closed meanwhile: the texture is in the library, and nothing else changes.
+      if (!open.current) return;
+      if (r.reused) toast(f.reused(r.stored.texture.name));
+      done(r.stored.texture.id);
+    } catch (e) {
+      setError(f.failed(t.folders.errors[folderErrorCode(e)]));
+      setBusy(false);
+    }
+  };
+  const applyChosen = () => void apply(chosen, tile);
+
   // Arrows move through the tiles (one Tab stop), Enter applies the focused one.
+  const items = useRef(new Map<string, TextureItem>());
   const onGridKey = (e: React.KeyboardEvent<HTMLElement>) => {
     const radios = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')];
     const at = radios.indexOf(document.activeElement as HTMLElement);
     if (at < 0) return;
     if (e.key === "Enter" && !e.metaKey && !e.ctrlKey) {
       e.preventDefault();
-      apply(radios[at]!.dataset.id || undefined);
+      const o = items.current.get(radios[at]!.dataset.id!);
+      void apply(o, o?.key === key ? tile : null);
       return;
     }
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
@@ -108,35 +146,38 @@ export function TexturePickerDialog({ title, current, onClose, onPick, onReset, 
     e.preventDefault();
     const next = radios[(at + step + radios.length) % radios.length]!;
     next.focus();
-    setPick(next.dataset.id || undefined);
+    const o = items.current.get(next.dataset.id!);
+    if (o) choose(o);
   };
-  const tile = (o: Option) => (
-    <button key={o.id} type="button" role="radio" data-id={o.id} tabIndex={pick === o.id ? 0 : -1} aria-checked={pick === o.id} onClick={() => setPick(o.id)} onDoubleClick={() => apply(o.id)}
-      className={cn("grid content-start gap-1.5 rounded-lg border p-1.5 text-left transition-colors hover:border-input hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50",
-        pick === o.id && "border-highlight bg-primary-soft ring-1 ring-highlight")}>
-      <span className="relative block aspect-[3/2] rounded-md border border-chip-border bg-muted bg-cover bg-center" style={o.thumb ? { backgroundImage: `url("${o.thumb}")` } : undefined}>
-        {current === o.id && <Check aria-hidden="true" className="absolute top-1 right-1 size-4 rounded-full bg-card p-0.5 text-foreground" />}
-      </span>
-      <span className="line-clamp-2 text-xs leading-tight break-words" title={o.name}>{o.name}</span>
-      <span className="truncate text-2xs text-muted-foreground" title={o.detail}>{o.detail}</span>
-    </button>
-  );
-  const shownBuiltins = builtins.filter(match);
-  const shownExtras = extras.filter(match);
-  const shownLibrary = library.filter(match);
+  const drawTile = (o: TextureItem) => {
+    items.current.set(o.key, o);
+    const on = key === o.key;
+    return (
+      <button key={o.key} type="button" role="radio" data-id={o.key} tabIndex={on ? 0 : -1} aria-checked={on} onClick={() => choose(o)} onDoubleClick={() => void apply(o, on ? tile : null)}
+        className={cn("grid content-start gap-1.5 rounded-lg border p-1.5 text-left transition-colors [content-visibility:auto] [contain-intrinsic-size:auto_8rem] hover:border-input hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50",
+          on && "border-highlight bg-primary-soft ring-1 ring-highlight")}>
+        <TextureImage item={o} checked={(current ?? "") === o.key} />
+        <span className="line-clamp-2 text-xs leading-tight break-words" title={o.name}>{o.name}</span>
+        {o.detail && <span className="truncate text-2xs text-muted-foreground" title={o.detail}>{o.detail}</span>}
+      </button>
+    );
+  };
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent onOpenAutoFocus={(e) => {
-        const chosen = (e.currentTarget as HTMLElement | null)?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]');
-        if (chosen) {
+        const on = (e.currentTarget as HTMLElement | null)?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]');
+        const search = (e.currentTarget as HTMLElement | null)?.querySelector<HTMLElement>("input[type=search]");
+        if (on ?? search) {
           e.preventDefault();
-          chosen.focus();
+          (on ?? search)!.focus();
         }
       }} onKeyDown={(e) => {
+        // Keys of a dialog opened from here (a folder's) are its own.
+        if (!e.currentTarget.contains(e.target as Node)) return;
         if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
           e.preventDefault();
-          apply(pick);
+          applyChosen();
         } else if (e.code === "KeyT" && e.altKey && (e.metaKey || e.ctrlKey) && !e.shiftKey) {
           // ⌥⌘T here finds a texture for this slot.
           e.preventDefault();
@@ -144,59 +185,22 @@ export function TexturePickerDialog({ title, current, onClose, onPick, onReset, 
           if (browser.settings.enabled) onClose();
           browser.open(pending);
         }
-      }} className="grid max-h-[calc(100vh-4rem)] max-w-[min(56rem,calc(100vw-4rem))] grid-rows-[auto_auto_minmax(0,1fr)_auto] gap-4 sm:max-w-[min(56rem,calc(100vw-4rem))]">
+      }} className="grid h-[min(52rem,calc(100vh-4rem))] max-w-[min(76rem,calc(100vw-4rem))] grid-rows-[auto_minmax(0,1fr)_auto] gap-4 sm:max-w-[min(76rem,calc(100vw-4rem))]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-1">{x.finish.choose} · {title}<InfoTip label={x.finish.texture}>{x.finish.textureHint}</InfoTip></DialogTitle>
           <DialogDescription className="sr-only">{x.finish.textureHint}</DialogDescription>
         </DialogHeader>
-        <div className="relative">
-          <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={x.searchPlaceholder} aria-label={x.search} className="pl-9" />
-        </div>
         <div className="grid min-h-0 grid-cols-[minmax(0,1fr)_15rem] gap-6">
-          <div className="min-h-0 overflow-auto p-1" role="radiogroup" aria-label={x.finish.texture} onKeyDown={onGridKey}>
-            {!q && allowNone && (
-              <section className="mb-4 grid gap-2">
-                <div className="grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-2">
-                  <button type="button" role="radio" data-id="" tabIndex={pick === undefined ? 0 : -1} aria-checked={pick === undefined} onClick={() => setPick(undefined)} onDoubleClick={() => apply(undefined)}
-                    className={cn("grid content-start gap-1.5 rounded-lg border p-1.5 text-left transition-colors hover:border-input hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50",
-                      pick === undefined && "border-highlight bg-primary-soft ring-1 ring-highlight")}>
-                    <span className="block aspect-[3/2] rounded-md border border-chip-border bg-muted" style={boardColor ? { backgroundColor: boardColor } : undefined} aria-hidden="true" />
-                    <span className="text-xs leading-tight">{noneLabel ?? x.finish.none}</span>
-                  </button>
-                </div>
-              </section>
-            )}
-            {extra && shownExtras.length > 0 && (
-              <section className="mb-4 grid gap-2" aria-label={extra.label}>
-                <h3 className="text-xs font-medium text-muted-foreground">{extra.label}</h3>
-                <div className="grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-2">{shownExtras.map(tile)}</div>
-              </section>
-            )}
-            {shownBuiltins.length > 0 && (
-              <section className="mb-4 grid gap-2" aria-label={x.finish.builtin}>
-                <h3 className="text-xs font-medium text-muted-foreground">{x.finish.builtin}</h3>
-                <div className="grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-2">{shownBuiltins.map(tile)}</div>
-              </section>
-            )}
-            <section className="grid gap-2" aria-label={x.finish.library}>
-              <h3 className="text-xs font-medium text-muted-foreground">{x.finish.library}</h3>
-              {list !== undefined && library.length === 0 ? (
-                <p className="text-muted-foreground">{x.empty}</p>
-              ) : shownLibrary.length === 0 && q ? (
-                <p className="text-muted-foreground">{x.noMatch}</p>
-              ) : (
-                <div className="grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-2">{shownLibrary.map(tile)}</div>
-              )}
-            </section>
-          </div>
-          <aside className="grid content-start gap-4 rounded-xl bg-muted/60 p-4">
-            <span className="block aspect-[3/2] rounded-lg border border-chip-border bg-muted bg-cover bg-center" aria-hidden="true"
-              style={chosen?.thumb ? { backgroundImage: `url("${chosen.thumb}")` } : !chosen && boardColor ? { backgroundColor: boardColor } : undefined} />
+          <TextureBrowsePanel leading={leading} builtin tile={drawTile} remember
+            grid={{ role: "radiogroup", "aria-label": x.finish.texture, onKeyDown: onGridKey }} />
+          <aside className="grid content-start gap-4 overflow-auto rounded-xl bg-muted/60 p-4">
+            <TextureImage key={chosen?.key} item={chosen} className="rounded-lg" />
             <div className="grid gap-0.5">
-              <span className="font-semibold">{chosen?.name ?? noneLabel ?? x.finish.none}</span>
-              {chosen && <span className="text-xs text-muted-foreground">{chosen.detail}</span>}
+              <span className="font-semibold break-words">{chosen?.name ?? x.finish.missing}</span>
+              {chosen?.detail && <span className="text-xs text-muted-foreground">{chosen.detail}</span>}
+              {inFolder && <span className="text-xs break-words text-muted-foreground">{f.from([inFolder.folder.name, ...inFolder.texture.dir.split("/").filter(Boolean)].join(" › "))}</span>}
             </div>
+            {inFolder && !picked && size && <TileFields value={size} onChange={setTile} />}
             {aside}
           </aside>
         </div>
@@ -211,11 +215,12 @@ export function TexturePickerDialog({ title, current, onClose, onPick, onReset, 
             </Tooltip>
             <MtexturButton kind="find" target={pending} onOpened={onClose} />
           </span>
+          {error && <span className="min-w-0 flex-1 text-right text-sm font-medium" role="alert">{error}</span>}
           <span className="flex gap-2">
             <Button type="button" variant="outline" onClick={onClose}>{x.finish.cancel}</Button>
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button type="button" onClick={() => apply(pick)}>{x.finish.apply}</Button>
+                <Button type="button" disabled={busy || !sizeOk} onClick={applyChosen}>{busy && <LoaderCircle className="animate-spin" />}{busy ? f.adding : x.finish.apply}</Button>
               </TooltipTrigger>
               <TooltipContent><TipWithKeys label={x.finish.apply} keys="mod+enter" /></TooltipContent>
             </Tooltip>

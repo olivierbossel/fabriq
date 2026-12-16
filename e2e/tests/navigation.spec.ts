@@ -14,6 +14,36 @@ test.describe("Command palette, shortcuts and navigation", () => {
     await expect(again.getByText("Nothing found.")).toBeVisible();
   });
 
+  test("the palette opens a profile section or a Settings page directly, also over the overlay, and it is kept", async ({ app, page }) => {
+    await app.openSample();
+    const go = async (typed: string, option: string) => {
+      const palette = await app.palette();
+      await palette.getByRole("combobox").fill(typed);
+      await expect(palette.getByRole("option", { name: option })).toBeVisible();
+      await palette.getByRole("option", { name: option }).click();
+      await expect(palette).toBeHidden();
+    };
+    const heading = (name: string) => page.getByRole("heading", { name, exact: true, level: 2 });
+    const first = await app.palette();
+    await first.getByRole("combobox").fill("val");
+    await expect(first.getByRole("option").first()).toHaveText("Company profile › Values");
+    await page.keyboard.press("Enter");
+    await expect(heading("Values")).toBeVisible();
+    // The profile is shown already: its section changes.
+    await page.keyboard.press("ControlOrMeta+k");
+    const palette = page.getByRole("dialog", { name: "Search and commands" });
+    await palette.getByRole("combobox").fill("edge bands");
+    await page.keyboard.press("Enter");
+    await expect(heading("Edge bands")).toBeVisible();
+    await go("about", "Settings › About");
+    await expect(page.getByRole("button", { name: "About", exact: true })).toHaveAttribute("aria-current", "page");
+
+    await page.waitForTimeout(1000); // the session is written a moment after a change
+    await page.reload();
+    await app.command("Company profile");
+    await expect(heading("Edge bands")).toBeVisible();
+  });
+
   test("the palette switches the theme", async ({ app, page }) => {
     await app.launch();
     const palette = await app.palette();

@@ -1,6 +1,6 @@
 import type { CompanyProfile } from "@timbr/engine";
 import { FolderOpen } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { Screen, TopBar } from "../components/shell/TopBar";
@@ -10,6 +10,9 @@ import { platform } from "../lib/platform";
 import { useProjects } from "../lib/projects-context";
 import { fileErrorText, fileName, openProjectFile, saveDesign, saveProject, syncWithFile, type FileState } from "../lib/project-files";
 import type { Project, ProjectAsset } from "../lib/projects";
+import { useWorkspace } from "../lib/workspace/context";
+import { itemsPulled } from "../lib/workspace/events";
+import type { Access, LockHandle } from "../lib/workspace/locks";
 import { ProjectScreen } from "./ProjectScreen";
 import { InfoTip } from "../components/InfoTip";
 
@@ -57,6 +60,50 @@ function Pending({ error }: { error: string | null }) {
   );
 }
 
+/** A folder slower than this to say who has the project does not hold back its screen. */
+const LOCK_WAIT_MS = 1500;
+
+/** Whether this computer edits the project or sees it as another one does; null until the workspace's folder has answered. */
+function useAccess(id: string): { access: Access | null; takeOver: () => Promise<void> } {
+  const { t } = useI18n();
+  const { sync, state } = useWorkspace();
+  const folder = state.folder?.id ?? null;
+  const [access, setAccess] = useState<Access | null>(null);
+  const last = useRef(access);
+  last.current = access;
+  const lock = useRef<LockHandle | null>(null);
+  const free = useRef(t.workspace.project.free);
+  free.current = t.workspace.project.free;
+  useEffect(() => {
+    let live = true;
+    const waited = setTimeout(() => setAccess((a) => a ?? { kind: "edit" }), LOCK_WAIT_MS);
+    const opened = sync.openProject(id, (a) => {
+      if (!live) return;
+      if (last.current?.kind === "read" && a.kind === "edit" && !taking.current) toast(free.current, { id: "project-free" });
+      setAccess(a);
+    });
+    opened.then((l) => {
+      if (!live) return;
+      lock.current = l;
+      setAccess(l.access());
+    }, () => live && setAccess({ kind: "edit" }));
+    return () => {
+      live = false;
+      clearTimeout(waited);
+      lock.current = null;
+      void opened.then((l) => l.close()).catch(() => {});
+    };
+  }, [sync, id, folder]);
+  const taking = useRef(false);
+  const takeOver = useCallback(async () => {
+    taking.current = true;
+    await lock.current?.takeOver();
+    setAccess({ kind: "edit" });
+    taking.current = false;
+  }, []);
+  return { access, takeOver };
+}
+
 /* One project ----------------------------------------------------------------------------------- */
 
 function OpenProject({ id, tab, step, meuble, onGone, profile }: {
@@ -81,6 +128,12 @@ function OpenProject({ id, tab, step, meuble, onGone, profile }: {
   useEffect(() => () => void reloadList(), [reloadList]);
   // The file the project is saved to; changes with Save as.
   const [path, setPath] = useState<string | null | undefined>(undefined);
+  const { access, takeOver } = useAccess(id);
+  // What others save in the workspace shows here; a change of this computer is never waiting then (`settle`).
+  useEffect(() => itemsPulled.on((keys) => {
+    if (!keys.has(`project.${id}`)) return;
+    void reload();
+  }), [id, reload]);
   const readAsset = useCallback((sha: string) => platform.projects.readAsset(id, sha), [id]);
 
   if (error || !data) return <Pending error={error} />;
@@ -88,6 +141,8 @@ function OpenProject({ id, tab, step, meuble, onGone, profile }: {
   if (data.state === "missing") {
     return <MissingFile project={data.project} onLocated={() => void reload()} onRemoved={onGone} />;
   }
+
+  if (!access) return <Pending error={null} />;
 
   const save = async (as: boolean) => {
     try {
@@ -110,7 +165,8 @@ function OpenProject({ id, tab, step, meuble, onGone, profile }: {
       initialMeuble={meuble}
       onSaveDesign={(design) => saveDesign(id, design, profile)}
       file={{ path: path === undefined ? data.project.filePath : path, onSave: () => save(false), onSaveAs: () => save(true) }}
-      sources={data.assets} readAsset={readAsset} />
+      sources={data.assets} readAsset={readAsset}
+      reader={access.kind === "read" ? { by: access.by, onEdit: takeOver } : null} />
   );
 }
 

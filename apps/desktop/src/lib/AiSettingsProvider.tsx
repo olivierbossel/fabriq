@@ -2,6 +2,7 @@ import { emptySettings, parseSettings, type AiSettings } from "@timbr/ai";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AiSettingsContext } from "./ai-settings";
 import { platform } from "./platform";
+import { keysTouched, settingsApplied, settingsTouched } from "./workspace/events";
 
 const NAME = "ai";
 
@@ -18,7 +19,7 @@ export function AiSettingsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let live = true;
-    (async () => {
+    const load = async () => {
       try {
         const s = parseSettings(await platform.readSettings(NAME));
         const k = await platform.secretStatus(s.providers.map((p) => p.id));
@@ -31,9 +32,12 @@ export function AiSettingsProvider({ children }: { children: ReactNode }) {
       } finally {
         if (live) setLoaded(true);
       }
-    })();
+    };
+    void load();
+    const stop = settingsApplied.on(() => void load());
     return () => {
       live = false;
+      stop();
     };
   }, []);
 
@@ -44,6 +48,7 @@ export function AiSettingsProvider({ children }: { children: ReactNode }) {
     try {
       await platform.writeSettings(NAME, next);
       setError(null);
+      settingsTouched.emit();
     } catch (e) {
       setError(String(e));
     }
@@ -53,6 +58,7 @@ export function AiSettingsProvider({ children }: { children: ReactNode }) {
     if (key === null) await platform.deleteSecret(providerId);
     else await platform.setSecret(providerId, key);
     setKeys((k) => ({ ...k, [providerId]: key !== null }));
+    keysTouched.emit();
   }, []);
 
   const value = useMemo(() => ({ settings, keys, loaded, error, update, setKey }), [settings, keys, loaded, error, update, setKey]);

@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { memoryBlobStore } from "../library/store";
 import { ArchiveError, importableEntry, readTextureArchive } from "./archive";
 import { mapsFromGltf } from "./gltf-maps";
-import { commitImport, draftFromFiles, expandFiles } from "./import";
+import { commitImport, draftFromFiles, expandFiles, importFromFolder } from "./import";
+import { folderLabel, folderPlace, parseTextureFolders } from "./folder-list";
 import { localTextureStore } from "./store";
 
 const px = (seed: number) => new Uint8Array([0x89, 0x50, 0x4e, 0x47, seed, seed + 1, seed + 2]);
@@ -95,3 +96,47 @@ function glbWith(img: { base: Uint8Array; mr: Uint8Array; normal: Uint8Array }):
   j = new Uint8Array();
   return out;
 }
+
+describe("textures of a connected folder", () => {
+  const source = { kind: "file" as const, folder: { id: "f1", name: "Decors", path: "oak.jpg" } };
+  const size = { width: 1200, height: 800 };
+  const emptyStore = () => {
+    const kept = new Map<string, string>();
+    return localTextureStore({ getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, v) }, memoryBlobStore(), async () => []);
+  };
+
+  it("takes the typed size, else the one in the files, else the folder's", async () => {
+    const files = [{ name: "oak.jpg", bytes: px(1) }, { name: "oak.json", bytes: strToU8('{"width":600,"height":300}') }];
+    const tile = async (given: typeof files, typed: typeof size | null) =>
+      (await importFromFolder({ files: given, name: "Oak", tile: typed, fallback: { width: 1000, height: 1000 }, source }, emptyStore(), async () => null)).stored.texture.tile;
+    expect(await tile(files, size)).toEqual(size);
+    expect(await tile(files, null)).toEqual({ width: 600, height: 300 });
+    expect(await tile(files.slice(0, 1), null)).toEqual({ width: 1000, height: 1000 });
+  });
+
+  it("uses the same image already in the library as it is", async () => {
+    const store = emptyStore();
+    const pick = (name: string) => importFromFolder({ files: [{ name: "oak.jpg", bytes: px(1) }], name, tile: size, fallback: size, source }, store, async () => null);
+    const first = await pick("Oak");
+    expect(first.reused).toBe(false);
+    expect(first.stored.texture.source.folder?.name).toBe("Decors");
+    await store.put({ ...first.stored.texture, name: "Our oak" });
+    const again = await pick("Oak copy");
+    expect([again.reused, again.stored.texture.name]).toEqual([true, "Our oak"]);
+    expect(await store.list()).toHaveLength(1);
+  });
+
+  it("refuses files without a colour image", async () => {
+    await expect(importFromFolder({ files: [{ name: "a.json", bytes: strToU8("{}") }], name: "x", tile: null, fallback: size, source }, emptyStore(), async () => null)).rejects.toThrow(/^no_image:/);
+  });
+
+  it("keeps readable folders of the settings, and names them after where they are", () => {
+    const location = { kind: "smb" as const, server: "nas", share: "Atelier", path: "Decors/Egger", username: "" };
+    const list = parseTextureFolders([{ id: "a1", name: "Egger", tile: { width: -1, height: 2 }, location }, { id: "a1", name: "twice", location }, { id: "../x", name: "bad", location }, null]);
+    expect(list).toEqual([{ id: "a1", name: "Egger", tile: { width: 1000, height: 1000 }, location }]);
+    expect(folderLabel(location)).toBe("Egger");
+    expect(folderLabel({ ...location, path: "" })).toBe("Atelier");
+    expect(folderPlace(location)).toBe("\\\\nas\\Atelier\\Decors\\Egger");
+    expect(folderLabel({ kind: "local", path: "C:\\Decors\\Pfleiderer" })).toBe("Pfleiderer");
+  });
+});

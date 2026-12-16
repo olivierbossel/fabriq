@@ -90,7 +90,7 @@ export async function buildProjectFile(project: Project, profile: CompanyProfile
     name: project.name, customer: project.customer, notes: project.notes, design: project.design, scene: project.scene,
     assets: [...assets, ...carried.assets], textures: carried.textures,
     thumbnail: thumb ? { png: thumb.png, width: thumb.width, height: thumb.height } : null,
-    createdAt: project.createdAt, app: APP, engineVersion: ENGINE_VERSION,
+    createdAt: project.createdAt, app: APP, engineVersion: ENGINE_VERSION, profile: project.profileLink,
   });
   return { bytes, thumbnail: thumb };
 }
@@ -202,7 +202,7 @@ export function saveDetails(id: string, profile: CompanyProfile, deps: Deps = pl
 async function importContents(c: ProjectFileContents, into: string | null, deps: Deps): Promise<Project> {
   const fields = { name: c.manifest.name, customer: c.manifest.customer, notes: c.manifest.notes, design: c.design as ProjectDesignInput };
   let project = into ? await deps.projects.update(into, fields) : await deps.projects.create(fields);
-  project = await deps.projects.update(project.id, { scene: c.scene });
+  project = await deps.projects.update(project.id, { scene: c.scene, ...(c.manifest.profile ? { profileLink: c.manifest.profile } : {}) });
   if (c.thumbnail) project = await deps.projects.update(project.id, { thumbnail: pngDataUrl(c.thumbnail) });
   // Texture maps go to the library, not to the project's own assets.
   const maps = new Set(c.textures.flatMap((t) => textureMaps(t).map((m) => m.sha256)));

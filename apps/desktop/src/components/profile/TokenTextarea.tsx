@@ -69,6 +69,18 @@ export function TokenMarks({ text, values, label }: { text: string; values: Read
   );
 }
 
+/** A rule as the AI reads it: the values in place of their `{key}`, marked, with their name in the tooltip. */
+export function RuleReading({ text, values, label }: { text: string; values: ReadonlyMap<string, TokenValue>; label: (key: string) => string }) {
+  return (
+    <>
+      {text.split(TOKEN).map((part, i) => {
+        const v = values.get(/^\{([a-z][a-z0-9_]*)\}$/.exec(part)?.[1] ?? "");
+        return v ? <mark key={i} title={`${label(v.key)} · {${v.key}}`} className="rounded-[3px] bg-primary-soft text-inherit">{tokenText(v)}</mark> : <Fragment key={i}>{part}</Fragment>;
+      })}
+    </>
+  );
+}
+
 /**
  * The text of a rule (DESIGN.md: Values): a textarea over a copy of its text with the `{key}` references marked.
  * Typing "{" opens the list of values, filtered by what is typed after it (↑ ↓ choose, ↵ or Tab inserts, Esc keeps the text); the braces button opens it too and

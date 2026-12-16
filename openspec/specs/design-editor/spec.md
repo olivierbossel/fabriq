@@ -288,6 +288,17 @@ In the Design step, a piece clicked in 3D, or the front or board the selection n
 - **WHEN** a side of a 2400 mm cabinet is turned
 - **THEN** the bar says it is too large for the sheet, with the sheet's size
 
+### Requirement: Panel and texture
+The panel and the texture of a slot SHALL be two separate choices; changing the panel SHALL keep the texture. In the Design step the bar of the targeted piece SHALL offer Texture…, which sets the texture of that piece alone, and, when it has one, a way back to its group's texture. The board chip of a parts-list line SHALL set the texture of all its pieces. Each SHALL be one undo step. Glass SHALL have no texture.
+
+#### Scenario: Another panel
+- **WHEN** the fronts have a texture and the user chooses another panel for them
+- **THEN** the fronts keep the texture on the new panel
+
+#### Scenario: One door
+- **WHEN** the user clicks a door in 3D, presses Texture… and chooses a texture
+- **THEN** only that door shows it, with its own line in the parts list and its own sheet in the cutting plan
+
 ### Requirement: Leaving a size field
 Leaving a size field SHALL apply only what was typed since it last showed the design's value.
 
