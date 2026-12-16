@@ -112,9 +112,9 @@ export interface BasePlan {
 
 /**
  * The profile with the industry rules for `system`, and what that changes. Run again after a change of system it
- * brings them up to date. Never touches a rule the workshop reworded nor a value it changed; rules turned off stay off.
+ * brings them up to date. New rules go to `group` (their own by default), their values to theirs. Never touches a rule the workshop reworded nor a value it changed; rules turned off stay off.
  */
-export function planBase(p: CompanyProfileInput, system: DimensionSystem, texts: BaseTexts, o: { skip?: ReadonlySet<string>; keepStepRules?: boolean; now?: Date } = {}): BasePlan {
+export function planBase(p: CompanyProfileInput, system: DimensionSystem, texts: BaseTexts, o: { skip?: ReadonlySet<string>; keepStepRules?: boolean; group?: string; now?: Date } = {}): BasePlan {
   const wanted = BASE_RULES.filter((r) => (r.systems as readonly DimensionSystem[]).includes(system));
   const keys = new Set<string>(wanted.map((r) => r.key));
   const before = rulesOf(p);
@@ -129,7 +129,7 @@ export function planBase(p: CompanyProfileInput, system: DimensionSystem, texts:
   const ids = [...before];
   for (const a of added) {
     if (o.skip?.has(a.key) || rules.some((r) => sameText(r.text, a.text))) continue;
-    const rule: IntakeRuleInput = { id: freeRuleId(ids), text: a.text, enabled: true, created: today(o.now ?? new Date()), group: BASE_GROUP, base: a.key };
+    const rule: IntakeRuleInput = { id: freeRuleId(ids), text: a.text, enabled: true, created: today(o.now ?? new Date()), group: o.group ?? BASE_GROUP, base: a.key };
     ids.push(rule);
     rules = [...rules, rule];
   }

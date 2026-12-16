@@ -1,5 +1,5 @@
-import { activeRules, BASE_GROUP, freeRuleId, MAX_INTAKE_RULES, MAX_RULE_LENGTH, type IntakeRuleGroupInput, type IntakeRuleInput } from "@timbr/engine";
-import { BookOpenCheck, Braces, ChevronRight, Download, FolderInput, FolderPlus, ListPlus, Plus, Trash2, Upload } from "lucide-react";
+import { activeRules, freeRuleId, MAX_INTAKE_RULES, MAX_RULE_LENGTH, type IntakeRuleInput } from "@timbr/engine";
+import { Braces, ChevronRight, Download, FolderInput, FolderPlus, ListPlus, Plus, Trash2, Upload } from "lucide-react";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
@@ -8,28 +8,30 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { useI18n, type Messages } from "../../i18n";
+import { useI18n } from "../../i18n";
 import {
-  addRuleGroup, applyRulesToTokens, groupOfRule, isUnused, loadUsage, mergeRuleGroups, mergeRules, mergeTokens, moveRule, parseRulesFile, parseRulesFileGroups, parseRulesFileTokens,
+  addRuleGroup, applyRulesToTokens, GENERAL_GROUP, groupAfter, isUnused, loadUsage, mergeRuleGroups, mergeRules, mergeTokens, moveRule, parseRulesFile, parseRulesFileGroups, parseRulesFileTokens,
   removeRuleGroup, renameRuleGroup, reworded, ruleGroupsOf, rulesFile, rulesFileName, rulesOf, rulesToTokens, switchRuleGroup, today, tokensOf,
 } from "../../lib/intake-rules";
 import { issueAt } from "../../lib/profile-edit";
 import { platform } from "../../lib/platform";
-import { starterRules } from "../../lib/starter-rules";
 import { baseState, sheetOf } from "../../lib/base-rules";
 import { Segmented } from "../Field";
 import { InfoTip } from "../InfoTip";
 import { BaseRulesDialog } from "./BaseRulesDialog";
-import { useEditing } from "./editing";
+import { ruleGroupName, useGroupedRules } from "./rule-groups";
 import { ListAction, RowActions } from "./ItemTable";
 import { TokenMarks, TokenTextarea, useTokens } from "./TokenTextarea";
 
 type Filter = "all" | "unused" | "off";
+/** The group select showing every group. */
+const EVERY = "*";
 
 /**
  * Settings › Drawing rules (DESIGN.md: Drawing rules): the rules the AI follows when it reads a drawing, kept from
@@ -39,8 +41,10 @@ type Filter = "all" | "unused" | "off";
 export function RulesSection() {
   const { t, intl } = useI18n();
   const pr = t.profileEditor.rules;
-  const { profile, edit, readOnly, issues } = useEditing();
-  const rules: IntakeRuleInput[] = (profile as { intakeRules?: IntakeRuleInput[] }).intakeRules ?? [];
+  const { profile, edit, readOnly, issues } = useGroupedRules();
+  const rules = rulesOf(profile);
+  const groups = ruleGroupsOf(profile);
+  const named = (g: (typeof groups)[number]) => ruleGroupName(t, g);
   const usage = useMemo(() => loadUsage(profile.id), [profile.id]);
   const tokens = useTokens(profile);
   const [filter, setFilter] = useState<Filter>("all");
@@ -55,11 +59,12 @@ export function RulesSection() {
   const update = (i: number, patch: Partial<IntakeRuleInput>) => setRules((rs) => rs.map((r, k) => (k === i ? { ...r, ...patch } : r)));
 
   const addBlocked = onCount >= MAX_INTAKE_RULES ? pr.full(MAX_INTAKE_RULES) : null;
-  const addRule = (group: string | null) => {
+  const addRule = (into: string | null) => {
+    const group = into ?? GENERAL_GROUP;
     const id = freeRuleId(rules);
-    setRules((rs) => [...rs, { id, text: "", enabled: true, created: today(new Date()), ...(group ? { group } : {}) }]);
+    setRules((rs) => [...rs, { id, text: "", enabled: true, created: today(new Date()), ...(groups.some((g) => g.id === group) ? { group } : {}) }]);
     setFilter("all");
-    if (group) fold(group, false);
+    fold(group, false);
     setFresh(id);
   };
 
@@ -70,7 +75,17 @@ export function RulesSection() {
     edit(() => r.profile);
     setFilter("all");
     setFreshGroup(r.id);
+    if (current) show(r.id);
   };
+  // The group shown, or every group: like the folds, a view of this computer.
+  const viewKey = `timbr.ruleGroupShown.${profile.id}`;
+  const [view, setView] = useState(() => { try { return localStorage.getItem(viewKey) ?? EVERY; } catch { return EVERY; } });
+  const show = (id: string) => {
+    setView(id);
+    try { localStorage.setItem(viewKey, id); } catch { /* the view is not kept */ }
+  };
+  /** The one group shown; null with every group, or when that group is gone. */
+  const current = groups.some((g) => g.id === view) ? view : null;
   // Which groups are folded is a view of this computer, not part of the profile.
   const foldKey = `timbr.ruleGroupsFolded.${profile.id}`;
   const [folded, setFolded] = useState<ReadonlySet<string>>(() => {
@@ -81,15 +96,6 @@ export function RulesSection() {
     if (on) next.add(id); else next.delete(id);
     setFolded(next);
     try { localStorage.setItem(foldKey, [...next].join(" ")); } catch { /* the view is not kept */ }
-  };
-
-  // Starter rules not yet in the list (same text), written in the interface language with this profile's values.
-  const starters = starterRules(profile, pr.starterTexts);
-  const missingStarters = mergeRules(rules, starters).added;
-  const addStarters = () => {
-    const merged = mergeRules(rules, starters);
-    if (merged.added) setRules(() => merged.rules);
-    toast.success(pr.starterAdded(merged.added, merged.skipped));
   };
 
   // The industry rules of the Cuisine Suisse manual, for the profile's size system.
@@ -128,24 +134,25 @@ export function RulesSection() {
       return;
     }
     const g = mergeRuleGroups(ruleGroupsOf(profile), parseRulesFileGroups(text), (x) => ruleGroupName(t, x));
-    const merged = mergeRules(rules, incoming.map(({ group, ...r }) => (group && g.ids.has(group) ? { ...r, group: g.ids.get(group)! } : r)));
+    const merged = mergeRules(rules, incoming.map(({ group, ...r }) => {
+      const into = (group && g.ids.get(group)) || current;
+      return into ? { ...r, group: into } : r;
+    }));
     const values = mergeTokens(tokensOf(profile), incomingTokens);
     if (merged.added || values.added) edit((p) => ({ ...p, intakeRules: merged.rules, intakeRuleGroups: g.groups, intakeTokens: values.tokens }));
+    if (g.groups.length > groups.length) show(EVERY); // the groups that came are seen
     toast.success(pr.imported(merged.added, merged.skipped), values.added || values.kept ? { description: pr.importedValues(values.added, values.kept) } : undefined);
   };
 
   const shown = rules.map((r, i) => ({ r, i })).filter(({ r }) =>
     filter === "off" ? r.enabled === false : filter === "unused" ? isUnused(usage[r.id]) : true);
 
-  const groups = ruleGroupsOf(profile);
-  const named = (g: (typeof groups)[number]) => ruleGroupName(t, g);
-  const blockOf = (id: string | null, name: string) => {
-    const inside = rules.filter((r) => groupOfRule(profile, r) === id);
-    return { id, name, total: inside.length, on: inside.filter((r) => r.enabled !== false).length, items: shown.filter(({ r }) => groupOfRule(profile, r) === id) };
-  };
-  // Rules without a group come first: that is where new ones arrive. An empty group shows when not filtering, to be filled.
-  const blocks = [blockOf(null, pr.groups.none), ...groups.map((g) => blockOf(g.id, named(g)))]
-    .filter((b) => b.items.length > 0 || (b.id !== null && filter === "all"));
+  // An empty group shows when not filtering, to be filled.
+  const blocks = groups.filter((g) => !current || g.id === current).map((g) => {
+    const inside = rules.filter((r) => r.group === g.id);
+    return { id: g.id, name: named(g), total: inside.length, on: inside.filter((r) => r.enabled !== false).length, items: shown.filter(({ r }) => r.group === g.id) };
+  }).filter((b) => b.items.length > 0 || filter === "all");
+  const canFold = filter === "all" && !current;
 
   const row = ({ r, i }: { r: IntakeRuleInput; i: number }) => {
     const u = usage[r.id];
@@ -169,7 +176,7 @@ export function RulesSection() {
           </span>
         </div>
         <span className="flex items-center">
-          {!readOnly && groups.length > 0 && (
+          {!readOnly && groups.length > 1 && (
             <DropdownMenu>
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -181,8 +188,7 @@ export function RulesSection() {
               </Tooltip>
               <DropdownMenuContent align="end" className="min-w-48">
                 <DropdownMenuLabel className="text-xs text-muted-foreground">{pr.groups.moveTo}</DropdownMenuLabel>
-                <DropdownMenuRadioGroup value={groupOfRule(profile, r) ?? ""} onValueChange={(g) => edit((p) => moveRule(p, r.id, g || null))}>
-                  <DropdownMenuRadioItem value="">{pr.groups.none}</DropdownMenuRadioItem>
+                <DropdownMenuRadioGroup value={r.group ?? ""} onValueChange={(g) => edit((p) => moveRule(p, r.id, g))}>
                   {groups.map((g) => <DropdownMenuRadioItem key={g.id} value={g.id}>{named(g)}</DropdownMenuRadioItem>)}
                 </DropdownMenuRadioGroup>
               </DropdownMenuContent>
@@ -198,27 +204,45 @@ export function RulesSection() {
     <div className="grid gap-3">
       <div className="flex flex-wrap items-center gap-2">
         {!readOnly && (
-          <ListAction icon={<Plus />} label={pr.add} disabledReason={addBlocked} onClick={() => addRule(null)} />
+          <ListAction icon={<Plus />} label={pr.add} disabledReason={addBlocked} onClick={() => addRule(current)} />
         )}
         {!readOnly && <ListAction icon={<FolderPlus />} label={pr.groups.add} onClick={addGroup} />}
         {!readOnly && (
-          <ListAction icon={<ListPlus />} label={pr.starter} onClick={addStarters}
-            disabledReason={missingStarters === 0 ? pr.starterDone : null} />
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button type="button" variant="ghost" size="xs" className="text-muted-foreground hover:text-foreground"><ListPlus />{pr.packs}</Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="max-w-80">
+              <DropdownMenuItem className="grid gap-0.5" onSelect={() => setAddingBase(true)}>
+                <span className="font-medium">{t.baseRules.title}</span>
+                <span className="text-xs text-muted-foreground">{base.present ? t.baseRules.there : t.baseRules.menu}</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         )}
-        {!readOnly && <InfoTip label={pr.starter}>{pr.starterHint}</InfoTip>}
-        {!readOnly && (
-          <ListAction icon={<BookOpenCheck />} label={base.present ? t.baseRules.update : t.baseRules.action} onClick={() => setAddingBase(true)} />
-        )}
-        {!readOnly && <InfoTip label={t.baseRules.title}>{t.baseRules.hint}</InfoTip>}
         {!readOnly && (
           <ListAction icon={<Braces />} label={pr.toValues} onClick={openReview}
             disabledReason={toValues.length ? null : pr.toValuesNone} />
         )}
         {!readOnly && <InfoTip label={pr.toValues}>{pr.toValuesHint}</InfoTip>}
-        {!readOnly && <ListAction icon={<Upload />} label={pr.importFile} onClick={() => fileInput.current?.click()} />}
-        <ListAction icon={<Download />} label={pr.exportFile} disabledReason={rules.length ? null : pr.nothingToExport} onClick={() => void doExport()} />
+        {!readOnly && <ListAction icon={<Download />} label={pr.importFile} onClick={() => fileInput.current?.click()} />}
+        <ListAction icon={<Upload />} label={pr.exportFile} disabledReason={rules.length ? null : pr.nothingToExport} onClick={() => void doExport()} />
         <input ref={fileInput} type="file" accept="application/json,.json" className="hidden"
           onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void onFile(f); }} />
+      </div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        {groups.length > 0 && (
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            {pr.groups.show}
+            <Select value={current ?? EVERY} onValueChange={show}>
+              <SelectTrigger size="sm" aria-label={pr.groups.show} className="max-w-64 text-foreground"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value={EVERY}>{pr.groups.every}</SelectItem>
+                {groups.map((g) => <SelectItem key={g.id} value={g.id}>{named(g)}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </label>
+        )}
         <span className={cn("ml-auto text-xs tabular-nums", onCount > MAX_INTAKE_RULES ? "font-semibold text-foreground" : "text-muted-foreground")}>
           {onCount > MAX_INTAKE_RULES ? pr.over(active, onCount) : pr.count(onCount, MAX_INTAKE_RULES)}
         </span>
@@ -233,18 +257,19 @@ export function RulesSection() {
       ) : (
         <div className="grid gap-4">
           {blocks.map((b) => (
-            <RuleGroupBlock key={b.id ?? "none"} id={b.id} name={b.name} plain={groups.length === 0} total={b.total} on={b.on}
-              folded={filter === "all" && b.id !== null && folded.has(b.id)} canFold={filter === "all"} fresh={b.id !== null && b.id === freshGroup}
-              onFold={(v) => b.id !== null && fold(b.id, v)}
+            <RuleGroupBlock key={b.id} id={b.id} name={b.name} total={b.total} on={b.on}
+              folded={canFold && folded.has(b.id)} canFold={canFold} fresh={b.id === freshGroup}
+              onFold={(v) => fold(b.id, v)}
               onAdd={() => addRule(b.id)} addBlocked={addBlocked}>
               {b.items.length > 0 && (
-                <ul aria-label={groups.length ? b.name : t.profileEditor.section.rules} className="grid gap-2">{b.items.map(row)}</ul>
+                <ul aria-label={b.name} className="grid gap-2">{b.items.map(row)}</ul>
               )}
             </RuleGroupBlock>
           ))}
         </div>
       )}
-      {addingBase && <BaseRulesDialog onClose={() => setAddingBase(false)} />}
+      {addingBase && <BaseRulesDialog current={current} onClose={() => setAddingBase(false)}
+        onAdded={(group) => { setFilter("all"); fold(group, false); if (current) show(group); }} />}
       <AlertDialog open={reviewing} onOpenChange={setReviewing}>
         <AlertDialogContent className="sm:max-w-2xl">
           <AlertDialogHeader>
@@ -278,17 +303,10 @@ export function RulesSection() {
   );
 }
 
-/** A group's name: its own, else the usual name of the group of industry rules. */
-export function ruleGroupName(t: Messages, g: IntakeRuleGroupInput): string {
-  return g.label?.trim() || (g.id === BASE_GROUP ? t.profileEditor.values.group.base : t.profileEditor.rules.groups.unnamed);
-}
-
-/** A group of rules: fold, its name, how many are on, a switch for all of them, add and remove. Without any group, only its rules. */
-function RuleGroupBlock({ id, name, plain, total, on, folded, canFold, fresh, onFold, onAdd, addBlocked, children }: {
-  id: string | null;
+/** A group of rules: fold, its name, how many are on, a switch for all of them, add and remove. */
+function RuleGroupBlock({ id, name, total, on, folded, canFold, fresh, onFold, onAdd, addBlocked, children }: {
+  id: string;
   name: string;
-  /** The profile has no group: the list as it is, without a heading. */
-  plain: boolean;
   total: number;
   on: number;
   folded: boolean;
@@ -301,23 +319,17 @@ function RuleGroupBlock({ id, name, plain, total, on, folded, canFold, fresh, on
 }) {
   const { t } = useI18n();
   const g = t.profileEditor.rules.groups;
-  const { profile, edit, readOnly } = useEditing();
-  if (plain) return <>{children}</>;
+  const { profile, edit, readOnly } = useGroupedRules();
   const count = <span className="px-1 text-2xs tabular-nums text-muted-foreground">{g.on(on, total)}</span>;
-  if (id === null) {
-    return (
-      <section aria-label={name} className="grid gap-1.5">
-        <div className="flex h-7 items-center gap-1"><h3 className="px-1 text-xs font-medium text-muted-foreground">{name}</h3>{count}</div>
-        {children}
-      </section>
-    );
-  }
   const label = ruleGroupsOf(profile).find((x) => x.id === id)?.label;
   // Removing a group keeps its rules: an undo is enough.
+  const after = ruleGroupsOf(profile).find((x) => x.id === groupAfter(profile, id));
+  const to = total > 0 && after ? ruleGroupName(t, after) : null;
+  const last = total > 0 && !after;
   const remove = () => {
     const before = { intakeRules: rulesOf(profile), intakeRuleGroups: ruleGroupsOf(profile) };
     edit((p) => removeRuleGroup(p, id));
-    toast.success(g.removed(name), { action: { label: g.undo, onClick: () => edit((p) => ({ ...p, ...before })) } });
+    toast.success(g.removed(name, to), { action: { label: g.undo, onClick: () => edit((p) => ({ ...p, ...before })) } });
   };
   const icon = (text: string, child: ReactNode, onClick: () => void, tip: string = text, blocked = false) => (
     <Tooltip>
@@ -337,14 +349,14 @@ function RuleGroupBlock({ id, name, plain, total, on, folded, canFold, fresh, on
             <ChevronRight className={cn("transition-transform motion-reduce:transition-none", !folded && "rotate-90")} />
           </Button>
         )}
-        {/* The group of industry rules shows its usual name as the placeholder until renamed. */}
+        {/* The general group and the one of industry rules show their usual name as the placeholder until renamed. */}
         <Input aria-label={g.name} value={label ?? ""} placeholder={name} readOnly={readOnly} maxLength={60} autoFocus={fresh} onFocus={(e) => fresh && e.currentTarget.select()}
           aria-invalid={(label !== undefined && !label.trim()) || undefined}
           className="h-7 w-auto max-w-72 min-w-16 border-transparent bg-transparent px-1 text-xs font-medium text-muted-foreground shadow-none field-sizing-content placeholder:text-muted-foreground hover:border-input focus-visible:text-foreground dark:bg-transparent"
           onChange={(e) => edit((p) => renameRuleGroup(p, id, e.target.value))} />
         {count}
         {!readOnly && icon(g.addHere, <Plus />, onAdd, addBlocked ?? g.addHere, !!addBlocked)}
-        {!readOnly && icon(g.remove, <Trash2 />, remove, g.removeHint)}
+        {!readOnly && icon(g.remove, <Trash2 />, remove, last ? g.only : to ? g.removeHint(to) : g.remove, last)}
         {total > 0 && <Switch size="sm" className="ml-auto mr-1" checked={on > 0} disabled={readOnly} aria-label={g.use(name)} onCheckedChange={(v) => edit((p) => switchRuleGroup(p, id, v))} />}
       </div>
       {!folded && (total === 0 ? <p className="rounded-lg border border-dashed px-4 py-4 text-sm text-muted-foreground">{g.empty}</p> : children)}

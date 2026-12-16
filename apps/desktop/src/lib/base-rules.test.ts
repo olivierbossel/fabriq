@@ -49,6 +49,13 @@ describe("the Base rules", () => {
     expect(add(p, "sms")).toEqual(p);
   });
 
+  it("go in another group when asked, their values still in their own", () => {
+    const plan = planBase({ ...p0, intakeRuleGroups: [{ id: "g1", label: "Cuisine" }] } as CompanyProfileInput, "euro", baseRulesFr, { group: "g1" });
+    expect(rulesOf(plan.profile).filter((r) => r.base).every((r) => r.group === "g1")).toBe(true);
+    expect((plan.profile as { intakeRuleGroups?: unknown }).intakeRuleGroups).toEqual([{ id: "g1", label: "Cuisine" }]);
+    expect(tokensOf(plan.profile).find((t) => t.key === "wall_gap")!.group).toBe("base");
+  });
+
   it("leaves out the rules not wanted, and their values", () => {
     const p = planBase(p0, "euro", baseRulesFr, { skip: new Set(["raised_dishwasher"]) }).profile;
     expect(rulesOf(p).some((r) => r.base === "raised_dishwasher")).toBe(false);

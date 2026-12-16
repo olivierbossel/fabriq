@@ -1,35 +1,46 @@
 import { tokenText } from "@timbr/ai";
-import { DIMENSION_SYSTEMS, MAX_INTAKE_RULES, type DimensionSystem, type IntakeTokenInput } from "@timbr/engine";
+import { BASE_GROUP, DIMENSION_SYSTEMS, MAX_INTAKE_RULES, type DimensionSystem, type IntakeTokenInput } from "@timbr/engine";
 import { ArrowRight } from "lucide-react";
 import { useId, useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n";
 import { baseState, overLimit, planBase } from "../../lib/base-rules";
+import { ruleGroupsOf, rulesOf } from "../../lib/intake-rules";
 import { Segmented } from "../Field";
 import { focusDialog, InfoTip } from "../InfoTip";
-import { useEditing } from "./editing";
+import { ruleGroupName, useGroupedRules } from "./rule-groups";
 import { RuleReading, useTokens } from "./TokenTextarea";
 
 /**
- * Adds the industry rules ("Base") for a size system, or brings them up to date: the system first, then exactly what
- * changes (rules with their figures and the manual's sheet, values, the standard values that follow the system).
+ * Adds the pack of industry rules for a size system, or brings it up to date: the system first, the group the rules go
+ * to (a new one with the pack's name, or one there is: `current` first), then exactly what changes (rules with their figures and the manual's sheet, values, the standard values that follow the system).
  */
-export function BaseRulesDialog({ onClose }: { onClose: () => void }) {
+export function BaseRulesDialog({ current, onClose, onAdded }: { current: string | null; onClose: () => void; onAdded: (group: string) => void }) {
   const { t } = useI18n();
   const x = t.baseRules;
-  const { profile, edit } = useEditing();
+  const { profile, edit } = useGroupedRules();
   const ids = useId();
   const [system, setSystem] = useState<DimensionSystem | "">(profile.dimensionSystem ?? "");
   const [skip, setSkip] = useState<ReadonlySet<string>>(new Set());
   const [keepStep, setKeepStep] = useState(false);
   const { present } = baseState(profile, x);
+  const groups = ruleGroupsOf(profile);
+  const own = groups.some((g) => g.id === BASE_GROUP);
+  // Rules of the pack already there: the missing ones join them.
+  const home = rulesOf(profile).find((r) => r.base)?.group;
+  const [fresh, setFresh] = useState(!own && !home);
+  const [existing, setExisting] = useState(home ?? current ?? (own ? BASE_GROUP : groups[0]?.id) ?? "");
+  const group = fresh ? BASE_GROUP : existing;
   // Every rule is shown with its figures, the unticked ones too; what is applied leaves those out.
   const full = useMemo(() => (system ? planBase(profile, system, x) : null), [profile, system, x]);
-  const plan = useMemo(() => (system ? planBase(profile, system, x, { skip, keepStepRules: keepStep }) : null), [profile, system, x, skip, keepStep]);
+  const plan = useMemo(() => (system ? planBase(profile, system, x, { skip, keepStepRules: keepStep, group }) : null), [profile, system, x, skip, keepStep, group]);
   const { values, label } = useTokens(full?.profile ?? profile);
 
   const count = full ? full.added.filter((a) => !skip.has(a.key)).length : 0;
@@ -40,8 +51,9 @@ export function BaseRulesDialog({ onClose }: { onClose: () => void }) {
 
   const apply = () => {
     if (!system || nothing) return;
-    edit((p) => planBase(p, system, x, { skip, keepStepRules: keepStep }).profile);
+    edit((p) => planBase(p, system, x, { skip, keepStepRules: keepStep, group }).profile);
     toast.success(count ? x.done(count) : x.updated);
+    if (count) onAdded(group);
     onClose();
   };
 
@@ -77,6 +89,20 @@ export function BaseRulesDialog({ onClose }: { onClose: () => void }) {
           </div>
           {full && plan && (
             <>
+              {full.added.length > 0 && part(x.where, (
+                <RadioGroup aria-label={x.where} value={fresh ? "new" : "existing"} onValueChange={(v) => setFresh(v === "new")} className="gap-2">
+                  {!own && <Label className="flex h-8 w-fit items-center gap-2 font-normal"><RadioGroupItem value="new" />{x.newGroup(x.title)}</Label>}
+                  {groups.length > 0 && (
+                    <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-2">
+                      <Label className="flex items-center gap-2 font-normal"><RadioGroupItem value="existing" />{current && existing === current ? x.currentGroup : x.existingGroup}</Label>
+                      <Select value={existing} onValueChange={(v) => { setExisting(v); setFresh(false); }}>
+                        <SelectTrigger size="sm" aria-label={x.pickGroup} className="max-w-64"><SelectValue /></SelectTrigger>
+                        <SelectContent>{groups.map((g) => <SelectItem key={g.id} value={g.id}>{ruleGroupName(t, g)}</SelectItem>)}</SelectContent>
+                      </Select>
+                    </div>
+                  )}
+                </RadioGroup>
+              ))}
               {full.added.length > 0 && part(x.rules, (
                 <ul className="grid gap-1.5">
                   {full.added.map((a) => (
