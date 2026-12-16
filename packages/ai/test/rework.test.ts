@@ -65,6 +65,12 @@ describe("rework", () => {
     expect(r.conflicts).toEqual([]);
   });
 
+  it("still carries the first reading's instructions after many rounds", async () => {
+    const t = scripted(answer({ design: fourDrawers }));
+    await run(t.transport, { instructions: "oak fronts", earlier: ["a", "b", "c", "d"] });
+    expect(t.userText(0)).toContain("oak fronts");
+  });
+
   it("names kept values in version 1 terms", () => {
     const text = reworkText(current, "x", [], [{ path: "cabinets.0.columns.0.root.front.kind", value: "hinged_left" }]);
     expect(text).toContain('- cabinets.0.columns.0.sections.0.door = "left"');

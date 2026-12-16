@@ -1,6 +1,6 @@
 import { resolveRoute, resolveTokens, runIntake, runRework, type IntakeExample, type TokenValue } from "@timbr/ai";
 import { diffDesigns, MAX_RULE_LENGTH, type AnyDesignInput, type Build, type CompanyProfile, type DesignChange, type DesignInput } from "@timbr/engine";
-import { ChevronLeft, ChevronRight, Crosshair, FileImage, GitCompareArrows, PencilLine, ScrollText, Send, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Crosshair, FileImage, GitCompareArrows, PencilLine, ScanText, ScrollText, Send, X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -23,7 +23,7 @@ import { commitConversion, type ConversionTarget } from "../../lib/conversion/co
 import type { ConversionStart } from "../../lib/conversion/context";
 import { isChanged, isPointed, pointOfSource, rowContent, rowOf, type PointTarget } from "../../lib/conversion/pointing";
 import {
-  canSend, compareBase, conversionReducer, currentVersion, earlierFeedback, initialConversion, pendingSuggestions, versionOf, type RuleCard, type Version,
+  canSend, compareBase, conversionReducer, currentVersion, earlierFeedback, firstInstructions, initialConversion, pendingSuggestions, versionOf, type RuleCard, type Version,
 } from "../../lib/conversion/session";
 import { countUse, loadUsage, publishRuleChange, saveUsage, type RuleChange } from "../../lib/intake-rules";
 import { useProfile } from "../../lib/profile-context";
@@ -163,6 +163,7 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
     const r = await runIntake({
       ...(ex.list.length ? { examples: ex.list } : {}),
       habits: ex.habits,
+      instructions: s.draft.feedback,
       transport: platform.transport, provider: route.provider, model: route.route.model, image: drawing.image, profile, signal: controller.signal, locale,
       onProgress: (progress) => !controller.signal.aborted && dispatch({ type: "progress", progress }),
     });
@@ -190,7 +191,7 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
       habits: ex.habits,
       transport: platform.transport, provider: route.provider, model: route.route.model, image: drawing.image, profile, signal: controller.signal,
       onProgress: (progress) => !controller.signal.aborted && dispatch({ type: "progress", progress }),
-      current: v.design, feedback: s.draft.feedback, pointed: s.draft.pointed, keep: v.locked, earlier: earlierFeedback(s), locale,
+      current: v.design, feedback: s.draft.feedback, pointed: s.draft.pointed, keep: v.locked, earlier: earlierFeedback(s), instructions: firstInstructions(s), locale,
     });
     if (abort.current !== controller) return;
     abort.current = null;
@@ -213,16 +214,9 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
     dispatch({ type: "cancelled" });
   };
 
-  // The first reading starts when the drawing is ready (a PDF of several pages waits for its page).
-  const autoRead = useRef(s.versions.length > 0);
-  const readRef = useRef(read);
-  readRef.current = read;
+  // The first reading waits for the person: instructions first, when there are any (and the page of a PDF).
   const multiPage = opened?.kind === "pdf" && opened.pages > 1;
-  useEffect(() => {
-    if (autoRead.current || !ready || multiPage) return;
-    autoRead.current = true;
-    void readRef.current();
-  }, [ready, multiPage]);
+  const canRead = ready && !cur && !reading;
 
   /* The shown version: hand edits, with undo inside the edit version -------------------------------- */
   const [hist, setHist] = useState<History<DesignInput> | null>(null);
@@ -359,6 +353,7 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
   /* Keys ------------------------------------------------------------------------------------------- */
   const km = KEYMAP.conversion;
   const keys: ShortcutDef[] = [
+    { id: "conversion.read", keys: km.validate, label: tc.readDrawing, group: "tools", when: () => onTop() && canRead, run: () => void read() },
     { id: "conversion.validate", keys: km.validate, label: tc.keys.validate, group: "file", when: () => onTop() && canValidate, run: askValidate },
     { id: "conversion.compare", keys: km.compare, label: tc.keys.compare, group: "view", when: () => onTop() && !!cur, run: () => dispatch({ type: "compare" }) },
     { id: "conversion.point", keys: km.point, label: tc.keys.point, group: "tools", when: () => onTop() && !!cur, run: () => dispatch({ type: "pointMode" }) },
@@ -568,10 +563,8 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
               <>
                 {failure && <Failed result={failure} title={failure.status === "cancelled" ? undefined : cur ? tc.roundFailed : tc.firstFailed} />}
                 {!cur ? (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button onClick={() => void read()} disabled={!ready} variant="outline">{multiPage && !failure ? tc.readPage : tc.readAgain}</Button>
-                    {multiPage && <InfoTip label={tc.readPage}>{tc.readPageHint}</InfoTip>}
-                  </div>
+                  <Instructions value={s.draft.feedback} disabled={!canRead} label={failure ? tc.readAgain : multiPage ? tc.readPage : tc.readDrawing}
+                    hint={multiPage ? tc.readPageHint : tc.readDrawingHint} onText={(text) => dispatch({ type: "feedback", text })} onRead={() => void read()} />
                 ) : (
                   <Composer s={s} disabled={!ready} onText={(text) => dispatch({ type: "feedback", text })}
                     onUnpoint={(path) => dispatch({ type: "unpoint", path })} onSend={() => void send()} pointToggle={pointToggle} />
@@ -727,10 +720,10 @@ function Thread({ s, examples, onOpen, rules }: { s: ReturnType<typeof conversio
   const end = useRef<HTMLLIElement>(null);
   const count = s.versions.length;
   // While a round runs, the feedback sent shows as the next version, pending.
-  const pending = s.stage.kind === "reading" && s.stage.rework ? s.draft : null;
+  const pending = s.stage.kind === "reading" && (s.stage.rework || s.draft.feedback.trim()) ? s.draft : null;
   useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [count, !!pending]);
   const time = new Intl.DateTimeFormat(intl, { hour: "2-digit", minute: "2-digit" });
-  if (count === 0) return <div className="min-h-0 flex-1" />;
+  if (count === 0 && !pending) return <div className="min-h-0 flex-1" />;
   return (
     <ol aria-label={tc.versions} className="grid min-h-0 flex-1 grid-cols-1 content-start gap-2 overflow-auto px-4 py-4">
       {s.versions.map((v) => {
@@ -783,7 +776,7 @@ function Thread({ s, examples, onOpen, rules }: { s: ReturnType<typeof conversio
         <li aria-busy="true" className="grid min-w-0 gap-2 rounded-lg border border-dashed border-faint px-3.5 py-3">
           <span className="flex items-center gap-2">
             <span className="text-sm font-semibold text-muted-foreground tabular-nums">v{Math.max(0, ...s.versions.map((v) => v.n)) + 1}</span>
-            <span className="text-xs text-muted-foreground">{tc.by.rework}{s.current ? ` · v${s.current}` : ""}</span>
+            <span className="text-xs text-muted-foreground">{count === 0 ? tc.by.read : tc.by.rework}{s.current ? ` · v${s.current}` : ""}</span>
           </span>
           {pending.feedback.trim() && <span className="text-sm whitespace-pre-wrap text-foreground">{pending.feedback.trim()}</span>}
           {pending.pointed.length > 0 && (
@@ -799,6 +792,37 @@ function Thread({ s, examples, onOpen, rules }: { s: ReturnType<typeof conversio
 }
 
 /** Feedback for the next round: the pointed parts as chips, the text (↵ sends, ⇧↵ a new line), Send. */
+/** Before the first reading: what the person wants the model to know, then Read. Both are kept while a reading fails. */
+function Instructions({ value, disabled, label, hint, onText, onRead }: {
+  value: string;
+  disabled: boolean;
+  label: string;
+  hint: string;
+  onText: (text: string) => void;
+  onRead: () => void;
+}) {
+  const tc = useI18n().t.conversion;
+  return (
+    <div className="grid gap-2">
+      <div className="flex items-center gap-1 text-sm font-medium">
+        <label htmlFor="conversion-instructions">{tc.instructions}</label>
+        <InfoTip label={tc.instructions}>{tc.instructionsHint}</InfoTip>
+      </div>
+      {/* Enter is a new line here: these are often several sentences. */}
+      <Textarea id="conversion-instructions" autoFocus rows={6} value={value} placeholder={tc.instructionsPlaceholder} className="max-h-[40vh] min-h-32 resize-none text-sm"
+        onChange={(e) => onText(e.target.value)} />
+      <div className="flex justify-end">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button disabled={disabled} onClick={onRead} aria-keyshortcuts={ariaKeys(KEYMAP.conversion.validate)}><ScanText />{label}</Button>
+          </TooltipTrigger>
+          <TooltipContent><TipWithKeys label={hint} keys={KEYMAP.conversion.validate} /></TooltipContent>
+        </Tooltip>
+      </div>
+    </div>
+  );
+}
+
 function Composer({ s, disabled, onText, onUnpoint, onSend, pointToggle }: {
   s: ReturnType<typeof conversionReducer>;
   disabled: boolean;

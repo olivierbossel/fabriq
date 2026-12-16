@@ -30,6 +30,7 @@ export interface Version {
   by: "ai" | "edit";
   /** The version this one was made from (null for the first reading). */
   basedOn: number | null;
+  /** What was asked for this version: the feedback of a round, or the instructions given before the first reading. */
   feedback?: string;
   pointed?: PointedPart[];
   design: DesignInput;
@@ -112,15 +113,22 @@ export function compareBase(s: ConversionState): Version | null {
 
 const nextNumber = (s: ConversionState) => s.versions.reduce((m, v) => Math.max(m, v.n), 0) + 1;
 
-/** The feedback of the rounds that led to version `n`, oldest first. */
-export function earlierFeedback(s: ConversionState, n: number | null = s.current): string[] {
-  const out: string[] = [];
-  const seen = new Set<number>();
-  for (let v = versionOf(s, n); v && !seen.has(v.n); v = versionOf(s, v.basedOn)) {
-    seen.add(v.n);
-    if (v.feedback) out.unshift(v.feedback);
-  }
+/** The versions that led to version `n`, oldest first, `n` included. */
+function lineage(s: ConversionState, n: number | null): Version[] {
+  const out: Version[] = [];
+  for (let v = versionOf(s, n); v && !out.includes(v); v = versionOf(s, v.basedOn)) out.unshift(v);
   return out;
+}
+
+/** The instructions given before the first reading that version `n` comes from. */
+export function firstInstructions(s: ConversionState, n: number | null = s.current): string | undefined {
+  const first = lineage(s, n)[0];
+  return first?.basedOn === null ? first.feedback : undefined;
+}
+
+/** The feedback of the rounds that led to version `n`, oldest first (without the first reading's instructions). */
+export function earlierFeedback(s: ConversionState, n: number | null = s.current): string[] {
+  return lineage(s, n).flatMap((v) => (v.basedOn !== null && v.feedback ? [v.feedback] : []));
 }
 
 const primitive = (v: unknown) => v === null || typeof v !== "object";
@@ -157,7 +165,7 @@ export function conversionReducer(s: ConversionState, a: ConversionAction): Conv
         n, by: "ai", basedOn: rework ? base.n : null, design: a.design, notes: a.notes, uncertain: a.uncertain, at: a.at,
         locked: rework ? base.locked.filter((k) => valueAtPath(a.design, k.path) !== undefined) : [],
       };
-      if (rework && s.draft.feedback.trim()) v.feedback = s.draft.feedback.trim();
+      if (s.draft.feedback.trim()) v.feedback = s.draft.feedback.trim();
       if (rework && s.draft.pointed.length) v.pointed = s.draft.pointed;
       if (a.conflicts?.length) v.conflicts = a.conflicts;
       if (a.boxes) v.boxes = a.boxes;
@@ -169,7 +177,7 @@ export function conversionReducer(s: ConversionState, a: ConversionAction): Conv
       }
       return {
         ...s, versions: [...s.versions, v], current: n, stage: { kind: "idle" },
-        draft: rework ? { feedback: "", pointed: [] } : s.draft, pointMode: rework ? false : s.pointMode,
+        draft: { feedback: "", pointed: [] }, pointMode: rework ? false : s.pointMode,
       };
     }
     case "edit": {

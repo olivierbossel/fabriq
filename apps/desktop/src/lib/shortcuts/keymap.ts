@@ -78,6 +78,7 @@ export const KEYMAP = {
   },
   /** The conversion workspace over the window (DESIGN.md: Conversion workspace). */
   conversion: {
+    /** Reads the drawing before the first version, validates the shown one after. */
     validate: "mod+enter",
     compare: "c",
     point: "p",

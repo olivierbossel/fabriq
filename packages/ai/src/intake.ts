@@ -94,6 +94,8 @@ export interface IntakeOptions {
   defaults?: IntakeDefaults;
   /** The interface's locale ("fr", "de"…): the notes are written in its language. Default English. */
   locale?: string;
+  /** What the person said about the drawing before its first reading (structure, decors…). Sent with every request. */
+  instructions?: string;
   /**
    * Draws a reading as the software sees it (front views side by side, labelled c1, c2…). Given, every accepted
    * reading is shown back to the model next to the drawing, `checks` times, to compare and correct.
@@ -437,6 +439,19 @@ export function notesLanguage(locale = "en"): string {
 }
 const withLanguage = (text: string, locale?: string) => { const l = notesLanguage(locale); return l ? `${text} ${l}` : text; };
 
+/**
+ * The person's instructions for a drawing, written before its first reading. In the user turn of every request: a
+ * repair only carries the rejected answer, and would lose them.
+ */
+export function instructionsText(instructions = ""): string {
+  const text = instructions.trim();
+  if (!text) return "";
+  return [
+    `Instructions from the person for THIS drawing:\n${text}`,
+    "Follow them. They come before the workshop's rules and habits, the defaults and your own reading; only a later correction from the person comes before them. Where they contradict a dimension written on the drawing, follow them and say so in \"notes\". When they name a decor or a material, use the board of the list that matches it best for \"carcassBoardId\" or \"frontBoardId\". When no board of the list matches, or the instruction is about something the design object cannot describe (a decor for the shelves only, or for a single door), do not guess: leave it out and say so in \"notes\".",
+  ].join("\n\n");
+}
+
 /** A hint on how to fix a problem, for the codes models most often get wrong. */
 function hint(p: IntakeProblem): string {
   if (p.code === "dimensions_overflow") {
@@ -695,7 +710,7 @@ async function askDesign(o: IntakeOptions, system: string, firstText: string, ex
   for (let n = 1; n <= maxAttempts; n++) {
     if (o.signal?.aborted) return { status: "cancelled", attempts };
     o.onProgress?.({ attempt: n, maxAttempts, correcting: problems });
-    const text = n === 1 ? firstText : repairText(previous, problems);
+    const text = [n === 1 ? firstText : repairText(previous, problems), instructionsText(o.instructions)].filter(Boolean).join("\n\n");
     const started = now();
     let answer: { text: string; data?: unknown; usage?: TokenUsage };
     try {

@@ -20,6 +20,13 @@ The application SHALL send a drawing image to the model routed to `drawing_intak
 - **WHEN** the design schema gains, loses or renames a property
 - **THEN** a test fails until the prompt's description and the schema snapshot are updated
 
+### Requirement: Instructions for a drawing
+The intake SHALL accept instructions written by the person for one drawing. They SHALL be in the user turn of every request of the reading, repairs included, and of every later rework of it. The model SHALL be told that they come before the workshop's rules, its habits and the defaults, that a contradiction with a written dimension is followed and noted, and that a decor without a matching board, or for a part the design cannot describe, is noted instead of guessed. Without instructions the request SHALL be unchanged.
+
+#### Scenario: Kept through a repair
+- **WHEN** the instructions say "oak fronts" and the first answer is rejected
+- **THEN** the repair request contains "oak fronts"
+
 ### Requirement: Engine validation and repair loop
 Each proposal SHALL be validated by the engine with the workshop's profile. A proposal with input issues, or whose given sizes overflow the cabinet, SHALL be sent back to the model with the issues (path, code, message) for a corrected answer, at most twice. An answer that is not JSON SHALL be treated as a failed attempt and repaired the same way. When the last attempt still fails, the intake SHALL stop with the remaining issues. A provider error SHALL stop the intake at once with its error text.
 

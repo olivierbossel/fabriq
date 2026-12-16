@@ -2,7 +2,7 @@ import { migrateDesign, withValueAtPath, type DesignInput, type DesignV1Input } 
 import { describe, expect, it } from "vitest";
 import { parseRecord, recordBytes, sessionFromRecord, toRecord, editedSince, RECORD_SCHEMA } from "./record";
 import {
-  canSend, compareBase, conversionReducer as reduce, currentVersion, earlierFeedback, initialConversion, type ConversionAction, type ConversionState,
+  canSend, compareBase, conversionReducer as reduce, currentVersion, earlierFeedback, firstInstructions, initialConversion, type ConversionAction, type ConversionState,
 } from "./session";
 
 const v1: DesignV1Input = {
@@ -29,6 +29,20 @@ describe("conversion session", () => {
     expect(s.current).toBe(1);
     expect(currentVersion(s)).toMatchObject({ n: 1, by: "ai", basedOn: null, model: "m", locked: [] });
     expect(s.stage.kind).toBe("idle");
+  });
+
+  it("keeps the instructions of the first reading apart from the rounds' feedback", () => {
+    const start = run(initialConversion, { type: "feedback", text: " oak fronts " }, { type: "reading", started: 0, rework: false });
+    // A failed or cancelled reading keeps the text to try again.
+    expect(run(start, { type: "failed", error: "x" }).draft.feedback).toBe(" oak fronts ");
+    expect(run(start, { type: "cancelled" }).draft.feedback).toBe(" oak fronts ");
+    let s = run(start, read(d1));
+    expect(currentVersion(s)).toMatchObject({ n: 1, feedback: "oak fronts" });
+    expect(s.draft.feedback).toBe("");
+    s = run(s, { type: "feedback", text: "4 drawers" }, { type: "reading", started: 0, rework: true }, read(set(d1, DRAWERS, 4)));
+    expect(firstInstructions(s)).toBe("oak fronts");
+    expect(earlierFeedback(s)).toEqual(["4 drawers"]);
+    expect(firstInstructions(first())).toBeUndefined();
   });
 
   it("a rework round makes the next version from the shown one, with the feedback and pointed parts", () => {

@@ -65,6 +65,22 @@ describe("intake pipeline", () => {
     expect(body.messages.at(-1).content[0].type).toBe("image_url");
   });
 
+  it("sends the person's instructions with every attempt, and changes nothing without any", async () => {
+    const said = "Façades chêne, 2 tiroirs à gauche";
+    const t = scripted(answer("no"), answer({ design: valid }));
+    const r = await run(t.transport, { instructions: `  ${said}\n` });
+    expect(r.status).toBe("ok");
+    expect(t.userText(0)).toContain(said);
+    expect(t.userText(1)).toContain("not a JSON object");
+    expect(t.userText(1)).toContain(said);
+    const plain = scripted(answer({ design: valid }));
+    const blank = scripted(answer({ design: valid }));
+    await run(plain.transport);
+    await run(blank.transport, { instructions: "  " });
+    expect(blank.calls[0]!.body).toBe(plain.calls[0]!.body);
+    expect(plain.userText(0)).not.toContain("Instructions from the person");
+  });
+
   it("keeps each cabinet's box in the drawing, dropping malformed ones and unknown ids", async () => {
     const id = (valid as { cabinets: Array<{ id: string }> }).cabinets[0]!.id;
     const t = scripted(answer({ design: valid, notes: [], uncertain: [], boxes: { [id]: [100, 200, 600, 950], ghost: [0, 0, 10, 10], bad: [500, 0, 100, 10] } }));
