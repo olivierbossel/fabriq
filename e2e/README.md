@@ -28,6 +28,7 @@ The first time: `pnpm --filter @timbr/e2e exec playwright install chromium`.
 | `drawing.spec.ts` | Drawing step, conversion without an AI model, instructions before the reading (fake model), refused files |
 | `scene.spec.ts` | Scene step: room type, walls, window kept after reload; its place before Render, tabs and step keys; objects hidden, removed, added, turned, placed automatically again, kept after reload; one switch for them all, in Render too |
 | `room-plan.spec.ts` | plan of the real room: drawn from the room on screen, wall lengths typed, used, kept after reload, back to a standard room; add, undo, redo, delete, move by key; problems hold it back; a unit that does not fit its place; cancel |
+| `room-sketch.spec.ts` | the room read from a sketch with a fake AI answer: instruction, plan beside the sketch, correction, a wall changed and undone, used, kept after reload; failed reading, by hand, leaving; a drawing dropped on Scene or elsewhere; no AI model |
 | `render.spec.ts` | Render step: Light and Camera tabs, renderers, empty gallery; saved views (named, gone back to, updated, removed, kept after reload), all rendered with the fast renderer; a render asked for before the 3D view is loaded |
 | `profile.spec.ts` | visible sections, editing (kept after reload), add / remove a board, JSON export, bad import |
 | `base-rules.spec.ts` | Profile › Drawing rules: the predefined pack Swiss kitchens (cancelled, added for EURO with one rule left out, in its own group or the one shown), its values without touching one already there, the whole group off and on, changed to SMS; the Group select, new rule in the group shown, rule moved, group removed and undone, the only group kept; kept after reload |
@@ -39,5 +40,5 @@ The first time: `pnpm --filter @timbr/e2e exec playwright install chromium`.
 | `navigation.spec.ts` | command palette (projects, commands, theme, straight to a profile section or Settings page), keyboard steps, shortcuts help, focus mode, overlay, session restore, Textures |
 
 Not covered (desktop only): saving to a path, recent files, Show in Finder / Explorer, the native menu, native file
-drops, local models, the keychain, a real SMB server (`apps/desktop/scripts/test-smb.sh`), the mtextur webview, downloading and installing an update. Not covered on purpose: an actual AI reading (needs a cloud key)
+drops, local models, the keychain, a real SMB server (`apps/desktop/scripts/test-smb.sh`), the mtextur webview, downloading and installing an update. Not covered on purpose: an actual AI reading, of furniture or of a room (needs a cloud key)
 and a path-traced render (needs WebGPU). Dragging units and objects in the 3D room is not tested. The mtextur tab is never opened.

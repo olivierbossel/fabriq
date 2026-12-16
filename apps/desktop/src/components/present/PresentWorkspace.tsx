@@ -5,7 +5,7 @@ import {
   ASPECTS, BACKGROUNDS, CAMERA_PRESETS, ENVIRONMENTS, OUTPUT_SIZES, placementOf, ROOM_PRESETS, SAMPLE_COUNTS, sceneSettings,
   type Aspect, type CameraPreset, type EnvironmentId, type MeublePlacement, type RenderRecord, type RoomPlan, type RoomPreset, type Scene, type SceneCamera, type SceneObject, type SceneSettings,
 } from "@timbr/project-file";
-import { Aperture, Armchair, Check, Download, DraftingCompass, Eye, EyeOff, Flower2, ImageIcon, RotateCcw, RotateCw, ScanSearch, Square, Star, Trash2, TriangleAlert } from "lucide-react";
+import { Aperture, Armchair, Check, Download, DraftingCompass, Eye, EyeOff, Flower2, ImageIcon, RotateCcw, RotateCw, ScanSearch, Square, Star, Trash2, ScanText, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
@@ -51,6 +51,10 @@ import { obbOverlap } from "../../lib/editor/open-fronts";
 import { sceneBounds } from "../../lib/preview3d";
 import { placeAt, type Blocked, type PlacedMeuble } from "../../lib/scene/placement";
 import { MEUBLE_KEYS } from "../project/MeubleSwitcher";
+import { KeptSketch, SketchReader } from "../room-plan/SketchReader";
+import { useFilePicker } from "@/hooks/use-file-picker";
+import { useRoomDrop } from "../../lib/conversion/context";
+import { ACCEPT, drawingKind, type PreparedDrawing } from "../../lib/drawing-file";
 import { RoomPlanDialog, type PlanDraft } from "../room-plan/RoomPlanDialog";
 import { planFromLayout, planToEdit, withPlan, type PlanUnit } from "../../lib/scene/plan-scene";
 import { addObject, placeObject, removeObject, roomObjects, turnObject, type ObjectMove } from "../../lib/scene/objects";
@@ -349,6 +353,30 @@ export default function PresentWorkspace({ mode, projectId, projectName, scene: 
     update((s) => withPlan({ ...s, room: { ...s.room, preset } }, { ...plan, active: true }, height));
     setPlanDraft(null);
   };
+  // Or read from a sketch, which the project keeps beside the plan (in place of the one before).
+  const [sketch, setSketch] = useState<{ file: File; key: number } | null>(null);
+  const readSketch = useCallback((file: File) => {
+    if (!drawingKind(file.name, file.type)) return void toast.error(t.intake.unsupported(file.name));
+    setSketch((s) => ({ file, key: (s?.key ?? 0) + 1 }));
+  }, [t]);
+  const picker = useFilePicker(ACCEPT, false, (files) => files[0] && readSketch(files[0]));
+  const useSketch = async (draft: PlanDraft, drawing: PreparedDrawing) => {
+    let sourceSha: string | null = null;
+    try {
+      if (!readOnly) {
+        const before = settings.room.plan?.sourceSha ?? null;
+        const bytes = Uint8Array.from(atob(drawing.image.base64), (c) => c.charCodeAt(0));
+        sourceSha = (await platform.projects.addAsset(projectId, { name: drawing.fileName, mediaType: drawing.image.mediaType, role: "other", bytes })).sha256;
+        const old = before && before !== sourceSha ? (await platform.projects.listAssets(projectId)).find((a) => a.sha256 === before) : undefined;
+        if (old?.role === "other" && !old.meubleId) await platform.projects.removeAsset(projectId, old.sha256);
+      }
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e)); // the plan is still used, without its sketch
+    }
+    usePlan({ ...draft, plan: { ...draft.plan, sourceSha } });
+    setSketch(null);
+  };
+  useRoomDrop(!inScene ? null : busy || planDraft || sketch || surface ? "busy" : readSketch);
   // What does not fit, for the plan window (as the plan would place the units) and the Room tab (as they stand).
   const fitText = useCallback((i: FitIssue, plan: RoomPlan) => {
     const f = t.roomPlan.fit;
@@ -424,6 +452,7 @@ export default function PresentWorkspace({ mode, projectId, projectName, scene: 
       { id: "meuble.focus", keys: ks.focusMeuble, label: tm.focus, group: "render" as const, run: () => (busy || !placement.visible ? false : frameMeuble(selId)) },
     ] : []),
     { id: "room.plan", keys: ks.plan, label: settings.room.plan ? t.roomPlan.edit : t.roomPlan.draw, group: "render", run: () => (busy ? false : openPlan()) },
+    { id: "room.sketch", keys: [], label: t.roomPlan.read, group: "render", run: () => (busy ? false : picker.open()) },
     { id: "room.floor", keys: ks.floorTexture, label: p.room.chooseFloor, group: "render", run: () => (busy ? false : openSurface("floor")) },
     { id: "room.walls", keys: ks.wallTexture, label: p.room.chooseWalls, group: "render", run: () => (busy ? false : openSurface("walls")) },
     { id: "room.previous", keys: ks.previousRoom, label: a.previousRoom, group: "render", run: room(-1) },
@@ -566,7 +595,7 @@ export default function PresentWorkspace({ mode, projectId, projectName, scene: 
             </TabsList>
           </div>
           <ScrollArea type="always" className="min-h-0 flex-1">
-            <TabsContent value="room" className="grid gap-4 px-5 pt-3 pb-6"><RoomPanel misfits={misfits} onMisfit={(id) => { onSelect(id); setPanel("meubles"); }} settings={settings} set={set} update={update} onSurface={openSurface} onPlan={openPlan} disabled={busy} /></TabsContent>
+            <TabsContent value="room" className="grid gap-4 px-5 pt-3 pb-6"><RoomPanel misfits={misfits} onMisfit={(id) => { onSelect(id); setPanel("meubles"); }} settings={settings} set={set} update={update} onSurface={openSurface} onPlan={openPlan} onSketch={picker.open} disabled={busy} /></TabsContent>
             <TabsContent value="meubles" className="grid gap-4 px-5 pt-3 pb-6">
               <MeublesPanel meubles={meubles} selected={selId} onSelect={onSelect} settings={settings} placed={placed} blocked={blocked} disabled={busy}
                 onToggle={toggleVisible} onFocus={(id) => { onSelect(id); frameMeuble(id); }}
@@ -647,7 +676,11 @@ export default function PresentWorkspace({ mode, projectId, projectName, scene: 
         </ResizablePanel>
       </WorkPanels>
       {surface && <SurfacePickerDialog surface={surface} room={settings.room} onClose={() => setSurface(null)} onChange={(patch) => set("room", patch)} />}
-      {planDraft && <RoomPlanDialog start={planDraft} units={shownUnits} checks={planChecks} onUse={usePlan} onClose={() => setPlanDraft(null)} />}
+      {planDraft && <RoomPlanDialog start={planDraft} units={shownUnits} checks={planChecks} onUse={usePlan} onClose={() => setPlanDraft(null)}
+        sketch={planDraft.plan.sourceSha ? <KeptSketch projectId={projectId} sha={planDraft.plan.sourceSha} /> : undefined} />}
+      {picker.input}
+      {sketch && <SketchReader key={sketch.key} file={sketch.file} units={shownUnits} preset={settings.room.preset === "studio" ? "living" : settings.room.preset} checks={planChecks} onUse={(d, s) => void useSketch(d, s)}
+        onByHand={() => { setSketch(null); openPlan(); }} onClose={() => setSketch(null)} />}
     </div>
   );
 }
@@ -690,7 +723,7 @@ function SwitchRow({ id, label, hint, checked, disabled, onChange }: { id: strin
 
 const chip = "h-8 min-w-0 rounded-md border bg-card px-2 text-xs text-muted-foreground hover:text-foreground data-[state=on]:border-highlight data-[state=on]:bg-primary-soft data-[state=on]:text-primary-ink data-[state=on]:ring-1 data-[state=on]:ring-highlight";
 
-function RoomPanel({ misfits, onMisfit, settings, set, update, onSurface, onPlan, disabled }: {
+function RoomPanel({ misfits, onMisfit, settings, set, update, onSurface, onPlan, onSketch, disabled }: {
   /** Lines about the units that do not fit the plan. */
   misfits: ReadonlyArray<{ unit: string; text: string }>;
   onMisfit: (unit: string) => void;
@@ -699,6 +732,7 @@ function RoomPanel({ misfits, onMisfit, settings, set, update, onSurface, onPlan
   update: (c: (s: SceneSettings) => SceneSettings) => void;
   onSurface: (which: Surface) => void;
   onPlan: () => void;
+  onSketch: () => void;
   disabled: boolean;
 }) {
   const { t, intl } = useI18n();
@@ -726,6 +760,10 @@ function RoomPanel({ misfits, onMisfit, settings, set, update, onSurface, onPlan
           {onPlanNow && <p className="text-xs text-muted-foreground tabular-nums">{planSize}</p>}
         </div>
         <div className="flex flex-wrap gap-2">
+          <Tooltip>
+            <TooltipTrigger asChild><Button type="button" variant="outline" size="sm" disabled={disabled} onClick={onSketch}><ScanText />{pl.read}</Button></TooltipTrigger>
+            <TooltipContent className="max-w-64">{pl.readHint}</TooltipContent>
+          </Tooltip>
           <Tooltip>
             <TooltipTrigger asChild>
               <Button type="button" variant="outline" size="sm" disabled={disabled} aria-keyshortcuts={ariaKeys(KEYMAP.scene.plan)} onClick={onPlan}><DraftingCompass />{room.plan ? pl.edit : pl.draw}</Button>

@@ -726,12 +726,25 @@ export function abortable<T>(p: Promise<T>, signal?: AbortSignal): Promise<T> {
 
 const NOT_JSON: IntakeProblem = { path: "", code: "not_json", message: "the answer is not a JSON object" };
 
+/** What every reading sends and reports, whatever it reads. */
+export type AskOptions = Pick<IntakeOptions, "transport" | "provider" | "model" | "image" | "maxRepairs" | "signal" | "onProgress" | "now" | "instructions" | "effort">;
+
+export type AskResult<T> =
+  | { status: "ok"; value: T; attempts: IntakeAttempt[] }
+  | Exclude<IntakeResult, { status: "ok" }>;
+
 /**
- * Asks the model for a design: the first request carries `firstText`, then every rejected answer goes back with its
- * problems, up to `maxRepairs` times. Shared by the first reading and by rework rounds.
+ * The answer-and-repair loop: the first request carries `firstText`, then every rejected answer goes back with its
+ * problems (`repair`), up to `maxRepairs` times. `accept` turns an answer into a value, or says what is wrong with it.
+ * Shared by furniture and room readings.
  */
-async function askDesign(o: IntakeOptions, system: string, firstText: string, extra: readonly DrawingImage[] = []): Promise<IntakeResult> {
-  const profile = parseProfile(o.profile as CompanyProfileInput);
+export async function askModel<T>(o: AskOptions, ask: {
+  system: string;
+  firstText: string;
+  extra?: readonly DrawingImage[];
+  repair: (previous: string, problems: readonly IntakeProblem[]) => string;
+  accept: (data: unknown, last: boolean) => { value: T } | { problems: IntakeProblem[] };
+}): Promise<AskResult<T>> {
   const maxAttempts = 1 + Math.max(0, o.maxRepairs ?? DEFAULT_MAX_REPAIRS);
   const now = o.now ?? (() => Date.now());
   const attempts: IntakeAttempt[] = [];
@@ -741,12 +754,12 @@ async function askDesign(o: IntakeOptions, system: string, firstText: string, ex
   for (let n = 1; n <= maxAttempts; n++) {
     if (o.signal?.aborted) return { status: "cancelled", attempts };
     o.onProgress?.({ attempt: n, maxAttempts, correcting: problems });
-    const text = [n === 1 ? firstText : repairText(previous, problems), instructionsText(o.instructions)].filter(Boolean).join("\n\n");
+    const text = [n === 1 ? ask.firstText : ask.repair(previous, problems), instructionsText(o.instructions)].filter(Boolean).join("\n\n");
     const started = now();
     let answer: { text: string; data?: unknown; usage?: TokenUsage };
     try {
       answer = await abortable(
-        complete(o.transport, o.provider, { model: o.model, system, json: true, maxTokens: MAX_TOKENS, temperature: n === 1 ? 0 : REPAIR_TEMPERATURE, effort: o.effort ?? INTAKE_EFFORT, content: [o.image, ...extra, { type: "text", text }] }),
+        complete(o.transport, o.provider, { model: o.model, system: ask.system, json: true, maxTokens: MAX_TOKENS, temperature: n === 1 ? 0 : REPAIR_TEMPERATURE, effort: o.effort ?? INTAKE_EFFORT, content: [o.image, ...(ask.extra ?? []), { type: "text", text }] }),
         o.signal,
       );
     } catch (e) {
@@ -761,26 +774,34 @@ async function askDesign(o: IntakeOptions, system: string, firstText: string, ex
     }
     const attempt: IntakeAttempt = { number: n, text: answer.text, ms: now() - started, problems: [], ...(answer.usage ? { usage: answer.usage } : {}) };
     attempts.push(attempt);
-    if (answer.data === undefined) {
-      problems = [NOT_JSON];
-    } else {
-      const a = extractAnswer(answer.data);
-      const v = validateProposal(a.design, profile);
-      if (v.design) {
-        const uncertain = uncertainPaths(a.design, v.design, a.uncertain);
-        const boxes = boxesFor(v.design, a.boxes);
-        // Splits lined up with the wall units' underside land exactly on it (the model cannot know the plinth and boards);
-        // a fascia given on each cabinet of a run becomes one board over them.
-        const design = mergeFascias(handleDefaults(alignToRaised(v.design, profile), profile));
-        const kept = trimPathsAfter(uncertain, v.design, design);
-        return { status: "ok", design, notes: a.notes, uncertain: kept.filter((p) => pathExists(design, p)), attempts, ...(a.frame ? { frame: a.frame } : {}), ...(boxes ? { boxes } : {}), ...ruleFields(a, profile) };
-      }
-      problems = v.problems;
-    }
+    const r = answer.data === undefined ? { problems: [NOT_JSON] } : ask.accept(answer.data, n === maxAttempts);
+    if ("value" in r) return { status: "ok", value: r.value, attempts };
+    problems = r.problems;
     attempt.problems = problems;
     previous = answer.text;
   }
   return { status: "invalid", problems, attempts };
+}
+
+/** Asks the model for a design, validated by the engine. Shared by the first reading and by rework rounds. */
+async function askDesign(o: IntakeOptions, system: string, firstText: string, extra: readonly DrawingImage[] = []): Promise<IntakeResult> {
+  const profile = parseProfile(o.profile as CompanyProfileInput);
+  const r = await askModel(o, {
+    system, firstText, extra, repair: repairText,
+    accept: (data): { value: Omit<Extract<IntakeResult, { status: "ok" }>, "status" | "attempts"> } | { problems: IntakeProblem[] } => {
+      const a = extractAnswer(data);
+      const v = validateProposal(a.design, profile);
+      if (!v.design) return { problems: v.problems };
+      const uncertain = uncertainPaths(a.design, v.design, a.uncertain);
+      const boxes = boxesFor(v.design, a.boxes);
+      // Splits lined up with the wall units' underside land exactly on it (the model cannot know the plinth and boards);
+      // a fascia given on each cabinet of a run becomes one board over them.
+      const design = mergeFascias(handleDefaults(alignToRaised(v.design, profile), profile));
+      const kept = trimPathsAfter(uncertain, v.design, design);
+      return { value: { design, notes: a.notes, uncertain: kept.filter((p) => pathExists(design, p)), ...(a.frame ? { frame: a.frame } : {}), ...(boxes ? { boxes } : {}), ...ruleFields(a, profile) } };
+    },
+  });
+  return r.status === "ok" ? { status: "ok", ...r.value, attempts: r.attempts } : r;
 }
 
 /**

@@ -12,6 +12,10 @@ export {
   type ReworkOptions, type ReworkPart, type KeptValue, type KeptConflict, type ReworkResult,
 } from "./intake.ts";
 export {
+  runRoomIntake, roomSystemPrompt, readRoom, ROOM_INSTRUCTION,
+  type RoomReading, type RoomWall, type RoomOpening, type RoomBox, type RoomObstacle, type RoomSlope, type RoomDimension, type RoomPoint, type RoomIntakeOptions, type RoomIntakeResult,
+} from "./room-intake.ts";
+export {
   BUILTIN_TOKENS, BUILTIN_GROUPS, UNGROUPED, isBuiltinToken, tokenValues, defaultsOf, tokenText, resolveTokens,
   type BuiltinToken, type TokenGroup, type TokenValue,
 } from "./tokens.ts";
