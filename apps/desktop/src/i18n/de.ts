@@ -10,6 +10,7 @@ import { conversionDe } from "./conversion.de";
 import { shortcutsDe } from "./shortcuts.de";
 import { libraryDe } from "./library.de";
 import { texturesDe } from "./textures.de";
+import { foldersDe } from "./folders.de";
 import { localModelsDe } from "./localModels.de";
 import { updatesDe } from "./updates.de";
 import { machiningDe } from "./machining.de";
@@ -33,6 +34,7 @@ export const de: Messages = {
 
   library: libraryDe,
   textures: texturesDe,
+  folders: foldersDe,
   localModels: localModelsDe,
   updates: updatesDe,
   calibration: calibrationDe,

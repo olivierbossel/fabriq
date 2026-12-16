@@ -34,9 +34,13 @@ tauri-plugin-updater = "2"
 sha2 = "0.10"
 sqlite-vec = { version = "0.1.9", optional = true }
 # Local models: async file writes for downloads, per-slot locks and timers for the llama-server sidecar.
-tokio = { version = "1", features = ["fs", "io-util", "sync", "time"] }
+tokio = { version = "1", features = ["fs", "io-util", "macros", "rt-multi-thread", "sync", "time"] }
 # .timbr project files: structure check on read and write (the format itself is written in TypeScript).
 zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+# Connected folders on an SMB server (src/folders/smb.rs). Young crate: pinned, used only there.
+smb2 = "=0.44.0"
+getrandom = "0.4"
 
 [features]
 default = ["vec"]

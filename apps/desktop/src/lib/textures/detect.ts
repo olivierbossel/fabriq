@@ -15,16 +15,19 @@ export const isModelName = (name: string) => (MODEL_EXTENSIONS as readonly strin
 /** The file name of a path inside an archive. */
 export const baseName = (path: string): string => path.split(/[\\/]/).pop() ?? path;
 
-/** Lowercase tokens of a file name without its extension: split on separators and camelCase boundaries. */
-export function tokens(name: string): string[] {
-  const stem = baseName(name).replace(/\.[a-z0-9]+$/i, "");
+/** The words of a file name without its extension: split on separators and camelCase boundaries. */
+function words(name: string): string[] {
+  // Composed accents ("chêne" stays one word, also when macOS stored it decomposed).
+  const stem = baseName(name).normalize("NFC").replace(/\.[a-z0-9]+$/i, "");
   return stem
-    .replace(/([a-z])([A-Z])/g, "$1 $2")
-    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
+    .replace(/(\p{Ll})(\p{Lu})/gu, "$1 $2")
+    .replace(/(\p{Lu}+)(\p{Lu}\p{Ll})/gu, "$1 $2")
+    .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean);
 }
+
+/** The same in lowercase. */
+export const tokens = (name: string): string[] => words(name).map((w) => w.toLowerCase());
 
 const ROLE_TOKENS: Record<string, MapRole | "gloss" | "arm" | "ignore"> = {
   diff: "albedo", diffuse: "albedo", albedo: "albedo", basecolor: "albedo", basecolour: "albedo", col: "albedo", color: "albedo", colour: "albedo",
@@ -41,8 +44,12 @@ const ROLE_TOKENS: Record<string, MapRole | "gloss" | "arm" | "ignore"> = {
   sphere: "ignore", cube: "ignore", emission: "ignore", emissive: "ignore", idmask: "ignore",
 };
 
-/** "2k", "4k", "1024", "2048": resolution tokens left out of names. */
-const RESOLUTION = /^(\d+k|\d{3,5}(px)?)$/;
+/** "2k", "4k", "1024", "2048", "3000px": resolution tokens left out of names. Other numbers are references (RAL 9010). */
+const RESOLUTION = /^(\d{1,2}k|(256|512|1024|2048|4096|8192)(px)?|\d{3,5}px)$/;
+const CONVENTION = new Set(["gl", "dx", "opengl", "directx"]);
+
+/** What the files of one texture share: the name without its map, resolution and convention tokens. */
+export const textureStem = (name: string): string => tokens(name).filter((t) => !ROLE_TOKENS[t] && !RESOLUTION.test(t) && !CONVENTION.has(t)).join(" ");
 
 export interface DetectedMaps {
   /** File name of each detected map. */
@@ -183,8 +190,15 @@ export const TILE_PRESETS = [
  * "Oak veneer 01"), or the archive's name.
  */
 export function textureName(fileName: string, fallback = "Texture"): string {
-  const words = tokens(fileName.replace(SIZE, " "))
-    .filter((t) => !ROLE_TOKENS[t] && !RESOLUTION.test(t) && !["gl", "dx", "opengl", "directx", "map", "tex", "texture", "seamless", "mm", "cm", "jpg", "png"].includes(t));
-  const name = words.join(" ").trim();
+  const all = words(fileName.replace(SIZE, " "));
+  // References keep their capitals (H1180 ST37, RAL 9010), unless the whole name is shouted.
+  const shouted = all.filter((w) => /^\p{Lu}{5,}$/u.test(w)).length > 0;
+  const name = all
+    .filter((w) => {
+      const t = w.toLowerCase();
+      return !ROLE_TOKENS[t] && !RESOLUTION.test(t) && !["gl", "dx", "opengl", "directx", "map", "tex", "texture", "seamless", "mm", "cm", "jpg", "png"].includes(t);
+    })
+    .map((w) => ((/\p{N}/u.test(w) && /\p{Lu}/u.test(w)) || (!shouted && /^\p{Lu}{2,4}$/u.test(w)) ? w : w.toLowerCase()))
+    .join(" ").trim();
   return name ? name[0]!.toUpperCase() + name.slice(1) : fallback;
 }

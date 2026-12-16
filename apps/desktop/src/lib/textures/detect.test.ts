@@ -59,7 +59,7 @@ describe("names", () => {
   it("drops map, resolution and size tokens", () => {
     expect(textureName("oak_veneer_01_diff_2k.jpg")).toBe("Oak veneer 01");
     expect(textureName("Wood049_2K_Color.jpg")).toBe("Wood049");
-    expect(textureName("H1180_ST37_2800x2070mm.jpg")).toBe("H1180 st37");
+    expect(textureName("H1180_ST37_2800x2070mm.jpg")).toBe("H1180 ST37");
     expect(textureName("_diff.jpg", "Fallback")).toBe("Fallback");
   });
 });

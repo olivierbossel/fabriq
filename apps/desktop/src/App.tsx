@@ -24,6 +24,7 @@ import {
   DEFAULT_SESSION, parseSession, restoreProject, SESSION_SETTINGS, SessionContext, sessionProject, sessionSaver, type Session, type SettingsTab,
 } from "./lib/session";
 import { KEYMAP, ShortcutsProvider, useShortcuts, type ShortcutDef } from "./lib/shortcuts";
+import { refreshTextureFolders } from "./lib/textures/folders";
 import { sampleDesign } from "./sample-project";
 import { projectOf } from "@timbr/engine";
 import { ProjectHost } from "./screens/ProjectHost";
@@ -112,6 +113,11 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
   hasProjectRef.current = hasProject;
 
   useEffect(() => saver.update({ project: sessionProject(project), overlayTab: lastTab, settingsTab }), [saver, project, lastTab, settingsTab]);
+  // The texture folders are read a moment after launch, so their textures are there when they are wanted.
+  useEffect(() => {
+    const timer = setTimeout(() => void refreshTextureFolders(), 3000);
+    return () => clearTimeout(timer);
+  }, []);
   // A texture's sheet never stays over another tab.
   useEffect(() => {
     if (overlay !== "textures") setTextureId(undefined);

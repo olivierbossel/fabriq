@@ -4,6 +4,7 @@ mod calibration;
 mod downloads_watch;
 mod dropped_files;
 mod export;
+mod folders;
 mod library;
 mod project_files;
 mod scene_assets;
@@ -13,6 +14,7 @@ mod secrets;
 mod settings;
 pub mod spaces;
 mod storage;
+mod texture_folders;
 mod textures;
 mod texture_browser;
 mod updates;
@@ -45,6 +47,8 @@ pub fn run() {
         .manage(downloads_watch::DownloadsWatch::default())
         .manage(menu::OverlayState::default())
         .manage(updates::Updates::default())
+        .manage(folders::Folders::default())
+        .manage(texture_folders::TextureFolders::default())
         .setup(|app| {
             window_session::open_main_window(app);
             // Windows and Linux pass the files to open as launch arguments (macOS sends RunEvent::Opened).
@@ -163,6 +167,19 @@ pub fn run() {
             local_models::local_model_cancel,
             local_models::local_model_delete,
             local_models::local_system_info,
+            folders::folder_locations,
+            folders::folder_pick_local,
+            folders::folder_smb_shares,
+            folders::folder_smb_browse,
+            folders::folder_add_smb,
+            folders::folder_remove,
+            folders::folder_list,
+            folders::folder_read,
+            texture_folders::texture_folder_index,
+            texture_folders::texture_folder_scan,
+            texture_folders::texture_folder_thumbs,
+            texture_folders::texture_folder_thumb_put,
+            texture_folders::texture_folder_forget,
             updates::update_check,
             updates::update_download,
             updates::update_install,

@@ -70,6 +70,8 @@ export const TextureSchema = z.object({
     manufacturer: z.string().max(200).optional(),
     productRef: z.string().max(200).optional(),
     licenceNote: z.string().max(2000).optional(),
+    /** Where it was picked in a connected texture folder: the folder's id, its name then, and the path in it. */
+    folder: z.object({ id: z.string().max(64), name: z.string().max(200), path: z.string().max(2000) }).optional(),
   }),
   /** Added to the library from a project file (not imported by the user). */
   fromProject: z.boolean().optional(),

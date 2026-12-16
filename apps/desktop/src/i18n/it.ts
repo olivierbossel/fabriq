@@ -10,6 +10,7 @@ import { conversionIt } from "./conversion.it";
 import { shortcutsIt } from "./shortcuts.it";
 import { libraryIt } from "./library.it";
 import { texturesIt } from "./textures.it";
+import { foldersIt } from "./folders.it";
 import { localModelsIt } from "./localModels.it";
 import { updatesIt } from "./updates.it";
 import { machiningIt } from "./machining.it";
@@ -33,6 +34,7 @@ export const it: Messages = {
 
   library: libraryIt,
   textures: texturesIt,
+  folders: foldersIt,
   localModels: localModelsIt,
   updates: updatesIt,
   calibration: calibrationIt,

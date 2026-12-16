@@ -110,3 +110,26 @@ export async function commitImport(c: ImportChoices, store: TextureStore, thumbn
   for (const f of Object.values(c.maps)) if (f) await store.addMap(f.bytes);
   return store.put(record, thumb);
 }
+
+/**
+ * Copies a texture of a connected folder into the library. The same colour image already there is used as it is, with
+ * the settings the workshop gave it. `tile` is what the user typed; otherwise a size in the files wins over `fallback`.
+ */
+export async function importFromFolder(c: {
+  files: readonly FileEntry[];
+  name: string;
+  tile: { width: number; height: number } | null;
+  fallback: { width: number; height: number };
+  source: Texture["source"];
+}, store: TextureStore, thumbnail: (albedo: FileEntry) => Promise<string | null>): Promise<{ stored: StoredTexture; reused: boolean }> {
+  const draft = draftFromFiles(expandFiles(c.files), c.files.length === 1 ? c.files[0]!.name : undefined);
+  const albedo = draft.maps.albedo;
+  if (!albedo) throw new Error("no_image: no colour image in the files");
+  const known = await store.get(textureIdOf(await sha256Hex(albedo.bytes)));
+  if (known) return { stored: known, reused: true };
+  const stored = await commitImport({
+    name: c.name, maps: draft.maps, normalConvention: draft.normalConvention, roughnessFrom: draft.roughnessFrom,
+    tile: c.tile ?? draft.tile ?? c.fallback, grain: "horizontal", source: c.source,
+  }, store, thumbnail);
+  return { stored, reused: false };
+}

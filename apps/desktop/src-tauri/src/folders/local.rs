@@ -1,0 +1,133 @@
+//! A connected folder of this computer (or a network drive the system mounted).
+use super::{hidden, parts, Entry};
+use std::io::{ErrorKind, Read, Write};
+use std::path::{Path, PathBuf};
+
+fn coded(root: &Path, e: std::io::Error) -> String {
+    match e.kind() {
+        // The folder itself is gone: a drive unplugged, a share not mounted.
+        _ if !root.is_dir() => format!("offline: {} is not there", root.display()),
+        ErrorKind::NotFound => format!("not_found: {e}"),
+        ErrorKind::PermissionDenied => format!("denied: {e}"),
+        ErrorKind::AlreadyExists => format!("exists: {e}"),
+        ErrorKind::StorageFull => format!("full: {e}"),
+        _ => format!("failed: {e}"),
+    }
+}
+
+/// The path on disk, following links only while they stay inside the folder.
+fn resolve(root: &Path, path: &str) -> Result<PathBuf, String> {
+    let names = parts(path)?;
+    // On Windows `C:` or a stream name would leave the folder.
+    if cfg!(windows) && names.iter().any(|n| n.contains(':')) {
+        return Err(format!("invalid: {path}"));
+    }
+    let real_root = root.canonicalize().map_err(|e| coded(root, e))?;
+    let full = names.iter().fold(real_root.clone(), |p, n| p.join(n)).canonicalize().map_err(|e| coded(root, e))?;
+    if !full.starts_with(&real_root) {
+        return Err("denied: a link leads outside the folder".into());
+    }
+    Ok(full)
+}
+
+/// Where a new file or folder goes: its parent must be inside.
+fn resolve_new(root: &Path, path: &str) -> Result<PathBuf, String> {
+    let names = parts(path)?;
+    let Some((name, parents)) = names.split_last() else { return Err("invalid: an empty path".into()) };
+    if cfg!(windows) && name.contains(':') {
+        return Err(format!("invalid: {path}"));
+    }
+    Ok(resolve(root, &parents.join("/"))?.join(name))
+}
+
+pub fn list(root: &Path, path: &str) -> Result<Vec<Entry>, String> {
+    let dir = resolve(root, path)?;
+    let mut out = Vec::new();
+    for e in std::fs::read_dir(&dir).map_err(|e| coded(root, e))? {
+        let Ok(e) = e else { continue };
+        let Ok(name) = e.file_name().into_string() else { continue };
+        // Links are left out: a scan could otherwise go round in circles.
+        let Ok(meta) = e.metadata() else { continue };
+        if hidden(&name) || meta.is_symlink() || parts(&name).is_err() {
+            continue;
+        }
+        let modified = meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as i64);
+        out.push(Entry { name, dir: meta.is_dir(), size: if meta.is_dir() { 0 } else { meta.len() }, modified });
+    }
+    Ok(out)
+}
+
+pub fn read(root: &Path, path: &str, limit: u64) -> Result<Vec<u8>, String> {
+    let file = resolve(root, path)?;
+    let meta = std::fs::metadata(&file).map_err(|e| coded(root, e))?;
+    if !meta.is_file() {
+        return Err(format!("invalid: {path} is not a file"));
+    }
+    let mut bytes = Vec::new();
+    std::fs::File::open(&file).and_then(|f| f.take(limit + 1).read_to_end(&mut bytes)).map_err(|e| coded(root, e))?;
+    if bytes.len() as u64 > limit {
+        return Err(format!("too_large: {path}"));
+    }
+    Ok(bytes)
+}
+
+pub fn create_new(root: &Path, path: &str, bytes: &[u8]) -> Result<(), String> {
+    let file = resolve_new(root, path)?;
+    let mut f = std::fs::OpenOptions::new().write(true).create_new(true).open(&file).map_err(|e| coded(root, e))?;
+    if let Err(e) = f.write_all(bytes).and_then(|()| f.sync_all()) {
+        drop(f);
+        // The partial file is ours: created just above.
+        let _ = std::fs::remove_file(&file);
+        return Err(coded(root, e));
+    }
+    Ok(())
+}
+
+pub fn create_dir(root: &Path, path: &str) -> Result<(), String> {
+    let dir = resolve_new(root, path)?;
+    match std::fs::create_dir(&dir) {
+        Err(e) if !(e.kind() == ErrorKind::AlreadyExists && dir.is_dir()) => Err(coded(root, e)),
+        _ => Ok(()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::folders::tests::tempdir;
+
+    #[test]
+    fn reads_lists_and_never_replaces() {
+        let root = tempdir();
+        create_dir(&root, "Egger").unwrap();
+        create_dir(&root, "Egger").unwrap();
+        create_new(&root, "Egger/a.txt", b"one").unwrap();
+        assert!(create_new(&root, "Egger/a.txt", b"two").unwrap_err().starts_with("exists:"));
+        assert_eq!(read(&root, "Egger/a.txt", 10).unwrap(), b"one");
+        assert!(read(&root, "Egger/a.txt", 2).unwrap_err().starts_with("too_large:"));
+        assert!(read(&root, "Egger/b.txt", 2).unwrap_err().starts_with("not_found:"));
+        std::fs::write(root.join(".DS_Store"), b"x").unwrap();
+        let top = list(&root, "").unwrap();
+        assert_eq!(top.len(), 1);
+        assert!(top[0].dir);
+        let inside = list(&root, "Egger").unwrap();
+        assert_eq!((inside[0].name.as_str(), inside[0].size), ("a.txt", 3));
+        assert!(inside[0].modified > 0);
+        std::fs::remove_dir_all(&root).unwrap();
+        assert!(list(&root, "").unwrap_err().starts_with("offline:"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn links_cannot_lead_out() {
+        let root = tempdir();
+        let outside = tempdir();
+        std::fs::write(outside.join("secret.txt"), b"s").unwrap();
+        std::os::unix::fs::symlink(&outside, root.join("out")).unwrap();
+        assert!(read(&root, "out/secret.txt", 10).unwrap_err().starts_with("denied:"));
+        assert!(create_new(&root, "out/new.txt", b"x").unwrap_err().starts_with("denied:"));
+        assert!(list(&root, "").unwrap().is_empty());
+        std::fs::remove_dir_all(root).unwrap();
+        std::fs::remove_dir_all(outside).unwrap();
+    }
+}

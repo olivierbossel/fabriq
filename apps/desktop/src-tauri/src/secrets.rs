@@ -4,20 +4,48 @@ use std::collections::HashMap;
 
 const SERVICE: &str = "ch.timbr.desktop";
 
-fn entry(provider_id: &str) -> Result<keyring::Entry, String> {
-    if provider_id.is_empty() || provider_id.len() > 128 {
-        return Err("invalid provider id".into());
+fn entry_of(kind: &str, id: &str) -> Result<keyring::Entry, String> {
+    if id.is_empty() || id.len() > 128 {
+        return Err(format!("invalid {kind} id"));
     }
-    keyring::Entry::new(SERVICE, &format!("provider:{provider_id}")).map_err(|e| e.to_string())
+    keyring::Entry::new(SERVICE, &format!("{kind}:{id}")).map_err(|e| e.to_string())
 }
 
-/// The stored key for a provider, if any.
-pub fn read(provider_id: &str) -> Result<Option<String>, String> {
-    match entry(provider_id)?.get_password() {
+fn entry(provider_id: &str) -> Result<keyring::Entry, String> {
+    entry_of("provider", provider_id)
+}
+
+fn read_entry(e: &keyring::Entry) -> Result<Option<String>, String> {
+    match e.get_password() {
         Ok(k) => Ok(Some(k)),
         Err(keyring::Error::NoEntry) => Ok(None),
         Err(e) => Err(e.to_string()),
     }
+}
+
+fn delete_entry(e: &keyring::Entry) -> Result<(), String> {
+    match e.delete_credential() {
+        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+/// The stored key for a provider, if any.
+pub fn read(provider_id: &str) -> Result<Option<String>, String> {
+    read_entry(&entry(provider_id)?)
+}
+
+/// The password of a connected SMB folder (`folders/`). Kept as typed: spaces may be part of it.
+pub fn read_folder(id: &str) -> Result<Option<String>, String> {
+    read_entry(&entry_of("folder", id)?)
+}
+
+pub fn set_folder(id: &str, password: &str) -> Result<(), String> {
+    entry_of("folder", id)?.set_password(password).map_err(|e| e.to_string())
+}
+
+pub fn delete_folder(id: &str) -> Result<(), String> {
+    delete_entry(&entry_of("folder", id)?)
 }
 
 #[tauri::command]
@@ -31,10 +59,7 @@ pub fn secret_set(provider_id: String, key: String) -> Result<(), String> {
 
 #[tauri::command]
 pub fn secret_delete(provider_id: String) -> Result<(), String> {
-    match entry(&provider_id)?.delete_credential() {
-        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-        Err(e) => Err(e.to_string()),
-    }
+    delete_entry(&entry(&provider_id)?)
 }
 
 /// Whether a key is stored, per provider. Never the key itself.
