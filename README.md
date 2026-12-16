@@ -38,6 +38,10 @@ Settings › AI models › On this computer lists a catalogue of local models (v
 
 Installed copies update themselves from the public repository [timbr-releases](https://github.com/olivierbossel/timbr-releases). See [docs/RELEASING.md](docs/RELEASING.md) to publish a version.
 
+## Moving to another Mac
+
+`pnpm migrate:export` packs the repository, the update signing key, the app's data and keys, and Claude Code's memory into one encrypted zip; the `setup.sh` inside it restores them on the other Mac and installs the missing tools. `pnpm migrate:check` lists what a Mac has and lacks. See [scripts/migrate/README.md](scripts/migrate/README.md).
+
 ## Repository layout
 
 ```
