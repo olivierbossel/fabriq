@@ -30,6 +30,8 @@ Port 1520 (HMR 1521) is fixed for Tauri. It avoids 1420, the port other Tauri pr
 `pnpm --filter @timbr/desktop exec vite --port 1530` then
 `pnpm --filter @timbr/desktop tauri dev --config '{"build":{"devUrl":"http://localhost:1530","beforeDevCommand":""}}'`.
 
+On macOS, `pnpm dev` signs the app it built with the first "Apple Development" certificate of your keychain (`apps/desktop/scripts/run-signed.sh`), so that **Always Allow** in the keychain's question lasts over rebuilds. Without a certificate the question comes back after each build; `TIMBR_DEV_SIGN_IDENTITY` names another one, or `-` for none.
+
 ## Local models
 
 Settings › AI models › On this computer lists a catalogue of local models (vision, text, embeddings; `packages/ai/src/catalogue.ts`). Download fetches the GGUF files from a pinned Hugging Face commit, checks their sha256 and stores them in the app data folder (`models/`); timbr then checks the model and uses it for the tasks that had no working model. The models run in a bundled llama.cpp `llama-server` (MIT), built from a pinned tag by `apps/desktop/scripts/fetch-llama-server.mjs` into `apps/desktop/src-tauri/binaries/` (static, Metal on Apple Silicon). The built-in provider's address is `http://timbr.local/v1`: the Rust shell starts the model on first use and stops it after 10 idle minutes and when the app quits. Only macOS arm64 is verified; Windows and Linux builds are scripted.
