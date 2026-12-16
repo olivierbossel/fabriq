@@ -45,7 +45,7 @@ apps/desktop/        Tauri 2 app: React 19 UI (src/), Rust shell (src-tauri/)
   PRODUCT.md         Product and design context
   DESIGN.md          Design system (tokens, components) of the UI
 packages/engine/     Furniture engine: design schema, company profile, parts, rules, cost, price, quote
-packages/ai/         AI providers: Anthropic, OpenAI-compatible (OpenAI, Mistral, Ollama, LM Studio, llama.cpp, built-in), Google; local model catalogue, probes, routing, drawing intake
+packages/ai/         AI providers: Anthropic, OpenAI-compatible (OpenAI, Mistral, Mammouth AI, Ollama, LM Studio, llama.cpp, built-in), Google; local model catalogue, probes, routing, drawing intake
 bench/               Drawing intake benchmark: reference drawings, expected designs, reports
 openspec/            Specifications and planned changes (OpenSpec)
 docs/ROADMAP.md      Planned changes, in order

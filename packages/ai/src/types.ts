@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /** Provider kinds the application knows how to talk to. */
-export const PROVIDER_KINDS = ["anthropic", "openai", "mistral", "google", "builtin", "ollama", "lmstudio", "llamacpp", "openai_compatible"] as const;
+export const PROVIDER_KINDS = ["anthropic", "openai", "mistral", "google", "mammouth", "builtin", "ollama", "lmstudio", "llamacpp", "openai_compatible"] as const;
 export type ProviderKind = (typeof PROVIDER_KINDS)[number];
 
 export type WireFormat = "anthropic" | "openai" | "google";
@@ -22,6 +22,8 @@ export const KINDS: Record<ProviderKind, KindInfo> = {
   openai: { wire: "openai", location: "cloud", defaultBaseUrl: "https://api.openai.com/v1", auth: "bearer", name: "OpenAI" },
   mistral: { wire: "openai", location: "cloud", defaultBaseUrl: "https://api.mistral.ai/v1", auth: "bearer", name: "Mistral" },
   google: { wire: "google", location: "cloud", defaultBaseUrl: "https://generativelanguage.googleapis.com/v1beta", auth: "x-goog-api-key", name: "Google Gemini" },
+  // One key for models of many makers (Claude, GPT, Gemini, Mistral…), behind an OpenAI-compatible gateway.
+  mammouth: { wire: "openai", location: "cloud", defaultBaseUrl: "https://api.mammouth.ai/v1", auth: "bearer", name: "Mammouth AI" },
   // Models downloaded from the catalogue and run by the desktop app itself; the shell serves this fixed address.
   builtin: { wire: "openai", location: "local", defaultBaseUrl: "http://timbr.local/v1", auth: "none", name: "On this computer" },
   ollama: { wire: "openai", location: "local", defaultBaseUrl: "http://localhost:11434/v1", auth: "none", name: "Ollama" },

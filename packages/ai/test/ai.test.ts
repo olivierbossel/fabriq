@@ -82,6 +82,25 @@ describe("completion requests", () => {
     expect(body.max_completion_tokens).toBeUndefined();
   });
 
+  it("Mammouth: limits, temperature and JSON mode follow the model behind the gateway", () => {
+    const send = (model: string) => {
+      const req = completionRequest(provider("mammouth"), { model, maxTokens: 4096, temperature: 0, effort: "high", json: true, content: [image] });
+      expect(req.url).toBe("https://api.mammouth.ai/v1/chat/completions");
+      expect(req.auth).toBe("bearer");
+      return JSON.parse(req.body!);
+    };
+    for (const model of ["claude-opus-5-5", "claude-fable-5.2", "claude-opus-4-8", "gpt-5.5", "gpt-6.2-sol", "gemini-4-argon", "kimi-k3"]) {
+      const body = send(model);
+      expect(body.max_tokens).toBe(4096 + REASONING_ALLOWANCE);
+      expect(body.temperature).toBeUndefined();
+    }
+    for (const model of ["gpt-4o", "claude-sonnet-4-6", "mistral-large-4", "llama-4-scout"]) expect(send(model)).toMatchObject({ max_tokens: 4096, temperature: 0 });
+    expect(send("gpt-5.2-chat").max_tokens).toBe(4096);
+    expect(send("gpt-5.2-chat").temperature).toBeUndefined();
+    expect(send("claude-opus-5-5").response_format).toBeUndefined();
+    expect(send("gpt-5.5").response_format).toEqual({ type: "json_object" });
+  });
+
   it("Google: generateContent with inline data and JSON mime type", () => {
     const req = completionRequest(provider("google"), { model: "gemini-x", json: true, content: [image] });
     expect(req.url).toBe("https://generativelanguage.googleapis.com/v1beta/models/gemini-x:generateContent");
@@ -136,6 +155,12 @@ describe("responses", () => {
 });
 
 describe("model listing", () => {
+  it("Mammouth: the list for the key, without image generators", async () => {
+    const { transport, calls } = fake(() => ok({ data: [{ id: "gpt-image-2" }, { id: "gemini-nano-banana-3" }, { id: "gemini-3.1-flash-image-preview" }, { id: "text-embedding-3-small" }, { id: "claude-opus-5-5" }] }));
+    expect(await listModels(transport, provider("mammouth"))).toEqual(["claude-opus-5-5", "text-embedding-3-small"]);
+    expect(calls[0]!.url).toBe("https://api.mammouth.ai/cursor/v1/models");
+  });
+
   it("lists OpenAI-compatible models sorted and unique", async () => {
     const { transport, calls } = fake(() => ok({ data: [{ id: "qwen3:8b" }, { id: "gemma3:12b" }, { id: "qwen3:8b" }] }));
     expect(await listModels(transport, provider("ollama"))).toEqual(["gemma3:12b", "qwen3:8b"]);

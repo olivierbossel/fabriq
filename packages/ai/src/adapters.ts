@@ -51,11 +51,27 @@ const ANTHROPIC_NO_TEMPERATURE = /^claude-(opus|sonnet|haiku|fable)-([5-9]|\d{2}
 export const REASONING_ALLOWANCE = 16_384;
 
 /**
+ * Mammouth serves many makers' models under their own names. These answer without hidden reasoning and take a temperature;
+ * any other model is treated as a reasoning model, so a new one works without a change here.
+ */
+const MAMMOUTH_PLAIN = /^(gpt-4|claude-(opus|sonnet|haiku)-4-[56]|mistral|codestral|devstral|llama|sonar)/i;
+/** OpenAI's chat variants (gpt-5.2-chat): output capped at 16 384 tokens, no room for the allowance. */
+const MAMMOUTH_CHAT = /^gpt-.*-chat/i;
+/** Models that draw instead of writing: of no use to any task. */
+const MAMMOUTH_IMAGE = /image|nano-banana/i;
+
+function mammouthLimits(r: CompleteRequest, maxTokens: number): Record<string, number> {
+  if (MAMMOUTH_PLAIN.test(r.model)) return { max_tokens: maxTokens, ...(r.temperature === undefined ? {} : { temperature: r.temperature }) };
+  return { max_tokens: MAMMOUTH_CHAT.test(r.model) ? maxTokens : maxTokens + REASONING_ALLOWANCE };
+}
+
+/**
  * Output limit and temperature fields of an OpenAI-wire request. OpenAI itself takes `max_completion_tokens` (its newer
  * models refuse `max_tokens`), and its reasoning models no temperature; local and other compatible servers keep `max_tokens`.
  */
 function openaiLimits(p: ProviderConfig, r: CompleteRequest, maxTokens: number): Record<string, number> {
   const temperature: Record<string, number> = r.temperature === undefined ? {} : { temperature: r.temperature };
+  if (p.kind === "mammouth") return mammouthLimits(r, maxTokens);
   if (p.kind !== "openai") return { max_tokens: maxTokens, ...temperature };
   if (OPENAI_REASONING.test(r.model)) return { max_completion_tokens: maxTokens + REASONING_ALLOWANCE };
   return { max_completion_tokens: maxTokens, ...temperature };
@@ -89,7 +105,8 @@ export function completionRequest(p: ProviderConfig, r: CompleteRequest): HttpRe
       return request(p, "POST", "/chat/completions", {
         model: r.model,
         ...openaiLimits(p, r, maxTokens),
-        ...(r.json ? { response_format: { type: "json_object" } } : {}),
+        // Claude has no JSON mode: behind Mammouth it relies on the instruction alone, as with Anthropic itself.
+        ...(r.json && !(p.kind === "mammouth" && /^claude-/i.test(r.model)) ? { response_format: { type: "json_object" } } : {}),
         messages: [
           ...(r.system || r.json ? [{ role: "system", content: [r.system, r.json ? jsonHint : ""].filter(Boolean).join("\n\n") }] : []),
           {
@@ -196,11 +213,15 @@ export async function complete(transport: Transport, p: ProviderConfig, r: Compl
 export async function listModels(transport: Transport, p: ProviderConfig): Promise<string[]> {
   const wire = KINDS[p.kind].wire;
   const path = wire === "anthropic" ? "/v1/models?limit=1000" : wire === "google" ? "/models?pageSize=1000" : "/models";
-  const body = (await send(transport, request(p, "GET", path, undefined, wire === "anthropic" ? ANTHROPIC_HEADERS : {}))) as Record<string, any>;
+  const req = request(p, "GET", path, undefined, wire === "anthropic" ? ANTHROPIC_HEADERS : {});
+  // Mammouth's published API has no /v1/models; this is its list for a key, so it also checks the key.
+  if (p.kind === "mammouth") req.url = req.url.replace(/(\/v1)?\/models$/, "/cursor/v1/models");
+  const body = (await send(transport, req)) as Record<string, any>;
   const ids: string[] = wire === "google"
     ? (body.models ?? [])
         .filter((m: any) => !m.supportedGenerationMethods || ["generateContent", "embedContent", "batchEmbedContents"].some((x) => m.supportedGenerationMethods.includes(x)))
         .map((m: any) => String(m.name).replace(/^models\//, ""))
     : (body.data ?? []).map((m: any) => String(m.id));
-  return [...new Set(ids)].sort((a, b) => a.localeCompare(b));
+  const useful = p.kind === "mammouth" ? ids.filter((id) => !MAMMOUTH_IMAGE.test(id)) : ids;
+  return [...new Set(useful)].sort((a, b) => a.localeCompare(b));
 }

@@ -14,7 +14,7 @@ function fake(handler: (req: HttpRequest) => HttpResponse) {
 const ok = (body: unknown): HttpResponse => ({ status: 200, body: JSON.stringify(body) });
 
 describe("embedding requests", () => {
-  it.each(["openai", "mistral", "ollama", "lmstudio", "llamacpp"] as const)("%s: POST /embeddings with the model and every input", (kind) => {
+  it.each(["openai", "mistral", "mammouth", "ollama", "lmstudio", "llamacpp"] as const)("%s: POST /embeddings with the model and every input", (kind) => {
     const req = embeddingRequest(provider(kind), "bge-m3:latest", ["a", "b"]);
     expect(req.method).toBe("POST");
     expect(req.url).toBe(`${KINDS[kind].defaultBaseUrl}/embeddings`);
