@@ -421,6 +421,7 @@ export const it: Messages = {
     head: { part: "Pezzo", board: "Pannello", length: "Lunghezza", width: "Larghezza", qty: "Qtà", scale: "Lunghezza in scala", edges: "Bordi" },
     edgesAll: "tutti",
     turn: "Ruota venatura (scambia lunghezza e larghezza)",
+    texture: "Texture di questi pezzi",
     side: { length1: "L1", length2: "L2", width1: "La1", width2: "La2" },
   },
 

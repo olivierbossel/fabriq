@@ -1,7 +1,7 @@
 import {
   addMeuble, boardUse, canTurn, duplicateMeuble, edgeUse, flattenProject, MAX_MEUBLES, meubleDesign, meubleOf, parseDesign, parseProjectDesign, removeMeuble,
   renameMeuble, templateDesign, withMeubleDesign, type Build, type CompanyProfile, type Design, type DesignInput, type EngineMessage, type InputIssue,
-  type PartLine, type ProjectDesignInput,
+  type PartLine, type ProjectDesignInput, materialKey,
 } from "@timbr/engine";
 import { FurnitureElevation } from "../components/FurnitureElevation";
 import { Notice, NoticeStack, noticeBody } from "../components/project/Notices";
@@ -61,6 +61,8 @@ import { meubleSource, type ProjectAsset, type ProjectInput } from "../lib/proje
 import type { Scene } from "@timbr/project-file";
 import { useSession, withStep, type Step } from "../lib/session";
 import { useFinishOf } from "../lib/textures/service";
+import { PieceTextureDialog } from "../components/textures/PieceTextureDialog";
+import { piecesOfLine, takesTexture, type PieceEdit } from "../lib/editor/piece-texture";
 import { CHECKS_UI, LIBRARY_UI, MACHINING_UI } from "../lib/features";
 import { usePendingSave } from "../lib/pending-saves";
 
@@ -176,7 +178,11 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   reader: { by: string; onEdit: () => Promise<void> } | null;
 }) {
   const { t } = useI18n();
+  /** The material shown alone in the parts list (`materialKey`). */
   const [board, setBoard] = useState<string | null>(null);
+  /** The parts-list line whose texture is being chosen. */
+  const [texturing, setTexturing] = useState<PartLine | null>(null);
+  const latestEdit = useRef<((edit: PieceEdit) => void) | null>(null);
   const [flaggedOnly, setFlaggedOnly] = useState(false);
   const [hoveredPart, setHoveredPart] = useState<string | null>(null);
   const [hoveredSource, setHoveredSource] = useState<string | null>(null);
@@ -597,7 +603,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
     depth: Math.round(Math.max(...placed.map((c) => c.y + c.depth)) * 10) / 10,
   };
 
-  const parts = build.parts.filter((p) => (!board || p.boardId === board) && (!flaggedOnly || flagged.has(p.id)));
+  const parts = build.parts.filter((p) => (!board || materialKey(p) === board) && (!flaggedOnly || flagged.has(p.id)));
   const partOfSource = hoveredSource ? build.parts.find((p) => p.sources.includes(hoveredSource))?.id ?? null : null;
   const activePart = hoveredPart ?? partOfSource;
   const highlight = new Set(build.parts.find((p) => p.id === activePart)?.sources ?? []);
@@ -609,10 +615,22 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   const turnPart = current && result.build && lastParsed.current && !showAll
     && !readOnly ? (p: PartLine) => change(turnLine(lastParsed.current!, build, profile, p) as DesignInput, null)
     : undefined;
+  const texturable = (p: PartLine) => takesTexture(p, profile);
+  const textureLine = turnPart ? (p: PartLine) => setTexturing(p) : undefined;
+  latestEdit.current = (edit) => {
+    const from = lastParsed.current;
+    if (!from || !lastValid.current) return;
+    const next = edit(from, lastValid.current);
+    if (next !== from) change(next as DesignInput, null);
+  };
+  const textureDialog = texturing && turnPart && (
+    <PieceTextureDialog design={lastParsed.current!} profile={profile} line={texturing} pieces={piecesOfLine(texturing)}
+      onApply={(edit) => latestEdit.current?.(edit)} onClose={() => setTexturing(null)} />
+  );
 
   const partsList = (
     <PartsList parts={parts} total={build.parts.length} boards={profile.boards} messages={messages}
-      hovered={activePart} onHover={setHoveredPart} bandThickness={bandThickness} machining={machiningSource} onTurn={turnPart} canTurn={turnable}
+      hovered={activePart} onHover={setHoveredPart} bandThickness={bandThickness} machining={machiningSource} onTurn={turnPart} canTurn={turnable} onTexture={textureLine} canTexture={texturable}
       before={<BoardLegend boards={profile.boards} use={boards} selected={board} onSelect={setBoard} />} />
   );
 
@@ -636,6 +654,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
           onChange={(next) => change(next as DesignInput, null)}
           undo={{ canUndo: !readOnly && canUndo(history), canRedo: !readOnly && canRedo(history), onUndo: doUndo, onRedo: doRedo }}
           parts={partsList} guesses={convRecord ? { paths: markSet, onConfirm: confirmMark } : undefined} />
+        {textureDialog}
       </Screen>
     );
   }
@@ -734,7 +753,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
               <div className={cn("flex min-h-0 flex-1 flex-col", !current && "opacity-50")}>
                 {/* The legend and the flagged parts scroll with the table, so a short window gives the rows the room. */}
                 <PartsList parts={parts} total={build.parts.length} boards={profile.boards} messages={messages}
-                  hovered={activePart} onHover={setHoveredPart} bandThickness={bandThickness} machining={machiningSource} onTurn={turnPart} canTurn={turnable}
+                  hovered={activePart} onHover={setHoveredPart} bandThickness={bandThickness} machining={machiningSource} onTurn={turnPart} canTurn={turnable} onTexture={textureLine} canTexture={texturable}
                   before={<>
                     <BoardLegend boards={profile.boards} use={boards} selected={board} onSelect={setBoard} />
                     {flaggedOnly && <MessageList t={t} messages={attention} parts={build.parts} onHover={setHoveredPart} compact />}
@@ -773,6 +792,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
         </aside>
         </ResizablePanel>
       </WorkPanels>
+      {textureDialog}
     </Screen>
   );
 }

@@ -1,6 +1,7 @@
 import type { Finish } from "@timbr/engine";
 import { useState } from "react";
 import { useI18n } from "../../i18n";
+import { withTexture } from "../../lib/textures/decor";
 import { NumberField } from "../Field";
 import { InfoTip } from "../InfoTip";
 import { TextureButton, TexturePickerDialog } from "./TexturePicker";
@@ -42,7 +43,7 @@ export function BoardFinish({ boardName, boardColor, value, onChange, readOnly }
       </div>
       {open && (
         <TexturePickerDialog title={boardName} boardColor={boardColor} target={boardName} current={f.textureId} onClose={() => setOpen(false)}
-          onPick={(id) => set({ textureId: id })} />
+          onPick={(id) => onChange(withTexture(f, id))} />
       )}
     </div>
   );

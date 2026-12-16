@@ -246,6 +246,15 @@ export const editor3dEn = {
     inUse: "In this cabinet",
   },
 
+  /** The piece clicked in 3D or selected (its bar over the view). */
+  piece: {
+    label: "Piece",
+    texture: "Texture…",
+    textureHint: "Another texture on this piece only",
+    own: "Texture of its own",
+    group: "Back to the group’s texture",
+  },
+
   grain: {
     label: "Grain",
     turn: "Turn grain",

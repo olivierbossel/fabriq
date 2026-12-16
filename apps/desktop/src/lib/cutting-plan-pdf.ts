@@ -1,5 +1,6 @@
 import type { Board, BoardNesting, Build, NestedSheet, NestingResult } from "@timbr/engine";
 import type { PDFFont, PDFPage, RGB } from "pdf-lib";
+import { materialName, type DecorName } from "./textures/decor";
 import type { Messages } from "../i18n";
 import { area, pct } from "./format";
 import { boardUsage, sheetGroups } from "./nesting";
@@ -17,6 +18,8 @@ export interface CuttingPlanDocument {
   language: "en" | "fr" | "de" | "it";
   t: Messages;
   intl: string;
+  /** Names a texture: boards cut in another one than their own have their own sheets. */
+  decor?: DecorName | undefined;
 }
 
 const MM = 72 / 25.4;
@@ -75,6 +78,8 @@ export async function cuttingPlanPdf(doc: CuttingPlanDocument): Promise<Uint8Arr
     const b = boardOf(id);
     return b ? `${b.supplierRef ?? b.id} · ${fig(b.thickness)}` : id;
   };
+  /** The board's name, with the texture its sheets are in. */
+  const nameOf = (b: { boardId: string; decor?: string }) => materialName(boardOf(b.boardId)?.name ?? "", b.decor, doc.decor ?? ((id) => id));
   const partOf = (id: string) => doc.build.parts.find((p) => p.id === id);
 
   const left = MARGIN;
@@ -190,12 +195,12 @@ export async function cuttingPlanPdf(doc: CuttingPlanDocument): Promise<Uint8Arr
       { share: 0.08, align: "right" }, { share: 0.08, align: "right" }, { share: 0.08, align: "right" }, { share: 0.1, align: "right" },
     ],
     rows: nesting.boards.map((b) => [
-      boardRef(b.boardId), boardOf(b.boardId)?.name ?? "", `${fig(b.sheetLength)} × ${fig(b.sheetWidth)}`, fig(b.trim), String(b.sheets.length),
+      boardRef(b.boardId), nameOf(b), `${fig(b.sheetLength)} × ${fig(b.sheetWidth)}`, fig(b.trim), String(b.sheets.length),
       String(b.sheets.reduce((n, s) => n + s.placements.length, 0)), pct(boardUsage(b), intl), fig(b.offcutArea),
     ]),
   };
   const notes = [
-    ...nesting.boards.filter((b) => b.unplaced.length).map((b) => `${boardRef(b.boardId)}: ${t.sheets.notPlaced([...new Set(b.unplaced.map((u) => u.partId))].join(", "))}`),
+    ...nesting.boards.filter((b) => b.unplaced.length).map((b) => `${[boardRef(b.boardId), b.decor && nameOf(b)].filter(Boolean).join(" · ")}: ${t.sheets.notPlaced([...new Set(b.unplaced.map((u) => u.partId))].join(", "))}`),
     c.positions,
     c.turned,
   ];
@@ -214,7 +219,7 @@ export async function cuttingPlanPdf(doc: CuttingPlanDocument): Promise<Uint8Arr
       let top = newPage();
       page.drawRectangle({ x: left, y: PAGE.h - top - 10, width: 10, height: 10, color: hex(board?.color), borderColor: rule, borderWidth: 0.6 });
       text(boardRef(b.boardId), left + 16, top, 11, { font: bold });
-      text(board?.name ?? "", left + 22 + width(boardRef(b.boardId), 11, bold), top + 1.5, 9, { color: muted });
+      text(nameOf(b), left + 22 + width(boardRef(b.boardId), 11, bold), top + 1.5, 9, { color: muted });
       text(g.count > 1 ? `${name} · ${c.times(g.count)}` : name, right, top, 11, { font: bold, align: "right", color: g.count > 1 ? forest : ink });
       top += 17;
       const info = [`${fig(b.sheetLength)} × ${fig(b.sheetWidth)} mm`, t.sheets.used(pct(sheet.usage, intl)), t.sheets.pieces(sheet.placements.length)];

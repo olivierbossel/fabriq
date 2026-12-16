@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useI18n, type Messages } from "../i18n";
 import { mm } from "../lib/format";
 import { messageText } from "../lib/labels";
+import { decorNames, materialName } from "../lib/textures/decor";
+import { useTexturesVersion } from "../lib/textures/service";
 import { cn } from "@/lib/utils";
 import { Chip } from "./Chip";
 import { InfoTip } from "./InfoTip";
@@ -28,6 +30,10 @@ interface Props {
   onTurn?: ((line: PartLine) => void) | undefined;
   /** Lines whose grain can turn (not glass, not a sloped top). */
   canTurn?: ((line: PartLine) => boolean) | undefined;
+  /** Chooses the texture of a line's pieces. */
+  onTexture?: ((line: PartLine) => void) | undefined;
+  /** Lines that take a texture (not glass). */
+  canTexture?: ((line: PartLine) => boolean) | undefined;
 }
 
 const SIDES = ["length1", "length2", "width1", "width2"] as const;
@@ -42,8 +48,10 @@ function edgeSummary(t: Messages, intl: string, p: PartLine, bandThickness: (id:
 }
 
 /** Parts list with guide words (first and last part in view) and lengths drawn to scale against the sheet. */
-export function PartsList({ parts, total, boards, messages, hovered, onHover, bandThickness, machining, before, onTurn, canTurn }: Props) {
+export function PartsList({ parts, total, boards, messages, hovered, onHover, bandThickness, machining, before, onTurn, canTurn, onTexture, canTexture }: Props) {
   const { t, intl } = useI18n();
+  useTexturesVersion();
+  const decor = decorNames(t);
   const scroller = useRef<HTMLDivElement>(null);
   const [range, setRange] = useState<[number, number]>([0, 0]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -156,10 +164,17 @@ export function PartsList({ parts, total, boards, messages, hovered, onHover, ba
                     ))}
                   </td>
                   <td className={cell}>
-                    <span className="inline-flex items-center gap-1.5" title={b?.name}>
-                      <Chip color={b?.color} textureId={b?.finish?.textureId} />
+                    <span className="inline-flex items-center gap-1.5" title={materialName(b?.name ?? p.boardId, p.decor, decor)}>
+                      {onTexture && canTexture?.(p) ? (
+                        <button type="button" aria-label={`${t.parts.texture} · ${label(p)}`} title={t.parts.texture}
+                          onClick={(e) => { e.stopPropagation(); onTexture(p); }} onKeyDown={(e) => e.stopPropagation()}
+                          className="-m-1 grid place-items-center rounded-sm p-1 hover:bg-muted">
+                          <Chip color={b?.color} textureId={p.decor ?? b?.finish?.textureId} />
+                        </button>
+                      ) : <Chip color={b?.color} textureId={p.decor ?? b?.finish?.textureId} />}
                       <span className="hidden @[560px]:inline">{(b?.supplierRef ?? p.boardId).split(" ")[0]} · </span>
                       {p.thickness}
+                      {p.decor && <span className="hidden max-w-32 truncate text-muted-foreground @[560px]:inline">{decor(p.decor)}</span>}
                     </span>
                   </td>
                   <td className={cn(cell, "text-right")}>{mm(p.length, intl)}</td>

@@ -66,6 +66,8 @@ export class App {
     await this.page.getByRole("button", { name: "Export", exact: true }).click();
     const downloading = this.page.waitForEvent("download");
     await this.page.getByRole("menuitem", { name: item }).click();
+    // Closed, so that the next export opens it again rather than catching it closing.
+    await expect(this.page.getByRole("menu")).toHaveCount(0);
     return downloading;
   }
 

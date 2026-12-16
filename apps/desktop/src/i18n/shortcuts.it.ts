@@ -77,6 +77,7 @@ export const shortcutsIt: typeof shortcutsEn = {
     equalise: "Larghezze uguali",
     turnGrain: "Ruota venatura",
     turnFronts: "Ruota venatura, tutti i frontali",
+    pieceTexture: "Texture del pezzo",
     columnHeight: "Altezza colonna",
     columnDepth: "Profondità colonna",
     columnFullSize: "Colonna a misura piena",

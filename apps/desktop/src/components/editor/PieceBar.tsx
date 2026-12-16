@@ -1,4 +1,4 @@
-import { MoveHorizontal, RotateCwSquare } from "lucide-react";
+import { MoveHorizontal, Paintbrush, RotateCwSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useI18n } from "../../i18n";
@@ -7,14 +7,24 @@ import { mm } from "../../lib/format";
 import { ariaKeys, KEYMAP } from "../../lib/shortcuts";
 import { TipWithKeys } from "../shell/Keys";
 
-/** The targeted piece over the 3D view: its name, length × width (the length is the grain) and the keys that turn it. */
-export function GrainBar({ target, onTurn, onTurnFronts }: { target: GrainTarget; onTurn: () => void; onTurnFronts: (() => void) | null }) {
+/**
+ * The targeted piece over the 3D view: its name, length × width (the length is the grain), the keys that turn it and its
+ * texture. `texture`: the piece has one of its own; null: it takes none (glass).
+ */
+export function PieceBar({ target, onTurn, onTurnFronts, texture, onTexture, onGroupTexture }: {
+  target: GrainTarget;
+  onTurn: () => void;
+  onTurnFronts: (() => void) | null;
+  texture: { own: boolean } | null;
+  onTexture: () => void;
+  onGroupTexture: () => void;
+}) {
   const { t, intl } = useI18n();
   const g = t.ed.grain;
   const k = KEYMAP.design;
   const { line, oversize } = target;
   return (
-    <div role="group" aria-label={g.label} className="floating absolute bottom-16 left-3 flex max-w-[calc(100%-1.5rem)] flex-col gap-1 p-1 pl-2.5 text-xs">
+    <div role="group" aria-label={t.ed.piece.label} className="floating absolute bottom-16 left-3 flex max-w-[calc(100%-1.5rem)] flex-col gap-1 p-1 pl-2.5 text-xs">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="font-semibold">{t.role[line.role]}</span>
         <span className="flex items-center gap-1 tabular-nums text-muted-foreground" title={g.lengthIsGrain}>
@@ -36,8 +46,21 @@ export function GrainBar({ target, onTurn, onTurnFronts }: { target: GrainTarget
               <TooltipContent><TipWithKeys label={g.allFrontsHint} keys={k.turnFronts} /></TooltipContent>
             </Tooltip>
           )}
+          {texture && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button type="button" variant="ghost" size="sm" aria-keyshortcuts={ariaKeys(k.pieceTexture)} onClick={onTexture} className="gap-1.5 text-xs"><Paintbrush />{t.ed.piece.texture}</Button>
+              </TooltipTrigger>
+              <TooltipContent><TipWithKeys label={t.ed.piece.textureHint} keys={k.pieceTexture} /></TooltipContent>
+            </Tooltip>
+          )}
         </span>
       </div>
+      {texture?.own && (
+        <p className="flex items-center gap-2 pb-0.5 text-muted-foreground">{t.ed.piece.own}
+          <Button type="button" variant="link" size="xs" className="h-auto p-0" onClick={onGroupTexture}>{t.ed.piece.group}</Button>
+        </p>
+      )}
       {!target.turnable && <p className="pb-1 text-muted-foreground">{g.fixed}</p>}
       {oversize && (
         <p role="status" className="pb-1 font-medium text-block-foreground">

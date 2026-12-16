@@ -247,6 +247,15 @@ export const editor3dIt: typeof editor3dEn = {
     inUse: "In questo modulo",
   },
 
+  /** The piece clicked in 3D or selected (its bar over the view). */
+  piece: {
+    label: "Pezzo",
+    texture: "Texture…",
+    textureHint: "Un’altra texture solo su questo pezzo",
+    own: "Texture propria",
+    group: "Torna alla texture del gruppo",
+  },
+
   grain: {
     label: "Venatura",
     turn: "Ruota venatura",

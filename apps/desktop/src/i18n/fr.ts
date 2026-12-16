@@ -422,6 +422,7 @@ export const fr: Messages = {
     head: { part: "Pièce", board: "Panneau", length: "Longueur", width: "Largeur", qty: "Qté", scale: "Longueur à l’échelle", edges: "Chants" },
     edgesAll: "tous",
     turn: "Inverser le fil (échanger longueur et largeur)",
+    texture: "Texture de ces pièces",
     side: { length1: "L1", length2: "L2", width1: "l1", width2: "l2" },
   },
 

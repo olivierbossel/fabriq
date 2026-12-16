@@ -3,7 +3,7 @@ import { downloadText, expect, test } from "./fixtures";
 type Page = import("@playwright/test").Page;
 type Locator = import("@playwright/test").Locator;
 
-const bar = (page: Page) => page.getByRole("group", { name: "Grain" });
+const bar = (page: Page) => page.getByRole("group", { name: "Piece", exact: true });
 const preview = (page: Page) => page.getByRole("radiogroup", { name: "Preview" });
 /** The first parts-list line of a role, and its turn button. */
 const line = (page: Page, role: string) => page.getByRole("row", { name: new RegExp(`^P\\d+ ${role}`) }).first();
@@ -53,6 +53,7 @@ test.describe("Turning the grain", () => {
 
   test("from the 3D view: the clicked front, then every front, by button and by key", async ({ page }) => {
     await page.getByRole("tab", { name: "Fronts" }).click();
+    await expect(page.getByRole("img", { name: /^3D view/ })).toBeVisible(); // loaded on demand: its keys come with it
     await page.keyboard.press("Alt+1");
     await page.waitForTimeout(800); // the camera's move
     await pick(page, "Door", GRID);
@@ -88,6 +89,7 @@ test.describe("Turning the grain", () => {
     await height.press("Enter");
     await expect(page.getByRole("img", { name: /^Front elevation, / })).toHaveAccessibleName(/2400 by 2400 millimetres/);
     await height.blur();
+    await expect(page.getByRole("img", { name: /^3D view/ })).toBeVisible(); // loaded on demand: its keys come with it
     await page.keyboard.press("Alt+2");
     await page.waitForTimeout(800);
     await pick(page, "Side", [[0.68, 0.5], [0.75, 0.4], [0.6, 0.6]]);

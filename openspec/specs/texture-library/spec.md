@@ -53,6 +53,13 @@ A finish naming a library texture SHALL show it at real size: in Present renders
 - **WHEN** a texture is only used as the floor of project "Villa Rossi"
 - **THEN** its sheet lists "Villa Rossi" under Used by
 
+### Requirement: Grain kept with a chosen texture
+Choosing a library texture for a part, a slot or a board SHALL store with it whether the texture has a grain. A project file SHALL carry the textures used by single pieces.
+
+#### Scenario: Plain texture
+- **WHEN** a texture whose grain is None is chosen for a shelf of a board without grain
+- **THEN** the shelf may still be turned on the sheet
+
 ### Requirement: Textures interface
 Textures SHALL be a tab of the overlay (⇧⌘T). It SHALL list the places textures come from (All, My textures, then each connected folder with its subfolders) beside cards with thumbnail, name, manufacturer and size, with one search over the place shown, a source filter for the library, a drop zone and an Import… button. The texture pickers SHALL show the same places, with the built-in textures, and the same search. A texture's detail sheet SHALL open inside the overlay and show a live preview on a sample panel in both grain directions, its maps (each replaceable by dropping a file), tile size, grain, rotation, default roughness and tint, source link and licence note, where it is used (profile boards, current project) and Delete; Esc SHALL close the sheet before the overlay. Profile › Boards SHALL have a Finish field: texture (library and built-in, or Import…), roughness and tint, the board colour staying the fallback and the 2D colour. The editor's colour field SHALL offer a Texture override for the selection's slot (element, type or cabinet scope), recent textures among the recent choices, and Reset to the board's.
 

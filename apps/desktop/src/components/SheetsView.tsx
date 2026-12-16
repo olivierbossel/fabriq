@@ -1,4 +1,4 @@
-import type { Board, BoardNesting, NestedSheet, NestingResult, PartLine } from "@timbr/engine";
+import { materialKey, type Board, type BoardNesting, type NestedSheet, type NestingResult, type PartLine } from "@timbr/engine";
 import { ListOrdered } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 import { useI18n } from "../i18n";
 import { area, mm, pct } from "../lib/format";
 import { boardUsage, sheetGroups } from "../lib/nesting";
+import { decorNames } from "../lib/textures/decor";
+import { useTexturesVersion } from "../lib/textures/service";
 import { Chip } from "./Chip";
 
 const FALLBACK = "#d6d2c9";
@@ -44,8 +46,10 @@ export function SheetsView({ nesting, parts, boards, activePart, onHoverPart, pe
   const fig = (v: number) => new Intl.NumberFormat(intl, { maximumFractionDigits: 1, useGrouping: false }).format(v);
   const [board, setBoard] = useState<string>(ALL);
   const [cuts, setCuts] = useState(false);
+  useTexturesVersion();
+  const decorName = decorNames(t);
   const all = nesting?.boards ?? [];
-  const shown = all.filter((b) => board === ALL || b.boardId === board);
+  const shown = all.filter((b) => board === ALL || materialKey(b) === board);
   const boardOf = (id: string) => boards.find((b) => b.id === id);
 
   let body;
@@ -56,7 +60,7 @@ export function SheetsView({ nesting, parts, boards, activePart, onHoverPart, pe
       <div className={cn("grid gap-6 transition-opacity", pending && "opacity-50")} aria-busy={pending || undefined}>
         {caption && <p className="-mb-3 text-2xs text-muted-foreground">{t.sheets.caption(fig(nesting.kerf), fig(all[0]?.trim ?? 0))}</p>}
         {(shown.length ? shown : all).map((b) => (
-          <BoardSheets key={b.boardId} nb={b} board={boardOf(b.boardId)} parts={parts} kerf={nesting.kerf}
+          <BoardSheets key={materialKey(b)} nb={b} board={boardOf(b.boardId)} parts={parts} kerf={nesting.kerf}
             activePart={activePart} onHoverPart={onHoverPart} cuts={cuts} />
         ))}
       </div>
@@ -78,8 +82,8 @@ export function SheetsView({ nesting, parts, boards, activePart, onHoverPart, pe
                 {all.map((b) => {
                   const bd = boardOf(b.boardId);
                   return (
-                    <SelectItem key={b.boardId} value={b.boardId}>
-                      <Chip color={bd?.color} />{bd?.supplierRef ?? b.boardId} · {bd?.thickness}
+                    <SelectItem key={materialKey(b)} value={materialKey(b)}>
+                      <Chip color={bd?.color} textureId={b.decor} />{bd?.supplierRef ?? b.boardId} · {bd?.thickness}{b.decor && ` · ${decorName(b.decor)}`}
                     </SelectItem>
                   );
                 })}
@@ -114,12 +118,15 @@ function BoardSheets({ nb, board, parts, kerf, activePart, onHoverPart, cuts }: 
 }) {
   const { t, intl } = useI18n();
   const groups = sheetGroups(nb);
+  useTexturesVersion();
+  const decor = nb.decor && decorNames(t)(nb.decor);
   const notPlaced = [...new Set(nb.unplaced.map((u) => u.partId))].map((id) => `${id} (${nb.unplaced.filter((u) => u.partId === id).length})`);
   return (
-    <section aria-label={`${board?.supplierRef ?? nb.boardId} · ${board?.name ?? ""}`} className="grid gap-3">
+    <section aria-label={[board?.supplierRef ?? nb.boardId, board?.name ?? "", decor].filter((x) => x !== undefined).join(" · ")} className="grid gap-3">
       <header className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
-        <Chip color={board?.color} size="legend" />
+        <Chip color={board?.color} textureId={nb.decor} size="legend" />
         <span className="font-semibold">{board?.supplierRef ?? nb.boardId} · {board?.thickness ?? ""}</span>
+        {decor && <span>{decor}</span>}
         <span className="min-w-0 truncate text-muted-foreground">{board?.name}</span>
         <span className="flex-1" />
         <span className="text-muted-foreground">

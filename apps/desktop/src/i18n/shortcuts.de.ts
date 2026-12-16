@@ -77,6 +77,7 @@ export const shortcutsDe: typeof shortcutsEn = {
     equalise: "Gleiche Breiten",
     turnGrain: "Faser drehen",
     turnFronts: "Faser drehen, alle Fronten",
+    pieceTexture: "Textur des Teils",
     columnHeight: "Spaltenhöhe",
     columnDepth: "Spaltentiefe",
     columnFullSize: "Spalte volle Grösse",

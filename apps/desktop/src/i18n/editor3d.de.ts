@@ -247,6 +247,15 @@ export const editor3dDe: typeof editor3dEn = {
     inUse: "In diesem Korpus",
   },
 
+  /** The piece clicked in 3D or selected (its bar over the view). */
+  piece: {
+    label: "Teil",
+    texture: "Textur…",
+    textureHint: "Eine andere Textur nur auf diesem Teil",
+    own: "Eigene Textur",
+    group: "Zurück zur Textur der Gruppe",
+  },
+
   grain: {
     label: "Faserrichtung",
     turn: "Faser drehen",

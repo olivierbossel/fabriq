@@ -49,7 +49,7 @@ export function pathText(t: Messages, path: string): string {
     width: t.editor.width, height: t.editor.height, depth: t.editor.depth, door: t.editor.door, drawers: t.editor.drawers,
     shelves: t.editor.shelves, kind: t.editor.kind, id: t.editor.reference, name: t.editor.name,
     carcassBoardId: t.editor.carcassBoard, frontBoardId: t.editor.frontBoard, columns: t.editor.columns,
-    turned: t.ed.grain.label, size: t.editor.clearHeight, front: t.editor.door,
+    turned: t.ed.grain.label, finishes: t.textures.finish.texture, size: t.editor.clearHeight, front: t.editor.door,
   };
   for (let i = 0; i < parts.length; i++) {
     const key = parts[i]!;

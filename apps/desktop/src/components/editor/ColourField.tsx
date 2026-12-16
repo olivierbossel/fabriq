@@ -1,4 +1,4 @@
-import { setMaterial, type ApplyScope, type Board, type MaterialSlot } from "@timbr/engine";
+import { setMaterial, setPanel, setTexture, type ApplyScope, type Board, type MaterialSlot } from "@timbr/engine";
 import { Check, Pencil, Plus } from "lucide-react";
 import { useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -13,15 +13,15 @@ import { boardGroups, boardsForSlot, materialRef, slotValue } from "../../lib/ed
 import type { Selection } from "../../lib/editor/selection";
 import { Chip } from "../Chip";
 import { GenericPanelsDialog } from "../GenericPanelsDialog";
-import { cleanFinish } from "../textures/BoardFinish";
 import { recentTextures, TextureButton, TexturePickerDialog } from "../textures/TexturePicker";
+import { withTexture } from "../../lib/textures/decor";
 import { textureLabel, textureThumb, useTexturesVersion } from "../../lib/textures/service";
 import { InfoTip } from "../InfoTip";
 import { useEditor } from "./context";
 
 /**
- * The colour of one slot of the selection: the board in use with a "Default" badge when it is inherited, the recent
- * colours as one-click circles, and the picker (swatches by kind, a preview and the apply scope).
+ * What one slot of the selection is made of: the panel in use with a "Default" badge when it is inherited, the recent
+ * ones as one-click circles, and the picker (swatches by kind, a preview and the apply scope); then its texture.
  */
 export function ColourField({ sel, slot, label }: { sel: Selection; slot: MaterialSlot; label?: string }) {
   const api = useEditor();
@@ -32,7 +32,9 @@ export function ColourField({ sel, slot, label }: { sel: Selection; slot: Materi
   const recent = api.recentBoards.map((id) => choices.find((b) => b.id === id)).filter((b): b is Board => !!b && b.id !== v.boardId).slice(0, 5);
   const title = label ?? t.ed.colour.slots[slot];
   const apply = (boardId: string | undefined, scope: ApplyScope) => {
-    api.apply(setMaterial(api.design, materialRef(api.design, sel), boardId ? { boardId } : undefined, scope, slot));
+    const ref = materialRef(api.design, sel);
+    // Another panel keeps the texture; back to the default, both go.
+    api.apply(boardId ? setPanel(api.design, ref, boardId, scope, api.profile, slot) : setMaterial(api.design, ref, undefined, scope, slot));
     if (boardId) api.rememberBoard({ boardId });
   };
   return (
@@ -187,8 +189,7 @@ function TextureOverride({ sel, slot, title }: { sel: Selection; slot: MaterialS
     const a = latest.current;
     const cur = slotValue(a.design, sel, slot, a.profile);
     if (!cur.boardId) return;
-    const finish = cleanFinish({ ...cur.finish, textureId });
-    a.apply(setMaterial(a.design, materialRef(a.design, sel), finish ? { boardId: cur.boardId, finish } : { boardId: cur.boardId }, whole ? "element" : sc, slot));
+    a.apply(setTexture(a.design, materialRef(a.design, sel), withTexture(cur.finish, textureId), whole ? "element" : sc, a.profile, slot));
   };
   const recent = recentTextures().filter((id) => id !== shown).slice(0, 4);
   return (

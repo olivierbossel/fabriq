@@ -249,6 +249,15 @@ export const editor3dFr: typeof editor3dEn = {
     inUse: "Dans ce caisson",
   },
 
+  /** The piece clicked in 3D or selected (its bar over the view). */
+  piece: {
+    label: "Pièce",
+    texture: "Texture…",
+    textureHint: "Une autre texture sur cette pièce seulement",
+    own: "Texture propre à la pièce",
+    group: "Revenir à celle du groupe",
+  },
+
   grain: {
     label: "Fil",
     turn: "Inverser le fil",

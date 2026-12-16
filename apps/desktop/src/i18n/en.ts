@@ -427,6 +427,7 @@ export const en = {
     edgesAll: "all",
     /** Edge sides: length 1/2, width 1/2. */
     turn: "Turn grain (swap length and width)",
+    texture: "Texture of these pieces",
     side: { length1: "L1", length2: "L2", width1: "W1", width2: "W2" },
   },
 

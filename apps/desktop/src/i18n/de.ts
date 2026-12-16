@@ -421,6 +421,7 @@ export const de: Messages = {
     head: { part: "Teil", board: "Platte", length: "Länge", width: "Breite", qty: "Anz.", scale: "Länge massstäblich", edges: "Kanten" },
     edgesAll: "alle",
     turn: "Faser drehen (Länge und Breite tauschen)",
+    texture: "Textur dieser Teile",
     side: { length1: "L1", length2: "L2", width1: "B1", width2: "B2" },
   },
 

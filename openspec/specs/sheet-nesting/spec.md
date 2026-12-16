@@ -6,11 +6,11 @@ The cutting plan of a job: how the engine places each board's pieces on its shee
 ## Requirements
 
 ### Requirement: Cutting plan
-The engine SHALL compute a cutting plan per board used by the parts list: every piece (each part line counted by its quantity) placed on sheets of the board so that:
+The engine SHALL compute a cutting plan per board used by the parts list, and per texture where the design gives a board another one than its own: every piece (each part line counted by its quantity) placed on sheets of the board so that:
 - pieces lie inside the sheet less its trim on every edge;
 - any two pieces on a sheet are apart by at least the saw kerf, the kerf being that of the profile's first panel saw that states one (0 without one);
 - every sheet can be cut into its pieces by guillotine cuts (each cut straight across the whole piece being cut);
-- a piece turns 90° only when neither its board nor the part has a grain; otherwise its length runs along the sheet length;
+- a piece turns 90° only when neither its board, its texture nor the part has a grain; otherwise its length runs along the sheet length;
 - every piece that fits the usable sheet area in an allowed orientation is placed exactly once; any other piece is reported as not placed.
 
 The plan SHALL use as few sheets as the method finds, then leave the largest leftover on the last sheet. For each sheet it SHALL give the placed pieces (part id, piece number, position, size along the sheet length and width, turned or not), the cuts in cutting order with their stage, the reusable offcuts (leftovers whose long side is at least the profile's minimum offcut length and short side at least its minimum offcut width), the part and offcut areas and the usage (part area ÷ sheet area); per board also the area lower bound (part area ÷ usable sheet area, rounded up).
@@ -22,6 +22,10 @@ The plan SHALL use as few sheets as the method finds, then leave the largest lef
 #### Scenario: Grain is never turned
 - **WHEN** two 2000 × 1300 mm pieces of a board with grain are planned on a 2800 × 2070 mm sheet
 - **THEN** they are placed on two sheets without turning, while the same pieces without grain fit one sheet turned
+
+#### Scenario: One board in two textures
+- **WHEN** the sides of a cabinet get another texture than its shelves, on the same board
+- **THEN** sides and shelves are on separate sheets
 
 #### Scenario: Piece larger than the sheet
 - **WHEN** a piece is longer than the usable sheet length in every allowed orientation
@@ -46,7 +50,7 @@ On reference jobs (a 10-cabinet kitchen, two wardrobes, generated cut lists of 6
 - **THEN** every board uses as many sheets as PackingSolver and as its area lower bound
 
 ### Requirement: Sheets view
-The project canvas SHALL offer a Sheets mode beside 2D and 3D, showing the cutting plan per board: a heading with the board's chip, code, thickness, name, sheet count, average usage and offcut area; each sheet drawn to scale with its pieces in the board's decor colour and their part ids and sizes, its reusable offcuts with their sizes, and its usage and number of pieces; consecutive identical sheets drawn once with their count. A board choice SHALL limit the view to one board when several are in use, and a Cut order switch SHALL draw the cuts with their numbers. Pointing at a piece SHALL highlight its part line in the parts list and all pieces of that line on the sheets, and pointing at a part line SHALL highlight its pieces. While the plan of the current design is being computed, the previous plan SHALL stay visible, dimmed, with a note.
+The project canvas SHALL offer a Sheets mode beside 2D and 3D, showing the cutting plan per board and texture: a heading with the chip, the board's code, thickness and name, the texture when it is not the board's own, sheet count, average usage and offcut area; each sheet drawn to scale with its pieces in the board's colour and their part ids and sizes, its reusable offcuts with their sizes, and its usage and number of pieces; consecutive identical sheets drawn once with their count. A board choice SHALL limit the view to one board when several are in use, and a Cut order switch SHALL draw the cuts with their numbers. Pointing at a piece SHALL highlight its part line in the parts list and all pieces of that line on the sheets, and pointing at a part line SHALL highlight its pieces. While the plan of the current design is being computed, the previous plan SHALL stay visible, dimmed, with a note.
 
 #### Scenario: Piece linked with the parts list
 - **WHEN** the user points at a shelf on sheet 2
@@ -57,7 +61,7 @@ The project canvas SHALL offer a Sheets mode beside 2D and 3D, showing the cutti
 - **THEN** every sheet shows its cuts numbered in cutting order
 
 ### Requirement: Cutting plan PDF
-The Export menu SHALL offer the cutting plan of the engine's build as a PDF when its plan is computed: a first page with the job (project, current design, date, kerf and trim) and per board its sheets, usage, offcut area and pieces; then one page per sheet (consecutive identical sheets once, with their count) with the sheet drawn to scale, the pieces in their decor colour with ids, sizes and cut numbers, the list of its pieces (part, role, length, width, turned) and its cuts in order (number, stage, direction, position, length); tables too long for the page SHALL continue on the next pages. Texts SHALL be in the interface language. The date printed SHALL be the export date, and the same plan and date SHALL give the same bytes.
+The Export menu SHALL offer the cutting plan of the engine's build as a PDF when its plan is computed: a first page with the job (project, current design, date, kerf and trim) and per board and texture (both named) its sheets, usage, offcut area and pieces; then one page per sheet (consecutive identical sheets once, with their count) with the sheet drawn to scale, the pieces in their board's colour with ids, sizes and cut numbers, the list of its pieces (part, role, length, width, turned) and its cuts in order (number, stage, direction, position, length); tables too long for the page SHALL continue on the next pages. Texts SHALL be in the interface language. The date printed SHALL be the export date, and the same plan and date SHALL give the same bytes.
 
 #### Scenario: Identical sheets
 - **WHEN** the user exports the cutting plan of a project whose plan has 5 sheets of which 3 identical
