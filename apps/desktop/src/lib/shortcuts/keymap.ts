@@ -82,6 +82,7 @@ export const KEYMAP = {
   },
   /** The conversion workspace over the window (DESIGN.md: Conversion workspace). */
   conversion: {
+    /** Reads the drawing before the first version, validates the shown one after. */
     validate: "mod+enter",
     compare: "c",
     point: "p",
@@ -129,6 +130,11 @@ export const KEYMAP = {
     slopeLeft: "shift+l",
     slopeRight: "shift+r",
     slopeHeight: "shift+s",
+    /** The grain of the targeted piece, and of every front of the cabinet shown (or the whole unit). */
+    turnGrain: "shift+g",
+    turnFronts: "shift+alt+g",
+    /** The texture of the targeted piece alone. */
+    pieceTexture: "shift+x",
     /** A fascia on the cabinet's top line, stretched over the whole band (a piece of the unit). */
     addFascia: "shift+a",
     /** A palette of the unit's cabinets (and the whole unit), to pick the one to edit. */

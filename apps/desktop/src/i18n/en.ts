@@ -4,14 +4,15 @@ import { editor3dEn } from "./editor3d.en";
 import { filesEn } from "./files.en";
 import { presentEn } from "./present.en";
 import { hardwareEn } from "./hardware.en";
+import { panelsEn } from "./panels.en";
 import { meublesEn } from "./meubles.en";
 import { conversionEn } from "./conversion.en";
 import { shortcutsEn } from "./shortcuts.en";
 import { libraryEn } from "./library.en";
 import { texturesEn } from "./textures.en";
 import { foldersEn } from "./folders.en";
-import { sharingEn } from "./sharing.en";
 import { baseRulesEn } from "./base-rules.en";
+import { workspaceEn } from "./workspace.en";
 import { localModelsEn } from "./localModels.en";
 import { updatesEn } from "./updates.en";
 import { machiningEn } from "./machining.en";
@@ -40,8 +41,8 @@ export const en = {
   library: libraryEn,
   textures: texturesEn,
   folders: foldersEn,
-  sharing: sharingEn,
   baseRules: baseRulesEn,
+  workspace: workspaceEn,
   localModels: localModelsEn,
   updates: updatesEn,
   calibration: calibrationEn,
@@ -51,6 +52,7 @@ export const en = {
   present: presentEn,
   meubles: meublesEn,
   hw: hardwareEn,
+  panels: panelsEn,
   conversion: conversionEn,
   keys: shortcutsEn,
   rail: {
@@ -426,6 +428,8 @@ export const en = {
     head: { part: "Part", board: "Board", length: "Length", width: "Width", qty: "Qty", scale: "Length to scale", edges: "Edges" },
     edgesAll: "all",
     /** Edge sides: length 1/2, width 1/2. */
+    turn: "Turn grain (swap length and width)",
+    texture: "Texture of these pieces",
     side: { length1: "L1", length2: "L2", width1: "W1", width2: "W2" },
   },
 
@@ -1029,7 +1033,7 @@ export const en = {
   settings: {
     title: "Settings",
     pages: "Settings pages",
-    page: { general: "General", models: "AI models", about: "About" },
+    page: { general: "General", workspace: "Workspace", shares: "SMB shares", models: "AI models", about: "About" },
     language: "Language",
     languageHint: "The language of the interface. Parts keep their numbers; only the words change.",
     about: "About",

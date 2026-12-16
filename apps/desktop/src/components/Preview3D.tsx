@@ -1,4 +1,4 @@
-import { trimIdOfSource, type Board, type PartLayout, type PlacedPart, type ResolvedCabinet } from "@timbr/engine";
+import { trimIdOfSource, type Board, type PieceRef, type PartLayout, type PlacedPart, type ResolvedCabinet } from "@timbr/engine";
 import type { SceneFitting } from "../lib/editor/scene-fittings";
 import { CameraControls, Html, Line } from "@react-three/drei";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
@@ -24,6 +24,7 @@ import { frontMotions, motionAt, sceneHandles, type FrontMotion, type SceneHandl
 import {
   frontList, frontScene, refusalOf, requestFront, resolveOpenFronts, shownEntries, setFrontAmount, toggleFront, type FrontInfo, type FrontScene, type OpenEntry,
 } from "../lib/editor/open-fronts";
+import { pieceKey } from "../lib/editor/grain";
 import { useReducedMotion } from "../lib/use-reduced-motion";
 import { useFrontTransitions, type FrontInteraction } from "./three/useFrontTransitions";
 import {
@@ -63,6 +64,10 @@ interface Props {
   onHoverPart: (partId: string | null) => void;
   /** Editing: clicking a piece reports its design path. */
   onSelectSource?: ((source: string) => void) | undefined;
+  /** Editing: the very piece clicked, also when the click opens or shuts a front. */
+  onPickPiece?: ((piece: PieceRef) => void) | undefined;
+  /** Pieces whose grain is shown: an arrow along their length. */
+  grainOf?: ReadonlySet<string> | undefined;
   /** Editing: pieces of the selection, outlined. */
   isSelected?: ((source: string) => boolean) | undefined;
   /** A whole cabinet lit like a pointed part (pointed at in the 2D whole-unit view). */
@@ -108,7 +113,7 @@ function webglAvailable(): boolean {
 }
 
 /** 3D view of the placed parts. Loaded on demand (three.js is a separate chunk). */
-export default function Preview3D({ layout, boards, cabinets, activePart, onHoverPart, onSelectSource, isSelected, litCabinet, litSource, focus, open: openProp, onOpenChange, children, keys: keyStep, finishOf, fittings }: Props) {
+export default function Preview3D({ layout, boards, cabinets, activePart, onHoverPart, onSelectSource, onPickPiece, grainOf, isSelected, litCabinet, litSource, focus, open: openProp, onOpenChange, children, keys: keyStep, finishOf, fittings }: Props) {
   const { t } = useI18n();
   const [hideFronts, setHideFronts] = useState(false);
   const [exploded, setExploded] = useState(false);
@@ -181,7 +186,7 @@ export default function Preview3D({ layout, boards, cabinets, activePart, onHove
         <Lights layout={layout} />
         <Camera layout={layout} view={view} exploded={exploded} zoom={zoom} reducedMotion={reducedMotion} open={open ? motions : undefined} />
         <Parts fittings={fittings ?? NO_FITTINGS} layout={layout} boards={boards} finishOf={finishOf} activePart={activePart} hideFronts={hideFronts} exploded={exploded} open={open} full={full} amounts={resolved?.amounts ?? EMPTY}
-          info={info} frontsScene={frontsScene} interact={interact} handles={handles} reducedMotion={reducedMotion} onHoverPart={onHoverPart} onSelectSource={onSelectSource} isSelected={isSelected} litCabinet={litCabinet ?? null} litSource={litSource ?? null} colors={colors} />
+          info={info} frontsScene={frontsScene} interact={interact} handles={handles} reducedMotion={reducedMotion} onHoverPart={onHoverPart} onSelectSource={onSelectSource} onPickPiece={onPickPiece} grainOf={grainOf} isSelected={isSelected} litCabinet={litCabinet ?? null} litSource={litSource ?? null} colors={colors} />
         {dimensions && <Dimensions layout={cabinetLayout(layout, focus)} />}
       </Canvas>
 
@@ -334,7 +339,7 @@ interface SceneColors {
 
 const EMPTY: ReadonlyMap<string, number> = new Map();
 
-function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, open, full: motions, amounts, info, frontsScene, interact, handles, reducedMotion, onHoverPart, onSelectSource, isSelected, litCabinet, litSource, colors, fittings }: {
+function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, open, full: motions, amounts, info, frontsScene, interact, handles, reducedMotion, onHoverPart, onSelectSource, onPickPiece, grainOf, isSelected, litCabinet, litSource, colors, fittings }: {
   colors: SceneColors;
   fittings: readonly SceneFitting[];
   layout: PartLayout;
@@ -354,6 +359,8 @@ function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, ope
   reducedMotion: boolean;
   onHoverPart: (partId: string | null) => void;
   onSelectSource?: ((source: string) => void) | undefined;
+  onPickPiece?: ((piece: PieceRef) => void) | undefined;
+  grainOf?: ReadonlySet<string> | undefined;
   isSelected?: ((source: string) => boolean) | undefined;
   litCabinet: string | null;
   litSource: string | null;
@@ -476,7 +483,7 @@ function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, ope
     || (!!isSelected && !open && layout.parts.some((p) => isSelected(p.source) && !FRONT_ROLES.has(p.role) && p.role !== "side" && p.role !== "top"));
   const position = (center: Vec3, offset: Vec3, k: number): Vec3 => [center[0] + offset[0] * k, center[1] + offset[1] * k, center[2] + offset[2] * k];
 
-  useEffect(() => invalidate(), [exploded, hideFronts, activePart, litCabinet, litSource, layout, edges, isSelected, open, invalidate]);
+  useEffect(() => invalidate(), [exploded, hideFronts, activePart, litCabinet, litSource, layout, edges, isSelected, grainOf, open, invalidate]);
   // With rendering on demand, the first frame after a pause gets the whole pause as dt: it counts as one frame.
   const running = useRef(false);
   useFrame((_, rawDt) => {
@@ -504,7 +511,10 @@ function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, ope
   };
   const click = (p: PlacedPart) => (e: ThreeEvent<MouseEvent>) => {
     if (!onSelectSource || e.delta > 4) return; // a drag that orbits is not a click
-    if (interact && motions.has(p.source)) return; // with the fronts open, a click opens or shuts the front
+    const opens = !!interact && motions.has(p.source);
+    if (opens) e.stopPropagation();
+    onPickPiece?.({ source: p.source, role: p.role });
+    if (opens) return; // with the fronts open, a click opens or shuts the front
     e.stopPropagation();
     onSelectSource(p.source);
   };
@@ -534,6 +544,7 @@ function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, ope
         <mesh geometry={shaped?.geometry ?? textured?.geometry ?? unitBox} material={material} scale={textured || shaped ? 1 : size} castShadow={!glass} receiveShadow
           onPointerOver={over(p)} onPointerOut={() => !fronts.dragging() && onHoverPart(null)} onClick={click(p)} {...(movedBy.has(i) ? {} : fronts.still)} />
         <lineSegments geometry={shaped?.edges ?? unitEdges} material={chosen || lit ? edges.lit : ghosted || glass ? edges.ghost : edges.normal} scale={shaped ? 1 : size} raycast={() => null} />
+        {grainOf?.has(pieceKey(p)) && <GrainArrow piece={p} color={colors.highlight} />}
       </group>
     );
   };
@@ -560,6 +571,25 @@ function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, ope
       {fittings.filter((f) => !f.source || !motions.has(f.source)).map((f, j) => <FittingMesh key={`fs${j}`} f={f} pivot={[0, 0, 0]} material={materials.handle(f.finish)} />)}
     </group>
   );
+}
+
+/** A two-way arrow through the middle of a piece, along its grain (its length), over whatever is in front of it. */
+function GrainArrow({ piece, color }: { piece: PlacedPart; color: string }) {
+  const points = useMemo(() => {
+    const size = { x: piece.dx, y: piece.dy, z: piece.dz };
+    const L = size[piece.axes.length], W = size[piece.axes.width];
+    const half = L * 0.35, head = Math.min(half * 0.5, W * 0.3, 60);
+    // Scene axes: the layout's x, z (up) and -y, as in `sceneBox`.
+    const at = (l: number, w: number): Vec3 => {
+      const v = { x: 0, y: 0, z: 0 };
+      v[piece.axes.length] = l;
+      v[piece.axes.width] = w;
+      return [v.x, v.z, -v.y];
+    };
+    const tip = (s: 1 | -1): Vec3[] => [at(s * half, 0), at(s * (half - head), head * 0.6), at(s * half, 0), at(s * (half - head), -head * 0.6), at(s * half, 0)];
+    return [...tip(-1), ...tip(1)];
+  }, [piece]);
+  return <Line points={points} color={color} lineWidth={3} depthTest={false} transparent renderOrder={10} raycast={() => null} />;
 }
 
 const NO_FITTINGS: readonly SceneFitting[] = [];

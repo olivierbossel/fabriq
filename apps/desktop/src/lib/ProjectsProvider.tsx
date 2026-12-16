@@ -3,6 +3,7 @@ import { sampleProject } from "../sample-project";
 import { platform, type RecentFile } from "./platform";
 import { ProjectsContext } from "./projects-context";
 import type { ProjectSummary } from "./projects";
+import { itemsPulled } from "./workspace/events";
 
 /** The sample project is added once, on the first start with a never-seeded store. */
 let seeding: Promise<unknown> | null = null;
@@ -33,6 +34,9 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void reload();
   }, [reload]);
+  useEffect(() => itemsPulled.on((keys) => {
+    if ([...keys].some((k) => k.startsWith("project."))) void reload();
+  }), [reload]);
   const value = useMemo(() => ({ projects, recent, error, reload }), [projects, recent, error, reload]);
   return <ProjectsContext.Provider value={value}>{children}</ProjectsContext.Provider>;
 }

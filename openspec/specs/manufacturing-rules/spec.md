@@ -99,3 +99,10 @@ The engine SHALL refuse with blocking messages: a slope whose low side is at or 
 #### Scenario: With column sizes
 - **WHEN** a unit with a column of its own height gets a sloped top
 - **THEN** a blocking message says a slope and column sizes cannot be combined, and the unit derives level
+
+### Requirement: Checks of turned pieces
+Checks on a door's height and width, a flap, a drawer front's height and a shelf's span SHALL use the piece as it stands, whatever its grain. The sheet check SHALL NOT rotate a piece whose grain is set.
+
+#### Scenario: Turned side taller than the sheet's width
+- **WHEN** a 2320 mm side is turned on a 2800 × 2070 board without grain
+- **THEN** it is reported as too large for the sheet

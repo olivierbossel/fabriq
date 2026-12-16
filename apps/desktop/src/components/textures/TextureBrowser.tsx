@@ -9,7 +9,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useI18n } from "../../i18n";
 import { openLink } from "../../lib/open-link";
 import { platform } from "../../lib/platform";
-import { settingsApplied, settingsTouched } from "../../lib/sharing/events";
+import { settingsApplied, settingsTouched } from "../../lib/workspace/events";
 import { ariaKeys, KEYMAP } from "../../lib/shortcuts";
 import {
   DEFAULT_BROWSER_SETTINGS, downloadEntries, downloadSource, MTEXTUR_HOME, mtexturUrl, parseBrowserSettings, TEXTURE_BROWSER_SETTINGS,

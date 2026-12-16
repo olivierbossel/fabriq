@@ -204,14 +204,14 @@ export const editor3dDe: typeof editor3dEn = {
   },
 
   colour: {
-    title: "Farbe",
+    title: "Platte",
     slots: { carcass: "Korpus", front: "Fronten", shelf: "Tablare", back: "Rückwand", drawerBox: "Schubladenkasten", glass: "Glas" },
     default: "Standard",
     defaultHint: "Übernommen vom Korpus, vom Entwurf oder vom Firmenprofil",
-    change: "Farbe ändern",
+    change: "Platte ändern",
     recent: "Zuletzt",
-    pick: "Farbe wählen",
-    pickHint: "Platten des Firmenprofils, nach Art",
+    pick: "Platte wählen",
+    pickHint: "Platten des Firmenprofils: zuerst die Standardplatten, dann nach Art",
     scope: "Anwenden auf",
     scopes: { element: "Dieses", type: "Alle dieser Art", cabinet: "Ganzer Korpus" },
     reset: "Standard verwenden",
@@ -245,6 +245,26 @@ export const editor3dDe: typeof editor3dEn = {
     noneNote: "Kein Griff, keine Löcher",
     apply: "Anwenden",
     inUse: "In diesem Korpus",
+  },
+
+  /** The piece clicked in 3D or selected (its bar over the view). */
+  piece: {
+    label: "Teil",
+    texture: "Textur…",
+    textureHint: "Eine andere Textur nur auf diesem Teil",
+    own: "Eigene Textur",
+    group: "Zurück zur Textur der Gruppe",
+  },
+
+  grain: {
+    label: "Faserrichtung",
+    turn: "Faser drehen",
+    turnHint: "Tauscht Länge und Breite",
+    allFronts: "Alle Fronten",
+    allFrontsHint: "Faser aller gezeigten Fronten drehen",
+    lengthIsGrain: "Die Länge folgt der Faser",
+    fixed: "Die Richtung dieses Teils ist fest.",
+    oversize: (l: string, w: string) => `Mit dieser Faser zu gross für die Platte (${l} × ${w})`,
   },
 
   view: {

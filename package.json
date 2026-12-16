@@ -9,7 +9,9 @@
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
     "bench:intake": "pnpm --silent --filter @timbr/bench intake",
-    "e2e": "pnpm --filter @timbr/e2e e2e"
+    "e2e": "pnpm --filter @timbr/e2e e2e",
+    "migrate:export": "bash scripts/migrate/export.sh",
+    "migrate:check": "bash scripts/migrate/setup.sh --check"
   },
   "packageManager": "pnpm@12.14.0"
 }

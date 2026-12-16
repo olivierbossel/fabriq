@@ -1,10 +1,11 @@
 import { readFileSync } from "node:fs";
-import { designV1JsonSchema, sampleSwissWorkshop, type DesignV1Input } from "@timbr/engine";
+import { designV1JsonSchema, parseProfile, sampleSwissWorkshop, STANDARD_BOARDS, type DesignV1Input } from "@timbr/engine";
 import { describe, expect, it } from "vitest";
 import {
   DESIGN_DESCRIPTION, extractAnswer, intakeSystemPrompt, KINDS, normalisePath, runIntake,
   type HttpRequest, type HttpResponse, type IntakeProgress, type ProviderConfig,
 } from "../src/index.ts";
+import { boardsText } from "../src/intake.ts";
 
 const provider: ProviderConfig = { id: "p-ollama", kind: "ollama", name: "Ollama", baseUrl: KINDS.ollama.defaultBaseUrl, checks: {} };
 const image = { type: "image" as const, mediaType: "image/png" as const, base64: "AAAA" };
@@ -63,6 +64,22 @@ describe("intake pipeline", () => {
     expect(body.temperature).toBe(0);
     expect(body.messages[0].content).toContain("BOTTOM TO TOP");
     expect(body.messages.at(-1).content[0].type).toBe("image_url");
+  });
+
+  it("sends the person's instructions with every attempt, and changes nothing without any", async () => {
+    const said = "Façades chêne, 2 tiroirs à gauche";
+    const t = scripted(answer("no"), answer({ design: valid }));
+    const r = await run(t.transport, { instructions: `  ${said}\n` });
+    expect(r.status).toBe("ok");
+    expect(t.userText(0)).toContain(said);
+    expect(t.userText(1)).toContain("not a JSON object");
+    expect(t.userText(1)).toContain(said);
+    const plain = scripted(answer({ design: valid }));
+    const blank = scripted(answer({ design: valid }));
+    await run(plain.transport);
+    await run(blank.transport, { instructions: "  " });
+    expect(blank.calls[0]!.body).toBe(plain.calls[0]!.body);
+    expect(plain.userText(0)).not.toContain("Instructions from the person");
   });
 
   it("keeps each cabinet's box in the drawing, dropping malformed ones and unknown ids", async () => {
@@ -272,5 +289,20 @@ describe("prompt and schema", () => {
     expect(extractAnswer({ design: { schemaVersion: 1, cabinets: [] }, notes: ["a", 3], uncertain: "cabinets.0.width", price: 1 }))
       .toEqual({ design: { schemaVersion: 1, cabinets: [] }, notes: ["a"], uncertain: ["cabinets.0.width"] });
     expect(extractAnswer("text").design).toBeUndefined();
+  });
+});
+
+describe("generic panels in the prompt", () => {
+  const generic = (id: string) => structuredClone(STANDARD_BOARDS.find((b) => b.id === id)!);
+  it("are left out beside the workshop's own decors, unless the settings use them", () => {
+    const own = parseProfile(sampleSwissWorkshop);
+    const p = { ...own, boards: [...own.boards, generic("MEL-19"), generic("PLY-18")] };
+    expect(boardsText(p)).toBe(boardsText(own));
+    const used = boardsText({ ...p, construction: { ...p.construction, carcassBoardId: "MEL-19" } });
+    expect(used).toContain('"MEL-19"');
+    expect(used).not.toContain('"PLY-18"');
+  });
+  it("are named when there is nothing else", () => {
+    expect(boardsText({ ...parseProfile(sampleSwissWorkshop), boards: [generic("PLY-18")] })).toContain('"PLY-18"');
   });
 });

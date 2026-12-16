@@ -12,6 +12,7 @@ import { round1 } from "./units.ts";
 import { slopeMinHeight } from "./limits.ts";
 import { hardwareOf, ROLE_KIND, type HardwareRole } from "./hardware-catalog.ts";
 import { ceilingAt, nodeRiseAt, slopeOf, type SlopeGeometry } from "./slope.ts";
+import { turnedKeys } from "./grain.ts";
 import { fasciasOf, fillerOf, fillersOf, liftTrims, plinthId } from "./trims.ts";
 
 /* Resolved design ------------------------------------------------------------------------------------ */
@@ -255,6 +256,8 @@ export interface ResolvedCabinet {
    * (x from its left outer face, y from its carcass front, z from its own floor), its sizes and board.
    */
   worktop?: { x: number; y: number; z: number; length: number; depth: number; thickness: number; boardId: string };
+  /** Keys of the pieces whose grain is turned (grain.ts); absent when none is. */
+  turned?: string[];
   doubleSided: boolean;
   /** As given in the design; without one the layout puts the cabinet after the previous one. */
   placement?: { x: number; y: number; z?: number; rotation: 0 | 90 | 180 | 270; against: "wall" | "free" };
@@ -981,6 +984,8 @@ export function resolveCabinet(cab: Cabinet, profile: CompanyProfile, messages: 
   if (Object.keys(choices).length) r.hardware = choices;
   if (cab.feet?.count) r.feet = cab.feet.count;
   if (cab.hangers?.count) r.hangers = cab.hangers.count;
+  const turned = turnedKeys(design, cab);
+  if (turned.length) r.turned = turned;
   // Keep the v1 key order first (readable snapshots).
   return r;
 }

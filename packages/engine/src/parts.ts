@@ -68,11 +68,15 @@ export interface RawPart {
   cabinetId: string;
   role: PartRole;
   boardId: string;
+  /** Texture the piece is cut in, when the design gives it another one than its board's (`partDecor`). */
+  decor?: string;
   /** Main axis in mm: the grain direction when the board has one. */
   length: number;
   width: number;
   thickness: number;
   grain: "length" | "none";
+  /** The piece's grain was turned in the design: its length and width are swapped from its role's usual ones (grain.ts). */
+  turned?: true;
   edges: PartEdges;
   operations: PartOperations;
   /** Cuts at an angle (a piece under a sloped top); absent on rectangular pieces. */

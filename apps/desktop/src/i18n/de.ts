@@ -5,14 +5,15 @@ import { editor3dDe } from "./editor3d.de";
 import { filesDe } from "./files.de";
 import { presentDe } from "./present.de";
 import { hardwareDe } from "./hardware.de";
+import { panelsDe } from "./panels.de";
 import { meublesDe } from "./meubles.de";
 import { conversionDe } from "./conversion.de";
 import { shortcutsDe } from "./shortcuts.de";
 import { libraryDe } from "./library.de";
 import { texturesDe } from "./textures.de";
 import { foldersDe } from "./folders.de";
-import { sharingDe } from "./sharing.de";
 import { baseRulesDe } from "./base-rules.de";
+import { workspaceDe } from "./workspace.de";
 import { localModelsDe } from "./localModels.de";
 import { updatesDe } from "./updates.de";
 import { machiningDe } from "./machining.de";
@@ -37,8 +38,8 @@ export const de: Messages = {
   library: libraryDe,
   textures: texturesDe,
   folders: foldersDe,
-  sharing: sharingDe,
   baseRules: baseRulesDe,
+  workspace: workspaceDe,
   localModels: localModelsDe,
   updates: updatesDe,
   calibration: calibrationDe,
@@ -48,6 +49,7 @@ export const de: Messages = {
   present: presentDe,
   meubles: meublesDe,
   hw: hardwareDe,
+  panels: panelsDe,
   conversion: conversionDe,
   keys: shortcutsDe,
   rail: {
@@ -420,6 +422,8 @@ export const de: Messages = {
     parts: (n) => plural(n, "Teil", "Teile"),
     head: { part: "Teil", board: "Platte", length: "Länge", width: "Breite", qty: "Anz.", scale: "Länge massstäblich", edges: "Kanten" },
     edgesAll: "alle",
+    turn: "Faser drehen (Länge und Breite tauschen)",
+    texture: "Textur dieser Teile",
     side: { length1: "L1", length2: "L2", width1: "B1", width2: "B2" },
   },
 
@@ -1021,7 +1025,7 @@ export const de: Messages = {
   settings: {
     title: "Einstellungen",
     pages: "Einstellungsseiten",
-    page: { general: "Allgemein", models: "KI-Modelle", about: "Über" },
+    page: { general: "Allgemein", workspace: "Arbeitsbereich", shares: "SMB-Freigaben", models: "KI-Modelle", about: "Über" },
     language: "Sprache",
     languageHint: "Die Sprache der Oberfläche. Teile behalten ihre Zahlen, nur die Wörter ändern sich.",
     about: "Über",

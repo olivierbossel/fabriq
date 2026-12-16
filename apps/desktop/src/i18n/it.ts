@@ -5,14 +5,15 @@ import { editor3dIt } from "./editor3d.it";
 import { filesIt } from "./files.it";
 import { presentIt } from "./present.it";
 import { hardwareIt } from "./hardware.it";
+import { panelsIt } from "./panels.it";
 import { meublesIt } from "./meubles.it";
 import { conversionIt } from "./conversion.it";
 import { shortcutsIt } from "./shortcuts.it";
 import { libraryIt } from "./library.it";
 import { texturesIt } from "./textures.it";
 import { foldersIt } from "./folders.it";
-import { sharingIt } from "./sharing.it";
 import { baseRulesIt } from "./base-rules.it";
+import { workspaceIt } from "./workspace.it";
 import { localModelsIt } from "./localModels.it";
 import { updatesIt } from "./updates.it";
 import { machiningIt } from "./machining.it";
@@ -37,8 +38,8 @@ export const it: Messages = {
   library: libraryIt,
   textures: texturesIt,
   folders: foldersIt,
-  sharing: sharingIt,
   baseRules: baseRulesIt,
+  workspace: workspaceIt,
   localModels: localModelsIt,
   updates: updatesIt,
   calibration: calibrationIt,
@@ -48,6 +49,7 @@ export const it: Messages = {
   present: presentIt,
   meubles: meublesIt,
   hw: hardwareIt,
+  panels: panelsIt,
   conversion: conversionIt,
   keys: shortcutsIt,
   rail: {
@@ -420,6 +422,8 @@ export const it: Messages = {
     parts: (n) => plural(n, "pezzo", "pezzi"),
     head: { part: "Pezzo", board: "Pannello", length: "Lunghezza", width: "Larghezza", qty: "Qtà", scale: "Lunghezza in scala", edges: "Bordi" },
     edgesAll: "tutti",
+    turn: "Ruota venatura (scambia lunghezza e larghezza)",
+    texture: "Texture di questi pezzi",
     side: { length1: "L1", length2: "L2", width1: "La1", width2: "La2" },
   },
 
@@ -1021,7 +1025,7 @@ export const it: Messages = {
   settings: {
     title: "Impostazioni",
     pages: "Pagine delle impostazioni",
-    page: { general: "Generale", models: "Modelli IA", about: "Informazioni" },
+    page: { general: "Generale", workspace: "Area di lavoro", shares: "Condivisioni SMB", models: "Modelli IA", about: "Informazioni" },
     language: "Lingua",
     languageHint: "La lingua dell’interfaccia. I pezzi mantengono i loro numeri, cambiano solo le parole.",
     about: "Informazioni",

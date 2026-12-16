@@ -66,3 +66,10 @@ A piece cut to a sloped top SHALL be placed with its true outline across one axi
 #### Scenario: Sloped side
 - **WHEN** a unit's top is low on the left
 - **THEN** the left side's outline is a quadrilateral whose top edge follows the slope, inside the side's box
+
+### Requirement: Turned pieces in the layout
+A turned piece SHALL keep its place and its box; only its length and width axes SHALL swap.
+
+#### Scenario: Turned door
+- **WHEN** a door is turned
+- **THEN** its box is the same and its length axis is horizontal

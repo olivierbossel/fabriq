@@ -1,3 +1,5 @@
+import { materialKey, materialsOf } from "@timbr/engine";
+import { decorNames, materialName } from "../../lib/textures/decor";
 import {
   addColumnAt, columnMinWidth, setTopSlope, slopeHeightRange, slopeOf, columnSizeRange, equaliseColumns, setCabinetSize, setColumnSize, lookup, merge, mirrorCabinet, nudgeUpright, remove, resolvedNodeOf, setColumnWidth, setFront, setNodeSize, split,
   fillersOf, frontEdges, removeTrim, setFiller, topBand, unitSource, updateTrim, pathOfRef, TEMPLATE_IDS, updateCabinet, updateElement, type Design, type DesignRef, type Element, type Front, type FrontKind, type MaterialSlot,
@@ -492,15 +494,14 @@ function CabinetPanelView({ panel, cabinet, back }: { panel: CabinetPanel; cabin
     );
   } else if (panel === "colours") {
     const slots: MaterialSlot[] = ["carcass", "front", "shelf", "back", "drawerBox", ...(api.hasGlass ? ["glass" as const] : [])];
-    const used = [...new Set(api.build.parts.filter((p) => p.cabinetId === cab.id).map((p) => p.boardId))]
-      .map((id) => api.profile.boards.find((b) => b.id === id)).filter((b) => !!b);
+    const used = materialsOf(api.build.parts.filter((p) => p.cabinetId === cab.id), api.profile.boards);
     body = (
       <>
         {slots.map((s) => <ColourField key={s} sel={sel} slot={s} />)}
         <Group label={t.ed.colour.inUse}>
           <ul className="grid gap-1.5">
-            {used.map((b) => (
-              <li key={b.id} className="flex items-center gap-2 text-sm"><Chip color={b.color} textureId={b.finish?.textureId} /><span className="truncate">{b.name}</span><span className="ml-auto text-xs text-muted-foreground tabular-nums">{mm(b.thickness, intl)}</span></li>
+            {used.map(({ board: b, decor }) => (
+              <li key={materialKey({ boardId: b.id, decor })} className="flex items-center gap-2 text-sm"><Chip color={b.color} textureId={decor ?? b.finish?.textureId} /><span className="truncate">{materialName(b.name, decor, decorNames(t))}</span><span className="ml-auto text-xs text-muted-foreground tabular-nums">{mm(b.thickness, intl)}</span></li>
             ))}
           </ul>
         </Group>

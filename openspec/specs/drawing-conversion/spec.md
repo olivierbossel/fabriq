@@ -10,7 +10,7 @@ In the desktop app and the browser preview, a PNG, JPEG, WebP or PDF file droppe
 
 #### Scenario: Drop on a project step
 - **WHEN** a project is open on the Render step and the user drops `sideboard.png` in the middle of the window
-- **THEN** the conversion workspace opens with that drawing and the reading starts
+- **THEN** the conversion workspace opens with that drawing and waits for the user to read it
 
 #### Scenario: Drop on the welcome canvas
 - **WHEN** no project is open and the user drops `wardrobe.pdf` on the window
@@ -29,11 +29,15 @@ In the desktop app and the browser preview, a PNG, JPEG, WebP or PDF file droppe
 - **THEN** the app asks "Start over with <file>?", and Cancel keeps the 3 versions
 
 ### Requirement: Conversion workspace
-A conversion SHALL open a full-window workspace over the main window, with or without an open project. It SHALL show the drawing (zoom and pan; the page select for a PDF), the current version as a 3D model or a front view (V toggles; 3D by default), and a rail with a Rework tab (default) and a Values tab. The top bar SHALL show the file name, the versions, Compare, Discard and Validate… (⌘↵). When no usable model is routed to `drawing_intake`, the workspace SHALL say so and offer to open Settings › AI models. Reading SHALL start as soon as the drawing (or the chosen PDF page) is ready; the rail SHALL show the attempt number and the problems being corrected, and Cancel. Discard (and Esc when nothing is being typed) SHALL close the workspace and store nothing, after a confirmation when there are versions.
+A conversion SHALL open a full-window workspace over the main window, with or without an open project. It SHALL show the drawing (zoom and pan; the page select for a PDF), the current version as a 3D model or a front view (V toggles; 3D by default), and a rail with a Rework tab (default) and a Values tab. The top bar SHALL show the file name, the versions, Compare, Discard and Validate… (⌘↵). When no usable model is routed to `drawing_intake`, the workspace SHALL say so and offer to open Settings › AI models. Nothing SHALL be sent to a model before the user asks for it: before the first version, the Rework tab SHALL show an optional instructions field with the focus (↵ is a new line) and Read the drawing (⌘↵; Read this page for a PDF of several pages). The instructions SHALL be sent with the reading, SHALL stay in the field after a failed or cancelled reading, and SHALL be kept and shown with version 1. While a reading runs, the rail SHALL show the attempt number and the problems being corrected, and Cancel. Discard (and Esc when nothing is being typed) SHALL close the workspace and store nothing, after a confirmation when there are versions.
 
-#### Scenario: Reading on open
-- **WHEN** a PNG is dropped and a model is routed to drawing intake
-- **THEN** the workspace shows the drawing and "Reading the drawing · attempt 1 of 3", then version 1 in 3D
+#### Scenario: Instructions before reading
+- **WHEN** a PNG is dropped, a model is routed to drawing intake and the user has not chosen Read the drawing
+- **THEN** the workspace shows the drawing and the instructions field, and no request was sent
+
+#### Scenario: Reading with instructions
+- **WHEN** the user types "oak fronts" and presses ⌘↵
+- **THEN** the workspace shows "Reading the drawing · attempt 1 of 3", then version 1 in 3D
 
 #### Scenario: No model
 - **WHEN** no model is routed to drawing intake and a drawing is dropped

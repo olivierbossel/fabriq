@@ -1,9 +1,11 @@
 import { machineParts, type Board, type CompanyProfile, type EngineMessage, type PartLine, type ResolvedCabinet } from "@timbr/engine";
-import { Drill } from "lucide-react";
+import { ArrowLeftRight, Drill } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useI18n, type Messages } from "../i18n";
 import { mm } from "../lib/format";
 import { messageText } from "../lib/labels";
+import { decorNames, materialName } from "../lib/textures/decor";
+import { useTexturesVersion } from "../lib/textures/service";
 import { cn } from "@/lib/utils";
 import { Chip } from "./Chip";
 import { InfoTip } from "./InfoTip";
@@ -24,6 +26,14 @@ interface Props {
   machining?: { build: { cabinets: ResolvedCabinet[]; parts: PartLine[] }; profile: CompanyProfile } | null;
   /** Shown above the guide words inside the scrolling area (the board legend): it scrolls away to give the rows room. */
   before?: ReactNode;
+  /** Turns the grain of a line's pieces (its length and width swap); without it, lines only show theirs. */
+  onTurn?: ((line: PartLine) => void) | undefined;
+  /** Lines whose grain can turn (not glass, not a sloped top). */
+  canTurn?: ((line: PartLine) => boolean) | undefined;
+  /** Chooses the texture of a line's pieces. */
+  onTexture?: ((line: PartLine) => void) | undefined;
+  /** Lines that take a texture (not glass). */
+  canTexture?: ((line: PartLine) => boolean) | undefined;
 }
 
 const SIDES = ["length1", "length2", "width1", "width2"] as const;
@@ -38,8 +48,10 @@ function edgeSummary(t: Messages, intl: string, p: PartLine, bandThickness: (id:
 }
 
 /** Parts list with guide words (first and last part in view) and lengths drawn to scale against the sheet. */
-export function PartsList({ parts, total, boards, messages, hovered, onHover, bandThickness, machining, before }: Props) {
+export function PartsList({ parts, total, boards, messages, hovered, onHover, bandThickness, machining, before, onTurn, canTurn, onTexture, canTexture }: Props) {
   const { t, intl } = useI18n();
+  useTexturesVersion();
+  const decor = decorNames(t);
   const scroller = useRef<HTMLDivElement>(null);
   const [range, setRange] = useState<[number, number]>([0, 0]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -152,14 +164,32 @@ export function PartsList({ parts, total, boards, messages, hovered, onHover, ba
                     ))}
                   </td>
                   <td className={cell}>
-                    <span className="inline-flex items-center gap-1.5" title={b?.name}>
-                      <Chip color={b?.color} textureId={b?.finish?.textureId} />
+                    <span className="inline-flex items-center gap-1.5" title={materialName(b?.name ?? p.boardId, p.decor, decor)}>
+                      {onTexture && canTexture?.(p) ? (
+                        <button type="button" aria-label={`${t.parts.texture} · ${label(p)}`} title={t.parts.texture}
+                          onClick={(e) => { e.stopPropagation(); onTexture(p); }} onKeyDown={(e) => e.stopPropagation()}
+                          className="-m-1 grid place-items-center rounded-sm p-1 hover:bg-muted">
+                          <Chip color={b?.color} textureId={p.decor ?? b?.finish?.textureId} />
+                        </button>
+                      ) : <Chip color={b?.color} textureId={p.decor ?? b?.finish?.textureId} />}
                       <span className="hidden @[560px]:inline">{(b?.supplierRef ?? p.boardId).split(" ")[0]} · </span>
                       {p.thickness}
+                      {p.decor && <span className="hidden max-w-32 truncate text-muted-foreground @[560px]:inline">{decor(p.decor)}</span>}
                     </span>
                   </td>
                   <td className={cn(cell, "text-right")}>{mm(p.length, intl)}</td>
-                  <td className={cn(cell, "text-right")}>{mm(p.width, intl)}</td>
+                  <td className={cn(cell, "text-right")}>
+                    <span className="inline-flex items-center justify-end gap-1">
+                      {onTurn && canTurn?.(p) && (
+                        <button type="button" aria-pressed={!!p.turned} aria-label={`${t.parts.turn} · ${label(p)}`} title={t.parts.turn}
+                          onClick={(e) => { e.stopPropagation(); onTurn(p); }} onKeyDown={(e) => e.stopPropagation()}
+                          className="-my-1 grid size-6 place-items-center rounded-sm text-faint hover:bg-muted hover:text-foreground aria-pressed:bg-primary-soft aria-pressed:text-primary-ink">
+                          <ArrowLeftRight className="size-3.5" />
+                        </button>
+                      )}
+                      <span className={cn(onTurn && "min-w-[3.6em]")}>{mm(p.width, intl)}</span>
+                    </span>
+                  </td>
                   <td className={cn(cell, "text-right font-semibold")}>{p.quantity}</td>
                   <td className={cn(cell, "hidden w-[72px] @[560px]:table-cell")}>
                     <span className="block h-1.5 rounded-[1px] bg-scale" style={{ width: `${Math.max(1, Math.min(100, (p.length / usable) * 100))}%` }} />

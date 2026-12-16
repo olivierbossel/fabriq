@@ -1,3 +1,4 @@
+import { canTurn, isTurned, turnPart } from "./grain.ts";
 import { unitSource } from "./trims.ts";
 import type { EngineMessage } from "./messages.ts";
 import { columnRuns, runBack, uprightOf } from "./carcass.ts";
@@ -32,13 +33,14 @@ const ops = (o: Partial<PartOperations> = {}): PartOperations => ({ holes: 0, hi
 
 /**
  * How a piece of the unit `length` long is cut: in one, or in `count` equal lengths joined on site when it is longer
- * than its board's sheet (after trim, turned when the board has no grain) or a machine that handles it takes.
+ * than its board's sheet (after trim, turned when the board has no grain) or a machine that handles it takes. `turned`:
+ * its grain runs across it, so it lies across the sheet.
  */
-export function joinedLengths(profile: CompanyProfile, board: Board, length: number): { count: number; length: number } {
+export function joinedLengths(profile: CompanyProfile, board: Board, length: number, turned = false): { count: number; length: number } {
   const L = board.sheetLength - 2 * board.sheetTrim;
   const W = board.sheetWidth - 2 * board.sheetTrim;
   const machines = profile.machines.filter((m) => m.kind !== "assembly" && m.kind !== "other" && m.maxPartLength !== undefined).map((m) => m.maxPartLength!);
-  const max = Math.min(board.grain ? L : Math.max(L, W), ...machines);
+  const max = Math.min(turned ? W : board.grain ? L : Math.max(L, W), ...machines);
   if (!(max > 0) || length <= max) return { count: 1, length };
   const count = Math.ceil(length / max);
   return { count, length: Math.floor((length / count) * 10) / 10 };
@@ -160,7 +162,8 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
       grain: board.grain ? "length" : "none", edges, operations, source,
     };
     if (cuts?.length) p.cuts = cuts;
-    parts.push(p);
+    // A turned piece keeps its length along the sheet even on a board without grain: the decor on it has a direction.
+    parts.push(isTurned(cab.turned, p) && canTurn(p, board.kind) ? { ...turnPart(p), grain: "length" } : p);
   };
   /** A carcass board: its holes and cut-outs are completed from the maps when all joints are known. */
   const board = (role: PartRole, b: Board, length: number, width: number, edges: PartEdges, operations: PartOperations, source: string, cuts?: AngledCut[]) => {
@@ -456,7 +459,7 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
     // The front board is a piece of the unit: one under every cabinet beside this one on the same plinth, and the fillers.
     const pf = cab.plinthFront;
     if (pf) {
-      const j = joinedLengths(profile, carcass, pf.length);
+      const j = joinedLengths(profile, carcass, pf.length, isTurned(cab.turned, { source: unitSource(pf.id), role: "plinth" }));
       for (let k = 0; k < j.count; k++) part("plinth", carcass, j.length, cab.baseHeight, { ...noEdges(), length1: ce }, ops(), unitSource(pf.id));
     }
     part("plinth", carcass, cab.width, cab.baseHeight, noEdges(), ops(), `${id}/plinthRear`);
@@ -474,7 +477,7 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
   if (cab.fillers.right > 0 && fr) part("filler", front, lastRun.carcassHeight, cab.fillers.right, frontEdges(), ops(), unitSource(fr));
   // The fascia covers its cabinets and their fillers; fixed with brackets on assembly, no machining.
   if (cab.fascia && cab.fasciaId) {
-    const j = joinedLengths(profile, front, cab.fasciaRun?.length ?? cab.fillers.left + cab.width + cab.fillers.right);
+    const j = joinedLengths(profile, front, cab.fasciaRun?.length ?? cab.fillers.left + cab.width + cab.fillers.right, isTurned(cab.turned, { source: unitSource(cab.fasciaId), role: "fascia" }));
     for (let k = 0; k < j.count; k++) part("fascia", front, j.length, cab.fascia, frontEdges(), ops(), unitSource(cab.fasciaId));
   }
   // The worktop: its own thickness on its board; fixed from below on assembly, no machining.
@@ -499,7 +502,7 @@ const roleRank = new Map<PartRole, number>(PART_ROLES.map((r, i) => [r, i]));
 function partKey(p: RawPart): string {
   const e = p.edges;
   const o = p.operations;
-  return [p.cabinetId, p.role, p.boardId, p.length, p.width, p.thickness, p.grain, e.length1, e.length2, e.width1, e.width2, o.holes, o.hingeCups, o.grooves, ...(o.cutouts ? [o.cutouts] : []), ...(p.cuts ? [JSON.stringify(p.cuts)] : [])].join("|");
+  return [p.cabinetId, p.role, p.boardId, p.length, p.width, p.thickness, p.grain, e.length1, e.length2, e.width1, e.width2, o.holes, o.hingeCups, o.grooves, ...(o.cutouts ? [o.cutouts] : []), ...(p.cuts ? [JSON.stringify(p.cuts)] : []), ...(p.turned ? ["turned"] : []), ...(p.decor ? [p.decor] : [])].join("|");
 }
 
 /**

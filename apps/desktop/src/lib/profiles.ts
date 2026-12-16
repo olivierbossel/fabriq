@@ -40,29 +40,6 @@ export interface ProfileStore {
   saveDraft(profile: CompanyProfileInput, basedOn: number): Promise<ProfileDraft>;
   discardDraft(): Promise<void>;
   publish(profile: CompanyProfileInput, note: string): Promise<ProfileVersion>;
-
-  /** The profiles of this computer. Everything above is about the one in use. */
-  slots(): Promise<ProfileSlot[]>;
-  /** Adds a profile, not yet in use; one removed earlier (same id) comes back with this content. */
-  createSlot(input: { id?: string; name: string; profile: CompanyProfileInput; note?: string; settings: unknown; shared: unknown }): Promise<ProfileSlot>;
-  activateSlot(id: string): Promise<void>;
-  updateSlot(id: string, patch: Partial<Pick<ProfileSlot, "name" | "settings" | "shared">>): Promise<void>;
-  /** Takes a profile off this computer (not the one in use); its versions stay for the quotes that name them. */
-  removeSlot(id: string): Promise<void>;
-  /** The latest version of any profile of this computer. */
-  slotProfile(id: string): Promise<ProfileVersion | null>;
-}
-
-/** A profile of this computer. `settings` and `shared` belong to `sharing/`. */
-export interface ProfileSlot {
-  id: string;
-  name: string;
-  createdAt: string;
-  active: boolean;
-  /** Its settings as they were when it was last left. */
-  settings: unknown;
-  /** Its link to the shared folder (`SharedLink`); null when it is not shared. */
-  shared: unknown;
 }
 
 /** id and name, which the store copies into its version list; the rest of the schema is the engine's to check. */
@@ -84,7 +61,8 @@ interface VersionRow extends ProfileVersionSummary {
   slot: string;
 }
 interface DraftRow { basedOn: number; updatedAt: string; profileJson: string }
-type SlotRow = Omit<ProfileSlot, "active"> & { removed?: boolean };
+/** There were several profiles before workspaces: the active one is the workspace's. */
+interface SlotRow { id: string; name: string; createdAt: string; settings: unknown; shared: unknown }
 interface Doc {
   schemaVersion: number;
   slots: SlotRow[];
@@ -140,20 +118,12 @@ export function localProfileStore(
   };
   const latest = (doc: Doc, slot: string) => doc.versions.reduce<VersionRow | null>((a, v) => (v.slot === slot && (!a || v.version > a.version) ? v : a), null);
   const toDraft = (d: DraftRow | undefined): ProfileDraft | null => (d ? { basedOn: d.basedOn, updatedAt: d.updatedAt, profile: JSON.parse(d.profileJson) as CompanyProfileInput } : null);
-  const slotOf = (doc: Doc, id: string): SlotRow => {
-    const s = doc.slots.find((x) => x.id === id && !x.removed);
-    if (!s) throw new Error(`not_found: no profile ${id}`);
-    return s;
-  };
-  const toSlot = (doc: Doc, { removed: _, ...s }: SlotRow): ProfileSlot => ({ ...s, active: s.id === doc.active });
 
   return {
     async seed(profile, note) {
       const doc = read();
       if (doc.versions.length) return null;
       const row = insert(doc, doc.active, profile, note);
-      const slot = slotOf(doc, doc.active);
-      slot.name ||= row.name;
       write(doc);
       return toVersion(row);
     },
@@ -193,41 +163,6 @@ export function localProfileStore(
       delete doc.drafts[doc.active];
       write(doc);
       return toVersion(row);
-    },
-    async slots() {
-      const doc = read();
-      return doc.slots.filter((s) => !s.removed).map((s) => toSlot(doc, s));
-    },
-    async createSlot({ id = newId(), name, profile, note = "", settings, shared }) {
-      const doc = read();
-      if (doc.slots.some((s) => s.id === id && !s.removed)) throw new Error("exists: this profile is on this computer already");
-      const row: SlotRow = { id, name: name.trim(), createdAt: now().toISOString(), settings, shared };
-      doc.slots = [...doc.slots.filter((s) => s.id !== id), row];
-      insert(doc, id, profile, note);
-      write(doc);
-      return toSlot(doc, row);
-    },
-    async activateSlot(id) {
-      const doc = read();
-      doc.active = slotOf(doc, id).id;
-      write(doc);
-    },
-    async updateSlot(id, patch) {
-      const doc = read();
-      Object.assign(slotOf(doc, id), patch);
-      write(doc);
-    },
-    async removeSlot(id) {
-      const doc = read();
-      if (id === doc.active) throw new Error("in_use: this profile is in use");
-      slotOf(doc, id).removed = true;
-      delete doc.drafts[id];
-      write(doc);
-    },
-    async slotProfile(id) {
-      const doc = read();
-      const v = latest(doc, id);
-      return v && toVersion(v);
     },
   };
 }

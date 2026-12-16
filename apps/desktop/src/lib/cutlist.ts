@@ -1,5 +1,6 @@
 import { boardUse, edgeUse, hardwareOf, trimIdOfSource, type Build, type CompanyProfile } from "@timbr/engine";
 import type { Messages } from "../i18n";
+import { materialName, type DecorName } from "./textures/decor";
 
 /**
  * The cut list of a build as tables for the workshop: parts, edge banding totals, hardware and the board summary.
@@ -29,10 +30,13 @@ export type CutListBuild = Pick<Build, "cabinets" | "parts" | "hardware" | "mess
 /** What the cut list reads from the profile: names, thicknesses and sheet sizes. */
 export type CutListProfile = Pick<CompanyProfile, "boards" | "edgeBands" | "hardware">;
 
-/** The four tables, with headers and words in the language of `t`. */
-export function cutListSheets(build: CutListBuild, t: Messages, profile: CutListProfile): Sheet[] {
+/**
+ * The four tables, with headers and words in the language of `t`. A board cut in another texture is named with it, on
+ * its own lines (`decor` names the texture).
+ */
+export function cutListSheets(build: CutListBuild, t: Messages, profile: CutListProfile, decor: DecorName = (id) => id): Sheet[] {
   const c = t.exports.col;
-  const boardName = (id: string) => profile.boards.find((b) => b.id === id)?.name ?? "";
+  const boardName = (m: { boardId: string; decor?: string }) => materialName(profile.boards.find((b) => b.id === m.boardId)?.name ?? "", m.decor, decor);
   const band = (id: string) => profile.edgeBands.find((e) => e.id === id);
   const hardwareName = (id: string) => hardwareOf(profile, id)?.name ?? "";
   const cabinet = (id: string) => {
@@ -52,7 +56,7 @@ export function cutListSheets(build: CutListBuild, t: Messages, profile: CutList
     ],
     rows: build.parts.map((p) => [
       // A piece of the unit (plinth front, filler, fascia) belongs to no cabinet.
-      p.id, t.role[p.role], p.sources.every((x) => trimIdOfSource(x) !== null) ? t.project.wholeUnit : cabinet(p.cabinetId), p.boardId, boardName(p.boardId), p.thickness,
+      p.id, t.role[p.role], p.sources.every((x) => trimIdOfSource(x) !== null) ? t.project.wholeUnit : cabinet(p.cabinetId), p.boardId, boardName(p), p.thickness,
       p.length, p.width, p.quantity, p.grain === "length" ? t.exports.grainAlong : "",
       p.edges.length1 ?? "", p.edges.length2 ?? "", p.edges.width1 ?? "", p.edges.width2 ?? "",
       p.operations.holes, p.operations.hingeCups, p.operations.grooves, (p.cuts ?? []).map(t.exports.cut).join("; "), notes(p.id),
@@ -79,7 +83,7 @@ export function cutListSheets(build: CutListBuild, t: Messages, profile: CutList
     name: t.exports.sheet.boards,
     columns: [text(c.board, 12), text(c.name, 24), num(c.thickness, "length"), num(c.parts, "int", 8), num(c.netArea, "decimal"), num(c.sheets, "int", 8)],
     rows: boardUse(build, profile).map((u) => [
-      u.boardId, boardName(u.boardId), build.parts.find((p) => p.boardId === u.boardId)?.thickness ?? profile.boards.find((b) => b.id === u.boardId)?.thickness ?? null,
+      u.boardId, boardName(u), build.parts.find((p) => p.boardId === u.boardId)?.thickness ?? profile.boards.find((b) => b.id === u.boardId)?.thickness ?? null,
       u.pieces, u.netM2, u.sheets,
     ]),
   };

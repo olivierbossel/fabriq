@@ -1,5 +1,6 @@
 import { HARDWARE_ROLES } from "./hardware-catalog.ts";
 import { z } from "zod";
+import { PART_ROLES } from "./parts.ts";
 import type { DesignV1Input } from "./design-v1.ts";
 
 /**
@@ -44,6 +45,11 @@ export const FinishSchema = z.object({
   roughness: z.number().min(0).max(1).optional(),
   /** Colour multiplied with the texture, #rrggbb. */
   tint: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  /**
+   * The texture has a grain: its pieces keep their direction on the sheet. Stored when the texture is chosen, so that the
+   * cutting plan is the same on a computer whose library does not have the texture.
+   */
+  grain: z.boolean().optional(),
 });
 export type Finish = z.infer<typeof FinishSchema>;
 
@@ -330,6 +336,10 @@ export type TopSlope = NonNullable<TopSpec["slope"]>;
 export const BackSpecSchema = z.object({ kind: z.enum(["inset", "overlay", "none"]) });
 export type BackSpec = z.infer<typeof BackSpecSchema>;
 
+/** One piece of a cabinet with a finish of its own. */
+export const PieceFinishSchema = z.object({ source: z.string().min(1), role: z.enum(PART_ROLES), finish: FinishSchema });
+export type PieceFinish = z.infer<typeof PieceFinishSchema>;
+
 export const CabinetSchema = z.object({
   id: z.string().min(1).regex(/^[^/]+$/, { message: "may not contain /" }),
   name: z.string().optional(),
@@ -366,6 +376,13 @@ export const CabinetSchema = z.object({
   hangers: z.object({ count: z.number().int().min(1).max(8).optional() }).optional(),
   materials: MaterialsSchema.optional(),
   handle: HandleRefSchema.optional(),
+  /**
+   * Pieces whose grain is turned from their role's usual direction, so with length and width swapped (grain.ts).
+   * `source`: the piece's path without the cabinet's id ("sideL", "col0/sec1/door", "plinthFront").
+   */
+  turned: z.array(z.object({ source: z.string().min(1), role: z.enum(PART_ROLES) })).optional(),
+  /** Pieces with a finish of their own, over their group's (pieces.ts); `source` as in `turned`. */
+  finishes: z.array(PieceFinishSchema).optional(),
   /** Columns from left to right. */
   columns: z.array(ColumnSchema).min(1),
 });
@@ -383,12 +400,15 @@ const TrimIdSchema = z.string().min(1).regex(/^[^/]+$/, { message: "may not cont
  * - `filler`: a strip in the front plane beside cabinet `cabinet`, on its `side` (for example to close a gap to a
  *   wall), from the cabinet's base to its top. It moves the cabinets after it like a cabinet's width does.
  *
+ * `turned`: the board's grain is turned, its length and width swapped (grain.ts). `finish`: the board's own finish, over
+ * that of its cabinet's fronts.
+ *
  * The plinth's front board is a piece of the unit too, with no entry here: one board under every floor cabinet that
  * stands beside the next on the same plinth (`plinth-<first cabinet id>`).
  */
 export const TrimSchema = z.discriminatedUnion("kind", [
-  z.object({ id: TrimIdSchema, kind: z.literal("fascia"), from: z.string().min(1), to: z.string().min(1).optional(), height: z.number().positive() }),
-  z.object({ id: TrimIdSchema, kind: z.literal("filler"), cabinet: z.string().min(1), side: z.enum(["left", "right"]), width: z.number().positive() }),
+  z.object({ id: TrimIdSchema, kind: z.literal("fascia"), from: z.string().min(1), to: z.string().min(1).optional(), height: z.number().positive(), turned: z.boolean().optional(), finish: FinishSchema.optional() }),
+  z.object({ id: TrimIdSchema, kind: z.literal("filler"), cabinet: z.string().min(1), side: z.enum(["left", "right"]), width: z.number().positive(), turned: z.boolean().optional(), finish: FinishSchema.optional() }),
 ]);
 export type Trim = z.infer<typeof TrimSchema>;
 export type FasciaTrim = Extract<Trim, { kind: "fascia" }>;

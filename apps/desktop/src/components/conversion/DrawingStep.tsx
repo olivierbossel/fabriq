@@ -25,7 +25,7 @@ import { railHeading } from "./parts";
  * edited since. Rework with AI (R) reopens the conversion; Replace drawing… converts another file into the meuble.
  * A meuble without a drawing shows a short hint: drawings are dropped anywhere or chosen with ⇧⌘O.
  */
-export function DrawingStep({ origin, design, profile, source, record, readAsset, top, flush, onOpenDesign }: {
+export function DrawingStep({ origin, design, profile, source, record, readAsset, top, refused, flush, onOpenDesign }: {
   origin: ConversionOrigin;
   design: DesignInput;
   profile: CompanyProfile;
@@ -34,6 +34,8 @@ export function DrawingStep({ origin, design, profile, source, record, readAsset
   record: ConversionRecord | null;
   readAsset: (sha256: string) => Promise<Uint8Array>;
   top: (bar: { actions?: ReactNode }) => ReactNode;
+  /** True when the project cannot be changed now (someone else has it open); says so. */
+  refused: () => boolean;
   /** Writes the project's last change before the workspace reads the meuble. */
   flush: () => Promise<void>;
   onOpenDesign: () => void;
@@ -44,13 +46,13 @@ export function DrawingStep({ origin, design, profile, source, record, readAsset
   const conversion = useConversion();
 
   const rework = async () => {
-    if (!source) return;
+    if (!source || refused()) return;
     await flush();
     const bytes = await readAsset(source.sha256);
     const file = new File([bytes as BlobPart], source.name, { type: source.mediaType });
     conversion.start({ file, origin, restored: record ? sessionFromRecord(record, design, Date.now()) : undefined, page: record?.page });
   };
-  const replace = () => conversion.choose(origin);
+  const replace = () => void (refused() || conversion.choose(origin));
 
   useShortcuts("step", source ? [
     { id: "rework", keys: KEYMAP.drawing.read, label: tc.keys.rework, group: "tools", run: () => void rework() },

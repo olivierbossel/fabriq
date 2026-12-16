@@ -1,4 +1,4 @@
-//! Local storage of projects and quotes in one SQLite file (`timbr.db` in the app data directory).
+//! Local storage of projects and quotes in one SQLite file (`timbr.db`, one per workspace: `workspaces.rs`).
 //!
 //! Designs and quotes travel as JSON text. A quote's JSON is stored exactly as received and never
 //! changed: a trigger refuses every update, and quotes are only removed together with their project.
@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, State};
 
 /// Ordered schema migrations; the database records how many were applied.
 const MIGRATIONS: &[&str] = &[
@@ -182,6 +182,8 @@ const MIGRATIONS: &[&str] = &[
      INSERT INTO profile_draft SELECT (SELECT id FROM profiles), based_on, updated_at, profile FROM profile_draft_single;
      DROP TABLE profile_draft_single;
      ALTER TABLE projects ADD COLUMN profile_link TEXT;",
+    // 10: what is shared with the workspace's folder, and what changed since (`workspace_items.rs`)
+    crate::workspace_items::MIGRATION,
 ];
 
 #[cfg(test)]
@@ -1004,10 +1006,19 @@ impl Store {
 #[derive(Default)]
 pub struct Storage(Mutex<Option<Store>>);
 
+impl Storage {
+    /// Closes the database, then changes which workspace is open: nothing is read from the old one afterwards.
+    pub(crate) fn close<T>(&self, then: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+        let mut guard = self.0.lock().map_err(|_| "storage is unavailable".to_string())?;
+        *guard = None;
+        then()
+    }
+}
+
 pub(crate) fn with<T>(app: &AppHandle, state: &State<Storage>, f: impl FnOnce(&mut Store) -> Result<T, String>) -> Result<T, String> {
     let mut guard = state.0.lock().map_err(|_| "storage is unavailable".to_string())?;
     if guard.is_none() {
-        let dir = app.path().app_data_dir().map_err(err)?;
+        let dir = crate::workspaces::data_dir(app)?;
         std::fs::create_dir_all(&dir).map_err(err)?;
         *guard = Some(Store::open(&dir.join("timbr.db"))?);
     }
@@ -1349,7 +1360,7 @@ mod tests {
     }
 
     #[test]
-    fn version_8_profiles_become_the_first_of_several() {
+    fn version_8_profiles_are_kept() {
         let path = std::env::temp_dir().join(format!("timbr-test-v8-{}.db", std::process::id()));
         let _ = std::fs::remove_file(&path);
         {
@@ -1365,8 +1376,6 @@ mod tests {
             conn.execute("INSERT INTO projects (id, name, design, created_at, updated_at) VALUES ('p', 'Kept', '{}', 't', 't')", []).unwrap();
         }
         let mut s = Store::open(&path).unwrap();
-        let slots = s.profile_slots().unwrap();
-        assert_eq!((slots.len(), slots[0].name.as_str(), slots[0].active, slots[0].id.len()), (1, "Menuiserie Roth", true, 16));
         assert_eq!(s.current_profile().unwrap().unwrap().summary.version, 2);
         assert_eq!(s.list_profile_versions().unwrap().len(), 2);
         assert_eq!(s.get_profile_draft().unwrap().unwrap().based_on, 2);

@@ -83,6 +83,38 @@ pub fn create_new(root: &Path, path: &str, bytes: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
+/// Writes a file in one step, over the one that is there: a reader sees the old content or the new one.
+pub fn replace(root: &Path, path: &str, bytes: &[u8]) -> Result<(), String> {
+    let file = resolve_new(root, path)?;
+    let name = file.file_name().and_then(|n| n.to_str()).unwrap_or_default();
+    let tmp = file.with_file_name(format!(".{name}.{}.tmp", super::new_id()));
+    let write = || -> std::io::Result<()> {
+        let mut f = std::fs::File::create(&tmp)?;
+        f.write_all(bytes)?;
+        f.sync_all()?;
+        std::fs::rename(&tmp, &file)
+    };
+    write().map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        coded(root, e)
+    })
+}
+
+/// Deletes a file; one that is already gone is fine.
+pub fn delete(root: &Path, path: &str) -> Result<(), String> {
+    let file = match resolve(root, path) {
+        Err(e) if e.starts_with("not_found:") => return Ok(()),
+        r => r?,
+    };
+    if !file.is_file() {
+        return Err(format!("invalid: {path} is not a file"));
+    }
+    match std::fs::remove_file(&file) {
+        Err(e) if e.kind() != ErrorKind::NotFound => Err(coded(root, e)),
+        _ => Ok(()),
+    }
+}
+
 pub fn create_dir(root: &Path, path: &str) -> Result<(), String> {
     let dir = resolve_new(root, path)?;
     match std::fs::create_dir(&dir) {
@@ -115,6 +147,22 @@ mod tests {
         assert!(inside[0].modified > 0);
         std::fs::remove_dir_all(&root).unwrap();
         assert!(list(&root, "").unwrap_err().starts_with("offline:"));
+    }
+
+    #[test]
+    fn replaces_and_deletes_one_file() {
+        let root = tempdir();
+        create_dir(&root, "locks").unwrap();
+        replace(&root, "locks/a.json", b"one").unwrap();
+        replace(&root, "locks/a.json", b"two").unwrap();
+        assert_eq!(read(&root, "locks/a.json", 10).unwrap(), b"two");
+        assert_eq!(std::fs::read_dir(root.join("locks")).unwrap().count(), 1, "nothing is left beside it");
+        delete(&root, "locks/a.json").unwrap();
+        delete(&root, "locks/a.json").unwrap();
+        assert!(list(&root, "locks").unwrap().is_empty());
+        assert!(delete(&root, "locks").unwrap_err().starts_with("invalid:"), "never a folder");
+        assert!(delete(&root, "../x").unwrap_err().starts_with("invalid:"));
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[cfg(unix)]

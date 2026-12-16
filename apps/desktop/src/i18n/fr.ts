@@ -5,14 +5,15 @@ import { editor3dFr } from "./editor3d.fr";
 import { filesFr } from "./files.fr";
 import { presentFr } from "./present.fr";
 import { hardwareFr } from "./hardware.fr";
+import { panelsFr } from "./panels.fr";
 import { meublesFr } from "./meubles.fr";
 import { conversionFr } from "./conversion.fr";
 import { shortcutsFr } from "./shortcuts.fr";
 import { libraryFr } from "./library.fr";
 import { texturesFr } from "./textures.fr";
 import { foldersFr } from "./folders.fr";
-import { sharingFr } from "./sharing.fr";
 import { baseRulesFr } from "./base-rules.fr";
+import { workspaceFr } from "./workspace.fr";
 import { localModelsFr } from "./localModels.fr";
 import { updatesFr } from "./updates.fr";
 import { machiningFr } from "./machining.fr";
@@ -38,8 +39,8 @@ export const fr: Messages = {
   library: libraryFr,
   textures: texturesFr,
   folders: foldersFr,
-  sharing: sharingFr,
   baseRules: baseRulesFr,
+  workspace: workspaceFr,
   localModels: localModelsFr,
   updates: updatesFr,
   calibration: calibrationFr,
@@ -49,6 +50,7 @@ export const fr: Messages = {
   present: presentFr,
   meubles: meublesFr,
   hw: hardwareFr,
+  panels: panelsFr,
   conversion: conversionFr,
   keys: shortcutsFr,
   rail: {
@@ -421,6 +423,8 @@ export const fr: Messages = {
     parts: (n) => plural(n, "pièce", "pièces"),
     head: { part: "Pièce", board: "Panneau", length: "Longueur", width: "Largeur", qty: "Qté", scale: "Longueur à l’échelle", edges: "Chants" },
     edgesAll: "tous",
+    turn: "Inverser le fil (échanger longueur et largeur)",
+    texture: "Texture de ces pièces",
     side: { length1: "L1", length2: "L2", width1: "l1", width2: "l2" },
   },
 
@@ -1021,7 +1025,7 @@ export const fr: Messages = {
   settings: {
     title: "Réglages",
     pages: "Pages des réglages",
-    page: { general: "Général", models: "Modèles d’IA", about: "À propos" },
+    page: { general: "Général", workspace: "Espace de travail", shares: "Partages SMB", models: "Modèles d’IA", about: "À propos" },
     language: "Langue",
     languageHint: "La langue de l’interface. Les pièces gardent leurs chiffres, seuls les mots changent.",
     about: "À propos",

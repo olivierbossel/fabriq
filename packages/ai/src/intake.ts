@@ -1,5 +1,5 @@
 import {
-  alignToRaised, deriveParts, handleDefaults, mergeFascias, DESIGN_V1_VERSION, downgradeDesign, downgradeDesignPath, EngineInputError, migrateDesignPath, parseDesign, parseProfile,
+  profileReferences, withoutPieces, alignToRaised, carryPieces, deriveParts, handleDefaults, mergeFascias, DESIGN_V1_VERSION, downgradeDesign, downgradeDesignPath, EngineInputError, migrateDesignPath, parseDesign, parseProfile,
   valueAtPath, withValueAtPath, dimensionStandard, gridWidths, activeRules, isBaseRule, MAX_RULE_LENGTH, type IntakeRule, type IntakeTokenInput, type AnyDesignInput, type DimensionSystem, type CompanyProfile, type CompanyProfileInput, type Design, type InputIssue,
 } from "@timbr/engine";
 import { complete } from "./adapters.ts";
@@ -94,6 +94,8 @@ export interface IntakeOptions {
   defaults?: IntakeDefaults;
   /** The interface's locale ("fr", "de"…): the notes are written in its language. Default English. */
   locale?: string;
+  /** What the person said about the drawing before its first reading (structure, decors…). Sent with every request. */
+  instructions?: string;
   /**
    * Draws a reading as the software sees it (front views side by side, labelled c1, c2…). Given, every accepted
    * reading is shown back to the model next to the drawing, `checks` times, to compare and correct.
@@ -393,8 +395,17 @@ export function workshopRulesText(rules: readonly PromptRule[] | undefined, valu
   ].join("\n");
 }
 
+/**
+ * The boards a model hears of: the workshop's own decors. The generic panels, which no drawing names, only when the
+ * construction settings use them or there is nothing else.
+ */
+export function boardsToName(profile: CompanyProfile): CompanyProfile["boards"] {
+  const named = profile.boards.filter((b) => !b.generic || profileReferences(profile, "board", b.id).length > 0);
+  return named.some((b) => !b.generic) ? named : profile.boards;
+}
+
 export function boardsText(profile: CompanyProfile): string {
-  const lines = profile.boards.map((b) => `- "${b.id}": ${b.name}${b.supplierRef ? ` (${b.supplierRef})` : ""}, ${b.thickness} mm`);
+  const lines = boardsToName(profile).map((b) => `- "${b.id}": ${b.name}${b.supplierRef ? ` (${b.supplierRef})` : ""}, ${b.thickness} mm`);
   return `Boards of this workshop (use an id only if the drawing names that board or decor; otherwise omit carcassBoardId and frontBoardId):
 ${lines.join("\n")}`;
 }
@@ -458,6 +469,19 @@ export function notesLanguage(locale = "en"): string {
   return language === "English" ? "" : `Write the "notes" in ${language}.`;
 }
 const withLanguage = (text: string, locale?: string) => { const l = notesLanguage(locale); return l ? `${text} ${l}` : text; };
+
+/**
+ * The person's instructions for a drawing, written before its first reading. In the user turn of every request: a
+ * repair only carries the rejected answer, and would lose them.
+ */
+export function instructionsText(instructions = ""): string {
+  const text = instructions.trim();
+  if (!text) return "";
+  return [
+    `Instructions from the person for THIS drawing:\n${text}`,
+    "Follow them. They come before the workshop's rules and habits, the defaults and your own reading; only a later correction from the person comes before them. Where they contradict a dimension written on the drawing, follow them and say so in \"notes\". When they name a decor or a material, use the board of the list that matches it best for \"carcassBoardId\" or \"frontBoardId\". When no board of the list matches, or the instruction is about something the design object cannot describe (a decor for the shelves only, or for a single door), do not guess: leave it out and say so in \"notes\".",
+  ].join("\n\n");
+}
 
 /** A hint on how to fix a problem, for the codes models most often get wrong. */
 function hint(p: IntakeProblem): string {
@@ -717,7 +741,7 @@ async function askDesign(o: IntakeOptions, system: string, firstText: string, ex
   for (let n = 1; n <= maxAttempts; n++) {
     if (o.signal?.aborted) return { status: "cancelled", attempts };
     o.onProgress?.({ attempt: n, maxAttempts, correcting: problems });
-    const text = n === 1 ? firstText : repairText(previous, problems);
+    const text = [n === 1 ? firstText : repairText(previous, problems), instructionsText(o.instructions)].filter(Boolean).join("\n\n");
     const started = now();
     let answer: { text: string; data?: unknown; usage?: TokenUsage };
     try {
@@ -882,7 +906,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
  * that shape, when version 1 can describe it; otherwise in version 2, and the model is asked to keep that shape.
  */
 export function reworkText(current: Design | AnyDesignInput, feedback: string, pointed: readonly ReworkPart[] = [], keep: readonly KeptValue[] = [], earlier: readonly string[] = [], locale = "en", values: ReadonlyMap<string, TokenValue> = new Map()): string {
-  const v2 = (current.schemaVersion === DESIGN_V1_VERSION ? parseDesign(current) : current) as Design;
+  const v2 = (current.schemaVersion === DESIGN_V1_VERSION ? parseDesign(current) : withoutPieces(current as Design)) as Design;
   const v1 = downgradeDesign(v2);
   const path = (p: string) => (v1 ? downgradeDesignPath(p, v2) : p);
   const shown = (k: KeptValue) => {
@@ -931,9 +955,12 @@ export function enforceKept(design: Design, keep: readonly KeptValue[], profileI
 /** Reworks a design from the person's feedback: same validation and repair as the first reading, then kept values. */
 export async function runRework(o: ReworkOptions): Promise<ReworkResult> {
   const values = tokenValues(parseProfile(o.profile as CompanyProfileInput), ...(o.tokenLayers ?? []));
-  const text = reworkText(o.current, o.feedback, o.pointed, o.keep, o.earlier, o.locale, values);
+  const keep = (o.keep ?? []).filter((k) => !/\.(turned|finishes)(\.|$)/.test(k.path));
+  const text = reworkText(o.current, o.feedback, o.pointed, keep, o.earlier, o.locale, values);
   const r = await askDesign(o, intakeSystemPrompt(o.profile, o), text);
   if (r.status !== "ok") return r;
-  const { design, conflicts } = enforceKept(r.design, o.keep ?? [], o.profile);
+  // The model knows nothing of the turned grains and the piece finishes: the pieces that are still there keep theirs.
+  const from = o.current.schemaVersion === DESIGN_V1_VERSION ? null : (o.current as Design);
+  const { design, conflicts } = enforceKept(from ? carryPieces(from, r.design) : r.design, keep, o.profile);
   return { ...r, design, uncertain: r.uncertain.filter((p) => pathExists(design, p)), conflicts };
 }

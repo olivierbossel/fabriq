@@ -206,19 +206,19 @@ export const editor3dFr: typeof editor3dEn = {
   },
 
   colour: {
-    title: "Couleur",
+    title: "Panneau",
     slots: { carcass: "Corps", front: "Façades", shelf: "Tablettes", back: "Dos", drawerBox: "Caissons de tiroir", glass: "Verre" },
     default: "Par défaut",
     defaultHint: "Hérité du caisson, de la conception ou du profil de l’entreprise",
-    change: "Changer la couleur",
-    recent: "Récentes",
-    pick: "Choisir une couleur",
-    pickHint: "Panneaux du profil de l’entreprise, par type",
+    change: "Changer le panneau",
+    recent: "Récents",
+    pick: "Choisir un panneau",
+    pickHint: "Panneaux du profil de l’entreprise\u00a0: les génériques d’abord, puis par type",
     scope: "Appliquer à",
     scopes: { element: "Celui-ci", type: "Tous de ce type", cabinet: "Tout le caisson" },
     reset: "Par défaut",
     apply: "Appliquer",
-    inUse: "Utilisées",
+    inUse: "Utilisés",
     none: "Aucun panneau",
     noBoards: "Aucun panneau de ce type dans le profil de l’entreprise",
   },
@@ -247,6 +247,26 @@ export const editor3dFr: typeof editor3dEn = {
     noneNote: "Ni poignée, ni perçages",
     apply: "Appliquer",
     inUse: "Dans ce caisson",
+  },
+
+  /** The piece clicked in 3D or selected (its bar over the view). */
+  piece: {
+    label: "Pièce",
+    texture: "Texture…",
+    textureHint: "Une autre texture sur cette pièce seulement",
+    own: "Texture propre à la pièce",
+    group: "Revenir à celle du groupe",
+  },
+
+  grain: {
+    label: "Fil",
+    turn: "Inverser le fil",
+    turnHint: "Échange longueur et largeur",
+    allFronts: "Toutes les façades",
+    allFrontsHint: "Inverser le fil de toutes les façades affichées",
+    lengthIsGrain: "La longueur suit le fil",
+    fixed: "Le sens de cette pièce est fixe.",
+    oversize: (l: string, w: string) => `Trop grande pour le panneau avec ce fil (${l} × ${w})`,
   },
 
   view: {

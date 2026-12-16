@@ -5,6 +5,13 @@ Captures everything specific to one workshop (machines, materials, hardware, con
 
 ## Requirements
 
+### Requirement: Generic panels
+The app SHALL offer a list of generic panels: a kind, a thickness and a sheet size in a neutral colour, without a price. The Boards section of the profile SHALL add the ones the user ticks; panels the profile has already SHALL be shown as present and never added twice. Once added they SHALL be ordinary boards, marked `generic`. A new workspace SHALL start with them; an existing profile SHALL only change on the user's action. The panel picker SHALL show them first, as their own group, and offer to add them when the profile has none. The AI intake SHALL only name them to the model when the profile uses one as a default or has no other board.
+
+#### Scenario: Added twice
+- **WHEN** the user adds the list, then opens it again
+- **THEN** every panel is shown as present and none can be added
+
 ### Requirement: Profile content
 A company profile SHALL describe:
 - **Machines:** kind, hourly rate, optional capacity limits (max/min part length and width), time factors (per part, per metre, per operation), for panel saws the optional saw kerf and, for CNC and drilling machines, the optional program format (woodWOP MPR, bSolid CIX or DXF with machining layers).

@@ -1,6 +1,8 @@
 //! API keys in the OS credential store (macOS Keychain, Windows Credential Manager, Secret Service).
 //! Keys are written here and read only by `ai_http`; no command returns a key to the interface.
+use crate::workspaces::secret_id;
 use std::collections::HashMap;
+use tauri::AppHandle;
 
 const SERVICE: &str = "ch.timbr.desktop";
 
@@ -30,55 +32,74 @@ fn delete_entry(e: &keyring::Entry) -> Result<(), String> {
     }
 }
 
-/// The stored key for a provider, if any.
+/// The stored key for a provider (as `workspaces::secret_id` names it), if any.
 pub fn read(provider_id: &str) -> Result<Option<String>, String> {
     read_entry(&entry(provider_id)?)
 }
 
-/// The password of a connected SMB folder (`folders/`). Kept as typed: spaces may be part of it.
-pub fn read_folder(id: &str) -> Result<Option<String>, String> {
-    read_entry(&entry_of("folder", id)?)
+/// The password of an SMB share (`folders/shares.rs`). Kept as typed: spaces may be part of it.
+pub fn read_share(id: &str) -> Result<Option<String>, String> {
+    read_entry(&entry_of("share", id)?)
 }
 
-pub fn set_folder(id: &str, password: &str) -> Result<(), String> {
-    entry_of("folder", id)?.set_password(password).map_err(|e| e.to_string())
+pub fn set_share(id: &str, password: &str) -> Result<(), String> {
+    entry_of("share", id)?.set_password(password).map_err(|e| e.to_string())
+}
+
+pub fn delete_share(id: &str) -> Result<(), String> {
+    delete_entry(&entry_of("share", id)?)
+}
+
+/// The password an SMB folder had of its own before shares were kept: moved to its share once, then deleted.
+pub fn read_folder(id: &str) -> Result<Option<String>, String> {
+    read_entry(&entry_of("folder", id)?)
 }
 
 pub fn delete_folder(id: &str) -> Result<(), String> {
     delete_entry(&entry_of("folder", id)?)
 }
 
-/// The password that protects the keys in a shared profile (`profile_secrets.rs`).
-pub fn read_profile(id: &str) -> Result<Option<String>, String> {
-    read_entry(&entry_of("profile", id)?)
+/// The password of a workspace, which protects the keys in its folder (`workspace_secrets.rs`).
+pub fn read_workspace(id: &str) -> Result<Option<String>, String> {
+    read_entry(&entry_of("workspace", id)?)
 }
 
-pub fn set_profile(id: &str, password: &str) -> Result<(), String> {
-    entry_of("profile", id)?.set_password(password).map_err(|e| e.to_string())
+pub fn set_workspace(id: &str, password: &str) -> Result<(), String> {
+    entry_of("workspace", id)?.set_password(password).map_err(|e| e.to_string())
 }
 
-pub fn delete_profile(id: &str) -> Result<(), String> {
-    delete_entry(&entry_of("profile", id)?)
+pub fn delete_workspace(id: &str) -> Result<(), String> {
+    delete_entry(&entry_of("workspace", id)?)
 }
 
-#[tauri::command]
-pub fn secret_set(provider_id: String, key: String) -> Result<(), String> {
+pub fn set(id: &str, key: &str) -> Result<(), String> {
     let key = key.trim();
     if key.is_empty() {
         return Err("empty key".into());
     }
-    entry(&provider_id)?.set_password(key).map_err(|e| e.to_string())
+    entry(id)?.set_password(key).map_err(|e| e.to_string())
+}
+
+pub fn forget(id: &str) -> Result<(), String> {
+    delete_entry(&entry(id)?)
+}
+
+/* The interface names a service by its id in the open workspace. */
+
+#[tauri::command]
+pub fn secret_set(app: AppHandle, provider_id: String, key: String) -> Result<(), String> {
+    set(&secret_id(&app, &provider_id)?, &key)
 }
 
 #[tauri::command]
-pub fn secret_delete(provider_id: String) -> Result<(), String> {
-    delete_entry(&entry(&provider_id)?)
+pub fn secret_delete(app: AppHandle, provider_id: String) -> Result<(), String> {
+    forget(&secret_id(&app, &provider_id)?)
 }
 
 /// Whether a key is stored, per provider. Never the key itself.
 #[tauri::command]
-pub fn secret_status(provider_ids: Vec<String>) -> Result<HashMap<String, bool>, String> {
-    provider_ids.into_iter().map(|id| read(&id).map(|k| (id, k.is_some()))).collect()
+pub fn secret_status(app: AppHandle, provider_ids: Vec<String>) -> Result<HashMap<String, bool>, String> {
+    provider_ids.into_iter().map(|id| read(&secret_id(&app, &id)?).map(|k| (id, k.is_some()))).collect()
 }
 
 #[cfg(test)]
@@ -90,11 +111,10 @@ mod tests {
     #[ignore]
     fn keychain_round_trip() {
         let id = "test-roundtrip";
-        secret_set(id.into(), " sk-test ".into()).unwrap();
+        set(id, " sk-test ").unwrap();
         assert_eq!(read(id).unwrap().as_deref(), Some("sk-test"));
-        assert!(secret_status(vec![id.into()]).unwrap()[id]);
-        secret_delete(id.into()).unwrap();
+        forget(id).unwrap();
         assert_eq!(read(id).unwrap(), None);
-        secret_delete(id.into()).unwrap();
+        forget(id).unwrap();
     }
 }

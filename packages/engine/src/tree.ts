@@ -93,7 +93,7 @@ export interface DesignRef {
 }
 
 /** Board names of a cabinet's own parts (`c1/sideL`): they name the cabinet. */
-const CABINET_PARTS = /^(sideL|sideR|top|bottom|back|plinthFront|plinthRear|fillerL|fillerR|upright\d+)$/;
+const CABINET_PARTS = /^(sideL|sideR|top|bottom|back|plinthFront|plinthRear|fillerL|fillerR|worktop|upright\d+)$/;
 /** Part suffixes of a compartment that are not element ids. */
 const FRONT_PARTS = /^(door|doorL|doorR|panel|flap)$/;
 

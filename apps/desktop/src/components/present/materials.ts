@@ -5,6 +5,7 @@ import {
 import { loadTexture, mapBitmap, peekTexture } from "../../lib/textures/service";
 import { HARDBOARD_ALBEDO, HARDBOARD_SATURATION, plausibleAlbedo } from "../../lib/scene/albedo";
 import { FLOOR_SPECS, textureUrl } from "../../lib/scene/presets";
+import { VENEER_MAPPING, VENEER_TILE } from "../../lib/scene/veneer";
 import type { FloorKind } from "@timbr/project-file";
 
 /**
@@ -16,8 +17,6 @@ import type { FloorKind } from "@timbr/project-file";
  * grain (the scan's luminance, normalised), never the scan's own colour, unless the board's finish names the texture.
  */
 
-/** Real size of a texture tile, mm (from the sources' dimensions). */
-export const VENEER_TILE = 1830;
 const WOOD_SETS = new Set(["oak", "walnut"]);
 
 export type HandleFinish = "steel" | "black" | "brass" | "white" | "chrome";
@@ -33,9 +32,6 @@ export interface BoardLook {
   mapping: TextureMapping;
   glass: boolean;
 }
-
-/** The mapping of the built-in sets: a square tile, grain along the image's width. */
-export const VENEER_MAPPING: TextureMapping = { tileU: 1830, tileV: 1830, swap: false };
 
 /** Present renders use the maps as they are; the editor's 3D view uses smaller maps (albedo and normal only). */
 export type KitQuality = "full" | "light";

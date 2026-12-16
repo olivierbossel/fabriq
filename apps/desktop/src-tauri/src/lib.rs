@@ -6,8 +6,6 @@ mod dropped_files;
 mod export;
 mod folders;
 mod library;
-mod profile_secrets;
-mod profiles;
 mod project_files;
 mod scene_assets;
 mod local_models;
@@ -21,6 +19,9 @@ mod textures;
 mod texture_browser;
 mod updates;
 mod window_session;
+mod workspace_items;
+mod workspace_secrets;
+mod workspaces;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -88,6 +89,23 @@ pub fn run() {
             secrets::secret_set,
             secrets::secret_delete,
             secrets::secret_status,
+            workspace_secrets::workspace_password_status,
+            workspace_secrets::workspace_secrets_seal,
+            workspace_secrets::workspace_secrets_open,
+            workspaces::workspace_state,
+            workspaces::workspace_add,
+            workspaces::workspace_update,
+            workspaces::workspace_activate,
+            workspaces::workspace_remove,
+            workspace_items::workspace_items,
+            workspace_items::workspace_item_read,
+            workspace_items::workspace_item_write,
+            workspace_items::workspace_item_mark,
+            workspace_items::workspace_item_touch,
+            workspace_items::workspace_item_base,
+            workspace_items::workspace_files_missing,
+            workspace_items::workspace_file_read,
+            workspace_items::workspace_file_write,
             settings::settings_read,
             settings::settings_write,
             ai::ai_http,
@@ -126,16 +144,6 @@ pub fn run() {
             storage::profile_draft_save,
             storage::profile_draft_discard,
             storage::profile_publish,
-            profiles::profile_slots,
-            profiles::profile_slot_create,
-            profiles::profile_slot_profile,
-            profiles::profile_slot_activate,
-            profiles::profile_slot_update,
-            profiles::profile_slot_remove,
-            profile_secrets::profile_password_status,
-            profile_secrets::profile_password_set,
-            profile_secrets::profile_secrets_seal,
-            profile_secrets::profile_secrets_open,
             library::library_list,
             library::library_get,
             library::library_create,
@@ -181,13 +189,22 @@ pub fn run() {
             local_models::local_system_info,
             folders::folder_locations,
             folders::folder_pick_local,
-            folders::folder_smb_shares,
-            folders::folder_smb_browse,
+            folders::folder_enter,
+            folders::shares::smb_shares,
+            folders::shares::smb_shares_shared,
+            folders::shares::smb_shares_apply,
+            folders::shares::smb_server_shares,
+            folders::shares::smb_share_add,
+            folders::shares::smb_share_update,
+            folders::shares::smb_share_remove,
+            folders::shares::smb_share_browse,
+            folders::shares::smb_share_create_dir,
             folders::folder_add_smb,
             folders::folder_remove,
             folders::folder_list,
             folders::folder_read,
             folders::folder_create,
+            folders::folder_delete,
             folders::folder_adopt,
             folders::folder_user_name,
             texture_folders::texture_folder_index,

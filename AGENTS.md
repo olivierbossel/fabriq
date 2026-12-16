@@ -1,0 +1,9 @@
+# timbr: guidelines for agents
+
+## Tests
+
+- Every feature ships with its tests in the same commit: unit tests for its logic (`packages/*/test`, `apps/desktop/src/**/*.test.ts`) and an end-to-end test of what the user does with it (`e2e/tests`, Playwright).
+- A changed feature updates its tests; a fixed bug gets a test that fails without the fix.
+- End-to-end tests go through the interface (roles and accessible names), and check the result the user sees, not only that a button exists. Cover the main path, undo or cancel, and what is kept after a reload when the feature saves something. Add the file or the new coverage to the table in `e2e/README.md`.
+- What the browser preview cannot run (native dialogs, keychain, network shares, a real AI reading…) is replaced by a fake in the test. When that is not possible, list it under "Not covered" in `e2e/README.md` and say so in the report.
+- A feature is finished when `pnpm typecheck`, `pnpm test` and `pnpm e2e` pass. Say which of them ran, and report any failure as it is.

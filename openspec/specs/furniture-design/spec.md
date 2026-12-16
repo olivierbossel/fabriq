@@ -143,6 +143,17 @@ A finish SHALL name a texture by a built-in id (`oak`, `walnut`) or a library id
 - **WHEN** a board has roughness 0.5 and a texture, and a shelf sets another texture on the same board
 - **THEN** the shelf shows the other texture with roughness 0.5
 
+### Requirement: Textures of single pieces
+A design SHALL record the pieces that have a texture of their own: a cabinet in `finishes` (source without the cabinet's id, role and finish), a fascia or a filler in its own `finish`. A piece's own texture SHALL win over every level of the design and over the board's finish. Setting the board or the texture of a slot at a level SHALL clear those of the single pieces it covers. Copies, mirrored cabinets and AI reworks SHALL keep them, and those of pieces that are gone SHALL be dropped. A finish MAY record whether its texture has a grain (`grain`), since the engine does not read the texture library. Without a texture of their own, fascias, fillers and plinth fronts SHALL follow their cabinet's. Designs without these fields SHALL read and derive as before.
+
+#### Scenario: Left side alone
+- **WHEN** the left side of a cabinet gets a texture of its own
+- **THEN** only that side changes, and mirroring the cabinet moves the texture to the right side
+
+#### Scenario: Whole carcass afterwards
+- **WHEN** the carcass texture of that cabinet is then set
+- **THEN** the left side shows it like the other carcass pieces
+
 ### Requirement: Column sizes without a version change
 Column heights and depths SHALL be optional fields of design version 2 and of design version 1, with no schema version change. A design without them SHALL parse unchanged and SHALL derive exactly the parts, hardware, messages, layout and machining programs it derived before column sizes existed, and writing a column's size as the cabinet's SHALL give the same result; property tests SHALL prove both against a frozen copy of the engine before the change. Version 1 column heights and depths SHALL be carried by the migration to version 2 and by the downgrade back, and their paths SHALL map both ways.
 
@@ -186,3 +197,14 @@ Setting a slope SHALL clamp its low side to the range the profile allows: at lea
 #### Scenario: Mirror
 - **WHEN** a cabinet whose top is low on the left is mirrored
 - **THEN** its top is low on the right at the same height
+
+### Requirement: Turned pieces
+A part's length SHALL be its grain direction. A design SHALL record the pieces whose grain is turned from their role's usual direction: a cabinet in `turned` (source without the cabinet's id, and role), a fascia or a filler in its own `turned` flag, a plinth front on its first cabinet. Designs without them SHALL read and derive as before. Turning a piece twice SHALL give back the same design.
+
+#### Scenario: Mirrored cabinet
+- **WHEN** a cabinet whose left side is turned is mirrored
+- **THEN** its right side is turned
+
+#### Scenario: Rework by a model
+- **WHEN** a design with turned pieces is reworked with AI
+- **THEN** the request does not mention them and the pieces still there keep their grain

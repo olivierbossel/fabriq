@@ -1,7 +1,6 @@
 import type { CompanyProfile } from "@timbr/engine";
 import { FolderOpen } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
-import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { Screen, TopBar } from "../components/shell/TopBar";
@@ -11,7 +10,9 @@ import { platform } from "../lib/platform";
 import { useProjects } from "../lib/projects-context";
 import { fileErrorText, fileName, openProjectFile, saveDesign, saveProject, syncWithFile, type FileState } from "../lib/project-files";
 import type { Project, ProjectAsset } from "../lib/projects";
-import { useProfiles } from "../lib/sharing/context";
+import { useWorkspace } from "../lib/workspace/context";
+import { itemsPulled } from "../lib/workspace/events";
+import type { Access, LockHandle } from "../lib/workspace/locks";
 import { ProjectScreen } from "./ProjectScreen";
 import { InfoTip } from "../components/InfoTip";
 
@@ -59,6 +60,50 @@ function Pending({ error }: { error: string | null }) {
   );
 }
 
+/** A folder slower than this to say who has the project does not hold back its screen. */
+const LOCK_WAIT_MS = 1500;
+
+/** Whether this computer edits the project or sees it as another one does; null until the workspace's folder has answered. */
+function useAccess(id: string): { access: Access | null; takeOver: () => Promise<void> } {
+  const { t } = useI18n();
+  const { sync, state } = useWorkspace();
+  const folder = state.folder?.id ?? null;
+  const [access, setAccess] = useState<Access | null>(null);
+  const last = useRef(access);
+  last.current = access;
+  const lock = useRef<LockHandle | null>(null);
+  const free = useRef(t.workspace.project.free);
+  free.current = t.workspace.project.free;
+  useEffect(() => {
+    let live = true;
+    const waited = setTimeout(() => setAccess((a) => a ?? { kind: "edit" }), LOCK_WAIT_MS);
+    const opened = sync.openProject(id, (a) => {
+      if (!live) return;
+      if (last.current?.kind === "read" && a.kind === "edit" && !taking.current) toast(free.current, { id: "project-free" });
+      setAccess(a);
+    });
+    opened.then((l) => {
+      if (!live) return;
+      lock.current = l;
+      setAccess(l.access());
+    }, () => live && setAccess({ kind: "edit" }));
+    return () => {
+      live = false;
+      clearTimeout(waited);
+      lock.current = null;
+      void opened.then((l) => l.close()).catch(() => {});
+    };
+  }, [sync, id, folder]);
+  const taking = useRef(false);
+  const takeOver = useCallback(async () => {
+    taking.current = true;
+    await lock.current?.takeOver();
+    setAccess({ kind: "edit" });
+    taking.current = false;
+  }, []);
+  return { access, takeOver };
+}
+
 /* One project ----------------------------------------------------------------------------------- */
 
 function OpenProject({ id, tab, step, meuble, onGone, profile }: {
@@ -83,27 +128,12 @@ function OpenProject({ id, tab, step, meuble, onGone, profile }: {
   useEffect(() => () => void reloadList(), [reloadList]);
   // The file the project is saved to; changes with Save as.
   const [path, setPath] = useState<string | null | undefined>(undefined);
-  // The profile it was made with, settled once when it opens: another one in use is asked about.
-  const { state: profiles, use, sync } = useProfiles();
-  const active = profiles.active;
-  const link = active && { id: active.id, name: active.name, version: active.shared?.number ?? null };
-  const made = data?.project?.profileLink ?? null;
-  const other = !!made && !!link && made.id !== link.id;
-  const available = other && (profiles.slots.some((s) => s.id === made.id) || !!profiles.found?.some((p) => p.id === made.id));
-  // Not on this computer: the folder is looked into before saying that it is not available.
-  const looking = other && !available && !!profiles.folder && !profiles.found && !profiles.offline;
-  useEffect(() => {
-    if (looking) void sync.check();
-  }, [looking, sync]);
-  const [settled, setSettled] = useState(false);
-  const opened = !!data?.project && data.state !== "missing" && !!link;
-  useEffect(() => {
-    if (!opened || settled || looking || (other && available)) return;
-    if (other) toast.warning(t.sharing.project.missing(made.name, link.name));
-    else void platform.projects.update(id, { profileLink: link }).catch(() => {});
-    setSettled(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per opening
-  }, [opened, settled, looking, other, available]);
+  const { access, takeOver } = useAccess(id);
+  // What others save in the workspace shows here; a change of this computer is never waiting then (`settle`).
+  useEffect(() => itemsPulled.on((keys) => {
+    if (!keys.has(`project.${id}`)) return;
+    void reload();
+  }), [id, reload]);
   const readAsset = useCallback((sha: string) => platform.projects.readAsset(id, sha), [id]);
 
   if (error || !data) return <Pending error={error} />;
@@ -112,30 +142,7 @@ function OpenProject({ id, tab, step, meuble, onGone, profile }: {
     return <MissingFile project={data.project} onLocated={() => void reload()} onRemoved={onGone} />;
   }
 
-  if (!link) return <Pending error={null} />;
-  if (!settled && other && available) {
-    const keep = () => {
-      void platform.projects.update(id, { profileLink: link }).catch(() => {});
-      setSettled(true);
-    };
-    return (
-      <>
-        <Pending error={null} />
-        <AlertDialog open>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{t.sharing.project.title(made.name)}</AlertDialogTitle>
-              <AlertDialogDescription>{t.sharing.project.hint(link.name)}</AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <Button variant="outline" className="min-w-0" onClick={keep}><span className="max-w-48 truncate">{t.sharing.project.keep(link.name)}</span></Button>
-              <Button className="min-w-0" autoFocus onClick={() => void use(made.id)}><span className="max-w-48 truncate">{t.sharing.project.switch(made.name)}</span></Button>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-      </>
-    );
-  }
+  if (!access) return <Pending error={null} />;
 
   const save = async (as: boolean) => {
     try {
@@ -156,9 +163,10 @@ function OpenProject({ id, tab, step, meuble, onGone, profile }: {
       initialTab={tab}
       initialStep={step}
       initialMeuble={meuble}
-      onSaveDesign={(design) => saveDesign(id, design, profile, platform, link)}
+      onSaveDesign={(design) => saveDesign(id, design, profile)}
       file={{ path: path === undefined ? data.project.filePath : path, onSave: () => save(false), onSaveAs: () => save(true) }}
-      sources={data.assets} readAsset={readAsset} />
+      sources={data.assets} readAsset={readAsset}
+      reader={access.kind === "read" ? { by: access.by, onEdit: takeOver } : null} />
   );
 }
 

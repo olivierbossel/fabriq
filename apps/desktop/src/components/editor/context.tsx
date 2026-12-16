@@ -38,6 +38,8 @@ export interface EditorApi {
   recentHandles: HandleRef[];
   rememberBoard: (m: MaterialRef) => void;
   rememberHandle: (h: HandleRef) => void;
+  /** Puts generic panels in the company profile (from the panel picker). */
+  addGenericPanels: (ids: ReadonlySet<string>) => Promise<void>;
   /** The profile has a glass board (glass shelves and doors can be added). */
   hasGlass: boolean;
   /** True while a pointer drag is under way in the elevation (set by the elevation editor). */

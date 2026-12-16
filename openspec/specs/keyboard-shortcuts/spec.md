@@ -119,3 +119,10 @@ In the Design step, ⇧L SHALL slope the selected cabinet's top down to the left
 #### Scenario: Toggle
 - **WHEN** the user presses ⇧L twice on a level unit
 - **THEN** the top first slopes down to the left, then is level again
+
+### Requirement: Grain shortcuts
+In the Design step ⇧G SHALL turn the grain of the targeted piece and ⌥⇧G (Alt+Shift+G on Windows) the grain of every front shown. ⇧X SHALL open the texture of the targeted piece.
+
+#### Scenario: All fronts by key
+- **WHEN** the user presses ⌥⇧G with no front turned
+- **THEN** every front shown is turned

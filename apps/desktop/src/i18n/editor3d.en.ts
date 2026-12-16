@@ -203,14 +203,14 @@ export const editor3dEn = {
   },
 
   colour: {
-    title: "Colour",
+    title: "Panel",
     slots: { carcass: "Carcass", front: "Fronts", shelf: "Shelves", back: "Back", drawerBox: "Drawer boxes", glass: "Glass" },
     default: "Default",
     defaultHint: "Inherited from the cabinet, the design or the company profile",
-    change: "Change colour",
+    change: "Change panel",
     recent: "Recent",
-    pick: "Choose a colour",
-    pickHint: "Boards of the company profile, by kind",
+    pick: "Choose a panel",
+    pickHint: "Panels of the company profile: the generic ones first, then by kind",
     scope: "Apply to",
     scopes: { element: "This one", type: "All of this kind", cabinet: "Whole cabinet" },
     reset: "Use default",
@@ -244,6 +244,26 @@ export const editor3dEn = {
     noneNote: "No handle, no holes",
     apply: "Apply",
     inUse: "In this cabinet",
+  },
+
+  /** The piece clicked in 3D or selected (its bar over the view). */
+  piece: {
+    label: "Piece",
+    texture: "Texture…",
+    textureHint: "Another texture on this piece only",
+    own: "Texture of its own",
+    group: "Back to the group’s texture",
+  },
+
+  grain: {
+    label: "Grain",
+    turn: "Turn grain",
+    turnHint: "Swaps length and width",
+    allFronts: "All fronts",
+    allFrontsHint: "Turn the grain of every front shown",
+    lengthIsGrain: "Length runs along the grain",
+    fixed: "The direction of this piece is fixed.",
+    oversize: (l: string, w: string) => `Too large for the sheet with this grain (${l} × ${w})`,
   },
 
   view: {

@@ -4,6 +4,7 @@ import { hardwareOf } from "./hardware-catalog.ts";
 import { connectorStations, hingeCentres, machiningOf, shelfPinHeights } from "./drilling.ts";
 import { layoutParts, type Axis, type PartLayout, type PlacedPart } from "./layout.ts";
 import { cabinetNodes, type ResolvedCabinet, type ResolvedHandle, type ResolvedShelf } from "./normalize.ts";
+import { unturned } from "./grain.ts";
 import type { PartLine, PartOperations, PartRole } from "./parts.ts";
 import type { CompanyProfile } from "./profile.ts";
 import { round1 } from "./units.ts";
@@ -292,6 +293,30 @@ function localCutout(f: PieceFrame, c: CabCutout): Cutout {
   };
 }
 
+/**
+ * The machining of a piece whose grain is turned: the same holes at the same places, in the frame of the piece with its
+ * length and width swapped. A quarter turn about Z: X runs along the old Y, Y from the old X = length (the edge the
+ * parts list calls `length1` of the turned piece) back to 0; the machining face stays the top one.
+ */
+function turnMachining({ piece, frame, operations }: PieceMachining): PieceMachining {
+  const L = ext(piece, piece.axes.length);
+  const back = (x: number) => r2(L - x);
+  const EDGE = { top: "top", bottom: "bottom", x0: "yW", xL: "y0", y0: "x0", yW: "xL" } as const;
+  return {
+    piece: { ...piece, axes: { ...piece.axes, length: piece.axes.width, width: piece.axes.length } },
+    frame: { origin: frame.origin.map((o, i) => o + L * frame.xDir[i]!) as V, xDir: frame.yDir, yDir: scale(frame.xDir, -1).map((v) => v + 0) as V, zDir: frame.zDir },
+    operations: sortOps(operations.map((o): Operation => {
+      if (o.kind === "bore") return { ...o, side: EDGE[o.side], x: o.y, y: back(o.x) };
+      if (o.kind === "cutout") return { ...o, x: o.y, y: back(o.x), width: o.height, height: o.width };
+      // Lines run from the lower coordinate to the higher one.
+      const a = [o.y1, back(o.x1)] as const;
+      const b = [o.y2, back(o.x2)] as const;
+      const [from, to] = a[0] > b[0] || (a[0] === b[0] && a[1] > b[1]) ? [b, a] : [a, b];
+      return { ...o, x1: from[0], y1: from[1], x2: to[0], y2: to[1] };
+    })),
+  };
+}
+
 /** Height of a tilted top's lower face at x (its outline's first edge). */
 function underFaceAt(p: PlacedPart, x: number): number {
   const [[x0, z0], [x1, z1]] = p.outline!.points as [[number, number], [number, number]];
@@ -305,8 +330,9 @@ function underFaceAt(p: PlacedPart, x: number): number {
 export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLine[] }, profile: CompanyProfile): MachiningResult {
   // Every cabinet in its own frame (origin at its front left bottom corner, not turned): operations are placed from the
   // resolved compartments, which are in that frame too.
+  // Every piece with its role's usual length and width: joints and grooves go by them. Turned pieces are turned at the end.
   const local = input.cabinets.map((cab) => ({ ...cab, placement: { x: 0, y: 0, rotation: 0 as const, against: cab.placement?.against ?? "wall" as const } }));
-  const layout = layoutParts({ ...input, cabinets: local }, profile);
+  const layout = layoutParts({ parts: input.parts.map(unturned), cabinets: local }, profile);
   const m = machiningOf(profile);
   const c = profile.construction;
   const cpj = c.connectorsPerJoint;
@@ -650,6 +676,7 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
     }
   }
 
+  const turnedParts = new Set(input.parts.filter((p) => p.turned).map((p) => p.id));
   const pieces: PieceMachining[] = layout.parts.map((p) => {
     const frame = p.tilt !== undefined && p.outline ? tiltedFrame(p, normalOf(p)) : machiningFrame(p, normalOf(p));
     const ops: Operation[] = [
@@ -657,7 +684,7 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
       ...(grooves.get(p) ?? []).map((g) => localGroove(frame, g)),
       ...(cutouts.get(p) ?? []).map((cut) => localCutout(frame, cut)),
     ];
-    return { piece: p, frame, operations: sortOps(ops) };
+    return turnedParts.has(p.partId) ? turnMachining({ piece: p, frame, operations: ops }) : { piece: p, frame, operations: sortOps(ops) };
   });
 
   // Programs: per line, one per distinct set of operations, in parts-list order.
@@ -684,5 +711,5 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
     });
   }
 
-  return { layout, pieces, programs };
+  return { layout: turnedParts.size ? { ...layout, parts: pieces.map((p) => p.piece) } : layout, pieces, programs };
 }
