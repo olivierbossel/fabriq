@@ -1,4 +1,4 @@
-import { FolderOpen, Layers2, Plus, X, type LucideIcon } from "lucide-react";
+import { FolderOpen, FolderSync, Layers2, Plus, X, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -30,6 +30,36 @@ function Frame({ children, label }: { children: React.ReactNode; label: string }
   );
 }
 
+function Choice({ icon: Icon, name, note, act, autoFocus = false }: { icon: LucideIcon; name: string; note: string; act: () => void; autoFocus?: boolean }) {
+  return (
+    <button type="button" onClick={act} autoFocus={autoFocus}
+      className="flex items-center gap-4 rounded-lg border p-4 text-left transition-colors hover:border-input hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50">
+      <Icon aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+      <span className="grid gap-0.5"><span className="font-medium">{name}</span><span className="text-xs text-muted-foreground">{note}</span></span>
+    </button>
+  );
+}
+
+/** The open workspace has no folder (data from before workspaces, or its share was removed): it needs one to go on. */
+export function PlaceScreen() {
+  const { t } = useI18n();
+  const x = t.workspace.needed;
+  const { state, show, goTo } = useWorkspace();
+  const name = state.workspace?.name ?? "";
+  return (
+    <Frame label={x.label}>
+      <div className="grid gap-2">
+        <h1 className="text-xl font-semibold">{x.title(name)}</h1>
+        <p className="text-muted-foreground">{x.hint}</p>
+      </div>
+      <div className="grid gap-2">
+        <Choice icon={FolderSync} name={t.workspace.page.choose} note={x.chooseHint} act={() => show("place")} autoFocus />
+        <Choice icon={Layers2} name={x.other} note={x.otherHint} act={() => goTo(null)} />
+      </div>
+    </Frame>
+  );
+}
+
 /** No workspace is open: open one, make one, or one that was open here before. */
 export function StartScreen() {
   const { t, intl } = useI18n();
@@ -52,13 +82,6 @@ export function StartScreen() {
       toast.error(workspaceErrorText(t, e));
     }
   };
-  const choice = (Icon: LucideIcon, name: string, note: string, act: () => void, autoFocus = false) => (
-    <button type="button" onClick={act} autoFocus={autoFocus}
-      className="flex items-center gap-4 rounded-lg border p-4 text-left transition-colors hover:border-input hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50">
-      <Icon aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
-      <span className="grid gap-0.5"><span className="font-medium">{name}</span><span className="text-xs text-muted-foreground">{note}</span></span>
-    </button>
-  );
   return (
     <Frame label={x.title}>
       <div className="grid gap-2">
@@ -66,8 +89,8 @@ export function StartScreen() {
         <p className="text-muted-foreground">{x.hint}</p>
       </div>
       <div className="grid gap-2">
-        {choice(FolderOpen, x.open, x.openHint, () => show("open"), true)}
-        {choice(Plus, x.create, x.createHint, () => show("new"))}
+        <Choice icon={FolderOpen} name={x.open} note={x.openHint} act={() => show("open")} autoFocus />
+        <Choice icon={Plus} name={x.create} note={x.createHint} act={() => show("new")} />
       </div>
       {known.length > 0 && (
         <div className="grid gap-2">

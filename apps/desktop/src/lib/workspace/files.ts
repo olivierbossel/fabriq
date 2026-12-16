@@ -9,6 +9,7 @@ import { folderErrorCode } from "../folders/errors";
  *   workspace.json                        id and name
  *   items/<kind>.<id>.<number>.json       one version of an item (project, texture, profile, settings…), never changed
  *   assets/<sha256>                       drawings, renders, texture images
+ *   items/moved.json                      the workspace is in another folder now: nothing more is written here
  *   locks/<project>.json                  who has a project open (see `locks.ts`)
  *
  * Each change of an item creates its next number, so two people saving at once cannot overwrite each other: the second
@@ -102,9 +103,14 @@ const ITEM = new RegExp(`^(${KINDS.join("|")})\\.([A-Za-z0-9_-]{1,100})\\.(\\d{6
 export interface Found { kind: Kind; id: string; /** Newest first. */ numbers: number[] }
 
 /** What the folder holds, by `keyOf`. */
-export async function listItems(files: SharedFiles): Promise<Map<string, Found>> {
+export const listItems = async (files: SharedFiles): Promise<Map<string, Found>> => (await look(files)).items;
+
+/** The same, and whether the workspace has left this folder. */
+export async function look(files: SharedFiles): Promise<{ items: Map<string, Found>; moved: boolean }> {
   const out = new Map<string, Found>();
+  let moved = false;
   for (const f of await files.list("items").catch(missing([] as FolderEntry[]))) {
+    if (f.name === MOVED_NAME) moved = true;
     const m = f.dir ? null : ITEM.exec(f.name);
     if (!m) continue;
     const [kind, id, n] = [m[1] as Kind, m[2]!, parseInt(m[3]!, 10)];
@@ -114,7 +120,67 @@ export async function listItems(files: SharedFiles): Promise<Map<string, Found>>
     out.set(key, found);
   }
   for (const f of out.values()) f.numbers.sort((a, b) => b - a);
-  return out;
+  return { items: out, moved };
+}
+
+/* Another folder ------------------------------------------------------------------------------------ */
+
+/** Among the items, so that a look at them sees it without asking the server for more. */
+const MOVED_NAME = "moved.json";
+const MOVED = `items/${MOVED_NAME}`;
+const MovedSchema = z.object({ format: z.literal(FORMAT), to: z.string().max(2000) });
+
+/** Where the workspace of this folder is now, as people write it; null when it is still here. */
+export async function readMoved(files: SharedFiles): Promise<string | null> {
+  const raw = await files.read(MOVED).catch(missing(null));
+  if (!raw) return null;
+  try {
+    return MovedSchema.parse(parseBytes(raw)).to;
+  } catch {
+    return ""; // somewhere else, not known where
+  }
+}
+export const writeMoved = (files: SharedFiles, to: string): Promise<void> => files.replace(MOVED, bytesOf({ format: FORMAT, v: FORMAT_VERSION, to }));
+export const clearMoved = (files: SharedFiles): Promise<void> => files.delete(MOVED);
+
+const PARALLEL = 3;
+/**
+ * Copies every version and file that is not in the other folder yet, with its number: the history goes along, and the
+ * computers that come later go on from where they were. Files first, so no item is there without those it needs.
+ */
+export async function copyAll(from: SharedFiles, to: SharedFiles, o: { asset?: (sha: string) => Promise<Uint8Array>; onStep?: (done: number, total: number) => void } = {}): Promise<void> {
+  const none = missing([] as FolderEntry[]);
+  const todo: Array<{ dir: string; name: string; there: boolean }> = [];
+  for (const [dir, ours] of [["assets", /^[0-9a-f]{64}$/], ["items", ITEM]] as const) {
+    const there = new Map((await to.list(dir).catch(none)).map((f) => [f.name, f.size]));
+    for (const f of await from.list(dir).catch(none)) {
+      if (!f.dir && ours.test(f.name) && there.get(f.name) !== f.size) todo.push({ dir, name: f.name, there: there.has(f.name) });
+    }
+  }
+  const total = todo.length;
+  let done = 0;
+  const copy = async (f: (typeof todo)[number]) => {
+    const path = `${f.dir}/${f.name}`;
+    const here = f.dir === "assets" ? await o.asset?.(f.name).catch(() => null) : null;
+    const bytes = here ?? (await from.read(path).catch(missing(null))); // an old version may be dropped meanwhile
+    if (bytes) {
+      if (f.there) await to.replace(path, bytes);
+      else await to.create(path, bytes).catch((e) => {
+        if (folderErrorCode(e) !== "exists") throw e;
+      });
+    }
+    o.onStep?.(++done, total);
+  };
+  for (const dir of ["assets", "items"]) {
+    const list = todo.filter((f) => f.dir === dir);
+    const next = async (): Promise<void> => {
+      const f = list.shift();
+      if (!f) return;
+      await copy(f);
+      return next();
+    };
+    await Promise.all(Array.from({ length: PARALLEL }, next));
+  }
 }
 
 /** `damaged:` when it is incomplete or changed, `newer:` when a later Timbr wrote it. */

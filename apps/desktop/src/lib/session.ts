@@ -26,7 +26,7 @@ export const PROFILE_SECTIONS = [
   "workshop", "machines", "boards", "edgeBands", "hardware", "construction", "rules", "values", "machining", "pricing", "markets",
 ] as const;
 /** Settings pages; AI models moved here from a section of its own. */
-const SETTINGS_TABS = ["general", "shares", "models", "about"] as const;
+const SETTINGS_TABS = ["general", "workspace", "shares", "models", "about"] as const;
 
 const id = z.string().min(1).max(200);
 

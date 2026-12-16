@@ -1,6 +1,6 @@
 import { ENGINE_VERSION } from "@timbr/engine";
 import { SCENE_CREDITS } from "../lib/scene/credits";
-import { Bot, Info, Monitor, Moon, Network, SlidersHorizontal, Sun } from "lucide-react";
+import { Bot, Info, Layers2, Monitor, Moon, Network, SlidersHorizontal, Sun } from "lucide-react";
 import { lazy, Suspense, useEffect, useId, useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -24,6 +24,7 @@ import { isMac, parseWindowSettings, WINDOW_SETTINGS, type WindowSettings } from
 import { useTheme } from "../theme";
 import { Facts } from "./Facts";
 import { SharesPage } from "./settings/SharesPage";
+import { WorkspacePage } from "./settings/WorkspacePage";
 import { useTextureBrowser } from "../components/textures/TextureBrowser";
 
 // The AI models page loads on first use (its chunk carries the catalogue and the provider cards).
@@ -33,6 +34,7 @@ const THEME_ICONS: Record<ThemePreference, typeof Sun> = { light: Sun, dark: Moo
 
 const PAGES: { key: SettingsTab; icon: typeof Sun }[] = [
   { key: "general", icon: SlidersHorizontal },
+  { key: "workspace", icon: Layers2 },
   { key: "shares", icon: Network },
   { key: "models", icon: Bot },
   { key: "about", icon: Info },
@@ -40,7 +42,7 @@ const PAGES: { key: SettingsTab; icon: typeof Sun }[] = [
 
 /**
  * Settings: a list of pages beside the page (DESIGN.md: Settings), like the Company profile's sections. General
- * (language, theme, exports, window), SMB shares, AI models (local models, cloud services, task routes) and About.
+ * (language, theme, exports, window), Workspace, SMB shares, AI models (local models, cloud services, task routes) and About.
  */
 export function SettingsScreen() {
   const { t } = useI18n();
@@ -66,6 +68,7 @@ export function SettingsScreen() {
         </aside>
         <Page className="min-w-0">
           {tab === "general" && <GeneralPage />}
+          {tab === "workspace" && <WorkspacePage />}
           {tab === "shares" && <SharesPage />}
           {tab === "models" && (
             <Suspense fallback={<ScreenLoading />}>

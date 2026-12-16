@@ -29,7 +29,6 @@ import { sampleDesign } from "./sample-project";
 import { projectOf } from "@timbr/engine";
 import { ProjectHost } from "./screens/ProjectHost";
 import { WorkspaceRoot } from "./components/workspace/WorkspaceRoot";
-import { useFolderOffer } from "./components/workspace/WorkspaceMenu";
 import { foldersApi } from "./lib/folders/api";
 import { useWorkspace } from "./lib/workspace/context";
 import { leaving } from "./lib/workspace/events";
@@ -106,7 +105,6 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
   const projects = useProjects();
   const { profile, published, error: profileError, generation } = useProfile();
   const workspace = useWorkspace();
-  useFolderOffer();
   const { saver } = restored;
   const textureImport = useTextureImport();
   const textureBrowser = useTextureBrowser();

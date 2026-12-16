@@ -8,9 +8,19 @@ A folder every computer can reach: a share on a NAS, Samba or Windows (SMB 2 or 
 
 ## Start
 
-- **First computer:** what you already have is your first workspace. Open its menu (top right of the panel) › **Choose its folder…**. If the folder is not empty, Timbr makes one inside it.
+Timbr asks for a workspace before anything else, and shows nothing more until it has one in a folder.
+
+- **First computer:** what you already have is your first workspace. **Choose a share and folder…**: a share, then a folder on it (**New folder…** makes one), or a folder on this computer. If the folder is not empty, Timbr makes one inside it.
 - **Other computers:** at the first launch, **Open a workspace…** and choose that folder. If Timbr has been used there already, use the same command in the workspace menu.
 - **New workspace…** makes an empty one. The menu goes from one to another.
+
+## Change its folder
+
+Settings › **Workspace** shows the share and folder. **Change its folder…** (also in the workspace menu) copies everything to another one, history included. The old folder stays as a copy; nothing more is written there.
+
+The other computers then read "Moved to another folder", with the new place. Choose **Change its folder…** there too and pick it. What they changed meanwhile is sent.
+
+If the current folder does not answer, Timbr asks first: only what is on this computer goes to the new one.
 
 ## Every day
 
@@ -55,6 +65,7 @@ Give each folder a default real size: it is used when the file name does not say
 | The server does not answer | Check its name and the network. On macOS, also System Settings › Privacy & Security › Local Network. |
 | Wrong user name or password | Settings › SMB shares › Edit login…, and enter it again. |
 | Update Timbr | Someone uses a newer Timbr in this workspace. |
+| Moved to another folder | Settings › Workspace › Change its folder…, and choose the folder named there. |
 | There is no workspace in this folder | Choose the folder that holds `workspace.json`. |
 
 Back up the workspace's folder like any other: it is plain files. Do not rename or edit what is inside.

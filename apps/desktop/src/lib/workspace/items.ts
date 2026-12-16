@@ -45,8 +45,6 @@ export interface ItemStore {
   /** The keys changed. */
   touch(kind: "keys"): Promise<void>;
   base(kind: Kind, id: string): Promise<string | null>;
-  /** Everything counts as never sent. */
-  reset(): Promise<void>;
   /** The files named but not here. */
   missingFiles(): Promise<string[]>;
   readFile(sha256: string): Promise<Uint8Array>;
@@ -60,7 +58,6 @@ const tauri: ItemStore = {
   mark: (kind, id, number, changes, base) => invoke("workspace_item_mark", { kind, id, number, changes, base: base ?? null }),
   touch: (kind) => invoke("workspace_item_touch", { kind }),
   base: (kind, id) => invoke("workspace_item_base", { kind, id }),
-  reset: () => invoke("workspace_items_reset"),
   missingFiles: () => invoke("workspace_files_missing"),
   readFile: async (sha256) => new Uint8Array(await invoke<ArrayBuffer>("workspace_file_read", { sha256 })),
   writeFile: (sha256, bytes) => invoke("workspace_file_write", bytes, { headers: { "x-sha256": sha256 } }),
@@ -187,9 +184,6 @@ export function previewItems(storage: Pick<Storage, "getItem" | "setItem">, asse
     },
     async base(kind, id) {
       return syncs()[`${kind}.${id}`]?.base ?? null;
-    },
-    async reset() {
-      put("timbr.sync", Object.fromEntries(Object.entries(syncs()).map(([k, s]) => [k, { ...s, number: 0, synced: null, base: null }])));
     },
     async missingFiles() {
       const out = new Set<string>();

@@ -1008,7 +1008,7 @@ export const en = {
   settings: {
     title: "Settings",
     pages: "Settings pages",
-    page: { general: "General", shares: "SMB shares", models: "AI models", about: "About" },
+    page: { general: "General", workspace: "Workspace", shares: "SMB shares", models: "AI models", about: "About" },
     language: "Language",
     languageHint: "The language of the interface. Parts keep their numbers; only the words change.",
     about: "About",

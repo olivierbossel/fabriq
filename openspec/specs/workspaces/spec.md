@@ -6,11 +6,15 @@ Keeps everything the application stores (projects, company profile, textures, se
 ## Requirements
 
 ### Requirement: Workspaces on a computer
-The application SHALL keep its data in workspaces, one of them open. Each SHALL have its own projects, company profile, textures, past jobs, settings and keys; nothing of one SHALL show or be used in another. Without an open workspace the application SHALL show a start screen that opens a workspace's folder, makes a new one, or opens one known on this computer. Data from before workspaces SHALL become the first workspace, where it is, with nothing lost, and a folder SHALL be offered for it once. The window, recent files and downloaded AI models SHALL stay with the computer.
+The application SHALL keep its data in workspaces, one of them open. Each SHALL have its own projects, company profile, textures, past jobs, settings and keys; nothing of one SHALL show or be used in another. Without an open workspace the application SHALL show a start screen that opens a workspace's folder, makes a new one, or opens one known on this computer. Data from before workspaces SHALL become the first workspace, where it is, with nothing lost. A workspace SHALL have a folder: until one is chosen, the application SHALL show only that choice and the way to another workspace. The window, recent files and downloaded AI models SHALL stay with the computer.
 
 #### Scenario: A new computer
 - **WHEN** the application starts for the first time and the user opens the folder of a workspace
 - **THEN** its projects, profile, textures and settings are there, and the next start opens it without asking
+
+#### Scenario: No folder yet
+- **WHEN** the application starts with data from before workspaces, and the user closes the folder dialog or starts again
+- **THEN** it still shows only the choice of a share and folder
 
 #### Scenario: A folder without a workspace
 - **WHEN** the user opens a folder that holds no workspace
@@ -30,6 +34,13 @@ The application SHALL work on a local copy, and SHALL keep the folder in step by
 #### Scenario: Interrupted write
 - **WHEN** a version was cut short in the folder
 - **THEN** the other items still arrive and the next version takes a number above it
+
+### Requirement: Another folder
+The settings SHALL show the share and folder of the workspace and SHALL let the user choose another one, making a folder on the share when needed. Everything SHALL be copied there, history and version numbers included, and the old folder SHALL stay, marked with the new place. A computer that finds this mark SHALL stop writing there, say where the workspace is now and keep its changes until that folder is chosen. When either folder does not answer, nothing SHALL change; the user MAY then confirm to go on with the copy of this computer only.
+
+#### Scenario: Moved
+- **WHEN** Anna changes the folder while Marc has the workspace open
+- **THEN** Marc reads "Moved to another folder" with its place, and after choosing it has her changes and she has his
 
 ### Requirement: Changes by several people
 The company profile and the settings changed on two computers SHALL be merged field by field, and lists by the id of their entries; for the same field, the last to be sent is in use and the other stays in the history. A project changed on two computers SHALL be kept twice, the second one as a copy named after its author. A change SHALL win over a deletion. Every version of the profile and the settings SHALL be kept, except that further edits of the same person within 10 minutes replace their own version; any of them SHALL be restorable for everyone. The last 20 versions of a project SHALL be kept.

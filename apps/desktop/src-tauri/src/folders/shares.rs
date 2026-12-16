@@ -257,6 +257,14 @@ pub async fn smb_share_browse(app: AppHandle, folders: State<'_, Folders>, id: S
     Ok(entries.into_iter().filter(|e| e.dir).map(|e| e.name).collect())
 }
 
+/// Makes a folder at a path of a share; one that is there already is fine.
+#[tauri::command]
+pub async fn smb_share_create_dir(app: AppHandle, folders: State<'_, Folders>, id: String, path: String, name: String) -> Result<(), String> {
+    parts(&path)?;
+    super::new_name(&name)?;
+    folders.open(&get(&app, &id)?)?.create_dir(&super::joined(&path, &name)).await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

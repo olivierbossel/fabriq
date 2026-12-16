@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useI18n } from "../../i18n";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useWorkspace, workspaceErrorText, type WorkspaceDialog } from "../../lib/workspace/context";
 import { isCode } from "../../lib/workspace/files";
 import { createIn, openFolder, placeIn } from "../../lib/workspace/service";
@@ -21,13 +22,7 @@ export function WorkspaceDialogs({ dialog, onClose }: { dialog: WorkspaceDialog 
   switch (dialog) {
     case "open": return <FolderDialog title={x.openTitle} hint={x.openDialogHint} explain={explain} onClose={onClose} onConnected={openFolder} />;
     case "new": return <NewDialog onClose={onClose} />;
-    case "place": return (
-      <FolderDialog title={x.placeTitle} hint={x.placeHint} explain={explain} onClose={onClose} onConnected={async (f) => {
-        await placeIn(f);
-        onClose();
-        toast.success(x.placed);
-      }} />
-    );
+    case "place": return <PlaceDialog onClose={onClose} />;
     case "rename": return (
       <NameDialog title={x.renameTitle} submit={x.save} initial={state.workspace?.name ?? ""} onClose={onClose} onSubmit={(name) => {
         onClose();
@@ -38,6 +33,40 @@ export function WorkspaceDialogs({ dialog, onClose }: { dialog: WorkspaceDialog 
     case "history": return <HistoryDialog onClose={onClose} />;
     case null: return null;
   }
+}
+
+/** The folder of the workspace: its first one, or another one, where everything goes along. */
+function PlaceDialog({ onClose }: { onClose: () => void }) {
+  const { t } = useI18n();
+  const x = t.workspace;
+  const { state } = useWorkspace();
+  // As it was when the dialog opened: the state changes while everything is copied.
+  const [from] = useState(state.folder);
+  const [unreachable] = useState(!!state.folder && state.phase === "offline");
+  const [lost, setLost] = useState(false);
+  if (unreachable && !lost) return (
+    <AlertDialog open onOpenChange={(o) => !o && onClose()}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{x.lost.title}</AlertDialogTitle>
+          <AlertDialogDescription>{x.lost.hint}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{x.cancel}</AlertDialogCancel>
+          <AlertDialogAction onClick={(e) => { e.preventDefault(); setLost(true); }}>{x.lost.go}</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+  const p = state.progress;
+  return (
+    <FolderDialog title={x.placeTitle} hint={from ? x.moveHint : x.placeHint} explain={(e) => workspaceErrorText(t, e)} progress={p?.total ? x.copying(p.done, p.total) : null} onClose={onClose}
+      onConnected={async (f) => {
+        await placeIn(f, lost);
+        onClose();
+        toast.success(x.placed);
+      }} />
+  );
 }
 
 /** A new workspace: its name, then where it is kept. */

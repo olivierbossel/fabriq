@@ -305,11 +305,6 @@ impl Store {
         self.conn.query_row("SELECT base FROM sync_items WHERE kind = ?1 AND id = ?2", [kind, id], |r| r.get(0)).optional().map_err(err).map(Option::flatten)
     }
 
-    /// Everything counts as never sent: the workspace goes to another folder.
-    pub fn sync_reset(&mut self) -> Result<(), String> {
-        self.conn.execute("UPDATE sync_items SET number = 0, synced = -1, base = NULL", []).map_err(err).map(|_| ())
-    }
-
     /* Files ------------------------------------------------------------------------------------------ */
 
     /// Where the bytes of a file belong: one place per table that names it.
@@ -418,11 +413,6 @@ pub fn workspace_item_touch(app: AppHandle, state: State<'_, Storage>, kind: Str
 #[tauri::command(async)]
 pub fn workspace_item_base(app: AppHandle, state: State<'_, Storage>, kind: String, id: String) -> Result<Option<String>, String> {
     with(&app, &state, |s| s.sync_base(&kind, &id))
-}
-
-#[tauri::command(async)]
-pub fn workspace_items_reset(app: AppHandle, state: State<'_, Storage>) -> Result<(), String> {
-    with(&app, &state, |s| s.sync_reset())
 }
 
 #[tauri::command(async)]
@@ -553,7 +543,5 @@ mod tests {
         let bad = json!({ "projects": [{ "name": "x", "design": "{}", "created_at": "", "updated_at": "" }], "project_assets": [{ "sha256": "../../etc" }], "quotes": [] });
         assert!(s.sync_write("project", "x", Some(&bad), 1, 0, None).is_err());
         assert!(s.get_project("x").unwrap().is_none(), "nothing half written");
-        s.sync_reset().unwrap();
-        assert!(s.sync_items().unwrap().iter().all(|i| i.changed && i.number == 0));
     }
 }

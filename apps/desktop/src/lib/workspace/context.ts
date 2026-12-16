@@ -26,6 +26,7 @@ export function useWorkspace(): WorkspaceValue {
 export function workspaceErrorText(t: Messages, e: unknown): string {
   const m = e instanceof Error ? e.message : String(e);
   const code = m.split(":")[0]!;
+  if (code === "moved") return t.workspace.movedTo(m.slice("moved:".length));
   if (code === "unsaved") return t.workspace.errors.unsaved;
   return code in t.workspace.errors ? t.workspace.errors[code as keyof Messages["workspace"]["errors"]] : t.folders.errors[folderErrorCode(e)];
 }

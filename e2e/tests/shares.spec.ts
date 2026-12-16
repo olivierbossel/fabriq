@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test, type App } from "./fixtures";
-import { fake, withFolders } from "./folders.fake";
+import { fake, placed, withFolders } from "./folders.fake";
 
 const DECORS = { "Egger/U999.jpg": "#222222", "Egger/U104.jpg": "#eeeeee" };
 
@@ -44,6 +44,7 @@ async function textureFolder(app: App, page: Page) {
 test.describe("SMB shares", () => {
   test("shares are added with a login, and stay after a reload", async ({ app, page }) => {
     await withFolders(page, DECORS);
+    await placed(page);
     await app.launch();
     let settings = await sharesPage(app);
     await expect(settings.getByText(/^No share yet/)).toBeVisible();
@@ -89,12 +90,13 @@ test.describe("SMB shares", () => {
 
   test("a share serves the textures and the workspace, and takes them along when removed", async ({ app, page }) => {
     await withFolders(page, DECORS);
+    await placed(page);
     await app.launch();
     await add(await sharesPage(app), page, ["atelier"]);
     await textureFolder(app, page);
 
     await page.getByRole("button", { name: /^Workspace: / }).click();
-    await page.getByRole("menuitem", { name: "Choose its folder…" }).click();
+    await page.getByRole("menuitem", { name: "Change its folder…" }).click();
     const choose = page.getByRole("dialog", { name: "Folder of the workspace" });
     await expect(choose).toBeVisible();
     await page.waitForTimeout(300);
@@ -114,25 +116,29 @@ test.describe("SMB shares", () => {
     await confirm.getByRole("button", { name: "Remove" }).click();
     await expect(settings.getByText(/^No share yet/)).toBeVisible();
 
-    const gone = async () => {
+    const unlinked = async () => {
       const tab = await app.overlayTab("Textures");
       await expect(tab.getByRole("button", { name: "Textures: options" })).toBeVisible();
       await tab.getByRole("button", { name: "Textures: options" }).click();
       await expect(page.getByRole("menuitem", { name: "Locate…" })).toBeVisible();
       await page.keyboard.press("Escape");
-      await page.getByRole("button", { name: /^Workspace: / }).click();
-      await expect(page.getByRole("menuitem", { name: "Choose its folder…" })).toBeVisible();
-      await page.keyboard.press("Escape");
     };
-    await gone();
+    await unlinked();
+    await page.getByRole("button", { name: /^Workspace: / }).click();
+    await expect(page.getByRole("menuitem", { name: "Choose its folder…" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    // What is open stays; the next launch asks for a folder first.
     await page.reload();
+    await page.getByRole("region", { name: "Choose a folder for your workspace" }).getByRole("button", { name: /^Choose a share and folder…/ }).click();
+    await choose.getByRole("button", { name: /^Folder on this computer…/ }).click();
     settings = await sharesPage(app);
     await expect(settings.getByText(/^No share yet/)).toBeVisible();
-    await gone();
+    await unlinked();
   });
 
   test("a new password is typed once, for every folder on the share", async ({ app, page }) => {
     await withFolders(page, DECORS);
+    await placed(page);
     await app.launch();
     await add(await sharesPage(app), page, ["atelier"]);
     let tab = await textureFolder(app, page);
@@ -163,6 +169,7 @@ test.describe("SMB shares", () => {
 
   test("a refused login is corrected while choosing a folder", async ({ app, page }) => {
     await withFolders(page, DECORS);
+    await placed(page);
     await app.launch();
     await add(await sharesPage(app), page, ["atelier"]);
     await fake.password(page, "changed");

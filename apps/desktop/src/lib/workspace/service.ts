@@ -5,7 +5,7 @@ import { platform } from "../platform";
 import { refreshTextures } from "../textures/service";
 import { APP_VERSION } from "../version";
 import { files, itemsPulled, keysTouched, leaving, settingsTouched, sharesTouched } from "./events";
-import { folderNameOf, readIdentity, writeIdentity } from "./files";
+import { folderNameOf, readIdentity, readMoved, writeIdentity } from "./files";
 import { items } from "./items";
 import { applySettings, captureSettings, readWorkspaceFile, rememberModels, writeWorkspaceFile } from "./places";
 import { registry, type Workspace } from "./registry";
@@ -162,6 +162,11 @@ export async function openFolder(folder: ConnectedFolder): Promise<void> {
     await foldersApi.remove(folder.id).catch(() => {});
     throw new Error("empty: there is no workspace in this folder");
   }
+  const moved = await readMoved(filesOf(foldersApi, folder.id));
+  if (moved !== null) {
+    await foldersApi.remove(folder.id).catch(() => {});
+    throw new Error(`moved:${moved}`);
+  }
   const known = (await registry.state()).list.find((x) => x.id === w.id);
   // Known already: its copy here goes on from where it was, in the folder just chosen.
   await registry.add({ id: w.id, name: w.name, folder: folder.id });
@@ -169,28 +174,49 @@ export async function openFolder(folder: ConnectedFolder): Promise<void> {
   await goTo(w.id);
 }
 
-/** The folder for a new workspace: the one chosen when it is empty, else one of its own inside. `taken:` when it holds a workspace. */
-async function ownFolder(folder: ConnectedFolder, name: string): Promise<ConnectedFolder> {
-  const f = filesOf(foldersApi, folder.id);
-  if (await readIdentity(f)) throw new Error("taken: there is a workspace in this folder already");
-  const inside = (await f.list("")).filter((x) => !x.name.startsWith(".") && x.name.toLowerCase() !== "desktop.ini" && x.name.toLowerCase() !== "thumbs.db");
-  if (inside.length === 0) return folder;
+/**
+ * The folder for a workspace: the one chosen when it is empty or holds this very workspace (`id`), else one of its own
+ * inside. `taken:` when it holds another workspace.
+ */
+async function ownFolder(folder: ConnectedFolder, name: string, id?: string): Promise<{ folder: ConnectedFolder; holds: boolean }> {
+  const holds = async (f: ConnectedFolder) => {
+    const w = await readIdentity(filesOf(foldersApi, f.id));
+    if (w && w.id !== id) throw new Error("taken: there is a workspace in this folder already");
+    return !!w;
+  };
+  if (await holds(folder)) return { folder, holds: true };
+  const inside = (await foldersApi.list(folder.id, "")).filter((x) => !x.name.startsWith(".") && x.name.toLowerCase() !== "desktop.ini" && x.name.toLowerCase() !== "thumbs.db");
+  if (inside.length === 0) return { folder, holds: false };
   const own = await foldersApi.enter(folder.id, folderNameOf(name));
-  if (await readIdentity(filesOf(foldersApi, own.id))) throw new Error("taken: there is a workspace in this folder already");
-  return own;
+  return { folder: own, holds: await holds(own) };
 }
 
 /** Makes a workspace in a folder and opens it. */
 export async function createIn(folder: ConnectedFolder, name: string): Promise<void> {
-  const own = await ownFolder(folder, name);
+  const { folder: own } = await ownFolder(folder, name);
   const w = await registry.add({ name, folder: own.id });
   await writeIdentity(filesOf(foldersApi, own.id), { id: w.id, name: w.name });
   await registry.update(w.id, { ready: true }); // there is nothing to read yet
   await goTo(w.id);
 }
 
-/** Gives the open workspace, until now only on this computer, its folder. */
-export async function placeIn(folder: ConnectedFolder): Promise<void> {
+/**
+ * Keeps the open workspace in this folder from now on: its first one, or another one, where everything goes along. A
+ * folder that holds it already (moved there from another computer, or by hand) is simply used.
+ * `lost`: the folder it is in does not answer, and the copy of this computer is enough.
+ */
+export async function placeIn(folder: ConnectedFolder, lost = false): Promise<void> {
   const sync = await workspace();
-  await sync.place(await ownFolder(folder, sync.state().workspace!.name));
+  const { id, name, folder: before } = sync.state().workspace!;
+  try {
+    const own = await ownFolder(folder, name, id);
+    const there = own.holds && (await readMoved(filesOf(foldersApi, own.folder.id))) === null;
+    // It may answer again by now: then nothing is left behind.
+    const gone = !sync.state().folder || (lost && (await sync.sync().then(() => false, () => true)));
+    await (there || gone ? sync.place(own.folder) : sync.move(own.folder));
+  } catch (e) {
+    const used = sync.state().workspace!.folder;
+    if (folder.id !== before && folder.id !== used) await foldersApi.remove(folder.id).catch(() => {});
+    throw e;
+  }
 }

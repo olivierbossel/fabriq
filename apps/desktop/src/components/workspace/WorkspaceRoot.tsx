@@ -8,11 +8,12 @@ import { copyKept } from "../../lib/workspace/events";
 import { follow, goTo, workspace } from "../../lib/workspace/service";
 import type { WorkspaceSync } from "../../lib/workspace/sync";
 import { WorkspaceDialogs } from "./WorkspaceDialogs";
-import { OpeningScreen, StartScreen } from "./StartScreen";
+import { foldersApi } from "../../lib/folders/api";
+import { OpeningScreen, PlaceScreen, StartScreen } from "./StartScreen";
 
 /**
  * The app inside its workspace: nothing of it is shown before one is open and, the first time on this computer, read
- * from its folder. Without one, the start screen.
+ * from its folder. Without one, the start screen; one that has no folder must get one first.
  */
 export function WorkspaceRoot({ children }: { children: ReactNode }) {
   const [sync, setSync] = useState<WorkspaceSync | null>(null);
@@ -32,7 +33,10 @@ function Inside({ sync, children }: { sync: WorkspaceSync; children: ReactNode }
   const [dialog, setDialog] = useState<WorkspaceDialog | null>(null);
   // Opened for the first time here: its password is asked before the first screen.
   const [entering, setEntering] = useState(() => !!state.workspace && !state.workspace.ready);
-  const ready = !!state.workspace?.ready && !entering;
+  // One whose share was removed counts from the next launch, so that nothing open is closed.
+  const [lost] = useState(() => !!state.workspace?.folder && !state.folder);
+  const homeless = foldersApi.available && !!state.workspace && !state.folder && (!state.workspace.folder || lost);
+  const ready = !!state.workspace?.ready && !entering && !homeless;
   const tRef = useRef(t);
   tRef.current = t;
   useEffect(() => (ready ? follow(sync) : nothing()()), [sync, ready]);
@@ -48,7 +52,7 @@ function Inside({ sync, children }: { sync: WorkspaceSync; children: ReactNode }
   const value = useMemo<WorkspaceValue>(() => ({ sync, state, show: setDialog, goTo: go }), [sync, state, go]);
   return (
     <WorkspaceContext.Provider value={value}>
-      {!state.workspace ? <StartScreen /> : !ready ? <OpeningScreen onDone={() => setEntering(false)} /> : children}
+      {!state.workspace ? <StartScreen /> : homeless ? <PlaceScreen /> : !ready ? <OpeningScreen onDone={() => setEntering(false)} /> : children}
       <WorkspaceDialogs dialog={dialog} onClose={() => setDialog(null)} />
       {!ready && <Toaster position="bottom-center" />}
     </WorkspaceContext.Provider>

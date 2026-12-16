@@ -76,6 +76,15 @@ pub fn parts(path: &str) -> Result<Vec<&str>, String> {
     Ok(names)
 }
 
+/// The name of a folder to make: one name, that Windows takes too (a share is used from both).
+pub fn new_name(name: &str) -> Result<(), String> {
+    let bad = |c: char| c.is_control() || matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*');
+    if name.is_empty() || name.chars().count() > 120 || name.trim() != name || name.ends_with('.') || name.contains(bad) || hidden(name) {
+        return Err(format!("invalid: {name} is not the name of a folder"));
+    }
+    Ok(())
+}
+
 /// Names never listed: hidden files, macOS metadata, NAS thumbnails and recycle bins.
 pub fn hidden(name: &str) -> bool {
     name.starts_with('.') || name.starts_with("~$") || matches!(name, "@eaDir" | "#recycle" | "$RECYCLE.BIN" | "System Volume Information" | "Thumbs.db" | "__MACOSX")
@@ -488,6 +497,16 @@ pub(crate) mod tests {
         assert_eq!(all[1].connection, all[2].connection);
         assert_ne!(all[1].connection, all[3].connection);
         assert!(link(&mut all, &mut shares, None).is_empty(), "only once");
+    }
+
+    #[test]
+    fn names_of_new_folders() {
+        for good in ["Timbr", "Atelier Été 2026", "a.b"] {
+            assert!(new_name(good).is_ok(), "{good}");
+        }
+        for bad in ["", " x", "x ", "x.", ".x", "..", "a/b", "a\\b", "a:b", "what?", "Thumbs.db"] {
+            assert!(new_name(bad).unwrap_err().starts_with("invalid:"), "{bad}");
+        }
     }
 
     #[test]

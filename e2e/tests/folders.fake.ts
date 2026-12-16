@@ -80,7 +80,17 @@ export async function withFolders(page: Page, files: Record<string, string>, dis
             s.shares = s.shares.filter((c) => c.id !== id); keepShares();
             s.connected = s.connected.filter((c) => c.connection !== id); localStorage.setItem("fake.connected", JSON.stringify(s.connected));
           },
-          browse: async (id, path) => { shareOf(id); return path ? [] : ["Textures", "Photos"]; },
+          browse: async (id, path) => {
+            shareOf(id);
+            const made = JSON.parse(localStorage.getItem("fake.dirs") ?? "[]"), root = path ? path + "/" : "";
+            const files = (await window.sharedDisk("list", "")).map(([n]) => n).filter((n) => /^Atelier/.test(n)).map((n) => n.split("/").slice(0, -1).join("/"));
+            return [...new Set([...(path ? [] : ["Textures", "Photos"]), ...[...made, ...files].filter((n) => n.startsWith(root) && n !== path).map((n) => n.slice(root.length).split("/")[0])])];
+          },
+          createDir: async (id, path, name) => {
+            shareOf(id);
+            if (/[:/?*]/.test(name)) throw "invalid: name";
+            localStorage.setItem("fake.dirs", JSON.stringify([...JSON.parse(localStorage.getItem("fake.dirs") ?? "[]"), [path, name].filter(Boolean).join("/")]));
+          },
           shared: async (known) => { const out = known.filter((k) => s.shares.some((c) => same(c, k))); return [...out, ...s.shares.map(plain).filter((c) => !out.some((o) => same(o, c)))]; },
           apply: async (next) => {
             const used = new Set(JSON.parse(localStorage.getItem("timbr.workspaces")).list.map((w) => s.connected.find((c) => c.id === w.folder)?.connection));
@@ -88,7 +98,7 @@ export async function withFolders(page: Page, files: Record<string, string>, dis
             keepShares();
           },
         },
-        addSmb: async (share, path, id) => { const c = plain(shareOf(share)); return keep({ id: id ?? "smb" + (s.connected.length + 1), kind: "smb", server: c.server, share: c.share, path, username: c.username, connection: share }); },
+        addSmb: async (share, path, id) => { const c = plain(shareOf(share)); return keep({ id: id ?? "smb" + crypto.randomUUID().slice(0, 8), kind: "smb", server: c.server, share: c.share, path, username: c.username, connection: share }); },
         remove: async (id) => { s.connected = s.connected.filter((c) => c.id !== id); localStorage.setItem("fake.connected", JSON.stringify(s.connected)); },
         read: async (id, p) => { online(); s.reads.push(p); const d = await window.sharedDisk("read", at(id, p)); return d === null ? bytes(p) : Uint8Array.from(atob(d), (c) => c.charCodeAt(0)); },
         index: async (id) => index[id] ?? null,
@@ -135,6 +145,15 @@ export async function withFolders(page: Page, files: Record<string, string>, dis
       };`,
   }));
 }
+
+/** The workspace has its folder already, as it must before anything else shows. */
+export const placed = (page: Page) => page.addInitScript(() => {
+  if (localStorage.getItem("timbr.workspaces") !== null) return;
+  const home = { id: "home", kind: "local", path: "/Users/anna/Timbr", inside: "home" };
+  localStorage.setItem("fake.connected", JSON.stringify([home]));
+  (window as unknown as { folders: { connected: unknown[] } }).folders.connected = [home];
+  localStorage.setItem("timbr.workspaces", JSON.stringify({ active: "w1", list: [{ id: "w1", name: "Timbr", first: true, folder: "home", ready: true, openedAt: Date.now() }] }));
+});
 
 /** A computer Timbr has never run on: no workspace is open. */
 export const newComputer = (page: Page) => page.addInitScript(() => {

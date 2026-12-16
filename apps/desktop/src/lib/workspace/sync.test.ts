@@ -17,13 +17,15 @@ import { diskFiles, type Disk } from "./testing";
 const FOLDER: ConnectedFolder = { id: "f1", kind: "smb", server: "nas", share: "timbr", path: "", username: "anna" };
 const profile = (name: string, patch: Partial<CompanyProfileInput> = {}) => ({ ...sampleSwissWorkshop, name, ...patch }) as typeof sampleSwissWorkshop;
 
+const OTHER: ConnectedFolder = { ...FOLDER, id: "f2", path: "Atelier/Timbr" };
+
 /** One computer. Keys are "encrypted" as `password|id=key,…`. */
-async function computer(disk: Disk, name: string, o: { ready?: boolean; placed?: boolean } = {}) {
+async function computer(disk: Disk, name: string, o: { ready?: boolean; placed?: boolean; other?: Disk } = {}) {
   const ready = o.ready ?? true;
   const placed = o.placed ?? ready;
   const memory = new Map<string, string>();
   const storage = { getItem: (k: string) => memory.get(k) ?? null, setItem: (k: string, v: string) => void memory.set(k, v) };
-  const at = { online: true, now: Date.parse("2026-12-16T10:00:00Z"), typing: false };
+  const at = { online: true, other: true, now: Date.parse("2026-12-16T10:00:00Z"), typing: false };
   const keys = new Map<string, string>();
   const live = { settings: { locale: "en", theme: "light", ai: emptySettings() } as WorkspaceSettings, shares: [] as SmbShare[], password: null as string | null };
   let w: Workspace = { id: "w1", name: "Atelier", first: true, folder: placed ? FOLDER.id : ready ? null : FOLDER.id, ready, openedAt: 0 };
@@ -31,11 +33,13 @@ async function computer(disk: Disk, name: string, o: { ready?: boolean; placed?:
     state: async () => ({ active: w.id, list: [w] }),
     update: async (_id: string, p: Partial<Workspace>) => (w = { ...w, ...p }),
   } as unknown as WorkspacesApi;
-  const f = diskFiles(disk, () => at.now, () => at.online);
+  const at1 = diskFiles(disk, () => at.now, () => at.online);
+  const at2 = diskFiles(o.other ?? new Map(), () => at.now, () => at.other);
+  const on = (id: string) => (id === OTHER.id ? at2 : at1);
   const folders = {
-    locations: async () => [FOLDER], remove: async () => {}, adopt: async () => {},
-    list: (_: string, p: string) => f.list(p), read: (_: string, p: string) => f.read(p), create: (_: string, p: string, b: Uint8Array) => f.create(p, b),
-    replace: (_: string, p: string, b: Uint8Array) => f.replace(p, b), delete: (_: string, p: string) => f.delete(p),
+    locations: async () => [FOLDER, OTHER], remove: async () => {}, adopt: async () => {},
+    list: (id: string, p: string) => on(id).list(p), read: (id: string, p: string) => on(id).read(p), create: (id: string, p: string, b: Uint8Array) => on(id).create(p, b),
+    replace: (id: string, p: string, b: Uint8Array) => on(id).replace(p, b), delete: (id: string, p: string) => on(id).delete(p),
     shares: { shared: async () => live.shares, apply: async (s: SmbShare[]) => void (live.shares = s) },
     keys: {
       hasPassword: async () => live.password !== null,
@@ -86,13 +90,14 @@ const addProject = (c: Computer, name: string) => c.projects.create({ name, cust
 /** Anna puts her workspace in the folder with a project; Marc opens it on an empty computer. */
 async function pair() {
   const disk: Disk = new Map();
-  const anna = await computer(disk, "Anna", { placed: false });
+  const other: Disk = new Map();
+  const anna = await computer(disk, "Anna", { placed: false, other });
   const p = await addProject(anna, "Kitchen");
   await anna.projects.addAsset(p.id, { name: "plan.png", mediaType: "image/png", role: "source", bytes: new Uint8Array([1, 2, 3]) });
   await anna.sync.place(FOLDER);
-  const marc = await computer(disk, "Marc", { ready: false });
+  const marc = await computer(disk, "Marc", { ready: false, other });
   await marc.sync.open();
-  return { disk, anna, marc, id: p.id, files: diskFiles(disk) };
+  return { disk, other, anna, marc, id: p.id, files: diskFiles(disk) };
 }
 const both = async (a: Computer, b: Computer) => {
   await a.sync.sync();
@@ -353,5 +358,87 @@ describe("the keys of a workspace", () => {
     await marc.sync.sync();
     expect(marc.sync.state()).toMatchObject({ locked: true, phase: "saved" });
     expect(marc.keys.get("p1")).toBe("k1");
+  });
+});
+
+describe("another folder", () => {
+  const copies = (d: Disk) => [...d.keys()].filter((k) => !k.startsWith("locks/") && k !== "items/moved.json").sort();
+
+  it("takes everything along, history and numbers included; the others are told, then go on from there", async () => {
+    const { disk, other, anna, marc, id } = await pair();
+    await anna.rename("Atelier 2");
+    anna.at.now += 11 * 60_000;
+    await anna.sync.sync();
+    await anna.sync.move(OTHER);
+    expect(anna.sync.state()).toMatchObject({ phase: "saved", waiting: 0, folder: { id: "f2" }, workspace: { folder: "f2" }, progress: null });
+    expect(copies(other)).toEqual(copies(disk));
+    expect(await anna.sync.versions("profile")).toEqual([2, 1]);
+
+    // Marc had a change of his own: it waits, nothing more goes to the old folder.
+    await marc.projects.update(id, { name: "Marc's kitchen" });
+    const old = copies(disk);
+    await marc.sync.sync();
+    expect(marc.sync.state()).toMatchObject({ phase: "moved", moved: "\\\\nas\\timbr\\Atelier\\Timbr", waiting: 1 });
+    expect(copies(disk)).toEqual(old);
+    await addProject(anna, "Bath");
+    await anna.sync.sync();
+    await marc.sync.place(OTHER);
+    await both(anna, marc);
+    expect(marc.sync.state()).toMatchObject({ phase: "saved", moved: null, folder: { id: "f2" } });
+    expect(await marc.list()).toEqual(["Bath", "Marc's kitchen"]);
+    expect(await anna.list()).toEqual(["Bath", "Marc's kitchen"]);
+    expect((await marc.prof()).name).toBe("Atelier 2");
+  });
+
+  it("and back again", async () => {
+    const { disk, other, anna, id } = await pair();
+    await anna.sync.move(OTHER);
+    await anna.projects.update(id, { name: "Kitchen 2" });
+    await anna.sync.sync();
+    await anna.sync.move(FOLDER);
+    expect(anna.sync.state()).toMatchObject({ phase: "saved", folder: { id: "f1" } });
+    expect(disk.has("items/moved.json")).toBe(false);
+    expect(other.has("items/moved.json")).toBe(true);
+    expect((await listItems(diskFiles(disk))).get(`project.${id}`)?.numbers).toEqual([2, 1]);
+  });
+
+  it("a folder that does not answer changes nothing", async () => {
+    const { disk, other, anna, marc } = await pair();
+    anna.at.other = false;
+    await expect(anna.sync.move(OTHER)).rejects.toThrow(/^offline/);
+    expect(anna.sync.state()).toMatchObject({ phase: "saved", folder: { id: "f1" }, progress: null });
+    anna.at.other = true;
+    anna.at.online = false;
+    await expect(anna.sync.move(OTHER)).rejects.toThrow(/^offline/);
+    expect(other.size).toBe(0);
+    expect(disk.has("items/moved.json")).toBe(false);
+    anna.at.online = true;
+    await both(anna, marc);
+    expect(marc.sync.state().phase).toBe("saved");
+  });
+
+  it("a new computer is told when it opens the old folder", async () => {
+    const { disk, other, anna } = await pair();
+    await anna.sync.move(OTHER);
+    const eve = await computer(disk, "Eve", { ready: false, other });
+    await expect(eve.sync.open()).rejects.toThrow(/^moved:/);
+    expect(eve.sync.state().workspace!.ready).toBe(false);
+  });
+
+  it("without the old folder, the copy of this computer is sent above the numbers the others know", async () => {
+    const { other, anna, marc, id } = await pair();
+    await anna.projects.update(id, { name: "Kitchen 2" });
+    await anna.sync.sync();
+    await marc.sync.sync();
+    anna.at.online = false;
+    await anna.projects.update(id, { name: "Kitchen 3" });
+    await anna.sync.place(OTHER);
+    expect(anna.sync.state()).toMatchObject({ phase: "saved", waiting: 0 });
+    expect((await listItems(diskFiles(other))).get(`project.${id}`)?.numbers).toEqual([3]);
+    expect([...(await listItems(diskFiles(other))).keys()].sort()).toEqual(["profile.main", `project.${id}`, "settings.main"]);
+    await marc.sync.place(OTHER);
+    expect(await marc.list()).toEqual(["Kitchen 3"]);
+    await both(anna, marc);
+    expect(await anna.list()).toEqual(["Kitchen 3"]);
   });
 });

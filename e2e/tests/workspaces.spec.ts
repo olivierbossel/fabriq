@@ -1,6 +1,6 @@
 import type { Browser, Locator, Page } from "@playwright/test";
 import { App, expect, SAMPLE, test } from "./fixtures";
-import { fake, newComputer, withFolders } from "./folders.fake";
+import { fake, newComputer, placed, withFolders } from "./folders.fake";
 
 const start = (page: Page) => page.getByRole("region", { name: "Open your workspace" });
 const menuButton = (page: Page) => page.getByRole("button", { name: /^Workspace: / });
@@ -20,6 +20,15 @@ async function chooseShare(page: Page, dialog: Locator) {
   await dialog.getByRole("button", { name: "Connect" }).click();
   await dialog.getByRole("button", { name: "atelier" }).click();
   await dialog.getByRole("button", { name: "Use atelier" }).click();
+}
+
+const needed = (page: Page) => page.getByRole("region", { name: "Choose a folder for your workspace" });
+
+/** The data of this computer goes to the share, which Timbr asks for before anything else. */
+async function place(page: Page) {
+  await page.goto("/");
+  await needed(page).getByRole("button", { name: /^Choose a share and folder…/ }).click();
+  await chooseShare(page, page.getByRole("dialog", { name: "Folder of the workspace" }));
 }
 
 /** Another computer on the same shared folder, on its first launch. */
@@ -42,14 +51,19 @@ async function open(page: Page) {
 async function shared(app: App, page: Page, browser: Browser) {
   const disk = new Map<string, string>();
   await withFolders(page, {}, disk);
-  await app.launch();
-  await menu(page, "Choose its folder…");
-  await chooseShare(page, page.getByRole("dialog", { name: "Folder of the workspace" }));
+  await place(page);
   await expect(page.getByText("The workspace is in its folder")).toBeVisible();
   const marc = await computer(browser, disk, "Marc");
   await open(marc.page);
   await expect(marc.app.panels).toBeVisible();
   return { disk, marc };
+}
+
+/** Settings › Workspace, from the command palette. */
+async function settings(page: Page) {
+  const palette = await new App(page).palette();
+  await palette.getByRole("combobox").fill("settings workspace");
+  await palette.getByRole("option", { name: "Settings › Workspace" }).click();
 }
 
 /** The window has the focus again: the app looks in the folder now instead of in ten seconds. */
@@ -217,9 +231,7 @@ test.describe("Workspaces", () => {
   test("the password of the keys: set once, refused, skipped, then typed", async ({ app, page, browser }) => {
     const disk = new Map<string, string>();
     await withFolders(page, {}, disk);
-    await app.launch();
-    await menu(page, "Choose its folder…");
-    await chooseShare(page, page.getByRole("dialog", { name: "Folder of the workspace" }));
+    await place(page);
     await expect(page.getByText("The workspace is in its folder")).toBeVisible();
     await menu(page, "Password for the keys…");
     const dialog = page.getByRole("dialog", { name: "Password for the keys" });
@@ -247,6 +259,7 @@ test.describe("Workspaces", () => {
 
   test("two workspaces: each has its projects, settings and profile", async ({ app, page }) => {
     await withFolders(page, {});
+    await placed(page);
     await app.launch();
     await app.createProject("Only in the first");
     await app.command("Close project");
@@ -323,17 +336,135 @@ test.describe("Workspaces", () => {
     await marc.context.close();
   });
 
-  test("the folder is offered once for the data that was here, and the palette has the commands", async ({ app, page }) => {
+  test("without a folder nothing else shows, also after a reload; another workspace can be opened instead", async ({ app, page }) => {
     await withFolders(page, {});
-    await app.launch();
-    const offer = page.getByText("Your data is now the workspace Timbr");
-    await expect(offer).toBeVisible();
-    await page.getByRole("button", { name: "Later" }).click();
+    await page.goto("/");
+    const choose = needed(page).getByRole("button", { name: /^Choose a share and folder…/ });
+    await expect(choose).toBeFocused();
+    await page.screenshot({ path: test.info().outputPath("needed.png") });
+    const nothingElse = async () => {
+      await page.keyboard.press("ControlOrMeta+k");
+      await page.keyboard.press("ControlOrMeta+,");
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(app.panels).toHaveCount(0);
+      await expect(menuButton(page)).toHaveCount(0);
+    };
+    await nothingElse();
+    await choose.click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await nothingElse();
+    await page.reload();
+    await expect(choose).toBeVisible();
+    await needed(page).getByRole("button", { name: /^Another workspace…/ }).click();
+    await start(page).getByRole("button", { name: /^Timbr/ }).click(); // it still needs one
+    await choose.click();
+    const dialog = page.getByRole("dialog", { name: "Folder of the workspace" });
+    await dialog.getByRole("button", { name: /^Folder on this computer…/ }).click();
+    await expect(app.panels).toBeVisible();
+    await expect(page.getByRole("button", { name: `Open ${SAMPLE}`, exact: true })).toBeVisible();
     await page.reload();
     await expect(app.panels).toBeVisible();
-    await page.waitForTimeout(2500);
-    await expect(offer).toHaveCount(0);
     await app.command("Open a workspace…");
     await expect(page.getByRole("dialog", { name: "Open a workspace" })).toBeVisible();
+  });
+
+  test("Settings › Workspace: a share and folder, a new folder on it, then another one; the others are told", async ({ app, page, browser }) => {
+    const disk = new Map<string, string>();
+    await withFolders(page, {}, disk);
+    await page.goto("/");
+    const dialog = page.getByRole("dialog", { name: "Folder of the workspace" });
+    await needed(page).getByRole("button", { name: /^Choose a share and folder…/ }).click();
+    await dialog.getByRole("button", { name: /^New SMB share…/ }).click();
+    await dialog.getByRole("textbox", { name: "Server" }).fill("nas.local");
+    await dialog.getByRole("textbox", { name: "User name" }).fill("anna");
+    await dialog.getByRole("textbox", { name: "Password" }).fill("secret");
+    await dialog.getByRole("button", { name: "Connect" }).click();
+    await dialog.getByRole("button", { name: "atelier" }).click();
+    const makeFolder = async (name: string) => {
+      await dialog.getByRole("button", { name: "New folder…" }).click();
+      await dialog.getByRole("textbox", { name: "Name of the new folder" }).fill(name);
+      await page.keyboard.press("Enter");
+    };
+    await makeFolder("a:b");
+    await expect(dialog.getByRole("alert")).toHaveText("This name can't be used");
+    await page.screenshot({ path: test.info().outputPath("new-folder.png") });
+    await page.keyboard.press("Escape"); // the field only
+    await expect(dialog.getByRole("button", { name: "New folder…" })).toBeVisible();
+    await makeFolder("Atelier");
+    await dialog.getByRole("button", { name: "Use Atelier" }).click();
+    await expect(dialog).toBeHidden();
+    const tab = await app.overlayTab("Settings");
+    await tab.getByRole("button", { name: "Workspace", exact: true }).click();
+    const state = tab.getByRole("status");
+    await expect(tab.getByText("atelier › Atelier", { exact: true })).toBeVisible();
+    await expect(state).toHaveText("Saved");
+    expect(disk.has("Atelier/workspace.json")).toBe(true);
+    await page.screenshot({ path: test.info().outputPath("settings.png") });
+
+    const marc = await computer(browser, disk, "Marc");
+    const openFrom = async (folder: string) => {
+      const d = marc.page.getByRole("dialog", { name: "Open a workspace" });
+      await d.getByRole("button", { name: /^New SMB share…/ }).click();
+      await d.getByRole("textbox", { name: "Server" }).fill("nas.local");
+      await d.getByRole("textbox", { name: "User name" }).fill("anna");
+      await d.getByRole("textbox", { name: "Password" }).fill("secret");
+      await d.getByRole("button", { name: "Connect" }).click();
+      await d.getByRole("button", { name: "atelier" }).click();
+      await d.getByRole("button", { name: folder, exact: true }).click();
+      await d.getByRole("button", { name: `Use ${folder}` }).click();
+    };
+    await marc.page.goto("/");
+    await start(marc.page).getByRole("button", { name: /^Open a workspace…/ }).click();
+    await openFrom("Atelier");
+    await expect(marc.app.panels).toBeVisible();
+
+    // To another folder, with the share known by now.
+    await app.overlayTab("Projects");
+    await app.createProject("Before the move");
+    await app.overlayTabFromProject("Settings");
+    const change = tab.getByRole("button", { name: "Change its folder…" });
+    await change.click();
+    await page.keyboard.press("Escape"); // given up: nothing changed
+    await expect(tab.getByText("atelier › Atelier", { exact: true })).toBeVisible();
+    await change.click();
+    await dialog.getByRole("button", { name: /^atelier/ }).click();
+    await makeFolder("Atelier 2");
+    await dialog.getByRole("button", { name: "Use Atelier 2" }).click();
+    await expect(tab.getByText("atelier › Atelier 2", { exact: true })).toBeVisible();
+    await expect(state).toHaveText("Saved");
+    expect([...disk.keys()].filter((k) => k.startsWith("Atelier 2/items/project.")).length).toBeGreaterThan(1);
+
+    await look(marc.page);
+    await expect(marc.page.getByRole("button", { name: /^Workspace: .*, Moved to another folder$/ })).toBeVisible();
+    await settings(marc.page);
+    await expect(marc.page.getByText(/This workspace is in another folder now: .*Atelier 2/)).toBeVisible();
+    await marc.page.screenshot({ path: test.info().outputPath("moved.png") });
+    await marc.page.getByRole("button", { name: "Change its folder…" }).click();
+    const other = marc.page.getByRole("dialog", { name: "Folder of the workspace" });
+    await other.getByRole("button", { name: /^atelier/ }).click();
+    await other.getByRole("button", { name: "Atelier 2", exact: true }).click();
+    await other.getByRole("button", { name: "Use Atelier 2" }).click();
+    await expect(marc.page.getByText("atelier › Atelier 2", { exact: true })).toBeVisible();
+    await marc.app.overlayTab("Projects");
+    await expect(marc.page.getByRole("button", { name: "Open Before the move" })).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByRole("heading", { level: 1, name: "Before the move" })).toBeVisible();
+    await settings(page);
+    await expect(page.getByText("atelier › Atelier 2", { exact: true })).toBeVisible();
+
+    // A folder that does not answer: asked first.
+    await fake.offline(page, true);
+    await look(page);
+    await expect(page.getByRole("button", { name: /^Workspace: .*Offline/ })).toBeVisible();
+    await page.getByRole("button", { name: "Change its folder…" }).click();
+    const ask = page.getByRole("alertdialog", { name: "The current folder does not answer" });
+    await ask.getByRole("button", { name: "Cancel" }).click();
+    await expect(ask).toBeHidden();
+    await page.getByRole("button", { name: "Change its folder…" }).click();
+    await ask.getByRole("button", { name: "Choose another folder…" }).click();
+    await expect(dialog).toBeVisible();
+    await marc.context.close();
   });
 });

@@ -91,6 +91,8 @@ export interface SmbSharesApi {
   remove(id: string): Promise<void>;
   /** The folders at a path of a share. */
   browse(id: string, path: string): Promise<string[]>;
+  /** Makes a folder at a path of a share; one that is there already is fine. `invalid:` for a name Windows refuses. */
+  createDir(id: string, path: string, name: string): Promise<void>;
   /** The workspace's shares, to send. `known`: those it had when it was last in step. */
   shared(known: SmbShare[]): Promise<SmbShare[]>;
   /** Puts the shares that came with the workspace in place of those it had here. */
@@ -127,6 +129,7 @@ const tauri: FoldersApi = {
     update: (id, login) => invoke("smb_share_update", { id, login }),
     remove: (id) => invoke("smb_share_remove", { id }),
     browse: (id, path) => invoke("smb_share_browse", { id, path }),
+    createDir: (id, path, name) => invoke("smb_share_create_dir", { id, path, name }),
     shared: (known) => invoke("smb_shares_shared", { known }),
     apply: (shares) => invoke("smb_shares_apply", { shares }),
   },
@@ -163,7 +166,7 @@ const none: FoldersApi = {
   pickLocal: refuse, addSmb: refuse, remove: refuse, read: refuse, scan: refuse, putThumb: refuse, forget: refuse, adopt: refuse, list: refuse, create: refuse, replace: refuse, delete: refuse,
   enter: refuse,
   keys: { hasPassword: async () => false, seal: async () => null, open: refuse },
-  shares: { list: async () => [], onServer: refuse, add: refuse, update: refuse, remove: refuse, browse: refuse, shared: async () => [], apply: refuse },
+  shares: { list: async () => [], onServer: refuse, add: refuse, update: refuse, remove: refuse, browse: refuse, createDir: refuse, shared: async () => [], apply: refuse },
   userName: async () => "",
   index: async () => null,
   thumbs: async () => ({}),

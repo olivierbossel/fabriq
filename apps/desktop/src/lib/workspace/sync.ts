@@ -3,10 +3,10 @@ import type { ConnectedFolder, FoldersApi } from "../folders/api";
 import { folderErrorCode, type FolderErrorCode } from "../folders/errors";
 import { profileProblems } from "../profile-edit";
 import type { ProfileStore } from "../profiles";
-import { movedTo } from "../textures/folder-list";
+import { folderPlace, movedTo } from "../textures/folder-list";
 import { copyKept, itemsPulled, replaceProfile, settingsApplied } from "./events";
 import {
-  deleteItem, isCode, KINDS, keyOf, listAssets, listItems, readAsset, readItem, writeAsset, writeIdentity, writeItem,
+  clearMoved, copyAll, deleteItem, isCode, KINDS, keyOf, listAssets, listItems, look, readAsset, readIdentity, readItem, readMoved, writeAsset, writeIdentity, writeItem, writeMoved,
   type Found, type Kind, type SharedFiles, type SharedItem,
 } from "./files";
 import { UNSENT, type ItemStore, type LocalItem } from "./items";
@@ -29,7 +29,7 @@ const KEPT: Partial<Record<Kind, number>> = { project: 20, texture: 3, job: 3, c
 const SAME_EDIT_MS = 10 * 60 * 1000;
 const PARALLEL = 3;
 
-export type Phase = "local" | "saved" | "saving" | "offline" | "newer";
+export type Phase = "local" | "saved" | "saving" | "offline" | "newer" | "moved";
 
 export interface SyncState {
   workspace: Workspace | null;
@@ -43,7 +43,9 @@ export interface SyncState {
   locked: boolean;
   /** The keys of this workspace have a password. */
   protected: boolean;
-  /** Items read and to read, while a workspace is opened for the first time. */
+  /** Where the workspace was moved to by another computer (`phase` "moved"). */
+  moved: string | null;
+  /** Items read and to read, while a workspace is opened for the first time or goes to another folder. */
   progress: { done: number; total: number } | null;
 }
 
@@ -79,7 +81,7 @@ export type WorkspaceSync = ReturnType<typeof createSync>;
 
 export function createSync(d: SyncDeps) {
   const now = d.now ?? (() => new Date());
-  let state: SyncState = { workspace: null, folder: null, phase: "local", error: null, waiting: 0, locked: false, protected: false, progress: null };
+  let state: SyncState = { workspace: null, folder: null, phase: "local", error: null, waiting: 0, locked: false, protected: false, moved: null, progress: null };
   const listeners = new Set<() => void>();
   const set = (p: Partial<SyncState>) => {
     state = { ...state, ...p };
@@ -339,7 +341,11 @@ export function createSync(d: SyncDeps) {
     let newer = false;
     let error: FolderErrorCode | null = null;
     try {
-      const found = await listItems(f);
+      const { items: found, moved } = await look(f);
+      if (moved) {
+        // What changes here waits until this computer knows the new folder.
+        return set({ phase: "moved", moved: await readMoved(f), error: null, waiting: [...local.values()].filter(toSend).length });
+      }
       const isNewer = (x: Found) => x.numbers[0]! > (local.get(keyOf(x.kind, x.id))?.number ?? 0);
       const coming = inOrder([...found.values()].filter(isNewer));
       if (coming.length) {
@@ -417,6 +423,14 @@ export function createSync(d: SyncDeps) {
     filling = null;
   }));
 
+  /** The folder is this one from now on. */
+  const use = async (folder: ConnectedFolder) => {
+    const before = state.workspace!.folder;
+    assets = null;
+    set({ workspace: await d.registry.update(state.workspace!.id, { folder: folder.id }), folder, phase: "saving", error: null, moved: null });
+    if (before && before !== folder.id) await d.folders.remove(before).catch(() => {});
+  };
+
   const locks = new Set<() => Promise<void>>();
   /** How many times each project is open here. */
   const uses = new Map<string, number>();
@@ -433,7 +447,7 @@ export function createSync(d: SyncDeps) {
       const { active, list } = await d.registry.state();
       const workspace = list.find((w) => w.id === active) ?? null;
       const folder = workspace?.folder ? (await d.folders.locations().catch(() => [])).find((f) => f.id === workspace.folder) ?? null : null;
-      set({ workspace, folder, phase: workspace?.folder ? (folder ? "saving" : "offline") : "local", error: workspace?.folder && !folder ? "not_found" : null });
+      set({ workspace, folder, phase: workspace?.folder ? (folder ? "saving" : "offline") : "local", error: workspace?.folder && !folder ? "not_found" : null, moved: null });
       if (!workspace?.ready) return;
       const sealed = await d.items.base("keys", "main").catch(() => null);
       const own = (await d.items.list().catch(() => [])).find((l) => l.kind === "keys");
@@ -453,17 +467,61 @@ export function createSync(d: SyncDeps) {
       if (!state.folder) throw new Error("not_found: the folder is not connected");
       await cycle();
       if (state.phase === "newer") throw new Error("newer: this workspace needs a newer Timbr");
+      if (state.phase === "moved") throw new Error(`moved:${state.moved ?? ""}`);
       set({ workspace: await d.registry.update(state.workspace.id, { ready: true }), phase: "saved" });
     }),
-    /** Keeps the workspace in a folder from now on; everything goes there. */
+    /**
+     * Keeps the workspace in a folder from now on, without one it was in before (there was none, it is lost, or the
+     * workspace was moved here already). What the folder lacks is sent to it, above the numbers known here, so the
+     * computers that come later see it as new.
+     */
     place: (folder: ConnectedFolder) => one(async () => {
       const w = state.workspace!;
-      const before = state.folder;
-      await writeIdentity(filesOf(d.folders, folder.id), { id: w.id, name: w.name });
-      await d.items.reset();
-      assets = null;
-      set({ workspace: await d.registry.update(w.id, { folder: folder.id }), folder, phase: "saving", error: null });
-      if (before && before.id !== folder.id) await d.folders.remove(before.id).catch(() => {});
+      const f = filesOf(d.folders, folder.id);
+      if (!(await readIdentity(f))) await writeIdentity(f, { id: w.id, name: w.name });
+      await clearMoved(f);
+      const found = await listItems(f);
+      for (const l of await d.items.list()) {
+        const there = found.get(keyOf(l.kind, l.id))?.numbers[0] ?? 0;
+        // The profile and the settings are sent when they differ from what they were when last in step: here, from nothing.
+        const compared = l.kind === "profile" || l.kind === "settings";
+        if (l.number <= there || (l.changed && !compared) || (l.gone && !there) || (l.kind === "keys" && state.locked)) continue;
+        await d.items.mark(l.kind, l.id, l.number, UNSENT, l.kind === "keys" ? await d.items.base("keys", "main") : null);
+      }
+      await use(folder);
+    }).then(() => one(cycle)),
+    /**
+     * Takes the workspace to another folder with its history. The old one stays as it is, with a note of where it went:
+     * the other computers stop writing there. Rejects, with nothing changed, when either folder does not answer.
+     */
+    move: (folder: ConnectedFolder) => one(async () => {
+      const w = state.workspace!;
+      const before = state.folder!;
+      const [from, to] = [files(), filesOf(d.folders, folder.id)];
+      await cycle();
+      if (state.phase === "newer") throw new Error("newer: this workspace needs a newer Timbr");
+      if (state.phase === "moved") throw new Error(`moved:${state.moved ?? ""}`);
+      const asset = (sha: string) => d.items.readFile(sha);
+      try {
+        set({ phase: "saving", progress: { done: 0, total: 0 } });
+        await copyAll(from, to, { asset, onStep: (done, total) => set({ progress: { done, total } }) });
+        await writeIdentity(to, { id: w.id, name: state.workspace!.name }, true);
+        await clearMoved(to);
+        try {
+          await writeMoved(from, folderPlace(folder));
+          await copyAll(from, to, { asset }); // what others sent until then
+        } catch (e) {
+          await clearMoved(from).catch(() => {});
+          await writeMoved(to, folderPlace(before)).catch(() => {});
+          throw e;
+        }
+        await use(folder);
+      } catch (e) {
+        set({ phase: "saved" });
+        throw e;
+      } finally {
+        set({ progress: null });
+      }
     }).then(() => one(cycle)),
     /** The share the folder is on was changed or removed: finds the folder again. */
     folderMoved: () => one(async () => {

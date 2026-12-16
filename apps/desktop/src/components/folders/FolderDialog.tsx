@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Folder, HardDrive, LoaderCircle, Network, Plus, type LucideIcon } from "lucide-react";
+import { ChevronLeft, ChevronRight, Folder, FolderPlus, HardDrive, LoaderCircle, Network, Plus, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -22,7 +22,7 @@ type Step =
  * Connects a folder: one of this computer (the system's dialog) or one of an SMB share. The shares set up in the
  * settings open without a login; a new one is kept there. `again` finds a known folder at a new place; it keeps its id.
  */
-export function FolderDialog({ title, hint, again, explain, onClose, onConnected }: {
+export function FolderDialog({ title, hint, again, explain, progress, onClose, onConnected }: {
   title: string;
   hint: string;
   again?: ConnectedFolder | undefined;
@@ -30,6 +30,8 @@ export function FolderDialog({ title, hint, again, explain, onClose, onConnected
   /** Rejects when the folder is not a right one: the dialog says why (`explain`) and stays. */
   onConnected: (f: ConnectedFolder) => void | Promise<void>;
   explain?: (e: unknown) => string;
+  /** How far `onConnected` is, when it takes long. */
+  progress?: string | null;
 }) {
   const { t } = useI18n();
   const x = t.folders.dialog;
@@ -37,6 +39,8 @@ export function FolderDialog({ title, hint, again, explain, onClose, onConnected
   const [known, setKnown] = useState<SmbShare[]>([]);
   const [step, setStep] = useState<Step>({ at: "where" });
   const [typed, setTyped] = useState("");
+  /** The name of a folder being made; null: none is. */
+  const [made, setMade] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   /** What went wrong, and the share it was with. */
   const [error, setError] = useState<{ code: FolderErrorCode; share?: SmbShare | undefined; text?: string | undefined } | null>(null);
@@ -58,9 +62,14 @@ export function FolderDialog({ title, hint, again, explain, onClose, onConnected
   };
   const go = (s: Step) => {
     setError(null);
+    setMade(null);
     setStep(s);
   };
-  const open = async (share: SmbShare, path: string) => setStep({ at: "folder", share, path, dirs: await foldersApi.shares.browse(share.id, path) });
+  const open = async (share: SmbShare, path: string) => {
+    const dirs = await foldersApi.shares.browse(share.id, path);
+    setMade(null);
+    setStep({ at: "folder", share, path, dirs });
+  };
   const browse = (share: SmbShare, path: string) => run(() => open(share, path), share);
 
   const pickLocal = () => run(async () => {
@@ -118,11 +127,20 @@ export function FolderDialog({ title, hint, again, explain, onClose, onConnected
       </ul>
     </>
   );
+  const make = (share: SmbShare, path: string[], name: string) => run(async () => {
+    await foldersApi.shares.createDir(share.id, path.join("/"), name);
+    await open(share, [...path, name].join("/"));
+  }, share);
   const parts = step.at === "folder" ? step.path.split("/").filter(Boolean) : [];
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent onOpenAutoFocus={focusDialog} className="grid max-h-[calc(100vh-4rem)] grid-rows-[auto_minmax(0,1fr)] gap-5 sm:max-w-lg">
+      <DialogContent onOpenAutoFocus={focusDialog} onEscapeKeyDown={(e) => {
+        if (made === null) return;
+        e.preventDefault(); // first the field of the new folder
+        setError(null);
+        setMade(null);
+      }} className="grid max-h-[calc(100vh-4rem)] grid-rows-[auto_minmax(0,1fr)] gap-5 sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-1">{title}<InfoTip label={title}>{hint}</InfoTip></DialogTitle>
           <DialogDescription className="sr-only">{hint}</DialogDescription>
@@ -154,8 +172,20 @@ export function FolderDialog({ title, hint, again, explain, onClose, onConnected
           </div>
         )}
         {step.at === "folder" && (
-          <div className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)_auto_auto] gap-3">
+          <div className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)_auto_auto_auto] gap-3">
             {list([step.share.server, step.share.share, ...parts].join(" › "), x.folders, Folder, step.dirs, x.noFolders, (name) => void browse(step.share, [...parts, name].join("/")))}
+            {made === null ? (
+              <Button type="button" variant="ghost" size="sm" className="justify-self-start" disabled={busy} onClick={() => setMade("")}><FolderPlus />{x.newFolder}</Button>
+            ) : (
+              <form className="flex items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (made.trim()) void make(step.share, parts, made.trim()); }}>
+                <div className="grid min-w-0 flex-1 gap-1.5">
+                  <Label htmlFor={`${ids}n`}>{x.folderName}</Label>
+                  <Input id={`${ids}n`} value={made} autoFocus maxLength={120} spellCheck={false} onChange={(e) => setMade(e.target.value)} />
+                </div>
+                <Button type="submit" variant="outline" disabled={busy || !made.trim()}>{x.makeFolder}</Button>
+              </form>
+            )}
+            {busy && progress ? <p className="text-sm text-muted-foreground tabular-nums" role="status">{progress}</p> : null}
             {alert}
             <DialogFooter className="sm:justify-between">
               <Button type="button" variant="ghost" disabled={busy} onClick={() => (parts.length ? void browse(step.share, parts.slice(0, -1).join("/")) : go({ at: "where" }))}><ChevronLeft />{x.back}</Button>
