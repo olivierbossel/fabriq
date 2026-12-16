@@ -1,16 +1,17 @@
 import { parseProfile, sampleSwissWorkshop } from "@timbr/engine";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useI18n } from "../i18n";
+import { withGenericPanels, type PanelNames } from "./generic-panels";
 import { platform } from "./platform";
 import { ProfileContext } from "./profile-context";
 import { applyProfile, type ProfileVersion } from "./profiles";
 import { profileProblems } from "./profile-edit";
 import { itemsPulled, profileGeneration } from "./workspace/events";
 
-/** The bundled sample is stored as version 1 on the first start, once. */
+/** The bundled sample, with the generic panels, is stored as version 1 on the first start, once. */
 let seeding: Promise<unknown> | null = null;
-function ensureSeeded(note: string) {
-  seeding ??= platform.profiles.seed(sampleSwissWorkshop, note).catch((e) => {
+function ensureSeeded(note: string, names: PanelNames) {
+  seeding ??= platform.profiles.seed(withGenericPanels(sampleSwissWorkshop, names), note).catch((e) => {
     seeding = null;
     throw e;
   });
@@ -35,9 +36,10 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [generation, setGeneration] = useState(profileGeneration);
   const seedNote = t.profileEditor.seedNote;
+  const panelNames = t.panels.types;
   const reload = useCallback(async () => {
     try {
-      await ensureSeeded(seedNote);
+      await ensureSeeded(seedNote, panelNames);
       await applyLeftoverEdits();
       const current = await platform.profiles.current();
       if (!current) throw new Error("no published profile");
@@ -46,7 +48,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
-    // The note is only used for the very first seed; a language change must not reload.
+    // The note and the names are only used for the very first seed; a language change must not reload.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {

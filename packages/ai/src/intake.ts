@@ -1,5 +1,5 @@
 import {
-  withoutPieces, alignToRaised, carryPieces, deriveParts, handleDefaults, mergeFascias, DESIGN_V1_VERSION, downgradeDesign, downgradeDesignPath, EngineInputError, migrateDesignPath, parseDesign, parseProfile,
+  profileReferences, withoutPieces, alignToRaised, carryPieces, deriveParts, handleDefaults, mergeFascias, DESIGN_V1_VERSION, downgradeDesign, downgradeDesignPath, EngineInputError, migrateDesignPath, parseDesign, parseProfile,
   valueAtPath, withValueAtPath, dimensionStandard, gridWidths, activeRules, MAX_RULE_LENGTH, type IntakeRule, type IntakeTokenInput, type AnyDesignInput, type DimensionSystem, type CompanyProfile, type CompanyProfileInput, type Design, type InputIssue,
 } from "@timbr/engine";
 import { complete } from "./adapters.ts";
@@ -374,8 +374,17 @@ export function workshopRulesText(rules: readonly (Pick<IntakeRule, "id" | "text
   ].join("\n");
 }
 
+/**
+ * The boards a model hears of: the workshop's own decors. The generic panels, which no drawing names, only when the
+ * construction settings use them or there is nothing else.
+ */
+export function boardsToName(profile: CompanyProfile): CompanyProfile["boards"] {
+  const named = profile.boards.filter((b) => !b.generic || profileReferences(profile, "board", b.id).length > 0);
+  return named.some((b) => !b.generic) ? named : profile.boards;
+}
+
 export function boardsText(profile: CompanyProfile): string {
-  const lines = profile.boards.map((b) => `- "${b.id}": ${b.name}${b.supplierRef ? ` (${b.supplierRef})` : ""}, ${b.thickness} mm`);
+  const lines = boardsToName(profile).map((b) => `- "${b.id}": ${b.name}${b.supplierRef ? ` (${b.supplierRef})` : ""}, ${b.thickness} mm`);
   return `Boards of this workshop (use an id only if the drawing names that board or decor; otherwise omit carcassBoardId and frontBoardId):
 ${lines.join("\n")}`;
 }

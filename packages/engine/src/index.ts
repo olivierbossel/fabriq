@@ -10,6 +10,7 @@ export {
   type MaterialLevel, type ValueSource, type ResolvedMaterial, type MaterialLevelEntry,
 } from "./materials.ts";
 export * from "./profile.ts";
+export { GENERIC_PANELS, STANDARD_BOARDS, type GenericPanel } from "./standard-boards.ts";
 export { DIMENSION_SYSTEMS, DIMENSION_STANDARDS, dimensionStandard, gridWidths, gridHeights, nearestGridSize, type DimensionSystem, type DimensionStandard } from "./standards.ts";
 export * from "./errors.ts";
 export * from "./messages.ts";

@@ -12,6 +12,7 @@ import { useI18n } from "../../i18n";
 import { boardGroups, boardsForSlot, materialRef, slotValue } from "../../lib/editor/finish";
 import type { Selection } from "../../lib/editor/selection";
 import { Chip } from "../Chip";
+import { GenericPanelsDialog } from "../GenericPanelsDialog";
 import { cleanFinish } from "../textures/BoardFinish";
 import { recentTextures, TextureButton, TexturePickerDialog } from "../textures/TexturePicker";
 import { textureLabel, textureThumb, useTexturesVersion } from "../../lib/textures/service";
@@ -69,7 +70,7 @@ export function ColourField({ sel, slot, label }: { sel: Selection; slot: Materi
   );
 }
 
-function ColourPicker({ sel, title, current, inherited, boards, onClose, onApply }: {
+function ColourPicker({ sel, slot, title, current, inherited, boards, onClose, onApply }: {
   sel: Selection;
   slot: MaterialSlot;
   title: string;
@@ -83,7 +84,10 @@ function ColourPicker({ sel, title, current, inherited, boards, onClose, onApply
   const c = t.ed.colour;
   const [pick, setPick] = useState<string | null>(current);
   const [scope, setScope] = useState<ApplyScope>("element");
+  const api = useEditor();
+  const [adding, setAdding] = useState(false);
   const board = boards.find((b) => b.id === pick);
+  const groupName = (kind: string) => (kind === "generic" ? t.panels.group : t.profileEditor.boardKind[kind] ?? kind);
   const whole = sel.kind === "cabinet" || sel.kind === "upright";
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -95,10 +99,16 @@ function ColourPicker({ sel, title, current, inherited, boards, onClose, onApply
         <div className="grid min-h-0 grid-cols-[minmax(0,1fr)_15rem] gap-6">
           <div className="min-h-0 overflow-auto pr-1">
             {boards.length === 0 && <p className="text-muted-foreground">{c.noBoards}</p>}
+            {slot !== "glass" && !boards.some((b) => b.generic) && (
+              <p className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed px-3 py-2 text-sm text-muted-foreground">
+                {t.panels.empty}
+                <Button type="button" variant="outline" size="sm" onClick={() => setAdding(true)}><Plus />{t.panels.add}</Button>
+              </p>
+            )}
             {boardGroups(boards).map((g) => (
-              <section key={g.kind} className="mb-4 grid gap-2" aria-label={t.profileEditor.boardKind[g.kind] ?? g.kind}>
-                <h3 className="text-xs font-medium text-muted-foreground">{t.profileEditor.boardKind[g.kind] ?? g.kind}</h3>
-                <div className="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-2" role="radiogroup" aria-label={g.kind}>
+              <section key={g.kind} className="mb-4 grid gap-2" aria-label={groupName(g.kind)}>
+                <h3 className="text-xs font-medium text-muted-foreground">{groupName(g.kind)}</h3>
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-2" role="radiogroup" aria-label={groupName(g.kind)}>
                   {g.boards.map((b) => (
                     <button key={b.id} type="button" role="radio" aria-checked={pick === b.id} onClick={() => setPick(b.id)}
                       className={cn("grid content-start gap-1.5 rounded-lg border p-1.5 text-left transition-colors hover:border-input hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50",
@@ -132,6 +142,7 @@ function ColourPicker({ sel, title, current, inherited, boards, onClose, onApply
             )}
           </aside>
         </div>
+        {adding && <GenericPanelsDialog own={new Set(api.profile.boards.map((b) => b.id))} onAdd={api.addGenericPanels} onClose={() => setAdding(false)} />}
         <DialogFooter className="items-center gap-2 sm:justify-between">
           <Button type="button" variant="ghost" disabled={inherited} onClick={() => { onApply(undefined, whole ? "element" : scope); onClose(); }}>{c.reset}</Button>
           <span className="flex gap-2">

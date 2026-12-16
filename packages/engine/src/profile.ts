@@ -1,3 +1,4 @@
+import { GENERIC_PANELS } from "./standard-boards.ts";
 import { z } from "zod";
 import { FinishSchema } from "./design.ts";
 import { isValidIban } from "./iban.ts";
@@ -38,6 +39,8 @@ export const BoardSchema = z.object({
   name: z.string(),
   kind: z.enum(["chipboard", "mdf", "plywood", "hdf", "solid", "glass", "other"]),
   supplierRef: z.string().optional(),
+  /** A generic panel (standard-boards.ts): its type. Its look comes from textures. */
+  generic: z.enum(GENERIC_PANELS).optional(),
   /** Decor colour (#rrggbb) shown on the board's chip in the UI. */
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   /** How the board looks in the 3D view (texture, roughness, tint). */

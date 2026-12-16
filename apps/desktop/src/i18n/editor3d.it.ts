@@ -204,14 +204,14 @@ export const editor3dIt: typeof editor3dEn = {
   },
 
   colour: {
-    title: "Colore",
+    title: "Pannello",
     slots: { carcass: "Corpo", front: "Frontali", shelf: "Ripiani", back: "Schienale", drawerBox: "Casse cassetti", glass: "Vetro" },
     default: "Predefinito",
     defaultHint: "Ereditato dal modulo, dal progetto o dal profilo aziendale",
-    change: "Cambia colore",
+    change: "Cambia pannello",
     recent: "Recenti",
-    pick: "Scegli un colore",
-    pickHint: "Pannelli del profilo aziendale, per tipo",
+    pick: "Scegli un pannello",
+    pickHint: "Pannelli del profilo aziendale: prima i generici, poi per tipo",
     scope: "Applica a",
     scopes: { element: "Questo", type: "Tutti di questo tipo", cabinet: "Tutto il modulo" },
     reset: "Usa predefinito",

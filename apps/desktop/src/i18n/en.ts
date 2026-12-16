@@ -4,6 +4,7 @@ import { editor3dEn } from "./editor3d.en";
 import { filesEn } from "./files.en";
 import { presentEn } from "./present.en";
 import { hardwareEn } from "./hardware.en";
+import { panelsEn } from "./panels.en";
 import { meublesEn } from "./meubles.en";
 import { conversionEn } from "./conversion.en";
 import { shortcutsEn } from "./shortcuts.en";
@@ -49,6 +50,7 @@ export const en = {
   present: presentEn,
   meubles: meublesEn,
   hw: hardwareEn,
+  panels: panelsEn,
   conversion: conversionEn,
   keys: shortcutsEn,
   rail: {

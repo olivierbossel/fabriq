@@ -38,6 +38,10 @@ import { SidePanel } from "./SidePanel";
 import { CHECKS_UI } from "../../lib/features";
 import { WarningsPanel } from "./WarningsPanel";
 import { useFinishOf } from "../../lib/textures/service";
+import { publishGenericPanels } from "../../lib/generic-panels";
+import { platform } from "../../lib/platform";
+import { useProfile } from "../../lib/profile-context";
+import { toast } from "sonner";
 
 const Preview3D = lazy(() => import("../Preview3D"));
 
@@ -173,6 +177,17 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
     else setAskWidth({ cabinetId: id, width });
   }, [design, onChange, profile]);
 
+  const { reload: reloadProfile } = useProfile();
+  const addGenericPanels = useCallback(async (ids: ReadonlySet<string>) => {
+    try {
+      await publishGenericPanels(platform.profiles, t.panels.types, ids);
+      await reloadProfile();
+      toast.success(t.panels.added(ids.size));
+    } catch (e) {
+      toast.error(t.panels.failed(e instanceof Error ? e.message : String(e)));
+    }
+  }, [reloadProfile, t]);
+
   const api: EditorApi = useMemo(() => ({
     design: shown,
     profile,
@@ -194,10 +209,11 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
     recentHandles,
     rememberBoard: (m: MaterialRef) => setRecentBoards((r) => pushRecent(r, m.boardId)),
     rememberHandle: (h: HandleRef) => setRecentHandles((r) => pushRecent(r, h, 6, sameHandle)),
+    addGenericPanels,
     hasGlass: profile.boards.some((b) => b.kind === "glass"),
     dragging,
     guesses,
-  }), [shown, profile, shownBuild, cabinetId, sel, trim, apply, commit, tab, setTab, panel, changeWidth, recentBoards, recentHandles, guesses]);
+  }), [shown, profile, shownBuild, cabinetId, sel, trim, apply, commit, tab, setTab, panel, changeWidth, recentBoards, recentHandles, addGenericPanels, guesses]);
 
   // The selected niche (a compartment without parts of its own) takes the quick-add keys.
   const niche = sel.kind === "compartment" && !lookup(design, sel.ref).hit?.node.split ? sel.ref : null;

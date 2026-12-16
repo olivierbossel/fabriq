@@ -1,10 +1,11 @@
 import { readFileSync } from "node:fs";
-import { designV1JsonSchema, sampleSwissWorkshop, type DesignV1Input } from "@timbr/engine";
+import { designV1JsonSchema, parseProfile, sampleSwissWorkshop, STANDARD_BOARDS, type DesignV1Input } from "@timbr/engine";
 import { describe, expect, it } from "vitest";
 import {
   DESIGN_DESCRIPTION, extractAnswer, intakeSystemPrompt, KINDS, normalisePath, runIntake,
   type HttpRequest, type HttpResponse, type IntakeProgress, type ProviderConfig,
 } from "../src/index.ts";
+import { boardsText } from "../src/intake.ts";
 
 const provider: ProviderConfig = { id: "p-ollama", kind: "ollama", name: "Ollama", baseUrl: KINDS.ollama.defaultBaseUrl, checks: {} };
 const image = { type: "image" as const, mediaType: "image/png" as const, base64: "AAAA" };
@@ -288,5 +289,20 @@ describe("prompt and schema", () => {
     expect(extractAnswer({ design: { schemaVersion: 1, cabinets: [] }, notes: ["a", 3], uncertain: "cabinets.0.width", price: 1 }))
       .toEqual({ design: { schemaVersion: 1, cabinets: [] }, notes: ["a"], uncertain: ["cabinets.0.width"] });
     expect(extractAnswer("text").design).toBeUndefined();
+  });
+});
+
+describe("generic panels in the prompt", () => {
+  const generic = (id: string) => structuredClone(STANDARD_BOARDS.find((b) => b.id === id)!);
+  it("are left out beside the workshop's own decors, unless the settings use them", () => {
+    const own = parseProfile(sampleSwissWorkshop);
+    const p = { ...own, boards: [...own.boards, generic("MEL-19"), generic("PLY-18")] };
+    expect(boardsText(p)).toBe(boardsText(own));
+    const used = boardsText({ ...p, construction: { ...p.construction, carcassBoardId: "MEL-19" } });
+    expect(used).toContain('"MEL-19"');
+    expect(used).not.toContain('"PLY-18"');
+  });
+  it("are named when there is nothing else", () => {
+    expect(boardsText({ ...parseProfile(sampleSwissWorkshop), boards: [generic("PLY-18")] })).toContain('"PLY-18"');
   });
 });
