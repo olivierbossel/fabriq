@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { designV1JsonSchema, parseProfile, sampleSwissWorkshop, STANDARD_BOARDS, type DesignV1Input } from "@timbr/engine";
 import { describe, expect, it } from "vitest";
@@ -304,5 +305,16 @@ describe("generic panels in the prompt", () => {
   });
   it("are named when there is nothing else", () => {
     expect(boardsText({ ...parseProfile(sampleSwissWorkshop), boards: [generic("PLY-18")] })).toContain('"PLY-18"');
+  });
+});
+
+describe("furniture requests", () => {
+  // The room reading shares the loop (`askModel`): what is sent for furniture must not move with it. When the furniture
+  // prompt is changed on purpose, take the new hash.
+  it("stay byte for byte the same", async () => {
+    const t = scripted(answer("no"), answer({ design: { schemaVersion: 1, cabinets: [] } }), answer({ design: valid }));
+    await run(t.transport, { instructions: "oak fronts", locale: "fr", now: () => 0 });
+    expect(t.calls).toHaveLength(3);
+    expect(createHash("sha256").update(JSON.stringify(t.calls)).digest("hex")).toBe("3e468a35c02e59f2ea0ed38d768a9766076d69a0cdac4f0d108ea2023d236b61");
   });
 });

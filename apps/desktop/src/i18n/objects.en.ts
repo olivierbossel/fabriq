@@ -1,0 +1,30 @@
+/** The objects that dress the scene: the Scene step's Objects tab (English, the reference). */
+export const objectsEn = {
+  tab: "Objects",
+  show: "Objects",
+  showHint: "Plants, lamps, sofa… in the room and on the units' shelves. Renders only.",
+  toggle: "Show or hide the objects",
+  off: "The objects are hidden (D).",
+  list: "In the room",
+  auto: "Placed automatically",
+  autoAgain: "Place automatically",
+  autoHint: "The room type's objects, where they suit. Yours are replaced.",
+  none: "No object in the room.",
+  add: "Add an object",
+  underUnit: "A unit stands there",
+  showOne: (name: string) => `Show ${name}`,
+  hideOne: (name: string) => `Hide ${name}`,
+  remove: "Remove",
+  removeOne: (name: string) => `Remove ${name}`,
+  toggleOne: "Show or hide the object",
+  leave: "Leave the object",
+  place: "Position",
+  placeHint: "Drag an object in the scene: it stops at the walls and the units. What stands on it goes along.",
+  numbered: (name: string, n: number) => `${name} ${n}`,
+  kinds: {
+    plant: "Plant", rug: "Rug", runner: "Runner", floorLamp: "Floor lamp", tableLamp: "Table lamp", sofa: "Sofa", coffeeTable: "Coffee table", sideTable: "Side table",
+    counter: "Kitchen counter", stool: "Stool", pendant: "Pendant lamp", bowl: "Fruit bowl", desk: "Desk", chair: "Chair", bed: "Bed", nightstand: "Bedside table",
+    bench: "Bench", mirror: "Mirror", coatRack: "Coat stand",
+  },
+};
+export type ObjectsMessages = typeof objectsEn;

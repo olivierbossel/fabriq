@@ -1,0 +1,30 @@
+import type { ObjectsMessages } from "./objects.en";
+
+export const objectsFr: ObjectsMessages = {
+  tab: "Objets",
+  show: "Objets",
+  showHint: "Plantes, lampes, canapé… dans la pièce et sur les rayons des meubles. Seulement sur les rendus.",
+  toggle: "Afficher ou masquer les objets",
+  off: "Les objets sont masqués (D).",
+  list: "Dans la pièce",
+  auto: "Placés automatiquement",
+  autoAgain: "Placer automatiquement",
+  autoHint: "Les objets du type de pièce, là où ils conviennent. Les vôtres sont remplacés.",
+  none: "Aucun objet dans la pièce.",
+  add: "Ajouter un objet",
+  underUnit: "Un meuble est à sa place",
+  showOne: (name) => `Afficher ${name}`,
+  hideOne: (name) => `Masquer ${name}`,
+  remove: "Retirer",
+  removeOne: (name) => `Retirer ${name}`,
+  toggleOne: "Afficher ou masquer l’objet",
+  leave: "Quitter l’objet",
+  place: "Position",
+  placeHint: "Faites glisser un objet dans la scène : il s’arrête aux murs et aux meubles. Ce qui est posé dessus le suit.",
+  numbered: (name, n) => `${name} ${n}`,
+  kinds: {
+    plant: "Plante", rug: "Tapis", runner: "Tapis de couloir", floorLamp: "Lampadaire", tableLamp: "Lampe de table", sofa: "Canapé", coffeeTable: "Table basse", sideTable: "Table d’appoint",
+    counter: "Plan de travail", stool: "Tabouret", pendant: "Suspension", bowl: "Coupe de fruits", desk: "Bureau", chair: "Chaise", bed: "Lit", nightstand: "Table de chevet",
+    bench: "Banc", mirror: "Miroir", coatRack: "Portemanteau",
+  },
+};

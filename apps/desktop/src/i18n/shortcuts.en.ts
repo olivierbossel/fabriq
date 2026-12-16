@@ -14,8 +14,8 @@ export const shortcutsEn = {
   screens: { projects: "Projects", project: "Project", library: "Library", profile: "Company profile", settings: "Settings", textures: "Textures", mtextur: "mtextur" },
   steps: {
     label: "Steps",
-    drawing: "Drawing", design: "Design", render: "Render", build: "Build",
-    drawingHint: "The drawing and reading it", designHint: "Edit the furniture", renderHint: "Pictures for the customer", buildHint: "Parts and cutting plan",
+    drawing: "Drawing", design: "Design", scene: "Scene", render: "Render", build: "Build",
+    drawingHint: "The drawing and reading it", designHint: "Edit the furniture", sceneHint: "The room and what stands in it", renderHint: "Pictures for the customer", buildHint: "Parts and cutting plan",
   },
   focus: { leave: "Leave focus mode" },
   readAgain: "Read again",

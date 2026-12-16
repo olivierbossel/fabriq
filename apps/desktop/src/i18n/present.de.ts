@@ -4,13 +4,12 @@ import type { presentEn } from "./present.en";
 export const presentDe: typeof presentEn = {
   open: "Präsentieren",
   openHint: "Fotorealistische Renderings des Möbels in einem Raum, für die Kundschaft",
-  title: "Präsentieren",
   close: "Schliessen",
   closeHint: "Zurück zum Projekt",
   unavailable: "Der Präsentationsmodus braucht WebGPU, das dieses System nicht bietet.",
   loading: "Szene wird vorbereitet…",
   viewport: "Szene",
-  tabs: { label: "Szeneneinstellungen", room: "Raum", light: "Licht", camera: "Kamera" },
+  tabs: { label: "Szeneneinstellungen", renderLabel: "Rendereinstellungen", room: "Raum", light: "Licht", camera: "Kamera" },
   room: {
     preset: "Raumtyp",
     size: "Raumgrösse",
@@ -34,8 +33,6 @@ export const presentDe: typeof presentEn = {
     sizeHint: "Leer: nach Möbel und Raum bemessen, mit Platz für die Kamera.",
     window: "Fenster",
     door: "Türöffnung",
-    props: "Raumobjekte",
-    propsHint: "Sofa, Pflanze, Hocker… Sie geben dem Möbel seinen Massstab.",
     furniture: "Möbel",
     offset: "Versatz entlang der Wand",
     offsetHint: "Ab der Mitte der Rückwand; positiv nach rechts.",

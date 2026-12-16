@@ -1,0 +1,30 @@
+import type { ObjectsMessages } from "./objects.en";
+
+export const objectsIt: ObjectsMessages = {
+  tab: "Oggetti",
+  show: "Oggetti",
+  showHint: "Piante, lampade, divano… nel locale e sui ripiani dei mobili. Solo nei rendering.",
+  toggle: "Mostra o nascondi gli oggetti",
+  off: "Gli oggetti sono nascosti (D).",
+  list: "Nel locale",
+  auto: "Disposti automaticamente",
+  autoAgain: "Disponi automaticamente",
+  autoHint: "Gli oggetti del tipo di locale, dove stanno bene. I vostri vengono sostituiti.",
+  none: "Nessun oggetto nel locale.",
+  add: "Aggiungi un oggetto",
+  underUnit: "Un mobile è al suo posto",
+  showOne: (name) => `Mostra ${name}`,
+  hideOne: (name) => `Nascondi ${name}`,
+  remove: "Rimuovi",
+  removeOne: (name) => `Rimuovi ${name}`,
+  toggleOne: "Mostra o nascondi l’oggetto",
+  leave: "Lascia l’oggetto",
+  place: "Posizione",
+  placeHint: "Trascinate un oggetto nella scena: si ferma alle pareti e ai mobili. Ciò che vi è appoggiato lo segue.",
+  numbered: (name, n) => `${name} ${n}`,
+  kinds: {
+    plant: "Pianta", rug: "Tappeto", runner: "Passatoia", floorLamp: "Lampada da terra", tableLamp: "Lampada da tavolo", sofa: "Divano", coffeeTable: "Tavolino", sideTable: "Tavolino d’appoggio",
+    counter: "Piano da cucina", stool: "Sgabello", pendant: "Lampada a sospensione", bowl: "Fruttiera", desk: "Scrivania", chair: "Sedia", bed: "Letto", nightstand: "Comodino",
+    bench: "Panca", mirror: "Specchio", coatRack: "Appendiabiti",
+  },
+};

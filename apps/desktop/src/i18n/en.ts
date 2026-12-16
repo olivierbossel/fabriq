@@ -3,6 +3,9 @@ import { calibrationEn } from "./calibration.en";
 import { editor3dEn } from "./editor3d.en";
 import { filesEn } from "./files.en";
 import { presentEn } from "./present.en";
+import { roomPlanEn } from "./room-plan.en";
+import { objectsEn } from "./objects.en";
+import { viewsEn } from "./views.en";
 import { hardwareEn } from "./hardware.en";
 import { panelsEn } from "./panels.en";
 import { meublesEn } from "./meubles.en";
@@ -50,6 +53,9 @@ export const en = {
   ed: editor3dEn,
   files: filesEn,
   present: presentEn,
+  roomPlan: roomPlanEn,
+  objects: objectsEn,
+  views: viewsEn,
   meubles: meublesEn,
   hw: hardwareEn,
   panels: panelsEn,

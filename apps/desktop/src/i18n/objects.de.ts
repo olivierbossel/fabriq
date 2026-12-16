@@ -1,0 +1,30 @@
+import type { ObjectsMessages } from "./objects.en";
+
+export const objectsDe: ObjectsMessages = {
+  tab: "Objekte",
+  show: "Objekte",
+  showHint: "Pflanzen, Lampen, Sofa… im Raum und auf den Regalböden der Möbel. Nur in den Renderings.",
+  toggle: "Objekte ein- oder ausblenden",
+  off: "Die Objekte sind ausgeblendet (D).",
+  list: "Im Raum",
+  auto: "Automatisch platziert",
+  autoAgain: "Automatisch platzieren",
+  autoHint: "Die Objekte der Raumart, wo sie passen. Ihre werden ersetzt.",
+  none: "Kein Objekt im Raum.",
+  add: "Objekt hinzufügen",
+  underUnit: "Ein Möbel steht dort",
+  showOne: (name) => `${name} einblenden`,
+  hideOne: (name) => `${name} ausblenden`,
+  remove: "Entfernen",
+  removeOne: (name) => `${name} entfernen`,
+  toggleOne: "Objekt ein- oder ausblenden",
+  leave: "Objekt verlassen",
+  place: "Position",
+  placeHint: "Ziehen Sie ein Objekt in der Szene: Es hält an Wänden und Möbeln. Was darauf steht, geht mit.",
+  numbered: (name, n) => `${name} ${n}`,
+  kinds: {
+    plant: "Pflanze", rug: "Teppich", runner: "Läufer", floorLamp: "Stehlampe", tableLamp: "Tischlampe", sofa: "Sofa", coffeeTable: "Couchtisch", sideTable: "Beistelltisch",
+    counter: "Küchenzeile", stool: "Hocker", pendant: "Pendelleuchte", bowl: "Obstschale", desk: "Schreibtisch", chair: "Stuhl", bed: "Bett", nightstand: "Nachttisch",
+    bench: "Sitzbank", mirror: "Spiegel", coatRack: "Garderobenständer",
+  },
+};

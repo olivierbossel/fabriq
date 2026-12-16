@@ -96,7 +96,7 @@ export function FrontsControl({ placement, onChange, furniture, resolved, disabl
         )}
       </div>
       <Segmented label={r.fronts} value={mode} onChange={setMode} disabled={disabled} className="w-full [&>*]:flex-1"
-        options={(["closed", "open", "custom"] as const).map((m) => ({ value: m, label: r.frontsModes[m], keys: KEYMAP.render.cycleFronts }))} />
+        options={(["closed", "open", "custom"] as const).map((m) => ({ value: m, label: r.frontsModes[m], keys: KEYMAP.scene.cycleFronts }))} />
       {mode === "custom" && (
         <div className="grid gap-2 rounded-md bg-muted/60 p-2">
           <div className="flex items-center gap-1">

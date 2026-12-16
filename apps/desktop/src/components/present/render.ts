@@ -83,8 +83,9 @@ export class SceneRenderer {
 
   /** The interactive preview: rasterised with soft shadows, GTAO and the grade. */
   preview(scene: Scene, camera: Camera) {
-    if (this.tracing && this.traced > 0) {
-      this.showTrace();
+    // Until its first sample the canvas keeps the last preview: the scene now holds lights made for the path tracer only.
+    if (this.tracing) {
+      if (this.traced > 0) this.showTrace();
       return;
     }
     if (!this.pipeline || this.pipelineFor?.scene !== scene || this.pipelineFor.camera !== camera) {

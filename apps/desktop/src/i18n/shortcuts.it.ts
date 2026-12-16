@@ -16,8 +16,8 @@ export const shortcutsIt: typeof shortcutsEn = {
   screens: { projects: "Progetti", project: "Progetto", library: "Biblioteca", profile: "Profilo aziendale", settings: "Impostazioni", textures: "Texture", mtextur: "mtextur" },
   steps: {
     label: "Fasi",
-    drawing: "Disegno", design: "Progetto", render: "Rendering", build: "Produzione",
-    drawingHint: "Il disegno e la sua lettura", designHint: "Modificare il mobile", renderHint: "Immagini per il cliente", buildHint: "Pezzi e piano di taglio",
+    drawing: "Disegno", design: "Progetto", scene: "Scena", render: "Rendering", build: "Produzione",
+    drawingHint: "Il disegno e la sua lettura", designHint: "Modificare il mobile", sceneHint: "La stanza e ciò che contiene", renderHint: "Immagini per il cliente", buildHint: "Pezzi e piano di taglio",
   },
   focus: { leave: "Esci dalla modalità concentrazione" },
   readAgain: "Rileggi",

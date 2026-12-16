@@ -49,6 +49,7 @@ export const meublesIt: typeof meublesEn = {
   placeHint: "Trascinate il corpo di un mobile nella scena per spostarlo; si allinea alle pareti e agli altri mobili senza mai sovrapporsi. T lo ruota di 90°.",
   reset: "Alla parete",
   blockedWall: "Una parete è d’intralcio",
+  blockedBuilt: "Un elemento della stanza è d’intralcio",
   blockedMeuble: (name) => `${name} è d’intralcio`,
   none: "Nessun mobile visibile",
   fronts: "Frontali",

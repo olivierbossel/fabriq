@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect } from "react";
+import { createContext, useContext, useEffect, useRef } from "react";
 import type { ConversionState } from "./session";
 
 /** The meuble a conversion was reopened from (Rework with AI, Replace drawing…): Validate offers to update it. */
@@ -30,7 +30,12 @@ export interface ConversionApi {
    * it first, so the change is never lost nor written over the new meuble.
    */
   setFlush: (flush: (() => Promise<void>) | null) => void;
+  /** The Scene step takes the drawings dropped on the window (the room's sketch) while it is shown. */
+  setRoomDrop: (drop: RoomDrop | null) => void;
 }
+
+/** What takes a drawing dropped on the Scene step; "busy": nothing does (a plan is being edited, a render runs). */
+export type RoomDrop = ((file: File) => void) | "busy";
 
 export const ConversionContext = createContext<ConversionApi | null>(null);
 
@@ -48,4 +53,18 @@ export function useConversionFlush(flush: () => Promise<void>) {
     c.setFlush(flush);
     return () => c.setFlush(null);
   }, [c, flush]);
+}
+
+/** Takes the drawings dropped on the window for as long as the calling screen is mounted with a `drop`. */
+export function useRoomDrop(drop: RoomDrop | null) {
+  const c = useContext(ConversionContext);
+  const latest = useRef(drop);
+  latest.current = drop;
+  const kind = drop === null ? null : drop === "busy" ? "busy" : "take";
+  const set = c?.setRoomDrop;
+  useEffect(() => {
+    if (!set || kind === null) return;
+    set(kind === "busy" ? "busy" : (file) => { if (typeof latest.current === "function") latest.current(file); });
+    return () => set(null);
+  }, [set, kind]);
 }
