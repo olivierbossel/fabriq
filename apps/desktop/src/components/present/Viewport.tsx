@@ -1,6 +1,6 @@
 import type { Board, PartLayout, ResolvedCabinet } from "@timbr/engine";
 import type { SceneFitting } from "../../lib/editor/scene-fittings";
-import { placementOf, type MeublePlacement, type SceneSettings } from "@timbr/project-file";
+import { placementOf, type MeublePlacement, type SceneObject, type SceneSettings } from "@timbr/project-file";
 import { CameraControls } from "@react-three/drei";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react";
@@ -13,6 +13,7 @@ import { useReducedMotion } from "../../lib/use-reduced-motion";
 import { useFrontTransitions, type FrontInteraction, type FrontTransitions } from "../three/useFrontTransitions";
 import { sceneBounds, type Vec3 } from "../../lib/preview3d";
 import { aspectRatio, cameraDepth, cameraPose, fitFrame, focusDistance, framePose, hiddenFrom, outputSize, type CameraPose } from "../../lib/scene/camera";
+import { moveObject, roomObjects, shownObjects, type ObjectMove } from "../../lib/scene/objects";
 import { moveTowards, placeAt, placeExactly, turn, type Blocked, type Move, type PlacedMeuble, type RoomLimits } from "../../lib/scene/placement";
 import { ENVIRONMENT_SPECS } from "../../lib/scene/presets";
 import { frontObstacles, limitsOf, roomLayout, windowsOf, type Box3, type RoomLayout } from "../../lib/scene/room";
@@ -95,8 +96,14 @@ export interface FrontsEvents {
   onSelectMeuble?: ((meuble: string) => void) | undefined;
   /** A meuble was dragged to a new place; `blocked`: what stopped it on the way. */
   onPlaceMeuble?: ((meuble: string, at: Pick<MeublePlacement, "x" | "y">, blocked: Blocked | null) => void) | undefined;
-  /** Where every meuble shown stands at rest (the automatic ones included). */
-  onPlaced?: ((placed: readonly PlacedMeuble[]) => void) | undefined;
+  /** The room at rest: where every meuble shown stands, and the objects placed automatically. */
+  onRoom?: ((room: RoomLayout) => void) | undefined;
+  /** The object of the room being edited. */
+  object?: string | null | undefined;
+  /** An object was pressed. Without it, the objects only show. */
+  onSelectObject?: ((id: string) => void) | undefined;
+  /** An object was dragged: the whole list after it; `blocked`: what stopped it on the way. */
+  onObjects?: ((objects: SceneObject[], blocked: Blocked | null) => void) | undefined;
 }
 
 export function Viewport({ settings, meubles, handle, onFreeCamera, busy, still, onLeaveStill, ...events }: {
@@ -191,7 +198,7 @@ type Drag = {
   controls: boolean;
 };
 
-function Stage({ settings, meubles, handle, onFreeCamera, busy, onFronts, onFrontClick, onFrontDrag, onFrontRefuse, onSelectMeuble, onPlaceMeuble, onPlaced }: {
+function Stage({ settings, meubles, handle, onFreeCamera, busy, onFronts, onFrontClick, onFrontDrag, onFrontRefuse, onSelectMeuble, onPlaceMeuble, onRoom, object, onSelectObject, onObjects }: {
   settings: SceneSettings;
   meubles: readonly FurnitureInput[];
   handle: Ref<ViewportHandle>;
@@ -224,7 +231,13 @@ function Stage({ settings, meubles, handle, onFreeCamera, busy, onFronts, onFron
   const [live, setLive] = useState<{ id: string; x: number; y: number | null; frozen: { width: number; depth: number } } | null>(null);
   const frozen = live?.frozen ?? null;
   // At rest (the stored places): the room, the props, the camera and the fronts' obstacles.
-  const rest: RoomLayout = useMemo(() => roomLayout(room, boxes, minDepth, frozen), [room, boxes, minDepth, frozen]);
+  const auto: RoomLayout = useMemo(() => roomLayout(room, boxes, minDepth, frozen), [room, boxes, minDepth, frozen]);
+  const { objects: chosen, decor } = settings;
+  const list = useMemo(() => roomObjects({ objects: chosen }, auto), [chosen, auto]);
+  const rest: RoomLayout = useMemo(() => ({ ...auto, props: shownObjects({ objects: chosen, decor }, auto, list) }), [auto, chosen, decor, list]);
+  // The objects while one is dragged.
+  const [liveObjects, setLiveObjects] = useState<SceneObject[] | null>(null);
+  const props = useMemo(() => (liveObjects ? shownObjects({ objects: liveObjects, decor }, auto, liveObjects) : rest.props), [liveObjects, decor, auto, rest.props]);
   // As shown: the dragged meuble where the pointer has it.
   const layout: RoomLayout = useMemo(() => {
     if (!live) return rest;
@@ -234,7 +247,7 @@ function Stage({ settings, meubles, handle, onFreeCamera, busy, onFronts, onFron
     const moved = placeAt(b, { x: live.x, y: live.y, rotation: from.rotation });
     return { ...rest, meubles: rest.meubles.map((x) => (x.id === live.id ? moved : x)) };
   }, [rest, live, boxes]);
-  useEffect(() => onPlaced?.(rest.meubles), [rest.meubles, onPlaced]);
+  useEffect(() => onRoom?.(auto), [auto, onRoom]);
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
 
@@ -413,6 +426,69 @@ function Stage({ settings, meubles, handle, onFreeCamera, busy, onFronts, onFron
     };
   }, [busy, onPlaceMeuble, cursor, endDrag]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Dragging an object, the same way; what stands on it goes along.
+  const objectDrag = useRef<{ id: string; pointerId: number; start: [number, number]; at: [number, number]; from: SceneObject[]; last: ObjectMove | null; controls: boolean } | null>(null);
+  const objectsRef = useRef({ list, auto, onSelectObject, onObjects });
+  objectsRef.current = { list, auto, onSelectObject, onObjects };
+  const endObjectDrag = useCallback((commit: boolean) => {
+    const d = objectDrag.current;
+    objectDrag.current = null;
+    if (!d) return;
+    if (controls.current) controls.current.enabled = d.controls;
+    cursor(null);
+    if (commit && d.last) objectsRef.current.onObjects?.(d.last.objects, d.last.blocked);
+    setLiveObjects(null);
+  }, [cursor]);
+  useEffect(() => {
+    if (busy) endObjectDrag(false);
+  }, [busy, endObjectDrag]);
+  const canObjects = !!onObjects;
+  const objectHandlers = useCallback((id: string): CarcassHandlers | undefined => {
+    if (busy || !canObjects) return undefined;
+    return {
+      onPointerDown: (e) => {
+        if (e.button !== 0 || objectDrag.current) return;
+        e.stopPropagation();
+        const now = objectsRef.current;
+        now.onSelectObject?.(id);
+        const o = now.list.find((x) => x.id === id);
+        const start = floorAt(e);
+        if (!o || !start) return;
+        (e.target as unknown as Element).setPointerCapture(e.pointerId);
+        objectDrag.current = { id, pointerId: e.pointerId, start, at: [o.position[0], o.position[2]], from: now.list, last: null, controls: controls.current?.enabled ?? true };
+        if (controls.current) controls.current.enabled = false;
+      },
+      onPointerMove: (e) => {
+        const d = objectDrag.current;
+        if (!d || d.id !== id || d.pointerId !== e.pointerId) return;
+        e.stopPropagation();
+        const at = floorAt(e);
+        if (!at) return;
+        const by = [at[0] - d.start[0], at[1] - d.start[1]] as const;
+        if (!d.last && Math.hypot(by[0], by[1]) < 15) return;
+        // From where it was last: it slides along what is in its way.
+        d.last = moveObject(d.last?.objects ?? d.from, id, [d.at[0] + by[0], d.at[1] + by[1]], objectsRef.current.auto);
+        cursor(d.last.blocked ? "not-allowed" : "grabbing");
+        setLiveObjects(d.last.objects);
+      },
+      onPointerUp: (e) => {
+        const d = objectDrag.current;
+        if (!d || d.id !== id || d.pointerId !== e.pointerId) return;
+        e.stopPropagation();
+        (e.target as unknown as Element).releasePointerCapture(e.pointerId);
+        endObjectDrag(true);
+      },
+      onPointerCancel: () => endObjectDrag(false),
+      onPointerOver: (e) => {
+        e.stopPropagation();
+        if (!objectDrag.current) cursor("move");
+      },
+      onPointerOut: () => {
+        if (!objectDrag.current) cursor(null);
+      },
+    };
+  }, [busy, canObjects, cursor, endObjectDrag]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useImperativeHandle(handle, () => ({
     async render(onProgress, hd) {
       await kit.ready();
@@ -525,13 +601,13 @@ function Stage({ settings, meubles, handle, onFreeCamera, busy, onFronts, onFron
         shadow-camera-left={-7} shadow-camera-right={7} shadow-camera-top={7} shadow-camera-bottom={-7} shadow-camera-near={1} shadow-camera-far={30} />
       <group scale={0.001}>
         <RoomModel room={layout} hidden={hiddenSet} floor={room.floor} wallColor={room.wallColor} floorTexture={room.floorTexture} wallTexture={room.wallTexture} kit={kit} onReady={onReady} />
-        <Props props={rest.props} kit={kit} ceiling={layout.height} onReady={onReady} />
+        <Props props={props} kit={kit} ceiling={layout.height} selected={busy || !canObjects ? null : object} handlers={objectHandlers} onReady={onReady} />
         {shown.map((m) => {
           const at = layout.meubles.find((x) => x.id === m.id);
           const still = rest.meubles.find((x) => x.id === m.id);
           if (!at || !still) return null;
           return (
-            <MeubleStage key={m.id} m={m} at={at} placed={still} rest={rest} placement={placements.get(m.id)!} kit={kit} busy={busy} onReady={onReady}
+            <MeubleStage key={m.id} m={m} at={at} placed={still} rest={rest} placement={placements.get(m.id)!} decor={decor} kit={kit} busy={busy} onReady={onReady}
               carcass={carcass(m.id)} settlers={settlers.current} onFronts={onFronts} onFrontClick={onFrontClick} onFrontDrag={onFrontDrag} onFrontRefuse={onFrontRefuse} />
           );
         })}
@@ -544,7 +620,7 @@ function Stage({ settings, meubles, handle, onFreeCamera, busy, onFronts, onFron
  * One meuble in the room: its fronts resolved against the walls, the room objects and the other meubles (taken into its
  * own coordinates), clickable and draggable; its carcass drags the meuble.
  */
-function MeubleStage({ m, at, placed, rest, placement, kit, busy, onReady, carcass, settlers, onFronts, onFrontClick, onFrontDrag, onFrontRefuse }: {
+function MeubleStage({ m, at, placed, rest, placement, decor, kit, busy, onReady, carcass, settlers, onFronts, onFrontClick, onFrontDrag, onFrontRefuse }: {
   m: FurnitureInput;
   /** Where it is shown (while dragged, where the pointer has it). */
   at: PlacedMeuble;
@@ -552,6 +628,8 @@ function MeubleStage({ m, at, placed, rest, placement, kit, busy, onReady, carca
   placed: PlacedMeuble;
   rest: RoomLayout;
   placement: MeublePlacement;
+  /** Whether the scene shows what only dresses it. */
+  decor: boolean;
   kit: MaterialKit;
   busy: boolean;
   onReady: () => void;
@@ -589,7 +667,7 @@ function MeubleStage({ m, at, placed, rest, placement, kit, busy, onReady, carca
     <group position={at.position} rotation-y={(at.rotation * Math.PI) / 180}>
       <group ref={root} position={[-at.pivot[0], -at.pivot[1], -at.pivot[2]]}>
         <FurnitureModel fittings={m.fittings} layout={m.layout} cabinets={m.cabinets} boards={m.boards} finishOf={m.finishOf} kit={kit} motions={full} fronts={moving} carcass={carcass} onReady={onReady} />
-        {placement.styling && <ShelfDecor cabinets={m.cabinets} placements={m.layout.cabinets} kit={kit} onReady={onReady} />}
+        {decor && placement.styling && <ShelfDecor cabinets={m.cabinets} placements={m.layout.cabinets} kit={kit} onReady={onReady} />}
       </group>
     </group>
   );

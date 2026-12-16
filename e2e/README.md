@@ -26,7 +26,7 @@ The first time: `pnpm --filter @timbr/e2e exec playwright install chromium`.
 | `build.spec.ts` | front view, parts list, board filter, Hardware tab, 2D / 3D / Sheets, no checks or warnings |
 | `export.spec.ts` | Export menu: client sheet PDF, CSV (both separators), Excel, STEP (one solid per piece), cutting plan PDF |
 | `drawing.spec.ts` | Drawing step, conversion without an AI model, instructions before the reading (fake model), refused files |
-| `scene.spec.ts` | Scene step: room type, walls, window kept after reload; its place before Render, tabs and step keys |
+| `scene.spec.ts` | Scene step: room type, walls, window kept after reload; its place before Render, tabs and step keys; objects hidden, removed, added, turned, placed automatically again, kept after reload; one switch for them all, in Render too |
 | `room-plan.spec.ts` | plan of the real room: drawn from the room on screen, wall lengths typed, used, kept after reload, back to a standard room; add, undo, redo, delete, move by key; problems hold it back; cancel |
 | `render.spec.ts` | Render step: Light and Camera tabs, renderers, empty gallery |
 | `profile.spec.ts` | visible sections, editing (kept after reload), add / remove a board, JSON export, bad import |
@@ -40,4 +40,4 @@ The first time: `pnpm --filter @timbr/e2e exec playwright install chromium`.
 
 Not covered (desktop only): saving to a path, recent files, Show in Finder / Explorer, the native menu, native file
 drops, local models, the keychain, a real SMB server (`apps/desktop/scripts/test-smb.sh`), the mtextur webview, downloading and installing an update. Not covered on purpose: an actual AI reading (needs a cloud key)
-and a path-traced render (needs WebGPU). Dragging units in the 3D room is not tested. The mtextur tab is never opened.
+and a path-traced render (needs WebGPU). Dragging units and objects in the 3D room is not tested. The mtextur tab is never opened.

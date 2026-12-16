@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, type Material } from "three";
 import type { Vec3 } from "../../lib/preview3d";
 import type { MaterialKit } from "./materials";
-import { FLOOR_PLANT_SPREAD } from "../../lib/scene/room";
+import { FLOOR_PLANT_SPREAD } from "../../lib/scene/presets";
 import { Lathe, Rod, seeded } from "./shapes";
 
 /**

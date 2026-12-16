@@ -35,8 +35,6 @@ export const presentFr: typeof presentEn = {
     sizeHint: "Vide : dimensionnée selon le meuble et la pièce, avec la place pour la caméra.",
     window: "Fenêtre",
     door: "Ouverture de porte",
-    props: "Objets de la pièce",
-    propsHint: "Canapé, plante, tabourets… Ils donnent l’échelle du meuble.",
     furniture: "Meuble",
     offset: "Décalage le long du mur",
     offsetHint: "Depuis le milieu du mur du fond ; positif vers la droite.",

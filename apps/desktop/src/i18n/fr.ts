@@ -5,6 +5,7 @@ import { editor3dFr } from "./editor3d.fr";
 import { filesFr } from "./files.fr";
 import { presentFr } from "./present.fr";
 import { roomPlanFr } from "./room-plan.fr";
+import { objectsFr } from "./objects.fr";
 import { hardwareFr } from "./hardware.fr";
 import { panelsFr } from "./panels.fr";
 import { meublesFr } from "./meubles.fr";
@@ -50,6 +51,7 @@ export const fr: Messages = {
   files: filesFr,
   present: presentFr,
   roomPlan: roomPlanFr,
+  objects: objectsFr,
   meubles: meublesFr,
   hw: hardwareFr,
   panels: panelsFr,

@@ -31,8 +31,6 @@ export const presentEn = {
     sizeHint: "Empty: sized to the furniture and the room, with space for the camera.",
     window: "Window",
     door: "Door opening",
-    props: "Room objects",
-    propsHint: "Sofa, plant, stools… They give the furniture its scale.",
     furniture: "Furniture",
     offset: "Offset along the wall",
     offsetHint: "From the middle of the back wall; positive to the right.",

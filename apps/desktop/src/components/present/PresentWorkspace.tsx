@@ -3,9 +3,9 @@ import { sceneFittings } from "../../lib/editor/scene-fittings";
 import { finishOfDesign } from "../../lib/textures/service";
 import {
   ASPECTS, BACKGROUNDS, CAMERA_PRESETS, ENVIRONMENTS, OUTPUT_SIZES, placementOf, ROOM_PRESETS, SAMPLE_COUNTS, sceneSettings,
-  type Aspect, type CameraPreset, type EnvironmentId, type MeublePlacement, type RenderRecord, type RoomPreset, type Scene, type SceneSettings,
+  type Aspect, type CameraPreset, type EnvironmentId, type MeublePlacement, type RenderRecord, type RoomPreset, type Scene, type SceneObject, type SceneSettings,
 } from "@timbr/project-file";
-import { Aperture, Armchair, Check, Download, DraftingCompass, Eye, EyeOff, ImageIcon, RotateCcw, RotateCw, ScanSearch, Square, Star, Trash2 } from "lucide-react";
+import { Aperture, Armchair, Check, Download, DraftingCompass, Eye, EyeOff, Flower2, ImageIcon, RotateCcw, RotateCw, ScanSearch, Square, Star, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
@@ -23,6 +23,7 @@ import { Separator } from "@/components/ui/separator";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList } from "@/components/ui/tabs";
+import { Toggle } from "@/components/ui/toggle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -39,6 +40,7 @@ import { InfoTip } from "../InfoTip";
 import { customBase, frontList, frontsMode, openAllEntries, refusalOf, setFrontAmount, toggleFront, type OpenEntry, type Refusal, type ResolvedFronts } from "../../lib/editor/open-fronts";
 import { ariaKeys, KEYMAP, useShortcuts, type ShortcutDef } from "../../lib/shortcuts";
 import { KeyTab, TipWithKeys } from "../shell/Keys";
+import { ObjectsPanel } from "./ObjectsPanel";
 import { FrontsControl, refusalToast } from "./FrontsControl";
 import { SurfaceButton, SurfacePickerDialog, type Surface } from "./SurfacePicker";
 import type { RenderProgress } from "./render";
@@ -49,7 +51,9 @@ import { placeAt, type Blocked, type PlacedMeuble } from "../../lib/scene/placem
 import { MEUBLE_KEYS } from "../project/MeubleSwitcher";
 import { RoomPlanDialog, type PlanDraft } from "../room-plan/RoomPlanDialog";
 import { planFromLayout, planToEdit, withPlan, type PlanUnit } from "../../lib/scene/plan-scene";
-import { roomLayout } from "../../lib/scene/room";
+import { addObject, placeObject, removeObject, roomObjects, turnObject, type ObjectMove } from "../../lib/scene/objects";
+import type { PropKind } from "../../lib/scene/presets";
+import { roomLayout, type RoomLayout } from "../../lib/scene/room";
 import { planShell } from "../../lib/scene/plan-layout";
 import { Viewport, type FurnitureInput, type ViewportHandle } from "./Viewport";
 
@@ -238,14 +242,42 @@ export default function PresentWorkspace({ mode, projectId, projectName, scene: 
   }, [update, infoOf, onSelect]);
 
   // Meubles in the room: where each stands (from the viewport), and what stopped the last move.
-  const [placed, setPlaced] = useState<readonly PlacedMeuble[]>([]);
+  const [roomShown, setRoomShown] = useState<RoomLayout | null>(null);
   const [blocked, setBlocked] = useState<string | null>(null);
-  useEffect(() => setBlocked(null), [selId]);
+  const layout = useMemo(() => roomShown ?? roomLayout(settings.room, meubles.filter((m) => placementOf(settings, m.id).visible).map((m) => ({ id: m.id, bounds: sceneBounds(m.layout), placement: placementOf(settings, m.id) }))), [roomShown, settings, meubles]);
+  const placed = layout.meubles;
+  // The objects of the room: placed automatically until one is changed, then the whole list is the scene's.
+  const objects = useMemo(() => roomObjects({ objects: settings.objects }, layout), [settings.objects, layout]);
+  const [objectId, setObjectId] = useState<string | null>(null);
+  const object = objects.find((o) => o.id === objectId) ?? null;
+  useEffect(() => setBlocked(null), [selId, objectId]);
   const blockedText = useCallback((b: Blocked) => (b.by === "wall" ? t.meubles.blockedWall : b.by === "built" ? t.meubles.blockedBuilt : t.meubles.blockedMeuble(nameOf(b.id))), [t, nameOf]);
   const placeMeuble = useCallback((id: string, at: Pick<MeublePlacement, "x" | "y">, b: Blocked | null) => {
     setPlacement(id, at);
     setBlocked(b ? blockedText(b) : null);
   }, [setPlacement, blockedText]);
+  const setObjects = useCallback((list: SceneObject[], b: Blocked | null = null) => {
+    update((s) => ({ ...s, objects: list }));
+    setBlocked(b ? blockedText(b) : null);
+  }, [update, blockedText]);
+  /** An object at a new place, or what keeps it where it is. */
+  const applyObject = (m: ObjectMove) => (m.blocked ? setBlocked(blockedText(m.blocked)) : setObjects(m.objects));
+  const pickObject = useCallback((id: string) => {
+    setObjectId(id);
+    setPanel("objects");
+  }, []);
+  const toggleObject = (id: string) => setObjects(objects.map((o) => (o.id === id ? { ...o, visible: !o.visible } : o)));
+  const dropObject = (id: string) => {
+    setObjects(removeObject(objects, id));
+    setObjectId(null);
+  };
+  const newObject = (kind: PropKind) => {
+    const made = addObject(objects, kind, layout);
+    // What was added is meant to be seen.
+    update((s) => ({ ...s, objects: made.objects, decor: true }));
+    setObjectId(made.id);
+  };
+  const setDecor = (decor: boolean) => update((s) => ({ ...s, decor }));
   const turnSelected = (by: number) => {
     const m = view.current?.turn(selId, by);
     if (!m) return;
@@ -285,7 +317,7 @@ export default function PresentWorkspace({ mode, projectId, projectName, scene: 
     setPlacement(id, taken ? { visible: true, x: null, y: null } : { visible: true });
   };
 
-  const [panel, setPanel] = useState<"room" | "meubles">("room");
+  const [panel, setPanel] = useState<"room" | "meubles" | "objects">("room");
   const [renderTab, setRenderTab] = useState<"light" | "camera">("light");
   // The floor's or the walls' texture picker (G, ⇧G).
   const [surface, setSurface] = useState<Surface | null>(null);
@@ -343,13 +375,23 @@ export default function PresentWorkspace({ mode, projectId, projectName, scene: 
       if (busy) return false;
       cycleFronts();
     } }] : []),
+    { id: "decor", keys: kr.decor, label: t.objects.toggle, group: "view", run: () => (busy ? false : setDecor(!settings.decor)) },
   ];
+  const onObject = inScene && panel === "objects" ? object : null;
   // Scene: R/M the tabs, P the plan, G and ⇧G the textures, [ ] the room, V the view, T, ⇧T, H, Z and W the selected unit.
   const sceneKeys = (): ShortcutDef[] => [
     { id: "tab.room", keys: ks.room, label: a.roomTab, group: "view", run: () => setPanel("room") },
     { id: "tab.meubles", keys: ks.meubles, label: tm.tab, group: "view", run: () => setPanel("meubles") },
+    { id: "tab.objects", keys: ks.objects, label: t.objects.tab, group: "view", run: () => setPanel("objects") },
     { id: "look.next", keys: ks.nextView, label: a.nextView, group: "view", run: () => (busy ? false : setLook((l) => ({ ...l, preset: nextView(l.preset, l.free) }))) },
-    ...(sel ? [
+    ...(onObject ? [
+      { id: "object.turn", keys: ks.turn, label: tm.turn, group: "render" as const, run: () => (busy ? false : applyObject(turnObject(objects, onObject.id, 90, layout))) },
+      { id: "object.turnBack", keys: ks.turnBack, label: tm.turnBack, group: "render" as const, run: () => (busy ? false : applyObject(turnObject(objects, onObject.id, -90, layout))) },
+      { id: "object.toggle", keys: ks.toggleMeuble, label: t.objects.toggleOne, group: "render" as const, run: () => (busy ? false : toggleObject(onObject.id)) },
+      { id: "object.remove", keys: ks.removeObject, label: t.objects.remove, group: "render" as const, run: () => (busy ? false : dropObject(onObject.id)) },
+      { id: "object.leave", keys: ks.leaveObject, label: t.objects.leave, group: "view" as const, when: () => !busy, run: () => setObjectId(null) },
+    ] : []),
+    ...(sel && !onObject ? [
       { id: "meuble.turn", keys: ks.turn, label: tm.turn, group: "render" as const, run: () => (busy ? false : turnSelected(90)) },
       { id: "meuble.turnBack", keys: ks.turnBack, label: tm.turnBack, group: "render" as const, run: () => (busy ? false : turnSelected(-90)) },
       { id: "meuble.toggle", keys: ks.toggleMeuble, label: tm.toggle, group: "render" as const, run: () => (busy ? false : toggleVisible(selId)) },
@@ -433,6 +475,7 @@ export default function PresentWorkspace({ mode, projectId, projectName, scene: 
             <TabsList aria-label={p.tabs.label} className={tabsList}>
               <KeyTab value="room" label={p.tabs.room} keys={ks.room} />
               <KeyTab value="meubles" label={tm.tab} keys={ks.meubles} />
+              <KeyTab value="objects" label={t.objects.tab} keys={ks.objects} />
             </TabsList>
           </div>
           <ScrollArea type="always" className="min-h-0 flex-1">
@@ -446,6 +489,12 @@ export default function PresentWorkspace({ mode, projectId, projectName, scene: 
                     resolve={(open) => resolvers.current.get(selId)?.(open) ?? null} refused={refused?.meuble === selId ? refused : null}
                     onRefuse={(source, r) => refuseFront(selId, source, r)} />
                 )} />
+            </TabsContent>
+            <TabsContent value="objects" className="grid gap-4 px-5 pt-3 pb-6">
+              <ObjectsPanel objects={objects} automatic={settings.objects === null && settings.room.props} decor={settings.decor} room={layout} selected={object?.id ?? null} blocked={blocked} disabled={busy}
+                onDecor={setDecor} onSelect={setObjectId} onToggle={toggleObject} onRemove={dropObject} onAdd={newObject}
+                onAutomatic={() => { update((s) => ({ ...s, objects: null, room: { ...s.room, props: true } })); setObjectId(null); }}
+                onPlace={(id, at) => applyObject(placeObject(objects, id, at, layout))} onTurn={(by) => object && applyObject(turnObject(objects, object.id, by, layout))} />
             </TabsContent>
           </ScrollArea>
         </Tabs>
@@ -481,14 +530,22 @@ export default function PresentWorkspace({ mode, projectId, projectName, scene: 
               <Viewport settings={viewed} meubles={meubles} handle={view} busy={busy}
                 still={!busy && shownStill ? { url: shownStill.url, label: p.render.shown } : null} onLeaveStill={leaveStill}
                 onFreeCamera={(pose) => (inScene ? setLook({ preset: "free", free: pose }) : set("camera", { preset: "free", free: pose }))} onFronts={onFronts} onFrontClick={clickFront} onFrontDrag={dragFront} onFrontRefuse={refuseFront}
-                onSelectMeuble={onSelect} onPlaceMeuble={inScene ? placeMeuble : undefined} onPlaced={setPlaced} />
+                onSelectMeuble={onSelect} onPlaceMeuble={inScene ? placeMeuble : undefined} onRoom={setRoomShown}
+                object={onObject?.id ?? null} onSelectObject={pickObject} onObjects={inScene ? setObjects : undefined} />
             ) : (
               <p className="absolute inset-x-4 top-4 text-sm text-foreground" role="status">{p.unavailable}</p>
             )}
-            {gpu && inScene && (
-              <div className="floating absolute bottom-3 left-3 max-w-[calc(100%-1.5rem)] p-1">
-                <Segmented label={p.camera.view} value={look.preset} onChange={(v) => !busy && setLook((l) => ({ ...l, preset: v }))}
-                  options={CAMERA_PRESETS.filter((x) => x !== "free").map((x) => ({ value: x, label: p.camera.presets[x], keys: ks.nextView }))} />
+            {gpu && (
+              <div role="toolbar" aria-label={p.viewport} className="floating absolute bottom-3 left-3 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-1 p-1">
+                {inScene && <Segmented label={p.camera.view} value={look.preset} onChange={(v) => !busy && setLook((l) => ({ ...l, preset: v }))}
+                  options={CAMERA_PRESETS.filter((x) => x !== "free").map((x) => ({ value: x, label: p.camera.presets[x], keys: ks.nextView }))} />}
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Toggle size="sm" pressed={settings.decor} disabled={busy} onPressedChange={setDecor} aria-keyshortcuts={ariaKeys(ks.decor)}
+                      className="gap-1.5 px-2.5 text-xs text-muted-foreground hover:text-foreground aria-pressed:bg-primary-soft aria-pressed:text-primary-ink"><Flower2 />{t.objects.show}</Toggle>
+                  </TooltipTrigger>
+                  <TooltipContent><TipWithKeys label={t.objects.toggle} keys={ks.decor} /></TooltipContent>
+                </Tooltip>
               </div>
             )}
           </section>
@@ -525,12 +582,12 @@ function Row({ label, hint, htmlFor, children, aside }: { label: string; hint?: 
   );
 }
 
-function SwitchRow({ id, label, hint, checked, onChange }: { id: string; label: string; hint?: string; checked: boolean; onChange: (v: boolean) => void }) {
+function SwitchRow({ id, label, hint, checked, disabled, onChange }: { id: string; label: string; hint?: string; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void }) {
   return (
     <div className="flex min-w-0 items-center gap-2">
       <Label htmlFor={id} className="min-w-0 truncate">{label}</Label>
       {hint && <InfoTip label={label}>{hint}</InfoTip>}
-      <Switch id={id} checked={checked} onCheckedChange={onChange} className="ml-auto" />
+      <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onChange} className="ml-auto" />
     </div>
   );
 }
@@ -625,7 +682,6 @@ function RoomPanel({ settings, set, update, onSurface, onPlan, disabled }: {
           <SwitchRow id="present-door" label={r.door} checked={room.door} onChange={(v) => set("room", { door: v })} />
         </div>
       )}
-      <SwitchRow id="present-props" label={r.props} hint={r.propsHint} checked={room.props} onChange={(v) => set("room", { props: v })} />
     </>
   );
 }
@@ -741,7 +797,7 @@ function MeublesPanel({ meubles, selected, onSelect, settings, placed, blocked, 
       </div>
       <Separator />
       {fronts}
-      <SwitchRow id="present-styling" label={r.styling} hint={r.stylingHint} checked={p.styling} onChange={onStyling} />
+      <SwitchRow id="present-styling" label={r.styling} hint={settings.decor ? r.stylingHint : t.objects.off} disabled={!settings.decor} checked={p.styling} onChange={onStyling} />
     </>
   );
 }

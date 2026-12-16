@@ -188,6 +188,9 @@ export const KEYMAP = {
     toggleMeuble: "h",
     focusMeuble: "z",
     wallMeuble: "w",
+    /** The selected object (Objects tab; T, ⇧T and H act on it too). */
+    removeObject: ["backspace", "delete"],
+    leaveObject: "escape",
   },
   /** The Render step: light, camera, renders. */
   render: {

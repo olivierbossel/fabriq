@@ -74,7 +74,7 @@ describe("the room of a plan", () => {
       { kind: "beam", id: "be", x: 2000, y: 2500, width: 4000, depth: 200 },
       { kind: "radiator", id: "ra", x: 2000, y: 2900, width: 1000, depth: 100, rotation: 180 },
     ] });
-    const r = layout(p);
+    const r = roomLayout({ ...room(p), props: false }, []);
     const of = (id: string) => r.obstacles.find((o) => o.id === id)!.obb;
     const at = (x: number, y: number, z: number, e = 20) => ({ c: [x, y, z] as [number, number, number], u: [[1, 0, 0], [0, 1, 0], [0, 0, 1]] as const as never, e: [e, e, e] as [number, number, number] });
     // Under the slope near the wall there is room up to 1 m only; 1.6 m away, up to the ceiling.

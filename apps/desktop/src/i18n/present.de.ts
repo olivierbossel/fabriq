@@ -33,8 +33,6 @@ export const presentDe: typeof presentEn = {
     sizeHint: "Leer: nach Möbel und Raum bemessen, mit Platz für die Kamera.",
     window: "Fenster",
     door: "Türöffnung",
-    props: "Raumobjekte",
-    propsHint: "Sofa, Pflanze, Hocker… Sie geben dem Möbel seinen Massstab.",
     furniture: "Möbel",
     offset: "Versatz entlang der Wand",
     offsetHint: "Ab der Mitte der Rückwand; positiv nach rechts.",

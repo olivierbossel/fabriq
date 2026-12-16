@@ -243,6 +243,8 @@ export function moveTowards(from: PlacedMeuble, bounds: Box3, want: { x: number;
   const hx = (from.box.max[0] - from.box.min[0]) / 2;
   const hz = (from.box.max[2] - from.box.min[2]) / 2;
   const half = room.width / 2;
+  // A pointer near the horizon is kilometres away: past the walls is enough.
+  want = { x: Math.min(half + 2000, Math.max(-half - 2000, want.x)), y: Math.min(room.depth + 2000, want.y) };
   const xTargets = [-half + hx, half - hx, ...others.flatMap((o) => [o.box.max[0] + hx, o.box.min[0] - hx, o.box.min[0] + hx, o.box.max[0] - hx, o.x])];
   const zTargets = [WALL_GAP, ...others.flatMap((o) => [o.box.max[2], o.box.min[2] - 2 * hz, o.box.min[2]])];
   const x = Math.round(snap(want.x, xTargets));

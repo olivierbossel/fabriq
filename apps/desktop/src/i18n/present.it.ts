@@ -33,8 +33,6 @@ export const presentIt: typeof presentEn = {
     sizeHint: "Vuoto: dimensionato in base al mobile e al locale, con spazio per la fotocamera.",
     window: "Finestra",
     door: "Vano porta",
-    props: "Oggetti del locale",
-    propsHint: "Divano, pianta, sgabelli… Danno la scala del mobile.",
     furniture: "Mobile",
     offset: "Spostamento lungo la parete",
     offsetHint: "Dal centro della parete di fondo; positivo verso destra.",

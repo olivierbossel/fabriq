@@ -2,8 +2,9 @@ import type { MeublePlacement, Room } from "@timbr/project-file";
 import { boxOBB, obbOverlap, type OBB } from "../editor/open-fronts";
 import type { Vec3 } from "../preview3d";
 import { layoutMeubles, roomWidthFor, unionBox, WALL_GAP, type MeubleBox, type PlacedMeuble, type RoomLimits } from "./placement";
+import { objectObstacles, planObjects } from "./objects";
 import { planLayout, solids, wallBox } from "./plan-layout";
-import { ROOM_SPECS, type PropKind } from "./presets";
+import { COUNTER_LENGTH, FLOOR_PLANT_SPREAD, ROOM_SPECS, type PropKind } from "./presets";
 import { clamp, type Pt } from "./room-plan";
 
 /**
@@ -15,6 +16,10 @@ import { clamp, type Pt } from "./room-plan";
 export interface Box3 { min: Vec3; max: Vec3 }
 
 export interface PlacedProp {
+  /** Its id in the scene's list (objects.ts). */
+  id?: string;
+  /** The shape of a plant. */
+  seed?: number;
   kind: PropKind;
   /** The point of the prop on the floor (or on the surface it stands on), mm. */
   position: Vec3;
@@ -91,10 +96,6 @@ export interface RoomLayout {
 }
 
 export const WALL = 160;
-/** Length of the kitchen counter prop along its wall (sink, crock and hob side by side). */
-export const COUNTER_LENGTH = 1800;
-/** How far the floor plant's stems and leaves reach from its pot's axis, mm; it stands that far (plus a gap) from the furniture. */
-export const FLOOR_PLANT_SPREAD = 380;
 export const SKIRTING = { height: 70, thickness: 12 } as const;
 /** Space left between the furniture's back and the wall (over the skirting). */
 export const BACK_GAP = WALL_GAP;
@@ -105,7 +106,10 @@ export const BACK_GAP = WALL_GAP;
  * automatic size as it is (while a meuble is dragged, so it meets the side walls instead of pushing them out).
  */
 export function roomLayout(room: Room, meubles: ReadonlyArray<MeubleBox & { placement: MeublePlacement }>, minDepth = 0, frozen: { width: number; depth: number } | null = null): RoomLayout {
-  if (room.plan?.active) return planLayout({ ...room, plan: room.plan }, meubles);
+  if (room.plan?.active) {
+    const planned = planLayout({ ...room, plan: room.plan }, meubles);
+    return room.props ? { ...planned, props: planObjects(ROOM_SPECS[room.preset].props, planned) } : planned;
+  }
   const spec = ROOM_SPECS[room.preset];
   const fixedWidth = room.width ?? frozen?.width ?? null;
   const placed = layoutMeubles(meubles, fixedWidth);
@@ -165,8 +169,11 @@ export function windowsOf(r: Pick<RoomLayout, "walls">): Array<{ wall: RoomWall;
 
 /** Where meubles and the camera may be in this room. */
 export function limitsOf(r: RoomLayout): RoomLimits {
-  return { width: r.width, depth: r.depth, height: r.height, ...(r.plan ? { outline: r.outline, solids: solids(r.walls, r.obstacles) } : {}) };
+  return { width: r.width, depth: r.depth, height: r.height, ...(r.plan ? { outline: r.outline, solids: solidsOf(r) } : {}) };
 }
+
+/** What stands in the room besides its outline (see plan-layout.ts). */
+export const solidsOf = (r: Pick<RoomLayout, "walls" | "obstacles">): OBB[] => solids(r.walls, r.obstacles);
 
 /** Places the preset's props along the left wall and beside the furniture, clear of it, the door and each other. */
 export function placeProps(kinds: readonly PropKind[], r: { width: number; depth: number; height: number; furniture: Box3; door: RoomLayout["door"] }): PlacedProp[] {
@@ -334,14 +341,11 @@ export function roomObstacles(r: RoomLayout): Box3[] {
 
 /** What an open front could hit (see `roomObstacles`), as turned boxes: the walls of a plan stand at any angle. */
 export function frontObstacles(r: RoomLayout): OBB[] {
-  if (!r.plan) return roomObstacles(r).map((b) => boxOBB(b.min, b.max));
+  if (!r.plan) return [...roomObstacles({ ...r, props: [] }).map((b) => boxOBB(b.min, b.max)), ...objectObstacles(r.props)];
   const ceiling = boxOBB([-r.width / 2, r.height, -20000], [r.width / 2, r.height + WALL, 20000]);
   return [
     ...r.walls.filter((w) => !w.inner).map(wallBox), ...solids(r.walls, r.obstacles), ceiling,
-    ...r.props.flatMap((p) => {
-      const b = propBox(p);
-      return b ? [boxOBB(b.min, b.max)] : [];
-    }),
+    ...objectObstacles(r.props),
   ];
 }
 
