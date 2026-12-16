@@ -1,5 +1,5 @@
 import {
-  withoutTurned, alignToRaised, carryTurned, deriveParts, handleDefaults, mergeFascias, DESIGN_V1_VERSION, downgradeDesign, downgradeDesignPath, EngineInputError, migrateDesignPath, parseDesign, parseProfile,
+  withoutPieces, alignToRaised, carryPieces, deriveParts, handleDefaults, mergeFascias, DESIGN_V1_VERSION, downgradeDesign, downgradeDesignPath, EngineInputError, migrateDesignPath, parseDesign, parseProfile,
   valueAtPath, withValueAtPath, dimensionStandard, gridWidths, activeRules, MAX_RULE_LENGTH, type IntakeRule, type IntakeTokenInput, type AnyDesignInput, type DimensionSystem, type CompanyProfile, type CompanyProfileInput, type Design, type InputIssue,
 } from "@timbr/engine";
 import { complete } from "./adapters.ts";
@@ -875,7 +875,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
  * that shape, when version 1 can describe it; otherwise in version 2, and the model is asked to keep that shape.
  */
 export function reworkText(current: Design | AnyDesignInput, feedback: string, pointed: readonly ReworkPart[] = [], keep: readonly KeptValue[] = [], earlier: readonly string[] = [], locale = "en", values: ReadonlyMap<string, TokenValue> = new Map()): string {
-  const v2 = (current.schemaVersion === DESIGN_V1_VERSION ? parseDesign(current) : withoutTurned(current as Design)) as Design;
+  const v2 = (current.schemaVersion === DESIGN_V1_VERSION ? parseDesign(current) : withoutPieces(current as Design)) as Design;
   const v1 = downgradeDesign(v2);
   const path = (p: string) => (v1 ? downgradeDesignPath(p, v2) : p);
   const shown = (k: KeptValue) => {
@@ -924,12 +924,12 @@ export function enforceKept(design: Design, keep: readonly KeptValue[], profileI
 /** Reworks a design from the person's feedback: same validation and repair as the first reading, then kept values. */
 export async function runRework(o: ReworkOptions): Promise<ReworkResult> {
   const values = tokenValues(parseProfile(o.profile as CompanyProfileInput), ...(o.tokenLayers ?? []));
-  const keep = (o.keep ?? []).filter((k) => !/\.turned(\.|$)/.test(k.path));
+  const keep = (o.keep ?? []).filter((k) => !/\.(turned|finishes)(\.|$)/.test(k.path));
   const text = reworkText(o.current, o.feedback, o.pointed, keep, o.earlier, o.locale, values);
   const r = await askDesign(o, intakeSystemPrompt(o.profile, o), text);
   if (r.status !== "ok") return r;
-  // The model knows nothing of the turned grains: the pieces that are still there keep theirs.
+  // The model knows nothing of the turned grains and the piece finishes: the pieces that are still there keep theirs.
   const from = o.current.schemaVersion === DESIGN_V1_VERSION ? null : (o.current as Design);
-  const { design, conflicts } = enforceKept(from ? carryTurned(from, r.design) : r.design, keep, o.profile);
+  const { design, conflicts } = enforceKept(from ? carryPieces(from, r.design) : r.design, keep, o.profile);
   return { ...r, design, uncertain: r.uncertain.filter((p) => pathExists(design, p)), conflicts };
 }

@@ -1,3 +1,4 @@
+import { materialKey, materialsOf } from "./textures.ts";
 import { hardwareOf } from "./hardware-catalog.ts";
 import type { DeriveResult } from "./engine.ts";
 import { fromMinor, toMinor } from "./money.ts";
@@ -52,26 +53,25 @@ export function computeCost(d: Pick<DeriveResult, "parts" | "hardware" | "cabine
   const optimised = profile.nesting.mode === "optimised";
 
   // Board material.
-  for (const b of profile.boards) {
-    const used = parts.filter((p) => p.boardId === b.id);
-    if (used.length === 0) continue;
+  for (const { board: b, decor, parts: used } of materialsOf(parts, profile.boards)) {
+    const key = materialKey({ boardId: b.id, decor });
     const net = used.reduce((s, p) => s + areaM2(p), 0);
     const refs = used.map((p) => p.id);
     const sheetM2 = (b.sheetLength * b.sheetWidth) / 1e6;
     const perM2 = b.sheetPrice / sheetM2;
-    const nested = optimised ? nesting?.boards.find((x) => x.boardId === b.id) : undefined;
+    const nested = optimised ? nesting?.boards.find((x) => materialKey(x) === key) : undefined;
     if (nested) {
       // The cutting plan: whole sheets, less the reusable offcuts credited back on boards charged by area.
       const sheets = nested.sheets.length + nested.unplaced.length;
       const usage = sheets > 0 ? round3(nested.partArea / (sheets * sheetM2)) : 0;
       const offcutM2 = round3(nested.offcutArea);
       if (b.chargeFullSheets) {
-        out.push(line({ category: "material", key: b.id, label: b.name, quantity: sheets, unit: "sheet", unitCost: b.sheetPrice,
+        out.push(line({ category: "material", key, label: b.name, quantity: sheets, unit: "sheet", unitCost: b.sheetPrice,
           totalMinor: toMinor(sheets * b.sheetPrice), refs, details: { netM2: round3(net), sheets, usage, offcutM2, nested: 1 } }));
       } else {
         const credit = profile.nesting.offcutCredit;
         const charged = sheets * sheetM2 - nested.offcutArea * credit;
-        out.push(line({ category: "material", key: b.id, label: b.name, quantity: round3(charged), unit: "m2", unitCost: Math.round(perM2 * 100) / 100,
+        out.push(line({ category: "material", key, label: b.name, quantity: round3(charged), unit: "m2", unitCost: Math.round(perM2 * 100) / 100,
           totalMinor: toMinor(charged * perM2), refs, details: { netM2: round3(net), sheets, usage, offcutM2, offcutCredit: credit, nested: 1 } }));
       }
       continue;
@@ -82,10 +82,10 @@ export function computeCost(d: Pick<DeriveResult, "parts" | "hardware" | "cabine
     const usage = round3(Math.min(1, withWaste / (sheets * usable)));
     const estimated: Record<string, number> = optimised ? { estimated: 1 } : {};
     if (b.chargeFullSheets) {
-      out.push(line({ category: "material", key: b.id, label: b.name, quantity: sheets, unit: "sheet", unitCost: b.sheetPrice,
+      out.push(line({ category: "material", key, label: b.name, quantity: sheets, unit: "sheet", unitCost: b.sheetPrice,
         totalMinor: toMinor(sheets * b.sheetPrice), refs, details: { netM2: round3(net), withWasteM2: round3(withWaste), sheets, usage, ...estimated } }));
     } else {
-      out.push(line({ category: "material", key: b.id, label: b.name, quantity: round3(withWaste), unit: "m2", unitCost: Math.round(perM2 * 100) / 100,
+      out.push(line({ category: "material", key, label: b.name, quantity: round3(withWaste), unit: "m2", unitCost: Math.round(perM2 * 100) / 100,
         totalMinor: toMinor(withWaste * perM2), refs, details: { netM2: round3(net), wasteFactor: b.wasteFactor, sheets, usage, ...estimated } }));
     }
   }

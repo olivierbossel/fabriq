@@ -101,7 +101,7 @@ export function mergeFascias(design: Design): Design {
     if (bands.has(key)) continue;
     const from = design.cabinets[band[0]!]!.id;
     const to = design.cabinets[band[band.length - 1]!]!.id;
-    const merged: FasciaTrim = { id: t.id, kind: "fascia", from, ...(from === to ? {} : { to }), height: t.height, ...(t.turned ? { turned: true } : {}) };
+    const merged: FasciaTrim = { id: t.id, kind: "fascia", from, ...(from === to ? {} : { to }), height: t.height, ...(t.turned ? { turned: true } : {}), ...(t.finish ? { finish: t.finish } : {}) };
     bands.set(key, merged);
     kept.push(merged);
   }

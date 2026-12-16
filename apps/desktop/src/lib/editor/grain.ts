@@ -1,4 +1,4 @@
-import { canTurn, pruneTurned, setTurned, type Build, type CompanyProfile, type Design, type EngineMessage, type PartLine, type PartRole, type PieceRef } from "@timbr/engine";
+import { canTurn, prunePieces, setTurned, type Build, type CompanyProfile, type Design, type EngineMessage, type PartLine, type PartRole, type PieceRef } from "@timbr/engine";
 
 /**
  * Turning the grain of pieces from the 3D view and the parts list. A piece's length is its grain direction, so turning
@@ -47,7 +47,7 @@ export function grainTarget(build: Shown, profile: Boards, picked: PieceRef | nu
 
 const apply = (design: Design, build: Shown, pieces: readonly PieceRef[], on: boolean) => {
   const next = setTurned(design, pieces, on);
-  return next === design ? design : pruneTurned(next, build.parts);
+  return next === design ? design : prunePieces(next, build.parts);
 };
 
 /** Turns the grain of a target or of a whole line of the parts list, or turns it back. */

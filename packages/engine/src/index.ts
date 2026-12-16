@@ -20,7 +20,8 @@ export type {
 } from "./normalize.ts";
 export { sampleSwissWorkshop } from "./samples/swiss-workshop.ts";
 export * from "./parts.ts";
-export { canTurn, carryTurned, isTurned, pruneTurned, setTurned, turnedKeys, withoutTurned, type PieceRef } from "./grain.ts";
+export { canTurn, isTurned, setTurned, turnedKeys } from "./grain.ts";
+export { carryPieces, pieceFinish, pieceKey, prunePieces, setPieceFinish, slotOfRole, withoutPieces, type PieceRef } from "./pieces.ts";
 export { hingeCount, selectSlide, handleHoleCount, hingeOf, leafHinges, feetRule, WALL_HANGERS, type FittingKey } from "./derive.ts";
 export { HARDWARE_ROLES, ROLE_KIND, STANDARD_HARDWARE, STANDARD_PREFIX, hardwareFor, hardwareOf, roleDefault, roleOf, type HardwareRole } from "./hardware-catalog.ts";
 export { deriveParts, type DeriveResult } from "./engine.ts";
@@ -58,7 +59,7 @@ export { TEMPLATE_IDS, templateCabinet, templateDesign, withoutGlass, type Templ
 export {
   resolvedCabinetOf, resolvedNodeOf, updateCabinet, updateColumn, updateNode, updateElement, addElementAt, remove, nudge, split, splitAt, merge,
   setFront, frontSpan, setSpan, setNodeSize, mirrorCabinet, setColumnWidth, setCabinetWidth, setColumnSize, setCabinetSize, setTopSlope, equaliseColumns, nudgeUpright, addColumnAt, nextCabinetId, addCabinetFromTemplate,
-  setMaterial, setHandle, cabinetCompartments, updateTrim, addTrim, removeTrim, setFiller,
+  setMaterial, setPanel, setTexture, setHandle, cabinetCompartments, updateTrim, addTrim, removeTrim, setFiller,
   type Redistribution, type ApplyScope, type NewElement, type EditResult,
 } from "./edit.ts";
 export { alignToRaised, ALIGN_TOLERANCE, handleDefaults, HIGH_DOOR, LOW_DOOR, SIDE_TOLERANCE } from "./align.ts";
