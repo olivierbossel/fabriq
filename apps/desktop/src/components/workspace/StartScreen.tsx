@@ -7,7 +7,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
-import { useTitleBarInset } from "../../hooks/use-title-bar-inset";
+import { titleBarClass, useTitleBarInset } from "../../hooks/use-title-bar-inset";
 import { useI18n } from "../../i18n";
 import { foldersApi } from "../../lib/folders/api";
 import { folderPlace } from "../../lib/textures/folder-list";
@@ -21,7 +21,7 @@ function Frame({ children, label }: { children: React.ReactNode; label: string }
   const inset = useTitleBarInset();
   return (
     <main className="canvas-grid flex h-svh min-h-0 flex-col overflow-auto">
-      <div data-tauri-drag-region className={cn("flex h-14 shrink-0 items-center short:h-12", inset ? "pl-[84px]" : "pl-5")}>
+      <div data-tauri-drag-region className={cn("flex shrink-0 items-center", titleBarClass(inset))}>
         <BrandMark />
       </div>
       <section aria-label={label} className="panel m-auto grid w-[min(36rem,calc(100vw-2rem))] gap-6 p-8">{children}</section>

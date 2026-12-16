@@ -95,7 +95,7 @@ export function usePanelKeys(scopeName: string, primary: Pane | null, secondary?
 
 /**
  * Focus mode's only chrome: a quiet "Leave focus mode" pill at the top centre (Esc or ⇧⌘F also leave), and in the
- * macOS window a 28 px strip to drag it by, under the window buttons.
+ * macOS window a 44 px strip to drag it by, under the window buttons.
  */
 export function FocusChrome() {
   const { t } = useI18n();
@@ -103,8 +103,8 @@ export function FocusChrome() {
   const inset = useTitleBarInset();
   return (
     <>
-      {inset && <div data-tauri-drag-region className="h-7 shrink-0 border-b bg-card" />}
-      <div className={cn("pointer-events-none fixed inset-x-0 z-40 flex justify-center", inset ? "top-10" : "top-3")}>
+      {inset && <div data-tauri-drag-region className="h-11 shrink-0 border-b bg-card" />}
+      <div className={cn("pointer-events-none fixed inset-x-0 z-40 flex justify-center", inset ? "top-14" : "top-3")}>
         <Button type="button" variant="outline" size="sm" onClick={() => setFocus(false)}
           className="pointer-events-auto h-9 gap-2 rounded-full bg-card/90 text-muted-foreground shadow-sm backdrop-blur hover:text-foreground">
           <Minimize2 />

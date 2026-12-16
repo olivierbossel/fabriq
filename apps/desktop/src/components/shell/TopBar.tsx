@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n";
 import { useNav } from "../../lib/nav";
 import { ariaKeys, KEYMAP } from "../../lib/shortcuts";
-import { useTitleBarInset } from "../../hooks/use-title-bar-inset";
+import { titleBarClass, useTitleBarInset } from "../../hooks/use-title-bar-inset";
 import { BrandMark } from "../BrandMark";
 import { TipWithKeys } from "./Keys";
 import { OverlayActions, useOverlayTab } from "./Overlay";
@@ -40,9 +40,9 @@ function WindowBar({ crumbs, status, center, children }: { crumbs: Crumb[]; stat
     // Three columns: the tabs sit on the window's centre line whatever the name, the status or the actions.
     <header data-tauri-drag-region="deep"
       className={cn(
-        "@container/top grid h-14 min-w-0 shrink-0 items-center gap-4 border-b bg-card pr-5 select-none short:h-12",
+        "@container/top grid min-w-0 shrink-0 items-center gap-4 border-b bg-card pr-5 select-none",
         center ? "grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)]" : "grid-cols-[minmax(0,1fr)_auto]",
-        inset ? "pl-[84px]" : "pl-5",
+        titleBarClass(inset),
         // Actions take the 36 px size (32 px on short windows), aligned with the step tabs.
         "[&_[data-slot=button][data-size=default]]:h-9 [&_[data-slot=button][data-size=default]]:px-3.5 [&_[data-slot=button][data-size=icon]]:size-9",
         "short:[&_[data-slot=button][data-size=default]]:h-8 short:[&_[data-slot=button][data-size=icon]]:size-8",
