@@ -6,6 +6,7 @@ import { filesIt } from "./files.it";
 import { presentIt } from "./present.it";
 import { roomPlanIt } from "./room-plan.it";
 import { objectsIt } from "./objects.it";
+import { viewsIt } from "./views.it";
 import { hardwareIt } from "./hardware.it";
 import { panelsIt } from "./panels.it";
 import { meublesIt } from "./meubles.it";
@@ -51,6 +52,7 @@ export const it: Messages = {
   present: presentIt,
   roomPlan: roomPlanIt,
   objects: objectsIt,
+  views: viewsIt,
   meubles: meublesIt,
   hw: hardwareIt,
   panels: panelsIt,

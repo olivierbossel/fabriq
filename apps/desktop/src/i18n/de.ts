@@ -6,6 +6,7 @@ import { filesDe } from "./files.de";
 import { presentDe } from "./present.de";
 import { roomPlanDe } from "./room-plan.de";
 import { objectsDe } from "./objects.de";
+import { viewsDe } from "./views.de";
 import { hardwareDe } from "./hardware.de";
 import { panelsDe } from "./panels.de";
 import { meublesDe } from "./meubles.de";
@@ -51,6 +52,7 @@ export const de: Messages = {
   present: presentDe,
   roomPlan: roomPlanDe,
   objects: objectsDe,
+  views: viewsDe,
   meubles: meublesDe,
   hw: hardwareDe,
   panels: panelsDe,

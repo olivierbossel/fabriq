@@ -3,7 +3,7 @@ import { sceneFittings } from "../../lib/editor/scene-fittings";
 import { finishOfDesign } from "../../lib/textures/service";
 import {
   ASPECTS, BACKGROUNDS, CAMERA_PRESETS, ENVIRONMENTS, OUTPUT_SIZES, placementOf, ROOM_PRESETS, SAMPLE_COUNTS, sceneSettings,
-  type Aspect, type CameraPreset, type EnvironmentId, type MeublePlacement, type RenderRecord, type RoomPlan, type RoomPreset, type Scene, type SceneObject, type SceneSettings,
+  type Aspect, type CameraPreset, type EnvironmentId, type MeublePlacement, type RenderRecord, type RoomPlan, type RoomPreset, type Scene, type SceneCamera, type SceneObject, type SceneSettings,
 } from "@timbr/project-file";
 import { Aperture, Armchair, Check, Download, DraftingCompass, Eye, EyeOff, Flower2, ImageIcon, RotateCcw, RotateCw, ScanSearch, Square, Star, Trash2, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -28,6 +28,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n";
+import { slug } from "../../lib/cutlist";
 import { exportName, saveDocument } from "../../lib/export-file";
 import { addRender, deleteRender, saveScene, setThumbnailRender } from "../../lib/project-files";
 import { platform } from "../../lib/platform";
@@ -40,6 +41,7 @@ import { InfoTip } from "../InfoTip";
 import { customBase, frontList, frontsMode, openAllEntries, refusalOf, setFrontAmount, toggleFront, type OpenEntry, type Refusal, type ResolvedFronts } from "../../lib/editor/open-fronts";
 import { ariaKeys, KEYMAP, useShortcuts, type ShortcutDef } from "../../lib/shortcuts";
 import { KeyTab, TipWithKeys } from "../shell/Keys";
+import { SavedViews } from "./SavedViews";
 import { ObjectsPanel } from "./ObjectsPanel";
 import { FrontsControl, frontName, refusalToast } from "./FrontsControl";
 import { SurfaceButton, SurfacePickerDialog, type Surface } from "./SurfacePicker";
@@ -54,6 +56,7 @@ import { planFromLayout, planToEdit, withPlan, type PlanUnit } from "../../lib/s
 import { addObject, placeObject, removeObject, roomObjects, turnObject, type ObjectMove } from "../../lib/scene/objects";
 import type { PropKind } from "../../lib/scene/presets";
 import { roomLayout, type RoomLayout } from "../../lib/scene/room";
+import { recordSettings, reuseSettings, saveView } from "../../lib/scene/views";
 import { roomFit, type FitIssue } from "../../lib/scene/fit";
 import { piecesOf } from "../../lib/scene/plan-pieces";
 import { planShell } from "../../lib/scene/plan-layout";
@@ -198,7 +201,8 @@ export default function PresentWorkspace({ mode, projectId, projectName, scene: 
   const sceneKey = JSON.stringify(settings);
   const shownStill = !inScene && still && still.key === sceneKey ? still : null;
   // While a render runs, its camera stays, whichever step is shown.
-  const viewed = useMemo(() => (inScene && !busy ? { ...settings, camera: { ...settings.camera, ...look, depthOfField: false } } : settings), [inScene, busy, settings, look]);
+  const [shot, setShot] = useState<SceneCamera | null>(null);
+  const viewed = useMemo(() => (shot ? { ...settings, camera: shot } : inScene && !busy ? { ...settings, camera: { ...settings.camera, ...look, depthOfField: false } } : settings), [shot, inScene, busy, settings, look]);
   // The fronts' resolved poses of each meuble (from the viewport), shown in the Fronts list; a click on a front toggles it.
   const [frontsBy, setFrontsBy] = useState<ReadonlyMap<string, ResolvedFronts>>(new Map());
   const resolvers = useRef(new Map<string, (open: readonly OpenEntry[]) => ResolvedFronts>());
@@ -388,8 +392,8 @@ export default function PresentWorkspace({ mode, projectId, projectName, scene: 
   // Both steps: Esc stops a render under way (keeping the image so far), O the fronts (closed, open, custom).
   const shared: ShortcutDef[] = [
     { id: "stop", keys: kr.stop, label: a.stop, group: "render", when: () => busy, run: () => {
-      if (traced && progress?.stage === "rendering") view.current?.stop();
-      else view.current?.cancel();
+      if (traced && progress?.stage === "rendering") stopRender();
+      else cancelRender();
     } },
     ...(frontInfo.length ? [{ id: "fronts", keys: kr.cycleFronts, label: a.cycleFronts, group: "render" as const, run: () => {
       // A render shows the fronts as they were when it started: they stay put until it ends.
@@ -435,6 +439,12 @@ export default function PresentWorkspace({ mode, projectId, projectName, scene: 
       id: `quality.${n}`, keys: [kr.draft, kr.standard, kr.high, kr.best][i]!, label: a.quality(p.render.qualities[n]!), group: "render" as const,
       run: () => set("render", { samples: n }),
     })) : []),
+    ...(settings.views.length ? [{ id: "render.all", keys: [], label: t.views.renderAll(settings.views.length), group: "render" as const, run: () => {
+      if (busy || !gpu || readOnly) return false;
+      void renderAll();
+    } }] : []),
+    { id: "view.save", keys: [], label: t.views.save, group: "view", run: () => (busy ? false : update((s) => ({ ...s, views: saveView(s.views, s.camera, t.views.defaultName).views }))) },
+    ...settings.views.map((v) => ({ id: `view.${v.id}`, keys: [], label: t.views.go(v.name), group: "view" as const, run: () => (busy ? false : set("camera", v.camera)) })),
     { id: "tab.light", keys: kr.light, label: a.lightTab, group: "view", run: () => setRenderTab("light") },
     { id: "tab.camera", keys: kr.camera, label: a.cameraTab, group: "view", run: () => setRenderTab("camera") },
     { id: "light.previous", keys: kr.previousLight, label: a.previousLight, group: "render", run: light(-1) },
@@ -444,32 +454,88 @@ export default function PresentWorkspace({ mode, projectId, projectName, scene: 
   ];
   useShortcuts("step", [...shared, ...(inScene ? sceneKeys() : renderKeys())], t.keys.steps[mode]);
 
+  /** Makes one image with a camera and adds it to the project; null: cancelled. */
+  const shoot = async (used: SceneSettings, name?: string) => {
+    const hdName = hdFile(used.environment.id);
+    const hdBytes = used.render.engine === "pathtraced" && hd.present.has(hdName) ? await platform.sceneAssets.read(hdName).catch(() => null) : null;
+    const image = await view.current!.render(setProgress, hdBytes);
+    if (!image) return null;
+    const record: Omit<RenderRecord, "sha256" | "mediaType"> = {
+      id: newRenderId(), width: image.width, height: image.height, createdAt: new Date().toISOString(), engine: used.render.engine,
+      samples: image.samples, denoised: image.denoised, durationMs: Math.round(image.durationMs), settings: recordSettings(used), ...(name ? { name } : {}),
+    };
+    await flush();
+    const project = await addRender(projectId, { bytes: image.png, mediaType: "image/png", name: `${record.id}.png` }, record, profile);
+    setGallery({ renders: project.scene.renders, thumbnailRender: project.scene.thumbnailRender });
+    onSceneChange(project.scene);
+    return image;
+  };
+  const starting = (samples: number): RenderProgress => ({ stage: "building", samples: 0, target: samples, elapsed: 0 });
+  const failed = (e: unknown) => {
+    const reason = e instanceof Error ? e.message : String(e);
+    setError(reason);
+    toast.error(p.render.failed(reason));
+  };
+  /** Cancelled, or asked to end at the image under way. */
+  const halted = useRef(false);
+  useEffect(() => () => { halted.current = true; }, []);
+  /** Waits for the 3D view, still loading just after the step opens; false: cancelled meanwhile. */
+  const viewReady = async () => {
+    while (!view.current && !halted.current) await frames(1);
+    return !halted.current;
+  };
   const render = async () => {
-    if (!view.current || busy) return;
+    if (busy) return;
     setError(null);
+    halted.current = false;
     const used = settings;
-    setProgress({ stage: "building", samples: 0, target: used.render.samples, elapsed: 0 });
+    setProgress(starting(used.render.samples));
     try {
-      const hdName = hdFile(used.environment.id);
-      const hdBytes = used.render.engine === "pathtraced" && hd.present.has(hdName) ? await platform.sceneAssets.read(hdName).catch(() => null) : null;
-      const image = await view.current.render(setProgress, hdBytes);
+      const image = (await viewReady()) && (await shoot(used));
       if (!image) return;
       setStill({ url: URL.createObjectURL(new Blob([image.png as BlobPart], { type: "image/png" })), key: JSON.stringify(used) });
-      const record: Omit<RenderRecord, "sha256" | "mediaType"> = {
-        id: newRenderId(), width: image.width, height: image.height, createdAt: new Date().toISOString(), engine: used.render.engine,
-        samples: image.samples, denoised: image.denoised, durationMs: Math.round(image.durationMs), settings: used,
-      };
-      await flush();
-      const project = await addRender(projectId, { bytes: image.png, mediaType: "image/png", name: `${record.id}.png` }, record, profile);
-      setGallery({ renders: project.scene.renders, thumbnailRender: project.scene.thumbnailRender });
-      onSceneChange(project.scene);
       toast.success(p.render.saved);
     } catch (e) {
-      const reason = e instanceof Error ? e.message : String(e);
-      setError(reason);
-      toast.error(p.render.failed(reason));
+      failed(e);
     } finally {
       setProgress(null);
+    }
+  };
+  // Every saved view, one after the other; Stop keeps the image under way and ends there, Cancel leaves it out.
+  const [batch, setBatch] = useState<{ name: string; at: number; of: number } | null>(null);
+  const stopRender = () => {
+    halted.current = true;
+    view.current?.stop();
+  };
+  const cancelRender = () => {
+    halted.current = true;
+    view.current?.cancel();
+  };
+  const renderAll = async () => {
+    if (busy || !settings.views.length) return;
+    setError(null);
+    halted.current = false;
+    const used = settings;
+    let made = 0;
+    try {
+      for (const [i, v] of used.views.entries()) {
+        setProgress(starting(used.render.samples));
+        setBatch({ name: v.name, at: i + 1, of: used.views.length });
+        setShot(v.camera);
+        if (!(await viewReady())) break;
+        // The view shows that camera, and hides the walls in front of it, before it is drawn.
+        await frames(6);
+        if (halted.current || !(await shoot({ ...used, camera: v.camera }, v.name))) break;
+        made += 1;
+        if (halted.current) break;
+      }
+    } catch (e) {
+      failed(e);
+    } finally {
+      setShot(null);
+      setBatch(null);
+      setProgress(null);
+      if (made) toast.success(t.views.saved(made));
     }
   };
 
@@ -529,14 +595,18 @@ export default function PresentWorkspace({ mode, projectId, projectName, scene: 
           </div>
           <ScrollArea type="always" className="min-h-0 flex-1">
             <TabsContent value="light" className="grid gap-4 px-5 pt-3 pb-6"><LightPanel settings={settings} set={set} hd={hd} /></TabsContent>
-            <TabsContent value="camera" className="grid gap-4 px-5 pt-3 pb-6"><CameraPanel settings={settings} set={set} /></TabsContent>
+            <TabsContent value="camera" className="grid gap-4 px-5 pt-3 pb-6">
+              <CameraPanel settings={settings} set={set} />
+              <Separator />
+              <SavedViews views={settings.views} camera={settings.camera} disabled={busy} onChange={(views) => update((s) => ({ ...s, views }))} onGo={(v) => set("camera", v.camera)} />
+            </TabsContent>
           </ScrollArea>
         </Tabs>
       )}
       {inScene
-        ? progress && <div className="shrink-0 border-t px-5 py-3"><RenderStatus progress={progress} traced={traced} onStop={() => view.current?.stop()} onCancel={() => view.current?.cancel()} /></div>
+        ? progress && <div className="shrink-0 border-t px-5 py-3"><RenderStatus progress={progress} traced={traced} batch={batch} onStop={stopRender} onCancel={cancelRender} /></div>
         : <RenderPanel settings={settings} set={set} progress={progress} error={error} disabled={!gpu || readOnly}
-            onRender={() => void render()} onStop={() => view.current?.stop()} onCancel={() => view.current?.cancel()} />}
+            onRender={() => void render()} onRenderAll={settings.views.length > 0 ? () => void renderAll() : undefined} views={settings.views.length} batch={batch} onStop={stopRender} onCancel={cancelRender} />}
     </aside>
   );
 
@@ -573,7 +643,7 @@ export default function PresentWorkspace({ mode, projectId, projectName, scene: 
           {!inScene && <Gallery projectId={projectId} projectName={projectName} renders={gallery.renders} thumbnail={gallery.thumbnailRender} intl={intl} readOnly={readOnly}
             onDelete={(id) => void galleryAction(() => deleteRender(projectId, id, profile))}
             onThumbnail={(id) => void galleryAction(() => setThumbnailRender(projectId, id, profile))}
-            onUseSettings={(s) => update(() => s)} />}
+            onUseSettings={(used) => update((s) => reuseSettings(s, used))} />}
         </ResizablePanel>
       </WorkPanels>
       {surface && <SurfacePickerDialog surface={surface} room={settings.room} onClose={() => setSurface(null)} onChange={(patch) => set("room", patch)} />}
@@ -584,6 +654,11 @@ export default function PresentWorkspace({ mode, projectId, projectName, scene: 
 
 /** Where the Scene step looks from. */
 type Look = Pick<SceneSettings["camera"], "preset" | "free">;
+
+/** Lets the view draw itself `n` times. */
+const frames = async (n: number) => {
+  for (let i = 0; i < n; i++) await new Promise((done) => requestAnimationFrame(done));
+};
 
 /** The settings kept in groups, changed field by field. */
 type Group = "room" | "environment" | "camera" | "render";
@@ -978,13 +1053,14 @@ function duration(ms: number, intl: string): string {
 }
 
 /** How far a render is, with Stop and Cancel. */
-function RenderStatus({ progress, traced, onStop, onCancel }: { progress: RenderProgress; traced: boolean; onStop: () => void; onCancel: () => void }) {
+function RenderStatus({ progress, batch, traced, onStop, onCancel }: { progress: RenderProgress; batch: { name: string; at: number; of: number } | null; traced: boolean; onStop: () => void; onCancel: () => void }) {
   const { t, intl } = useI18n();
   const r = t.present.render;
   const num = (v: number) => new Intl.NumberFormat(intl).format(v);
   const rate = progress.samples > 0 ? progress.elapsed / progress.samples : 0;
   return (
     <div className="grid gap-2" role="status" aria-live="polite">
+      {batch && <p className="truncate text-sm font-medium">{t.views.progress(batch.name, batch.at, batch.of)}</p>}
       <Progress value={progress.target ? (100 * progress.samples) / progress.target : 0} aria-label={r.stages[progress.stage]} />
       <p className="flex min-w-0 justify-between gap-2 text-xs text-muted-foreground tabular-nums">
         <span className="truncate">{progress.stage === "rendering" ? r.progress(num(progress.samples), num(progress.target)) : r.stages[progress.stage]}</span>
@@ -1007,13 +1083,17 @@ function RenderStatus({ progress, traced, onStop, onCancel }: { progress: Render
   );
 }
 
-function RenderPanel({ settings, set, progress, error, disabled, onRender, onStop, onCancel }: {
+function RenderPanel({ settings, set, progress, batch, error, disabled, views, onRender, onRenderAll, onStop, onCancel }: {
   settings: SceneSettings;
   set: Set;
   progress: RenderProgress | null;
+  /** The view being rendered, of all those saved. */
+  batch: { name: string; at: number; of: number } | null;
   error: string | null;
   disabled: boolean;
+  views: number;
   onRender: () => void;
+  onRenderAll: (() => void) | undefined;
   onStop: () => void;
   onCancel: () => void;
 }) {
@@ -1039,7 +1119,7 @@ function RenderPanel({ settings, set, progress, error, disabled, onRender, onSto
       </div>
       {traced && <SwitchRow id="present-denoise" label={r.denoise} hint={r.denoiseHint} checked={s.denoise} onChange={(v) => set("render", { denoise: v })} />}
       {progress ? (
-        <RenderStatus progress={progress} traced={traced} onStop={onStop} onCancel={onCancel} />
+        <RenderStatus progress={progress} batch={batch} traced={traced} onStop={onStop} onCancel={onCancel} />
       ) : (
         <Tooltip>
           <TooltipTrigger asChild>
@@ -1049,6 +1129,12 @@ function RenderPanel({ settings, set, progress, error, disabled, onRender, onSto
             </Button>
           </TooltipTrigger>
           <TooltipContent><TipWithKeys label={r.start} keys={KEYMAP.render.render} /></TooltipContent>
+        </Tooltip>
+      )}
+      {onRenderAll && !progress && (
+        <Tooltip>
+          <TooltipTrigger asChild><Button type="button" variant="outline" disabled={disabled} onClick={onRenderAll}>{t.views.renderAll(views)}</Button></TooltipTrigger>
+          <TooltipContent className="max-w-64">{t.views.renderAllHint}</TooltipContent>
         </Tooltip>
       )}
       {error && !progress && <p className="text-xs text-foreground" role="alert">{r.failed(error)}</p>}
@@ -1092,6 +1178,7 @@ function Gallery({ projectId, projectName, renders, thumbnail, intl, readOnly, o
   const [open, setOpen] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
   const shown = renders.find((r) => r.id === open) ?? null;
+  const titleOf = (r: RenderRecord) => (r.name ? `${g.open(index(r.id))} · ${r.name}` : g.open(index(r.id)));
   const index = (id: string) => renders.length - renders.findIndex((r) => r.id === id);
   // In the viewer, ← and → step through the renders (newest first).
   const step = (by: 1 | -1) => () => {
@@ -1116,7 +1203,7 @@ function Gallery({ projectId, projectName, renders, thumbnail, intl, readOnly, o
       out = new Uint8Array(await (await canvas.convertToBlob({ type: "image/jpeg", quality: 0.92 })).arrayBuffer());
     }
     const extension = type === "png" ? "png" : "jpg";
-    await saveDocument(t, { name: exportName(projectName, `${g.file}-${index(r.id)}`, extension), type: `image/${type}`, filter: { name: type.toUpperCase(), extension }, bytes: out });
+    await saveDocument(t, { name: exportName(projectName, `${g.file}-${index(r.id)}${r.name ? `-${slug(r.name)}` : ""}`, extension), type: `image/${type}`, filter: { name: type.toUpperCase(), extension }, bytes: out });
   };
 
   return (
@@ -1127,7 +1214,7 @@ function Gallery({ projectId, projectName, renders, thumbnail, intl, readOnly, o
         <ul className="flex gap-2 overflow-x-auto pb-1">
           {renders.map((r) => (
             <li key={r.id} className="shrink-0">
-              <button type="button" onClick={() => setOpen(r.id)} aria-label={thumbnail === r.id ? `${g.open(index(r.id))}, ${g.thumbnail}` : g.open(index(r.id))}
+              <button type="button" onClick={() => setOpen(r.id)} aria-label={thumbnail === r.id ? `${titleOf(r)}, ${g.thumbnail}` : titleOf(r)}
                 className="relative block h-16 overflow-hidden rounded-md border bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 // A width of its own: an aspect ratio alone can come out 0 wide in a shrink-to-fit list (WebKit).
                 style={{ width: Math.round((64 * r.width) / r.height) }}>
@@ -1142,13 +1229,13 @@ function Gallery({ projectId, projectName, renders, thumbnail, intl, readOnly, o
         {shown && (
           <DialogContent className="flex max-h-[92vh] flex-col gap-3 sm:max-w-[min(92vw,1400px)]">
             <DialogHeader>
-              <DialogTitle>{g.open(index(shown.id))}</DialogTitle>
+              <DialogTitle>{titleOf(shown)}</DialogTitle>
               <DialogDescription className="tabular-nums">
                 {g.details(shown.width, shown.height, samples(shown), duration(shown.durationMs, intl))} · {new Intl.DateTimeFormat(intl, { dateStyle: "medium", timeStyle: "short" }).format(new Date(shown.createdAt))}
               </DialogDescription>
             </DialogHeader>
             <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-md bg-muted">
-              {urls[shown.sha256] && <img src={urls[shown.sha256]} alt={g.open(index(shown.id))} className="max-h-[70vh] max-w-full object-contain" />}
+              {urls[shown.sha256] && <img src={urls[shown.sha256]} alt={titleOf(shown)} className="max-h-[70vh] max-w-full object-contain" />}
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Button type="button" variant="outline" size="sm" onClick={() => void exportImage(shown, "png")}><Download />{g.exportPng}</Button>

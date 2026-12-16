@@ -493,6 +493,8 @@ function Stage({ settings, meubles, handle, onFreeCamera, busy, onFronts, onFron
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
       if (settings.render.engine === "fast") return renderer.fast(scene, camera, width, height);
+      // Loaded first: from the portals on, nothing may wait, or the preview would draw a frame with them.
+      const sharp: PlacedEnvironment | null = hd ? placeEnvironment(await store.load(environment.id, hd), environment.rotation, windowsOf(layout).map((w) => w.out)) : null;
       // Each window becomes a sky portal for the path tracer only (the preview has no use for them).
       const portals = placed && !layout.studio ? windowsOf(layout).map(({ wall, opening: o, out }, i) => {
         const sky = placed.portals[i] ?? placed.portals[0]!;
@@ -516,9 +518,7 @@ function Stage({ settings, meubles, handle, onFreeCamera, busy, onFronts, onFron
       const fill = bounce.current;
       const fillShown = fill?.visible ?? false;
       if (fill) fill.visible = false;
-      let sharp: PlacedEnvironment | null = null;
-      if (hd) {
-        sharp = placeEnvironment(await store.load(environment.id, hd), environment.rotation, windowsOf(layout).map((w) => w.out));
+      if (sharp) {
         s.environment = sharp.texture;
         if (environment.background !== "hidden") s.background = sharp.texture;
       }
