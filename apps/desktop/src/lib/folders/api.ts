@@ -60,6 +60,10 @@ export interface FoldersApi {
   list(id: string, path: string): Promise<FolderEntry[]>;
   /** Creates a file and the folders it is in; rejects with `exists:` when there is one (nothing is ever replaced). */
   create(id: string, path: string, bytes: Uint8Array): Promise<void>;
+  /** Writes a file in one step, over the one that is there. */
+  replace(id: string, path: string, bytes: Uint8Array): Promise<void>;
+  /** Deletes a file; one already gone is fine. */
+  delete(id: string, path: string): Promise<void>;
   read(id: string, path: string): Promise<Uint8Array>;
   /** The last scan, also while the folder is offline. */
   index(id: string): Promise<FolderIndex | null>;
@@ -120,6 +124,8 @@ const tauri: FoldersApi = {
   adopt: (folder) => invoke("folder_adopt", { folder }),
   list: (id, path) => invoke("folder_list", { id, path }),
   create: (id, path, bytes) => invoke("folder_create", bytes, { headers: { "x-id": id, "x-path": encodeURIComponent(path) } }),
+  replace: (id, path, bytes) => invoke("folder_create", bytes, { headers: { "x-id": id, "x-path": encodeURIComponent(path), "x-replace": "1" } }),
+  delete: (id, path) => invoke("folder_delete", { id, path }),
   read: async (id, path) => new Uint8Array(await invoke<ArrayBuffer>("folder_read", { id, path })),
   index: (id) => invoke("texture_folder_index", { id }),
   scan: (id, onFound) => {
@@ -143,7 +149,7 @@ const refuse = () => Promise.reject(new Error("failed: desktop only"));
 const none: FoldersApi = {
   available: false,
   locations: async () => [],
-  pickLocal: refuse, addSmb: refuse, remove: refuse, read: refuse, scan: refuse, putThumb: refuse, forget: refuse, adopt: refuse, list: refuse, create: refuse,
+  pickLocal: refuse, addSmb: refuse, remove: refuse, read: refuse, scan: refuse, putThumb: refuse, forget: refuse, adopt: refuse, list: refuse, create: refuse, replace: refuse, delete: refuse,
   keys: { hasPassword: async () => false, setPassword: refuse, seal: refuse, open: refuse },
   shares: { list: async () => [], onServer: refuse, add: refuse, update: refuse, remove: refuse, browse: refuse },
   userName: async () => "",

@@ -9,10 +9,11 @@ import type { Page } from "@playwright/test";
  * `disk`: files written in a shared folder, kept by the test so that two pages (two computers) see the same.
  */
 export async function withFolders(page: Page, files: Record<string, string>, disk: Map<string, string> = new Map(), user = "Anna") {
-  await page.exposeFunction("sharedDisk", (op: "list" | "read" | "create", path: string, data?: string) => {
+  await page.exposeFunction("sharedDisk", (op: "list" | "read" | "create" | "replace" | "delete", path: string, data?: string) => {
     if (op === "list") return [...disk].map(([name, v]) => [name, v.length]);
     if (op === "read") return disk.get(path) ?? null;
-    if (disk.has(path)) return false;
+    if (op === "delete") return disk.delete(path);
+    if (op === "create" && disk.has(path)) return false;
     disk.set(path, data!);
     return true;
   });
@@ -89,6 +90,8 @@ export async function withFolders(page: Page, files: Record<string, string>, dis
           return [...out.values()];
         },
         create: async (id, path, b) => { online(); if (!(await window.sharedDisk("create", path, btoa(Array.from(b, (c) => String.fromCharCode(c)).join(""))))) throw "exists: " + path; },
+        replace: async (id, path, b) => { reach(id); await window.sharedDisk("replace", path, btoa(Array.from(b, (c) => String.fromCharCode(c)).join(""))); },
+        delete: async (id, path) => { reach(id); await window.sharedDisk("delete", path); },
         // "Encrypted": the password in front of the ids of the services.
         keys: {
           hasPassword: async (id) => localStorage.getItem("fake.password." + id) !== null,

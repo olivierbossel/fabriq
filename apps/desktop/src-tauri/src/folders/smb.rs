@@ -182,6 +182,37 @@ impl Share {
         }
     }
 
+    /// Writes a file in one step, over the one that is there: a reader sees the old content or the new one.
+    pub async fn replace(&self, path: &str, bytes: &[u8]) -> Result<(), String> {
+        let (parent, name) = path.rsplit_once('/').unwrap_or(("", path));
+        let tmp = super::joined(parent, &format!(".{name}.{}.tmp", super::new_id()));
+        self.create_new(&tmp, bytes).await?;
+        let mut tries = 0;
+        loop {
+            let options = smb2::RenameOptions::new().replace_if_exists(true);
+            match retried!(self, |o| o.client.rename_with(&o.tree, &tmp, path, options)) {
+                // Windows refuses while another computer reads the file.
+                Err(e) if e.starts_with("denied:") && tries < 5 => {
+                    tries += 1;
+                    tokio::time::sleep(std::time::Duration::from_millis(80 * tries)).await;
+                }
+                Err(e) => {
+                    let _ = self.delete(&tmp).await;
+                    return Err(e);
+                }
+                Ok(_) => return Ok(()),
+            }
+        }
+    }
+
+    /// Deletes a file; one that is already gone is fine.
+    pub async fn delete(&self, path: &str) -> Result<(), String> {
+        match retried!(self, |o| o.client.delete_file(&o.tree, path)) {
+            Err(e) if !e.starts_with("not_found:") => Err(e),
+            _ => Ok(()),
+        }
+    }
+
     pub async fn create_dir(&self, path: &str) -> Result<(), String> {
         match retried!(self, |o| o.client.create_directory(&o.tree, path)) {
             Err(e) if !e.starts_with("exists:") => Err(e),
@@ -257,6 +288,31 @@ mod tests {
             assert!(x.err().or(y.err()).unwrap().starts_with("exists:"));
             let names: Vec<String> = a.list(&dir).await.unwrap().into_iter().map(|e| e.name).collect();
             assert_eq!(names.len(), 2);
+        });
+    }
+
+    #[test]
+    #[ignore]
+    fn smb_replaces_and_deletes() {
+        run(async {
+            let a = Share::new(anna("secret"), "atelier");
+            let b = Share::new(anna("secret"), "atelier");
+            let dir = format!("locks {}", crate::folders::new_id());
+            a.create_dir(&dir).await.unwrap();
+            let name = format!("{dir}/project.json");
+            a.replace(&name, b"one").await.unwrap();
+            let before = b.list(&dir).await.unwrap()[0].modified;
+            tokio::time::sleep(Duration::from_millis(1100)).await;
+            let (x, y) = tokio::join!(a.replace(&name, b"from a"), b.replace(&name, b"from b"));
+            x.unwrap();
+            y.unwrap();
+            assert!(a.read(&name, 10).await.unwrap().starts_with(b"from "));
+            let list = b.list(&dir).await.unwrap();
+            assert_eq!(list.len(), 1);
+            assert!(list[0].modified > before, "the server's clock says when it was renewed");
+            a.delete(&name).await.unwrap();
+            b.delete(&name).await.unwrap();
+            assert!(a.list(&dir).await.unwrap().is_empty());
         });
     }
 

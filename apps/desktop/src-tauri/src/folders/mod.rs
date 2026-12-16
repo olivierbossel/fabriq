@@ -286,6 +286,27 @@ pub(crate) async fn create_new(app: &AppHandle, id: &str, path: &str, bytes: Vec
     }
 }
 
+/// Writes a file in one step, over the one that is there.
+pub(crate) async fn replace(app: &AppHandle, id: &str, path: &str, bytes: Vec<u8>) -> Result<(), String> {
+    parts(path)?;
+    let path = path.to_string();
+    match place(app, id)? {
+        Place::Local(root) => blocking(move || local::replace(&root, &path, &bytes)).await,
+        Place::Smb(share, base) => share.replace(&joined(&base, &path), &bytes).await,
+    }
+}
+
+pub(crate) async fn delete(app: &AppHandle, id: &str, path: &str) -> Result<(), String> {
+    if parts(path)?.is_empty() {
+        return Err("invalid: an empty path".into());
+    }
+    let path = path.to_string();
+    match place(app, id)? {
+        Place::Local(root) => blocking(move || local::delete(&root, &path)).await,
+        Place::Smb(share, base) => share.delete(&joined(&base, &path)).await,
+    }
+}
+
 /// Creates a folder; one that is there already is fine.
 pub(crate) async fn create_dir(app: &AppHandle, id: &str, path: &str) -> Result<(), String> {
     parts(path)?;
@@ -355,8 +376,8 @@ pub async fn folder_list(app: AppHandle, id: String, path: String) -> Result<Vec
     list(&app, &id, &path).await
 }
 
-/// Creates a file (the raw body) at `x-path` in the folder `x-id`, with the folders it is in. Refused with `exists:`
-/// when there is one: nothing is ever replaced.
+/// Writes a file (the raw body) at `x-path` in the folder `x-id`, with the folders it is in. Refused with `exists:` when
+/// there is one, unless `x-replace` is given: then it takes its place in one step.
 #[tauri::command]
 pub async fn folder_create(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<(), String> {
     let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
@@ -367,11 +388,24 @@ pub async fn folder_create(app: AppHandle, request: tauri::ipc::Request<'_>) -> 
         Ok(crate::export::percent_decode(v))
     };
     let (id, path) = (header("x-id")?, header("x-path")?);
-    let names = parts(&path)?;
-    for n in 1..names.len() {
-        create_dir(&app, &id, &names[..n].join("/")).await?;
+    let over = request.headers().contains_key("x-replace");
+    let write = || async { if over { replace(&app, &id, &path, bytes.clone()).await } else { create_new(&app, &id, &path, bytes.clone()).await } };
+    match write().await {
+        // The folders it is in are made only when they are missing.
+        Err(e) if e.starts_with("not_found:") => {
+            let names = parts(&path)?;
+            for n in 1..names.len() {
+                create_dir(&app, &id, &names[..n].join("/")).await?;
+            }
+            write().await
+        }
+        r => r,
     }
-    create_new(&app, &id, &path, bytes.clone()).await
+}
+
+#[tauri::command]
+pub async fn folder_delete(app: AppHandle, id: String, path: String) -> Result<(), String> {
+    delete(&app, &id, &path).await
 }
 
 /// Connects an SMB folder named by a shared profile, under its id, on this computer's login for that server and share. A

@@ -192,6 +192,7 @@ pub fn run() {
             folders::folder_list,
             folders::folder_read,
             folders::folder_create,
+            folders::folder_delete,
             folders::folder_adopt,
             folders::folder_user_name,
             texture_folders::texture_folder_index,
