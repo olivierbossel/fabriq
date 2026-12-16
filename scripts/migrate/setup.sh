@@ -183,7 +183,7 @@ info "macOS $(sw_vers -productVersion), $(human "$(free_kb "$HOME")") free"
 report "$BASE" ''
 report "$MOBILE" optional
 [ $MODE != check ] || exit 0
-[ "$(free_kb "$HOME")" -gt 26214400 ] || { warn "less than 25 GB free: Timbr's builds alone take about 16 GB."; ask "Go on anyway?" n || exit 1; }
+[ "$(free_kb "$HOME")" -gt 26214400 ] || { warn "less than 25 GB free: Fabriq's builds alone take about 16 GB."; ask "Go on anyway?" n || exit 1; }
 
 # --- Files ---
 title "Opening the zip's content"
@@ -279,7 +279,7 @@ if [ -f "$VOL/app-data.tar.gz" ] && free_place "$DATA"; then
   unpack "$VOL/app-data.tar.gz" "$DATA"
   if [ -f "$VOL/timbr.db" ]; then
     db=$DATA.timbr-partial/timbr.db
-    cp "$VOL/timbr.db" "$db" && chmod 600 "$db" || die "could not write Timbr's database (disk full?)."
+    cp "$VOL/timbr.db" "$db" && chmod 600 "$db" || die "could not write Fabriq's database (disk full?)."
     for path in "$VOL"/linked/*.path; do
       [ -f "$path" ] || continue
       old=$(cat "$path"); new=$(new_path "$old")
@@ -287,26 +287,26 @@ if [ -f "$VOL/app-data.tar.gz" ] && free_place "$DATA"; then
         new="$HOME/Documents/Timbr/$(basename "$old")"
         place_file "${path%.path}" "$new" || todo "could not write the project file $(basename "$old")"
       fi
-      [ "$old" = "$new" ] || move_path "$db" "$old" "$new" || die "could not correct the paths in Timbr's database."
+      [ "$old" = "$new" ] || move_path "$db" "$old" "$new" || die "could not correct the paths in Fabriq's database."
     done
     while IFS= read -r old; do
       new=$(new_path "$old")
-      [ "$old" = "$new" ] || move_path "$db" "$old" "$new" || die "could not correct the paths in Timbr's database."
+      [ "$old" = "$new" ] || move_path "$db" "$old" "$new" || die "could not correct the paths in Fabriq's database."
     done < <(sqlite3 "$db" 'SELECT file_path FROM projects WHERE file_path IS NOT NULL UNION SELECT path FROM recent_files')
-    [ "$(sqlite3 "$db" 'pragma integrity_check')" = ok ] || die "Timbr's restored database is damaged."
+    [ "$(sqlite3 "$db" 'pragma integrity_check')" = ok ] || die "Fabriq's restored database is damaged."
   fi
-  mv "$DATA.timbr-partial" "$DATA" && mark "$DATA" && ok "Timbr's data"
+  mv "$DATA.timbr-partial" "$DATA" && mark "$DATA" && ok "Fabriq's data"
 fi
 if [ -f "$VOL/webkit.tar.gz" ] && free_place "$WEBKIT/Default"; then
   unpack "$VOL/webkit.tar.gz" "$WEBKIT/Default"
-  mv "$WEBKIT/Default.timbr-partial/Default" "$WEBKIT/Default" && rmdir "$WEBKIT/Default.timbr-partial" && mark "$WEBKIT/Default" && ok "Timbr's interface settings"
+  mv "$WEBKIT/Default.timbr-partial/Default" "$WEBKIT/Default" && rmdir "$WEBKIT/Default.timbr-partial" && mark "$WEBKIT/Default" && ok "Fabriq's interface settings"
 fi
 
 while read -r account hex; do
   [ -n "$account" ] || continue
   if keychain_has "$account"; then ok "key $account (already in the Keychain)"
   elif keychain_write_hex "$account" "$hex"; then ok "key $account"
-  else todo "the key $account could not be put in the Keychain: enter it again in Timbr."; fi
+  else todo "the key $account could not be put in the Keychain: enter it again in Fabriq."; fi
 done < "$VOL/keychain"
 unset hex
 
@@ -320,7 +320,7 @@ if [ -f "$VOL/claude/project.tar.gz" ]; then
   fi
   /usr/bin/rsync -a --ignore-existing "$project.timbr-partial/" "$project/" && rm -rf "${project:?}.timbr-partial"
   restored "$project" || mark "$project"
-  ok "Claude Code's memory of Timbr"
+  ok "Claude Code's memory of Fabriq"
 fi
 [ ! -f "$VOL/claude/CLAUDE.md" ] || place_file "$VOL/claude/CLAUDE.md" "$HOME/.claude/CLAUDE.md"
 if [ -f "$VOL/claude/skills.tar.gz" ] && free_place "$HOME/.claude/skills/graphify"; then
@@ -368,7 +368,7 @@ if [ $MODE = all ]; then
   if (if [ -d "$sdk" ]; then export SDKROOT="$sdk"; fi; pnpm --filter @timbr/desktop fetch:llama-server); then ok "llama-server"; else todo "run: pnpm --filter @timbr/desktop fetch:llama-server"; fi
 
   title "Mobile tools and Docker (optional)"
-  info "Timbr does not need them today."
+  info "Fabriq does not need them today."
   while IFS='|' read -r tool label <&3; do
     if "has_$tool"; then ok "$label"; continue; fi
     case $tool in
@@ -405,7 +405,7 @@ if [ ${#TODO[@]} -gt 0 ]; then
   for line in "${TODO[@]}"; do info "  - $line"; done
 fi
 info "Open a new Terminal window, then: cd \"$REPO\" && pnpm dev"
-info "Timbr asks once for each key in the Keychain: choose Always Allow."
+info "Fabriq asks once for each key in the Keychain: choose Always Allow."
 info "Sign in to Claude Code with: claude"
 info "Once everything works, delete the zip and its folder on both Macs."
 [ ${#TODO[@]} -eq 0 ]

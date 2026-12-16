@@ -6,7 +6,7 @@ Keeps installed copies of the desktop app up to date: a new release is announced
 ## Requirements
 
 ### Requirement: Check for a new version
-The installed desktop app SHALL check the public releases repository once, shortly after launch, for a version newer than its own. This check SHALL be silent when there is no update or when it fails. Settings › About SHALL offer Check for updates, also in the command palette, which SHALL say whether timbr is up to date, which version is available, or why the check failed. The browser preview and development builds SHALL not check and SHALL show nothing about updates.
+The installed desktop app SHALL check the public releases repository once, shortly after launch, for a version newer than its own. This check SHALL be silent when there is no update or when it fails. Settings › About SHALL offer Check for updates, also in the command palette, which SHALL say whether Fabriq is up to date, which version is available, or why the check failed. The browser preview and development builds SHALL not check and SHALL show nothing about updates.
 
 #### Scenario: New version at launch
 - **WHEN** the app starts and a newer version is published
@@ -43,7 +43,7 @@ Before installing, the app SHALL write every change not yet saved, including a v
 - **THEN** the app does not restart and asks to validate or discard the conversion first
 
 ### Requirement: Only genuine releases
-The app SHALL install an update only when its file carries a signature made with timbr's key for the announced version.
+The app SHALL install an update only when its file carries a signature made with Fabriq's key for the announced version.
 
 #### Scenario: Changed file
 - **WHEN** the downloaded file does not match its signature, or its signature names another version

@@ -1,4 +1,9 @@
-# timbr: guidelines for agents
+# Fabriq: guidelines for agents
+
+## Name
+
+- The product is called **Fabriq** (Timbr until December 2026). Everything people see says Fabriq: interface, documents, installers, docs.
+- `timbr` stays as the technical name: the repository, the `@timbr/*` packages, the bundle identifier `ch.timbr.desktop` (app data, keychain), `timbr.*` storage keys, `timbr.db`, the `.timbr` project files and the `timbr-releases` repository. Changing one of them cuts installed copies off from their data or their updates: do it only with a migration.
 
 ## Tests
 

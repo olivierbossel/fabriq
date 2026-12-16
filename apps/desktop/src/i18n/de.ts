@@ -1021,7 +1021,7 @@ export const de: Messages = {
     traceBefore: "Jedes Ergebnis nennt die Engine-Version, die es berechnet hat, damit es immer auf ",
     traceAfter: " zurückgeführt werden kann.",
     window: "Fenster",
-    windowHint: "Wie Timbr startet: Es kehrt immer zur Ansicht, zum Bereich und zum Projekt zurück, die Sie verlassen haben.",
+    windowHint: "Wie Fabriq startet: Es kehrt immer zur Ansicht, zum Bereich und zum Projekt zurück, die Sie verlassen haben.",
     sameDesktop: "Auf demselben Schreibtisch öffnen",
     sameDesktopHint: "Öffnet das Fenster auf dem macOS-Schreibtisch (Space), auf dem es beim Beenden war. Nutzt eine nicht dokumentierte macOS-Funktion: Ändert ein macOS-Update sie, öffnet sich das Fenster einfach auf dem aktuellen Schreibtisch.",
   },

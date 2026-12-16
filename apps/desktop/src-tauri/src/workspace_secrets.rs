@@ -99,7 +99,7 @@ fn open(workspace: &str, password: &str, sealed: &str) -> Result<Secrets, String
     let env: Envelope = serde_json::from_str(sealed).map_err(|_| "invalid: damaged keys")?;
     // The file comes from a shared folder: its costs are bounded, so it cannot exhaust this computer.
     if env.v != 1 || env.m > 256 * 1024 || env.t > 10 {
-        return Err("invalid: keys written by a newer version of Timbr".into());
+        return Err("invalid: keys written by a newer version of Fabriq".into());
     }
     let (salt, nonce, data) = (unhex(&env.salt)?, unhex(&env.nonce)?, unhex(&env.data)?);
     if nonce.len() != 24 {

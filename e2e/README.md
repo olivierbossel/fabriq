@@ -1,4 +1,4 @@
-# timbr end-to-end tests
+# Fabriq end-to-end tests
 
 Playwright tests of the app's front end in its browser preview: the desktop app's React UI served by Vite, with
 `platform.kind === "browser"` (projects, profile and settings in localStorage; files by download and upload).

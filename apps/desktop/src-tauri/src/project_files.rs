@@ -71,7 +71,7 @@ pub fn check_archive(bytes: &[u8]) -> Result<(), String> {
     if total > MAX_TOTAL_BYTES {
         return Err("too_large: the file holds more than 1 GB".into());
     }
-    let manifest = zip.by_name("manifest.json").map_err(|_| "invalid: not a Timbr project (no manifest.json)".to_string())?;
+    let manifest = zip.by_name("manifest.json").map_err(|_| "invalid: not a Fabriq project (no manifest.json)".to_string())?;
     if manifest.size() > MAX_MANIFEST_BYTES {
         return Err("too_large: manifest.json is larger than 1 MB".into());
     }
@@ -79,12 +79,12 @@ pub fn check_archive(bytes: &[u8]) -> Result<(), String> {
     manifest.take(MAX_MANIFEST_BYTES + 1).read_to_string(&mut text).map_err(|_| "invalid: manifest.json is damaged".to_string())?;
     let m: Value = serde_json::from_str(&text).map_err(|_| "invalid: manifest.json is not JSON".to_string())?;
     if m.get("format").and_then(Value::as_str) != Some(FORMAT) {
-        return Err("invalid: not a Timbr project (manifest.json has no timbr format id)".into());
+        return Err("invalid: not a Fabriq project (manifest.json has no timbr format id)".into());
     }
     let version = m.get("formatVersion").and_then(Value::as_u64).filter(|v| *v > 0).ok_or("invalid: manifest.json has no format version")?;
     if version > FORMAT_VERSION {
         return Err(format!(
-            "newer:{version}: the file was saved by a newer version of Timbr (format {version}, this version reads {FORMAT_VERSION})"
+            "newer:{version}: the file was saved by a newer version of Fabriq (format {version}, this version reads {FORMAT_VERSION})"
         ));
     }
     Ok(())
@@ -172,7 +172,7 @@ fn may_write(app: &AppHandle, state: &State<Storage>, files: &ProjectFiles, path
 #[tauri::command(async)]
 pub fn project_file_pick_open(app: AppHandle, files: State<'_, ProjectFiles>) -> Result<Option<String>, String> {
     use tauri_plugin_dialog::DialogExt;
-    let Some(p) = app.dialog().file().add_filter("Timbr", &[EXTENSION]).blocking_pick_file() else { return Ok(None) };
+    let Some(p) = app.dialog().file().add_filter("Fabriq", &[EXTENSION]).blocking_pick_file() else { return Ok(None) };
     let p = p.into_path().map_err(err)?;
     files.allow(&p);
     Ok(Some(p.display().to_string()))
@@ -182,7 +182,7 @@ pub fn project_file_pick_open(app: AppHandle, files: State<'_, ProjectFiles>) ->
 #[tauri::command(async)]
 pub fn project_file_pick_save(app: AppHandle, files: State<'_, ProjectFiles>, name: String, near: Option<String>) -> Result<Option<String>, String> {
     use tauri_plugin_dialog::DialogExt;
-    let mut dialog = app.dialog().file().add_filter("Timbr", &[EXTENSION]).set_file_name(&name);
+    let mut dialog = app.dialog().file().add_filter("Fabriq", &[EXTENSION]).set_file_name(&name);
     let dir = near.as_deref().and_then(|n| Path::new(n).parent().map(Path::to_path_buf)).filter(|d| d.is_dir()).or_else(|| app.path().document_dir().ok());
     if let Some(dir) = dir {
         dialog = dialog.set_directory(dir);
@@ -367,7 +367,7 @@ mod tests {
     fn newer_files_are_refused_with_their_version() {
         let e = check_archive(&archive(r#"{"format":"timbr.project","formatVersion":2}"#, &[])).unwrap_err();
         assert!(e.starts_with("newer:2:"), "{e}");
-        assert!(e.contains("newer version of Timbr"));
+        assert!(e.contains("newer version of Fabriq"));
     }
 
     #[test]

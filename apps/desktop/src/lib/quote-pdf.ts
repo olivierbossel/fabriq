@@ -64,7 +64,7 @@ export async function quotePdf(doc: QuoteDocument): Promise<{ bytes: Uint8Array;
   const no = documentNumber(doc.projectId, doc.number);
   pdf.setTitle(`${d.quote} ${no}`);
   pdf.setAuthor(doc.workshop.name);
-  pdf.setCreator("Timbr");
+  pdf.setCreator("Fabriq");
   pdf.setLanguage(doc.language);
   pdf.setCreationDate(new Date(quote.createdAt));
   pdf.setModificationDate(new Date(quote.createdAt));

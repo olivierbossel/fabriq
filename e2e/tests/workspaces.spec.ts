@@ -24,7 +24,7 @@ async function chooseShare(page: Page, dialog: Locator) {
 
 const needed = (page: Page) => page.getByRole("region", { name: "Choose a folder for your workspace" });
 
-/** The data of this computer goes to the share, which Timbr asks for before anything else. */
+/** The data of this computer goes to the share, which Fabriq asks for before anything else. */
 async function place(page: Page) {
   await page.goto("/");
   await needed(page).getByRole("button", { name: /^Choose a share and folder…/ }).click();
@@ -298,8 +298,8 @@ test.describe("Workspaces", () => {
     await menuButton(page).click();
     await page.waitForTimeout(300);
     await page.screenshot({ path: test.info().outputPath("menu.png") });
-    await page.getByRole("menuitem", { name: "Timbr", exact: true }).click();
-    await expect(menuButton(page)).toContainText("Timbr");
+    await page.getByRole("menuitem", { name: "Fabriq", exact: true }).click();
+    await expect(menuButton(page)).toContainText("Fabriq");
     await expect(page.locator("html")).not.toHaveClass(/dark/);
     await expect(saw(await app.overlayTab("Profile"))).not.toContainText("Test saw");
     await app.overlayTab("Projects");
@@ -328,7 +328,7 @@ test.describe("Workspaces", () => {
     await ask.getByRole("button", { name: "Remove" }).click();
     await expect(start(page).getByRole("button", { name: /^Essais 2/ })).toHaveCount(0);
     await page.reload();
-    await expect(start(page).getByRole("button", { name: /^Timbr/ })).toBeVisible();
+    await expect(start(page).getByRole("button", { name: /^Fabriq/ })).toBeVisible();
     await expect(start(page).getByRole("button", { name: /^Essais 2/ })).toHaveCount(0);
   });
 
@@ -378,7 +378,7 @@ test.describe("Workspaces", () => {
     await page.reload();
     await expect(choose).toBeVisible();
     await needed(page).getByRole("button", { name: /^Another workspace…/ }).click();
-    await start(page).getByRole("button", { name: /^Timbr/ }).click(); // it still needs one
+    await start(page).getByRole("button", { name: /^Fabriq/ }).click(); // it still needs one
     await choose.click();
     const dialog = page.getByRole("dialog", { name: "Folder of the workspace" });
     await dialog.getByRole("button", { name: /^Folder on this computer…/ }).click();

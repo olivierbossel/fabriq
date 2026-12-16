@@ -4,12 +4,12 @@ const list = (items: string[]) => (items.length < 2 ? items.join("") : `${items.
 
 /** Impostazioni › Modelli IA (italiano). */
 export const localModelsIt: typeof localModelsEn = {
-  tabs: { local: "Su questo computer", cloud: "Servizi online", routes: "Uso in Timbr" },
+  tabs: { local: "Su questo computer", cloud: "Servizi online", routes: "Uso in Fabriq" },
   provider: "Su questo computer",
   system: (disk, memory) => `${disk} liberi sul disco · ${memory} di memoria`,
   unknown: "sconosciuto",
   browserOnly: "I modelli locali richiedono l’app desktop.",
-  runtimeMissing: "Il motore dei modelli (llama-server) manca in questa installazione. Compilatelo con pnpm --filter @timbr/desktop fetch:llama-server, poi riavviate Timbr.",
+  runtimeMissing: "Il motore dei modelli (llama-server) manca in questa installazione. Compilatelo con pnpm --filter @timbr/desktop fetch:llama-server, poi riavviate Fabriq.",
   groups: {
     drawing_intake: { title: "Leggere i disegni", hint: "Modelli di visione: leggono un disegno scansionato in un progetto di mobile e leggono anche listini e offerte." },
     extraction: { title: "Estrarre il testo", hint: "Modelli di testo per listini e offerte passate quando non è installato un modello di visione." },
@@ -52,7 +52,7 @@ export const localModelsIt: typeof localModelsEn = {
   removeBody: (size) => `I file del modello (${size}) vengono eliminati da questo computer. Le attività che lo usano avranno bisogno di un altro modello. Potrete scaricarlo di nuovo.`,
   taskName: { drawing_intake: "la lettura dei disegni", extraction: "l’estrazione dei documenti", embedding: "la ricerca nella biblioteca" },
   readyFor: (name, tasks) => `${name} è pronto e ora è usato per ${list(tasks)}.`,
-  readyNoRoute: (name) => `${name} è pronto. Le vostre attività mantengono i loro modelli; sceglietelo in Uso in Timbr.`,
+  readyNoRoute: (name) => `${name} è pronto. Le vostre attività mantengono i loro modelli; sceglietelo in Uso in Fabriq.`,
   failedChecks: (name, caps) => `${name} è installato ma non ha superato la verifica: ${caps}.`,
   undo: "Annulla",
   errors: {

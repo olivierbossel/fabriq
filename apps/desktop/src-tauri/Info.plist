@@ -4,6 +4,6 @@
 <plist version="1.0">
 <dict>
   <key>NSLocalNetworkUsageDescription</key>
-  <string>Timbr connects to the shared folders you add, for textures and profiles.</string>
+  <string>Fabriq connects to the shared folders you add, for textures and profiles.</string>
 </dict>
 </plist>

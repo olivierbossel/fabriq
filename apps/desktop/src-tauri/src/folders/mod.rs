@@ -501,7 +501,7 @@ pub(crate) mod tests {
 
     #[test]
     fn names_of_new_folders() {
-        for good in ["Timbr", "Atelier Été 2026", "a.b"] {
+        for good in ["Fabriq", "Atelier Été 2026", "a.b"] {
             assert!(new_name(good).is_ok(), "{good}");
         }
         for bad in ["", " x", "x ", "x.", ".x", "..", "a/b", "a\\b", "a:b", "what?", "Thumbs.db"] {

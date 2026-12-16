@@ -466,7 +466,7 @@ export function createSync(d: SyncDeps) {
       if (!state.workspace || state.workspace.ready) return;
       if (!state.folder) throw new Error("not_found: the folder is not connected");
       await cycle();
-      if (state.phase === "newer") throw new Error("newer: this workspace needs a newer Timbr");
+      if (state.phase === "newer") throw new Error("newer: this workspace needs a newer Fabriq");
       if (state.phase === "moved") throw new Error(`moved:${state.moved ?? ""}`);
       set({ workspace: await d.registry.update(state.workspace.id, { ready: true }), phase: "saved" });
     }),
@@ -499,7 +499,7 @@ export function createSync(d: SyncDeps) {
       const before = state.folder!;
       const [from, to] = [files(), filesOf(d.folders, folder.id)];
       await cycle();
-      if (state.phase === "newer") throw new Error("newer: this workspace needs a newer Timbr");
+      if (state.phase === "newer") throw new Error("newer: this workspace needs a newer Fabriq");
       if (state.phase === "moved") throw new Error(`moved:${state.moved ?? ""}`);
       const asset = (sha: string) => d.items.readFile(sha);
       try {

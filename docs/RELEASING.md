@@ -1,4 +1,4 @@
-# Releasing timbr
+# Releasing Fabriq
 
 A release is built from a tag and offered to every installed copy once you publish its draft.
 

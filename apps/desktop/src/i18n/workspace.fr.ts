@@ -36,8 +36,8 @@ export const workspaceFr: typeof workspaceEn = {
     saving: "Enregistrement…",
     offline: (n) => (n === 0 ? "Hors ligne" : n === 1 ? "Hors ligne, 1 changement en attente" : `Hors ligne, ${n} changements en attente`),
     offlineHint: "Vous pouvez continuer à travailler. Vos changements partent quand le dossier répond de nouveau.",
-    newer: "Mettre Timbr à jour",
-    newerHint: "Quelqu’un utilise un Timbr plus récent dans cet espace de travail. Mettez Timbr à jour pour recevoir ses changements.",
+    newer: "Mettre Fabriq à jour",
+    newerHint: "Quelqu’un utilise un Fabriq plus récent dans cet espace de travail. Mettez Fabriq à jour pour recevoir ses changements.",
     moved: "Déplacé dans un autre dossier",
   },
   recent: "Autres espaces de travail",
@@ -55,7 +55,7 @@ export const workspaceFr: typeof workspaceEn = {
   new: {
     title: "Nouvel espace de travail",
     name: "Nom",
-    hint: "Choisissez ensuite un dossier. S’il n’est pas vide, Timbr y crée un dossier de ce nom.",
+    hint: "Choisissez ensuite un dossier. S’il n’est pas vide, Fabriq y crée un dossier de ce nom.",
     next: "Choisir un dossier…",
     folderTitle: "Où garder l’espace de travail",
   },
@@ -86,7 +86,7 @@ export const workspaceFr: typeof workspaceEn = {
   needed: {
     label: "Choisir un dossier pour l’espace de travail",
     title: (name) => `Où garder ${name} ?`,
-    hint: "Timbr a besoin d’un dossier pour vos projets, votre profil, vos textures et vos réglages. Ce qui est sur cet ordinateur y est copié.",
+    hint: "Fabriq a besoin d’un dossier pour vos projets, votre profil, vos textures et vos réglages. Ce qui est sur cet ordinateur y est copié.",
     chooseHint: "Sur un partage SMB ou sur cet ordinateur",
     other: "Un autre espace de travail…",
     otherHint: "En ouvrir un ou en créer un nouveau",
@@ -150,7 +150,7 @@ export const workspaceFr: typeof workspaceEn = {
   errors: {
     empty: "Il n’y a pas d’espace de travail dans ce dossier",
     taken: "Il y a déjà un espace de travail dans ce dossier. Ouvrez-le plutôt.",
-    newer: "Cet espace de travail a été enregistré par un Timbr plus récent. Mettez Timbr à jour pour l’ouvrir.",
+    newer: "Cet espace de travail a été enregistré par un Fabriq plus récent. Mettez Fabriq à jour pour l’ouvrir.",
     damaged: "Le fichier est incomplet ou a été modifié, il ne peut pas être utilisé",
     in_use: "Cet espace de travail est ouvert",
     unsaved: "Quelque chose est en cours d’enregistrement ou a un problème. Terminez-le d’abord.",

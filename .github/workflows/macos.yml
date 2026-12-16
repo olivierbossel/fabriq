@@ -5,7 +5,7 @@
 #
 # Signing: with the repository secrets below the app is signed with a Developer ID and notarized, and opens without a
 # warning. Without them it is signed ad hoc: after downloading, the first launch needs System Settings › Privacy &
-# Security › "Open Anyway" (or `xattr -dr com.apple.quarantine /Applications/timbr.app`).
+# Security › "Open Anyway" (or `xattr -dr com.apple.quarantine /Applications/Fabriq.app`).
 #   APPLE_CERTIFICATE (base64 .p12), APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY,
 #   APPLE_ID, APPLE_PASSWORD (app-specific password), APPLE_TEAM_ID
 # With the secrets TAURI_SIGNING_PRIVATE_KEY and TAURI_SIGNING_PRIVATE_KEY_PASSWORD each installer also gets its update
@@ -110,9 +110,9 @@ jobs:
           # The packed app has no version nor architecture in its name; the release holds one per architecture.
           if [ ${#updater[@]} -gt 0 ]; then
             cd src-tauri/target/release/bundle
-            name="Timbr_$(node -p "require('../../../../package.json').version")_$([ "${{ matrix.arch }}" = intel ] && echo x64 || echo aarch64).app.tar.gz"
-            mv macos/Timbr.app.tar.gz "macos/$name"
-            mv macos/Timbr.app.tar.gz.sig "macos/$name.sig"
+            name="Fabriq_$(node -p "require('../../../../package.json').version")_$([ "${{ matrix.arch }}" = intel ] && echo x64 || echo aarch64).app.tar.gz"
+            mv macos/Fabriq.app.tar.gz "macos/$name"
+            mv macos/Fabriq.app.tar.gz.sig "macos/$name.sig"
           fi
 
       - uses: actions/upload-artifact@v4

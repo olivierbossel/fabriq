@@ -33,8 +33,8 @@ export const workspaceDe: typeof workspaceEn = {
     saving: "Wird gespeichert…",
     offline: (n) => (n === 0 ? "Offline" : n === 1 ? "Offline, 1 Änderung wartet" : `Offline, ${n} Änderungen warten`),
     offlineHint: "Sie können weiterarbeiten. Ihre Änderungen werden gesendet, sobald der Ordner wieder antwortet.",
-    newer: "Timbr aktualisieren",
-    newerHint: "Jemand verwendet in diesem Arbeitsbereich ein neueres Timbr. Aktualisieren Sie, um diese Änderungen zu erhalten.",
+    newer: "Fabriq aktualisieren",
+    newerHint: "Jemand verwendet in diesem Arbeitsbereich ein neueres Fabriq. Aktualisieren Sie, um diese Änderungen zu erhalten.",
     moved: "In einen anderen Ordner verschoben",
   },
   recent: "Andere Arbeitsbereiche",
@@ -52,7 +52,7 @@ export const workspaceDe: typeof workspaceEn = {
   new: {
     title: "Neuer Arbeitsbereich",
     name: "Name",
-    hint: "Wählen Sie danach einen Ordner. Ist er nicht leer, legt Timbr darin einen mit diesem Namen an.",
+    hint: "Wählen Sie danach einen Ordner. Ist er nicht leer, legt Fabriq darin einen mit diesem Namen an.",
     next: "Ordner wählen…",
     folderTitle: "Ablageort des Arbeitsbereichs",
   },
@@ -83,7 +83,7 @@ export const workspaceDe: typeof workspaceEn = {
   needed: {
     label: "Ordner für den Arbeitsbereich wählen",
     title: (name) => `Wo soll ${name} liegen?`,
-    hint: "Timbr braucht einen Ordner für Ihre Projekte, Ihr Profil, Ihre Texturen und Einstellungen. Was auf diesem Computer ist, wird dorthin kopiert.",
+    hint: "Fabriq braucht einen Ordner für Ihre Projekte, Ihr Profil, Ihre Texturen und Einstellungen. Was auf diesem Computer ist, wird dorthin kopiert.",
     chooseHint: "Auf einer SMB-Freigabe oder auf diesem Computer",
     other: "Anderer Arbeitsbereich…",
     otherHint: "Einen öffnen oder neu anlegen",
@@ -147,7 +147,7 @@ export const workspaceDe: typeof workspaceEn = {
   errors: {
     empty: "In diesem Ordner ist kein Arbeitsbereich",
     taken: "In diesem Ordner ist schon ein Arbeitsbereich. Öffnen Sie ihn stattdessen.",
-    newer: "Dieser Arbeitsbereich wurde mit einem neueren Timbr gespeichert. Aktualisieren Sie Timbr, um ihn zu öffnen.",
+    newer: "Dieser Arbeitsbereich wurde mit einem neueren Fabriq gespeichert. Aktualisieren Sie Fabriq, um ihn zu öffnen.",
     damaged: "Die Datei ist unvollständig oder wurde verändert und kann nicht verwendet werden",
     in_use: "Dieser Arbeitsbereich ist geöffnet",
     unsaved: "Etwas wird noch gespeichert oder hat ein Problem. Schliessen Sie das zuerst ab.",

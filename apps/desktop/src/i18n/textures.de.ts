@@ -50,7 +50,7 @@ export const texturesDe: typeof texturesEn = {
     productRef: "Referenz",
     url: "Quellseite",
     licence: "Lizenzhinweis",
-    licenceHint: "Woher die Dateien stammen und was ihre Bedingungen erlauben. Timbr liefert keine Texturen: die Dateien bleiben Ihre.",
+    licenceHint: "Woher die Dateien stammen und was ihre Bedingungen erlauben. Fabriq liefert keine Texturen: die Dateien bleiben Ihre.",
   },
   dialog: {
     title: "Textur importieren",
@@ -113,7 +113,7 @@ export const texturesDe: typeof texturesEn = {
     previewHint: "Öffnet mtextur in einem neuen Tab. Legen Sie die heruntergeladene Datei auf Texturen ab.",
     off: "Aus, bis Sie die Bedingungen von mtextur bestätigen. Unter Einstellungen › Allgemein einschalten oder drücken Sie",
     settingsTitle: "mtextur-Browser",
-    settingsHint: "mtextur.com in einem Timbr-Tab durchsuchen. Heruntergeladene Texturen öffnen sich im Import; Timbr liest die Seiten nie.",
+    settingsHint: "mtextur.com in einem Fabriq-Tab durchsuchen. Heruntergeladene Texturen öffnen sich im Import; Fabriq liest die Seiten nie.",
     enable: "mtextur-Browser verwenden",
     accepted: (date: string) => `Bedingungen bestätigt am ${date}`,
     watch: "Downloads nach Texturen überwachen",

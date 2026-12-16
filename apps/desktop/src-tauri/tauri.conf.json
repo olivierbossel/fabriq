@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Timbr",
+  "productName": "Fabriq",
   "version": "../package.json",
   "identifier": "ch.timbr.desktop",
   "build": {
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Timbr",
+        "title": "Fabriq",
         "width": 1280,
         "height": 800,
         "minWidth": 960,
@@ -45,8 +45,8 @@
         "ext": [
           "timbr"
         ],
-        "name": "Timbr project",
-        "description": "Timbr project",
+        "name": "Fabriq project",
+        "description": "Fabriq project",
         "role": "Editor",
         "rank": "Owner",
         "mimeType": "application/x-timbr-project",

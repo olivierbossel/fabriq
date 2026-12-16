@@ -1,7 +1,7 @@
 # local-models Specification
 
 ## Purpose
-Lets the workshop download verified local models from an in-app catalogue and run them on its own computer with the bundled llama.cpp runtime, ready for timbr's AI tasks without any other installation.
+Lets the workshop download verified local models from an in-app catalogue and run them on its own computer with the bundled llama.cpp runtime, ready for Fabriq's AI tasks without any other installation.
 
 ## Requirements
 

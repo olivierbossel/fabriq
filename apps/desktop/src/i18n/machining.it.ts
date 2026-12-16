@@ -39,7 +39,7 @@ export const machiningIt: typeof machiningEn = {
     face2: "seconda faccia: il pezzo girato lungo la sua lunghezza",
     warning: "NON VALIDATO SU UNA MACCHINA: controllare prima della produzione",
     readme: {
-      title: (project) => `${project}: programmi di lavorazione da Timbr`,
+      title: (project) => `${project}: programmi di lavorazione da Fabriq`,
       intro: [
         "Questi programmi NON sono stati validati su una macchina, né in woodWOP o bSolid.",
         "Apriteli nel software della vostra macchina, controllate l’angolo di riferimento, gli utensili e ogni posizione, e forate un pezzo di prova prima della produzione.",

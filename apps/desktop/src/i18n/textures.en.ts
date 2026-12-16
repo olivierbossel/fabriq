@@ -48,7 +48,7 @@ export const texturesEn = {
     productRef: "Reference",
     url: "Source page",
     licence: "Licence note",
-    licenceHint: "Where the files come from and what their terms allow. Timbr bundles no texture: files stay yours.",
+    licenceHint: "Where the files come from and what their terms allow. Fabriq bundles no texture: files stay yours.",
   },
   dialog: {
     title: "Import texture",
@@ -111,7 +111,7 @@ export const texturesEn = {
     previewHint: "Opens mtextur in a new tab. Drop the downloaded file on Textures.",
     off: "Off until you confirm mtextur's terms. Turn it on in Settings › General, or press",
     settingsTitle: "mtextur browser",
-    settingsHint: "Browse mtextur.com in a Timbr tab. Texture downloads open in the import dialog; Timbr never reads the pages.",
+    settingsHint: "Browse mtextur.com in a Fabriq tab. Texture downloads open in the import dialog; Fabriq never reads the pages.",
     enable: "Use the mtextur browser",
     accepted: (date: string) => `Terms confirmed on ${date}`,
     watch: "Watch Downloads for textures",

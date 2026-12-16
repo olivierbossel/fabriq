@@ -17,7 +17,7 @@ import { diskFiles, type Disk } from "./testing";
 const FOLDER: ConnectedFolder = { id: "f1", kind: "smb", server: "nas", share: "timbr", path: "", username: "anna" };
 const profile = (name: string, patch: Partial<CompanyProfileInput> = {}) => ({ ...sampleSwissWorkshop, name, ...patch }) as typeof sampleSwissWorkshop;
 
-const OTHER: ConnectedFolder = { ...FOLDER, id: "f2", path: "Atelier/Timbr" };
+const OTHER: ConnectedFolder = { ...FOLDER, id: "f2", path: "Atelier/Fabriq" };
 
 /** One computer. Keys are "encrypted" as `password|id=key,…`. */
 async function computer(disk: Disk, name: string, o: { ready?: boolean; placed?: boolean; other?: Disk } = {}) {
@@ -218,7 +218,7 @@ describe("a workspace on two computers", () => {
     expect((await anna.projects.get(id))!.customer).toBe("After");
   });
 
-  it("stops at what a later Timbr wrote", async () => {
+  it("stops at what a later Fabriq wrote", async () => {
     const { disk, anna, id } = await pair();
     disk.set(`items/project.${id}.000002.json`, { bytes: new TextEncoder().encode('{"format":"timbr.workspace","v":2}'), modified: 0 });
     await anna.projects.update(id, { customer: "Mine" });
@@ -378,7 +378,7 @@ describe("another folder", () => {
     await marc.projects.update(id, { name: "Marc's kitchen" });
     const old = copies(disk);
     await marc.sync.sync();
-    expect(marc.sync.state()).toMatchObject({ phase: "moved", moved: "\\\\nas\\timbr\\Atelier\\Timbr", waiting: 1 });
+    expect(marc.sync.state()).toMatchObject({ phase: "moved", moved: "\\\\nas\\timbr\\Atelier\\Fabriq", waiting: 1 });
     expect(copies(disk)).toEqual(old);
     await addProject(anna, "Bath");
     await anna.sync.sync();

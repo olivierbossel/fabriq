@@ -157,7 +157,7 @@ export async function clientSheetPdf(doc: ClientSheetDocument): Promise<Uint8Arr
   const pdf = await PDFDocument.create();
   pdf.setTitle(`${s.title} · ${doc.project.name}`);
   pdf.setAuthor(doc.workshop.name);
-  pdf.setCreator("Timbr");
+  pdf.setCreator("Fabriq");
   pdf.setLanguage(doc.language);
   pdf.setCreationDate(new Date(doc.date));
   pdf.setModificationDate(new Date(doc.date));

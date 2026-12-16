@@ -98,7 +98,7 @@ export function toStep(src: CadSource, opts: StepOptions): string {
     "ISO-10303-21;",
     "HEADER;",
     `FILE_DESCRIPTION((${str(`${model.name}: furniture model, one solid per piece`)}),'2;1');`,
-    `FILE_NAME(${str(opts.fileName)},${str(opts.timestamp.toISOString().slice(0, 19))},(''),(''),'Timbr','Timbr','');`,
+    `FILE_NAME(${str(opts.fileName)},${str(opts.timestamp.toISOString().slice(0, 19))},(''),(''),'Fabriq','Fabriq','');`,
     "FILE_SCHEMA(('AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }'));",
     "ENDSEC;",
     "DATA;",

@@ -6,12 +6,12 @@ const list = (items: string[]) => (items.length < 2 ? items.join("") : `${items.
 
 /** Réglages › Modèles d’IA (français). */
 export const localModelsFr: typeof localModelsEn = {
-  tabs: { local: "Sur cet ordinateur", cloud: "Services en ligne", routes: "Utilisation dans Timbr" },
+  tabs: { local: "Sur cet ordinateur", cloud: "Services en ligne", routes: "Utilisation dans Fabriq" },
   provider: "Sur cet ordinateur",
   system: (disk, memory) => `${disk} libres sur le disque · ${memory} de mémoire`,
   unknown: "inconnu",
   browserOnly: `Les modèles locaux demandent l’application de bureau.`,
-  runtimeMissing: "Le moteur des modèles (llama-server) manque dans cette installation. Construisez-le avec pnpm --filter @timbr/desktop fetch:llama-server, puis relancez Timbr.",
+  runtimeMissing: "Le moteur des modèles (llama-server) manque dans cette installation. Construisez-le avec pnpm --filter @timbr/desktop fetch:llama-server, puis relancez Fabriq.",
   groups: {
     drawing_intake: { title: "Lire les plans", hint: `Modèles de vision${_}: ils lisent un plan scanné en conception de meuble, et lisent aussi les listes de prix et les devis.` },
     extraction: { title: "Extraire le texte", hint: "Modèles de texte pour les listes de prix et les devis passés quand aucun modèle de vision n’est installé." },
@@ -54,7 +54,7 @@ export const localModelsFr: typeof localModelsEn = {
   removeBody: (size) => `Les fichiers du modèle (${size}) sont effacés de cet ordinateur. Les tâches qui l’utilisent devront prendre un autre modèle. Vous pourrez le télécharger à nouveau.`,
   taskName: { drawing_intake: "la lecture des plans", extraction: "l’extraction des documents", embedding: "la recherche dans la bibliothèque" },
   readyFor: (name, tasks) => `${name} est prêt et désormais utilisé pour ${list(tasks)}.`,
-  readyNoRoute: (name) => `${name} est prêt. Vos tâches gardent leurs modèles${_}; choisissez-le sous Utilisation dans Timbr.`,
+  readyNoRoute: (name) => `${name} est prêt. Vos tâches gardent leurs modèles${_}; choisissez-le sous Utilisation dans Fabriq.`,
   failedChecks: (name, caps) => `${name} est installé mais a échoué au contrôle${_}: ${caps}.`,
   undo: "Annuler",
   errors: {

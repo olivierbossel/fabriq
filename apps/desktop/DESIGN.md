@@ -1,5 +1,5 @@
 ---
-name: Timbr
+name: Fabriq
 description: Desktop workbench that turns a scanned joinery drawing into a checked parts list, a cutting plan and production files.
 colors:
   forest: "#2f6b4f"
@@ -236,13 +236,13 @@ components:
     height: "30px"
 ---
 
-# Design System: Timbr
+# Design System: Fabriq
 
 ## Overview
 
 **Creative North Star: "The Drafting Table"**
 
-Timbr is a drafting table under good light. The work fills the window: a quiet white top bar with the project's name and its steps (Drawing, Design, Hardware, Render, Build), then the step edge to edge, with panels meeting on 1 px rules. In Design the elevation is the surface the cabinet is built on, with its inspector on the left and the live 3D beside it; in Build a canvas on a faint 24 px grid shows the cabinet in line technique next to an inspector with the parts, the checks and similar past jobs. There is no sidebar: Projects, the library, textures, the profile and settings open in one overlay over the project and Esc puts it back, and every frequent action has a key. The canvas is the work; everything else is a tool laid next to it.
+Fabriq is a drafting table under good light. The work fills the window: a quiet white top bar with the project's name and its steps (Drawing, Design, Hardware, Render, Build), then the step edge to edge, with panels meeting on 1 px rules. In Design the elevation is the surface the cabinet is built on, with its inspector on the left and the live 3D beside it; in Build a canvas on a faint 24 px grid shows the cabinet in line technique next to an inspector with the parts, the checks and similar past jobs. There is no sidebar: Projects, the library, textures, the profile and settings open in one overlay over the project and Esc puts it back, and every frequent action has a key. The canvas is the work; everything else is a tool laid next to it.
 
 The interface carries almost no colour of its own. The colour comes from the boards: every board in the company profile has its real decor colour, and that colour travels as a small chip with every part, board row, drawn front and 3D face that uses it. One forest green marks what is selected, linked or ready to go (the hovered part, the selected column, the primary action). Amber and brick appear only when the engine issues a warning or a blocking message.
 
@@ -260,7 +260,7 @@ The components are shadcn/ui (Radix primitives, copied into `src/components/ui/`
 
 ## Colors
 
-Tokens use shadcn's variable scheme (`background`, `card`, `primary`, `muted`, `accent`, `border`, `ring`…) plus Timbr extensions. Light values are on `:root`, dark values on `.dark`; components use the token names only (`bg-card`, `text-muted-foreground`, `stroke-drawing`) and never branch on the theme.
+Tokens use shadcn's variable scheme (`background`, `card`, `primary`, `muted`, `accent`, `border`, `ring`…) plus Fabriq extensions. Light values are on `:root`, dark values on `.dark`; components use the token names only (`bg-card`, `text-muted-foreground`, `stroke-drawing`) and never branch on the theme.
 
 ### Accent
 - **Forest** (`--forest`, #2f6b4f): the one place the green is written. Changing the accent is one line.
@@ -429,7 +429,7 @@ The values the model was unsure of in the kept version stay marked in the design
 
 - **Start screen** (no workspace open): the canvas grid, the wordmark, and one panel in the middle (36 rem) with two large outline choices, Open a workspace… (focused) and New workspace…, then those opened on this computer before. Opening one for the first time shows a progress bar, then asks for the password of its keys (Skip is always there).
 - **Folder needed** (a workspace without a folder: data from before workspaces, or its share was removed, from the next launch): the same screen, "Where to keep <name>?", with Choose a share and folder… (focused) and Another workspace…. Nothing else of the app shows until it has one.
-- **Menu**, at the right of the panels' header on every tab: a ghost button with the workspace's name. Only what needs attention is said beside it ("Offline, 3 changes waiting", "Update Timbr"); "Saved" and "Saving…" are in the menu. Then where it is ("\\nas\atelier\Timbr"), Change its folder…, Rename…, Password for the keys…, History…, the other workspaces, Open…, New… and Close workspace. Going to another one loads the window again.
+- **Menu**, at the right of the panels' header on every tab: a ghost button with the workspace's name. Only what needs attention is said beside it ("Offline, 3 changes waiting", "Update Fabriq"); "Saved" and "Saving…" are in the menu. Then where it is ("\\nas\atelier\Fabriq"), Change its folder…, Rename…, Password for the keys…, History…, the other workspaces, Open…, New… and Close workspace. Going to another one loads the window again.
 - **A project someone else has open**: a dashed badge in the project's top bar, "Open by Marc, read only" with Edit anyway (asks first). Everything can be looked at and exported; a change is refused by a toast that says why, rather than by greying out the editor. Their saves show in place: step, selection and view stay.
 - **Two versions of one project**: both are kept, mine as "Kitchen (Marc's copy)", told by a toast.
 - **History**: tabs Company profile and Settings; who and when, what changed on request, Restore… (asks first), which puts it in use for everyone.
@@ -444,10 +444,10 @@ Projects and Settings are overlay tabs with panels (Cards). The Projects list ha
 
 **SMB shares** (Settings › SMB shares, `screens/settings/SharesPage.tsx`): one card, Add a share… at its top right, then a row per share: its name, "server · user" (or Guest), what uses it ("Used by Décors atelier, the workspace"), its state as icon and words (checked when the page opens: Checking…, Connected, or the error with Try again), Edit login… and Remove…. Adding is the login, then the server's shares with checkboxes and a field for one it does not list. Editing asks for the password again, since it is never shown. Removing says what uses the share; those folders then read "Locate…". Every place that connects a folder offers these shares.
 
-**AI models** (Settings › AI models): default tabs On this computer | Cloud services | Use in Timbr. On this computer: free disk and memory on one line, then the catalogue by task (Read drawings, Extract text, Library search), a card per model with its name, an info tooltip (description, memory, licence), Used in this workspace (not downloaded here) / Recommended / Too large / Installed / Running badges, a kind badge, the download size, a licence link icon and an outline Download (Resume with the bytes already there). While downloading: a `Progress` bar, bytes, speed and time left, Cancel download. Installed: the tasks it serves as Primary Soft badges, Check again, Delete (AlertDialog); its checks in the Installed badge's tooltip. Cloud services: Add service (primary; Anthropic, OpenAI, Mistral, Google Gemini, Mammouth AI) and the provider cards; Advanced: own model servers (Ollama, LM Studio, llama.cpp, compatible). Use in Timbr: one card per task with a short status badge (Ready, Not set, Not checked…; the reason in its tooltip).
+**AI models** (Settings › AI models): default tabs On this computer | Cloud services | Use in Fabriq. On this computer: free disk and memory on one line, then the catalogue by task (Read drawings, Extract text, Library search), a card per model with its name, an info tooltip (description, memory, licence), Used in this workspace (not downloaded here) / Recommended / Too large / Installed / Running badges, a kind badge, the download size, a licence link icon and an outline Download (Resume with the bytes already there). While downloading: a `Progress` bar, bytes, speed and time left, Cancel download. Installed: the tasks it serves as Primary Soft badges, Check again, Delete (AlertDialog); its checks in the Installed badge's tooltip. Cloud services: Add service (primary; Anthropic, OpenAI, Mistral, Google Gemini, Mammouth AI) and the provider cards; Advanced: own model servers (Ollama, LM Studio, llama.cpp, compatible). Use in Fabriq: one card per task with a short status badge (Ready, Not set, Not checked…; the reason in its tooltip).
 
 ### Updates
-A quiet check a few seconds after launch; only a newer version shows anything. The notice is a toast that stays until answered, in the toasts' usual place: "Timbr 0.2.0 is available", its buttons under the text (Later, then Install and restart in ink). The same toast then shows the download's percentage, or why the update was not installed, with Try again or Download page. While it installs, a small dialog without buttons says that the work is saved and that Timbr restarts by itself: it keeps edits out between the last save and the restart. Settings › About has an Updates card: the state in one sentence, Check for updates (outline) or Install and restart (primary); the command palette has the same command. Nothing shows in the browser preview or in development.
+A quiet check a few seconds after launch; only a newer version shows anything. The notice is a toast that stays until answered, in the toasts' usual place: "Fabriq 0.2.0 is available", its buttons under the text (Later, then Install and restart in ink). The same toast then shows the download's percentage, or why the update was not installed, with Try again or Download page. While it installs, a small dialog without buttons says that the work is saved and that Fabriq restarts by itself: it keeps edits out between the last save and the restart. Settings › About has an Updates card: the state in one sentence, Check for updates (outline) or Install and restart (primary); the command palette has the same command. Nothing shows in the browser preview or in development.
 
 ### Textures: places and folders
 `components/textures/TextureBrowsePanel.tsx`, used by the Textures tab and every texture picker, so a decor is found the same way everywhere.
@@ -490,7 +490,7 @@ Everything a pointer does often has a key, and every key is discoverable. The ap
 
 Radius base 10 px: `sm` 6 px, `md` 8 px (buttons, inputs, selects, toggles, menu items), `lg` 10 px (floating controls, segmented tracks), `xl` 14 px (panels, dialogs, the overlay). Decor chips keep 3 px. Badges are fully round.
 
-The **decor chip** is the system's signature form: a 3:2 rectangle with a 1 px Chip Border, at row (15×10), legend (22×14) and header (45×30) sizes. The **brand mark** (`BrandMark.tsx`) is the app icon at 28 px beside the name: a cupboard sketched in blue ink on a white tile with a fine grey edge, the same in both themes. Its source is `assets/timbr-app-icon.png`; `src-tauri/icons/source-1024.png` is that drawing on its tile, on the macOS icon grid (824 px in 1024), and the Windows icons fill their square.
+The **decor chip** is the system's signature form: a 3:2 rectangle with a 1 px Chip Border, at row (15×10), legend (22×14) and header (45×30) sizes. The **brand mark** (`BrandMark.tsx`) is the app icon at 28 px beside the name: a cupboard sketched in blue ink on a white tile with a fine grey edge, the same in both themes. Its source is `assets/fabriq-app-icon.png`; `src-tauri/icons/source-1024.png` is that drawing on its tile, on the macOS icon grid (824 px in 1024), and the Windows icons fill their square.
 
 ## Components
 

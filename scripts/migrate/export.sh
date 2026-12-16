@@ -28,9 +28,9 @@ for f in "$KEY" "$KEY.password" "$KEY.pub"; do
 done
 ok "update signing key"
 [ ! -e "$REPO/.git/index.lock" ] || die "git is working in $REPO. Try again when it is done."
-if pgrep -qf 'src-tauri/target/[a-z]*/desktop|Timbr\.app/Contents/MacOS/'; then
-  warn "Timbr is running. Its latest change may be missing from the zip."
-  ask "Go on anyway?" n || die "quit Timbr, then start again."
+if pgrep -qf 'src-tauri/target/[a-z]*/desktop|(Fabriq|Timbr)\.app/Contents/MacOS/'; then
+  warn "Fabriq is running. Its latest change may be missing from the zip."
+  ask "Go on anyway?" n || die "quit Fabriq, then start again."
 fi
 dirty=$(git -C "$REPO" status --porcelain | wc -l | tr -d ' ')
 ok "$(git -C "$REPO" branch --show-current) at $(git -C "$REPO" log -1 --format=%h), $dirty uncommitted or new files (packed as they are)"
@@ -44,7 +44,7 @@ done < <(git -C "$REPO" worktree list --porcelain | sed -n 's/^worktree //p')
 title "2. What to pack"
 history_kb=$(kb "$CLAUDE_PROJECT"); models_kb=$(kb "$DATA/models"); releases_kb=$(kb "$REPO/releases")
 with_history=n with_models=n with_releases=n
-if [ "$history_kb" -gt 1024 ]; then ask "Claude Code's past conversations about Timbr ($(human "$history_kb"))?" y && with_history=y; fi
+if [ "$history_kb" -gt 1024 ]; then ask "Claude Code's past conversations about Fabriq ($(human "$history_kb"))?" y && with_history=y; fi
 if [ "$models_kb" -gt 0 ]; then ask "Downloaded AI models ($(human "$models_kb"))? They can be downloaded again." n && with_models=y; fi
 if [ "$releases_kb" -gt 0 ]; then ask "Downloaded installers in releases/ ($(human "$releases_kb"))?" n && with_releases=y; fi
 
@@ -82,7 +82,7 @@ mkdir -p "$VOL" "$BOX"
 
 title "4. Packing (into the encrypted image)"
 printf '%s' "$PASSWORD" | hdiutil create -quiet -size $((need * 12 / 10 / 1024 + 200))m -type SPARSE -fs APFS \
-  -volname "Timbr migration" -encryption AES-256 -stdinpass "$BOX/$IMAGE" || die "could not create the encrypted image."
+  -volname "Fabriq migration" -encryption AES-256 -stdinpass "$BOX/$IMAGE" || die "could not create the encrypted image."
 open_image "$BOX/$IMAGE" "$VOL" || die "could not open the encrypted image."
 chmod 700 "$VOL"
 
@@ -102,12 +102,12 @@ ok "update signing key"
 if [ -d "$DATA" ]; then
   skip=(--exclude './timbr.db*' --exclude './downloads' --exclude './window-space.json' --exclude './.window-state.json' --exclude './.DS_Store')
   [ $with_models = y ] || skip+=(--exclude './models')
-  COPYFILE_DISABLE=1 tar -C "$DATA" "${skip[@]}" -czf "$VOL/app-data.tar.gz" . || die "Timbr's data changed while packing. Quit Timbr, then start again."
+  COPYFILE_DISABLE=1 tar -C "$DATA" "${skip[@]}" -czf "$VOL/app-data.tar.gz" . || die "Fabriq's data changed while packing. Quit Fabriq, then start again."
   # SQLite's own copy: the .db file alone misses the changes still in its journal.
   if [ -f "$DATA/timbr.db" ]; then
-    sqlite3 -readonly "$DATA/timbr.db" ".timeout 5000" ".backup '$VOL/timbr.db'" || die "could not copy Timbr's database."
-    [ "$(sqlite3 "$VOL/timbr.db" 'pragma integrity_check')" = ok ] || die "the copy of Timbr's database is damaged."
-    ok "Timbr's data: $(sqlite3 "$VOL/timbr.db" 'select count(*) from projects') project(s), $(human "$(kb "$VOL/app-data.tar.gz")")"
+    sqlite3 -readonly "$DATA/timbr.db" ".timeout 5000" ".backup '$VOL/timbr.db'" || die "could not copy Fabriq's database."
+    [ "$(sqlite3 "$VOL/timbr.db" 'pragma integrity_check')" = ok ] || die "the copy of Fabriq's database is damaged."
+    ok "Fabriq's data: $(sqlite3 "$VOL/timbr.db" 'select count(*) from projects') project(s), $(human "$(kb "$VOL/app-data.tar.gz")")"
     # .timbr files kept outside the repository.
     mkdir "$VOL/linked"; n=0
     while IFS= read -r file; do
@@ -118,7 +118,7 @@ if [ -d "$DATA" ]; then
     [ $n -eq 0 ] || ok "$n .timbr file(s) kept elsewhere"
   fi
 else
-  warn "no Timbr data on this Mac"
+  warn "no Fabriq data on this Mac"
 fi
 if [ -d "$WEBKIT/Default" ]; then
   COPYFILE_DISABLE=1 tar -C "$WEBKIT" -czf "$VOL/webkit.tar.gz" Default && ok "interface settings (language, exports)"
@@ -127,13 +127,13 @@ fi
 : > "$VOL/keychain"
 accounts=$(keychain_accounts | sort -u)
 if [ -n "$accounts" ]; then
-  info "macOS now asks to read Timbr's keys in the Keychain: your Mac password, then Allow."
+  info "macOS now asks to read Fabriq's keys in the Keychain: your Mac password, then Allow."
   while IFS= read -r account; do
     case "$account" in *[!A-Za-z0-9:_.-]*) warn "key with an unexpected name left out"; continue ;; esac
     if hex=$(keychain_read_hex "$account") && [ -n "$hex" ]; then
       printf '%s %s\n' "$account" "$hex" >> "$VOL/keychain"; ok "key $account"
     else
-      warn "key $account was not read: enter it again in Timbr on the new Mac"
+      warn "key $account was not read: enter it again in Fabriq on the new Mac"
     fi
   done <<< "$accounts"
   unset hex
@@ -181,7 +181,7 @@ ok "$(human "$(kb "$BOX/$IMAGE")"), opens with the password, every file intact"
 shasum -a 256 < "$BOX/$IMAGE" | cut -d' ' -f1 > "$BOX/$IMAGE.sha256"
 cp "$HERE/setup.sh" "$HERE/lib.sh" "$HERE/verify-key.mjs" "$BOX/"
 cat > "$BOX/README.txt" <<'TXT'
-Timbr: setting up a new Mac
+Fabriq: setting up a new Mac
 
 1. Open Terminal (⌘Space, "Terminal").
 2. Type   bash   and a space, drag the file setup.sh of this folder into the window, press Return.

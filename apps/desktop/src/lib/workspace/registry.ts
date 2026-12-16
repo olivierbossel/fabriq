@@ -46,7 +46,7 @@ function read(): Workspaces {
   const raw = localStorage.getItem(KEY);
   if (raw !== null) return JSON.parse(raw) as Workspaces;
   const id = newId();
-  const all: Workspaces = { active: id, list: [{ id, name: "Timbr", first: true, folder: null, ready: true, openedAt: Date.now() }] };
+  const all: Workspaces = { active: id, list: [{ id, name: "Fabriq", first: true, folder: null, ready: true, openedAt: Date.now() }] };
   localStorage.setItem(KEY, JSON.stringify(all));
   return all;
 }

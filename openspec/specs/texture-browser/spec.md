@@ -1,7 +1,7 @@
 # texture-browser Specification
 
 ## Purpose
-Lets the user browse mtextur.com in an isolated timbr window (or a tab in the browser preview) behind a terms gate, and hands each texture file they download, or that appears in their Downloads folder when watched, to the import dialog, without timbr ever reading or automating the site.
+Lets the user browse mtextur.com in an isolated Fabriq window (or a tab in the browser preview) behind a terms gate, and hands each texture file they download, or that appears in their Downloads folder when watched, to the import dialog, without Fabriq ever reading or automating the site.
 
 ## Requirements
 
@@ -38,13 +38,13 @@ An option "Watch Downloads for textures", off by default, SHALL offer new zip, i
 - **THEN** the import dialog opens for it
 
 ### Requirement: mtextur tab
-The desktop app SHALL show mtextur.com, in the app's language, in a child webview of the main window labelled `texture-browser`, placed over the box of the overlay's mtextur tab and following its size as the window and the overlay change. The webview SHALL be hidden, not destroyed, when another tab is chosen or the overlay closes, so the page and the login stay, and SHALL be hidden while any other dialog (import, palette, shortcuts) is on top of the overlay. It SHALL have its own persistent website data. The capability SHALL target the `main` webview only, so the mtextur webview has no IPC (checked by a test of the capability file); it SHALL run no injected script, and timbr SHALL NOT read, scrape or automate its pages. On macOS a View menu SHALL close the overlay with Esc and switch tabs with the tab keys while the site has the focus, and ⌘W SHALL close the overlay. In the browser preview the tab SHALL offer to open mtextur in a new browser tab.
+The desktop app SHALL show mtextur.com, in the app's language, in a child webview of the main window labelled `texture-browser`, placed over the box of the overlay's mtextur tab and following its size as the window and the overlay change. The webview SHALL be hidden, not destroyed, when another tab is chosen or the overlay closes, so the page and the login stay, and SHALL be hidden while any other dialog (import, palette, shortcuts) is on top of the overlay. It SHALL have its own persistent website data. The capability SHALL target the `main` webview only, so the mtextur webview has no IPC (checked by a test of the capability file); it SHALL run no injected script, and Fabriq SHALL NOT read, scrape or automate its pages. On macOS a View menu SHALL close the overlay with Esc and switch tabs with the tab keys while the site has the focus, and ⌘W SHALL close the overlay. In the browser preview the tab SHALL offer to open mtextur in a new browser tab.
 
 #### Scenario: Login lasts
 - **WHEN** the user logs in on mtextur, closes the overlay and opens the mtextur tab again, or relaunches the app
 - **THEN** the user is still logged in
 
-#### Scenario: No access to timbr
+#### Scenario: No access to Fabriq
 - **WHEN** a page in the mtextur webview calls the Tauri IPC
 - **THEN** the call is refused
 

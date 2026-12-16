@@ -34,7 +34,7 @@ test.describe("Settings", () => {
     const settings = await app.overlayTab("Settings");
     await settings.getByRole("button", { name: "AI models" }).click();
     await expect(page.getByText("Local models need the desktop app.")).toBeVisible();
-    await settings.getByRole("tab", { name: "Use in Timbr" }).click();
+    await settings.getByRole("tab", { name: "Use in Fabriq" }).click();
     await expect(settings.getByText("Drawing intake").first()).toBeVisible();
     await expect(settings.getByText(/Document extraction|Embeddings/)).toHaveCount(0);
   });
@@ -57,7 +57,7 @@ test.describe("Settings", () => {
   test("About names the app and its engine", async ({ app }) => {
     const settings = await app.overlayTab("Settings");
     await settings.getByRole("button", { name: "About" }).click();
-    await expect(settings).toContainText(/Timbr \d+\.\d+\.\d+/);
+    await expect(settings).toContainText(/Fabriq \d+\.\d+\.\d+/);
     await expect(settings).toContainText(/engine \d+\.\d+\.\d+/);
   });
 });

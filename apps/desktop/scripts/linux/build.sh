@@ -28,7 +28,7 @@ docker run --rm --platform "linux/$arch" \
     cd apps/desktop
     pnpm tauri build
     rm -rf /out/*
-    find /target/release/bundle -name "timbr*" \( -name "*.deb" -o -name "*.rpm" -o -name "*.AppImage" \) -exec cp {} /out/ \;
+    find /target/release/bundle -iname "fabriq*" \( -name "*.deb" -o -name "*.rpm" -o -name "*.AppImage" \) -exec cp {} /out/ \;
     ls -lh /out
   '
 echo "Linux build → $out"

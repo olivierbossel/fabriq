@@ -1,4 +1,4 @@
-# timbr
+# Fabriq
 
 @AGENTS.md
 

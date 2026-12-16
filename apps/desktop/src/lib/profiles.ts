@@ -101,7 +101,7 @@ export function localProfileStore(
     if (raw === null) return first("");
     const doc = JSON.parse(raw) as Doc | DocV1;
     if (doc.schemaVersion > SCHEMA_VERSION) {
-      throw new Error(`the profile was written by a newer version of Timbr (schema ${doc.schemaVersion}, this version knows ${SCHEMA_VERSION})`);
+      throw new Error(`the profile was written by a newer version of Fabriq (schema ${doc.schemaVersion}, this version knows ${SCHEMA_VERSION})`);
     }
     if (!("slots" in doc)) return first([...doc.versions].sort((a, b) => b.version - a.version)[0]?.name ?? "", doc.versions, doc.draft);
     return doc;

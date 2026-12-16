@@ -24,7 +24,7 @@ describe("the files of a workspace", () => {
     expect((await readItem(files, "project", "p1", 1)).author).toBe("Anna");
   });
 
-  it("refuses a file cut short, changed, renamed or from a later Timbr", async () => {
+  it("refuses a file cut short, changed, renamed or from a later Fabriq", async () => {
     const disk: Disk = new Map();
     const files = diskFiles(disk);
     await writeItem(files, item());

@@ -1021,7 +1021,7 @@ export const fr: Messages = {
     traceBefore: "Chaque résultat indique la version du moteur qui l’a calculé, pour qu’il puisse toujours être retracé jusqu’au ",
     traceAfter: ".",
     window: "Fenêtre",
-    windowHint: "Comment Timbr s’ouvre : il revient toujours à l’écran, à la section et au projet que vous avez quittés.",
+    windowHint: "Comment Fabriq s’ouvre : il revient toujours à l’écran, à la section et au projet que vous avez quittés.",
     sameDesktop: "Rouvrir sur le même bureau",
     sameDesktopHint: "Ouvre la fenêtre sur le bureau macOS (Space) où elle se trouvait quand vous avez quitté. Utilise une fonction macOS non documentée : si une mise à jour de macOS la modifie, la fenêtre s’ouvre simplement sur le bureau actuel.",
   },

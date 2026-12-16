@@ -69,7 +69,7 @@ const missing = <T>(none: T) => (e: unknown): T => {
   throw e;
 };
 
-/** The workspace a folder holds; null when it holds none. `newer:` when a later Timbr made it. */
+/** The workspace a folder holds; null when it holds none. `newer:` when a later Fabriq made it. */
 export async function readIdentity(files: SharedFiles): Promise<Identity | null> {
   const raw = await files.read("workspace.json").catch(missing(null));
   if (!raw) return null;
@@ -80,7 +80,7 @@ export async function readIdentity(files: SharedFiles): Promise<Identity | null>
     r = null;
   }
   if (!r?.success) throw new Error("damaged: workspace.json cannot be read");
-  if (r.data.v > FORMAT_VERSION) throw new Error("newer: this workspace needs a newer Timbr");
+  if (r.data.v > FORMAT_VERSION) throw new Error("newer: this workspace needs a newer Fabriq");
   return { id: r.data.id, name: r.data.name };
 }
 
@@ -183,7 +183,7 @@ export async function copyAll(from: SharedFiles, to: SharedFiles, o: { asset?: (
   }
 }
 
-/** `damaged:` when it is incomplete or changed, `newer:` when a later Timbr wrote it. */
+/** `damaged:` when it is incomplete or changed, `newer:` when a later Fabriq wrote it. */
 export async function readItem(files: SharedFiles, kind: Kind, id: string, number: number): Promise<SharedItem> {
   let data: unknown;
   const raw = await files.read(itemFile(kind, id, number));
@@ -193,7 +193,7 @@ export async function readItem(files: SharedFiles, kind: Kind, id: string, numbe
     throw new Error(`damaged: ${kind} ${id} ${number} is incomplete`);
   }
   const head = z.object({ format: z.literal(FORMAT), v: z.number() }).safeParse(data);
-  if (head.success && head.data.v > FORMAT_VERSION) throw new Error(`newer: ${kind} ${id} needs a newer Timbr`);
+  if (head.success && head.data.v > FORMAT_VERSION) throw new Error(`newer: ${kind} ${id} needs a newer Fabriq`);
   const r = ItemSchema.safeParse(data);
   if (!r.success || r.data.kind !== kind || r.data.id !== id || r.data.number !== number || (await checksumOf(data as object)) !== r.data.checksum) {
     throw new Error(`damaged: ${kind} ${id} ${number} is not what was saved`);

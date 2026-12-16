@@ -149,13 +149,13 @@ export async function withFolders(page: Page, files: Record<string, string>, dis
 /** The workspace has its folder already, as it must before anything else shows. */
 export const placed = (page: Page) => page.addInitScript(() => {
   if (localStorage.getItem("timbr.workspaces") !== null) return;
-  const home = { id: "home", kind: "local", path: "/Users/anna/Timbr", inside: "home" };
+  const home = { id: "home", kind: "local", path: "/Users/anna/Fabriq", inside: "home" };
   localStorage.setItem("fake.connected", JSON.stringify([home]));
   (window as unknown as { folders: { connected: unknown[] } }).folders.connected = [home];
-  localStorage.setItem("timbr.workspaces", JSON.stringify({ active: "w1", list: [{ id: "w1", name: "Timbr", first: true, folder: "home", ready: true, openedAt: Date.now() }] }));
+  localStorage.setItem("timbr.workspaces", JSON.stringify({ active: "w1", list: [{ id: "w1", name: "Fabriq", first: true, folder: "home", ready: true, openedAt: Date.now() }] }));
 });
 
-/** A computer Timbr has never run on: no workspace is open. */
+/** A computer Fabriq has never run on: no workspace is open. */
 export const newComputer = (page: Page) => page.addInitScript(() => {
   if (localStorage.getItem("timbr.workspaces") === null) localStorage.setItem("timbr.workspaces", JSON.stringify({ active: null, list: [] }));
 });

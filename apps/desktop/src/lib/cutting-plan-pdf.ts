@@ -54,8 +54,8 @@ export async function cuttingPlanPdf(doc: CuttingPlanDocument): Promise<Uint8Arr
   const subtitle = c.live;
   pdf.setTitle(`${c.title} · ${doc.project}`);
   pdf.setAuthor(doc.workshop);
-  pdf.setCreator("Timbr");
-  pdf.setProducer("Timbr");
+  pdf.setCreator("Fabriq");
+  pdf.setProducer("Fabriq");
   pdf.setLanguage(doc.language);
   pdf.setCreationDate(new Date(doc.date));
   pdf.setModificationDate(new Date(doc.date));

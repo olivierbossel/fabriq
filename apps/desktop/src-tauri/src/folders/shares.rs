@@ -285,7 +285,7 @@ mod tests {
     #[test]
     fn the_share_a_workspace_is_on_stays_on_this_computer() {
         let mut all = Vec::new();
-        let (id, _) = find_or_add(&mut all, Some("w1"), "nas", "Timbr", "anna");
+        let (id, _) = find_or_add(&mut all, Some("w1"), "nas", "Fabriq", "anna");
         assert!(!all[0].seen_from(Some("w2")));
         assert!(untag(&mut all, &id));
         assert!(all[0].seen_from(Some("w2")) && all[0].seen_from(None));

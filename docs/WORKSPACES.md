@@ -1,17 +1,17 @@
 # Workspaces and shared folders
 
-A workspace holds everything in Timbr: projects, company profile, textures, settings. Keep it in a folder on your computer or on a server, and open it from any computer.
+A workspace holds everything in Fabriq: projects, company profile, textures, settings. Keep it in a folder on your computer or on a server, and open it from any computer.
 
 ## What you need
 
-A folder every computer can reach: a share on a NAS, Samba or Windows (SMB 2 or 3), or a folder already open on the computer. You do not need to mount an SMB share; Timbr connects to it. The login must be able to write in it.
+A folder every computer can reach: a share on a NAS, Samba or Windows (SMB 2 or 3), or a folder already open on the computer. You do not need to mount an SMB share; Fabriq connects to it. The login must be able to write in it.
 
 ## Start
 
-Timbr asks for a workspace before anything else, and shows nothing more until it has one in a folder.
+Fabriq asks for a workspace before anything else, and shows nothing more until it has one in a folder.
 
-- **First computer:** what you already have is your first workspace. **Choose a share and folder…**: a share, then a folder on it (**New folder…** makes one), or a folder on this computer. If the folder is not empty, Timbr makes one inside it.
-- **Other computers:** at the first launch, **Open a workspace…** and choose that folder. If Timbr has been used there already, use the same command in the workspace menu.
+- **First computer:** what you already have is your first workspace. **Choose a share and folder…**: a share, then a folder on it (**New folder…** makes one), or a folder on this computer. If the folder is not empty, Fabriq makes one inside it.
+- **Other computers:** at the first launch, **Open a workspace…** and choose that folder. If Fabriq has been used there already, use the same command in the workspace menu.
 - **New workspace…** makes an empty one. The menu goes from one to another.
 
 ## Change its folder
@@ -20,7 +20,7 @@ Settings › **Workspace** shows the share and folder. **Change its folder…** 
 
 The other computers then read "Moved to another folder", with the new place. Choose **Change its folder…** there too and pick it. What they changed meanwhile is sent.
 
-If the current folder does not answer, Timbr asks first: only what is on this computer goes to the new one.
+If the current folder does not answer, Fabriq asks first: only what is on this computer goes to the new one.
 
 ## Every day
 
@@ -54,7 +54,7 @@ Passwords stay in the computer's password store (Keychain on macOS, Credential M
 
 ## Texture folders
 
-Textures › **Add a folder…**, then one of your shares or a folder on this computer. Timbr lists what is in it and copies a texture only when you pick it, so a project keeps its textures when the server is off. After adding files, choose **Read again** in the folder's menu.
+Textures › **Add a folder…**, then one of your shares or a folder on this computer. Fabriq lists what is in it and copies a texture only when you pick it, so a project keeps its textures when the server is off. After adding files, choose **Read again** in the folder's menu.
 
 Give each folder a default real size: it is used when the file name does not say it (`H1180_2800x2070mm.jpg` does).
 
@@ -64,7 +64,7 @@ Give each folder a default real size: it is used when the file name does not say
 | --- | --- |
 | The server does not answer | Check its name and the network. On macOS, also System Settings › Privacy & Security › Local Network. |
 | Wrong user name or password | Settings › SMB shares › Edit login…, and enter it again. |
-| Update Timbr | Someone uses a newer Timbr in this workspace. |
+| Update Fabriq | Someone uses a newer Fabriq in this workspace. |
 | Moved to another folder | Settings › Workspace › Change its folder…, and choose the folder named there. |
 | There is no workspace in this folder | Choose the folder that holds `workspace.json`. |
 

@@ -34,8 +34,8 @@ export const workspaceEn = {
     saving: "Saving…",
     offline: (n: number) => (n === 0 ? "Offline" : n === 1 ? "Offline, 1 change waiting" : `Offline, ${n} changes waiting`),
     offlineHint: "You can go on working. Your changes are sent when the folder answers again.",
-    newer: "Update Timbr",
-    newerHint: "Someone uses a newer Timbr in this workspace. Update to get their changes.",
+    newer: "Update Fabriq",
+    newerHint: "Someone uses a newer Fabriq in this workspace. Update to get their changes.",
     moved: "Moved to another folder",
   },
   recent: "Other workspaces",
@@ -53,7 +53,7 @@ export const workspaceEn = {
   new: {
     title: "New workspace",
     name: "Name",
-    hint: "Then choose a folder. When it is not empty, Timbr makes one with this name inside.",
+    hint: "Then choose a folder. When it is not empty, Fabriq makes one with this name inside.",
     next: "Choose a folder…",
     folderTitle: "Where to keep the workspace",
   },
@@ -84,7 +84,7 @@ export const workspaceEn = {
   needed: {
     label: "Choose a folder for your workspace",
     title: (name: string) => `Where to keep ${name}?`,
-    hint: "Timbr needs a folder for your projects, profile, textures and settings. What is on this computer goes there.",
+    hint: "Fabriq needs a folder for your projects, profile, textures and settings. What is on this computer goes there.",
     chooseHint: "On an SMB share or on this computer",
     other: "Another workspace…",
     otherHint: "Open one or make a new one",
@@ -148,7 +148,7 @@ export const workspaceEn = {
   errors: {
     empty: "There is no workspace in this folder",
     taken: "There is a workspace in this folder already. Open it instead.",
-    newer: "This workspace was saved by a newer Timbr. Update Timbr to open it.",
+    newer: "This workspace was saved by a newer Fabriq. Update Fabriq to open it.",
     damaged: "The file is incomplete or was changed, so it can't be used",
     in_use: "This workspace is open",
     unsaved: "Something is still being saved or has a problem. Finish it first.",

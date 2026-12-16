@@ -39,7 +39,7 @@ export function parseWorkspaceSettings(raw: unknown): WorkspaceSettings {
   const r = Schema.safeParse(raw ?? {});
   if (!r.success) return {};
   const { ai: rawAi, textureFolders, ...rest } = r.data;
-  // Not readable (a service this Timbr does not know): left out, so that the services here are not emptied.
+  // Not readable (a service this Fabriq does not know): left out, so that the services here are not emptied.
   const ai = AiSettings.safeParse(rawAi);
   return {
     ...rest,

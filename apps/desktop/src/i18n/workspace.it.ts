@@ -33,8 +33,8 @@ export const workspaceIt: typeof workspaceEn = {
     saving: "Salvataggio…",
     offline: (n) => (n === 0 ? "Offline" : n === 1 ? "Offline, 1 modifica in attesa" : `Offline, ${n} modifiche in attesa`),
     offlineHint: "Puoi continuare a lavorare. Le modifiche partono quando la cartella risponde di nuovo.",
-    newer: "Aggiorna Timbr",
-    newerHint: "Qualcuno usa un Timbr più recente in quest’area di lavoro. Aggiorna per ricevere le sue modifiche.",
+    newer: "Aggiorna Fabriq",
+    newerHint: "Qualcuno usa un Fabriq più recente in quest’area di lavoro. Aggiorna per ricevere le sue modifiche.",
     moved: "Spostata in un’altra cartella",
   },
   recent: "Altre aree di lavoro",
@@ -52,7 +52,7 @@ export const workspaceIt: typeof workspaceEn = {
   new: {
     title: "Nuova area di lavoro",
     name: "Nome",
-    hint: "Poi scegli una cartella. Se non è vuota, Timbr ne crea una con questo nome al suo interno.",
+    hint: "Poi scegli una cartella. Se non è vuota, Fabriq ne crea una con questo nome al suo interno.",
     next: "Scegli una cartella…",
     folderTitle: "Dove conservare l’area di lavoro",
   },
@@ -83,7 +83,7 @@ export const workspaceIt: typeof workspaceEn = {
   needed: {
     label: "Scegli una cartella per l’area di lavoro",
     title: (name) => `Dove tenere ${name}?`,
-    hint: "Timbr ha bisogno di una cartella per progetti, profilo, texture e impostazioni. Ciò che è su questo computer viene copiato lì.",
+    hint: "Fabriq ha bisogno di una cartella per progetti, profilo, texture e impostazioni. Ciò che è su questo computer viene copiato lì.",
     chooseHint: "Su una condivisione SMB o su questo computer",
     other: "Un’altra area di lavoro…",
     otherHint: "Aprine una o creane una nuova",
@@ -147,7 +147,7 @@ export const workspaceIt: typeof workspaceEn = {
   errors: {
     empty: "In questa cartella non c’è un’area di lavoro",
     taken: "In questa cartella c’è già un’area di lavoro. Aprila invece.",
-    newer: "Quest’area di lavoro è stata salvata da un Timbr più recente. Aggiorna Timbr per aprirla.",
+    newer: "Quest’area di lavoro è stata salvata da un Fabriq più recente. Aggiorna Fabriq per aprirla.",
     damaged: "Il file è incompleto o è stato modificato e non può essere usato",
     in_use: "Quest’area di lavoro è aperta",
     unsaved: "Qualcosa è ancora in corso di salvataggio o ha un problema. Completalo prima.",

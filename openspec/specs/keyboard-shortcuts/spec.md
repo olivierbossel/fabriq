@@ -1,7 +1,7 @@
 # keyboard-shortcuts Specification
 
 ## Purpose
-Every frequent action of timbr can be reached from the keyboard through one registry of shortcuts scoped to where they apply, and every active shortcut can be discovered in its button's tooltip, the ⌘? dialog and the command palette.
+Every frequent action of Fabriq can be reached from the keyboard through one registry of shortcuts scoped to where they apply, and every active shortcut can be discovered in its button's tooltip, the ⌘? dialog and the command palette.
 
 ## Requirements
 

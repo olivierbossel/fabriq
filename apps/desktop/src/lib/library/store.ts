@@ -258,7 +258,7 @@ export function localLibraryStore(
     if (raw === null) return { schemaVersion: SCHEMA_VERSION, jobs: [], files: [], embeddings: [] };
     const doc = JSON.parse(raw) as Doc;
     if (doc.schemaVersion > SCHEMA_VERSION) {
-      throw new Error(`the library was written by a newer version of Timbr (schema ${doc.schemaVersion}, this version knows ${SCHEMA_VERSION})`);
+      throw new Error(`the library was written by a newer version of Fabriq (schema ${doc.schemaVersion}, this version knows ${SCHEMA_VERSION})`);
     }
     return doc;
   };

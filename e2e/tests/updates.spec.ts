@@ -30,19 +30,19 @@ test.describe("Updates", () => {
     await app.launch();
     const settings = await app.overlayTab("Settings");
     await settings.getByRole("button", { name: "About" }).click();
-    await expect(settings).toContainText(/Timbr \d+\.\d+\.\d+/);
+    await expect(settings).toContainText(/Fabriq \d+\.\d+\.\d+/);
     await expect(settings.getByRole("button", { name: "Check for updates" })).toHaveCount(0);
   });
 
   test("a new version is announced after launch and installed on click", async ({ app, page }) => {
     await withUpdater(page, { version: "9.9.9" });
     await app.launch();
-    const notice = page.getByRole("listitem").filter({ hasText: "Timbr 9.9.9 is available" });
+    const notice = page.getByRole("listitem").filter({ hasText: "Fabriq 9.9.9 is available" });
     await expect(notice).toBeVisible();
     expect(await installs(page)).toBe(0);
     await notice.getByRole("button", { name: "Install and restart" }).click();
-    await expect(page.getByText("Downloading Timbr 9.9.9… 42%")).toBeVisible();
-    await expect(page.getByRole("alertdialog", { name: "Installing Timbr 9.9.9…" })).toBeVisible();
+    await expect(page.getByText("Downloading Fabriq 9.9.9… 42%")).toBeVisible();
+    await expect(page.getByRole("alertdialog", { name: "Installing Fabriq 9.9.9…" })).toBeVisible();
     await expect.poll(() => installs(page)).toBe(1);
   });
 
@@ -64,18 +64,18 @@ test.describe("Updates", () => {
     await expect(page.getByRole("button", { name: "Later" })).toHaveCount(0);
     const settings = await app.overlayTab("Settings");
     await settings.getByRole("button", { name: "About" }).click();
-    await expect(settings.getByRole("status")).toHaveText("Timbr 9.9.9 is available");
+    await expect(settings.getByRole("status")).toHaveText("Fabriq 9.9.9 is available");
     await settings.getByRole("button", { name: "Install and restart" }).click();
     await expect.poll(() => installs(page)).toBe(1);
   });
 
-  test("Check for updates says when Timbr is up to date", async ({ app, page }) => {
+  test("Check for updates says when Fabriq is up to date", async ({ app, page }) => {
     await withUpdater(page, { version: null });
     await app.launch();
     const settings = await app.overlayTab("Settings");
     await settings.getByRole("button", { name: "About" }).click();
     await settings.getByRole("button", { name: "Check for updates" }).click();
-    await expect(settings.getByRole("status")).toHaveText(/^Timbr \d+\.\d+\.\d+ is the latest version\.$/);
+    await expect(settings.getByRole("status")).toHaveText(/^Fabriq \d+\.\d+\.\d+ is the latest version\.$/);
   });
 
   test("a failed check is told in Settings", async ({ app, page }) => {
@@ -91,7 +91,7 @@ test.describe("Updates", () => {
     await withUpdater(page, { version: "9.9.9", failDownload: "signature: bad" });
     await app.launch();
     await page.getByRole("button", { name: "Install and restart" }).click();
-    await expect(page.getByText("Timbr 9.9.9 was not installed")).toBeVisible();
+    await expect(page.getByText("Fabriq 9.9.9 was not installed")).toBeVisible();
     await expect(page.getByRole("button", { name: "Download page" })).toBeVisible();
     expect(await installs(page)).toBe(0);
   });
@@ -105,7 +105,7 @@ test.describe("Updates", () => {
     await editor.getByRole("textbox", { name: "Height" }).fill("2100");
     // Typed and not confirmed: installing from the palette must still save it.
     await page.keyboard.press("ControlOrMeta+k");
-    await page.getByRole("dialog", { name: "Search and commands" }).getByRole("option", { name: "Timbr 9.9.9 is available › Install and restart" }).click();
+    await page.getByRole("dialog", { name: "Search and commands" }).getByRole("option", { name: "Fabriq 9.9.9 is available › Install and restart" }).click();
     await expect.poll(() => installs(page), { timeout: 20_000 }).toBe(1);
     expect(await page.evaluate(() => JSON.stringify({ ...localStorage }))).toContain("2100");
   });

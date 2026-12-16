@@ -110,4 +110,4 @@ jobs:
             if [ "$draft" != true ]; then echo "::error::$TAG is already published."; exit 1; fi
             gh release delete "$TAG" --repo "$RELEASES_REPO" --yes
           fi
-          gh release create "$TAG" dist/* --repo "$RELEASES_REPO" --draft --title "Timbr ${TAG#v}" --notes ""
+          gh release create "$TAG" dist/* --repo "$RELEASES_REPO" --draft --title "Fabriq ${TAG#v}" --notes ""

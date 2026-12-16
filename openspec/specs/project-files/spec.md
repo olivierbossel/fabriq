@@ -33,11 +33,11 @@ Reading a `.timbr` file SHALL refuse, with a message naming the reason and witho
 
 #### Scenario: Newer file
 - **WHEN** the user opens a file whose manifest says format version 2
-- **THEN** the app says the file was made by a newer version of timbr and opens nothing
+- **THEN** the app says the file was made by a newer version of Fabriq and opens nothing
 
 #### Scenario: Corrupt file
 - **WHEN** the user opens a truncated `.timbr` file
-- **THEN** the app says the file cannot be read as a timbr project and opens nothing
+- **THEN** the app says the file cannot be read as a Fabriq project and opens nothing
 
 ### Requirement: Saving project files
 On the desktop, Save as SHALL ask for the place in the system save dialog and link the project to the chosen file. A project linked to a file SHALL be saved to it automatically after each stored change, and at once with ⌘S (Ctrl+S); ⌘S on a project without a file SHALL ask where to save it. ⇧⌘S SHALL always ask. A file SHALL be written to a temporary file next to it and then renamed over the old one, so that an interrupted save never leaves a partial file. The interface SHALL show the file name and whether it is saved.
@@ -54,8 +54,8 @@ On the desktop, Save as SHALL ask for the place in the system save dialog and li
 The user SHALL be able to open a `.timbr` file with Open… (⌘O / Ctrl+O, the File menu, the Projects list, the command palette), by double-clicking it in the file manager, and by dropping it on the window. Opening a file SHALL show the project with its design, source drawing and thumbnail; opening a file already linked to a project SHALL reuse that project. The app SHALL keep a list of the last 10 files opened or saved, offered in the Projects list and the File menu.
 
 #### Scenario: Double-click
-- **WHEN** the user double-clicks `Kitchen.timbr` in the file manager while timbr is closed
-- **THEN** timbr starts and shows the Kitchen project
+- **WHEN** the user double-clicks `Kitchen.timbr` in the file manager while Fabriq is closed
+- **THEN** Fabriq starts and shows the Kitchen project
 
 #### Scenario: Opened twice
 - **WHEN** the user opens `Kitchen.timbr` a second time

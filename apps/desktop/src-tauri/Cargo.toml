@@ -1,7 +1,7 @@
 [package]
 name = "desktop"
 version = "0.1.0"
-description = "timbr — workshop quoting and parts lists"
+description = "Fabriq — workshop quoting and parts lists"
 authors = ["timbr"]
 edition = "2024"
 
