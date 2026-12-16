@@ -132,11 +132,19 @@ Settings SHALL offer the theme choices Light, Dark and System. The choice SHALL 
 - **THEN** a board's decor chip and the fronts drawn in its decor have the same colour as in the light theme
 
 ### Requirement: Command palette
-The shell SHALL offer a command palette, opened with ⌘K on macOS or Ctrl+K elsewhere and from a search button in the top bar, also over the overlay, that finds and runs: opening a stored project (always listed), opening each overlay tab, creating a project, opening a project file and the recent files, saving the open project and saving it as a file, and choosing the theme. It SHALL be fully usable with the keyboard.
+The shell SHALL offer a command palette, opened with ⌘K on macOS or Ctrl+K elsewhere and from a search button in the top bar, also over the overlay, that finds and runs: opening a stored project (always listed), opening each overlay tab, each section of the Company profile and each page of the Settings directly ("Company profile › Values"), creating a project, opening a project file and the recent files, saving the open project and saving it as a file, and choosing the theme. Entries whose words hold what is typed, without regard to case or accents, SHALL come before those that only have its letters. It SHALL be fully usable with the keyboard.
 
 #### Scenario: Opening a project by name
 - **WHEN** the user presses Ctrl+K, types "sample" and presses Enter on the sample project
 - **THEN** the sample project opens in the main window and the overlay, if open, closes
+
+#### Scenario: Straight to a section
+- **WHEN** the user presses ⌘K on a project, types "val" and presses Enter
+- **THEN** the overlay opens on the Company profile with the Values section shown, whichever section was shown before
+
+#### Scenario: Without accents
+- **WHEN** the interface is in French and the user types "regles"
+- **THEN** "Profil de l’entreprise › Règles de lecture" is found
 
 #### Scenario: Saving from the palette
 - **WHEN** a project is open and the user runs "Save as…" from the command palette

@@ -34,7 +34,7 @@ The first time: `pnpm --filter @timbr/e2e exec playwright install chromium`.
 | `shares.spec.ts` | Settings › SMB shares: add, wrong password, hidden share, edit the login, remove with what uses it, kept after reload; chosen for textures and the workspace without a login (the shell's folders are replaced by fake ones) |
 | `workspaces.spec.ts` | start screen, new workspace on a share, opened on a second simulated computer; projects, profile and settings both ways, deletion; the Base rules with their group and values on the second computer; read-only project, Edit anyway, freed; offline, conflict copy; password of the keys (wrong, skipped, right); switching, rename, remove; history and Restore; kept after reload; nothing else shown without a folder; Settings › Workspace: share and folder, new folder (refused name), moved to another folder and the second computer told, current folder not answering (fake folders, as above) |
 | `updates.spec.ts` | update notice, install, Later, Check for updates, failures, last change saved first (the shell's updater is replaced by a fake one) |
-| `navigation.spec.ts` | command palette, keyboard steps, shortcuts help, focus mode, overlay, session restore, Textures |
+| `navigation.spec.ts` | command palette (projects, commands, theme, straight to a profile section or Settings page), keyboard steps, shortcuts help, focus mode, overlay, session restore, Textures |
 
 Not covered (desktop only): saving to a path, recent files, Show in Finder / Explorer, the native menu, native file
 drops, local models, the keychain, a real SMB server (`apps/desktop/scripts/test-smb.sh`), the mtextur webview, downloading and installing an update. Not covered on purpose: an actual AI reading (needs a cloud key)

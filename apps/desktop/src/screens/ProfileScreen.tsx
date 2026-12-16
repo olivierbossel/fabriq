@@ -1,6 +1,4 @@
-import {
-  Building2, Coins, Cog, Download, Drill, Globe, Layers, RectangleHorizontal, Ruler, ScrollText, Upload, Variable, Wrench,
-} from "lucide-react";
+import { Download, Upload } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
@@ -26,36 +24,13 @@ import { usePendingSave } from "../lib/pending-saves";
 import { isSampleProfile, useProfile } from "../lib/profile-context";
 import { profileProblems, type Profile } from "../lib/profile-edit";
 import { changePathText, issuePath, profileIssueText } from "../lib/profile-labels";
-import { MACHINING_UI, PRICING_UI, PROFILE_ADMIN_UI } from "../lib/features";
-import { useSession } from "../lib/session";
+import { PRICING_UI } from "../lib/features";
+import { useNav } from "../lib/nav";
+import { SHOWN_PROFILE_SECTIONS, shownProfileSection } from "../lib/sections";
 import { applyProfile, exportName } from "../lib/profiles";
 import { profileGeneration } from "../lib/workspace/events";
 
 type SectionKey = keyof Messages["profileEditor"]["section"];
-
-const SECTIONS: Array<{ key: SectionKey; icon: typeof Cog }> = [
-  { key: "workshop", icon: Building2 },
-  { key: "machines", icon: Cog },
-  { key: "boards", icon: Layers },
-  { key: "edgeBands", icon: RectangleHorizontal },
-  { key: "hardware", icon: Wrench },
-  { key: "construction", icon: Ruler },
-  { key: "rules", icon: ScrollText },
-  { key: "values", icon: Variable },
-  { key: "machining", icon: Drill },
-  { key: "pricing", icon: Coins },
-  { key: "markets", icon: Globe },
-];
-
-/** Sections that only matter for pricing, hidden while pricing is out of the interface. */
-const PRICING_SECTIONS: ReadonlySet<SectionKey> = new Set(["pricing", "markets"]);
-/** Sections hidden while the workshop tries the app (see `PROFILE_ADMIN_UI`). */
-const ADMIN_SECTIONS: ReadonlySet<SectionKey> = new Set(["workshop"]);
-const VISIBLE_SECTIONS = SECTIONS.filter((s) => (PRICING_UI || !PRICING_SECTIONS.has(s.key))
-  && (PROFILE_ADMIN_UI || !ADMIN_SECTIONS.has(s.key)) && (MACHINING_UI || s.key !== "machining"));
-const FIRST_SECTION = VISIBLE_SECTIONS[0]!.key;
-/** A section shown in the list: a hidden one's problems go to the first section, so none is out of sight. */
-const visibleSection = (key: SectionKey): SectionKey => (VISIBLE_SECTIONS.some((s) => s.key === key) ? key : FIRST_SECTION);
 
 /** The section a problem's path belongs to. */
 function sectionOf(path: string): SectionKey {
@@ -85,12 +60,7 @@ export function ProfileScreen() {
   const pub = published!;
   /** Edits not yet in use (null: none); undefined until read from the store. */
   const [edited, setEdited] = useState<Profile | null | undefined>(undefined);
-  const session = useSession();
-  const [section, setSection] = useState<SectionKey>(() => {
-    const saved = session.current().profileSection;
-    return visibleSection(saved);
-  });
-  useEffect(() => session.update({ profileSection: section }), [session, section]);
+  const { profileSection: section, openProfile: setSection } = useNav();
   const [saving, setSaving] = useState<"idle" | "saving" | { error: string }>("idle");
   const [importState, setImportState] = useState<{ name: string; profile?: Profile; problems?: string[] } | null>(null);
   const wide = useMediaQuery("(min-width: 1536px)");
@@ -175,7 +145,7 @@ export function ProfileScreen() {
   const counts = useMemo(() => {
     const c: Partial<Record<SectionKey, number>> = {};
     for (const i of issues) {
-      const s = visibleSection(sectionOf(i.path));
+      const s = shownProfileSection(sectionOf(i.path));
       c[s] = (c[s] ?? 0) + 1;
     }
     return c;
@@ -288,7 +258,7 @@ export function ProfileScreen() {
       <div className="flex min-h-0 flex-1 gap-3">
         <aside className="panel flex w-60 shrink-0 flex-col overflow-auto" aria-label={pe.sections}>
           <nav className="grid gap-0.5 p-3">
-            {VISIBLE_SECTIONS.map(({ key, icon: Icon }) => {
+            {SHOWN_PROFILE_SECTIONS.map(({ key, icon: Icon }) => {
               const problems = counts[key] ?? 0;
               const badge = sizes[key];
               const active = section === key;

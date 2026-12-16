@@ -536,7 +536,7 @@ All interactive components are shadcn/ui on Radix, so they are keyboard-operable
 - **Info tip** (`components/InfoTip.tsx`): a 16 px lucide `Info` icon in a focusable round button after a title or label, its explanation in a tooltip. It opens on hover and on keyboard focus; its accessible name is the title it explains.
 - **Toast** (Sonner): on the project bottom left over the canvas, above the 3D toolbar, so it never covers the inspector at 960 px; over the overlay and the welcome canvas bottom centre; on the mtextur tab 16 px from the bottom, in the footer row. "… downloaded" after an export. Errors stay inline where they happened.
 - **Overlay**: the tabbed panel over the project (see Layout).
-- **Command palette** (cmdk, Ctrl/⌘ K): projects (first on the Projects tab and the welcome canvas), Go to (the overlay's tabs), Actions (new project), Theme.
+- **Command palette** (cmdk, Ctrl/⌘ K): projects (first on the Projects tab and the welcome canvas), Go to (the overlay's tabs), Company profile and Settings (each section or page, "Company profile › Values", with its icon; found without accents too; `lib/sections.ts`), Actions (new project), Theme.
 
 ### Board legend
 One compact row per board in use, and per texture when the design cuts one board in several (the chip shows the texture, its name follows the thickness): the legend chip, the board code and thickness, the name (wide inspector), the net area, a 4 px forest fill bar and the sheet count. Rows are toggle buttons: pressed, they filter the parts table and take the Highlight border, ring and Primary Soft wash.
