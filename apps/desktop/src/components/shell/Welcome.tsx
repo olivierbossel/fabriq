@@ -1,7 +1,7 @@
 import { useTitleBarInset } from "../../hooks/use-title-bar-inset";
 import { useI18n } from "../../i18n";
 import { cn } from "@/lib/utils";
-import { BrandMark } from "../Chip";
+import { BrandMark } from "../BrandMark";
 
 /**
  * The main window with no project open (DESIGN.md: Welcome canvas): the grid and the wordmark. The Projects tab of the

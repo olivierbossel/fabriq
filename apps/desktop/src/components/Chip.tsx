@@ -31,18 +31,3 @@ export function Chip({ color, image, textureId, size = "row", className }: {
     />
   );
 }
-
-/** The brand mark: three decor chips (white, oak, walnut) joined edge to edge, or stacked when the sidebar is collapsed. */
-export function BrandMark({ stacked = false }: { stacked?: boolean }) {
-  const colors = ["#f3f1ea", "#b8895a", "#8a6a4c"];
-  return (
-    <span className={cn("flex shrink-0", stacked && "flex-col")} aria-hidden="true">
-      {colors.map((c, i) => (
-        <Chip key={c} color={c} className={cn(
-          stacked ? ["rounded-none", i === 0 && "rounded-t-chip border-b-0", i === 1 && "border-y-0", i === 2 && "rounded-b-chip border-t-0"]
-            : ["rounded-none", i === 0 && "rounded-l-chip border-r-0", i === 1 && "border-x-0", i === 2 && "rounded-r-chip border-l-0"],
-        )} />
-      ))}
-    </span>
-  );
-}

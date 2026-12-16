@@ -103,6 +103,15 @@ test.describe("Command palette, shortcuts and navigation", () => {
     await expect(app.panels).toBeVisible();
     await expect(app.panels.getByRole("button", { name: "Close" })).toHaveCount(0);
   });
+
+  test("the logo is in the window and is the page's icon", async ({ app, page }) => {
+    await app.launch();
+    const logo = page.locator("[data-slot=brand-mark]");
+    await expect(logo).toBeVisible();
+    // Loaded, not a broken image: the file has its own size.
+    await expect.poll(() => logo.evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBe(128);
+    await expect(page.locator("link[rel=icon]")).toHaveAttribute("href", (await logo.getAttribute("src"))!);
+  });
 });
 
 test.describe("Textures", () => {

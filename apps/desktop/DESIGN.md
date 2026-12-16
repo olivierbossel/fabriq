@@ -271,7 +271,7 @@ Tokens use shadcn's variable scheme (`background`, `card`, `primary`, `muted`, `
 - **Ring** (forest 75 % with white; dark: 60 %): focus rings.
 
 ### Neutrals
-- **Background** (#eef0f3 / dark #0c111d): the ground between panels. Every grey carries the blue-grey of the app icon's tile (OKLCH hue 268): faint in light (chroma 0.005), clearly in dark (0.026 for surfaces, 0.012 for text), so the warm decor chips and wood stand out against a cool ground.
+- **Background** (#eef0f3 / dark #0c111d): the ground between panels. Every grey carries a blue-grey (OKLCH hue 268), close to the blue of the app icon: faint in light (chroma 0.005), clearly in dark (0.026 for surfaces, 0.012 for text), so the warm decor chips and wood stand out against a cool ground.
 - **Card** (#ffffff / #161b28): every panel; **Popover** (#ffffff / #1c212e): menus, selects, dialogs.
 - **Canvas** (#f5f7fa / #111622) with **Grid** (5.5 % ink / 4.5 % white) lines every 24 px.
 - **Foreground** (#1f2229 / #e4e7f0), **Muted Foreground** (#5b5f67 / #a4a7af), **Faint** (#6c7078 / #868991): text in three steps; all three pass 4.5:1 on their panel.
@@ -490,7 +490,7 @@ Everything a pointer does often has a key, and every key is discoverable. The ap
 
 Radius base 10 px: `sm` 6 px, `md` 8 px (buttons, inputs, selects, toggles, menu items), `lg` 10 px (floating controls, segmented tracks), `xl` 14 px (panels, dialogs, the overlay). Decor chips keep 3 px. Badges are fully round.
 
-The **decor chip** is the system's signature form: a 3:2 rectangle with a 1 px Chip Border, at row (15×10), legend (22×14) and header (45×30) sizes. The brand mark is three chips side by side (white, oak, walnut).
+The **decor chip** is the system's signature form: a 3:2 rectangle with a 1 px Chip Border, at row (15×10), legend (22×14) and header (45×30) sizes. The **brand mark** (`BrandMark.tsx`) is the app icon at 28 px beside the name: a drawing of stacked boards in white chalk on a blueprint-blue tile, the same in both themes. Its source is `assets/timbr-app-icon.png`; `src-tauri/icons/source-1024.png` is that tile cut clean on the macOS icon grid (824 px in 1024), and the Windows icons fill their square.
 
 ## Components
 

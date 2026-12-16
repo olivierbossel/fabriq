@@ -13,7 +13,7 @@ import { foldersApi } from "../../lib/folders/api";
 import { folderPlace } from "../../lib/textures/folder-list";
 import { useWorkspace, workspaceErrorText } from "../../lib/workspace/context";
 import { registry, type Workspace } from "../../lib/workspace/registry";
-import { BrandMark } from "../Chip";
+import { BrandMark } from "../BrandMark";
 import { PasswordForm } from "./WorkspaceDialogs";
 
 /** The window before any workspace is open: the grid, the wordmark and one panel in the middle. */
