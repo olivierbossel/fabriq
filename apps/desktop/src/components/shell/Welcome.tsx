@@ -1,6 +1,4 @@
-import { titleBarClass, useTitleBarInset } from "../../hooks/use-title-bar-inset";
 import { useI18n } from "../../i18n";
-import { cn } from "@/lib/utils";
 import { BrandMark } from "../BrandMark";
 
 /**
@@ -9,12 +7,11 @@ import { BrandMark } from "../BrandMark";
  */
 export function Welcome() {
   const { t } = useI18n();
-  const inset = useTitleBarInset();
   return (
     <main className="canvas-grid flex min-h-0 flex-1 flex-col">
       <h1 className="sr-only">{t.overlay.welcome.title}</h1>
       {/* The title bar's drag region, as the project's top bar would be. */}
-      <div data-tauri-drag-region className={cn("flex shrink-0 items-center", titleBarClass(inset))}>
+      <div data-tauri-drag-region className="flex h-14 shrink-0 items-center pl-5 short:h-12">
         <BrandMark />
       </div>
     </main>

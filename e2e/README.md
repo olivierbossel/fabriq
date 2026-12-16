@@ -39,6 +39,6 @@ The first time: `pnpm --filter @timbr/e2e exec playwright install chromium`.
 | `updates.spec.ts` | update notice, install, Later, Check for updates, failures, last change saved first (the shell's updater is replaced by a fake one) |
 | `navigation.spec.ts` | command palette (projects, commands, theme, straight to a profile section or Settings page), keyboard steps, shortcuts help, focus mode, overlay, session restore, the logo, Textures |
 
-Not covered (desktop only): the place of the macOS window buttons in the header, saving to a path, recent files, Show in Finder / Explorer, the native menu, native file
+Not covered (desktop only): the macOS window without its buttons, saving to a path, recent files, Show in Finder / Explorer, the native menu, native file
 drops, local models, the keychain, a real SMB server (`apps/desktop/scripts/test-smb.sh`), the mtextur webview, downloading and installing an update. Not covered on purpose: an actual AI reading, of furniture or of a room (needs a cloud key)
 and a path-traced render (needs WebGPU). Dragging units and objects in the 3D room is not tested. The mtextur tab is never opened.

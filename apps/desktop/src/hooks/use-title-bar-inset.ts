@@ -3,8 +3,8 @@ import { useEffect, useState } from "react";
 import { isMacPlatform } from "../lib/shortcuts/store";
 
 /**
- * Whether the top bar must leave room for the macOS window buttons: the desktop app on macOS draws its title bar over
- * the page (`titleBarStyle: Overlay`), except in full screen, where the buttons are hidden.
+ * Whether the page must offer a strip to drag the window by when the top bar is hidden: the desktop app on macOS draws
+ * its title bar over the page (`titleBarStyle: Overlay`), except in full screen.
  */
 export function useTitleBarInset(): boolean {
   const overlay = isTauri() && isMacPlatform();
@@ -27,13 +27,4 @@ export function useTitleBarInset(): boolean {
     };
   }, [overlay]);
   return overlay && !fullscreen;
-}
-
-/**
- * Height and left padding of a bar that is also the window's title bar. Beside the macOS window buttons it stays 56 px
- * in short windows too, because their place is fixed (`trafficLightPosition` in `tauri.conf.json`: their centre is
- * 28 px from the top, the bar's centre line), and its content starts 24 px after them.
- */
-export function titleBarClass(inset: boolean): string {
-  return inset ? "h-14 pl-[104px]" : "h-14 pl-5 short:h-12";
 }
