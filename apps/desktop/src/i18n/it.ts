@@ -4,6 +4,7 @@ import { calibrationIt } from "./calibration.it";
 import { editor3dIt } from "./editor3d.it";
 import { filesIt } from "./files.it";
 import { presentIt } from "./present.it";
+import { roomPlanIt } from "./room-plan.it";
 import { hardwareIt } from "./hardware.it";
 import { panelsIt } from "./panels.it";
 import { meublesIt } from "./meubles.it";
@@ -47,6 +48,7 @@ export const it: Messages = {
   ed: editor3dIt,
   files: filesIt,
   present: presentIt,
+  roomPlan: roomPlanIt,
   meubles: meublesIt,
   hw: hardwareIt,
   panels: panelsIt,

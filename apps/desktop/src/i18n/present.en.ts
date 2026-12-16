@@ -2,13 +2,12 @@
 export const presentEn = {
   open: "Present",
   openHint: "Photorealistic renders of the furniture in a room, for the customer",
-  title: "Present",
   close: "Close",
   closeHint: "Back to the project",
   unavailable: "Present mode needs WebGPU, which this system does not offer.",
   loading: "Preparing the scene…",
   viewport: "Scene",
-  tabs: { label: "Scene settings", room: "Room", light: "Light", camera: "Camera" },
+  tabs: { label: "Scene settings", renderLabel: "Render settings", room: "Room", light: "Light", camera: "Camera" },
   room: {
     preset: "Room type",
     size: "Room size",

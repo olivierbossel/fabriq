@@ -4,6 +4,7 @@ import { calibrationDe } from "./calibration.de";
 import { editor3dDe } from "./editor3d.de";
 import { filesDe } from "./files.de";
 import { presentDe } from "./present.de";
+import { roomPlanDe } from "./room-plan.de";
 import { hardwareDe } from "./hardware.de";
 import { panelsDe } from "./panels.de";
 import { meublesDe } from "./meubles.de";
@@ -47,6 +48,7 @@ export const de: Messages = {
   ed: editor3dDe,
   files: filesDe,
   present: presentDe,
+  roomPlan: roomPlanDe,
   meubles: meublesDe,
   hw: hardwareDe,
   panels: panelsDe,

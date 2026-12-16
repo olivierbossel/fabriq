@@ -140,6 +140,14 @@ describe("the camera in the room of a plan", () => {
     expect(hiddenFrom([0, 5000, 2000], r)).toEqual(["ceiling"]);
   });
 
+  it("turns less in a narrow room, so the outside does not show past a side wall", () => {
+    for (const preset of ["left", "right"] as const) {
+      const pose = cameraPose(preset, cam, r.focus, r);
+      expect(hiddenFrom(pose.position, r)).toEqual(["s"]);
+      expect(Math.sign(pose.position[0] - pose.target[0])).toBe(preset === "left" ? -1 : 1);
+    }
+  });
+
   it("stays inside the shape when the walls are kept", () => {
     const L = plan({ cutaway: false, back: "a", walls: [{ id: "a", x: 0, y: 0 }, { id: "b", x: 5000, y: 0 }, { id: "c", x: 5000, y: 2500 }, { id: "d", x: 3000, y: 2500 }, { id: "e", x: 3000, y: 4500 }, { id: "f", x: 0, y: 4500 }], spots: [spot({ x: 3800 })] });
     const q = layout(L, unit("m_1", 1800, 2200, 600));

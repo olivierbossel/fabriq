@@ -5,7 +5,7 @@ import {
   ASPECTS, BACKGROUNDS, CAMERA_PRESETS, ENVIRONMENTS, OUTPUT_SIZES, placementOf, ROOM_PRESETS, SAMPLE_COUNTS, sceneSettings,
   type Aspect, type CameraPreset, type EnvironmentId, type MeublePlacement, type RenderRecord, type RoomPreset, type Scene, type SceneSettings,
 } from "@timbr/project-file";
-import { Aperture, Check, Download, Eye, EyeOff, ImageIcon, RotateCcw, RotateCw, ScanSearch, Square, Star, Trash2 } from "lucide-react";
+import { Aperture, Armchair, Check, Download, DraftingCompass, Eye, EyeOff, ImageIcon, RotateCcw, RotateCw, ScanSearch, Square, Star, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
@@ -47,13 +47,18 @@ import { obbOverlap } from "../../lib/editor/open-fronts";
 import { sceneBounds } from "../../lib/preview3d";
 import { placeAt, type Blocked, type PlacedMeuble } from "../../lib/scene/placement";
 import { MEUBLE_KEYS } from "../project/MeubleSwitcher";
+import { RoomPlanDialog, type PlanDraft } from "../room-plan/RoomPlanDialog";
+import { planFromLayout, planToEdit, withPlan, type PlanUnit } from "../../lib/scene/plan-scene";
+import { roomLayout } from "../../lib/scene/room";
+import { planShell } from "../../lib/scene/plan-layout";
 import { Viewport, type FurnitureInput, type ViewportHandle } from "./Viewport";
 
 /**
- * Present mode (lazy chunk): the furniture in a room for the customer. The side panel sets the room, the light and the
- * camera, and starts renders (path traced by default); the viewport shows the scene framed at the output's format; the
- * gallery under it keeps the renders of the project (export, thumbnail, delete). Every change of the scene is saved
- * with the project (and its file) a moment after it is made.
+ * The Scene and Render steps (lazy chunk), one workspace that stays mounted between them: the furniture in a room for
+ * the customer. Scene: the side panel sets the room (or its plan) and the units in it, which can be dragged; its view is
+ * only for looking around. Render: light, camera and renders (path traced by default), the viewport framed as the image
+ * will be, and the gallery of the project's renders (export, thumbnail, delete). Every change of the scene is saved with
+ * the project (and its file) a moment after it is made.
  */
 
 const SAVE_DELAY_MS = 500;
@@ -73,7 +78,9 @@ function builtMeuble(design: DesignInput, profile: CompanyProfile): Omit<Furnitu
   return value;
 }
 
-export default function PresentWorkspace({ projectId, projectName, scene: initial, project, selected, onSelect, profile, onSceneChange, revision, readOnly }: {
+export default function PresentWorkspace({ mode, projectId, projectName, scene: initial, project, selected, onSelect, profile, onSceneChange, revision, readOnly }: {
+  /** The step shown. */
+  mode: "scene" | "render";
   projectId: string;
   projectName: string;
   scene: Scene;
@@ -93,7 +100,7 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
   const { t, intl } = useI18n();
   // ⌘\ folds the settings panel.
   const sideRef = usePanelRef();
-  usePanelKeys(t.keys.steps.render, { ref: sideRef, size: 320 });
+  usePanelKeys(t.keys.steps[mode], { ref: sideRef, size: 320 });
   const p = t.present;
   const [settings, setSettings] = useState<SceneSettings>(() => sceneSettings(initial));
   const [gallery, setGallery] = useState({ renders: initial.renders, thumbnailRender: initial.thumbnailRender });
@@ -158,6 +165,10 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
   }, [flush]);
   const set = <K extends Group>(key: K, patch: Partial<SceneSettings[K]>) => update((s) => ({ ...s, [key]: { ...s[key], ...patch } }));
 
+  // The Scene step's own view: looking around there never moves the camera of the renders.
+  const [look, setLook] = useState<Look>(() => ({ preset: initial.camera.preset, free: initial.camera.free }));
+  const inScene = mode === "scene";
+
   const hd = useHdEnvironments();
   // Every meuble as built (the same object while its design is unchanged).
   const meubles: FurnitureInput[] = useMemo(() => project.meubles.flatMap((m) => {
@@ -179,7 +190,9 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
   const leaveStill = useCallback(() => setStill(null), []);
   useEffect(() => () => { if (still) URL.revokeObjectURL(still.url); }, [still]);
   const sceneKey = JSON.stringify(settings);
-  const shownStill = still && still.key === sceneKey ? still : null;
+  const shownStill = !inScene && still && still.key === sceneKey ? still : null;
+  // While a render runs, its camera stays, whichever step is shown.
+  const viewed = useMemo(() => (inScene && !busy ? { ...settings, camera: { ...settings.camera, ...look, depthOfField: false } } : settings), [inScene, busy, settings, look]);
   // The fronts' resolved poses of each meuble (from the viewport), shown in the Fronts list; a click on a front toggles it.
   const [frontsBy, setFrontsBy] = useState<ReadonlyMap<string, ResolvedFronts>>(new Map());
   const resolvers = useRef(new Map<string, (open: readonly OpenEntry[]) => ResolvedFronts>());
@@ -258,9 +271,9 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
     setBlocked(null);
     setPlacement(selId, { x: m.x, y: m.y, rotation: m.rotation });
   };
-  const frameSelected = () => {
-    const pose = view.current?.frame(selId);
-    if (pose) set("camera", { preset: "free", free: pose });
+  const frameMeuble = (id: string) => {
+    const pose = view.current?.frame(id);
+    if (pose) setLook({ preset: "free", free: pose });
   };
   // Shown again where it was, unless a meuble now stands there: then it goes back to an automatic place.
   const toggleVisible = (id: string) => {
@@ -272,17 +285,35 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
     setPlacement(id, taken ? { visible: true, x: null, y: null } : { visible: true });
   };
 
-  // Render keys: ⌘↵ renders, Esc stops (keeping the image so far), 1–4 the quality, R/L/C the tabs, [ ] the room,
-  // , . the light, V the camera view, F the engine, O the fronts (closed, open, custom).
-  const [panel, setPanel] = useState<"room" | "meubles" | "light" | "camera">("room");
+  const [panel, setPanel] = useState<"room" | "meubles">("room");
+  const [renderTab, setRenderTab] = useState<"light" | "camera">("light");
   // The floor's or the walls' texture picker (G, ⇧G).
   const [surface, setSurface] = useState<Surface | null>(null);
   const openSurface = (which: Surface) => {
     setPanel("room");
     setSurface(which);
   };
+  // The plan of the real room, edited in its own window: the one of the scene, or the room on screen to start from.
+  const units: PlanUnit[] = useMemo(() => meubles.map((m) => {
+    const b = sceneBounds(m.layout);
+    return { id: m.id, name: m.name, width: b.max[0] - b.min[0], height: b.max[1] - b.min[1], depth: b.max[2] - b.min[2] };
+  }), [meubles]);
+  const shownUnits = units.filter((u) => placementOf(settings, u.id).visible);
+  const [planDraft, setPlanDraft] = useState<PlanDraft | null>(null);
+  const openPlan = () => {
+    const boxes = meubles.filter((m) => placementOf(settings, m.id).visible).map((m) => ({ id: m.id, bounds: sceneBounds(m.layout), placement: placementOf(settings, m.id) }));
+    const now = roomLayout(settings.room, boxes);
+    const plan = settings.room.plan ? planToEdit(settings.room.plan, settings, now.meubles, shownUnits) : planFromLayout(now);
+    const preset = settings.room.preset === "studio" ? "living" : settings.room.preset;
+    setPlanDraft({ plan, height: settings.room.plan ? settings.room.height : now.height, preset });
+  };
+  const usePlan = ({ plan, height, preset }: PlanDraft) => {
+    update((s) => withPlan({ ...s, room: { ...s.room, preset } }, { ...plan, active: true }, height));
+    setPlanDraft(null);
+  };
   const panelRef = useRef(panel);
   panelRef.current = panel;
+  const ks = KEYMAP.scene;
   const kr = KEYMAP.render;
   const a = t.keys.a;
   const cycle = <T,>(list: readonly T[], value: T, step: 1 | -1) => list[(list.indexOf(value) + step + list.length) % list.length]!;
@@ -300,48 +331,55 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
     else setPlacement(selId, { doorsOpen: false });
   };
   const tm = t.meubles;
-  const renderKeys: ShortcutDef[] = [
-    { id: "render", keys: kr.render, label: a.render, group: "render", run: () => {
-      if (busy || !gpu || readOnly) return false;
-      void render();
-    } },
+  const nextView = (current: CameraPreset, free: unknown) => cycle(CAMERA_PRESETS.filter((x) => x !== "free" || free), current, 1);
+  // Both steps: Esc stops a render under way (keeping the image so far), O the fronts (closed, open, custom).
+  const shared: ShortcutDef[] = [
     { id: "stop", keys: kr.stop, label: a.stop, group: "render", when: () => busy, run: () => {
       if (traced && progress?.stage === "rendering") view.current?.stop();
       else view.current?.cancel();
     } },
-    ...(traced ? SAMPLE_COUNTS.map((n, i) => ({
-      id: `quality.${n}`, keys: [kr.draft, kr.standard, kr.high, kr.best][i]!, label: a.quality(p.render.qualities[n]!), group: "render" as const,
-      run: () => set("render", { samples: n }),
-    })) : []),
-    { id: "tab.room", keys: kr.room, label: a.roomTab, group: "view", run: () => setPanel("room") },
-    { id: "tab.light", keys: kr.light, label: a.lightTab, group: "view", run: () => setPanel("light") },
-    { id: "tab.camera", keys: kr.camera, label: a.cameraTab, group: "view", run: () => setPanel("camera") },
-    { id: "tab.meubles", keys: kr.meubles, label: tm.tab, group: "view", run: () => setPanel("meubles") },
-    ...(sel ? [
-      { id: "meuble.turn", keys: kr.turn, label: tm.turn, group: "render" as const, run: () => (busy ? false : turnSelected(90)) },
-      { id: "meuble.turnBack", keys: kr.turnBack, label: tm.turnBack, group: "render" as const, run: () => (busy ? false : turnSelected(-90)) },
-      { id: "meuble.toggle", keys: kr.toggleMeuble, label: tm.toggle, group: "render" as const, run: () => (busy ? false : toggleVisible(selId)) },
-      { id: "meuble.wall", keys: kr.wallMeuble, label: tm.reset, group: "render" as const, run: () => (busy || !placement.visible ? false : placeSelected({ x: null, y: null, rotation: 0 })) },
-      { id: "meuble.focus", keys: kr.focusMeuble, label: tm.focus, group: "render" as const, run: () => (busy || !placement.visible ? false : frameSelected()) },
-    ] : []),
-    { id: "room.floor", keys: kr.floorTexture, label: p.room.chooseFloor, group: "render", run: () => (busy ? false : openSurface("floor")) },
-    { id: "room.walls", keys: kr.wallTexture, label: p.room.chooseWalls, group: "render", run: () => (busy ? false : openSurface("walls")) },
-    { id: "room.previous", keys: kr.previousRoom, label: a.previousRoom, group: "render", run: room(-1) },
-    { id: "room.next", keys: kr.nextRoom, label: a.nextRoom, group: "render", run: room(1) },
-    { id: "light.previous", keys: kr.previousLight, label: a.previousLight, group: "render", run: light(-1) },
-    { id: "light.next", keys: kr.nextLight, label: a.nextLight, group: "render", run: light(1) },
-    { id: "view.next", keys: kr.nextView, label: a.nextView, group: "render", run: () => {
-      const views = CAMERA_PRESETS.filter((x) => x !== "free" || settings.camera.free);
-      set("camera", { preset: cycle(views, settings.camera.preset, 1) });
-    } },
-    { id: "engine", keys: kr.engine, label: a.engine, group: "render", run: () => set("render", { engine: traced ? "fast" : "pathtraced" }) },
     ...(frontInfo.length ? [{ id: "fronts", keys: kr.cycleFronts, label: a.cycleFronts, group: "render" as const, run: () => {
       // A render shows the fronts as they were when it started: they stay put until it ends.
       if (busy) return false;
       cycleFronts();
     } }] : []),
   ];
-  useShortcuts("step", renderKeys, t.keys.steps.render);
+  // Scene: R/M the tabs, P the plan, G and ⇧G the textures, [ ] the room, V the view, T, ⇧T, H, Z and W the selected unit.
+  const sceneKeys = (): ShortcutDef[] => [
+    { id: "tab.room", keys: ks.room, label: a.roomTab, group: "view", run: () => setPanel("room") },
+    { id: "tab.meubles", keys: ks.meubles, label: tm.tab, group: "view", run: () => setPanel("meubles") },
+    { id: "look.next", keys: ks.nextView, label: a.nextView, group: "view", run: () => (busy ? false : setLook((l) => ({ ...l, preset: nextView(l.preset, l.free) }))) },
+    ...(sel ? [
+      { id: "meuble.turn", keys: ks.turn, label: tm.turn, group: "render" as const, run: () => (busy ? false : turnSelected(90)) },
+      { id: "meuble.turnBack", keys: ks.turnBack, label: tm.turnBack, group: "render" as const, run: () => (busy ? false : turnSelected(-90)) },
+      { id: "meuble.toggle", keys: ks.toggleMeuble, label: tm.toggle, group: "render" as const, run: () => (busy ? false : toggleVisible(selId)) },
+      { id: "meuble.wall", keys: ks.wallMeuble, label: tm.reset, group: "render" as const, run: () => (busy || !placement.visible ? false : placeSelected({ x: null, y: null, rotation: 0 })) },
+      { id: "meuble.focus", keys: ks.focusMeuble, label: tm.focus, group: "render" as const, run: () => (busy || !placement.visible ? false : frameMeuble(selId)) },
+    ] : []),
+    { id: "room.plan", keys: ks.plan, label: settings.room.plan ? t.roomPlan.edit : t.roomPlan.draw, group: "render", run: () => (busy ? false : openPlan()) },
+    { id: "room.floor", keys: ks.floorTexture, label: p.room.chooseFloor, group: "render", run: () => (busy ? false : openSurface("floor")) },
+    { id: "room.walls", keys: ks.wallTexture, label: p.room.chooseWalls, group: "render", run: () => (busy ? false : openSurface("walls")) },
+    { id: "room.previous", keys: ks.previousRoom, label: a.previousRoom, group: "render", run: room(-1) },
+    { id: "room.next", keys: ks.nextRoom, label: a.nextRoom, group: "render", run: room(1) },
+  ];
+  // Render: ⌘↵ renders, 1–4 the quality, L/C the tabs, , . the light, V the camera view, F the engine.
+  const renderKeys = (): ShortcutDef[] => [
+    { id: "render", keys: kr.render, label: a.render, group: "render", run: () => {
+      if (busy || !gpu || readOnly) return false;
+      void render();
+    } },
+    ...(traced ? SAMPLE_COUNTS.map((n, i) => ({
+      id: `quality.${n}`, keys: [kr.draft, kr.standard, kr.high, kr.best][i]!, label: a.quality(p.render.qualities[n]!), group: "render" as const,
+      run: () => set("render", { samples: n }),
+    })) : []),
+    { id: "tab.light", keys: kr.light, label: a.lightTab, group: "view", run: () => setRenderTab("light") },
+    { id: "tab.camera", keys: kr.camera, label: a.cameraTab, group: "view", run: () => setRenderTab("camera") },
+    { id: "light.previous", keys: kr.previousLight, label: a.previousLight, group: "render", run: light(-1) },
+    { id: "light.next", keys: kr.nextLight, label: a.nextLight, group: "render", run: light(1) },
+    { id: "view.next", keys: kr.nextView, label: a.nextView, group: "render", run: () => set("camera", { preset: nextView(settings.camera.preset, settings.camera.free) }) },
+    { id: "engine", keys: kr.engine, label: a.engine, group: "render", run: () => set("render", { engine: traced ? "fast" : "pathtraced" }) },
+  ];
+  useShortcuts("step", [...shared, ...(inScene ? sceneKeys() : renderKeys())], t.keys.steps[mode]);
 
   const render = async () => {
     if (!view.current || busy) return;
@@ -382,38 +420,53 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
     }
   };
 
+  const tabsList = "w-full [&>button]:min-w-0 [&>button]:overflow-hidden [&>button]:px-1 [&>button]:text-xs";
+  const StepIcon = inScene ? Armchair : Aperture;
   const side = (
-    <aside aria-label={p.tabs.label} className="flex min-h-0 flex-1 flex-col">
+    <aside aria-label={inScene ? p.tabs.label : p.tabs.renderLabel} className="flex min-h-0 flex-1 flex-col">
       <div className="flex h-12 shrink-0 items-center gap-1 border-b border-border-soft px-5 short:h-11">
-        <h2 className="flex items-center gap-1.5 text-base font-semibold"><Aperture className="size-4 text-muted-foreground" />{p.title}</h2>
+        <h2 className="flex items-center gap-1.5 text-base font-semibold"><StepIcon className="size-4 text-muted-foreground" />{t.keys.steps[mode]}</h2>
       </div>
-      <Tabs value={panel} onValueChange={(v) => setPanel(v as typeof panel)} className="flex min-h-0 flex-1 flex-col gap-0">
-        <div className="shrink-0 px-5 pt-3">
-          <TabsList aria-label={p.tabs.label} className="w-full [&>button]:min-w-0 [&>button]:overflow-hidden [&>button]:px-1 [&>button]:text-xs">
-            <KeyTab value="room" label={p.tabs.room} keys={kr.room} />
-            <KeyTab value="meubles" label={tm.tab} keys={kr.meubles} />
-            <KeyTab value="light" label={p.tabs.light} keys={kr.light} />
-            <KeyTab value="camera" label={p.tabs.camera} keys={kr.camera} />
-          </TabsList>
-        </div>
-        <ScrollArea type="always" className="min-h-0 flex-1">
-          <TabsContent value="room" className="grid gap-4 px-5 pt-3 pb-6"><RoomPanel settings={settings} set={set} update={update} onSurface={openSurface} disabled={busy} /></TabsContent>
-          <TabsContent value="meubles" className="grid gap-4 px-5 pt-3 pb-6">
-            <MeublesPanel meubles={meubles} selected={selId} onSelect={onSelect} settings={settings} placed={placed} blocked={blocked} disabled={busy}
-              onToggle={toggleVisible} onFocus={(id) => { onSelect(id); const pose = view.current?.frame(id); if (pose) set("camera", { preset: "free", free: pose }); }}
-              onTurn={turnSelected} onPlace={placeSelected} onStyling={(v) => setPlacement(selId, { styling: v })}
-              fronts={sel && (
-                <FrontsControl placement={placement} onChange={(patch) => setPlacement(selId, patch)} furniture={sel} resolved={fronts} disabled={busy}
-                  resolve={(open) => resolvers.current.get(selId)?.(open) ?? null} refused={refused?.meuble === selId ? refused : null}
-                  onRefuse={(source, r) => refuseFront(selId, source, r)} />
-              )} />
-          </TabsContent>
-          <TabsContent value="light" className="grid gap-4 px-5 pt-3 pb-6"><LightPanel settings={settings} set={set} hd={hd} /></TabsContent>
-          <TabsContent value="camera" className="grid gap-4 px-5 pt-3 pb-6"><CameraPanel settings={settings} set={set} /></TabsContent>
-        </ScrollArea>
-      </Tabs>
-      <RenderPanel settings={settings} set={set} progress={progress} error={error} disabled={!gpu || readOnly}
-        onRender={() => void render()} onStop={() => view.current?.stop()} onCancel={() => view.current?.cancel()} />
+      {inScene ? (
+        <Tabs key="scene" value={panel} onValueChange={(v) => setPanel(v as typeof panel)} className="flex min-h-0 flex-1 flex-col gap-0">
+          <div className="shrink-0 px-5 pt-3">
+            <TabsList aria-label={p.tabs.label} className={tabsList}>
+              <KeyTab value="room" label={p.tabs.room} keys={ks.room} />
+              <KeyTab value="meubles" label={tm.tab} keys={ks.meubles} />
+            </TabsList>
+          </div>
+          <ScrollArea type="always" className="min-h-0 flex-1">
+            <TabsContent value="room" className="grid gap-4 px-5 pt-3 pb-6"><RoomPanel settings={settings} set={set} update={update} onSurface={openSurface} onPlan={openPlan} disabled={busy} /></TabsContent>
+            <TabsContent value="meubles" className="grid gap-4 px-5 pt-3 pb-6">
+              <MeublesPanel meubles={meubles} selected={selId} onSelect={onSelect} settings={settings} placed={placed} blocked={blocked} disabled={busy}
+                onToggle={toggleVisible} onFocus={(id) => { onSelect(id); frameMeuble(id); }}
+                onTurn={turnSelected} onPlace={placeSelected} onStyling={(v) => setPlacement(selId, { styling: v })}
+                fronts={sel && (
+                  <FrontsControl placement={placement} onChange={(patch) => setPlacement(selId, patch)} furniture={sel} resolved={fronts} disabled={busy}
+                    resolve={(open) => resolvers.current.get(selId)?.(open) ?? null} refused={refused?.meuble === selId ? refused : null}
+                    onRefuse={(source, r) => refuseFront(selId, source, r)} />
+                )} />
+            </TabsContent>
+          </ScrollArea>
+        </Tabs>
+      ) : (
+        <Tabs key="render" value={renderTab} onValueChange={(v) => setRenderTab(v as typeof renderTab)} className="flex min-h-0 flex-1 flex-col gap-0">
+          <div className="shrink-0 px-5 pt-3">
+            <TabsList aria-label={p.tabs.renderLabel} className={tabsList}>
+              <KeyTab value="light" label={p.tabs.light} keys={kr.light} />
+              <KeyTab value="camera" label={p.tabs.camera} keys={kr.camera} />
+            </TabsList>
+          </div>
+          <ScrollArea type="always" className="min-h-0 flex-1">
+            <TabsContent value="light" className="grid gap-4 px-5 pt-3 pb-6"><LightPanel settings={settings} set={set} hd={hd} /></TabsContent>
+            <TabsContent value="camera" className="grid gap-4 px-5 pt-3 pb-6"><CameraPanel settings={settings} set={set} /></TabsContent>
+          </ScrollArea>
+        </Tabs>
+      )}
+      {inScene
+        ? progress && <div className="shrink-0 border-t px-5 py-3"><RenderStatus progress={progress} traced={traced} onStop={() => view.current?.stop()} onCancel={() => view.current?.cancel()} /></div>
+        : <RenderPanel settings={settings} set={set} progress={progress} error={error} disabled={!gpu || readOnly}
+            onRender={() => void render()} onStop={() => view.current?.stop()} onCancel={() => view.current?.cancel()} />}
     </aside>
   );
 
@@ -425,24 +478,34 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
         <ResizablePanel id="present-main" minSize={420} className="relative flex min-h-0 flex-col">
           <section aria-label={p.viewport} className="canvas-grid relative min-h-0 flex-1 overflow-hidden">
             {gpu ? (
-              <Viewport settings={settings} meubles={meubles} handle={view} busy={busy}
+              <Viewport settings={viewed} meubles={meubles} handle={view} busy={busy}
                 still={!busy && shownStill ? { url: shownStill.url, label: p.render.shown } : null} onLeaveStill={leaveStill}
-                onFreeCamera={(pose) => set("camera", { preset: "free", free: pose })} onFronts={onFronts} onFrontClick={clickFront} onFrontDrag={dragFront} onFrontRefuse={refuseFront}
-                onSelectMeuble={onSelect} onPlaceMeuble={placeMeuble} onPlaced={setPlaced} />
+                onFreeCamera={(pose) => (inScene ? setLook({ preset: "free", free: pose }) : set("camera", { preset: "free", free: pose }))} onFronts={onFronts} onFrontClick={clickFront} onFrontDrag={dragFront} onFrontRefuse={refuseFront}
+                onSelectMeuble={onSelect} onPlaceMeuble={inScene ? placeMeuble : undefined} onPlaced={setPlaced} />
             ) : (
               <p className="absolute inset-x-4 top-4 text-sm text-foreground" role="status">{p.unavailable}</p>
             )}
+            {gpu && inScene && (
+              <div className="floating absolute bottom-3 left-3 max-w-[calc(100%-1.5rem)] p-1">
+                <Segmented label={p.camera.view} value={look.preset} onChange={(v) => !busy && setLook((l) => ({ ...l, preset: v }))}
+                  options={CAMERA_PRESETS.filter((x) => x !== "free").map((x) => ({ value: x, label: p.camera.presets[x], keys: ks.nextView }))} />
+              </div>
+            )}
           </section>
-          <Gallery projectId={projectId} projectName={projectName} renders={gallery.renders} thumbnail={gallery.thumbnailRender} intl={intl} readOnly={readOnly}
+          {!inScene && <Gallery projectId={projectId} projectName={projectName} renders={gallery.renders} thumbnail={gallery.thumbnailRender} intl={intl} readOnly={readOnly}
             onDelete={(id) => void galleryAction(() => deleteRender(projectId, id, profile))}
             onThumbnail={(id) => void galleryAction(() => setThumbnailRender(projectId, id, profile))}
-            onUseSettings={(s) => update(() => s)} />
+            onUseSettings={(s) => update(() => s)} />}
         </ResizablePanel>
       </WorkPanels>
       {surface && <SurfacePickerDialog surface={surface} room={settings.room} onClose={() => setSurface(null)} onChange={(patch) => set("room", patch)} />}
+      {planDraft && <RoomPlanDialog start={planDraft} units={shownUnits} onUse={usePlan} onClose={() => setPlanDraft(null)} />}
     </div>
   );
 }
+
+/** Where the Scene step looks from. */
+type Look = Pick<SceneSettings["camera"], "preset" | "free">;
 
 /** The settings kept in groups, changed field by field. */
 type Group = "room" | "environment" | "camera" | "render";
@@ -474,14 +537,16 @@ function SwitchRow({ id, label, hint, checked, onChange }: { id: string; label: 
 
 const chip = "h-8 min-w-0 rounded-md border bg-card px-2 text-xs text-muted-foreground hover:text-foreground data-[state=on]:border-highlight data-[state=on]:bg-primary-soft data-[state=on]:text-primary-ink data-[state=on]:ring-1 data-[state=on]:ring-highlight";
 
-function RoomPanel({ settings, set, update, onSurface, disabled }: {
+function RoomPanel({ settings, set, update, onSurface, onPlan, disabled }: {
   settings: SceneSettings;
   set: Set;
   update: (c: (s: SceneSettings) => SceneSettings) => void;
   onSurface: (which: Surface) => void;
+  onPlan: () => void;
   disabled: boolean;
 }) {
-  const { t } = useI18n();
+  const { t, intl } = useI18n();
+  const pl = t.roomPlan;
   const r = t.present.room;
   const room = settings.room;
   const choosePreset = (preset: RoomPreset) => {
@@ -489,16 +554,48 @@ function RoomPanel({ settings, set, update, onSurface, disabled }: {
     // A preset brings its walls, floor and window; the sizes go back to automatic.
     update((s) => ({ ...s, room: { ...s.room, preset, wallColor: spec.wallColor, floor: spec.floor, floorTexture: null, wallTexture: null, window: spec.window, width: null, depth: null } }));
   };
+  const onPlanNow = !!room.plan?.active;
+  const fig = (v: number) => new Intl.NumberFormat(intl, { maximumFractionDigits: 0, useGrouping: false }).format(v);
+  const planSize = useMemo(() => {
+    if (!room.plan) return "";
+    const { outline } = planShell(room.plan, room.height);
+    const span = (i: 0 | 1) => Math.max(...outline.map((p) => p[i])) - Math.min(...outline.map((p) => p[i]));
+    return pl.size(fig(span(0)), fig(span(1)), fig(room.height));
+  }, [room.plan, room.height, pl]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
+      <section aria-label={pl.title} className="grid gap-3">
+        <div className="grid min-w-0 gap-0.5">
+          <h3 className="min-w-0 truncate text-sm font-semibold">{onPlanNow ? pl.mine : pl.title}</h3>
+          {onPlanNow && <p className="text-xs text-muted-foreground tabular-nums">{planSize}</p>}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button type="button" variant="outline" size="sm" disabled={disabled} aria-keyshortcuts={ariaKeys(KEYMAP.scene.plan)} onClick={onPlan}><DraftingCompass />{room.plan ? pl.edit : pl.draw}</Button>
+            </TooltipTrigger>
+            <TooltipContent className="grid max-w-64 gap-1">{!room.plan && <span>{pl.drawHint}</span>}<TipWithKeys label={room.plan ? pl.edit : pl.draw} keys={KEYMAP.scene.plan} /></TooltipContent>
+          </Tooltip>
+          {room.plan && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={() => update((s) => withPlan(s, { ...s.room.plan!, active: !s.room.plan!.active }))}>{onPlanNow ? pl.standard : pl.usePlan}</Button>
+              </TooltipTrigger>
+              {onPlanNow && <TooltipContent>{pl.standardHint}</TooltipContent>}
+            </Tooltip>
+          )}
+        </div>
+        {onPlanNow && <SwitchRow id="present-cutaway" label={pl.cutaway} hint={pl.cutawayHint} checked={room.plan!.cutaway} onChange={(v) => set("room", { plan: { ...room.plan!, cutaway: v } })} />}
+      </section>
+      <Separator />
       <Row label={r.preset}>
         <ToggleGroup type="single" value={room.preset} aria-label={r.preset} spacing={1.5} onValueChange={(v) => v && choosePreset(v as RoomPreset)} className="grid w-full grid-cols-2 gap-1.5">
-          {ROOM_PRESETS.map((x) => <ToggleGroupItem key={x} value={x} className={cn(chip, "justify-start")}>{r.presets[x]}</ToggleGroupItem>)}
+          {ROOM_PRESETS.filter((x) => !onPlanNow || x !== "studio").map((x) => <ToggleGroupItem key={x} value={x} className={cn(chip, "justify-start")}>{r.presets[x]}</ToggleGroupItem>)}
         </ToggleGroup>
       </Row>
       <Row label={r.walls}>
         <div className="grid gap-2">
-        <SurfaceButton surface="walls" room={room} keys={KEYMAP.render.wallTexture} disabled={disabled} onOpen={() => onSurface("walls")} />
+        <SurfaceButton surface="walls" room={room} keys={KEYMAP.scene.wallTexture} disabled={disabled} onOpen={() => onSurface("walls")} />
         {!room.wallTexture && <ToggleGroup type="single" value={room.wallColor} aria-label={r.walls} spacing={1} onValueChange={(v) => v && set("room", { wallColor: v })} className="flex flex-wrap gap-1.5">
           {WALL_COLOURS.map((c) => (
             <ToggleGroupItem key={c} value={c} aria-label={r.wallColour(c)} title={c}
@@ -509,9 +606,10 @@ function RoomPanel({ settings, set, update, onSurface, disabled }: {
         </div>
       </Row>
       <Row label={r.floor}>
-        <SurfaceButton surface="floor" room={room} keys={KEYMAP.render.floorTexture} disabled={disabled} onOpen={() => onSurface("floor")} />
+        <SurfaceButton surface="floor" room={room} keys={KEYMAP.scene.floorTexture} disabled={disabled} onOpen={() => onSurface("floor")} />
       </Row>
-      <Row label={r.size} hint={r.sizeHint}>
+      {/* A room from a plan has its sizes, windows and doors on the plan. */}
+      {!onPlanNow && <Row label={r.size} hint={r.sizeHint}>
         <div className="grid grid-cols-2 gap-2">
           <NumberField label={r.width} unit="mm" integer value={room.width ?? undefined} placeholder={r.auto}
             onChange={(v) => v === undefined ? set("room", { width: null }) : v >= 1500 && v <= 20000 && set("room", { width: Math.round(v) })} />
@@ -520,8 +618,8 @@ function RoomPanel({ settings, set, update, onSurface, disabled }: {
           <NumberField label={r.height} unit="mm" integer value={room.height}
             onChange={(v) => v !== undefined && v >= 2200 && v <= 5000 && set("room", { height: Math.round(v) })} />
         </div>
-      </Row>
-      {room.preset !== "studio" && (
+      </Row>}
+      {!onPlanNow && room.preset !== "studio" && (
         <div className="grid gap-3">
           <SwitchRow id="present-window" label={r.window} checked={room.window} onChange={(v) => set("room", { window: v })} />
           <SwitchRow id="present-door" label={r.door} checked={room.door} onChange={(v) => set("room", { door: v })} />
@@ -555,7 +653,7 @@ function MeublesPanel({ meubles, selected, onSelect, settings, placed, blocked, 
   const { t, intl } = useI18n();
   const m = t.meubles;
   const r = t.present.room;
-  const kr = KEYMAP.render;
+  const kr = KEYMAP.scene;
   const sel = meubles.find((x) => x.id === selected) ?? null;
   const p = placementOf(settings, selected);
   const at = placed.find((x) => x.id === selected) ?? null;
@@ -789,6 +887,36 @@ function duration(ms: number, intl: string): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
+/** How far a render is, with Stop and Cancel. */
+function RenderStatus({ progress, traced, onStop, onCancel }: { progress: RenderProgress; traced: boolean; onStop: () => void; onCancel: () => void }) {
+  const { t, intl } = useI18n();
+  const r = t.present.render;
+  const num = (v: number) => new Intl.NumberFormat(intl).format(v);
+  const rate = progress.samples > 0 ? progress.elapsed / progress.samples : 0;
+  return (
+    <div className="grid gap-2" role="status" aria-live="polite">
+      <Progress value={progress.target ? (100 * progress.samples) / progress.target : 0} aria-label={r.stages[progress.stage]} />
+      <p className="flex min-w-0 justify-between gap-2 text-xs text-muted-foreground tabular-nums">
+        <span className="truncate">{progress.stage === "rendering" ? r.progress(num(progress.samples), num(progress.target)) : r.stages[progress.stage]}</span>
+        <span className="shrink-0">
+          {rate > 0 && progress.stage === "rendering" ? r.remaining(duration(rate * (progress.target - progress.samples), intl)) : progress.elapsed > 0 ? r.elapsed(duration(progress.elapsed, intl)) : ""}
+        </span>
+      </p>
+      <div className="grid grid-cols-2 gap-2">
+        {traced && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button type="button" variant="outline" onClick={onStop} disabled={progress.stage !== "rendering"}><Square />{r.stop}</Button>
+            </TooltipTrigger>
+            <TooltipContent className="grid max-w-64 gap-1"><span>{r.stopHint}</span><TipWithKeys label={r.stop} keys={KEYMAP.render.stop} /></TooltipContent>
+          </Tooltip>
+        )}
+        <Button type="button" variant="ghost" onClick={onCancel} className={cn(!traced && "col-span-2")}>{r.cancel}</Button>
+      </div>
+    </div>
+  );
+}
+
 function RenderPanel({ settings, set, progress, error, disabled, onRender, onStop, onCancel }: {
   settings: SceneSettings;
   set: Set;
@@ -799,13 +927,11 @@ function RenderPanel({ settings, set, progress, error, disabled, onRender, onSto
   onStop: () => void;
   onCancel: () => void;
 }) {
-  const { t, intl } = useI18n();
+  const { t } = useI18n();
   const r = t.present.render;
   const s = settings.render;
   const traced = s.engine === "pathtraced";
   const size = outputSize(settings.camera.aspect, s.size);
-  const num = (v: number) => new Intl.NumberFormat(intl).format(v);
-  const rate = progress && progress.samples > 0 ? progress.elapsed / progress.samples : 0;
   return (
     <div className="grid shrink-0 gap-3 border-t px-5 py-3">
       <div className="flex min-w-0 items-center gap-1">
@@ -823,26 +949,7 @@ function RenderPanel({ settings, set, progress, error, disabled, onRender, onSto
       </div>
       {traced && <SwitchRow id="present-denoise" label={r.denoise} hint={r.denoiseHint} checked={s.denoise} onChange={(v) => set("render", { denoise: v })} />}
       {progress ? (
-        <div className="grid gap-2" role="status" aria-live="polite">
-          <Progress value={progress.target ? (100 * progress.samples) / progress.target : 0} aria-label={r.stages[progress.stage]} />
-          <p className="flex min-w-0 justify-between gap-2 text-xs text-muted-foreground tabular-nums">
-            <span className="truncate">{progress.stage === "rendering" ? r.progress(num(progress.samples), num(progress.target)) : r.stages[progress.stage]}</span>
-            <span className="shrink-0">
-              {rate > 0 && progress.stage === "rendering" ? r.remaining(duration(rate * (progress.target - progress.samples), intl)) : progress.elapsed > 0 ? r.elapsed(duration(progress.elapsed, intl)) : ""}
-            </span>
-          </p>
-          <div className="grid grid-cols-2 gap-2">
-            {traced && (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button type="button" variant="outline" onClick={onStop} disabled={progress.stage !== "rendering"}><Square />{r.stop}</Button>
-                </TooltipTrigger>
-                <TooltipContent className="grid max-w-64 gap-1"><span>{r.stopHint}</span><TipWithKeys label={r.stop} keys={KEYMAP.render.stop} /></TooltipContent>
-              </Tooltip>
-            )}
-            <Button type="button" variant="ghost" onClick={onCancel} className={cn(!traced && "col-span-2")}>{r.cancel}</Button>
-          </div>
-        </div>
+        <RenderStatus progress={progress} traced={traced} onStop={onStop} onCancel={onCancel} />
       ) : (
         <Tooltip>
           <TooltipTrigger asChild>

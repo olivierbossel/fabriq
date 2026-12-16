@@ -6,28 +6,15 @@ test.describe("Render step", () => {
     await app.step("Render");
   });
 
-  test("sets up the room: type, walls, window", async ({ page }) => {
-    const settings = page.getByRole("complementary", { name: "Scene settings" });
-    await expect(settings.getByRole("heading", { name: "Present" })).toBeVisible();
-    const roomType = settings.getByRole("radiogroup", { name: "Room type" });
-    await roomType.getByRole("radio", { name: "Kitchen" }).click();
-    await expect(roomType.getByRole("radio", { name: "Kitchen" })).toBeChecked();
-
-    const walls = settings.getByRole("radiogroup", { name: "Walls" });
-    await walls.getByRole("radio").nth(2).click();
-    await expect(walls.getByRole("radio").nth(2)).toBeChecked();
-
-    const window = settings.getByRole("switch", { name: "Window" });
-    await window.click();
-    await expect(window).toHaveAttribute("aria-checked", "false");
-  });
-
-  test("the scene settings have Room, Units, Light and Camera tabs", async ({ page }) => {
-    const settings = page.getByRole("complementary", { name: "Scene settings" });
-    for (const tab of ["Units", "Light", "Camera", "Room"]) {
-      await settings.getByRole("tab", { name: tab }).click();
-      await expect(settings.getByRole("tabpanel", { name: tab })).toBeVisible();
-    }
+  test("the render settings have Light and Camera tabs", async ({ page }) => {
+    const settings = page.getByRole("complementary", { name: "Render settings" });
+    await expect(settings.getByRole("heading", { name: "Render" })).toBeVisible();
+    await expect(settings.getByRole("tab")).toHaveText(["Light", "Camera"]);
+    await page.keyboard.press("c");
+    await expect(settings.getByRole("tabpanel", { name: "Camera" })).toBeVisible();
+    await settings.getByRole("radiogroup", { name: "View" }).getByRole("radio", { name: "Front" }).click();
+    await settings.getByRole("tab", { name: "Light" }).click();
+    await expect(settings.getByRole("tabpanel", { name: "Light" })).toBeVisible();
   });
 
   test("offers both renderers, and the gallery starts empty", async ({ page }) => {

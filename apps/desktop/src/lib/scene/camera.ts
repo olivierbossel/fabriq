@@ -14,6 +14,8 @@ export const FILM_DIAGONAL = Math.hypot(36, 24);
 export const EYE_HEIGHT = 1250;
 /** Turn of the three-quarter views, degrees. */
 export const THREE_QUARTER = 32;
+/** The least turn of a three-quarter view in a narrow room, degrees. */
+const LEAST_TURN = 8;
 /** Room kept between the camera and a wall, mm. */
 export const WALL_CLEARANCE = 150;
 
@@ -105,6 +107,11 @@ function wayInside(from: Vec3, to: Vec3, room: CameraRoom): number {
   );
 }
 
+/** Whether a point is past one of the room's side walls. */
+function besideRoom(p: Vec3, room: CameraRoom): boolean {
+  return (room.walls ?? []).some((w) => !w.inner && Math.abs(w.normal[0]) > Math.abs(w.normal[1]) && (p[0] - w.a[0]) * w.normal[0] + (p[2] - w.a[1]) * w.normal[1] < 0);
+}
+
 /** Where the camera frames a placed meuble from its front, inside the room. */
 export function framePose(m: PlacedMeuble, cam: Pick<SceneCamera, "focalLength" | "aspect">, room: CameraRoom): { position: Vec3; target: Vec3 } {
   const a = (m.rotation * Math.PI) / 180;
@@ -173,9 +180,16 @@ export function cameraPose(preset: CameraPreset, camera: Pick<SceneCamera, "foca
   const dist = closeUp ? frameDistance(box, camera.focalLength, aspect, 0.75) : frameDistance(box, camera.focalLength, aspect);
   const turn = preset === "left" ? -THREE_QUARTER : preset === "right" ? THREE_QUARTER : closeUp ? -18 : 0;
   const eye = closeUp ? Math.max(fh * 0.62, 900) : Math.max(EYE_HEIGHT, Math.min(fh * 0.75, 1600));
-  const dir = rotateY([0, 0, 1], (turn * Math.PI) / 180);
   const reach = dist + (front - target[2]);
-  let position: Vec3 = [target[0] + dir[0] * reach, eye, target[2] + dir[2] * reach];
+  const at = (deg: number): Vec3 => {
+    const dir = rotateY([0, 0, 1], (deg * Math.PI) / 180);
+    return [target[0] + dir[0] * reach, eye, target[2] + dir[2] * reach];
+  };
+  let position = at(turn);
+  // Hidden walls let the camera step back, not aside: past a side wall, the picture would show the outside next to it.
+  if (room.plan?.cutaway) {
+    for (let deg = Math.abs(turn); deg > LEAST_TURN && besideRoom(position, room); deg -= 4) position = at(Math.sign(turn) * (deg - 4));
+  }
   // Inside the room: walk back along the view line until the camera is clear of the walls.
   const k = wayInside(target, position, room);
   if (k < 1) position = [target[0] + (position[0] - target[0]) * k, eye, target[2] + (position[2] - target[2]) * k];

@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 /** The sample project every first launch starts with. */
 export const SAMPLE = "Living-room wall unit";
 
-export type Step = "Drawing" | "Design" | "Render" | "Build";
+export type Step = "Drawing" | "Design" | "Scene" | "Render" | "Build";
 
 /** Helpers bound to one page. Each test runs in a fresh browser context: an empty localStorage, so a first launch. */
 export class App {

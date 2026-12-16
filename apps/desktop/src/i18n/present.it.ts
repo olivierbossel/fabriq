@@ -4,13 +4,12 @@ import type { presentEn } from "./present.en";
 export const presentIt: typeof presentEn = {
   open: "Presenta",
   openHint: "Rendering fotorealistici del mobile in un locale, per il cliente",
-  title: "Presenta",
   close: "Chiudi",
   closeHint: "Torna al progetto",
   unavailable: "La modalità Presenta richiede WebGPU, che questo sistema non offre.",
   loading: "Preparazione della scena…",
   viewport: "Scena",
-  tabs: { label: "Impostazioni della scena", room: "Locale", light: "Luce", camera: "Fotocamera" },
+  tabs: { label: "Impostazioni della scena", renderLabel: "Impostazioni del rendering", room: "Locale", light: "Luce", camera: "Fotocamera" },
   room: {
     preset: "Tipo di locale",
     size: "Dimensioni del locale",

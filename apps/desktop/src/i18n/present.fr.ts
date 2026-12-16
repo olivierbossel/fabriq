@@ -6,13 +6,12 @@ const _ = " ";
 export const presentFr: typeof presentEn = {
   open: "Présenter",
   openHint: "Rendus photoréalistes du meuble dans une pièce, pour le client",
-  title: "Présenter",
   close: "Fermer",
   closeHint: "Retour au projet",
   unavailable: "Le mode Présenter nécessite WebGPU, que ce système ne propose pas.",
   loading: "Préparation de la scène…",
   viewport: "Scène",
-  tabs: { label: "Réglages de la scène", room: "Pièce", light: "Lumière", camera: "Caméra" },
+  tabs: { label: "Réglages de la scène", renderLabel: "Réglages du rendu", room: "Pièce", light: "Lumière", camera: "Caméra" },
   room: {
     preset: "Type de pièce",
     size: "Dimensions de la pièce",
