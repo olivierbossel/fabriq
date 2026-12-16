@@ -17,7 +17,7 @@ export const shortcutsIt: typeof shortcutsEn = {
   steps: {
     label: "Fasi",
     drawing: "Disegno", design: "Progetto", render: "Rendering", build: "Produzione",
-    drawingHint: "Il disegno e la sua lettura", designHint: "Modificare il mobile", renderHint: "Immagini per il cliente", buildHint: "Pezzi, controlli e piano di taglio",
+    drawingHint: "Il disegno e la sua lettura", designHint: "Modificare il mobile", renderHint: "Immagini per il cliente", buildHint: "Pezzi e piano di taglio",
   },
   focus: { leave: "Esci dalla modalità concentrazione" },
   readAgain: "Rileggi",

@@ -59,7 +59,7 @@ import { meubleSource, type ProjectAsset, type ProjectInput } from "../lib/proje
 import type { Scene } from "@timbr/project-file";
 import { useSession, withStep, type Step } from "../lib/session";
 import { useFinishOf } from "../lib/textures/service";
-import { LIBRARY_UI, MACHINING_UI } from "../lib/features";
+import { CHECKS_UI, LIBRARY_UI, MACHINING_UI } from "../lib/features";
 import { usePendingSave } from "../lib/pending-saves";
 
 /** three.js is large: the 3D view is its own chunk, loaded the first time 3D is chosen. */
@@ -191,7 +191,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   const editing = step === "design";
   // Render's scene is kept here between visits of the step.
   const [scene, setScene] = useState(storedScene);
-  const [tab, setTab] = useState<InspectorTab>(() => (initialTab && initialTab !== "design" && (initialTab !== "source" || sources.length > 0) && (initialTab !== "similar" || LIBRARY_UI) ? initialTab : "parts"));
+  const [tab, setTab] = useState<InspectorTab>(() => (initialTab && initialTab !== "design" && (initialTab !== "source" || sources.length > 0) && (initialTab !== "similar" || LIBRARY_UI) && (initialTab !== "checks" || CHECKS_UI) ? initialTab : "parts"));
   // The assets change here when a meuble's conversion record is rewritten (a value confirmed in Design).
   const [assets, setAssets] = useState(sources);
   const source = meubleSource(assets, meuble, !multi);
@@ -437,7 +437,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
     { id: "view.sheets", keys: kb.sheets, label: t.sheets.mode, group: "view", run: () => setView("sheets") },
     { id: "tab.parts", keys: kb.parts, label: t.inspector.tabs.parts, group: "view", run: showTab("parts") },
     { id: "tab.hardware", keys: kb.hardware, label: t.inspector.tabs.hardware, group: "view", run: showTab("hardware") },
-    { id: "tab.checks", keys: kb.checks, label: t.inspector.tabs.checks, group: "view", run: showTab("checks") },
+    ...(CHECKS_UI ? [{ id: "tab.checks", keys: kb.checks, label: t.inspector.tabs.checks, group: "view" as const, run: showTab("checks") }] : []),
     ...(LIBRARY_UI ? [{ id: "tab.similar", keys: kb.similar, label: t.inspector.tabs.similar, group: "view" as const, run: showTab("similar") }] : []),
     ...(source ? [{ id: "tab.source", keys: kb.source, label: t.files.source.tab, group: "view" as const, run: showTab("source") }] : []),
     { id: "cabinet.previous", keys: kb.previousCabinet, label: t.project.previousCabinet, group: "view", when: () => view === "2d", run: () => stepCabinet(-1) },
@@ -453,7 +453,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   // The parts list shows a line's machining only while machining is in the interface.
   const machiningSource = useMemo(() => (MACHINING_UI && build && result.build ? { build, profile } : null), [build, result.build, profile]);
   const boards = useMemo(() => (build ? boardUse(build, profile) : []), [build, profile]);
-  const messages = current && build ? build.messages : [];
+  const messages = CHECKS_UI && current && build ? build.messages : [];
   const attention = messages.filter((m) => m.level !== "info");
   const blocking = attention.filter((m) => m.level === "blocking").length;
   const flagged = new Set(attention.map((m) => m.partId).filter(Boolean));
@@ -677,8 +677,8 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
             <TabsList variant="line" className="h-11! w-full shrink-0 justify-start gap-0 border-b px-2 py-0 short:h-10! @[440px]:gap-1 @[440px]:px-4">
               <TabTrigger value="parts" keys={kb.parts} label={t.inspector.tabs.parts} count={build.parts.length} />
               <TabTrigger value="hardware" keys={kb.hardware} label={t.inspector.tabs.hardware} count={build.hardware.reduce((n, l) => n + l.quantity, 0) || undefined} />
-              <TabTrigger value="checks" keys={kb.checks} label={t.inspector.tabs.checks} count={messages.length}
-                tone={blocking ? "block" : attention.length ? "warn" : undefined} />
+              {CHECKS_UI && <TabTrigger value="checks" keys={kb.checks} label={t.inspector.tabs.checks} count={messages.length}
+                tone={blocking ? "block" : attention.length ? "warn" : undefined} />}
               {LIBRARY_UI && <TabTrigger value="similar" keys={kb.similar} label={t.inspector.tabs.similar} count={similar.ranked?.length} icon={<LibraryBig />} />}
               {source && <TabTrigger value="source" keys={kb.source} label={t.files.source.tab} icon={<FileImage />} />}
             </TabsList>
@@ -699,7 +699,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
               <HardwareSummary build={build} design={design} profile={profile} cabinetId={cabIndex === null ? null : cab.id} />
             </TabsContent>
 
-            <TabsContent value="checks" className="min-h-0 overflow-auto">
+            {CHECKS_UI && <TabsContent value="checks" className="min-h-0 overflow-auto">
               {!current ? (
                 <p className="px-6 py-4 text-xs font-medium text-foreground">{t.editor.incompleteHint}</p>
               ) : messages.length === 0 ? (
@@ -707,7 +707,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
               ) : (
                 <MessageList t={t} messages={messages} parts={build.parts} onHover={setHoveredPart} />
               )}
-            </TabsContent>
+            </TabsContent>}
 
             {source && (
               <TabsContent value="source" className="flex min-h-0 flex-col">

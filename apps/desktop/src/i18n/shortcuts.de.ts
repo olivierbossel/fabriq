@@ -17,7 +17,7 @@ export const shortcutsDe: typeof shortcutsEn = {
   steps: {
     label: "Schritte",
     drawing: "Plan", design: "Entwurf", render: "Rendering", build: "Fertigung",
-    drawingHint: "Der Plan und sein Einlesen", designHint: "Das Möbel bearbeiten", renderHint: "Bilder für die Kundschaft", buildHint: "Teile, Prüfungen und Zuschnittplan",
+    drawingHint: "Der Plan und sein Einlesen", designHint: "Das Möbel bearbeiten", renderHint: "Bilder für die Kundschaft", buildHint: "Teile und Zuschnittplan",
   },
   focus: { leave: "Fokusmodus verlassen" },
   readAgain: "Neu einlesen",

@@ -24,12 +24,11 @@ test.describe("Build step", () => {
     await expect(details.getByRole("row", { name: /^P09 Back/ })).toBeVisible();
   });
 
-  test("switches the inspector tabs: hardware and checks", async ({ page }) => {
+  test("switches the inspector tabs, without Checks", async ({ page }) => {
     const details = page.getByRole("complementary", { name: "Project details" });
     await details.getByRole("tab", { name: /^Hardware/ }).click();
     await expect(details.getByRole("tabpanel")).toContainText(/hinge/i);
-    await details.getByRole("tab", { name: /^Checks/ }).click();
-    await expect(details.getByRole("tabpanel")).toContainText(/Door|Shelf|sag/i);
+    await expect(details.getByRole("tab", { name: /^Checks/ })).toHaveCount(0);
     await details.getByRole("tab", { name: /^Parts/ }).click();
     await expect(details.getByRole("row", { name: /^P01 Side/ })).toBeVisible();
   });
@@ -44,12 +43,9 @@ test.describe("Build step", () => {
     await expect(page.getByRole("img", { name: /^Front view of the whole furniture/ })).toBeVisible();
   });
 
-  test("the warnings notice shows the flagged parts", async ({ page }) => {
-    const notices = page.getByRole("region", { name: "Notices" });
-    await notices.getByRole("button", { name: /^\d+ warnings?$/ }).click();
-    const details = page.getByRole("complementary", { name: "Project details" });
-    await expect(details).toContainText(/2 of \d+ lines/);
-    await notices.getByRole("button", { name: "Hide" }).click();
-    await expect(notices.getByRole("button", { name: /warnings?$/ })).toBeHidden();
+  // The engine's checks are out of the interface (CHECKS_UI).
+  test("shows no warnings notice", async ({ page }) => {
+    await expect(page.getByRole("complementary", { name: "Project details" }).getByRole("row", { name: /^P01 Side/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^\d+ (warnings?|blocking)/ })).toHaveCount(0);
   });
 });

@@ -1,5 +1,9 @@
-import { LIBRARY_UI } from "../features";
+import { CHECKS_UI, LIBRARY_UI } from "../features";
 import type { Keys } from "./registry";
+
+const shownFirst = [...(CHECKS_UI ? ["checks"] : []), ...(LIBRARY_UI ? ["similar"] : []), "source", ...(CHECKS_UI ? [] : ["checks"]), ...(LIBRARY_UI ? [] : ["similar"])];
+const buildTabKey = (tab: string) => `alt+${3 + shownFirst.indexOf(tab)}`;
+const BUILD_TAB_KEYS = { checks: buildTabKey("checks"), similar: buildTabKey("similar"), source: buildTabKey("source") };
 
 /**
  * Every key the app binds, by where it is active (DESIGN.md: Keyboard). Components take their keys from here, so the
@@ -191,10 +195,8 @@ export const KEYMAP = {
     sheets: "s",
     parts: "alt+1",
     hardware: "alt+2",
-    checks: "alt+3",
-    // The Similar tab is hidden with the library: Source takes its place.
-    similar: LIBRARY_UI ? "alt+4" : "alt+5",
-    source: LIBRARY_UI ? "alt+5" : "alt+4",
+    // The shown tabs are numbered in order, without gaps: the hidden ones (Checks, Similar) take the last keys.
+    ...BUILD_TAB_KEYS,
     /** Every unit of the project together, or the selected one. */
     allMeubles: "a",
     /** The 2D view: the whole unit, then each cabinet in turn. */

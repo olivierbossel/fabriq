@@ -33,6 +33,7 @@ import { FurnitureElevation } from "../FurnitureElevation";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { OptionCards } from "./OptionCards";
 import { SidePanel } from "./SidePanel";
+import { CHECKS_UI } from "../../lib/features";
 import { WarningsPanel } from "./WarningsPanel";
 import { useFinishOf } from "../../lib/textures/service";
 
@@ -402,7 +403,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
         <Preview3D keys="design" layout={shownBuild.layout} cabinets={shownBuild.cabinets} boards={profile.boards} finishOf={finishOf} activePart={hovered} onHoverPart={setHovered}
           fittings={fittings}
           onSelectSource={selectSource} isSelected={isSelected} litCabinet={whole ? overCabinet : null} litSource={whole ? overPiece : null} focus={cabinetId} open={open} onOpenChange={setOpen}>
-          <WarningsPanel design={design} build={build} onSelect={setSelection} />
+          {CHECKS_UI && <WarningsPanel design={design} build={build} onSelect={setSelection} />}
         </Preview3D>
       </Suspense>
     </ErrorBoundary>

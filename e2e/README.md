@@ -20,9 +20,9 @@ The first time: `pnpm --filter @timbr/e2e exec playwright install chromium`.
 | File | Covers |
 |---|---|
 | `projects.spec.ts` | first launch, new / edit / duplicate / delete project, .timbr download and open, close |
-| `design.spec.ts` | dimensions, width-change dialog, undo / redo, autosave, add cabinet, niches, cabinet menu, 3D tools, checks |
+| `design.spec.ts` | dimensions, width-change dialog, undo / redo, autosave, add cabinet, niches, cabinet menu, 3D tools, no checks button |
 | `units.spec.ts` | add / rename / duplicate / delete / switch units, "All units" in Build |
-| `build.spec.ts` | front view, parts list, board filter, Hardware and Checks tabs, 2D / 3D / Sheets, warnings notice |
+| `build.spec.ts` | front view, parts list, board filter, Hardware tab, 2D / 3D / Sheets, no checks or warnings |
 | `export.spec.ts` | Export menu: client sheet PDF, CSV (both separators), Excel, STEP (one solid per piece), cutting plan PDF |
 | `drawing.spec.ts` | Drawing step, conversion without an AI model, refused files |
 | `render.spec.ts` | Render step: room, walls, window, scene tabs, renderers, empty gallery |

@@ -119,10 +119,9 @@ test.describe("Design step", () => {
     await expect(page.getByRole("table").first()).toContainText("Side");
   });
 
-  test("the checks button lists the engine's warnings", async ({ page }) => {
-    await page.getByRole("button", { name: /^Checks: \d+/ }).click();
-    const checks = page.getByRole("region", { name: "Checks" }).or(page.getByRole("dialog", { name: "Checks" }));
-    await expect(checks.first()).toBeVisible();
-    await page.getByRole("button", { name: "Close checks" }).click();
+  // The engine's checks are out of the interface (CHECKS_UI).
+  test("shows no checks button over the 3D view", async ({ page }) => {
+    await expect(page.getByRole("button", { name: "Fit" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Checks/ })).toHaveCount(0);
   });
 });
