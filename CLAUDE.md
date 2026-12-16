@@ -1,5 +1,7 @@
 # timbr
 
+@AGENTS.md
+
 ## Git hygiene
 
 - Once a branch is merged into `main`, delete it locally and on the remote (`git branch -d <branch>`, `git push origin --delete <branch>`).
