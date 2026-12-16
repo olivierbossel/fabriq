@@ -27,7 +27,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const theme = resolveTheme(preference, dark);
-  useEffect(() => applyTheme(document.documentElement, theme), [theme]);
+  // Before the children render: the 3D view reads its colours from the tokens while it renders (`lib/css-color.ts`).
+  useMemo(() => applyTheme(document.documentElement, theme), [theme]);
   // Mirrored for the native window background at the next launch (and now: the shell re-themes the window on save).
   useEffect(() => {
     platform.writeSettings(APPEARANCE_SETTINGS, { theme: preference }).catch(() => {

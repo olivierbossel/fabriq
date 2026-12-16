@@ -3,7 +3,7 @@
 
 /*
  * Design tokens. Product context: PRODUCT.md; design system: DESIGN.md (both in apps/desktop).
- * shadcn/ui variable scheme (background, card, primary…) plus timbr extensions, in light (:root) and dark (.dark).
+ * shadcn/ui variable scheme (background, card, primary…) plus Fabriq extensions, in light (:root) and dark (.dark).
  * Board colours are data (each board's `color` in the company profile), never tokens.
  */
 
@@ -12,40 +12,40 @@
 @custom-variant short (@media (max-height: 760px));
 
 :root {
-  /* The one accent. Every green of the interface is derived from it: change it here only. */
-  --forest: #2f6b4f;
+  /* The one accent: the ink of the app icon. Every other blue of the interface is derived from it: change it here only. */
+  --ink: #034fc3;
 
   --radius: 0.625rem;
 
   /* Ground, panels, overlays */
-  --background: #eef0f3;
-  --foreground: #1f2229;
+  --background: #ecf0f8;
+  --foreground: #152238;
   --card: #ffffff;
   --card-foreground: var(--foreground);
   --popover: #ffffff;
   --popover-foreground: var(--foreground);
-  --canvas: #f5f7fa;
-  --grid: rgb(31 34 41 / 0.055);
+  --canvas: #f3f7ff;
+  --grid: rgb(3 79 195 / 0.075);
 
-  /* Accent (forest) and its derived shades */
-  --primary: var(--forest);
+  /* Accent (ink) and its derived shades */
+  --primary: var(--ink);
   --primary-foreground: #ffffff;
-  --primary-soft: color-mix(in oklab, var(--forest) 11%, white);
-  --primary-ink: color-mix(in oklab, var(--forest) 80%, black);
-  --highlight: var(--forest);
-  --ring: color-mix(in oklab, var(--forest) 75%, white);
+  --primary-soft: color-mix(in oklab, var(--ink) 11%, white);
+  --primary-ink: color-mix(in oklab, var(--ink) 80%, black);
+  --highlight: var(--ink);
+  --ring: color-mix(in oklab, var(--ink) 75%, white);
 
   /* Neutrals */
-  --secondary: #f1f3f6;
+  --secondary: #eff3fb;
   --secondary-foreground: var(--foreground);
-  --muted: #f2f4f7;
-  --muted-foreground: #5b5f67;
-  --faint: #6c7078;
-  --accent: #edeff2;
+  --muted: #f0f4fc;
+  --muted-foreground: #546073;
+  --faint: #647185;
+  --accent: #ebeff7;
   --accent-foreground: var(--foreground);
-  --border: #e0e2e5;
-  --border-soft: #ebedf0;
-  --input: #d7d9dc;
+  --border: #dbe2ee;
+  --border-soft: #e9edf5;
+  --input: #d2d9e5;
 
   /* Engine messages only: amber for warnings, brick for blocking */
   --warn-soft: #f7ecd4;
@@ -59,12 +59,12 @@
   --destructive: #b3362a;
 
   /* Drawing */
-  --drawing: #3f434a;
-  --dimension: #6c7078;
-  --scale: #cbcdd0;
+  --drawing: #33435e;
+  --dimension: #637188;
+  --scale: #c6cdd9;
   --chip-border: rgb(0 0 0 / 0.16);
-  --panel-shadow: 0 1px 2px rgb(22 26 38 / 0.04), 0 2px 8px -2px rgb(22 26 38 / 0.05);
-  --float-shadow: 0 1px 2px rgb(22 26 38 / 0.06), 0 6px 16px -6px rgb(22 26 38 / 0.12);
+  --panel-shadow: 0 1px 2px rgb(8 28 70 / 0.04), 0 2px 8px -2px rgb(8 28 70 / 0.05);
+  --float-shadow: 0 1px 2px rgb(8 28 70 / 0.06), 0 6px 16px -6px rgb(8 28 70 / 0.12);
 
   /* Sidebar (shadcn) */
   --sidebar: var(--card);
@@ -78,32 +78,32 @@
 }
 
 .dark {
-  --background: #0c111d;
-  --foreground: #e4e7f0;
-  --card: #161b28;
+  --background: #061125;
+  --foreground: #e1e8f4;
+  --card: #0f1b30;
   --card-foreground: var(--foreground);
-  --popover: #1c212e;
+  --popover: #152137;
   --popover-foreground: var(--foreground);
-  --canvas: #111622;
-  --grid: rgb(255 255 255 / 0.045);
+  --canvas: #0a162b;
+  --grid: rgb(140 180 255 / 0.065);
 
-  --primary: var(--forest);
+  --primary: color-mix(in oklab, var(--ink) 86%, white);
   --primary-foreground: #ffffff;
-  --primary-soft: color-mix(in oklab, var(--forest) 32%, #161b28);
-  --primary-ink: color-mix(in oklab, var(--forest) 48%, white);
-  --highlight: color-mix(in oklab, var(--forest) 55%, white);
-  --ring: color-mix(in oklab, var(--forest) 60%, white);
+  --primary-soft: color-mix(in oklab, var(--ink) 34%, var(--card));
+  --primary-ink: color-mix(in oklab, var(--ink) 45%, white);
+  --highlight: color-mix(in oklab, var(--ink) 55%, white);
+  --ring: color-mix(in oklab, var(--ink) 60%, white);
 
-  --secondary: #202633;
+  --secondary: #19263c;
   --secondary-foreground: var(--foreground);
-  --muted: #1d222f;
-  --muted-foreground: #a4a7af;
-  --faint: #868991;
-  --accent: #242937;
+  --muted: #152238;
+  --muted-foreground: #9da8b9;
+  --faint: #7f8a9c;
+  --accent: #1c2a40;
   --accent-foreground: var(--foreground);
-  --border: #292e3c;
-  --border-soft: #202633;
-  --input: #343a48;
+  --border: #212f45;
+  --border-soft: #19263c;
+  --input: #2d3a52;
 
   --warn-soft: #3a2f17;
   --warn-row: #261f12;
@@ -115,9 +115,9 @@
   --block-foreground: #f4a497;
   --destructive: #d9584b;
 
-  --drawing: #c9ccd5;
-  --dimension: #8d9098;
-  --scale: #494f5e;
+  --drawing: #c1cde0;
+  --dimension: #8491a6;
+  --scale: #415068;
   --chip-border: rgb(255 255 255 / 0.3);
   --panel-shadow: none;
   --float-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 20px -8px rgb(0 0 0 / 0.6);
@@ -232,7 +232,7 @@
   }
 
   ::selection {
-    background: color-mix(in oklab, var(--forest) 24%, transparent);
+    background: color-mix(in oklab, var(--ink) 24%, transparent);
   }
 
   /* Elements outside shadcn components (table rows, SVG pieces) keep a visible outline. */

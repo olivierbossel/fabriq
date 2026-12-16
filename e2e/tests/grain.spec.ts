@@ -102,6 +102,43 @@ test.describe("Turning the grain", () => {
     await expect(bar(page)).toHaveCount(0);
   });
 
+  test("the arrow takes the theme's colour as soon as the theme changes", async ({ app, page }) => {
+    const view = page.getByRole("img", { name: /^3D view/ });
+    await expect(view).toBeVisible();
+    await page.getByRole("tab", { name: "Fronts" }).click();
+    await page.keyboard.press("Alt+1");
+    await page.waitForTimeout(800);
+    await pick(page, "Door", GRID);
+    /** Pixels of the 3D view in the colour the theme gives a highlight. */
+    const highlighted = async () => {
+      const shot = (await view.screenshot()).toString("base64");
+      return page.evaluate(async (png) => {
+        const pixels = (w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) => {
+          const c = Object.assign(document.createElement("canvas"), { width: w, height: h }).getContext("2d")!;
+          draw(c);
+          return c.getImageData(0, 0, w, h).data;
+        };
+        const probe = document.body.appendChild(document.createElement("span"));
+        probe.style.color = "var(--highlight)";
+        const color = getComputedStyle(probe).color;
+        probe.remove();
+        const want = pixels(1, 1, (c) => { c.fillStyle = color; c.fillRect(0, 0, 1, 1); });
+        const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+        const all = pixels(image.width, image.height, (c) => c.drawImage(image, 0, 0));
+        let n = 0;
+        for (let i = 0; i < all.length; i += 4) if ([0, 1, 2].every((k) => Math.abs(all[i + k]! - want[k]!) < 6)) n++;
+        return n;
+      }, shot);
+    };
+    for (const theme of ["Dark", "Light"]) {
+      const palette = await app.palette();
+      await palette.getByRole("combobox").fill(theme);
+      await palette.getByRole("option", { name: `Theme · ${theme}` }).click();
+      await expect(palette).toBeHidden();
+      await expect.poll(highlighted).toBeGreaterThan(200);
+    }
+  });
+
   test("from the Build step, and the cut list follows", async ({ app, page }) => {
     await app.step("Build");
     const door = line(page, "Door");

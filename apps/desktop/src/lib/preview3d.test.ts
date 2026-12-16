@@ -21,7 +21,7 @@ describe("3D preview helpers", () => {
     expect(boardColor(profile.boards, "H1145-19")).toBe("#b8895a");
     expect(boardColor(profile.boards, "missing")).toBe(FALLBACK_BOARD_COLOR);
     expect(mixColor("#000000", "#ffffff", 0.5)).toBe("#808080");
-    expect(mixColor("#2f6b4f", "#b8895a", 0)).toBe("#2f6b4f");
+    expect(mixColor("#3d82f0", "#b8895a", 0)).toBe("#3d82f0");
   });
 
   it("fits the camera in front of the whole layout", () => {

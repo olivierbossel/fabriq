@@ -64,11 +64,11 @@ export async function cuttingPlanPdf(doc: CuttingPlanDocument): Promise<Uint8Arr
   const charset = new Set(regular.getCharacterSet());
   const clean = (s: string) => [...s].map((ch) => REPLACE[ch] ?? ch).join("").split("").filter((ch) => charset.has(ch.codePointAt(0)!) || ch === " ").join("");
 
-  const ink = rgb(0.12, 0.137, 0.133);
-  const muted = rgb(0.36, 0.376, 0.365);
-  const rule = rgb(0.82, 0.82, 0.8);
-  const forest = rgb(0.125, 0.306, 0.22);
-  const offcutFill = rgb(0.94, 0.94, 0.92);
+  const ink = rgb(0.086, 0.125, 0.2);
+  const muted = rgb(0.325, 0.37, 0.45);
+  const rule = rgb(0.8, 0.83, 0.88);
+  const blue = rgb(0.012, 0.31, 0.765);
+  const offcutFill = rgb(0.93, 0.945, 0.97);
   const white = rgb(1, 1, 1);
 
   const fig = (v: number) => new Intl.NumberFormat(intl, { maximumFractionDigits: 1, useGrouping: false }).format(v);
@@ -118,7 +118,7 @@ export async function cuttingPlanPdf(doc: CuttingPlanDocument): Promise<Uint8Arr
     page = pdf.addPage([PAGE.w, PAGE.h]);
     text(`${c.title} · ${doc.project}`, left, MARGIN, 9, { font: bold, max: contentW * 0.6 });
     text(`${subtitle} · ${date}`, right, MARGIN + 0.5, 8, { color: muted, align: "right" });
-    hline(left, right, MARGIN + 14, forest, 1);
+    hline(left, right, MARGIN + 14, blue, 1);
     return MARGIN + 24;
   };
 
@@ -220,7 +220,7 @@ export async function cuttingPlanPdf(doc: CuttingPlanDocument): Promise<Uint8Arr
       page.drawRectangle({ x: left, y: PAGE.h - top - 10, width: 10, height: 10, color: hex(board?.color), borderColor: rule, borderWidth: 0.6 });
       text(boardRef(b.boardId), left + 16, top, 11, { font: bold });
       text(nameOf(b), left + 22 + width(boardRef(b.boardId), 11, bold), top + 1.5, 9, { color: muted });
-      text(g.count > 1 ? `${name} · ${c.times(g.count)}` : name, right, top, 11, { font: bold, align: "right", color: g.count > 1 ? forest : ink });
+      text(g.count > 1 ? `${name} · ${c.times(g.count)}` : name, right, top, 11, { font: bold, align: "right", color: g.count > 1 ? blue : ink });
       top += 17;
       const info = [`${fig(b.sheetLength)} × ${fig(b.sheetWidth)} mm`, t.sheets.used(pct(sheet.usage, intl)), t.sheets.pieces(sheet.placements.length)];
       if (sheet.offcuts.length) info.push(t.sheets.offcuts(area(sheet.offcutArea, intl)));

@@ -21,7 +21,7 @@ The first time: `pnpm --filter @timbr/e2e exec playwright install chromium`.
 |---|---|
 | `projects.spec.ts` | first launch, new / edit / duplicate / delete project, .timbr download and open, close |
 | `design.spec.ts` | dimensions, width-change dialog, undo / redo, autosave, add cabinet, niches, cabinet menu, 3D tools, no checks button |
-| `grain.spec.ts` | turning the grain from the parts list, the 3D view (one piece, all fronts, keys) and Build; undo, reload, sheet too small, CSV |
+| `grain.spec.ts` | turning the grain from the parts list, the 3D view (one piece, all fronts, keys) and Build; undo, reload, sheet too small, the arrow's colour in both themes, CSV |
 | `units.spec.ts` | add / rename / duplicate / delete / switch units, "All units" in Build |
 | `build.spec.ts` | front view, parts list, board filter, Hardware tab, 2D / 3D / Sheets, no checks or warnings |
 | `export.spec.ts` | Export menu: client sheet PDF, CSV (both separators), Excel, STEP (one solid per piece), cutting plan PDF |

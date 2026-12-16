@@ -7,6 +7,7 @@ import { useI18n } from "../../i18n";
 import { useNav } from "../../lib/nav";
 import { ariaKeys, KEYMAP } from "../../lib/shortcuts";
 import { useTitleBarInset } from "../../hooks/use-title-bar-inset";
+import { BrandMark } from "../BrandMark";
 import { TipWithKeys } from "./Keys";
 import { OverlayActions, useOverlayTab } from "./Overlay";
 
@@ -17,7 +18,7 @@ export interface Crumb {
 
 
 /**
- * The 56 px top bar (48 px on short windows) of the project in the main window (DESIGN.md: Top bar): the project's name
+ * The 56 px top bar (48 px on short windows) of the project in the main window (DESIGN.md: Top bar): the logo, the project's name
  * (a button that opens Projects) and a status; the step tabs in the centre; the actions, the shortcuts and search on
  * the right. In the macOS desktop app it is also the window's title bar: empty parts drag the window and the left inset
  * leaves room for the window buttons.
@@ -47,7 +48,9 @@ function WindowBar({ crumbs, status, center, children }: { crumbs: Crumb[]; stat
         "short:[&_[data-slot=button][data-size=default]]:h-8 short:[&_[data-slot=button][data-size=icon]]:size-8",
       )}>
       <div className="flex min-w-0 items-center gap-3">
-        <h1 className={cn("min-w-0 text-lg font-semibold", !inset && "-ml-1.5")}>
+        {/* In a narrow window (1280 px inside the bar) the cupboard alone: the project's name needs the room. */}
+        <BrandMark className="@max-[1279px]/top:w-[30px]" />
+        <h1 className="min-w-0 text-lg font-semibold">
           <Tooltip>
             <TooltipTrigger asChild>
               <button type="button" onClick={() => nav.openOverlay("projects")} aria-keyshortcuts={ariaKeys(KEYMAP.global.projects)}

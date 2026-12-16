@@ -40,6 +40,8 @@ test.describe("Command palette, shortcuts and navigation", () => {
 
     await page.waitForTimeout(1000); // the session is written a moment after a change
     await page.reload();
+    // The keys are heard once the project is back on screen.
+    await expect(page.getByRole("heading", { name: "Living-room wall unit", level: 1 })).toBeVisible();
     await app.command("Company profile");
     await expect(heading("Edge bands")).toBeVisible();
   });
@@ -104,13 +106,31 @@ test.describe("Command palette, shortcuts and navigation", () => {
     await expect(app.panels.getByRole("button", { name: "Close" })).toHaveCount(0);
   });
 
-  test("the logo is in the window and is the page's icon", async ({ app, page }) => {
+  test("the header shows the logo of the theme, the cupboard alone in a narrow window, and the page has its icon", async ({ app, page }) => {
+    const logo = page.locator("[data-slot=brand-mark]:visible");
+    const shows = async (src: string) => {
+      await expect(logo).toHaveCount(1);
+      await expect(logo).toHaveAttribute("src", src);
+      // Loaded, not a broken image: the file has its own size.
+      await expect.poll(() => logo.evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBe(391);
+    };
     await app.launch();
-    const logo = page.locator("[data-slot=brand-mark]");
-    await expect(logo).toBeVisible();
-    // Loaded, not a broken image: the file has its own size.
-    await expect.poll(() => logo.evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBe(128);
-    await expect(page.locator("link[rel=icon]")).toHaveAttribute("href", (await logo.getAttribute("src"))!);
+    await shows("/logo-light.png"); // with no project open
+    await app.openProject();
+    await expect(app.main.getByRole("img", { name: "Fabriq" })).toBeVisible();
+    await shows("/logo-light.png");
+    const width = async () => Math.round((await logo.boundingBox())!.width);
+    expect(await width()).toBe(98);
+
+    await app.command("Theme · Dark");
+    await shows("/logo-dark.png");
+    await page.setViewportSize({ width: 960, height: 700 });
+    await expect.poll(width).toBe(30);
+    // The project's name keeps its room beside it.
+    expect((await page.getByRole("heading", { level: 1 }).boundingBox())!.width).toBeGreaterThan(60);
+
+    const icon = await page.locator("link[rel=icon]").getAttribute("href");
+    expect((await page.request.get(icon!)).headers()["content-type"]).toBe("image/png");
   });
 });
 

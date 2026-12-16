@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * The two charts of the Calibration view, as plain SVG. DESIGN.md keeps the interface free of colour, so data marks
- * are ink (Foreground), reference lines Dimension, the grid Border Soft hairlines, and forest only marks the hovered
+ * are ink (Foreground), reference lines Dimension, the grid Border Soft hairlines, and the accent blue only marks the hovered
  * point. Series are told apart by shape and dash, with a legend. Every chart has an aria-label summary and a table
  * equivalent on the same screen (the jobs table, the run list).
  */

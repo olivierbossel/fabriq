@@ -17,7 +17,7 @@ interface Props {
 
 /**
  * The boards in use, one line each, and one more for each texture a board is cut in: chip, code and thickness, name (when the inspector is wide enough), net area,
- * sheets and how full they are (a forest bar), from the cutting plan or the area estimate (≈ while the plan is
+ * sheets and how full they are (an ink blue bar), from the cutting plan or the area estimate (≈ while the plan is
  * computed). Selecting one filters the parts list.
  */
 export function BoardLegend({ boards, use, selected, onSelect }: Props) {
