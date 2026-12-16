@@ -43,7 +43,7 @@ test.describe("Updates", () => {
     await notice.getByRole("button", { name: "Install and restart" }).click();
     await expect(page.getByText("Downloading Timbr 9.9.9… 42%")).toBeVisible();
     await expect(page.getByRole("alertdialog", { name: "Installing Timbr 9.9.9…" })).toBeVisible();
-    expect(await installs(page)).toBe(1);
+    await expect.poll(() => installs(page)).toBe(1);
   });
 
   test("the notice stays when the window draws late (hidden behind another)", async ({ app, page }) => {
