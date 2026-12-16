@@ -28,7 +28,7 @@ export interface RuleChange {
 
 /**
  * The profile with the change made: a new rule (none when the same text exists), the text of `replaces` changed in
- * place (it keeps its id, so its use count goes on), or a rule turned off.
+ * place (it keeps its id, so its use count goes on), or a rule turned off. A new rule goes to the general group.
  */
 export function applyRuleChange(p: CompanyProfileInput, c: RuleChange, now = new Date()): CompanyProfileInput {
   let rules = [...rulesOf(p)];
@@ -41,7 +41,7 @@ export function applyRuleChange(p: CompanyProfileInput, c: RuleChange, now = new
       rules.push({ id: freeRuleId(rules), text, enabled: true, created: today(now), ...(c.source ? { source: c.source } : {}) });
     }
   }
-  return withRules(p, rules);
+  return withEveryRuleGrouped(withRules(p, rules));
 }
 
 /**
@@ -165,10 +165,18 @@ function freeGroupId(groups: readonly { id: string }[]): string {
 /** The group a rule is listed in, or null: none, or one that is gone. */
 export const groupOfRule = (p: CompanyProfileInput, r: IntakeRuleInput): string | null => (r.group && ruleGroupsOf(p).some((g) => g.id === r.group) ? r.group : null);
 
-const inGroup = (r: IntakeRuleInput, group: string | null): IntakeRuleInput => {
-  const { group: _g, ...rest } = r;
-  return group ? { ...rest, group } : rest;
-};
+/** The group of the rules listed nowhere else; the interface names it until it is renamed. */
+export const GENERAL_GROUP = "general";
+
+/**
+ * The profile with every rule in a group: one without (written before groups existed, kept from a conversion, or
+ * whose group is gone) goes to the general group, first in the list and made when missing.
+ */
+export function withEveryRuleGrouped(p: CompanyProfileInput): CompanyProfileInput {
+  if (rulesOf(p).every((r) => groupOfRule(p, r) !== null)) return p;
+  const groups = ruleGroupsOf(p).some((g) => g.id === GENERAL_GROUP) ? ruleGroupsOf(p) : [{ id: GENERAL_GROUP }, ...ruleGroupsOf(p)];
+  return withRuleGroups(withRules(p, rulesOf(p).map((r) => (groupOfRule(p, r) === null ? { ...r, group: GENERAL_GROUP } : r))), groups);
+}
 
 /** A new group of rules, after the others; returns its id. */
 export function addRuleGroup(p: CompanyProfileInput, label: string): { profile: CompanyProfileInput; id: string } {
@@ -176,19 +184,27 @@ export function addRuleGroup(p: CompanyProfileInput, label: string): { profile: 
   return { profile: withRuleGroups(p, [...ruleGroupsOf(p), { id, label }]), id };
 }
 
-/** Renames a group; the group of industry rules left blank takes its usual name again. */
+/** Renames a group; the general group and the one of industry rules left blank take their usual name again. */
 export function renameRuleGroup(p: CompanyProfileInput, id: string, label: string): CompanyProfileInput {
-  return withRuleGroups(p, ruleGroupsOf(p).map((g) => (g.id !== id ? g : id === BASE_GROUP && !label.trim() ? { id } : { ...g, label })));
+  return withRuleGroups(p, ruleGroupsOf(p).map((g) => (g.id !== id ? g : (id === BASE_GROUP || id === GENERAL_GROUP) && !label.trim() ? { id } : { ...g, label })));
 }
 
-/** Removes a group; its rules stay, ungrouped. */
+/** Where the rules of a removed group go: the general group, else the first one left; null when it is the only group. */
+export function groupAfter(p: CompanyProfileInput, id: string): string | null {
+  const rest = ruleGroupsOf(p).filter((g) => g.id !== id);
+  return (rest.find((g) => g.id === GENERAL_GROUP) ?? rest[0])?.id ?? null;
+}
+
+/** Removes a group; its rules go to `groupAfter`. The only group stays as long as it has rules. */
 export function removeRuleGroup(p: CompanyProfileInput, id: string): CompanyProfileInput {
-  return withRuleGroups(withRules(p, rulesOf(p).map((r) => (r.group === id ? inGroup(r, null) : r))), ruleGroupsOf(p).filter((g) => g.id !== id));
+  const to = groupAfter(p, id);
+  if (!to && rulesOf(p).some((r) => r.group === id)) return p;
+  return withRuleGroups(withRules(p, rulesOf(p).map((r) => (r.group === id ? { ...r, group: to! } : r))), ruleGroupsOf(p).filter((g) => g.id !== id));
 }
 
-/** Lists a rule in a group, or in none. */
-export function moveRule(p: CompanyProfileInput, ruleId: string, group: string | null): CompanyProfileInput {
-  return withRules(p, rulesOf(p).map((r) => (r.id === ruleId ? inGroup(r, group) : r)));
+/** Lists a rule in another group. */
+export function moveRule(p: CompanyProfileInput, ruleId: string, group: string): CompanyProfileInput {
+  return withRules(p, rulesOf(p).map((r) => (r.id === ruleId ? { ...r, group } : r)));
 }
 
 /** Turns every rule of a group on or off. */

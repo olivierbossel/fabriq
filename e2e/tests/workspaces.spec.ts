@@ -162,23 +162,24 @@ test.describe("Workspaces", () => {
     await marc.context.close();
   });
 
-  test("the Base rules added on one computer, with their group and values, appear on the other", async ({ app, page, browser }) => {
+  test("predefined rules added on one computer, with their group and values, appear on the other", async ({ app, page, browser }) => {
     const { marc } = await shared(app, page, browser);
     const section = (tab: Locator, name: string) => tab.getByRole("complementary", { name: "Profile sections" }).getByRole("button", { name: new RegExp(`^${name}`) });
     const tab = await app.overlayTab("Profile");
     await section(tab, "Drawing rules").click();
-    await tab.getByRole("button", { name: "Add the Base rules…" }).first().click();
-    const dialog = page.getByRole("dialog", { name: "Base rules" });
+    await tab.getByRole("button", { name: "Add predefined rules…" }).click();
+    await page.getByRole("menuitem", { name: /^Swiss kitchens/ }).click();
+    const dialog = page.getByRole("dialog", { name: "Swiss kitchens" });
     await dialog.getByRole("radio", { name: /^EURO/ }).click();
     await dialog.getByRole("button", { name: "Add 19 rules" }).click();
-    await expect(tab.getByRole("region", { name: "Base", exact: true }).getByRole("listitem")).toHaveCount(19);
+    await expect(tab.getByRole("region", { name: "Swiss kitchens", exact: true }).getByRole("listitem")).toHaveCount(19);
     await exchange(page, marc.page);
 
     const other = await marc.app.overlayTab("Profile");
     await section(other, "Drawing rules").click();
-    await expect(other.getByRole("region", { name: "Base", exact: true }).getByRole("listitem")).toHaveCount(19, { timeout: 20_000 });
+    await expect(other.getByRole("region", { name: "Swiss kitchens", exact: true }).getByRole("listitem")).toHaveCount(19, { timeout: 20_000 });
     await section(other, "Values").click();
-    await expect(other.getByRole("region", { name: "Base", exact: true }).locator('input[value="wall_gap"]')).toBeVisible();
+    await expect(other.getByRole("region", { name: "Swiss kitchens", exact: true }).locator('input[value="wall_gap"]')).toBeVisible();
     await marc.context.close();
   });
 

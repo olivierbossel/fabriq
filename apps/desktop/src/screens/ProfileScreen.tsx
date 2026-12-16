@@ -216,8 +216,8 @@ export function ProfileScreen() {
     <TopBar crumbs={[{ label: t.profile.title }]} status={problems || undefined}>
       {typeof saving === "object" && <span className="hidden max-w-64 truncate text-xs font-medium lg:block" role="alert" title={saving.error}>{pe.status.saveError(saving.error)}</span>}
       {saving === "saving" && <span className="sr-only" role="status">{pe.status.saving}</span>}
-      <IconButton label={pe.importFile} onClick={() => fileInput.current?.click()}><Upload /></IconButton>
-      <IconButton label={pe.exportFile} onClick={() => void doExport()}><Download /></IconButton>
+      <IconButton label={pe.importFile} onClick={() => fileInput.current?.click()}><Download /></IconButton>
+      <IconButton label={pe.exportFile} onClick={() => void doExport()}><Upload /></IconButton>
       <input ref={fileInput} type="file" accept=".json,application/json" className="hidden" tabIndex={-1} aria-hidden="true"
         onChange={(e) => {
           const f = e.target.files?.[0];

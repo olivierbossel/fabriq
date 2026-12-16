@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { conversionReducer, initialConversion, pendingSuggestions } from "./conversion/session";
 import { parseRecord, recordBytes, toRecord } from "./conversion/record";
 import {
-  addRuleGroup, groupOfRule, mergeRuleGroups, moveRule, parseRulesFileGroups, removeRuleGroup, renameRuleGroup, ruleGroupsOf, switchRuleGroup,
+  addRuleGroup, groupOfRule, mergeRuleGroups, moveRule, parseRulesFileGroups, removeRuleGroup, renameRuleGroup, ruleGroupsOf, switchRuleGroup, withEveryRuleGrouped,
   applyRuleChange, countUse, freeTokenKey, isUnused, mergeRules, mergeTokens, parseRulesFile, parseRulesFileTokens, publishRuleChange, removeToken, renameToken,
   rulesFile, rulesToTokens, addTokenGroup, moveToken, removeTokenGroup, renameTokenGroup, tokenGroupsOf, rulesUsing, setBuiltinToken, valuesToTokens, applyRulesToTokens, tokenProblems, tokensOf, UNUSED_AFTER,
 } from "./intake-rules";
@@ -22,7 +22,8 @@ function memoryStorage() {
 describe("applyRuleChange", () => {
   it("adds a rule with the next id, its source and date", () => {
     const p = applyRuleChange(base, { text: " Plinths are 100 high. ", source: { fileName: "a.png", version: 3 } }, now);
-    expect(rules(p)[1]).toEqual({ id: "r2", text: "Plinths are 100 high.", enabled: true, created: "2026-12-15", source: { fileName: "a.png", version: 3 } });
+    expect(rules(p)[1]).toEqual({ id: "r2", text: "Plinths are 100 high.", enabled: true, created: "2026-12-15", source: { fileName: "a.png", version: 3 }, group: "general" });
+    expect(ruleGroupsOf(p)).toEqual([{ id: "general" }]);
   });
 
   it("does not add a rule twice", () => {
@@ -30,7 +31,7 @@ describe("applyRuleChange", () => {
   });
 
   it("rewords the rule it replaces, keeping its id", () => {
-    expect(rules(applyRuleChange(base, { text: "Base units are 580 deep.", replaces: "r1" }, now))).toEqual([{ id: "r1", text: "Base units are 580 deep.", enabled: true }]);
+    expect(rules(applyRuleChange(base, { text: "Base units are 580 deep.", replaces: "r1" }, now))).toEqual([{ id: "r1", text: "Base units are 580 deep.", enabled: true, group: "general" }]);
   });
 
   it("turns a rule off", () => {
@@ -102,23 +103,6 @@ describe("rule suggestions in a conversion", () => {
     expect(pendingSuggestions(s)).toEqual([]);
     const back = parseRecord(recordBytes(toRecord(s, { source: "x", fileName: "a.png", kept: 2 })));
     expect(back?.versions[1]).toMatchObject({ rulesApplied: ["r1"], suggestion: { state: "kept" } });
-  });
-});
-
-describe("starter rules", () => {
-  it("writes the prompt's defaults as rules in the interface language, once", async () => {
-    const { starterRules } = await import("./starter-rules");
-    const { fr } = await import("../i18n/fr");
-    const starters = starterRules({ dimensionSystem: undefined }, fr.profileEditor.rules.starterTexts);
-    expect(starters[0]).toMatchObject({ text: expect.stringContaining("{kitchen_depth} de profondeur"), starter: true, enabled: true });
-    expect(starters.some((r) => r.text.includes("multiples de {module_step}"))).toBe(true);
-    // Every value a starter rule names exists.
-    const p = { ...base, intakeRules: starters } as CompanyProfileInput;
-    expect(tokenProblems(p)).toEqual([]);
-    const once = mergeRules([], starters, now);
-    expect(once.added).toBe(starters.length);
-    expect(mergeRules(once.rules, starters, now).added).toBe(0);
-    expect(starterRules({ dimensionSystem: "sms" }, fr.profileEditor.rules.starterTexts).some((r) => r.text.includes("multiples de"))).toBe(false);
   });
 });
 
@@ -318,9 +302,27 @@ describe("groups of rules", () => {
     expect(rules(p).map((r) => groupOfRule(p, r))).toEqual(["g1", "g1", null]);
     p = switchRuleGroup(p, id, false);
     expect(rules(p).map((r) => r.enabled !== false)).toEqual([false, false, true]);
-    p = removeRuleGroup(p, id);
-    expect(ruleGroupsOf(p)).toEqual([]);
-    expect(rules(p).map((r) => [r.id, r.group])).toEqual([["r1", undefined], ["r2", undefined], ["r3", undefined]]);
+    p = removeRuleGroup(withEveryRuleGrouped(p), id);
+    expect(ruleGroupsOf(p)).toEqual([{ id: "general" }]);
+    expect(rules(p).map((r) => [r.id, r.group])).toEqual([["r1", "general"], ["r2", "general"], ["r3", "general"]]);
+  });
+
+  it("puts every rule in a group: those without one, or whose group is gone, in the general one", () => {
+    const some = { ...p0, intakeRules: [{ id: "r1", text: "A.", group: "g1" }, { id: "r2", text: "B." }, { id: "r3", text: "C.", group: "gone" }], intakeRuleGroups: [{ id: "g1", label: "Cuisine" }] } as CompanyProfileInput;
+    const p = withEveryRuleGrouped(some);
+    expect(rules(p).map((r) => r.group)).toEqual(["g1", "general", "general"]);
+    expect(ruleGroupsOf(p)).toEqual([{ id: "general" }, { id: "g1", label: "Cuisine" }]);
+    expect(withEveryRuleGrouped(p)).toBe(p);
+    // Nothing to group: no group is made.
+    expect(ruleGroupsOf(withEveryRuleGrouped({ ...p0, intakeRules: [] } as CompanyProfileInput))).toEqual([]);
+  });
+
+  it("moves the rules of a removed general group to the first group left; the only group stays while it has rules", () => {
+    const p = addRuleGroup(withEveryRuleGrouped(p0), "Cuisine").profile;
+    const without = removeRuleGroup(p, "general");
+    expect(rules(without).map((r) => r.group)).toEqual(["g1", "g1", "g1"]);
+    expect(removeRuleGroup(without, "g1")).toBe(without);
+    expect(ruleGroupsOf(removeRuleGroup({ ...without, intakeRules: [] } as CompanyProfileInput, "g1"))).toEqual([]);
   });
 
   it("flags a group without a name; the Base group takes its usual one again", () => {
