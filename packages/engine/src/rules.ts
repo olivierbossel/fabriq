@@ -4,6 +4,7 @@ import type { EngineMessage } from "./messages.ts";
 import { cabinetNodes, type ResolvedCabinet } from "./normalize.ts";
 import { round1 } from "./units.ts";
 import { MAX_SLOPE_ANGLE, roundAngle, slopeOf } from "./slope.ts";
+import { unturned } from "./grain.ts";
 import type { PartLine } from "./parts.ts";
 import type { CompanyProfile, Machine } from "./profile.ts";
 
@@ -26,14 +27,14 @@ const valid = (p: PartLine) => p.length > 0 && p.width > 0;
 export const invalidDimension: Rule = ({ parts }) =>
   parts.filter((p) => !valid(p)).map((p) => partMsg(p, "invalid_dimension", "blocking", { length: p.length, width: p.width }));
 
-/** The part must fit its board's sheet after trim. Rotation only for boards without grain. */
+/** The part must fit its board's sheet after trim. Rotation only for boards and parts without grain. */
 export const partExceedsSheet: Rule = ({ parts, profile }) =>
   parts.filter(valid).flatMap((p) => {
     const b = profile.boards.find((x) => x.id === p.boardId);
     if (!b) return [];
     const L = b.sheetLength - 2 * b.sheetTrim;
     const W = b.sheetWidth - 2 * b.sheetTrim;
-    const fits = (p.length <= L && p.width <= W) || (!b.grain && p.length <= W && p.width <= L);
+    const fits = (p.length <= L && p.width <= W) || (!b.grain && p.grain !== "length" && p.length <= W && p.width <= L);
     return fits ? [] : [partMsg(p, "part_exceeds_sheet", "blocking", { length: p.length, width: p.width, sheetLength: L, sheetWidth: W, boardId: b.id })];
   });
 
@@ -62,17 +63,20 @@ export const machineLimits: Rule = ({ parts, profile }) =>
     return out;
   });
 
+/** The parts of `role` with their usual length and width (a door's height and width…), whatever their grain. */
+const byRole = (parts: readonly PartLine[], ...roles: PartLine["role"][]) => parts.filter((p) => roles.includes(p.role)).map(unturned);
+
 export const shelfSpan: Rule = ({ parts, profile }) => {
   const max = profile.construction.maxShelfSpan;
-  return parts
-    .filter((p) => (p.role === "fixed_shelf" || p.role === "adjustable_shelf" || p.role === "glass_shelf") && p.length > max)
+  return byRole(parts, "fixed_shelf", "adjustable_shelf", "glass_shelf")
+    .filter((p) => p.length > max)
     .map((p) => partMsg(p, "shelf_span_exceeded", "warning", { span: p.length, max }));
 };
 
 export const doorSize: Rule = ({ parts, profile }) => {
   const c = profile.construction;
   const maxHeight = Math.max(...c.hingeTable.map((r) => r.maxDoorHeight));
-  return parts.filter((p) => p.role === "door").flatMap((p) => {
+  return byRole(parts, "door").flatMap((p) => {
     const out: EngineMessage[] = [];
     if (p.width > c.maxDoorWidth) out.push(partMsg(p, "door_too_wide", "warning", { width: p.width, max: c.maxDoorWidth }));
     if (p.length > maxHeight) out.push(partMsg(p, "door_too_tall", "blocking", { height: p.length, max: maxHeight }));
@@ -83,8 +87,8 @@ export const doorSize: Rule = ({ parts, profile }) => {
 /** Drawer fronts: `width` is the front height (length runs across the cabinet). */
 export const drawerFront: Rule = ({ parts, profile }) => {
   const min = profile.construction.drawer.minFrontHeight;
-  return parts
-    .filter((p) => p.role === "drawer_front" && p.width > 0 && p.width < min)
+  return byRole(parts, "drawer_front")
+    .filter((p) => p.width > 0 && p.width < min)
     .map((p) => partMsg(p, "drawer_front_too_small", "blocking", { height: p.width, min }));
 };
 
@@ -120,7 +124,7 @@ export const glassSize: Rule = ({ parts, profile }) => {
 /** Lift-up doors and drop-down flaps: their mechanisms need a minimum size and carry a maximum one. */
 export const flapSize: Rule = ({ parts, profile }) => {
   const l = profile.construction.limits;
-  return parts.filter((p) => valid(p) && p.role === "flap").flatMap((p) => {
+  return byRole(parts, "flap").filter(valid).flatMap((p) => {
     if (p.width < l.flapMinWidth || p.length < l.flapMinHeight) {
       return [partMsg(p, "flap_too_small", "blocking", { height: p.length, width: p.width, minHeight: l.flapMinHeight, minWidth: l.flapMinWidth })];
     }

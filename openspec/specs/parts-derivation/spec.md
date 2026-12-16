@@ -153,3 +153,14 @@ Under a sloped top, every piece the slope reaches SHALL be cut to it and SHALL c
 #### Scenario: Same parts, different cuts
 - **WHEN** two uprights have the same blank size but different angles
 - **THEN** they are two part lines
+
+### Requirement: Parts with a turned grain
+A turned part SHALL have its length and width swapped with its edges (length 1 and 2 with width 1 and 2) and its angled cuts, SHALL be marked `turned`, SHALL keep its length along the sheet whatever the board, and SHALL NOT merge with a part that is not turned. Glass and the sloped top SHALL keep their direction. A turned plinth front or fascia SHALL be cut in lengths that fit the sheet's width.
+
+#### Scenario: One door turned
+- **WHEN** one of four equal doors is turned
+- **THEN** the parts list has a line of three doors and a line of one, with length and width swapped
+
+#### Scenario: Drawer front
+- **WHEN** a drawer front is turned
+- **THEN** the sides, ends and bottom of its box are unchanged

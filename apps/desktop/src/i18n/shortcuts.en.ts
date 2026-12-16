@@ -73,6 +73,8 @@ export const shortcutsEn = {
     divideHeight: "Divide in height",
     backPanel: "Back panel",
     equalise: "Equal widths",
+    turnGrain: "Turn grain",
+    turnFronts: "Turn grain, all fronts",
     columnHeight: "Column height",
     columnDepth: "Column depth",
     columnFullSize: "Column full size",

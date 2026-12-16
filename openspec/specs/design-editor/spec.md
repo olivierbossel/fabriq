@@ -276,3 +276,21 @@ The Top panel of a cabinet SHALL offer Slope (Level, Low left, Low right) and, w
 #### Scenario: Column sizes
 - **WHEN** a unit has a column of its own height
 - **THEN** Slope is disabled and its explanation says to give the columns the cabinet's size first
+
+### Requirement: Turning the grain
+In the Design step, a piece clicked in 3D, or the front or board the selection names, SHALL show an arrow along its grain and a bar with its name, its length × width, Turn grain and, on a front, All fronts (the fronts of the cabinet shown, or of the whole unit). When every front is turned already, All fronts SHALL turn them back. The bar SHALL say when the piece no longer fits the sheet and when its direction is fixed. Each line of the parts list, in Design and in Build, SHALL have a button that turns all its pieces. Each turn SHALL be one undo step. With all units shown in Build, the list SHALL only show.
+
+#### Scenario: Turn from the 3D view
+- **WHEN** the user clicks a door in 3D and presses Turn grain
+- **THEN** the arrow and the decor turn, and the parts list, the cutting plan and the exports show length and width swapped
+
+#### Scenario: Too large for the sheet
+- **WHEN** a side of a 2400 mm cabinet is turned
+- **THEN** the bar says it is too large for the sheet, with the sheet's size
+
+### Requirement: Leaving a size field
+Leaving a size field SHALL apply only what was typed since it last showed the design's value.
+
+#### Scenario: Enter then leave at once
+- **WHEN** the user types a height, presses Enter and leaves the field at once
+- **THEN** the new height stays

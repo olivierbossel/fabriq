@@ -419,6 +419,7 @@ export const fr: Messages = {
     parts: (n) => plural(n, "pièce", "pièces"),
     head: { part: "Pièce", board: "Panneau", length: "Longueur", width: "Largeur", qty: "Qté", scale: "Longueur à l’échelle", edges: "Chants" },
     edgesAll: "tous",
+    turn: "Inverser le fil (échanger longueur et largeur)",
     side: { length1: "L1", length2: "L2", width1: "l1", width2: "l2" },
   },
 

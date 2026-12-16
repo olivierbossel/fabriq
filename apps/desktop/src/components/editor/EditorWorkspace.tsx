@@ -1,4 +1,4 @@
-import type { Build, CompanyProfile, Design, HandleRef, MaterialRef, Redistribution } from "@timbr/engine";
+import type { Build, CompanyProfile, Design, HandleRef, MaterialRef, PieceRef, Redistribution } from "@timbr/engine";
 import { sceneFittings } from "../../lib/editor/scene-fittings";
 import { addElementAt, addTrim, equaliseColumns, fasciasOf, lookup, columnSizeRange, mergeFascias, removeTrim, setCabinetWidth, setColumnSize, setFront, split, trimIdOfSource, unitSource, type NewElement } from "@timbr/engine";
 import { Redo2, Undo2 } from "lucide-react";
@@ -19,6 +19,7 @@ import { duplicateCabinet } from "../../lib/design-edit";
 import { evaluate } from "../../lib/evaluate";
 import { mm } from "../../lib/format";
 import { ariaKeys, KEYMAP, useShortcuts } from "../../lib/shortcuts";
+import { GRAIN_FRONTS, grainTarget, pieceKey, turnFronts, turnLine } from "../../lib/editor/grain";
 import { focusField, selectionColumn } from "../../lib/editor/column-size";
 import { openCabinetPanel, slopeTop } from "../../lib/editor/slope";
 import { ErrorBoundary } from "../ErrorBoundary";
@@ -27,6 +28,7 @@ import { Segmented } from "../Field";
 import { KeyTab, TipWithKeys } from "../shell/Keys";
 import { IconButton } from "../shell/TopBar";
 import { CABINET_PANELS, EditorContext, type CabinetPanel, type EditorApi, type EditorTab } from "./context";
+import { GrainBar } from "./GrainBar";
 import { ElevationEditor } from "./ElevationEditor";
 import { PickerDialog } from "../shell/PickerDialog";
 import { FurnitureElevation } from "../FurnitureElevation";
@@ -136,6 +138,11 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
     setSelection((s) => (s.ref.cabinetId === id ? s : cabinetSelection(id)));
   }, []);
 
+  // The piece clicked in 3D (a side, one leaf of a double door), until something else is selected; without one, what the
+  // selection names. The grain arrow, the bar and their keys act on it.
+  const [picked, setPicked] = useState<{ piece: PieceRef; selection: Selection; trim: string | null } | null>(null);
+  const pickedPiece = picked && picked.selection === selection && picked.trim === trimState ? picked.piece : null;
+
   const setTab = useCallback((next: EditorTab) => {
     setTabState(next);
     // Interior work wants the fronts out of the way; front work wants them closed.
@@ -242,6 +249,19 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
   };
   const fullHeight = design.cabinets.find((c) => c.id === column?.cabinetId);
 
+  // The grain: a change applies to a valid, recorded design only (its build names the pieces).
+  const selected = useMemo(() => selectionMatcher(shown, sel), [shown, sel]);
+  const isSelected = useMemo(() => (trim ? (src: string) => src === unitSource(trim) : selected), [trim, selected]);
+  const named = trim !== null || (sel.kind !== "cabinet" && sel.kind !== "column" && sel.kind !== "compartment");
+  const target = useMemo(() => grainTarget(shownBuild, profile, pickedPiece, named ? isSelected : null), [shownBuild, profile, pickedPiece, named, isSelected]);
+  const grainOf = useMemo(() => new Set(target?.pieces.map(pieceKey)), [target]);
+  const turn = (next: Design) => {
+    if (!current || draft || next === design) return false;
+    apply(next);
+  };
+  const turnTarget = () => (target ? turn(turnLine(design, build, profile, target.line, target.pieces)) : false);
+  const turnAllFronts = () => turn(turnFronts(design, build, profile, whole ? null : cabinetId));
+
   // Escape goes up one level and Delete removes the selection (outside text fields, dialogs and drags: a drag takes
   // Escape in the tool scope, above this one). Letters work outside text fields.
   const k = KEYMAP.design;
@@ -295,6 +315,8 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
       if (next === design) return false;
       apply(next);
     } },
+    { id: "turnGrain", keys: k.turnGrain, label: ka.turnGrain, group: "edit", run: turnTarget },
+    { id: "turnFronts", keys: k.turnFronts, label: ka.turnFronts, group: "edit", run: turnAllFronts },
     { id: "column.height", keys: k.columnHeight, label: ka.columnHeight, group: "edit", run: focusColumn("column-height") },
     { id: "column.depth", keys: k.columnDepth, label: ka.columnDepth, group: "edit", run: focusColumn("column-depth") },
     { id: "column.fullSize", keys: k.columnFullSize, label: ka.columnFullSize, group: "edit", run: resizeColumn(() => [fullHeight?.height ?? 0, fullHeight?.depth ?? 0]) },
@@ -330,6 +352,8 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
     { id: "divideAcross", keys: k.divideAcross, label: ka.divideAcross, group: "add", run: divide("width") },
     { id: "divideHeight", keys: k.divideHeight, label: ka.divideHeight, group: "add", run: divide("height") },
     { id: "parent", keys: k.parent, label: t.keys.a.parent, group: "selection", run: () => {
+      // A side or a top picked in 3D, with its cabinet selected: let go of it first.
+      if (pickedPiece && !named) return setPicked(null);
       // A piece of the unit selected: back to the cabinet selection.
       if (trim) return setTrim(null);
       // An open panel of the cabinet menu closes first.
@@ -371,8 +395,6 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
     { id: "cabinet.next", keys: k.nextCabinet, label: t.project.nextCabinet, group: "view", run: () => stepCabinet(1) },
   ], t.keys.steps.design);
 
-  const selected = useMemo(() => selectionMatcher(shown, sel), [shown, sel]);
-  const isSelected = useMemo(() => (trim ? (src: string) => src === unitSource(trim) : selected), [trim, selected]);
   // The whole-unit view: the cabinet under the pointer lights up in 3D; a click opens it for editing, with the piece
   // clicked (a door, a shelf) selected.
   const [overCabinet, setOverCabinet] = useState<string | null>(null);
@@ -387,12 +409,16 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
     setOverCabinet(null);
     setSelection(s ?? cabinetSelection(id));
   }, [design]);
+  // A click in 3D: the selection it names, and the very piece for its grain. On an open front, which the click shuts,
+  // the selection stays.
   const selectSource = useCallback((src: string) => {
     const piece = trimIdOfSource(src);
-    if (piece) return setTrim(piece);
-    const s = selectionOfPath(design, src);
-    if (s) setSelection(s);
-  }, [design]);
+    const s = piece ? null : selectionOfPath(design, src);
+    if (piece) setTrim(piece);
+    else if (s) setSelection(s);
+    setPicked((p) => p && { ...p, selection: s ?? selection, trim: piece ?? (s ? null : trimState) });
+  }, [design, selection, trimState]);
+  const pickPiece = useCallback((piece: PieceRef) => setPicked({ piece, selection, trim: trimState }), [selection, trimState]);
 
   const finishOf = useFinishOf(design, profile);
   // The hardware in the 3D view: hinges, runners, shelf pins, feet, hangers and lift systems.
@@ -402,8 +428,9 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
       <Suspense fallback={<p className="absolute inset-x-4 top-16 text-xs text-muted-foreground" role="status">{t.preview3d.loading}</p>}>
         <Preview3D keys="design" layout={shownBuild.layout} cabinets={shownBuild.cabinets} boards={profile.boards} finishOf={finishOf} activePart={hovered} onHoverPart={setHovered}
           fittings={fittings}
-          onSelectSource={selectSource} isSelected={isSelected} litCabinet={whole ? overCabinet : null} litSource={whole ? overPiece : null} focus={cabinetId} open={open} onOpenChange={setOpen}>
+          onSelectSource={selectSource} onPickPiece={pickPiece} grainOf={grainOf} isSelected={isSelected} litCabinet={whole ? overCabinet : null} litSource={whole ? overPiece : null} focus={cabinetId} open={open} onOpenChange={setOpen}>
           {CHECKS_UI && <WarningsPanel design={design} build={build} onSelect={setSelection} />}
+          {target && <GrainBar target={target} onTurn={turnTarget} onTurnFronts={GRAIN_FRONTS.has(target.line.role) ? turnAllFronts : null} />}
         </Preview3D>
       </Suspense>
     </ErrorBoundary>

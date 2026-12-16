@@ -247,6 +247,17 @@ export const editor3dIt: typeof editor3dEn = {
     inUse: "In questo modulo",
   },
 
+  grain: {
+    label: "Venatura",
+    turn: "Ruota venatura",
+    turnHint: "Scambia lunghezza e larghezza",
+    allFronts: "Tutti i frontali",
+    allFrontsHint: "Ruota la venatura di tutti i frontali mostrati",
+    lengthIsGrain: "La lunghezza segue la venatura",
+    fixed: "La direzione di questo pezzo è fissa.",
+    oversize: (l: string, w: string) => `Troppo grande per il pannello con questa venatura (${l} × ${w})`,
+  },
+
   view: {
     camera: "Vista",
     presets: { front: "Fronte", threeQuarter: "3/4", side: "Lato", top: "Alto" },

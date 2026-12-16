@@ -1,4 +1,4 @@
-import { migrateDesign, sampleSwissWorkshop, withValueAtPath, type Design, type DesignV1Input } from "@timbr/engine";
+import { migrateDesign, sampleSwissWorkshop, setTurned, withValueAtPath, type Design, type DesignV1Input } from "@timbr/engine";
 import { describe, expect, it } from "vitest";
 import { KINDS, reworkText, runRework, type HttpRequest, type HttpResponse, type ProviderConfig, type ReworkOptions } from "../src/index.ts";
 
@@ -63,6 +63,23 @@ describe("rework", () => {
     if (r.status !== "ok") return;
     expect(r.design.cabinets[0]!.columns[1]!.root.elements?.[0]).toMatchObject({ type: "drawers", count: 4 });
     expect(r.conflicts).toEqual([]);
+  });
+
+  it("still carries the first reading's instructions after many rounds", async () => {
+    const t = scripted(answer({ design: fourDrawers }));
+    await run(t.transport, { instructions: "oak fronts", earlier: ["a", "b", "c", "d"] });
+    expect(t.userText(0)).toContain("oak fronts");
+  });
+
+  it("keeps the turned grains without telling the model about them", async () => {
+    const turned = setTurned(current, [{ source: "c1/sideL", role: "side" }], true);
+    const cab = turned.cabinets[0]!;
+    expect(cab.turned).toHaveLength(1);
+    const t = scripted(answer({ design: fourDrawers }));
+    const r = await run(t.transport, { current: turned, keep: [{ path: "cabinets.0.turned.0.source", value: "sideL" }] });
+    expect(t.userText(0)).not.toContain("turned");
+    expect(r.status === "ok" && r.design.cabinets[0]!.turned).toEqual(cab.turned);
+    expect(r.status === "ok" && r.conflicts).toEqual([]);
   });
 
   it("names kept values in version 1 terms", () => {
