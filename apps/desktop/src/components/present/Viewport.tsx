@@ -8,14 +8,14 @@ import { Color, RectAreaLight, Vector3, type DirectionalLight, type Group, type 
 import { PhysicalCamera } from "three-gpu-pathtracer";
 import { WebGPURenderer } from "three/webgpu";
 import { frontMotions, sceneHandles } from "../../lib/editor/motion";
-import { boxOBB, customBase, frontList, frontScene, openRequest, requestFront, resolveOpenFronts, type OBB, type OpenEntry, type ResolvedFronts } from "../../lib/editor/open-fronts";
+import { customBase, frontList, frontScene, openRequest, requestFront, resolveOpenFronts, type OBB, type OpenEntry, type ResolvedFronts } from "../../lib/editor/open-fronts";
 import { useReducedMotion } from "../../lib/use-reduced-motion";
 import { useFrontTransitions, type FrontInteraction, type FrontTransitions } from "../three/useFrontTransitions";
 import { sceneBounds, type Vec3 } from "../../lib/preview3d";
-import { aspectRatio, cameraDepth, cameraPose, EYE_HEIGHT, fitFrame, focusDistance, frameDistance, outputSize, WALL_CLEARANCE, type CameraPose } from "../../lib/scene/camera";
+import { aspectRatio, cameraDepth, cameraPose, fitFrame, focusDistance, framePose, hiddenFrom, outputSize, type CameraPose } from "../../lib/scene/camera";
 import { moveTowards, placeAt, placeExactly, turn, type Blocked, type Move, type PlacedMeuble, type RoomLimits } from "../../lib/scene/placement";
 import { ENVIRONMENT_SPECS } from "../../lib/scene/presets";
-import { roomLayout, roomObstacles, type Box3, type RoomLayout } from "../../lib/scene/room";
+import { frontObstacles, limitsOf, roomLayout, windowsOf, type Box3, type RoomLayout } from "../../lib/scene/room";
 import { ShelfDecor } from "./Decor";
 import { EnvironmentStore, placeEnvironment, type LoadedEnvironment, type PlacedEnvironment } from "./environment";
 import { FurnitureModel, type CarcassHandlers } from "./FurnitureModel";
@@ -176,26 +176,6 @@ export function toLocal(o: OBB, m: PlacedMeuble): OBB {
   return { c: [l[0] + m.pivot[0], l[1] + m.pivot[1], l[2] + m.pivot[2]], u: [inv(o.u[0]), inv(o.u[1]), inv(o.u[2])], e: o.e };
 }
 
-/** Where the camera frames a placed meuble from its front, inside the room. */
-function framePose(m: PlacedMeuble, cam: Pick<SceneSettings["camera"], "focalLength" | "aspect">, room: RoomLimits): { position: Vec3; target: Vec3 } {
-  const a = (m.rotation * Math.PI) / 180;
-  const dir: Vec3 = [Math.sin(a), 0, Math.cos(a)];
-  const [w, h, d] = m.size;
-  const dist = frameDistance({ min: [0, 0, 0], max: [w, h, 0] }, cam.focalLength, aspectRatio(cam.aspect));
-  const target: Vec3 = [m.position[0], Math.min(h * 0.5, EYE_HEIGHT), m.position[2]];
-  const reach = dist + d / 2;
-  const eye = Math.max(EYE_HEIGHT, Math.min(h * 0.75, 1600));
-  let position: Vec3 = [target[0] + dir[0] * reach, eye, target[2] + dir[2] * reach];
-  const lim = { x: room.width / 2 - WALL_CLEARANCE, z0: WALL_CLEARANCE, z1: room.depth - WALL_CLEARANCE };
-  const k = Math.min(
-    1,
-    position[2] > lim.z1 ? (lim.z1 - target[2]) / (position[2] - target[2]) : position[2] < lim.z0 ? (lim.z0 - target[2]) / (position[2] - target[2]) : 1,
-    Math.abs(position[0]) > lim.x ? (Math.sign(position[0]) * lim.x - target[0]) / (position[0] - target[0]) : 1,
-  );
-  if (k < 1) position = [target[0] + (position[0] - target[0]) * k, eye, target[2] + (position[2] - target[2]) * k];
-  return { position, target };
-}
-
 type Drag = {
   id: string;
   pointerId: number;
@@ -257,12 +237,11 @@ function Stage({ settings, meubles, handle, onFreeCamera, busy, onFronts, onFron
   useEffect(() => onPlaced?.(rest.meubles), [rest.meubles, onPlaced]);
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
-  const limits = (l: RoomLayout): RoomLimits => ({ width: l.width, depth: l.depth, height: l.height });
 
   // Every meuble's front transitions, settled at once before a render.
   const settlers = useRef(new Map<string, FrontTransitions>());
 
-  // The environment: read (1k bundled or 4k downloaded), its sun taken out, turned so the sun comes through the window.
+  // The environment: read (1k bundled or 4k downloaded), its sun taken out, turned so the sun comes through the main window.
   const [loaded, setLoaded] = useState<LoadedEnvironment | null>(null);
   useEffect(() => {
     let live = true;
@@ -271,7 +250,10 @@ function Stage({ settings, meubles, handle, onFreeCamera, busy, onFronts, onFron
       live = false;
     };
   }, [store, environment.id]);
-  const placed: PlacedEnvironment | null = useMemo(() => (loaded && loaded.id === environment.id ? placeEnvironment(loaded, environment.rotation) : null), [loaded, environment.id, environment.rotation]);
+  // The way each window looks out, the main one first: the sun comes through that one.
+  const ways = windowsOf(rest).map((w) => w.out);
+  const waysKey = ways.join("|");
+  const placed: PlacedEnvironment | null = useMemo(() => (loaded && loaded.id === environment.id ? placeEnvironment(loaded, environment.rotation, ways) : null), [loaded, environment.id, environment.rotation, waysKey]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => placed?.texture.dispose(), [placed]);
 
   const sun = useRef<DirectionalLight>(null);
@@ -303,20 +285,21 @@ function Stage({ settings, meubles, handle, onFreeCamera, busy, onFronts, onFron
     const fill = bounce.current;
     if (fill && placed) {
       // Daylight through the window (the sky portal's colour) and the sun bouncing off the floor.
-      const [r, g, b] = placed.portal.color;
+      const [r, g, b] = placed.portals[0]!.color;
       const [sr, sg, sb] = placed.sun?.color ?? [r, g, b];
       fill.visible = !layout.studio;
       fill.color.setRGB(r, g, b);
       fill.groundColor.setRGB(sr * 0.8, sg * 0.7, sb * 0.55);
-      fill.intensity = (placed.portal.radiance * PREVIEW_PORTAL + (placed.sun?.intensity ?? 0) * PREVIEW_BOUNCE) * environment.intensity;
+      fill.intensity = (placed.portals[0]!.radiance * PREVIEW_PORTAL + (placed.sun?.intensity ?? 0) * PREVIEW_BOUNCE) * environment.intensity;
     }
     invalidate();
   }, [placed, environment, scene, renderer, invalidate, layout.depth, layout.studio]);
 
   // Camera: the preset's pose (or the free one); depth of field on the target.
     const controls = useRef<CameraControls>(null);
-  const pose: CameraPose = useMemo(() => cameraPose(cam.preset, cam, rest.furniture, rest), [cam, rest]);
+  const pose: CameraPose = useMemo(() => cameraPose(cam.preset, cam, rest.focus, rest), [cam, rest]);
   const settingCamera = useRef(false);
+  const seeThroughRef = useRef(() => {});
   const applied = useRef<string | null>(null);
   useEffect(() => {
     camera.fov = pose.fov;
@@ -333,9 +316,23 @@ function Stage({ settings, meubles, handle, onFreeCamera, busy, onFronts, onFron
     settingCamera.current = true;
     void c.setLookAt(pose.position[0] / 1000, pose.position[1] / 1000, pose.position[2] / 1000, pose.target[0] / 1000, pose.target[1] / 1000, pose.target[2] / 1000, false).then(() => {
       settingCamera.current = false;
+      seeThroughRef.current();
       invalidate();
     });
   }, [pose, cam.aspect, cam.depthOfField, cam.fStop, camera, invalidate]);
+
+  // A room made from a plan: what stands between the camera and the furniture is hidden, as the camera moves.
+  const [hidden, setHidden] = useState<readonly string[]>([]);
+  const restRef = useRef(rest);
+  restRef.current = rest;
+  const seeThrough = useCallback(() => {
+    const p = camera.position;
+    const next = hiddenFrom([p.x * 1000, p.y * 1000, p.z * 1000], restRef.current);
+    setHidden((was) => (was.join() === next.join() ? was : next));
+  }, [camera]);
+  seeThroughRef.current = seeThrough;
+  useEffect(() => seeThrough(), [rest, pose, seeThrough]);
+  const hiddenSet = useMemo(() => new Set(hidden), [hidden]);
 
   // Dragging a meuble by its carcass: along the floor, snapped, never into a wall or another meuble.
   const drag = useRef<Drag | null>(null);
@@ -378,7 +375,7 @@ function Stage({ settings, meubles, handle, onFreeCamera, busy, onFronts, onFron
         (e.target as unknown as Element).setPointerCapture(e.pointerId);
         drag.current = {
           id, pointerId: e.pointerId, start: at, from, bounds: boundsOf(input.layout), others: l.meubles.filter((m) => m.id !== id),
-          limits: limits(l), frozen: { width: l.width, depth: l.depth }, moved: false, last: null, controls: controls.current?.enabled ?? true,
+          limits: limitsOf(l), frozen: { width: l.width, depth: l.depth }, moved: false, last: null, controls: controls.current?.enabled ?? true,
         };
         // The camera does not orbit while a meuble is held.
         if (controls.current) controls.current.enabled = false;
@@ -431,20 +428,21 @@ function Stage({ settings, meubles, handle, onFreeCamera, busy, onFronts, onFron
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
       if (settings.render.engine === "fast") return renderer.fast(scene, camera, width, height);
-      // The window becomes a sky portal for the path tracer only (the preview has no use for it).
-      const win = layout.window;
-      let portal: RectAreaLight | null = null;
-      if (win && placed && !layout.studio) {
-        const w = (win.z1 - win.z0) / 1000;
-        const h = (win.y1 - win.y0) / 1000;
-        portal = new RectAreaLight(new Color().setRGB(...placed.portal.color), placed.portal.radiance * environment.intensity, w, h);
-        const x = (layout.width / 2 + layout.wall) / 1000;
-        portal.position.set(x, (win.y0 + win.y1) / 2000, (win.z0 + win.z1) / 2000);
-        portal.lookAt(0, (win.y0 + win.y1) / 2000, (win.z0 + win.z1) / 2000);
-        (portal as RectAreaLight & { visibleToCameraRays: boolean }).visibleToCameraRays = false;
-        scene.add(portal);
-        portal.updateMatrixWorld();
-      }
+      // Each window becomes a sky portal for the path tracer only (the preview has no use for them).
+      const portals = placed && !layout.studio ? windowsOf(layout).map(({ wall, opening: o, out }, i) => {
+        const sky = placed.portals[i] ?? placed.portals[0]!;
+        const light = new RectAreaLight(new Color().setRGB(...sky.color), sky.radiance * environment.intensity, (o.to - o.from) / 1000, (o.y1 - o.y0) / 1000);
+        const t = (o.from + o.to) / 2;
+        const y = (o.y0 + o.y1) / 2000;
+        const x = (wall.a[0] + wall.dir[0] * t + out[0] * wall.thickness) / 1000;
+        const z = (wall.a[1] + wall.dir[1] * t + out[2] * wall.thickness) / 1000;
+        light.position.set(x, y, z);
+        light.lookAt(x - out[0], y, z - out[2]);
+        (light as RectAreaLight & { visibleToCameraRays: boolean }).visibleToCameraRays = false;
+        scene.add(light);
+        light.updateMatrixWorld();
+        return light;
+      }) : [];
       // The 4k image, when downloaded, lights and shows the final render (the preview keeps the 1k one).
       const s = scene as Scene & { environment: unknown; background: unknown; environmentIntensity: number };
       const shown = { environment: s.environment, background: s.background, intensity: s.environmentIntensity };
@@ -455,15 +453,17 @@ function Stage({ settings, meubles, handle, onFreeCamera, busy, onFronts, onFron
       if (fill) fill.visible = false;
       let sharp: PlacedEnvironment | null = null;
       if (hd) {
-        sharp = placeEnvironment(await store.load(environment.id, hd), environment.rotation);
+        sharp = placeEnvironment(await store.load(environment.id, hd), environment.rotation, windowsOf(layout).map((w) => w.out));
         s.environment = sharp.texture;
         if (environment.background !== "hidden") s.background = sharp.texture;
       }
       try {
         return await renderer.pathTrace(scene, camera, { width, height, samples: settings.render.samples, denoise: settings.render.denoise, exposure: layout.studio ? 1 : INTERIOR_EXPOSURE, onProgress });
       } finally {
-        if (portal) scene.remove(portal);
-        portal?.dispose();
+        for (const light of portals) {
+          scene.remove(light);
+          light.dispose();
+        }
         s.environmentIntensity = shown.intensity;
         if (fill) fill.visible = fillShown;
         if (sharp) {
@@ -483,18 +483,18 @@ function Stage({ settings, meubles, handle, onFreeCamera, busy, onFronts, onFron
       const l = layoutRef.current;
       const from = l.meubles.find((m) => m.id === id);
       const input = meubles.find((m) => m.id === id);
-      return from && input ? turn(from, boundsOf(input.layout), by, l.meubles.filter((m) => m.id !== id), limits(l)) : null;
+      return from && input ? turn(from, boundsOf(input.layout), by, l.meubles.filter((m) => m.id !== id), limitsOf(l)) : null;
     },
     place: (id, at) => {
       const l = layoutRef.current;
       const from = l.meubles.find((m) => m.id === id);
       const input = meubles.find((m) => m.id === id);
-      return from && input ? placeExactly(from, boundsOf(input.layout), at, l.meubles.filter((m) => m.id !== id), limits(l)) : null;
+      return from && input ? placeExactly(from, boundsOf(input.layout), at, l.meubles.filter((m) => m.id !== id), limitsOf(l)) : null;
     },
     frame: (id) => {
       const l = layoutRef.current;
       const m = l.meubles.find((x) => x.id === id);
-      return m ? framePose(m, cam, limits(l)) : null;
+      return m ? framePose(m, cam, l) : null;
     },
     placed: () => layoutRef.current.meubles,
   }), [kit, settings, camera, scene, renderer, invalidate, layout, placed, environment, store, meubles, cam]);
@@ -516,12 +516,15 @@ function Stage({ settings, meubles, handle, onFreeCamera, busy, onFronts, onFron
           applied.current = `${free.position.join()}|${free.target.join()}`;
           onFreeCamera(free);
         }}
-        onChange={() => invalidate()} />
+        onChange={() => {
+          seeThrough();
+          invalidate();
+        }} />
       <hemisphereLight ref={bounce} visible={false} />
       <directionalLight ref={sun} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0003} shadow-normalBias={0.02} shadow-radius={3}
         shadow-camera-left={-7} shadow-camera-right={7} shadow-camera-top={7} shadow-camera-bottom={-7} shadow-camera-near={1} shadow-camera-far={30} />
       <group scale={0.001}>
-        <RoomModel room={layout} floor={room.floor} wallColor={room.wallColor} floorTexture={room.floorTexture} wallTexture={room.wallTexture} kit={kit} onReady={onReady} />
+        <RoomModel room={layout} hidden={hiddenSet} floor={room.floor} wallColor={room.wallColor} floorTexture={room.floorTexture} wallTexture={room.wallTexture} kit={kit} onReady={onReady} />
         <Props props={rest.props} kit={kit} ceiling={layout.height} onReady={onReady} />
         {shown.map((m) => {
           const at = layout.meubles.find((x) => x.id === m.id);
@@ -559,7 +562,7 @@ function MeubleStage({ m, at, placed, rest, placement, kit, busy, onReady, carca
   const handles = useMemo(() => sceneHandles(m.cabinets, m.layout), [m.cabinets, m.layout]);
   const info = useMemo(() => frontList(m.cabinets, m.layout, full, handles), [m.cabinets, m.layout, full, handles]);
   const around = useMemo(() => {
-    const walls = roomObstacles(rest).map((b) => toLocal(boxOBB(b.min, b.max), placed));
+    const walls = frontObstacles(rest).map((b) => toLocal(b, placed));
     const others = rest.meubles.filter((o) => o.id !== placed.id).map((o) => toLocal(o.obb, placed));
     return { layout: m.layout, cabinets: m.cabinets, motions: full, handles, obstacles: [...walls, ...others], floor: placed.pivot[1] };
   }, [m.layout, m.cabinets, full, handles, rest, placed]);

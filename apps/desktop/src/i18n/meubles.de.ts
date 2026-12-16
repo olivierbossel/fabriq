@@ -49,6 +49,7 @@ export const meublesDe: typeof meublesEn = {
   placeHint: "Ziehen Sie den Korpus eines Möbels in der Szene, um es zu verschieben; es rastet an Wänden und anderen Möbeln ein und überlappt sie nie. T dreht es um 90°.",
   reset: "An die Wand",
   blockedWall: "Eine Wand ist im Weg",
+  blockedBuilt: "Ein Bauteil des Raums ist im Weg",
   blockedMeuble: (name) => `${name} ist im Weg`,
   none: "Kein Möbel sichtbar",
   fronts: "Fronten",

@@ -2,6 +2,7 @@ import type { MeublePlacement } from "@timbr/project-file";
 import { obbOverlap, type OBB } from "../editor/open-fronts";
 import type { Vec3 } from "../preview3d";
 import type { Box3 } from "./room";
+import { insidePolygon, segmentsCross, type Pt } from "./room-plan";
 
 /**
  * Where the meubles of a project stand in the room (DESIGN.md: Render, Units). Pure. Room coordinates in mm, as in
@@ -52,7 +53,7 @@ export interface PlacedMeuble {
   box: Box3;
 }
 
-export type Blocked = { by: "wall" } | { by: "meuble"; id: string };
+export type Blocked = { by: "wall" } | { by: "built" } | { by: "meuble"; id: string };
 
 const rad = (deg: number) => (deg * Math.PI) / 180;
 
@@ -101,6 +102,22 @@ export interface RoomLimits {
   width: number;
   depth: number;
   height: number;
+  /** A room made from a plan: its shape ([X, Z], inside faces) and what is built in, instead of the rectangle. */
+  outline?: readonly Pt[];
+  solids?: readonly OBB[];
+}
+
+/** The corners of a turned box on the floor, `by` mm smaller on every side. */
+export function footprint(o: OBB, by = 0): Pt[] {
+  const ex = Math.max(0, o.e[0] - by);
+  const ez = Math.max(0, o.e[2] - by);
+  return ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([i, j]) => [o.c[0] + o.u[0][0] * i * ex + o.u[2][0] * j * ez, o.c[2] + o.u[0][2] * i * ex + o.u[2][2] * j * ez]);
+}
+
+/** Whether a footprint stays inside a shape (2 mm of touch allowed). */
+export function insideShape(o: OBB, shape: readonly Pt[]): boolean {
+  const f = footprint(o, 2);
+  return f.every((p) => insidePolygon(p, shape)) && !f.some((p, i) => shape.some((q, j) => segmentsCross(p, f[(i + 1) % 4]!, q, shape[(j + 1) % shape.length]!)));
 }
 
 /** The walls as boxes: left, right, back and the front limit (the room's depth). */
@@ -120,9 +137,16 @@ export function wallBoxes(r: RoomLimits): OBB[] {
   ];
 }
 
-/** What a meuble at this place would go through: a wall first, else the first meuble it overlaps. */
-export function blockedBy(m: PlacedMeuble, others: readonly PlacedMeuble[], room: RoomLimits): Blocked | null {
-  if (wallBoxes(room).some((w) => obbOverlap(m.obb, w))) return { by: "wall" };
+/**
+ * What a meuble at this place would go through: a wall first, then what is built in, else the first meuble it overlaps.
+ * In a room made from a plan, what it goes through already at `from` does not hold it there.
+ */
+export function blockedBy(m: PlacedMeuble, others: readonly PlacedMeuble[], room: RoomLimits, from: PlacedMeuble | null = null): Blocked | null {
+  if (room.outline) {
+    if (!insideShape(m.obb, room.outline) && !(from && !insideShape(from.obb, room.outline))) return { by: "wall" };
+    if (room.solids?.some((s) => obbOverlap(m.obb, s) && !(from && obbOverlap(from.obb, s)))) return { by: "built" };
+    others = from ? others.filter((o) => !obbOverlap(from.obb, o.obb)) : others;
+  } else if (wallBoxes(room).some((w) => obbOverlap(m.obb, w))) return { by: "wall" };
   const hit = others.find((o) => o.id !== m.id && obbOverlap(m.obb, o.obb));
   return hit ? { by: "meuble", id: hit.id } : null;
 }
@@ -215,6 +239,7 @@ export interface Move {
  */
 export function moveTowards(from: PlacedMeuble, bounds: Box3, want: { x: number; y: number }, others: readonly PlacedMeuble[], room: RoomLimits): Move {
   const m: MeubleBox = { id: from.id, bounds };
+  if (room.outline) return moveInPlan(from, m, want, others, room, room.outline);
   const hx = (from.box.max[0] - from.box.min[0]) / 2;
   const hz = (from.box.max[2] - from.box.min[2]) / 2;
   const half = room.width / 2;
@@ -234,10 +259,53 @@ export function moveTowards(from: PlacedMeuble, bounds: Box3, want: { x: number;
   return { x: from.x, y: from.atWall ? null : from.y, rotation: from.rotation, blocked: first };
 }
 
+/** `moveTowards` in a room made from a plan: the edges snap to any wall they run along, at any angle. */
+function moveInPlan(from: PlacedMeuble, m: MeubleBox, want: { x: number; y: number }, others: readonly PlacedMeuble[], room: RoomLimits, shape: readonly Pt[]): Move {
+  const round = (v: number) => Math.round(v * 10) / 10 || 0;
+  const hx = (from.box.max[0] - from.box.min[0]) / 2;
+  const hz = (from.box.max[2] - from.box.min[2]) / 2;
+  let x = snap(want.x, others.flatMap((o) => [o.box.max[0] + hx, o.box.min[0] - hx, o.box.min[0] + hx, o.box.max[0] - hx, o.x]));
+  let y = snap(want.y, others.flatMap((o) => [o.box.max[2], o.box.min[2] - 2 * hz, o.box.min[2]]));
+  const facing: Pt = [from.obb.u[2][0], from.obb.u[2][2]];
+  const set = new Set<string>();
+  shape.forEach((a, i) => {
+    const b = shape[(i + 1) % shape.length]!;
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (len < 1) return;
+    const dir: Pt = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
+    const n: Pt = [-dir[1], dir[0]];
+    const front = n[0] * facing[0] + n[1] * facing[1];
+    // Only a side that runs along the wall, and one wall per direction.
+    if (Math.min(Math.abs(front), 1 - Math.abs(front)) > 0.001) return;
+    const key = Math.abs(n[0]) > 0.7 ? "x" : "y";
+    if (set.has(key)) return;
+    const corners = footprint(placeAt(m, { x, y, rotation: from.rotation }).obb);
+    const along = corners.map((c) => (c[0] - a[0]) * dir[0] + (c[1] - a[1]) * dir[1]);
+    if (Math.max(...along) < 0 || Math.min(...along) > len) return;
+    const gap = Math.min(...corners.map((c) => (c[0] - a[0]) * n[0] + (c[1] - a[1]) * n[1])) - (front > 0.5 ? WALL_GAP : 0);
+    if (Math.abs(gap) >= SNAP) return;
+    x -= n[0] * gap;
+    y -= n[1] * gap;
+    set.add(key);
+  });
+  x = round(x);
+  y = round(y);
+  let first: Blocked | null = null;
+  for (const t of [{ x, y }, { x, y: from.y }, { x: from.x, y }]) {
+    const b = blockedBy(placeAt(m, { ...t, rotation: from.rotation }), others, room, from);
+    if (!b) return { x: t.x, y: atBack(t.y), rotation: from.rotation, blocked: first };
+    first ??= b;
+  }
+  return { x: from.x, y: atBack(from.y), rotation: from.rotation, blocked: first };
+}
+
+/** A distance from the back wall as a placement keeps it (null: against the wall). */
+const atBack = (y: number): number | null => (Math.abs(y - WALL_GAP) < 0.6 ? null : y);
+
 /** Puts a meuble exactly at a typed place, or says what is in the way (nothing moves then). */
 export function placeExactly(from: PlacedMeuble, bounds: Box3, at: { x: number; y: number | null; rotation: number }, others: readonly PlacedMeuble[], room: RoomLimits): Move {
   const p = placeAt({ id: from.id, bounds }, at);
-  const blocked = blockedBy(p, others, room);
+  const blocked = blockedBy(p, others, room, from);
   return blocked
     ? { x: from.x, y: from.atWall ? null : from.y, rotation: from.rotation, blocked }
     : { x: at.x, y: at.y, rotation: p.rotation, blocked: null };
@@ -246,10 +314,18 @@ export function placeExactly(from: PlacedMeuble, bounds: Box3, at: { x: number; 
 /** Turns a meuble by `by` degrees about its centre (a meuble against the wall stays against it), unless it would hit something. */
 export function turn(from: PlacedMeuble, bounds: Box3, by: number, others: readonly PlacedMeuble[], room: RoomLimits): Move {
   const rotation = from.rotation + by;
-  if (from.atWall) return placeExactly(from, bounds, { x: from.x, y: null, rotation }, others, room);
+  if (from.atWall && !room.outline) return placeExactly(from, bounds, { x: from.x, y: null, rotation }, others, room);
   // Away from the wall it turns about its centre: its nearest side moves by the change of its half depth.
-  const [, hzOld] = turnedHalf(from.size[0], from.size[2], from.rotation);
-  const [, hzNew] = turnedHalf(from.size[0], from.size[2], rotation);
+  const [hxOld, hzOld] = turnedHalf(from.size[0], from.size[2], from.rotation);
+  const [hxNew, hzNew] = turnedHalf(from.size[0], from.size[2], rotation);
   const y = Math.round(from.y + hzOld - hzNew);
+  if (room.outline) {
+    // About its centre; when a wall is too near, with the side that was along it left where it is.
+    const xs = [from.x, from.x - hxOld + hxNew, from.x + hxOld - hxNew];
+    const ys = [y, from.y, Math.round(from.y + 2 * hzOld - 2 * hzNew)];
+    const at = ys.flatMap((v) => xs.map((x) => ({ x, y: atBack(v), rotation })));
+    const tries = at.map((p) => placeExactly(from, bounds, p, others, room));
+    return tries.find((t) => !t.blocked) ?? tries[0]!;
+  }
   return placeExactly(from, bounds, { x: from.x, y: y <= WALL_GAP ? null : y, rotation }, others, room);
 }

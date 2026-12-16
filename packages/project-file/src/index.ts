@@ -3,6 +3,7 @@ import { strFromU8, strToU8, unzipSync, zipSync, type Unzipped, type Zippable } 
 import { z } from "zod";
 import { parseScene, SceneSchema, type Scene, type SceneInput } from "./scene.ts";
 
+export * from "./room-plan.ts";
 export * from "./scene.ts";
 
 /**

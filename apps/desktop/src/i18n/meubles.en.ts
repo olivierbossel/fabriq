@@ -50,6 +50,7 @@ export const meublesEn = {
   placeHint: "Drag a unit's carcass in the scene to move it; it snaps to the walls and to the other units and never overlaps them. T turns it by 90°.",
   reset: "Back to the wall",
   blockedWall: "A wall is in the way",
+  blockedBuilt: "Something built in is in the way",
   blockedMeuble: (name: string) => `${name} is in the way`,
   none: "No unit shown",
   fronts: "Fronts",

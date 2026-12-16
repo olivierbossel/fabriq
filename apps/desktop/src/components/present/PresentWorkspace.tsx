@@ -156,7 +156,7 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
       return next;
     });
   }, [flush]);
-  const set = <K extends keyof SceneSettings>(key: K, patch: Partial<SceneSettings[K]>) => update((s) => ({ ...s, [key]: { ...s[key], ...patch } }));
+  const set = <K extends Group>(key: K, patch: Partial<SceneSettings[K]>) => update((s) => ({ ...s, [key]: { ...s[key], ...patch } }));
 
   const hd = useHdEnvironments();
   // Every meuble as built (the same object while its design is unchanged).
@@ -228,7 +228,7 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
   const [placed, setPlaced] = useState<readonly PlacedMeuble[]>([]);
   const [blocked, setBlocked] = useState<string | null>(null);
   useEffect(() => setBlocked(null), [selId]);
-  const blockedText = useCallback((b: Blocked) => (b.by === "wall" ? t.meubles.blockedWall : t.meubles.blockedMeuble(nameOf(b.id))), [t, nameOf]);
+  const blockedText = useCallback((b: Blocked) => (b.by === "wall" ? t.meubles.blockedWall : b.by === "built" ? t.meubles.blockedBuilt : t.meubles.blockedMeuble(nameOf(b.id))), [t, nameOf]);
   const placeMeuble = useCallback((id: string, at: Pick<MeublePlacement, "x" | "y">, b: Blocked | null) => {
     setPlacement(id, at);
     setBlocked(b ? blockedText(b) : null);
@@ -444,7 +444,9 @@ export default function PresentWorkspace({ projectId, projectName, scene: initia
   );
 }
 
-type Set = <K extends keyof SceneSettings>(key: K, patch: Partial<SceneSettings[K]>) => void;
+/** The settings kept in groups, changed field by field. */
+type Group = "room" | "environment" | "camera" | "render";
+type Set = <K extends Group>(key: K, patch: Partial<SceneSettings[K]>) => void;
 
 /** A label over its control, with an explanation behind an info tip. */
 function Row({ label, hint, htmlFor, children, aside }: { label: string; hint?: string; htmlFor?: string; children: ReactNode; aside?: ReactNode }) {

@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from "react";
-import type { TextureMapping } from "@timbr/engine";
-import { LatheGeometry, Vector2, type Material } from "three";
+import { faceUv, type TextureMapping } from "@timbr/engine";
+import { BufferAttribute, BufferGeometry, LatheGeometry, Shape, ShapeGeometry, Vector2, type Material } from "three";
 import type { Vec3 } from "../../lib/preview3d";
 import { partGeometry } from "./FurnitureModel";
 
@@ -8,7 +8,7 @@ import { partGeometry } from "./FurnitureModel";
  * A box with rounded edges and UVs in mm (one texture tile per `tile` mm, u along X unless `grain` says otherwise):
  * the building block of the room and of the props. Disposes its geometry when it goes.
  */
-export function RBox({ size, position, rotation, material, tile = 1000, radius = 2, grain = 0, seed = 0, castShadow = true, receiveShadow = true, shadowRays = true, continuous = false }: {
+export function RBox({ size, position, rotation, material, tile = 1000, radius = 2, grain = 0, seed = 0, castShadow = true, receiveShadow = true, shadowRays = true, continuous = false, only = null }: {
   size: Vec3;
   position?: Vec3;
   rotation?: Vec3;
@@ -22,18 +22,59 @@ export function RBox({ size, position, rotation, material, tile = 1000, radius =
   seed?: number;
   castShadow?: boolean;
   receiveShadow?: boolean;
+  /**
+   * Only one of its faces (0–5: +X, −X, +Y, −Y, +Z, −Z). Faces are drawn from their front only, in the preview and by the
+   * path tracer: a wall's inside face hides nothing from a camera behind it, and still stops the light.
+   */
+  only?: number | null;
   /** False: the path tracer's light rays pass through it (window glass lets the sun in). */
   shadowRays?: boolean;
 }) {
   const tileKey = typeof tile === "number" ? tile : `${tile.tileU}|${tile.tileV}|${tile.swap}`;
   const origin = continuous ? position : undefined;
-  const geometry = useMemo(() => partGeometry(size, grain, tile, seed, radius, 0, radius > 4 ? 4 : 2, origin),
-    [size[0], size[1], size[2], grain, tileKey, seed, radius, origin?.[0], origin?.[1], origin?.[2]]); // eslint-disable-line react-hooks/exhaustive-deps
+  const geometry = useMemo(() => {
+    const g = partGeometry(size, grain, tile, seed, radius, 0, radius > 4 ? 4 : 2, origin);
+    return only === null ? g : oneFace(g, only);
+  }, [size[0], size[1], size[2], only, grain, tileKey, seed, radius, origin?.[0], origin?.[1], origin?.[2]]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => geometry.dispose(), [geometry]);
   return (
     <mesh geometry={geometry} material={material} position={position} rotation={rotation} castShadow={castShadow} receiveShadow={receiveShadow}
       ref={(m) => { if (m) (m as unknown as { visibleToShadowRays: boolean }).visibleToShadowRays = shadowRays; }} />
   );
+}
+
+/** One face of a box geometry (its other faces dropped). */
+function oneFace(g: BufferGeometry, face: number): BufferGeometry {
+  const group = g.groups.find((x) => x.materialIndex === face);
+  const flat = g.index ? g.toNonIndexed() : g;
+  const out = new BufferGeometry();
+  if (group) {
+    for (const name of ["position", "normal", "uv"] as const) {
+      const a = flat.getAttribute(name);
+      out.setAttribute(name, new BufferAttribute((a.array as Float32Array).slice(group.start * a.itemSize, (group.start + group.count) * a.itemSize), a.itemSize));
+    }
+  }
+  if (flat !== g) flat.dispose();
+  g.dispose();
+  return out;
+}
+
+/** A flat surface of any shape ([X, Z] corners, mm), seen from above (a floor) or from below (a ceiling). */
+export function FlatShape({ shape, y, facing, material, tile }: { shape: ReadonlyArray<readonly [number, number]>; y: number; facing: "up" | "down"; material: Material; tile: number | TextureMapping }) {
+  const key = `${shape.flat().join()}|${facing}|${typeof tile === "number" ? tile : `${tile.tileU}|${tile.tileV}|${tile.swap}`}`;
+  const geometry = useMemo(() => {
+    const up = facing === "up";
+    const g = new ShapeGeometry(new Shape(shape.map(([x, z]) => new Vector2(x, up ? -z : z))));
+    g.rotateX(up ? -Math.PI / 2 : Math.PI / 2);
+    const m: TextureMapping = typeof tile === "number" ? { tileU: tile, tileV: tile, swap: false } : tile;
+    const pos = g.getAttribute("position");
+    const uv = new Float32Array(pos.count * 2);
+    for (let i = 0; i < pos.count; i++) uv.set(faceUv(pos.getX(i) + 50000, pos.getZ(i) + 50000, m), i * 2);
+    g.setAttribute("uv", new BufferAttribute(uv, 2));
+    return g;
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  return <mesh geometry={geometry} material={material} position={[0, y, 0]} castShadow receiveShadow />;
 }
 
 /** A lathed (turned) solid from a profile of [radius, height] points, mm. */
