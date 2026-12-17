@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Design } from "../src/design.ts";
 import {
-  addCabinetBeside, addFascia, addWorktop, createBuild, frontEdges, lookup, moveCabinet, parseDesign, parseProfile, placeBeside, sampleSwissWorkshop, setFiller, TEMPLATE_IDS, WALL_TEMPLATE_IDS,
+  addCabinetBeside, addFascia, addWorktop, createBuild, frontEdges, lookup, moveCabinet, parseDesign, parseProfile, placeBeside, sampleSwissWorkshop, setFiller, TEMPLATE_IDS, WALL_TEMPLATE_IDS, BELOW_TEMPLATE_IDS, templatesAt,
   copyCabinet, copyNiche, pasteCabinet, pasteNiche, type CabinetSide, type Clip,
 } from "../src/index.ts";
 
@@ -146,5 +146,51 @@ describe("copying and pasting", () => {
     const beside = pasteCabinet(d, cabs(d), profile, "w", clip);
     expect(lookup(beside.design, { cabinetId: "c1" }).cabinet!.placement).toMatchObject({ x: 2100, z: 1400 });
     expect(pasteCabinet(d, cabs(d), profile, "b2", clip)).toEqual({ design: d, refused: "taken" });
+  });
+});
+
+describe("a cabinet added below another", () => {
+  const plinth = { kind: "plinth" as const, height: 80, setback: 30 };
+  /** A wardrobe on a plinth with a box on it, and a cabinet beside it. */
+  const room = (): Design => parseDesign({ schemaVersion: 2, cabinets: [
+    { ...cab("ward", 1000, 2300), base: plinth }, cab("next", 600, 870), cab("box", 1000, 400, { x: 0, z: 2300 }),
+  ] });
+  const top = (d: Design, id: string) => {
+    const c = lookup(d, { cabinetId: id }).cabinet!;
+    return (c.placement?.z ?? 0) + c.height;
+  };
+  it("under a floor cabinet: takes its place in the row with its base, and the cabinet stands on it, lifted by the box", () => {
+    const d = room();
+    const r = add(d, "ward", "below", "drawers");
+    expect(r.ref).toEqual({ cabinetId: "c1" });
+    const under = lookup(r.design, { cabinetId: "c1" }).cabinet!;
+    expect(under).toMatchObject({ width: 1000, depth: 560, height: 480, base: { kind: "plinth", height: 80 } });
+    expect(under.placement).toBeUndefined();
+    expect(under.columns[0]!.root.elements?.[0]).toMatchObject({ type: "drawers", count: 2 });
+    const ward = lookup(r.design, { cabinetId: "ward" }).cabinet!;
+    expect(ward.base).toBeUndefined();
+    expect(ward).toMatchObject({ height: 2220, placement: { x: 0, z: 480 } });
+    // The carcass is 400 higher: its top, and the box on it.
+    expect(top(r.design, "ward")).toBe(top(d, "ward") + 400);
+    expect(lookup(r.design, { cabinetId: "box" }).cabinet!.placement!.z).toBe(2700);
+    // The cabinet beside it stays where it was.
+    expect(order(r.design).find(([id]) => id === "next")).toEqual(order(d).find(([id]) => id === "next"));
+    expect(() => build(r.design)).not.toThrow();
+  });
+  it("under a wall unit: fills the space down to what is under it, or the floor", () => {
+    const over = lookup(add(kitchen(), "w", "below", "doors").design, { cabinetId: "c1" }).cabinet!;
+    expect(over).toMatchObject({ width: 600, height: 530, placement: { x: 1500, z: 870 } });
+    const alone = parseDesign({ schemaVersion: 2, cabinets: [cab("w", 600, 700, { x: 0, z: 1400 })] });
+    expect(lookup(add(alone, "w", "below", "open").design, { cabinetId: "c1" }).cabinet).toMatchObject({ height: 1400, placement: { z: 0 } });
+  });
+  it("says why it cannot: resting on another, too little space, turned; only the kinds that go under", () => {
+    expect(place(room(), "box", "below")).toEqual({ refused: "taken" });
+    const low = parseDesign({ schemaVersion: 2, cabinets: [cab("b", 600, 870), cab("w", 600, 700, { x: 0, z: 970 })] });
+    expect(place(low, "w", "below")).toEqual({ refused: "taken" });
+    const turned = parseDesign({ schemaVersion: 2, cabinets: [cab("a", 600, 870, { x: 0, rotation: 90 })] });
+    expect(place(turned, "a", "below")).toEqual({ refused: "turned" });
+    expect(templatesAt(place(room(), "ward", "below"), "below")).toEqual(BELOW_TEMPLATE_IDS);
+    const d = room();
+    expect(add(d, "ward", "below", "wardrobe").design).toBe(d);
   });
 });

@@ -122,7 +122,7 @@ const menuIn3d = (page: Page, x: number, y: number, name: string) => rightClickF
 test.describe("Design", () => {
   test.beforeEach(async ({ app }) => emptyCabinet(app));
 
-  test("adds a cabinet on the left, on the right and above; kept after a reload", async ({ app, page }) => {
+  test("adds a cabinet on the left, on the right, above and below; kept after a reload", async ({ app, page }) => {
     await cabinetMenu(page, "c1", "Add a cabinet", "Above", "With doors");
     await expect(view3d(page, 2)).toBeVisible();
     await cabinetMenu(page, "c1");
@@ -134,9 +134,11 @@ test.describe("Design", () => {
     await expect(view3d(page, 3)).toBeVisible();
     await cabinetMenu(page, "c1", "Add a cabinet", "To the left", "Bookcase");
     await expect(view3d(page, 4)).toBeVisible();
+    await cabinetMenu(page, "c1", "Add a cabinet", "Below", "With drawers");
+    await expect(view3d(page, 5)).toBeVisible();
     await app.save();
     await page.reload();
-    await expect(view3d(page, 4)).toBeVisible();
+    await expect(view3d(page, 5)).toBeVisible();
     await page.getByRole("main").getByRole("img", { name: /^Front view/ }).waitFor();
     // The one on the left pushed the cabinet and its wall unit along.
     const left = async (id: string) => (await cabinet(page, id).boundingBox())!.x;

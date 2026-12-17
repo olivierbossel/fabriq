@@ -1,13 +1,14 @@
 import {
-  addCabinetBeside, addColumnAt, addPlinth, copyCabinet, copyNiche, isCabinetBoard, joinPlinth, joinTrim, lookup, merge, mirrorCabinet, missingBoards, moveCabinet, onPlinth, pasteCabinet, pasteNiche, placeBeside,
-  plinthBeside, plinthRun, putBoardBack, removeCabinet, setFront, splitPlinth, splitTrim, templatesAt, trimBeside, trimRun, updateElement, updateNode, worktopOver,
-  type Build, type CabinetSide, type Clip, type CompanyProfile, type Design, type DesignRef, type FrontKind, type PieceRef, type TemplateId, type WallTemplateId,
+  addColumnAt, addPlinth, copyCabinet, copyNiche, isCabinetBoard, joinPlinth, joinTrim, lookup, merge, mirrorCabinet, missingBoards, moveCabinet, onPlinth, pasteCabinet, pasteNiche,
+  plinthBeside, plinthRun, putBoardBack, removeCabinet, setFront, splitPlinth, splitTrim, trimBeside, trimRun, updateElement, updateNode, worktopOver,
+  type Build, type CabinetSide, type Clip, type CompanyProfile, type Design, type DesignRef, type FrontKind, type PieceRef,
 } from "@timbr/engine";
 import {
   Blinds, ClipboardPaste, Columns2, Copy, CopyPlus, DoorOpen, Eraser, Eye, FlipHorizontal2, Focus, GripHorizontal, Link2, List, MoveHorizontal, MoveLeft, MoveRight, Package, PackagePlus, Paintbrush, PanelTop, Plus, RotateCwSquare,
   Rows3, Scissors, Settings2, Shirt, SquareStack, Trash2, Undo2, type LucideIcon,
 } from "lucide-react";
 import type { Messages } from "../../i18n";
+import { addCabinet, addChoice, SIDES } from "../editor/add-cabinet";
 import { addItems, type AddGroup } from "../editor/add-items";
 import { GRAIN_FRONTS, type GrainTarget } from "../editor/grain";
 import type { OpeningTarget } from "../editor/hits";
@@ -74,22 +75,21 @@ const inCabinet = (c: DesignMenuContext, id: string): MenuEntry[] => ["-", sub("
 
 /* Cabinet ------------------------------------------------------------------------------------------------------------ */
 
-function addLines(c: DesignMenuContext, id: string, side: CabinetSide): MenuEntry[] {
+function addLines(c: DesignMenuContext, id: string, side: CabinetSide, kinds = addChoice(c.t, c.design, c.build, c.profile, id, side).kinds): MenuEntry[] {
   const { t, design, build, profile } = c;
-  return templatesAt(placeBeside(design, build.cabinets, profile, id, side)).map((kind) => ({
-    id: `add.${side}.${kind}`, label: kind in t.cm.wall ? t.cm.wall[kind as WallTemplateId] : t.editor.templates[kind as TemplateId],
+  return kinds.map(({ kind, label }) => ({
+    id: `add.${side}.${kind}`, label,
     run: () => {
-      const r = addCabinetBeside(design, build.cabinets, profile, id, side, kind, kind in t.cm.wall ? t.cm.wallUnit : undefined, { glass: c.hasGlass });
-      if (r.ref) c.apply(r.design, cabinetSelection(r.ref.cabinetId));
+      const r = addCabinet(t, design, build, profile, id, side, kind, c.hasGlass);
+      if (r) c.apply(r.design, cabinetSelection(r.cabinetId));
     },
   }));
 }
 
 function addCabinetLines(c: DesignMenuContext, id: string): MenuEntry[] {
-  const m = c.t.cm;
-  return (["left", "right", "above"] as const).map((side) => {
-    const place = placeBeside(c.design, c.build.cabinets, c.profile, id, side);
-    return sub(`add.${side}`, m.side[side], addLines(c, id, side), "refused" in place ? { reason: m.refused[place.refused] } : {});
+  return SIDES.map((side) => {
+    const { kinds, reason } = addChoice(c.t, c.design, c.build, c.profile, id, side);
+    return sub(`add.${side}`, c.t.cm.side[side], addLines(c, id, side, kinds), reason ? { reason } : {});
   });
 }
 
