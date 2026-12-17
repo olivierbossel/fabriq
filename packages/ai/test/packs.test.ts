@@ -8,6 +8,10 @@ const p = { ...sampleSwissWorkshop, dimensionSystem: "sms" as const, intakePacks
 describe("rule packs", () => {
   // Profiles name these keys: a key that was released is never renamed, removed or given another meaning. Only add here.
   const RELEASED: Record<string, { rules: string[]; values: string[] }> = {
+    general: {
+      rules: ["kitchen_depth", "wardrobe_depth", "sideboard_depth", "wall_units", "shelving_depth", "desk_depth", "base_unit_height", "thicknesses", "module_step", "fillers_at_ends", "desk_overhang", "vertical_handles", "equal_drawers"],
+      values: [],
+    },
     swiss: {
       rules: ["base_widths", "wall_widths", "tall_widths", "end_panels_extra", "height_grid", "top_drawer", "tall_height", "tall_height_range", "tops_aligned", "wall_gap", "plinth_range", "plinth_minimum", "plinth_setback", "plinth_flush", "worktop_overhang", "worktop_flush", "worktop_range", "worktop_depth", "oven_niche", "compact_niche", "appliance_width", "raised_dishwasher", "hob_clearance", "hood_width"],
       values: ["base_widths", "wall_widths", "tall_widths", "height_step", "top_drawer_height", "tall_unit_height", "tall_total_min", "tall_total_max", "wall_gap", "plinth_min", "plinth_max", "plinth_setback", "worktop_overhang", "worktop_flush", "worktop_min", "worktop_max", "worktop_depth", "appliance_width", "oven_niche_height", "compact_niche_height", "raised_dishwasher_min", "raised_dishwasher_max", "hob_clearance", "gas_hood_clearance"],
@@ -47,6 +51,15 @@ describe("rule packs", () => {
     expect(tokenValues(own).get("swiss.base_widths")!.unit).toBeUndefined();
     expect(packValues({ ...p, dimensionSystem: undefined })).toEqual([]);
     expect(packRules({ ...p, dimensionSystem: undefined }, texts)).toEqual([]);
+  });
+
+  it("of the general pack hold without a size system, with the built-in values", () => {
+    const general = { ...sampleSwissWorkshop, dimensionSystem: undefined, intakePacks: [{ id: "general" }], intakeTokens: [{ key: "desk_depth", value: 700, unit: "mm" as const }] };
+    const own = { general: { desk_depth: "Desks are {desk_depth} deep.", module_step: "Steps of {module_step}." } };
+    expect(intakeSystemPrompt(general, { packTexts: own })).toContain("- [general.desk_depth] Desks are 700 mm deep.");
+    expect(packRules(general, own).map((r) => r.key)).toEqual(["desk_depth", "module_step"]);
+    // A size system has its own widths.
+    expect(packRules({ ...general, dimensionSystem: "sms" }, own).map((r) => r.key)).toEqual(["desk_depth"]);
   });
 
   it("ignore packs, rules and values another version of the application knows", () => {

@@ -9,7 +9,7 @@ const high = (mm: number) => new RegExp(`2400 by ${mm} millimetres`);
 /** Types a height for the cabinets; `enter`: the field's change is taken. */
 async function height(page: Page, mm: number, enter = true) {
   const editor = page.getByRole("complementary", { name: "Editor" });
-  const field = editor.getByRole("textbox", { name: "Height" });
+  const field = editor.getByRole("combobox", { name: "Height" });
   if (!(await field.isVisible())) await editor.getByRole("button", { name: /^Dimensions / }).click();
   await field.fill(String(mm));
   if (enter) await field.press("Enter");

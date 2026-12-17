@@ -37,14 +37,117 @@ const rewrite = (page: Page, f: string) => page.evaluate((source) => {
   localStorage.setItem("timbr.profiles", JSON.stringify(doc));
 }, f);
 
+/** Opens the app on a workspace that applies no pack and has no size system. */
+async function launchBare(app: { launch: () => Promise<unknown> }, page: Page) {
+  await app.launch();
+  await rewrite(page, "p.intakePacks = []; delete p.dimensionSystem;");
+  await page.reload();
+}
+
 test.describe("Rule packs and groups of rules", () => {
-  test("applies the Swiss kitchens pack: rules to turn off but not to edit, and follows a change of size system", async ({ app, page }) => {
+  test("a new workspace applies General and Swiss kitchens, and a rule of General follows its value", async ({ app, page }) => {
     await app.launch();
     let profile = await app.overlayTab("Profile");
     await section(profile, "Drawing rules").click();
+    const general = group(profile, "General");
+    const swiss = group(profile, "Swiss kitchens");
+    await expect(general.getByText("12 of 12 on")).toBeVisible();
+    await expect(swiss.getByText("21 of 21 on")).toBeVisible();
+    await expect(general.getByText("Desks are 600 mm deep unless the drawing says otherwise.")).toBeVisible();
+    await expect(general.getByText("Industry standard").first()).toBeVisible();
+    // Its rules hold for every size system: nothing to choose, nothing to type.
+    await expect(general.getByRole("button", { name: "Size system…" })).toHaveCount(0);
+    await expect(general.getByRole("textbox")).toHaveCount(0);
+    await page.screenshot({ path: test.info().outputPath("general.png") });
+
+    await section(profile, "Values").click();
+    const desk = profile.getByRole("textbox", { name: "Desk depth" });
+    await desk.fill("700");
+    await desk.blur();
+    await section(profile, "Drawing rules").click();
+    await expect(general.getByText("Desks are 700 mm deep unless the drawing says otherwise.")).toBeVisible();
+
+    await general.getByRole("switch", { name: "Use rule general.vertical_handles" }).click();
+    await general.getByRole("button", { name: "Copy to my rules · general.desk_depth" }).click();
+    await expect(general.getByText("10 of 12 on")).toBeVisible();
+    await expect(group(profile, "Your rules").getByRole("textbox", { name: "Rule r1" })).toHaveValue("Desks are {desk_depth} deep unless the drawing says otherwise.");
+
+    await page.waitForTimeout(2000);
+    await page.reload();
+    profile = await app.overlayTab("Profile");
+    await section(profile, "Drawing rules").click();
+    await expect(general.getByText("10 of 12 on")).toBeVisible();
+    await expect(general.getByRole("switch", { name: "Use rule general.vertical_handles" })).not.toBeChecked();
+    await expect(group(profile, "Your rules").getByRole("listitem")).toHaveCount(1);
+  });
+
+  test("removes General, undoes it, and applies it again without a size system", async ({ app, page }) => {
+    await launchBare(app, page);
+    let profile = await app.overlayTab("Profile");
+    await section(profile, "Drawing rules").click();
+    const general = group(profile, "General");
+    await expect(general).toHaveCount(0);
+    const open = async () => {
+      await profile.getByRole("button", { name: "Rule packs…" }).click();
+      await page.getByRole("menuitem", { name: /^General/ }).click();
+      return page.getByRole("dialog", { name: "General" });
+    };
+    const dialog = await open();
+    await expect(dialog.getByRole("radio")).toHaveCount(0);
+    await dialog.getByRole("checkbox", { name: /^Use: Drawer fronts are equal/ }).click();
+    await page.screenshot({ path: test.info().outputPath("general-dialog.png") });
+    await dialog.getByRole("button", { name: "Apply", exact: true }).click();
+    // Without a size system, units are sized in round steps.
+    await expect(general.getByText("12 of 13 on")).toBeVisible();
+    await expect(general.getByText(/^Units are built in multiples of 50 mm/)).toBeVisible();
+
+    await general.getByRole("button", { name: "Remove the pack · General" }).click();
+    await expect(general).toHaveCount(0);
+    await page.locator("[data-sonner-toast]").getByRole("button", { name: "Undo" }).click();
+    await expect(general.getByText("12 of 13 on")).toBeVisible();
+
+    // Removed for good: a later start does not bring it back.
+    await general.getByRole("button", { name: "Remove the pack · General" }).click();
+    await page.waitForTimeout(2000);
+    await page.reload();
+    profile = await app.overlayTab("Profile");
+    await section(profile, "Drawing rules").click();
+    await expect(profile.getByRole("button", { name: "Rule packs…" })).toBeVisible();
+    await expect(general).toHaveCount(0);
+  });
+
+  test("the starter rules of an earlier version become the pack General", async ({ app, page }) => {
+    await app.launch();
+    await rewrite(page, `
+      p.intakePacks = [{ id: "swiss", enabled: true, off: {}, values: {}, seen: 1 }];
+      p.intakeRuleGroups = [{ id: "general" }];
+      p.intakeRules = [
+        { id: "r1", text: "Les bureaux font {desk_depth} de profondeur sauf indication contraire sur le dessin.", enabled: true, starter: true, group: "general" },
+        { id: "r2", text: "Drawer fronts are equal unless drawn otherwise.", enabled: false, starter: true, group: "general" },
+        { id: "r3", text: "Handles are horizontal, at the top of the doors, unless drawn otherwise.", enabled: true, starter: true, group: "general" },
+        { id: "r4", text: "Doors are inset.", enabled: true, group: "general" },
+      ];`);
+    await page.reload();
+    const profile = await app.overlayTab("Profile");
+    await section(profile, "Drawing rules").click();
+    const general = group(profile, "General");
+    // On: the one that was there. Off: the one turned off, the reworded one, those deleted.
+    await expect(general.getByText("1 of 12 on")).toBeVisible();
+    await expect(general.getByRole("switch", { name: "Use rule general.desk_depth" })).toBeChecked();
+    const mine = group(profile, "Your rules");
+    await expect(mine.getByRole("listitem")).toHaveCount(2);
+    await expect(mine.getByRole("textbox", { name: "Rule r3" })).toHaveValue(/^Handles are horizontal/);
+    await expect(mine.getByRole("textbox", { name: "Rule r4" })).toHaveValue("Doors are inset.");
+    await expect(group(profile, "Swiss kitchens").getByText("21 of 21 on")).toBeVisible();
+  });
+
+  test("applies the Swiss kitchens pack: rules to turn off but not to edit, and follows a change of size system", async ({ app, page }) => {
+    await launchBare(app, page);
+    let profile = await app.overlayTab("Profile");
+    await section(profile, "Drawing rules").click();
     await write(profile, page, "Doors are inset.");
-    // Every rule is in a group: the first ones in General.
-    await expect(group(profile, "General").getByRole("listitem")).toHaveCount(1);
+    // Every rule is in a group: the first ones in Your rules.
+    await expect(group(profile, "Your rules").getByRole("listitem")).toHaveCount(1);
 
     let dialog = await openPack(profile, page);
     await expect(dialog.getByRole("button", { name: "Apply", exact: true })).toBeDisabled();
@@ -66,7 +169,7 @@ test.describe("Rule packs and groups of rules", () => {
     await expect(pack.getByText("The gap between the worktop and the wall units is 450 mm")).toBeVisible();
     await expect(pack.getByRole("textbox")).toHaveCount(0);
     await expect(pack.getByRole("button", { name: /^(Move to|Delete|Remove) · swiss/ })).toHaveCount(0);
-    await expect(group(profile, "General").getByRole("listitem")).toHaveCount(1);
+    await expect(group(profile, "Your rules").getByRole("listitem")).toHaveCount(1);
     await page.screenshot({ path: test.info().outputPath("pack.png") });
 
     // One rule, then the whole pack, which remembers what was off.
@@ -94,7 +197,7 @@ test.describe("Rule packs and groups of rules", () => {
   });
 
   test("a pack's value is changed and reset, apart from a value of the same name, and the rules follow it", async ({ app, page }) => {
-    await app.launch();
+    await launchBare(app, page);
     let profile = await app.overlayTab("Profile");
     await section(profile, "Values").click();
     await profile.getByRole("button", { name: "Add value", exact: true }).click();
@@ -137,11 +240,11 @@ test.describe("Rule packs and groups of rules", () => {
   });
 
   test("copies a rule to word it differently, removes the pack leaving its figures, and undoes it", async ({ app, page }) => {
-    await app.launch();
+    await launchBare(app, page);
     const profile = await app.overlayTab("Profile");
     await section(profile, "Drawing rules").click();
     const pack = await applyPack(profile, page, /^SMS \(/);
-    const general = group(profile, "General");
+    const general = group(profile, "Your rules");
     await pack.getByRole("button", { name: "Copy to my rules · swiss.wall_gap" }).click();
     await expect(pack.getByRole("switch", { name: "Use rule swiss.wall_gap" })).not.toBeChecked();
     const copy = general.getByRole("textbox", { name: /^Rule r/ });
@@ -166,7 +269,7 @@ test.describe("Rule packs and groups of rules", () => {
   });
 
   test("marks the rules an update added until they are seen", async ({ app, page }) => {
-    await app.launch();
+    await launchBare(app, page);
     let profile = await app.overlayTab("Profile");
     await section(profile, "Drawing rules").click();
     const pack = await applyPack(profile, page, /^SMS \(/);
@@ -186,7 +289,7 @@ test.describe("Rule packs and groups of rules", () => {
   });
 
   test("a profile that holds copies of the pack's rules becomes one that applies it", async ({ app, page }) => {
-    await app.launch();
+    await launchBare(app, page);
     await rewrite(page, `
       p.dimensionSystem = "sms";
       p.intakeRuleGroups = [{ id: "general" }, { id: "base" }];
@@ -209,19 +312,19 @@ test.describe("Rule packs and groups of rules", () => {
     // On: the copy that was there. Off: the one turned off, the reworded one, those left out.
     await expect(pack.getByText("1 of 21 on")).toBeVisible();
     await expect(pack.getByText("the wall units is 500 mm")).toBeVisible();
-    await expect(group(profile, "General").getByRole("textbox", { name: "Rule r4" })).toHaveValue("My tall units are {swiss.tall_unit_height} high.");
-    await expect(group(profile, "General").getByRole("listitem")).toHaveCount(2);
+    await expect(group(profile, "Your rules").getByRole("textbox", { name: "Rule r4" })).toHaveValue("My tall units are {swiss.tall_unit_height} high.");
+    await expect(group(profile, "Your rules").getByRole("listitem")).toHaveCount(2);
   });
 
   test("shows one group or the pack, and moves the rules of a removed group", async ({ app, page }) => {
-    await app.launch();
+    await launchBare(app, page);
     let profile = await app.overlayTab("Profile");
     await section(profile, "Drawing rules").click();
     await write(profile, page, "Doors are inset.");
     await profile.getByRole("button", { name: "Add a group" }).click();
     await page.keyboard.type("Offices");
     const offices = group(profile, "Offices");
-    const general = group(profile, "General");
+    const general = group(profile, "Your rules");
 
     const shown = profile.getByRole("combobox", { name: "Group", exact: true });
     await shown.click();
@@ -253,7 +356,7 @@ test.describe("Rule packs and groups of rules", () => {
     await expect(general.getByRole("listitem")).toHaveCount(1);
     await expect(pack.getByRole("listitem")).toHaveCount(19);
 
-    // Move a rule, then remove the group: its rules stay, in General; undo brings the group back.
+    // Move a rule, then remove the group: its rules stay, in Your rules; undo brings the group back.
     await general.getByRole("button", { name: /^Move to · r/ }).click();
     await page.getByRole("menuitemradio", { name: "Offices" }).click();
     await expect(offices.getByRole("listitem")).toHaveCount(2);
@@ -261,7 +364,7 @@ test.describe("Rule packs and groups of rules", () => {
     await expect(offices).toHaveCount(0);
     await expect(general.getByRole("listitem")).toHaveCount(2);
     // The only group left keeps its rules.
-    await expect(general.getByRole("button", { name: "Remove the group · General" })).toHaveAttribute("aria-disabled", "true");
+    await expect(general.getByRole("button", { name: "Remove the group · Your rules" })).toHaveAttribute("aria-disabled", "true");
     await page.locator("[data-sonner-toast]").getByRole("button", { name: "Undo" }).click();
     await expect(offices.getByRole("listitem")).toHaveCount(2);
   });

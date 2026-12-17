@@ -3,6 +3,7 @@ import type { rulePacksEn } from "./rule-packs.en";
 export const rulePacksIt: typeof rulePacksEn = {
   button: "Pacchetti di regole…",
   there: "Applicato: cambia sistema di misure o regole",
+  thereRules: "Applicato: cambia le regole",
   locked: "Aggiornato insieme a Fabriq. Disattiva le regole che non vuoi, o copiane una tra le tue per formularla diversamente.",
   system: "Sistema di misure",
   pick: "Scegli un sistema di misure per vedere le sue regole.",
@@ -36,6 +37,28 @@ export const rulePacksIt: typeof rulePacksEn = {
   copied: (id) => `Copiata tra le tue regole: ${id}`,
   unknown: (id) => `«${id}»: questo pacchetto richiede un Fabriq più recente`,
   packs: {
+    general: {
+      title: "Generale",
+      menu: "Standard del mestiere per tutti i mobili",
+      hint: "Standard del mestiere e abitudini di lettura per tutti i tuoi mobili: profondità, altezze, spessori, maniglie, cassetti. L'IA le segue quando il disegno non dice altro. Nominano i valori di Valori: cambiane uno lì e la regola lo segue.",
+      source: () => "Standard del mestiere",
+      rule: {
+        kitchen_depth: "I mobili bassi da cucina e le colonne sono profondi {kitchen_depth}, ante escluse, salvo indicazione contraria sul disegno.",
+        wardrobe_depth: "Armadi e cabine armadio sono profondi {wardrobe_depth}, ante escluse, salvo indicazione contraria sul disegno.",
+        sideboard_depth: "Credenze e mobili bassi sono profondi {sideboard_depth} salvo indicazione contraria sul disegno.",
+        wall_units: "I pensili sono profondi {wall_depth} e alti {wall_unit_height} salvo indicazione contraria sul disegno.",
+        shelving_depth: "Scaffali e librerie sono profondi {shelving_depth} salvo indicazione contraria sul disegno.",
+        desk_depth: "Le scrivanie sono profonde {desk_depth} salvo indicazione contraria sul disegno.",
+        base_unit_height: "I mobili bassi da cucina sono alti {base_unit_height}, zoccolo di {plinth_height} compreso, quando è data solo l'altezza del piano di lavoro.",
+        thicknesses: "I fianchi di finitura sono spessi {end_panel}, i piani di lavoro {worktop_thickness}, le velette sopra le colonne alte {fascia_height}.",
+        module_step: "I moduli si fanno in multipli di {module_step}; il modulo usuale è {module}, un modulo disegnato largo il doppio è due moduli.",
+        fillers_at_ends: "Il resto di una larghezza va in compensatori alle estremità della composizione, mai ripartito sui moduli.",
+        desk_overhang: "Il piano di una scrivania sporge di {desk_overhang} sul davanti.",
+        vertical_handles: "Le maniglie sono verticali, al centro delle ante, salvo se disegnate diversamente.",
+        equal_drawers: "I frontali dei cassetti sono uguali salvo se disegnati diversamente.",
+      },
+      value: {},
+    },
     swiss: {
       title: "Cucine Svizzere",
       menu: "Manuale tecnico di Cucina Svizzera (05/2023)",

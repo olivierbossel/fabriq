@@ -3,6 +3,7 @@ import type { rulePacksEn } from "./rule-packs.en";
 export const rulePacksFr: typeof rulePacksEn = {
   button: "Packs de règles…",
   there: "Appliqué : changer de système de cotes ou de règles",
+  thereRules: "Appliqué : changer les règles",
   locked: "Tenu à jour avec Fabriq. Désactivez les règles dont vous ne voulez pas, ou copiez-en une dans vos règles pour la formuler autrement.",
   system: "Système de cotes",
   pick: "Choisissez un système de cotes pour voir ses règles.",
@@ -36,6 +37,28 @@ export const rulePacksFr: typeof rulePacksEn = {
   copied: (id) => `Copiée dans vos règles : ${id}`,
   unknown: (id) => `« ${id} » : ce pack demande un Fabriq plus récent`,
   packs: {
+    general: {
+      title: "Général",
+      menu: "Standards du métier pour tous les meubles",
+      hint: "Standards du métier et habitudes de lecture pour tous vos meubles : profondeurs, hauteurs, épaisseurs, poignées, tiroirs. L'IA les suit quand le dessin ne dit rien d'autre. Elles nomment les valeurs de Valeurs : changez-en une là et la règle suit.",
+      source: () => "Standard du métier",
+      rule: {
+        kitchen_depth: "Les meubles bas de cuisine et les colonnes font {kitchen_depth} de profondeur, portes non comprises, sauf indication contraire sur le dessin.",
+        wardrobe_depth: "Les armoires et dressings font {wardrobe_depth} de profondeur, portes non comprises, sauf indication contraire sur le dessin.",
+        sideboard_depth: "Les buffets et meubles bas font {sideboard_depth} de profondeur sauf indication contraire sur le dessin.",
+        wall_units: "Les meubles hauts font {wall_depth} de profondeur et {wall_unit_height} de haut sauf indication contraire sur le dessin.",
+        shelving_depth: "Les étagères et bibliothèques font {shelving_depth} de profondeur sauf indication contraire sur le dessin.",
+        desk_depth: "Les bureaux font {desk_depth} de profondeur sauf indication contraire sur le dessin.",
+        base_unit_height: "Les meubles bas de cuisine font {base_unit_height} de haut, socle de {plinth_height} compris, quand seule la hauteur du plan de travail est donnée.",
+        thicknesses: "Les joues de finition font {end_panel} d'épaisseur, les plans de travail {worktop_thickness}, les bandeaux au-dessus des colonnes {fascia_height} de haut.",
+        module_step: "Les caissons se font en multiples de {module_step} ; le module courant est {module}, un caisson dessiné deux fois plus large fait deux modules.",
+        fillers_at_ends: "Le reste d'une largeur va dans des fileurs en bout de ligne, jamais réparti sur les caissons.",
+        desk_overhang: "Le plateau d'un bureau dépasse de {desk_overhang} à l'avant.",
+        vertical_handles: "Les poignées sont verticales, au milieu des portes, sauf si elles sont dessinées autrement.",
+        equal_drawers: "Les façades de tiroirs sont égales sauf si elles sont dessinées autrement.",
+      },
+      value: {},
+    },
     swiss: {
       title: "Cuisines Suisses",
       menu: "Manuel technique de Cuisine Suisse (05/2023)",

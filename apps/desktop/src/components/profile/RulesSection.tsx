@@ -1,4 +1,4 @@
-import { packGroup, packRules, RULE_PACKS } from "@timbr/ai";
+import { packGroup, packNeedsSystem, packRules, RULE_PACKS } from "@timbr/ai";
 import { activeRules, freeRuleId, MAX_INTAKE_RULES, MAX_RULE_LENGTH, type IntakeRuleInput } from "@timbr/engine";
 import { Braces, ChevronRight, Download, FolderInput, FolderPlus, ListPlus, Plus, Trash2, Upload } from "lucide-react";
 import { useMemo, useRef, useState, type ReactNode } from "react";
@@ -192,7 +192,7 @@ export function RulesSection() {
             footer={err && err.code !== "unknown_token" ? <span className="text-xs font-medium text-foreground" role="alert">{pr.textRequired}</span> : null} />
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs text-muted-foreground">
             <span className="font-mono">{r.id}</span>
-            {r.source ? <span className="truncate">{pr.from(r.source.fileName, r.source.version)}</span> : <span>{r.starter ? pr.starterLabel : pr.byHand}</span>}
+            {r.source ? <span className="truncate">{pr.from(r.source.fileName, r.source.version)}</span> : <span>{pr.byHand}</span>}
             {r.created && <span>{date.format(new Date(r.created))}</span>}
             {used(r.id)}
           </span>
@@ -235,12 +235,15 @@ export function RulesSection() {
               <Button type="button" variant="ghost" size="xs" className="text-muted-foreground hover:text-foreground"><ListPlus />{t.rulePacks.button}</Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="max-w-80">
-              {RULE_PACKS.map(({ id }) => (
-                <DropdownMenuItem key={id} className="grid gap-0.5" onSelect={() => setApplying(id)}>
-                  <span className="font-medium">{packText(t, id)?.title}</span>
-                  <span className="text-xs text-muted-foreground">{packOf(profile, id) ? t.rulePacks.there : packText(t, id)?.menu}</span>
-                </DropdownMenuItem>
-              ))}
+              {RULE_PACKS.map((pack) => {
+                const { id } = pack;
+                return (
+                  <DropdownMenuItem key={id} className="grid gap-0.5" onSelect={() => setApplying(id)}>
+                    <span className="font-medium">{packText(t, id)?.title}</span>
+                    <span className="text-xs text-muted-foreground">{packOf(profile, id) ? (packNeedsSystem(pack) ? t.rulePacks.there : t.rulePacks.thereRules) : packText(t, id)?.menu}</span>
+                  </DropdownMenuItem>
+                );
+              })}
             </DropdownMenuContent>
           </DropdownMenu>
         )}
