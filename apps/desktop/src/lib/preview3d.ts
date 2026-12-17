@@ -10,7 +10,8 @@ import type { FrontMotion } from "./editor/motion";
 export type Vec3 = [number, number, number];
 
 export const FALLBACK_BOARD_COLOR = "#d6d2c9";
-export const FRONT_ROLES: ReadonlySet<string> = new Set(["door", "drawer_front"]);
+/** What closes a niche: what "Hide fronts" takes away. Fillers and fascias are boards of the unit, and stay. */
+export const FRONT_ROLES: ReadonlySet<string> = new Set(["door", "flap", "front_panel", "drawer_front"]);
 const DRAWER_BOX_ROLES: ReadonlySet<string> = new Set(["drawer_side", "drawer_box_end", "drawer_bottom"]);
 
 /** Centre and size of a placed part in scene coordinates. */

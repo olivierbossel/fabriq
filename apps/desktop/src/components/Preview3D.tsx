@@ -471,7 +471,7 @@ function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, ope
     }
     const movedBy = new Set([...bySource.values()].flat().map((x) => x.i));
     const explodeOf = new Map([...bySource].map(([source, list]) => {
-      const front = list.find((x) => FRONT_ROLES.has(x.p.role) || x.p.role === "flap") ?? list[0]!;
+      const front = list.find((x) => FRONT_ROLES.has(x.p.role)) ?? list[0]!;
       return [source, front.offset] as const;
     }));
     return { bySource, still, movedBy, explodeOf };
@@ -614,7 +614,7 @@ function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, ope
         const mo = motions.get(source)!;
         const pivot: Vec3 = mo.kind === "turn" ? mo.pivot : [0, 0, 0];
         const at = moverAt(source, fronts.animator.value(source), easeOut(progress.current));
-        const front = list.find((x) => FRONT_ROLES.has(x.p.role) || x.p.role === "flap");
+        const front = list.find((x) => FRONT_ROLES.has(x.p.role));
         return (
           <group key={source} ref={fronts.register(source)} position={at.position} rotation={at.rotation} {...fronts.handlers(source)}>
             {list.map((x) => part(x, pivot))}

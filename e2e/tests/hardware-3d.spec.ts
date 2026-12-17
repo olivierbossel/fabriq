@@ -2,18 +2,18 @@ import { expect, test } from "./fixtures";
 
 type Page = import("@playwright/test").Page;
 
-/** One open cabinet with these elements inside. */
-async function openWardrobe(page: Page, elements: object[]) {
-  await page.evaluate((inside) => {
+/** One cabinet with these elements inside, open or with a front. */
+async function openWardrobe(page: Page, elements: object[], front?: object) {
+  await page.evaluate(([inside, front]) => {
     const data = JSON.parse(localStorage.getItem("timbr.projects")!);
     for (const p of data.projects) {
       const design = JSON.parse(p.designJson);
-      design.meubles[0].cabinets = [{ id: "c1", width: 1000, height: 1200, depth: 500, columns: [{ id: "a", root: { id: "n", elements: inside } }] }];
+      design.meubles[0].cabinets = [{ id: "c1", width: 1000, height: 1200, depth: 500, columns: [{ id: "a", root: { id: "n", elements: inside, ...(front ? { front } : {}) } }] }];
       delete design.meubles[0].trims;
       p.designJson = JSON.stringify(design);
     }
     localStorage.setItem("timbr.projects", JSON.stringify(data));
-  }, elements);
+  }, [elements, front] as const);
   await page.reload();
   await expect(page.getByRole("img", { name: /^3D view of 1 cabinet/ })).toBeVisible();
 }
@@ -138,4 +138,33 @@ test("a clothes rail right-clicked in the 3D view is deleted from its menu", asy
   }
   await menu.getByRole("menuitem", { name: /^Delete/ }).click();
   await expect(page.locator('[data-source$="/r"]')).toHaveCount(0);
+});
+
+test("Hide fronts takes away every kind of front, lift-up doors and fixed panels included, and brings them back", async ({ app, page }) => {
+  await app.openSample();
+  const view = page.getByRole("img", { name: /^3D view of/ });
+  const middle = async () => page.evaluate(async (data) => {
+    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+    const c = new OffscreenCanvas(image.width, image.height).getContext("2d")!;
+    c.drawImage(image, 0, 0);
+    return [...c.getImageData(Math.round(image.width / 2), Math.round(image.height / 2), 1, 1).data.slice(0, 3)].join();
+  }, (await view.screenshot()).toString("base64"));
+  /** The same once the camera and the light have settled. */
+  const settled = async () => {
+    let last = "";
+    await expect.poll(async () => { const now = await middle(); const still = now === last; last = now; return still; }, { intervals: [600] }).toBe(true);
+    return last;
+  };
+  for (const kind of ["hinged_left", "lift_up", "drop_down", "panel"]) {
+    await openWardrobe(page, [], { kind });
+    await page.getByRole("tab", { name: "Fronts", exact: true }).click(); // closed, which Interior opens
+    await page.keyboard.press("Alt+1"); // seen from the front
+    const hide = page.getByRole("button", { name: "Hide fronts" });
+    const closed = await settled();
+    await hide.click();
+    await expect.poll(middle, { message: `${kind} hidden` }).not.toBe(closed);
+    await page.screenshot({ path: test.info().outputPath(`${kind}.png`) });
+    await hide.click();
+    await expect.poll(middle, { message: `${kind} shown again` }).toBe(closed);
+  }
 });
