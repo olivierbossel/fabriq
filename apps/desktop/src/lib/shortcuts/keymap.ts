@@ -142,6 +142,8 @@ export const KEYMAP = {
     addFascia: "shift+a",
     /** A worktop over the cabinet and those beside it (a piece of the unit). */
     addWorktop: "shift+w",
+    /** A filler on the free side of the cabinet (a piece of the unit). */
+    addFiller: "shift+i",
     /** A palette of the unit's cabinets (and the whole unit), to pick the one to edit. */
     pickCabinet: "mod+p",
     /** The cabinet menu's panels (the selection's cabinet). */

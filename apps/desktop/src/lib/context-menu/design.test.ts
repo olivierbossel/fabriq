@@ -55,6 +55,13 @@ describe("the menu of a cabinet", () => {
     expect(m.find("deleteCabinet")!.reason).toBe(en.ed.menu.lastCabinet);
     expect(menu(two, { kind: "cabinet", cabinetId: id }).find("deleteCabinet")!.reason).toBeUndefined();
   });
+  it("offers a filler only where there is a gap to close", () => {
+    const m = menu(two, { kind: "cabinet", cabinetId: id });
+    expect(JSON.stringify(m.spec.items)).not.toContain("filler.right");
+    const side = tidy(m.spec.items).flatMap((x) => (x !== "-" ? x.children ?? [] : [])).find((x): x is MenuItem => !!x && x !== "-" && x.id === "filler.left")!;
+    side.run!();
+    expect(m.applied().trims).toEqual([expect.objectContaining({ kind: "filler", cabinet: id, side: "left", width: 50 })]);
+  });
   it("offers a move only where there is a neighbour, and pasting only with a copy", () => {
     const m = menu(two, { kind: "cabinet", cabinetId: id });
     expect(m.find("move-1")).toBeUndefined();

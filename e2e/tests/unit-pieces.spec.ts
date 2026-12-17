@@ -82,6 +82,52 @@ test.describe("Worktop", () => {
   });
 });
 
+test.describe("Filler", () => {
+  const add = (page: Page) => pieces(page).getByRole("button", { name: "Add a filler" });
+
+  test("is put on the free side of the cabinet, sized, kept after a reload and deleted", async ({ app, page }) => {
+    await twoCabinets(app);
+    // The copy, at the right end, is selected.
+    await add(page).click();
+    await expect(editor(page).getByRole("heading", { name: "Filler" })).toBeVisible();
+    await expect(editor(page).getByRole("combobox", { name: "Beside" })).toHaveText(/^2 · /);
+    await expect(editor(page).getByRole("radio", { name: "Right" })).toBeChecked();
+    const width = editor(page).getByRole("textbox", { name: "Width" });
+    await expect(width).toHaveValue("50");
+    const [piece, whole] = [(await drawn(page, "filler").boundingBox())!, (await page.getByRole("img", { name: /^Front view of the whole furniture/ }).boundingBox())!];
+    expect(piece.x).toBeGreaterThan(whole.x + whole.width / 2);
+    await width.fill("80");
+    await width.press("Enter");
+    await saved(app, /filler.*width\W+80\W/);
+
+    await page.reload();
+    await drawn(page, "filler").click();
+    await expect(width).toHaveValue("80");
+    await page.keyboard.press("Delete");
+    await expect(drawn(page, "filler")).toHaveCount(0);
+    await undo(page);
+    await expect(drawn(page, "filler")).toHaveCount(1);
+  });
+
+  test("by key, and none between two cabinets", async ({ app, page }) => {
+    await twoCabinets(app);
+    await page.keyboard.press("Shift+I");
+    await expect(drawn(page, "filler")).toHaveCount(1);
+    await undo(page);
+    await expect(drawn(page, "filler")).toHaveCount(0);
+
+    await page.keyboard.press("ControlOrMeta+d"); // a third one: the second is between two
+    await expect(page.getByRole("img", { name: /^3D view of 3 cabinets/ })).toBeVisible();
+    await editor(page).getByRole("combobox", { name: "Cabinet" }).click();
+    await page.getByRole("option", { name: /^2 · / }).click();
+    await expect(add(page)).toHaveAttribute("aria-disabled", "true");
+    await add(page).hover();
+    await expect(page.getByRole("tooltip")).toHaveText("This cabinet has a neighbour on each side");
+    await page.keyboard.press("Shift+I");
+    await expect(drawn(page, "filler")).toHaveCount(0);
+  });
+});
+
 test.describe("Plinth front", () => {
   test.beforeEach(async ({ app, page }) => {
     await twoCabinets(app);

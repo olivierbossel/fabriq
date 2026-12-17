@@ -350,12 +350,17 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
     if (list) list.push(g);
     else grooves.set(p, [g]);
   };
-  const cutouts = new Map<PlacedPart, CabCutout[]>();
-  const addCutout = (p: PlacedPart, cut: CabCutout) => {
-    const list = cutouts.get(p);
-    if (list) list.push(cut);
-    else cutouts.set(p, [cut]);
-  };
+  // Cut-outs and skirting notches: where the layout puts them in each piece.
+  const cutoutsOf = (p: PlacedPart): CabCutout[] => (p.cuts ?? []).map((cut) => {
+    const x = cut.x + cut.dx / 2;
+    const lying = p.axes.thickness === "z";
+    const across = p.axes.thickness === "x";
+    return {
+      at: [x, cut.y + cut.dy / 2, p.tilt !== undefined ? underFaceAt(p, x) : cut.z + cut.dz / 2],
+      uDir: across ? [0, 1, 0] : [1, 0, 0],
+      shape: cut.shape, width: across ? cut.dy : cut.dx, height: lying ? cut.dy : cut.dz, purpose: cut.purpose,
+    };
+  });
 
   const groupOf = (p: PlacedPart) => layout.parts.filter((q) => q.cabinetId === p.cabinetId && q.role === p.role && q.source === p.source);
   const normals = new Map<PlacedPart, V>(layout.parts.map((p) => [p, faceNormal(p, groupOf(p))]));
@@ -615,18 +620,6 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
             }
           }
         }
-        if (e.type === "cutout" && e.panelSource) {
-          const panel = pieces.find((p) => p.source === e.panelSource && (BOARD_ROLES.has(p.role)));
-          if (panel) {
-            const at: V = e.panel === "back" ? [node.x + e.u, lo(panel, "y"), node.z + e.v]
-              : e.panel === "left" ? [hi(panel, "x"), node.y + e.u, node.z + e.v]
-              : e.panel === "right" ? [lo(panel, "x"), node.y + e.u, node.z + e.v]
-              : e.panel === "bottom" ? [node.x + e.u, node.y + e.v, hi(panel, "z")]
-              : [node.x + e.u, node.y + e.v, panel.tilt !== undefined ? underFaceAt(panel, node.x + e.u) : lo(panel, "z")];
-            const uDir: V = e.panel === "left" || e.panel === "right" ? [0, 1, 0] : [1, 0, 0];
-            addCutout(panel, { at, uDir, shape: e.shape, width: e.width, height: e.height, purpose: "cutout" });
-          }
-        }
         if (e.type !== "drawers") continue;
         const available = round1(node.y + node.depth - e.boxY - c.drawer.rearClearance);
         const slide = selectSlide(profile, available, e.runner, e.slideId);
@@ -665,15 +658,6 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
         }
       }
     }
-
-    // Skirting notches at the back of the sides' bottom.
-    const sk = cab.base.skirting;
-    if (sk) {
-      for (const side of [sideL, sideR]) {
-        if (!side) continue;
-        addCutout(side, { at: [side === sideL ? lo(side, "x") : hi(side, "x"), hi(side, "y") - sk.depth / 2, lo(side, "z") + sk.height / 2], uDir: [0, 1, 0], shape: "rect", width: sk.depth, height: sk.height, purpose: "skirting" });
-      }
-    }
   }
 
   const turnedParts = new Set(input.parts.filter((p) => p.turned).map((p) => p.id));
@@ -682,7 +666,7 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
     const ops: Operation[] = [
       ...(bores.get(p) ?? []).map((b) => localBore(frame, p, b)),
       ...(grooves.get(p) ?? []).map((g) => localGroove(frame, g)),
-      ...(cutouts.get(p) ?? []).map((cut) => localCutout(frame, cut)),
+      ...cutoutsOf(p).map((cut) => localCutout(frame, cut)),
     ];
     return turnedParts.has(p.partId) ? turnMachining({ piece: p, frame, operations: ops }) : { piece: p, frame, operations: sortOps(ops) };
   });

@@ -1,4 +1,4 @@
-import type { Board, PartLayout, PlacedPart } from "@timbr/engine";
+import { turnedBox, type Board, type PartLayout, type PlacedPart } from "@timbr/engine";
 import type { FrontMotion } from "./editor/motion";
 
 /**
@@ -16,6 +16,13 @@ const DRAWER_BOX_ROLES: ReadonlySet<string> = new Set(["drawer_side", "drawer_bo
 /** Centre and size of a placed part in scene coordinates. */
 export function sceneBox(p: PlacedPart): { center: Vec3; size: Vec3 } {
   return { center: [p.x + p.dx / 2, p.z + p.dz / 2, -(p.y + p.dy / 2)], size: [p.dx, p.dz, p.dy] };
+}
+
+/** A scene point of a cabinet as built square, moved to where the cabinet's turn in the room puts it. */
+export function turnedPoint(v: Vec3, place: { x: number; y: number; rotation: 0 | 90 | 180 | 270 }): Vec3 {
+  if (place.rotation === 0) return v;
+  const b = turnedBox({ x: v[0], y: -v[2], dx: 0, dy: 0 }, place.x, place.y, place.rotation);
+  return [b.x, v[1], -b.y];
 }
 
 /** The decor colour of a board, or the neutral fallback that shows the data is missing (Board Is Data rule). */

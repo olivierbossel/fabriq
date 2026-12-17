@@ -106,26 +106,35 @@ test.describe("Command palette, shortcuts and navigation", () => {
     await expect(app.panels.getByRole("button", { name: "Close" })).toHaveCount(0);
   });
 
-  test("the header shows the logo of the theme, the cupboard alone in a narrow window, and the page has its icon", async ({ app, page }) => {
+  test("the header shows the F of the theme, plain white on dark, and the page has its icon", async ({ app, page }) => {
     const logo = page.locator("[data-slot=brand-mark]:visible");
     const shows = async (src: string) => {
       await expect(logo).toHaveCount(1);
       await expect(logo).toHaveAttribute("src", src);
       // Loaded, not a broken image: the file has its own size.
-      await expect.poll(() => logo.evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBe(391);
+      await expect.poll(() => logo.evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBe(123);
     };
     await app.launch();
     await shows("/logo-light.png"); // with no project open
     await app.openProject();
     await expect(app.main.getByRole("img", { name: "Fabriq" })).toBeVisible();
     await shows("/logo-light.png");
-    const width = async () => Math.round((await logo.boundingBox())!.width);
-    expect(await width()).toBe(98);
+    /** The colours of the picture, without its transparent parts. */
+    const colours = () => logo.evaluate((i) => {
+      const img = i as HTMLImageElement;
+      const c = Object.assign(document.createElement("canvas"), { width: img.naturalWidth, height: img.naturalHeight }).getContext("2d")!;
+      c.drawImage(img, 0, 0);
+      const px = c.getImageData(0, 0, img.naturalWidth, img.naturalHeight).data;
+      const seen = new Set<string>();
+      for (let k = 0; k < px.length; k += 4) if (px[k + 3] === 255) seen.add([px[k], px[k + 1], px[k + 2]].join());
+      return [...seen];
+    });
+    expect(await colours()).toEqual(["3,79,195"]);
 
     await app.command("Theme · Dark");
     await shows("/logo-dark.png");
+    expect(await colours()).toEqual(["255,255,255"]);
     await page.setViewportSize({ width: 960, height: 700 });
-    await expect.poll(width).toBe(30);
     // The project's name keeps its room beside it.
     expect((await page.getByRole("heading", { level: 1 }).boundingBox())!.width).toBeGreaterThan(60);
 

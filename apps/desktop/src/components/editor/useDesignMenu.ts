@@ -122,7 +122,7 @@ export function useDesignMenu(given: Options) {
     // The controls over the view have nothing to offer.
     if (!a.keyboard && a.target.tagName !== "CANVAS") return null;
     const { design, build } = latest.current;
-    return menuOf(a.keyboard ? selected() : at ? hitOfPiece(design, build, at.piece, at.at) : { kind: "empty" });
+    return menuOf(a.keyboard ? selected() : at ? (at.piece ? hitOfPiece(design, build, at.piece, at.at) : hitOfSource(design, build, at.source)) : { kind: "empty" });
   });
   useMenuFallback((a) => menuOf(a.keyboard ? selected() : { kind: "empty" }));
 

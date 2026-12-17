@@ -5,7 +5,7 @@ import {
 } from "@timbr/engine";
 import { isDragPress } from "../../lib/context-menu/press";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Plus, Trash2 } from "lucide-react";
-import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
@@ -58,7 +58,7 @@ interface Exact {
  * it, drag the grips of uprights, boards, shelves and door edges with snapping and live sizes, double-click a dimension
  * to type it. The Interior, Fronts and Back tabs filter what is drawn and what a click adds.
  */
-export function ElevationEditor({ cabinet: c, ruler }: { cabinet: ResolvedCabinet; ruler: boolean }) {
+export function ElevationEditor({ cabinet: c, ruler, onHover }: { cabinet: ResolvedCabinet; ruler: boolean; onHover?: ((source: string | null) => void) | undefined }) {
   const api = useEditor();
   const { t, intl } = useI18n();
   const fig = (v: number) => new Intl.NumberFormat(intl, { maximumFractionDigits: 1, useGrouping: false }).format(v);
@@ -98,6 +98,11 @@ export function ElevationEditor({ cabinet: c, ruler }: { cabinet: ResolvedCabine
   const boards = api.profile.boards;
   const colorOf = (id: string | null) => boards.find((b) => b.id === id)?.color ?? "#d6d2c9";
   const [hover, setHover] = useState<string | null>(null);
+  // The piece pointed at lights up in the other views too.
+  useEffect(() => {
+    onHover?.(hover);
+    return () => onHover?.(null);
+  }, [hover, onHover]);
 
   const pick = (source: string) => (e: React.MouseEvent) => {
     e.stopPropagation();

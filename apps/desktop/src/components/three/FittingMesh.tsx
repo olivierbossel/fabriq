@@ -1,3 +1,4 @@
+import type { ThreeElements } from "@react-three/fiber";
 import { CylinderGeometry, type Material } from "three";
 import type { SceneFitting } from "../../lib/editor/scene-fittings";
 import type { Vec3 } from "../../lib/preview3d";
@@ -8,12 +9,19 @@ const TURN = { x: [0, 0, Math.PI / 2], y: [0, 0, 0], z: [Math.PI / 2, 0, 0] } as
 
 /**
  * A piece of hardware (a hinge cup or arm, a runner, a shelf pin, a foot, a hanger) as a simple solid, in mm. Shared by
- * the editor's 3D preview and the presentation scene. It takes no pointer events: the part behind it stays the one
- * picked.
+ * the editor's 3D preview and the presentation scene. It takes no pointer events, so that the part behind it stays
+ * the one picked, unless it is given handlers (a clothes rail is picked itself).
  */
-export function FittingMesh({ f, pivot, material, castShadow = true }: { f: SceneFitting; pivot: Vec3; material: Material; castShadow?: boolean }) {
+export function FittingMesh({ f, pivot, material, castShadow = true, handlers }: {
+  f: SceneFitting;
+  pivot: Vec3;
+  material: Material;
+  castShadow?: boolean;
+  handlers?: Pick<ThreeElements["mesh"], "onClick" | "onPointerOver" | "onPointerOut" | "onPointerDown" | "onContextMenu"> | undefined;
+}) {
   const position: Vec3 = [f.center[0] - pivot[0], f.center[1] - pivot[1], f.center[2] - pivot[2]];
+  const shared = { material, position, scale: f.size, castShadow, receiveShadow: true, ...(handlers ?? { raycast: () => null }) };
   return f.shape === "box"
-    ? <mesh geometry={unitBox} material={material} position={position} scale={f.size} castShadow={castShadow} receiveShadow raycast={() => null} />
-    : <mesh geometry={unitCylinder} material={material} position={position} rotation={[...TURN[f.axis ?? "y"]]} scale={f.size} castShadow={castShadow} receiveShadow raycast={() => null} />;
+    ? <mesh geometry={unitBox} {...shared} />
+    : <mesh geometry={unitCylinder} rotation={[...TURN[f.axis ?? "y"]]} {...shared} />;
 }

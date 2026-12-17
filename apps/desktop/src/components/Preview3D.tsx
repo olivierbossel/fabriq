@@ -39,7 +39,7 @@ import { TipWithKeys } from "./shell/Keys";
 import { ariaKeys, KEYMAP, useShortcuts, type Keys } from "../lib/shortcuts";
 import { HandleMesh, unitBox } from "./three/HandleMesh";
 import { FittingMesh } from "./three/FittingMesh";
-import { shapedGeometry } from "./three/shapedGeometry";
+import { shapedEdges, shapedGeometry } from "./three/shapedGeometry";
 
 /**
  * Colours inside the canvas (three.js cannot read CSS variables). Edges draw on the boards, whose decor colours are the
@@ -54,7 +54,8 @@ const FOV = 30;
 /** Lighter than the ink and strong: a little dark blue over wood turns it grey. */
 const SELECT_TINT = "#3d82f0";
 /** A piece right-clicked in 3D, with a point just in front of the face pointed at (layout coordinates, mm). */
-export interface MenuPiece { piece: PieceRef; at: { x: number; y: number; z: number } | null }
+/** `piece` null: hardware picked by itself (a clothes rail), which has no board. */
+export interface MenuPiece { source: string; piece: PieceRef | null; at: { x: number; y: number; z: number } | null }
 
 /** How far in front of a face a right click looks for the niche it opens on, mm. */
 const OFF_FACE = 12;
@@ -432,8 +433,8 @@ function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, ope
     const finish = finishOf ? finishOf(p) : board?.finish;
     const glassPart = board?.kind === "glass" || p.role === "glass_shelf";
     let textured: { geometry: BufferGeometry; face: Material & { color: { set(c: string): unknown } } } | null = null;
-    // A piece under a sloped top: its outline extruded (no unit box), with its own edges.
-    let shaped: { geometry: BufferGeometry; edges: EdgesGeometry } | null = null;
+    // A piece under a sloped top, or with holes: its outline extruded (no unit box), with its own edges.
+    let shaped: { geometry: BufferGeometry; edges: BufferGeometry } | null = null;
     if (finish?.textureId && !glassPart) {
       const look = kit.board(board, finish, invalidate);
       const axis = { x: 0, z: 1, y: 2 } as const;
@@ -442,8 +443,8 @@ function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, ope
       Object.assign(look.face, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
       textured = { geometry, face: look.face };
     }
-    const solid = textured && p.outline ? textured.geometry : shapedGeometry(p);
-    if (solid) shaped = { geometry: solid, edges: new EdgesGeometry(solid) };
+    const solid = textured && (p.outline || p.cuts) ? textured.geometry : shapedGeometry(p);
+    if (solid) shaped = { geometry: solid, edges: shapedEdges(solid) };
     return { i, p, center, size, pivot, offset: explodeOffset(p, layout), color: boardColor(boards, p.boardId), finish, textured, shaped };
   }), [layout, boards, motions, finishOf, kit, invalidate, textures]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => placed.forEach((x) => {
@@ -487,9 +488,41 @@ function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, ope
     },
   });
 
+  // Hardware that stays with its cabinet, and handles of fronts that do not move (cabinets turned in the room): one group
+  // per cabinet, which follows it in the exploded view.
+  const fixed = useMemo(() => {
+    const first = layout.cabinets[0];
+    return layout.cabinets.map((c) => {
+      // How far the exploded view carries a piece that stays in its cabinet.
+      const spread = first ? explodeOffset({ ...layout.parts.find((p) => p.cabinetId === c.cabinetId)!, role: "upright" }, layout) : [0, 0, 0] as Vec3;
+      return {
+        id: c.cabinetId, spread,
+        fittings: fittings.filter((f) => f.cabinetId === c.cabinetId && (!f.source || !motions.has(f.source))),
+        handles: handles.filter((h) => !motions.has(h.source) && h.source.split("/")[0] === c.cabinetId),
+      };
+    });
+  }, [layout, fittings, handles, motions]);
+  const fixedGroups = useRef(new Map<string, Group>());
+  // A clothes rail has no board: it is picked by its own hardware.
+  const pickRail = (source: string) => ({
+    ...fronts.still,
+    onPointerOver: (e: ThreeEvent<PointerEvent>) => e.stopPropagation(),
+    onClick: (e: ThreeEvent<MouseEvent>) => {
+      if (!onSelectSource || e.delta > 4) return;
+      e.stopPropagation();
+      onSelectSource(source);
+    },
+    onContextMenu: (e: ThreeEvent<MouseEvent>) => {
+      if (!onMenuPiece) return;
+      e.stopPropagation();
+      onMenuPiece({ source, piece: null, at: null });
+    },
+  });
+
   // A lit line hidden behind the fronts (shelves, drawer boxes) shows through them: the fronts turn translucent.
   const litInside = (activePart !== null && layout.parts.some((p) => p.partId === activePart && !FRONT_ROLES.has(p.role)))
-    || (!!isSelected && !open && layout.parts.some((p) => isSelected(p.source) && !FRONT_ROLES.has(p.role) && p.role !== "side" && p.role !== "top"));
+    || (!!isSelected && !open && layout.parts.some((p) => isSelected(p.source) && !FRONT_ROLES.has(p.role) && p.role !== "side" && p.role !== "top"))
+    || (!open && fixed.some((c) => c.fittings.some((f) => f.source !== undefined && (f.source === litSource || isSelected?.(f.source)))));
   const position = (center: Vec3, offset: Vec3, k: number): Vec3 => [center[0] + offset[0] * k, center[1] + offset[1] * k, center[2] + offset[2] * k];
 
   useEffect(() => invalidate(), [exploded, hideFronts, activePart, litCabinet, litSource, layout, edges, isSelected, grainOf, open, invalidate]);
@@ -507,6 +540,7 @@ function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, ope
         const at = position(center, offset, e);
         groups.current.get(i)?.position.set(...at);
       }
+      for (const { id, spread } of fixed) fixedGroups.current.get(id)?.position.set(...position([0, 0, 0], spread, e));
       busy = true;
     }
     running.current = busy;
@@ -536,7 +570,7 @@ function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, ope
       const n = e.face.normal;
       at = { x: v.x + n.x * OFF_FACE, y: -(v.z + n.z * OFF_FACE), z: v.y + n.y * OFF_FACE };
     }
-    onMenuPiece({ piece: { source: p.source, role: p.role }, at });
+    onMenuPiece({ source: p.source, piece: { source: p.source, role: p.role }, at });
   };
 
 
@@ -585,10 +619,15 @@ function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, ope
           </group>
         );
       })}
-      {/* Handles of fronts that do not move (cabinets turned in the room). */}
-      {handles.filter((h) => !motions.has(h.source)).map((h, j) => <HandleMesh key={`s${j}`} h={h} pivot={[0, 0, 0]} material={materials.handle(h.finish)} />)}
-      {/* Hardware fixed to the cabinets, and on fronts that do not move. */}
-      {fittings.filter((f) => !f.source || !motions.has(f.source)).map((f, j) => <FittingMesh key={`fs${j}`} f={f} pivot={[0, 0, 0]} material={materials.handle(f.finish)} />)}
+      {fixed.map((c) => (
+        <group key={c.id} ref={(g) => { if (g) fixedGroups.current.set(c.id, g); else fixedGroups.current.delete(c.id); }} position={position([0, 0, 0], c.spread, easeOut(progress.current))}>
+          {c.handles.map((h, j) => <HandleMesh key={`s${j}`} h={h} pivot={[0, 0, 0]} material={materials.handle(h.finish)} />)}
+          {c.fittings.map((f, j) => {
+            const lit = f.source !== undefined && (f.source === litSource || c.id === litCabinet || isSelected?.(f.source));
+            return <FittingMesh key={`fs${j}`} f={f} pivot={[0, 0, 0]} material={lit ? materials.get(SELECT_TINT, {}) : materials.handle(f.finish)} handlers={f.source !== undefined ? pickRail(f.source) : undefined} />;
+          })}
+        </group>
+      ))}
     </group>
   );
 }

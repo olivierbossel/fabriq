@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 import { useI18n, type Messages } from "../../i18n";
 import { addCabinet, duplicateCabinet, schemaPathOf } from "../../lib/design-edit";
 import { boardsForSlot, handleRef, slotsOf } from "../../lib/editor/finish";
-import { putFascia, putWorktop, type Put } from "../../lib/editor/unit-pieces";
+import { putFascia, putFiller, putWorktop, type Put } from "../../lib/editor/unit-pieces";
 import { frontSlots } from "../../lib/editor/hits";
 import { deleteSelection } from "../../lib/editor/actions";
 import { cabinetSelection, parentSelection, type Selection } from "../../lib/editor/selection";
@@ -280,6 +280,7 @@ function CabinetMenu({ cabinet, open }: { cabinet: ResolvedCabinet; open: (p: Pa
     api.apply(p.design);
     api.selectTrim(p.id);
   };
+  const filler = putFiller(api.design, cabinet.id);
   // A row whose panel holds values to check shows the editor's "guess" tag (the values are marked inside).
   const cp = schemaPathOf(api.design, { cabinetId: cabinet.id });
   const guessed = (paths: string[]) => !!cp && paths.some((p) => api.guesses?.paths.has(`${cp}.${p}`));
@@ -372,6 +373,8 @@ function CabinetMenu({ cabinet, open }: { cabinet: ResolvedCabinet; open: (p: Pa
                 onClick={() => put(putWorktop(api.design, cabinet.id, api.profile, api.build))} />
               <UnitPiece label={t.ed.unit.fascia} there={!!cabinet.fasciaOver} add={t.keys.a.addFascia} keys={KEYMAP.design.addFascia}
                 onClick={() => put(putFascia(api.design, cabinet.id, api.build))} />
+              <UnitPiece label={t.ed.unit.filler} there={filler.id !== null && filler.design === api.design} add={t.keys.a.addFiller} keys={KEYMAP.design.addFiller}
+                why={filler.id === null ? t.ed.unit.noFillerRoom : undefined} onClick={() => put(filler)} />
               {onPlinth(cabinet) && (
                 <UnitPiece label={t.ed.unit.plinth} there={!!cabinet.plinthId} add={t.ed.unit.addPlinth} onClick={() => put(addPlinth(api.design, api.build.cabinets, cabinet.id))} />
               )}
@@ -384,10 +387,10 @@ function CabinetMenu({ cabinet, open }: { cabinet: ResolvedCabinet; open: (p: Pa
   );
 }
 
-/** A piece of the unit on the cabinet: opens the one that is there, or puts one (`add`, with its key). */
-function UnitPiece({ label, there, add, keys, onClick }: { label: string; there: boolean; add?: string; keys?: string; onClick: () => void }) {
+/** A piece of the unit on the cabinet: opens the one that is there, or puts one (`add`, with its key), or says `why` it has no place. */
+function UnitPiece({ label, there, add, keys, why, onClick }: { label: string; there: boolean; add?: string; keys?: string; why?: string | undefined; onClick: () => void }) {
   const button = (
-    <Button type="button" variant="outline" size="sm" aria-label={there ? label : add} aria-keyshortcuts={keys && ariaKeys(keys)} onClick={onClick}>
+    <Button type="button" variant="outline" size="sm" aria-label={there ? label : add} aria-keyshortcuts={keys && ariaKeys(keys)} aria-disabled={why ? true : undefined} className={cn(why && "opacity-50")} onClick={onClick}>
       {!there && <Plus />}{label}{there && <ChevronRight className="text-faint" />}
     </Button>
   );
@@ -395,7 +398,7 @@ function UnitPiece({ label, there, add, keys, onClick }: { label: string; there:
   return (
     <Tooltip>
       <TooltipTrigger asChild>{button}</TooltipTrigger>
-      <TooltipContent><TipWithKeys label={add} keys={keys} /></TooltipContent>
+      <TooltipContent>{why ?? <TipWithKeys label={add} keys={keys} />}</TooltipContent>
     </Tooltip>
   );
 }

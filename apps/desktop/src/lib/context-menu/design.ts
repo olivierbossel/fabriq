@@ -1,6 +1,6 @@
 import {
-  addCabinetBeside, addColumnAt, addPlinth, copyCabinet, copyNiche, fillersOf, isCabinetBoard, joinPlinth, joinTrim, lookup, merge, mirrorCabinet, missingBoards, moveCabinet, onPlinth, pasteCabinet, pasteNiche, placeBeside,
-  plinthBeside, plinthRun, putBoardBack, removeCabinet, setFiller, setFront, splitPlinth, splitTrim, templatesAt, trimBeside, trimRun, updateElement, updateNode, worktopOver,
+  addCabinetBeside, addColumnAt, addPlinth, copyCabinet, copyNiche, isCabinetBoard, joinPlinth, joinTrim, lookup, merge, mirrorCabinet, missingBoards, moveCabinet, onPlinth, pasteCabinet, pasteNiche, placeBeside,
+  plinthBeside, plinthRun, putBoardBack, removeCabinet, setFront, splitPlinth, splitTrim, templatesAt, trimBeside, trimRun, updateElement, updateNode, worktopOver,
   type Build, type CabinetSide, type Clip, type CompanyProfile, type Design, type DesignRef, type FrontKind, type PieceRef, type TemplateId, type WallTemplateId,
 } from "@timbr/engine";
 import {
@@ -12,6 +12,7 @@ import { addItems, type AddGroup } from "../editor/add-items";
 import { GRAIN_FRONTS, type GrainTarget } from "../editor/grain";
 import type { OpeningTarget } from "../editor/hits";
 import { cabinetSelection, type Selection } from "../editor/selection";
+import { putFiller } from "../editor/unit-pieces";
 import { sub, type MenuEntry, type MenuItem, type MenuSpec } from "./types";
 
 /** What a right click landed on in Design: a niche, a piece of the unit or of a cabinet, a cabinet, or nothing. */
@@ -50,8 +51,6 @@ export interface DesignMenuContext {
 
 const KINDS: readonly FrontKind[] = ["hinged_left", "hinged_right", "double", "lift_up", "drop_down", "panel"];
 const GROUP_ICON: Record<AddGroup["id"], LucideIcon> = { shelves: Rows3, drawers: GripHorizontal, hanging: Shirt, dividers: Columns2, doors: DoorOpen, flaps: Blinds, back: SquareStack, cutouts: SquareStack };
-/** A filler's width to start with, mm. */
-const FILLER = 50;
 
 export function designMenu(c: DesignMenuContext, hit: DesignHit): MenuSpec {
   switch (hit.kind) {
@@ -99,15 +98,16 @@ function cabinetLines(c: DesignMenuContext, id: string): MenuEntry[] {
   const m = t.cm;
   const resolved = build.cabinets.find((x) => x.id === id);
   const edit = (next: Design, select?: Selection) => next !== design && apply(next, select);
-  const fillers = fillersOf(design, id);
-  const filler = (side: "left" | "right"): MenuEntry => fillers[side] === 0 && {
-    id: `filler.${side}`, label: side === "left" ? m.fillerLeft : m.fillerRight,
-    run: () => {
-      const next = setFiller(design, id, side, FILLER);
-      edit(next);
-      const made = next.trims?.find((x) => x.kind === "filler" && x.cabinet === id && x.side === side);
-      if (made) c.selectTrim(made.id);
-    },
+  // Left out where there is one, or no gap to close.
+  const filler = (side: "left" | "right"): MenuEntry => {
+    const put = putFiller(design, id, [side]);
+    return put.design !== design && {
+      id: `filler.${side}`, label: side === "left" ? m.fillerLeft : m.fillerRight,
+      run: () => {
+        edit(put.design);
+        if (put.id) c.selectTrim(put.id);
+      },
+    };
   };
   const missing = resolved ? missingBoards(resolved) : [];
   const boardName = (b: string) => {
