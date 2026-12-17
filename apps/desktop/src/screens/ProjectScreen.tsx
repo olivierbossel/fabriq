@@ -3,6 +3,7 @@ import {
   renameMeuble, templateDesign, withMeubleDesign, type Build, type CompanyProfile, type Design, type DesignInput, type EngineMessage, type InputIssue,
   type PartLine, type ProjectDesignInput, materialKey,
 } from "@timbr/engine";
+import { CabinetSelect } from "../components/CabinetSelect";
 import { FurnitureElevation } from "../components/FurnitureElevation";
 import { Notice, NoticeStack, noticeBody } from "../components/project/Notices";
 import { meublePreview } from "../lib/meuble-preview";
@@ -10,7 +11,6 @@ import { FileImage, Layers, LibraryBig, TriangleAlert } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -192,6 +192,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   const latestEdit = useRef<((edit: PieceEdit) => void) | null>(null);
   const [flaggedOnly, setFlaggedOnly] = useState(false);
   const [hoveredPart, setHoveredPart] = useState<string | null>(null);
+  const [menuCabinet, setMenuCabinet] = useState<string | null>(null);
   const [hoveredSource, setHoveredSource] = useState<string | null>(null);
   const nav = useNav();
 
@@ -734,7 +735,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
             ) : (
               <div className="absolute inset-x-3 top-14 bottom-7">
                 {cabIndex === null
-                  ? <FurnitureElevation cabinets={build.cabinets} doorGap={profile.construction.doorGap} boards={profile.boards} highlight={(src) => highlight.has(src)} onHoverSource={setHoveredSource} />
+                  ? <FurnitureElevation cabinets={build.cabinets} doorGap={profile.construction.doorGap} boards={profile.boards} highlight={(src) => highlight.has(src)} litCabinet={menuCabinet} onHoverSource={setHoveredSource} />
                   : <Elevation cabinet={cab} doorGap={profile.construction.doorGap} boards={profile.boards} highlight={highlight} onHoverSource={setHoveredSource} />}
               </div>
             )}
@@ -756,13 +757,8 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
               </Tooltip>
             )}
             {view === "2d" && build.cabinets.length > 1 && (
-              <Select value={cabIndex === null ? "all" : String(cabIndex)} onValueChange={(v) => setCabinetIndex(v === "all" ? null : Number(v))}>
-                <SelectTrigger size="sm" aria-label={t.editor.cabinet} aria-keyshortcuts={ariaKeys(kb.nextCabinet)} className="min-w-0 border-0 shadow-none dark:bg-transparent"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">{t.project.wholeUnit}</SelectItem>
-                  {build.cabinets.map((c, k) => <SelectItem key={c.id} value={String(k)}>{t.editor.cabinetOption(k + 1, c.name || c.id)}</SelectItem>)}
-                </SelectContent>
-              </Select>
+              <CabinetSelect cabinets={build.cabinets} value={cabIndex === null ? null : build.cabinets[cabIndex]?.id ?? null} onPoint={setMenuCabinet} keys={kb.nextCabinet} className="border-0 dark:bg-transparent"
+                onChange={(id) => setCabinetIndex(id === null ? null : build.cabinets.findIndex((c) => c.id === id))} />
             )}
           </div>
 

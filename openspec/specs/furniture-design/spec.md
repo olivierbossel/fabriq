@@ -208,3 +208,21 @@ A part's length SHALL be its grain direction. A design SHALL record the pieces w
 #### Scenario: Rework by a model
 - **WHEN** a design with turned pieces is reworked with AI
 - **THEN** the request does not mention them and the pieces still there keep their grain
+
+### Requirement: Pieces of the unit
+A board that runs across cabinets SHALL be one piece of the unit, named `@unit/<id>`, never a cabinet's. Fascias, fillers and worktops SHALL be entries of `trims`; a worktop SHALL list the cabinets it covers, with an optional thickness, overhangs and board. Designs whose cabinets still carry a worktop SHALL read with it lifted into `trims`, with its grain and finish. One plinth front SHALL stand under the floor cabinets side by side on the same plinth, but where a cabinet's `base` says that a new board starts (`split`) or that there is none (`front: false`). Each piece SHALL follow its cabinets when they change size, and get shorter or go with a cabinet that is removed.
+
+#### Scenario: Older worktop
+- **WHEN** a design whose first cabinet has a worktop over 2 cabinets is read
+- **THEN** `trims` has one worktop over both cabinets, and the cabinet has none
+
+#### Scenario: Plinth made shorter
+- **WHEN** the plinth front of three cabinets starts at the second one, and the third gets 100 mm wider
+- **THEN** the board is 100 mm longer and there is still none under the first
+
+### Requirement: Boards taken out
+A cabinet SHALL record in `removed` the boards of its carcass taken out (sides, bottom, rear plinth board, the top and back of columns of their own size). They SHALL have no part, joint or connector; the openings SHALL keep their sizes. A cabinet without a side, its bottom or a top taken out SHALL give the warning `carcass_board_missing`, never a blocking message. Mirroring SHALL swap the sides.
+
+#### Scenario: Left side taken out
+- **WHEN** `removed` of a cabinet is `["sideL"]`
+- **THEN** the parts list has its right side only, its openings are as before and `carcass_board_missing` is a warning

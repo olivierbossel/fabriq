@@ -1,4 +1,4 @@
-import { createBuild, parseDesign, parseProfile, sampleSwissWorkshop, type DesignInput } from "@timbr/engine";
+import { createBuild, parseDesign, parseProfile, removeBoard, sampleSwissWorkshop, type DesignInput } from "@timbr/engine";
 import { describe, expect, it } from "vitest";
 import { sampleDesign } from "../../sample-project";
 import { sceneFittings } from "./scene-fittings";
@@ -42,5 +42,13 @@ describe("hardware in the 3D scene", () => {
     const feet = sceneFittings(b2, profile).filter((f) => f.axis === "y");
     expect(feet.length).toBe(total(b2, ["foot"]));
     expect(feet.every((f) => f.center[1] === 50 && f.size[1] === 100)).toBe(true);
+  });
+
+  it("draws no hinge arm to a side that was taken out", () => {
+    const d = removeBoard(parseDesign(sampleDesign), "c1/sideL", profile);
+    const after = sceneFittings(createBuild(d, profile, { nesting: false }), profile);
+    const arms = (list: typeof after) => list.filter((f) => f.shape === "box" && f.size[1] === 34);
+    expect(arms(after).length).toBe(arms(fittings).length - 2);
+    expect(Math.max(...arms(after).map((f) => f.size[0]))).toBeLessThan(100);
   });
 });

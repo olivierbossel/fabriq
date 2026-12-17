@@ -60,11 +60,13 @@ export { TEMPLATE_IDS, templateCabinet, templateDesign, withoutGlass, type Templ
 export {
   resolvedCabinetOf, resolvedNodeOf, updateCabinet, updateColumn, updateNode, updateElement, addElementAt, remove, nudge, split, splitAt, merge,
   setFront, frontSpan, setSpan, setNodeSize, mirrorCabinet, setColumnWidth, setCabinetWidth, setColumnSize, setCabinetSize, setTopSlope, equaliseColumns, nudgeUpright, addColumnAt, nextCabinetId, addCabinetFromTemplate,
-  setMaterial, setPanel, setTexture, setHandle, cabinetCompartments, updateTrim, addTrim, removeTrim, setFiller,
+  setMaterial, setPanel, setTexture, setHandle, cabinetCompartments, updateTrim, addTrim, removeTrim, setFiller, setTrimRun, splitTrim, joinTrim, addWorktop, addFascia,
   type Redistribution, type ApplyScope, type NewElement, type EditResult,
 } from "./edit.ts";
 export { alignToRaised, ALIGN_TOLERANCE, handleDefaults, HIGH_DOOR, LOW_DOOR, SIDE_TOLERANCE } from "./align.ts";
 export * from "./trims.ts";
+export * from "./plinths.ts";
+export * from "./boards.ts";
 export { minColumnWidth, columnContent, columnMinWidth, columnSizeRange, slopeHeightRange, slopeMinHeight, type ColumnContent } from "./limits.ts";
 export {
   MAX_SLOPE_ANGLE, slopeOf, topAt, ceilingAt, frontHeightAt, leafEdges, leafHingeHeight, slopedBackEdges, type SlopeGeometry,

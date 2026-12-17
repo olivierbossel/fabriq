@@ -1,4 +1,4 @@
-import type { Design, FasciaTrim, FillerTrim, Trim } from "./design.ts";
+import type { Design, FasciaTrim, FillerTrim, Trim, WorktopTrim } from "./design.ts";
 
 /**
  * Pieces of the unit (`Design.trims`, and the plinth front boards): helpers shared by the engine, drawing intake and the
@@ -35,6 +35,12 @@ export const fillerOf = (design: TrimsOf, cabinetId: string, side: "left" | "rig
 
 /** The fascias of a design. */
 export const fasciasOf = (design: TrimsOf): FasciaTrim[] => (design.trims ?? []).filter((t): t is FasciaTrim => t.kind === "fascia");
+
+/** The worktops of a design. */
+export const worktopsOf = (design: TrimsOf): WorktopTrim[] => (design.trims ?? []).filter((t): t is WorktopTrim => t.kind === "worktop");
+
+/** The worktop resting on a cabinet. */
+export const worktopOver = (design: TrimsOf, cabinetId: string): WorktopTrim | undefined => worktopsOf(design).find((t) => t.cabinets.includes(cabinetId));
 
 /** A trim id not used yet: `<base>`, else `<base>2`, `<base>3`… */
 export function freeTrimId(design: TrimsOf, base: string): string {
@@ -108,18 +114,24 @@ export function mergeFascias(design: Design): Design {
   return JSON.stringify(kept) === JSON.stringify(design.trims) ? design : { ...design, trims: kept };
 }
 
+/** What cabinets carried before it was a trim. */
+const LIFTED = ["fillers", "fascia", "worktop"] as const;
+const entriesOf = <T>(list: readonly T[] | undefined): readonly T[] => (Array.isArray(list) ? list : []);
+
 /**
- * A design whose cabinets still carry their fillers and fascia (files written before trims) with them lifted into
- * `trims`: each filler a `filler` trim (`<cabinet>-fillerL` / `-fillerR`), each fascia a `fascia` trim (`<cabinet>-fascia`)
- * over the `span` cabinets it covered along its top line. Pure and total on any shape; the same object when there is
+ * A design whose cabinets still carry their fillers, fascia and worktop (files written before they were trims) with them
+ * lifted into `trims`: each filler a `filler` trim (`<cabinet>-fillerL` / `-fillerR`), each fascia a `fascia` trim
+ * (`<cabinet>-fascia`) over the `span` cabinets it covered along its top line, each worktop a `worktop` trim
+ * (`<cabinet>-worktop`) over the `span` cabinets it covered in design order. Pure and total on any shape; the same object when there is
  * nothing to lift.
  */
 export function liftTrims<T>(input: T): T {
   const d = input as { cabinets?: unknown; trims?: unknown } | null;
   if (!d || !Array.isArray(d.cabinets)) return input;
-  type Legacy = CabinetLike & { fillers?: { left?: number; right?: number }; fascia?: { height?: number; span?: number } };
+  type LegacyEntry = { source?: string };
+  type Legacy = CabinetLike & { fillers?: { left?: number; right?: number }; fascia?: { height?: number; span?: number }; worktop?: Omit<WorktopTrim, "id" | "kind" | "cabinets"> & { span?: number }; turned?: LegacyEntry[]; finishes?: (LegacyEntry & { finish?: WorktopTrim["finish"] })[] };
   const cabinets = d.cabinets as Legacy[];
-  if (!cabinets.some((c) => c && typeof c === "object" && ("fillers" in c || "fascia" in c))) return input;
+  if (!cabinets.some((c) => c && typeof c === "object" && LIFTED.some((k) => k in c))) return input;
   const trims: Trim[] = Array.isArray(d.trims) ? [...(d.trims as Trim[])] : [];
   const used = new Set(trims.map((t) => t.id));
   const id = (base: string) => {
@@ -148,9 +160,28 @@ export function liftTrims<T>(input: T): T {
     const to = cabinets[last]!.id;
     trims.push(to === c.id ? { id: id(`${c.id}-fascia`), kind: "fascia", from: c.id, height: f.height } : { id: id(`${c.id}-fascia`), kind: "fascia", from: c.id, to, height: f.height });
   });
+  cabinets.forEach((c, i) => {
+    const w = c?.worktop;
+    if (!w || typeof w !== "object") return;
+    const { span, ...own } = w;
+    // Its turned grain and its finish were listed with the cabinet's pieces.
+    const finish = entriesOf(c.finishes).find((e) => e.source === "worktop")?.finish;
+    trims.push({
+      id: id(`${c.id}-worktop`), kind: "worktop", cabinets: cabinets.slice(i, i + Math.max(1, span ?? 1)).map((x) => x.id), ...own,
+      ...(entriesOf(c.turned).some((e) => e.source === "worktop") ? { turned: true } : {}), ...(finish ? { finish } : {}),
+    });
+  });
   const out = cabinets.map((c) => {
-    if (!c || typeof c !== "object" || !("fillers" in c || "fascia" in c)) return c;
-    const { fillers: _f, fascia: _a, ...rest } = c;
+    if (!c || typeof c !== "object" || !LIFTED.some((k) => k in c)) return c;
+    const { fillers: _f, fascia: _a, worktop, ...rest } = c;
+    if (worktop) {
+      for (const k of ["turned", "finishes"] as const) {
+        if (!rest[k]) continue;
+        const left = entriesOf<LegacyEntry>(rest[k]).filter((e) => e.source !== "worktop");
+        if (left.length) (rest as Record<string, unknown>)[k] = left;
+        else delete rest[k];
+      }
+    }
     return rest;
   });
   return { ...(input as object), cabinets: out, ...(trims.length ? { trims } : {}) } as T;
@@ -158,7 +189,7 @@ export function liftTrims<T>(input: T): T {
 
 /**
  * The trims once cabinet `cabinetId` is gone: its fillers go, a fascia starting or ending on it starts or ends on its
- * neighbour in the fascia's band (`neighbour`), and goes when it covered that cabinet alone.
+ * neighbour in the fascia's band (`neighbour`), and goes when it covered that cabinet alone; so does a worktop.
  */
 export function trimsWithout(design: { cabinets: readonly CabinetLike[] } & TrimsOf, cabinetId: string): Trim[] | undefined {
   if (!design.trims) return undefined;
@@ -168,6 +199,12 @@ export function trimsWithout(design: { cabinets: readonly CabinetLike[] } & Trim
   for (const t of design.trims) {
     if (t.kind === "filler") {
       if (t.cabinet !== cabinetId) out.push(t);
+      continue;
+    }
+    if (t.kind === "worktop") {
+      const left = t.cabinets.filter((id) => id !== cabinetId);
+      // Two worktops never start on one cabinet (the engine resolves each on its first).
+      if (left.length && !out.some((o) => o.kind === "worktop" && o.cabinets[0] === left[0])) out.push(left.length === t.cabinets.length ? t : { ...t, cabinets: left });
       continue;
     }
     const to = t.to ?? t.from;
@@ -184,7 +221,8 @@ export function trimsWithout(design: { cabinets: readonly CabinetLike[] } & Trim
     if (!span.length) continue;
     const from = span[0]!;
     const last = span[span.length - 1]!;
-    out.push(from === last ? { id: t.id, kind: "fascia", from, height: t.height } : { id: t.id, kind: "fascia", from, to: last, height: t.height });
+    const { to: _to, ...own } = t;
+    out.push(from === last ? { ...own, from } : { ...own, from, to: last });
   }
   return out;
 }
@@ -193,5 +231,156 @@ export function trimsWithout(design: { cabinets: readonly CabinetLike[] } & Trim
 export function renameTrims(trims: readonly Trim[], rename: (cabinetId: string) => string, renameTrim: (id: string) => string = (x) => x): Trim[] {
   return trims.map((t) => t.kind === "filler"
     ? { ...t, id: renameTrim(t.id), cabinet: rename(t.cabinet) }
+    : t.kind === "worktop" ? { ...t, id: renameTrim(t.id), cabinets: t.cabinets.map(rename) }
     : { ...t, id: renameTrim(t.id), from: rename(t.from), ...(t.to !== undefined ? { to: rename(t.to) } : {}) });
+}
+
+/* Where a piece runs ---------------------------------------------------------------------------- */
+
+/** The cabinets a fascia or a worktop can run over, left to right, and the first and last it covers. */
+export interface TrimRun { options: string[]; from: string; to: string }
+
+type DesignLike = { cabinets: readonly CabinetLike[] } & TrimsOf;
+
+/**
+ * The run of a fascia or a worktop: the cabinets side by side along its top line, with the lower ones a worktop already
+ * covers. A cabinet with another one standing on it is left out: the one above names the place. Null for a filler.
+ */
+export function trimRun(design: DesignLike, trim: Trim): TrimRun | null {
+  if (trim.kind === "filler") return null;
+  const edges = frontEdges(design);
+  const at = (id: string) => design.cabinets.findIndex((c) => c.id === id);
+  const covered = (trim.kind === "worktop" ? trim.cabinets : [trim.from, trim.to ?? trim.from]).map(at).filter((k) => k >= 0);
+  if (!covered.length) return null;
+  const highest = covered.reduce((a, b) => (edges[b]!.top > edges[a]!.top + 1 ? b : a));
+  const all = [...new Set([...topBand(edges, highest), ...(trim.kind === "worktop" ? covered : [])])];
+  const overlap = (a: number, b: number) => Math.min(edges[a]!.right, edges[b]!.right) - Math.max(edges[a]!.left, edges[b]!.left) > 1;
+  const run = all.filter((k) => !all.some((o) => o !== k && edges[o]!.top > edges[k]!.top + 1 && overlap(o, k))).sort((a, b) => edges[a]!.left - edges[b]!.left);
+  const own = run.filter((k) => covered.includes(k));
+  if (!own.length) return null;
+  const id = (k: number) => design.cabinets[k]!.id;
+  return { options: run.map(id), from: id(own[0]!), to: id(own[own.length - 1]!) };
+}
+
+/** The cabinets between `from` and `to` of a worktop's run, with those it covers under them, in design order. */
+function cabinetsBetween(design: DesignLike, trim: WorktopTrim, run: TrimRun, from: string, to: string): string[] {
+  const edges = new Map(frontEdges(design).map((e, k) => [design.cabinets[k]!.id, e]));
+  const left = edges.get(from)!.left - 1;
+  const right = edges.get(to)!.right + 1;
+  return design.cabinets.map((c) => c.id).filter((id) => {
+    const e = edges.get(id)!;
+    return (run.options.includes(id) || trim.cabinets.includes(id)) && e.left >= left && e.right <= right;
+  });
+}
+
+/** `trims` where no other worktop rests on `cabinets` any more; one left without a cabinet goes. */
+const claimed = (trims: readonly Trim[], cabinets: readonly string[], except: string): Trim[] => trims.flatMap((t): Trim[] => {
+  if (t.kind !== "worktop" || t.id === except) return [t];
+  const left = t.cabinets.filter((id) => !cabinets.includes(id));
+  return left.length === t.cabinets.length ? [t] : left.length ? [{ ...t, cabinets: left }] : [];
+});
+
+/** The trims with fascia or worktop `id` running from cabinet `from` to cabinet `to` of its run. Unchanged when it cannot. */
+export function trimsWithRun<T extends DesignLike>(design: T, id: string, from: string, to: string): readonly Trim[] {
+  const trims = design.trims ?? [];
+  const trim = trims.find((t) => t.id === id);
+  const run = trim && trimRun(design, trim);
+  if (!trim || !run || trim.kind === "filler") return trims;
+  const a = run.options.indexOf(from);
+  const b = run.options.indexOf(to);
+  if (a < 0 || b < a || (from === run.from && to === run.to)) return trims;
+  if (trim.kind === "fascia") {
+    const { to: _, ...own } = trim;
+    return trims.map((t) => (t.id === id ? { ...own, from, ...(from === to ? {} : { to }) } : t));
+  }
+  const cabinets = cabinetsBetween(design, trim, run, from, to);
+  return claimed(trims, cabinets, id).map((t) => (t.id === id ? { ...trim, cabinets } : t));
+}
+
+const withoutSide = (o: WorktopTrim["overhang"], side: "left" | "right"): WorktopTrim["overhang"] => {
+  if (!o) return undefined;
+  const { [side]: _, ...rest } = o;
+  return Object.keys(rest).length ? rest : undefined;
+};
+const worktopWith = (t: WorktopTrim, patch: { cabinets: string[]; overhang: WorktopTrim["overhang"] }): WorktopTrim => {
+  const { overhang: _, ...own } = t;
+  return { ...own, cabinets: patch.cabinets, ...(patch.overhang ? { overhang: patch.overhang } : {}) };
+};
+
+/** The trims with fascia or worktop `id` cut in two after cabinet `after`: the left piece keeps the id. Unchanged when it cannot. */
+export function trimsSplit(design: DesignLike, id: string, after: string): readonly Trim[] {
+  const trims = design.trims ?? [];
+  const trim = trims.find((t) => t.id === id);
+  const run = trim && trimRun(design, trim);
+  if (!trim || !run || trim.kind === "filler") return trims;
+  const k = run.options.indexOf(after);
+  if (k < run.options.indexOf(run.from) || k >= run.options.indexOf(run.to)) return trims;
+  const next = run.options[k + 1]!;
+  const other = freeTrimId(design, id);
+  return trims.flatMap((t): Trim[] => {
+    if (t.id !== id) return [t];
+    if (t.kind === "fascia") {
+      const { to: _, ...own } = t;
+      return [{ ...own, ...(run.from === after ? {} : { to: after }) }, { ...own, id: other, from: next, ...(next === run.to ? {} : { to: run.to }) }];
+    }
+    if (t.kind !== "worktop") return [t];
+    // Nothing sticks out where the two meet.
+    return [
+      worktopWith(t, { cabinets: cabinetsBetween(design, t, run, run.from, after), overhang: withoutSide(t.overhang, "right") }),
+      worktopWith({ ...t, id: other }, { cabinets: cabinetsBetween(design, t, run, next, run.to), overhang: withoutSide(t.overhang, "left") }),
+    ];
+  });
+}
+
+/** The piece of the same kind that starts where `trim` ends, on the same line: the one it can be joined with. */
+export function trimBeside(design: DesignLike, trim: Trim): Trim | null {
+  const run = trimRun(design, trim);
+  if (!run) return null;
+  const edges = new Map(frontEdges(design).map((e, k) => [design.cabinets[k]!.id, e]));
+  const end = edges.get(run.to)!;
+  return (design.trims ?? []).find((t) => {
+    if (t.id === trim.id || t.kind !== trim.kind) return false;
+    const r = trimRun(design, t);
+    const e = r && edges.get(r.from);
+    return !!e && Math.abs(e.left - end.right) < 1 && Math.abs(e.top - end.top) < 1;
+  }) ?? null;
+}
+
+/** The trims with `id` and the piece beside it (`trimBeside`) made one, as the left one is. Unchanged when there is none. */
+export function trimsJoined(design: DesignLike, id: string): readonly Trim[] {
+  const trims = design.trims ?? [];
+  const trim = trims.find((t) => t.id === id);
+  const other = trim && trimBeside(design, trim);
+  if (!trim || !other) return trims;
+  const rest = trims.filter((t) => t.id !== other.id);
+  if (trim.kind === "fascia" && other.kind === "fascia") return rest.map((t) => (t.id === id ? { ...trim, to: other.to ?? other.from } : t));
+  if (trim.kind !== "worktop" || other.kind !== "worktop") return trims;
+  const right = other.overhang?.right;
+  const overhang = { ...withoutSide(trim.overhang, "right"), ...(right ? { right } : {}) };
+  const cabinets = design.cabinets.map((c) => c.id).filter((c) => trim.cabinets.includes(c) || other.cabinets.includes(c));
+  return rest.map((t) => (t.id === id ? worktopWith(trim, { cabinets, overhang: Object.keys(overhang).length ? overhang : undefined }) : t));
+}
+
+/**
+ * The free stretch of cabinet `cabinetId`'s top line, for a new piece of `kind`: the cabinets side by side around it
+ * that have none yet. Empty when the cabinet has one, or is turned.
+ */
+export function freeRun(design: DesignLike, cabinetId: string, kind: "fascia" | "worktop"): string[] {
+  const edges = frontEdges(design);
+  const i = design.cabinets.findIndex((c) => c.id === cabinetId);
+  if (i < 0 || edges[i]!.turned) return [];
+  const taken = new Set((design.trims ?? []).flatMap((t) => {
+    if (t.kind !== kind) return [];
+    if (t.kind === "worktop") return t.cabinets;
+    const r = trimRun(design, t);
+    return r ? r.options.slice(r.options.indexOf(r.from), r.options.indexOf(r.to) + 1) : [];
+  }));
+  if (taken.has(cabinetId)) return [];
+  const band = topBand(edges, i).map((k) => design.cabinets[k]!.id);
+  const at = band.indexOf(cabinetId);
+  let a = at;
+  let b = at;
+  while (a > 0 && !taken.has(band[a - 1]!)) a--;
+  while (b < band.length - 1 && !taken.has(band[b + 1]!)) b++;
+  return band.slice(a, b + 1);
 }

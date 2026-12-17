@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { defineConfig, devices } from "@playwright/test";
 
 /**
@@ -5,17 +6,27 @@ import { defineConfig, devices } from "@playwright/test";
  * "browser"`: settings and projects in localStorage, files by download and upload). Each test starts in a fresh
  * browser context, so with an empty localStorage: the first launch. Desktop-only paths (Tauri commands, native menu,
  * local models) are not covered here.
+ *
+ * The app is built first (a few seconds), which loads much faster than the dev server. E2E_DEV=1, or UI mode, takes the dev
+ * server instead: changes show without a new build, with readable errors (`pnpm --filter @timbr/e2e e2e:ui`).
  */
-const PORT = 1530;
+const DEV = !!process.env.E2E_DEV || process.argv.includes("--ui");
+/** A port of its own for each checkout: worktrees can run their tests at the same time, and never test each other's app. */
+const PORT = Number(process.env.E2E_PORT ?? 15300 + (createHash("sha1").update(import.meta.dirname).digest().readUInt16BE(0) % 600));
+/** The 3D views on the graphics card, where there is one: without it they take nearly all the time of the tests. GitHub's runners have none. */
+const GL = process.env.CI || process.env.E2E_SOFTWARE_GL ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
+  : process.platform === "darwin" ? ["--use-angle=metal", "--ignore-gpu-blocklist"]
+  : process.platform === "win32" ? ["--use-angle=d3d11", "--ignore-gpu-blocklist"]
+  : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
 
 export default defineConfig({
   testDir: "./tests",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  timeout: process.env.CI ? 120_000 : 60_000,
-  // GitHub runners are about three times slower than a recent Mac.
-  expect: { timeout: process.env.CI ? 25_000 : 10_000 },
+  // Generous: without a graphics card, the 3D views freeze the page for many seconds.
+  timeout: 120_000,
+  expect: { timeout: 25_000 },
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL: `http://localhost:${PORT}`,
@@ -31,15 +42,16 @@ export default defineConfig({
       use: {
         ...devices["Desktop Chrome"],
         viewport: { width: 1440, height: 900 },
-        // WebGL for the 3D views without a GPU.
-        launchOptions: { args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] },
+        launchOptions: { args: GL },
       },
     },
   ],
   webServer: {
-    command: `pnpm --filter @timbr/desktop exec vite --port ${PORT} --strictPort --bypass-lock`,
+    command: DEV
+      ? `pnpm --filter @timbr/desktop exec vite --port ${PORT} --strictPort --bypass-lock`
+      : `pnpm --filter @timbr/desktop exec vite build --config vite.e2e.config.ts --logLevel warn && pnpm --filter @timbr/desktop exec vite preview --config vite.e2e.config.ts --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}`,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: DEV,
     timeout: 120_000,
   },
 });

@@ -20,6 +20,7 @@ export type MessageCode =
   | "cutout_too_close"
   | "cutout_no_panel"
   | "overhang_exceeded"
+  | "carcass_board_missing"
   | "no_glass_board"
   | "fitting_not_set"
   | "hinge_count_below_rule"

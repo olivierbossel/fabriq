@@ -32,7 +32,7 @@ export function Elevation({ cabinet: c, doorGap, boards, highlight, onHoverSourc
   }, []);
 
   // The drawing reaches the top of the fascia board when there is one.
-  const drawnHeight = Math.max(c.height + (c.fascia ?? 0), c.worktop ? c.worktop.z + c.worktop.thickness : 0);
+  const drawnHeight = Math.max(c.height + (c.fascia ?? 0), c.worktopOver && Math.abs(c.worktopOver.z - c.height) < 1 ? c.height + c.worktopOver.thickness : 0);
   const s = Math.max(0, Math.min((size.w - M.left - M.right) / c.width, (size.h - M.top - M.bottom) / drawnHeight));
   // Centre the drawing in the free axis.
   const ox = M.left + Math.max(0, (size.w - M.left - M.right - c.width * s) / 2);
@@ -62,7 +62,7 @@ export function Elevation({ cabinet: c, doorGap, boards, highlight, onHoverSourc
   const pts = (points: Array<[number, number]>) => points.map(([x, z]) => `${X(x)},${Y(z)}`).join(" ");
 
   const g = elevationGeometry(c, doorGap);
-  // Alone, the cabinet shows its share of the unit's pieces (the plinth under it, its fillers, the fascia over it).
+  // Alone, the cabinet shows its share of the unit's pieces (the plinth under it, its fillers, the fascia and the worktop over it).
   const carcass = [...g.carcass, ...g.unit].map(piece);
   const inner: React.ReactNode[] = g.inner.map(piece);
 

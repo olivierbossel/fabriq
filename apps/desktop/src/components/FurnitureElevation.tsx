@@ -13,7 +13,7 @@ const M = { left: 52, right: 18, top: 24, bottom: 64 };
  * `Elevation`. Dimensions: the floor units' widths, the overall width and the overall height. Read only; with
  * `highlight`, the pieces it names light up, and `onHoverSource` gives the front or cabinet under the pointer.
  */
-export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHoverSource, onHoverCabinet, onPick, fronts = true }: {
+export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHoverSource, onHoverCabinet, litCabinet, onPick, fronts = true }: {
   cabinets: ResolvedCabinet[];
   doorGap: number;
   boards: Board[];
@@ -23,6 +23,8 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
   onPick?: (source: string) => void;
   /** The cabinet under the pointer (it is outlined), or null. */
   onHoverCabinet?: (cabinetId: string | null) => void;
+  /** A cabinet pointed at elsewhere (the cabinet list), drawn as if it were under the pointer. */
+  litCabinet?: string | null;
   /** False draws the carcasses and interiors without their fronts (Design's Interior tab). */
   fronts?: boolean;
 }) {
@@ -111,14 +113,15 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
     }
     // The whole cabinet, under its pieces: clicking an empty spot of it picks the cabinet. The one pointed at is outlined.
     const whole = lit(c.id);
-    const pointed = !!onHoverCabinet && over === c.id;
+    const listed = litCabinet === c.id;
+    const pointed = listed || (!!onHoverCabinet && over === c.id && !whole);
     const enter = () => { setOver(c.id); onHoverCabinet?.(c.id); onHoverSource?.(c.id); };
     const leave = () => { setOver(null); onHoverCabinet?.(null); onHoverSource?.(null); };
     return (
       <g key={c.id} {...pick(c.id)} onPointerEnter={enter} onPointerLeave={leave}>
         {onPick && box("hit", 0, 0, c.width, c.height, { className: "fill-transparent", pointerEvents: "all" })}
         {out}
-        {pointed && !whole && box("over", -3, -3, c.width + 6, c.height + 6, { className: "fill-primary-soft stroke-highlight", fillOpacity: 0.35, strokeWidth: 1.5, pointerEvents: "none" })}
+        {pointed && box("over", -3, -3, c.width + 6, c.height + 6, { className: "fill-primary-soft stroke-highlight", fillOpacity: 0.35, strokeWidth: 1.5, pointerEvents: "none", ...{ "data-pointed": c.id } })}
         {whole && box("sel", -3, -3, c.width + 6, c.height + 6, { className: "fill-none stroke-highlight", strokeWidth: 2, strokeDasharray: "6 4", pointerEvents: "none" })}
       </g>
     );

@@ -10,7 +10,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Toggle } from "@/components/ui/toggle";
@@ -45,6 +44,7 @@ import { useProjects } from "../../lib/projects-context";
 import { ariaKeys, KEYMAP, useShortcuts, type ShortcutDef } from "../../lib/shortcuts";
 import { DesignEditor } from "../DesignEditor";
 import { Elevation } from "../Elevation";
+import { CabinetSelect } from "../CabinetSelect";
 import { FurnitureElevation } from "../FurnitureElevation";
 import { ErrorBoundary } from "../ErrorBoundary";
 import { Segmented } from "../Field";
@@ -241,6 +241,8 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
   const [selection, setSelection] = useState<Selection>({ cabinet: 0, column: 0, section: null });
   /** The face view shows the whole unit (default) or the selected cabinet. */
   const [whole, setWhole] = useState(true);
+  // The cabinet pointed at in the open cabinet list.
+  const [menuCabinet, setMenuCabinet] = useState<string | null>(null);
   const [rail, setRail] = useState<"rework" | "values">("rework");
   const alt = useRef(false);
   useEffect(() => {
@@ -494,7 +496,7 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
             </ErrorBoundary>
           ) : whole || build.cabinets.length < 2 ? (
             <div className="absolute inset-x-3 top-14 bottom-8">
-              <FurnitureElevation cabinets={build.cabinets} doorGap={profile.construction.doorGap} boards={profile.boards} highlight={isLit} onHoverSource={() => {}}
+              <FurnitureElevation cabinets={build.cabinets} doorGap={profile.construction.doorGap} boards={profile.boards} highlight={isLit} litCabinet={menuCabinet} onHoverSource={() => {}}
                 onPick={valid ? onSource : undefined} />
             </div>
           ) : build.cabinets[cabIndex] ? (
@@ -515,14 +517,8 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
           options={[{ value: "3d", label: tc.threeD, keys: km.view }, { value: "front", label: tc.front, keys: km.view }]} />
         {pointToggle}
         {view === "front" && build && build.cabinets.length > 1 && (
-          <Select value={whole ? "all" : String(cabIndex)}
-            onValueChange={(v) => { setWhole(v === "all"); if (v !== "all") setSelection({ cabinet: Number(v), column: 0, section: null }); }}>
-            <SelectTrigger size="sm" aria-label={t.editor.cabinet} className="min-w-0 border-0 shadow-none dark:bg-transparent"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{t.project.wholeUnit}</SelectItem>
-              {build.cabinets.map((c, k) => <SelectItem key={c.id} value={String(k)}>{t.editor.cabinetOption(k + 1, c.name || c.id)}</SelectItem>)}
-            </SelectContent>
-          </Select>
+          <CabinetSelect cabinets={build.cabinets} value={whole ? null : build.cabinets[cabIndex]?.id ?? null} onPoint={setMenuCabinet} className="border-0 dark:bg-transparent"
+            onChange={(id) => { setWhole(id === null); if (id !== null) setSelection({ cabinet: build.cabinets.findIndex((c) => c.id === id), column: 0, section: null }); }} />
         )}
       </div>
       {s.pointMode && <p role="status" className="floating pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1.5 text-xs font-medium whitespace-nowrap text-primary">{tc.pointing}</p>}

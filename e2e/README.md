@@ -1,6 +1,6 @@
 # Fabriq end-to-end tests
 
-Playwright tests of the app's front end in its browser preview: the desktop app's React UI served by Vite, with
+Playwright tests of the app's front end in its browser preview: the desktop app's React UI built by Vite, with
 `platform.kind === "browser"` (projects, profile and settings in localStorage; files by download and upload).
 
 ```sh
@@ -11,7 +11,14 @@ pnpm --filter @timbr/e2e exec playwright test design   # one file
 
 The first time: `pnpm --filter @timbr/e2e exec playwright install chromium`.
 
-- Playwright starts its own Vite server on port 1530 (`--bypass-lock`, so a `pnpm dev` on 1520 can keep running).
+- Playwright builds the app into `e2e/.app` (`apps/desktop/vite.e2e.config.ts`, a few seconds) and serves it on a port of
+  its own for each checkout: a `pnpm dev` and the tests of other worktrees can run at the same time. `E2E_DEV=1` (and UI
+  mode) uses the dev server instead.
+- The modules that call the shell (`lib/folders/api.ts`, `lib/updates/api.ts`) stay apart in that build, so that a test can
+  replace them. A new one to fake goes in `FAKED` in the same file.
+- The 3D views are drawn by the graphics card on macOS and Windows. GitHub's runners have none: `E2E_SOFTWARE_GL=1` draws
+  like them, about ten times slower. There the suite is shared between three machines.
+- On a recent Mac the whole suite takes about 2 minutes with the default number of workers; more workers gain little.
 - Each test gets a fresh browser context, so an empty localStorage: a first launch with the sample project
   "Living-room wall unit" and the sample profile. Tests use roles and accessible names in English (`locale: en-US`).
 - A test fails on any uncaught error in the page (`tests/fixtures.ts`).
@@ -21,7 +28,8 @@ The first time: `pnpm --filter @timbr/e2e exec playwright install chromium`.
 |---|---|
 | `projects.spec.ts` | first launch, new / edit / duplicate / delete project, a name given once (refused when creating and renaming, Open it, names of duplicates), .timbr download and open, close |
 | `saving.spec.ts` | Save button and ⌘S (also the field being typed in), nothing to save once undone, kept after a reload; left without saving: recovered, marked in the list, Discard (and Cancel); scene changes; File › Discard changes; the question before leaving (Save, Don't save, Cancel) when closing the project, opening or making another one, closing the window (also in focus mode), and none after deleting it |
-| `design.spec.ts` | door triangles pointing at the handle, dimensions, width-change dialog, undo / redo, autosave, add cabinet, niches, cabinet menu, 3D tools, a plinth pointed at in 2D lit in 3D, no checks button |
+| `design.spec.ts` | door triangles pointing at the handle, dimensions, width-change dialog, undo / redo, autosave, add cabinet, niches, cabinet menu, 3D tools, a plinth pointed at in 2D lit in 3D, a cabinet pointed at in the cabinet list lit in 2D and 3D, no checks button |
+| `unit-pieces.spec.ts` | pieces of the unit in Design: a worktop added by key over the run, edited, its board, made shorter, cut, joined, deleted from its panel and the keyboard; a plinth front cut, joined, made shorter, deleted with each answer and put back; a side, the bottom and an upright deleted, the warning, put back; a cabinet deleted, the last one kept; undo, reload |
 | `grain.spec.ts` | turning the grain from the parts list, the 3D view (one piece, all fronts, keys) and Build; undo, reload, sheet too small, the arrow's colour in both themes, CSV |
 | `units.spec.ts` | add / rename / duplicate / delete / switch units, "All units" in Build |
 | `build.spec.ts` | front view, parts list, board filter, Hardware tab, 2D / 3D / Sheets, no checks or warnings |
@@ -38,13 +46,8 @@ The first time: `pnpm --filter @timbr/e2e exec playwright install chromium`.
 | `shares.spec.ts` | Settings › SMB shares: add, wrong password, hidden share, edit the login, remove with what uses it, kept after reload; chosen for textures and the workspace without a login (the shell's folders are replaced by fake ones) |
 | `workspaces.spec.ts` | start screen, new workspace on a share, opened on a second simulated computer; projects, profile and settings both ways, deletion; each project a folder: its file only after Save, a new name, a file added by hand, deletion; a name a colleague just gave refused; a rule pack with its choices on the second computer; read-only project (a change shown once saved), Edit anyway, freed; offline, conflict copy; password of the keys (wrong, skipped, right); switching (asked first with unsaved changes), rename, remove; history and Restore; kept after reload; nothing else shown without a folder; Settings › Workspace: share and folder, new folder (refused name), moved to another folder and the second computer told, current folder not answering (fake folders, as above) |
 | `updates.spec.ts` | update notice, install, Later, Check for updates, failures, last change saved first (the shell's updater is replaced by a fake one) |
-<<<<<<< HEAD
 | `navigation.spec.ts` | command palette (projects, commands, theme, straight to a profile section or Settings page), keyboard steps, tooltips (none from the browser, on hover, for cut-off names), shortcuts help, focus mode, overlay, session restore, the logo, Textures |
-| `splash.spec.ts` | the splash screen at launch: six different F's, half a second each, the fade, another draw at the next launch, the temporary button. The other tests run without it (`navigator.webdriver`) |
-=======
-| `navigation.spec.ts` | command palette (projects, commands, theme, straight to a profile section or Settings page), keyboard steps, shortcuts help, focus mode, overlay, session restore, the logo, Textures |
-| `splash.spec.ts` | the splash screen at launch: six different F's, half a second each, the fade, another draw at the next launch. The other tests run without it (`navigator.webdriver`) |
->>>>>>> main
+| `splash.spec.ts` | the splash screen at launch: twelve different F's, a quarter of a second each, the fade, another draw at the next launch. The other tests run without it (`navigator.webdriver`) |
 
 Not covered (desktop only): the macOS window without its buttons, saving to a path, recent files, Show in Finder / Explorer, the native menu (Quit, ⌘Q), the window's own close button, native file
 drops, local models, the keychain, a real SMB server (`apps/desktop/scripts/test-smb.sh`), the mtextur webview, downloading and installing an update. Not covered on purpose: an actual AI reading, of furniture or of a room (needs a cloud key)

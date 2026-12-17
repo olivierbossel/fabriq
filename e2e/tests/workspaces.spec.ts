@@ -251,6 +251,7 @@ test.describe("Workspaces", () => {
   });
 
   test("a project open elsewhere is read only, until it is closed or edited anyway", async ({ app, page, browser }) => {
+    await page.clock.install(); // who has a project open is looked at every 20 s
     const { marc } = await shared(app, page, browser);
     await app.openProject();
     await expect(page.getByRole("button", { name: "Edit anyway" })).toHaveCount(0);
@@ -287,8 +288,11 @@ test.describe("Workspaces", () => {
     await ask.getByRole("button", { name: "Edit anyway" }).click();
     await expect(status).toBeHidden();
     // Anna is told at her next look.
-    await expect(page.getByRole("status").filter({ hasText: "Open by Marc, read only" })).toBeVisible({ timeout: 40_000 });
+    await page.clock.runFor(20_000);
+    await expect(page.getByRole("status").filter({ hasText: "Open by Marc, read only" })).toBeVisible();
     await marc.app.command("Close project");
+    await expect(marc.page.getByRole("radiogroup", { name: "Steps" })).toHaveCount(0);
+    await page.clock.runFor(20_000);
     await expect(page.getByText("The project is free: you can edit it")).toBeVisible({ timeout: 40_000 });
     await marc.context.close();
   });

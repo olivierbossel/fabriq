@@ -1,6 +1,7 @@
 import {
   addColumnAt, ceilingAt, columnMinWidth, columnRuns, columnSizeRange, merge, nudge, nudgeUpright, remove, setCabinetSize, setColumnSize, setColumnWidth, setNodeSize, setSpan,
   slopeOf, trimIdOfSource, unitSource, updateElement, type Design, type DesignRef, type ResolvedCabinet, type ResolvedColumn,
+  isCabinetBoard,
 } from "@timbr/engine";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Plus, Trash2 } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
@@ -90,7 +91,7 @@ export function ElevationEditor({ cabinet: c, ruler }: { cabinet: ResolvedCabine
   const targets = useMemo(() => editorTargets(c), [c]);
   const matcher = useMemo(() => selectionMatcher(api.design, api.selection), [api.design, api.selection]);
   // A piece of the unit selected (fascia, filler, plinth front) is the only piece lit.
-  const selected = useMemo(() => (api.trim ? (src: string) => src === unitSource(api.trim!) : matcher), [api.trim, matcher]);
+  const selected = useMemo(() => (api.trim ? (src: string) => src === unitSource(api.trim!) : (src: string) => src === api.picked || matcher(src)), [api.trim, api.picked, matcher]);
   const sel = api.selection;
   const tab = api.tab;
   const boards = api.profile.boards;
@@ -106,8 +107,11 @@ export function ElevationEditor({ cabinet: c, ruler }: { cabinet: ResolvedCabine
       setAdd(null);
       return;
     }
-    const next = selectionOfPath(api.design, source);
-    if (next) api.select(next);
+    if (isCabinetBoard(source)) api.pickBoard(source);
+    else {
+      const next = selectionOfPath(api.design, source);
+      if (next) api.select(next);
+    }
     setAdd(null);
   };
   const piece = (source: string) => ({

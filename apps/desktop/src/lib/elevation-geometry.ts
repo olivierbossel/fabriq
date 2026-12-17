@@ -87,11 +87,11 @@ export interface ElevationOpening {
 }
 
 export interface ElevationGeometry {
-  /** The cabinet's own boards (its worktop included). */
+  /** The cabinet's own boards. */
   carcass: ElevationRect[];
   /**
-   * The cabinet's share of the pieces of the unit (`@unit/…`): the plinth front under it, its fillers, the fascia over
-   * it. A view of the cabinet alone draws these; a view of the whole unit draws `unitRuns` once instead.
+   * The cabinet's share of the pieces of the unit (`@unit/…`): the plinth front under it, its fillers, the fascia and the
+   * worktop over it. A view of the cabinet alone draws these; a view of the whole unit draws `unitRuns` once instead.
    */
   unit: ElevationRect[];
   /** Fixed shelves and dividers between compartments. */
@@ -145,12 +145,7 @@ export function rowSummary(row: ResolvedNode): { front: FrontKind | null; drawer
   return { front, drawers: front ? 0 : drawers, shelves };
 }
 
-/** The worktop the cabinet carries (over the next cabinets too). */
-function worktop(c: ResolvedCabinet): ElevationRect[] {
-  return c.worktop ? [{ source: `${c.id}/worktop`, x: c.worktop.x, z: c.worktop.z, w: c.worktop.length, h: c.worktop.thickness }] : [];
-}
-
-/** The cabinet's share of the unit's pieces, in its frame: the plinth front under it, its fillers (as high as `left` and `right`), the fascia over it. */
+/** The cabinet's share of the unit's pieces, in its frame: the plinth front under it, its fillers (as high as `left` and `right`), the fascia and the worktop over it. */
 function unitShare(c: ResolvedCabinet, left: number, right: number): ElevationRect[] {
   const B = c.baseHeight;
   const span = { x: -c.fillers.left, w: c.fillers.left + c.width + c.fillers.right };
@@ -159,19 +154,26 @@ function unitShare(c: ResolvedCabinet, left: number, right: number): ElevationRe
   if (c.fillerIds?.left && c.fillers.left > 0) out.push({ source: unitSource(c.fillerIds.left), x: -c.fillers.left, z: B, w: c.fillers.left, h: left - B });
   if (c.fillerIds?.right && c.fillers.right > 0) out.push({ source: unitSource(c.fillerIds.right), x: c.width, z: B, w: c.fillers.right, h: right - B });
   if (c.fasciaOver) out.push({ source: unitSource(c.fasciaOver.id), ...span, z: c.height, h: c.fasciaOver.height });
+  // Under another unit, the worktop rests on that one.
+  if (c.worktopOver && Math.abs(c.worktopOver.z - c.height) < 1) out.push({ source: unitSource(c.worktopOver.id), ...span, z: c.height, h: c.worktopOver.thickness });
   return out;
 }
 
 /**
  * The pieces of the unit a cabinet carries, whole, in its frame: the plinth front starting under it, its fillers, the
- * fascia starting on it. A view of the whole unit draws these once each, over every cabinet they run along.
+ * fascia and the worktop starting on it. A view of the whole unit draws these once each, over every cabinet they run along.
  */
 export function unitRuns(c: ResolvedCabinet): ElevationRect[] {
-  const out = unitShare(c, fillerTop(c, "left"), fillerTop(c, "right")).filter((r) => r.source !== unitSource(c.plinthId ?? "") && r.source !== unitSource(c.fasciaOver?.id ?? ""));
+  const runs = [c.plinthId, c.fasciaOver?.id, c.worktopOver?.id].flatMap((id) => (id === undefined ? [] : [unitSource(id)]));
+  const out = unitShare(c, fillerTop(c, "left"), fillerTop(c, "right")).filter((r) => !runs.includes(r.source));
   if (c.plinthFront && c.baseHeight > 0) out.push({ source: unitSource(c.plinthFront.id), x: c.plinthFront.x, z: 0, w: c.plinthFront.length, h: c.baseHeight });
   if (c.fasciaId && c.fascia) out.push({ source: unitSource(c.fasciaId), x: c.fasciaRun?.x ?? -c.fillers.left, z: c.height, w: c.fasciaRun?.length ?? c.fillers.left + c.width + c.fillers.right, h: c.fascia });
+  if (c.worktop) out.push({ source: unitSource(c.worktop.id), x: c.worktop.x, z: c.worktop.z, w: c.worktop.length, h: c.worktop.thickness });
   return out;
 }
+
+/** The boards of a cabinet without those taken out. */
+const kept = (c: ResolvedCabinet, rects: ElevationRect[]) => (c.removed ? rects.filter((r) => !c.removed!.includes(r.source)) : rects);
 
 /** How high a filler beside the cabinet reaches: its outer column's top (under a slope, the top at that side). */
 function fillerTop(c: ResolvedCabinet, side: "left" | "right"): number {
@@ -206,10 +208,9 @@ export function elevationGeometry(c: ResolvedCabinet, _doorGap?: number): Elevat
       const u = uprightOf(c, runs, col.index);
       return { source: `${c.id}/upright${col.index}`, x: col.x - t, z: u.z, w: t, h: u.length };
     }),
-    ...worktop(c),
   ];
 
-  return { carcass, unit: unitShare(c, B + first.carcassHeight, B + last.carcassHeight), ...insideGeometry(c, null) };
+  return { carcass: kept(c, carcass), unit: unitShare(c, B + first.carcassHeight, B + last.carcassHeight), ...insideGeometry(c, null) };
 }
 
 /** The carcass under a sloped top: sides, the top along the slope, uprights up to it (outlines from the front). */
@@ -225,9 +226,8 @@ function slopedGeometry(c: ResolvedCabinet, sl: NonNullable<ReturnType<typeof sl
     ...(c.top.kind === "none" ? [] : [shape(`${c.id}/top`, [[t, ceil(t)], [W - t, ceil(W - t)], [W - t, top(W - t)], [t, top(t)]])]),
     { source: `${c.id}/bottom`, x: t, z: B, w: W - 2 * t, h: t },
     ...c.columns.slice(1).map((col) => shape(`${c.id}/upright${col.index}`, [[col.x - t, B + t], [col.x, B + t], [col.x, ceil(col.x)], [col.x - t, ceil(col.x - t)]])),
-    ...worktop(c),
   ];
-  return { carcass, unit: unitShare(c, top(0), top(W)), ...insideGeometry(c, sl) };
+  return { carcass: kept(c, carcass), unit: unitShare(c, top(0), top(W)), ...insideGeometry(c, sl) };
 }
 
 /** What is inside the carcass: fixed shelves, dividers, loose shelves, fronts, cut-outs and openings. */

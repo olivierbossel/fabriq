@@ -1,6 +1,7 @@
 import { finishedPieces, mirrorPieces, pieceCarrier, setPieceFinish, slotOfRole, type PieceRef } from "./pieces.ts";
-import type { Cabinet, Column, Compartment, Design, Element, FasciaTrim, FillerTrim, Finish, Front, HandleRef, MaterialRef, MaterialSlot, SplitAxis, TopSlope, Trim } from "./design.ts";
-import { fillerOf, freeTrimId, trimsWithout } from "./trims.ts";
+import type { Cabinet, Column, Compartment, Design, Element, FasciaTrim, FillerTrim, Finish, Front, HandleRef, MaterialRef, MaterialSlot, SplitAxis, TopSlope, Trim, WorktopTrim } from "./design.ts";
+import { fillerOf, freeRun, freeTrimId, trimsJoined, trimsSplit, trimsWithout, trimsWithRun } from "./trims.ts";
+import { columnRuns } from "./carcass.ts";
 import { slopeHeightRange } from "./limits.ts";
 import { elementSlot, frontSlot, resolveMaterial, slotOfRef } from "./materials.ts";
 import type { EngineMessage } from "./messages.ts";
@@ -729,6 +730,12 @@ export function mirrorCabinet(design: Design, cabinetId: string, profile: Compan
     }
     if (c.turned) out.turned = mirrorPieces(c.turned, c.columns.length - 1);
     if (c.finishes) out.finishes = mirrorPieces(c.finishes, c.columns.length - 1);
+    if (c.removed) {
+      // A run is named after its first column: mirrored, its last one.
+      const runs = new Map(columnRuns(resolved).map((r) => [String(r.first), c.columns.length - 1 - r.last]));
+      out.removed = c.removed.map((b) => b.replace(/^side([LR])$/, (_, s) => `side${s === "L" ? "R" : "L"}`)
+        .replace(/^(top|bottom|back)(\d+)$/, (all, kind, n) => (runs.has(n) ? `${kind}${runs.get(n)}` : all))).sort();
+    }
     if (c.top?.slope) out.top = { ...(out.top ?? c.top), slope: { ...c.top.slope, low: c.top.slope.low === "left" ? "right" : "left" } };
     return out;
   });
@@ -746,11 +753,12 @@ const withTrims = (design: Design, trims: Trim[]): Design => {
 };
 
 /** The design with trim `id` changed by `patch` (unchanged when there is no such trim). */
-export function updateTrim(design: Design, id: string, patch: Partial<Omit<FasciaTrim, "id" | "kind">> | Partial<Omit<FillerTrim, "id" | "kind">>): Design {
+export function updateTrim(design: Design, id: string, patch: Partial<Omit<FasciaTrim, "id" | "kind">> | Partial<Omit<FillerTrim, "id" | "kind">> | Patch<Omit<WorktopTrim, "id" | "kind">>): Design {
   if (!design.trims?.some((t) => t.id === id)) return design;
   return withTrims(design, design.trims.map((t) => {
     if (t.id !== id) return t;
     const next = { ...t, ...patch } as Trim;
+    for (const k of Object.keys(next) as (keyof Trim)[]) if (next[k] === undefined) delete next[k];
     // A fascia ending where it starts has no `to`.
     if (next.kind === "fascia" && (next.to === undefined || next.to === next.from)) delete next.to;
     return next;
@@ -777,6 +785,33 @@ export function setFiller(design: Design, cabinetId: string, side: "left" | "rig
   return addTrim(design, { kind: "filler", cabinet: cabinetId, side, width }, "filler").design;
 }
 
+const changedTrims = (design: Design, trims: readonly Trim[]): Design => (trims === design.trims || !design.trims ? design : withTrims(design, [...trims]));
+
+/** Fascia or worktop `id` from cabinet `from` to cabinet `to` of its run (`trimRun`); a worktop takes the cabinets of another one it reaches. */
+export const setTrimRun = (design: Design, id: string, from: string, to: string): Design => changedTrims(design, trimsWithRun(design, id, from, to));
+
+/** Fascia or worktop `id` cut in two after cabinet `after`. */
+export const splitTrim = (design: Design, id: string, after: string): Design => changedTrims(design, trimsSplit(design, id, after));
+
+/** Fascia or worktop `id` made one with the piece beside it, at its right. */
+export const joinTrim = (design: Design, id: string): Design => changedTrims(design, trimsJoined(design, id));
+
+/** A worktop over cabinet `cabinetId` and the cabinets beside it on its top line that have none. Null id when there is no place. */
+export function addWorktop(design: Design, cabinetId: string, spec: Partial<Pick<WorktopTrim, "thickness" | "overhang" | "material">> = {}): { design: Design; id: string | null } {
+  const run = freeRun(design, cabinetId, "worktop");
+  if (!run.length) return { design, id: null };
+  return addTrim(design, { kind: "worktop", cabinets: design.cabinets.map((c) => c.id).filter((id) => run.includes(id)), ...spec }, "worktop");
+}
+
+/** A fascia over cabinet `cabinetId` and the cabinets beside it on its top line that have none. Null id when there is no place. */
+export function addFascia(design: Design, cabinetId: string, height: number): { design: Design; id: string | null } {
+  const run = freeRun(design, cabinetId, "fascia");
+  if (!run.length) return { design, id: null };
+  const to = run[run.length - 1]!;
+  return addTrim(design, { kind: "fascia", from: run[0]!, ...(to === run[0] ? {} : { to }), height }, "fascia");
+}
+
+type Patch<T> = { [K in keyof T]?: T[K] | undefined };
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
 /* Materials and handles -------------------------------------------------------------------------- */

@@ -1,6 +1,6 @@
 import type { Build, CompanyProfile, Design, HandleRef, MaterialRef, PieceRef, Redistribution } from "@timbr/engine";
 import { sceneFittings } from "../../lib/editor/scene-fittings";
-import { addElementAt, addTrim, equaliseColumns, fasciasOf, lookup, columnSizeRange, mergeFascias, removeTrim, setCabinetWidth, setColumnSize, setFront, split, trimIdOfSource, unitSource, type NewElement } from "@timbr/engine";
+import { addElementAt, equaliseColumns, isCabinetBoard, lookup, columnSizeRange, removeBoard, plinthCabinet, removePlinth, removeTrim, setCabinetWidth, setColumnSize, setFront, split, trimIdOfSource, unitSource, type NewElement } from "@timbr/engine";
 import { Redo2, Undo2 } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -13,12 +13,13 @@ import { Toggle } from "@/components/ui/toggle";
 import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n";
 import { deleteSelection, settle } from "../../lib/editor/actions";
+import { putFascia, putWorktop, type Put } from "../../lib/editor/unit-pieces";
 import { pushRecent, sameHandle } from "../../lib/editor/finish";
 import { cabinetSelection, childSelection, parentSelection, selectionMatcher, selectionMemory, selectionOfPath, siblingSelection, type Selection } from "../../lib/editor/selection";
 import { duplicateCabinet } from "../../lib/design-edit";
 import { evaluate } from "../../lib/evaluate";
 import { mm } from "../../lib/format";
-import { ariaKeys, KEYMAP, useShortcuts } from "../../lib/shortcuts";
+import { KEYMAP, useShortcuts } from "../../lib/shortcuts";
 import { GRAIN_FRONTS, grainTarget, pieceKey, turnFronts, turnLine, type GrainTarget } from "../../lib/editor/grain";
 import { focusField, selectionColumn } from "../../lib/editor/column-size";
 import { openCabinetPanel, slopeTop } from "../../lib/editor/slope";
@@ -33,8 +34,8 @@ import { PieceTextureDialog } from "../textures/PieceTextureDialog";
 import { pieceTexture, resetPieceTexture, takesTexture } from "../../lib/editor/piece-texture";
 import { ElevationEditor } from "./ElevationEditor";
 import { PickerDialog } from "../shell/PickerDialog";
+import { CabinetSelect } from "../CabinetSelect";
 import { FurnitureElevation } from "../FurnitureElevation";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { OptionCards } from "./OptionCards";
 import { SidePanel } from "./SidePanel";
 import { CHECKS_UI } from "../../lib/features";
@@ -49,8 +50,6 @@ const Preview3D = lazy(() => import("../Preview3D"));
 
 /** Below this width of the workspace (side 260 + elevation 380 + 3D 300 + handles) the 2D and 3D views share one pane with a switch instead of standing side by side. */
 const COMPACT_PX = 980;
-/** A new fascia's height, mm (the industry's usual band up to the ceiling). */
-const FASCIA_HEIGHT = 100;
 
 /**
  * The editing mode of the project screen (docs/scope/editor-ux.md): the cabinet menu or the selection's inspector on the
@@ -84,7 +83,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
   const [right, setRight] = useState<"3d" | "parts">("3d");
   const [single, setSingle] = useState<"2d" | "3d">("2d");
   const [hovered, setHovered] = useState<string | null>(null);
-  // A piece of the unit (fascia, filler, plinth front) selected in place of the cabinet selection; any new selection drops it.
+  // A piece of the unit (fascia, worktop, filler, plinth front) selected in place of the cabinet selection; any new selection drops it.
   const [trimState, setTrim] = useState<string | null>(null);
   const [overPiece, setOverPiece] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -149,6 +148,16 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
   const [picked, setPicked] = useState<{ piece: PieceRef; selection: Selection; trim: string | null } | null>(null);
   const pickedPiece = picked && picked.selection === selection && picked.trim === trimState ? picked.piece : null;
 
+  // A board of the cabinet itself picked in 2D: the selection it names, and the very board.
+  const pickBoard = useCallback((source: string) => {
+    const role = shownBuild.parts.find((p) => p.sources.includes(source))?.role;
+    const s = selectionOfPath(design, source);
+    if (!s) return;
+    setSelection(s);
+    setTrim(null);
+    setPicked(role ? { piece: { source, role }, selection: s, trim: null } : null);
+  }, [design, shownBuild]);
+
   const setTab = useCallback((next: EditorTab) => {
     setTabState(next);
     // Interior work wants the fronts out of the way; front work wants them closed.
@@ -161,6 +170,21 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
     if (next !== design) onChange(next);
     if (select) setSelection(select);
   }, [design, onChange]);
+
+  // A piece of the unit put on the cabinet, or the one already there: it is selected. False when there is no place for it.
+  const putPiece = useCallback((put: Put) => {
+    if (put.id === null) return false;
+    apply(put.design);
+    setTrim(put.id);
+  }, [apply]);
+
+  // Deletes a piece of the unit. A plinth front leaves a question first: what its cabinets stand on.
+  const [askPlinth, setAskPlinth] = useState<string | null>(null);
+  const removePiece = useCallback((id: string) => {
+    if (plinthCabinet(id) !== null) return setAskPlinth(id);
+    apply(removeTrim(design, id));
+    setTrim(null);
+  }, [design, apply]);
 
   // A pointer drag under way in the elevation: Escape then cancels the drag instead of going up a level.
   const dragging = useRef(false);
@@ -199,6 +223,9 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
     select: setSelection,
     trim,
     selectTrim: setTrim,
+    removePiece,
+    picked: pickedPiece?.source ?? null,
+    pickBoard,
     apply,
     preview: setDraft,
     commit,
@@ -215,7 +242,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
     hasGlass: profile.boards.some((b) => b.kind === "glass"),
     dragging,
     guesses,
-  }), [shown, profile, shownBuild, cabinetId, sel, trim, apply, commit, tab, setTab, panel, changeWidth, recentBoards, recentHandles, addGenericPanels, guesses]);
+  }), [shown, profile, shownBuild, cabinetId, sel, trim, removePiece, pickedPiece, pickBoard, apply, commit, tab, setTab, panel, changeWidth, recentBoards, recentHandles, addGenericPanels, guesses]);
 
   // The selected niche (a compartment without parts of its own) takes the quick-add keys.
   const niche = sel.kind === "compartment" && !lookup(design, sel.ref).hit?.node.split ? sel.ref : null;
@@ -302,6 +329,24 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
     const at = (((i + by) % (n + 1)) + n + 1) % (n + 1);
     showCabinet(at === 0 ? null : ids[at - 1]!);
   };
+  // What Delete acts on: the piece of the unit, the very board picked, else the selection.
+  const pickedBoard = pickedPiece && isCabinetBoard(pickedPiece.source) ? pickedPiece.source : null;
+  const removeSelected = () => {
+    if (trim) return removePiece(trim);
+    if (pickedBoard) {
+      const next = removeBoard(design, pickedBoard, profile);
+      if (next === design) return false;
+      apply(next);
+      return setPicked(null);
+    }
+    // With the whole unit shown, a cabinet only marks the place: its menu deletes it.
+    if (sel.kind === "cabinet" && whole) return false;
+    const r = deleteSelection(design, sel, profile);
+    if (!r) return false;
+    onChange(r.design);
+    setSelection(r.select);
+  };
+
   useShortcuts("step", [
     { id: "tab.interior", keys: k.interior, label: ka.interior, group: "view", run: () => setTab("interior") },
     { id: "tab.fronts", keys: k.fronts, label: ka.fronts, group: "view", run: () => setTab("fronts") },
@@ -392,32 +437,13 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
       if (whole || design.cabinets.length < 2) return false;
       setAlone(false);
     } },
-    { id: "remove", keys: k.remove, label: t.keys.a.remove, group: "selection", run: () => {
-      // A fascia or a filler goes; a plinth front comes with the cabinets' plinth.
-      if (trim) {
-        const next = removeTrim(design, trim);
-        if (next === design) return false;
-        apply(next);
-        return setTrim(null);
-      }
-      const r = deleteSelection(design, sel, profile);
-      if (!r) return false;
-      onChange(r.design);
-      setSelection(r.select);
-    } },
+    { id: "remove", keys: k.remove, label: t.keys.a.remove, group: "selection", run: removeSelected },
     ...CABINET_PANELS.map((p) => ({ id: `panel.${p}`, keys: k[`${p}Panel`], label: t.ed.menu[p], group: "view" as const, run: () => {
       if (sel.kind !== "cabinet") setSelection(cabinetSelection(cabinetId));
       setPanel(p);
     } })),
-    { id: "trim.fascia", keys: k.addFascia, label: ka.addFascia, group: "add", run: () => {
-      // On the cabinet's top line, over the whole band; one already there is selected instead.
-      const there = shownBuild.cabinets.find((c) => c.id === cabinetId)?.fasciaOver;
-      if (there) return setTrim(there.id);
-      const added = addTrim(design, { kind: "fascia", from: cabinetId, height: FASCIA_HEIGHT }, "fascia");
-      const next = mergeFascias(added.design);
-      apply(next);
-      setTrim(fasciasOf(next).find((f) => f.id === added.id) ? added.id : null);
-    } },
+    { id: "trim.fascia", keys: k.addFascia, label: ka.addFascia, group: "add", run: () => putPiece(putFascia(design, cabinetId, shownBuild)) },
+    { id: "trim.worktop", keys: k.addWorktop, label: ka.addWorktop, group: "add", run: () => putPiece(putWorktop(design, cabinetId, profile, shownBuild)) },
     ...(design.cabinets.length > 1 ? [{ id: "cabinet.pick", keys: k.pickCabinet, label: t.palette.pickCabinet, group: "view" as const, run: () => setPicking(true) }] : []),
     { id: "cabinet.previous", keys: k.previousCabinet, label: t.project.previousCabinet, group: "view", run: () => stepCabinet(-1) },
     { id: "cabinet.next", keys: k.nextCabinet, label: t.project.nextCabinet, group: "view", run: () => stepCabinet(1) },
@@ -426,6 +452,8 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
   // The whole-unit view: the cabinet under the pointer lights up in 3D; a click opens it for editing, with the piece
   // clicked (a door, a shelf) selected.
   const [overCabinet, setOverCabinet] = useState<string | null>(null);
+  // The one pointed at in the open cabinet list.
+  const [menuCabinet, setMenuCabinet] = useState<string | null>(null);
   const openSource = useCallback((src: string) => {
     // A piece of the unit is selected where it is: it opens no cabinet.
     const piece = trimIdOfSource(src);
@@ -435,8 +463,9 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
     if (!design.cabinets.some((c) => c.id === id)) return;
     setAlone(true);
     setOverCabinet(null);
+    if (isCabinetBoard(src)) return pickBoard(src);
     setSelection(s ?? cabinetSelection(id));
-  }, [design]);
+  }, [design, pickBoard]);
   // A click in 3D: the selection it names, and the very piece for its grain. On an open front, which the click shuts,
   // the selection stays.
   const selectSource = useCallback((src: string) => {
@@ -456,11 +485,11 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
       <Suspense fallback={<p className="absolute inset-x-4 top-16 text-xs text-muted-foreground" role="status">{t.preview3d.loading}</p>}>
         <Preview3D keys="design" layout={shownBuild.layout} cabinets={shownBuild.cabinets} boards={profile.boards} finishOf={finishOf} activePart={hovered} onHoverPart={setHovered}
           fittings={fittings}
-          onSelectSource={selectSource} onPickPiece={pickPiece} grainOf={grainOf} isSelected={isSelected} litCabinet={whole ? overCabinet : null} litSource={whole ? overPiece : null} focus={cabinetId} open={open} onOpenChange={setOpen}>
+          onSelectSource={selectSource} onPickPiece={pickPiece} grainOf={grainOf} isSelected={isSelected} litCabinet={menuCabinet ?? (whole ? overCabinet : null)} litSource={whole ? overPiece : null} focus={cabinetId} open={open} onOpenChange={setOpen}>
           {CHECKS_UI && <WarningsPanel design={design} build={build} onSelect={setSelection} />}
           {target && (
             <PieceBar target={target} onTurn={turnTarget} onTurnFronts={GRAIN_FRONTS.has(target.line.role) ? turnAllFronts : null}
-              texture={textured} onTexture={openTexture} onGroupTexture={() => turn(resetPieceTexture(design, target.pieces))} />
+              texture={textured} onTexture={openTexture} onGroupTexture={() => turn(resetPieceTexture(design, target.pieces))} onDelete={removeSelected} />
           )}
         </Preview3D>
       </Suspense>
@@ -478,13 +507,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
           </TabsList>
         </Tabs>
         {shownBuild.cabinets.length > 1 && (
-          <Select value={whole ? "all" : cabinetId} onValueChange={(v) => showCabinet(v === "all" ? null : v)}>
-            <SelectTrigger size="sm" aria-label={t.editor.cabinet} aria-keyshortcuts={ariaKeys(k.nextCabinet)} className="floating h-9 min-w-0 shadow-none"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{t.project.wholeUnit}</SelectItem>
-              {shownBuild.cabinets.map((c, i) => <SelectItem key={c.id} value={c.id}>{t.editor.cabinetOption(i + 1, c.name || c.id)}</SelectItem>)}
-            </SelectContent>
-          </Select>
+          <CabinetSelect cabinets={shownBuild.cabinets} value={whole ? null : cabinetId} onChange={showCabinet} onPoint={setMenuCabinet} keys={k.nextCabinet} className="floating h-9" />
         )}
         <div className="flex-1" />
         {compact && (
@@ -499,7 +522,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
         {whole
           ? <FurnitureElevation cabinets={shownBuild.cabinets} doorGap={profile.construction.doorGap} boards={profile.boards} fronts={tab !== "interior"}
               highlight={(src) => (trim ? isSelected(src) : sel.kind === "cabinet" ? src === cabinetId : isSelected(src))}
-              onHoverCabinet={setOverCabinet} onHoverSource={(src) => setOverPiece(src && trimIdOfSource(src) ? src : null)} onPick={openSource} />
+              litCabinet={menuCabinet} onHoverCabinet={setOverCabinet} onHoverSource={(src) => setOverPiece(src && trimIdOfSource(src) ? src : null)} onPick={openSource} />
           : <ElevationEditor cabinet={cabinet} ruler={ruler} />}
       </div>
       {!current && !draft ? (
@@ -569,6 +592,13 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
         <PieceTextureDialog design={design} profile={profile} line={texturing.line} pieces={texturing.pieces} onClose={() => setTexturing(null)}
           onApply={(edit) => latest.current.apply(edit(latest.current.design, latest.current.build))} />
       )}
+      {askPlinth && (
+        <PlinthDialog onClose={() => setAskPlinth(null)} onApply={(how) => {
+          apply(removePlinth(design, build.cabinets, askPlinth, how));
+          setTrim(null);
+          setAskPlinth(null);
+        }} />
+      )}
       {askWidth && (
         <WidthDialog from={design.cabinets.find((c) => c.id === askWidth.cabinetId)?.width ?? 0} to={askWidth.width} onClose={() => setAskWidth(null)}
           onApply={(policy) => {
@@ -600,6 +630,33 @@ function WidthDialog({ from, to, onClose, onApply }: { from: number; to: number;
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>{t.ed.width.cancel}</Button>
           <Button type="button" onClick={() => onApply(policy)}>{t.ed.width.apply}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** What the cabinets stand on once their plinth front is gone. */
+function PlinthDialog({ onClose, onApply }: { onClose: () => void; onApply: (how: "keep" | "floor") => void }) {
+  const { t } = useI18n();
+  const [how, setHow] = useState<"keep" | "floor">("keep");
+  const p = t.ed.unit.deletePlinth;
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{p.title}</DialogTitle>
+          <DialogDescription>{p.hint}</DialogDescription>
+        </DialogHeader>
+        <OptionCards label={p.title} value={how} onChange={setHow} columns={2}
+          options={[
+            { value: "keep", label: p.keep, picture: "base_open" },
+            { value: "floor", label: p.floor, picture: "base_none" },
+          ]} />
+        <p className="text-xs text-muted-foreground">{how === "keep" ? p.keepHint : p.floorHint}</p>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onClose}>{t.ed.width.cancel}</Button>
+          <Button type="button" onClick={() => onApply(how)}>{t.ed.delete}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

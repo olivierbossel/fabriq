@@ -102,13 +102,13 @@ export function finishedPieces(design: Pick<Design, "cabinets" | "trims">): Piec
 
 /**
  * What a piece takes its board and finish from: what its source names, or for a piece of the unit the cabinet that
- * carries it (the fascia's first one, the filler's, the plinth board's).
+ * carries it (the fascia's or the worktop's first one, the filler's, the plinth board's).
  */
 export function pieceCarrier(design: Pick<Design, "cabinets" | "trims">, source: string): DesignRef | null {
   const trimId = trimIdOfSource(source);
   if (trimId === null) return refOfPath(design, source);
   const t = design.trims?.find((x) => x.id === trimId);
-  const cabinetId = t ? (t.kind === "fascia" ? t.from : t.cabinet) : plinthCabinet(trimId);
+  const cabinetId = t ? (t.kind === "fascia" ? t.from : t.kind === "worktop" ? t.cabinets[0]! : t.cabinet) : plinthCabinet(trimId);
   return cabinetId !== null && design.cabinets.some((c) => c.id === cabinetId) ? { cabinetId } : null;
 }
 

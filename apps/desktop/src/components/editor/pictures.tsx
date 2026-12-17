@@ -8,7 +8,7 @@ export type PictureName =
   | "hinged_left" | "hinged_right" | "double" | "panel" | "lift_up" | "drop_down" | "glass_door" | "glass_pair"
   | "overlay" | "inset"
   | "runner_standard" | "runner_soft_close" | "runner_push"
-  | "base_plinth" | "base_feet" | "base_none"
+  | "base_plinth" | "base_open" | "base_feet" | "base_none"
   | "rail_fixed" | "rail_fold_down" | "rail_pull_out"
   | "top_board" | "top_none" | "top_level" | "top_slope_left" | "top_slope_right"
   | "back_inset" | "back_overlay" | "back_none" | "back_rear" | "back_middle" | "back_front" | "back_panel"
@@ -63,6 +63,7 @@ const PICTURES: Record<PictureName, () => ReactNode> = {
   runner_soft_close: () => <><Box y={10} h={24} /><Front x={13.5} y={11.5} w={37} h={21} /><path d="M8 38 C20 38 22 36 32 36 L56 36" fill="none" className={dim} strokeWidth={1.2} /><path d="M50 33 L56 36 L50 39" fill="none" className={line} strokeWidth={1.2} /></>,
   runner_push: () => <><Box y={10} h={24} /><Front x={13.5} y={11.5} w={37} h={21} /><path d="M32 22 m-4 0 a4 4 0 1 0 8 0 a4 4 0 1 0 -8 0" fill="none" className={line} strokeWidth={1.2} /><path d="M32 18 v8" className={line} strokeWidth={1.2} /></>,
   base_plinth: () => <><Box y={4} h={30} /><rect x={14} y={34} width={36} height={6} className={`${line} fill-muted`} strokeWidth={1.2} /></>,
+  base_open: () => <><Box y={4} h={30} /><rect x={14} y={34} width={36} height={6} className={`${dim} fill-none`} strokeWidth={1} strokeDasharray="2 2" /></>,
   base_feet: () => <><Box y={4} h={30} /><rect x={15} y={34} width={4} height={6} className={`${line} fill-muted`} strokeWidth={1.2} /><rect x={45} y={34} width={4} height={6} className={`${line} fill-muted`} strokeWidth={1.2} /></>,
   base_none: () => <><Box y={4} h={36} /><line x1={6} x2={58} y1={40} y2={40} className={dim} strokeWidth={1} /></>,
   rail_fixed: () => <><Box /><line x1={16} x2={48} y1={12} y2={12} className={line} strokeWidth={2.4} strokeLinecap="round" /><path d="M26 12 l-3 6 h6 z M38 12 l-3 6 h6 z" className={`${dim} fill-none`} strokeWidth={1} /></>,

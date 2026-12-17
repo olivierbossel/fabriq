@@ -1,5 +1,5 @@
 import type { AnyDesignInput, Cabinet, Column, Compartment, Design, DesignInput, Element, Front } from "./design.ts";
-import { fasciasOf, fillersOf, frontEdges, liftTrims, topBand } from "./trims.ts";
+import { fasciasOf, fillersOf, frontEdges, liftTrims, topBand, worktopsOf } from "./trims.ts";
 import type { CabinetV1, ColumnV1, DesignV1Input, InsideV1, PartV1, SectionV1 } from "./design-v1.ts";
 
 /**
@@ -21,7 +21,7 @@ import type { CabinetV1, ColumnV1, DesignV1Input, InsideV1, PartV1, SectionV1 } 
  */
 export function migrateDesign(input: DesignV1Input): Design {
   const d = input as Partial<DesignV1Input>;
-  // Fillers and fascias are carried on the cabinets, then lifted into the design's trims.
+  // Fillers, fascias and worktops are carried on the cabinets, then lifted into the design's trims.
   return liftTrims({ schemaVersion: 2, cabinets: (d.cabinets ?? []).map((c) => migrateCabinet(c as CabinetV1)) });
 }
 
@@ -73,7 +73,7 @@ function migrateColumn(col: Partial<ColumnV1>, j: number): Column {
 }
 
 function migrateCabinet(c: Partial<CabinetV1>): Cabinet {
-  const out: Cabinet & Pick<CabinetV1, "fillers" | "fascia"> = { id: c.id as string, width: c.width as number, height: c.height as number, depth: c.depth as number, columns: (c.columns ?? []).map((col, j) => migrateColumn(col, j)) };
+  const out: Cabinet & Pick<CabinetV1, "fillers" | "fascia" | "worktop"> = { id: c.id as string, width: c.width as number, height: c.height as number, depth: c.depth as number, columns: (c.columns ?? []).map((col, j) => migrateColumn(col, j)) };
   if (c.name !== undefined) out.name = c.name;
   if (c.carcassBoardId !== undefined || c.frontBoardId !== undefined) {
     out.materials = {};
@@ -116,6 +116,11 @@ export function migrateDesignPath(path: string, migrated: Pick<Design, "cabinets
     if (key === "fillers") return parts[3] === undefined ? `trims.${k}` : `trims.${k}.width`;
     return parts[3] === "height" ? `trims.${k}.height` : parts[3] === "span" ? `trims.${k}.to` : `trims.${k}`;
   }
+  if (key === "worktop" && cab) {
+    const k = (migrated.trims ?? []).findIndex((t) => t.kind === "worktop" && t.cabinets[0] === cab.id);
+    if (k < 0) return head;
+    return parts[3] === "span" ? `trims.${k}.cabinets` : [`trims.${k}`, ...parts.slice(3)].join(".");
+  }
   if (key === "carcassBoardId") return `${head}.materials.carcass.boardId`;
   if (key === "frontBoardId") return `${head}.materials.front.boardId`;
   if (key === "slope") return [`${head}.top.slope`, ...parts.slice(3)].join(".");
@@ -146,9 +151,10 @@ export function downgradeDesignPath(path: string, design: Pick<Design, "cabinets
   if (parts[0] === "trims" && parts[1] !== undefined) {
     // A piece of the unit is a field of the cabinet it stands on in version 1.
     const t = design.trims?.[Number(parts[1])];
-    const ci = t ? design.cabinets.findIndex((c) => c.id === (t.kind === "filler" ? t.cabinet : t.from)) : -1;
+    const ci = t ? design.cabinets.findIndex((c) => c.id === (t.kind === "filler" ? t.cabinet : t.kind === "worktop" ? t.cabinets[0] : t.from)) : -1;
     if (!t || ci < 0) return path;
     if (t.kind === "filler") return `cabinets.${ci}.fillers.${t.side}`;
+    if (t.kind === "worktop") return parts[2] === "cabinets" ? `cabinets.${ci}.worktop.span` : [`cabinets.${ci}.worktop`, ...parts.slice(2, 4)].join(".");
     return parts[2] === "to" ? `cabinets.${ci}.fascia.span` : `cabinets.${ci}.fascia.height`;
   }
   if (parts[0] !== "cabinets" || parts[1] === undefined) return path;
@@ -164,7 +170,7 @@ export function downgradeDesignPath(path: string, design: Pick<Design, "cabinets
   if (key === "top" && parts[3] === "slope") return [`${head}.slope`, ...parts.slice(4)].join(".");
   if (key === "top" && parts[3] === "overhang") return [`${head}.overhang`, ...parts.slice(4, 5)].join(".");
   if (key === "fillers" || key === "fascia") return head;
-  if (["placement", "handle", "base", "worktop"].includes(key)) return [head, ...parts.slice(2, 4)].join(".");
+  if (["placement", "handle", "base"].includes(key)) return [head, ...parts.slice(2, 4)].join(".");
   if (key !== "columns") return ["width", "height", "depth", "name", "id"].includes(key) ? `${head}.${key}` : head;
   if (parts[3] === undefined) return `${head}.columns`;
   const j = Number(parts[3]);
@@ -221,7 +227,7 @@ export function downgradeDesign(input: AnyDesignInput): DesignV1Input | null {
     // A top is version 1's only as a level or sloped board between the sides.
     const top = c.top;
     if (top && (top.kind !== "board" || (top.overhang && top.slope) || Object.keys(top).some((k) => k !== "kind" && k !== "slope" && k !== "overhang"))) return null;
-    if (c.back || c.doubleSided) return null;
+    if (c.back || c.doubleSided || c.removed?.length) return null;
     // A base is version 1's as a plinth, feet or none, with a height and a plinth setback.
     if (c.base && Object.keys(c.base).some((k) => k !== "kind" && k !== "height" && k !== "setback")) return null;
     const p = c.placement;
@@ -270,10 +276,12 @@ export function downgradeDesign(input: AnyDesignInput): DesignV1Input | null {
       if (span < 1) return null;
       out.fascia = span > 1 ? { height: fascia.height, span } : { height: fascia.height };
     }
-    if (c.worktop) {
-      // A worktop of its own board is not version 1's.
-      if (c.worktop.material) return null;
-      out.worktop = c.worktop.overhang ? { ...c.worktop, overhang: { ...c.worktop.overhang } } : { ...c.worktop };
+    const worktop = worktopsOf(input).find((t) => t.cabinets[0] === c.id);
+    if (worktop) {
+      // A worktop of its own board is not version 1's, nor one over cabinets that do not follow each other.
+      const n = worktop.cabinets.length;
+      if (worktop.material || worktop.cabinets.some((id, k) => input.cabinets[ci + k]?.id !== id)) return null;
+      out.worktop = { ...(n > 1 ? { span: n } : {}), ...(worktop.thickness !== undefined ? { thickness: worktop.thickness } : {}), ...(worktop.overhang ? { overhang: { ...worktop.overhang } } : {}) };
     }
     if (h) out.handle = h;
     cabinets.push(out);
