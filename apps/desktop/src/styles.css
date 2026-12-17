@@ -12,6 +12,9 @@
 @custom-variant short (@media (max-height: 760px));
 
 :root {
+  /* The window's top bar: the logo (32 px) has the same space at its left, above and below; 1 px more is the bar's line. */
+  --top-bar-space: 20px;
+  --top-bar: calc(32px + 2 * var(--top-bar-space) + 1px);
   /* The one accent: the ink of the app icon. Every other blue of the interface is derived from it: change it here only. */
   --ink: #034fc3;
 
@@ -75,6 +78,10 @@
   --sidebar-accent-foreground: var(--foreground);
   --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
+}
+
+@media (max-height: 760px), (max-width: 1023px) {
+  :root { --top-bar-space: 12px; }
 }
 
 .dark {

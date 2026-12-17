@@ -18,7 +18,7 @@ import { PasswordForm } from "./WorkspaceDialogs";
 function Frame({ children, label }: { children: React.ReactNode; label: string }) {
   return (
     <main className="canvas-grid flex h-svh min-h-0 flex-col overflow-auto">
-      <div data-tauri-drag-region className="flex h-14 shrink-0 items-center pl-5 short:h-12">
+      <div data-tauri-drag-region className="shrink-0 p-(--top-bar-space)">
         <BrandMark />
       </div>
       <section aria-label={label} className="panel m-auto grid w-[min(36rem,calc(100vw-2rem))] gap-6 p-8">{children}</section>

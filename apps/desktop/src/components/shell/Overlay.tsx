@@ -112,10 +112,10 @@ export function Overlay({ tab, dismissible, onTab, onClose, render, tabHints }: 
           className="fixed inset-0 z-50 outline-none duration-150 ease-out data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-bottom-1 motion-reduce:animate-none">
           <DialogPrimitive.Title className="sr-only">{o.label}</DialogPrimitive.Title>
           {/* Over the window's title bar: drags the window, as the top bar under it would. */}
-          <div data-tauri-drag-region className="absolute inset-x-0 top-0 h-14 short:h-12" onClick={(e) => e.stopPropagation()} />
+          <div data-tauri-drag-region className="absolute inset-x-0 top-0 h-(--top-bar)" onClick={(e) => e.stopPropagation()} />
           {open && (
             <Tabs value={tab} onValueChange={(v) => onTab(v as OverlayTab)} activationMode="manual"
-              className="absolute inset-x-6 top-14 bottom-6 gap-0 overflow-hidden rounded-xl border bg-background shadow-2xl max-[1100px]:inset-x-4 max-[1100px]:bottom-4 short:top-12 dark:shadow-none">
+              className="absolute inset-x-6 top-(--top-bar) bottom-6 gap-0 overflow-hidden rounded-xl border bg-background shadow-2xl max-[1100px]:inset-x-4 max-[1100px]:bottom-4 dark:shadow-none">
               <header className="flex h-14 shrink-0 items-center gap-4 border-b bg-card pr-3 pl-3 short:h-12">
                 <TabsList aria-label={o.label} className="h-10 shrink-0 gap-0.5 rounded-lg bg-muted p-0.5 short:h-9">
                   {SHOWN_OVERLAY_TABS.map((id) => (

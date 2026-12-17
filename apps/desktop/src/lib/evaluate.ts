@@ -1,5 +1,5 @@
 import {
-  createBuild, createQuote, EngineInputError, type Build, type CompanyProfile, type DesignInput, type InputIssue, type NestingResolver, type Quote,
+  createBuild, createQuote, EngineInputError, type Build, type CompanyProfile, type CuttingChoice, type DesignInput, type InputIssue, type NestingResolver, type Quote,
 } from "@timbr/engine";
 
 type Outcome<T> = { value: T; issues: InputIssue[] } | { value: null; issues: InputIssue[] };
@@ -16,10 +16,10 @@ function attempt<T>(f: () => T): Outcome<T> {
 /**
  * What the workshop builds from a design (parts, hardware, messages, layout and cutting plan; no cost, no price), or the
  * validation issues that stop it. With `nesting` (from `useNesting`) the cutting plan comes from the worker; with
- * `false` there is none; without, the engine computes it here.
+ * `false` there is none; without, the engine computes it here. `cutting`: the project's own choices for it.
  */
-export function evaluate(design: DesignInput, profile: CompanyProfile, nesting?: NestingResolver | false): { build: Build; issues: InputIssue[] } | { build: null; issues: InputIssue[] } {
-  const r = attempt(() => createBuild(design, profile, nesting === undefined ? {} : { nesting }));
+export function evaluate(design: DesignInput, profile: CompanyProfile, nesting?: NestingResolver | false, cutting?: CuttingChoice): { build: Build; issues: InputIssue[] } | { build: null; issues: InputIssue[] } {
+  const r = attempt(() => createBuild(design, profile, { cutting, ...(nesting === undefined ? {} : { nesting }) }));
   return r.value ? { build: r.value, issues: [] } : { build: null, issues: r.issues };
 }
 

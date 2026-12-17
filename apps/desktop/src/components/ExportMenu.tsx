@@ -1,4 +1,4 @@
-import { isLibraryTextureId, type Build, type CompanyProfile } from "@timbr/engine";
+import { isLibraryTextureId, type Build, type CompanyProfile, type PlacedPart } from "@timbr/engine";
 import type { RenderRecord } from "@timbr/project-file";
 import { Box, Download, Drill, FileImage, FileSpreadsheet, FileText, LayoutPanelLeft } from "lucide-react";
 import { useState } from "react";
@@ -8,26 +8,35 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useI18n, type Locale } from "../i18n";
 import { decorNames, loadDecors } from "../lib/textures/decor";
+import { flatFills, sheetFill } from "../lib/textures/flat";
+import { loadFlatTile } from "../lib/textures/flat-tile";
+import { loadTiles } from "../lib/textures/pdf-fill";
 import { loadTexture, peekTexture, type FinishOf } from "../lib/textures/service";
 import { MACHINE_FORMATS, type MachineFormat, type MachiningSource } from "../lib/machining/programs";
 import { cutListSheets, loadCsvFormat, toCsv, toXlsx } from "../lib/cutlist";
 import { exportName, saveDocument } from "../lib/export-file";
 import { ariaKeys, KEYMAP, useShortcuts } from "../lib/shortcuts";
 import { TipWithKeys } from "./shell/Keys";
+import { flatTextureOf } from "./useFlat";
 import { MACHINING_UI } from "../lib/features";
+
+/** Loads the records of library textures: a document is written once, with all of them. */
+const loadRecords = (ids: ReadonlyArray<string | undefined>) => Promise.all([...new Set(ids)].flatMap((id) => (id && isLibraryTextureId(id) ? [loadTexture(id)] : [])));
 
 /**
  * The Export menu of the project screen's top bar: the cut list as CSV or Excel, the furniture as STEP (one loose
  * solid per piece), the machining programs (woodWOP MPR, bSolid CIX, DXF layers; while `MACHINING_UI` is on) and the
  * cutting plan as PDF, all from the engine's build of the design shown, and the client sheet with the project's renders.
  */
-export function ExportMenu({ project, build, profile, finishOf, disabled, planReason, sheet, meubles }: {
+export function ExportMenu({ project, build, profile, finishOf, textures = false, disabled, planReason, sheet, meubles }: {
   project: string;
   build: Build;
   /** The profile the parts were derived with: names, the CAD layout's standards, board colours and grain. */
   profile: CompanyProfile;
   /** The finish of each part: library textures go into the client sheet. */
   finishOf?: FinishOf | undefined;
+  /** Textures are shown on the drawings: the cutting plan and the client sheet show them too. */
+  textures?: boolean;
   /** Why nothing can be exported now (an invalid design shows the last valid result). */
   disabled?: string | null;
   /** Why there is no cutting plan to export now (being computed). */
@@ -35,7 +44,7 @@ export function ExportMenu({ project, build, profile, finishOf, disabled, planRe
   /** What the client sheet needs beyond the build: the customer, the renders and how to read their images. */
   sheet: { name?: string | undefined; customer: string; renders: readonly RenderRecord[]; thumbnail: string | null; readAsset: (sha256: string) => Promise<Uint8Array> };
   /** A project of several meubles: each meuble's build, one client sheet section each (built when the sheet is made). */
-  meubles?: (() => { name: string; build: Build }[]) | undefined;
+  meubles?: (() => { name: string; build: Build; finishOf: FinishOf }[]) | undefined;
 }) {
   const { t, locale, intl } = useI18n();
   const e = t.exports;
@@ -86,7 +95,11 @@ export function ExportMenu({ project, build, profile, finishOf, disabled, planRe
     try {
       const { cuttingPlanPdf } = await import("../lib/cutting-plan-pdf");
       await loadDecors(build.parts);
+      const boardOf = (id: string) => profile.boards.find((b) => b.id === id);
+      if (textures) await loadRecords(plan.boards.map((b) => b.decor ?? boardOf(b.boardId)?.finish?.textureId));
+      const of = (b: { boardId: string; decor?: string | undefined }) => sheetFill(boardOf(b.boardId), b.decor, flatTextureOf);
       const bytes = await cuttingPlanPdf({
+        ...(textures ? { textures: { of, tile: await loadTiles(plan.boards.map(of), loadFlatTile) } } : {}),
         decor: decorNames(t),
         build: { parts: build.parts, nesting: plan }, boards: profile.boards, project,
         workshop: profile.name, date: new Date().toISOString(), language: locale as Locale, t, intl,
@@ -104,12 +117,18 @@ export function ExportMenu({ project, build, profile, finishOf, disabled, planRe
       const chosen = sheetRenders(sheet.renders, sheet.thumbnail);
       const renders = await Promise.all(chosen.map(async (r) => ({ bytes: await sheet.readAsset(r.sha256), mediaType: r.mediaType, width: r.width, height: r.height })));
       const sections = meubles?.();
-      const parts = sections ? sections.flatMap((m) => m.build.layout?.parts ?? []) : build.layout?.parts ?? [];
-      if (finishOf) await Promise.all([...new Set(parts.map((p) => finishOf(p)?.textureId).filter((x): x is string => !!x && isLibraryTextureId(x)))].map(loadTexture));
-      const decors = finishOf ? sheetDecors(parts, finishOf, (id) => peekTexture(id)?.texture ?? { name: decorNames(t)(id), source: {} }, (id) => profile.boards.find((b) => b.id === id)?.name ?? id) : [];
+      // Each unit's pieces have the finishes of its own design.
+      const units = sections && sections.length > 1 ? sections : [{ build, finishOf: finishOf ?? (() => undefined) }];
+      const finishes = new Map(units.flatMap((m) => m.build.layout.parts.map((p) => [p, m.finishOf(p)] as const)));
+      const parts = [...finishes.keys()];
+      await loadRecords([...finishes.values()].map((f) => f?.textureId));
+      const fills = new Map(textures ? units.map((m) => [m.build, flatFills(m.build.layout, profile.boards, m.finishOf, flatTextureOf)] as const) : []);
+      const tile = await loadTiles([...fills].flatMap(([b, of]) => b.layout.parts.map((p) => of(p.source, p.dx, p.dz))), loadFlatTile);
+      const decors = finishOf ? sheetDecors(parts, (p) => finishes.get(p as PlacedPart), (id) => peekTexture(id)?.texture ?? { name: decorNames(t)(id), source: {} }, (id) => profile.boards.find((b) => b.id === id)?.name ?? id) : [];
       const bytes = await clientSheetPdf({
         project: { name: sheet.name ?? project, customer: sheet.customer }, workshop: profile, build, renders, decors,
         ...(sections && sections.length > 1 ? { meubles: sections } : {}),
+        ...(textures ? { textures: { of: (b) => fills.get(b as Build) ?? (() => null), tile } } : {}),
         date: new Date().toISOString(), language: locale as Locale, t, intl,
       });
       await saveDocument(t, { name: exportName(sheet.name ?? project, s.file, "pdf"), type: "application/pdf", filter: { name: "PDF", extension: "pdf" }, bytes });

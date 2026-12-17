@@ -5,6 +5,7 @@ import type { Vec3 } from "../../lib/preview3d";
 import { unitBox } from "./HandleMesh";
 
 const unitCylinder = new CylinderGeometry(0.5, 0.5, 1, 20);
+const HANGS = { hangs: true };
 const TURN = { x: [0, 0, Math.PI / 2], y: [0, 0, 0], z: [Math.PI / 2, 0, 0] } as const;
 
 /**
@@ -19,6 +20,15 @@ export function FittingMesh({ f, pivot, material, castShadow = true, handlers }:
   castShadow?: boolean;
   handlers?: Pick<ThreeElements["mesh"], "onClick" | "onPointerOver" | "onPointerOut" | "onPointerDown" | "onContextMenu"> | undefined;
 }) {
+  if (f.hangs) {
+    // In a group at the point it hangs from, which `levelHanging` keeps upright.
+    const { hangs, ...rest } = f;
+    return (
+      <group userData={HANGS} position={[hangs[0] - pivot[0], hangs[1] - pivot[1], hangs[2] - pivot[2]]}>
+        <FittingMesh f={rest} pivot={hangs} material={material} castShadow={castShadow} handlers={handlers} />
+      </group>
+    );
+  }
   const position: Vec3 = [f.center[0] - pivot[0], f.center[1] - pivot[1], f.center[2] - pivot[2]];
   const shared = { material, position, scale: f.size, castShadow, receiveShadow: true, ...(handlers ?? { raycast: () => null }) };
   return f.shape === "box"

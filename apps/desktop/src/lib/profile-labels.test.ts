@@ -32,6 +32,9 @@ describe("profile labels", () => {
     expect(changeValueText(en, "en-GB", ["boards", "x", "grain"], true, "CHF")).toBe("Yes");
     expect(changeValueText(en, "en-GB", ["machines", "x", "kind"], "panel_saw", "CHF")).toBe("Panel saw");
     expect(changeValueText(en, "en-GB", ["pricing", "channels", "pro"], 1.8, "CHF")).toBe("1.8 ×");
+    expect(changeValueText(en, "en-GB", ["machines", "saw", "maxRecuts"], 0, "CHF")).toBe("No recut");
+    expect(changeValueText(en, "en-GB", ["machines", "saw", "maxRecuts"], "unlimited", "CHF")).toBe("No limit");
+    expect(changeValueText(en, "en-GB", ["machines", "saw", "cutPriority"], "simple", "CHF")).toBe("Simpler sawing");
     expect(fieldUnit(en, "hourlyRate", "EUR")).toBe("EUR/h");
   });
 

@@ -6,13 +6,13 @@ import { platform } from "./platform";
 import { ProfileContext } from "./profile-context";
 import { applyProfile, type ProfileVersion } from "./profiles";
 import { profileProblems } from "./profile-edit";
-import { adoptPacks } from "./rule-packs";
+import { adoptPacks, withDefaultPacks } from "./rule-packs";
 import { itemsPulled, profileGeneration } from "./workspace/events";
 
-/** The bundled sample, with the generic panels, is stored as version 1 on the first start, once. */
+/** The bundled sample, with the generic panels and the usual packs of rules, is stored as version 1 on the first start, once. */
 let seeding: Promise<unknown> | null = null;
 function ensureSeeded(note: string, names: PanelNames) {
-  seeding ??= platform.profiles.seed(withGenericPanels(sampleSwissWorkshop, names), note).catch((e) => {
+  seeding ??= platform.profiles.seed(withDefaultPacks(withGenericPanels(sampleSwissWorkshop, names)), note).catch((e) => {
     seeding = null;
     throw e;
   });

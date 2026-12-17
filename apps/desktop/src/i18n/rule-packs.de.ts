@@ -3,6 +3,7 @@ import type { rulePacksEn } from "./rule-packs.en";
 export const rulePacksDe: typeof rulePacksEn = {
   button: "Regelpakete…",
   there: "Angewendet: Rastermass oder Regeln ändern",
+  thereRules: "Angewendet: Regeln ändern",
   locked: "Wird mit Fabriq aktuell gehalten. Schalten Sie Regeln aus, die Sie nicht wollen, oder kopieren Sie eine in Ihre Regeln, um sie anders zu formulieren.",
   system: "Rastermass",
   pick: "Wählen Sie ein Rastermass, um seine Regeln zu sehen.",
@@ -36,6 +37,28 @@ export const rulePacksDe: typeof rulePacksEn = {
   copied: (id) => `In Ihre Regeln kopiert: ${id}`,
   unknown: (id) => `«${id}»: dieses Paket braucht ein neueres Fabriq`,
   packs: {
+    general: {
+      title: "Allgemein",
+      menu: "Branchenstandards für alle Möbel",
+      hint: "Branchenstandards und Lesegewohnheiten für alle Ihre Möbel: Tiefen, Höhen, Dicken, Griffe, Schubladen. Die KI folgt ihnen, wenn die Zeichnung nichts anderes sagt. Sie nennen die Werte unter Werte: Ändern Sie dort einen, folgt die Regel.",
+      source: () => "Branchenstandard",
+      rule: {
+        kitchen_depth: "Küchenunterschränke und Hochschränke sind {kitchen_depth} tief, ohne Türen, wenn die Zeichnung nichts anderes sagt.",
+        wardrobe_depth: "Kleiderschränke und Ankleiden sind {wardrobe_depth} tief, ohne Türen, wenn die Zeichnung nichts anderes sagt.",
+        sideboard_depth: "Sideboards und niedrige Möbel sind {sideboard_depth} tief, wenn die Zeichnung nichts anderes sagt.",
+        wall_units: "Oberschränke sind {wall_depth} tief und {wall_unit_height} hoch, wenn die Zeichnung nichts anderes sagt.",
+        shelving_depth: "Regale und Bücherregale sind {shelving_depth} tief, wenn die Zeichnung nichts anderes sagt.",
+        desk_depth: "Schreibtische sind {desk_depth} tief, wenn die Zeichnung nichts anderes sagt.",
+        base_unit_height: "Küchenunterschränke sind {base_unit_height} hoch, Sockel von {plinth_height} inbegriffen, wenn nur die Arbeitshöhe angegeben ist.",
+        thicknesses: "Sichtseiten sind {end_panel} dick, Arbeitsplatten {worktop_thickness}, Blenden über Hochschränken {fascia_height} hoch.",
+        module_step: "Korpusse werden in Vielfachen von {module_step} gebaut; das übliche Modul ist {module}, ein doppelt so breit gezeichneter Korpus ist zwei Module.",
+        fillers_at_ends: "Der Rest einer Breite geht in Passleisten an den Enden der Zeile, nie auf die Korpusse verteilt.",
+        desk_overhang: "Eine Schreibtischplatte steht vorne {desk_overhang} über.",
+        vertical_handles: "Griffe sind senkrecht, in der Mitte der Türen, wenn sie nicht anders gezeichnet sind.",
+        equal_drawers: "Schubladenfronten sind gleich hoch, wenn sie nicht anders gezeichnet sind.",
+      },
+      value: {},
+    },
     swiss: {
       title: "Schweizer Küchen",
       menu: "Technisches Handbuch von Küche Schweiz (05/2023)",

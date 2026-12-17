@@ -3,7 +3,7 @@ import type { ThreeElements } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import { BufferAttribute, type BufferGeometry, type Material } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { motionAt, sceneHandles, type FrontMotion } from "../../lib/editor/motion";
+import { isRailMotion, motionAt, sceneHandles, type FrontMotion } from "../../lib/editor/motion";
 import type { FrontTransitions } from "../three/useFrontTransitions";
 import { sceneBox, type Vec3 } from "../../lib/preview3d";
 import { HandleMesh } from "../three/HandleMesh";
@@ -83,6 +83,8 @@ interface Piece {
   glass: boolean;
 }
 
+/** A clothes rail has no board: its own hardware is what the pointer meets, for the handlers of its group. */
+const PICKED = {};
 /** Pointer handlers for the still parts (the carcass): Render drags a meuble by them. */
 export type CarcassHandlers = Partial<Pick<ThreeElements["mesh"], "onPointerDown" | "onPointerMove" | "onPointerUp" | "onPointerCancel" | "onPointerOver" | "onPointerOut" | "onContextMenu">>;
 
@@ -128,6 +130,8 @@ export function FurnitureModel({ layout, cabinets, boards, finishOf, kit, motion
     if (list) list.push(x);
     else groups.set(x.source, [x]);
   }
+  // A clothes rail that opens is hardware only.
+  for (const [source, m] of motions) if (isRailMotion(m)) groups.set(source, []);
 
   // With fronts clickable, the still parts catch presses too, so that a press on the carcass never reaches a drawer
   // behind it: the nearest part hit decides.
@@ -149,12 +153,12 @@ export function FurnitureModel({ layout, cabinets, boards, finishOf, kit, motion
             {...fronts.handlers(source)}>
             {list.map((x) => mesh(x, pivot))}
             {handles.filter((h) => h.source === source).map((h, j) => <HandleMesh key={j} h={h} pivot={pivot} material={kit.handle(h.finish)} />)}
-            {fittings.filter((f) => f.source === source).map((f, j) => <FittingMesh key={`f${j}`} f={f} pivot={pivot} material={kit.handle(f.finish)} />)}
+            {fittings.filter((f) => f.source === source && !f.fixed).map((f, j) => <FittingMesh key={`f${j}`} f={f} pivot={pivot} material={kit.handle(f.finish)} handlers={isRailMotion(motions.get(source)) ? PICKED : undefined} />)}
           </group>
         );
       })}
       {handles.filter((h) => !motions.has(h.source)).map((h, j) => <HandleMesh key={`s${j}`} h={h} pivot={[0, 0, 0]} material={kit.handle(h.finish)} />)}
-      {fittings.filter((f) => !f.source || !motions.has(f.source)).map((f, j) => <FittingMesh key={`fs${j}`} f={f} pivot={[0, 0, 0]} material={kit.handle(f.finish)} />)}
+      {fittings.filter((f) => !f.source || f.fixed || !motions.has(f.source)).map((f, j) => <FittingMesh key={`fs${j}`} f={f} pivot={[0, 0, 0]} material={kit.handle(f.finish)} handlers={f.fixed && f.source && motions.has(f.source) ? fronts.handlers(f.source) : undefined} />)}
     </>
   );
 }

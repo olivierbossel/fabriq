@@ -451,7 +451,7 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
 
   const top = (
     <header data-tauri-drag-region="deep"
-      className={cn("grid h-14 shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)] items-center gap-4 border-b bg-card px-5 select-none short:h-12",
+      className={cn("grid h-(--top-bar) shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)] items-center gap-4 border-b bg-card px-(--top-bar-space) select-none",
         "[&_[data-slot=button][data-size=default]]:h-9 [&_[data-slot=button][data-size=default]]:px-3.5 short:[&_[data-slot=button][data-size=default]]:h-8")}>
       <div className="flex min-w-0 items-center gap-2.5">
         <FileImage aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />

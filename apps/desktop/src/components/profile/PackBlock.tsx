@@ -1,4 +1,4 @@
-import type { AppliedPackRule, TokenValue } from "@timbr/ai";
+import { packNeedsSystem, rulePack, type AppliedPackRule, type TokenValue } from "@timbr/ai";
 import { ChevronRight, CopyPlus, Lock, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
@@ -79,7 +79,7 @@ export function PackBlock({ id, all, rules, values, label, folded, canFold, onFo
             {!readOnly && <Button type="button" variant="ghost" size="xs" className="text-muted-foreground hover:text-foreground" onClick={() => edit((p) => markPackSeen(p, id))}>{x.markSeen}</Button>}
           </>
         )}
-        {!readOnly && <Button type="button" variant="ghost" size="xs" className="text-muted-foreground hover:text-foreground" onClick={onSystem}>{x.changeSystem}</Button>}
+        {!readOnly && packNeedsSystem(rulePack(id)!) && <Button type="button" variant="ghost" size="xs" className="text-muted-foreground hover:text-foreground" onClick={onSystem}>{x.changeSystem}</Button>}
         {!readOnly && (
           <Tooltip>
             <TooltipTrigger asChild>

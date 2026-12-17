@@ -21,13 +21,13 @@ import { Toggle } from "@/components/ui/toggle";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useI18n } from "../i18n";
 import { resolveCssColor } from "../lib/css-color";
-import { frontMotions, motionAt, sceneHandles, type FrontMotion, type SceneHandle } from "../lib/editor/motion";
+import { frontMotions, isRailMotion, motionAt, sceneHandles, type FrontMotion, type SceneHandle } from "../lib/editor/motion";
 import {
   frontList, frontScene, refusalOf, requestFront, resolveOpenFronts, shownEntries, setFrontAmount, toggleFront, type FrontInfo, type FrontScene, type OpenEntry,
 } from "../lib/editor/open-fronts";
 import { pieceKey } from "../lib/editor/grain";
 import { useReducedMotion } from "../lib/use-reduced-motion";
-import { useFrontTransitions, type FrontInteraction } from "./three/useFrontTransitions";
+import { levelHanging, useFrontTransitions, type FrontInteraction } from "./three/useFrontTransitions";
 import {
   boardColor, cabinetLayout, explodeOffset, fitCamera, shouldRefit, FRONT_ROLES, mixColor, sceneBounds, sceneBox, stepProgress, VIEW_DIRECTIONS, turnedPoint, type Vec3, type ViewPreset,
 } from "../lib/preview3d";
@@ -352,6 +352,12 @@ interface SceneColors {
 
 const EMPTY: ReadonlyMap<string, number> = new Map();
 
+/** How far the exploded view carries a piece that stays in its cabinet. */
+function cabinetSpread(layout: PartLayout, cabinetId: string): Vec3 {
+  const part = layout.parts.find((p) => p.cabinetId === cabinetId);
+  return part ? explodeOffset({ ...part, role: "upright" }, layout) : [0, 0, 0];
+}
+
 function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, open, full: motions, amounts, info, frontsScene, interact, handles, reducedMotion, onHoverPart, onSelectSource, onPickPiece, onMenuPiece, grainOf, isSelected, litCabinet, litSource, colors, fittings }: {
   colors: SceneColors;
   fittings: readonly SceneFitting[];
@@ -469,13 +475,20 @@ function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, ope
         else bySource.set(x.p.source, [x]);
       } else still.push(x);
     }
+    // A clothes rail that opens is hardware only: it goes with its cabinet in the exploded view.
+    const rails = new Map<string, Vec3>();
+    for (const [source, m] of motions) {
+      if (!isRailMotion(m)) continue;
+      bySource.set(source, []);
+      rails.set(source, cabinetSpread(layout, source.split("/")[0]!));
+    }
     const movedBy = new Set([...bySource.values()].flat().map((x) => x.i));
     const explodeOf = new Map([...bySource].map(([source, list]) => {
-      const front = list.find((x) => FRONT_ROLES.has(x.p.role) || x.p.role === "flap") ?? list[0]!;
-      return [source, front.offset] as const;
+      const front = list.find((x) => FRONT_ROLES.has(x.p.role)) ?? list[0];
+      return [source, rails.get(source) ?? front!.offset] as const;
     }));
     return { bySource, still, movedBy, explodeOf };
-  }, [placed, motions]);
+  }, [placed, motions, layout]);
   const moverAt = (source: string, k: number, e: number): { position: Vec3; rotation: Vec3 } => {
     const mo = motions.get(source);
     const pivot: Vec3 = mo?.kind === "turn" ? mo.pivot : [0, 0, 0];
@@ -489,31 +502,30 @@ function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, ope
       const at = moverAt(source, k, easeOut(progress.current));
       g.position.set(...at.position);
       g.rotation.set(...at.rotation);
+      levelHanging(g);
     },
   });
 
   // Hardware that stays with its cabinet, and handles of fronts that do not move (cabinets turned in the room): one group
   // per cabinet, which follows it in the exploded view.
   const fixed = useMemo(() => {
-    const first = layout.cabinets[0];
     return layout.cabinets.map((c) => {
-      // How far the exploded view carries a piece that stays in its cabinet.
-      const spread = first ? explodeOffset({ ...layout.parts.find((p) => p.cabinetId === c.cabinetId)!, role: "upright" }, layout) : [0, 0, 0] as Vec3;
       return {
-        id: c.cabinetId, spread,
-        fittings: fittings.filter((f) => f.cabinetId === c.cabinetId && (!f.source || !motions.has(f.source))),
+        id: c.cabinetId, spread: cabinetSpread(layout, c.cabinetId),
+        fittings: fittings.filter((f) => f.cabinetId === c.cabinetId && (!f.source || f.fixed || !motions.has(f.source))),
         handles: handles.filter((h) => !motions.has(h.source) && h.source.split("/")[0] === c.cabinetId),
       };
     });
   }, [layout, fittings, handles, motions]);
   const fixedGroups = useRef(new Map<string, Group>());
   // A clothes rail has no board: it is picked by its own hardware.
-  const pickRail = (source: string) => ({
-    ...fronts.still,
-    onPointerOver: (e: ThreeEvent<PointerEvent>) => e.stopPropagation(),
+  const pickRail = (source: string, moves = false) => ({
+    // One that opens leaves the press and the pointer to its group (a click opens it, a drag pulls it).
+    ...(moves ? {} : { ...fronts.still, onPointerOver: (e: ThreeEvent<PointerEvent>) => e.stopPropagation() }),
     onClick: (e: ThreeEvent<MouseEvent>) => {
       if (!onSelectSource || e.delta > 4) return;
       e.stopPropagation();
+      if (moves && interact) return;
       onSelectSource(source);
     },
     onContextMenu: (e: ThreeEvent<MouseEvent>) => {
@@ -523,10 +535,15 @@ function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, ope
     },
   });
 
+  /** Hardware that is a piece by itself (a clothes rail), not a fitting of a board. */
+  const isRail = (f: SceneFitting) => f.source !== undefined && (!motions.has(f.source) || isRailMotion(motions.get(f.source)));
+  const fittingLook = (f: SceneFitting, cabinetId: string) => (
+    isRail(f) && (f.source === litSource || isLitCabinet(litCabinet, cabinetId) || isSelected?.(f.source!)) ? materials.get(SELECT_TINT, {}) : materials.handle(f.finish)
+  );
   // A lit line hidden behind the fronts (shelves, drawer boxes) shows through them: the fronts turn translucent.
   const litInside = (activePart !== null && layout.parts.some((p) => p.partId === activePart && !FRONT_ROLES.has(p.role)))
     || (!!isSelected && !open && layout.parts.some((p) => isSelected(p.source) && !FRONT_ROLES.has(p.role) && p.role !== "side" && p.role !== "top"))
-    || (!open && fixed.some((c) => c.fittings.some((f) => f.source !== undefined && (f.source === litSource || isSelected?.(f.source)))));
+    || (!open && fittings.some((f) => isRail(f) && (f.source === litSource || isSelected?.(f.source!))));
   const position = (center: Vec3, offset: Vec3, k: number): Vec3 => [center[0] + offset[0] * k, center[1] + offset[1] * k, center[2] + offset[2] * k];
 
   useEffect(() => invalidate(), [exploded, hideFronts, activePart, litCabinet, litSource, layout, edges, isSelected, grainOf, open, invalidate]);
@@ -614,22 +631,19 @@ function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, ope
         const mo = motions.get(source)!;
         const pivot: Vec3 = mo.kind === "turn" ? mo.pivot : [0, 0, 0];
         const at = moverAt(source, fronts.animator.value(source), easeOut(progress.current));
-        const front = list.find((x) => FRONT_ROLES.has(x.p.role) || x.p.role === "flap");
+        const front = list.find((x) => FRONT_ROLES.has(x.p.role));
         return (
           <group key={source} ref={fronts.register(source)} position={at.position} rotation={at.rotation} {...fronts.handlers(source)}>
             {list.map((x) => part(x, pivot))}
             {!(hideFronts && front) && handles.filter((h) => h.source === source).map((h, j) => <HandleMesh key={j} h={h} pivot={pivot} material={materials.handle(h.finish)} />)}
-            {!(hideFronts && front) && fittings.filter((f) => f.source === source).map((f, j) => <FittingMesh key={`f${j}`} f={f} pivot={pivot} material={materials.handle(f.finish)} />)}
+            {!(hideFronts && front) && fittings.filter((f) => f.source === source && !f.fixed).map((f, j) => <FittingMesh key={`f${j}`} f={f} pivot={pivot} material={fittingLook(f, f.cabinetId)} handlers={isRail(f) ? pickRail(source, true) : undefined} />)}
           </group>
         );
       })}
       {fixed.map((c) => (
         <group key={c.id} ref={(g) => { if (g) fixedGroups.current.set(c.id, g); else fixedGroups.current.delete(c.id); }} position={position([0, 0, 0], c.spread, easeOut(progress.current))}>
           {c.handles.map((h, j) => <HandleMesh key={`s${j}`} h={h} pivot={[0, 0, 0]} material={materials.handle(h.finish)} />)}
-          {c.fittings.map((f, j) => {
-            const lit = f.source !== undefined && (f.source === litSource || isLitCabinet(litCabinet, c.id) || isSelected?.(f.source));
-            return <FittingMesh key={`fs${j}`} f={f} pivot={[0, 0, 0]} material={lit ? materials.get(SELECT_TINT, {}) : materials.handle(f.finish)} handlers={f.source !== undefined ? pickRail(f.source) : undefined} />;
-          })}
+          {c.fittings.map((f, j) => <FittingMesh key={`fs${j}`} f={f} pivot={[0, 0, 0]} material={fittingLook(f, c.id)} handlers={f.source === undefined ? undefined : f.fixed && motions.has(f.source) ? { ...fronts.handlers(f.source), ...pickRail(f.source, true) } : pickRail(f.source)} />)}
         </group>
       ))}
     </group>

@@ -384,6 +384,13 @@ export const de: Messages = {
     sheetsUsed: (pct) => `Platten zu ${pct}\u00a0% genutzt`,
   },
 
+  /** Textures and grain on the 2D drawings and the cutting plan. */
+  flat: {
+    textures: "Texturen",
+    hint: "Texturen und Faserrichtung",
+    grain: { upright: "Faser senkrecht im Möbel", across: "Faser waagrecht im Möbel", depth: "Faser von vorne nach hinten" },
+  },
+
   sheets: {
     mode: "Zuschnitt",
     board: "Angezeigte Platte",
@@ -405,6 +412,22 @@ export const de: Messages = {
     aria: (n) => `Zuschnittplan, ${plural(n, "Platte", "Platten")}`,
   },
 
+  cutting: {
+    title: "Sägen",
+    hint: "Erlaubte Nachschnitte und Priorität, für dieses Projekt",
+    plan: "Zuschnittplan",
+    planHint: "Eine Platte wird in Streifen geschnitten, dann werden die Streifen quer geschnitten. Für einen Nachschnitt wird das Stück noch einmal gedreht und geschnitten. Weniger Nachschnitte bedeuten weniger Handhabung, manchmal eine Platte mehr. Einfacheres Sägen braucht nie eine zusätzliche Platte. Ein Projekt kann beides in seinem Zuschnittplan ändern.",
+    limit: "Nachschnitte höchstens",
+    priority: "Priorität",
+    noLimit: "Unbegrenzt",
+    recuts: (n) => (n === 0 ? "Kein Nachschnitt" : plural(n, "Nachschnitt", "Nachschnitte")),
+    cuts: (n) => plural(n, "Schnitt", "Schnitte"),
+    priorities: { waste: "Weniger Verschnitt", simple: "Einfacheres Sägen" },
+    workshop: (value) => `Werkstatt-Standard · ${value}`,
+    cost: (n) => `+${plural(n, "Platte", "Platten")} wegen der Nachschnitt-Grenze`,
+    settings: (limit, priority) => `Nachschnitt-Grenze: ${limit} · Priorität: ${priority}`,
+  },
+
   cutPlan: {
     menu: "Zuschnittplan · PDF",
     file: "zuschnittplan",
@@ -413,7 +436,7 @@ export const de: Messages = {
     settings: (kerf, l, w) => `Schnittbreite ${kerf}${_}mm · Reststücke ab ${l} × ${w}${_}mm`,
     summary: "Platten",
     col: {
-      board: "Platte", name: "Name", sheet: "Format (mm)", trim: "Besäumung (mm)", sheets: "Platten", pieces: "Teile", used: "Ausnutzung", offcuts: "Reststücke (m²)",
+      board: "Platte", name: "Name", sheet: "Format (mm)", trim: "Besäumung (mm)", sheets: "Platten", cuts: "Schnitte", recuts: "Nachschn.", pieces: "Teile", used: "Ausnutzung", offcuts: "Reststücke (m²)",
       part: "Teil", role: "Funktion", size: "L × B (mm)", qty: "Anz.", no: "Nr.", stage: "Stufe", cut: "Schnitt", at: "Bei (mm)", length: "Länge (mm)",
     },
     along: "längs",
@@ -700,7 +723,7 @@ export const de: Messages = {
         fresh: "Neue Gruppe",
         name: "Name der Gruppe",
         unnamed: "Gruppe ohne Namen",
-        general: "Allgemein",
+        general: "Ihre Regeln",
         addHere: "Regel in dieser Gruppe hinzufügen",
         remove: "Gruppe entfernen",
         removeHint: (to: string) => `Ihre Regeln bleiben, in ${to}.`,
@@ -725,7 +748,6 @@ export const de: Messages = {
       toValuesConfirm: (n: number) => (n === 1 ? "In 1 Regel ersetzen" : `In ${n} Regeln ersetzen`),
       toValuesDone: (n: number) => (n === 1 ? "1 Regel verwendet jetzt Werte" : `${n} Regeln verwenden jetzt Werte`),
       toValuesRule: (id: string) => `In ${id} ersetzen`,
-      starterLabel: "Startregel",
       add: "Regel hinzufügen",
       importFile: "Regeln importieren…",
       exportFile: "Regeln exportieren",
@@ -804,6 +826,8 @@ export const de: Messages = {
       grainHint: "Teile dürfen auf der Platte nicht gedreht werden",
       kerf: "Schnittbreite",
       kerfHint: "Breite des Sägeschnitts, zwischen den Teilen des Zuschnittplans freigehalten",
+      maxRecuts: "Nachschnitte höchstens",
+      cutPriority: "Priorität",
       mode: "Material berechnet nach",
       nesting: "Plattenoptimierung",
       minOffcutLength: "Min. Länge Reststück",

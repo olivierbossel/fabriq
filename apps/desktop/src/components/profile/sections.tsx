@@ -1,4 +1,4 @@
-import { DIMENSION_SYSTEMS, dimensionStandard, FITTING_KEYS, isQrIban, isValidIban, MachiningSchema, normalizeIban } from "@timbr/engine";
+import { DEFAULT_MAX_RECUTS, DIMENSION_SYSTEMS, dimensionStandard, FITTING_KEYS, isQrIban, isValidIban, MachiningSchema, normalizeIban } from "@timbr/engine";
 import { Library, Plus, Ruler } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import {
@@ -7,6 +7,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n";
 import { MACHINING_UI, PRICING_UI } from "../../lib/features";
+import { limitText, PRIORITIES, RECUT_LIMITS } from "../../lib/cutting";
 import { platform } from "../../lib/platform";
 import {
   setConditions, updateContact, updateDocuments, updatePayment, type ConditionLanguage,
@@ -180,6 +181,18 @@ export function MachinesSection() {
             <Group title={pe.field.kerf} hint={pe.field.kerfHint}>
               <FieldGrid>
                 <Num path={`${at}.kerf`} optional decimals={1} value={m.kerf} onChange={(v) => up({ kerf: v })} />
+              </FieldGrid>
+            </Group>
+          )}
+          {m.kind === "panel_saw" && (
+            <Group title={t.cutting.plan} hint={t.cutting.planHint}>
+              <FieldGrid min="13rem">
+                <Pick path={`${at}.maxRecuts`} value={String(m.maxRecuts ?? DEFAULT_MAX_RECUTS)}
+                  choices={RECUT_LIMITS.map((v) => ({ value: String(v), label: limitText(t, v) }))}
+                  onChange={(v) => up({ maxRecuts: RECUT_LIMITS.find((x) => String(x) === v) })} />
+                <Pick path={`${at}.cutPriority`} value={m.cutPriority ?? "waste"}
+                  choices={PRIORITIES.map((v) => ({ value: v, label: t.cutting.priorities[v] }))}
+                  onChange={(v) => up({ cutPriority: PRIORITIES.find((x) => x === v) })} />
               </FieldGrid>
             </Group>
           )}

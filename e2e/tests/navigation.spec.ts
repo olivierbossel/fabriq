@@ -106,6 +106,27 @@ test.describe("Command palette, shortcuts and navigation", () => {
     await expect(app.panels.getByRole("button", { name: "Close" })).toHaveCount(0);
   });
 
+  test("the logo has the same space at its left, above and below, at every window size", async ({ app, page }) => {
+    await app.launch();
+    const logo = page.locator("[data-slot=brand-mark]:visible");
+    const corner = () => logo.evaluate((i) => { const b = i.getBoundingClientRect(); return [b.left, b.top]; });
+    expect(await corner()).toEqual([20, 20]); // with no project open
+    await app.openProject();
+    const spaces = () => logo.evaluate((i) => {
+      const [b, bar] = [i.getBoundingClientRect(), i.closest("header")!];
+      const line = parseFloat(getComputedStyle(bar).borderBottomWidth);
+      const r = bar.getBoundingClientRect();
+      return [b.left - r.left, b.top - r.top, r.bottom - line - b.bottom];
+    });
+    await expect.poll(spaces).toEqual([20, 20, 20]);
+    await page.screenshot({ path: test.info().outputPath("top-bar.png") });
+    for (const size of [{ width: 1280, height: 720 }, { width: 1000, height: 900 }]) {
+      await page.setViewportSize(size);
+      await expect.poll(spaces).toEqual([12, 12, 12]);
+    }
+    await page.screenshot({ path: test.info().outputPath("top-bar-narrow.png") });
+  });
+
   test("the header shows the F of the theme, plain white on dark, and the page has its icon", async ({ app, page }) => {
     const logo = page.locator("[data-slot=brand-mark]:visible");
     const shows = async (src: string) => {

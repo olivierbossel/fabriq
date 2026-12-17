@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type RefObjec
 import { Vector3, type Group, type Object3D } from "three";
 import { closedPoint, DRAG_THRESHOLD_PX, dragAmount } from "../../lib/editor/front-drag";
 import { FrontAnimator, type Retarget } from "../../lib/editor/front-transitions";
-import { motionAt, type FrontMotion } from "../../lib/editor/motion";
+import { motionAt, moveKindOf, type FrontMotion } from "../../lib/editor/motion";
 import { meetsOthers, overlapAt, refusalOf, type FrontInfo, type FrontScene, type ResolvedFronts } from "../../lib/editor/open-fronts";
 import type { Vec3 } from "../../lib/preview3d";
 
@@ -53,6 +53,12 @@ export function placeFront(g: Group, full: FrontMotion, k: number, extra: Vec3 =
   const scaled = motionAt(full, k);
   g.position.set(pivot[0] + extra[0] + scaled.offset[0], pivot[1] + extra[1] + scaled.offset[1], pivot[2] + extra[2] + scaled.offset[2]);
   g.rotation.set(...scaled.rotation);
+  levelHanging(g);
+}
+
+/** What hangs from a piece that turns stays upright (a wardrobe lift's pull rod, see `HangingFitting`). */
+export function levelHanging(g: Group) {
+  for (const c of g.children) if (c.userData.hangs) c.rotation.set(-g.rotation.x, -g.rotation.y, 0);
 }
 
 export function useFrontTransitions({ full, amounts, info, scene, reduced, root, interact, place }: {
@@ -78,7 +84,7 @@ export function useFrontTransitions({ full, amounts, info, scene, reduced, root,
   const animator = useMemo(() => new FrontAnimator(), []);
   const groups = useRef(new Map<string, Group>());
   // Before the first frame: the poses given with the props (the group positions) are already the asked ones.
-  for (const [source, m] of full) animator.seed(source, m.kind, amounts.get(source) ?? 0);
+  for (const [source, m] of full) animator.seed(source, moveKindOf(m), amounts.get(source) ?? 0);
   const latest = useRef({ full, place, interact, scene });
   latest.current = { full, place, interact, scene };
 
@@ -98,7 +104,7 @@ export function useFrontTransitions({ full, amounts, info, scene, reduced, root,
   useLayoutEffect(() => {
     const order = new Map(info.map((f, i) => [f.source, i]));
     const targets = new Map<string, Retarget>();
-    for (const [source, m] of full) targets.set(source, { kind: m.kind, target: amounts.get(source) ?? 0, order: order.get(source) ?? info.length });
+    for (const [source, m] of full) targets.set(source, { kind: moveKindOf(m), target: amounts.get(source) ?? 0, order: order.get(source) ?? info.length });
     animator.retarget(targets, { reduced, check: scene ? (k) => overlapAt(scene, k) : undefined });
     apply();
     invalidate();

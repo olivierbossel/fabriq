@@ -1,6 +1,7 @@
-import { packKey, packRules, packRulesFor, packValues, rulePack, splitPackKey, tokenText, tokenValues, type AppliedPackRule, type PackTexts } from "@timbr/ai";
+import { packKey, packNeedsSystem, packRules, packRulesFor, packValues, resolveTokens, rulePack, splitPackKey, tokenText, tokenValues, type AppliedPackRule, type PackTexts } from "@timbr/ai";
 import { BASE_GROUP, freeRuleId, MAX_INTAKE_RULES, MAX_RULE_LENGTH, tokensIn, type CompanyProfileInput, type DimensionSystem, type IntakePackInput, type IntakeRuleInput, type IntakeTokenInput } from "@timbr/engine";
-import { groupOfRule, removeTokenGroup, ruleGroupsOf, rulesOf, today, tokenGroupsOf, tokensOf, withEveryRuleGrouped, withRuleGroups, withRules, withTokens } from "./intake-rules";
+import { GENERAL_GROUP, groupOfRule, removeTokenGroup, ruleGroupsOf, rulesOf, today, tokenGroupsOf, tokensOf, withEveryRuleGrouped, withRuleGroups, withRules, withTokens } from "./intake-rules";
+import { STARTER_TEXTS } from "./starter-texts";
 
 /**
  * Packs of rules in the workshop's profile (DESIGN.md: Rule packs). The profile says which packs it applies, which of
@@ -35,23 +36,33 @@ export const stepRules = (p: CompanyProfileInput): IntakeRuleInput[] => rulesOf(
 
 /**
  * Applies a pack for a size system, or changes its system: `off` are the rules left out, among those of that system.
- * The workshop's numbers stay, and so does what is off for the other systems.
+ * The workshop's numbers stay, and so does what is off for the other systems. A pack that needs no size system leaves the
+ * profile's as it is.
  */
-export function applyPack(p: CompanyProfileInput, id: string, system: DimensionSystem, o: { off?: ReadonlySet<string>; keepStepRules?: boolean } = {}): CompanyProfileInput {
+export function applyPack(p: CompanyProfileInput, id: string, system: DimensionSystem | undefined, o: { off?: ReadonlySet<string>; keepStepRules?: boolean } = {}): CompanyProfileInput {
   const pack = rulePack(id);
   if (!pack) return p;
+  const free = !packNeedsSystem(pack);
   const there = packOf(p, id);
   const off: Record<string, true> = { ...there?.off };
-  for (const { key } of packRulesFor(pack, system)) {
+  for (const { key } of packRulesFor(pack, free ? p.dimensionSystem : system)) {
     delete off[key];
     if (o.off?.has(key)) off[key] = true;
   }
   const entry: IntakePackInput = there ? { ...there, enabled: true, off } : { id, enabled: true, off, values: {}, seen: pack.revision };
-  let next = { ...withPacks(p, there ? packsOf(p).map((x) => (x.id === id ? entry : x)) : [...packsOf(p), entry]), dimensionSystem: system } as CompanyProfileInput;
+  const applied = withPacks(p, there ? packsOf(p).map((x) => (x.id === id ? entry : x)) : [...packsOf(p), entry]);
+  if (free) return applied;
+  let next = { ...applied, dimensionSystem: system } as CompanyProfileInput;
   const steps = o.keepStepRules ? [] : stepRules(p).map((r) => r.id);
   if (steps.length) next = withRules(next, rulesOf(next).map((r) => (steps.includes(r.id) ? { ...r, enabled: false } : r)));
   return keepFigures(p, next);
 }
+
+/**
+ * What a new workspace starts with: the general rules and those of Swiss kitchens. These need a size system: SMS, as the
+ * sample workshop is a Swiss one. Both can be turned off, changed or removed like any pack.
+ */
+export const withDefaultPacks = (p: CompanyProfileInput): CompanyProfileInput => applyPack(applyPack(p, "general", undefined), "swiss", "sms");
 
 /** Removes a pack. The workshop's own rules that name its values get the figures in their place. */
 export const removePack = (p: CompanyProfileInput, id: string): CompanyProfileInput => keepFigures(p, withPacks(p, packsOf(p).filter((x) => x.id !== id)));
@@ -103,9 +114,12 @@ const SWISS = "swiss";
 /**
  * The profile with copied rules and values turned into the pack applied: an unchanged copy is the pack's rule (off when
  * it was, or when it had been left out), a reworded one stays the workshop's own with the pack's one off, and a value
- * that was changed keeps its number on the pack's. Without copies, or done once, nothing changes.
+ * that was changed keeps its number on the pack's. The starter rules earlier versions added become the General
+ * pack the same way. Without copies, or done once, nothing changes.
  */
-export function adoptPacks(p: CompanyProfileInput): CompanyProfileInput {
+export const adoptPacks = (p: CompanyProfileInput): CompanyProfileInput => adoptStarters(adoptCopies(p));
+
+function adoptCopies(p: CompanyProfileInput): CompanyProfileInput {
   const copies = rulesOf(p).filter((r) => r.base);
   if (!copies.length) return p;
   const pack = rulePack(SWISS)!;
@@ -148,4 +162,47 @@ export function adoptPacks(p: CompanyProfileInput): CompanyProfileInput {
   const named = tokenGroupsOf(next).find((g) => g.id === BASE_GROUP)?.label;
   if (tokenGroupsOf(next).some((g) => g.id === BASE_GROUP) && !(named && tokens.some((t) => t.group === BASE_GROUP))) next = removeTokenGroup(next, BASE_GROUP);
   return rulesOf(next).some((r) => groupOfRule(next, r) === null) ? withEveryRuleGrouped(next) : next;
+}
+
+const GENERAL = "general";
+/** A rule as it reads, to compare: its values written out, "19 mm" and "19" alike. */
+const reading = (text: string, values: ReturnType<typeof tokenValues>) => resolveTokens(text, values).replace(/(\d)\s?mm\b/g, "$1").replace(/\s+/g, " ").trim().toLowerCase();
+const wordsOf = (text: string) => new Set(text.replace(/\{[^}]*\}/g, " ").toLowerCase().split(/[^\p{L}]+/u).filter((w) => w.length > 2));
+const likeness = (a: ReadonlySet<string>, b: ReadonlySet<string>) => {
+  const both = [...a].filter((w) => b.has(w)).length;
+  return both / Math.max(1, a.size + b.size - both);
+};
+
+function adoptStarters(p: CompanyProfileInput): CompanyProfileInput {
+  const starters = rulesOf(p).filter((r) => r.starter);
+  if (!starters.length) return p;
+  const values = tokenValues(p as never);
+  const known = Object.entries(STARTER_TEXTS).flatMap(([key, texts]) => texts.map((text) => ({ key, read: reading(text, values), words: wordsOf(text) })));
+  /** The rules of the pack a copy stands for: as it was, or reworded. */
+  const same = new Map<string, string>();
+  const reworded = new Map<string, string>();
+  for (const r of starters) {
+    const read = reading(r.text, values);
+    const as = known.find((k) => k.read === read);
+    if (as) same.set(r.id, as.key);
+    else {
+      const words = wordsOf(r.text);
+      const [near] = known.map((k) => ({ key: k.key, like: likeness(words, k.words) })).sort((a, b) => b.like - a.like);
+      if (near && near.like >= 0.5) reworded.set(r.id, near.key);
+    }
+  }
+  const there = packOf(p, GENERAL);
+  const off: Record<string, true> = { ...there?.off };
+  for (const key of reworded.values()) off[key] = true;
+  if (!there) {
+    const on = new Set(starters.filter((r) => r.enabled !== false && same.has(r.id)).map((r) => same.get(r.id)!));
+    // Turned off, or deleted. Only the first revision was ever copied.
+    for (const r of packRulesFor(rulePack(GENERAL)!, p.dimensionSystem)) if ((r.since ?? 1) === 1 && !on.has(r.key)) off[r.key] = true;
+  }
+  const rules = rulesOf(p).filter((r) => !same.has(r.id)).map(({ starter: _, ...r }) => r);
+  const entry: IntakePackInput = there ? { ...there, off } : { id: GENERAL, enabled: true, off, values: {}, seen: 1 };
+  const next = withPacks(withRules(p, rules), there ? packsOf(p).map((x) => (x.id === GENERAL ? entry : x)) : [entry, ...packsOf(p)]);
+  // Their group goes when nothing else is in it, unless the workshop named it.
+  const group = ruleGroupsOf(next).find((g) => g.id === GENERAL_GROUP);
+  return group && !group.label && !rules.some((r) => r.group === GENERAL_GROUP) ? withRuleGroups(next, ruleGroupsOf(next).filter((g) => g !== group)) : next;
 }

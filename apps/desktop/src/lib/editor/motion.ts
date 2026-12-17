@@ -1,6 +1,7 @@
 import { cabinetNodes, type PartLayout, type ResolvedCabinet } from "@timbr/engine";
 import { drawerHandle, elevationGeometry } from "../elevation-geometry";
 import { sceneBox, turnedPoint, type Vec3 } from "../preview3d";
+import { railOpening, railParts } from "./rail";
 
 /**
  * How fronts open in the 3D view (scene coordinates, see `lib/preview3d.ts`): doors turn about their hinge edge,
@@ -8,12 +9,22 @@ import { sceneBox, turnedPoint, type Vec3 } from "../preview3d";
  * a drawer (front, sides, ends, bottom) moves together. Only cabinets standing square (no rotation) open.
  *
  * These are the fully open poses the hardware allows: the design's hinge angle (standard 110°, wide 165°), a lift-up
- * 95°, a drop-down 88°, a drawer or pull-out out by its runner length. `resolveOpenFronts` (open-fronts.ts) brings them
+ * 95°, a drop-down 88°, a drawer or pull-out out by its runner length, a clothes rail down or out (`rail.ts`). `resolveOpenFronts` (open-fronts.ts) brings them
  * back so that nothing collides.
  */
-export type FrontMotion =
+export type FrontMotion = (
   | { kind: "turn"; axis: "x" | "y"; pivot: Vec3; angle: number }
-  | { kind: "slide"; distance: number };
+  | { kind: "slide"; distance: number }
+) & {
+  /** Only for a clothes rail, which is inside the cabinet and has no board: what of it meets other things on its way. */
+  boxes?: ReadonlyArray<{ center: Vec3; size: Vec3 }>;
+};
+
+/** A piece inside the cabinet that opens by itself (a clothes rail), not one that closes it. */
+export const isRailMotion = (m: FrontMotion | undefined): boolean => m?.boxes !== undefined;
+
+/** How a piece takes its turn when several move: what is inside waits for the doors, like a drawer. */
+export const moveKindOf = (m: FrontMotion): "turn" | "slide" => (isRailMotion(m) ? "slide" : m.kind);
 
 const DEG = Math.PI / 180;
 /** Opening angle of hinges, degrees. */
@@ -67,6 +78,14 @@ export function frontMotions(cabinets: readonly ResolvedCabinet[], layout: PartL
       else if (p.role === "drawer_front") {
         const side = bySource.get(p.source)?.find((x) => x.role === "drawer_side");
         out.set(p.source, { kind: "slide", distance: Math.round(side?.dy ?? 300) });
+      }
+    }
+    const place = layout.cabinets.find((c) => c.cabinetId === cab.id);
+    if (!place) continue;
+    for (const node of cabinetNodes(cab)) {
+      for (const e of node.elements) {
+        const motion = e.type === "rail" ? railParts(e, railOpening(node, e, place), place.z + e.z).motion : null;
+        if (motion) out.set((e as { path: string }).path, motion);
       }
     }
   }

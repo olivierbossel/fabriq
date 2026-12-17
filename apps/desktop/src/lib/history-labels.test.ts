@@ -45,6 +45,11 @@ describe("names of the changes of the furniture", () => {
     expect(edited((x) => { into(x).elements = into(x).elements!.filter((e) => e.id !== "new"); }, withShelf).text).toBe("Shelf deleted");
   });
 
+  it("how the sheets are cut", () => {
+    const l = labelOf(context(), entry("build", [{ path: ["design"], before: base, after: { ...base, cutting: { maxRecuts: 0 } } }]));
+    expect(l).toEqual({ text: "Sawing changed", target: null });
+  });
+
   it("units added, renamed and deleted", () => {
     const two = addMeuble(base, templateDesign("bookcase"), "Desk").project;
     const name = (before: ProjectDesignInput, after: ProjectDesignInput) => labelOf(context(), entry("scene", [{ path: ["design"], before, after }])).text;

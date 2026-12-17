@@ -1,5 +1,5 @@
 import { machineParts, type Board, type CompanyProfile, type EngineMessage, type PartLine, type ResolvedCabinet } from "@timbr/engine";
-import { ArrowLeftRight, Box, Copy, Drill, Paintbrush } from "lucide-react";
+import { ArrowLeftRight, Box, Copy, Drill, Paintbrush, MoveDiagonal, MoveHorizontal, MoveVertical } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { useI18n, type Messages } from "../i18n";
@@ -7,6 +7,7 @@ import { writeClipboardText } from "../lib/clipboard";
 import { mm } from "../lib/format";
 import { messageText } from "../lib/labels";
 import { decorNames, materialName } from "../lib/textures/decor";
+import type { GrainAxis } from "../lib/textures/flat";
 import { useTexturesVersion } from "../lib/textures/service";
 import { cn } from "@/lib/utils";
 import { Chip } from "./Chip";
@@ -29,6 +30,8 @@ interface Props {
   machining?: { build: { cabinets: ResolvedCabinet[]; parts: PartLine[] }; profile: CompanyProfile } | null;
   /** Shown above the guide words inside the scrolling area (the board legend): it scrolls away to give the rows room. */
   before?: ReactNode;
+  /** Which way a line's grain runs in the furniture, while textures are shown on the drawings. */
+  grainOf?: ((line: PartLine) => GrainAxis | null) | null | undefined;
   /** Turns the grain of a line's pieces (its length and width swap); without it, lines only show theirs. */
   onTurn?: ((line: PartLine) => void) | undefined;
   /** Lines whose grain can turn (not glass, not a sloped top). */
@@ -52,8 +55,18 @@ function edgeSummary(t: Messages, intl: string, p: PartLine, bandThickness: (id:
   return th === undefined ? where : `${where} · ${mm(th, intl)}`;
 }
 
+const GRAIN_ICON = { upright: MoveVertical, across: MoveHorizontal, depth: MoveDiagonal } as const;
+
+/** The way the grain runs on the piece in the furniture; lines without a grain keep the place empty. */
+function GrainMark({ axis }: { axis: GrainAxis | null }) {
+  const { t } = useI18n();
+  if (!axis) return <span aria-hidden="true" className="size-3.5 shrink-0" />;
+  const Icon = GRAIN_ICON[axis];
+  return <span role="img" aria-label={t.flat.grain[axis]} data-tip={t.flat.grain[axis]} className="shrink-0 text-muted-foreground"><Icon className="size-3.5" /></span>;
+}
+
 /** Parts list with guide words (first and last part in view) and lengths drawn to scale against the sheet. */
-export function PartsList({ parts, total, boards, messages, hovered, onHover, bandThickness, machining, before, onTurn, canTurn, onTexture, canTexture, onShow3d }: Props) {
+export function PartsList({ parts, total, boards, messages, hovered, onHover, bandThickness, machining, before, grainOf, onTurn, canTurn, onTexture, canTexture, onShow3d }: Props) {
   const { t, intl } = useI18n();
   useTexturesVersion();
   const decor = decorNames(t);
@@ -200,6 +213,7 @@ export function PartsList({ parts, total, boards, messages, hovered, onHover, ba
                           <Chip color={b?.color} textureId={p.decor ?? b?.finish?.textureId} />
                         </button>
                       ) : <Chip color={b?.color} textureId={p.decor ?? b?.finish?.textureId} />}
+                      {grainOf && <GrainMark axis={grainOf(p)} />}
                       <span className="hidden @[560px]:inline">{(b?.supplierRef ?? p.boardId).split(" ")[0]} · </span>
                       {p.thickness}
                       {p.decor && <span className="hidden max-w-32 truncate text-muted-foreground @[560px]:inline">{decor(p.decor)}</span>}

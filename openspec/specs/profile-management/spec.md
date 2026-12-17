@@ -11,6 +11,7 @@ The application SHALL store the workshop's company profile locally (SQLite on th
 #### Scenario: First start
 - **WHEN** the application starts with an empty store
 - **THEN** the sample profile is stored as version 1 and is the profile in use
+- **AND** it applies the rule packs General and Swiss kitchens, for the SMS size system, with every rule on
 
 #### Scenario: Publishing a draft
 - **WHEN** the latest version is 3 and the user publishes a draft with the note "New sheet prices"

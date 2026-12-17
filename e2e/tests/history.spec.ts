@@ -9,7 +9,7 @@ const high = (mm: number) => new RegExp(`by ${mm} millimetres`);
 const lines = (page: Page) => page.getByRole("dialog").filter({ has: page.getByRole("heading", { name: "History" }) }).getByRole("group", { name: "History" }).getByRole("button");
 const line = (page: Page, name: string | RegExp) => lines(page).filter({ hasText: name });
 const editor = (page: Page) => page.getByRole("complementary", { name: "Editor" });
-const heightField = (page: Page) => editor(page).getByRole("textbox", { name: "Height", exact: true });
+const heightField = (page: Page) => editor(page).getByRole("combobox", { name: "Height", exact: true });
 async function height(page: Page, mm: number) {
   if (!(await heightField(page).isVisible())) await editor(page).getByRole("button", { name: /^Dimensions / }).click();
   await heightField(page).fill(String(mm));

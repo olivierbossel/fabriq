@@ -14,7 +14,7 @@ const rows = (page: Page) => page.getByRole("row").filter({ hasText: SAMPLE });
 
 async function height(page: Page, mm: number) {
   const editor = page.getByRole("complementary", { name: "Editor" });
-  const field = editor.getByRole("textbox", { name: "Height" });
+  const field = editor.getByRole("combobox", { name: "Height" });
   if (!(await field.isVisible())) await editor.getByRole("button", { name: /^Dimensions / }).click();
   await field.fill(String(mm));
   await field.press("Enter");
