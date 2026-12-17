@@ -405,6 +405,22 @@ export const de: Messages = {
     aria: (n) => `Zuschnittplan, ${plural(n, "Platte", "Platten")}`,
   },
 
+  cutting: {
+    title: "Sägen",
+    hint: "Erlaubte Nachschnitte und Priorität, für dieses Projekt",
+    plan: "Zuschnittplan",
+    planHint: "Eine Platte wird in Streifen geschnitten, dann werden die Streifen quer geschnitten. Für einen Nachschnitt wird das Stück noch einmal gedreht und geschnitten. Weniger Nachschnitte bedeuten weniger Handhabung, manchmal eine Platte mehr. Einfacheres Sägen braucht nie eine zusätzliche Platte. Ein Projekt kann beides in seinem Zuschnittplan ändern.",
+    limit: "Nachschnitte höchstens",
+    priority: "Priorität",
+    noLimit: "Unbegrenzt",
+    recuts: (n) => (n === 0 ? "Kein Nachschnitt" : plural(n, "Nachschnitt", "Nachschnitte")),
+    cuts: (n) => plural(n, "Schnitt", "Schnitte"),
+    priorities: { waste: "Weniger Verschnitt", simple: "Einfacheres Sägen" },
+    workshop: (value) => `Werkstatt-Standard · ${value}`,
+    cost: (n) => `+${plural(n, "Platte", "Platten")} wegen der Nachschnitt-Grenze`,
+    settings: (limit, priority) => `Nachschnitt-Grenze: ${limit} · Priorität: ${priority}`,
+  },
+
   cutPlan: {
     menu: "Zuschnittplan · PDF",
     file: "zuschnittplan",
@@ -413,7 +429,7 @@ export const de: Messages = {
     settings: (kerf, l, w) => `Schnittbreite ${kerf}${_}mm · Reststücke ab ${l} × ${w}${_}mm`,
     summary: "Platten",
     col: {
-      board: "Platte", name: "Name", sheet: "Format (mm)", trim: "Besäumung (mm)", sheets: "Platten", pieces: "Teile", used: "Ausnutzung", offcuts: "Reststücke (m²)",
+      board: "Platte", name: "Name", sheet: "Format (mm)", trim: "Besäumung (mm)", sheets: "Platten", cuts: "Schnitte", recuts: "Nachschn.", pieces: "Teile", used: "Ausnutzung", offcuts: "Reststücke (m²)",
       part: "Teil", role: "Funktion", size: "L × B (mm)", qty: "Anz.", no: "Nr.", stage: "Stufe", cut: "Schnitt", at: "Bei (mm)", length: "Länge (mm)",
     },
     along: "längs",
@@ -804,6 +820,8 @@ export const de: Messages = {
       grainHint: "Teile dürfen auf der Platte nicht gedreht werden",
       kerf: "Schnittbreite",
       kerfHint: "Breite des Sägeschnitts, zwischen den Teilen des Zuschnittplans freigehalten",
+      maxRecuts: "Nachschnitte höchstens",
+      cutPriority: "Priorität",
       mode: "Material berechnet nach",
       nesting: "Plattenoptimierung",
       minOffcutLength: "Min. Länge Reststück",

@@ -50,7 +50,7 @@ export function designLabel(c: LabelContext, before: ProjectDesignInput, after: 
   if (less) return { text: h.removed(less.name), target: null };
   const old = byId(before.meubles);
   const unit = after.meubles.find((m) => !same(old.get(m.id), m));
-  if (!unit) return { text: h.changed(h.things.furniture), target: null };
+  if (!unit) return { text: h.changed(same(before.cutting, after.cutting) ? h.things.furniture : c.t.cutting.title), target: null };
   const was = old.get(unit.id)!;
   const keys = differing(was, unit);
   if (keys.length === 1 && keys[0] === "name") return { text: h.renamed(unit.name), target: { kind: "unit", unit: unit.id } };

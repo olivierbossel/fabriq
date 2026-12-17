@@ -1,11 +1,12 @@
 import { materialKey, type Board, type BoardNesting, type NestedSheet, type NestingResult, type PartLine } from "@timbr/engine";
 import { ListOrdered } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Toggle } from "@/components/ui/toggle";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useI18n } from "../i18n";
+import { limitCost, sawingText } from "../lib/cutting";
 import { area, mm, pct } from "../lib/format";
 import { boardUsage, sheetGroups } from "../lib/nesting";
 import { decorNames } from "../lib/textures/decor";
@@ -29,9 +30,9 @@ function inkOn(hex: string): string {
 /**
  * The cutting plan on the canvas (DESIGN.md: Sheets): per board a heading and its sheets drawn to scale, pieces in the
  * board's decor colour with their part ids, reusable offcuts dashed, identical consecutive sheets once with their
- * count. Pointing at a piece lights its part line, and the reverse. Floating controls: the board shown, Cut order.
+ * count. Pointing at a piece lights its part line, and the reverse. Floating controls: the board shown, Cut order, Sawing.
  */
-export function SheetsView({ nesting, parts, boards, activePart, onHoverPart, pending, caption = true }: {
+export function SheetsView({ nesting, parts, boards, activePart, onHoverPart, pending, caption = true, controls }: {
   nesting: NestingResult | null | undefined;
   parts: readonly PartLine[];
   boards: readonly Board[];
@@ -41,6 +42,8 @@ export function SheetsView({ nesting, parts, boards, activePart, onHoverPart, pe
   pending: boolean;
   /** The kerf and trim caption at the bottom (the screen has its own note while the design is invalid). */
   caption?: boolean;
+  /** More controls beside Cut order. */
+  controls?: ReactNode;
 }) {
   const { t, intl } = useI18n();
   const fig = (v: number) => new Intl.NumberFormat(intl, { maximumFractionDigits: 1, useGrouping: false }).format(v);
@@ -98,6 +101,7 @@ export function SheetsView({ nesting, parts, boards, activePart, onHoverPart, pe
             </TooltipTrigger>
             <TooltipContent>{t.sheets.cutOrderHint}</TooltipContent>
           </Tooltip>
+          {controls}
         </div>
       )}
       {pending && nesting && (
@@ -118,6 +122,7 @@ function BoardSheets({ nb, board, parts, kerf, activePart, onHoverPart, cuts }: 
 }) {
   const { t, intl } = useI18n();
   const groups = sheetGroups(nb);
+  const cost = limitCost(nb);
   useTexturesVersion();
   const decor = nb.decor && decorNames(t)(nb.decor);
   const notPlaced = [...new Set(nb.unplaced.map((u) => u.partId))].map((id) => `${id} (${nb.unplaced.filter((u) => u.partId === id).length})`);
@@ -130,7 +135,9 @@ function BoardSheets({ nb, board, parts, kerf, activePart, onHoverPart, cuts }: 
         <span className="min-w-0 truncate text-muted-foreground">{board?.name}</span>
         <span className="flex-1" />
         <span className="text-muted-foreground">
-          {t.boards.sheets(nb.sheets.length)} · {t.sheets.used(pct(boardUsage(nb), intl))}
+          {t.boards.sheets(nb.sheets.length)}
+          {cost > 0 && <span className="font-medium text-foreground"> ({t.cutting.cost(cost)})</span>}
+          {" · "}{sawingText(t, nb)} · {t.sheets.used(pct(boardUsage(nb), intl))}
           {nb.offcutArea > 0 && <> · {t.sheets.offcuts(area(nb.offcutArea, intl))}</>}
         </span>
       </header>

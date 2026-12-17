@@ -1,6 +1,6 @@
 import {
   addMeuble, boardUse, canTurn, duplicateMeuble, edgeUse, flattenProject, MAX_MEUBLES, meubleDesign, meubleOf, parseDesign, parseProjectDesign, removeMeuble,
-  renameMeuble, templateDesign, withMeubleDesign, type Build, type CompanyProfile, type Design, type DesignInput, type EngineMessage, type InputIssue,
+  renameMeuble, templateDesign, withMeubleDesign, type Build, type CuttingChoice, type CompanyProfile, type Design, type DesignInput, type EngineMessage, type InputIssue,
   type PartLine, type ProjectDesignInput, materialKey,
 } from "@timbr/engine";
 import { CabinetSelect } from "../components/CabinetSelect";
@@ -45,6 +45,7 @@ import { editedSince, parseRecord, toCheck, withConfirmed, type ConversionRecord
 import { type FileCommand } from "../lib/project-files";
 import { platform } from "../lib/platform";
 import { ariaKeys, KEYMAP, useShortcuts, type Keys } from "../lib/shortcuts";
+import { CuttingMenu } from "../components/CuttingMenu";
 import { SheetsView } from "../components/SheetsView";
 import { SimilarList } from "../components/SimilarJobs";
 import { useSimilarJobs } from "../lib/library/use-similar-jobs";
@@ -253,9 +254,9 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
 
   const finishOf = useFinishOf(design, profile);
   const result = useMemo(
-    () => evaluate(buildDesign, profile, nesting.resolve),
+    () => evaluate(buildDesign, profile, nesting.resolve, projectDesign.cutting),
     // `nesting.version` changes when a cutting plan arrives from the worker.
-    [buildDesign, profile, nesting.resolve, nesting.version], // eslint-disable-line react-hooks/exhaustive-deps
+    [buildDesign, profile, nesting.resolve, nesting.version, projectDesign.cutting], // eslint-disable-line react-hooks/exhaustive-deps
   );
   // While the design is invalid the screen keeps the last valid build, marked as not current.
   const lastValid = useRef<Build | null>(null);
@@ -481,6 +482,11 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
     return id === null ? null : madeOf(book, id, () => travel(() => book.undoOne(id)));
   }, [book, putDesign, travel]);
   const change = useCallback((next: DesignInput): Made | null => (refused() ? null : changeProject(withMeubleDesign(designRef.current, meubleIdRef.current, next))), [refused, changeProject]);
+  /** How this project's sheets are cut; without choices of its own, it follows the workshop. */
+  const setCutting = useCallback((next: CuttingChoice | undefined) => {
+    const { cutting: _was, ...rest } = designRef.current;
+    if (!refused()) changeProject(next ? { ...rest, cutting: next } : rest);
+  }, [refused, changeProject]);
   // The element a line of the history is about, lit in the views while the line is pointed at.
   const [pointed, setPointed] = useState<ChangeTarget | null>(null);
 
@@ -774,7 +780,8 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
           <div className={cn("absolute inset-0", !current && "opacity-50")}>
             {view === "sheets" ? (
               <SheetsView nesting={build.nesting ?? lastPlan.current} parts={build.parts} boards={profile.boards}
-                activePart={activePart} onHoverPart={setHoveredPart} pending={planPending} caption={current} />
+                activePart={activePart} onHoverPart={setHoveredPart} pending={planPending} caption={current}
+                controls={<CuttingMenu profile={profile} choice={projectDesign.cutting} onChange={readOnly ? undefined : setCutting} />} />
             ) : view === "3d" ? (
               <ErrorBoundary fallback={<p className="absolute inset-x-4 top-16 text-xs text-foreground" role="status">{t.preview3d.unavailable}</p>}>
                 <Suspense fallback={<p className="absolute inset-x-4 top-16 text-xs text-muted-foreground" role="status">{t.preview3d.loading}</p>}>

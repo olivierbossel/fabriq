@@ -1,5 +1,6 @@
-import type { InputIssue, ProfileChange } from "@timbr/engine";
+import type { CuttingPriority, InputIssue, MaxRecuts, ProfileChange } from "@timbr/engine";
 import type { Messages } from "../i18n";
+import { limitText } from "./cutting";
 import { percent } from "./format";
 import { issueText } from "./labels";
 import type { Profile } from "./profile-edit";
@@ -144,6 +145,8 @@ export function changeValueText(t: Messages, intl: string, path: readonly string
   const key = path[path.length - 1] ?? "";
   if (value === undefined || value === null) return "—";
   if (typeof value === "boolean") return value ? pe.yes : pe.no;
+  if (key === "maxRecuts") return limitText(t, value as MaxRecuts);
+  if (key === "cutPriority") return t.cutting.priorities[value as CuttingPriority] ?? String(value);
   if (typeof value === "number") {
     if (Number.isNaN(value)) return "—";
     if (PERCENT_FIELDS.has(key)) return percent(value, intl);

@@ -410,6 +410,23 @@ export const en = {
     aria: (n: number) => `Cutting plan, ${plural(n, "sheet", "sheets")}`,
   },
 
+  /** How sheets are cut: the recut limit and the priority (Profile › Machines, the cutting plan). */
+  cutting: {
+    title: "Sawing",
+    hint: "Recuts allowed and priority, for this project",
+    plan: "Cutting plan",
+    planHint: "A sheet is cut into strips, then the strips across. A recut turns a piece once more to cut it again. Fewer recuts mean less handling, sometimes one more sheet. Simpler sawing never uses an extra sheet. A project can change both in its cutting plan.",
+    limit: "Maximum recuts",
+    priority: "Priority",
+    noLimit: "No limit",
+    recuts: (n: number) => (n === 0 ? "No recut" : plural(n, "recut", "recuts")),
+    cuts: (n: number) => plural(n, "cut", "cuts"),
+    priorities: { waste: "Less waste", simple: "Simpler sawing" },
+    workshop: (value: string) => `Workshop default · ${value}`,
+    cost: (n: number) => `+${plural(n, "sheet", "sheets")} because of the recut limit`,
+    settings: (limit: string, priority: string) => `Recut limit: ${limit} · priority: ${priority}`,
+  },
+
   cutPlan: {
     menu: "Cutting plan · PDF",
     file: "cutting-plan",
@@ -418,7 +435,7 @@ export const en = {
     settings: (kerf: string, l: string, w: string) => `Saw kerf ${kerf} mm · offcuts kept from ${l} × ${w} mm`,
     summary: "Boards",
     col: {
-      board: "Board", name: "Name", sheet: "Sheet (mm)", trim: "Trim (mm)", sheets: "Sheets", pieces: "Pieces", used: "Used", offcuts: "Offcuts (m²)",
+      board: "Board", name: "Name", sheet: "Sheet (mm)", trim: "Trim (mm)", sheets: "Sheets", cuts: "Cuts", recuts: "Recuts", pieces: "Pieces", used: "Used", offcuts: "Offcuts (m²)",
       part: "Part", role: "Role", size: "L × W (mm)", qty: "Qty", no: "No.", stage: "Stage", cut: "Cut", at: "At (mm)", length: "Length (mm)",
     },
     along: "along",
@@ -812,6 +829,8 @@ export const en = {
       grainHint: "Parts may not be turned on the sheet",
       kerf: "Saw kerf",
       kerfHint: "Width of the cut, kept between the pieces of the cutting plan",
+      maxRecuts: "Maximum recuts",
+      cutPriority: "Priority",
       mode: "Material costed from",
       nesting: "Sheet optimisation",
       minOffcutLength: "Min offcut length",

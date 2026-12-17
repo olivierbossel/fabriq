@@ -50,6 +50,16 @@ describe("cutting plan PDF", () => {
     });
   });
 
+  it("says how the sheets are cut, and what the recut limit costs", async () => {
+    const first = async (over: Partial<(typeof build.nesting & object)["boards"][number]> = {}) => {
+      const nesting = { ...build.nesting!, boards: build.nesting!.boards.map((b, i) => (i === 0 ? { ...b, ...over } : b)) };
+      return (await pagesText(await cuttingPlanPdf({ ...base, build: { parts: build.parts, nesting } })))[0]!;
+    };
+    expect(await first()).toContain("Recut limit: 1 recut · priority: Less waste");
+    expect(await first()).not.toContain("because of the recut limit");
+    expect(await first({ cuts: 987, sheetsWithoutLimit: build.nesting!.boards[0]!.sheets.length - 1 })).toMatch(/ 987 .*\+1 sheet because of the recut limit/);
+  });
+
   it("is the same bytes for the same input", async () => {
     const a = await cuttingPlanPdf(base);
     const b = await cuttingPlanPdf(base);
