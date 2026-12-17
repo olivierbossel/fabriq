@@ -38,7 +38,7 @@ function WindowBar({ crumbs, status, center, end, children }: { crumbs: Crumb[];
     // Three columns: the tabs sit on the window's centre line whatever the name, the status or the actions.
     <header data-tauri-drag-region="deep"
       className={cn(
-        "@container/top grid h-14 min-w-0 shrink-0 items-center gap-4 border-b bg-card px-5 select-none max-[1023px]:gap-2 max-[1023px]:px-3 short:h-12",
+        "@container/top grid h-(--top-bar) min-w-0 shrink-0 items-center gap-4 border-b bg-card px-(--top-bar-space) select-none max-[1023px]:gap-2",
         center ? "grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)]" : "grid-cols-[minmax(0,1fr)_auto]",
         // Actions take the 36 px size (32 px on short windows), aligned with the step tabs.
         "[&_[data-slot=button][data-size=default]]:h-9 [&_[data-slot=button][data-size=default]]:px-3.5 [&_[data-slot=button][data-size=icon]]:size-9",

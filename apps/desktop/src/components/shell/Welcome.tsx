@@ -11,7 +11,7 @@ export function Welcome() {
     <main className="canvas-grid flex min-h-0 flex-1 flex-col">
       <h1 className="sr-only">{t.overlay.welcome.title}</h1>
       {/* The title bar's drag region, as the project's top bar would be. */}
-      <div data-tauri-drag-region className="flex h-14 shrink-0 items-center pl-5 short:h-12">
+      <div data-tauri-drag-region className="shrink-0 p-(--top-bar-space)">
         <BrandMark />
       </div>
     </main>
