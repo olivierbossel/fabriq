@@ -17,7 +17,7 @@ The first time: `pnpm --filter @timbr/e2e exec playwright install chromium`.
 - The modules that call the shell (`lib/folders/api.ts`, `lib/updates/api.ts`) or stand for it (`lib/browser-files.ts`) stay apart in that build, so that a test can
   replace them. A new one to fake goes in `FAKED` in the same file.
 - The 3D views are drawn by the graphics card on macOS and Windows. GitHub's runners have none: `E2E_SOFTWARE_GL=1` draws
-  like them, about ten times slower. There the suite is shared between six machines.
+  like them, about ten times slower. There the suite is shared between eight machines.
 - On a recent Mac the whole suite takes about 2 minutes with the default number of workers; more workers gain little.
 - Each test gets a fresh browser context, so an empty localStorage: a first launch with the sample project
   "Living-room wall unit" and the sample profile. Tests use roles and accessible names in English (`locale: en-US`).

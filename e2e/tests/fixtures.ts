@@ -7,17 +7,6 @@ export const SAMPLE = "Living-room wall unit";
 /** How long a click in the 3D view has to show the piece it hit, before another spot is tried. */
 export const MISS_MS = process.env.CI ? 1500 : 400;
 
-/** Messages stay until the app takes them away itself: without a graphics card, the 4 s they last are over before the next click. */
-export async function keepMessages(page: Page) {
-  const keep = () => {
-    const native = window.setTimeout.bind(window);
-    window.setTimeout = ((run: TimerHandler, ms?: number, ...args: unknown[]) =>
-      native(run, ms !== undefined && ms > 3000 && ms <= 4000 ? 10 * 60_000 : ms, ...args)) as typeof window.setTimeout;
-  };
-  await page.evaluate(keep);
-  await page.addInitScript(keep); // after a reload too
-}
-
 export type Step = "Drawing" | "Design" | "Scene" | "Render" | "Build";
 
 /** Helpers bound to one page. Each test runs in a fresh browser context: an empty localStorage, so a first launch. */
@@ -126,6 +115,14 @@ export async function downloadBytes(d: Download): Promise<Buffer> {
 
 export const test = base.extend<{ app: App }>({
   app: async ({ page }, use) => {
+    // Messages stay until the app takes them away itself: without a graphics card, the 4 s they last can be over
+    // before the next click. No test waits for one to go by itself. Only their timer is held (Sonner's, which calls
+    // onAutoClose): the app's other timers run as they are.
+    await page.addInitScript(() => {
+      const native = window.setTimeout.bind(window);
+      window.setTimeout = ((run: TimerHandler, ms?: number, ...args: unknown[]) =>
+        native(run, typeof run === "function" && run.toString().includes("onAutoClose") ? 10 * 60_000 : ms, ...args)) as typeof window.setTimeout;
+    });
     // Fail on uncaught errors in the page: a crash behind a still-rendered screen.
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));

@@ -1,4 +1,4 @@
-import { expect, keepMessages, SAMPLE, test } from "./fixtures";
+import { expect, SAMPLE, test } from "./fixtures";
 
 type Page = import("@playwright/test").Page;
 
@@ -173,7 +173,6 @@ test.describe("History of a project", () => {
   });
 
   test("the Undo of a message takes back its own change, and goes when that is no longer possible", async ({ app, page }) => {
-    await keepMessages(page);
     const message = page.locator("[data-sonner-toast]").filter({ hasText: /deleted/ });
     const remove = async () => {
       await app.command("Delete unit");
