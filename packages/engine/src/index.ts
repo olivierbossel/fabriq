@@ -67,6 +67,7 @@ export { alignToRaised, ALIGN_TOLERANCE, handleDefaults, HIGH_DOOR, LOW_DOOR, SI
 export * from "./trims.ts";
 export * from "./plinths.ts";
 export * from "./boards.ts";
+export * from "./wall-units-follow.ts";
 export { minColumnWidth, columnContent, columnMinWidth, columnSizeRange, slopeHeightRange, slopeMinHeight, type ColumnContent } from "./limits.ts";
 export {
   MAX_SLOPE_ANGLE, slopeOf, topAt, ceilingAt, frontHeightAt, leafEdges, leafHingeHeight, slopedBackEdges, type SlopeGeometry,

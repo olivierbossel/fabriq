@@ -1,6 +1,6 @@
 import type { Build, CompanyProfile, Design, HandleRef, MaterialRef, PieceRef, Redistribution } from "@timbr/engine";
 import { sceneFittings } from "../../lib/editor/scene-fittings";
-import { addElementAt, equaliseColumns, isCabinetBoard, lookup, columnSizeRange, removeBoard, plinthCabinet, removePlinth, removeTrim, setCabinetWidth, setColumnSize, setFront, split, trimIdOfSource, unitSource, type NewElement } from "@timbr/engine";
+import { addElementAt, equaliseColumns, isCabinetBoard, lookup, columnSizeRange, removeBoard, plinthCabinet, removePlinth, removeTrim, setCabinetWidth, setColumnSize, setFront, split, trimIdOfSource, unitSource, wallUnitsFollow, type NewElement } from "@timbr/engine";
 import { Redo2, Undo2 } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -57,7 +57,7 @@ const COMPACT_PX = 980;
  * (or the parts list) on the right with the checks, all sharing one selection. Panes are resizable; when the workspace is under ~980 px the
  * 2D and 3D views take turns in the middle pane.
  */
-export function EditorWorkspace({ design, profile, build, current, onChange, undo, parts, guesses }: {
+export function EditorWorkspace({ design, profile, build, current, onChange: record, undo, parts, guesses }: {
   design: Design;
   profile: CompanyProfile;
   build: Build;
@@ -71,6 +71,8 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
   guesses?: EditorApi["guesses"];
 }) {
   const { t, intl } = useI18n();
+  // Every edit goes through here: the wall units stay over the floor cabinets they belong to.
+  const onChange = useCallback((next: Design) => record(wallUnitsFollow(design, next)), [design, record]);
   const [selection, setSelection] = useState<Selection>(() => ({ kind: "cabinet", ref: { cabinetId: design.cabinets[0]!.id } }));
   const [tab, setTabState] = useState<EditorTab>("interior");
   // The editor opens on the Interior tab, so with the fronts open in 3D.
