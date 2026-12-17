@@ -29,6 +29,7 @@ import { Segmented } from "../Field";
 import { KeyTab, TipWithKeys } from "../shell/Keys";
 import { IconButton } from "../shell/TopBar";
 import { CABINET_PANELS, EditorContext, type CabinetPanel, type EditorApi, type EditorTab } from "./context";
+import { SHOW_PART_3D_EVENT } from "./show-part";
 import { useDesignMenu } from "./useDesignMenu";
 import { PieceBar } from "./PieceBar";
 import { PieceTextureDialog } from "../textures/PieceTextureDialog";
@@ -478,6 +479,17 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
     else if (s) setSelection(s);
     setPicked((p) => p && { ...p, selection: s ?? selection, trim: piece ?? (s ? null : trimState) });
   }, [design, selection, trimState]);
+  // "Show in 3D", from the parts list.
+  const show3d = useRef<(src: string) => void>(() => undefined);
+  show3d.current = (src) => {
+    selectSource(src);
+    panes("3d")();
+  };
+  useEffect(() => {
+    const on = (e: Event) => show3d.current((e as CustomEvent<string>).detail);
+    window.addEventListener(SHOW_PART_3D_EVENT, on);
+    return () => window.removeEventListener(SHOW_PART_3D_EVENT, on);
+  }, []);
   const pickPiece = useCallback((piece: PieceRef) => setPicked({ piece, selection, trim: trimState }), [selection, trimState]);
 
   const finishOf = useFinishOf(design, profile);

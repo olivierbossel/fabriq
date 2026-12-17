@@ -39,7 +39,7 @@ export const menusEn = {
   addAtEnd: "Add a cabinet at the end",
   view: "View",
   copied: (what: string) => `Copied: ${what}`,
-  lists: { open: "Open" },
+  lists: { open: "Open", in3d: "Show in 3D", machining: "Machining", copyLine: "Copy the line", properties: "Properties" },
   scene: { openFronts: "Open the fronts", closeFronts: "Close the fronts", viewSaved: (name: string) => `Saved: ${name}`, edit: "Edit in Design", hide: "Hide", show: "Show", showAgain: "Show again" },
   plan: { corner: "Add a corner here", hinge: "Hinges on the other side", outwards: "Opens outwards", inwards: "Opens inwards", duplicate: "Duplicate", threeWalls: "A room has three walls at least" },
 };

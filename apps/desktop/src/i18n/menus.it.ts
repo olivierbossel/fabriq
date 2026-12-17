@@ -40,7 +40,7 @@ export const menusIt: typeof menusEn = {
   addAtEnd: "Aggiungi un modulo in fondo",
   view: "Vista",
   copied: (what: string) => `Copiato: ${what}`,
-  lists: { open: "Apri" },
+  lists: { open: "Apri", in3d: "Mostra in 3D", machining: "Lavorazione", copyLine: "Copia la riga", properties: "Proprietà" },
   scene: { openFronts: "Apri i frontali", closeFronts: "Chiudi i frontali", viewSaved: (name: string) => `Salvato: ${name}`, edit: "Modifica in Progetto", hide: "Nascondi", show: "Mostra", showAgain: "Mostra di nuovo" },
   plan: { corner: "Aggiungi un angolo qui", hinge: "Cerniere dall’altro lato", outwards: "Apri verso l’esterno", inwards: "Apri verso l’interno", duplicate: "Duplica", threeWalls: "Una stanza ha almeno tre pareti" },
 };

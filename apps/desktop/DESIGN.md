@@ -574,6 +574,7 @@ One menu for the whole app (`components/context-menu`), drawn like the dropdown 
 - **Copy and paste** (⌘C ⌘V, Ctrl on Windows): the selected cabinet, without the unit's own pieces, or the content of the selected niche; between units and projects until Fabriq is closed. Copying text comes first.
 - **Scene and Render** (`lib/context-menu/scene.ts`): a unit, an object, or the empty room (add an object, show again what is hidden, the plan, save the view on screen). While a render runs, only Stop. The rows of the panel, the saved views and the renders have the menus of their buttons.
 - **Room plan** (`lib/context-menu/plan.ts`): what is added goes where one clicked: along that wall, around that point of it, or on the floor.
+- **Lists**: a project, a unit in the header's menu (which closes first), a line of the parts list (show in 3D, turn, texture, copy as tab-separated text), a texture, a texture folder. Same actions as their ⋯ menus and buttons, from the same list in the code.
 - An element gets its menu with `useMenuArea`; the nearest one around the pointer answers. Menus and buttons call the same functions.
 
 ### Board legend

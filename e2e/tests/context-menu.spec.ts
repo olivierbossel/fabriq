@@ -332,3 +332,76 @@ test.describe("Scene and Render", () => {
     await expect(dialog).toBeVisible();
   });
 });
+
+test.describe("Lists", () => {
+  test("a project: opened, duplicated and deleted from its row", async ({ app, page }) => {
+    await app.launch();
+    const rows = page.getByRole("button", { name: /^Open / });
+    await page.getByRole("row", { name: new RegExp(SAMPLE) }).click(right);
+    await expect(page.getByRole("menu", { name: SAMPLE })).toBeVisible();
+    await choose(page, "Duplicate");
+    await expect(rows).toHaveCount(2);
+    const copy = (await rows.allInnerTexts()).find((t) => t !== SAMPLE)!;
+    await page.getByRole("row", { name: new RegExp(copy.replace(/[()]/g, "\\$&")) }).click(right);
+    await choose(page, "Delete");
+    const ask = page.getByRole("alertdialog");
+    // A right click in the question is not one on the row behind it.
+    await ask.getByRole("heading").click(right);
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await ask.getByRole("button", { name: /Delete/ }).click();
+    await expect(rows).toHaveCount(1);
+    await page.getByRole("row", { name: new RegExp(SAMPLE) }).click(right);
+    await choose(page, "Open");
+    await expect(page.getByRole("heading", { level: 1, name: SAMPLE })).toBeVisible();
+  });
+
+  test("a unit that is not shown: renamed and deleted from the header's menu", async ({ app, page }) => {
+    await app.openSample();
+    await page.getByRole("button", { name: "Add unit" }).click();
+    const switcher = page.getByRole("button", { name: /^Unit: / });
+    await expect(switcher).toBeVisible();
+    const other = page.getByRole("menu", { name: /^Unit: / }).getByRole("menuitem", { name: /^Wall unit/ });
+    await switcher.click();
+    await other.click(right);
+    const menu = page.getByRole("menu", { name: "Wall unit", exact: true });
+    await expect(menu).toBeVisible();
+    await page.waitForTimeout(400); // stays once the header's menu has gone
+    await menu.getByRole("menuitem", { name: /^Rename unit/ }).click();
+    const rename = page.getByRole("dialog", { name: "Rename unit" });
+    await expect(rename.getByRole("textbox", { name: "Name" })).toHaveValue("Wall unit");
+    await rename.getByRole("textbox", { name: "Name" }).fill("Bookshelf");
+    await rename.getByRole("button", { name: "Rename" }).click();
+    await expect(switcher).toHaveAccessibleName(/Bookshelf/);
+    await switcher.click(right);
+    await choose(page, /^Delete unit/);
+    await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+    await expect(page.getByRole("button", { name: "Add unit" })).toBeVisible();
+  });
+
+  test("a line of the parts list: shown in 3D, turned, copied", async ({ app, page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await app.openSample();
+    await app.step("Build");
+    const row = page.getByRole("complementary", { name: "Project details" }).getByRole("row", { name: /^P01 Side/ });
+    await row.click(right);
+    await expect(page.getByRole("menu", { name: "P01 Side" })).toBeVisible();
+    await choose(page, "Copy the line");
+    await expect(page.getByText("Copied: P01 Side")).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^P01\tSide\t.+\t[\d.,]+\t[\d.,]+\t[\d.,]+\t\d+\t/);
+    const turn = row.getByRole("button", { name: /^Turn grain/ });
+    await expect(turn).toHaveAttribute("aria-pressed", "false");
+    await row.click(right);
+    await choose(page, /^Turn grain/);
+    await expect(page.getByRole("button", { name: /^Turn grain .* Side/, pressed: true }).first()).toBeVisible();
+    await row.click(right);
+    await choose(page, "Show in 3D");
+    await expect(page.getByRole("img", { name: /^3D view of/ })).toBeVisible();
+
+    await app.step("Design");
+    await page.getByRole("radiogroup", { name: "Preview" }).getByRole("radio", { name: "Parts" }).click();
+    await page.getByRole("row", { name: /^P\d+ Shelf/ }).first().click(right);
+    await choose(page, "Show in 3D");
+    await expect(page.getByRole("img", { name: /^3D view of/ })).toBeVisible();
+    await expect(editor(page).getByRole("heading", { name: /shelf/i, level: 2 })).toBeVisible();
+  });
+});

@@ -1,6 +1,6 @@
 import { sceneTextures } from "@timbr/project-file";
 import { MAP_ROLES, texturesUsed, type Design, type MapRole, type Texture } from "@timbr/engine";
-import { ExternalLink, FileImage, LoaderCircle, Plus, Trash2, X } from "lucide-react";
+import { ExternalLink, FileImage, LoaderCircle, Plus, Settings2, Trash2, X } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -18,6 +18,7 @@ import { NumberField, Segmented, TextField } from "../../components/Field";
 import { InfoTip } from "../../components/InfoTip";
 import { Keys, TipWithKeys } from "../../components/shell/Keys";
 import { Page, Screen, TopBar } from "../../components/shell/TopBar";
+import { useMenuArea } from "../../components/context-menu/context";
 import { TextureBrowsePanel, TileFields } from "../../components/textures/TextureBrowsePanel";
 import { TextureImage, type TextureItem } from "../../components/textures/TextureGrid";
 import { filesToEntries, useTextureImport } from "../../components/textures/TextureImport";
@@ -51,6 +52,33 @@ export function TexturesScreen({ openId, onView }: { openId: string | undefined;
   const keep = (tx: Texture) => source === "all" || (source === "project" ? !!tx.fromProject : tx.source.kind === source && !tx.fromProject);
   const open = openId ? list?.find((s) => s.texture.id === openId) : undefined;
 
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const openTile = (o: Pick<TextureItem, "key" | "folder">) => {
+    const there = o.folder && pickedFrom(list, o.folder.folder.id, o.folder.texture.path);
+    if (o.folder && !there) setFolderItem(o as TextureItem);
+    else onView({ kind: "textures", id: there?.texture.id ?? o.key });
+  };
+  const tiles = useRef(new Map<string, TextureItem>());
+  const area = useMenuArea((a) => {
+    const o = tiles.current.get(a.target.closest("[data-texture]")?.getAttribute("data-texture") ?? "");
+    if (!o) return null;
+    const stored = o.folder ? pickedFrom(list, o.folder.folder.id, o.folder.texture.path) : list?.find((s) => s.texture.id === o.key);
+    const url = stored?.texture.source.url;
+    return {
+      label: o.name,
+      items: [
+        stored ? { id: "open", label: t.cm.lists.properties, icon: Settings2, run: () => openTile(o) } : { id: "add", label: t.folders.textures.addOne, icon: Plus, run: () => openTile(o) },
+        !!url && /^https?:\/\//.test(url) && { id: "source", label: x.detail.open, icon: ExternalLink, run: () => void openLink(url) },
+        "-",
+        stored && { id: "delete", label: x.detail.delete, icon: Trash2, keys: KEYMAP.textures.delete, run: () => {
+          // Asked in its sheet, which knows where it is used.
+          setDeleting(stored.texture.id);
+          onView({ kind: "textures", id: stored.texture.id });
+        } },
+      ],
+    };
+  });
+
   const drop = async (files: File[]) => importer.importFiles({ files: await filesToEntries(files) });
 
   return (
@@ -66,7 +94,7 @@ export function TexturesScreen({ openId, onView }: { openId: string | undefined;
     }>
       <FileDrop onFiles={(f) => void drop(f)} label={x.drop} className="flex min-h-0 flex-1 flex-col">
         <Page className="flex min-h-0 flex-col">
-          <section className="panel h-full min-h-0 overflow-hidden p-6 xl:px-8" aria-labelledby="textures-h">
+          <section {...area} className="panel h-full min-h-0 overflow-hidden p-6 xl:px-8" aria-labelledby="textures-h">
             <h2 id="textures-h" className="sr-only">{x.title}</h2>
             <TextureBrowsePanel large keep={keep}
               filter={list && list.length > 0 && (
@@ -87,11 +115,7 @@ export function TexturesScreen({ openId, onView }: { openId: string | undefined;
               )}
               tile={(o) => (
                 <button key={o.key} type="button" data-texture={o.key} aria-label={o.name}
-                  onClick={() => {
-                    const there = o.folder && pickedFrom(list, o.folder.folder.id, o.folder.texture.path);
-                    if (o.folder && !there) setFolderItem(o);
-                    else onView({ kind: "textures", id: there?.texture.id ?? o.key });
-                  }}
+                  ref={() => void tiles.current.set(o.key, o)} onClick={() => openTile(o)}
                   className="group grid w-full content-start gap-2 rounded-lg p-1.5 text-left transition-colors [content-visibility:auto] [contain-intrinsic-size:auto_11rem] hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50">
                   <TextureImage item={o} />
                   <span className="grid gap-0.5 px-0.5">
@@ -103,8 +127,8 @@ export function TexturesScreen({ openId, onView }: { openId: string | undefined;
           </section>
         </Page>
       </FileDrop>
-      <Sheet open={!!open} onOpenChange={(o) => !o && onView({ kind: "textures" })}>
-        {open && <TextureSheet key={open.texture.id} stored={open} onClose={() => onView({ kind: "textures" })} />}
+      <Sheet open={!!open} onOpenChange={(o) => { if (!o) { setDeleting(null); onView({ kind: "textures" }); } }}>
+        {open && <TextureSheet key={open.texture.id} stored={open} deleting={deleting === open.texture.id} onClose={() => { setDeleting(null); onView({ kind: "textures" }); }} />}
       </Sheet>
       <Sheet open={!!folderItem} onOpenChange={(o) => !o && setFolderItem(null)}>
         {folderItem && <FolderTextureSheet key={folderItem.key} item={folderItem} onAdded={(id) => {
@@ -188,11 +212,11 @@ function useUsedBy(id: string) {
 }
 
 /** A texture's sheet: preview, maps, real size and grain, look defaults, source, where it is used, delete. */
-function TextureSheet({ stored, onClose }: { stored: StoredTexture; onClose: () => void }) {
+function TextureSheet({ stored, deleting, onClose }: { stored: StoredTexture; /** Opened to delete it: asks at once. */ deleting: boolean; onClose: () => void }) {
   const { t, intl } = useI18n();
   const x = t.textures;
   const [tx, setTx] = useState<Texture>(stored.texture);
-  const [confirm, setConfirm] = useState(false);
+  const [confirm, setConfirm] = useState(deleting);
   const used = useUsedBy(tx.id);
   const saved = useRef(JSON.stringify(stored.texture));
 

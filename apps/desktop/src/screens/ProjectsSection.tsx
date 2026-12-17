@@ -14,6 +14,8 @@ import { RecentItems } from "../components/ProjectFileMenu";
 import { TipWithKeys } from "../components/shell/Keys";
 import { KEYMAP, useShortcuts } from "../lib/shortcuts";
 import { Page, Screen, TopBar } from "../components/shell/TopBar";
+import { useMenuArea } from "../components/context-menu/context";
+import type { MenuItem } from "../lib/context-menu/types";
 import { useI18n } from "../i18n";
 import { useNav } from "../lib/nav";
 import { platform } from "../lib/platform";
@@ -200,8 +202,17 @@ function ProjectRow({ project: p, shared, profile, current, onOpen, onSave, onDu
     setEditing({ name: p.name, customer: p.customer, notes: full?.notes ?? "" });
   };
 
+  const actions: Array<MenuItem | "-"> = [
+    { id: "edit", label: t.projects.edit, icon: Pencil, run: () => void edit() },
+    { id: "duplicate", label: t.projects.duplicate, icon: Copy, run: onDuplicate },
+    ...(p.filePath ? [{ id: "workspace", label: t.files.outside.add, icon: FolderInput, run: () => nav.addToWorkspace(p.id) }] : []),
+    "-",
+    { id: "delete", label: t.projects.delete, icon: Trash2, run: () => setConfirming(true) },
+  ];
+  const area = useMenuArea(() => ({ label: p.name, items: [{ id: "open", label: t.cm.lists.open, icon: FolderOpen, run: onOpen }, "-", ...actions] }));
+
   return (
-    <tr className="group cursor-pointer border-t border-border-soft transition-colors hover:bg-accent has-[[data-project-open]:focus-visible]:bg-accent" onClick={onOpen}>
+    <tr {...area} className="group cursor-pointer border-t border-border-soft transition-colors hover:bg-accent has-[[data-project-open]:focus-visible]:bg-accent" onClick={onOpen}>
       <td className="min-w-40 py-2 pr-4 pl-6 xl:pl-8">
         <span className="flex min-w-0 items-center gap-3.5">
           <Thumb project={p} profile={profile} />
@@ -236,11 +247,7 @@ function ProjectRow({ project: p, shared, profile, current, onOpen, onSave, onDu
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={() => void edit()}><Pencil />{t.projects.edit}</DropdownMenuItem>
-            <DropdownMenuItem onSelect={onDuplicate}><Copy />{t.projects.duplicate}</DropdownMenuItem>
-            {p.filePath && <DropdownMenuItem onSelect={() => nav.addToWorkspace(p.id)}><FolderInput />{t.files.outside.add}</DropdownMenuItem>}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => setConfirming(true)}><Trash2 />{t.projects.delete}</DropdownMenuItem>
+            {actions.map((x, i) => (x === "-" ? <DropdownMenuSeparator key={i} /> : <DropdownMenuItem key={x.id} onSelect={() => void x.run?.()}>{x.icon && <x.icon />}{x.label}</DropdownMenuItem>))}
           </DropdownMenuContent>
         </DropdownMenu>
 
