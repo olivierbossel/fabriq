@@ -6,7 +6,7 @@ import {
   type Aspect, type CameraPreset, type EnvironmentId, type MeublePlacement, type RenderRecord, type RoomPlan, type RoomPreset, type Scene, type SceneCamera, type SceneObject, type SceneSettings,
 } from "@timbr/project-file";
 import { Aperture, Armchair, Check, Download, DraftingCompass, Eye, EyeOff, Flower2, ImageIcon, RotateCcw, RotateCw, ScanSearch, Square, Star, Trash2, ScanText, TriangleAlert } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import {
@@ -65,6 +65,10 @@ import { addObject, placeObject, removeObject, roomObjects, turnObject, type Obj
 import { PROP_KINDS, type PropKind } from "../../lib/scene/presets";
 import { roomLayout, type RoomLayout } from "../../lib/scene/room";
 import { recordSettings, reuseSettings, saveView } from "../../lib/scene/views";
+import { sceneChanges, sceneWith, sketchesIn } from "../../lib/scene/scene-history";
+import type { ChangeTarget } from "../../lib/history-labels";
+import type { HistoryBook } from "../../lib/history-store";
+import type { Change, Value } from "../../lib/step-history";
 import { roomFit, type FitIssue } from "../../lib/scene/fit";
 import { piecesOf } from "../../lib/scene/plan-pieces";
 import { planShell } from "../../lib/scene/plan-layout";
@@ -95,7 +99,7 @@ function builtMeuble(design: DesignInput, profile: CompanyProfile): Omit<Furnitu
   return value;
 }
 
-export default function PresentWorkspace({ mode, projectId, projectName, scene: initial, project, selected, onSelect, onEdit, profile, onSceneChange, revision, readOnly }: {
+export default function PresentWorkspace({ mode, projectId, projectName, scene: initial, project, selected, onSelect, onEdit, profile, onSceneChange, revision, readOnly, book, applyRef, onBusy, pointed }: {
   /** The step shown. */
   mode: "scene" | "render";
   projectId: string;
@@ -115,6 +119,14 @@ export default function PresentWorkspace({ mode, projectId, projectName, scene: 
   revision: number;
   /** Someone else has the project open: the room can be looked at and moved about, nothing is kept. */
   readOnly: boolean;
+  /** The project's undo history: each step records its own changes. */
+  book: HistoryBook;
+  /** Filled with what puts values of the history back in the scene. */
+  applyRef: RefObject<((values: readonly Value[]) => void) | null>;
+  /** A render runs: nothing is undone meanwhile. */
+  onBusy: (busy: boolean) => void;
+  /** What the line of the history pointed at is about. */
+  pointed: ChangeTarget | null;
 }) {
   const { t, intl } = useI18n();
   // ⌘\ folds the settings panel.
@@ -122,6 +134,7 @@ export default function PresentWorkspace({ mode, projectId, projectName, scene: 
   usePanelKeys(t.keys.steps[mode], { ref: sideRef, size: 320 });
   const p = t.present;
   const [settings, setSettings] = useState<SceneSettings>(() => sceneSettings(initial));
+  const settingsRef = useRef(settings);
   const [gallery, setGallery] = useState({ renders: initial.renders, thumbnailRender: initial.thumbnailRender });
   const [progress, setProgress] = useState<RenderProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -169,19 +182,38 @@ export default function PresentWorkspace({ mode, projectId, projectName, scene: 
     // Also once it can be edited: what was only tried out goes.
     if (before.revision === revision && !(before.readOnly && !readOnly)) return;
     pending.current = null;
-    setSettings(sceneSettings(initialRef.current));
+    settingsRef.current = sceneSettings(initialRef.current);
+    setSettings(settingsRef.current);
     setGallery({ renders: initialRef.current.renders, thumbnailRender: initialRef.current.thumbnailRender });
   }, [revision, readOnly]);
-  const update = useCallback((change: (s: SceneSettings) => SceneSettings) => {
-    setSettings((s) => {
-      const next = change(s);
-      if (readOnlyRef.current) return next;
-      pending.current = next;
-      clearTimeout(timer.current);
-      timer.current = setTimeout(() => void flush(), SAVE_DELAY_MS);
-      return next;
-    });
-  }, [flush]);
+  const put = useCallback((next: SceneSettings) => {
+    settingsRef.current = next;
+    setSettings(next);
+    if (readOnlyRef.current) return;
+    book.left.set("scene", next);
+    pending.current = next;
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => void flush(), SAVE_DELAY_MS);
+  }, [book, flush]);
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  /** Every change of the scene. Changes with the same `key` in a row (a drag) are one step of the history. */
+  const update = useCallback((change: (s: SceneSettings) => SceneSettings, key: string | null = null) => {
+    const before = settingsRef.current;
+    const next = change(before);
+    if (next === before) return;
+    put(next);
+    if (readOnlyRef.current) return;
+    const changes = sceneChanges(book, before, next);
+    book.record(modeRef.current, changes, { key: key ?? steadyKey(changes) });
+  }, [book, put]);
+  useEffect(() => {
+    applyRef.current = (values) => {
+      setBlocked(null);
+      put(sceneWith(book, settingsRef.current, values));
+    };
+    return () => { applyRef.current = null; };
+  }, [applyRef, book, put]);
   const set = <K extends Group>(key: K, patch: Partial<SceneSettings[K]>) => update((s) => ({ ...s, [key]: { ...s[key], ...patch } }));
 
   // The Scene step's own view: looking around there never moves the camera of the renders.
@@ -204,6 +236,11 @@ export default function PresentWorkspace({ mode, projectId, projectName, scene: 
     ...s, placements: { ...s.placements, [id]: { ...placementOf(s, id), ...patch } },
   })), [update]);
   const busy = progress !== null;
+  useEffect(() => {
+    onBusy(busy);
+    return () => onBusy(false);
+  }, [busy, onBusy]);
+  const lit = useMemo(() => (pointed?.kind === "unit" || pointed?.kind === "piece" ? { kind: "unit" as const, id: pointed.unit } : pointed?.kind === "object" ? { kind: "object" as const, id: pointed.object } : null), [pointed]);
   // The last render stays over the preview, until the view is acted on or the scene changes.
   const [still, setStill] = useState<{ url: string; key: string } | null>(null);
   const leaveStill = useCallback(() => setStill(null), []);
@@ -254,7 +291,7 @@ export default function PresentWorkspace({ mode, projectId, projectName, scene: 
     update((s) => {
       const p = placementOf(s, id);
       return { ...s, placements: { ...s.placements, [id]: { ...p, doorsOpen: true, openFronts: setFrontAmount(customBase(p, info, frontsRef.current.get(id)?.amounts), source, amount) } } };
-    });
+    }, `front:${id}:${source}`);
   }, [update, infoOf, onSelect]);
 
   // Meubles in the room: where each stands (from the viewport), and what stopped the last move.
@@ -370,11 +407,13 @@ export default function PresentWorkspace({ mode, projectId, projectName, scene: 
     let sourceSha: string | null = null;
     try {
       if (!readOnly) {
-        const before = settings.room.plan?.sourceSha ?? null;
         const bytes = Uint8Array.from(atob(drawing.image.base64), (c) => c.charCodeAt(0));
         sourceSha = (await platform.projects.addAsset(projectId, { name: drawing.fileName, mediaType: drawing.image.mediaType, role: "other", bytes })).sha256;
-        const old = before && before !== sourceSha ? (await platform.projects.listAssets(projectId)).find((a) => a.sha256 === before) : undefined;
-        if (old?.role === "other" && !old.meubleId) await platform.projects.removeAsset(projectId, old.sha256);
+        // The sketches before it go, but for the ones the history can bring back.
+        const kept = sketchesIn(book, settingsRef.current).add(sourceSha);
+        for (const a of await platform.projects.listAssets(projectId)) {
+          if (a.role === "other" && !a.meubleId && a.mediaType.startsWith("image/") && !kept.has(a.sha256)) await platform.projects.removeAsset(projectId, a.sha256);
+        }
       }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e)); // the plan is still used, without its sketch
@@ -650,7 +689,7 @@ export default function PresentWorkspace({ mode, projectId, projectName, scene: 
           <ScrollArea type="always" className="min-h-0 flex-1">
             <TabsContent value="room" className="grid gap-4 px-5 pt-3 pb-6"><RoomPanel misfits={misfits} onMisfit={(id) => { onSelect(id); setPanel("meubles"); }} settings={settings} set={set} update={update} onSurface={openSurface} onPlan={openPlan} onSketch={picker.open} disabled={busy} /></TabsContent>
             <TabsContent value="meubles" className="grid gap-4 px-5 pt-3 pb-6">
-              <MeublesPanel meubles={meubles} selected={selId} onSelect={onSelect} settings={settings} placed={placed} blocked={blocked} disabled={busy}
+              <MeublesPanel lit={lit?.kind === "unit" ? lit.id : null} meubles={meubles} selected={selId} onSelect={onSelect} settings={settings} placed={placed} blocked={blocked} disabled={busy}
                 onToggle={toggleVisible} onFocus={(id) => { onSelect(id); frameMeuble(id); }}
                 onTurn={turnSelected} onPlace={placeSelected} onStyling={(v) => setPlacement(selId, { styling: v })}
                 fronts={sel && (
@@ -660,7 +699,7 @@ export default function PresentWorkspace({ mode, projectId, projectName, scene: 
                 )} />
             </TabsContent>
             <TabsContent value="objects" className="grid gap-4 px-5 pt-3 pb-6">
-              <ObjectsPanel objects={objects} automatic={settings.objects === null && settings.room.props} decor={settings.decor} room={layout} selected={object?.id ?? null} blocked={blocked} disabled={busy}
+              <ObjectsPanel lit={lit?.kind === "object" ? lit.id : null} objects={objects} automatic={settings.objects === null && settings.room.props} decor={settings.decor} room={layout} selected={object?.id ?? null} blocked={blocked} disabled={busy}
                 onDecor={setDecor} onSelect={setObjectId} onToggle={toggleObject} onRemove={dropObject} onAdd={newObject}
                 onAutomatic={() => { update((s) => ({ ...s, objects: null, room: { ...s.room, props: true } })); setObjectId(null); }}
                 onPlace={(id, at) => applyObject(placeObject(objects, id, at, layout))} onTurn={(by) => object && applyObject(turnObject(objects, object.id, by, layout))} />
@@ -704,7 +743,7 @@ export default function PresentWorkspace({ mode, projectId, projectName, scene: 
                 still={!busy && shownStill ? { url: shownStill.url, label: p.render.shown } : null} onLeaveStill={leaveStill}
                 onFreeCamera={(pose) => (inScene ? setLook({ preset: "free", free: pose }) : set("camera", { preset: "free", free: pose }))} onFronts={onFronts} onFrontClick={clickFront} onFrontDrag={dragFront} onFrontRefuse={refuseFront}
                 onSelectMeuble={onSelect} onPlaceMeuble={inScene ? placeMeuble : undefined} onRoom={setRoomShown}
-                object={onObject?.id ?? null} onSelectObject={pickObject} onObjects={inScene ? setObjects : undefined} onMenu={(hit) => void (hit3d.current = hit)} />
+                object={onObject?.id ?? null} lit={lit} onSelectObject={pickObject} onObjects={inScene ? setObjects : undefined} onMenu={(hit) => void (hit3d.current = hit)} />
             ) : (
               <p className="absolute inset-x-4 top-4 text-sm text-foreground" role="status">{p.unavailable}</p>
             )}
@@ -737,6 +776,14 @@ export default function PresentWorkspace({ mode, projectId, projectName, scene: 
     </div>
   );
 }
+
+/** Values changed by a slider, by typing or by moving the camera: a run of changes to one of them is one step. */
+const STEADY = new Set(["environment/rotation", "environment/intensity", "room/width", "room/depth", "room/height"]);
+const steadyKey = (changes: readonly Change[]): string | null => {
+  const paths = changes.map((c) => c.path.join("/"));
+  if (paths.includes("camera/free") && paths.every((p) => p === "camera/free" || p === "camera/preset")) return "camera";
+  return paths.length === 1 && STEADY.has(paths[0]!) ? paths[0]! : null;
+};
 
 /** Where the Scene step looks from. */
 type Look = Pick<SceneSettings["camera"], "preset" | "free">;
@@ -891,7 +938,9 @@ function RoomPanel({ misfits, onMisfit, settings, set, update, onSurface, onPlan
  * from the back wall, turn), its fronts and its dressing. A move or turn into a wall or another meuble is refused and
  * says what is in the way.
  */
-function MeublesPanel({ meubles, selected, onSelect, settings, placed, blocked, disabled, onToggle, onFocus, onTurn, onPlace, onStyling, fronts }: {
+function MeublesPanel({ lit, meubles, selected, onSelect, settings, placed, blocked, disabled, onToggle, onFocus, onTurn, onPlace, onStyling, fronts }: {
+  /** Pointed at in the history. */
+  lit: string | null;
   meubles: readonly FurnitureInput[];
   selected: string;
   onSelect: (id: string) => void;
@@ -923,7 +972,7 @@ function MeublesPanel({ meubles, selected, onSelect, settings, placed, blocked, 
             const visible = placementOf(settings, x.id).visible;
             const current = x.id === selected;
             return (
-              <li key={x.id} data-scene-unit={x.id} className={cn("flex min-w-0 items-center gap-1 rounded-md pr-1", current && "bg-primary-soft")}>
+              <li key={x.id} data-scene-unit={x.id} className={cn("flex min-w-0 items-center gap-1 rounded-md pr-1", current && "bg-primary-soft", lit === x.id && "ring-2 ring-highlight ring-inset")}>
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <button type="button" onClick={() => onSelect(x.id)} aria-current={current ? "true" : undefined} aria-keyshortcuts={i < MEUBLE_KEYS.length ? ariaKeys(MEUBLE_KEYS[i]!) : undefined}

@@ -83,7 +83,7 @@ export interface ViewRect {
 }
 
 /** What the native menu sends while the mtextur webview has the focus: close the overlay, or a tab key. */
-export type OverlayCommand = { action: "close" } | { action: "closeProject" } | { action: "convert" } | { action: "workspace" } | { action: "tab"; tab: "projects" | "library" | "textures" | "mtextur" | "profile" | "settings" };
+export type OverlayCommand = { action: "close" } | { action: "closeProject" } | { action: "convert" } | { action: "workspace" } | { action: "undo" } | { action: "redo" } | { action: "tab"; tab: "projects" | "library" | "textures" | "mtextur" | "profile" | "settings" };
 
 /** The native menu's overlay items in the app's language (tabs in the overlay's order). */
 export interface OverlayMenuLabels {
@@ -96,6 +96,9 @@ export interface OverlayMenuLabels {
   workspace?: string;
   /** Fabriq › Quit */
   quit?: string;
+  /** Edit › Undo and Redo */
+  undo?: string;
+  redo?: string;
 }
 
 /** Closing the app with unsaved changes (`src-tauri/src/close_guard.rs`). */

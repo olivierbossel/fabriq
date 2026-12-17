@@ -1,7 +1,7 @@
 import type { Build, CompanyProfile, Design, HandleRef, MaterialRef, PieceRef, Redistribution } from "@timbr/engine";
 import { sceneFittings } from "../../lib/editor/scene-fittings";
 import { addElementAt, equaliseColumns, isCabinetBoard, lookup, columnSizeRange, removeBoard, plinthCabinet, removePlinth, removeTrim, setCabinetWidth, setColumnSize, setFront, split, trimIdOfSource, unitSource, wallUnitsFollow, cabinetOverlaps, freePlace, isRaised, keepApart, overlapFixes, placeCabinet, type NewElement } from "@timbr/engine";
-import { Redo2, TriangleAlert, Undo2 } from "lucide-react";
+import { TriangleAlert } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -27,8 +27,7 @@ import { openCabinetPanel, slopeTop } from "../../lib/editor/slope";
 import { ErrorBoundary } from "../ErrorBoundary";
 import { InfoTip } from "../InfoTip";
 import { Segmented } from "../Field";
-import { KeyTab, TipWithKeys } from "../shell/Keys";
-import { IconButton } from "../shell/TopBar";
+import { KeyTab } from "../shell/Keys";
 import { CABINET_PANELS, EditorContext, type CabinetPanel, type EditorApi, type EditorTab } from "./context";
 import { SHOW_PART_3D_EVENT } from "./show-part";
 import { useDesignMenu } from "./useDesignMenu";
@@ -44,6 +43,8 @@ import { OptionCards } from "./OptionCards";
 import { SidePanel } from "./SidePanel";
 import { CHECKS_UI } from "../../lib/features";
 import { WarningsPanel } from "./WarningsPanel";
+import { isTarget, type ChangeTarget } from "../../lib/history-labels";
+import type { Made } from "../../lib/history-store";
 import { useFinishOf } from "../../lib/textures/service";
 import { publishGenericPanels } from "../../lib/generic-panels";
 import { platform } from "../../lib/platform";
@@ -61,14 +62,16 @@ const COMPACT_PX = 980;
  * (or the parts list) on the right with the checks, all sharing one selection. Panes are resizable; when the workspace is under ~980 px the
  * 2D and 3D views take turns in the middle pane.
  */
-export function EditorWorkspace({ design, profile, build, current, onChange: record, undo, parts, guesses }: {
+export function EditorWorkspace({ design, profile, build, current, onChange: record, pointed = null, parts, guesses }: {
   design: Design;
   profile: CompanyProfile;
   build: Build;
   /** False while the design is invalid and `build` is the last valid one. */
   current: boolean;
-  onChange: (next: Design) => void;
-  undo: { canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void };
+  /** Records a change; what was recorded, for a message that offers to undo it. */
+  onChange: (next: Design) => Made | null;
+  /** What the line of the history pointed at is about: lit in the views. */
+  pointed?: ChangeTarget | null;
   /** The parts list, shown in the right pane instead of the 3D view on demand. */
   parts: ReactNode;
   /** Values a drawing conversion was unsure of, still to check (DESIGN.md: Values to check in Design). */
@@ -77,17 +80,14 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
   const { t, intl } = useI18n();
   // Every edit goes through here: the wall units stay over the floor cabinets they belong to.
   // None of them ends up inside another cabinet: it goes to the closest free place, or to the right end when there is none, and a message says so.
-  const undoRef = useRef(undo.onUndo);
-  undoRef.current = undo.onUndo;
   const nameIn = useCallback((d: Design, id: string) => {
     const k = d.cabinets.findIndex((c) => c.id === id);
     return d.cabinets[k]?.name || `${t.ed.menu.cabinet} ${k + 1}`;
   }, [t]);
   const onChange = useCallback((next: Design) => {
     const r = keepApart(design, wallUnitsFollow(design, next), profile);
-    record(r.design);
-    // One message at a time: its Undo is about the last edit.
-    tellApart(r, t, () => undoRef.current());
+    const made = record(r.design);
+    if (made) tellApart(r, t, made);
   }, [design, record, profile, t]);
   const [selection, setSelection] = useState<Selection>(() => ({ kind: "cabinet", ref: { cabinetId: design.cabinets[0]!.id } }));
   const [tab, setTabState] = useState<EditorTab>("interior");
@@ -489,6 +489,9 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
   const [overCabinet, setOverCabinet] = useState<string | null>(null);
   // The one pointed at in the open cabinet list.
   const [menuCabinet, setMenuCabinet] = useState<string | ReadonlySet<string> | null>(null);
+  // The line of the history pointed at: its cabinet, or its piece.
+  const pointedCabinet = pointed?.kind === "piece" && !pointed.source ? pointed.cabinet ?? null : null;
+  const litPiece = useMemo(() => (pointed ? (src: string) => isTarget(pointed, src) || isSelected(src) : isSelected), [pointed, isSelected]);
   const openSource = useCallback((src: string) => {
     // A piece of the unit is selected where it is: it opens no cabinet.
     const piece = trimIdOfSource(src);
@@ -560,7 +563,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
       <Suspense fallback={<p className="absolute inset-x-4 top-16 text-xs text-muted-foreground" role="status">{t.preview3d.loading}</p>}>
         <Preview3D keys="design" layout={shownBuild.layout} cabinets={shownBuild.cabinets} boards={profile.boards} finishOf={finishOf} activePart={hovered} onHoverPart={setHovered}
           fittings={fittings}
-          onSelectSource={selectSource} onPickPiece={pickPiece} onMenuPiece={menu.onMenuPiece} grainOf={grainOf} isSelected={isSelected} litCabinet={menuCabinet ?? (whole ? overCabinet : null)} litSource={overPiece} clashing={clashing} focus={cabinetId} open={open} onOpenChange={setOpen}>
+          onSelectSource={selectSource} onPickPiece={pickPiece} onMenuPiece={menu.onMenuPiece} grainOf={grainOf} isSelected={litPiece} litCabinet={menuCabinet ?? pointedCabinet ?? (whole ? overCabinet : null)} litSource={overPiece} clashing={clashing} focus={cabinetId} open={open} onOpenChange={setOpen}>
           {CHECKS_UI && <WarningsPanel design={design} build={build} onSelect={setSelection} />}
           {target && (
             <PieceBar target={target} onTurn={turnTarget} onTurnFronts={GRAIN_FRONTS.has(target.line.role) ? turnAllFronts : null}
@@ -623,7 +626,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
                   <Button key={fix.kind} type="button" variant="outline" size="xs" className="h-auto min-h-7 max-w-full whitespace-normal text-left"
                     onPointerEnter={() => setMenuCabinet(about)} onPointerLeave={() => setMenuCabinet(null)} onFocus={() => setMenuCabinet(about)} onBlur={() => setMenuCabinet(null)}
                     // Already whole and checked: recorded as it is, the wall units are where the fix put them.
-                    onClick={() => { setMenuCabinet(null); toast.dismiss("overlaps"); record(fix.design); }}>
+                    onClick={() => { setMenuCabinet(null); record(fix.design); }}>
                     {fix.kind === "move" ? o.move
                       : fix.kind === "lower" ? o.lower(nameIn(shown, fix.cabinet), String(Math.round(fix.height)), fix.shelves)
                       : fix.kind === "base" ? o.base(fix.count, String(Math.round(fix.width)))
@@ -639,10 +642,10 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
       <div className={cn("relative min-h-0 flex-1", !current && !draft && "opacity-60")}>
         {whole
           ? <FurnitureElevation cabinets={shownBuild.cabinets} doorGap={profile.construction.doorGap} boards={profile.boards} fronts={tab !== "interior"}
-              highlight={(src) => (trim ? isSelected(src) : sel.kind === "cabinet" ? src === cabinetId : isSelected(src))}
-              litCabinet={menuCabinet} onHoverCabinet={setOverCabinet} onHoverSource={(src) => setOverPiece(src && trimIdOfSource(src) ? src : null)} onPick={openSource}
+              highlight={(src) => isTarget(pointed, src) || (trim ? isSelected(src) : sel.kind === "cabinet" ? src === cabinetId : isSelected(src))}
+              litCabinet={menuCabinet ?? pointedCabinet} onHoverCabinet={setOverCabinet} onHoverSource={(src) => setOverPiece(src && trimIdOfSource(src) ? src : null)} onPick={openSource}
               clashing={clashing} move={moveCabinet} />
-          : <ElevationEditor cabinet={cabinet} ruler={ruler} onHover={setOverPiece} />}
+          : <ElevationEditor cabinet={cabinet} ruler={ruler} onHover={setOverPiece} pointed={pointed} />}
       </div>
       {!current && !draft ? (
         <p className="shrink-0 truncate px-4 pb-2.5 text-2xs text-muted-foreground">{t.editor.lastValid}</p>
@@ -661,10 +664,6 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
         <WorkPanels layoutId={compact ? "design-compact" : "design"}>
           <ResizablePanel id="side" panelRef={sideRef} defaultSize={300} minSize={260} maxSize={420} collapsible collapsedSize={0} className="flex min-h-0 flex-col">
             <aside aria-label={t.ed.label} className="flex min-h-0 flex-1 flex-col">
-              <div className="flex h-12 shrink-0 items-center gap-1 border-b border-border-soft px-2 short:h-11">
-                <IconButton label={t.ed.undo} hint={<TipWithKeys label={t.ed.undo} keys={KEYMAP.design.undo} />} size="icon-sm" disabled={!undo.canUndo} onClick={undo.onUndo}><Undo2 /></IconButton>
-                <IconButton label={t.ed.redo} hint={<TipWithKeys label={t.ed.redo} keys={KEYMAP.design.redo} />} size="icon-sm" disabled={!undo.canRedo} onClick={undo.onRedo}><Redo2 /></IconButton>
-              </div>
               <SidePanel cabinet={cabinet} />
             </aside>
           </ResizablePanel>

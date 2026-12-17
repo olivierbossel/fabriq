@@ -11,6 +11,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadio
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { undoToast } from "../../lib/undo-toast";
 import { useI18n } from "../../i18n";
 import { addTokenGroup, freeTokenKey, moveToken, removeToken, removeTokenGroup, renameToken, renameTokenGroup, rulesUsing, setBuiltinToken, tokenGroupsOf, tokensOf } from "../../lib/intake-rules";
 import { packTexts, setPackValue } from "../../lib/rule-packs";
@@ -85,11 +86,10 @@ export function ValuesSection() {
     else updateOwn(v.key, { unit, value: typeof v.value === "number" ? v.value : Number.parseFloat(String(v.value)) || 0 });
   };
   const remove = (key: string) => {
-    const before = tokensOf(profile);
     const used = rules(key).length;
     if (used) return setRemoving(key);
-    edit((p) => removeToken(p, key));
-    toast.success(tv.removed(`{${key}}`), { action: { label: tv.undo, onClick: () => edit((p) => ({ ...p, intakeTokens: before })) } });
+    const made = edit((p) => removeToken(p, key));
+    if (made) undoToast(made, (o) => toast.success(tv.removed(`{${key}}`), o), tv.undo);
   };
 
   const addGroup = () => {
@@ -100,9 +100,8 @@ export function ValuesSection() {
   };
   // Removing a group only moves its values back where they were: an undo is enough.
   const removeGroup = (id: string, name: string) => {
-    const before = { intakeTokens: tokensOf(profile), intakeTokenGroups: tokenGroupsOf(profile) };
-    edit((p) => removeTokenGroup(p, id));
-    toast.success(tv.groupRemoved(name), { action: { label: tv.undo, onClick: () => edit((p) => ({ ...p, ...before })) } });
+    const made = edit((p) => removeTokenGroup(p, id));
+    if (made) undoToast(made, (o) => toast.success(tv.groupRemoved(name), o), tv.undo);
   };
   const moveMenu = (v: TokenValue) => readOnly ? null : (
     <DropdownMenu>

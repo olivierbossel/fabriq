@@ -28,22 +28,15 @@ import { changePathText, issuePath, profileIssueText } from "../lib/profile-labe
 import { adoptPacks, packTexts } from "../lib/rule-packs";
 import { PRICING_UI } from "../lib/features";
 import { useNav } from "../lib/nav";
-import { SHOWN_PROFILE_SECTIONS, shownProfileSection } from "../lib/sections";
+import { sectionOf, SHOWN_PROFILE_SECTIONS, shownProfileSection } from "../lib/sections";
 import { applyProfile, exportName } from "../lib/profiles";
+import { labelOf, profileChanges, typingKey } from "../lib/history-labels";
+import { madeOf, profileHistory, useStepHistory, type Made } from "../lib/history-store";
+import { same, type Value } from "../lib/step-history";
+import { HistoryControls } from "../components/shell/HistoryControls";
 import { profileGeneration } from "../lib/workspace/events";
 
 type SectionKey = keyof Messages["profileEditor"]["section"];
-
-/** The section a problem's path belongs to. */
-function sectionOf(path: string): SectionKey {
-  const head = path.split(".")[0] ?? "";
-  if (head === "pricing") return path.startsWith("pricing.markets") ? "markets" : "pricing";
-  if (head === "nesting") return "pricing";
-  if (head === "intakeRules" || head === "intakePacks") return "rules";
-  if (head === "intakeTokens" || head === "intakeTokenGroups") return "values";
-  if (head === "machines" || head === "boards" || head === "edgeBands" || head === "hardware" || head === "construction" || head === "machining") return head;
-  return "workshop";
-}
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** Edits are saved shortly after the last change, and put in use after a pause when they have no problem. */
@@ -56,7 +49,7 @@ const APPLY_DELAY = 1500;
  * edits wait here to be fixed. Import replaces the profile; export saves it as JSON.
  */
 export function ProfileScreen() {
-  const { t } = useI18n();
+  const { t, intl } = useI18n();
   const pe = t.profileEditor;
   const { published, profile: publishedProfile, reload } = useProfile();
   const pub = published!;
@@ -74,6 +67,10 @@ export function ProfileScreen() {
 
   /* Edits: kept in memory, saved shortly after the last change, put in use after a pause, flushed when leaving. */
   const [generation] = useState(profileGeneration);
+  const book = profileHistory(generation);
+  const view = useStepHistory(book, "profile");
+  const setSectionRef = useRef(setSection);
+  setSectionRef.current = setSection;
   const editedRef = useRef<Profile | null>(null);
   editedRef.current = edited ?? null;
   const pubRef = useRef(pub);
@@ -115,28 +112,57 @@ export function ProfileScreen() {
     const p = editedRef.current;
     if (!p || profileGeneration() !== generation || profileProblems(p).length) return;
     try {
-      await applyProfile(platform.profiles, p);
+      const stored = await applyProfile(platform.profiles, p) ?? await platform.profiles.current();
+      if (stored && editedRef.current === p) book.left.set("profile", stored.profile);
       await reload();
       // Edits made while it was being put in use stay, and are put in use in turn.
       if (!leaving && editedRef.current === p) setEdited(null);
     } catch (e) {
       setSaving({ error: message(e) });
     }
-  }, [save, reload, generation]);
+  }, [save, reload, generation, book]);
   useEffect(() => () => void apply(true), [apply]);
 
-  const edit = useCallback((f: (p: Profile) => Profile) => {
-    const from = editedRef.current ?? pubRef.current.profile;
-    const next = f(from);
-    if (next === from) return;
+  const put = useCallback((next: Profile) => {
     editedRef.current = next;
+    book.left.set("profile", next);
     setEdited(next);
     pending.current = next;
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => void save(), SAVE_DELAY);
     if (applyTimer.current) clearTimeout(applyTimer.current);
     applyTimer.current = setTimeout(() => void apply(), APPLY_DELAY);
-  }, [save, apply]);
+  }, [book, save, apply]);
+  /** Puts values of the history back, with the version in use, and shows the section they belong to. */
+  const travel = useCallback((move: () => Value[]) => {
+    const before = editedRef.current ?? pubRef.current.profile;
+    const last = move().pop();
+    if (!last) return;
+    const next = { ...(last.value as Profile), version: before.version };
+    const changed = profileChanges(before, next)[0];
+    put(next);
+    if (changed) setSectionRef.current(shownProfileSection(sectionOf(changed.path.join("."))));
+  }, [put]);
+  const edit = useCallback((f: (p: Profile) => Profile, note?: "import"): Made | null => {
+    const from = editedRef.current ?? pubRef.current.profile;
+    const next = f(from);
+    if (next === from) return null;
+    put(next);
+    const changes = profileChanges(from, next);
+    if (!changes.length) return null;
+    const id = book.record("profile", [{ path: ["profile"], before: from, after: next }], note ? { note } : { key: typingKey(changes) });
+    return id === null ? null : madeOf(book, id, () => travel(() => book.undoOne(id)));
+  }, [book, put, travel]);
+
+  // What changed the profile from elsewhere (a rule kept from a drawing) is one more change of its history.
+  useEffect(() => {
+    if (edited === undefined) return;
+    const now = edited ?? pub.profile;
+    const left = book.left.get("profile") as Profile | undefined;
+    if (left && same({ ...left, version: 0 }, { ...now, version: 0 })) return;
+    if (left) book.record("profile", [{ path: ["profile"], before: left, after: now }]);
+    book.left.set("profile", now);
+  }, [edited, pub, book]);
 
   const shown: Profile = edited ?? pub.profile;
   const issues = useMemo(() => profileProblems(shown), [shown]);
@@ -197,7 +223,7 @@ export function ProfileScreen() {
   };
 
   const applyImport = (name: string, profile: Profile) => {
-    edit(() => profile);
+    edit(() => profile, "import");
     setImportState(null);
     void apply();
     toast.success(pe.imported(name));
@@ -218,6 +244,9 @@ export function ProfileScreen() {
     <TopBar crumbs={[{ label: t.profile.title }]} status={problems || undefined}>
       {typeof saving === "object" && <span className="hidden max-w-64 truncate text-xs font-medium lg:block" role="alert" data-tip={saving.error}>{pe.status.saveError(saving.error)}</span>}
       {saving === "saving" && <span className="sr-only" role="status">{pe.status.saving}</span>}
+      <HistoryControls profile view={view} disabled={edited === undefined} scope="screen" context={t.profile.title}
+        labelOf={(e) => labelOf({ t, intl, unitName: (id) => id }, e)}
+        onUndo={() => travel(() => book.undo("profile"))} onRedo={() => travel(() => book.redo("profile"))} onGo={(id) => travel(() => book.goTo("profile", id))} />
       <IconButton label={pe.importFile} onClick={() => fileInput.current?.click()}><Download /></IconButton>
       <IconButton label={pe.exportFile} onClick={() => void doExport()}><Upload /></IconButton>
       <input ref={fileInput} type="file" accept=".json,application/json" className="hidden" tabIndex={-1} aria-hidden="true"

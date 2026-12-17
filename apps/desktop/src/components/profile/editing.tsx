@@ -1,6 +1,7 @@
 import type { Board, InputIssue } from "@timbr/engine";
 import { createContext, useContext } from "react";
 import type { Profile } from "../../lib/profile-edit";
+import type { Made } from "../../lib/history-store";
 import { Chip } from "../Chip";
 import type { Choice } from "../Field";
 
@@ -8,8 +9,8 @@ import type { Choice } from "../Field";
 export interface ProfileEditing {
   profile: Profile;
   issues: InputIssue[];
-  /** Applies a pure edit to the profile being edited. Never called while read-only. */
-  edit: (f: (p: Profile) => Profile) => void;
+  /** Applies a pure edit to the profile being edited; what was recorded, for a message that offers to undo it. Never called while read-only. */
+  edit: (f: (p: Profile) => Profile) => Made | null;
   readOnly: boolean;
   currency: string;
 }

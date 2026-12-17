@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { undoToast } from "../../lib/undo-toast";
 import { useI18n } from "../../i18n";
 import { copyPackRule, markPackSeen, packOf, removePack, switchPack, switchPackRule } from "../../lib/rule-packs";
 import { packText, useGroupedRules } from "./rule-groups";
@@ -44,9 +45,8 @@ export function PackBlock({ id, all, rules, values, label, folded, canFold, onFo
   const fresh = all.filter((r) => r.fresh).length;
 
   const remove = () => {
-    const before = profile as { intakePacks?: unknown; intakeRules?: unknown };
-    edit((p) => removePack(p, id));
-    toast.success(x.removed(name), { action: { label: x.undo, onClick: () => edit((p) => ({ ...p, intakePacks: before.intakePacks, intakeRules: before.intakeRules }) as typeof p) } });
+    const made = edit((p) => removePack(p, id));
+    if (made) undoToast(made, (o) => toast.success(x.removed(name), o), x.undo);
   };
   const copy = (r: AppliedPackRule) => {
     const done = copyPackRule(profile, r);

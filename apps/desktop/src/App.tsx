@@ -16,6 +16,7 @@ import { useI18n } from "./i18n";
 import { AiSettingsProvider } from "./lib/AiSettingsProvider";
 import { LIBRARY_UI } from "./lib/features";
 import { NavContext, shownTab, toggledOverlay, type LibraryPage, type LibraryView, type Nav, type OverlayTab, type ProjectView, type ProjectsView } from "./lib/nav";
+import { menuUndo } from "./lib/menu-undo";
 import { platform } from "./lib/platform";
 import { isSampleProfile, useProfile } from "./lib/profile-context";
 import { fileErrorText, importProjectFile } from "./lib/project-files";
@@ -227,6 +228,7 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
   useEffect(() => platform.textureBrowser.onOverlayCommand((c) => {
     if (c.action === "close") closeOverlay();
     else if (c.action === "closeProject") closeProject();
+    else if (c.action === "undo" || c.action === "redo") menuUndo(c.action);
     else if (c.action === "convert" || c.action === "workspace") return; // the conversion provider's, the workspace's
     else if (c.tab === "mtextur" && overlayRef.current !== "mtextur") textureBrowser.show();
     else toggleOverlay(shownTab(c.tab));
@@ -239,6 +241,8 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
     convert: t.conversion.convert,
     workspace: t.workspace.open,
     quit: t.keys.a.quit,
+    undo: t.history.undo,
+    redo: t.history.redo,
   }), [t]);
   useEffect(() => {
     void platform.textureBrowser.overlayState(overlay !== null, hasProject, menuLabels).catch(() => {});

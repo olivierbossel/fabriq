@@ -18,7 +18,8 @@ import { editorTargets, frontSlots, nearestSlot, openingAt, type BoardTarget, ty
 import { selectionKey, selectionMatcher, selectionOfPath, type Selection } from "../../lib/editor/selection";
 import { evenShelfHeights, snapPair, snapValue } from "../../lib/editor/snap";
 import { elevationGeometry } from "../../lib/elevation-geometry";
-import { KEYMAP, useShortcuts } from "../../lib/shortcuts";
+import { isTarget, type ChangeTarget } from "../../lib/history-labels";
+import { heldKeys, KEYMAP, useShortcuts } from "../../lib/shortcuts";
 import { AddMenu } from "./AddMenu";
 import { useEditor } from "./context";
 
@@ -61,7 +62,13 @@ interface Exact {
  * it, drag the grips of uprights, boards, shelves and door edges, and the holes themselves, with snapping and live sizes, double-click a dimension
  * to type it. The Interior, Fronts and Back tabs filter what is drawn and what a click adds.
  */
-export function ElevationEditor({ cabinet: c, ruler, onHover }: { cabinet: ResolvedCabinet; ruler: boolean; onHover?: ((source: string | null) => void) | undefined }) {
+export function ElevationEditor({ cabinet: c, ruler, onHover, pointed = null }: {
+  cabinet: ResolvedCabinet;
+  ruler: boolean;
+  onHover?: ((source: string | null) => void) | undefined;
+  /** What the line of the history pointed at is about. */
+  pointed?: ChangeTarget | null;
+}) {
   const api = useEditor();
   const { t, intl } = useI18n();
   const fig = (v: number) => new Intl.NumberFormat(intl, { maximumFractionDigits: 1, useGrouping: false }).format(v);
@@ -130,7 +137,8 @@ export function ElevationEditor({ cabinet: c, ruler, onHover }: { cabinet: Resol
     onPointerEnter: () => setHover(source),
     onPointerLeave: () => setHover((h) => (h === source ? null : h)),
   });
-  const tone = (source: string, base: string) => cn(base, selected(source) ? "stroke-highlight fill-primary-soft" : hover === source && "stroke-highlight");
+  const lit = (source: string) => hover === source || isTarget(pointed, source);
+  const tone = (source: string, base: string) => cn(base, selected(source) ? "stroke-highlight fill-primary-soft" : lit(source) && "stroke-highlight");
 
   /* Clicks on the ground: a niche opens the add popover (or selects the front over it). ---------------------------- */
   const onGroundClick = (e: React.MouseEvent<SVGRectElement>) => {
@@ -281,6 +289,7 @@ export function ElevationEditor({ cabinet: c, ruler, onHover }: { cabinet: Resol
   const dragging = drag !== null && api.dragging.current;
   useShortcuts("tool", dragging ? [
     { id: "cancelDrag", keys: KEYMAP.tool.cancelDrag, label: t.keys.a.cancelDrag, group: "edit", run: () => cancelRef.current() },
+    ...heldKeys(t),
   ] : null);
 
   /* Exact values ----------------------------------------------------------------------------------------------------- */
@@ -310,7 +319,7 @@ export function ElevationEditor({ cabinet: c, ruler, onHover }: { cabinet: Resol
   const shelves = g.shelves.map((sh) => (
     <g key={sh.source} {...(interiorDim ? {} : piece(sh.source))}>
       <line x1={X(sh.x1)} x2={X(sh.x2)} y1={Y(sh.z)} y2={Y(sh.z)} strokeLinecap="round"
-        className={selected(sh.source) || hover === sh.source ? "stroke-highlight" : "stroke-dimension"}
+        className={selected(sh.source) || lit(sh.source) ? "stroke-highlight" : "stroke-dimension"}
         strokeWidth={selected(sh.source) ? 3 : sh.kind === "rail" ? 2.4 : 1.4}
         strokeDasharray={sh.kind === "rail" || selected(sh.source) ? undefined : sh.kind === "glass" ? "2 3" : "6 3"} />
       {/* A wider invisible stroke makes the thin line easy to hit. */}
@@ -336,7 +345,7 @@ export function ElevationEditor({ cabinet: c, ruler, onHover }: { cabinet: Resol
   const fronts = g.fronts.filter((f) => (tab === "interior" ? f.kind === "drawer" : tab === "fronts"));
   const frontShapes = fronts.map((f) => (
     <g key={f.source} {...piece(f.source)}>
-      {outlined(f, { fill: colorOf(f.boardId), fillOpacity: f.glass ? 0.35 : 1, className: selected(f.source) || hover === f.source ? "stroke-highlight" : "stroke-drawing", strokeWidth: selected(f.source) ? 3 : 1.2 })}
+      {outlined(f, { fill: colorOf(f.boardId), fillOpacity: f.glass ? 0.35 : 1, className: selected(f.source) || lit(f.source) ? "stroke-highlight" : "stroke-drawing", strokeWidth: selected(f.source) ? 3 : 1.2 })}
       {selected(f.source) && outlined(f, { className: "fill-highlight", fillOpacity: 0.14, pointerEvents: "none" })}
       {f.swing && <polyline points={f.swing.map(([x, z]) => `${X(x)},${Y(z)}`).join(" ")} fill="none" className="stroke-drawing/50" strokeWidth={0.9} strokeDasharray="6 4" pointerEvents="none" />}
       {f.handle && (f.handleStyle === "knob"

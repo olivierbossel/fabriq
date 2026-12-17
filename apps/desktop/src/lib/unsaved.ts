@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { forgetProjectHistory } from "./history-store";
 import type { ProjectStore } from "./projects";
 
 /**
@@ -50,10 +51,15 @@ export function watched(store: ProjectStore): ProjectStore {
     ...store,
     update: async (id, patch) => noted(await store.update(id, patch)),
     save: async (id) => noted(await store.save(id)),
-    discard: async (id) => noted(await store.discard(id)),
+    discard: async (id) => {
+      const p = noted(await store.discard(id));
+      forgetProjectHistory(id);
+      return p;
+    },
     remove: async (id) => {
       const r = await store.remove(id);
       forgetUnsaved(id);
+      forgetProjectHistory(id);
       return r;
     },
     addAsset: async (id, a) => {

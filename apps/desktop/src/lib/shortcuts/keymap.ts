@@ -166,8 +166,6 @@ export const KEYMAP = {
     /** The 2D view: the whole unit, then each cabinet alone. */
     previousCabinet: "[",
     nextCabinet: "]",
-    undo: "mod+z",
-    redo: ["mod+shift+z", "mod+y"],
   },
   /** The 3D preview of the Design step. */
   design3d: {
@@ -265,6 +263,12 @@ export const KEYMAP = {
     dimensions: "y",
     fit: ".",
   },
+  /** The history of the step shown, or of the profile (DESIGN.md: Undo and history). */
+  history: {
+    undo: "mod+z",
+    redo: ["mod+shift+z", "mod+y"],
+    list: "mod+alt+z",
+  },
   /** A tool under way: a drag in the elevation, the render viewer. */
   tool: {
     cancelDrag: "escape",
@@ -290,16 +294,17 @@ export const FALLBACKS: ReadonlySet<string> = new Set(["project.leaveFocus"]);
  */
 export const ACTIVE_TOGETHER: ReadonlyArray<readonly KeymapScope[]> = [
   ["global", "projects"],
-  ["global", "project", "drawing"],
-  ["global", "project", "design", "design3d"],
-  ["global", "project", "scene"],
-  ["global", "project", "render"],
-  ["global", "project", "build", "build3d"],
+  ["global", "project", "history", "drawing"],
+  ["global", "project", "history", "design", "design3d"],
+  ["global", "project", "history", "scene"],
+  ["global", "project", "history", "render"],
+  ["global", "project", "history", "build", "build3d"],
   ["global", "tool"],
-  ["global", "conversion"],
+  ["global", "conversion", "history"],
   ["global", "roomPlan"],
   ["global", "textures"],
   ["global", "overlay"],
+  ["global", "overlay", "history"],
   ["global", "overlay", "projects"],
   ["global", "overlay", "textures"],
 ];

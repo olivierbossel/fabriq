@@ -1,6 +1,8 @@
 import { keepApart, parseDesign, wallUnitsFollow, type CompanyProfile, type Design, type DesignInput } from "@timbr/engine";
-import { toast } from "sonner";
+import { toast, type ExternalToast } from "sonner";
 import type { Messages } from "../../i18n";
+import type { Made } from "../history-store";
+import { undoToast } from "../undo-toast";
 
 export interface Apart<D> {
   design: D;
@@ -29,14 +31,24 @@ export function apart(before: DesignInput | null, after: DesignInput, profile: C
 }
 
 /** Says which cabinets were moved so that none is inside another, with Undo when there is one; or drops the last message. */
-export function tellApart(r: Apart<DesignInput | Design>, t: Messages, undo?: () => void): void {
+export function tellApart(r: Apart<DesignInput | Design>, t: Messages, undo?: (() => void) | Made): void {
   const o = t.ed.overlaps;
   const names = (ids: readonly string[]) => ids.map((id) => {
     const k = r.design.cabinets.findIndex((c) => c.id === id);
     return r.design.cabinets[k]?.name || `${t.ed.menu.cabinet} ${k + 1}`;
   }).join(", ");
+  if (typeof undo === "object") {
+    // A change of the project's history: the message goes by itself once something else is changed.
+    if (r.ended.length || r.moved.length) undoToast(undo, (x) => say(r, t, names, x), o.undo);
+    return;
+  }
   const more = { id: "overlaps", ...(undo ? { action: { label: o.undo, onClick: undo } } : {}) };
-  if (r.ended.length) toast.warning(o.ended(names(r.ended)), { ...more, description: r.moved.length ? `${o.full} ${o.moved(names(r.moved))}.` : o.full });
-  else if (r.moved.length) toast.info(o.moved(names(r.moved)), { ...more, description: o.why });
+  if (r.ended.length || r.moved.length) say(r, t, names, more);
   else toast.dismiss("overlaps");
+}
+
+function say(r: Apart<DesignInput | Design>, t: Messages, names: (ids: readonly string[]) => string, more: ExternalToast) {
+  const o = t.ed.overlaps;
+  if (r.ended.length) toast.warning(o.ended(names(r.ended)), { ...more, description: r.moved.length ? `${o.full} ${o.moved(names(r.moved))}.` : o.full });
+  else toast.info(o.moved(names(r.moved)), { ...more, description: o.why });
 }

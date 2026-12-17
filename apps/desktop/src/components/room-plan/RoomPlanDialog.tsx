@@ -14,6 +14,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { canRedo, canUndo, initHistory, record, redo as redoOf, undo as undoOf } from "../../lib/history";
 import { useI18n } from "../../i18n";
 import { planMenu } from "../../lib/context-menu/plan";
 import { addInner, addObstacle, addOpening, dragPiece, piecesOf, turnPiece, type Piece } from "../../lib/scene/plan-pieces";
@@ -53,22 +54,22 @@ export function RoomPlanDialog({ start, units, sketch, aside, checks, dirty = fa
 }) {
   const { t, intl } = useI18n();
   const r = t.roomPlan;
-  const [history, setHistory] = useState<{ past: PlanDraft[]; now: PlanDraft; next: PlanDraft[] }>({ past: [], now: start, next: [] });
+  const [history, setHistory] = useState(() => initHistory(start));
   // The plan while a piece is dragged.
   const [live, setLive] = useState<RoomPlan | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
-  const draft = history.now;
+  const draft = history.present;
   const plan = live ?? draft.plan;
   const pieces = useMemo(() => piecesOf(plan), [plan]);
   const problems = useMemo(() => planProblems(plan), [plan]);
   const chosen = pieces.find((p) => p.id === selected) ?? null;
   const fmt = (v: number) => new Intl.NumberFormat(intl, { maximumFractionDigits: 0, useGrouping: false }).format(v);
 
-  const change = (patch: Partial<PlanDraft>) => setHistory((h) => ({ past: [...h.past.slice(-99), h.now], now: { ...h.now, ...patch }, next: [] }));
+  const change = (patch: Partial<PlanDraft>) => setHistory((h) => record(h, { ...h.present, ...patch }, null, Date.now()));
   const edit = (next: RoomPlan) => next !== draft.plan && change({ plan: next });
-  const undo = () => setHistory((h) => (h.past.length ? { past: h.past.slice(0, -1), now: h.past[h.past.length - 1]!, next: [h.now, ...h.next] } : h));
-  const redo = () => setHistory((h) => (h.next.length ? { past: [...h.past, h.now], now: h.next[0]!, next: h.next.slice(1) } : h));
+  const undo = () => setHistory(undoOf);
+  const redo = () => setHistory(redoOf);
   const name = (p: Piece) => (p.kind === "spot" ? units.find((u) => u.id === plan.spots.find((s) => s.id === p.id)?.meuble)?.name ?? r.numbered(r.kinds.spot, p.n) : r.numbered(r.kinds[p.kind], p.n));
   const nameOf = (id: string | null) => {
     const p = pieces.find((x) => x.id === id);
@@ -92,7 +93,7 @@ export function RoomPlanDialog({ start, units, sketch, aside, checks, dirty = fa
     const piece = pieces.find((p) => p.id === id) ?? null;
     flushSync(() => setSelected(piece?.id ?? null));
     return planMenu({
-      t, plan: draft.plan, unplaced, name, canUndo: history.past.length > 0, canRedo: history.next.length > 0, onUndo: undo, onRedo: redo,
+      t, plan: draft.plan, unplaced, name, canUndo: canUndo(history), canRedo: canRedo(history), onUndo: undo, onRedo: redo,
       onChange: (made) => {
         edit(made.plan);
         setSelected(made.id);
@@ -107,7 +108,7 @@ export function RoomPlanDialog({ start, units, sketch, aside, checks, dirty = fa
   const use = () => {
     if (canUse) onUse(draft);
   };
-  const close = () => (history.past.length || dirty ? setLeaving(true) : onClose());
+  const close = () => (canUndo(history) || dirty ? setLeaving(true) : onClose());
 
   const km = KEYMAP.roomPlan;
   const nudge = (id: string, keys: string, by: Pt): ShortcutDef => ({
@@ -179,8 +180,8 @@ export function RoomPlanDialog({ start, units, sketch, aside, checks, dirty = fa
           <InfoTip label={r.title}>{r.description}</InfoTip>
           <Separator orientation="vertical" className="mx-1 h-5!" />
           {addMenu}
-          {iconButton(r.undo, km.undo, <Undo2 />, undo, history.past.length === 0)}
-          {iconButton(r.redo, km.redo, <Redo2 />, redo, history.next.length === 0)}
+          {iconButton(r.undo, km.undo, <Undo2 />, undo, !canUndo(history))}
+          {iconButton(r.redo, km.redo, <Redo2 />, redo, !canRedo(history))}
           {pieces.some((p) => p.origin === "added") && <span className="ml-auto truncate text-xs text-muted-foreground">{r.legend}</span>}
         </header>
         <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1">

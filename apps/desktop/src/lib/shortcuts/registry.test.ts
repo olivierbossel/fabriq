@@ -145,6 +145,16 @@ describe("the shortcut store", () => {
     expect(save).toHaveBeenCalledOnce();
     expect(undo).not.toHaveBeenCalled();
   });
+  it("leaves undo to a field only while what is typed in it is not applied yet", () => {
+    const undo = vi.fn();
+    const field = (applied: boolean) => Object.assign(Object.create(el("INPUT")) as ReturnType<typeof el>, { getAttribute: (n: string) => (n === "data-applied" && applied ? "" : null) });
+    for (const applied of [false, true]) {
+      const store = createShortcutStore(env({ focused: field(applied) }));
+      store.add("screen", () => [def("undo", "mod+z", undo, { inFields: "applied" })]);
+      press(store, ev("z", { metaKey: true }));
+      expect(undo).toHaveBeenCalledTimes(applied ? 1 : 0);
+    }
+  });
   it("suspends all but tools and dialog keys while a dialog is open", () => {
     const door = vi.fn(), help = vi.fn(), next = vi.fn();
     const store = createShortcutStore(env({ dialog: true }));

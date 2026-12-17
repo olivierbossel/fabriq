@@ -1,0 +1,32 @@
+/** The undo history: its buttons, its list and the names of the changes (English, the reference). */
+export const historyEn = {
+  title: "History",
+  hint: "Every change made on this step since the app was opened. Click one to go back to it.",
+  profileHint: "Every change made to the profile since the app was opened. Click one to go back to it.",
+  undo: "Undo",
+  redo: "Redo",
+  undoOf: (what: string) => `Undo: ${what}`,
+  redoOf: (what: string) => `Redo: ${what}`,
+  start: "Start",
+  empty: "No change yet on this step.",
+  emptyProfile: "No change yet.",
+  undone: "undone",
+  added: (what: string) => `${what} added`,
+  removed: (what: string) => `${what} deleted`,
+  moved: (what: string) => `${what} moved`,
+  changed: (what: string) => `${what} changed`,
+  renamed: (what: string) => `Renamed: ${what}`,
+  shown: (what: string) => `${what} shown`,
+  hidden: (what: string) => `${what} hidden`,
+  value: (what: string, value: string) => `${what}: ${value}`,
+  drawingRead: "Drawing read",
+  imported: "Profile imported",
+  things: {
+    furniture: "Furniture", unit: "Unit", cabinets: "Cabinets", column: "Column", upright: "Upright", columnWidths: "Column widths", board: "Board",
+    door: "Door", flap: "Flap", panel: "Panel", drawers: "Drawers", base: "Base", top: "Top", back: "Back", colours: "Colours", texture: "Texture",
+    grain: "Grain", handles: "Handles", hardware: "Hardware", piece: "Piece", options: "Options",
+    roomSize: "Room size", plan: "Room plan", wallColour: "Wall colour", walls: "Walls", floor: "Floor", scene: "Scene", view: "Saved view", camera: "Camera",
+    light: "Light", render: "Render settings",
+  },
+};
+export type HistoryMessages = typeof historyEn;

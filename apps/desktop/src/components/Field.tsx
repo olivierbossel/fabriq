@@ -85,7 +85,7 @@ export function NumberField({ label, value, onChange, placeholder, error, unit, 
           className={cn("text-right tabular-nums", unit && "pr-10", guess && guessedClass)}
           // Longer units (CHF/sheet) need more room than mm.
           style={unit && unit.length > 2 ? { paddingRight: `${unit.length * 0.5 + 1.1}rem` } : undefined}
-          value={text} placeholder={placeholder}
+          value={text} placeholder={placeholder} data-applied=""
           aria-invalid={error ? true : undefined} aria-describedby={error ? errorId : undefined}
           onChange={(e) => {
             setText(e.target.value);
@@ -120,7 +120,7 @@ export function TextField({ label, value, onChange, error, tip, className, guess
   const inputId = useId();
   return (
     <Labelled label={label} inputId={inputId} error={error} errorId={errorId} guess={guess} className={className} hideLabel={hideLabel}>
-      <Input id={inputId} type="text" className={cn(guess && guessedClass)} value={value} data-tip={tip} spellCheck={false} placeholder={placeholder} autoFocus={autoFocus}
+      <Input id={inputId} type="text" className={cn(guess && guessedClass)} value={value} data-tip={tip} data-applied="" spellCheck={false} placeholder={placeholder} autoFocus={autoFocus}
         aria-invalid={error ? true : undefined} aria-describedby={error ? errorId : undefined}
         onChange={(e) => onChange(e.target.value)} />
     </Labelled>

@@ -33,6 +33,17 @@ export const SHOWN_PROFILE_SECTIONS = ALL_PROFILE_SECTIONS.filter((s) => (PRICIN
 export const shownProfileSection = (key: ProfileSectionKey): ProfileSectionKey =>
   (SHOWN_PROFILE_SECTIONS.some((s) => s.key === key) ? key : SHOWN_PROFILE_SECTIONS[0]!.key);
 
+/** The section a path of the profile belongs to. */
+export function sectionOf(path: string): keyof Messages["profileEditor"]["section"] {
+  const head = path.split(".")[0] ?? "";
+  if (head === "pricing") return path.startsWith("pricing.markets") ? "markets" : "pricing";
+  if (head === "nesting") return "pricing";
+  if (head === "intakeRules" || head === "intakePacks") return "rules";
+  if (head === "intakeTokens" || head === "intakeTokenGroups") return "values";
+  if (head === "machines" || head === "boards" || head === "edgeBands" || head === "hardware" || head === "construction" || head === "machining") return head;
+  return "workshop";
+}
+
 export const SETTINGS_PAGES: ReadonlyArray<SectionEntry<SettingsTab>> = [
   { key: "general", icon: SlidersHorizontal },
   { key: "workspace", icon: Layers2 },

@@ -8,6 +8,7 @@ import { presentFr } from "./present.fr";
 import { roomPlanFr } from "./room-plan.fr";
 import { objectsFr } from "./objects.fr";
 import { viewsFr } from "./views.fr";
+import { historyFr } from "./history.fr";
 import { hardwareFr } from "./hardware.fr";
 import { panelsFr } from "./panels.fr";
 import { meublesFr } from "./meubles.fr";
@@ -56,6 +57,7 @@ export const fr: Messages = {
   roomPlan: roomPlanFr,
   objects: objectsFr,
   views: viewsFr,
+  history: historyFr,
   meubles: meublesFr,
   hw: hardwareFr,
   panels: panelsFr,
