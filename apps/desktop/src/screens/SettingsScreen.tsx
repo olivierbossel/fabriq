@@ -1,5 +1,4 @@
 import { ENGINE_VERSION } from "@timbr/engine";
-import { SCENE_CREDITS } from "../lib/scene/credits";
 import { Monitor, Moon, Sun } from "lucide-react";
 import { lazy, Suspense, useEffect, useId, useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -71,7 +70,6 @@ export function SettingsScreen() {
             <div className="grid max-w-5xl items-start gap-3 lg:grid-cols-2">
               <Facts title={t.settings.about} rows={[[t.settings.application, `Fabriq ${APP_VERSION}`], [t.settings.engine, t.project.engine(ENGINE_VERSION)]]} />
               <UpdatesCard />
-              <Facts title={t.settings.presentCredits} rows={SCENE_CREDITS.map((c) => [c.asset, c.source])} />
             </div>
           )}
         </Page>

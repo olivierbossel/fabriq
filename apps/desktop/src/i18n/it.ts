@@ -1019,7 +1019,6 @@ export const it: Messages = {
     language: "Lingua",
     languageHint: "La lingua dell’interfaccia. I pezzi mantengono i loro numeri, cambiano solo le parole.",
     about: "Informazioni",
-    presentCredits: "Modalità Presenta: risorse e motore",
     application: "Applicazione",
     engine: "Motore di calcolo",
     intro: "Unità e posizione dei dati verranno impostate qui.",

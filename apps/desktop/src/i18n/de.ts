@@ -1019,7 +1019,6 @@ export const de: Messages = {
     language: "Sprache",
     languageHint: "Die Sprache der Oberfläche. Teile behalten ihre Zahlen, nur die Wörter ändern sich.",
     about: "Über",
-    presentCredits: "Präsentieren: Ressourcen und Renderer",
     application: "Anwendung",
     engine: "Berechnungs-Engine",
     intro: "Einheiten und Speicherort der Daten werden hier eingestellt.",

@@ -1027,7 +1027,6 @@ export const en = {
     language: "Language",
     languageHint: "The language of the interface. Parts keep their numbers; only the words change.",
     about: "About",
-    presentCredits: "Present mode: assets and renderer",
     application: "Application",
     engine: "Calculation engine",
     intro: "Units and data location will be set here.",

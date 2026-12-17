@@ -10,7 +10,7 @@ import type { FloorKind } from "@timbr/project-file";
 
 /**
  * Physically based materials of the presentation scene. Textures are CC0 scans (Poly Haven, ambientCG; credits in
- * design.md and Settings › About), 1k or 512 px JPEG under /scene/textures. Every texture and material made here is
+ * docs/reference/credits.md), 1k or 512 px JPEG under /scene/textures. Every texture and material made here is
  * owned by one `MaterialKit` and disposed with it, when Present mode closes.
  *
  * Board colours stay data (DESIGN.md: The Board Is Data Rule): a wood decor is the board's colour carried by a real
