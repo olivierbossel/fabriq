@@ -19,7 +19,7 @@ The first time: `pnpm --filter @timbr/e2e exec playwright install chromium`.
 
 | File | Covers |
 |---|---|
-| `projects.spec.ts` | first launch, new / edit / duplicate / delete project, .timbr download and open, close |
+| `projects.spec.ts` | first launch, new / edit / duplicate / delete project, a name given once (refused when creating and renaming, Open it, names of duplicates), .timbr download and open, close |
 | `design.spec.ts` | door triangles pointing at the handle, dimensions, width-change dialog, undo / redo, autosave, add cabinet, niches, cabinet menu, 3D tools, a plinth pointed at in 2D lit in 3D, no checks button |
 | `grain.spec.ts` | turning the grain from the parts list, the 3D view (one piece, all fronts, keys) and Build; undo, reload, sheet too small, the arrow's colour in both themes, CSV |
 | `units.spec.ts` | add / rename / duplicate / delete / switch units, "All units" in Build |
@@ -35,7 +35,7 @@ The first time: `pnpm --filter @timbr/e2e exec playwright install chromium`.
 | `panels.spec.ts` | generic panels: in a new workspace, added from the profile (cancel, some, the rest, never twice, kept after reload) and from the panel choice in Design; another panel keeps the texture; a texture on one piece from 3D (key, undo, back to the group's), from 2D and on a parts line; its own sheets in Build, CSV, Excel and cutting plan, kept after reload |
 | `settings.spec.ts` | theme, French interface, AI models (drawing intake only, cloud service), About |
 | `shares.spec.ts` | Settings › SMB shares: add, wrong password, hidden share, edit the login, remove with what uses it, kept after reload; chosen for textures and the workspace without a login (the shell's folders are replaced by fake ones) |
-| `workspaces.spec.ts` | start screen, new workspace on a share, opened on a second simulated computer; projects, profile and settings both ways, deletion; a rule pack with its choices on the second computer; read-only project, Edit anyway, freed; offline, conflict copy; password of the keys (wrong, skipped, right); switching, rename, remove; history and Restore; kept after reload; nothing else shown without a folder; Settings › Workspace: share and folder, new folder (refused name), moved to another folder and the second computer told, current folder not answering (fake folders, as above) |
+| `workspaces.spec.ts` | start screen, new workspace on a share, opened on a second simulated computer; projects, profile and settings both ways, deletion; a name a colleague just gave refused; a rule pack with its choices on the second computer; read-only project, Edit anyway, freed; offline, conflict copy; password of the keys (wrong, skipped, right); switching, rename, remove; history and Restore; kept after reload; nothing else shown without a folder; Settings › Workspace: share and folder, new folder (refused name), moved to another folder and the second computer told, current folder not answering (fake folders, as above) |
 | `updates.spec.ts` | update notice, install, Later, Check for updates, failures, last change saved first (the shell's updater is replaced by a fake one) |
 <<<<<<< HEAD
 | `navigation.spec.ts` | command palette (projects, commands, theme, straight to a profile section or Settings page), keyboard steps, tooltips (none from the browser, on hover, for cut-off names), shortcuts help, focus mode, overlay, session restore, the logo, Textures |

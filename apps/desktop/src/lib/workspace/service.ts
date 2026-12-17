@@ -2,6 +2,7 @@ import { initialLocale, loadedMessages, loadMessages } from "../../i18n/locales"
 import { foldersApi, type ConnectedFolder } from "../folders/api";
 import { flushPendingSaves } from "../pending-saves";
 import { platform } from "../platform";
+import type { ProjectSummary } from "../projects";
 import { refreshTextures } from "../textures/service";
 import { APP_VERSION } from "../version";
 import { files, itemsPulled, keysTouched, leaving, settingsTouched, sharesTouched } from "./events";
@@ -72,6 +73,16 @@ async function ownSettings(w: Workspace | null): Promise<void> {
     }
   }
   localStorage.setItem(OF_SETTINGS, w.id);
+}
+
+const FRESH_MS = 3000;
+/** The projects with what colleagues just made, when the folder answers soon; those known here otherwise. */
+export async function freshProjects(): Promise<ProjectSummary[]> {
+  const sync = await workspace();
+  if (sync.state().workspace?.ready && sync.state().folder) {
+    await Promise.race([sync.sync().catch(() => {}), new Promise((r) => setTimeout(r, FRESH_MS))]);
+  }
+  return platform.projects.list();
 }
 
 /** Keeps a ready workspace in step; returns how to stop. */

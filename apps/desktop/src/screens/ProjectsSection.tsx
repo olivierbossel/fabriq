@@ -1,6 +1,6 @@
 import { type CompanyProfile, flattenProject } from "@timbr/engine";
 import { ChevronDown, Copy, FileQuestion, FolderOpen, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
@@ -19,6 +19,8 @@ import { useNav } from "../lib/nav";
 import { platform } from "../lib/platform";
 import { useProjects } from "../lib/projects-context";
 import { fileName, saveDetails } from "../lib/project-files";
+import { freeName, requireFree, sameName, sharedNames } from "../lib/project-names";
+import { freshProjects } from "../lib/workspace/service";
 import type { ProjectSummary } from "../lib/projects";
 import { renderThumbnail } from "../lib/thumbnail";
 import { InfoTip } from "../components/InfoTip";
@@ -38,6 +40,7 @@ export function ProjectList({ onOpen, profile }: { onOpen: (id: string) => void;
   const { projects, recent, error: loadError, reload } = useProjects();
   const [error, setError] = useState<string | null>(null);
   const native = platform.files.native;
+  const shared = useMemo(() => sharedNames(projects ?? []), [projects]);
 
   // ↑ and ↓ move between the projects (from anywhere on the list), ↵ opens the one in focus (or the first not open), N starts a
   // new one, / searches.
@@ -127,12 +130,15 @@ export function ProjectList({ onOpen, profile }: { onOpen: (id: string) => void;
               </thead>
               <tbody>
                 {projects.map((p) => (
-                  <ProjectRow key={p.id} project={p} profile={profile} current={p.id === nav.project?.id} onOpen={() => onOpen(p.id)}
-                    onSave={(patch) => act(async () => {
-                      await platform.projects.update(p.id, patch);
-                      await saveDetails(p.id, profile);
-                    })}
-                    onDuplicate={() => act(() => platform.projects.duplicate(p.id, t.projects.copyName(p.name)))}
+                  <ProjectRow key={p.id} project={p} shared={shared.has(p.id)} profile={profile} current={p.id === nav.project?.id} onOpen={() => onOpen(p.id)}
+                    onSave={async (patch) => {
+                      if (!p.filePath && !sameName(patch.name, p.name)) requireFree(await freshProjects(), patch.name, p.id);
+                      await act(async () => {
+                        await platform.projects.update(p.id, patch);
+                        await saveDetails(p.id, profile);
+                      });
+                    }}
+                    onDuplicate={() => act(() => platform.projects.duplicate(p.id, freeName(projects, t.projects.copyName(p.name))))}
                     onDelete={() => act(async () => {
                       await platform.projects.remove(p.id);
                       // The open project deleted: the welcome canvas stays under Projects.
@@ -174,8 +180,10 @@ function Thumb({ project, profile }: { project: ProjectSummary; profile: Company
   );
 }
 
-function ProjectRow({ project: p, profile, current, onOpen, onSave, onDuplicate, onDelete }: {
+function ProjectRow({ project: p, shared, profile, current, onOpen, onSave, onDuplicate, onDelete }: {
   project: ProjectSummary;
+  /** Another project has its name. */
+  shared: boolean;
   profile: CompanyProfile;
   current: boolean;
   onOpen: () => void;
@@ -202,6 +210,7 @@ function ProjectRow({ project: p, profile, current, onOpen, onSave, onDuplicate,
             <button type="button" data-project-open aria-current={current || undefined} className="truncate rounded-sm text-left font-semibold outline-hidden focus-visible:underline focus-visible:decoration-2 focus-visible:underline-offset-4" aria-label={t.projects.open(p.name)}
               onClick={(e) => { e.stopPropagation(); onOpen(); }}>{p.name}</button>
             {current && <Badge variant="secondary" className="shrink-0 px-1.5 py-0 text-2xs leading-5">{t.projects.current}</Badge>}
+            {shared && <Badge variant="outline" className="shrink-0 px-1.5 py-0 text-2xs leading-5" data-tip={t.projects.sameNameHint}>{t.projects.sameName}</Badge>}
             </span>
             {p.filePath && (
               <span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground" data-tip={p.filePath}>
@@ -233,7 +242,7 @@ function ProjectRow({ project: p, profile, current, onOpen, onSave, onDuplicate,
         </DropdownMenu>
 
         <ProjectDialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)}
-          title={t.dialogs.editProject} submitLabel={t.projects.save} initial={editing ?? { name: "", customer: "", notes: "" }}
+          title={t.dialogs.editProject} submitLabel={t.projects.save} initial={editing ?? { name: "", customer: "", notes: "" }} self={p.id} anyName={!!p.filePath}
           onSubmit={onSave} />
 
         <AlertDialog open={confirming} onOpenChange={setConfirming}>

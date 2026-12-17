@@ -37,6 +37,39 @@ test.describe("Projects", () => {
     await expect(dialog).toBeVisible();
   });
 
+  test("a name is given once: refused when creating and renaming, whatever the capitals, with the way to that project", async ({ app, page }) => {
+    await app.launch();
+    await page.getByRole("button", { name: "New project" }).first().click();
+    const creating = page.getByRole("dialog", { name: "New project" });
+    await creating.getByRole("textbox", { name: "Name" }).fill(`  ${SAMPLE.toUpperCase()} `);
+    await expect(creating.getByRole("alert")).toHaveText("A project with this name already exists.");
+    await expect(creating.getByRole("button", { name: "Create project" })).toBeDisabled();
+    await creating.getByRole("textbox", { name: "Name" }).fill("Garage");
+    await expect(creating.getByRole("alert")).toHaveCount(0);
+    await creating.getByRole("button", { name: "Create project" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Garage" })).toBeVisible();
+
+    await app.command("Projects");
+    await page.getByRole("button", { name: "Actions for Garage" }).click();
+    await page.getByRole("menuitem", { name: "Edit" }).click();
+    const editing = page.getByRole("dialog", { name: "Edit project" });
+    await expect(editing.getByRole("alert")).toHaveCount(0); // its own name
+    await editing.getByRole("textbox", { name: "Name" }).fill(SAMPLE);
+    await expect(editing.getByRole("button", { name: "Save" })).toBeDisabled();
+    await editing.getByRole("button", { name: "Open it" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: SAMPLE })).toBeVisible();
+  });
+
+  test("duplicates get a name of their own", async ({ app, page }) => {
+    await app.launch();
+    for (const name of [`${SAMPLE} (copy)`, `${SAMPLE} (copy 2)`]) {
+      await page.getByRole("button", { name: `Actions for ${SAMPLE}`, exact: true }).click();
+      await page.getByRole("menuitem", { name: "Duplicate" }).click();
+      await expect(page.getByRole("button", { name: `Open ${name}`, exact: true })).toBeVisible();
+    }
+    await expect(page.getByText("Same name")).toHaveCount(0);
+  });
+
   test("edits a project's name and customer from its row", async ({ app, page }) => {
     await app.launch();
     await page.getByRole("button", { name: `Actions for ${SAMPLE}` }).click();

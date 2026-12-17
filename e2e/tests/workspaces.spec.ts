@@ -162,6 +162,25 @@ test.describe("Workspaces", () => {
     await marc.context.close();
   });
 
+  test("a name a colleague gave seconds ago is taken", async ({ app, page, browser }) => {
+    const { marc } = await shared(app, page, browser);
+    await app.overlayTab("Projects");
+    await marc.app.overlayTab("Projects");
+    await marc.app.createProject("Bathroom");
+    await marc.page.waitForTimeout(900);
+    await look(marc.page);
+    await marc.page.waitForTimeout(1500);
+    // Anna's list was not looked at since: creating looks in the folder first.
+    await page.getByRole("button", { name: "New project" }).first().click();
+    const creating = page.getByRole("dialog", { name: "New project" });
+    await creating.getByRole("textbox", { name: "Name" }).fill("bathroom");
+    const create = creating.getByRole("button", { name: "Create project" });
+    if (await create.isEnabled()) await create.click();
+    await expect(creating.getByRole("alert")).toHaveText("A project with this name already exists.");
+    await expect(create).toBeDisabled();
+    await marc.context.close();
+  });
+
   test("a rule pack applied on one computer, with a rule off and a value changed, is the same on the other", async ({ app, page, browser }) => {
     const { marc } = await shared(app, page, browser);
     const section = (tab: Locator, name: string) => tab.getByRole("complementary", { name: "Profile sections" }).getByRole("button", { name: new RegExp(`^${name}`) });

@@ -36,6 +36,8 @@ import { useWorkspace } from "./lib/workspace/context";
 import { leaving } from "./lib/workspace/events";
 import { UpdatesProvider } from "./components/updates/UpdatesProvider";
 import { usePendingSave } from "./lib/pending-saves";
+import { requireFree } from "./lib/project-names";
+import { freshProjects } from "./lib/workspace/service";
 import { ConversionProvider } from "./components/conversion/ConversionProvider";
 
 // Overlay tabs load on first use, each in a chunk of its own (start-up bundle).
@@ -358,6 +360,7 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
         title={t.projects.new} description={t.projects.newHint} submitLabel={t.projects.create}
         initial={{ name: "", customer: "", notes: "" }}
         onSubmit={async (input) => {
+          requireFree(await freshProjects(), input.name);
           const p = await platform.projects.create({ ...input, design: projectOf(sampleDesign, input.name) });
           await projects.reload();
           openProject({ id: p.id });

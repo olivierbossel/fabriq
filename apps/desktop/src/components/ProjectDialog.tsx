@@ -5,6 +5,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { InfoTip } from "./InfoTip";
+import { NameTaken } from "./NameTaken";
+import { useNav } from "../lib/nav";
+import { nameTaken, sameName } from "../lib/project-names";
+import { useProjects } from "../lib/projects-context";
 import { useI18n } from "../i18n";
 
 export interface Details {
@@ -15,9 +19,9 @@ export interface Details {
 
 /**
  * A project's name, customer and notes in a dialog: creating a project (primary action) or editing one.
- * The name is required; errors from the store are shown in the dialog.
+ * The name is required and not the one of another project of the workspace (`anyName`: a project outside it); errors from the store are shown in the dialog.
  */
-export function ProjectDialog({ open, onOpenChange, title, description, submitLabel, primary, initial, onSubmit }: {
+export function ProjectDialog({ open, onOpenChange, title, description, submitLabel, primary, initial, self, anyName = false, onSubmit }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
@@ -26,6 +30,9 @@ export function ProjectDialog({ open, onOpenChange, title, description, submitLa
   /** Creating a project is the screen's primary action; editing is not. */
   primary?: boolean;
   initial: Details;
+  /** The project being edited. */
+  self?: string;
+  anyName?: boolean;
   onSubmit: (d: Details) => Promise<void>;
 }) {
   const { t } = useI18n();
@@ -44,14 +51,23 @@ export function ProjectDialog({ open, onOpenChange, title, description, submitLa
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
+  const nav = useNav();
+  const { projects } = useProjects();
+  // Two projects that share a name already keep it until one is given another.
+  const taken = anyName || (self && sameName(draft.name, initial.name)) ? null : nameTaken(projects ?? [], draft.name, self);
+  const problem = invalid || !!taken;
+
   const submit = async () => {
     if (!draft.name.trim()) return setInvalid(true);
+    if (taken) return;
     setBusy(true);
     try {
       await onSubmit(draft);
       onOpenChange(false);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      // Taken by a colleague a moment ago: the list is read again, and the field says it.
+      const m = e instanceof Error ? e.message : String(e);
+      setError(m.startsWith("exists:") ? null : m);
     } finally {
       setBusy(false);
     }
@@ -70,9 +86,10 @@ export function ProjectDialog({ open, onOpenChange, title, description, submitLa
           </DialogHeader>
           <div className="grid gap-1">
             <Label htmlFor={`${id}-name`}>{t.projects.name}</Label>
-            <Input id={`${id}-name`} value={draft.name} autoFocus aria-invalid={invalid || undefined} aria-describedby={invalid ? `${id}-err` : undefined}
+            <Input id={`${id}-name`} value={draft.name} autoFocus aria-invalid={problem || undefined} aria-describedby={problem ? `${id}-err` : undefined}
               onChange={(e) => { setDraft({ ...draft, name: e.target.value }); if (e.target.value.trim()) setInvalid(false); }} />
             {invalid && <span id={`${id}-err`} className="text-xs font-medium text-foreground" role="alert">{t.projects.nameRequired}</span>}
+            {taken && <NameTaken id={`${id}-err`} onOpen={() => { onOpenChange(false); nav.openProject({ id: taken.id }); }} />}
           </div>
           <div className="grid gap-1">
             <Label htmlFor={`${id}-customer`}>{t.projects.customer}</Label>
@@ -85,7 +102,7 @@ export function ProjectDialog({ open, onOpenChange, title, description, submitLa
           {error && <p className="text-xs font-medium text-foreground" role="alert">{t.projects.error(error)}</p>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{t.projects.cancel}</Button>
-            <Button type="submit" variant={primary ? "default" : "outline"} disabled={busy}>{submitLabel}</Button>
+            <Button type="submit" variant={primary ? "default" : "outline"} disabled={busy || !!taken}>{submitLabel}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

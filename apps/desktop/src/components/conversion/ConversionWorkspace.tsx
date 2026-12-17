@@ -38,6 +38,8 @@ import { pickExamples, workshopDesigns } from "../../lib/library/service";
 import { useNav } from "../../lib/nav";
 import { platform } from "../../lib/platform";
 import { saveDesign } from "../../lib/project-files";
+import { requireFree } from "../../lib/project-names";
+import { freshProjects } from "../../lib/workspace/service";
 import { useProjects } from "../../lib/projects-context";
 import { ariaKeys, KEYMAP, useShortcuts, type ShortcutDef } from "../../lib/shortcuts";
 import { DesignEditor } from "../DesignEditor";
@@ -308,6 +310,7 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
     if (active.length) saveUsage(profile.id, countUse(loadUsage(profile.id), active, cur.rulesApplied ?? []));
     const into = target.kind === "new" ? null : target.projectId;
     if (into && into === openId) await flushOpenProject();
+    if (target.kind === "new") requireFree(await freshProjects(), target.name);
     const r = await commitConversion(
       { store: platform.projects, save: (id, design) => saveDesign(id, design, profile) },
       {
