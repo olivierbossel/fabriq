@@ -56,6 +56,8 @@ export const editor3dEn = {
     inside: (a: string, b: string) => `${a} is inside ${b}`,
     move: "Move to a free place",
     none: "No free place at this height: move or remove one of them.",
+    ended: (names: string) => `${names} put at the right end`,
+    full: "No free place left at this height.",
     pick: `No free place at this height. Pick a fix:`,
     lower: (c: string, h: string, n: number) => `Lower ${c} to ${h} mm${n ? ` (${n} ${n === 1 ? "shelf" : "shelves"} removed)` : ""}`,
     base: (n: number, w: string) => n === 1 ? `Add a base unit under it (+${w} mm)` : `Add ${n} base units under them (+${w} mm)`,

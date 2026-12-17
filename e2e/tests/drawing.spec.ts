@@ -107,4 +107,42 @@ test.describe("Drawing step and drawing conversion", () => {
     await expect(conversion.getByRole("textbox", { name: "Feedback" })).toHaveValue("");
     await expect(conversion.getByRole("button", { name: /^Validate/ })).not.toHaveAttribute("aria-disabled", "true");
   });
+
+  test("no two cabinets in the same place: a base unit deleted in the review, and what was read so, once in the project", async ({ app, page }) => {
+    await page.route("http://ai.test/**", async (route) => {
+      const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
+      if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+      const box = (id: string, name: string, height: number, more = {}) => ({ id, name, width: 600, height, depth: 400, columns: [{ sections: [{ kind: "open", shelves: 1 }] }], ...more });
+      const design = { schemaVersion: 1, cabinets: [box("c1", "Base", 800), box("c2", "Column", 2200), box("c3", "Wall A", 600, { placement: { x: 0, y: 0, z: 1400 } }), box("c4", "Wall B", 600, { placement: { x: 700, y: 0, z: 1400 } })] };
+      return route.fulfill({ status: 200, headers: cors, json: { choices: [{ message: { content: JSON.stringify({ design, notes: [], uncertain: [] }) } }] } });
+    });
+    await page.addInitScript(() => {
+      const ok = { ok: true };
+      localStorage.setItem("timbr.settings.ai", JSON.stringify({
+        version: 1,
+        providers: [{ id: "p1", kind: "ollama", name: "Test", baseUrl: "http://ai.test/v1", checks: { m: { checkedAt: "2026-01-01", results: { text: ok, vision: ok, json: ok } } } }],
+        routes: { drawing_intake: { providerId: "p1", model: "m" } },
+      }));
+    });
+    await app.openSample();
+    await app.step("Drawing");
+    const choosing = page.waitForEvent("filechooser");
+    await page.getByRole("button", { name: "Choose a file…" }).click();
+    await (await choosing).setFiles({ name: "kitchen.png", mimeType: "image/png", buffer: PNG });
+    const conversion = page.getByRole("dialog", { name: /kitchen\.png/ });
+    await conversion.getByRole("button", { name: "Read the drawing" }).click();
+    await expect(conversion.getByRole("list", { name: "Versions" }).getByText("v1", { exact: true })).toBeVisible();
+
+    // The base unit goes: the tall one slides under Wall A, which goes to the end. Wall B was read inside it and stays so.
+    await conversion.getByRole("tab", { name: "Values" }).click();
+    await conversion.getByRole("button", { name: "Remove", exact: true }).first().click();
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: /Wall A/ })).toContainText("put at the right end");
+
+    await conversion.getByRole("button", { name: /^Validate/ }).click();
+    const validate = page.getByRole("dialog", { name: /Validate|Keep/ }).last();
+    await validate.getByRole("button", { name: /^(Validate|Create|Add|Replace|Update)/ }).last().click();
+    await expect(conversion).toHaveCount(0);
+    await expect(page.getByRole("img", { name: /^3D view of 3 cabinets/ })).toBeVisible();
+    await expect(page.getByRole("group", { name: "Two cabinets in the same place" })).toHaveCount(0);
+  });
 });

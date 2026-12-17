@@ -57,6 +57,8 @@ export const editor3dDe: typeof editor3dEn = {
     inside: (a: string, b: string) => `${a} steckt in ${b}`,
     move: "An einen freien Platz verschieben",
     none: "Kein freier Platz auf dieser Höhe: einen der beiden verschieben oder löschen.",
+    ended: (names: string) => `Rechts ans Ende gesetzt: ${names}`,
+    full: "Kein freier Platz mehr auf dieser Höhe.",
     pick: `Kein freier Platz auf dieser Höhe. Lösung wählen:`,
     lower: (c: string, h: string, n: number) => `${c} auf ${h} mm senken${n ? ` (${n} ${n === 1 ? "Tablar" : "Tablare"} entfernt)` : ""}`,
     base: (n: number, w: string) => n === 1 ? `Unterschrank darunter hinzufügen (+${w} mm)` : `${n} Unterschränke darunter hinzufügen (+${w} mm)`,
