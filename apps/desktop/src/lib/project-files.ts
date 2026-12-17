@@ -1,12 +1,13 @@
-import { createBuild, ENGINE_VERSION, flattenProject, textureMaps, texturesUsed, type CompanyProfile, type Design, type DesignInput, type ProjectDesignInput, type Texture } from "@timbr/engine";
-import { projectFileName, ProjectFileError, readProjectFile, sceneTextures, writeProjectFile, type ProjectFileContents, type RenderRecord, type Scene } from "@timbr/project-file";
+import { createBuild, ENGINE_VERSION, flattenProject, parseProfile, textureMaps, texturesUsed, type CompanyProfile, type Design, type DesignInput, type ProjectDesignInput, type Texture } from "@timbr/engine";
+import { LIMITS, projectFileName, ProjectFileError, readProjectFile, sceneTextures, writeProjectFile, type ProjectFileContents, type RenderRecord, type Scene } from "@timbr/project-file";
 import { version } from "../../package.json";
 import type { Messages } from "../i18n";
 import { platform, type Platform } from "./platform";
-import type { Project } from "./projects";
+import { currentDesign, storedScene, type Project } from "./projects";
 import { thumbnailRender, withoutRender, withRender, withThumbnail } from "./scene/renders";
 import { textureThumbnail } from "./textures/thumbnail";
-import { imageThumbnail, pngDataUrl, renderThumbnail, type Thumbnail } from "./thumbnail";
+import type { ProjectContent } from "./workspace/project-content";
+import { imageThumbnail, pngDataUrl, pngOf, renderThumbnail, type Thumbnail } from "./thumbnail";
 
 /**
  * Opening and saving `.timbr` project files. Every open project has a row in the project store; a file-backed row
@@ -94,6 +95,30 @@ export async function buildProjectFile(project: Project, profile: CompanyProfile
     createdAt: project.createdAt, app: APP, engineVersion: ENGINE_VERSION, profile: project.profileLink,
   });
   return { bytes, thumbnail: thumb };
+}
+
+/**
+ * The file of a project in the workspace's folder, from its rows as last saved. The same project at the same time gives
+ * the same bytes, so a save cut short is finished with what its record announced.
+ */
+export async function buildWorkspaceFile(c: ProjectContent, asset: (sha256: string) => Promise<Uint8Array | null>, at: string, deps: Deps & Partial<Pick<Platform, "profiles">> = platform): Promise<Uint8Array> {
+  const design = currentDesign(c.design, c.name);
+  const scene = storedScene(c.scene);
+  const assets = [];
+  for (const a of c.assets) {
+    const bytes = await asset(a.sha256);
+    if (bytes) assets.push({ name: a.name, mediaType: a.mediaType, role: a.role, meuble: a.meuble, bytes });
+  }
+  const published = (await deps.profiles?.current())?.profile;
+  const profile = published && parseProfile(published);
+  const carried = profile ? await projectTextures(design, profile, deps, scene) : { textures: [], assets: [] };
+  const png = c.thumbnail ? pngOf(c.thumbnail) : null;
+  const bytes = await writeProjectFile({
+    name: c.name, customer: c.customer, notes: c.notes, design, scene, assets: [...assets, ...carried.assets], textures: carried.textures, thumbnail: png,
+    createdAt: c.createdAt, app: APP, engineVersion: ENGINE_VERSION, profile: c.profileLink, now: () => new Date(at),
+  });
+  if (bytes.length > LIMITS.fileBytes) throw new Error("too_large: the project file");
+  return bytes;
 }
 
 /** Writes of one project run one after the other, never at the same time. */

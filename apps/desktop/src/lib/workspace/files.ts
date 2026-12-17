@@ -8,16 +8,21 @@ import { folderErrorCode } from "../folders/errors";
  *
  *   workspace.json                        id and name
  *   items/<kind>.<id>.<number>.json       one version of an item (project, texture, profile, settings…), never changed
- *   assets/<sha256>                       drawings, renders, texture images
+ *   projects/<year>/<month>/<name>/…      each project as a file, with its drawings and renders (see `project-folder.ts`)
+ *   assets/<sha256>                       texture images, documents of past jobs
  *   items/moved.json                      the workspace is in another folder now: nothing more is written here
  *   locks/<project>.json                  who has a project open (see `locks.ts`)
  *
  * Each change of an item creates its next number, so two people saving at once cannot overwrite each other: the second
  * finds the number taken. A file still being written, or damaged, does not match its checksum and is skipped. An item
  * is deleted by a version that says so; one that is merely absent never deletes anything.
+ *
+ * A project's version says what the project is and which files in its folder are Fabriq's; its drawings and renders are
+ * in its project file. Before version 2 of that record they were in `assets/`, and there was no folder.
  */
 export const FORMAT = "timbr.workspace";
 export const FORMAT_VERSION = 1;
+const versionOf = (kind: string) => (kind === "project" ? 2 : FORMAT_VERSION);
 
 /** The connected folder, with paths inside it. */
 export interface SharedFiles {
@@ -26,6 +31,12 @@ export interface SharedFiles {
   create(path: string, bytes: Uint8Array): Promise<void>;
   replace(path: string, bytes: Uint8Array): Promise<void>;
   delete(path: string): Promise<void>;
+  /** Makes a folder, with those it is in. `exists:` when it is there. */
+  makeDir(path: string): Promise<void>;
+  /** `exists:` when the name is taken. */
+  rename(from: string, to: string): Promise<void>;
+  /** Deletes an empty folder; one that is gone is fine. */
+  removeDir(path: string): Promise<void>;
 }
 
 export const KINDS = ["settings", "keys", "profile", "texture", "project", "job", "calibration"] as const;
@@ -33,7 +44,7 @@ export type Kind = (typeof KINDS)[number];
 
 const ItemSchema = z.object({
   format: z.literal(FORMAT),
-  v: z.literal(FORMAT_VERSION),
+  v: z.number().int().positive(),
   app: z.string().max(40),
   kind: z.string(),
   id: z.string(),
@@ -46,6 +57,8 @@ const ItemSchema = z.object({
 });
 
 export interface SharedItem {
+  /** The version of the record; written as the one of its kind. */
+  v?: number;
   app: string;
   kind: Kind;
   id: string;
@@ -89,11 +102,14 @@ export async function writeIdentity(files: SharedFiles, w: Identity, replace = f
   await (replace ? files.replace("workspace.json", bytes) : files.create("workspace.json", bytes));
 }
 
-/** A folder name every system takes: no reserved characters, no trailing dot or space. */
-export function folderNameOf(name: string): string {
+/** A folder name every system takes: no reserved characters or names, no trailing dot or space. */
+export function folderNameOf(name: string, none = "workspace"): string {
   // eslint-disable-next-line no-control-regex
-  const safe = name.normalize("NFC").replace(/[<>:"/\\|?*\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().replace(/^\.+/, "").slice(0, 60).replace(/[. ]+$/, "");
-  return safe || "workspace";
+  const safe = name.normalize("NFC").replace(/[<>:"/\\|?*\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().replace(/^[. ]+/, "");
+  const short = [...safe].slice(0, 60).join("").replace(/[. ]+$/, "");
+  // Names of devices on Windows, with or without an extension.
+  if (/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(short)) return `_${short}`;
+  return short || none;
 }
 
 export const keyOf = (kind: string, id: string): string => `${kind}.${id}`;
@@ -148,9 +164,28 @@ const PARALLEL = 3;
  * Copies every version and file that is not in the other folder yet, with its number: the history goes along, and the
  * computers that come later go on from where they were. Files first, so no item is there without those it needs.
  */
-export async function copyAll(from: SharedFiles, to: SharedFiles, o: { asset?: (sha: string) => Promise<Uint8Array>; onStep?: (done: number, total: number) => void } = {}): Promise<void> {
+export async function copyAll(
+  from: SharedFiles, to: SharedFiles,
+  o: { asset?: (sha: string) => Promise<Uint8Array>; onStep?: (done: number, total: number) => void; /** What an earlier copy saw of the project folders. */ seen?: Map<string, string> } = {},
+): Promise<void> {
   const none = missing([] as FolderEntry[]);
-  const todo: Array<{ dir: string; name: string; there: boolean }> = [];
+  const todo: Array<{ dir: string; name: string; there: boolean; root?: string }> = [];
+  // The projects' folders with all that is in them, also what people put there. A project file may change and keep its size.
+  const walk = async (dir: string): Promise<void> => {
+    const there = new Map((await to.list(dir).catch(none)).map((f) => [f.name, f.size]));
+    for (const f of await from.list(dir).catch(none)) {
+      const path = `${dir}/${f.name}`;
+      if (f.dir) {
+        await walk(path);
+        continue;
+      }
+      const stamp = `${f.size}.${f.modified}`;
+      if (o.seen?.get(path) === stamp) continue;
+      o.seen?.set(path, stamp);
+      if (f.name.endsWith(".timbr") || there.get(f.name) !== f.size) todo.push({ dir, name: f.name, there: there.has(f.name), root: "projects" });
+    }
+  };
+  await walk("projects");
   for (const [dir, ours] of [["assets", /^[0-9a-f]{64}$/], ["items", ITEM]] as const) {
     const there = new Map((await to.list(dir).catch(none)).map((f) => [f.name, f.size]));
     for (const f of await from.list(dir).catch(none)) {
@@ -171,8 +206,8 @@ export async function copyAll(from: SharedFiles, to: SharedFiles, o: { asset?: (
     }
     o.onStep?.(++done, total);
   };
-  for (const dir of ["assets", "items"]) {
-    const list = todo.filter((f) => f.dir === dir);
+  for (const dir of ["assets", "projects", "items"]) {
+    const list = todo.filter((f) => (f.root ?? f.dir) === dir);
     const next = async (): Promise<void> => {
       const f = list.shift();
       if (!f) return;
@@ -193,19 +228,19 @@ export async function readItem(files: SharedFiles, kind: Kind, id: string, numbe
     throw new Error(`damaged: ${kind} ${id} ${number} is incomplete`);
   }
   const head = z.object({ format: z.literal(FORMAT), v: z.number() }).safeParse(data);
-  if (head.success && head.data.v > FORMAT_VERSION) throw new Error(`newer: ${kind} ${id} needs a newer Fabriq`);
+  if (head.success && head.data.v > versionOf(kind)) throw new Error(`newer: ${kind} ${id} needs a newer Fabriq`);
   const r = ItemSchema.safeParse(data);
   if (!r.success || r.data.kind !== kind || r.data.id !== id || r.data.number !== number || (await checksumOf(data as object)) !== r.data.checksum) {
     throw new Error(`damaged: ${kind} ${id} ${number} is not what was saved`);
   }
-  const { format: _f, v: _v, checksum: _c, ...item } = r.data;
+  const { format: _f, checksum: _c, ...item } = r.data;
   return { ...item, kind, data: r.data.data ?? null };
 }
 
 /** Creates a version. `exists:` when the number is taken. */
 export async function writeItem(files: SharedFiles, item: SharedItem): Promise<void> {
   // Through JSON once, so that the checksum is of what a reader parses (absent instead of undefined).
-  const doc = JSON.parse(JSON.stringify({ format: FORMAT, v: FORMAT_VERSION, ...item, checksum: "" })) as object;
+  const doc = JSON.parse(JSON.stringify({ format: FORMAT, ...item, v: versionOf(item.kind), checksum: "" })) as object;
   await files.create(itemFile(item.kind, item.id, item.number), bytesOf({ ...doc, checksum: await checksumOf(doc) }));
 }
 

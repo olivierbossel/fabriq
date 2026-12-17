@@ -13,7 +13,7 @@ describe("the files of a workspace", () => {
     await writeItem(files, item());
     await writeItem(files, item({ number: 2, deleted: true, data: null }));
     expect((await listItems(files)).get("project.p1")).toEqual({ kind: "project", id: "p1", numbers: [2, 1] });
-    expect(await readItem(files, "project", "p1", 1)).toEqual({ ...item(), data: { a: 1 } });
+    expect(await readItem(files, "project", "p1", 1)).toEqual({ ...item(), v: 2, data: { a: 1 } });
     expect((await readItem(files, "project", "p1", 2)).deleted).toBe(true);
   });
 
@@ -37,7 +37,7 @@ describe("the files of a workspace", () => {
     await expect(readItem(files, "project", "p1", 1)).rejects.toThrow("damaged");
     put(disk, "items/project.p1.000002.json", whole);
     await expect(readItem(files, "project", "p1", 2)).rejects.toThrow("damaged");
-    put(disk, path, new TextEncoder().encode(text.replace('"v":1', '"v":2')));
+    put(disk, path, new TextEncoder().encode(text.replace('"v":2', '"v":3')));
     await expect(readItem(files, "project", "p1", 1)).rejects.toThrow("newer");
   });
 
@@ -76,5 +76,11 @@ describe("the files of a workspace", () => {
   it("makes folder names every system takes", () => {
     expect(folderNameOf('Atelier: "Dupont/Fils"?.')).toBe("Atelier Dupont Fils");
     expect(folderNameOf("...")).toBe("workspace");
+    expect(folderNameOf(" .. ", "Project")).toBe("Project");
+    expect(folderNameOf("Aux.")).toBe("_Aux");
+    expect(folderNameOf("con.1")).toBe("_con.1");
+    expect(folderNameOf("Console")).toBe("Console");
+    expect(folderNameOf("Cuisine e\u0301te\u0301")).toBe("Cuisine été");
+    expect(folderNameOf(`${"a".repeat(59)} b`)).toBe("a".repeat(59));
   });
 });

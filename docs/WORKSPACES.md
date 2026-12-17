@@ -22,9 +22,27 @@ The other computers then read "Moved to another folder", with the new place. Cho
 
 If the current folder does not answer, Fabriq asks first: only what is on this computer goes to the new one.
 
+## The projects in the folder
+
+Each project has a folder of its own, by year and month of its creation:
+
+```
+projects/2026/12/Kitchen Dupont/
+  Kitchen Dupont.timbr     the whole project
+  Drawings/  Renders/      copies to look at
+```
+
+- A new name renames the folder. If one of its files is open on another computer, the old name stays until the next save.
+- You can add files of your own: they stay, also when the project is deleted.
+- Two projects can't have the same name. If two computers offline give the same one, the second folder is "Kitchen Dupont 2".
+- You can put an earlier `.timbr` back from a backup, under the same name: it counts the next time the project is opened.
+- Do not move or rename these folders by hand: Fabriq would make the project's folder again at the next save.
+
+Projects from before these folders get theirs the first time Fabriq opens the workspace. Update Fabriq on every computer at the same time: an older one says "Update Fabriq".
+
 ## Every day
 
-Changes save by themselves and reach the others within seconds. There is nothing to publish.
+A project is sent when you **Save** it (⌘S, Ctrl+S); until then its changes are on your computer only. Its name, customer and notes, the profile, the settings and the textures save by themselves. They reach the others within seconds.
 
 - **Offline:** go on working. The menu says how many changes wait, and they are sent when the server answers.
 - **A project someone has open** is read-only for you, with their name. You see their changes as they are saved. **Edit anyway** is for when their computer was left on.
@@ -68,4 +86,4 @@ Give each folder a default real size: it is used when the file name does not say
 | Moved to another folder | Settings › Workspace › Change its folder…, and choose the folder named there. |
 | There is no workspace in this folder | Choose the folder that holds `workspace.json`. |
 
-Back up the workspace's folder like any other: it is plain files. Do not rename or edit what is inside.
+Back up the workspace's folder like any other: it is plain files. Do not rename or edit what is in `items`, `assets` and `locks`.

@@ -1,5 +1,5 @@
 //! A connected folder of this computer (or a network drive the system mounted).
-use super::{hidden, parts, Entry};
+use super::{hidden, litter, parts, Entry};
 use std::io::{ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
 
@@ -123,6 +123,36 @@ pub fn create_dir(root: &Path, path: &str) -> Result<(), String> {
     }
 }
 
+/// Creates a folder that is not there yet. `exists:` when it is, so that two computers never share one by accident.
+pub fn make_dir(root: &Path, path: &str) -> Result<(), String> {
+    std::fs::create_dir(resolve_new(root, path)?).map_err(|e| coded(root, e))
+}
+
+/// Renames a file or a folder. `exists:` when the name is taken by something else (capitals alone may change).
+pub fn rename(root: &Path, from: &str, to: &str) -> Result<(), String> {
+    let (from, to) = (resolve(root, from)?, resolve_new(root, to)?);
+    if std::fs::symlink_metadata(&to).is_ok() && to.canonicalize().ok().as_ref() != Some(&from) {
+        return Err(format!("exists: {}", to.display()));
+    }
+    std::fs::rename(&from, &to).map_err(|e| coded(root, e))
+}
+
+/// Deletes a folder with nothing in it but what the system left there. `exists:` when it holds something.
+pub fn remove_dir(root: &Path, path: &str) -> Result<(), String> {
+    let dir = match resolve(root, path) {
+        Err(e) if e.starts_with("not_found:") => return Ok(()),
+        r => r?,
+    };
+    let names: Vec<_> = std::fs::read_dir(&dir).map_err(|e| coded(root, e))?.filter_map(Result::ok).map(|e| e.file_name()).collect();
+    if !names.iter().all(|n| n.to_str().is_some_and(litter)) {
+        return Err(format!("exists: {path} is not empty"));
+    }
+    for n in names {
+        std::fs::remove_file(dir.join(n)).map_err(|e| coded(root, e))?;
+    }
+    std::fs::remove_dir(&dir).map_err(|e| coded(root, e))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -162,6 +192,30 @@ mod tests {
         assert!(list(&root, "locks").unwrap().is_empty());
         assert!(delete(&root, "locks").unwrap_err().starts_with("invalid:"), "never a folder");
         assert!(delete(&root, "../x").unwrap_err().starts_with("invalid:"));
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn folders_are_made_once_renamed_and_removed_when_empty() {
+        let root = tempdir();
+        make_dir(&root, "Kitchen").unwrap();
+        assert!(make_dir(&root, "Kitchen").unwrap_err().starts_with("exists:"));
+        assert!(make_dir(&root, "none/Kitchen").unwrap_err().starts_with("not_found:"));
+        create_new(&root, "Kitchen/a.timbr", b"x").unwrap();
+        make_dir(&root, "Bath").unwrap();
+        // An empty folder would be replaced without a word on macOS and Linux.
+        assert!(rename(&root, "Kitchen", "Bath").unwrap_err().starts_with("exists:"));
+        assert!(rename(&root, "none", "Other").unwrap_err().starts_with("not_found:"));
+        assert!(rename(&root, "Kitchen", "../out").unwrap_err().starts_with("invalid:"));
+        rename(&root, "Kitchen", "kitchen").unwrap();
+        rename(&root, "kitchen", "Kitchen 2").unwrap();
+        assert_eq!(read(&root, "Kitchen 2/a.timbr", 10).unwrap(), b"x");
+        assert!(remove_dir(&root, "Kitchen 2").unwrap_err().starts_with("exists:"));
+        delete(&root, "Kitchen 2/a.timbr").unwrap();
+        std::fs::write(root.join("Kitchen 2/.DS_Store"), b"").unwrap();
+        remove_dir(&root, "Kitchen 2").unwrap();
+        remove_dir(&root, "Kitchen 2").unwrap();
+        assert_eq!(list(&root, "").unwrap().len(), 1);
         std::fs::remove_dir_all(&root).unwrap();
     }
 

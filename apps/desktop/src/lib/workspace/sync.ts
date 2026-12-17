@@ -1,4 +1,5 @@
 import type { CompanyProfileInput } from "@timbr/engine";
+import { sha256Hex, type ProjectFileContents } from "@timbr/project-file";
 import type { ConnectedFolder, FoldersApi } from "../folders/api";
 import { folderErrorCode, type FolderErrorCode } from "../folders/errors";
 import { profileProblems } from "../profile-edit";
@@ -10,6 +11,8 @@ import {
   type Found, type Kind, type SharedFiles, type SharedItem,
 } from "./files";
 import { UNSENT, type ItemStore, type LocalItem } from "./items";
+import { contentOf, withFile, type ProjectContent } from "./project-content";
+import { dropCopies, folderOf, projectFileIn, projectPath, removeProject, sameFile, settle, stampOf, writeCopies, type ProjectFile } from "./project-folder";
 import { openLock, type Access, type Lock, type LockHandle } from "./locks";
 import { merge } from "./merge";
 import type { Workspace, WorkspacesApi } from "./registry";
@@ -21,10 +24,14 @@ import { foreignKeys, parseSettingsData, sameSettings, servicesOf, sharesOf, sta
  *
  * Changed on both sides: the profile and the settings are merged field by field (`merge.ts`); a project is kept twice,
  * mine as a copy; a change wins over a deletion; of the rest, mine is the next version.
+ *
+ * A project is sent as its record, then as the file in its folder (`project-folder.ts`). The record comes first: its
+ * number decides between two people saving at once. The one before it is dropped once the file is written, so a file that
+ * matches the older one is a save cut short, and a file that matches none was put there by hand: that one counts.
  */
 
-/** Versions kept in the folder. Those of the profile and the settings are all kept: they are the history. */
-const KEPT: Partial<Record<Kind, number>> = { project: 20, texture: 3, job: 3, calibration: 3, keys: 3 };
+/** Versions kept in the folder (of a project only the last, once its file is written). Those of the profile and the settings are all kept: they are the history. */
+const KEPT: Partial<Record<Kind, number>> = { texture: 3, job: 3, calibration: 3, keys: 3 };
 /** A change soon after one's own last one takes its place in the history. */
 const SAME_EDIT_MS = 10 * 60 * 1000;
 const PARALLEL = 3;
@@ -62,6 +69,13 @@ export interface SyncDeps {
   /** The profile is being typed in: it is not replaced now. */
   typing(): boolean;
   copyName(name: string, author: string): string;
+  projectFile: {
+    /** The bytes of a project's `.timbr`, the same for the same project and `at`. Rejects for a design that is not valid. */
+    build(c: ProjectContent, asset: (sha: string) => Promise<Uint8Array | null>, at: string): Promise<Uint8Array>;
+    read(bytes: Uint8Array): Promise<ProjectFileContents>;
+    /** Adds the textures it carries that are not here. */
+    textures(c: ProjectFileContents): Promise<unknown>;
+  };
   me: Lock;
   app: string;
   now?: () => Date;
@@ -70,11 +84,35 @@ export interface SyncDeps {
 const profileOf = (data: unknown): CompanyProfileInput => JSON.parse((data as { profile: string }).profile) as CompanyProfileInput;
 /** Each computer numbers its own snapshots of the profile. */
 const plainProfile = (p: CompanyProfileInput): CompanyProfileInput => ({ ...p, version: 0 }) as CompanyProfileInput;
+/** What is known of a project's folder since it was last in step (its item's `base`). */
+interface Kept {
+  file: ProjectFile | null;
+  /** The drawings and renders in its file. */
+  assets: string[];
+  /** When it was sent. */
+  at: string;
+  /** Not yet: the file, or the deletion of the folder, still has to follow the record. */
+  written: boolean;
+  /** Files Fabriq wrote before and that are not of the project any more, from the project's folder. */
+  drop: string[];
+  removed?: boolean;
+  /** How the file looked when it was last read or written. */
+  seen?: string | null;
+}
+const shasOf = (data: unknown): string[] => ((data as { project_assets?: Array<{ sha256: string }> } | null)?.project_assets ?? []).map((a) => a.sha256);
+/** A project's rows without what its record adds. */
+const rowsOf = (data: unknown): unknown => {
+  if (!data || typeof data !== "object") return data;
+  const { file: _, ...rows } = data as { file?: unknown };
+  return rows;
+};
+
 const newId = () => crypto.randomUUID().replace(/-/g, "");
 
 /** A connected folder, with paths inside it. */
 export const filesOf = (f: FoldersApi, id: string): SharedFiles => ({
   list: (p) => f.list(id, p), read: (p) => f.read(id, p), create: (p, b) => f.create(id, p, b), replace: (p, b) => f.replace(id, p, b), delete: (p) => f.delete(id, p),
+  makeDir: (p) => f.makeDir(id, p), rename: (a, b) => f.rename(id, a, b), removeDir: (p) => f.removeDir(id, p),
 });
 
 export type WorkspaceSync = ReturnType<typeof createSync>;
@@ -145,6 +183,166 @@ export function createSync(d: SyncDeps) {
       if (!noPassword(e)) throw e;
       set({ locked: true });
     }
+  };
+
+  /* Project folders -------------------------------------------------------------------------------- */
+
+  /** By project; read once from the store. */
+  let keeps: Map<string, Kept> | null = null;
+  const kept = async (): Promise<Map<string, Kept>> => {
+    if (keeps) return keeps;
+    const out = new Map<string, Kept>();
+    for (const l of await d.items.list()) {
+      const b = l.kind === "project" && l.number > 0 ? await d.items.base("project", l.id) : null;
+      if (b) out.set(l.id, JSON.parse(b) as Kept);
+    }
+    return (keeps = out);
+  };
+  const keep = async (id: string, k: Kept | null, number: number, changes: LocalItem["changes"]) => {
+    const all = await kept();
+    if (k) all.set(id, k);
+    else all.delete(id);
+    await d.items.mark("project", id, number, changes, k && JSON.stringify(k));
+  };
+  const local1 = async (id: string) => (await d.items.list()).find((l) => l.kind === "project" && l.id === id);
+
+  /** The project files whose drawings and renders are here already. */
+  const unpacked = new Map<string, string>();
+  const unpack = async (f: SharedFiles, id: string, k: Kept): Promise<void> => {
+    if (!k.file || unpacked.get(id) === k.file.sha256) return;
+    const c = await d.projectFile.read(await f.read(k.file.path));
+    for (const a of c.assets) await d.items.writeFile(a.sha256, a.bytes);
+    unpacked.set(id, k.file.sha256);
+  };
+  /** Brings a file from the project file that has it, else from `assets/`. */
+  const bring = async (f: SharedFiles, sha: string): Promise<void> => {
+    for (const [id, k] of await kept()) {
+      if (!k.assets.includes(sha)) continue;
+      await unpack(f, id, k).catch(() => {});
+      if (await d.items.readFile(sha).then(() => true, () => false)) return;
+    }
+    await d.items.writeFile(sha, await readAsset(f, sha));
+  };
+  const assetBytes = (f: SharedFiles) => async (sha: string): Promise<Uint8Array | null> => {
+    const here = () => d.items.readFile(sha).catch(() => null);
+    const b = await here();
+    if (b) return b;
+    await bring(f, sha).catch((e) => {
+      if (fails(e)) throw e;
+    });
+    return here(); // nothing: it is only on the computer that added it
+  };
+
+  const pushProject = async (f: SharedFiles, x: Found | undefined, l: LocalItem, number: number): Promise<void> => {
+    const before = (await kept()).get(l.id) ?? null;
+    const at = now().toISOString();
+    if (l.gone) {
+      if (l.number > 0) await create(f, "project", l.id, x, number, null, true);
+      const left = l.number > 0 && before?.file ? { ...before, written: false, removed: true } : null;
+      await keep(l.id, left, l.number > 0 ? number : 0, l.changes);
+      return finish(f, l.id, x);
+    }
+    const c = await d.items.read("project", l.id);
+    if (!c) return;
+    const content = contentOf(c.data);
+    const bytes = assetBytes(f);
+    const built = await d.projectFile.build(content, bytes, at).catch((e) => {
+      if (fails(e)) throw e;
+      return null; // a design from long ago that is not valid: its record keeps it as it is
+    });
+    if (!built) {
+      await sendFiles(f, c.files);
+      await create(f, "project", l.id, x, number, { ...(c.data as object), file: before?.file ?? undefined });
+      return keep(l.id, { file: before?.file ?? null, assets: [], at, written: true, drop: [], seen: before?.seen }, number, c.changes);
+    }
+    const place = await settle(f, content.name, content.createdAt, before?.file ?? null, now());
+    let copies: Awaited<ReturnType<typeof writeCopies>> | null = null;
+    let file: ProjectFile;
+    try {
+      copies = await writeCopies(f, place.folder, content.assets, bytes, before?.file?.files ?? []);
+      file = { path: projectPath(place.folder), name: place.name, sha256: await sha256Hex(built), size: built.length, files: copies.files };
+      await create(f, "project", l.id, x, number, { ...(c.data as object), file });
+    } catch (e) {
+      if (copies) await dropCopies(f, place.folder, copies.made);
+      await place.undo();
+      throw e;
+    }
+    const old = before?.file && before.file.path.slice(folderOf(before.file).length + 1);
+    const drop = [...(before?.drop ?? []), ...copies.gone.map((g) => g.path), ...(old ? [old] : [])]
+      .filter((p) => !file.files.some((k) => sameFile(k.path, p)) && `${place.folder}/${p}` !== file.path);
+    await keep(l.id, { file, assets: content.assets.map((a) => a.sha256), at, written: false, drop }, number, c.changes);
+    unpacked.set(l.id, file.sha256);
+    await finish(f, l.id, x, built).catch((e) => {
+      // Open somewhere on Windows: written in a later cycle, nothing else waits for it.
+      throw isCode(e, "denied") ? new Error("failed: the project file is in use") : e;
+    });
+  };
+
+  /** Writes the file of a project whose record is in the folder, and drops what was there before it. */
+  const finish = async (f: SharedFiles, id: string, x: Found | undefined, built?: Uint8Array): Promise<void> => {
+    const k = (await kept()).get(id);
+    if (!k || k.written || !k.file) return;
+    const l = await local1(id);
+    if (!l) return;
+    const same = l.changed ? UNSENT : l.changes;
+    if (k.removed) {
+      await removeProject(f, k.file);
+      await keep(id, null, l.number, same);
+    } else {
+      let bytes = built;
+      if (!bytes) {
+        const c = l.gone || l.changed ? null : await d.items.read("project", id);
+        if (!c) return; // the next version brings its own file
+        bytes = await d.projectFile.build(contentOf(c.data), assetBytes(f), k.at);
+        if ((await sha256Hex(bytes)) !== k.file.sha256) return keep(id, k, l.number, UNSENT);
+      }
+      const folder = folderOf(k.file);
+      // Only its capitals changed: to Windows and macOS the old file is the new one, and must not be deleted after it.
+      const again = k.drop.find((p) => sameFile(`${folder}/${p}`, k.file!.path));
+      if (again) await f.rename(`${folder}/${again}`, k.file.path).catch(() => {});
+      await f.replace(k.file.path, bytes);
+      for (const p of k.drop) if (p !== again) await f.delete(`${folder}/${p}`).catch(() => {});
+      await keep(id, { ...k, written: true, drop: [], seen: await stampOf(f, k.file.path) }, l.number, same);
+      for (const dir of ["Drawings", "Renders"]) if (k.drop.length) await f.removeDir(`${folder}/${dir}`).catch(() => {});
+    }
+    for (const n of x?.numbers ?? []) if (n < l.number) await deleteItem(f, "project", id, n).catch(() => {});
+  };
+
+  /**
+   * Whether the project's file was changed by hand (put back from a backup, worked on elsewhere): then the project is
+   * what it says. Called when the project is opened here to be edited.
+   */
+  const inspect = async (id: string): Promise<void> => {
+    const k = (await kept()).get(id);
+    if (!state.folder || !state.workspace?.ready || !k?.file || !k.written) return;
+    const f = files();
+    const seen = await stampOf(f, k.file.path);
+    if (seen === null || seen === k.seen) return; // moved or deleted by hand: the next save writes it again
+    const bytes = await f.read(k.file.path);
+    const sha = await sha256Hex(bytes);
+    const l = await local1(id);
+    if (!l || l.gone) return;
+    if (sha !== k.file.sha256) {
+      const numbers = (await listItems(f)).get(keyOf("project", id))?.numbers ?? [];
+      if (numbers[0] !== l.number) return; // someone has just saved it
+      for (const n of numbers.slice(1)) {
+        const older = await readItem(f, "project", id, n).catch(() => null);
+        if (older && projectFileIn(older.data)?.sha256 === sha) return; // a save cut short
+      }
+      const c = await d.projectFile.read(bytes).catch(() => null);
+      if (!c) return;
+      if (l.changed || l.draft) await keepCopy(id);
+      const mine = await d.items.read("project", id, true);
+      if (!mine) return;
+      const next = { ...k, seen };
+      await d.items.write("project", id, withFile(mine.data, c, now().toISOString()), l.number, mine.changes, JSON.stringify(next));
+      for (const a of c.assets) await d.items.writeFile(a.sha256, a.bytes);
+      await d.projectFile.textures(c).catch(() => {});
+      await keep(id, next, l.number, UNSENT);
+      itemsPulled.emit(new Set([keyOf("project", id)]));
+      return;
+    }
+    await keep(id, { ...k, seen }, l.number, l.changed ? UNSENT : l.changes);
   };
 
   /* From the folder -------------------------------------------------------------------------------- */
@@ -234,20 +432,33 @@ export function createSync(d: SyncDeps) {
     else if (x.kind === "profile") await pullProfile(item, l);
     else {
       let at = l?.changes ?? 0;
+      const data = item.deleted ? null : rowsOf(item.data);
+      const project = x.kind === "project";
+      const file = project ? projectFileIn(item.data) : null;
+      const had = project ? (await kept()).get(x.id) : undefined;
+      // Without a file it is from before project folders, or cannot have one: known by its version.
+      const next: Kept | null = file || (project && !item.deleted && (item.v ?? 1) > 1) ? { file, assets: file ? shasOf(data) : [], at: item.at, written: true, drop: [] } : null;
+      const mark = (changes: LocalItem["changes"], k: Kept | null | undefined) => (project ? keep(x.id, k ?? null, item.number, changes) : d.items.mark(x.kind, x.id, item.number, changes));
       if (l?.changed || l?.draft) {
         const mine = l.gone ? null : await d.items.read(x.kind, x.id, true);
         at = mine?.changes ?? at;
-        if (!item.deleted && mine && !l.draft && stable(mine.data) === stable(item.data)) {
-          await d.items.mark(x.kind, x.id, item.number, mine.changes);
+        // As last saved here: only the number is new, and unsaved changes stay.
+        const saved = l.draft ? await d.items.read(x.kind, x.id) : mine;
+        if (data && saved && stable(saved.data) === stable(data)) {
+          await mark(saved.changes, next);
           return true;
         }
-        if (mine && (item.deleted || x.kind !== "project")) {
-          await d.items.mark(x.kind, x.id, item.number, UNSENT);
+        if (mine && (item.deleted || !project)) {
+          await mark(UNSENT, had && { ...had, written: true });
           return true;
         }
         if (mine) await keepCopy(x.id);
       }
-      await d.items.write(x.kind, x.id, item.deleted ? null : item.data, item.number, at);
+      await d.items.write(x.kind, x.id, data, item.number, at, next && JSON.stringify(next));
+      if (project) {
+        if (next) (await kept()).set(x.id, next);
+        else (await kept()).delete(x.id);
+      }
     }
     return true;
   };
@@ -267,8 +478,8 @@ export function createSync(d: SyncDeps) {
       edits.set(kind, { number, since: same ? last.since : now().getTime() });
       if (same) await drop(last.number);
     }
-    const kept = KEPT[kind];
-    if (kept) for (const n of (x?.numbers ?? []).filter((n) => n <= number - kept)) await drop(n);
+    const most = KEPT[kind];
+    if (most) for (const n of (x?.numbers ?? []).filter((n) => n <= number - most)) await drop(n);
   };
 
   const sendFiles = async (f: SharedFiles, list: readonly string[]) => {
@@ -301,6 +512,7 @@ export function createSync(d: SyncDeps) {
       set({ protected: !!sealed });
       return d.items.mark("keys", "main", sealed ? number : l.number, l.changes, sealed);
     }
+    if (l.kind === "project") return pushProject(f, x, l, number);
     if (l.gone) {
       if (l.number > 0) await create(f, l.kind, l.id, x, number, null, true);
       return d.items.mark(l.kind, l.id, l.number > 0 ? number : 0, l.changes);
@@ -372,7 +584,10 @@ export function createSync(d: SyncDeps) {
       if (w.ready) {
         // What is still newer in the folder is not written over.
         const damaged = (x: Found | undefined, l: LocalItem) => !!x && x.numbers[0]! > l.number;
-        const outgoing = inOrder([...local.values()].filter(toSend));
+        // Projects from before project folders get theirs, once: the first computer that comes does it.
+        const all = await kept();
+        const without = (l: LocalItem) => l.kind === "project" && !l.gone && l.number > 0 && !all.has(l.id) && found.get(keyOf(l.kind, l.id))?.numbers[0] === l.number;
+        const outgoing = inOrder([...local.values()].filter((l) => toSend(l) || without(l)));
         if (outgoing.length) set({ phase: "saving", waiting: outgoing.length });
         for (const l of outgoing) {
           const x = found.get(keyOf(l.kind, l.id));
@@ -385,9 +600,18 @@ export function createSync(d: SyncDeps) {
             if (!isCode(e, "exists") && !isCode(e, "busy")) error = folderErrorCode(e);
           }
         }
+        for (const [id, k] of all) {
+          const l = k.written ? null : local.get(keyOf("project", id));
+          const x = found.get(keyOf("project", id));
+          if (!l || outgoing.includes(l) || (x?.numbers[0] ?? 0) > l.number) continue;
+          await finish(f, id, x).catch((e) => {
+            if (isCode(e, "offline")) throw e;
+            error = folderErrorCode(e);
+          });
+        }
         local = await localItems();
       }
-      const waiting = [...local.values()].filter(toSend).length;
+      const waiting = [...local.values()].filter((l) => toSend(l) || (l.kind === "project" && keeps?.get(l.id)?.written === false)).length;
       set({ phase: newer ? "newer" : waiting ? "saving" : "saved", error, waiting });
     } catch (e) {
       if (isCode(e, "newer")) return set({ phase: "newer" });
@@ -407,7 +631,7 @@ export function createSync(d: SyncDeps) {
     if (!state.folder) return Promise.resolve(false);
     const running = fetching.get(sha);
     if (running) return running;
-    const work = readAsset(files(), sha).then((b) => d.items.writeFile(sha, b)).then(() => true, () => false).finally(() => fetching.delete(sha));
+    const work = bring(files(), sha).then(() => true, () => false).finally(() => fetching.delete(sha));
     fetching.set(sha, work);
     return work;
   };
@@ -429,6 +653,7 @@ export function createSync(d: SyncDeps) {
   const use = async (folder: ConnectedFolder) => {
     const before = state.workspace!.folder;
     assets = null;
+    unpacked.clear();
     set({ workspace: await d.registry.update(state.workspace!.id, { folder: folder.id }), folder, phase: "saving", error: null, moved: null });
     if (before && before !== folder.id) await d.folders.remove(before).catch(() => {});
   };
@@ -488,7 +713,7 @@ export function createSync(d: SyncDeps) {
         // The profile and the settings are sent when they differ from what they were when last in step: here, from nothing.
         const compared = l.kind === "profile" || l.kind === "settings";
         if (l.number <= there || (l.changed && !compared) || (l.gone && !there) || (l.kind === "keys" && state.locked)) continue;
-        await d.items.mark(l.kind, l.id, l.number, UNSENT, l.kind === "keys" ? await d.items.base("keys", "main") : null);
+        await d.items.mark(l.kind, l.id, l.number, UNSENT, l.kind === "keys" || l.kind === "project" ? await d.items.base(l.kind, l.id) : null);
       }
       await use(folder);
     }).then(() => one(cycle)),
@@ -506,12 +731,18 @@ export function createSync(d: SyncDeps) {
       const asset = (sha: string) => d.items.readFile(sha);
       try {
         set({ phase: "saving", progress: { done: 0, total: 0 } });
-        await copyAll(from, to, { asset, onStep: (done, total) => set({ progress: { done, total } }) });
+        // Back in a folder it was in before: the projects renamed or deleted since leave nothing behind.
+        for (const x of (await listItems(to)).values()) {
+          const file = x.kind === "project" ? projectFileIn((await newest(to, x, 0).catch(() => null))?.data) : null;
+          if (file && (await kept()).get(x.id)?.file?.path !== file.path) await removeProject(to, file).catch(() => {});
+        }
+        const seen = new Map<string, string>();
+        await copyAll(from, to, { asset, seen, onStep: (done, total) => set({ progress: { done, total } }) });
         await writeIdentity(to, { id: w.id, name: state.workspace!.name }, true);
         await clearMoved(to);
         try {
           await writeMoved(from, folderPlace(folder));
-          await copyAll(from, to, { asset }); // what others sent until then
+          await copyAll(from, to, { asset, seen }); // what others sent until then
         } catch (e) {
           await clearMoved(from).catch(() => {});
           await writeMoved(to, folderPlace(before)).catch(() => {});
@@ -596,6 +827,7 @@ export function createSync(d: SyncDeps) {
         await lock.close(left > 0).catch(() => {});
       };
       locks.add(close);
+      if (lock.access().kind === "edit") void one(() => inspect(id)).catch(() => {});
       return { ...lock, close };
     },
     /** The window goes to another workspace: the others can edit at once. */

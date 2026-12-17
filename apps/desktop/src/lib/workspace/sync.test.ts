@@ -1,6 +1,6 @@
 import { emptySettings } from "@timbr/ai";
 import { projectOf, sampleSwissWorkshop, type CompanyProfileInput } from "@timbr/engine";
-import { sha256Hex } from "@timbr/project-file";
+import { readProjectFile, sha256Hex } from "@timbr/project-file";
 import { describe, expect, it } from "vitest";
 import { sampleDesign } from "../../sample-project";
 import type { ConnectedFolder, FoldersApi, SmbShare } from "../folders/api";
@@ -9,6 +9,7 @@ import { localProfileStore } from "../profiles";
 import { localProjectStore } from "../projects";
 import { listItems, readItem } from "./files";
 import { previewItems } from "./items";
+import { buildWorkspaceFile } from "../project-files";
 import type { Workspace, WorkspacesApi } from "./registry";
 import type { WorkspaceSettings } from "./settings";
 import { createSync } from "./sync";
@@ -25,7 +26,7 @@ async function computer(disk: Disk, name: string, o: { ready?: boolean; placed?:
   const placed = o.placed ?? ready;
   const memory = new Map<string, string>();
   const storage = { getItem: (k: string) => memory.get(k) ?? null, setItem: (k: string, v: string) => void memory.set(k, v) };
-  const at = { online: true, other: true, now: Date.parse("2026-12-16T10:00:00Z"), typing: false };
+  const at = { online: true, other: true, now: Date.parse("2026-12-16T10:00:00Z"), typing: false, /** A file someone has open: it cannot be replaced, nor its folder renamed. */ inUse: "" };
   const keys = new Map<string, string>();
   const live = { settings: { locale: "en", theme: "light", ai: emptySettings() } as WorkspaceSettings, shares: [] as SmbShare[], password: null as string | null };
   let w: Workspace = { id: "w1", name: "Atelier", first: true, folder: placed ? FOLDER.id : ready ? null : FOLDER.id, ready, openedAt: 0 };
@@ -36,10 +37,14 @@ async function computer(disk: Disk, name: string, o: { ready?: boolean; placed?:
   const at1 = diskFiles(disk, () => at.now, () => at.online);
   const at2 = diskFiles(o.other ?? new Map(), () => at.now, () => at.other);
   const on = (id: string) => (id === OTHER.id ? at2 : at1);
+  const free = (path: string) => {
+    if (at.inUse && `${at.inUse}/`.startsWith(`${path}/`)) throw new Error("denied: in use");
+  };
   const folders = {
     locations: async () => [FOLDER, OTHER], remove: async () => {}, adopt: async () => {},
     list: (id: string, p: string) => on(id).list(p), read: (id: string, p: string) => on(id).read(p), create: (id: string, p: string, b: Uint8Array) => on(id).create(p, b),
-    replace: (id: string, p: string, b: Uint8Array) => on(id).replace(p, b), delete: (id: string, p: string) => on(id).delete(p),
+    replace: async (id: string, p: string, b: Uint8Array) => (free(p), on(id).replace(p, b)), delete: (id: string, p: string) => on(id).delete(p),
+    makeDir: (id: string, p: string) => on(id).makeDir(p), rename: async (id: string, a: string, b: string) => (free(a), on(id).rename(a, b)), removeDir: (id: string, p: string) => on(id).removeDir(p),
     shares: { shared: async () => live.shares, apply: async (s: SmbShare[]) => void (live.shares = s) },
     keys: {
       hasPassword: async () => live.password !== null,
@@ -68,16 +73,24 @@ async function computer(disk: Disk, name: string, o: { ready?: boolean; placed?:
   const profiles = localProfileStore(storage);
   const projects = localProjectStore(storage, () => new Date(at.now), undefined, blobs);
   const items = previewItems(storage, blobs, memoryBlobStore());
-  const sync = createSync({
+  const start = () => createSync({
     registry, items, folders, profiles,
     capture: async () => structuredClone(live.settings), apply: async (s) => void (live.settings = { ...live.settings, ...structuredClone(s) }),
     deleteSecret: async (id) => void keys.delete(id), settle: async () => {}, typing: () => at.typing,
-    copyName: (n, author) => `${n} (${author})`, me: { computer: name, name }, app: "1", now: () => new Date(at.now),
+    copyName: (n, author) => `${n} (${author})`, projectFile: { build: (c, asset, at) => buildWorkspaceFile(c, asset, at, { projects, files: null as never }), read: readProjectFile, textures: async () => {} },
+    me: { computer: name, name }, app: "1", now: () => new Date(at.now),
   });
+  let sync = start();
   if (ready) await profiles.seed(profile("Atelier"), "");
   await sync.start();
   return {
-    at, keys, live, profiles, projects, items, sync,
+    at, keys, live, profiles, projects, items,
+    get sync() { return sync; },
+    /** Fabriq is closed and started again. */
+    again: async () => {
+      sync = start();
+      await sync.start();
+    },
     rename: async (n: string) => profiles.publish({ ...(await profiles.current())!.profile, name: n }, ""),
     prof: async () => (await profiles.current())!.profile,
     list: async () => (await projects.list()).map((p) => p.name).sort(),
@@ -254,20 +267,20 @@ describe("a workspace on two computers", () => {
 
   it("stops at what a later Fabriq wrote", async () => {
     const { disk, anna, id } = await pair();
-    disk.set(`items/project.${id}.000002.json`, { bytes: new TextEncoder().encode('{"format":"timbr.workspace","v":2}'), modified: 0 });
+    disk.set(`items/project.${id}.000002.json`, { bytes: new TextEncoder().encode('{"format":"timbr.workspace","v":3}'), modified: 0 });
     await anna.projects.update(id, { customer: "Mine" });
     await anna.sync.sync();
     expect(anna.sync.state().phase).toBe("newer");
     expect(disk.has(`items/project.${id}.000003.json`)).toBe(false);
   });
 
-  it("keeps twenty versions of a project, and the profile's history without each keystroke", async () => {
+  it("keeps the last version of a project, and the profile's history without each keystroke", async () => {
     const { anna, files, id } = await pair();
     for (let i = 0; i < 25; i++) {
       await anna.projects.update(id, { customer: `c${i}` });
       await anna.sync.sync();
     }
-    expect((await listItems(files)).get(`project.${id}`)!.numbers).toHaveLength(20);
+    expect((await listItems(files)).get(`project.${id}`)!.numbers).toEqual([26]);
     for (const n of ["A", "AB", "ABC"]) {
       await anna.rename(n);
       await anna.sync.sync();
@@ -310,6 +323,219 @@ describe("a workspace on two computers", () => {
     await anna.sync.rename("Dupont");
     await marc.sync.sync();
     expect(marc.sync.state().workspace!.name).toBe("Dupont");
+  });
+});
+
+describe("the folders of projects", () => {
+  const AT = "projects/2026/12";
+  const shown = (disk: Disk) => [...disk.keys()].filter((k) => k.startsWith("projects/") && !k.endsWith("/.dir")).map((k) => k.slice(AT.length + 1)).sort();
+  const put = (disk: Disk, path: string, bytes: Uint8Array | string) => disk.set(path, { bytes: typeof bytes === "string" ? new TextEncoder().encode(bytes) : bytes, modified: Math.random() });
+  const fileOf = (disk: Disk, name: string) => disk.get(`${AT}/${name}/${name}.timbr`)!.bytes;
+  const render = (c: Computer, id: string, n: number) => c.projects.addAsset(id, { name: "Render", mediaType: "image/png", role: "render", bytes: new Uint8Array([n, n]) });
+  const edit = async (c: Computer, id: string) => {
+    const l = await c.sync.openProject(id, () => {});
+    await c.sync.pending();
+    await c.sync.sync();
+    await l.close();
+  };
+
+  it("hold the project file, its drawings and its renders; the drawings reach the others through the file", async () => {
+    const { disk, anna, marc, id } = await pair();
+    expect(shown(disk)).toEqual(["Kitchen/Drawings/plan.png", "Kitchen/Kitchen.timbr"]);
+    expect([...disk.keys()].filter((k) => k.startsWith("assets/"))).toEqual([]);
+    const c = await readProjectFile(fileOf(disk, "Kitchen"));
+    expect(c.manifest.name).toBe("Kitchen");
+    expect(c.assets.map((a) => [a.name, a.role])).toEqual([["plan.png", "source"]]);
+    await render(anna, id, 7);
+    const second = await render(anna, id, 8);
+    await anna.sync.sync();
+    expect(shown(disk)).toHaveLength(2); // not saved yet
+    await anna.projects.save(id);
+    await both(anna, marc);
+    expect(shown(disk)).toEqual(["Kitchen/Drawings/plan.png", "Kitchen/Kitchen.timbr", "Kitchen/Renders/Render 2.png", "Kitchen/Renders/Render.png"]);
+    await marc.sync.fillFiles();
+    expect(await marc.projects.readAsset(id, second.sha256)).toEqual(new Uint8Array([8, 8]));
+    // Marc saves it with what came from the folder; a render taken out goes from there too.
+    await marc.projects.removeAsset(id, second.sha256);
+    await marc.projects.save(id);
+    await both(marc, anna);
+    expect(shown(disk)).toHaveLength(3);
+    expect((await readProjectFile(fileOf(disk, "Kitchen"))).assets).toHaveLength(2);
+  });
+
+  it("a computer without the drawings yet saves them all the same", async () => {
+    const { disk, marc, id } = await pair();
+    await marc.projects.update(id, { customer: "Marc's" });
+    await marc.sync.sync();
+    const c = await readProjectFile(fileOf(disk, "Kitchen"));
+    expect(c.manifest.customer).toBe("Marc's");
+    expect(c.assets).toHaveLength(1);
+  });
+
+  it("follow a new name, with what people put there; when a file is open the old name stays until the next save", async () => {
+    const { disk, anna, marc, id } = await pair();
+    put(disk, `${AT}/Kitchen/Quote.pdf`, "mine");
+    await anna.projects.update(id, { name: "Kitchen Dupont" });
+    await both(anna, marc);
+    const named = (n: string) => [`${n}/Drawings/plan.png`, `${n}/${n}.timbr`, `${n}/Quote.pdf`].sort();
+    expect(shown(disk)).toEqual(named("Kitchen Dupont"));
+    await marc.projects.update(id, { name: "kitchen dupont" });
+    await both(marc, anna);
+    expect(shown(disk)).toEqual(named("kitchen dupont"));
+    anna.at.inUse = `${AT}/kitchen dupont/Quote.pdf`;
+    await anna.projects.update(id, { name: "Bath" });
+    await both(anna, marc);
+    expect(shown(disk)).toEqual(named("kitchen dupont"));
+    expect((await readProjectFile(fileOf(disk, "kitchen dupont"))).manifest.name).toBe("Bath");
+    anna.at.inUse = "";
+    await anna.projects.update(id, { customer: "Muller" });
+    await both(anna, marc);
+    expect(shown(disk)).toEqual(named("Bath"));
+    expect(await marc.list()).toEqual(["Bath"]);
+  });
+
+  it("two projects of one name have a folder each", async () => {
+    const { disk, anna, marc } = await pair();
+    put(disk, `${AT}/Bath/photo.jpg`, "a folder someone made");
+    marc.at.online = false;
+    await addProject(marc, "Kitchen");
+    await addProject(anna, "Bath");
+    await anna.sync.sync();
+    marc.at.online = true;
+    await both(marc, anna);
+    expect(shown(disk).filter((k) => k.endsWith(".timbr"))).toEqual(["Bath 2/Bath 2.timbr", "Kitchen 2/Kitchen 2.timbr", "Kitchen/Kitchen.timbr"]);
+    expect(await anna.list()).toEqual(["Bath", "Kitchen", "Kitchen"]);
+  });
+
+  it("a deletion removes only what Fabriq wrote", async () => {
+    const { disk, anna, marc, id } = await pair();
+    const bath = await addProject(anna, "Bath");
+    await anna.sync.sync();
+    put(disk, `${AT}/Kitchen/Quote.pdf`, "mine");
+    put(disk, `${AT}/Kitchen/Drawings/plan.png`, "drawn over");
+    await anna.projects.remove(id);
+    await anna.projects.remove(bath.id);
+    await both(anna, marc);
+    expect(shown(disk)).toEqual(["Kitchen/Drawings/plan.png", "Kitchen/Quote.pdf"]);
+    expect([...disk.keys()].some((k) => k.includes("Bath"))).toBe(false);
+    expect(await marc.list()).toEqual([]);
+    expect((await anna.items.base("project", id))).toBeNull();
+  });
+
+  it("a drawing changed by hand stays, and ours is written beside it", async () => {
+    const { disk, anna, id } = await pair();
+    put(disk, `${AT}/Kitchen/Drawings/plan.png`, "drawn over");
+    await anna.projects.update(id, { customer: "Muller" });
+    await anna.sync.sync();
+    expect(shown(disk)).toEqual(["Kitchen/Drawings/plan 2.png", "Kitchen/Drawings/plan.png", "Kitchen/Kitchen.timbr"]);
+    expect(disk.get(`${AT}/Kitchen/Drawings/plan.png`)!.bytes).toHaveLength(10);
+  });
+
+  it("a save cut short is finished later, and the old file is not taken for a change", async () => {
+    const { disk, anna, marc, id, files } = await pair();
+    anna.at.inUse = `${AT}/Kitchen/Kitchen.timbr`;
+    await anna.projects.update(id, { customer: "Muller" });
+    await anna.sync.sync();
+    expect(anna.sync.state()).toMatchObject({ phase: "saving", waiting: 1 });
+    expect((await listItems(files)).get(`project.${id}`)!.numbers).toEqual([2, 1]);
+    await marc.sync.sync();
+    await edit(marc, id);
+    expect((await marc.projects.get(id))!.customer).toBe("Muller");
+    expect(marc.sync.state().waiting).toBe(0);
+    expect((await readProjectFile(fileOf(disk, "Kitchen"))).manifest.customer).toBe("");
+    // Also when the app was closed meanwhile.
+    anna.at.inUse = "";
+    anna.at.now += 60_000;
+    await anna.again();
+    await anna.sync.sync();
+    expect((await readProjectFile(fileOf(disk, "Kitchen"))).manifest.customer).toBe("Muller");
+    expect(anna.sync.state()).toMatchObject({ phase: "saved", waiting: 0 });
+    expect((await listItems(files)).get(`project.${id}`)!.numbers).toEqual([2]);
+  });
+
+  it("a file put there by hand counts when the project is opened; unsaved changes are kept as a copy", async () => {
+    const { disk, anna, marc, id } = await pair();
+    const path = `${AT}/Kitchen/Kitchen.timbr`;
+    const backup = fileOf(disk, "Kitchen");
+    await anna.projects.update(id, { customer: "Wrong" });
+    await both(anna, marc);
+    await edit(anna, id);
+    expect((await anna.projects.get(id))!.customer).toBe("Wrong");
+    put(disk, path, backup);
+    await edit(anna, id);
+    await both(anna, marc);
+    for (const c of [anna, marc]) expect(await c.projects.get(id)).toMatchObject({ customer: "", name: "Kitchen" });
+    expect(await marc.projects.listAssets(id)).toHaveLength(1);
+    expect(await anna.list()).toEqual(["Kitchen"]);
+
+    const now = fileOf(disk, "Kitchen");
+    await anna.projects.update(id, { customer: "Wrong again" });
+    await anna.sync.sync();
+    put(disk, path, now);
+    await anna.projects.update(id, { design: projectOf(sampleDesign, "Mine") });
+    await edit(anna, id);
+    expect(await anna.list()).toEqual(["Kitchen", "Kitchen (Anna)"]);
+    expect(await anna.projects.get(id)).toMatchObject({ customer: "", unsaved: false, design: { meubles: [{ name: "Unit" }] } });
+    // Not a project any more: the project stays as it is.
+    put(disk, path, "broken");
+    await edit(anna, id);
+    expect((await anna.projects.get(id))!.customer).toBe("");
+  });
+
+  it("moved or deleted by hand, the next save makes it again", async () => {
+    const { disk, anna, id } = await pair();
+    for (const k of [...disk.keys()].filter((x) => x.startsWith("projects/"))) disk.delete(k);
+    await edit(anna, id);
+    expect(shown(disk)).toEqual([]);
+    expect(await anna.list()).toEqual(["Kitchen"]);
+    await anna.projects.update(id, { customer: "Muller" });
+    await anna.sync.sync();
+    expect(shown(disk)).toEqual(["Kitchen/Drawings/plan.png", "Kitchen/Kitchen.timbr"]);
+  });
+
+  /** The folder as a Fabriq from before project folders left it, and both computers as they were then. */
+  async function before() {
+    const s = await pair();
+    await s.marc.sync.fillFiles();
+    for (const k of [...s.disk.keys()].filter((x) => x.startsWith("projects/"))) s.disk.delete(k);
+    put(s.disk, `assets/${await sha256Hex(new Uint8Array([1, 2, 3]))}`, new Uint8Array([1, 2, 3]));
+    const path = `items/project.${s.id}.000001.json`;
+    const { file: _, ...data } = (JSON.parse(new TextDecoder().decode(s.disk.get(path)!.bytes)) as { data: { file: unknown } }).data;
+    const doc = { format: "timbr.workspace", app: "1", kind: "project", id: s.id, number: 1, at: "2026-12-16T10:00:00Z", author: "Anna", deleted: false, data, v: 1, checksum: "" };
+    put(s.disk, path, JSON.stringify({ ...doc, checksum: await sha256Hex(new TextEncoder().encode(JSON.stringify(doc))) }));
+    for (const c of [s.anna, s.marc]) {
+      const l = (await c.items.list()).find((x) => x.id === s.id)!;
+      await c.items.mark("project", s.id, 1, l.changes, null);
+      await c.again();
+    }
+    return s;
+  }
+
+  it("projects from before get theirs once, also when two computers start together", async () => {
+    const { disk, anna, marc, id, files } = await before();
+    await marc.projects.update(id, { design: projectOf(sampleDesign, "Draft") });
+    await Promise.all([anna.sync.sync(), marc.sync.sync()]);
+    await both(anna, marc);
+    await both(marc, anna);
+    expect(shown(disk)).toEqual(["Kitchen/Drawings/plan.png", "Kitchen/Kitchen.timbr"]);
+    expect((await listItems(files)).get(`project.${id}`)!.numbers).toEqual([2]);
+    expect(await anna.list()).toEqual(["Kitchen"]);
+    expect(await marc.list()).toEqual(["Kitchen"]);
+    // A draft is no reason for a copy: only the folder is new.
+    expect(await marc.projects.get(id)).toMatchObject({ unsaved: true, design: { meubles: [{ name: "Draft" }] } });
+    const eve = await computer(disk, "Eve", { ready: false });
+    await eve.sync.open();
+    await eve.sync.fillFiles();
+    expect(await eve.items.missingFiles()).toEqual([]);
+  });
+
+  it("a computer that comes later still reads a project from before", async () => {
+    const { disk } = await before();
+    const eve = await computer(disk, "Eve", { ready: false });
+    await eve.sync.open();
+    expect(await eve.list()).toEqual(["Kitchen"]);
+    await eve.sync.fillFiles();
+    expect(await eve.items.missingFiles()).toEqual([]);
   });
 });
 
@@ -396,7 +622,7 @@ describe("the keys of a workspace", () => {
 });
 
 describe("another folder", () => {
-  const copies = (d: Disk) => [...d.keys()].filter((k) => !k.startsWith("locks/") && k !== "items/moved.json").sort();
+  const copies = (d: Disk) => [...d.keys()].filter((k) => !k.startsWith("locks/") && !k.endsWith("/.dir") && k !== "items/moved.json").sort();
 
   it("takes everything along, history and numbers included; the others are told, then go on from there", async () => {
     const { disk, other, anna, marc, id } = await pair();
@@ -433,7 +659,8 @@ describe("another folder", () => {
     expect(anna.sync.state()).toMatchObject({ phase: "saved", folder: { id: "f1" } });
     expect(disk.has("items/moved.json")).toBe(false);
     expect(other.has("items/moved.json")).toBe(true);
-    expect((await listItems(diskFiles(disk))).get(`project.${id}`)?.numbers).toEqual([2, 1]);
+    expect((await listItems(diskFiles(disk))).get(`project.${id}`)?.numbers[0]).toBe(2);
+    expect(copies(disk).filter((k) => k.startsWith("projects/"))).toEqual(["projects/2026/12/Kitchen 2/Drawings/plan.png", "projects/2026/12/Kitchen 2/Kitchen 2.timbr"]);
   });
 
   it("a folder that does not answer changes nothing", async () => {

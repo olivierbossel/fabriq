@@ -1,3 +1,4 @@
+import { readProjectFile } from "@timbr/project-file";
 import { initialLocale, loadedMessages, loadMessages } from "../../i18n/locales";
 import { foldersApi, type ConnectedFolder } from "../folders/api";
 import { askToLeave } from "../leave";
@@ -10,6 +11,7 @@ import { files, itemsPulled, keysTouched, leaving, settingsTouched, sharesTouche
 import { folderNameOf, readIdentity, readMoved, writeIdentity } from "./files";
 import { items } from "./items";
 import { applySettings, captureSettings, readWorkspaceFile, rememberModels, writeWorkspaceFile } from "./places";
+import { buildWorkspaceFile, restoreTextures } from "../project-files";
 import { registry, type Workspace } from "./registry";
 import { parseWorkspaceSettings } from "./settings";
 import { createSync, filesOf, type WorkspaceSync } from "./sync";
@@ -52,6 +54,7 @@ export function workspace(): Promise<WorkspaceSync> {
       settle: async () => void (await flushPendingSaves()),
       typing: () => Date.now() - typed < TYPING_MS && inProfile(),
       copyName: (name, author) => loadedMessages(initialLocale())!.workspace.copyOf(name, author),
+      projectFile: { build: buildWorkspaceFile, read: readProjectFile, textures: restoreTextures },
       me: await computer(), app: APP_VERSION,
     });
     await sync.start();
