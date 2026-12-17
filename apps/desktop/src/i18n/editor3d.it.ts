@@ -57,6 +57,8 @@ export const editor3dIt: typeof editor3dEn = {
     inside: (a: string, b: string) => `${a} è dentro ${b}`,
     move: "Sposta in un posto libero",
     none: "Nessun posto libero a questa altezza: sposta o elimina uno dei due.",
+    ended: (names: string) => `Messo in fondo a destra: ${names}`,
+    full: "Nessun posto libero a questa altezza.",
     pick: `Nessun posto libero a questa altezza. Scegli una soluzione:`,
     lower: (c: string, h: string, n: number) => `Abbassa ${c} a ${h} mm${n ? ` (${n} ${n === 1 ? "ripiano rimosso" : "ripiani rimossi"})` : ""}`,
     base: (n: number, w: string) => n === 1 ? `Aggiungi una base sotto (+${w} mm)` : `Aggiungi ${n} basi sotto (+${w} mm)`,

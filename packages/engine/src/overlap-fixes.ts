@@ -1,11 +1,9 @@
 import { removeCabinet } from "./boards.ts";
 import type { Cabinet, Compartment, Design } from "./design.ts";
 import { nextCabinetId, resolvedCabinetOf, setCabinetSize } from "./edit.ts";
-import { cabinetOverlaps, isRaised, placeCabinet, separate } from "./overlaps.ts";
+import { atEnd, cabinetOverlaps, isRaised, separate } from "./overlaps.ts";
 import { baseOf, insertOnFloor } from "./place-cabinet.ts";
 import type { CompanyProfile } from "./profile.ts";
-import { fillersOf, frontEdges } from "./trims.ts";
-import { round1 } from "./units.ts";
 
 /**
  * Ways out when raised cabinets are inside others and their height has no free place left. Each one is tried on the
@@ -79,14 +77,7 @@ export function overlapFixes(design: Design, profile: CompanyProfile, baseName?:
     if (based) out.push({ kind: "base", design: based, units, count: units.length, width: units.reduce((n, id) => n + cab(design, id).width, 0) });
   }
 
-  const edges = frontEdges(apart.design);
-  let x = Math.max(...edges.map((e) => e.right));
-  let beside = apart.design;
-  for (const id of units) {
-    const f = fillersOf(design, id);
-    beside = placeCabinet(beside, id, round1(x + f.left));
-    x += f.left + cab(design, id).width + f.right;
-  }
+  const beside = units.reduce((d, id) => atEnd(d, id, profile), apart.design);
   if (clean(beside)) out.push({ kind: "beside", design: beside, units });
 
   let without: Design | undefined = apart.design;

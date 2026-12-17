@@ -153,6 +153,72 @@ test.describe("cabinets in the same place", () => {
     await expect.poll(() => places(app)).toEqual([600]);
   });
 
+  test("a base unit deleted with no place left puts its wall unit at the right end: from its panel, by key and by right-click; undo, kept after a reload", async ({ app, page }) => {
+    // A tall unit, a base unit with a wall unit over it, then another tall one that slides left when the base goes.
+    await open(app, page, [600], 1);
+    await page.evaluate(() => {
+      const data = JSON.parse(localStorage.getItem("timbr.projects")!);
+      for (const p of data.projects) {
+        const design = JSON.parse(p.designJson);
+        design.meubles[0].cabinets.splice(2, 0, { id: "tall2", name: "Column 2", width: 600, height: 2200, depth: 400, columns: [{ id: "col0", root: { id: "sec0" } }] });
+        p.designJson = JSON.stringify(design);
+      }
+      localStorage.setItem("timbr.projects", JSON.stringify(data));
+    });
+    await page.reload();
+    const model = (n: number) => page.getByRole("img", { name: new RegExp(`^3D view of ${n} cabinets`) });
+    await expect(model(4)).toBeVisible();
+    const message = page.locator("[data-sonner-toast]").filter({ hasText: "Wall 1 put at the right end" });
+    const gone = async () => {
+      await expect(message).toBeVisible();
+      await expect(model(3)).toBeVisible();
+      await expect.poll(() => places(app)).toEqual([1200]);
+      await expect(page.getByRole("group", { name: "Two cabinets in the same place" })).toHaveCount(0);
+      await expect(page.locator("[data-clash]")).toHaveCount(0);
+    };
+    const back = async () => {
+      await message.getByRole("button", { name: "Undo" }).click();
+      await expect(model(4)).toBeVisible();
+      await expect.poll(() => places(app)).toEqual([600]);
+    };
+
+    // Right-click on the base unit in the plan.
+    const base = (await page.locator('[data-cabinet="base0"]').boundingBox())!;
+    await page.mouse.click(base.x + base.width / 2, base.y + base.height / 2, { button: "right" });
+    const line = page.getByRole("menuitem", { name: /Base 1/ });
+    await line.focus();
+    await line.press("ArrowRight");
+    await page.getByRole("menuitem", { name: "Delete the cabinet" }).click();
+    await gone();
+    await page.screenshot({ path: test.info().outputPath("end.png") });
+    await back();
+
+    // By key, the cabinet shown alone.
+    const plan = page.getByRole("region", { name: "2D" }).getByRole("combobox", { name: "Cabinet" });
+    await plan.click();
+    await page.getByRole("option", { name: /Base 1/ }).click();
+    // The right-click had selected its niche: up to the cabinet.
+    const side = page.getByRole("complementary");
+    await expect(async () => {
+      const up = side.getByRole("button", { name: "Back", exact: true });
+      if (await up.isVisible()) await up.click();
+      await expect(side.getByRole("combobox", { name: "Cabinet" })).toBeVisible({ timeout: 300 });
+    }).toPass();
+    await page.locator("body").press("Delete");
+    await gone();
+    await back();
+
+    // From its panel.
+    await plan.click();
+    await page.getByRole("option", { name: /Base 1/ }).click();
+    await page.getByRole("complementary").getByRole("button", { name: /^Delete/ }).first().click();
+    await gone();
+    await app.save();
+    await page.reload();
+    await expect(model(3)).toBeVisible();
+    expect(await places(app)).toEqual([1200]);
+  });
+
   test("a wall unit is moved along the wall by its field and by dragging, never into another cabinet; Escape puts it back", async ({ app, page }) => {
     await open(app, page, [600], 4);
     await page.getByRole("complementary").getByRole("combobox", { name: "Cabinet" }).click();

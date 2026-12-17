@@ -19,6 +19,7 @@ import { cabinetSelection, childSelection, parentSelection, selectionMatcher, se
 import { duplicateCabinet } from "../../lib/design-edit";
 import { evaluate } from "../../lib/evaluate";
 import { mm } from "../../lib/format";
+import { tellApart } from "../../lib/editor/apart";
 import { KEYMAP, useShortcuts } from "../../lib/shortcuts";
 import { GRAIN_FRONTS, grainTarget, pieceKey, turnFronts, turnLine, type GrainTarget } from "../../lib/editor/grain";
 import { focusField, selectionColumn } from "../../lib/editor/column-size";
@@ -75,7 +76,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
 }) {
   const { t, intl } = useI18n();
   // Every edit goes through here: the wall units stay over the floor cabinets they belong to.
-  // None of them ends up inside another cabinet: it goes to the closest free place, or a message says there is none.
+  // None of them ends up inside another cabinet: it goes to the closest free place, or to the right end when there is none, and a message says so.
   const undoRef = useRef(undo.onUndo);
   undoRef.current = undo.onUndo;
   const nameIn = useCallback((d: Design, id: string) => {
@@ -85,13 +86,9 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
   const onChange = useCallback((next: Design) => {
     const r = keepApart(design, wallUnitsFollow(design, next), profile);
     record(r.design);
-    const o = t.ed.overlaps;
-    const action = { label: o.undo, onClick: () => undoRef.current() };
     // One message at a time: its Undo is about the last edit.
-    if (r.stuck.length) toast.warning(o.inside(nameIn(r.design, r.stuck[0]![0]), nameIn(r.design, r.stuck[0]![1])), { id: "overlaps", description: o.none, action });
-    else if (r.moved.length) toast.info(o.moved(r.moved.map((id) => nameIn(r.design, id)).join(", ")), { id: "overlaps", description: o.why, action });
-    else toast.dismiss("overlaps");
-  }, [design, record, profile, t, nameIn]);
+    tellApart(r, t, () => undoRef.current());
+  }, [design, record, profile, t]);
   const [selection, setSelection] = useState<Selection>(() => ({ kind: "cabinet", ref: { cabinetId: design.cabinets[0]!.id } }));
   const [tab, setTabState] = useState<EditorTab>("interior");
   // The editor opens on the Interior tab, so with the fronts open in 3D.
