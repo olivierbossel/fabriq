@@ -137,7 +137,7 @@ mod tests {
     use crate::storage::ProjectInput;
 
     fn project(s: &mut Store) -> String {
-        s.create_project(&ProjectInput { name: "Kitchen".into(), customer: String::new(), notes: String::new(), design_json: r#"{"w":1,"h":2}"#.into() }).unwrap().id
+        s.create_project(&ProjectInput { name: "Kitchen".into(), customer: String::new(), notes: String::new(), design_json: r#"{"w":1,"h":2}"#.into(), file: None }).unwrap().id
     }
     fn design(s: &mut Store, id: &str, json: &str) -> Project {
         s.update_project(id, &ProjectPatch { design_json: Some(json.into()), ..Default::default() }).unwrap()
@@ -191,6 +191,17 @@ mod tests {
         design(&mut s, &id, r#"{"w":10}"#);
         s.save_project(&id).unwrap();
         assert!(changed(&s, &id));
+    }
+
+    #[test]
+    fn a_file_taken_into_a_project_is_a_change_to_save_with_its_notes() {
+        let mut s = Store::open_in_memory().unwrap();
+        let id = project(&mut s);
+        let before = s.get_project(&id).unwrap();
+        let p = s.update_project(&id, &ProjectPatch { notes: Some("From the file".into()), draft: true, ..Default::default() }).unwrap();
+        assert!(p.unsaved && p.notes == "From the file");
+        assert_eq!(s.sync_read("project", &id, false).unwrap().unwrap().data["projects"][0]["notes"], "");
+        assert_eq!(Some(s.discard_project(&id).unwrap()), before);
     }
 
     #[test]

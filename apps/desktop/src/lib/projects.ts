@@ -1,5 +1,5 @@
 import { flattenProject, isProjectDesign, migrateDesign, migrateProjectDesign, type DesignInput, type DesignV1Input, type ProjectDesignInput, type Quote } from "@timbr/engine";
-import { defaultScene, parseScene, type ProfileLink, type Scene } from "@timbr/project-file";
+import { defaultScene, parseScene, type ProfileLink, type ProjectRef, type Scene } from "@timbr/project-file";
 import { stable } from "./workspace/settings";
 
 /**
@@ -38,10 +38,12 @@ export interface Project extends ProjectInput {
   id: string;
   createdAt: string;
   updatedAt: string;
-  /** The `.timbr` file the project is saved to (desktop only); null until it is saved as a file. */
+  /** The `.timbr` file the project is saved to, when it is outside the workspace (desktop only); null for one of the workspace. */
   filePath: string | null;
   /** PNG data URL of the front elevation. */
   thumbnail: string | null;
+  /** The project of a workspace that file was made from. */
+  origin: ProjectRef | null;
   /** The file's modification time (ms since the epoch) as last read or written. */
   modified: string | null;
   /** The presentation scene (the default scene until Present mode is used). */
@@ -52,7 +54,21 @@ export interface Project extends ProjectInput {
   unsaved: boolean;
 }
 
-export type ProjectPatch = Partial<ProjectInput> & { thumbnail?: string; scene?: Scene; profileLink?: ProfileLink };
+export type ProjectPatch = Partial<ProjectInput> & {
+  thumbnail?: string;
+  scene?: Scene;
+  profileLink?: ProfileLink;
+  /** All of it is a change to save, also the customer and the notes, which are otherwise saved at once. */
+  draft?: boolean;
+};
+
+/** The file of a project outside the workspace. `createdAt`: when the project was created, as the file says. */
+export interface FileLink {
+  path: string;
+  modified: string | null;
+  createdAt: string;
+  origin: ProjectRef | null;
+}
 
 /** A stored scene (JSON text or nothing) as a scene. */
 export const storedScene = (json: string | null | undefined): Scene => (json ? parseScene(JSON.parse(json)) : defaultScene());
@@ -158,7 +174,8 @@ export interface StoredQuote extends QuoteSummary {
 export interface ProjectStore {
   list(): Promise<ProjectSummary[]>;
   get(id: string): Promise<Project | null>;
-  create(input: ProjectInput): Promise<Project>;
+  /** `file`: a project outside the workspace, in this file (another one that had it goes). */
+  create(input: ProjectInput, file?: FileLink): Promise<Project>;
   update(id: string, patch: ProjectPatch): Promise<Project>;
   /** The project counts as it is now. */
   save(id: string): Promise<Project>;
@@ -170,8 +187,13 @@ export interface ProjectStore {
   duplicate(id: string, name: string): Promise<Project>;
   /** The project saved to this file, if one is. */
   findByFile(path: string): Promise<Project | null>;
-  /** Links the project to a file (a file links to one project only) or unlinks it with null. */
-  linkFile(id: string, path: string | null, modified: string | null): Promise<Project>;
+  /** A project outside the workspace is in this file from now on; another one that had it goes. */
+  linkFile(id: string, path: string, modified: string | null): Promise<Project>;
+  /**
+   * A project outside the workspace becomes one of it; its file stays, as a copy. `asNew`: it is not the project the
+   * file was made from any more, and is dated from now.
+   */
+  toWorkspace(id: string, asNew: boolean): Promise<Project>;
   /** Keeps an asset; the same bytes twice in one project are one asset. */
   addAsset(projectId: string, asset: AssetInput): Promise<ProjectAsset>;
   /** Links an asset to a meuble (null: the whole project). */
@@ -237,6 +259,10 @@ interface ProjectRow {
   sceneJson?: string | null;
   /** Absent before several profiles. */
   profileLink?: ProfileLink | null;
+  /** Outside the workspace only. */
+  filePath?: string | null;
+  modified?: string | null;
+  origin?: ProjectRef | null;
 }
 type QuoteRow = QuoteSummary & { quoteJson: string };
 type AssetRow = ProjectAsset & { projectId: string };
@@ -263,11 +289,10 @@ function substance(p: ProjectRow, assets: AssetRow[]): string {
   ]);
 }
 
-// The browser preview has no file paths: its projects are never linked to a file.
 const toProject = (r: ProjectRow, unsaved: boolean): Project => ({
   id: r.id, name: r.name, customer: r.customer, notes: r.notes,
   design: currentDesign(JSON.parse(r.designJson), r.name), createdAt: r.createdAt, updatedAt: r.updatedAt,
-  filePath: null, thumbnail: r.thumbnail ?? null, modified: null, scene: storedScene(r.sceneJson), profileLink: r.profileLink ?? null, unsaved,
+  filePath: r.filePath ?? null, origin: r.origin ?? null, thumbnail: r.thumbnail ?? null, modified: r.modified ?? null, scene: storedScene(r.sceneJson), profileLink: r.profileLink ?? null, unsaved,
 });
 const toAsset = ({ projectId: _, ...a }: AssetRow): ProjectAsset => ({ ...a, meubleId: a.meubleId ?? null });
 const toSummary = ({ quoteJson: _, ...s }: QuoteRow): QuoteSummary => s;
@@ -327,6 +352,24 @@ export function localProjectStore(
     return row;
   };
 
+  const remove = async (id: string): Promise<boolean> => {
+    const doc = read();
+    const before = doc.projects.length;
+    doc.projects = doc.projects.filter((p) => p.id !== id);
+    doc.quotes = doc.quotes.filter((q) => q.projectId !== id);
+    const gone = [...ownAssets(doc, id), ...(doc.saved?.[id]?.assets ?? [])].map((a) => a.sha256);
+    doc.assets = (doc.assets ?? []).filter((a) => a.projectId !== id);
+    if (doc.saved) delete doc.saved[id];
+    write(doc);
+    await dropUnused(doc, gone);
+    return doc.projects.length < before;
+  };
+  /** A file has one project: another one that had it was a copy of what the file was. */
+  const dropFileOf = async (path: string, but?: string) => {
+    const p = read().projects.find((x) => x.filePath === path && x.id !== but);
+    if (p) await remove(p.id);
+  };
+
   return {
     async list() {
       const doc = read();
@@ -336,7 +379,7 @@ export function localProjectStore(
         .map(({ p }) => ({
           id: p.id, name: p.name, customer: p.customer, createdAt: p.createdAt, updatedAt: p.updatedAt,
           quoteCount: doc.quotes.filter((q) => q.projectId === p.id).length,
-          filePath: null, thumbnail: p.thumbnail ?? null, fileMissing: false, unsaved: isDraft(doc, p.id),
+          filePath: p.filePath ?? null, thumbnail: p.thumbnail ?? null, fileMissing: false, unsaved: isDraft(doc, p.id),
         }));
     },
     async get(id) {
@@ -344,9 +387,11 @@ export function localProjectStore(
       const p = doc.projects.find((x) => x.id === id);
       return p ? toProject(p, isDraft(doc, id)) : null;
     },
-    async create(input) {
+    async create(input, file) {
+      if (file) await dropFileOf(file.path);
       const doc = read();
       const row = insert(doc, input);
+      if (file) Object.assign(row, { filePath: file.path, modified: file.modified, origin: file.origin, createdAt: file.createdAt });
       write(doc);
       return toProject(row, false);
     },
@@ -366,11 +411,11 @@ export function localProjectStore(
         updatedAt: Object.keys(patch).every((k) => k === "profileLink") ? p.updatedAt : now().toISOString(),
       };
       const put = () => void (doc.projects[doc.projects.indexOf(p)] = next);
-      if (patch.design !== undefined || patch.scene !== undefined) await draft(doc, id, put);
+      if (patch.draft || patch.design !== undefined || patch.scene !== undefined) await draft(doc, id, put);
       else put();
       // Saved at once, the rest of the draft is not.
       const copy = doc.saved?.[id];
-      if (copy) copy.project = { ...copy.project, ...(patch.name !== undefined ? { name: next.name } : {}), ...(patch.customer !== undefined ? { customer: next.customer } : {}), ...(patch.notes !== undefined ? { notes: next.notes } : {}) };
+      if (copy && !patch.draft) copy.project = { ...copy.project, ...(patch.name !== undefined ? { name: next.name } : {}), ...(patch.customer !== undefined ? { customer: next.customer } : {}), ...(patch.notes !== undefined ? { notes: next.notes } : {}) };
       write(doc);
       return toProject(find(doc, id), isDraft(doc, id));
     },
@@ -393,33 +438,34 @@ export function localProjectStore(
       await dropUnused(doc, gone);
       return toProject(find(doc, id), false);
     },
-    async remove(id) {
-      const doc = read();
-      const before = doc.projects.length;
-      doc.projects = doc.projects.filter((p) => p.id !== id);
-      doc.quotes = doc.quotes.filter((q) => q.projectId !== id);
-      const gone = [...ownAssets(doc, id), ...(doc.saved?.[id]?.assets ?? [])].map((a) => a.sha256);
-      doc.assets = (doc.assets ?? []).filter((a) => a.projectId !== id);
-      if (doc.saved) delete doc.saved[id];
-      write(doc);
-      await dropUnused(doc, gone);
-      return doc.projects.length < before;
-    },
+    remove,
     async duplicate(id, name) {
       const doc = read();
       const p = find(doc, id);
       const at = now().toISOString();
-      const row = { ...p, id: newId(), name: checkName(name), createdAt: at, updatedAt: at };
+      const row = { ...p, id: newId(), name: checkName(name), createdAt: at, updatedAt: at, filePath: null, modified: null, origin: null };
       doc.projects.push(row);
       doc.assets = [...(doc.assets ?? []), ...(doc.assets ?? []).filter((a) => a.projectId === id).map((a) => ({ ...a, projectId: row.id }))];
       write(doc);
       return toProject(row, false);
     },
-    async findByFile() {
-      return null;
+    async findByFile(path) {
+      const doc = read();
+      const p = doc.projects.find((x) => x.filePath === path);
+      return p ? toProject(p, isDraft(doc, p.id)) : null;
     },
-    async linkFile() {
-      throw new Error("project files are saved by download in the browser preview");
+    async linkFile(id, path, modified) {
+      await dropFileOf(path, id);
+      const doc = read();
+      Object.assign(find(doc, id), { filePath: path, modified });
+      write(doc);
+      return toProject(find(doc, id), isDraft(doc, id));
+    },
+    async toWorkspace(id, asNew) {
+      const doc = read();
+      Object.assign(find(doc, id), { filePath: null, modified: null, origin: null, ...(asNew ? { createdAt: now().toISOString() } : {}) });
+      write(doc);
+      return toProject(find(doc, id), isDraft(doc, id));
     },
     async addAsset(projectId, a) {
       const sha256 = await sha256Hex(a.bytes);

@@ -11,7 +11,7 @@ import { localTextureStore } from "./textures/store";
 import { commitImport } from "./textures/import";
 
 vi.mock("./platform", () => ({ platform: {} }));
-const { fileErrorText, openProjectFile, saveDesign, saveProject, syncWithFile, importProjectFile } = await import("./project-files");
+const { addToWorkspace, contentsOf, downloadProject, fileErrorText, importProjectFile, openProjectFile, readFileAt, saveDesign, saveDetails, saveOutside, saveProject, syncWithFile, updateFromFile } = await import("./project-files");
 
 const profile = parseProfile(sampleSwissWorkshop);
 
@@ -20,29 +20,12 @@ function memoryStorage() {
   return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
 }
 
-/** A disk of files by path, the save dialog answering `chosen`, and project links kept beside the browser store. */
+/** A disk of files by path, the dialogs answering `chosen`. */
 function fakeDesktop(chosen: string | null = "/docs/Kitchen.timbr") {
   const disk = new Map<string, { bytes: Uint8Array; mtime: number }>();
   let clock = 1000;
   const recent: string[] = [];
-  const base = localProjectStore(memoryStorage(), undefined, undefined, memoryAssetBlobs());
-  const links = new Map<string, { path: string | null; modified: string | null }>();
-  const withLink = <T extends { id: string; filePath: string | null; modified: string | null }>(p: T): T => ({ ...p, filePath: links.get(p.id)?.path ?? null, modified: links.get(p.id)?.modified ?? null });
-  const projects = {
-    ...base,
-    get: async (id: string) => { const p = await base.get(id); return p && withLink(p); },
-    update: async (id: string, patch: Parameters<typeof base.update>[1]) => withLink(await base.update(id, patch)),
-    create: async (i: Parameters<typeof base.create>[0]) => withLink(await base.create(i)),
-    findByFile: async (path: string) => {
-      const id = [...links].find(([, l]) => l.path === path)?.[0];
-      return id ? projects.get(id) : null;
-    },
-    linkFile: async (id: string, path: string | null, modified: string | null) => {
-      for (const [k, l] of links) if (l.path === path && k !== id) links.delete(k);
-      links.set(id, { path, modified: path && modified });
-      return (await projects.get(id))!;
-    },
-  };
+  const projects = localProjectStore(memoryStorage(), undefined, undefined, memoryAssetBlobs());
   const files: ProjectFilesApi = {
     native: true,
     pickOpen: async () => chosen,
@@ -61,52 +44,160 @@ function fakeDesktop(chosen: string | null = "/docs/Kitchen.timbr") {
   return { deps: { projects, files } as never, projects, disk, recent };
 }
 
+/** Saves a project of the workspace in the chosen file, and goes on there. */
+const outside = async (id: string, deps: never, workspace = "w1") => {
+  const r = await saveOutside(id, profile, { workspace, isInside: (p) => p.startsWith("/ws/") }, deps);
+  if (r.kind !== "saved") throw new Error(r.kind);
+  return r.project;
+};
+
 const drawing = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]);
 
 describe("project files", () => {
-  it("saves as a file with the design and the source drawing, then writes it again with Save only", async () => {
+  it("saved outside the workspace, goes on in the file, written again with Save only; the workspace's stays as last saved", async () => {
     const { deps, projects, disk, recent } = fakeDesktop();
     const p = await projects.create({ ...sampleProject, name: "Kitchen" });
     await projects.addAsset(p.id, { name: "plan.png", mediaType: "image/png", role: "source", bytes: drawing });
-    const r = await saveProject(p.id, profile, { as: true }, deps);
-    expect(r).toMatchObject({ kind: "saved", path: "/docs/Kitchen.timbr" });
+    await projects.save(p.id);
+    const narrow = projectOf(templateDesign("desk"), "Kitchen");
+    await saveDesign(p.id, narrow, profile, deps);
+    const q = await outside(p.id, deps);
+    expect(q).toMatchObject({ filePath: "/docs/Kitchen.timbr", unsaved: false, createdAt: p.createdAt, origin: { id: p.id, workspace: "w1" } });
+    expect(q.id).not.toBe(p.id);
     expect(recent).toEqual(["/docs/Kitchen.timbr"]);
     const file = await readProjectFile(disk.get("/docs/Kitchen.timbr")!.bytes);
-    expect(file.manifest.name).toBe("Kitchen");
+    expect(file.manifest).toMatchObject({ name: "Kitchen", project: { id: p.id, workspace: "w1" }, createdAt: p.createdAt });
+    expect(file.design).toEqual(parseProjectDesign(narrow));
     expect(file.assets.map((a) => a.name)).toEqual(["plan.png"]);
-    expect((await projects.get(p.id))!.filePath).toBe("/docs/Kitchen.timbr");
+    expect(await projects.get(p.id)).toMatchObject({ filePath: null, unsaved: false, design: parseProjectDesign(sampleProject.design) });
 
     const wider = projectOf(templateDesign("bookcase"), "Kitchen");
     const before = disk.get("/docs/Kitchen.timbr")!.mtime;
-    expect((await saveDesign(p.id, wider, profile, deps)).unsaved).toBe(true);
+    expect((await saveDesign(q.id, wider, profile, deps)).unsaved).toBe(true);
     expect(disk.get("/docs/Kitchen.timbr")!.mtime).toBe(before);
-    expect((await syncWithFile((await projects.get(p.id))!, deps)).project.unsaved).toBe(true);
-    expect((await saveProject(p.id, profile, {}, deps)).kind).toBe("saved");
-    expect((await projects.get(p.id))!.unsaved).toBe(false);
+    expect((await syncWithFile((await projects.get(q.id))!, deps)).project.unsaved).toBe(true);
+    expect((await saveProject(q.id, profile, {}, deps)).kind).toBe("saved");
     const again = await readProjectFile(disk.get("/docs/Kitchen.timbr")!.bytes);
     expect(again.design).toEqual(parseProjectDesign(wider));
-    expect((await projects.get(p.id))!.modified).toBe(String(disk.get("/docs/Kitchen.timbr")!.mtime));
+    expect(again.manifest.project).toEqual({ id: p.id, workspace: "w1" });
+    expect(await projects.get(q.id)).toMatchObject({ unsaved: false, modified: String(disk.get("/docs/Kitchen.timbr")!.mtime) });
   });
 
-  it("keeps a project without a file in the store only", async () => {
+  it("a project of the workspace writes no file itself", async () => {
     const { deps, projects, disk } = fakeDesktop();
     const p = await projects.create({ ...sampleProject, name: "Kitchen" });
     await saveDesign(p.id, projectOf(templateDesign("desk"), "Kitchen"), profile, deps);
+    expect(await saveProject(p.id, profile, {}, deps)).toMatchObject({ kind: "saved", project: { unsaved: false } });
     expect(disk.size).toBe(0);
   });
 
-  it("cancelling Save as writes nothing", async () => {
-    const { deps, projects, disk } = fakeDesktop(null);
+  it("no place chosen, or one inside the workspace's folder: nothing is written and nothing changes", async () => {
+    for (const [chosen, kind] of [[null, "cancelled"], ["/ws/projects/Kitchen.timbr", "inside"]] as const) {
+      const { deps, projects, disk } = fakeDesktop(chosen);
+      const p = await projects.create({ ...sampleProject, name: "Kitchen" });
+      await saveDesign(p.id, projectOf(templateDesign("desk"), "Kitchen"), profile, deps);
+      expect(await saveOutside(p.id, profile, { workspace: "w1", isInside: (x) => x.startsWith("/ws/") }, deps)).toEqual({ kind });
+      expect(disk.size).toBe(0);
+      expect((await projects.list()).map((x) => [x.filePath, x.unsaved])).toEqual([[null, true]]);
+    }
+  });
+
+  it("outside already, Save as goes on in the new file and leaves the first one", async () => {
+    const { deps, projects, disk } = fakeDesktop();
     const p = await projects.create({ ...sampleProject, name: "Kitchen" });
-    expect(await saveProject(p.id, profile, { as: true }, deps)).toEqual({ kind: "cancelled" });
-    expect(disk.size).toBe(0);
+    const q = await outside(p.id, deps);
+    const first = disk.get("/docs/Kitchen.timbr")!.mtime;
+    (deps as { files: ProjectFilesApi }).files.pickSave = async () => "/usb/Kitchen.timbr";
+    expect((await outside(q.id, deps))).toMatchObject({ id: q.id, filePath: "/usb/Kitchen.timbr", unsaved: false });
+    expect(disk.get("/docs/Kitchen.timbr")!.mtime).toBe(first);
+    expect(disk.has("/usb/Kitchen.timbr")).toBe(true);
+  });
+
+  it("a file changed elsewhere is only replaced when told to", async () => {
+    const { deps, projects, disk } = fakeDesktop();
+    const q = await outside((await projects.create({ ...sampleProject, name: "Kitchen" })).id, deps);
+    await saveDesign(q.id, projectOf(templateDesign("desk"), "Kitchen"), profile, deps);
+    const theirs = disk.get("/docs/Kitchen.timbr")!.bytes;
+    disk.set("/docs/Kitchen.timbr", { bytes: theirs, mtime: 99_999 });
+    expect(await saveProject(q.id, profile, {}, deps)).toEqual({ kind: "changed", path: "/docs/Kitchen.timbr" });
+    expect(disk.get("/docs/Kitchen.timbr")!.bytes).toBe(theirs);
+    expect((await projects.get(q.id))!.unsaved).toBe(true);
+    expect((await saveProject(q.id, profile, { over: true }, deps)).kind).toBe("saved");
+    expect(disk.get("/docs/Kitchen.timbr")!.bytes).not.toBe(theirs);
+  });
+
+  it("a new name goes in the file at once, with what was done to it elsewhere; with changes to save, at Save", async () => {
+    const { deps, projects, disk } = fakeDesktop();
+    const q = await outside((await projects.create({ ...sampleProject, name: "Kitchen" })).id, deps);
+    const named = async () => (await readProjectFile(disk.get("/docs/Kitchen.timbr")!.bytes)).manifest.name;
+    await saveDetails(q.id, { name: "Villa", customer: "Muller", notes: "" }, profile, deps);
+    expect(await named()).toBe("Villa");
+    await saveDesign(q.id, projectOf(templateDesign("desk"), "Villa"), profile, deps);
+    await saveDetails(q.id, { name: "Chalet", customer: "Muller", notes: "" }, profile, deps);
+    expect(await named()).toBe("Villa");
+    await saveProject(q.id, profile, {}, deps);
+    expect(await named()).toBe("Chalet");
+  });
+
+  it("updates the workspace's project with a file: changes to save, or to discard", async () => {
+    const { deps, projects } = fakeDesktop();
+    const p = await projects.create({ ...sampleProject, name: "Kitchen" });
+    await projects.addAsset(p.id, { name: "plan.png", mediaType: "image/png", role: "source", bytes: drawing });
+    await projects.save(p.id);
+    const q = await outside(p.id, deps);
+    const desk = projectOf(templateDesign("desk"), "Kitchen");
+    await saveDesign(q.id, desk, profile, deps);
+    for (const a of await projects.listAssets(q.id)) await projects.removeAsset(q.id, a.sha256);
+    await projects.addAsset(q.id, { name: "new.png", mediaType: "image/png", role: "source", bytes: new Uint8Array([9, 9, 9]) });
+    await saveProject(q.id, profile, {}, deps);
+    await saveDetails(q.id, { name: "Kitchen bis", customer: "Muller", notes: "Oak" }, profile, deps);
+
+    const { contents, known } = await readFileAt("/docs/Kitchen.timbr", deps);
+    expect(known?.id).toBe(q.id);
+    const assets = async () => (await projects.listAssets(p.id)).map((a) => a.name);
+    const updated = await updateFromFile(p.id, contents, deps);
+    expect(updated).toMatchObject({ id: p.id, name: "Kitchen", customer: "Muller", notes: "Oak", unsaved: true, filePath: null, design: parseProjectDesign(desk) });
+    expect(await assets()).toEqual(["new.png"]);
+    expect(await projects.discard(p.id)).toMatchObject({ customer: sampleProject.customer, unsaved: false, design: parseProjectDesign(sampleProject.design) });
+    expect(await assets()).toEqual(["plan.png"]);
+    expect(await projects.readAsset(p.id, (await projects.listAssets(p.id))[0]!.sha256)).toEqual(drawing);
+
+    await updateFromFile(p.id, contents, deps);
+    expect(await projects.save(p.id)).toMatchObject({ customer: "Muller", unsaved: false });
+    // The same content again is nothing to save.
+    expect((await updateFromFile(p.id, contents, deps)).unsaved).toBe(false);
+  });
+
+  it("added to the workspace: the file stays, the changes are still to save", async () => {
+    const { deps, projects, disk } = fakeDesktop();
+    const p = await projects.create({ ...sampleProject, name: "Kitchen" });
+    const q = await outside(p.id, deps);
+    await saveDesign(q.id, projectOf(templateDesign("desk"), "Kitchen"), profile, deps);
+    expect((await contentsOf(q.id, profile, deps)).design).toEqual(parseProjectDesign(projectOf(templateDesign("desk"), "Kitchen")));
+    const before = disk.get("/docs/Kitchen.timbr")!.mtime;
+    const added = await addToWorkspace(q.id, { name: "Kitchen 2", asNew: true }, deps);
+    expect(added).toMatchObject({ id: q.id, name: "Kitchen 2", filePath: null, origin: null, unsaved: true });
+    expect(added.createdAt).not.toBe("");
+    expect(disk.get("/docs/Kitchen.timbr")!.mtime).toBe(before);
+  });
+
+  it("downloads in the browser with the changes, without saving them", async () => {
+    const { deps, projects } = fakeDesktop();
+    const p = await projects.create({ ...sampleProject, name: "Kitchen" });
+    const desk = projectOf(templateDesign("desk"), "Kitchen");
+    await saveDesign(p.id, desk, profile, deps);
+    let bytes: Uint8Array | undefined;
+    (deps as { files: ProjectFilesApi }).files.download = (_name, b) => void (bytes = b);
+    expect(await downloadProject(p.id, profile, deps)).toBe("Kitchen.timbr");
+    expect((await readProjectFile(bytes!)).design).toEqual(parseProjectDesign(desk));
+    expect((await projects.get(p.id))!.unsaved).toBe(true);
   });
 
   it("opens a file into a new project, and into the same project the next time", async () => {
     const { deps, projects } = fakeDesktop();
     const p = await projects.create({ ...sampleProject, name: "Kitchen" });
     await projects.addAsset(p.id, { name: "plan.png", mediaType: "image/png", role: "source", bytes: drawing });
-    await saveProject(p.id, profile, { as: true }, deps);
+    await projects.remove((await outside(p.id, deps)).id);
     await projects.remove(p.id);
 
     const opened = await openProjectFile("/docs/Kitchen.timbr", {}, deps);
@@ -126,18 +217,17 @@ describe("project files", () => {
   it("reads the file again when it changed outside the app, and reports a missing file", async () => {
     const { deps, projects, disk } = fakeDesktop();
     const p = await projects.create({ ...sampleProject, name: "Kitchen" });
-    await saveProject(p.id, profile, { as: true }, deps);
-    const linked = (await projects.get(p.id))!;
+    const linked = await outside(p.id, deps);
     expect((await syncWithFile(linked, deps)).state).toBe("current");
 
     // Another computer saved a new name into the file.
     const other = fakeDesktop();
     const q = await other.projects.create({ ...sampleProject, name: "Kitchen (Anna)" });
-    await saveProject(q.id, profile, { as: true }, other.deps);
+    await outside(q.id, other.deps);
     disk.set("/docs/Kitchen.timbr", { bytes: other.disk.get("/docs/Kitchen.timbr")!.bytes, mtime: 99_999 });
     const synced = await syncWithFile(linked, deps);
     expect(synced.project.name).toBe("Kitchen (Anna)");
-    expect(synced.project.id).toBe(p.id);
+    expect(synced.project.id).toBe(linked.id);
 
     disk.clear();
     expect((await syncWithFile(synced.project, deps)).state).toBe("missing");
@@ -146,11 +236,11 @@ describe("project files", () => {
   it("imports an uploaded file in the browser preview", async () => {
     const { deps, projects, disk } = fakeDesktop();
     const p = await projects.create({ ...sampleProject, name: "Kitchen" });
-    await saveProject(p.id, profile, { as: true }, deps);
+    await outside(p.id, deps);
     const file = new File([disk.get("/docs/Kitchen.timbr")!.bytes as BlobPart], "Kitchen.timbr");
     const imported = await importProjectFile(file, deps);
     expect(imported.id).not.toBe(p.id);
-    expect(imported.name).toBe("Kitchen");
+    expect(imported).toMatchObject({ name: "Kitchen 2", filePath: null });
   });
 
   it("names file errors in the interface language", () => {
@@ -190,8 +280,7 @@ describe("renders in the project", () => {
     const { addRender, saveScene } = await import("./project-files");
     const { defaultScene, sceneSettings } = await import("@timbr/project-file");
     const { deps, projects, disk } = fakeDesktop();
-    const p = await projects.create(sampleProject);
-    await saveProject(p.id, profile, { as: true }, deps);
+    const p = await outside((await projects.create(sampleProject)).id, deps);
     await saveScene(p.id, (s) => ({ ...s, room: { ...s.room, preset: "kitchen" } }), profile, deps);
     const withRecord = { ...record("r1"), settings: sceneSettings(defaultScene()) };
     const after = await addRender(p.id, image, withRecord, profile, deps);
@@ -215,8 +304,7 @@ describe("renders in the project", () => {
     const { addRender, deleteRender, setThumbnailRender } = await import("./project-files");
     const { defaultScene, sceneSettings } = await import("@timbr/project-file");
     const { deps, projects, disk } = fakeDesktop();
-    const p = await projects.create(sampleProject);
-    await saveProject(p.id, profile, { as: true }, deps);
+    const p = await outside((await projects.create(sampleProject)).id, deps);
     await addRender(p.id, image, { ...record("r1"), settings: sceneSettings(defaultScene()) }, profile, deps);
     const chosen = await setThumbnailRender(p.id, "r1", profile, deps);
     expect(chosen.scene.thumbnailRender).toBe("r1");
@@ -238,7 +326,7 @@ describe("renders in the project", () => {
     const design = templateDesign("bookcase");
     design.cabinets[0]!.materials = { front: { boardId: "H1145-19", finish: { textureId: saved.texture.id } } };
     const p = await projects.create({ ...sampleProject, name: "Kitchen", design: projectOf(design, "Kitchen") });
-    await saveProject(p.id, profile, { as: true }, { ...(deps as object), textures } as never);
+    await outside(p.id, { ...(deps as object), textures } as never);
     const file = await readProjectFile(disk.get("/docs/Kitchen.timbr")!.bytes);
     expect(file.textures.map((t) => t.id)).toEqual([saved.texture.id]);
 
@@ -261,7 +349,7 @@ describe("renders in the project", () => {
       tile: { width: 600, height: 600 }, grain: "horizontal", source: { kind: "file" } }, textures, async () => null);
     const p = await projects.create({ ...sampleProject, name: "Kitchen", design: projectOf(templateDesign("bookcase"), "Kitchen") });
     await projects.update(p.id, { scene: { ...p.scene, room: { ...p.scene.room, floorTexture: { textureId: saved.texture.id, rotation: 90, scale: 1 } } } });
-    await saveProject(p.id, profile, { as: true }, { ...(deps as object), textures } as never);
+    await outside(p.id, { ...(deps as object), textures } as never);
     const file = await readProjectFile(disk.get("/docs/Kitchen.timbr")!.bytes);
     expect(file.textures.map((t) => t.id)).toEqual([saved.texture.id]);
     expect(file.scene.room.floorTexture).toEqual({ textureId: saved.texture.id, rotation: 90, scale: 1 });

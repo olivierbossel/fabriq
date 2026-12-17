@@ -1,4 +1,4 @@
-import { ChevronDown, Download, File, FolderX, FileCheck2, FileScan, FolderOpen, FolderSearch, History, LibraryBig, Save, SaveAll, Undo2 } from "lucide-react";
+import { ChevronDown, Download, File, FolderX, FileCheck2, FileScan, FolderInput, FolderOpen, FolderSearch, History, LibraryBig, Save, SaveAll, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSub,
@@ -18,15 +18,17 @@ export const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(
 const closeKey = isMac && platform.files.native ? keyText("mod+w") : null;
 
 /**
- * The File menu of the project's top bar, named after the project's own file when it has one: Save, Save as…, Discard
- * changes…, Open…, the recent files, Show in Finder and Close project. The browser preview downloads and uploads instead.
+ * The File menu of the project's top bar, named after the project's own file when it has one: Save, Save outside the workspace… (Save as… and Add
+ * to the workspace for one that is outside), Discard changes…, Open…, the recent files, Show in Finder and Close project. The browser preview downloads and uploads instead.
  */
-export function ProjectFileMenu({ path, onSave, onDiscard, onSaveAs, onReadDrawing, onAddToLibrary }: {
+export function ProjectFileMenu({ path, onSave, onDiscard, onSaveAs, onAdd, onReadDrawing, onAddToLibrary }: {
   path: string | null;
   onSave: () => void;
   /** Absent while there is nothing to discard. */
   onDiscard?: (() => void) | undefined;
   onSaveAs: () => void;
+  /** Add to the workspace: for a project outside it. */
+  onAdd?: (() => void) | undefined;
   /** Read drawing (the Drawing step) and Add to library, kept with the file commands. */
   onReadDrawing?: () => void;
   onAddToLibrary?: () => void;
@@ -58,8 +60,9 @@ export function ProjectFileMenu({ path, onSave, onDiscard, onSaveAs, onReadDrawi
       <DropdownMenuContent align="end" className="min-w-60">
         <DropdownMenuItem onSelect={onSave}><Save />{f.save}<DropdownMenuShortcut>{keyText(KEYMAP.project.save)}</DropdownMenuShortcut></DropdownMenuItem>
         <DropdownMenuItem onSelect={onSaveAs}>
-          {native ? <SaveAll /> : <Download />}{native ? f.saveAs : f.download}<DropdownMenuShortcut>{keyText(KEYMAP.project.saveAs)}</DropdownMenuShortcut>
+          {native ? <SaveAll /> : <Download />}{!native ? f.download : path ? f.saveAs : f.outside.save}<DropdownMenuShortcut>{keyText(KEYMAP.project.saveAs)}</DropdownMenuShortcut>
         </DropdownMenuItem>
+        {onAdd && <DropdownMenuItem onSelect={onAdd}><FolderInput />{f.outside.add}</DropdownMenuItem>}
         <DropdownMenuItem disabled={!onDiscard} onSelect={onDiscard}><Undo2 />{f.saving.discard}</DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={nav.openFile}><FolderOpen />{f.open}<DropdownMenuShortcut>{keyText(KEYMAP.global.open)}</DropdownMenuShortcut></DropdownMenuItem>

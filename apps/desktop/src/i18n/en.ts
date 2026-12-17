@@ -91,7 +91,7 @@ export const en = {
   projects: {
     title: "Projects",
     intro: "Each project keeps its design.",
-    storedDesktop: "Stored on this computer.",
+    storedDesktop: "They are kept in the workspace’s folder, under “projects”.",
     storedBrowser: "Browser preview: projects are kept in this browser only.",
     head: { name: "Project", customer: "Customer", changed: "Changed" },
     actions: "Actions",

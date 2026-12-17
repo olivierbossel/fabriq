@@ -40,6 +40,20 @@ projects/2026/12/Kitchen Dupont/
 
 Projects from before these folders get theirs the first time Fabriq opens the workspace. Update Fabriq on every computer at the same time: an older one says "Update Fabriq".
 
+## Projects outside the workspace
+
+Projects belong in the workspace. For the exception, such as a file on a USB stick or for someone outside the company:
+
+- **File › Save outside the workspace…** (⇧⌘S, Ctrl+Shift+S) asks where, and you go on in that file. The project in the workspace stays as it was last saved.
+- **Open…** a `.timbr` from elsewhere works on that file.
+
+A notice stays under the top bar while such a project is open: your colleagues don't see it, and it is not in the workspace's folder. **Add to the workspace** brings it in; the file stays where it is, as a copy.
+
+If the project of a file is also in the workspace, Fabriq asks first, with the date of each:
+
+- **Update the workspace project** opens it with the file's content as changes. **Save** to keep them, or File › **Discard changes…** to keep what was there. It is not possible while a colleague has the project open.
+- **Open the file separately** works on the file.
+
 ## Every day
 
 A project is sent when you **Save** it (⌘S, Ctrl+S); until then its changes are on your computer only. Its name, customer and notes, the profile, the settings and the textures save by themselves. They reach the others within seconds.

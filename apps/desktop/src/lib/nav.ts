@@ -83,6 +83,8 @@ export interface Nav {
   openFile: () => void;
   /** Opens the project file at this path (recent files). */
   openFileAt: (path: string) => void;
+  /** A project outside the workspace becomes one of it, once its name is free; asks when the workspace has it already. */
+  addToWorkspace: (id: string) => void;
 }
 
 export const NavContext = createContext<Nav | null>(null);

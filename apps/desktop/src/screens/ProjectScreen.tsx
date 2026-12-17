@@ -23,6 +23,7 @@ import { Elevation } from "../components/Elevation";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { DeleteMeubleDialog, MEUBLE_KEYS, MeubleSwitcher, RenameMeubleDialog } from "../components/project/MeubleSwitcher";
 import { ExportMenu } from "../components/ExportMenu";
+import { OutsideBadge, OutsideBar } from "../components/project/OutsideBar";
 import { ReadOnlyBadge } from "../components/project/ReadOnlyBadge";
 import { TipWithKeys } from "../components/shell/Keys";
 import { Segmented } from "../components/Field";
@@ -77,6 +78,9 @@ const Preview3D = lazy(() => import("../components/Preview3D"));
 const PresentWorkspace = lazy(() => import("../components/present/PresentWorkspace"));
 
 const SAVE_DELAY_MS = 700;
+
+/** Projects whose notice of being outside the workspace was folded in this window. */
+const foldedHere = new Set<string>();
 
 /**
  * Keeps valid designs as the project's draft a short time after the last change, and at once on `flush` (before Save,
@@ -176,8 +180,8 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   initialMeuble?: string | undefined;
   /** Whether the project has changes since its last save as it was read, left there by a crash (`recovered`). */
   draft: { unsaved: boolean; recovered: boolean; onDiscard: () => Promise<unknown> };
-  /** Save, and Save as; `path`: the project's own file, if it has one. */
-  file: { path: string | null; onSave: () => Promise<unknown>; onSaveAs: () => Promise<unknown> };
+  /** Save, and Save outside the workspace (`at`: what is shown, to go on there); `path`: the file of a project outside it. */
+  file: { path: string | null; onSave: () => Promise<unknown>; onSaveAs: (at: { step: Step; meuble: string }) => Promise<unknown> };
   /** The project's assets as opened: source drawings and conversion records (read again after a record changes). */
   sources: ProjectAsset[];
   readAsset: (sha256: string) => Promise<Uint8Array>;
@@ -302,10 +306,16 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
 
   // Save (⌘S) makes the draft count, with the field still being edited; Save as (⇧⌘S) asks where.
   const [saving, setSaving] = useState(false);
+  // The notice of a project outside the workspace, folded to a badge until the window closes.
+  const [folded, setFolded] = useState(foldedHere.has(projectId));
+  if (folded) foldedHere.add(projectId);
+  else foldedHere.delete(projectId);
   const unsaved = useUnsaved({ id: projectId, unsaved: draft.unsaved });
   const tf = t.files;
   const fileRef = useRef(file);
   fileRef.current = file;
+  const shownRef = useRef({ step, meuble: meubleId });
+  shownRef.current = { step, meuble: meubleId };
   const saveFile = useCallback(async (command: FileCommand): Promise<boolean> => {
     if (command === "save" && refused()) return false;
     const block = await settleEdits();
@@ -313,9 +323,9 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
       toast.error(tf.saving[block]);
       return false;
     }
-    setSaving(true);
+    setSaving(command === "save");
     try {
-      await (command === "saveAs" ? fileRef.current.onSaveAs() : fileRef.current.onSave());
+      await (command === "saveAs" ? fileRef.current.onSaveAs(shownRef.current) : fileRef.current.onSave());
       return true;
     } catch {
       return false; // the host has said why
@@ -355,7 +365,8 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   unsavedRef.current = unsaved;
   useShortcuts("screen", [
     { id: "save", keys: KEYMAP.project.save, label: t.keys.a.save, group: "file", run: () => void saveFile("save") },
-    { id: "saveAs", keys: KEYMAP.project.saveAs, label: native ? t.keys.a.saveAs : t.keys.a.download, group: "file", run: () => void saveFile("saveAs") },
+    { id: "saveAs", keys: KEYMAP.project.saveAs, label: !native ? t.keys.a.download : file.path ? t.keys.a.saveAs : tf.outside.save, group: "file", run: () => void saveFile("saveAs") },
+    ...(file.path ? [{ id: "addToWorkspace", keys: [], label: tf.outside.add, group: "file" as const, run: () => nav.addToWorkspace(projectId) }] : []),
     { id: "discard", keys: [], label: t.keys.a.discard, group: "file", when: () => unsavedRef.current && !readerRef.current, run: askDiscard },
   ], t.keys.screens.project);
   // Leaving a step writes the last change first (drawing intake replaces the design; Render reads the stored one).
@@ -626,12 +637,13 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
     </>
   );
   const top = (bar: { status?: ReactNode; actions?: ReactNode } = {}) => focus ? <><FocusChrome />{saveDialogs}</> : (
-    <TopBar crumbs={[{ label: project.name }]}
+    <><TopBar crumbs={[{ label: project.name }]}
       status={<div className="flex min-w-0 items-center gap-2">{!readOnly && <SaveButton state={saveState} onSave={() => void saveFile("save")} />}{switcher}{bar.status}{meubleDialogs}{saveDialogs}{notices}</div>}
       center={<StepTabs value={step} onChange={goStep} />}>
       {bar.actions}
+      {file.path && folded && <OutsideBadge path={file.path} onShow={() => setFolded(false)} />}
       {reader && <ReadOnlyBadge by={reader.by} onEdit={reader.onEdit} />}
-      <ProjectFileMenu path={file.path} onSave={() => void saveFile("save")} onSaveAs={() => void saveFile("saveAs")} onDiscard={unsaved && !readOnly ? askDiscard : undefined}
+      <ProjectFileMenu path={file.path} onSave={() => void saveFile("save")} onSaveAs={() => void saveFile("saveAs")} onAdd={file.path ? () => nav.addToWorkspace(projectId) : undefined} onDiscard={unsaved && !readOnly ? askDiscard : undefined}
         onReadDrawing={readDrawing} onAddToLibrary={LIBRARY_UI ? () => void toLibrary() : undefined} />
       {build && (
         <ExportMenu project={showAll || !multi ? project.name : tm.ofProject(project.name, meuble.name)} build={build} profile={profile} finishOf={finishOf}
@@ -640,6 +652,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
           disabled={current ? null : t.editor.incompleteHint} planReason={t.sheets.optimising} />
       )}
     </TopBar>
+    {file.path && !folded && <OutsideBar path={file.path} onAdd={() => nav.addToWorkspace(projectId)} onFold={() => setFolded(true)} />}</>
   );
 
   if (step === "drawing") {

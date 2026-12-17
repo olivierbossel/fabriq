@@ -77,7 +77,7 @@ async function computer(disk: Disk, name: string, o: { ready?: boolean; placed?:
     registry, items, folders, profiles,
     capture: async () => structuredClone(live.settings), apply: async (s) => void (live.settings = { ...live.settings, ...structuredClone(s) }),
     deleteSecret: async (id) => void keys.delete(id), settle: async () => {}, typing: () => at.typing,
-    copyName: (n, author) => `${n} (${author})`, projectFile: { build: (c, asset, at) => buildWorkspaceFile(c, asset, at, { projects, files: null as never }), read: readProjectFile, textures: async () => {} },
+    copyName: (n, author) => `${n} (${author})`, projectFile: { build: (c, asset, at, origin) => buildWorkspaceFile(c, asset, at, origin, { projects, files: null as never }), read: readProjectFile, textures: async () => {} },
     me: { computer: name, name }, app: "1", now: () => new Date(at.now),
   });
   let sync = start();
@@ -344,7 +344,9 @@ describe("the folders of projects", () => {
     expect(shown(disk)).toEqual(["Kitchen/Drawings/plan.png", "Kitchen/Kitchen.timbr"]);
     expect([...disk.keys()].filter((k) => k.startsWith("assets/"))).toEqual([]);
     const c = await readProjectFile(fileOf(disk, "Kitchen"));
-    expect(c.manifest.name).toBe("Kitchen");
+    expect(c.manifest).toMatchObject({ name: "Kitchen", project: { id, workspace: "w1" } });
+    expect(await marc.sync.projectAt("projects/2026/12/kitchen/Kitchen.timbr")).toBe(id);
+    expect(await marc.sync.projectAt("projects/2026/12/Other/Other.timbr")).toBeNull();
     expect(c.assets.map((a) => [a.name, a.role])).toEqual([["plan.png", "source"]]);
     await render(anna, id, 7);
     const second = await render(anna, id, 8);
@@ -540,6 +542,20 @@ describe("the folders of projects", () => {
 });
 
 describe("a project open in a workspace", () => {
+  it("outside it, the others never see it, until it is added", async () => {
+    const { disk, anna, marc } = await pair();
+    const files = [...disk.keys()].sort();
+    const p = await anna.projects.create({ name: "Kitchen", customer: "", notes: "", design: design() }, { path: "/usb/k.timbr", modified: "1", createdAt: "2026-01-02T00:00:00.000Z", origin: null });
+    await anna.projects.update(p.id, { customer: "Muller" });
+    await (await anna.sync.openProject(p.id, () => {})).close();
+    await both(anna, marc);
+    expect([...disk.keys()].filter((k) => !k.startsWith("locks/")).sort()).toEqual(files);
+    await anna.projects.toWorkspace(p.id, false);
+    await both(anna, marc);
+    expect(await marc.list()).toEqual(["Kitchen", "Kitchen"]);
+    expect([...disk.keys()]).toContain("projects/2026/01/Kitchen/Kitchen.timbr");
+  });
+
   it("stays locked when it is closed and opened again at once", async () => {
     const { anna, marc, id } = await pair();
     const first = anna.sync.openProject(id, () => {});
@@ -547,6 +563,8 @@ describe("a project open in a workspace", () => {
     await (await first).close();
     const other = await marc.sync.openProject(id, () => {});
     expect(other.access()).toEqual({ kind: "read", by: "Anna" });
+    expect(await marc.sync.openedBy(id)).toBe("Anna");
+    expect(await anna.sync.openedBy(id)).toBeNull();
     await (await second).close();
     await other.check();
     expect(other.access()).toEqual({ kind: "edit" });

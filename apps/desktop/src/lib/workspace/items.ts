@@ -114,6 +114,7 @@ export function previewItems(storage: Pick<Storage, "getItem" | "setItem">, asse
       const saved = draft ? undefined : d.saved?.[id];
       const p = saved?.project ?? d.projects.find((x) => x.id === id);
       if (!p) return null;
+      if (p.filePath) return null; // outside the workspace
       const own = saved?.assets ?? (d.assets ?? []).filter((a) => a.projectId === id);
       return { data: { projects: [p], project_assets: own, quotes: d.quotes.filter((q) => q.projectId === id) }, files: own.map((a) => a.sha256 as string) };
     }
@@ -143,7 +144,7 @@ export function previewItems(storage: Pick<Storage, "getItem" | "setItem">, asse
     async list() {
       const known = syncs();
       const keys = new Set([
-        ...Object.keys(known), ...projects().projects.map((p) => `project.${String(p.id)}`), ...library().rows.map((r) => `texture.${r.texture.id}`),
+        ...Object.keys(known), ...projects().projects.filter((p) => !p.filePath).map((p) => `project.${String(p.id)}`), ...library().rows.map((r) => `texture.${r.texture.id}`),
         ...(profileJson() === null ? [] : ["profile.main"]),
       ]);
       return [...keys].map((k) => {

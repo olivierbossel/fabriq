@@ -203,6 +203,7 @@ pub(crate) fn put_rows(tx: &Transaction, kind: &str, id: &str, data: &Value, but
 }
 
 impl Store {
+    /// The items of the workspace and where each stands with the folder; projects outside the workspace are not of it.
     pub fn sync_items(&self) -> Result<Vec<Item>, String> {
         let mut st = self
             .conn
@@ -214,7 +215,8 @@ impl Store {
                              WHEN 'calibration' THEN NOT EXISTS (SELECT 1 FROM calibration_runs p WHERE p.id = s.id)
                              ELSE 0 END,
                    v.changes IS NOT NULL
-                 FROM sync_items s LEFT JOIN project_saved v ON s.kind = 'project' AND v.project_id = s.id ORDER BY s.kind, s.id",
+                 FROM sync_items s LEFT JOIN project_saved v ON s.kind = 'project' AND v.project_id = s.id
+                 WHERE NOT (s.kind = 'project' AND EXISTS (SELECT 1 FROM projects p WHERE p.id = s.id AND p.file_path IS NOT NULL)) ORDER BY s.kind, s.id",
             )
             .map_err(err)?;
         let rows = st
@@ -469,10 +471,10 @@ pub fn workspace_file_write(app: AppHandle, state: State<'_, Storage>, request: 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::storage::{ProjectInput, ProjectPatch};
+    use crate::storage::{FileLink, ProjectInput, ProjectPatch};
 
     fn project(s: &mut Store, name: &str) -> String {
-        s.create_project(&ProjectInput { name: name.into(), customer: "Muller".into(), notes: String::new(), design_json: "{\"a\":1}".into() }).unwrap().id
+        s.create_project(&ProjectInput { name: name.into(), customer: "Muller".into(), notes: String::new(), design_json: "{\"a\":1}".into(), file: None }).unwrap().id
     }
     fn item(s: &Store, kind: &str, id: &str) -> Item {
         s.sync_items().unwrap().into_iter().find(|i| i.kind == kind && i.id == id).unwrap()
@@ -499,7 +501,7 @@ mod tests {
         assert_eq!(b.read_asset(&id, &asset.sha256).unwrap(), b"%PDF");
         assert!(b.sync_missing_files().unwrap().is_empty());
         assert_eq!(b.sync_read("project", &id, false).unwrap().unwrap().data, c.data);
-        let sample = ProjectInput { name: "Sample".into(), customer: String::new(), notes: String::new(), design_json: "{}".into() };
+        let sample = ProjectInput { name: "Sample".into(), customer: String::new(), notes: String::new(), design_json: "{}".into(), file: None };
         assert!(b.seed(&sample).unwrap().is_none(), "an opened workspace gets no sample");
     }
 
@@ -510,18 +512,35 @@ mod tests {
         let c = s.sync_read("project", &id, false).unwrap().unwrap();
         s.sync_mark("project", &id, 1, c.changes, None).unwrap();
         s.update_project(&id, &ProjectPatch { name: Some("Kitchen".into()), ..Default::default() }).unwrap();
-        s.link_project_file(&id, Some("/tmp/k.timbr"), Some("1")).unwrap();
-        assert!(!item(&s, "project", &id).changed, "the same name, and where its file is here");
+        assert!(!item(&s, "project", &id).changed, "the same name");
         let read = s.sync_read("project", &id, false).unwrap().unwrap().changes;
         s.update_project(&id, &ProjectPatch { name: Some("Bath".into()), ..Default::default() }).unwrap();
         assert!(s.sync_write("project", &id, Some(&c.data), 2, read, None).unwrap_err().starts_with("busy:"));
         s.sync_mark("project", &id, 2, read, None).unwrap();
         assert!(item(&s, "project", &id).changed, "changed while it was sent");
-        // What comes keeps the link to this computer's file.
-        let now = s.sync_read("project", &id, false).unwrap().unwrap().changes;
-        s.sync_write("project", &id, Some(&c.data), 3, now, None).unwrap();
-        let p = s.get_project(&id).unwrap().unwrap();
-        assert_eq!((p.name.as_str(), p.file_path.as_deref()), ("Kitchen", Some("/tmp/k.timbr")));
+    }
+
+    #[test]
+    fn a_project_outside_the_workspace_is_not_sent_until_it_is_added() {
+        let mut s = Store::open_in_memory().unwrap();
+        let link = |path: &str| FileLink { path: path.into(), modified: Some("1".into()), created_at: "2026-01-02T03:04:05.678Z".into(), origin_json: Some(r#"{"id":"p","workspace":"w"}"#.into()) };
+        let input = |name: &str, path: &str| ProjectInput { name: name.into(), customer: String::new(), notes: String::new(), design_json: "{}".into(), file: Some(link(path)) };
+        let p = s.create_project(&input("Kitchen", "/usb/k.timbr")).unwrap();
+        assert_eq!((p.file_path.as_deref(), p.created_at.as_str()), (Some("/usb/k.timbr"), "2026-01-02T03:04:05.678Z"));
+        assert!(p.origin_json.is_some());
+        s.update_project(&p.id, &ProjectPatch { design_json: Some("{\"a\":2}".into()), ..Default::default() }).unwrap();
+        s.save_project(&p.id).unwrap();
+        assert!(s.sync_items().unwrap().iter().all(|i| i.id != p.id));
+        // The same file read again in another project takes the place of this one.
+        let again = s.create_project(&input("Kitchen", "/usb/k.timbr")).unwrap();
+        assert!(s.get_project(&p.id).unwrap().is_none());
+        let i = item(&s, "project", &p.id);
+        assert!(i.gone && i.number == 0, "nothing the folder ever knew of");
+
+        let added = s.project_to_workspace(&again.id, false).unwrap();
+        assert_eq!((added.file_path, added.origin_json, added.created_at.as_str()), (None, None, "2026-01-02T03:04:05.678Z"));
+        assert!(item(&s, "project", &again.id).changed);
+        assert_ne!(s.project_to_workspace(&again.id, true).unwrap().created_at, "2026-01-02T03:04:05.678Z");
     }
 
     #[test]

@@ -67,7 +67,7 @@ describe("project file", () => {
       assets: [{ path: `assets/${sha}.png`, sha256: sha, mediaType: "image/png", size: drawing.length, name: "kitchen.png", role: "source" }],
     });
     expect(JSON.parse(strFromU8(entries["design.json"]!)).schemaVersion).toBe(3);
-    expect(m.formatMinor).toBe(2);
+    expect(m.formatMinor).toBe(3);
   });
 
   it("keeps the creation date of an opened file", async () => {

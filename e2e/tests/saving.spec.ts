@@ -38,9 +38,14 @@ test.describe("Saving a project", () => {
     await expect(page.getByText("Unsaved changes recovered")).toHaveCount(0);
   });
 
-  test("⌘S also takes the field being typed in; everything undone leaves nothing to save", async ({ page }) => {
+  test("⌘S also takes the field being typed in; everything undone leaves nothing to save", async ({ app, page }) => {
     await height(page, 2100, false);
     await page.keyboard.press("ControlOrMeta+s");
+    // "Saved" is also what the button says before the key is taken: the stored project tells when it is done.
+    await expect.poll(async () => {
+      const doc = (await app.storage("timbr.projects")) as { projects: { designJson: string }[]; saved?: Record<string, unknown> };
+      return doc.projects[0]!.designJson.includes("2100") && Object.keys(doc.saved ?? {}).length === 0;
+    }).toBe(true);
     await expect(saved(page)).toBeVisible();
     await expect(elevation(page)).toHaveAccessibleName(high(2100));
     await height(page, 2200);

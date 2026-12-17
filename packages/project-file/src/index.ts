@@ -25,10 +25,11 @@ export const FORMAT = "timbr.project";
 export const FORMAT_VERSION = 1;
 /**
  * Minor version: additions an older reader can ignore (it opens the file without them). 1: `textures.json`; 2: design
- * version 3 (meubles), scene version 2 and assets linked to a meuble (an older reader refuses the design as newer).
+ * version 3 (meubles), scene version 2 and assets linked to a meuble (an older reader refuses the design as newer); 3:
+ * `project` in the manifest.
  * Files without it are minor 0.
  */
-export const FORMAT_MINOR = 2;
+export const FORMAT_MINOR = 3;
 export const FILE_EXTENSION = "timbr";
 export const MEDIA_TYPE = "application/x-timbr-project";
 
@@ -64,6 +65,9 @@ const FormatSchema = z.object({ format: z.literal(FORMAT), formatVersion: z.numb
 /** The workshop profile a project was made with. `version` is its version in the shared folder, null when it has none. */
 export const ProfileLinkSchema = z.object({ id: z.string().min(1).max(64), name: z.string().max(200), version: z.number().int().positive().nullable() });
 
+/** The project of a workspace a file was made from: opened again there, it is known. */
+export const ProjectRefSchema = z.object({ id: z.string().min(1).max(100), workspace: z.string().min(1).max(64) });
+
 export const ManifestSchema = z.object({
   format: z.literal(FORMAT),
   formatVersion: z.literal(FORMAT_VERSION),
@@ -82,9 +86,12 @@ export const ManifestSchema = z.object({
   assets: z.array(AssetEntrySchema),
   /** Absent in files from before several profiles; one that cannot be read never stops a project from opening. */
   profile: ProfileLinkSchema.optional().catch(undefined),
+  /** Format 1.3; absent in older files and in those of a project that is in no workspace. */
+  project: ProjectRefSchema.optional().catch(undefined),
 });
 export type Manifest = z.infer<typeof ManifestSchema>;
 export type ProfileLink = z.infer<typeof ProfileLinkSchema>;
+export type ProjectRef = z.infer<typeof ProjectRefSchema>;
 
 /** An asset of a project: bytes and what the manifest says about them. */
 export interface Asset {
@@ -109,6 +116,7 @@ export interface ProjectFileInput {
   textures?: TextureInput[];
   thumbnail: { png: Uint8Array; width: number; height: number } | null;
   profile?: ProfileLink | null;
+  project?: ProjectRef | null;
   /** Kept from the file the project was opened from; now when the project was never saved. */
   createdAt?: string;
   app: { name: string; version: string };
@@ -205,6 +213,7 @@ export async function writeProjectFile(input: ProjectFileInput): Promise<Uint8Ar
     thumbnail: input.thumbnail ? { path: "thumbnail.png", width: input.thumbnail.width, height: input.thumbnail.height } : null,
     assets: entries,
     ...(input.profile ? { profile: input.profile } : {}),
+    ...(input.project ? { project: input.project } : {}),
   };
   return zipSync({
     // The manifest first, so that a reader (or a person) finds it at once.

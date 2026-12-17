@@ -30,8 +30,8 @@ describe("the rows of a project", () => {
     const bytes = new Uint8Array([1, 2, 3]);
     const c = { ...contentOf(shell), name: "Bath" };
     const at = "2026-12-17T10:00:00.000Z";
-    const built = await buildWorkspaceFile(c, async () => bytes, at, deps);
-    expect(await buildWorkspaceFile(c, async () => bytes, at, deps)).toEqual(built); // the same again
+    const built = await buildWorkspaceFile(c, async () => bytes, at, null, deps);
+    expect(await buildWorkspaceFile(c, async () => bytes, at, null, deps)).toEqual(built); // the same again
     const file = await readProjectFile(built);
     const a = withFile(shell, file, at) as typeof shell;
     expect(Object.keys(a.projects[0]!).sort()).toEqual(Object.keys(shell.projects[0]!).sort());

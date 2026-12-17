@@ -157,7 +157,7 @@ pub fn request_open(app: &AppHandle, paths: Vec<PathBuf>) {
     }
 }
 
-fn may_write(app: &AppHandle, state: &State<Storage>, files: &ProjectFiles, path: &Path) -> Result<(), String> {
+pub(crate) fn may_write(app: &AppHandle, state: &State<Storage>, files: &ProjectFiles, path: &Path) -> Result<(), String> {
     check_extension(path)?;
     if files.is_allowed(path) || with(app, state, |s| s.find_project_by_file(&path.display().to_string()))?.is_some() {
         Ok(())
@@ -431,7 +431,7 @@ mod tests {
 
     const DESIGN: &str = r#"{"schemaVersion":2,"cabinets":[]}"#;
     fn input(name: &str) -> ProjectInput {
-        ProjectInput { name: name.into(), customer: "".into(), notes: "".into(), design_json: DESIGN.into() }
+        ProjectInput { name: name.into(), customer: "".into(), notes: "".into(), design_json: DESIGN.into(), file: None }
     }
 
     #[test]
@@ -443,14 +443,13 @@ mod tests {
         let a = s.link_project_file(&a.id, Some("/x/K.timbr"), Some("123")).unwrap();
         assert_eq!((a.file_path.as_deref(), a.modified.as_deref()), (Some("/x/K.timbr"), Some("123")));
         assert_eq!(s.find_project_by_file("/x/K.timbr").unwrap().unwrap().id, a.id);
-        // Linking the same file to another project moves the link.
+        // Another project in this file takes the place of the one it held.
         s.link_project_file(&b.id, Some("/x/K.timbr"), Some("456")).unwrap();
         assert_eq!(s.find_project_by_file("/x/K.timbr").unwrap().unwrap().id, b.id);
-        assert!(s.get_project(&a.id).unwrap().unwrap().file_path.is_none());
+        assert!(s.get_project(&a.id).unwrap().is_none());
         let listed = s.list_projects().unwrap();
         let lb = listed.iter().find(|p| p.id == b.id).unwrap();
         assert!(lb.file_missing, "/x/K.timbr is not there");
-        assert!(!listed.iter().find(|p| p.id == a.id).unwrap().file_missing);
         // Unlinking.
         assert!(s.link_project_file(&b.id, None, Some("1")).unwrap().modified.is_none());
     }

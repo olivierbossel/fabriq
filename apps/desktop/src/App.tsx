@@ -17,7 +17,7 @@ import { LIBRARY_UI } from "./lib/features";
 import { NavContext, shownTab, toggledOverlay, type LibraryPage, type LibraryView, type Nav, type OverlayTab, type ProjectView, type ProjectsView } from "./lib/nav";
 import { platform } from "./lib/platform";
 import { isSampleProfile, useProfile } from "./lib/profile-context";
-import { fileErrorText, fileName, importProjectFile, openProjectFile } from "./lib/project-files";
+import { fileErrorText, importProjectFile } from "./lib/project-files";
 import { ProfileProvider } from "./lib/ProfileProvider";
 import { useProjects } from "./lib/projects-context";
 import { ProjectsProvider } from "./lib/ProjectsProvider";
@@ -30,6 +30,7 @@ import { refreshTextureFolders } from "./lib/textures/folders";
 import { sampleDesign } from "./sample-project";
 import { projectOf } from "@timbr/engine";
 import { ProjectHost } from "./screens/ProjectHost";
+import { useOutside } from "./components/project/useOutside";
 import { WorkspaceRoot } from "./components/workspace/WorkspaceRoot";
 import { foldersApi } from "./lib/folders/api";
 import { useWorkspace } from "./lib/workspace/context";
@@ -242,18 +243,9 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
 
   // Project files: Open… (dialog or file picker), recent files, and files the system asks to open.
   const opening = useRef(0);
-  const openFileAt = useCallback(async (path: string) => {
-    if (!(await askToLeave())) return;
-    try {
-      const p = await openProjectFile(path);
-      await projects.reload();
-      openProject({ id: p.id, opened: ++opening.current });
-      toast.success(t.files.opened(fileName(path)));
-    } catch (e) {
-      toast.error(t.files.openFailed(fileName(path), fileErrorText(t, e)));
-      await projects.reload();
-    }
-  }, [projects, openProject, t]);
+  const showAgain = useCallback((id: string) => openProject({ id, opened: ++opening.current }), [openProject]);
+  const outside = useOutside({ open: showAgain, current: useCallback(() => projectRef.current?.id ?? null, []), profile: profile ?? null });
+  const { openAt: openFileAt, add: addToWorkspace } = outside;
   const openFile = useCallback(async () => {
     if (platform.files.native) {
       const path = await platform.files.pickOpen();
@@ -307,8 +299,9 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
     openNewProject: () => setNewProjectOpen(true),
     openFile: () => void openFile(),
     openFileAt: (path) => void openFileAt(path),
+    addToWorkspace: (id) => void addToWorkspace(id),
   }), [project, overlay, libraryView, textureId, profileSection, settingsTab, openOverlay, toggleOverlay, closeOverlay, openProject, closeProject, projectGone, openProjects,
-    openLibrary, openProfile, openSettings, openFile, openFileAt]);
+    openLibrary, openProfile, openSettings, openFile, openFileAt, addToWorkspace]);
 
   // Everywhere, also over the overlay and dialogs: the palette, the shortcuts, files, import and the overlay's tabs.
   const g = KEYMAP.global;
@@ -373,6 +366,7 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
 
       <Overlay tab={overlay} dismissible={hasProject} onTab={openOverlay} onClose={closeOverlay} render={tabBody}
         tabHints={profileTip ? { profile: profileTip } : undefined} />
+      {outside.dialogs}
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
       <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
       <ProjectDialog open={newProjectOpen} onOpenChange={setNewProjectOpen} primary

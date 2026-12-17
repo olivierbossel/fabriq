@@ -13,7 +13,7 @@ import {
 import { UNSENT, type ItemStore, type LocalItem } from "./items";
 import { contentOf, withFile, type ProjectContent } from "./project-content";
 import { dropCopies, folderOf, projectFileIn, projectPath, removeProject, sameFile, settle, stampOf, writeCopies, type ProjectFile } from "./project-folder";
-import { openLock, type Access, type Lock, type LockHandle } from "./locks";
+import { lockHolder, openLock, type Access, type Lock, type LockHandle } from "./locks";
 import { merge } from "./merge";
 import type { Workspace, WorkspacesApi } from "./registry";
 import { foreignKeys, parseSettingsData, sameSettings, servicesOf, sharesOf, stable, type SettingsData, type WorkspaceSettings } from "./settings";
@@ -71,7 +71,7 @@ export interface SyncDeps {
   copyName(name: string, author: string): string;
   projectFile: {
     /** The bytes of a project's `.timbr`, the same for the same project and `at`. Rejects for a design that is not valid. */
-    build(c: ProjectContent, asset: (sha: string) => Promise<Uint8Array | null>, at: string): Promise<Uint8Array>;
+    build(c: ProjectContent, asset: (sha: string) => Promise<Uint8Array | null>, at: string, origin: { id: string; workspace: string }): Promise<Uint8Array>;
     read(bytes: Uint8Array): Promise<ProjectFileContents>;
     /** Adds the textures it carries that are not here. */
     textures(c: ProjectFileContents): Promise<unknown>;
@@ -246,7 +246,7 @@ export function createSync(d: SyncDeps) {
     if (!c) return;
     const content = contentOf(c.data);
     const bytes = assetBytes(f);
-    const built = await d.projectFile.build(content, bytes, at).catch((e) => {
+    const built = await d.projectFile.build(content, bytes, at, { id: l.id, workspace: state.workspace!.id }).catch((e) => {
       if (fails(e)) throw e;
       return null; // a design from long ago that is not valid: its record keeps it as it is
     });
@@ -293,7 +293,7 @@ export function createSync(d: SyncDeps) {
       if (!bytes) {
         const c = l.gone || l.changed ? null : await d.items.read("project", id);
         if (!c) return; // the next version brings its own file
-        bytes = await d.projectFile.build(contentOf(c.data), assetBytes(f), k.at);
+        bytes = await d.projectFile.build(contentOf(c.data), assetBytes(f), k.at, { id, workspace: state.workspace!.id });
         if ((await sha256Hex(bytes)) !== k.file.sha256) return keep(id, k, l.number, UNSENT);
       }
       const folder = folderOf(k.file);
@@ -320,6 +320,7 @@ export function createSync(d: SyncDeps) {
     if (seen === null || seen === k.seen) return; // moved or deleted by hand: the next save writes it again
     const bytes = await f.read(k.file.path);
     const sha = await sha256Hex(bytes);
+    await d.settle();
     const l = await local1(id);
     if (!l || l.gone) return;
     if (sha !== k.file.sha256) {
@@ -812,7 +813,8 @@ export function createSync(d: SyncDeps) {
 
     /** Says who has a project open; `onChange` when that changes. Alone, or without a folder, it is always this computer. */
     openProject: async (id: string, onChange: (a: Access) => void): Promise<LockHandle> => {
-      if (!state.folder) return { access: () => ({ kind: "edit" }), takeOver: async () => {}, check: async () => {}, close: async () => {} };
+      // A project outside the workspace is of no one else.
+      if (!state.folder || !(await local1(id))) return { access: () => ({ kind: "edit" }), takeOver: async () => {}, check: async () => {}, close: async () => {} };
       uses.set(id, (uses.get(id) ?? 0) + 1);
       const lock = await openLock(files(), id, d.me, (a) => {
         // Freed: first what the other one did.
@@ -830,6 +832,10 @@ export function createSync(d: SyncDeps) {
       if (lock.access().kind === "edit") void one(() => inspect(id)).catch(() => {});
       return { ...lock, close };
     },
+    /** Who else has the project open; null also when the folder does not answer. */
+    openedBy: async (id: string): Promise<string | null> => (state.folder ? lockHolder(files(), id, d.me).catch(() => null) : null),
+    /** The project a file of the workspace's folder is of, by its path in it. */
+    projectAt: async (path: string): Promise<string | null> => [...(await kept())].find(([, k]) => k.file && sameFile(k.file.path, path))?.[0] ?? null,
     /** The window goes to another workspace: the others can edit at once. */
     closeProjects: async (): Promise<void> => void (await Promise.all([...locks].map((close) => close()))),
   };

@@ -26,8 +26,38 @@ export interface LockHandle {
   close(keep?: boolean): Promise<void>;
 }
 
+const pathOf = (project: string) => `locks/${project}.json`;
+
+async function holderOf(files: SharedFiles, project: string): Promise<Lock | null> {
+  const raw = await files.read(pathOf(project)).catch((e) => {
+    if (folderErrorCode(e) === "not_found") return null;
+    throw e;
+  });
+  if (!raw) return null;
+  try {
+    return LockSchema.parse(parseBytes(raw));
+  } catch {
+    return { computer: "", name: "" }; // being written now, or left incomplete: its age decides
+  }
+}
+
+async function isStale(files: SharedFiles, project: string, me: Lock): Promise<boolean> {
+  const now = `now.${me.computer}.json`;
+  await files.replace(`locks/${now}`, bytesOf(me));
+  const list = await files.list("locks");
+  const age = (name: string) => list.find((f) => f.name === name)?.modified;
+  const [mine, theirs] = [age(now), age(`${project}.json`)];
+  return theirs === undefined || (mine !== undefined && mine - theirs > STALE_MS);
+}
+
+/** Who else has the project open, without opening it. */
+export async function lockHolder(files: SharedFiles, project: string, me: Lock): Promise<string | null> {
+  const h = await holderOf(files, project);
+  return h && h.computer !== me.computer && !(await isStale(files, project, me)) ? h.name : null;
+}
+
 export async function openLock(files: SharedFiles, project: string, me: Lock, onChange: (a: Access) => void, every = RENEW_MS): Promise<LockHandle> {
-  const path = `locks/${project}.json`;
+  const path = pathOf(project);
   const own = bytesOf(me);
   let access: Access = { kind: "edit" };
   let closed = false;
@@ -42,26 +72,8 @@ export async function openLock(files: SharedFiles, project: string, me: Lock, on
     access = a;
     onChange(a);
   };
-  const holder = async (): Promise<Lock | null> => {
-    const raw = await files.read(path).catch((e) => {
-      if (folderErrorCode(e) === "not_found") return null;
-      throw e;
-    });
-    if (!raw) return null;
-    try {
-      return LockSchema.parse(parseBytes(raw));
-    } catch {
-      return { computer: "", name: "" }; // being written now, or left incomplete: its age decides
-    }
-  };
-  const stale = async (): Promise<boolean> => {
-    const now = `locks/now.${me.computer}.json`;
-    await files.replace(now, own);
-    const list = await files.list("locks");
-    const age = (name: string) => list.find((f) => f.name === name)?.modified;
-    const [mine, theirs] = [age(`now.${me.computer}.json`), age(`${project}.json`)];
-    return theirs === undefined || (mine !== undefined && mine - theirs > STALE_MS);
-  };
+  const holder = () => holderOf(files, project);
+  const stale = () => isStale(files, project, me);
   const look = async () => {
     if (closed) return;
     const h = await holder();

@@ -88,7 +88,7 @@ export const it: Messages = {
   projects: {
     title: "Progetti",
     intro: "Ogni progetto conserva la sua configurazione.",
-    storedDesktop: "Salvati su questo computer.",
+    storedDesktop: "Sono nella cartella dell’area di lavoro, sotto «projects».",
     storedBrowser: "Anteprima nel browser: i progetti restano solo in questo browser.",
     head: { name: "Progetto", customer: "Cliente", changed: "Modificato" },
     actions: "Azioni",

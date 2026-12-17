@@ -1,5 +1,5 @@
 import { type CompanyProfile, flattenProject } from "@timbr/engine";
-import { ChevronDown, Copy, FileQuestion, FolderOpen, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, Copy, FileQuestion, FolderInput, FolderOpen, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -134,10 +134,7 @@ export function ProjectList({ onOpen, profile }: { onOpen: (id: string) => void;
                   <ProjectRow key={p.id} project={p} shared={shared.has(p.id)} profile={profile} current={p.id === nav.project?.id} onOpen={() => onOpen(p.id)}
                     onSave={async (patch) => {
                       if (!p.filePath && !sameName(patch.name, p.name)) requireFree(await freshProjects(), patch.name, p.id);
-                      await act(async () => {
-                        await platform.projects.update(p.id, patch);
-                        await saveDetails(p.id, profile);
-                      });
+                      await act(() => saveDetails(p.id, patch, profile));
                     }}
                     onDuplicate={() => act(() => platform.projects.duplicate(p.id, freeName(projects, t.projects.copyName(p.name))))}
                     onDelete={() => act(async () => {
@@ -193,6 +190,7 @@ function ProjectRow({ project: p, shared, profile, current, onOpen, onSave, onDu
   onDelete: () => void;
 }) {
   const { t, intl } = useI18n();
+  const nav = useNav();
   const unsaved = useUnsaved(p);
   const [editing, setEditing] = useState<Details | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -212,6 +210,7 @@ function ProjectRow({ project: p, shared, profile, current, onOpen, onSave, onDu
             <button type="button" data-project-open aria-current={current || undefined} className="truncate rounded-sm text-left font-semibold outline-hidden focus-visible:underline focus-visible:decoration-2 focus-visible:underline-offset-4" aria-label={t.projects.open(p.name)}
               onClick={(e) => { e.stopPropagation(); onOpen(); }}>{p.name}</button>
             {current && <Badge variant="secondary" className="shrink-0 px-1.5 py-0 text-2xs leading-5">{t.projects.current}</Badge>}
+            {p.filePath && <Badge variant="outline" className="shrink-0 border-warn-border bg-warn-soft px-1.5 py-0 text-2xs leading-5 text-warn-foreground" data-tip={t.files.outside.text}>{t.files.outside.badge}</Badge>}
             {unsaved && <Badge variant="outline" className="shrink-0 px-1.5 py-0 text-2xs leading-5" data-tip={t.files.saving.badgeHint}>{t.files.saving.badge}</Badge>}
             {shared && <Badge variant="outline" className="shrink-0 px-1.5 py-0 text-2xs leading-5" data-tip={t.projects.sameNameHint}>{t.projects.sameName}</Badge>}
             </span>
@@ -239,6 +238,7 @@ function ProjectRow({ project: p, shared, profile, current, onOpen, onSave, onDu
           <DropdownMenuContent align="end">
             <DropdownMenuItem onSelect={() => void edit()}><Pencil />{t.projects.edit}</DropdownMenuItem>
             <DropdownMenuItem onSelect={onDuplicate}><Copy />{t.projects.duplicate}</DropdownMenuItem>
+            {p.filePath && <DropdownMenuItem onSelect={() => nav.addToWorkspace(p.id)}><FolderInput />{t.files.outside.add}</DropdownMenuItem>}
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => setConfirming(true)}><Trash2 />{t.projects.delete}</DropdownMenuItem>
           </DropdownMenuContent>

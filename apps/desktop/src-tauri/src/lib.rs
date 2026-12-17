@@ -117,6 +117,7 @@ pub fn run() {
             storage::project_create,
             storage::project_update,
             storage::project_delete,
+            storage::project_to_workspace,
             storage::project_duplicate,
             project_saved::project_save,
             project_saved::project_discard,

@@ -14,7 +14,7 @@ The first time: `pnpm --filter @timbr/e2e exec playwright install chromium`.
 - Playwright builds the app into `e2e/.app` (`apps/desktop/vite.e2e.config.ts`, a few seconds) and serves it on a port of
   its own for each checkout: a `pnpm dev` and the tests of other worktrees can run at the same time. `E2E_DEV=1` (and UI
   mode) uses the dev server instead.
-- The modules that call the shell (`lib/folders/api.ts`, `lib/updates/api.ts`) stay apart in that build, so that a test can
+- The modules that call the shell (`lib/folders/api.ts`, `lib/updates/api.ts`) or stand for it (`lib/browser-files.ts`) stay apart in that build, so that a test can
   replace them. A new one to fake goes in `FAKED` in the same file.
 - The 3D views are drawn by the graphics card on macOS and Windows. GitHub's runners have none: `E2E_SOFTWARE_GL=1` draws
   like them, about ten times slower. There the suite is shared between three machines.
@@ -28,6 +28,7 @@ The first time: `pnpm --filter @timbr/e2e exec playwright install chromium`.
 |---|---|
 | `projects.spec.ts` | first launch, new / edit / duplicate / delete project, a name given once (refused when creating and renaming, Open it, names of duplicates), .timbr download and open, close |
 | `saving.spec.ts` | Save button and ⌘S (also the field being typed in), nothing to save once undone, kept after a reload; left without saving: recovered, marked in the list, Discard (and Cancel); scene changes; File › Discard changes; the question before leaving (Save, Don't save, Cancel) when closing the project, opening or making another one, closing the window (also in focus mode), and none after deleting it |
+| `outside.spec.ts` | projects outside the workspace, on a fake disk (`disk.fake.ts`): Save outside (explained, cancelled, a place in the workspace's folder refused), the notice, its badge and the list's, Save in that file only, the workspace's project as last saved; the file changed elsewhere; a file whose project is in the workspace (cancel, separately, update then discard or save, a colleague has it open); Add to the workspace (a taken name, as a new project, into the one there, file gone); a file of the workspace's folder; kept after a reload |
 | `design.spec.ts` | door triangles pointing at the handle, dimensions, width-change dialog, undo / redo, autosave, add cabinet, niches, cabinet menu, 3D tools, a plinth pointed at in 2D lit in 3D, a cabinet pointed at in the cabinet list lit in 2D and 3D, no checks button |
 | `unit-pieces.spec.ts` | pieces of the unit in Design: a worktop added by key over the run, edited, its board, made shorter, cut, joined, deleted from its panel and the keyboard; a plinth front cut, joined, made shorter, deleted with each answer and put back; a side, the bottom and an upright deleted, the warning, put back; a cabinet deleted, the last one kept; undo, reload |
 | `grain.spec.ts` | turning the grain from the parts list, the 3D view (one piece, all fronts, keys) and Build; undo, reload, sheet too small, the arrow's colour in both themes, CSV |
@@ -49,6 +50,6 @@ The first time: `pnpm --filter @timbr/e2e exec playwright install chromium`.
 | `navigation.spec.ts` | command palette (projects, commands, theme, straight to a profile section or Settings page), keyboard steps, tooltips (none from the browser, on hover, for cut-off names), shortcuts help, focus mode, overlay, session restore, the logo, Textures |
 | `splash.spec.ts` | the splash screen at launch: twelve different F's, a quarter of a second each, the fade, another draw at the next launch. The other tests run without it (`navigator.webdriver`) |
 
-Not covered (desktop only): the macOS window without its buttons, saving to a path, recent files, Show in Finder / Explorer, the native menu (Quit, ⌘Q), the window's own close button, native file
+Not covered (desktop only): the macOS window without its buttons, the file dialogs and the shell's reading and writing of files (`cargo test`), Show in Finder / Explorer, the native menu (Quit, ⌘Q), the window's own close button, native file
 drops, local models, the keychain, a real SMB server (`apps/desktop/scripts/test-smb.sh`), the mtextur webview, downloading and installing an update. Not covered on purpose: an actual AI reading, of furniture or of a room (needs a cloud key)
 and a path-traced render (needs WebGPU). Dragging units and objects in the 3D room is not tested. The mtextur tab is never opened.

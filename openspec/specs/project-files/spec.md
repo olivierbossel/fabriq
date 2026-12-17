@@ -40,15 +40,33 @@ Reading a `.timbr` file SHALL refuse, with a message naming the reason and witho
 - **THEN** the app says the file cannot be read as a Fabriq project and opens nothing
 
 ### Requirement: Saving project files
-On the desktop, Save as SHALL ask for the place in the system save dialog and link the project to the chosen file. A project linked to a file SHALL be saved to it automatically after each stored change, and at once with ⌘S (Ctrl+S); ⌘S on a project without a file SHALL ask where to save it. ⇧⌘S SHALL always ask. A file SHALL be written to a temporary file next to it and then renamed over the old one, so that an interrupted save never leaves a partial file. The interface SHALL show the file name and whether it is saved.
+Projects SHALL be kept in the workspace; a project in a file elsewhere is the exception. On the desktop, Save outside the workspace (⇧⌘S) SHALL say what it means, ask for the place in the system save dialog, write the project with its unsaved changes there and go on in that file, leaving the workspace's project as it was last saved. A place in the workspace's own folder SHALL be refused with the reason. The file SHALL be written only by Save (⌘S, Ctrl+S), not while editing; when it was changed elsewhere since it was read, Save SHALL ask before replacing it. A file SHALL be written to a temporary file next to it and then renamed over the old one, so that an interrupted save never leaves a partial file. The manifest SHALL name the project and the workspace it was made from (format minor version 3).
 
-#### Scenario: Save as then edit
-- **WHEN** the user saves a project as `Kitchen.timbr` and then changes the width of a column
-- **THEN** after the autosave delay `Kitchen.timbr` holds the new width
+#### Scenario: Saved outside, then edited
+- **WHEN** the user saves a project as `Kitchen.timbr` outside the workspace, changes the width of a column and saves
+- **THEN** `Kitchen.timbr` holds the new width, and the project in the workspace still has the old one
+
+#### Scenario: Changed elsewhere
+- **WHEN** another computer wrote `Kitchen.timbr` since it was opened and the user saves
+- **THEN** the app asks before replacing it, and Cancel leaves the file and the unsaved changes as they are
 
 #### Scenario: Interrupted save
 - **WHEN** writing the new content fails half way
 - **THEN** `Kitchen.timbr` still holds its previous content and the error is shown
+
+### Requirement: Projects outside the workspace
+A project outside the workspace SHALL show a notice with its path while it is open, which can be folded to a badge but not removed, and a badge in the Projects list. It SHALL never be sent to the workspace's folder. Add to the workspace SHALL make it a project of the workspace under a name no other project has, and leave its file in place.
+
+#### Scenario: Added under a taken name
+- **WHEN** the user adds a project whose name another project of the workspace has
+- **THEN** the app asks for another name before adding it
+
+### Requirement: Files of a project that is in the workspace
+When a file is opened whose project is also in the workspace (named by the manifest, or created at the same moment for older files), the app SHALL ask, with the date of each, whether to update the workspace's project, open the file separately or cancel. Updating SHALL open the workspace's project with the file's content as unsaved changes, keep its name and leave the file untouched; it SHALL be unavailable, with the reason, while someone else has the project open. A file in the workspace's own folder SHALL open its project.
+
+#### Scenario: Update, then discard
+- **WHEN** the user updates the workspace's project from a file and then discards the changes
+- **THEN** the project is as it was before
 
 ### Requirement: Opening project files
 The user SHALL be able to open a `.timbr` file with Open… (⌘O / Ctrl+O, the File menu, the Projects list, the command palette), by double-clicking it in the file manager, and by dropping it on the window. Opening a file SHALL show the project with its design, source drawing and thumbnail; opening a file already linked to a project SHALL reuse that project. The app SHALL keep a list of the last 10 files opened or saved, offered in the Projects list and the File menu.
@@ -77,7 +95,7 @@ When the file of a project was moved or deleted, the Projects list SHALL mark th
 - **THEN** the project opens and is linked to the new place
 
 ### Requirement: Project files in the browser preview
-In the browser preview, Save as SHALL download the project as a `.timbr` file and Open… SHALL read a `.timbr` file chosen in a file picker into a new project.
+In the browser preview, Download SHALL download the project as a `.timbr` file and Open… SHALL read a `.timbr` file chosen in a file picker into a new project.
 
 #### Scenario: Download and upload
 - **WHEN** the user saves a project as a file in the browser preview and opens the downloaded file
