@@ -51,8 +51,10 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
   const oy = M.top + Math.max(0, (size.h - M.top - M.bottom - top * s) / 2);
   const colorOf = (id: string | null) => boards.find((b) => b.id === id)?.color ?? "#d6d2c9";
   const lit = (source: string) => highlight?.(source) ?? false;
+  // Pointer events throughout: the browser sends them before the mouse events, so a cabinet's `mouseleave` would come
+  // after the `pointerenter` of the piece reached from it, and put that piece out.
   const hover = (source: string) => onHoverSource
-    ? { onMouseEnter: () => onHoverSource(source), onMouseLeave: () => onHoverSource(null) }
+    ? { onPointerEnter: () => onHoverSource(source), onPointerLeave: () => onHoverSource(null) }
     : {};
 
   const [over, setOver] = useState<string | null>(null);
@@ -80,7 +82,7 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
       const leave = () => { setOver(null); onHoverSource?.(null); };
       pieces.push(box(r.source, r.x, r.z, r.w, r.h, {
         className: cn(on ? "fill-primary-soft stroke-highlight" : "fill-card stroke-drawing", onPick && "cursor-pointer"), strokeWidth: on ? 2 : 1.2,
-        onPointerEnter: enter, onPointerLeave: leave, ...(onPick ? { onClick: (e: React.MouseEvent) => { e.stopPropagation(); onPick(r.source); } } : {}),
+        ...{ "data-source": r.source }, onPointerEnter: enter, onPointerLeave: leave, ...(onPick ? { onClick: (e: React.MouseEvent) => { e.stopPropagation(); onPick(r.source); } } : {}),
       }));
     }
     for (const sh of g.shelves) {
@@ -110,10 +112,10 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
     // The whole cabinet, under its pieces: clicking an empty spot of it picks the cabinet. The one pointed at is outlined.
     const whole = lit(c.id);
     const pointed = !!onHoverCabinet && over === c.id;
-    const enter = () => { setOver(c.id); onHoverCabinet?.(c.id); };
-    const leave = () => { setOver(null); onHoverCabinet?.(null); };
+    const enter = () => { setOver(c.id); onHoverCabinet?.(c.id); onHoverSource?.(c.id); };
+    const leave = () => { setOver(null); onHoverCabinet?.(null); onHoverSource?.(null); };
     return (
-      <g key={c.id} {...hover(c.id)} {...pick(c.id)} onPointerEnter={enter} onPointerLeave={leave}>
+      <g key={c.id} {...pick(c.id)} onPointerEnter={enter} onPointerLeave={leave}>
         <title>{`${c.name ?? c.id} · ${fig(c.width)} × ${fig(c.height)}`}</title>
         {onPick && box("hit", 0, 0, c.width, c.height, { className: "fill-transparent", pointerEvents: "all" })}
         {out}
