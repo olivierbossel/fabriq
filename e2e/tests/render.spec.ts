@@ -63,6 +63,7 @@ test.describe("Render step", () => {
   });
 
   test("renders every saved view with the fast renderer, each under its name", async ({ page }) => {
+    test.slow(); // two renders, without a graphics card
     const settings = page.getByRole("complementary", { name: "Render settings" });
     await settings.getByRole("tab", { name: "Camera" }).click();
     const views = settings.getByRole("region", { name: "Saved views" });
@@ -75,7 +76,7 @@ test.describe("Render step", () => {
     await page.getByRole("radiogroup", { name: "Renderer" }).getByRole("radio", { name: "Fast" }).click();
     await page.getByRole("button", { name: "Render all views (2)" }).click();
     const gallery = page.getByRole("region", { name: "Renders" });
-    await expect(gallery.getByRole("button", { name: "Render 2 · Shelves" })).toBeVisible({ timeout: 45_000 });
+    await expect(gallery.getByRole("button", { name: "Render 2 · Shelves" })).toBeVisible({ timeout: 150_000 });
     const first = gallery.getByRole("button", { name: /^Render 1 · From the door/ });
     await expect(first).toBeVisible();
 

@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import type { Locator, Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { expect, keepMessages, test } from "./fixtures";
 
 const section = (profile: Locator, name: string) => profile.getByRole("complementary", { name: "Profile sections" }).getByRole("button", { name: new RegExp(`^${name}`) });
 const group = (profile: Locator, name: string) => profile.getByRole("region", { name, exact: true });
@@ -138,6 +138,7 @@ test.describe("Rule packs and groups of rules", () => {
 
   test("copies a rule to word it differently, removes the pack leaving its figures, and undoes it", async ({ app, page }) => {
     await app.launch();
+    await keepMessages(page);
     const profile = await app.overlayTab("Profile");
     await section(profile, "Drawing rules").click();
     const pack = await applyPack(profile, page, /^SMS \(/);
@@ -215,6 +216,7 @@ test.describe("Rule packs and groups of rules", () => {
 
   test("shows one group or the pack, and moves the rules of a removed group", async ({ app, page }) => {
     await app.launch();
+    await keepMessages(page);
     let profile = await app.overlayTab("Profile");
     await section(profile, "Drawing rules").click();
     await write(profile, page, "Doors are inset.");
