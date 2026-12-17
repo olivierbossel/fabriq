@@ -1,13 +1,13 @@
 /**
  * The splash screen (DESIGN.md: Splash screen): a big drawn F over the window while the app starts under it, another one
- * every half second for 3 s, then a 0.3 s fade. Plain DOM, shown before the interface is there. The times are CSS
+ * every quarter of a second for 3 s, then a 0.3 s fade. Plain DOM, shown before the interface is there. The times are CSS
  * animations (styles.css), which keep their pace while the app loads.
  */
 
 /** How many F's there are (`public/splash/01.webp` …, made by `scripts/splash-images.mjs`). */
 export const SPLASH_IMAGES = 80;
-/** How many a splash shows: 3 s, one every 0.5 s. */
-export const SPLASH_SHOWN = 6;
+/** How many a splash shows: 3 s, one every 0.25 s. */
+export const SPLASH_SHOWN = 12;
 /** Images that do not load never hold the app back longer than this (ms). */
 const LOAD_LIMIT = 1000;
 

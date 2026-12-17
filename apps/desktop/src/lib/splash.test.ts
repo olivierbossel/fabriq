@@ -11,8 +11,8 @@ describe("splash screen", () => {
       picked.forEach((n) => seen.add(n));
     }
     expect([...seen].sort((a, b) => a - b)).toEqual(Array.from({ length: SPLASH_IMAGES }, (_, i) => i + 1));
-    expect(pickSplash(() => 0)).toEqual([1, 2, 3, 4, 5, 6]);
-    expect(pickSplash(() => 0.9999)).toEqual([80, 79, 78, 77, 76, 75]);
+    expect(pickSplash(() => 0)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    expect(pickSplash(() => 0.9999)).toEqual([80, 79, 78, 77, 76, 75, 74, 73, 72, 71, 70, 69]);
   });
 
   it("has an image for each", () => {
