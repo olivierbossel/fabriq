@@ -138,6 +138,7 @@ export function PartsList({ parts, total, boards, messages, hovered, onHover, ba
               return (
                 <tr
                   key={p.id}
+                  data-part={p.id}
                   tabIndex={0}
                   onMouseEnter={() => onHover(p.id)}
                   onMouseLeave={() => onHover(null)}

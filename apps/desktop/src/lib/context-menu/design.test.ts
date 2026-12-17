@@ -1,0 +1,123 @@
+import { createBuild, parseProfile, sampleSwissWorkshop, unitSource, type Clip, type Design } from "@timbr/engine";
+import { describe, expect, it, vi } from "vitest";
+import { en } from "../../i18n/en";
+import { sampleDesign } from "../../sample-project";
+import { duplicateCabinet } from "../design-edit";
+import { grainTarget } from "../editor/grain";
+import { editorTargets } from "../editor/hits";
+import { putWorktop } from "../editor/unit-pieces";
+import { designMenu, type DesignHit, type DesignMenuContext } from "./design";
+import { hitInCabinet, hitOfPiece, hitOfSource } from "./design-hit";
+import { tidy, type MenuEntry, type MenuItem } from "./types";
+
+const profile = parseProfile(sampleSwissWorkshop);
+const id = sampleDesign.cabinets[0]!.id;
+const two = duplicateCabinet(sampleDesign, 0).design as Design;
+const build = (d: Design) => createBuild(d, profile);
+
+function menu(design: Design, hit: DesignHit, more: Partial<DesignMenuContext> = {}) {
+  const b = build(design);
+  const ctx: DesignMenuContext = {
+    t: en, design, profile, build: b, whole: true, hasGlass: true, clip: null,
+    command: (cid) => ({ id: cid, label: cid }), titleOf: (s) => s.kind,
+    target: grainTarget(b, profile, "piece" in hit ? hit.piece ?? null : null, null), texture: { own: false },
+    apply: vi.fn(), selectTrim: vi.fn(), removeTrim: vi.fn(), showCabinet: vi.fn(), showPart: vi.fn(), openHandles: vi.fn(), groupTexture: vi.fn(), copied: vi.fn(), ...more,
+  };
+  const spec = designMenu(ctx, hit);
+  const find = (...path: string[]): MenuItem | undefined => {
+    let list: readonly MenuEntry[] = spec.items;
+    let at: MenuItem | undefined;
+    for (const p of path) {
+      at = tidy(list).find((x): x is MenuItem => x !== "-" && x.id === p);
+      list = at?.children ?? [];
+    }
+    return at;
+  };
+  return { ctx, spec, find, applied: () => (ctx.apply as ReturnType<typeof vi.fn>).mock.calls[0]?.[0] as Design };
+}
+
+const opening = (d: Design, k = 0) => editorTargets(build(d).cabinets[0]!).openings[k]!;
+const niche = (d: Design, k = 0): DesignHit => ({ kind: "niche", opening: opening(d, k), at: 200, u: 50 });
+
+describe("the menu of a cabinet", () => {
+  it("adds one on each side", () => {
+    for (const [side, kind] of [["left", "free_form"], ["right", "bookcase"], ["above", "doors"]]) {
+      const m = menu(sampleDesign, { kind: "cabinet", cabinetId: id });
+      m.find("add", `add.${side}`, `add.${side}.${kind}`)!.run!();
+      expect(m.applied().cabinets).toHaveLength(2);
+      expect(m.applied().cabinets[side === "left" ? 1 : 0]!.id).toBe(id);
+    }
+  });
+  it("greys what is impossible and says why: above when taken, deleting the last one", () => {
+    const m = menu(sampleDesign, { kind: "cabinet", cabinetId: id });
+    m.find("add", "add.above", "add.above.open")!.run!();
+    expect(menu(m.applied(), { kind: "cabinet", cabinetId: id }).find("add", "add.above")!.reason).toBe(en.cm.refused.taken);
+    expect(m.find("deleteCabinet")!.reason).toBe(en.ed.menu.lastCabinet);
+    expect(menu(two, { kind: "cabinet", cabinetId: id }).find("deleteCabinet")!.reason).toBeUndefined();
+  });
+  it("offers a move only where there is a neighbour, and pasting only with a copy", () => {
+    const m = menu(two, { kind: "cabinet", cabinetId: id });
+    expect(m.find("move-1")).toBeUndefined();
+    m.find("move1")!.run!();
+    expect(m.applied().cabinets.map((c) => c.id)).toEqual([two.cabinets[1]!.id, id]);
+    expect(m.find("pasteCabinet")).toBeUndefined();
+    const clip: Clip = { kind: "cabinet", cabinet: sampleDesign.cabinets[0]! };
+    const p = menu(two, { kind: "cabinet", cabinetId: id }, { clip });
+    p.find("pasteCabinet")!.run!();
+    expect(p.applied().cabinets).toHaveLength(3);
+  });
+});
+
+describe("the menu of a niche", () => {
+  it("fills it at the height pointed at", () => {
+    const empty: Design = { ...sampleDesign, cabinets: [{ id, width: 800, height: 2000, depth: 400, columns: [{ id: "col0", root: { id: "sec0" } }] }] };
+    const m = menu(empty, niche(empty));
+    m.find("add.shelves", "adj")!.run!();
+    expect(m.applied().cabinets[0]!.columns[0]!.root.elements).toEqual([expect.objectContaining({ type: "shelf" })]);
+    expect(m.find("empty")).toBeUndefined();
+    expect(m.find("merge")).toBeUndefined();
+    expect(m.find("copyNiche")).toBeUndefined();
+  });
+  it("has no second door behind a door", () => {
+    const d: Design = { ...sampleDesign, cabinets: [{ id, width: 600, height: 2000, depth: 400, columns: [{ id: "col0", root: { id: "sec0", front: { kind: "hinged_left" } } }] }] };
+    expect(menu(d, niche(d)).find("add.doors")!.reason).toBe(en.ed.add.hasFront);
+  });
+});
+
+describe("the menu of a piece", () => {
+  it("changes a door's type, with the one it has marked", () => {
+    const door = build(sampleDesign).parts.find((p) => p.role === "door")!;
+    const m = menu(sampleDesign, hitOfSource(sampleDesign, build(sampleDesign), door.sources[0]!));
+    const kinds = m.find("frontKind")!.children as MenuItem[];
+    expect(kinds.filter((k) => k.checked)).toHaveLength(1);
+    kinds.find((k) => k.id === "lift_up")!.run!();
+    expect(JSON.stringify(m.applied())).toContain("lift_up");
+    expect(m.find("cabinet", "duplicate")).toBeDefined();
+  });
+  it("cuts a worktop after a cabinet it runs over, and belongs to none", () => {
+    const put = putWorktop(two, id, profile, build(two));
+    const m = menu(put.design, hitOfSource(put.design, build(put.design), unitSource(put.id!)));
+    expect(m.find("cabinet")).toBeUndefined();
+    m.find("cut", `cut.${id}`)!.run!();
+    expect(m.applied().trims!.filter((t) => t.kind === "worktop")).toHaveLength(2);
+  });
+});
+
+describe("what was pointed at", () => {
+  const b = build(sampleDesign);
+  it("is the niche in front of a back, with the back beside it", () => {
+    const o = opening(sampleDesign);
+    const back = b.layout.parts.find((p) => p.role === "back")!;
+    const hit = hitOfPiece(sampleDesign, b, { source: back.source, role: "back" }, { x: o.x + o.w / 2, y: 100, z: o.z + o.h / 2 });
+    expect(hit).toMatchObject({ kind: "niche", opening: { path: o.path }, board: { role: "back" } });
+  });
+  it("is the side itself from outside, and has the niche at hand from inside", () => {
+    const side = { source: `${id}/sideL`, role: "side" as const };
+    const o = opening(sampleDesign);
+    expect(hitOfPiece(sampleDesign, b, side, { x: -12, y: 100, z: o.z + 50 })).not.toHaveProperty("niche");
+    expect(hitOfPiece(sampleDesign, b, side, { x: o.x + 5, y: 100, z: o.z + 50 })).toMatchObject({ kind: "piece", niche: { opening: { path: o.path } } });
+  });
+  it("is the cabinet where there is no niche", () => {
+    expect(hitInCabinet(b, id, 2, 5, 3)).toEqual({ kind: "cabinet", cabinetId: id });
+  });
+});

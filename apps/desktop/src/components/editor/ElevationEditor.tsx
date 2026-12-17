@@ -3,6 +3,7 @@ import {
   slopeOf, trimIdOfSource, unitSource, updateElement, type Design, type DesignRef, type ResolvedCabinet, type ResolvedColumn,
   isCabinetBoard,
 } from "@timbr/engine";
+import { isDragPress } from "../../lib/context-menu/press";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Plus, Trash2 } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -146,7 +147,7 @@ export function ElevationEditor({ cabinet: c, ruler }: { cabinet: ResolvedCabine
 
   /* Drags ------------------------------------------------------------------------------------------------------------ */
   const startDrag = (d: Drag) => (e: ReactPointerEvent) => {
-    if (e.button !== 0) return;
+    if (!isDragPress(e)) return;
     e.stopPropagation();
     e.preventDefault();
     (e.currentTarget as Element).setPointerCapture(e.pointerId);

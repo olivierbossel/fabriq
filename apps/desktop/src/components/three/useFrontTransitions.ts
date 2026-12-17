@@ -1,4 +1,5 @@
 import { useFrame, useThree, type ThreeElements, type ThreeEvent } from "@react-three/fiber";
+import { isDragPress } from "../../lib/context-menu/press";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import { Vector3, type Group, type Object3D } from "three";
 import { closedPoint, DRAG_THRESHOLD_PX, dragAmount } from "../../lib/editor/front-drag";
@@ -201,7 +202,7 @@ export function useFrontTransitions({ full, amounts, info, scene, reduced, root,
     if (!interact) return {};
     return {
       onPointerDown: (e) => {
-        if (e.button !== 0 || drag.current) return;
+        if (!isDragPress(e) || drag.current) return;
         e.stopPropagation();
         const m = latest.current.full.get(source);
         const o = root.current;

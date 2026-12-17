@@ -1,4 +1,5 @@
 import type { RoomPlan } from "@timbr/project-file";
+import { isDragPress } from "../../lib/context-menu/press";
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n";
@@ -65,7 +66,7 @@ export function PlanCanvas({ plan, pieces, names, selected, problems, unitName, 
     return [view.x + (e.clientX - b.left) / view.scale, view.y + (e.clientY - b.top) / view.scale];
   };
   const grab = (e: PointerEvent, piece: Piece | null, corner: string | null = null) => {
-    if (e.button !== 0) return;
+    if (!isDragPress(e)) return;
     e.stopPropagation();
     if (piece) onSelect(piece.id);
     drag.current = { pointer: e.pointerId, from: plan, start: at(e), piece, corner, last: null };

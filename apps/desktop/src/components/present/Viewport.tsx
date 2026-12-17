@@ -1,4 +1,5 @@
 import type { Board, PartLayout, ResolvedCabinet } from "@timbr/engine";
+import { isDragPress } from "../../lib/context-menu/press";
 import type { SceneFitting } from "../../lib/editor/scene-fittings";
 import { placementOf, type MeublePlacement, type SceneObject, type SceneSettings } from "@timbr/project-file";
 import { CameraControls } from "@react-three/drei";
@@ -366,7 +367,7 @@ function Stage({ settings, meubles, handle, onFreeCamera, busy, onFronts, onFron
     if (busy || !onPlaceMeuble) return undefined;
     return {
       onPointerDown: (e) => {
-        if (e.button !== 0 || drag.current) return;
+        if (!isDragPress(e) || drag.current) return;
         e.stopPropagation();
         latest.current.onSelectMeuble?.(id);
         const l = layoutRef.current;
@@ -436,7 +437,7 @@ function Stage({ settings, meubles, handle, onFreeCamera, busy, onFronts, onFron
     if (busy || !canObjects) return undefined;
     return {
       onPointerDown: (e) => {
-        if (e.button !== 0 || objectDrag.current) return;
+        if (!isDragPress(e) || objectDrag.current) return;
         e.stopPropagation();
         const now = objectsRef.current;
         now.onSelectObject?.(id);

@@ -1,3 +1,5 @@
+import { isMacPlatform } from "../shortcuts/store";
+
 /** A right press that moved less than this on the screen is a click; further, it moved the 3D view. */
 export const CLICK_PX = 4;
 
@@ -45,3 +47,6 @@ export function pressTracker(mac: boolean) {
 
 /** Whether a press asks for a menu: the right button, or ⌃ and the left one on macOS. Drags leave it alone. */
 export const isMenuPress = (e: { button: number; ctrlKey: boolean }, mac: boolean) => e.button === 2 || (mac && e.button === 0 && e.ctrlKey);
+
+/** Whether a press starts a drag: the left button, without ⌃ on macOS (a right click there). */
+export const isDragPress = (e: { button: number; ctrlKey: boolean }) => e.button === 0 && !isMenuPress(e, isMacPlatform());
