@@ -16,7 +16,7 @@ export const editor3dFr: typeof editor3dEn = {
   hint: "Cliquez une niche ou une pièce",
   hintTip: "Cliquez une niche pour y ajouter, une pièce pour la modifier. Échap remonte d’un niveau.",
   wholeHint: "Cliquez un caisson pour le modifier",
-  wholeHintTip: "Le meuble entier. Le caisson pointé s’allume en 3D ; cliquez-le (ou appuyez sur ], ou choisissez-le dans le menu) pour le voir seul et le modifier.",
+  wholeHintTip: "Le meuble entier. Le caisson pointé s’allume en 3D ; cliquez-le (ou appuyez sur ], ou choisissez-le dans le menu) pour le voir seul et le modifier. Faites glisser un meuble haut pour le déplacer le long du mur.",
 
   unit: {
     fascia: "Bandeau",
@@ -53,6 +53,15 @@ export const editor3dFr: typeof editor3dEn = {
     addPlinth: "Ajouter un socle",
     noFillerRoom: "Ce caisson a un voisin de chaque côté",
     deletePlinth: { title: "Supprimer le socle", hint: "Sur quoi reposent les caissons au-dessus ?", keep: "Garder la hauteur", keepHint: "Les caissons restent où ils sont, ouverts en dessous.", floor: "Jusqu’au sol", floorHint: "Les caissons perdent la hauteur du socle. Leurs ouvertures ne changent pas." },
+  },
+  overlaps: {
+    label: "Deux caissons au même endroit",
+    inside: (a: string, b: string) => `${a} est dans ${b}`,
+    move: "Déplacer à une place libre",
+    none: "Aucune place libre à cette hauteur : déplacez ou supprimez l’un des deux.",
+    moved: (names: string) => `Déplacé à une place libre : ${names}`,
+    why: "Sinon, il serait dans un autre caisson.",
+    undo: "Annuler",
   },
   menu: {
     edit: "Modifier",
@@ -142,6 +151,7 @@ export const editor3dFr: typeof editor3dEn = {
     height: "Hauteur",
     depth: "Profondeur",
     fromFloor: "Depuis le sol",
+    fromLeft: "Depuis la gauche",
     position: "Position",
     mount: "Montage",
     adjustable: "Mobile",

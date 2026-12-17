@@ -1,7 +1,7 @@
 import type { Build, CompanyProfile, Design, HandleRef, MaterialRef, PieceRef, Redistribution } from "@timbr/engine";
 import { sceneFittings } from "../../lib/editor/scene-fittings";
-import { addElementAt, equaliseColumns, isCabinetBoard, lookup, columnSizeRange, removeBoard, plinthCabinet, removePlinth, removeTrim, setCabinetWidth, setColumnSize, setFront, split, trimIdOfSource, unitSource, wallUnitsFollow, type NewElement } from "@timbr/engine";
-import { Redo2, Undo2 } from "lucide-react";
+import { addElementAt, equaliseColumns, isCabinetBoard, lookup, columnSizeRange, removeBoard, plinthCabinet, removePlinth, removeTrim, setCabinetWidth, setColumnSize, setFront, split, trimIdOfSource, unitSource, wallUnitsFollow, cabinetOverlaps, freePlace, isRaised, keepApart, placeCabinet, separate, type NewElement } from "@timbr/engine";
+import { Redo2, TriangleAlert, Undo2 } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -72,7 +72,23 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
 }) {
   const { t, intl } = useI18n();
   // Every edit goes through here: the wall units stay over the floor cabinets they belong to.
-  const onChange = useCallback((next: Design) => record(wallUnitsFollow(design, next)), [design, record]);
+  // None of them ends up inside another cabinet: it goes to the closest free place, or a message says there is none.
+  const undoRef = useRef(undo.onUndo);
+  undoRef.current = undo.onUndo;
+  const nameIn = useCallback((d: Design, id: string) => {
+    const k = d.cabinets.findIndex((c) => c.id === id);
+    return d.cabinets[k]?.name || `${t.ed.menu.cabinet} ${k + 1}`;
+  }, [t]);
+  const onChange = useCallback((next: Design) => {
+    const r = keepApart(design, wallUnitsFollow(design, next), profile);
+    record(r.design);
+    const o = t.ed.overlaps;
+    const action = { label: o.undo, onClick: () => undoRef.current() };
+    // One message at a time: its Undo is about the last edit.
+    if (r.stuck.length) toast.warning(o.inside(nameIn(r.design, r.stuck[0]![0]), nameIn(r.design, r.stuck[0]![1])), { id: "overlaps", description: o.none, action });
+    else if (r.moved.length) toast.info(o.moved(r.moved.map((id) => nameIn(r.design, id)).join(", ")), { id: "overlaps", description: o.why, action });
+    else toast.dismiss("overlaps");
+  }, [design, record, profile, t, nameIn]);
   const [selection, setSelection] = useState<Selection>(() => ({ kind: "cabinet", ref: { cabinetId: design.cabinets[0]!.id } }));
   const [tab, setTabState] = useState<EditorTab>("interior");
   // The editor opens on the Interior tab, so with the fronts open in 3D.
@@ -483,12 +499,16 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
   const finishOf = useFinishOf(design, profile);
   // The hardware in the 3D view: hinges, runners, shelf pins, feet, hangers and lift systems.
   const fittings = useMemo(() => sceneFittings(shownBuild, profile), [shownBuild, profile]);
+  // Cabinets in the same place (a project from before edits kept them apart): outlined in 2D and 3D, with a way out.
+  const overlaps = useMemo(() => cabinetOverlaps(shown, profile), [shown, profile]);
+  const clashing = useMemo(() => new Set(overlaps.flat()), [overlaps]);
+  const apartDesign = useMemo(() => (overlaps.length ? separate(shown, profile) : null), [overlaps, shown, profile]);
   const preview3d = (
     <ErrorBoundary fallback={<p className="absolute inset-x-4 top-16 text-xs text-foreground" role="status">{t.preview3d.unavailable}</p>}>
       <Suspense fallback={<p className="absolute inset-x-4 top-16 text-xs text-muted-foreground" role="status">{t.preview3d.loading}</p>}>
         <Preview3D keys="design" layout={shownBuild.layout} cabinets={shownBuild.cabinets} boards={profile.boards} finishOf={finishOf} activePart={hovered} onHoverPart={setHovered}
           fittings={fittings}
-          onSelectSource={selectSource} onPickPiece={pickPiece} grainOf={grainOf} isSelected={isSelected} litCabinet={menuCabinet ?? (whole ? overCabinet : null)} litSource={overPiece} focus={cabinetId} open={open} onOpenChange={setOpen}>
+          onSelectSource={selectSource} onPickPiece={pickPiece} grainOf={grainOf} isSelected={isSelected} litCabinet={menuCabinet ?? (whole ? overCabinet : null)} litSource={overPiece} clashing={clashing} focus={cabinetId} open={open} onOpenChange={setOpen}>
           {CHECKS_UI && <WarningsPanel design={design} build={build} onSelect={setSelection} />}
           {target && (
             <PieceBar target={target} onTurn={turnTarget} onTurnFronts={GRAIN_FRONTS.has(target.line.role) ? turnAllFronts : null}
@@ -498,6 +518,16 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
       </Suspense>
     </ErrorBoundary>
   );
+
+  // A wall unit dragged along the wall: it stops at free places and lines up with the cabinets' sides.
+  const moveCabinet = useMemo(() => ({
+    can: (id: string) => design.cabinets.some((c) => c.id === id && isRaised(c)),
+    to: (id: string, x: number, snap: number) => {
+      const at = freePlace(design, id, profile, x, snap);
+      if (at !== null) setDraft(placeCabinet(design, id, at));
+    },
+    end: (keep: boolean) => (keep ? commit() : setDraft(null)),
+  }), [design, profile, commit]);
 
   const elevation = (
     <section aria-label={t.ed.panes.view2d} className="canvas-grid relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
@@ -521,11 +551,26 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
           {t.ed.view.ruler}
         </Toggle>}
       </div>
+      {overlaps.length > 0 && !draft && (
+        <div role="group" aria-label={t.ed.overlaps.label} className="mx-3 mt-2 grid shrink-0 gap-1.5 rounded-md border border-warn-border bg-warn-soft px-3 py-2 text-xs text-warn-foreground">
+          <ul className="grid gap-1" role="status">
+            {overlaps.map(([a, b]) => (
+              <li key={`${a}|${b}`} className="flex items-center gap-1.5" onPointerEnter={() => setMenuCabinet(a)} onPointerLeave={() => setMenuCabinet(null)}>
+                <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0" />{t.ed.overlaps.inside(nameIn(shown, a), nameIn(shown, b))}
+              </li>
+            ))}
+          </ul>
+          {apartDesign && apartDesign.moved.length > 0
+            ? <Button type="button" variant="outline" size="xs" className="justify-self-start" onClick={() => apply(apartDesign.design)}>{t.ed.overlaps.move}</Button>
+            : <p>{t.ed.overlaps.none}</p>}
+        </div>
+      )}
       <div className={cn("relative min-h-0 flex-1", !current && !draft && "opacity-60")}>
         {whole
           ? <FurnitureElevation cabinets={shownBuild.cabinets} doorGap={profile.construction.doorGap} boards={profile.boards} fronts={tab !== "interior"}
               highlight={(src) => (trim ? isSelected(src) : sel.kind === "cabinet" ? src === cabinetId : isSelected(src))}
-              litCabinet={menuCabinet} onHoverCabinet={setOverCabinet} onHoverSource={(src) => setOverPiece(src && trimIdOfSource(src) ? src : null)} onPick={openSource} />
+              litCabinet={menuCabinet} onHoverCabinet={setOverCabinet} onHoverSource={(src) => setOverPiece(src && trimIdOfSource(src) ? src : null)} onPick={openSource}
+              clashing={clashing} move={moveCabinet} />
           : <ElevationEditor cabinet={cabinet} ruler={ruler} onHover={setOverPiece} />}
       </div>
       {!current && !draft ? (

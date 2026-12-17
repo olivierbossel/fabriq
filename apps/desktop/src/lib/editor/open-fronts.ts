@@ -1,6 +1,6 @@
 import type { PartLayout, ResolvedCabinet } from "@timbr/engine";
 import { elevationGeometry } from "../elevation-geometry";
-import { openPoint, sceneBox, type Vec3 } from "../preview3d";
+import { openPoint, sceneBox, type Vec3, turnedPoint } from "../preview3d";
 import { frontMotions, sceneHandles, type FrontMotion, type SceneHandle } from "./motion";
 
 /**
@@ -157,10 +157,15 @@ export function handleOBB(h: SceneHandle): OBB {
   return vertical ? boxed(HANDLE_DEPTH / 2, 6, half) : boxed(HANDLE_DEPTH / 2, half, 6);
 }
 
-/** Closed boxes of every moving front (its parts and handles), and the still parts. */
-export function furnitureBoxes(layout: PartLayout, motions: ReadonlyMap<string, FrontMotion>, handles: readonly SceneHandle[]): { fronts: Map<string, OBB[]>; still: OBB[] } {
+/** Closed boxes of every moving front (its parts and handles), and the still parts (`stillOf`: the cabinet of each). */
+export function furnitureBoxes(layout: PartLayout, motions: ReadonlyMap<string, FrontMotion>, handles: readonly SceneHandle[]): { fronts: Map<string, OBB[]>; still: OBB[]; stillOf: string[] } {
   const fronts = new Map<string, OBB[]>();
   const still: OBB[] = [];
+  const stillOf: string[] = [];
+  const keep = (o: OBB, cabinetId: string) => {
+    still.push(o);
+    stillOf.push(cabinetId);
+  };
   const add = (source: string, o: OBB) => {
     const list = fronts.get(source);
     if (list) list.push(o);
@@ -170,14 +175,54 @@ export function furnitureBoxes(layout: PartLayout, motions: ReadonlyMap<string, 
     const { center, size } = sceneBox(p);
     const o: OBB = { c: center, u: IDENTITY, e: [size[0] / 2, size[1] / 2, size[2] / 2] };
     if (motions.has(p.source)) add(p.source, o);
-    else still.push(o);
+    else keep(o, p.cabinetId);
   }
   for (const h of handles) {
     if (h.flat) continue;
     if (motions.has(h.source)) add(h.source, handleOBB(h));
-    else still.push(handleOBB(h));
+    else keep(handleOBB(h), cabinetOf(h.source));
   }
-  return { fronts, still };
+  return { fronts, still, stillOf };
+}
+
+const cabinetOf = (source: string) => source.split("/")[0]!;
+
+/**
+ * What a front passes through: a cabinet that is in the same place as its own, and anything of another cabinet its
+ * closed boxes are already in. Such a design has a mistake (the editor says so), but it holds no front shut: what is
+ * already inside a closed door says nothing about where the door can go.
+ */
+function passesThrough(layout: PartLayout, fronts: ReadonlyMap<string, readonly Placed[]>) {
+  const boxes = new Map(layout.cabinets.map((c) => [c.cabinetId, {
+    min: turnedPoint([c.x, c.z, -c.y], c), max: turnedPoint([c.x + c.width, c.z + c.height, -(c.y + c.depth)], c),
+  }]));
+  const cabinets = new Map<string, boolean>();
+  const together = (a: string, b: string) => {
+    const key = a < b ? `${a}|${b}` : `${b}|${a}`;
+    let v = cabinets.get(key);
+    if (v === undefined) {
+      const [p, q] = [boxes.get(a), boxes.get(b)];
+      v = a !== b && !!p && !!q && [0, 1, 2].every((i) =>
+        Math.min(Math.max(p.min[i]!, p.max[i]!), Math.max(q.min[i]!, q.max[i]!)) - Math.max(Math.min(p.min[i]!, p.max[i]!), Math.min(q.min[i]!, q.max[i]!)) > 5);
+      cabinets.set(key, v);
+    }
+    return v;
+  };
+  const pairs = new Map<string, boolean>();
+  return {
+    /** The front `source` passes through this still part of `cabinetId`. */
+    still: (source: string, o: Placed, cabinetId: string) => cabinetOf(source) !== cabinetId && (together(cabinetOf(source), cabinetId) || hits(fronts.get(source) ?? [], [o])),
+    /** Two fronts pass through each other. */
+    front: (a: string, b: string) => {
+      const [ca, cb] = [cabinetOf(a), cabinetOf(b)];
+      if (ca === cb) return false;
+      if (together(ca, cb)) return true;
+      const key = a < b ? `${a}|${b}` : `${b}|${a}`;
+      let v = pairs.get(key);
+      if (v === undefined) pairs.set(key, v = hits(fronts.get(a) ?? [], fronts.get(b) ?? []));
+      return v;
+    },
+  };
 }
 
 /**
@@ -186,13 +231,14 @@ export function furnitureBoxes(layout: PartLayout, motions: ReadonlyMap<string, 
  */
 export function frontCovers(layout: PartLayout, motions: ReadonlyMap<string, FrontMotion>, handles: readonly SceneHandle[]): Map<string, string[]> {
   const { fronts } = furnitureBoxes(layout, motions, handles);
+  const through = passesThrough(layout, new Map([...fronts].map(([s, list]) => [s, list.map(place)])));
   const turns = [...fronts].filter(([s]) => motions.get(s)!.kind === "turn").map(([s, list]) => [s, list.map(place)] as const);
   const out = new Map<string, string[]>();
   for (const [source, list] of fronts) {
     const m = motions.get(source)!;
     if (m.kind !== "slide" || m.distance <= 0) continue;
     const path = list.map((o) => place({ c: [o.c[0], o.c[1], o.c[2] + m.distance / 2], u: o.u, e: [o.e[0], o.e[1], o.e[2] + m.distance / 2] }));
-    const by = turns.filter(([, boxes]) => hits(path, boxes)).map(([s]) => s);
+    const by = turns.filter(([s, boxes]) => !through.front(source, s) && hits(path, boxes)).map(([s]) => s);
     if (by.length) out.set(source, by);
   }
   return out;
@@ -297,7 +343,7 @@ function resolveWith(input: ResolveInput, dropped: ReadonlySet<string>): { out: 
   const { layout, cabinets } = input;
   const full = input.motions ?? frontMotions(cabinets, layout);
   const handles = input.handles ?? sceneHandles(cabinets, layout);
-  const { fronts, still } = furnitureBoxes(layout, full, handles);
+  const { fronts, still, stillOf } = furnitureBoxes(layout, full, handles);
   const list = frontList(cabinets, layout, full, handles);
   const kinds = new Map(list.map((f) => [f.source, f.kind]));
   const behind = new Map(list.filter((f) => f.behind.length).map((f) => [f.source, f.behind]));
@@ -348,8 +394,12 @@ function resolveWith(input: ResolveInput, dropped: ReadonlySet<string>): { out: 
   // Highest priority first; ties by source path.
   movers.sort((a, b) => b.rank - a.rank || a.source.localeCompare(b.source));
 
-  const stillPlaced = [...still, ...(input.obstacles ?? []), ...(input.floor === null ? [] : [floorBox(input.floor ?? 0)])].map(place);
   const closedOf = new Map([...fronts].map(([s, list]) => [s, list.map(place)]));
+  const through = passesThrough(layout, closedOf);
+  // What stands still around each front: the furniture's parts (but what it passes through), the room and the floor.
+  const parts = still.map(place);
+  const around = [...(input.obstacles ?? []), ...(input.floor === null ? [] : [floorBox(input.floor ?? 0)])].map(place);
+  const stillOfMover = new Map(requested.map((s) => [s, [...parts.filter((o, i) => !through.still(s, o, stillOf[i]!)), ...around]]));
   const room = (m: Mover, v: number) => v - m.step >= m.min - 1e-9;
   // The doors in front of the drawer the user asked for last turn less for another front, but only as far as that
   // drawer still slides out past them (checked along its whole travel).
@@ -380,7 +430,7 @@ function resolveWith(input: ResolveInput, dropped: ReadonlySet<string>): { out: 
     for (let guard = 0; guard < 10000 && !closedOne; guard++) {
       const open = movers.filter((m) => k.get(m.source)! > 0);
       const openSet = new Set(open.map((m) => m.source));
-      const obstacles = [...stillPlaced, ...[...closedOf].filter(([s]) => !openSet.has(s)).flatMap(([, list]) => list)];
+      const shut = [...closedOf].filter(([s]) => !openSet.has(s));
       const lower = (m: Mover) => {
         const v = k.get(m.source)!;
         if (room(m, v)) k.set(m.source, v - m.step);
@@ -392,6 +442,7 @@ function resolveWith(input: ResolveInput, dropped: ReadonlySet<string>): { out: 
       // A front that meets a still obstacle anywhere along its opening opens less, or stays closed.
       const blocked = [...open].reverse().find((m) => {
         const v = k.get(m.source)!;
+        const obstacles = [...stillOfMover.get(m.source)!, ...shut.filter(([s]) => !through.front(m.source, s)).flatMap(([, list]) => list)];
         for (let s = 1; s <= SWEEP_STEPS; s++) if (hits(posed(m, (v * s) / SWEEP_STEPS), obstacles)) return true;
         return false;
       });
@@ -404,7 +455,7 @@ function resolveWith(input: ResolveInput, dropped: ReadonlySet<string>): { out: 
       const at = new Map(open.map((m) => [m.source, posed(m, k.get(m.source)!)]));
       outer: for (let i = 0; i < open.length; i++) {
         for (let j = i + 1; j < open.length; j++) {
-          if (hits(at.get(open[i]!.source)!, at.get(open[j]!.source)!)) {
+          if (!through.front(open[i]!.source, open[j]!.source) && hits(at.get(open[i]!.source)!, at.get(open[j]!.source)!)) {
             pair = [open[i]!, open[j]!];
             break outer;
           }
@@ -564,6 +615,8 @@ export interface FrontScene {
   full: ReadonlyMap<string, FrontMotion>;
   boxes: ReadonlyMap<string, readonly OBB[]>;
   still: readonly Placed[];
+  /** Fronts that pass through each other (their cabinets are in the same place). */
+  through: (a: string, b: string) => boolean;
 }
 
 export function frontScene(input: Omit<ResolveInput, "open">): FrontScene {
@@ -571,7 +624,8 @@ export function frontScene(input: Omit<ResolveInput, "open">): FrontScene {
   const handles = input.handles ?? sceneHandles(input.cabinets, input.layout);
   const { fronts, still } = furnitureBoxes(input.layout, full, handles);
   const stillPlaced = [...still, ...(input.obstacles ?? []), ...(input.floor === null ? [] : [floorBox(input.floor ?? 0)])].map(place);
-  return { full, boxes: fronts, still: stillPlaced };
+  const { front: through } = passesThrough(input.layout, new Map([...fronts].map(([s, list]) => [s, list.map(place)])));
+  return { full, boxes: fronts, still: stillPlaced, through };
 }
 
 const posedAt = (scene: FrontScene, source: string, k: number): Placed[] => {
@@ -588,7 +642,7 @@ export function meetsOthers(scene: FrontScene, source: string, k: number, values
   if (!scene.full.has(source)) return false;
   const at = posedAt(scene, source, k);
   for (const s of scene.boxes.keys()) {
-    if (s !== source && hits(at, posedAt(scene, s, values.get(s) ?? 0))) return true;
+    if (s !== source && !scene.through(source, s) && hits(at, posedAt(scene, s, values.get(s) ?? 0))) return true;
   }
   return false;
 }
@@ -598,7 +652,7 @@ export function overlapAt(scene: FrontScene, amounts: ReadonlyMap<string, number
   const open = [...amounts].filter(([s, k]) => k > 1e-4 && scene.full.has(s)).map(([s, k]) => [s, posedAt(scene, s, k)] as const);
   for (let i = 0; i < open.length; i++) {
     for (let j = i + 1; j < open.length; j++) {
-      if (hits(open[i]![1], open[j]![1])) return [open[i]![0], open[j]![0]];
+      if (!scene.through(open[i]![0], open[j]![0]) && hits(open[i]![1], open[j]![1])) return [open[i]![0], open[j]![0]];
     }
   }
   return null;
