@@ -338,7 +338,7 @@ When an edit moves floor cabinets (one added, removed, or given another width or
 - **THEN** the wall unit moves 1200 mm to the right and stays over that base unit
 
 ### Requirement: No cabinet inside another one
-No edit SHALL leave a cabinet newly inside another one: a raised cabinet that would be goes to the closest free place over the furniture at its height, in the same undo step, and a message says so with Undo; when there is no free place the message says that. A design that already has cabinets in the same place SHALL name each pair over the 2D view, outline them in 2D and 3D, and offer to move them to a free place. A raised cabinet SHALL have its distance from the left and from the floor as fields, and SHALL be dragged along the wall in the view of the whole unit, lining up with the cabinets' sides.
+No edit SHALL leave a cabinet newly inside another one: a raised cabinet that would be goes to the closest free place over the furniture at its height, in the same undo step, and a message says so with Undo; when there is no free place the message says that. A design that already has cabinets in the same place SHALL name each pair over the 2D view, outline them in 2D and 3D, and offer to move them to a free place. When their height has none, it SHALL offer a button for each way out that works, each one undo step: lower a tall open cabinet, empty or with shelves only, to the height of the base units and go over it (the button says how many shelves no longer fit and go), add a base unit under each, go to the right end of the furniture, or delete them. Pointing at a button or reaching it by key SHALL light every cabinet it changes or moves, in 2D and 3D. A raised cabinet SHALL have its distance from the left and from the floor as fields, and SHALL be dragged along the wall in the view of the whole unit, lining up with the cabinets' sides.
 
 #### Scenario: Base unit made tall
 - **WHEN** a base unit with a wall unit over it is made 2200 mm high and there is room over the next base unit
@@ -347,3 +347,7 @@ No edit SHALL leave a cabinet newly inside another one: a raised cabinet that wo
 #### Scenario: Old project
 - **WHEN** a project opens with a wall unit inside a tall unit
 - **THEN** both are outlined and named, and one click moves the wall unit to a free place
+
+#### Scenario: No free place
+- **WHEN** two wall units are inside tall units, no place is free at their height and one tall cabinet is empty
+- **THEN** one click lowers the empty cabinet and puts both wall units over it, in the same order, and the notice is gone

@@ -1,6 +1,6 @@
 import type { Build, CompanyProfile, Design, HandleRef, MaterialRef, PieceRef, Redistribution } from "@timbr/engine";
 import { sceneFittings } from "../../lib/editor/scene-fittings";
-import { addElementAt, equaliseColumns, isCabinetBoard, lookup, columnSizeRange, removeBoard, plinthCabinet, removePlinth, removeTrim, setCabinetWidth, setColumnSize, setFront, split, trimIdOfSource, unitSource, wallUnitsFollow, cabinetOverlaps, freePlace, isRaised, keepApart, placeCabinet, separate, type NewElement } from "@timbr/engine";
+import { addElementAt, equaliseColumns, isCabinetBoard, lookup, columnSizeRange, removeBoard, plinthCabinet, removePlinth, removeTrim, setCabinetWidth, setColumnSize, setFront, split, trimIdOfSource, unitSource, wallUnitsFollow, cabinetOverlaps, freePlace, isRaised, keepApart, overlapFixes, placeCabinet, type NewElement } from "@timbr/engine";
 import { Redo2, TriangleAlert, Undo2 } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -491,7 +491,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
   // clicked (a door, a shelf) selected.
   const [overCabinet, setOverCabinet] = useState<string | null>(null);
   // The one pointed at in the open cabinet list.
-  const [menuCabinet, setMenuCabinet] = useState<string | null>(null);
+  const [menuCabinet, setMenuCabinet] = useState<string | ReadonlySet<string> | null>(null);
   const openSource = useCallback((src: string) => {
     // A piece of the unit is selected where it is: it opens no cabinet.
     const piece = trimIdOfSource(src);
@@ -532,7 +532,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
   // Cabinets in the same place (a project from before edits kept them apart): outlined in 2D and 3D, with a way out.
   const overlaps = useMemo(() => cabinetOverlaps(shown, profile), [shown, profile]);
   const clashing = useMemo(() => new Set(overlaps.flat()), [overlaps]);
-  const apartDesign = useMemo(() => (overlaps.length ? separate(shown, profile) : null), [overlaps, shown, profile]);
+  const fixes = useMemo(() => (overlaps.length && !draft ? overlapFixes(shown, profile, t.ed.overlaps.baseName) : []), [overlaps, draft, shown, profile, t]);
   const showPart = (id: string) => {
     const p = previewRef.current;
     if (p?.isCollapsed()) p.expand();
@@ -610,14 +610,33 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
         <div role="group" aria-label={t.ed.overlaps.label} className="mx-3 mt-2 grid shrink-0 gap-1.5 rounded-md border border-warn-border bg-warn-soft px-3 py-2 text-xs text-warn-foreground">
           <ul className="grid gap-1" role="status">
             {overlaps.map(([a, b]) => (
-              <li key={`${a}|${b}`} className="flex items-center gap-1.5" onPointerEnter={() => setMenuCabinet(a)} onPointerLeave={() => setMenuCabinet(null)}>
+              <li key={`${a}|${b}`} className="flex items-center gap-1.5" onPointerEnter={() => setMenuCabinet(new Set([a, b]))} onPointerLeave={() => setMenuCabinet(null)}>
                 <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0" />{t.ed.overlaps.inside(nameIn(shown, a), nameIn(shown, b))}
               </li>
             ))}
           </ul>
-          {apartDesign && apartDesign.moved.length > 0
-            ? <Button type="button" variant="outline" size="xs" className="justify-self-start" onClick={() => apply(apartDesign.design)}>{t.ed.overlaps.move}</Button>
-            : <p>{t.ed.overlaps.none}</p>}
+          {fixes[0]?.kind !== "move" && <p>{fixes.length ? t.ed.overlaps.pick : t.ed.overlaps.none}</p>}
+          {fixes.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {fixes.map((fix) => {
+                const o = t.ed.overlaps;
+                // Pointed at or reached by key: every cabinet it changes or moves, in 2D and 3D.
+                const about = new Set(fix.kind === "lower" ? [fix.cabinet, ...fix.units] : fix.units);
+                return (
+                  <Button key={fix.kind} type="button" variant="outline" size="xs" className="h-auto min-h-7 max-w-full whitespace-normal text-left"
+                    onPointerEnter={() => setMenuCabinet(about)} onPointerLeave={() => setMenuCabinet(null)} onFocus={() => setMenuCabinet(about)} onBlur={() => setMenuCabinet(null)}
+                    // Already whole and checked: recorded as it is, the wall units are where the fix put them.
+                    onClick={() => { setMenuCabinet(null); toast.dismiss("overlaps"); record(fix.design); }}>
+                    {fix.kind === "move" ? o.move
+                      : fix.kind === "lower" ? o.lower(nameIn(shown, fix.cabinet), String(Math.round(fix.height)), fix.shelves)
+                      : fix.kind === "base" ? o.base(fix.count, String(Math.round(fix.width)))
+                      : fix.kind === "beside" ? o.beside
+                      : o.remove(fix.units.map((id) => nameIn(shown, id)).join(", "))}
+                  </Button>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
       <div className={cn("relative min-h-0 flex-1", !current && !draft && "opacity-60")}>

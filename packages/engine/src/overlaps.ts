@@ -86,8 +86,18 @@ export function placeCabinet(design: Design, cabinetId: string, x: number): Desi
 }
 
 /** `design` with every raised cabinet that is inside another one moved to the closest free place, where there is one. */
-export function separate(design: Design, profile: CompanyProfile): { design: Design; moved: string[] } {
-  return keepApart(null, design, profile);
+export function separate(design: Design, profile: CompanyProfile): ReturnType<typeof keepApart> {
+  const r = keepApart(null, design, profile);
+  // Units of the same size that moved keep their order from left to right.
+  const at = (d: Design, id: string) => d.cabinets.find((c) => c.id === id)!;
+  const size = (id: string) => { const c = at(design, id); return [c.width, c.height, c.depth, c.placement!.y, c.placement!.z, ...Object.values(fillersOf(design, id))].join("|"); };
+  let out = r.design;
+  for (const s of new Set(r.moved.map(size))) {
+    const same = r.moved.filter((id) => size(id) === s).sort((a, b) => at(design, a).placement!.x - at(design, b).placement!.x);
+    const places = same.map((id) => at(r.design, id).placement!.x).sort((a, b) => a - b);
+    same.forEach((id, i) => { out = placeCabinet(out, id, places[i]!); });
+  }
+  return { ...r, design: out };
 }
 
 /**

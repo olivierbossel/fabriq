@@ -1,3 +1,4 @@
+import { isLitCabinet } from "../lib/editor/selection";
 import { trimIdOfSource, type Board, type PieceRef, type PartLayout, type PlacedPart, type ResolvedCabinet } from "@timbr/engine";
 import type { SceneFitting } from "../lib/editor/scene-fittings";
 import { CameraControls, Html, Line } from "@react-three/drei";
@@ -77,8 +78,8 @@ interface Props {
   grainOf?: ReadonlySet<string> | undefined;
   /** Editing: pieces of the selection, outlined. */
   isSelected?: ((source: string) => boolean) | undefined;
-  /** A whole cabinet lit like a pointed part (pointed at in the 2D whole-unit view). */
-  litCabinet?: string | null | undefined;
+  /** Whole cabinets lit like a pointed part (one pointed at in the 2D whole-unit view, those a button is about). */
+  litCabinet?: string | ReadonlySet<string> | null | undefined;
   /** A part lit by its source (a piece of the unit pointed at in the 2D view), or null. */
   litSource?: string | null | undefined;
   /** Cabinet the dimension lines measure (all when omitted). The camera always frames the whole furniture. */
@@ -375,7 +376,7 @@ function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, ope
   onMenuPiece?: ((hit: MenuPiece) => void) | undefined;
   grainOf?: ReadonlySet<string> | undefined;
   isSelected?: ((source: string) => boolean) | undefined;
-  litCabinet: string | null;
+  litCabinet: string | ReadonlySet<string> | null;
   litSource: string | null;
 }) {
   const invalidate = useThree((s) => s.invalidate);
@@ -581,7 +582,7 @@ function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, ope
     const { i, p, center, size, offset, color, finish, textured, shaped } = x;
     if (hideFronts && FRONT_ROLES.has(p.role)) return null;
     // A cabinet lights up without the unit's pieces it carries (a plinth board, a fascia run along other cabinets too).
-    const lit = p.partId === activePart || p.source === litSource || (p.cabinetId === litCabinet && trimIdOfSource(p.source) === null);
+    const lit = p.partId === activePart || p.source === litSource || (isLitCabinet(litCabinet, p.cabinetId) && trimIdOfSource(p.source) === null);
     const chosen = isSelected?.(p.source) ?? false;
     const glass = glassBoards.has(p.boardId) || p.role === "glass_shelf";
     const ghosted = litInside && FRONT_ROLES.has(p.role);
@@ -626,7 +627,7 @@ function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, ope
         <group key={c.id} ref={(g) => { if (g) fixedGroups.current.set(c.id, g); else fixedGroups.current.delete(c.id); }} position={position([0, 0, 0], c.spread, easeOut(progress.current))}>
           {c.handles.map((h, j) => <HandleMesh key={`s${j}`} h={h} pivot={[0, 0, 0]} material={materials.handle(h.finish)} />)}
           {c.fittings.map((f, j) => {
-            const lit = f.source !== undefined && (f.source === litSource || c.id === litCabinet || isSelected?.(f.source));
+            const lit = f.source !== undefined && (f.source === litSource || isLitCabinet(litCabinet, c.id) || isSelected?.(f.source));
             return <FittingMesh key={`fs${j}`} f={f} pivot={[0, 0, 0]} material={lit ? materials.get(SELECT_TINT, {}) : materials.handle(f.finish)} handlers={f.source !== undefined ? pickRail(f.source) : undefined} />;
           })}
         </group>
