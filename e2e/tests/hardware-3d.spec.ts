@@ -168,3 +168,90 @@ test("Hide fronts takes away every kind of front, lift-up doors and fixed panels
     await expect.poll(middle, { message: `${kind} shown again` }).toBe(closed);
   }
 });
+
+for (const kind of ["fold_down", "pull_out"]) {
+  test(`a ${kind} clothes rail opens and closes in the 3D view with Open fronts and with a click, and by its name in Scene`, async ({ app, page }) => {
+    await app.openSample();
+    await openWardrobe(page, [{ ...RAIL, kind }]);
+    const view = page.getByRole("img", { name: /^3D view of 1 cabinet/ });
+    await page.locator('[data-source$="/r"]').first().click({ force: true });
+    await page.mouse.move(2, 2);
+    await page.keyboard.press("Alt+4"); // from the corner: both ways of opening show
+    /** Where the rail, selected so in blue, is in the 3D view: its middle, and a point well inside its thickest piece. */
+    const where = async () => page.evaluate(async (data) => {
+      const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+      const c = new OffscreenCanvas(image.width, image.height).getContext("2d")!;
+      c.drawImage(image, 0, 0);
+      const px = c.getImageData(0, 0, image.width, image.height).data;
+      const points: [number, number][] = [];
+      for (let i = 0; i < px.length; i += 4) if (px[i + 2]! - px[i]! > 70) points.push([(i / 4) % image.width, Math.floor(i / 4 / image.width)]);
+      if (!points.length) return null;
+      const x = points.reduce((n, p) => n + p[0], 0) / points.length, y = points.reduce((n, p) => n + p[1], 0) / points.length;
+      const lit = new Set(points.map((p) => p.join()));
+      const around = ([px, py]: [number, number]) => { let n = 0; for (let dx = -4; dx <= 4; dx++) for (let dy = -4; dy <= 4; dy++) if (lit.has(`${px + dx},${py + dy}`)) n++; return n; };
+      const inside = points.reduce((a, b) => (around(b) > around(a) ? b : a));
+      return { x: Math.round(x), y: Math.round(y), inside };
+    }, (await view.screenshot()).toString("base64"));
+    const settled = async () => {
+      let last: Awaited<ReturnType<typeof where>> = null;
+      await expect.poll(async () => { const now = await where(); const still = !!now && now.x === last?.x && now.y === last?.y; last = now; return still; }, { intervals: [600] }).toBe(true);
+      return last!;
+    };
+    const apart = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+    const clickRail = async () => {
+      const b = (await view.boundingBox())!;
+      const at = (await settled()).inside;
+      await page.mouse.click(b.x + at[0], b.y + at[1]);
+      await page.mouse.move(2, 2);
+    };
+
+    // Interior shows the fronts open, the rail with them.
+    const open = await settled();
+    await page.screenshot({ path: test.info().outputPath("open.png") });
+    await clickRail();
+    const closed = await settled();
+    await page.screenshot({ path: test.info().outputPath("closed.png") });
+    expect(apart(open, closed)).toBeGreaterThan(20);
+    await clickRail();
+    expect(apart(await settled(), open)).toBeLessThan(6);
+
+    await page.getByRole("button", { name: "Open fronts" }).click();
+    expect(apart(await settled(), open)).toBeGreaterThan(20);
+
+    // In Scene, behind a pair of doors: switched on by its name it opens them with it, and a door shut takes it in.
+    await openWardrobe(page, [{ ...RAIL, kind }], { kind: "double" });
+    await app.step("Scene");
+    await page.getByRole("tab", { name: "Units" }).click();
+    await page.getByRole("radiogroup", { name: "Fronts" }).getByRole("radio", { name: "Custom" }).click();
+    const rail = page.getByRole("switch", { name: "Rail 1" });
+    const door = page.getByRole("switch", { name: "Left door" });
+    await rail.click();
+    await expect(rail).toBeChecked();
+    await expect(door).toBeChecked();
+    await expect(page.getByText("For rail")).toHaveCount(2);
+    await page.waitForTimeout(1500); // the doors, then the rail
+    await page.screenshot({ path: test.info().outputPath("scene.png") });
+    await door.click();
+    await expect(rail).not.toBeChecked();
+  });
+}
+
+test("a clothes rail clicked in Scene opens", async ({ app, page }) => {
+  await app.openSample();
+  await openWardrobe(page, [{ ...RAIL, kind: "fold_down" }]);
+  await app.step("Scene");
+  await page.getByRole("tab", { name: "Units" }).click();
+  await page.getByRole("radiogroup", { name: "Fronts" }).getByRole("radio", { name: "Custom" }).click();
+  await page.getByRole("radio", { name: "Front", exact: true }).click();
+  await page.waitForTimeout(1500);
+  const rail = page.getByRole("switch", { name: "Rail 1" });
+  await expect(rail).not.toBeChecked();
+  const box = (await page.getByRole("main").locator("canvas").first().boundingBox())!;
+  // The bar is thin: down the middle of the view until it is under the pointer (the pull rod hangs in the middle).
+  for (let y = 0.2; y < 0.8 && !(await rail.isChecked()); y += 0.01) {
+    await page.mouse.click(box.x + box.width / 2 + 25, box.y + box.height * y);
+    await page.waitForTimeout(60);
+  }
+  await page.screenshot({ path: test.info().outputPath("clicked.png") });
+  await expect(rail).toBeChecked();
+});

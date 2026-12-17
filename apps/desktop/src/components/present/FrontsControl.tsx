@@ -64,10 +64,12 @@ export function FrontsControl({ placement, onChange, furniture, resolved, disabl
   };
   const adjusted = resolved ? list.filter((f) => resolved.status.has(f.source) && resolved.status.get(f.source) !== "open") : [];
   const allChosen = list.every((f) => (amounts.get(f.source) ?? 0) >= 1);
-  // A door opened only for the drawer or pull-out behind it shows as open, with what it is open for.
-  const autoFor = (f: FrontInfo) => (resolved?.auto.has(f.source)
-    ? (list.some((x) => x.kind === "inner" && x.behind.includes(f.source) && chosen.has(x.source)) ? r.forDrawer : r.forPullout)
-    : null);
+  // A door opened only for the drawer, pull-out or clothes rail behind it shows as open, with what it is open for.
+  const autoFor = (f: FrontInfo) => {
+    if (!resolved?.auto.has(f.source)) return null;
+    const behind = new Set(list.filter((x) => x.behind.includes(f.source) && chosen.has(x.source)).map((x) => x.kind));
+    return behind.has("inner") ? r.forDrawer : behind.has("rail") && !behind.has("pullout") ? r.forRail : r.forPullout;
+  };
   const columnOf = (f: FrontInfo) => groups.find((g) => g.key === `${f.cabinetId}/${f.column}`)?.title ?? "";
   const toggle = (f: FrontInfo, on: boolean) => {
     const next = toggleFront(placement.openFronts ?? [], f.source, !on, list);
@@ -155,5 +157,6 @@ export function frontName(f: FrontInfo, r: RoomStrings): string {
     case "drawer": return r.frontNames.drawer(f.ordinal);
     case "inner": return r.frontNames.inner(f.ordinal);
     case "pullout": return r.frontNames.pullout(f.ordinal);
+    case "rail": return r.frontNames.rail(f.ordinal);
   }
 }

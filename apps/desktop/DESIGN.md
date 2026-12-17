@@ -628,6 +628,8 @@ The tint of a selected (50 %) or pointed (60 %) part mixes the decor with a fixe
 
 **Piece bar** (`PieceBar.tsx`, `lib/editor/grain.ts`, `lib/editor/piece-texture.ts`): the piece clicked, or the front or board the selection names, carries a two-way arrow in the Highlight token along its length, drawn over what is in front. A floating bar above the toolbar gives its name (semibold), ⟷ length × width (muted), **Turn grain** (a toggle, ⇧G), on a front **All fronts** (⌥⇧G), then **Texture…** (⇧X; not on glass), which opens the texture picker for that piece alone. Under them, when it applies: "Texture of its own" (muted) with **Back to the group's texture**; "Too large for the sheet with this grain (2800 × 2070)" in block ink, or that the direction is fixed. With the fronts open, a click still opens or shuts the front and targets it.
 
+**Clothes rails that open**: a wardrobe lift swings down and a pull-out rail slides out, with the fronts' own easing and as drawers do (after the doors, before them on the way back). The bar stays level and the pull rod hangs; the gas cases and the runner stay in the cabinet.
+
 ### Scan viewer
 The image fitted with a 12 px margin; wheel zooms around the pointer, drag pans, double-click fits; the floating zoom pill top right.
 
