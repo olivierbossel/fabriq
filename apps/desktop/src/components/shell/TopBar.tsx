@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n";
 import { useNav } from "../../lib/nav";
 import { ariaKeys, KEYMAP } from "../../lib/shortcuts";
+import { showSplash } from "../../lib/splash";
 import { useTitleBarInset } from "../../hooks/use-title-bar-inset";
 import { BrandMark } from "../BrandMark";
 import { TipWithKeys } from "./Keys";
@@ -67,6 +68,8 @@ function WindowBar({ crumbs, status, center, children }: { crumbs: Crumb[]; stat
       {center && <div className="justify-self-center">{center}</div>}
       <div className="flex items-center justify-end gap-4">
         {children && <div className="flex shrink-0 items-center gap-2">{children}</div>}
+        {/* Temporary: to see the splash screen again while it is being designed. */}
+        <Button variant="outline" size="sm" onClick={showSplash}>Splashscreen</Button>
         <div className="-mr-1.5 flex shrink-0 items-center gap-0.5">
           <Tooltip>
             <TooltipTrigger asChild>
