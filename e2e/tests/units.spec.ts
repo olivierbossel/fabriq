@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { expect, keepMessages, test } from "./fixtures";
 import type { Page } from "@playwright/test";
 
 /** Opens the unit switcher's menu, once the previous one has closed. */
@@ -53,6 +53,7 @@ test.describe("Units of a project", () => {
   });
 
   test("a project keeps at least one unit", async ({ app, page }) => {
+    await keepMessages(page);
     await app.command("Delete unit");
     const confirm = page.getByRole("alertdialog");
     if (await confirm.isVisible().catch(() => false)) await confirm.getByRole("button", { name: "Delete" }).click();

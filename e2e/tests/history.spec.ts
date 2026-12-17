@@ -1,4 +1,4 @@
-import { expect, SAMPLE, test } from "./fixtures";
+import { expect, keepMessages, SAMPLE, test } from "./fixtures";
 
 type Page = import("@playwright/test").Page;
 
@@ -158,6 +158,9 @@ test.describe("History of a project", () => {
   });
 
   test("a slider is one change", async ({ app, page }) => {
+    // The presses come within a second of each other, however long each takes to draw: the app reads a stopped clock.
+    await page.clock.setFixedTime(new Date());
+    await page.reload(); // it takes its clock as it loads
     await app.step("Render");
     const slider = page.getByRole("slider", { name: "Rotation" });
     const start = await slider.getAttribute("aria-valuenow");
@@ -170,6 +173,7 @@ test.describe("History of a project", () => {
   });
 
   test("the Undo of a message takes back its own change, and goes when that is no longer possible", async ({ app, page }) => {
+    await keepMessages(page);
     const message = page.locator("[data-sonner-toast]").filter({ hasText: /deleted/ });
     const remove = async () => {
       await app.command("Delete unit");
