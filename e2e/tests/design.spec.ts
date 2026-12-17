@@ -54,7 +54,7 @@ test.describe("Design step", () => {
     await expect(elevation(page)).toHaveAccessibleName(/2700 by 2000 millimetres/);
   });
 
-  test("an edit is saved and still there after a reload", async ({ app, page }) => {
+  test("an edit is kept and still there after a reload", async ({ app, page }) => {
     const editor = page.getByRole("complementary", { name: "Editor" });
     await editor.getByRole("button", { name: /^Dimensions / }).click();
     const height = editor.getByRole("textbox", { name: "Height" });
@@ -62,7 +62,7 @@ test.describe("Design step", () => {
     await height.press("Enter");
     await expect(elevation(page)).toHaveAccessibleName(/2400 by 2100 millimetres/);
 
-    await page.waitForTimeout(1200); // autosave runs about 700 ms after a valid change
+    await page.waitForTimeout(1200); // it is kept about 700 ms after a valid change
     await page.reload();
     await expect(page.getByRole("heading", { level: 1, name: "Living-room wall unit" })).toBeVisible();
     await expect(elevation(page)).toHaveAccessibleName(/2400 by 2100 millimetres/);

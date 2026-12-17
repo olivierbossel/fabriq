@@ -8,6 +8,7 @@ import { localCalibrationStore, runBody, type CalibrationRun, type CalibrationSt
 import { currentJob, indexedDbBlobStore, localLibraryStore, type FileAdded, type Job, type JobInput, type LibraryStore } from "./library/store";
 import { localProfileStore, type ProfileDraft, type ProfileStore, type ProfileVersion, type ProfileVersionSummary } from "./profiles";
 import { boardsUsingTexture, fromRow as fromTextureRow, localTextureStore, type StoredTexture, type TextureRow, type TextureStore } from "./textures/store";
+import { watched } from "./unsaved";
 import { files } from "./workspace/events";
 import { previewName, previewStorage } from "./workspace/registry";
 import { currentDesign, localProjectStore, storedScene, type Project, type ProjectAsset, type ProjectStore, type QuoteSummary } from "./projects";
@@ -310,6 +311,8 @@ const sqliteProjects: ProjectStore = {
   update: async (id, { design, scene, profileLink, ...patch }) => fromRow(await invoke("project_update", {
     id, patch: { ...patch, designJson: designJson(design), sceneJson: scene === undefined ? undefined : JSON.stringify(scene), profileLinkJson: profileLink && JSON.stringify(profileLink) },
   })),
+  save: async (id) => fromRow(await invoke("project_save", { id })),
+  discard: async (id) => fromRow(await invoke("project_discard", { id })),
   remove: (id) => invoke("project_delete", { id }),
   duplicate: async (id, name) => fromRow(await invoke("project_duplicate", { id, name })),
   findByFile: async (path) => fromRowOrNull(await invoke<ProjectRow | null>("project_find_by_file", { path })),
@@ -540,7 +543,7 @@ const desktop: Platform = {
   deleteSecret: (providerId) => invoke("secret_delete", { providerId }),
   secretStatus: (providerIds) => invoke("secret_status", { providerIds }),
   transport: (req) => invoke<HttpResponse>("ai_http", { req }),
-  projects: sqliteProjects,
+  projects: watched(sqliteProjects),
   profiles: sqliteProfiles,
   library: sqliteLibrary,
   calibration: sqliteCalibration,
@@ -651,7 +654,7 @@ const browser: Platform = {
     const res = await fetch(req.url, { method: req.method, headers: { ...req.headers, ...keyHeader(req) }, body: req.body });
     return { status: res.status, body: await res.text() };
   },
-  projects: previewProjects,
+  projects: watched(previewProjects),
   profiles: localProfileStore(previewStorage),
   library: localLibraryStore(previewStorage, indexedDbBlobStore(previewName("timbr-library"))),
   calibration: localCalibrationStore(previewStorage),

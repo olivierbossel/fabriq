@@ -23,6 +23,8 @@ export interface LocalItem {
   number: number;
   /** Deleted here. */
   gone: boolean;
+  /** A project with unsaved changes: the rest is said of it as last saved. */
+  draft?: boolean;
 }
 
 export interface ItemContent {
@@ -37,7 +39,8 @@ export const UNSENT = -1;
 
 export interface ItemStore {
   list(): Promise<LocalItem[]>;
-  read(kind: Kind, id: string): Promise<ItemContent | null>;
+  /** A project is read as last saved, or with its unsaved changes (`draft`). */
+  read(kind: Kind, id: string, draft?: boolean): Promise<ItemContent | null>;
   /** Puts an item here as its version `number` (null: deleted). `busy:` when it changed since `changes`. */
   write(kind: Kind, id: string, data: unknown, number: number, changes: Changes, base?: string | null): Promise<void>;
   /** It is in the folder as `number`, as it was at `changes`. */
@@ -53,7 +56,7 @@ export interface ItemStore {
 
 const tauri: ItemStore = {
   list: () => invoke("workspace_items"),
-  read: (kind, id) => invoke("workspace_item_read", { kind, id }),
+  read: (kind, id, draft = false) => invoke("workspace_item_read", { kind, id, draft }),
   write: (kind, id, data, number, changes, base) => invoke("workspace_item_write", { kind, id, data, number, changes, base: base ?? null }),
   mark: (kind, id, number, changes, base) => invoke("workspace_item_mark", { kind, id, number, changes, base: base ?? null }),
   touch: (kind) => invoke("workspace_item_touch", { kind }),
@@ -91,7 +94,7 @@ export function previewItems(storage: Pick<Storage, "getItem" | "setItem">, asse
     return raw === null ? none : (JSON.parse(raw) as T);
   };
   const put = (key: string, v: unknown) => storage.setItem(key, JSON.stringify(v));
-  type Projects = { schemaVersion: number; seeded: boolean; projects: Row[]; quotes: Row[]; assets?: Row[] };
+  type Projects = { schemaVersion: number; seeded: boolean; projects: Row[]; quotes: Row[]; assets?: Row[]; saved?: Record<string, { project: Row; assets: Row[] }> };
   type Textures = { schemaVersion: number; rows: Array<{ texture: Texture; createdAt: string; updatedAt: string }> };
   const projects = () => doc<Projects>("timbr.projects", { schemaVersion: 1, seeded: false, projects: [], quotes: [], assets: [] });
   const library = () => doc<Textures>("timbr.textures", { schemaVersion: 1, rows: [] });
@@ -101,16 +104,17 @@ export function previewItems(storage: Pick<Storage, "getItem" | "setItem">, asse
     return d?.versions.reduce<{ version: number; profileJson: string } | null>((a, v) => (a && a.version > v.version ? a : v), null)?.profileJson ?? null;
   };
 
-  const content = (kind: Kind, id: string): { data: unknown; files: string[] } | null => {
+  const content = (kind: Kind, id: string, draft: boolean): { data: unknown; files: string[] } | null => {
     if (kind === "profile") {
       const profile = profileJson();
       return profile === null ? null : { data: { profile }, files: [] };
     }
     if (kind === "project") {
       const d = projects();
-      const p = d.projects.find((x) => x.id === id);
+      const saved = draft ? undefined : d.saved?.[id];
+      const p = saved?.project ?? d.projects.find((x) => x.id === id);
       if (!p) return null;
-      const own = (d.assets ?? []).filter((a) => a.projectId === id);
+      const own = saved?.assets ?? (d.assets ?? []).filter((a) => a.projectId === id);
       return { data: { projects: [p], project_assets: own, quotes: d.quotes.filter((q) => q.projectId === id) }, files: own.map((a) => a.sha256 as string) };
     }
     if (kind === "texture") {
@@ -119,9 +123,9 @@ export function previewItems(storage: Pick<Storage, "getItem" | "setItem">, asse
     }
     return null;
   };
-  const changesOf = (kind: Kind, id: string): Changes => {
+  const changesOf = (kind: Kind, id: string, draft = false): Changes => {
     if (kind === "keys" || kind === "settings") return syncs()[`${kind}.${id}`]?.touched ?? 0;
-    const c = content(kind, id);
+    const c = content(kind, id, draft);
     return c ? digest(c.data) : "gone";
   };
   const patch = (kind: Kind, id: string, p: Partial<Sync>) => {
@@ -131,7 +135,7 @@ export function previewItems(storage: Pick<Storage, "getItem" | "setItem">, asse
     put("timbr.sync", all);
   };
   const wanted = () => [
-    ...(projects().assets ?? []).map((a) => ({ sha: a.sha256 as string, in: assets })),
+    ...[...(projects().assets ?? []), ...Object.values(projects().saved ?? {}).flatMap((c) => c.assets)].map((a) => ({ sha: a.sha256 as string, in: assets })),
     ...library().rows.flatMap((r) => textureMaps(r.texture).map((m) => ({ sha: m.sha256, in: textures }))),
   ];
 
@@ -145,15 +149,15 @@ export function previewItems(storage: Pick<Storage, "getItem" | "setItem">, asse
       return [...keys].map((k) => {
         const [kind, id] = [k.slice(0, k.indexOf(".")) as Kind, k.slice(k.indexOf(".") + 1)];
         const changes = changesOf(kind, id);
-        return { kind, id, changes, changed: changes !== (known[k]?.synced ?? null), number: known[k]?.number ?? 0, gone: changes === "gone" };
+        return { kind, id, changes, changed: changes !== (known[k]?.synced ?? null), number: known[k]?.number ?? 0, gone: changes === "gone", draft: kind === "project" && !!projects().saved?.[id] };
       });
     },
-    async read(kind, id) {
-      const c = content(kind, id);
-      return c && { ...c, changes: changesOf(kind, id) };
+    async read(kind, id, draft = false) {
+      const c = content(kind, id, draft);
+      return c && { ...c, changes: changesOf(kind, id, draft) };
     },
     async write(kind, id, data, number, changes, base = null) {
-      const now = changesOf(kind, id);
+      const now = changesOf(kind, id, true);
       if (now !== changes && !(now === "gone" && changes === 0)) throw new Error("busy: it was changed here in the meantime");
       if (kind === "project") {
         const d = projects();
@@ -161,6 +165,7 @@ export function previewItems(storage: Pick<Storage, "getItem" | "setItem">, asse
         d.seeded = true;
         d.projects = [...d.projects.filter((p) => p.id !== id), ...(rows ? [{ ...rows.projects[0], id }] : [])];
         d.assets = [...(d.assets ?? []).filter((a) => a.projectId !== id), ...(rows?.project_assets ?? []).map((a) => ({ ...a, projectId: id }))];
+        if (d.saved) delete d.saved[id];
         d.quotes = [...d.quotes.filter((q) => q.projectId !== id), ...(rows?.quotes ?? []).map((q) => ({ ...q, projectId: id }))];
         put("timbr.projects", d);
       } else if (kind === "texture") {

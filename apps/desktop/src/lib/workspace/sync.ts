@@ -211,7 +211,7 @@ export function createSync(d: SyncDeps) {
 
   /** Mine goes on under another name; its quotes are copies too. */
   const keepCopy = async (id: string) => {
-    const mine = await d.items.read("project", id);
+    const mine = await d.items.read("project", id, true); // with its unsaved changes
     if (!mine) return;
     const data = structuredClone(mine.data) as { projects: Array<{ name: string }>; quotes: Array<{ id: string }> };
     data.projects[0]!.name = d.copyName(data.projects[0]!.name, d.me.name);
@@ -233,9 +233,11 @@ export function createSync(d: SyncDeps) {
     else if (x.kind === "keys") await pullKeys(item, l);
     else if (x.kind === "profile") await pullProfile(item, l);
     else {
-      if (l?.changed) {
-        const mine = l.gone ? null : await d.items.read(x.kind, x.id);
-        if (!item.deleted && mine && stable(mine.data) === stable(item.data)) {
+      let at = l?.changes ?? 0;
+      if (l?.changed || l?.draft) {
+        const mine = l.gone ? null : await d.items.read(x.kind, x.id, true);
+        at = mine?.changes ?? at;
+        if (!item.deleted && mine && !l.draft && stable(mine.data) === stable(item.data)) {
           await d.items.mark(x.kind, x.id, item.number, mine.changes);
           return true;
         }
@@ -245,7 +247,7 @@ export function createSync(d: SyncDeps) {
         }
         if (mine) await keepCopy(x.id);
       }
-      await d.items.write(x.kind, x.id, item.deleted ? null : item.data, item.number, l?.changes ?? 0);
+      await d.items.write(x.kind, x.id, item.deleted ? null : item.data, item.number, at);
     }
     return true;
   };

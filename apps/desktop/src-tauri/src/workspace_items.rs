@@ -130,6 +130,8 @@ pub struct Item {
     pub number: i64,
     /// Deleted here.
     pub gone: bool,
+    /// A project with unsaved changes: the rest is said of it as last saved.
+    pub draft: bool,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -182,37 +184,68 @@ fn insert(tx: &Transaction, r: &Rows, id: &str, row: &Map<String, Value>) -> Res
     tx.execute(&sql, params_from_iter(values)).map_err(|e| format!("invalid: {}: {e}", r.table)).map(|_| ())
 }
 
+/// Puts the rows of an item in place of those it has, except in the tables `but`.
+pub(crate) fn put_rows(tx: &Transaction, kind: &str, id: &str, data: &Value, but: &[&str]) -> Result<(), String> {
+    for r in tables(kind)?.iter().filter(|r| !but.contains(&r.table)) {
+        if r.key != "id" {
+            tx.execute(&format!("DELETE FROM {} WHERE {} = ?1", r.table, r.key), [id]).map_err(err)?;
+        }
+        let rows = data.get(r.table).and_then(Value::as_array).ok_or_else(|| format!("invalid: no {}", r.table))?;
+        if r.key == "id" && rows.len() != 1 {
+            return Err("invalid: an item has one row".into());
+        }
+        for row in rows {
+            let row = row.as_object().ok_or("invalid: a row")?;
+            insert(tx, r, id, row)?;
+        }
+    }
+    Ok(())
+}
+
 impl Store {
     pub fn sync_items(&self) -> Result<Vec<Item>, String> {
         let mut st = self
             .conn
             .prepare(
-                "SELECT kind, id, changes, changes <> synced, number,
+                "SELECT s.kind, s.id, COALESCE(v.changes, s.changes), COALESCE(v.changes, s.changes) <> s.synced, s.number,
                    CASE kind WHEN 'project' THEN NOT EXISTS (SELECT 1 FROM projects p WHERE p.id = s.id)
                              WHEN 'texture' THEN NOT EXISTS (SELECT 1 FROM textures p WHERE p.id = s.id)
                              WHEN 'job' THEN NOT EXISTS (SELECT 1 FROM library_jobs p WHERE p.id = s.id)
                              WHEN 'calibration' THEN NOT EXISTS (SELECT 1 FROM calibration_runs p WHERE p.id = s.id)
-                             ELSE 0 END
-                 FROM sync_items s ORDER BY kind, id",
+                             ELSE 0 END,
+                   v.changes IS NOT NULL
+                 FROM sync_items s LEFT JOIN project_saved v ON s.kind = 'project' AND v.project_id = s.id ORDER BY s.kind, s.id",
             )
             .map_err(err)?;
         let rows = st
-            .query_map([], |r| Ok(Item { kind: r.get(0)?, id: r.get(1)?, changes: r.get(2)?, changed: r.get(3)?, number: r.get(4)?, gone: r.get(5)? }))
+            .query_map([], |r| Ok(Item { kind: r.get(0)?, id: r.get(1)?, changes: r.get(2)?, changed: r.get(3)?, number: r.get(4)?, gone: r.get(5)?, draft: r.get(6)? }))
             .map_err(err)?;
         rows.collect::<Result<_, _>>().map_err(err)
     }
 
-    fn changes_of(&self, kind: &str, id: &str) -> Result<i64, String> {
+    pub(crate) fn changes_of(&self, kind: &str, id: &str) -> Result<i64, String> {
         self.conn.query_row("SELECT changes FROM sync_items WHERE kind = ?1 AND id = ?2", [kind, id], |r| r.get(0)).optional().map_err(err).map(|c| c.unwrap_or(0))
     }
 
-    /// An item as it travels; None when it is not here.
-    pub fn sync_read(&self, kind: &str, id: &str) -> Result<Option<Content>, String> {
+    /// An item as it travels; None when it is not here. A project is read as last saved, or (`draft`) as it is now.
+    pub fn sync_read(&self, kind: &str, id: &str, draft: bool) -> Result<Option<Content>, String> {
         let changes = self.changes_of(kind, id)?;
         if kind == "profile" {
             let Some(p) = self.current_profile()? else { return Ok(None) };
             return Ok(Some(Content { data: json!({ "profile": p.profile_json }), files: vec![], changes }));
         }
+        let Some(mut data) = self.item_rows(kind, id)? else { return Ok(None) };
+        let mut changes = changes;
+        if let Some((n, saved)) = if draft || kind != "project" { None } else { self.saved_copy(id)? } {
+            data.extend(saved);
+            changes = n;
+        }
+        let files = files_of(kind, &data);
+        Ok(Some(Content { data: Value::Object(data), files, changes }))
+    }
+
+    /// The rows of an item by table; None when it is not here.
+    pub(crate) fn item_rows(&self, kind: &str, id: &str) -> Result<Option<Map<String, Value>>, String> {
         let mut data = Map::new();
         for r in tables(kind)? {
             let order = if r.key == "id" { "rowid" } else { r.cols[0] };
@@ -226,8 +259,7 @@ impl Store {
             }
             data.insert(r.table.into(), json!(rows));
         }
-        let files = files_of(kind, &data);
-        Ok(Some(Content { data: Value::Object(data), files, changes }))
+        Ok(Some(data))
     }
 
     /// Puts an item of the folder here (None: it was deleted there), as its version `number`. `busy:` when it was
@@ -239,7 +271,12 @@ impl Store {
         if id.is_empty() || id.len() > 100 || !id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-') {
             return Err("invalid: the id of an item".into());
         }
-        let before = if outside(kind) || kind == "profile" { vec![] } else { self.sync_read(kind, id)?.map(|c| c.files).unwrap_or_default() };
+        let mut before = vec![];
+        if !outside(kind) && kind != "profile" {
+            for draft in [false, true] {
+                before.extend(self.sync_read(kind, id, draft)?.map(|c| c.files).unwrap_or_default());
+            }
+        }
         let tx = self.conn.transaction().map_err(err)?;
         tx.execute("INSERT OR IGNORE INTO sync_items (kind, id) VALUES (?1, ?2)", [kind, id]).map_err(err)?;
         if kind == "profile" {
@@ -247,29 +284,20 @@ impl Store {
             let slot = active_slot(&tx)?;
             Store::insert_version(&tx, &slot, json, "")?;
         } else if !outside(kind) {
-            let tables = tables(kind)?;
             match data {
                 None => {
-                    tx.execute(&format!("DELETE FROM {} WHERE id = ?1", tables[0].table), [id]).map_err(err)?;
+                    tx.execute(&format!("DELETE FROM {} WHERE id = ?1", tables(kind)?[0].table), [id]).map_err(err)?;
                 }
                 Some(d) => {
-                    for r in tables {
-                        if r.key != "id" {
-                            tx.execute(&format!("DELETE FROM {} WHERE {} = ?1", r.table, r.key), [id]).map_err(err)?;
-                        }
-                        let rows = d.get(r.table).and_then(Value::as_array).ok_or_else(|| format!("invalid: no {}", r.table))?;
-                        if r.key == "id" && rows.len() != 1 {
-                            return Err("invalid: an item has one row".into());
-                        }
-                        for row in rows {
-                            let row = row.as_object().ok_or("invalid: a row")?;
-                            if row.get("sha256").is_some_and(|s| !s.as_str().is_some_and(is_sha)) {
-                                return Err("invalid: a file is named by its SHA-256".into());
-                            }
-                            insert(&tx, r, id, row)?;
-                        }
+                    let mut rows = d.as_object().into_iter().flat_map(|t| t.values()).filter_map(Value::as_array).flatten();
+                    if rows.any(|r| r.get("sha256").is_some_and(|s| !s.as_str().is_some_and(is_sha))) {
+                        return Err("invalid: a file is named by its SHA-256".into());
                     }
+                    put_rows(&tx, kind, id, d, &[])?;
                 }
+            }
+            if kind == "project" {
+                tx.execute("DELETE FROM project_saved WHERE project_id = ?1", [id]).map_err(err)?;
             }
             // Someone else's workspace is not a new one: no sample is added to it.
             tx.execute("INSERT OR IGNORE INTO meta (key, value) VALUES ('seeded', 'workspace')", []).map_err(err)?;
@@ -315,7 +343,10 @@ impl Store {
         let mut out = Vec::new();
         for (table, dir) in [("project_assets", self.assets_dir.clone()), ("texture_maps", self.files_dir.join("textures")), ("library_files", self.files_dir.clone())] {
             let used: bool = self.conn.query_row(&format!("SELECT EXISTS (SELECT 1 FROM {table} WHERE sha256 = ?1)"), [sha], |r| r.get(0)).map_err(err)?;
-            if used {
+            // A project's file is also kept for the project as last saved.
+            let saved = table == "project_assets"
+                && self.conn.query_row("SELECT EXISTS (SELECT 1 FROM project_saved WHERE instr(data, ?1) > 0)", [sha], |r| r.get(0)).map_err(err)?;
+            if used || saved {
                 out.push(dir.join(sha));
             }
         }
@@ -337,7 +368,8 @@ impl Store {
     pub fn sync_missing_files(&self) -> Result<Vec<String>, String> {
         let mut st = self
             .conn
-            .prepare("SELECT sha256 FROM project_assets UNION SELECT sha256 FROM texture_maps UNION SELECT sha256 FROM library_files")
+            .prepare("SELECT sha256 FROM project_assets
+                      UNION SELECT json_extract(a.value, '$.sha256') FROM project_saved, json_each(data, '$.project_assets') a UNION SELECT sha256 FROM texture_maps UNION SELECT sha256 FROM library_files")
             .map_err(err)?;
         let all: Vec<String> = st.query_map([], |r| r.get(0)).map_err(err)?.collect::<Result<_, _>>().map_err(err)?;
         let mut out = Vec::new();
@@ -390,8 +422,8 @@ pub fn workspace_items(app: AppHandle, state: State<'_, Storage>) -> Result<Vec<
 }
 
 #[tauri::command(async)]
-pub fn workspace_item_read(app: AppHandle, state: State<'_, Storage>, kind: String, id: String) -> Result<Option<Content>, String> {
-    with(&app, &state, |s| s.sync_read(&kind, &id))
+pub fn workspace_item_read(app: AppHandle, state: State<'_, Storage>, kind: String, id: String, draft: bool) -> Result<Option<Content>, String> {
+    with(&app, &state, |s| s.sync_read(&kind, &id, draft))
 }
 
 #[tauri::command(async)]
@@ -451,7 +483,8 @@ mod tests {
         let (mut a, mut b) = (Store::open_in_memory().unwrap(), Store::open_in_memory().unwrap());
         let id = project(&mut a, "Kitchen");
         let asset = a.add_asset(&id, "plan.pdf", "application/pdf", "source", b"%PDF", None).unwrap();
-        let c = a.sync_read("project", &id).unwrap().unwrap();
+        a.save_project(&id).unwrap();
+        let c = a.sync_read("project", &id, false).unwrap().unwrap();
         assert_eq!(c.files, vec![asset.sha256.clone()]);
         assert!(item(&a, "project", &id).changed);
         a.sync_mark("project", &id, 1, c.changes, None).unwrap();
@@ -465,7 +498,7 @@ mod tests {
         b.sync_write_file(&asset.sha256, &a.sync_read_file(&asset.sha256).unwrap()).unwrap();
         assert_eq!(b.read_asset(&id, &asset.sha256).unwrap(), b"%PDF");
         assert!(b.sync_missing_files().unwrap().is_empty());
-        assert_eq!(b.sync_read("project", &id).unwrap().unwrap().data, c.data);
+        assert_eq!(b.sync_read("project", &id, false).unwrap().unwrap().data, c.data);
         let sample = ProjectInput { name: "Sample".into(), customer: String::new(), notes: String::new(), design_json: "{}".into() };
         assert!(b.seed(&sample).unwrap().is_none(), "an opened workspace gets no sample");
     }
@@ -474,18 +507,18 @@ mod tests {
     fn only_real_changes_count_and_a_raced_one_is_kept() {
         let mut s = Store::open_in_memory().unwrap();
         let id = project(&mut s, "Kitchen");
-        let c = s.sync_read("project", &id).unwrap().unwrap();
+        let c = s.sync_read("project", &id, false).unwrap().unwrap();
         s.sync_mark("project", &id, 1, c.changes, None).unwrap();
         s.update_project(&id, &ProjectPatch { name: Some("Kitchen".into()), ..Default::default() }).unwrap();
         s.link_project_file(&id, Some("/tmp/k.timbr"), Some("1")).unwrap();
         assert!(!item(&s, "project", &id).changed, "the same name, and where its file is here");
-        let read = s.sync_read("project", &id).unwrap().unwrap().changes;
+        let read = s.sync_read("project", &id, false).unwrap().unwrap().changes;
         s.update_project(&id, &ProjectPatch { name: Some("Bath".into()), ..Default::default() }).unwrap();
         assert!(s.sync_write("project", &id, Some(&c.data), 2, read, None).unwrap_err().starts_with("busy:"));
         s.sync_mark("project", &id, 2, read, None).unwrap();
         assert!(item(&s, "project", &id).changed, "changed while it was sent");
         // What comes keeps the link to this computer's file.
-        let now = s.sync_read("project", &id).unwrap().unwrap().changes;
+        let now = s.sync_read("project", &id, false).unwrap().unwrap().changes;
         s.sync_write("project", &id, Some(&c.data), 3, now, None).unwrap();
         let p = s.get_project(&id).unwrap().unwrap();
         assert_eq!((p.name.as_str(), p.file_path.as_deref()), ("Kitchen", Some("/tmp/k.timbr")));
@@ -496,9 +529,10 @@ mod tests {
         let mut s = Store::open_in_memory().unwrap();
         let id = project(&mut s, "Kitchen");
         let sha = s.add_asset(&id, "a.png", "image/png", "render", b"png", None).unwrap().sha256;
+        s.save_project(&id).unwrap();
         let path = s.assets_dir.join(&sha);
         assert!(path.is_file());
-        let n = s.sync_read("project", &id).unwrap().unwrap().changes;
+        let n = s.sync_read("project", &id, false).unwrap().unwrap().changes;
         s.sync_write("project", &id, None, 2, n, None).unwrap();
         assert!(s.get_project(&id).unwrap().is_none() && !path.exists());
         let i = item(&s, "project", &id);
@@ -514,7 +548,7 @@ mod tests {
         let (mut a, mut b) = (Store::open_in_memory().unwrap(), Store::open_in_memory().unwrap());
         a.seed_profile(r#"{"id":"w","name":"Atelier","boards":[]}"#, "").unwrap();
         b.seed_profile(r#"{"id":"w","name":"Sample","boards":[]}"#, "").unwrap();
-        let c = a.sync_read("profile", "main").unwrap().unwrap();
+        let c = a.sync_read("profile", "main", false).unwrap().unwrap();
         let n = item(&b, "profile", "main").changes;
         b.sync_write("profile", "main", Some(&c.data), 4, n, Some("base")).unwrap();
         assert_eq!(b.current_profile().unwrap().unwrap().summary.name, "Atelier");
@@ -524,7 +558,7 @@ mod tests {
         let id = project(&mut a, "Kitchen");
         let quote = format!(r#"{{"createdAt":"2026-01-01","engineVersion":"{}","profileId":"w","profileVersion":1,"market":{{"code":"CH","currency":"CHF"}},"channel":"pro",  "price":null}}"#, crate::storage::FIXTURE_ENGINE_VERSION);
         let q = a.create_quote(&id, &quote).unwrap();
-        let c = a.sync_read("project", &id).unwrap().unwrap();
+        let c = a.sync_read("project", &id, false).unwrap().unwrap();
         for number in 1..3 {
             let n = b.changes_of("project", &id).unwrap();
             b.sync_write("project", &id, Some(&c.data), number, n, None).unwrap();

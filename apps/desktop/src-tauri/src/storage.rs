@@ -184,6 +184,8 @@ const MIGRATIONS: &[&str] = &[
      ALTER TABLE projects ADD COLUMN profile_link TEXT;",
     // 10: what is shared with the workspace's folder, and what changed since (`workspace_items.rs`)
     crate::workspace_items::MIGRATION,
+    // 11: a project as last saved, while it has unsaved changes (`project_saved.rs`)
+    crate::project_saved::MIGRATION,
 ];
 
 #[cfg(test)]
@@ -216,6 +218,8 @@ pub struct Project {
     pub scene_json: Option<String>,
     /// The profile the project was made with (JSON: id, name, version); None for projects from before profiles.
     pub profile_link_json: Option<String>,
+    /// It has changes since it was last saved.
+    pub unsaved: bool,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -231,6 +235,8 @@ pub struct ProjectSummary {
     pub thumbnail: Option<String>,
     /// The project has a file and it is not there (moved or deleted).
     pub file_missing: bool,
+    /// It has changes since it was last saved.
+    pub unsaved: bool,
 }
 
 /// An asset of a project (a source drawing for now), stored once per SHA-256.
@@ -460,7 +466,8 @@ impl Store {
             .conn
             .prepare(
                 "SELECT p.id, p.name, p.customer, p.created_at, p.updated_at,
-                        (SELECT COUNT(*) FROM quotes q WHERE q.project_id = p.id), p.file_path, p.thumbnail
+                        (SELECT COUNT(*) FROM quotes q WHERE q.project_id = p.id), p.file_path, p.thumbnail,
+                        EXISTS (SELECT 1 FROM project_saved v WHERE v.project_id = p.id)
                  FROM projects p ORDER BY p.updated_at DESC, p.rowid DESC",
             )
             .map_err(err)?;
@@ -477,6 +484,7 @@ impl Store {
                     file_missing: file_path.as_deref().is_some_and(|p| !Path::new(p).is_file()),
                     file_path,
                     thumbnail: r.get(7)?,
+                    unsaved: r.get(8)?,
                 })
             })
             .map_err(err)?;
@@ -487,7 +495,8 @@ impl Store {
         self.conn
             .query_row(
                 &format!(
-                    "SELECT id, name, customer, notes, design, created_at, updated_at, file_path, thumbnail, modified, scene, profile_link FROM projects WHERE {clause} = ?1"
+                    "SELECT id, name, customer, notes, design, created_at, updated_at, file_path, thumbnail, modified, scene, profile_link,
+                            EXISTS (SELECT 1 FROM project_saved v WHERE v.project_id = projects.id) FROM projects WHERE {clause} = ?1"
                 ),
                 [value],
                 |r| {
@@ -504,6 +513,7 @@ impl Store {
                         modified: r.get(9)?,
                         scene_json: r.get(10)?,
                         profile_link_json: r.get(11)?,
+                        unsaved: r.get(12)?,
                     })
                 },
             )
@@ -520,7 +530,7 @@ impl Store {
         self.project_where("file_path", path)
     }
 
-    fn require_project(&self, id: &str) -> Result<Project, String> {
+    pub(crate) fn require_project(&self, id: &str) -> Result<Project, String> {
         self.get_project(id)?.ok_or_else(|| format!("no project {id}"))
     }
 
@@ -570,6 +580,10 @@ impl Store {
         // The profile a project was opened with is not a change of the project: the list keeps its order.
         let changed = ProjectPatch { profile_link_json: None, ..patch.clone() } != ProjectPatch::default() || patch.profile_link_json.is_none();
         let updated = if changed { NOW } else { "updated_at" };
+        let draft = patch.design_json.is_some() || patch.scene_json.is_some();
+        if draft {
+            self.keep_saved(id)?;
+        }
         self.conn
             .execute(
                 &format!(
@@ -578,6 +592,12 @@ impl Store {
                 params![id, p.name, p.customer, p.notes, p.design_json, p.thumbnail, p.scene_json, p.profile_link_json],
             )
             .map_err(err)?;
+        if patch.name.is_some() || patch.customer.is_some() || patch.notes.is_some() {
+            self.save_details(id, patch)?;
+        }
+        if draft {
+            self.settle_saved(id)?;
+        }
         self.require_project(id)
     }
 
@@ -599,7 +619,8 @@ impl Store {
     /// Removes the project, its quotes and its assets (bytes no other project uses). Returns false when there was no
     /// such project. A project file is never touched.
     pub fn delete_project(&mut self, id: &str) -> Result<bool, String> {
-        let hashes: Vec<String> = self.list_assets(id)?.into_iter().map(|a| a.sha256).collect();
+        let mut hashes: Vec<String> = self.list_assets(id)?.into_iter().map(|a| a.sha256).collect();
+        hashes.extend(self.sync_read("project", id, false)?.map(|c| c.files).unwrap_or_default());
         let removed = self.conn.execute("DELETE FROM projects WHERE id = ?1", [id]).map_err(err)? > 0;
         for h in hashes {
             self.drop_asset_bytes_if_unused(&h)?;
@@ -661,6 +682,7 @@ impl Store {
             std::fs::write(&tmp, bytes).map_err(err)?;
             std::fs::rename(&tmp, &path).map_err(err)?;
         }
+        self.keep_saved(project_id)?;
         self.conn
             .execute(
                 &format!(
@@ -678,6 +700,7 @@ impl Store {
                 )
                 .map_err(err)?;
         }
+        self.settle_saved(project_id)?;
         self.list_assets(project_id)?
             .into_iter()
             .find(|a| a.sha256 == hash)
@@ -707,10 +730,12 @@ impl Store {
         if let Some(m) = meuble_id {
             check_meuble_id(m)?;
         }
+        self.keep_saved(project_id)?;
         let n = self
             .conn
             .execute("UPDATE project_assets SET meuble_id = ?3 WHERE project_id = ?1 AND sha256 = ?2", params![project_id, sha256, meuble_id])
             .map_err(err)?;
+        self.settle_saved(project_id)?;
         Ok(n > 0)
     }
 
@@ -729,18 +754,20 @@ impl Store {
 
     /// Removes the project's asset; its bytes go when no other project uses them.
     pub fn remove_asset(&mut self, project_id: &str, sha256: &str) -> Result<bool, String> {
+        self.keep_saved(project_id)?;
         let n = self
             .conn
             .execute("DELETE FROM project_assets WHERE project_id = ?1 AND sha256 = ?2", params![project_id, sha256])
             .map_err(err)?;
+        self.settle_saved(project_id)?;
         self.drop_asset_bytes_if_unused(sha256)?;
         Ok(n > 0)
     }
 
-    fn drop_asset_bytes_if_unused(&self, sha256: &str) -> Result<(), String> {
+    pub(crate) fn drop_asset_bytes_if_unused(&self, sha256: &str) -> Result<(), String> {
         let used: i64 = self
             .conn
-            .query_row("SELECT COUNT(*) FROM project_assets WHERE sha256 = ?1", [sha256], |r| r.get(0))
+            .query_row("SELECT (SELECT COUNT(*) FROM project_assets WHERE sha256 = ?1) + (SELECT COUNT(*) FROM project_saved WHERE instr(data, ?1) > 0)", [sha256], |r| r.get(0))
             .map_err(err)?;
         if used == 0 {
             let _ = std::fs::remove_file(self.assets_dir.join(sha256));

@@ -10,8 +10,9 @@ import { imageThumbnail, pngDataUrl, renderThumbnail, type Thumbnail } from "./t
 
 /**
  * Opening and saving `.timbr` project files. Every open project has a row in the project store; a file-backed row
- * keeps the file's path and modification time. The file is the document: saving writes all of the project into it
- * (design, assets, thumbnail), opening copies the file into the row it is linked to (or a new one).
+ * keeps the file's path and modification time. What is edited goes in the row as a draft (`projects.ts`); Save makes it
+ * count, and writes all of the project (design, assets, thumbnail) into its file. Opening copies the file into the row
+ * it is linked to (or a new one).
  */
 
 export const APP = { name: "Fabriq", version } as const;
@@ -114,43 +115,45 @@ async function writeTo(project: Project, path: string, profile: CompanyProfile, 
 export type SaveOutcome = { kind: "saved"; path: string | null; project: Project } | { kind: "cancelled" };
 
 /**
- * Saves the project to its file, or asks where (Save as, a project without a file). The browser preview downloads it.
+ * Saves the project, into its file too when it has one. `as`: in a file chosen now, which is its file from then on; the
+ * browser preview downloads it instead, and saves nothing.
  */
 export function saveProject(id: string, profile: CompanyProfile, { as = false } = {}, deps: Deps = platform): Promise<SaveOutcome> {
   return queued(id, async () => {
     const project = await deps.projects.get(id);
     if (!project) throw new Error(`no project ${id}`);
-    if (!deps.files.native) {
+    if (!deps.files.native && as) {
       const built = await buildProjectFile(project, profile, deps);
       deps.files.download(projectFileName(project.name), built.bytes);
       if (built.thumbnail) await deps.projects.update(id, { thumbnail: built.thumbnail.dataUrl });
       return { kind: "saved", path: null, project };
     }
-    const path = !as && project.filePath ? project.filePath : await deps.files.pickSave(projectFileName(project.name), project.filePath);
+    if (!as && (!project.filePath || !deps.files.native)) return { kind: "saved", path: null, project: await deps.projects.save(id) };
+    const path = as ? await deps.files.pickSave(projectFileName(project.name), project.filePath) : project.filePath;
     if (!path) return { kind: "cancelled" };
-    const saved = await writeTo(project, path, profile, deps);
+    await writeTo(project, path, profile, deps);
     await deps.files.addRecent(path, project.name);
-    return { kind: "saved", path, project: saved };
+    return { kind: "saved", path, project: await deps.projects.save(id) };
   });
 }
 
-/**
- * The autosave of a project: the design (with a new thumbnail) into the store, then, for a project with a file, the
- * whole project into the file.
- */
+/** Puts the project back as it was last saved, after what is being written. */
+export function discardChanges(id: string, deps: Deps = platform): Promise<Project> {
+  return queued(id, () => deps.projects.discard(id));
+}
+
+/** Keeps the design (with a new thumbnail) in the store, as a change to save. */
 export function saveDesign(id: string, design: ProjectDesignInput, profile: CompanyProfile, deps: Deps = platform): Promise<Project> {
   return queued(id, async () => {
     const stored = await deps.projects.get(id);
     const thumbnail = stored ? await projectThumbnail(stored, design, profile, deps) : await renderThumbnail(flattenProject(design), profile);
-    const project = await deps.projects.update(id, { design, ...(thumbnail ? { thumbnail: thumbnail.dataUrl } : {}) });
-    if (!project.filePath || !deps.files.native) return project;
-    return writeTo(project, project.filePath, profile, deps, thumbnail);
+    return deps.projects.update(id, { design, ...(thumbnail ? { thumbnail: thumbnail.dataUrl } : {}) });
   });
 }
 
 /**
- * Stores a change of the presentation scene (room, light, camera, render settings, gallery); a project with a file
- * writes it into the file too. The thumbnail follows when the chosen render changed.
+ * Keeps a change of the presentation scene (room, light, camera, render settings, gallery) in the store, as a change to
+ * save. The thumbnail follows when the chosen render changed.
  */
 export function saveScene(id: string, change: (scene: Scene) => Scene, profile: CompanyProfile, deps: Deps = platform): Promise<Project> {
   return queued(id, async () => {
@@ -158,13 +161,11 @@ export function saveScene(id: string, change: (scene: Scene) => Scene, profile: 
     if (!before) throw new Error(`no project ${id}`);
     const scene = change(before.scene);
     let project = await deps.projects.update(id, { scene });
-    let thumbnail: Thumbnail | null | undefined;
     if (scene.thumbnailRender !== before.scene.thumbnailRender) {
-      thumbnail = await projectThumbnail(project, project.design, profile, deps);
+      const thumbnail = await projectThumbnail(project, project.design, profile, deps);
       if (thumbnail) project = await deps.projects.update(id, { thumbnail: thumbnail.dataUrl });
     }
-    if (!project.filePath || !deps.files.native) return project;
-    return writeTo(project, project.filePath, profile, deps, thumbnail);
+    return project;
   });
 }
 
@@ -178,7 +179,6 @@ export async function addRender(id: string, image: { bytes: Uint8Array; mediaTyp
 export async function deleteRender(id: string, renderId: string, profile: CompanyProfile, deps: Deps = platform): Promise<Project> {
   const before = await deps.projects.get(id);
   if (!before) throw new Error(`no project ${id}`);
-  // The image goes first, so that the file written next no longer holds it.
   const { orphan } = withoutRender(before.scene, renderId);
   if (orphan) await deps.projects.removeAsset(id, orphan);
   return saveScene(id, (s) => withoutRender(s, renderId).scene, profile, deps);
@@ -189,11 +189,11 @@ export function setThumbnailRender(id: string, renderId: string | null, profile:
   return saveScene(id, (s) => withThumbnail(s, renderId), profile, deps);
 }
 
-/** After a change of name, customer or notes: the file follows. */
+/** After a change of name, customer or notes: the file follows, at once or with the changes still to save. */
 export function saveDetails(id: string, profile: CompanyProfile, deps: Deps = platform): Promise<Project | null> {
   return queued(id, async () => {
     const project = await deps.projects.get(id);
-    if (!project?.filePath || !deps.files.native) return project;
+    if (!project?.filePath || !deps.files.native || project.unsaved) return project;
     return writeTo(project, project.filePath, profile, deps);
   });
 }
@@ -211,7 +211,7 @@ async function importContents(c: ProjectFileContents, into: string | null, deps:
     await deps.projects.addAsset(project.id, { name: a.name, mediaType: a.mediaType, role: a.role, bytes: a.bytes, meubleId: a.meuble ?? null });
   }
   await restoreTextures(c, deps);
-  return project;
+  return deps.projects.save(project.id);
 }
 
 /** Adds the textures a project file carries that the library does not have, marked as coming from a project. */
@@ -269,7 +269,8 @@ export async function syncWithFile(project: Project, deps: Deps = platform): Pro
   if (!project.filePath || !deps.files.native) return { state: "none", project };
   const modified = await deps.files.stat(project.filePath);
   if (modified === null) return { state: "missing", project };
-  if (modified === project.modified) return { state: "current", project };
+  // Changes still to save are not lost to the file: Save puts them in it.
+  if (modified === project.modified || project.unsaved) return { state: "current", project };
   return { state: "current", project: await openProjectFile(project.filePath, { into: project.id }, deps) };
 }
 

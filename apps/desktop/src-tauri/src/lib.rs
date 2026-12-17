@@ -7,6 +7,7 @@ mod export;
 mod folders;
 mod library;
 mod project_files;
+mod project_saved;
 mod scene_assets;
 mod local_models;
 mod menu;
@@ -115,6 +116,8 @@ pub fn run() {
             storage::project_update,
             storage::project_delete,
             storage::project_duplicate,
+            project_saved::project_save,
+            project_saved::project_discard,
             storage::project_seed,
             storage::quote_list,
             storage::quote_get,

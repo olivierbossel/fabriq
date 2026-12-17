@@ -37,6 +37,7 @@ export const shortcutsEn = {
     save: "Save",
     saveAs: "Save as…",
     download: "Download",
+    discard: "Discard changes…",
     export: "Export…",
     panel: "Side panel",
     panel2: "Second panel",

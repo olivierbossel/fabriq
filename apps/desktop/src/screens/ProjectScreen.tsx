@@ -28,7 +28,9 @@ import { TipWithKeys } from "../components/shell/Keys";
 import { Segmented } from "../components/Field";
 import { PartsList } from "../components/PartsList";
 import { turnLine } from "../lib/editor/grain";
-import { ProjectFileMenu, type FileSaveState } from "../components/ProjectFileMenu";
+import { ProjectFileMenu } from "../components/ProjectFileMenu";
+import { DiscardDialog } from "../components/project/DiscardDialog";
+import { SaveButton, type SaveState } from "../components/project/SaveButton";
 import { SourceView } from "../components/SourceView";
 import { DrawingStep } from "../components/conversion/DrawingStep";
 import { ToCheckPill } from "../components/conversion/ToCheckPill";
@@ -64,7 +66,8 @@ import { useFinishOf } from "../lib/textures/service";
 import { PieceTextureDialog } from "../components/textures/PieceTextureDialog";
 import { piecesOfLine, takesTexture, type PieceEdit } from "../lib/editor/piece-texture";
 import { CHECKS_UI, LIBRARY_UI, MACHINING_UI } from "../lib/features";
-import { usePendingSave } from "../lib/pending-saves";
+import { settleEdits, usePendingSave } from "../lib/pending-saves";
+import { useUnsaved } from "../lib/unsaved";
 
 /** three.js is large: the 3D view is its own chunk, loaded the first time 3D is chosen. */
 const Preview3D = lazy(() => import("../components/Preview3D"));
@@ -74,9 +77,9 @@ const PresentWorkspace = lazy(() => import("../components/present/PresentWorkspa
 const SAVE_DELAY_MS = 700;
 
 /**
- * Saves valid designs a short time after the last change, and at once on `flush` (before leaving for intake or the
- * library) and when the screen
- * closes. Invalid designs are never saved: the stored design stays the last valid one.
+ * Keeps valid designs as the project's draft a short time after the last change, and at once on `flush` (before Save,
+ * and before leaving for intake or the library) and when the screen closes; only Save makes them count. Invalid designs
+ * are never kept: the draft stays the last valid one.
  */
 function useAutosave(design: ProjectDesignInput, valid: boolean, save: ((d: ProjectDesignInput) => Promise<unknown>) | undefined) {
   const [status, setStatus] = useState<Exclude<SaveStatus, "invalid">>("saved");
@@ -154,7 +157,7 @@ export function ProjectScreen(props: Parameters<typeof ProjectBody>[0]) {
   return <WorkLayoutContext.Provider value={layout}><ProjectBody {...props} /></WorkLayoutContext.Provider>;
 }
 
-function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, initialStep, initialMeuble, file, sources, readAsset, scene: storedScene, reader }: {
+function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, initialStep, initialMeuble, file, draft, sources, readAsset, scene: storedScene, reader }: {
   /** Another object once it was changed from elsewhere (the workspace's folder): then shown, with `scene` and `sources`. */
   project: ProjectInput;
   /** The presentation scene stored with the project (room, light, camera, renders). */
@@ -169,7 +172,9 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   initialStep?: Step | undefined;
   /** The meuble to open on (else the first). */
   initialMeuble?: string | undefined;
-  /** The project file: its path (null: not saved as a file), Save and Save as. */
+  /** Whether the project has changes since its last save as it was read, left there by a crash (`recovered`). */
+  draft: { unsaved: boolean; recovered: boolean; onDiscard: () => Promise<unknown> };
+  /** Save, and Save as; `path`: the project's own file, if it has one. */
   file: { path: string | null; onSave: () => Promise<unknown>; onSaveAs: () => Promise<unknown> };
   /** The project's assets as opened: source drawings and conversion records (read again after a record changes). */
   sources: ProjectAsset[];
@@ -292,25 +297,43 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   }, [design]);
   if (parsed) lastParsed.current = parsed;
 
-  // Save (⌘S) writes the last change at once; Save as (⇧⌘S) asks where. Autosave writes the file after every change.
-  const [manual, setManual] = useState<FileSaveState>("saved");
+  // Save (⌘S) makes the draft count, with the field still being edited; Save as (⇧⌘S) asks where.
+  const [saving, setSaving] = useState(false);
+  const unsaved = useUnsaved({ id: projectId, unsaved: draft.unsaved });
+  const tf = t.files;
   const fileRef = useRef(file);
   fileRef.current = file;
   const saveFile = useCallback(async (command: FileCommand) => {
-    setManual("saving");
+    if (command === "save" && refused()) return;
+    const block = await settleEdits();
+    if (block === "invalid" || block === "failed") return void toast.error(tf.saving[block]);
+    setSaving(true);
     try {
-      await autosave.flush();
       await (command === "saveAs" ? fileRef.current.onSaveAs() : fileRef.current.onSave());
-      setManual("saved");
-    } catch (e) {
-      setManual({ error: e instanceof Error ? e.message : String(e) });
+    } catch {
+      // the host has said why
+    } finally {
+      setSaving(false);
     }
-  }, [autosave.flush]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [refused, tf]);
+  const [discarding, setDiscarding] = useState(false);
+  const askDiscard = useCallback(() => setDiscarding(true), []);
+  const discard = async () => {
+    try {
+      await settleEdits(); // nothing of it is written afterwards
+      await draft.onDiscard();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e));
+    }
+  };
   // ⌘S and ⇧⌘S; not while a dialog is open (a width change, colour or handle picker applies to the design it was opened on).
   const native = platform.files.native;
+  const unsavedRef = useRef(unsaved);
+  unsavedRef.current = unsaved;
   useShortcuts("screen", [
-    { id: "save", keys: KEYMAP.project.save, label: native ? t.keys.a.save : t.keys.a.download, group: "file", run: () => void saveFile("save") },
-    ...(native ? [{ id: "saveAs", keys: KEYMAP.project.saveAs, label: t.keys.a.saveAs, group: "file" as const, run: () => void saveFile("saveAs") }] : []),
+    { id: "save", keys: KEYMAP.project.save, label: t.keys.a.save, group: "file", run: () => void saveFile("save") },
+    { id: "saveAs", keys: KEYMAP.project.saveAs, label: native ? t.keys.a.saveAs : t.keys.a.download, group: "file", run: () => void saveFile("saveAs") },
+    { id: "discard", keys: [], label: t.keys.a.discard, group: "file", when: () => unsavedRef.current && !readerRef.current, run: askDiscard },
   ], t.keys.screens.project);
   // Leaving a step writes the last change first (drawing intake replaces the design; Render reads the stored one).
   const flushRef = useRef(autosave.flush);
@@ -328,15 +351,10 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   // Values to check (DESIGN.md: Values to check in Design): the kept version's unsure values not edited or confirmed.
   const marks = useMemo(() => (convRecord ? toCheck(convRecord, design) : []), [convRecord, design]);
   const markSet = useMemo(() => new Set(marks), [marks]);
-  const onSaveRef = useRef(onSaveDesign);
-  onSaveRef.current = onSaveDesign;
   const keepRecord = useCallback(async (meubleId: string, next: ConversionRecord) => {
     try {
       await writeRecord(platform.projects, projectId, meubleId, next);
       setAssets(await platform.projects.listAssets(projectId));
-      // The project file carries the record: written again with the design.
-      await flushRef.current();
-      await onSaveRef.current(historyRef.current.present);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e));
     }
@@ -374,10 +392,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
     // Esc leaves focus mode only when nothing in the step wants it (a selection, a drag, a render).
     { id: "leaveFocus", keys: p.leaveFocus, label: a.leaveFocus, group: "view", fallback: true, noPalette: true, when: () => focus, run: () => setFocus(false) },
   ], t.keys.screens.project);
-  const auto = autosave.status;
-  const fileState: FileSaveState = typeof manual === "object" ? manual
-    : typeof auto === "object" ? auto
-    : manual === "saving" || auto === "saving" || auto === "pending" ? "saving" : "saved";
+  const saveState: SaveState = saving ? "saving" : autosave.status === "invalid" ? "invalid" : unsaved || autosave.status !== "saved" ? "dirty" : "saved";
 
   const change = useCallback((next: DesignInput, key: string | null) => {
     if (refused()) return;
@@ -526,10 +541,17 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   const closeNotice = (id: string, signature: string) => setClosedNotices((c) => ({ ...c, [id]: signature }));
   const warningSig = `${projectId}:${meubleId}:${current}:${blocking}:${attention.length}`;
   const toCheckSig = `${projectId}:${meubleId}:${marks.length}`;
+  const showRecovered = draft.recovered && unsaved && !readOnly && closedNotices.recovered !== projectId;
   const showWarnings = !!build && (!current || attention.length > 0) && closedNotices.warnings !== warningSig;
   const showToCheck = step === "design" && marks.length > 0 && closedNotices.toCheck !== toCheckSig;
-  const notices = (showWarnings || showToCheck) && !focus ? (
+  const notices = (showRecovered || showWarnings || showToCheck) && !focus ? (
     <NoticeStack>
+      {showRecovered && (
+        <Notice onClose={() => closeNotice("recovered", projectId)}>
+          <span className="flex h-7 items-center px-2">{tf.saving.recovered}</span>
+          <Button variant="outline" size="xs" onClick={askDiscard}>{tf.saving.discardConfirm}</Button>
+        </Notice>
+      )}
       {showToCheck && <ToCheckPill paths={marks} onConfirm={confirmMark} onClose={() => closeNotice("toCheck", toCheckSig)} />}
       {showWarnings && (!current ? (
         <Notice onClose={() => closeNotice("warnings", warningSig)}>
@@ -556,6 +578,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
     <>
       <RenameMeubleDialog name={meuble.name} open={renaming} onClose={() => setRenaming(false)}
         onRename={(name) => changeProject(renameMeuble(historyRef.current.present, meubleIdRef.current, name))} />
+      <DiscardDialog name={project.name} open={discarding} onClose={() => setDiscarding(false)} onDiscard={() => void discard()} />
       <DeleteMeubleDialog name={meuble.name} open={deleting} onClose={() => setDeleting(false)} onDelete={deleteSelected} />
       <PickerDialog open={pickingMeuble} onOpenChange={setPickingMeuble} title={t.palette.pickMeuble} placeholder={t.palette.pickMeubleHint}
         current={meubleId} onPick={selectMeuble}
@@ -571,11 +594,11 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   );
   const top = (bar: { status?: ReactNode; actions?: ReactNode } = {}) => focus ? <FocusChrome /> : (
     <TopBar crumbs={[{ label: project.name }]}
-      status={<div className="flex min-w-0 items-center gap-2">{switcher}{bar.status}{meubleDialogs}{notices}</div>}
+      status={<div className="flex min-w-0 items-center gap-2">{!readOnly && <SaveButton state={saveState} onSave={() => void saveFile("save")} />}{switcher}{bar.status}{meubleDialogs}{notices}</div>}
       center={<StepTabs value={step} onChange={goStep} />}>
       {bar.actions}
       {reader && <ReadOnlyBadge by={reader.by} onEdit={reader.onEdit} />}
-      <ProjectFileMenu path={file.path} state={fileState} onSave={() => void saveFile("save")} onSaveAs={() => void saveFile("saveAs")}
+      <ProjectFileMenu path={file.path} onSave={() => void saveFile("save")} onSaveAs={() => void saveFile("saveAs")} onDiscard={unsaved && !readOnly ? askDiscard : undefined}
         onReadDrawing={readDrawing} onAddToLibrary={LIBRARY_UI ? () => void toLibrary() : undefined} />
       {build && (
         <ExportMenu project={showAll || !multi ? project.name : tm.ofProject(project.name, meuble.name)} build={build} profile={profile} finishOf={finishOf}

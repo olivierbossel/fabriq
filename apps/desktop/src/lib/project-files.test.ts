@@ -64,11 +64,11 @@ function fakeDesktop(chosen: string | null = "/docs/Kitchen.timbr") {
 const drawing = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]);
 
 describe("project files", () => {
-  it("saves as a file with the design and the source drawing, then autosaves into it", async () => {
+  it("saves as a file with the design and the source drawing, then writes it again with Save only", async () => {
     const { deps, projects, disk, recent } = fakeDesktop();
     const p = await projects.create({ ...sampleProject, name: "Kitchen" });
     await projects.addAsset(p.id, { name: "plan.png", mediaType: "image/png", role: "source", bytes: drawing });
-    const r = await saveProject(p.id, profile, {}, deps);
+    const r = await saveProject(p.id, profile, { as: true }, deps);
     expect(r).toMatchObject({ kind: "saved", path: "/docs/Kitchen.timbr" });
     expect(recent).toEqual(["/docs/Kitchen.timbr"]);
     const file = await readProjectFile(disk.get("/docs/Kitchen.timbr")!.bytes);
@@ -77,7 +77,12 @@ describe("project files", () => {
     expect((await projects.get(p.id))!.filePath).toBe("/docs/Kitchen.timbr");
 
     const wider = projectOf(templateDesign("bookcase"), "Kitchen");
-    await saveDesign(p.id, wider, profile, deps);
+    const before = disk.get("/docs/Kitchen.timbr")!.mtime;
+    expect((await saveDesign(p.id, wider, profile, deps)).unsaved).toBe(true);
+    expect(disk.get("/docs/Kitchen.timbr")!.mtime).toBe(before);
+    expect((await syncWithFile((await projects.get(p.id))!, deps)).project.unsaved).toBe(true);
+    expect((await saveProject(p.id, profile, {}, deps)).kind).toBe("saved");
+    expect((await projects.get(p.id))!.unsaved).toBe(false);
     const again = await readProjectFile(disk.get("/docs/Kitchen.timbr")!.bytes);
     expect(again.design).toEqual(parseProjectDesign(wider));
     expect((await projects.get(p.id))!.modified).toBe(String(disk.get("/docs/Kitchen.timbr")!.mtime));
@@ -101,12 +106,13 @@ describe("project files", () => {
     const { deps, projects } = fakeDesktop();
     const p = await projects.create({ ...sampleProject, name: "Kitchen" });
     await projects.addAsset(p.id, { name: "plan.png", mediaType: "image/png", role: "source", bytes: drawing });
-    await saveProject(p.id, profile, {}, deps);
+    await saveProject(p.id, profile, { as: true }, deps);
     await projects.remove(p.id);
 
     const opened = await openProjectFile("/docs/Kitchen.timbr", {}, deps);
     expect(opened.name).toBe("Kitchen");
     expect(opened.filePath).toBe("/docs/Kitchen.timbr");
+    expect(opened.unsaved).toBe(false);
     expect(opened.design).toEqual(parseProjectDesign(sampleProject.design));
     const assets = await projects.listAssets(opened.id);
     expect(assets.map((a) => a.name)).toEqual(["plan.png"]);
@@ -120,14 +126,14 @@ describe("project files", () => {
   it("reads the file again when it changed outside the app, and reports a missing file", async () => {
     const { deps, projects, disk } = fakeDesktop();
     const p = await projects.create({ ...sampleProject, name: "Kitchen" });
-    await saveProject(p.id, profile, {}, deps);
+    await saveProject(p.id, profile, { as: true }, deps);
     const linked = (await projects.get(p.id))!;
     expect((await syncWithFile(linked, deps)).state).toBe("current");
 
     // Another computer saved a new name into the file.
     const other = fakeDesktop();
     const q = await other.projects.create({ ...sampleProject, name: "Kitchen (Anna)" });
-    await saveProject(q.id, profile, {}, other.deps);
+    await saveProject(q.id, profile, { as: true }, other.deps);
     disk.set("/docs/Kitchen.timbr", { bytes: other.disk.get("/docs/Kitchen.timbr")!.bytes, mtime: 99_999 });
     const synced = await syncWithFile(linked, deps);
     expect(synced.project.name).toBe("Kitchen (Anna)");
@@ -140,7 +146,7 @@ describe("project files", () => {
   it("imports an uploaded file in the browser preview", async () => {
     const { deps, projects, disk } = fakeDesktop();
     const p = await projects.create({ ...sampleProject, name: "Kitchen" });
-    await saveProject(p.id, profile, {}, deps);
+    await saveProject(p.id, profile, { as: true }, deps);
     const file = new File([disk.get("/docs/Kitchen.timbr")!.bytes as BlobPart], "Kitchen.timbr");
     const imported = await importProjectFile(file, deps);
     expect(imported.id).not.toBe(p.id);
@@ -191,6 +197,7 @@ describe("renders in the project", () => {
     const after = await addRender(p.id, image, withRecord, profile, deps);
     expect(after.scene.renders.map((r) => r.id)).toEqual(["r1"]);
     expect((await projects.listAssets(p.id)).filter((a) => a.role === "render")).toHaveLength(1);
+    await saveProject(p.id, profile, {}, deps);
     const file = await readProjectFile(disk.get("/docs/Kitchen.timbr")!.bytes);
     expect(file.scene.room.preset).toBe("kitchen");
     expect(file.scene.renders[0]!.sha256).toBe(file.assets.find((a) => a.role === "render")!.sha256);
@@ -217,6 +224,7 @@ describe("renders in the project", () => {
     expect(after.scene.renders).toEqual([]);
     expect(after.scene.thumbnailRender).toBeNull();
     expect((await projects.listAssets(p.id)).filter((a) => a.role === "render")).toEqual([]);
+    await saveProject(p.id, profile, {}, deps);
     const file = await readProjectFile(disk.get("/docs/Kitchen.timbr")!.bytes);
     expect(file.assets.filter((a) => a.role === "render")).toEqual([]);
   });
@@ -230,7 +238,7 @@ describe("renders in the project", () => {
     const design = templateDesign("bookcase");
     design.cabinets[0]!.materials = { front: { boardId: "H1145-19", finish: { textureId: saved.texture.id } } };
     const p = await projects.create({ ...sampleProject, name: "Kitchen", design: projectOf(design, "Kitchen") });
-    await saveProject(p.id, profile, {}, { ...(deps as object), textures } as never);
+    await saveProject(p.id, profile, { as: true }, { ...(deps as object), textures } as never);
     const file = await readProjectFile(disk.get("/docs/Kitchen.timbr")!.bytes);
     expect(file.textures.map((t) => t.id)).toEqual([saved.texture.id]);
 
@@ -253,7 +261,7 @@ describe("renders in the project", () => {
       tile: { width: 600, height: 600 }, grain: "horizontal", source: { kind: "file" } }, textures, async () => null);
     const p = await projects.create({ ...sampleProject, name: "Kitchen", design: projectOf(templateDesign("bookcase"), "Kitchen") });
     await projects.update(p.id, { scene: { ...p.scene, room: { ...p.scene.room, floorTexture: { textureId: saved.texture.id, rotation: 90, scale: 1 } } } });
-    await saveProject(p.id, profile, {}, { ...(deps as object), textures } as never);
+    await saveProject(p.id, profile, { as: true }, { ...(deps as object), textures } as never);
     const file = await readProjectFile(disk.get("/docs/Kitchen.timbr")!.bytes);
     expect(file.textures.map((t) => t.id)).toEqual([saved.texture.id]);
     expect(file.scene.room.floorTexture).toEqual({ textureId: saved.texture.id, rotation: 90, scale: 1 });

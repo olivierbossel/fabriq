@@ -223,13 +223,17 @@ test.describe("Workspaces", () => {
     await marc.page.getByRole("dialog", { name: "Add cabinet" }).getByRole("button", { name: "Bookcase" }).click();
     await expect(marc.page.getByText("You see their changes as they are saved.")).toBeVisible();
 
-    // Anna's change is shown in place.
+    // Anna's change is shown in place once she saves it.
     const width = page.getByRole("textbox", { name: "Width", exact: true }).first();
     for (const p of [page, marc.page]) await p.getByRole("button", { name: /^Dimensions ./ }).click();
     await width.fill("950");
     await width.press("Enter");
     const policy = page.getByRole("dialog").getByRole("button", { name: "Apply" });
     if (await policy.isVisible().catch(() => false)) await policy.click();
+    await exchange(page, marc.page);
+    await marc.page.waitForTimeout(1500);
+    await expect(marc.page.getByRole("textbox", { name: "Width", exact: true }).first()).not.toHaveValue("950");
+    await app.save();
     await exchange(page, marc.page);
     await expect(marc.page.getByRole("textbox", { name: "Width", exact: true }).first()).toHaveValue("950", { timeout: 20_000 });
     await expect(status).toBeVisible();

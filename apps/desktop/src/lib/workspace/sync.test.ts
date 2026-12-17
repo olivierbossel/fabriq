@@ -94,6 +94,7 @@ async function pair() {
   const anna = await computer(disk, "Anna", { placed: false, other });
   const p = await addProject(anna, "Kitchen");
   await anna.projects.addAsset(p.id, { name: "plan.png", mediaType: "image/png", role: "source", bytes: new Uint8Array([1, 2, 3]) });
+  await anna.projects.save(p.id);
   await anna.sync.place(FOLDER);
   const marc = await computer(disk, "Marc", { ready: false, other });
   await marc.sync.open();
@@ -168,6 +169,39 @@ describe("a workspace on two computers", () => {
       expect(all.map((p) => [p!.name, p!.customer]).sort((a, b) => a[0]!.length - b[0]!.length)).toEqual([["Kitchen", "Anna's"], ["Kitchen (Marc)", "Marc's"]]);
       for (const p of all) expect(await c.projects.listAssets(p!.id)).toHaveLength(1);
     }
+  });
+
+  it("a draft stays on its computer until it is saved", async () => {
+    const { anna, marc, id } = await pair();
+    const bigger = projectOf(sampleDesign, "Bigger");
+    await anna.projects.update(id, { design: bigger });
+    const sha = (await anna.projects.addAsset(id, { name: "r.png", mediaType: "image/png", role: "render", bytes: new Uint8Array([9]) })).sha256;
+    expect(await anna.sync.pending()).toBe("");
+    await both(anna, marc);
+    expect((await marc.projects.get(id))!.design.meubles[0]!.name).toBe("Unit");
+    // A new name is saved at once, and goes without the rest.
+    await anna.projects.update(id, { name: "Kitchen 2" });
+    await both(anna, marc);
+    expect(await marc.projects.get(id)).toMatchObject({ name: "Kitchen 2", design: { meubles: [{ name: "Unit" }] } });
+    expect(await anna.projects.get(id)).toMatchObject({ unsaved: true, design: { meubles: [{ name: "Bigger" }] } });
+    await anna.projects.save(id);
+    await both(anna, marc);
+    expect(await marc.projects.get(id)).toMatchObject({ unsaved: false, design: { meubles: [{ name: "Bigger" }] } });
+    await marc.sync.fillFiles();
+    expect(await marc.projects.readAsset(id, sha)).toEqual(new Uint8Array([9]));
+  });
+
+  it("a draft is kept as a copy when someone else saved the project", async () => {
+    const { anna, marc, id } = await pair();
+    await anna.projects.update(id, { design: projectOf(sampleDesign, "Anna's") });
+    await marc.projects.update(id, { design: projectOf(sampleDesign, "Marc's") });
+    await marc.projects.save(id);
+    await marc.sync.sync();
+    await both(anna, marc);
+    for (const c of [anna, marc]) expect(await c.list()).toEqual(["Kitchen", "Kitchen (Anna)"]);
+    expect(await anna.projects.get(id)).toMatchObject({ unsaved: false, design: { meubles: [{ name: "Marc's" }] } });
+    const copy = (await marc.projects.list()).find((p) => p.name === "Kitchen (Anna)")!;
+    expect(await marc.projects.get(copy.id)).toMatchObject({ unsaved: false, design: { meubles: [{ name: "Anna's" }] } });
   });
 
   it("the same change on both is no conflict", async () => {

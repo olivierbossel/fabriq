@@ -30,7 +30,7 @@ export interface CommitInput {
 }
 
 export interface CommitDeps {
-  store: Pick<ProjectStore, "get" | "create" | "remove" | "addAsset" | "removeAsset" | "listAssets">;
+  store: Pick<ProjectStore, "get" | "create" | "save" | "remove" | "addAsset" | "removeAsset" | "listAssets">;
   /** Stores the project's design (the app also writes its thumbnail and its file). */
   save: (projectId: string, design: ProjectDesignInput) => Promise<unknown>;
 }
@@ -133,6 +133,7 @@ export async function commitConversion(deps: CommitDeps, input: CommitInput): Pr
     const oldSource = input.target.kind === "update" && a.role === "source" && a.sha256 !== sha && !referenced.has(a.sha256);
     if (oldRecord || oldSource) await store.removeAsset(projectId, a.sha256).catch(() => false);
   }
+  if (created) await store.save(projectId); // a new project is stored at once
   const meuble = design.meubles.find((m) => m.id === meubleId)!;
   return { projectId, projectName, meubleId, meubleName: meuble.name };
 }

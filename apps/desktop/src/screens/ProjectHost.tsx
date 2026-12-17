@@ -8,9 +8,10 @@ import { useI18n } from "../i18n";
 import type { ProjectView } from "../lib/nav";
 import { platform } from "../lib/platform";
 import { useProjects } from "../lib/projects-context";
-import { fileErrorText, fileName, openProjectFile, saveDesign, saveProject, syncWithFile, type FileState } from "../lib/project-files";
+import { discardChanges, fileErrorText, fileName, openProjectFile, saveDesign, saveProject, syncWithFile, type FileState } from "../lib/project-files";
 import type { Project, ProjectAsset } from "../lib/projects";
 import { useWorkspace } from "../lib/workspace/context";
+import { isRecovered } from "../lib/unsaved";
 import { itemsPulled } from "../lib/workspace/events";
 import type { Access, LockHandle } from "../lib/workspace/locks";
 import { ProjectScreen } from "./ProjectScreen";
@@ -119,9 +120,9 @@ function OpenProject({ id, tab, step, meuble, onGone, profile }: {
   // A file-backed project is compared with its file first: read again when it changed, "missing" when it is gone.
   const { data, error, reload } = useLoad(async () => {
     const stored = await platform.projects.get(id);
-    if (!stored) return { project: null, state: "none" as FileState, assets: [] as ProjectAsset[] };
+    if (!stored) return { project: null, state: "none" as FileState, assets: [] as ProjectAsset[], recovered: false };
     const { state, project } = await syncWithFile(stored);
-    return { project, state, assets: await platform.projects.listAssets(id) };
+    return { project, state, assets: await platform.projects.listAssets(id), recovered: isRecovered(project) };
   }, [id]);
   const { reload: reloadList } = projects;
   // The list orders projects by their last change: refresh it when leaving a project that may have been edited.
@@ -148,10 +149,9 @@ function OpenProject({ id, tab, step, meuble, onGone, profile }: {
     try {
       const r = await saveProject(id, profile, { as });
       if (r.kind === "cancelled") return;
-      setPath(r.path ?? null);
+      if (r.path) setPath(r.path);
       await reloadList();
-      if (r.path === null) toast.success(t.files.downloaded(fileName(`${r.project.name}.timbr`)));
-      else if (as || !data.project?.filePath) toast.success(t.files.savedTo(fileName(r.path)));
+      if (as) toast.success(r.path === null ? t.files.downloaded(fileName(`${r.project.name}.timbr`)) : t.files.savedTo(fileName(r.path)));
     } catch (e) {
       toast.error(t.files.saveFailed(fileErrorText(t, e)));
       throw e;
@@ -165,6 +165,14 @@ function OpenProject({ id, tab, step, meuble, onGone, profile }: {
       initialMeuble={meuble}
       onSaveDesign={(design) => saveDesign(id, design, profile)}
       file={{ path: path === undefined ? data.project.filePath : path, onSave: () => save(false), onSaveAs: () => save(true) }}
+      draft={{
+        unsaved: data.project.unsaved, recovered: data.recovered,
+        onDiscard: async () => {
+          await discardChanges(id);
+          await reload();
+          await reloadList();
+        },
+      }}
       sources={data.assets} readAsset={readAsset}
       reader={access.kind === "read" ? { by: access.by, onEdit: takeOver } : null} />
   );

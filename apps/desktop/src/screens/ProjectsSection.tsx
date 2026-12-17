@@ -20,6 +20,7 @@ import { platform } from "../lib/platform";
 import { useProjects } from "../lib/projects-context";
 import { fileName, saveDetails } from "../lib/project-files";
 import { freeName, requireFree, sameName, sharedNames } from "../lib/project-names";
+import { useUnsaved } from "../lib/unsaved";
 import { freshProjects } from "../lib/workspace/service";
 import type { ProjectSummary } from "../lib/projects";
 import { renderThumbnail } from "../lib/thumbnail";
@@ -192,6 +193,7 @@ function ProjectRow({ project: p, shared, profile, current, onOpen, onSave, onDu
   onDelete: () => void;
 }) {
   const { t, intl } = useI18n();
+  const unsaved = useUnsaved(p);
   const [editing, setEditing] = useState<Details | null>(null);
   const [confirming, setConfirming] = useState(false);
 
@@ -210,6 +212,7 @@ function ProjectRow({ project: p, shared, profile, current, onOpen, onSave, onDu
             <button type="button" data-project-open aria-current={current || undefined} className="truncate rounded-sm text-left font-semibold outline-hidden focus-visible:underline focus-visible:decoration-2 focus-visible:underline-offset-4" aria-label={t.projects.open(p.name)}
               onClick={(e) => { e.stopPropagation(); onOpen(); }}>{p.name}</button>
             {current && <Badge variant="secondary" className="shrink-0 px-1.5 py-0 text-2xs leading-5">{t.projects.current}</Badge>}
+            {unsaved && <Badge variant="outline" className="shrink-0 px-1.5 py-0 text-2xs leading-5" data-tip={t.files.saving.badgeHint}>{t.files.saving.badge}</Badge>}
             {shared && <Badge variant="outline" className="shrink-0 px-1.5 py-0 text-2xs leading-5" data-tip={t.projects.sameNameHint}>{t.projects.sameName}</Badge>}
             </span>
             {p.filePath && (

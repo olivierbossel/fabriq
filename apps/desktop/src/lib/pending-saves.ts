@@ -24,6 +24,17 @@ export async function flushPendingSaves(): Promise<SaveBlock | null> {
   return block;
 }
 
+/** Writes the field being edited, which gets the focus back, then everything waiting. */
+export async function settleEdits(): Promise<SaveBlock | null> {
+  const field = document.activeElement;
+  if (field instanceof HTMLElement && field.matches("input, textarea")) {
+    field.blur();
+    await new Promise((r) => setTimeout(r, 50)); // its change reaches the screen's state
+    if (field.isConnected) field.focus();
+  }
+  return flushPendingSaves();
+}
+
 /** Registers a screen's save for as long as it is mounted. */
 export function usePendingSave(save: PendingSave) {
   const latest = useRef(save);

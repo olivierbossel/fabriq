@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useI18n } from "../../i18n";
 import { openLink } from "../../lib/open-link";
-import { flushPendingSaves } from "../../lib/pending-saves";
+import { settleEdits } from "../../lib/pending-saves";
 import { DOWNLOAD_PAGE, updatesApi } from "../../lib/updates/api";
 import { UpdatesContext, type Updates } from "../../lib/updates/context";
 import { createUpdater } from "../../lib/updates/updater";
@@ -14,13 +14,6 @@ const LAUNCH_DELAY_MS = 4000;
 /** The buttons go under the text: beside it, they leave a long sentence a few letters per line. */
 const TOAST_CLASS = "pointer-events-auto flex-wrap! justify-end [&_[data-content]]:flex-[1_0_calc(100%-2.5rem)]! [&_[data-button]]:ml-0!";
 
-/** Writes the field being edited, then everything waiting to be saved. */
-async function saveEverything() {
-  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-  await new Promise((r) => setTimeout(r, 50)); // the field's change reaches the screen's state
-  return flushPendingSaves();
-}
-
 /**
  * App updates (DESIGN.md: Updates): one quiet check after launch, a notice with Install and restart when there is a newer
  * release, and the state shown in Settings › About.
@@ -28,7 +21,7 @@ async function saveEverything() {
 export function UpdatesProvider({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   const u = t.updates;
-  const [updater] = useState(() => createUpdater(updatesApi, saveEverything));
+  const [updater] = useState(() => createUpdater(updatesApi, settleEdits));
   const state = useSyncExternalStore(updater.subscribe, updater.state);
 
   useEffect(() => {

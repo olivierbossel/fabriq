@@ -39,6 +39,7 @@ export const shortcutsDe: typeof shortcutsEn = {
     save: "Sichern",
     saveAs: "Sichern unter…",
     download: "Herunterladen",
+    discard: "Änderungen verwerfen…",
     export: "Exportieren…",
     panel: "Seitenbereich",
     panel2: "Zweiter Bereich",

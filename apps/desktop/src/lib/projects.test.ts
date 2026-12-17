@@ -198,3 +198,43 @@ describe("a meuble's source drawing", () => {
     expect(meubleSource(list, { id: "m_3" }, false)).toBeNull();
   });
 });
+
+describe("what is saved", () => {
+  const bytes = (n: number) => ({ name: `${n}.png`, mediaType: "image/png", role: "render" as const, bytes: new Uint8Array([n]) });
+
+  it("a change waits for save; undone or discarded, the project is as it was", async () => {
+    const s = store();
+    const p = await s.create(input("Kitchen"));
+    expect(p.unsaved).toBe(false);
+    expect((await s.update(p.id, { design: projectOf(sampleDesign, "B") })).unsaved).toBe(true);
+    expect((await s.list())[0]!.unsaved).toBe(true);
+    expect(await s.update(p.id, { design: p.design })).toEqual(p); // undone
+    await s.update(p.id, { scene: { ...p.scene, thumbnailRender: "r1" }, thumbnail: "data:image/png;base64,AAAA" });
+    expect(await s.discard(p.id)).toEqual(p);
+    await s.update(p.id, { design: projectOf(sampleDesign, "C") });
+    expect((await s.save(p.id)).unsaved).toBe(false);
+    expect((await s.discard(p.id)).design.meubles[0]!.name).toBe("C");
+  });
+
+  it("keeps the files the draft or the saved project names", async () => {
+    const s = store();
+    const p = await s.create(input("Kitchen"));
+    const old = (await s.addAsset(p.id, bytes(1))).sha256;
+    await s.save(p.id);
+    await s.removeAsset(p.id, old);
+    const added = (await s.addAsset(p.id, bytes(2))).sha256;
+    await s.discard(p.id);
+    expect((await s.listAssets(p.id)).map((a) => a.sha256)).toEqual([old]);
+    expect(await s.readAsset(p.id, old)).toEqual(new Uint8Array([1]));
+    await expect(s.readAsset(p.id, added)).rejects.toThrow();
+  });
+
+  it("a name is saved at once, with or without a draft", async () => {
+    const s = store();
+    const p = await s.create(input("Kitchen"));
+    expect((await s.update(p.id, { name: "Bath" })).unsaved).toBe(false);
+    await s.update(p.id, { design: projectOf(sampleDesign, "B") });
+    expect((await s.update(p.id, { name: "Hall", notes: "x" })).unsaved).toBe(true);
+    expect(await s.discard(p.id)).toMatchObject({ name: "Hall", notes: "x", design: p.design });
+  });
+});

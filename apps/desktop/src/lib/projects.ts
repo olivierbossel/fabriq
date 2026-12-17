@@ -1,5 +1,6 @@
 import { flattenProject, isProjectDesign, migrateDesign, migrateProjectDesign, type DesignInput, type DesignV1Input, type ProjectDesignInput, type Quote } from "@timbr/engine";
 import { defaultScene, parseScene, type ProfileLink, type Scene } from "@timbr/project-file";
+import { stable } from "./workspace/settings";
 
 /**
  * Projects and their stored quotes. On the desktop they live in SQLite in the Rust shell;
@@ -47,6 +48,8 @@ export interface Project extends ProjectInput {
   scene: Scene;
   /** The profile it was made with; null for a project from before several profiles. */
   profileLink: ProfileLink | null;
+  /** It has changes since it was last saved: they are kept on this computer only. */
+  unsaved: boolean;
 }
 
 export type ProjectPatch = Partial<ProjectInput> & { thumbnail?: string; scene?: Scene; profileLink?: ProfileLink };
@@ -65,6 +68,8 @@ export interface ProjectSummary {
   thumbnail: string | null;
   /** The project has a file and it is not there any more. */
   fileMissing: boolean;
+  /** It has changes since it was last saved. */
+  unsaved: boolean;
 }
 
 export type AssetRole = "source" | "texture" | "render" | "other";
@@ -145,11 +150,20 @@ export interface StoredQuote extends QuoteSummary {
   quote: Quote;
 }
 
+/**
+ * A change of a project (its design, its scene, its assets) is stored at once as a draft: the project `unsaved`, until
+ * `save` or `discard`, or until it is again as it was. A new project, and a new name, customer or notes, are saved at
+ * once. `src-tauri/src/project_saved.rs`.
+ */
 export interface ProjectStore {
   list(): Promise<ProjectSummary[]>;
   get(id: string): Promise<Project | null>;
   create(input: ProjectInput): Promise<Project>;
   update(id: string, patch: ProjectPatch): Promise<Project>;
+  /** The project counts as it is now. */
+  save(id: string): Promise<Project>;
+  /** The project is again as it was last saved. */
+  discard(id: string): Promise<Project>;
   /** Removes the project, its quotes and its assets (never a project file). */
   remove(id: string): Promise<boolean>;
   /** Copies customer, notes, design, thumbnail and assets under a new name, without quotes and without a file. */
@@ -233,13 +247,27 @@ interface Doc {
   quotes: QuoteRow[];
   /** Absent in documents written before project files. */
   assets?: AssetRow[];
+  /** The projects with unsaved changes as they were last saved. */
+  saved?: Record<string, SavedCopy>;
+}
+export interface SavedCopy {
+  project: ProjectRow;
+  assets: AssetRow[];
+}
+
+/** What a project says, to compare: not its thumbnail, its dates and the profile it was opened with. */
+function substance(p: ProjectRow, assets: AssetRow[]): string {
+  return stable([
+    p.name, p.customer, p.notes, JSON.parse(p.designJson), p.sceneJson ? JSON.parse(p.sceneJson) : null,
+    assets.map((a) => [a.sha256, a.name, a.mediaType, a.role, a.meubleId ?? null]).sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+  ]);
 }
 
 // The browser preview has no file paths: its projects are never linked to a file.
-const toProject = (r: ProjectRow): Project => ({
+const toProject = (r: ProjectRow, unsaved: boolean): Project => ({
   id: r.id, name: r.name, customer: r.customer, notes: r.notes,
   design: currentDesign(JSON.parse(r.designJson), r.name), createdAt: r.createdAt, updatedAt: r.updatedAt,
-  filePath: null, thumbnail: r.thumbnail ?? null, modified: null, scene: storedScene(r.sceneJson), profileLink: r.profileLink ?? null,
+  filePath: null, thumbnail: r.thumbnail ?? null, modified: null, scene: storedScene(r.sceneJson), profileLink: r.profileLink ?? null, unsaved,
 });
 const toAsset = ({ projectId: _, ...a }: AssetRow): ProjectAsset => ({ ...a, meubleId: a.meubleId ?? null });
 const toSummary = ({ quoteJson: _, ...s }: QuoteRow): QuoteSummary => s;
@@ -266,6 +294,32 @@ export function localProjectStore(
     if (!p) throw new Error(`no project ${id}`);
     return p;
   };
+  const ownAssets = (doc: Doc, id: string) => (doc.assets ?? []).filter((a) => a.projectId === id);
+  const isDraft = (doc: Doc, id: string) => !!doc.saved?.[id];
+  const dropUnused = async (doc: Doc, shas: string[]) => {
+    const used = new Set([...(doc.assets ?? []), ...Object.values(doc.saved ?? {}).flatMap((c) => c.assets)].map((a) => a.sha256));
+    for (const h of new Set(shas)) if (!used.has(h)) await blobs.delete(h);
+  };
+  const putBack = (doc: Doc, id: string): string[] => {
+    const copy = doc.saved?.[id];
+    if (!copy) return [];
+    const gone = ownAssets(doc, id).map((a) => a.sha256);
+    doc.projects = doc.projects.map((p) => (p.id === id ? copy.project : p));
+    doc.assets = [...(doc.assets ?? []).filter((a) => a.projectId !== id), ...copy.assets];
+    delete doc.saved![id];
+    return gone;
+  };
+  /** Makes a change of the project a draft, or ends it when the project is again as it was saved. */
+  const draft = async (doc: Doc, id: string, change: () => void) => {
+    doc.saved ??= {};
+    doc.saved[id] ??= structuredClone({ project: find(doc, id), assets: ownAssets(doc, id) });
+    const copy = doc.saved[id]!;
+    change();
+    const same = substance(copy.project, copy.assets) === substance(find(doc, id), ownAssets(doc, id));
+    const gone = same ? putBack(doc, id) : [];
+    write(doc);
+    await dropUnused(doc, gone);
+  };
   const insert = (doc: Doc, input: ProjectInput): ProjectRow => {
     const at = now().toISOString();
     const row = { id: newId(), name: checkName(input.name), customer: input.customer.trim(), notes: input.notes, designJson: JSON.stringify(input.design), createdAt: at, updatedAt: at };
@@ -282,18 +336,19 @@ export function localProjectStore(
         .map(({ p }) => ({
           id: p.id, name: p.name, customer: p.customer, createdAt: p.createdAt, updatedAt: p.updatedAt,
           quoteCount: doc.quotes.filter((q) => q.projectId === p.id).length,
-          filePath: null, thumbnail: p.thumbnail ?? null, fileMissing: false,
+          filePath: null, thumbnail: p.thumbnail ?? null, fileMissing: false, unsaved: isDraft(doc, p.id),
         }));
     },
     async get(id) {
-      const p = read().projects.find((x) => x.id === id);
-      return p ? toProject(p) : null;
+      const doc = read();
+      const p = doc.projects.find((x) => x.id === id);
+      return p ? toProject(p, isDraft(doc, id)) : null;
     },
     async create(input) {
       const doc = read();
       const row = insert(doc, input);
       write(doc);
-      return toProject(row);
+      return toProject(row, false);
     },
     async update(id, patch) {
       const doc = read();
@@ -310,19 +365,44 @@ export function localProjectStore(
         // The profile it was opened with is not a change of the project.
         updatedAt: Object.keys(patch).every((k) => k === "profileLink") ? p.updatedAt : now().toISOString(),
       };
-      doc.projects[doc.projects.indexOf(p)] = next;
+      const put = () => void (doc.projects[doc.projects.indexOf(p)] = next);
+      if (patch.design !== undefined || patch.scene !== undefined) await draft(doc, id, put);
+      else put();
+      // Saved at once, the rest of the draft is not.
+      const copy = doc.saved?.[id];
+      if (copy) copy.project = { ...copy.project, ...(patch.name !== undefined ? { name: next.name } : {}), ...(patch.customer !== undefined ? { customer: next.customer } : {}), ...(patch.notes !== undefined ? { notes: next.notes } : {}) };
       write(doc);
-      return toProject(next);
+      return toProject(find(doc, id), isDraft(doc, id));
+    },
+    async save(id) {
+      const doc = read();
+      const p = find(doc, id);
+      const before = doc.saved?.[id];
+      if (before) {
+        delete doc.saved![id];
+        write(doc);
+        await dropUnused(doc, before.assets.map((a) => a.sha256));
+      }
+      return toProject(p, false);
+    },
+    async discard(id) {
+      const doc = read();
+      find(doc, id);
+      const gone = putBack(doc, id);
+      write(doc);
+      await dropUnused(doc, gone);
+      return toProject(find(doc, id), false);
     },
     async remove(id) {
       const doc = read();
       const before = doc.projects.length;
       doc.projects = doc.projects.filter((p) => p.id !== id);
       doc.quotes = doc.quotes.filter((q) => q.projectId !== id);
-      const gone = (doc.assets ?? []).filter((a) => a.projectId === id).map((a) => a.sha256);
+      const gone = [...ownAssets(doc, id), ...(doc.saved?.[id]?.assets ?? [])].map((a) => a.sha256);
       doc.assets = (doc.assets ?? []).filter((a) => a.projectId !== id);
+      if (doc.saved) delete doc.saved[id];
       write(doc);
-      for (const h of gone) if (!doc.assets.some((a) => a.sha256 === h)) await blobs.delete(h);
+      await dropUnused(doc, gone);
       return doc.projects.length < before;
     },
     async duplicate(id, name) {
@@ -333,7 +413,7 @@ export function localProjectStore(
       doc.projects.push(row);
       doc.assets = [...(doc.assets ?? []), ...(doc.assets ?? []).filter((a) => a.projectId === id).map((a) => ({ ...a, projectId: row.id }))];
       write(doc);
-      return toProject(row);
+      return toProject(row, false);
     },
     async findByFile() {
       return null;
@@ -348,33 +428,28 @@ export function localProjectStore(
       doc.assets ??= [];
       const existing = doc.assets.find((x) => x.projectId === projectId && x.sha256 === sha256);
       if (existing) {
-        if (a.meubleId && !existing.meubleId) {
-          existing.meubleId = a.meubleId;
-          write(doc);
-        }
+        if (a.meubleId && !existing.meubleId) await draft(doc, projectId, () => void (existing.meubleId = a.meubleId!));
         return toAsset(existing);
       }
       await blobs.put(sha256, a.bytes);
       const row: AssetRow = { projectId, sha256, name: a.name.trim(), mediaType: a.mediaType, size: a.bytes.length, role: a.role, addedAt: now().toISOString(), meubleId: a.meubleId ?? null };
-      doc.assets.push(row);
-      write(doc);
+      await draft(doc, projectId, () => void doc.assets!.push(row));
       return toAsset(row);
     },
     async setAssetMeuble(projectId, sha256, meubleId) {
       const doc = read();
       const row = (doc.assets ?? []).find((a) => a.projectId === projectId && a.sha256 === sha256);
       if (!row) return false;
-      row.meubleId = meubleId;
-      write(doc);
+      await draft(doc, projectId, () => void (row.meubleId = meubleId));
       return true;
     },
     async removeAsset(projectId, sha256) {
       const doc = read();
-      const before = (doc.assets ?? []).length;
-      doc.assets = (doc.assets ?? []).filter((a) => !(a.projectId === projectId && a.sha256 === sha256));
-      write(doc);
-      if (!doc.assets.some((a) => a.sha256 === sha256)) await blobs.delete(sha256);
-      return doc.assets.length < before;
+      const mine = (a: AssetRow) => a.projectId === projectId && a.sha256 === sha256;
+      if (!(doc.assets ?? []).some(mine)) return false;
+      await draft(doc, projectId, () => void (doc.assets = doc.assets!.filter((a) => !mine(a))));
+      await dropUnused(doc, [sha256]);
+      return true;
     },
     async listAssets(projectId) {
       return (read().assets ?? []).filter((a) => a.projectId === projectId).map(toAsset);
@@ -391,7 +466,7 @@ export function localProjectStore(
       const row = insert(doc, input);
       doc.seeded = true;
       write(doc);
-      return toProject(row);
+      return toProject(row, false);
     },
     async listQuotes(projectId) {
       return read().quotes.filter((q) => q.projectId === projectId).sort((a, b) => b.number - a.number).map(toSummary);
