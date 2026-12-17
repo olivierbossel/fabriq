@@ -517,7 +517,7 @@ Everything a pointer does often has a key, and every key is discoverable. The ap
 
 Radius base 10 px: `sm` 6 px, `md` 8 px (buttons, inputs, selects, toggles, menu items), `lg` 10 px (floating controls, segmented tracks), `xl` 14 px (panels, dialogs, the overlay). Decor chips keep 3 px. Badges are fully round.
 
-The **decor chip** is the system's signature form: a 3:2 rectangle with a 1 px Chip Border, at row (15×10), legend (22×14) and header (45×30) sizes. The **logo** (`BrandMark.tsx`, 98 × 32 px) is the sketched cupboard with the name, blue on light and white on dark; its sources are `assets/fabriq-logo-full-light.png` and `-dark.png`, trimmed into `public/logo-*.png`. The **app icon** is the cupboard in blue ink on a white tile with a fine grey edge, the same in both themes. Its source is `assets/fabriq-app-icon.png`; `src-tauri/icons/source-1024.png` is that drawing on its tile, on the macOS icon grid (824 px in 1024), and the Windows icons fill their square.
+The **decor chip** is the system's signature form: a 3:2 rectangle with a 1 px Chip Border, at row (15×10), legend (22×14) and header (45×30) sizes. The **logo** (`BrandMark.tsx`, 98 × 32 px) is the sketched cupboard with the name, blue on light and white on dark; its sources are `assets/fabriq-logo-full-light.png` and `-dark.png`, trimmed into `public/logo-*.png`. The **app icon** is the cupboard in white on an ink blue tile (`--ink`), the same in both themes. Its source is `assets/fabriq-app-icon.png`; `src-tauri/icons/source-1024.png` is that drawing with its colours swapped, on its tile, on the macOS icon grid (824 px in 1024), and the Windows icons fill their square.
 
 ## Components
 
