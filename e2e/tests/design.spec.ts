@@ -20,15 +20,30 @@ async function clickNiche(page: Page) {
   await page.mouse.click(at!.x, at!.y);
 }
 
-/** Pictures of the 3D view: now, and once it has stopped changing. */
+/** Pictures of the 3D view, compared with some tolerance: a graphics card does not draw every edge twice the same. */
 const pictures = (view: Locator) => {
   const shot = async () => (await view.screenshot()).toString("base64");
+  const same = (a: string, b: string) => a === b || view.page().evaluate(async (both) => {
+    const [x, y] = await Promise.all(both.map(async (png) => {
+      const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+      const c = new OffscreenCanvas(image.width, image.height).getContext("2d")!;
+      c.drawImage(image, 0, 0);
+      return c.getImageData(0, 0, image.width, image.height).data;
+    }));
+    if (x!.length !== y!.length) return false;
+    let other = 0;
+    for (let i = 0; i < x!.length; i += 4) if ([0, 1, 2].some((k) => Math.abs(x![i + k]! - y![i + k]!) > 12)) other++;
+    return other < 150;
+  }, [a, b]);
+  /** The view once it has stopped changing. */
   const settled = async () => {
     let last = await shot();
-    await expect.poll(async () => { const now = await shot(); const same = now === last; last = now; return same; }, { intervals: [300] }).toBe(true);
+    await expect.poll(async () => { const now = await shot(); const still = await same(now, last); last = now; return still; }, { intervals: [300] }).toBe(true);
     return last;
   };
-  return { shot, settled };
+  const toShow = (picture: string) => expect.poll(async () => same(await shot(), picture)).toBe(true);
+  const toChange = (picture: string) => expect.poll(async () => same(await shot(), picture)).toBe(false);
+  return { settled, toShow, toChange };
 };
 
 test.describe("Design step", () => {
@@ -101,21 +116,23 @@ test.describe("Design step", () => {
     const plinth = front.locator('[data-source^="@unit/plinth"]').first();
     const box = (await plinth.boundingBox())!;
     const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-    const { shot, settled } = pictures(view);
+    const { settled, toShow, toChange } = pictures(view);
+    await page.mouse.move(at.x, at.y); // drawn again at least once: the first picture can be without its shadows
+    await settled();
     await page.mouse.move(at.x, box.y + box.height + 60); // under the furniture
     const rest = await settled();
 
     await page.mouse.move(at.x, at.y);
-    await expect.poll(shot).not.toBe(rest);
+    await toChange(rest);
     const lit = await settled();
 
     await page.mouse.move(at.x, box.y + box.height + 60);
-    await expect.poll(shot).toBe(rest);
+    await toShow(rest);
 
     await page.mouse.move(at.x, box.y - 60); // the cabinet, its door
-    await expect.poll(shot).not.toBe(rest);
+    await toChange(rest);
     await page.mouse.move(at.x, at.y);
-    await expect.poll(shot).toBe(lit);
+    await toShow(lit);
   });
 
   test("a cabinet pointed at in the cabinet list lights up in 2D and in 3D, by key too", async ({ page }) => {
@@ -124,12 +141,14 @@ test.describe("Design step", () => {
     await page.getByRole("dialog", { name: "Add cabinet" }).getByRole("button", { name: "Bookcase" }).click();
     const front = page.locator('[role="img"][aria-label^="Front view of the whole furniture"]');
     const pointed = front.locator("[data-pointed]");
-    const { shot, settled } = pictures(page.locator('[role="img"][aria-label^="3D view"]'));
+    const { settled, toShow, toChange } = pictures(page.locator('[role="img"][aria-label^="3D view"]'));
     const list = page.getByRole("region", { name: "2D" }).getByRole("combobox", { name: "Cabinet" });
     const line = (k: number) => page.getByRole("option", { name: new RegExp(`^${k} · `) });
     await expect(front).toBeVisible();
 
     await list.click();
+    await line(1).hover(); // drawn again at least once: the first picture can be without its shadows
+    await settled();
     await page.getByRole("option", { name: "Whole unit" }).hover();
     await expect(pointed).toHaveCount(0);
     const rest = await settled();
@@ -137,17 +156,18 @@ test.describe("Design step", () => {
     await line(1).hover();
     await expect(pointed).toHaveCount(1);
     const first = await pointed.getAttribute("data-pointed");
-    await expect.poll(shot).not.toBe(rest);
+    await toChange(rest);
     const lit = await settled();
 
     await page.keyboard.press("ArrowDown");
     await expect(pointed).not.toHaveAttribute("data-pointed", first!);
-    await expect.poll(shot).not.toBe(lit);
+    await toChange(lit);
 
+    await page.mouse.move(5, 5); // off the list, which is over the plan: a cabinet there would light up once it is closed
     await page.keyboard.press("Escape");
     await expect(page.getByRole("listbox")).toHaveCount(0);
     await expect(pointed).toHaveCount(0);
-    await expect.poll(shot).toBe(rest);
+    await toShow(rest);
   });
 
   test("the 2D canvas shows interior, fronts and back", async ({ page }) => {

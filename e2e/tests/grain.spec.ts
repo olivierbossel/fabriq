@@ -1,4 +1,4 @@
-import { downloadText, expect, test } from "./fixtures";
+import { downloadText, expect, MISS_MS, test } from "./fixtures";
 
 type Page = import("@playwright/test").Page;
 type Locator = import("@playwright/test").Locator;
@@ -17,7 +17,7 @@ async function pick(page: Page, role: string, points: Array<[number, number]>) {
   const box = (await canvas.boundingBox())!;
   for (const [x, y] of points) {
     await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
-    const shown = await expect(bar(page)).toContainText(role, { timeout: 1500 }).then(() => true, () => false);
+    const shown = await expect(bar(page)).toContainText(role, { timeout: MISS_MS }).then(() => true, () => false);
     if (shown) return;
   }
   throw new Error(`no ${role} found in the 3D view`);
