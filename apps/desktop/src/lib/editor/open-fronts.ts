@@ -143,13 +143,18 @@ const HANDLE_DEPTH = 34;
 
 /** The boxes of a handle (closed), on the face of its front. */
 export function handleOBB(h: SceneHandle): OBB {
-  const mid: Vec3 = [(h.a[0] + h.b[0]) / 2, (h.a[1] + h.b[1]) / 2, h.a[2]];
-  const len = Math.hypot(h.b[0] - h.a[0], h.b[1] - h.a[1]);
-  const vertical = Math.abs(h.a[1] - h.b[1]) > Math.abs(h.a[0] - h.b[0]);
-  if (h.style === "knob" || len < 1) return { c: [mid[0], mid[1], mid[2] + 21.5], u: IDENTITY, e: [15, 15, 21.5] };
-  if (h.style === "edge") return { c: [mid[0], mid[1], mid[2] + 6], u: IDENTITY, e: vertical ? [3, len / 2, 6] : [len / 2, 3, 6] };
+  const mid: Vec3 = [(h.a[0] + h.b[0]) / 2, (h.a[1] + h.b[1]) / 2, (h.a[2] + h.b[2]) / 2];
+  const wide = Math.hypot(h.b[0] - h.a[0], h.b[2] - h.a[2]);
+  const len = Math.hypot(wide, h.b[1] - h.a[1]);
+  const vertical = Math.abs(h.a[1] - h.b[1]) > wide;
+  // Where it stands off its front, turned with the cabinet.
+  const [sin, cos] = [Math.round(Math.sin((h.turn ?? 0) * DEG)), Math.round(Math.cos((h.turn ?? 0) * DEG))];
+  const u: OBB["u"] = h.turn ? [[cos, 0, -sin], [0, 1, 0], [sin, 0, cos]] : IDENTITY;
+  const boxed = (depth: number, w: number, tall: number): OBB => ({ c: [mid[0] + u[2][0] * depth, mid[1], mid[2] + u[2][2] * depth], u, e: [w, tall, depth] });
+  if (h.style === "knob" || len < 1) return boxed(21.5, 15, 15);
+  if (h.style === "edge") return vertical ? boxed(6, 3, len / 2) : boxed(6, len / 2, 3);
   const half = (len + 24) / 2;
-  return { c: [mid[0], mid[1], mid[2] + HANDLE_DEPTH / 2], u: IDENTITY, e: vertical ? [6, half, HANDLE_DEPTH / 2] : [half, 6, HANDLE_DEPTH / 2] };
+  return vertical ? boxed(HANDLE_DEPTH / 2, 6, half) : boxed(HANDLE_DEPTH / 2, half, 6);
 }
 
 /** Closed boxes of every moving front (its parts and handles), and the still parts. */
@@ -168,6 +173,7 @@ export function furnitureBoxes(layout: PartLayout, motions: ReadonlyMap<string, 
     else still.push(o);
   }
   for (const h of handles) {
+    if (h.flat) continue;
     if (motions.has(h.source)) add(h.source, handleOBB(h));
     else still.push(handleOBB(h));
   }

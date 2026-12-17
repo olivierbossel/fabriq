@@ -1,6 +1,6 @@
-import type { PartLayout, ResolvedCabinet } from "@timbr/engine";
-import { elevationGeometry } from "../elevation-geometry";
-import { sceneBox, type Vec3 } from "../preview3d";
+import { cabinetNodes, type PartLayout, type ResolvedCabinet } from "@timbr/engine";
+import { drawerHandle, elevationGeometry } from "../elevation-geometry";
+import { sceneBox, turnedPoint, type Vec3 } from "../preview3d";
 
 /**
  * How fronts open in the 3D view (scene coordinates, see `lib/preview3d.ts`): doors turn about their hinge edge,
@@ -81,24 +81,42 @@ export interface SceneHandle {
   b: Vec3;
   style: "bar" | "knob" | "edge";
   finish?: string;
+  /** Turn about the vertical of a handle in a cabinet turned in the room, degrees: which way it stands off its front. */
+  turn?: 90 | 180 | 270;
+  /**
+   * A drawer behind a door has no room for a handle that stands off: it is drawn as a flat pull on the front, and takes
+   * no part in what a front runs into.
+   */
+  flat?: boolean;
 }
 
-/** Every handle of the design in scene coordinates, from the same geometry as the 2D drawing. */
+/** Every handle of the design in scene coordinates, from the same geometry as the 2D drawing; inner drawers' too. */
 export function sceneHandles(cabinets: readonly ResolvedCabinet[], layout: PartLayout): SceneHandle[] {
   const out: SceneHandle[] = [];
   for (const cab of cabinets) {
     const place = layout.cabinets.find((c) => c.cabinetId === cab.id);
-    if (!place || place.rotation !== 0) continue;
-    for (const f of elevationGeometry(cab).fronts) {
-      if (!f.handle) continue;
-      // Scene: X = x, Y = z, Z = −y; the handle stands on the front face (a wall unit's at its height).
-      const z = -(place.y + f.y);
-      const h: SceneHandle = {
-        source: f.source, style: f.handleStyle ?? "bar",
-        a: [place.x + f.handle.x1, place.z + f.handle.z1, z], b: [place.x + f.handle.x2, place.z + f.handle.z2, z],
-      };
-      if (f.handleFinish) h.finish = f.handleFinish;
+    if (!place) continue;
+    const { rotation } = place;
+    // Scene: X = x, Y = z, Z = −y; the handle stands on the front face (a wall unit's at its height).
+    const add = (source: string, at: { x1: number; z1: number; x2: number; z2: number }, y: number, look: Pick<SceneHandle, "style" | "flat"> & { finish?: string | undefined }) => {
+      const point = (x: number, z: number) => turnedPoint([place.x + x, place.z + z, -(place.y + y)], place);
+      const h: SceneHandle = { source, style: look.style, a: point(at.x1, at.z1), b: point(at.x2, at.z2) };
+      if (look.finish) h.finish = look.finish;
+      if (look.flat) h.flat = true;
+      if (rotation) h.turn = rotation;
       out.push(h);
+    };
+    for (const f of elevationGeometry(cab).fronts) {
+      if (f.handle) add(f.source, f.handle, f.y, { style: f.handleStyle ?? "bar", finish: f.handleFinish });
+    }
+    for (const node of cabinetNodes(cab)) {
+      for (const e of node.elements) {
+        if (e.type !== "drawers" || !e.inner) continue;
+        e.fronts.forEach((f, k) => {
+          const at = drawerHandle(f, e.handle);
+          if (at) add(`${e.path}/drawer${k}`, at, e.frontY, { style: e.handle.style ?? "bar", finish: e.handle.finish, flat: !!(node.front ?? node.coveredBy) });
+        });
+      }
     }
   }
   return out;

@@ -122,3 +122,14 @@ A decor SHALL lie with its grain along each part's length, for the built-in wood
 #### Scenario: Built-in oak on a door
 - **WHEN** a door in built-in oak is shown
 - **THEN** its grain is vertical, and horizontal once the door is turned
+
+### Requirement: Everything in the design is drawn in 3D
+The 3D views of Design and Build, the Scene and the renders SHALL draw everything a design contains: every board with its cut-outs and skirting notches as real holes, the handles (of inner drawers too) and the hardware (hinges, lift systems, runners, shelf pins, feet, wall hangers, clothes rails of each kind, push latches, panel clips), also in a cabinet turned in the room. Connectors and screws, which are inside the boards, are not drawn. A clothes rail SHALL be selected by a click and SHALL light up when it is selected or pointed at in 2D.
+
+#### Scenario: Clothes rail
+- **WHEN** a compartment holds a fixed, fold-down or pull-out clothes rail
+- **THEN** it is drawn at its height between the sides (a pull-out one from front to back), in the 3D views and in the renders
+
+#### Scenario: Hole in the back
+- **WHEN** a back panel has a round or rectangular cut-out
+- **THEN** what is behind the cabinet shows through it

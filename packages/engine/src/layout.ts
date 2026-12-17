@@ -1,7 +1,7 @@
 import { unturned } from "./grain.ts";
 import { unitSource } from "./trims.ts";
 import { columnRuns, columnSize, runBack, uprightOf } from "./carcass.ts";
-import type { ResolvedCabinet, ResolvedNode } from "./normalize.ts";
+import { cabinetNodes, type ResolvedCabinet, type ResolvedNode } from "./normalize.ts";
 import type { PartLine, PartRole } from "./parts.ts";
 import type { CompanyProfile } from "./profile.ts";
 import { ceilingAt, leafEdges, slopedBackEdges, slopeOf, topAt } from "./slope.ts";
@@ -49,6 +49,23 @@ export interface PlacedPart {
    * box's own length runs along `axes.length`). Its size is the part line's; the box is its bounding box.
    */
   tilt?: number;
+  /** Holes and notches through the piece (cut-outs, the skirting notch of a side). Absent when there is none. */
+  cuts?: PlacedCut[];
+}
+
+/**
+ * A hole through a piece, from face to face: the box it takes out, in layout coordinates. Along the piece's thickness
+ * the box is the piece's own; a round hole is the ellipse inscribed in the other two sides.
+ */
+export interface PlacedCut {
+  shape: "round" | "rect";
+  purpose: "cutout" | "skirting";
+  x: number;
+  y: number;
+  z: number;
+  dx: number;
+  dy: number;
+  dz: number;
 }
 
 /** What a shaped piece adds to its placement (cabinet coordinates before the cabinet's offset and turn). */
@@ -114,6 +131,7 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
 
   const cabinets: CabinetPlacement[] = [];
   const parts: PlacedPart[] = [];
+  const holes = cutsBySource(input.cabinets);
   let cursor = 0;
 
   for (const cab of input.cabinets) {
@@ -155,6 +173,17 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
       if (shape) {
         p.outline = { along: "y", points: shape.outline.map(([px, pz]) => [ox + px, pz + oz]) };
         if (shape.tilt !== undefined) p.tilt = shape.tilt;
+      }
+      const cuts = CUT_ROLES.has(role) ? holes.get(source) : undefined;
+      if (cuts) {
+        // Along the thickness (the direction the hole has no size in) it goes through the whole piece.
+        const t = usual.thickness;
+        p.cuts = cuts.map((h) => {
+          const cut: PlacedCut = { ...h, x: ox + h.x, y: oy + h.y, z: oz + h.z };
+          cut[t] = p[t];
+          cut[`d${t}`] = p[`d${t}`];
+          return cut;
+        });
       }
       parts.push(turned(p, ox, oy, rotation));
     };
@@ -282,29 +311,56 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
   return { cabinets, parts };
 }
 
+/** Carcass boards: the pieces a cut-out can go through. */
+const CUT_ROLES: ReadonlySet<PartRole> = new Set<PartRole>(["side", "top", "bottom", "upright", "divider", "fixed_shelf", "back"]);
+
+/** The holes of every board, by its source, in its cabinet's frame (no size along the board's thickness yet). */
+function cutsBySource(cabinets: readonly ResolvedCabinet[]): Map<string, PlacedCut[]> {
+  const out = new Map<string, PlacedCut[]>();
+  const add = (source: string, cut: PlacedCut) => out.set(source, [...(out.get(source) ?? []), cut]);
+  for (const cab of cabinets) {
+    for (const node of cabinetNodes(cab)) {
+      for (const e of node.elements) {
+        if (e.type !== "cutout" || !e.panelSource) continue;
+        const [w, h] = [e.width, e.height];
+        const base = { shape: e.shape, purpose: "cutout" as const };
+        add(e.panelSource, e.panel === "back" ? { ...base, x: node.x + e.u - w / 2, y: 0, z: node.z + e.v - h / 2, dx: w, dy: 0, dz: h }
+          : e.panel === "left" || e.panel === "right" ? { ...base, x: 0, y: node.y + e.u - w / 2, z: node.z + e.v - h / 2, dx: 0, dy: w, dz: h }
+          : { ...base, x: node.x + e.u - w / 2, y: node.y + e.v - h / 2, z: 0, dx: w, dy: h, dz: 0 });
+      }
+    }
+    // Skirting notches at the back of the sides' bottom.
+    const sk = cab.base.skirting;
+    if (!sk) continue;
+    const sides = [cab.columns[0], cab.columns[cab.columns.length - 1]];
+    (["sideL", "sideR"] as const).forEach((side, i) => {
+      const depth = sides[i] ? columnSize(cab, sides[i]).sideDepth : cab.sideDepth;
+      add(`${cab.id}/${side}`, { shape: "rect", purpose: "skirting", x: 0, y: depth - sk.depth, z: cab.baseHeight, dx: 0, dy: sk.depth, dz: sk.height });
+    });
+  }
+  return out;
+}
+
 /** A placed piece turned by `rotation` degrees (counter-clockwise from above) about the cabinet origin (ox, oy). */
 function turned(p: PlacedPart, ox: number, oy: number, rotation: 0 | 90 | 180 | 270): PlacedPart {
   if (rotation === 0) return p;
   const swap = (a: Axis): Axis => (a === "x" ? "y" : a === "y" ? "x" : a);
-  const lx0 = p.x - ox;
-  const ly0 = p.y - oy;
-  const lx1 = lx0 + p.dx;
-  const ly1 = ly0 + p.dy;
-  let x: number; let y: number; let dx = p.dx; let dy = p.dy;
-  let axes = p.axes;
-  if (rotation === 90) {
-    x = ox - ly1; y = oy + lx0; dx = p.dy; dy = p.dx;
-    axes = { length: swap(axes.length), width: swap(axes.width), thickness: swap(axes.thickness) };
-  } else if (rotation === 180) {
-    x = ox - lx1; y = oy - ly1;
-  } else {
-    x = ox + ly0; y = oy - lx1; dx = p.dy; dy = p.dx;
-    axes = { length: swap(axes.length), width: swap(axes.width), thickness: swap(axes.thickness) };
-  }
-  const out: PlacedPart = { ...p, x: round(x), y: round(y), dx, dy, axes };
+  const axes = rotation === 180 ? p.axes : { length: swap(p.axes.length), width: swap(p.axes.width), thickness: swap(p.axes.thickness) };
+  const out: PlacedPart = { ...p, ...turnedBox(p, ox, oy, rotation), axes };
+  if (p.cuts) out.cuts = p.cuts.map((c) => ({ ...c, ...turnedBox(c, ox, oy, rotation) }));
   if (p.outline) out.outline = turnedOutline(p.outline, ox, oy, rotation);
   if (p.tilt !== undefined && (rotation === 180 || rotation === 270)) out.tilt = -p.tilt;
   return out;
+}
+
+/** A box turned by `rotation` degrees (counter-clockwise from above) about (ox, oy). */
+export function turnedBox(b: { x: number; y: number; dx: number; dy: number }, ox: number, oy: number, rotation: 0 | 90 | 180 | 270): { x: number; y: number; dx: number; dy: number } {
+  const lx = b.x - ox;
+  const ly = b.y - oy;
+  if (rotation === 0) return { x: b.x, y: b.y, dx: b.dx, dy: b.dy };
+  if (rotation === 90) return { x: round(ox - ly - b.dy), y: round(oy + lx), dx: b.dy, dy: b.dx };
+  if (rotation === 180) return { x: round(ox - lx - b.dx), y: round(oy - ly - b.dy), dx: b.dx, dy: b.dy };
+  return { x: round(ox + ly), y: round(oy - lx - b.dx), dx: b.dy, dy: b.dx };
 }
 
 /** An outline turned like its piece: across y it becomes across x for a quarter turn (and the reverse). */

@@ -1,0 +1,123 @@
+import { expect, test } from "./fixtures";
+
+type Page = import("@playwright/test").Page;
+
+/** One open cabinet with these elements inside. */
+async function openWardrobe(page: Page, elements: object[]) {
+  await page.evaluate((inside) => {
+    const data = JSON.parse(localStorage.getItem("timbr.projects")!);
+    for (const p of data.projects) {
+      const design = JSON.parse(p.designJson);
+      design.meubles[0].cabinets = [{ id: "c1", width: 1000, height: 1200, depth: 500, columns: [{ id: "a", root: { id: "n", elements: inside } }] }];
+      delete design.meubles[0].trims;
+      p.designJson = JSON.stringify(design);
+    }
+    localStorage.setItem("timbr.projects", JSON.stringify(data));
+  }, elements);
+  await page.reload();
+  await expect(page.getByRole("img", { name: /^3D view of 1 cabinet/ })).toBeVisible();
+}
+
+/** How many points of the 3D view have the blue of a selected piece. */
+async function blue(page: Page) {
+  const png = (await page.getByRole("img", { name: /^3D view of/ }).screenshot()).toString("base64");
+  return page.evaluate(async (data) => {
+    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+    const c = new OffscreenCanvas(image.width, image.height).getContext("2d")!;
+    c.drawImage(image, 0, 0);
+    const px = c.getImageData(0, 0, image.width, image.height).data;
+    let n = 0;
+    for (let i = 0; i < px.length; i += 4) if (px[i + 2]! - px[i]! > 70) n++;
+    return n;
+  }, png);
+}
+
+const RAIL = { id: "r", type: "rail", at: 900 };
+const HOLE = { id: "h", type: "cutout", panel: "back", shape: "rect", width: 400, height: 300, u: 480, v: 450 };
+
+test("a clothes rail is in the 3D view: pointed at and selected in 2D it lights up there, deleted it goes, undo brings it back", async ({ app, page }) => {
+  await app.openSample();
+  await openWardrobe(page, [RAIL]);
+  const rail = page.locator('[data-source$="/r"]').first();
+  await expect.poll(() => blue(page)).toBeLessThan(20);
+  // A level line has no height: Playwright takes it for hidden, so the mouse goes to its middle.
+  const onRail = async () => {
+    const b = (await rail.evaluate((g) => { const r = g.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }));
+    await page.mouse.move(b.x, b.y);
+    return b;
+  };
+  const clickRail = async () => { const b = await onRail(); await page.mouse.click(b.x, b.y); };
+  await onRail();
+  await expect.poll(() => blue(page)).toBeGreaterThan(100);
+  await clickRail();
+  await page.mouse.move(2, 2);
+  await expect.poll(() => blue(page)).toBeGreaterThan(100);
+  await page.screenshot({ path: test.info().outputPath("rail.png") });
+
+  await page.keyboard.press("Delete");
+  await expect(page.locator('[data-source$="/r"]')).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(rail).toHaveCount(1);
+  await clickRail();
+  await page.mouse.move(2, 2);
+  await expect.poll(() => blue(page)).toBeGreaterThan(100);
+});
+
+test("a hole in the back is open in the 3D view, in Design and in the render scene, and Build keeps its 3D view", async ({ app, page }) => {
+  await app.openSample();
+  const view = page.getByRole("img", { name: /^3D view of/ });
+  /** Colour of the middle of the view, seen from the front. */
+  const middle = async () => {
+    const png = (await view.screenshot()).toString("base64");
+    return page.evaluate(async (data) => {
+      const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+      const c = new OffscreenCanvas(image.width, image.height).getContext("2d")!;
+      c.drawImage(image, 0, 0);
+      return [...c.getImageData(Math.round(image.width / 2), Math.round(image.height / 2), 1, 1).data.slice(0, 3)].join();
+    }, png);
+  };
+  const front = async () => {
+    await page.keyboard.press("Alt+1");
+    let last = "";
+    await expect.poll(async () => { const now = await middle(); const still = now === last; last = now; return still; }, { intervals: [500] }).toBe(true);
+    return last;
+  };
+  /** Points of the render scene that are not the grey of the wall: the back panel is brown. */
+  const brown = async () => {
+    await app.step("Render");
+    const canvas = page.getByRole("main").locator("canvas").first();
+    await expect(canvas).toBeVisible();
+    const count = async () => {
+      const png = (await canvas.screenshot()).toString("base64");
+      return page.evaluate(async (data) => {
+        const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+        const c = new OffscreenCanvas(image.width, image.height).getContext("2d")!;
+        c.drawImage(image, 0, 0);
+        const px = c.getImageData(0, 0, image.width, image.height).data;
+        let n = 0;
+        for (let i = 0; i < px.length; i += 4) if (px[i]! - px[i + 2]! > 15) n++;
+        return n;
+      }, png);
+    };
+    // Loaded (textures, light) once the count stays the same.
+    let last = -1e9;
+    await expect.poll(async () => { const now = await count(); const still = now > 0 && Math.abs(now - last) < 200; last = now; return still; }, { intervals: [1500] }).toBe(true);
+    await page.screenshot({ path: test.info().outputPath(`render-${last}.png`) });
+    await app.step("Design");
+    return last;
+  };
+  await openWardrobe(page, []);
+  const closed = await front();
+  const closedRender = await brown();
+  await openWardrobe(page, [HOLE]);
+  const open = await front();
+  expect(open).not.toBe(closed);
+  await page.screenshot({ path: test.info().outputPath("hole.png") });
+
+  expect(closedRender - await brown()).toBeGreaterThan(2000);
+
+  await app.step("Build");
+  await page.getByRole("radio", { name: "3D", exact: true }).click();
+  await expect(view).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("build.png") });
+});

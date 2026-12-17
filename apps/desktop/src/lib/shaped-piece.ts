@@ -1,3 +1,4 @@
+import { cutFaces } from "./cut-piece";
 import { faceUv, type Axis, type PlacedPart, type TextureMapping } from "@timbr/engine";
 
 /**
@@ -19,6 +20,8 @@ export interface ShapedMesh {
   uvs?: Float32Array;
   /** Two vertex ranges: the piece's two large faces (decor), then its narrow faces (edges). */
   groups: Array<{ start: number; count: number; face: boolean }>;
+  /** A piece with holes: the lines of its edges, two points each (its faces are made of strips whose sides are no edges). */
+  edges?: Float32Array;
 }
 
 const SCENE: Record<Axis, number> = { x: 0, z: 1, y: 2 };
@@ -27,7 +30,7 @@ const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 /** Newell normal of a planar polygon (unit). */
-function normalOf(poly: Vec3[]): Vec3 {
+export function normalOf(poly: Vec3[]): Vec3 {
   const n: Vec3 = [0, 0, 0];
   poly.forEach((a, i) => {
     const b = poly[(i + 1) % poly.length]!;
@@ -95,16 +98,19 @@ export function shapedFaces(p: PlacedPart, shrink = 0, engine = false): Vec3[][]
 }
 
 /**
- * The triangles of a shaped piece (see `shapedFaces`), with texture coordinates in mm when a mapping is given: on each
+ * The triangles of a shaped piece (see `shapedFaces`) or of a piece with holes (cut-piece.ts), with texture coordinates in mm when a mapping is given: on each
  * face the grain axis (or the longer side) runs along u, as on boxes. `seed` moves the texture's start like on boxes.
  */
 export function shapedMesh(p: PlacedPart, opts: { shrink?: number; mapping?: TextureMapping | undefined; seed?: number } = {}): ShapedMesh | null {
-  const faces = shapedFaces(p, opts.shrink ?? 0);
+  const cut = cutFaces(p, opts.shrink ?? 0);
+  const faces = cut?.faces ?? shapedFaces(p, opts.shrink ?? 0);
   if (!faces) return null;
   // The two largest faces carry the decor; the others are edges.
-  const areas = faces.map(areaOf);
-  const order = areas.map((a, i) => [a, i] as const).sort((a, b) => b[0] - a[0]);
-  const big = new Set([order[0]![1], order[1]![1]]);
+  let big = cut?.large;
+  if (!big) {
+    const order = faces.map(areaOf).map((a, i) => [a, i] as const).sort((a, b) => b[0] - a[0]);
+    big = new Set([order[0]![1], order[1]![1]]);
+  }
   const grain = SCENE[p.axes.length];
   const size: Vec3 = [p.dx, p.dz, p.dy];
   const positions: number[] = [];
@@ -116,7 +122,7 @@ export function shapedMesh(p: PlacedPart, opts: { shrink?: number; mapping?: Tex
   for (const face of [true, false]) {
     const start = positions.length / 3;
     faces.forEach((f, i) => {
-      if (big.has(i) !== face) return;
+      if (big!.has(i) !== face) return;
       const n = normalOf(f);
       const axis = [0, 1, 2].reduce((best, k) => (Math.abs(n[k]!) > Math.abs(n[best]!) ? k : best), 0);
       const others = [0, 1, 2].filter((k) => k !== axis);
@@ -137,6 +143,7 @@ export function shapedMesh(p: PlacedPart, opts: { shrink?: number; mapping?: Tex
   }
   const out: ShapedMesh = { positions: new Float32Array(positions), normals: new Float32Array(normals), groups };
   if (opts.mapping) out.uvs = new Float32Array(uvs);
+  if (cut) out.edges = new Float32Array(cut.lines.flat());
   return out;
 }
 

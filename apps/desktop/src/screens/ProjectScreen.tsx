@@ -29,6 +29,7 @@ import { TipWithKeys } from "../components/shell/Keys";
 import { Segmented } from "../components/Field";
 import { PartsList } from "../components/PartsList";
 import { turnLine } from "../lib/editor/grain";
+import { sceneFittings } from "../lib/editor/scene-fittings";
 import { ProjectFileMenu } from "../components/ProjectFileMenu";
 import { DiscardDialog } from "../components/project/DiscardDialog";
 import { LeaveDialog, type LeaveAnswer } from "../components/project/LeaveDialog";
@@ -249,6 +250,9 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   if (result.build) lastValid.current = result.build;
   const build = result.build ?? lastValid.current;
   const current = result.build !== null;
+  // The hardware in Build's 3D view (hinges, runners, clothes rails…), as in Design.
+  const in3d = step === "build" && view === "3d";
+  const fittings = useMemo(() => (in3d && build ? sceneFittings(build, profile) : undefined), [in3d, build, profile]);
   // While the cutting plan of the design is computed, the Sheets view keeps the last plan, dimmed.
   const lastPlan = useRef<Build["nesting"]>(null);
   if (build?.nesting) lastPlan.current = build.nesting;
@@ -743,7 +747,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
             ) : view === "3d" ? (
               <ErrorBoundary fallback={<p className="absolute inset-x-4 top-16 text-xs text-foreground" role="status">{t.preview3d.unavailable}</p>}>
                 <Suspense fallback={<p className="absolute inset-x-4 top-16 text-xs text-muted-foreground" role="status">{t.preview3d.loading}</p>}>
-                  <Preview3D keys="build" layout={build.layout} cabinets={build.cabinets} boards={profile.boards} finishOf={finishOf} activePart={activePart} onHoverPart={setHoveredPart} />
+                  <Preview3D keys="build" layout={build.layout} cabinets={build.cabinets} boards={profile.boards} finishOf={finishOf} fittings={fittings} activePart={activePart} onHoverPart={setHoveredPart} />
                 </Suspense>
               </ErrorBoundary>
             ) : (
