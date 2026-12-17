@@ -17,9 +17,8 @@ export function pickSplash(random: () => number = Math.random, count = SPLASH_SH
   return Array.from({ length: Math.min(count, of) }, () => all.splice(Math.floor(random() * all.length), 1)[0]!);
 }
 
-/** Shows the splash screen, from its start when it is already there. */
+/** Shows the splash screen. */
 export function showSplash(): void {
-  document.querySelector(".splash")?.remove();
   const splash = document.createElement("div");
   splash.className = "splash";
   splash.setAttribute("aria-hidden", "true");
