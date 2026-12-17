@@ -23,7 +23,7 @@ test.describe("Splash screen", () => {
       const splash = page.locator(".splash");
       await expect(splash).toBeVisible();
       const drawn = await splash.locator("img").evaluateAll((all) => all.map((i) => i.getAttribute("src")));
-      expect(new Set(drawn).size).toBe(6);
+      expect(new Set(drawn).size).toBe(12);
       expect(await splash.locator("img").first().evaluate((i) => (i as HTMLElement).offsetWidth)).toBe(200);
       await expect(splash).toHaveCount(0);
       return drawn;
@@ -34,7 +34,7 @@ test.describe("Splash screen", () => {
     await expect(page.getByRole("heading", { level: 1, name: SAMPLE })).toBeVisible();
   });
 
-  test("six F's in 3 s, one at a time, then a fade", async ({ page }) => {
+  test("twelve F's in 3 s, one at a time, then a fade", async ({ page }) => {
     await page.addInitScript(() => {
       const held = new CSSStyleSheet();
       held.replaceSync(".splash-play, .splash-play > img { animation-play-state: paused !important; }");
@@ -42,15 +42,15 @@ test.describe("Splash screen", () => {
     });
     await page.goto("/");
     // Just after each change and just before the next one, then halfway through the fade.
-    const seen = await at(page, [10, 490, 510, 990, 1010, 1490, 1510, 1990, 2010, 2490, 2510, 2990, 3150]);
+    const seen = await at(page, [...Array.from({ length: 12 }, (_, i) => [i * 250 + 10, i * 250 + 240]).flat(), 3150]);
     expect(seen.map((s) => s.shown.length)).toEqual(seen.map(() => 1));
     const shown = seen.map((s) => s.shown[0]);
-    for (let i = 0; i < 12; i += 2) expect(shown[i + 1]).toBe(shown[i]);
-    expect(new Set(shown).size).toBe(6);
-    expect(shown[12]).toBe(shown[11]);
-    expect(seen.slice(0, 12).every((s) => s.opacity === 1)).toBe(true);
-    expect(seen[12]!.opacity).toBeGreaterThan(0);
-    expect(seen[12]!.opacity).toBeLessThan(1);
+    for (let i = 0; i < 24; i += 2) expect(shown[i + 1]).toBe(shown[i]);
+    expect(new Set(shown).size).toBe(12);
+    expect(shown[24]).toBe(shown[23]);
+    expect(seen.slice(0, 24).every((s) => s.opacity === 1)).toBe(true);
+    expect(seen[24]!.opacity).toBeGreaterThan(0);
+    expect(seen[24]!.opacity).toBeLessThan(1);
     await expect(page.locator(".splash")).toHaveCount(0);
   });
 });
