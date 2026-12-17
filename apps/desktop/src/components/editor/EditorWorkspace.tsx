@@ -487,7 +487,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
       <Suspense fallback={<p className="absolute inset-x-4 top-16 text-xs text-muted-foreground" role="status">{t.preview3d.loading}</p>}>
         <Preview3D keys="design" layout={shownBuild.layout} cabinets={shownBuild.cabinets} boards={profile.boards} finishOf={finishOf} activePart={hovered} onHoverPart={setHovered}
           fittings={fittings}
-          onSelectSource={selectSource} onPickPiece={pickPiece} grainOf={grainOf} isSelected={isSelected} litCabinet={menuCabinet ?? (whole ? overCabinet : null)} litSource={whole ? overPiece : null} focus={cabinetId} open={open} onOpenChange={setOpen}>
+          onSelectSource={selectSource} onPickPiece={pickPiece} grainOf={grainOf} isSelected={isSelected} litCabinet={menuCabinet ?? (whole ? overCabinet : null)} litSource={overPiece} focus={cabinetId} open={open} onOpenChange={setOpen}>
           {CHECKS_UI && <WarningsPanel design={design} build={build} onSelect={setSelection} />}
           {target && (
             <PieceBar target={target} onTurn={turnTarget} onTurnFronts={GRAIN_FRONTS.has(target.line.role) ? turnAllFronts : null}
@@ -525,7 +525,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
           ? <FurnitureElevation cabinets={shownBuild.cabinets} doorGap={profile.construction.doorGap} boards={profile.boards} fronts={tab !== "interior"}
               highlight={(src) => (trim ? isSelected(src) : sel.kind === "cabinet" ? src === cabinetId : isSelected(src))}
               litCabinet={menuCabinet} onHoverCabinet={setOverCabinet} onHoverSource={(src) => setOverPiece(src && trimIdOfSource(src) ? src : null)} onPick={openSource} />
-          : <ElevationEditor cabinet={cabinet} ruler={ruler} />}
+          : <ElevationEditor cabinet={cabinet} ruler={ruler} onHover={setOverPiece} />}
       </div>
       {!current && !draft ? (
         <p className="shrink-0 truncate px-4 pb-2.5 text-2xs text-muted-foreground">{t.editor.lastValid}</p>

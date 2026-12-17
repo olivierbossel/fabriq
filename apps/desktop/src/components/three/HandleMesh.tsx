@@ -16,22 +16,35 @@ export function HandleMesh({ h, pivot, material, castShadow = true }: { h: Scene
   const b = new Vector3(h.b[0] - pivot[0], h.b[1] - pivot[1], h.b[2] - pivot[2]);
   const mid = a.clone().add(b).multiplyScalar(0.5);
   const len = a.distanceTo(b);
-  const vertical = Math.abs(a.y - b.y) > Math.abs(a.x - b.x);
+  const vertical = Math.abs(a.y - b.y) > Math.hypot(a.x - b.x, a.z - b.z);
+  // Drawn facing the front (+Z), then turned with its cabinet.
+  const place = { position: [mid.x, mid.y, mid.z] as Vec3, rotation: [0, ((h.turn ?? 0) * Math.PI) / 180, 0] as Vec3 };
   const standoff = 28;
+  if (h.flat) {
+    return (
+      <group {...place}>
+        <mesh geometry={unitBox} material={material} position={[0, 0, 1]} scale={len < 1 ? [30, 30, 2] : vertical ? [14, len, 2] : [len, 14, 2]} castShadow={castShadow} />
+      </group>
+    );
+  }
   if (h.style === "knob" || len < 1) {
     return (
-      <group position={[mid.x, mid.y, mid.z]}>
+      <group {...place}>
         <mesh geometry={barGeometry} material={material} scale={[8, standoff, 8]} rotation={[Math.PI / 2, 0, 0]} position={[0, 0, standoff / 2]} castShadow={castShadow} />
         <mesh geometry={knobGeometry} material={material} scale={[30, 30, 22]} position={[0, 0, standoff + 4]} castShadow={castShadow} />
       </group>
     );
   }
   if (h.style === "edge") {
-    return <mesh geometry={unitBox} material={material} position={[mid.x, mid.y, mid.z + 6]} scale={vertical ? [6, len, 12] : [len, 6, 12]} castShadow={castShadow} />;
+    return (
+      <group {...place}>
+        <mesh geometry={unitBox} material={material} position={[0, 0, 6]} scale={vertical ? [6, len, 12] : [len, 6, 12]} castShadow={castShadow} />
+      </group>
+    );
   }
   const rot: Vec3 = vertical ? [0, 0, 0] : [0, 0, Math.PI / 2];
   return (
-    <group position={[mid.x, mid.y, mid.z]}>
+    <group {...place}>
       <mesh geometry={barGeometry} material={material} scale={[12, len + 24, 12]} rotation={rot} position={[0, 0, standoff]} castShadow={castShadow} />
       {[-1, 1].map((s) => (
         <mesh key={s} geometry={barGeometry} material={material} scale={[7, standoff, 7]} rotation={[Math.PI / 2, 0, 0]}

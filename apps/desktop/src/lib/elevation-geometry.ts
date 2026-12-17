@@ -1,4 +1,4 @@
-import { ceilingAt, columnRuns, leafEdges, slopeOf, topAt, unitSource, uprightOf, type FrontKind, type ResolvedCabinet, type ResolvedNode } from "@timbr/engine";
+import { ceilingAt, columnRuns, leafEdges, slopeOf, topAt, unitSource, uprightOf, type FrontKind, type ResolvedCabinet, type ResolvedDrawerFront, type ResolvedHandle, type ResolvedNode } from "@timbr/engine";
 
 /**
  * The front elevation of a resolved cabinet as shapes in mm (x from the left outer face, z up from the floor): what the
@@ -116,6 +116,17 @@ const EDGE_DROP = 8;
 function segment(cx: number, cz: number, dir: "vertical" | "horizontal", style: "bar" | "knob" | "edge", frontWidth: number): { x1: number; z1: number; x2: number; z2: number } {
   const half = style === "knob" ? 0 : style === "edge" ? Math.min(150, frontWidth / 3) : HANDLE_HALF;
   return dir === "vertical" ? { x1: cx, z1: cz + half, x2: cx, z2: cz - half } : { x1: cx - half, z1: cz, x2: cx + half, z2: cz };
+}
+
+/** The handle of a drawer front, in the front's plane; null when it has none (push to open). */
+export function drawerHandle(f: ResolvedDrawerFront, h: ResolvedHandle): ReturnType<typeof segment> | null {
+  if (h.kind !== "model" && h.kind !== "predrill") return null;
+  const style = h.style ?? "bar";
+  const z = style === "edge" ? f.z + f.height - EDGE_DROP
+    : h.position === "middle" ? f.z + f.height / 2
+    : h.position === "bottom" ? f.z + DRAWER_HANDLE_DROP
+    : f.z + f.height - Math.min(DRAWER_HANDLE_DROP, f.height / 2);
+  return segment(f.x + f.width / 2, z, h.orientation === "vertical" ? "vertical" : "horizontal", style, f.width);
 }
 
 function dress(out: ElevationFront, h: { style?: "bar" | "knob" | "edge"; finish?: string }) {
@@ -266,14 +277,9 @@ function insideGeometry(c: ResolvedCabinet, sl: ReturnType<typeof slopeOf>): Omi
       } else if (e.type === "drawers" && !e.inner) {
         e.fronts.forEach((f, k) => {
           const out: ElevationFront = { source: `${e.path}/drawer${k}`, kind: "drawer", boardId: e.boardId, glass: false, x: f.x, z: f.z, w: f.width, h: f.height, y: e.frontY };
-          if (e.handle.kind === "model" || e.handle.kind === "predrill") {
-            const style = e.handle.style ?? "bar";
-            const cx = f.x + f.width / 2;
-            const hz = style === "edge" ? f.z + f.height - EDGE_DROP
-              : e.handle.position === "middle" ? f.z + f.height / 2
-              : e.handle.position === "bottom" ? f.z + DRAWER_HANDLE_DROP
-              : f.z + f.height - Math.min(DRAWER_HANDLE_DROP, f.height / 2);
-            out.handle = segment(cx, hz, e.handle.orientation === "vertical" ? "vertical" : "horizontal", style, f.width);
+          const handle = drawerHandle(f, e.handle);
+          if (handle) {
+            out.handle = handle;
             dress(out, e.handle);
           }
           fronts.push(out);
