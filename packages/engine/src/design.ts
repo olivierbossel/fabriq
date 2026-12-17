@@ -354,18 +354,6 @@ export const CabinetSchema = z.object({
   base: BaseSpecSchema.optional(),
   top: TopSpecSchema.optional(),
   back: BackSpecSchema.optional(),
-  /**
-   * A worktop resting on this cabinet and the next ones: one board over `span` cabinets in design order (this one
-   * included, default 1), across them and their fillers, on the highest of them, overhanging the carcasses by
-   * `overhang`. `thickness`: the worktop's (default: its board's); `material`: its board (default: the front board).
-   * Not counted in the cabinets' height.
-   */
-  worktop: z.object({
-    span: z.number().int().min(1).optional(),
-    thickness: z.number().positive().optional(),
-    overhang: z.object({ front: z.number().nonnegative().optional(), left: z.number().nonnegative().optional(), right: z.number().nonnegative().optional(), back: z.number().nonnegative().optional() }).optional(),
-    material: MaterialRefSchema.optional(),
-  }).optional(),
   /** Used from both sides (room divider): no back, rear edges banded. */
   doubleSided: z.boolean().optional(),
   /** Hardware model per role for this cabinet, over the design's and the workshop's. */
@@ -399,6 +387,9 @@ const TrimIdSchema = z.string().min(1).regex(/^[^/]+$/, { message: "may not cont
  *   ends. Not counted in any cabinet's height.
  * - `filler`: a strip in the front plane beside cabinet `cabinet`, on its `side` (for example to close a gap to a
  *   wall), from the cabinet's base to its top. It moves the cabinets after it like a cabinet's width does.
+ * - `worktop`: ONE board resting on `cabinets` (any order; a unit standing on others counts with them), across them and
+ *   their fillers, on the highest of them, overhanging the carcasses by `overhang`. `thickness`: its own (default: its
+ *   board's); `material`: its board (default: the front board of its first cabinet). Not counted in any cabinet's height.
  *
  * `turned`: the board's grain is turned, its length and width swapped (grain.ts). `finish`: the board's own finish, over
  * that of its cabinet's fronts.
@@ -409,10 +400,21 @@ const TrimIdSchema = z.string().min(1).regex(/^[^/]+$/, { message: "may not cont
 export const TrimSchema = z.discriminatedUnion("kind", [
   z.object({ id: TrimIdSchema, kind: z.literal("fascia"), from: z.string().min(1), to: z.string().min(1).optional(), height: z.number().positive(), turned: z.boolean().optional(), finish: FinishSchema.optional() }),
   z.object({ id: TrimIdSchema, kind: z.literal("filler"), cabinet: z.string().min(1), side: z.enum(["left", "right"]), width: z.number().positive(), turned: z.boolean().optional(), finish: FinishSchema.optional() }),
+  z.object({
+    id: TrimIdSchema,
+    kind: z.literal("worktop"),
+    cabinets: z.array(z.string().min(1)).min(1),
+    thickness: z.number().positive().optional(),
+    overhang: z.object({ front: z.number().nonnegative().optional(), left: z.number().nonnegative().optional(), right: z.number().nonnegative().optional(), back: z.number().nonnegative().optional() }).optional(),
+    material: MaterialRefSchema.optional(),
+    turned: z.boolean().optional(),
+    finish: FinishSchema.optional(),
+  }),
 ]);
 export type Trim = z.infer<typeof TrimSchema>;
 export type FasciaTrim = Extract<Trim, { kind: "fascia" }>;
 export type FillerTrim = Extract<Trim, { kind: "filler" }>;
+export type WorktopTrim = Extract<Trim, { kind: "worktop" }>;
 export const TrimsSchema = z.array(TrimSchema);
 
 export const DesignSchema = z.object({
@@ -420,7 +422,7 @@ export const DesignSchema = z.object({
   /** Defaults of this design, between the cabinets and the company profile. */
   defaults: z.object({ materials: MaterialsSchema.optional(), handle: HandleRefSchema.optional(), hardware: HardwareChoicesSchema.optional() }).optional(),
   cabinets: z.array(CabinetSchema).min(1),
-  /** The pieces of the unit that belong to no cabinet: fascias and fillers. */
+  /** The pieces of the unit that belong to no cabinet: fascias, fillers and worktops. */
   trims: TrimsSchema.optional(),
 });
 export type Design = z.infer<typeof DesignSchema>;

@@ -1,6 +1,6 @@
 import type { Build, CompanyProfile, Design, HandleRef, MaterialRef, PieceRef, Redistribution } from "@timbr/engine";
 import { sceneFittings } from "../../lib/editor/scene-fittings";
-import { addElementAt, addTrim, equaliseColumns, fasciasOf, lookup, columnSizeRange, mergeFascias, removeTrim, setCabinetWidth, setColumnSize, setFront, split, trimIdOfSource, unitSource, type NewElement } from "@timbr/engine";
+import { addElementAt, equaliseColumns, lookup, columnSizeRange, removeTrim, setCabinetWidth, setColumnSize, setFront, split, trimIdOfSource, unitSource, type NewElement } from "@timbr/engine";
 import { Redo2, Undo2 } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import { Toggle } from "@/components/ui/toggle";
 import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n";
 import { deleteSelection, settle } from "../../lib/editor/actions";
+import { putFascia, putWorktop, type Put } from "../../lib/editor/unit-pieces";
 import { pushRecent, sameHandle } from "../../lib/editor/finish";
 import { cabinetSelection, childSelection, parentSelection, selectionMatcher, selectionMemory, selectionOfPath, siblingSelection, type Selection } from "../../lib/editor/selection";
 import { duplicateCabinet } from "../../lib/design-edit";
@@ -49,8 +50,6 @@ const Preview3D = lazy(() => import("../Preview3D"));
 
 /** Below this width of the workspace (side 260 + elevation 380 + 3D 300 + handles) the 2D and 3D views share one pane with a switch instead of standing side by side. */
 const COMPACT_PX = 980;
-/** A new fascia's height, mm (the industry's usual band up to the ceiling). */
-const FASCIA_HEIGHT = 100;
 
 /**
  * The editing mode of the project screen (docs/scope/editor-ux.md): the cabinet menu or the selection's inspector on the
@@ -84,7 +83,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
   const [right, setRight] = useState<"3d" | "parts">("3d");
   const [single, setSingle] = useState<"2d" | "3d">("2d");
   const [hovered, setHovered] = useState<string | null>(null);
-  // A piece of the unit (fascia, filler, plinth front) selected in place of the cabinet selection; any new selection drops it.
+  // A piece of the unit (fascia, worktop, filler, plinth front) selected in place of the cabinet selection; any new selection drops it.
   const [trimState, setTrim] = useState<string | null>(null);
   const [overPiece, setOverPiece] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -161,6 +160,13 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
     if (next !== design) onChange(next);
     if (select) setSelection(select);
   }, [design, onChange]);
+
+  // A piece of the unit put on the cabinet, or the one already there: it is selected. False when there is no place for it.
+  const putPiece = useCallback((put: Put) => {
+    if (put.id === null) return false;
+    apply(put.design);
+    setTrim(put.id);
+  }, [apply]);
 
   // A pointer drag under way in the elevation: Escape then cancels the drag instead of going up a level.
   const dragging = useRef(false);
@@ -393,7 +399,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
       setAlone(false);
     } },
     { id: "remove", keys: k.remove, label: t.keys.a.remove, group: "selection", run: () => {
-      // A fascia or a filler goes; a plinth front comes with the cabinets' plinth.
+      // A fascia, a worktop or a filler goes; a plinth front comes with the cabinets' plinth.
       if (trim) {
         const next = removeTrim(design, trim);
         if (next === design) return false;
@@ -409,15 +415,8 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
       if (sel.kind !== "cabinet") setSelection(cabinetSelection(cabinetId));
       setPanel(p);
     } })),
-    { id: "trim.fascia", keys: k.addFascia, label: ka.addFascia, group: "add", run: () => {
-      // On the cabinet's top line, over the whole band; one already there is selected instead.
-      const there = shownBuild.cabinets.find((c) => c.id === cabinetId)?.fasciaOver;
-      if (there) return setTrim(there.id);
-      const added = addTrim(design, { kind: "fascia", from: cabinetId, height: FASCIA_HEIGHT }, "fascia");
-      const next = mergeFascias(added.design);
-      apply(next);
-      setTrim(fasciasOf(next).find((f) => f.id === added.id) ? added.id : null);
-    } },
+    { id: "trim.fascia", keys: k.addFascia, label: ka.addFascia, group: "add", run: () => putPiece(putFascia(design, cabinetId, shownBuild)) },
+    { id: "trim.worktop", keys: k.addWorktop, label: ka.addWorktop, group: "add", run: () => putPiece(putWorktop(design, cabinetId, profile, shownBuild)) },
     ...(design.cabinets.length > 1 ? [{ id: "cabinet.pick", keys: k.pickCabinet, label: t.palette.pickCabinet, group: "view" as const, run: () => setPicking(true) }] : []),
     { id: "cabinet.previous", keys: k.previousCabinet, label: t.project.previousCabinet, group: "view", run: () => stepCabinet(-1) },
     { id: "cabinet.next", keys: k.nextCabinet, label: t.project.nextCabinet, group: "view", run: () => stepCabinet(1) },

@@ -1,6 +1,6 @@
 import { partDecor } from "./textures.ts";
 import type { AnyDesignInput, Design } from "./design.ts";
-import { fasciasOf, type FrontEdge } from "./trims.ts";
+import { fasciasOf, worktopsOf, type FrontEdge } from "./trims.ts";
 import { deriveCabinet, mergeHardware, mergeParts, type DerivedCabinet } from "./derive.ts";
 import { isManufacturable, type EngineMessage } from "./messages.ts";
 import { EngineInputError } from "./errors.ts";
@@ -68,11 +68,11 @@ function resolveWorktops(d: Design, cabinets: ResolvedCabinet[], profile: Compan
     c.plinthFront = { id: c.plinthFront!.id, x: Math.round((edges[first]!.left - xs[first]!) * 10) / 10, length: Math.round((edges[last]!.right - edges[first]!.left) * 10) / 10 };
     n = m;
   }
-  d.cabinets.forEach((cab, i) => {
-    const w = cab.worktop;
+  for (const w of worktopsOf(d)) {
+    const i = index.get(w.cabinets[0]!)!;
     const r = cabinets[i]!;
-    if (!w || r.placement?.rotation) return;
-    const idx = cabinets.slice(i, i + (w.span ?? 1)).map((_, k) => i + k);
+    if (r.placement?.rotation) continue;
+    const idx = w.cabinets.map((id) => index.get(id)!);
     const left = Math.min(...idx.map((k) => xs[k]! - cabinets[k]!.fillers.left));
     const right = Math.max(...idx.map((k) => xs[k]! + cabinets[k]!.width + cabinets[k]!.fillers.right));
     const top = Math.max(...idx.map((k) => (cabinets[k]!.placement?.z ?? 0) + cabinets[k]!.height));
@@ -81,10 +81,12 @@ function resolveWorktops(d: Design, cabinets: ResolvedCabinet[], profile: Compan
     const board = profile.boards.find((b) => b.id === w.material?.boardId) ?? profile.boards.find((b) => b.id === r.frontBoardId)!;
     const round1 = (v: number) => Math.round(v * 10) / 10;
     r.worktop = {
+      id: w.id,
       x: round1(left - xs[i]! - o.left), y: -o.front, z: round1(top - (r.placement?.z ?? 0)),
       length: round1(right - left + o.left + o.right), depth: round1(depth + o.front + o.back), thickness: w.thickness ?? board.thickness, boardId: board.id,
     };
-  });
+    for (const k of idx) cabinets[k]!.worktopOver = { id: w.id, z: round1(top - (cabinets[k]!.placement?.z ?? 0)), thickness: r.worktop.thickness };
+  }
 }
 
 export interface DeriveResult {

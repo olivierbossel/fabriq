@@ -255,7 +255,9 @@ export interface ResolvedCabinet {
    * The worktop this cabinet carries (over it and the next ones): its lower left front corner in the cabinet's frame
    * (x from its left outer face, y from its carcass front, z from its own floor), its sizes and board.
    */
-  worktop?: { x: number; y: number; z: number; length: number; depth: number; thickness: number; boardId: string };
+  worktop?: { id: string; x: number; y: number; z: number; length: number; depth: number; thickness: number; boardId: string };
+  /** The worktop over this cabinet (its own, or one carried by another): its id, its underside from this cabinet's floor and its thickness. */
+  worktopOver?: { id: string; z: number; thickness: number };
   /** Keys of the pieces whose grain is turned (grain.ts); absent when none is. */
   turned?: string[];
   doubleSided: boolean;
@@ -412,6 +414,7 @@ export function designStructureIssues(d: Design): InputIssue[] {
   });
   const trimIds = new Set<string>();
   const sides = new Set<string>();
+  const carriers = new Set<string>();
   const missing = (path: string, id: string) => issues.push({ path, message: `unknown cabinet ${id}`, code: "unknown_cabinet", params: { id } });
   (d.trims ?? []).forEach((t, k) => {
     const path = `trims.${k}`;
@@ -423,6 +426,10 @@ export function designStructureIssues(d: Design): InputIssue[] {
       const key = `${t.cabinet}|${t.side}`;
       if (sides.has(key)) issues.push({ path, message: `two fillers on the ${t.side} of ${t.cabinet}`, code: "duplicate_filler", params: { id: t.cabinet, side: t.side } });
       sides.add(key);
+    } else if (t.kind === "worktop") {
+      t.cabinets.forEach((id, n) => { if (!cabIds.has(id)) missing(`${path}.cabinets.${n}`, id); });
+      if (carriers.has(t.cabinets[0]!)) issues.push({ path, message: `two worktops start on ${t.cabinets[0]}`, code: "duplicate_worktop", params: { id: t.cabinets[0]! } });
+      carriers.add(t.cabinets[0]!);
     } else {
       if (!cabIds.has(t.from)) missing(`${path}.from`, t.from);
       if (t.to !== undefined && !cabIds.has(t.to)) missing(`${path}.to`, t.to);
@@ -493,6 +500,7 @@ export function designReferenceIssues(d: Design, profile: CompanyProfile): Input
   materials(d.defaults?.materials, "defaults.materials");
   handle(d.defaults?.handle, "defaults.handle");
   choices(d.defaults?.hardware, "defaults.hardware");
+  (d.trims ?? []).forEach((t, k) => { if (t.kind === "worktop") material(t.material, `trims.${k}.material`); });
   d.cabinets.forEach((cab, ci) => {
     const cp = `cabinets.${ci}`;
     materials(cab.materials, `${cp}.materials`);

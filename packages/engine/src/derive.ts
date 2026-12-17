@@ -482,7 +482,7 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
   }
   // The worktop: its own thickness on its board; fixed from below on assembly, no machining.
   const w = cab.worktop;
-  if (w) part("worktop", { ...boardOf(profile, w.boardId), thickness: w.thickness }, w.length, w.depth, frontEdges(), ops(), `${id}/worktop`);
+  if (w) part("worktop", { ...boardOf(profile, w.boardId), thickness: w.thickness }, w.length, w.depth, frontEdges(), ops(), unitSource(w.id));
 
   for (const b of boards) {
     const o: PartOperations = { ...b.operations, holes: b.operations.holes + (holes.get(b.source) ?? 0) };

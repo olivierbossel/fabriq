@@ -2,7 +2,7 @@ import { materialKey, materialsOf } from "@timbr/engine";
 import { decorNames, materialName } from "../../lib/textures/decor";
 import {
   addColumnAt, columnMinWidth, setTopSlope, slopeHeightRange, slopeOf, columnSizeRange, equaliseColumns, setCabinetSize, setColumnSize, lookup, merge, mirrorCabinet, nudgeUpright, remove, resolvedNodeOf, setColumnWidth, setFront, setNodeSize, split,
-  fillersOf, frontEdges, removeTrim, setFiller, topBand, unitSource, updateTrim, pathOfRef, TEMPLATE_IDS, updateCabinet, updateElement, type Design, type DesignRef, type Element, type Front, type FrontKind, type MaterialSlot,
+  fillersOf, joinTrim, removeTrim, setFiller, setTrimRun, splitTrim, trimBeside, trimRun, unitSource, updateTrim, worktopOver, pathOfRef, TEMPLATE_IDS, updateCabinet, updateElement, type Design, type DesignRef, type Element, type Front, type FrontKind, type MaterialSlot,
   type ResolvedCabinet, type TemplateId, dimensionStandard, gridHeights, gridWidths, type DimensionSystem,
 } from "@timbr/engine";
 import {
@@ -20,7 +20,8 @@ import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 import { useI18n, type Messages } from "../../i18n";
 import { addCabinet, duplicateCabinet, schemaPathOf } from "../../lib/design-edit";
-import { handleRef, slotsOf } from "../../lib/editor/finish";
+import { boardsForSlot, handleRef, slotsOf } from "../../lib/editor/finish";
+import { putFascia, putWorktop, type Put } from "../../lib/editor/unit-pieces";
 import { frontSlots } from "../../lib/editor/hits";
 import { cabinetSelection, parentSelection, type Selection } from "../../lib/editor/selection";
 import { mm } from "../../lib/format";
@@ -99,9 +100,9 @@ const Body = ({ children }: { children: ReactNode }) => <div className="grid gri
 /* Pieces of the unit ------------------------------------------------------------------------------------------------- */
 
 /**
- * A piece of the whole unit, not of a cabinet: a fascia (its height, and the cabinets it runs from and to along its top
- * line), a filler (its width, beside which cabinet) or a plinth front (the height and setback of every cabinet's plinth
- * under it). Esc goes back to the cabinet; delete removes a fascia or a filler.
+ * A piece of the whole unit, not of a cabinet: a fascia (its height) or a worktop (its thickness, overhangs and board),
+ * with the cabinets it runs from and to, cut in two or joined with the next one; a filler (its width, beside which cabinet) or a plinth front (the height and setback of every cabinet's plinth
+ * under it). Esc goes back to the cabinet; delete removes the others.
  */
 function TrimPanel({ id }: { id: string }) {
   const api = useEditor();
@@ -120,11 +121,11 @@ function TrimPanel({ id }: { id: string }) {
     api.apply(removeTrim(design, id));
     back();
   };
-  const cabinetSelect = (label: string, value: string, options: string[], onChange: (v: string) => void) => (
+  const cabinetSelect = (label: string, value: string, options: string[], onChange: (v: string) => void, placeholder?: string) => (
     <div className="grid gap-1.5">
       <Label className="text-xs text-muted-foreground">{label}</Label>
       <Select value={value} onValueChange={onChange}>
-        <SelectTrigger size="sm" aria-label={label} className="w-full min-w-0"><SelectValue /></SelectTrigger>
+        <SelectTrigger size="sm" aria-label={label} className="w-full min-w-0"><SelectValue placeholder={placeholder} /></SelectTrigger>
         <SelectContent>{options.map((c) => <SelectItem key={c} value={c}>{cabinetName(c)}</SelectItem>)}</SelectContent>
       </Select>
     </div>
@@ -175,21 +176,73 @@ function TrimPanel({ id }: { id: string }) {
     );
   }
 
-  // A fascia runs along one top line: it starts and ends on cabinets of that band, left to right.
-  const edges = frontEdges(design);
-  const at = design.cabinets.findIndex((c) => c.id === trim.from);
-  const band = at < 0 ? [trim.from] : topBand(edges, at).map((k) => design.cabinets[k]!.id);
-  const to = trim.to ?? trim.from;
+  // A fascia or a worktop runs along one top line: it starts and ends on cabinets of that run, left to right.
+  const run = trimRun(design, trim);
+  const path = `trims.${design.trims!.indexOf(trim)}`;
+  const within = run ? run.options.slice(run.options.indexOf(run.from), run.options.indexOf(run.to)) : [];
+  const runFields = run && (
+    <>
+      <div className="grid grid-cols-2 gap-3">
+        {cabinetSelect(u.from, run.from, run.options.slice(0, run.options.indexOf(run.to) + 1), (v) => api.apply(setTrimRun(design, id, v, run.to)))}
+        {cabinetSelect(u.to, run.to, run.options.slice(run.options.indexOf(run.from)), (v) => api.apply(setTrimRun(design, id, run.from, v)))}
+      </div>
+      {within.length > 0 && (
+        <div className="grid gap-1.5">
+          {cabinetSelect(u.cut, "", within, (v) => api.apply(splitTrim(design, id, v)), u.cutPick)}
+          <p className="text-xs text-muted-foreground">{u.cutHint}</p>
+        </div>
+      )}
+      {trimBeside(design, trim) && <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => api.apply(joinTrim(design, id))}>{u.join}</Button>}
+    </>
+  );
+
+  if (trim.kind === "worktop") {
+    const resolved = api.build.cabinets.find((c) => c.worktop?.id === id)?.worktop;
+    const boards = boardsForSlot(api.profile.boards, "front");
+    const usual = api.profile.boards.find((b) => b.id === api.build.cabinets.find((c) => c.id === trim.cabinets[0])?.frontBoardId);
+    const own = trim.material ? api.profile.boards.find((b) => b.id === trim.material!.boardId) : usual;
+    const overhang = (side: "front" | "back" | "left" | "right", v: number) => {
+      const next = { ...trim.overhang, [side]: v };
+      if (v === 0) delete next[side];
+      api.apply(updateTrim(design, id, { overhang: Object.keys(next).length ? next : undefined }));
+    };
+    return (
+      <>
+        <Header title={u.worktop} info={u.worktopHint} onBack={back} onDelete={remove} />
+        <Body>
+          <p className="text-sm text-muted-foreground">{u.over(trim.cabinets.length)}{facts ? ` · ${facts}` : ""}</p>
+          <MmField label={u.thickness} value={resolved?.thickness ?? trim.thickness} min={1} max={200} guess={`${path}.thickness`}
+            onCommit={(v) => api.apply(updateTrim(design, id, { thickness: v === own?.thickness ? undefined : v }))} />
+          <Group label={u.overhang}>
+            <div className="grid grid-cols-2 gap-3">
+              {([["front", u.front], ["back", u.rear], ["left", u.left], ["right", u.right]] as const).map(([side, label]) => (
+                <MmField key={side} label={label} value={trim.overhang?.[side] ?? 0} min={0} max={1000} guess={`${path}.overhang.${side}`} onCommit={(v) => overhang(side, v)} />
+              ))}
+            </div>
+          </Group>
+          {runFields}
+          <div className="grid gap-1.5">
+            <Label className="text-xs text-muted-foreground">{u.board}</Label>
+            <Select value={trim.material?.boardId ?? "default"} onValueChange={(v) => api.apply(updateTrim(design, id, { material: v === "default" ? undefined : { boardId: v } }))}>
+              <SelectTrigger size="sm" aria-label={u.board} className="w-full min-w-0"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="default">{u.boardDefault(usual?.name ?? "")}</SelectItem>
+                {boards.map((b) => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+        </Body>
+      </>
+    );
+  }
+
   return (
     <>
       <Header title={u.fascia} info={u.fasciaHint} onBack={back} onDelete={remove} />
       <Body>
         {facts && <p className="text-sm text-muted-foreground">{facts}</p>}
-        <MmField label={u.height} value={trim.height} min={1} max={1000} onCommit={(v) => api.apply(updateTrim(design, id, { height: v }))} />
-        <div className="grid grid-cols-2 gap-3">
-          {cabinetSelect(u.from, trim.from, band.slice(0, band.indexOf(to) + 1), (v) => api.apply(updateTrim(design, id, { from: v })))}
-          {cabinetSelect(u.to, to, band.slice(band.indexOf(trim.from)), (v) => api.apply(updateTrim(design, id, { to: v })))}
-        </div>
+        <MmField label={u.height} value={trim.height} min={1} max={1000} guess={`${path}.height`} onCommit={(v) => api.apply(updateTrim(design, id, { height: v }))} />
+        {runFields}
       </Body>
     </>
   );
@@ -203,6 +256,11 @@ function CabinetMenu({ cabinet, open }: { cabinet: ResolvedCabinet; open: (p: Pa
   const [templates, setTemplates] = useState(false);
   const cab = api.design.cabinets.find((c) => c.id === cabinet.id)!;
   const m = t.ed.menu;
+  const put = (p: Put) => {
+    if (p.id === null) return;
+    api.apply(p.design);
+    api.selectTrim(p.id);
+  };
   // A row whose panel holds values to check shows the editor's "guess" tag (the values are marked inside).
   const cp = schemaPathOf(api.design, { cabinetId: cabinet.id });
   const guessed = (paths: string[]) => !!cp && paths.some((p) => api.guesses?.paths.has(`${cp}.${p}`));
@@ -263,12 +321,38 @@ function CabinetMenu({ cabinet, open }: { cabinet: ResolvedCabinet; open: (p: Pa
             {item("handles", Layers, m.handles)}
           </ul>
         </div>
-        <div className="px-3">
+        <div className="grid gap-4 px-3">
           <Button type="button" variant="outline" className="w-full" onClick={() => setTemplates(true)}><Plus />{m.addCabinet}</Button>
+          <div role="group" aria-label={m.unitPieces} className="grid gap-1.5">
+            <span className="text-xs font-medium text-muted-foreground">{m.unitPieces}</span>
+            <div className="flex flex-wrap gap-1.5">
+              <UnitPiece label={t.ed.unit.worktop} there={!!worktopOver(api.design, cabinet.id)} add={t.keys.a.addWorktop} keys={KEYMAP.design.addWorktop}
+                onClick={() => put(putWorktop(api.design, cabinet.id, api.profile, api.build))} />
+              <UnitPiece label={t.ed.unit.fascia} there={!!cabinet.fasciaOver} add={t.keys.a.addFascia} keys={KEYMAP.design.addFascia}
+                onClick={() => put(putFascia(api.design, cabinet.id, api.build))} />
+              {cabinet.plinthId && <UnitPiece label={t.ed.unit.plinth} there onClick={() => api.selectTrim(cabinet.plinthId!)} />}
+            </div>
+          </div>
         </div>
       </nav>
       {templates && <TemplateDialog onClose={() => setTemplates(false)} />}
     </>
+  );
+}
+
+/** A piece of the unit on the cabinet: opens the one that is there, or puts one (`add`, with its key). */
+function UnitPiece({ label, there, add, keys, onClick }: { label: string; there: boolean; add?: string; keys?: string; onClick: () => void }) {
+  const button = (
+    <Button type="button" variant="outline" size="sm" aria-label={there ? label : add} aria-keyshortcuts={keys && ariaKeys(keys)} onClick={onClick}>
+      {!there && <Plus />}{label}{there && <ChevronRight className="text-faint" />}
+    </Button>
+  );
+  if (there || !add || !keys) return button;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{button}</TooltipTrigger>
+      <TooltipContent><TipWithKeys label={add} keys={keys} /></TooltipContent>
+    </Tooltip>
   );
 }
 

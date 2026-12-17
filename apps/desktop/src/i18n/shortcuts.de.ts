@@ -87,6 +87,7 @@ export const shortcutsDe: typeof shortcutsEn = {
     slopeRight: "Schräge nach rechts",
     slopeHeight: "Tiefe Seite der Schräge",
     addFascia: "Blende hinzufügen",
+    addWorktop: "Arbeitsplatte hinzufügen",
     undo: "Widerrufen",
     redo: "Wiederholen",
     openFronts: "Fronten öffnen",
