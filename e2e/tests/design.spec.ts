@@ -65,7 +65,7 @@ test.describe("Design step", () => {
   test("changes the cabinet width, applied to all columns, then undoes and redoes it", async ({ page }) => {
     const editor = page.getByRole("complementary", { name: "Editor" });
     await editor.getByRole("button", { name: /^Dimensions / }).click();
-    const width = editor.getByRole("textbox", { name: "Width" });
+    const width = editor.getByRole("combobox", { name: "Width" });
     await width.fill("2700");
     await width.press("Enter");
 
@@ -84,7 +84,7 @@ test.describe("Design step", () => {
   test("an edit is kept and still there after a reload", async ({ app, page }) => {
     const editor = page.getByRole("complementary", { name: "Editor" });
     await editor.getByRole("button", { name: /^Dimensions / }).click();
-    const height = editor.getByRole("textbox", { name: "Height" });
+    const height = editor.getByRole("combobox", { name: "Height" });
     await height.fill("2100");
     await height.press("Enter");
     await expect(elevation(page)).toHaveAccessibleName(/2400 by 2100 millimetres/);

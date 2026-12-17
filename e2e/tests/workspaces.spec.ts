@@ -222,7 +222,7 @@ test.describe("Workspaces", () => {
     await marc.context.close();
   });
 
-  test("a rule pack applied on one computer, with a rule off and a value changed, is the same on the other", async ({ app, page, browser }) => {
+  test("a rule pack changed on one computer, with a rule off and a value changed, is the same on the other", async ({ app, page, browser }) => {
     const { marc } = await shared(app, page, browser);
     const section = (tab: Locator, name: string) => tab.getByRole("complementary", { name: "Profile sections" }).getByRole("button", { name: new RegExp(`^${name}`) });
     const tab = await app.overlayTab("Profile");
@@ -231,7 +231,7 @@ test.describe("Workspaces", () => {
     await page.getByRole("menuitem", { name: /^Swiss kitchens/ }).click();
     const dialog = page.getByRole("dialog", { name: "Swiss kitchens" });
     await dialog.getByRole("radio", { name: /^EURO/ }).click();
-    await dialog.getByRole("button", { name: "Apply", exact: true }).click();
+    await dialog.getByRole("button", { name: "Update", exact: true }).click();
     const pack = tab.getByRole("region", { name: "Swiss kitchens", exact: true });
     await pack.getByRole("switch", { name: "Use rule swiss.hood_width" }).click();
     await expect(pack.getByText("18 of 19 on")).toBeVisible();
@@ -266,7 +266,7 @@ test.describe("Workspaces", () => {
     await expect(marc.page.getByText("You see their changes as they are saved.")).toBeVisible();
 
     // Anna's change is shown in place once she saves it.
-    const width = page.getByRole("textbox", { name: "Width", exact: true }).first();
+    const width = page.getByRole("combobox", { name: "Width", exact: true }).first();
     for (const p of [page, marc.page]) await p.getByRole("button", { name: /^Dimensions ./ }).click();
     await width.fill("950");
     await width.press("Enter");
@@ -274,10 +274,10 @@ test.describe("Workspaces", () => {
     if (await policy.isVisible().catch(() => false)) await policy.click();
     await exchange(page, marc.page);
     await marc.page.waitForTimeout(1500);
-    await expect(marc.page.getByRole("textbox", { name: "Width", exact: true }).first()).not.toHaveValue("950");
+    await expect(marc.page.getByRole("combobox", { name: "Width", exact: true }).first()).not.toHaveValue("950");
     await app.save();
     await exchange(page, marc.page);
-    await expect(marc.page.getByRole("textbox", { name: "Width", exact: true }).first()).toHaveValue("950", { timeout: 20_000 });
+    await expect(marc.page.getByRole("combobox", { name: "Width", exact: true }).first()).toHaveValue("950", { timeout: 20_000 });
     await expect(status).toBeVisible();
 
     await marc.page.getByRole("button", { name: "Edit anyway" }).click();

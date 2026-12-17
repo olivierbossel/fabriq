@@ -1,4 +1,4 @@
-import type { SwissRuleKey, SwissValueKey } from "@timbr/ai";
+import type { GeneralRuleKey, SwissRuleKey, SwissValueKey } from "@timbr/ai";
 
 /** Texts of a pack: its name, where it comes from, its rules (values named without the pack's prefix) and its values' names. */
 interface PackText<R extends string, V extends string> {
@@ -14,6 +14,7 @@ interface PackText<R extends string, V extends string> {
 export const rulePacksEn = {
   button: "Rule packs…",
   there: "Applied: change the size system or the rules",
+  thereRules: "Applied: change the rules",
   locked: "Kept up to date with Fabriq. Turn off the rules you don't want, or copy one to your rules to word it differently.",
   system: "Size system",
   pick: "Choose a size system to see its rules.",
@@ -47,6 +48,28 @@ export const rulePacksEn = {
   copied: (id: string) => `Copied to your rules as ${id}`,
   unknown: (id: string) => `“${id}”: this pack needs a newer Fabriq`,
   packs: {
+    general: {
+      title: "General",
+      menu: "Industry standards for every kind of furniture",
+      hint: "Industry standards and reading habits for all your furniture: depths, heights, thicknesses, handles, drawers. The AI follows them when a drawing doesn't say otherwise. They name the values of Values: change one there and the rule follows.",
+      source: () => "Industry standard",
+      rule: {
+        kitchen_depth: "Kitchen base units and tall units are {kitchen_depth} deep, doors excluded, unless the drawing says otherwise.",
+        wardrobe_depth: "Wardrobes and dressing units are {wardrobe_depth} deep, doors excluded, unless the drawing says otherwise.",
+        sideboard_depth: "Sideboards and low units are {sideboard_depth} deep unless the drawing says otherwise.",
+        wall_units: "Wall units are {wall_depth} deep and {wall_unit_height} high unless the drawing says otherwise.",
+        shelving_depth: "Shelving and bookcases are {shelving_depth} deep unless the drawing says otherwise.",
+        desk_depth: "Desks are {desk_depth} deep unless the drawing says otherwise.",
+        base_unit_height: "Kitchen base units are {base_unit_height} high, plinth of {plinth_height} included, when only the worktop height is given.",
+        thicknesses: "Visible end panels are {end_panel} thick, worktops {worktop_thickness}, fascia boards above tall units {fascia_height} high.",
+        module_step: "Units are built in multiples of {module_step}; the usual module is {module}, a unit drawn twice as wide is two modules.",
+        fillers_at_ends: "The rest of a width goes into filler strips at the ends of the run, never shared over the units.",
+        desk_overhang: "A desk top sticks out {desk_overhang} at the front.",
+        vertical_handles: "Handles are vertical, in the middle of the doors, unless drawn otherwise.",
+        equal_drawers: "Drawer fronts are equal unless drawn otherwise.",
+      },
+      value: {},
+    } satisfies PackText<GeneralRuleKey, never>,
     swiss: {
       title: "Swiss kitchens",
       menu: "Cuisine Suisse technical manual (05/2023)",

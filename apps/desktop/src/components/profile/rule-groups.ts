@@ -12,10 +12,10 @@ export function useGroupedRules() {
   return { ...editing, profile, edit };
 }
 
-/** A group's name: its own, else the usual name of the general group. */
+/** A group's name: its own, else the usual name of the group new rules go to. */
 export function ruleGroupName(t: Messages, g: IntakeRuleGroupInput): string {
   return g.label?.trim() || (g.id === GENERAL_GROUP ? t.profileEditor.rules.groups.general : t.profileEditor.rules.groups.unnamed);
 }
 
 /** A pack's own texts; none for one this version of the application does not know. */
-export const packText = (t: Messages, id: string) => (t.rulePacks.packs as Record<string, Messages["rulePacks"]["packs"]["swiss"] | undefined>)[id];
+export const packText = (t: Messages, id: string) => (t.rulePacks.packs as Record<string, Messages["rulePacks"]["packs"][keyof Messages["rulePacks"]["packs"]] | undefined>)[id];

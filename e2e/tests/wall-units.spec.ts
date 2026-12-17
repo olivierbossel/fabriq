@@ -144,7 +144,7 @@ test.describe("cabinets in the same place", () => {
     await page.getByRole("complementary").getByRole("combobox", { name: "Cabinet" }).click();
     await page.getByRole("option", { name: /Base 1/ }).click();
     await page.getByRole("button", { name: /^Dimensions/ }).first().click();
-    await page.getByRole("textbox", { name: "Height" }).fill("2200");
+    await page.getByRole("combobox", { name: "Height" }).fill("2200");
     await page.keyboard.press("Enter");
     const message = page.locator("[data-sonner-toast]").filter({ hasText: "Wall 1 moved to a free place" });
     await expect(message).toBeVisible();

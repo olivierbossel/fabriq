@@ -54,7 +54,7 @@ test.describe("Textures on the drawings", () => {
   test("the key leaves text fields alone; the palette and the right-click menu have it too", async ({ app, page }) => {
     await app.openSample();
     await page.getByRole("complementary", { name: "Editor" }).getByRole("button", { name: /^Dimensions / }).click();
-    await page.getByRole("textbox", { name: "Height" }).press("t");
+    await page.getByRole("combobox", { name: "Height" }).press("t");
     await expect(toggle(page)).toHaveAttribute("aria-pressed", "false");
     await app.command("Textures and grain");
     await expect(toggle(page)).toHaveAttribute("aria-pressed", "true");

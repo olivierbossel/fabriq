@@ -6,14 +6,15 @@ import { rulePacksEn } from "../i18n/rule-packs.en";
 import { rulePacksFr } from "../i18n/rule-packs.fr";
 import { rulePacksIt } from "../i18n/rule-packs.it";
 import { applyRuleChange, parseRulesFilePacks, ruleGroupsOf, rulesFile, rulesOf, setBuiltinToken, tokenGroupsOf, tokenProblems, tokensOf } from "./intake-rules";
-import { adoptPacks, applyPack, copyPackRule, markPackSeen, mergePacks, overLimit, packOf, packsOf, packTexts, removePack, setPackValue, switchPack, switchPackRule } from "./rule-packs";
+import { adoptPacks, applyPack, copyPackRule, markPackSeen, mergePacks, overLimit, packOf, packsOf, packTexts, removePack, setPackValue, switchPack, switchPackRule, withDefaultPacks } from "./rule-packs";
+import { STARTER_TEXTS } from "./starter-texts";
 import { merge } from "./workspace/merge";
 
 const now = new Date("2026-12-17T10:00:00Z");
 const texts = packTexts({ rulePacks: rulePacksFr });
 const p0 = {
   ...sampleSwissWorkshop, dimensionSystem: undefined,
-  intakeRules: [{ id: "r1", text: "Doors are inset." }, { id: "r2", text: "Units in multiples of {module_step}.", starter: true }],
+  intakeRules: [{ id: "r1", text: "Doors are inset." }, { id: "r2", text: "Units in multiples of {module_step}." }],
 } as CompanyProfileInput;
 const value = (p: CompanyProfileInput, key: string) => tokenValues(p as never).get(key)?.value;
 const of = (p: CompanyProfileInput, t = texts) => packRules(p as never, t);
@@ -132,13 +133,14 @@ describe("applying a pack", () => {
 
 describe("an update of a pack", () => {
   const packs = RULE_PACKS as RulePack[];
-  const released = packs[0]!;
-  afterEach(() => { packs[0] = released; });
+  const at = packs.findIndex((x) => x.id === "swiss");
+  const released = packs[at]!;
+  afterEach(() => { packs[at] = released; });
 
   it("reaches a profile that applies it: texts, figures and new rules, with the workshop's choices kept", () => {
     const p = setPackValue(applyPack(p0, "swiss", "sms", { off: new Set(["hood_width"]) }), "swiss.worktop_depth", 620);
     const more: PackRule = { key: "shelf_gap", sheet: "9-01", systems: DIMENSION_SYSTEMS, since: 2 };
-    packs[0] = { ...released, revision: 2, rules: [...released.rules, more], values: { ...released.values, wall_gap: { sms: 480 }, worktop_depth: { sms: 610 }, shelf_gap: { sms: 300 } } };
+    packs[at] = { ...released, revision: 2, rules: [...released.rules, more], values: { ...released.values, wall_gap: { sms: 480 }, worktop_depth: { sms: 610 }, shelf_gap: { sms: 300 } } };
     const next = { swiss: { ...texts.swiss, shelf_gap: "Shelves are {shelf_gap} apart.", plinth_flush: "New words." } };
 
     const rules = packRules(p as never, next);
@@ -150,14 +152,14 @@ describe("an update of a pack", () => {
     const seen = markPackSeen(p, "swiss");
     expect(packRules(seen as never, next).some((r) => r.fresh)).toBe(false);
     // A computer still on the older version keeps what the newer one saved.
-    packs[0] = released;
+    packs[at] = released;
     expect(of(seen)).toHaveLength(21);
     expect(packOf(markPackSeen(seen, "swiss"), "swiss")!.seen).toBe(2);
   });
 });
 
 describe("profiles with copies of a pack", () => {
-  const swiss = RULE_PACKS[0]!;
+  const swiss = RULE_PACKS.find((x) => x.id === "swiss")!;
   /** A profile as it was written when the pack was copied, for SMS. */
   const copied = (o: { skip?: string[]; rules?: (r: IntakeRuleInput) => IntakeRuleInput; tokens?: (t: IntakeTokenInput) => IntakeTokenInput; own?: IntakeTokenInput[] } = {}) => {
     const rules = swiss.rules.filter((r) => r.systems.includes("sms") && !o.skip?.includes(r.key)).map((r, i) => ({ id: `r${i + 3}`, text: texts.swiss![r.key]!, enabled: true, group: "base", base: r.key }));
@@ -206,5 +208,91 @@ describe("profiles with copies of a pack", () => {
   it("join a pack already applied without undoing its choices", () => {
     const p = { ...copied(), intakePacks: [{ id: "swiss", off: { wall_gap: true }, values: { wall_gap: 490 }, seen: 1 }] } as CompanyProfileInput;
     expect(packsOf(adoptPacks(p))).toEqual([{ id: "swiss", enabled: true, off: { wall_gap: true }, values: { wall_gap: 490 }, seen: 1 }]);
+  });
+});
+
+describe("the general pack", () => {
+  const keys = RULE_PACKS.find((x) => x.id === "general")!.rules.map((r) => r.key);
+  const grid = keys.filter((k) => k !== "module_step"); // a size system has its own widths
+
+  it("holds with or without a size system, which it leaves as it is", () => {
+    const p = applyPack(p0, "general", "sms", { off: new Set(["vertical_handles"]) });
+    expect((p as { dimensionSystem?: string }).dimensionSystem).toBeUndefined();
+    expect(rulesOf(p)).toEqual(rulesOf(p0));
+    expect(on(p)).toEqual(keys.filter((k) => k !== "vertical_handles"));
+    sound(p);
+    for (const system of DIMENSION_SYSTEMS) expect(of({ ...p, dimensionSystem: system } as CompanyProfileInput).map((r) => r.key)).toEqual(grid);
+    expect(value(setBuiltinToken(p, "desk_depth", 700), "desk_depth")).toBe(700);
+    expect(of(p).find((r) => r.key === "desk_depth")).toMatchObject({ id: "general.desk_depth", text: expect.stringContaining("{desk_depth}"), sheet: "" });
+  });
+
+  it("is in a new workspace, with Swiss kitchens, every rule on", () => {
+    const p = withDefaultPacks(sampleSwissWorkshop);
+    expect(packsOf(p)).toEqual([{ id: "general", enabled: true, off: {}, values: {}, seen: 1 }, { id: "swiss", enabled: true, off: {}, values: {}, seen: 1 }]);
+    expect(on(p)).toHaveLength(grid.length + 21);
+    expect(overLimit(p, texts)).toBeNull();
+    expect(adoptPacks(p)).toBe(p);
+    sound(p);
+  });
+});
+
+describe("profiles with the starter rules", () => {
+  const keys = Object.keys(STARTER_TEXTS);
+  /** The rules as they were added: each language's, with values (`n` 0) or, for the module, its first wording too. */
+  const language = { en: 0, fr: 1, de: 2, it: 3 };
+  const started = (l: keyof typeof language = "fr", f: (r: IntakeRuleInput, key: string) => IntakeRuleInput | null = (r) => r, system?: string) => ({
+    ...p0, dimensionSystem: system, intakeRuleGroups: [{ id: "general" }],
+    intakeRules: keys.flatMap((k, i) => {
+      const r = f({ id: `r${i + 1}`, text: STARTER_TEXTS[k]![language[l] * (k === "module_step" ? 2 : 1)]!, enabled: true, starter: true, group: "general" }, k);
+      return r ? [r] : [];
+    }),
+  }) as CompanyProfileInput;
+  const off = (p: CompanyProfileInput) => Object.keys(packOf(p, "general")!.off!).sort();
+
+  it("know every rule of the pack, in four languages", () => {
+    expect(keys).toEqual(RULE_PACKS.find((x) => x.id === "general")!.rules.map((r) => r.key));
+    for (const [k, x] of Object.entries(STARTER_TEXTS)) expect(x).toHaveLength(k === "module_step" ? 8 : 4);
+  });
+
+  it.each(["en", "fr", "de", "it"] as const)("become the pack, whatever the language (%s)", (l) => {
+    const p = adoptPacks(started(l));
+    expect(packsOf(p)).toEqual([{ id: "general", enabled: true, off: {}, values: {}, seen: 1 }]);
+    expect(rulesOf(p)).toEqual([]);
+    expect(ruleGroupsOf(p)).toEqual([]);
+    sound(p);
+    expect(adoptPacks(p)).toBe(p);
+  });
+
+  it("go before the packs there, and leave the round steps out with a size system", () => {
+    const p = adoptPacks({ ...started("fr", (r, k) => (k === "module_step" ? { ...r, enabled: false } : r), "sms"), intakePacks: [{ id: "swiss" }] } as CompanyProfileInput);
+    expect(packsOf(p).map((x) => x.id)).toEqual(["general", "swiss"]);
+    expect(off(p)).toEqual([]);
+    expect(rulesOf(p)).toEqual([]);
+  });
+
+  it("are known with their numbers written, as the first version added them, while these are the values in use", () => {
+    const numbers = (r: IntakeRuleInput, k: string) => (k === "desk_depth" ? { ...r, text: r.text.replace("{desk_depth}", "600") } : k === "thicknesses" ? { ...r, text: r.text.replace("{end_panel}", "19 mm") } : r);
+    expect(rulesOf(adoptPacks(started("fr", numbers)))).toEqual([]);
+    // Desks are 650 deep here: the rule that says 600 is the workshop's own.
+    const own = adoptPacks({ ...started("fr", numbers), intakeTokens: [{ key: "desk_depth", value: 650, unit: "mm" }] } as CompanyProfileInput);
+    expect(rulesOf(own).map((r) => r.text)).toEqual([expect.stringContaining("600")]);
+    expect(off(own)).toEqual(["desk_depth"]);
+  });
+
+  it("keep what was off, deleted or reworded, and the workshop's own rules", () => {
+    const p0 = started("fr", (r, k) => (k === "desk_overhang" ? null : k === "equal_drawers" ? { ...r, enabled: false }
+      : k === "vertical_handles" ? { ...r, text: "Les poignées sont horizontales, en haut des portes, sauf si elles sont dessinées autrement." } : r));
+    const p = adoptPacks({ ...p0, intakeRules: [...rulesOf(p0), { id: "r20", text: "Doors are inset.", group: "general" }] } as CompanyProfileInput);
+    expect(off(p)).toEqual(["desk_overhang", "equal_drawers", "vertical_handles"]);
+    expect(rulesOf(p).map((r) => r.id)).toEqual(["r12", "r20"]);
+    expect(rulesOf(p).some((r) => "starter" in r)).toBe(false);
+    expect(ruleGroupsOf(p)).toEqual([{ id: "general" }]);
+    sound(p);
+    expect(adoptPacks(p)).toBe(p);
+  });
+
+  it("join the pack already applied without undoing its choices", () => {
+    const there = { id: "general", enabled: true, off: { desk_depth: true as const }, values: {}, seen: 1 };
+    expect(packsOf(adoptPacks({ ...started(), intakePacks: [there] } as CompanyProfileInput))).toEqual([there]);
   });
 });

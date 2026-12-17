@@ -84,7 +84,7 @@ test.describe("Turning the grain", () => {
   test("a side picked in 3D says when it no longer fits the sheet; Escape lets go of it", async ({ page }) => {
     const editor = page.getByRole("complementary", { name: "Editor" });
     await editor.getByRole("button", { name: /^Dimensions / }).click();
-    const height = editor.getByRole("textbox", { name: "Height" });
+    const height = editor.getByRole("combobox", { name: "Height" });
     await height.fill("2400");
     await height.press("Enter");
     await expect(page.getByRole("img", { name: /^Front elevation, / })).toHaveAccessibleName(/2400 by 2400 millimetres/);

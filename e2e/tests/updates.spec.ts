@@ -102,7 +102,7 @@ test.describe("Updates", () => {
     await app.openProject();
     const editor = page.getByRole("complementary", { name: "Editor" });
     await editor.getByRole("button", { name: /^Dimensions / }).click();
-    await editor.getByRole("textbox", { name: "Height" }).fill("2100");
+    await editor.getByRole("combobox", { name: "Height" }).fill("2100");
     // Typed and not confirmed: it counts too.
     await page.keyboard.press("ControlOrMeta+k");
     await page.getByRole("dialog", { name: "Search and commands" }).getByRole("option", { name: "Fabriq 9.9.9 is available › Install and restart" }).click();

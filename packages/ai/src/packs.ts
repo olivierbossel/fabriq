@@ -17,7 +17,8 @@ export interface PackRule {
   key: string;
   /** Where it comes from, for people to check: the manual's sheets. */
   sheet: string | Record<DimensionSystem, string>;
-  systems: readonly DimensionSystem[];
+  /** The size systems it is for; `none`: workshops without one. */
+  systems: readonly (DimensionSystem | "none")[];
   /** The revision that brought it; the first one without. */
   since?: number;
 }
@@ -27,6 +28,31 @@ export interface RulePack {
   rules: readonly PackRule[];
   values: Readonly<Record<string, PackValue>>;
 }
+
+/*
+ * General: the industry defaults and reading habits of the intake prompt written as rules, so that people see them, turn
+ * them off or word them differently. They name built-in values only, so the pack has none of its own, and they hold with
+ * or without a size system.
+ */
+
+const ANY = [...DIMENSION_SYSTEMS, "none"] as const;
+const GENERAL_RULES = [
+  { key: "kitchen_depth", sheet: "", systems: ANY },
+  { key: "wardrobe_depth", sheet: "", systems: ANY },
+  { key: "sideboard_depth", sheet: "", systems: ANY },
+  { key: "wall_units", sheet: "", systems: ANY },
+  { key: "shelving_depth", sheet: "", systems: ANY },
+  { key: "desk_depth", sheet: "", systems: ANY },
+  { key: "base_unit_height", sheet: "", systems: ANY },
+  { key: "thicknesses", sheet: "", systems: ANY },
+  // A size system has its own widths: round steps would contradict it.
+  { key: "module_step", sheet: "", systems: ["none"] },
+  { key: "fillers_at_ends", sheet: "", systems: ANY },
+  { key: "desk_overhang", sheet: "", systems: ANY },
+  { key: "vertical_handles", sheet: "", systems: ANY },
+  { key: "equal_drawers", sheet: "", systems: ANY },
+] as const satisfies readonly PackRule[];
+export type GeneralRuleKey = (typeof GENERAL_RULES)[number]["key"];
 
 /*
  * Swiss kitchens: the industry rules of küche schweiz / Cuisine Suisse, "Manuel technique pour les cuisines" 05/2023,
@@ -100,7 +126,7 @@ const VALUES = {
 export type SwissValueKey = keyof typeof VALUES;
 
 /** Every pack this version of the application knows. */
-export const RULE_PACKS: readonly RulePack[] = [{ id: "swiss", revision: 1, rules: RULES, values: VALUES }];
+export const RULE_PACKS: readonly RulePack[] = [{ id: "general", revision: 1, rules: GENERAL_RULES, values: {} }, { id: "swiss", revision: 1, rules: RULES, values: VALUES }];
 export const rulePack = (id: string): RulePack | undefined => RULE_PACKS.find((p) => p.id === id);
 
 /** A rule's id (as the AI reports it) or a value's key, of a pack. No key of the workshop's own has a dot. */
@@ -110,9 +136,12 @@ export function splitPackKey(id: string): { pack: string; key: string } | null {
   return at < 0 ? null : { pack: id.slice(0, at), key: id.slice(at + 1) };
 }
 
-/** The rules of a pack for a size system. */
+/** The rules of a pack for a size system, or for a workshop without one. */
 export const packRulesFor = (pack: RulePack, system: DimensionSystem | undefined): readonly PackRule[] =>
-  system ? pack.rules.filter((r) => r.systems.includes(system)) : [];
+  pack.rules.filter((r) => r.systems.includes(system ?? "none"));
+
+/** A pack that has nothing to say without a size system. */
+export const packNeedsSystem = (pack: RulePack): boolean => packRulesFor(pack, undefined).length === 0;
 
 export function packSheet(rule: PackRule, system: DimensionSystem | undefined): string {
   return typeof rule.sheet === "string" ? rule.sheet : system ? rule.sheet[system] : "";
