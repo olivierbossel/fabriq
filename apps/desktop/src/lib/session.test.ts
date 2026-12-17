@@ -17,6 +17,7 @@ const saved: Session = {
   overlayTab: "library",
   inspectorTab: "similar",
   canvasView: "3d",
+  flatTextures: false,
   profileSection: "pricing",
   settingsTab: "about",
   steps: { p1: "render", p2: "drawing" },
@@ -34,6 +35,13 @@ describe("session document", () => {
   it("reads back what was saved", () => {
     expect(parseSession(JSON.parse(JSON.stringify(saved)))).toEqual(saved);
     expect(parseSession({ ...saved, project: null })).toEqual({ ...saved, project: null });
+    expect(parseSession({ ...saved, flatTextures: true }).flatTextures).toBe(true);
+  });
+
+  it("has the textures of the drawings off in a session from before them", () => {
+    const { flatTextures: _, ...before } = saved;
+    expect(parseSession(before)).toEqual(saved);
+    expect(parseSession({ ...saved, flatTextures: "yes" })).toEqual(saved);
   });
 
   it("gives the defaults for nothing, garbage or another version", () => {

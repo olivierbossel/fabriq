@@ -37,6 +37,7 @@ The first time: `pnpm --filter @timbr/e2e exec playwright install chromium`.
 | `stay-put.spec.ts` | a fixed shelf dragged and nudged under a clothes rail leaves the rail where it is, pushes it when it reaches it, Escape, undo, kept after a reload; a shelf among evenly spread ones moved and deleted without moving the others |
 | `hardware-3d.spec.ts` | a clothes rail in the 3D view: pointed at and selected in 2D it lights up there, deleted, undo; a hole in the back seen through in Design and in the render scene |
 | `grain.spec.ts` | turning the grain from the parts list, the 3D view (one piece, all fronts, keys) and Build; undo, reload, sheet too small, the arrow's colour in both themes, CSV |
+| `flat-textures.spec.ts` | Textures on the 2D drawings: off at first, by button, key (not in a field), palette and right-click menu; lines along the grain of a board without an image, a texture, its direction turned and undone, an imported texture at its size; the same setting in Build, on the cutting plan and in the parts list, kept after a reload |
 | `units.spec.ts` | add / rename / duplicate / delete / switch units, "All units" in Build |
 | `build.spec.ts` | front view, parts list, board filter, Hardware tab, 2D / 3D / Sheets, no checks or warnings |
 | `export.spec.ts` | Export menu: client sheet PDF, CSV (both separators), Excel, STEP (one solid per piece), cutting plan PDF |

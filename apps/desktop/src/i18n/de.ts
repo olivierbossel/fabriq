@@ -384,6 +384,13 @@ export const de: Messages = {
     sheetsUsed: (pct) => `Platten zu ${pct}\u00a0% genutzt`,
   },
 
+  /** Textures and grain on the 2D drawings and the cutting plan. */
+  flat: {
+    textures: "Texturen",
+    hint: "Texturen und Faserrichtung",
+    grain: { upright: "Faser senkrecht im Möbel", across: "Faser waagrecht im Möbel", depth: "Faser von vorne nach hinten" },
+  },
+
   sheets: {
     mode: "Zuschnitt",
     board: "Angezeigte Platte",

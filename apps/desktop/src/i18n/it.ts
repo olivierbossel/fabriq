@@ -384,6 +384,13 @@ export const it: Messages = {
     sheetsUsed: (pct) => `lastre usate al ${pct}\u00a0%`,
   },
 
+  /** Textures and grain on the 2D drawings and the cutting plan. */
+  flat: {
+    textures: "Texture",
+    hint: "Texture e senso della venatura",
+    grain: { upright: "Venatura verticale nel mobile", across: "Venatura orizzontale nel mobile", depth: "Venatura da davanti a dietro" },
+  },
+
   sheets: {
     mode: "Taglio",
     board: "Pannello mostrato",

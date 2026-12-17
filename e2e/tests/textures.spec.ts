@@ -1,6 +1,5 @@
-import type { Page } from "@playwright/test";
-import { expect, test, type App } from "./fixtures";
-import { fake, placed, withFolders } from "./folders.fake";
+import { expect, test } from "./fixtures";
+import { connectShare, fake, placed, withFolders } from "./folders.fake";
 
 const DECORS = {
   "Egger/Bois/H1180_ST37_2800x2070mm.jpg": "#a97c50",
@@ -11,29 +10,6 @@ const DECORS = {
   "CC0/Walnut/walnut_nor_gl_2k.jpg": "#8080ff",
   "notes.txt": "bonjour",
 };
-
-async function connectShare(app: App, page: Page) {
-  const tab = await app.overlayTab("Textures");
-  await tab.getByRole("button", { name: "Add a folder…" }).click();
-  const dialog = page.getByRole("dialog", { name: /^Add a texture folder/ });
-  await dialog.getByRole("button", { name: /^New SMB share…/ }).click();
-  await dialog.getByRole("textbox", { name: "Server" }).fill("nas.local");
-  await dialog.getByRole("textbox", { name: "User name" }).fill("anna");
-  await dialog.getByRole("textbox", { name: "Password" }).fill("wrong");
-  await dialog.getByRole("button", { name: "Connect" }).click();
-  await expect(dialog.getByRole("alert")).toHaveText("Wrong user name or password");
-  await dialog.getByRole("textbox", { name: "Password" }).fill("secret");
-  await dialog.getByRole("button", { name: "Connect" }).click();
-  await dialog.getByRole("button", { name: "atelier" }).click();
-  await dialog.getByRole("button", { name: "Textures" }).click();
-  await dialog.getByRole("button", { name: "Use Textures" }).click();
-  const edit = page.getByRole("dialog", { name: "Texture folder" });
-  await edit.getByRole("textbox", { name: "Name" }).fill("Décors atelier");
-  await edit.getByRole("textbox", { name: "Width" }).fill("1200");
-  await edit.getByRole("button", { name: "Save" }).click();
-  await expect(edit).toBeHidden();
-  return tab;
-}
 
 test.describe("Texture folders", () => {
   test("an SMB share is connected, searched, and a texture copied with its size", async ({ app, page }) => {

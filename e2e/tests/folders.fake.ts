@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { expect, type App } from "./fixtures";
 
 /** When each file of a shared disk was written, by the one clock of its server. */
 const clocks = new WeakMap<Map<string, string>, Map<string, number>>();
@@ -199,3 +200,27 @@ export const fake = {
   }, password),
   reads: (page: Page) => page.evaluate(() => (window as unknown as { folders: Fake }).folders.reads),
 };
+
+/** Connects the fake share as a texture folder, "Décors atelier", its images 1200 mm wide unless their name says. */
+export async function connectShare(app: App, page: Page) {
+  const tab = await app.overlayTab("Textures");
+  await tab.getByRole("button", { name: "Add a folder…" }).click();
+  const dialog = page.getByRole("dialog", { name: /^Add a texture folder/ });
+  await dialog.getByRole("button", { name: /^New SMB share…/ }).click();
+  await dialog.getByRole("textbox", { name: "Server" }).fill("nas.local");
+  await dialog.getByRole("textbox", { name: "User name" }).fill("anna");
+  await dialog.getByRole("textbox", { name: "Password" }).fill("wrong");
+  await dialog.getByRole("button", { name: "Connect" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText("Wrong user name or password");
+  await dialog.getByRole("textbox", { name: "Password" }).fill("secret");
+  await dialog.getByRole("button", { name: "Connect" }).click();
+  await dialog.getByRole("button", { name: "atelier" }).click();
+  await dialog.getByRole("button", { name: "Textures" }).click();
+  await dialog.getByRole("button", { name: "Use Textures" }).click();
+  const edit = page.getByRole("dialog", { name: "Texture folder" });
+  await edit.getByRole("textbox", { name: "Name" }).fill("Décors atelier");
+  await edit.getByRole("textbox", { name: "Width" }).fill("1200");
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(edit).toBeHidden();
+  return tab;
+}
