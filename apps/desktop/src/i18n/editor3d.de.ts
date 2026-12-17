@@ -49,6 +49,7 @@ export const editor3dDe: typeof editor3dEn = {
     length: (l: string) => `${l} lang`,
     joined: (n: number, l: string) => `In ${n} Längen zu ${l} geschnitten, bei der Montage gestossen: länger als eine Platte.`,
     addPlinth: "Sockelblende hinzufügen",
+    noFillerRoom: "Dieser Korpus hat auf jeder Seite einen Nachbarn",
     deletePlinth: { title: "Sockelblende löschen", hint: "Worauf stehen die Korpusse darüber?", keep: "Höhe behalten", keepHint: "Die Korpusse bleiben, wo sie sind, unten offen.", floor: "Bis zum Boden", floorHint: "Die Korpusse werden um die Sockelhöhe niedriger. Ihre Öffnungen bleiben gleich." },
   },
   menu: {

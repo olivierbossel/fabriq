@@ -1,7 +1,9 @@
-import { addFascia, addWorktop, dimensionStandard, fasciasOf, worktopOver, type Build, type CompanyProfile, type Design } from "@timbr/engine";
+import { addFascia, addTrim, addWorktop, dimensionStandard, fasciasOf, fillerOf, frontEdges, worktopOver, type Build, type CompanyProfile, type Design } from "@timbr/engine";
 
 /** A new fascia's height, mm (the industry's usual band up to the ceiling). */
 export const FASCIA_HEIGHT = 100;
+/** A new filler's width, mm, where there is room for it. */
+export const FILLER_WIDTH = 50;
 /** A new worktop's thickness, and how far it sticks out past the fronts, without a size grid, mm. */
 const WORKTOP = { thickness: 40, overhang: 20 };
 
@@ -23,4 +25,31 @@ export function putFascia(design: Design, cabinetId: string, build: Pick<Build, 
   const there = build.cabinets.find((c) => c.id === cabinetId)?.fasciaOver;
   if (there && fasciasOf(design).some((f) => f.id === there.id)) return { design, id: there.id };
   return addFascia(design, cabinetId, FASCIA_HEIGHT);
+}
+
+/** The room beside a cabinet, mm: up to the cabinet next to it at the same height from the floor, or no end. */
+function roomBeside(design: Design, cabinetId: string, side: "left" | "right"): number {
+  const i = design.cabinets.findIndex((c) => c.id === cabinetId);
+  const edges = frontEdges(design);
+  const me = edges[i];
+  if (!me || me.turned) return Infinity;
+  const bottom = (k: number) => design.cabinets[k]!.placement?.z ?? 0;
+  const gaps = edges.flatMap((e, k) => {
+    if (k === i || e.turned || bottom(k) >= me.top - 1 || e.top <= bottom(i) + 1) return [];
+    const gap = side === "right" ? e.left - me.right : me.left - e.right;
+    return gap > -1 ? [gap] : [];
+  });
+  return Math.max(0, Math.min(...gaps));
+}
+
+/**
+ * A new filler on the free side of a cabinet, the right one first, as wide as the room allows; once its free sides have
+ * theirs, the one there. Null id between two cabinets: there is no gap to close.
+ */
+export function putFiller(design: Design, cabinetId: string): Put {
+  for (const side of ["right", "left"] as const) {
+    const width = Math.min(FILLER_WIDTH, Math.floor(roomBeside(design, cabinetId, side)));
+    if (width >= 1 && !fillerOf(design, cabinetId, side)) return addTrim(design, { kind: "filler", cabinet: cabinetId, side, width }, "filler");
+  }
+  return { design, id: (fillerOf(design, cabinetId, "right") ?? fillerOf(design, cabinetId, "left"))?.id ?? null };
 }
