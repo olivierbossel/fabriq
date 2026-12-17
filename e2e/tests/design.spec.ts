@@ -78,6 +78,40 @@ test.describe("Design step", () => {
     await expect(page.getByRole("img", { name: /^3D view of 2 cabinets/ })).toBeVisible();
   });
 
+  test("a plinth pointed at in 2D lights up in 3D, also when reached from a cabinet", async ({ page }) => {
+    test.slow(); // the 3D view is compared picture by picture
+    await page.getByRole("button", { name: "Add cabinet" }).click();
+    await page.getByRole("dialog", { name: "Add cabinet" }).getByRole("button", { name: "Bookcase" }).click();
+    const front = page.getByRole("img", { name: /^Front view of the whole furniture/ });
+    const view = page.getByRole("img", { name: /^3D view/ });
+    await expect(front).toBeVisible();
+    await expect(view).toBeVisible();
+    const plinth = front.locator('[data-source^="@unit/plinth"]').first();
+    const box = (await plinth.boundingBox())!;
+    const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const shot = async () => (await view.screenshot()).toString("base64");
+    /** The 3D view once it has stopped changing. */
+    const settled = async () => {
+      let last = await shot();
+      await expect.poll(async () => { const now = await shot(); const same = now === last; last = now; return same; }, { intervals: [300] }).toBe(true);
+      return last;
+    };
+    await page.mouse.move(at.x, box.y + box.height + 60); // under the furniture
+    const rest = await settled();
+
+    await page.mouse.move(at.x, at.y);
+    await expect.poll(shot).not.toBe(rest);
+    const lit = await settled();
+
+    await page.mouse.move(at.x, box.y + box.height + 60);
+    await expect.poll(shot).toBe(rest);
+
+    await page.mouse.move(at.x, box.y - 60); // the cabinet, its door
+    await expect.poll(shot).not.toBe(rest);
+    await page.mouse.move(at.x, at.y);
+    await expect.poll(shot).toBe(lit);
+  });
+
   test("the 2D canvas shows interior, fronts and back", async ({ page }) => {
     const canvas = page.getByRole("region", { name: "2D" });
     for (const tab of ["Fronts", "Back", "Interior"]) {
