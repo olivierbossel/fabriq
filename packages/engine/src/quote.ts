@@ -4,7 +4,7 @@ import { deriveParts } from "./engine.ts";
 import type { EngineMessage } from "./messages.ts";
 import type { ResolvedCabinet } from "./normalize.ts";
 import { parseProfile } from "./normalize.ts";
-import { nestingInput, nestingKey, nestParts, type NestingResolver, type NestingResult } from "./nesting.ts";
+import { nestingInput, nestingKey, nestParts, type CuttingChoice, type NestingResolver, type NestingResult } from "./nesting.ts";
 import type { HardwareLine, PartLine } from "./parts.ts";
 import { computePrice, findChannel, findMarket, type Price } from "./price.ts";
 import type { CompanyProfile, CompanyProfileInput, Market } from "./profile.ts";
@@ -20,6 +20,8 @@ export interface QuoteOptions {
    * optimised material falls back to the area estimate. A result is only used for the exact input it was computed from.
    */
   nesting?: NestingResolver;
+  /** The project's own choices for the cutting plan, over the workshop's. */
+  cutting?: CuttingChoice | undefined;
 }
 
 /** Immutable, reproducible record of one quote. */
@@ -66,7 +68,7 @@ export function createQuote(design: AnyDesignInput | unknown, profileInput: Comp
   const market = findMarket(profile, opts.market);
   const coefficient = findChannel(profile, opts.channel);
   const d = deriveParts(design, profile);
-  const input = nestingInput(d.parts, profile);
+  const input = nestingInput(d.parts, profile, opts.cutting);
   const key = nestingKey(input);
   const found = opts.nesting ? opts.nesting(input, key) : nestParts(input);
   const nesting = found && found.key === key ? found : null;
