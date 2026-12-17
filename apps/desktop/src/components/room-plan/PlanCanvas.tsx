@@ -1,7 +1,10 @@
 import type { RoomPlan } from "@timbr/project-file";
+import { isDragPress } from "../../lib/context-menu/press";
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { cn } from "@/lib/utils";
+import type { MenuSpec } from "../../lib/context-menu/types";
 import { useI18n } from "../../i18n";
+import { useMenuArea } from "../context-menu/context";
 import { doorSwing, dragCorner, dragPiece, type Piece } from "../../lib/scene/plan-pieces";
 import { axes, boxCorners, innerWalls, outlineWalls, wallLine, type Pt, type WallLine } from "../../lib/scene/room-plan";
 
@@ -12,7 +15,7 @@ import { axes, boxCorners, innerWalls, outlineWalls, wallLine, type Pt, type Wal
 
 const pts = (list: readonly Pt[]) => list.map((p) => `${p[0]},${p[1]}`).join(" ");
 
-export function PlanCanvas({ plan, pieces, names, selected, problems, unitName, onSelect, onDrag, onDrop }: {
+export function PlanCanvas({ plan, pieces, names, selected, problems, unitName, onSelect, onDrag, onDrop, menu }: {
   plan: RoomPlan;
   pieces: readonly Piece[];
   /** Each piece's full name, for its button. */
@@ -25,6 +28,8 @@ export function PlanCanvas({ plan, pieces, names, selected, problems, unitName, 
   /** The plan while a piece is dragged, then once it is let go (`onDrop(null)`: the drag was given up). */
   onDrag: (plan: RoomPlan) => void;
   onDrop: (plan: RoomPlan | null) => void;
+  /** The right-click menu of a piece or of the empty plan, at a point of it (none from the keyboard). */
+  menu: (piece: string | null, at: Pt | null) => MenuSpec | null;
 }) {
   const { t, intl } = useI18n();
   const r = t.roomPlan;
@@ -60,12 +65,12 @@ export function PlanCanvas({ plan, pieces, names, selected, problems, unitName, 
   }, [plan, space]);
   const px = (v: number) => v / view.scale;
 
-  const at = (e: PointerEvent): Pt => {
+  const at = (e: { clientX: number; clientY: number }): Pt => {
     const b = svg.current!.getBoundingClientRect();
     return [view.x + (e.clientX - b.left) / view.scale, view.y + (e.clientY - b.top) / view.scale];
   };
   const grab = (e: PointerEvent, piece: Piece | null, corner: string | null = null) => {
-    if (e.button !== 0) return;
+    if (!isDragPress(e)) return;
     e.stopPropagation();
     if (piece) onSelect(piece.id);
     drag.current = { pointer: e.pointerId, from: plan, start: at(e), piece, corner, last: null };
@@ -89,7 +94,9 @@ export function PlanCanvas({ plan, pieces, names, selected, problems, unitName, 
     if (d?.last) onDrop(keep ? d.last : null);
   };
 
+  const area = useMenuArea((a) => menu(a.target.closest("[data-piece]")?.getAttribute("data-piece") ?? (a.keyboard ? selected : null), a.keyboard ? null : at({ clientX: a.x, clientY: a.y })));
   const button = (p: Piece) => ({
+    "data-piece": p.id,
     role: "button", tabIndex: 0, "aria-label": names.get(p.id), "aria-pressed": selected === p.id,
     onPointerDown: (e: PointerEvent) => grab(e, p),
     onFocus: () => onSelect(p.id),
@@ -117,7 +124,7 @@ export function PlanCanvas({ plan, pieces, names, selected, problems, unitName, 
   const handles = shown < 0 ? [] : [outline[shown]!.id, outline[(shown + 1) % outline.length]!.id];
 
   return (
-    <div ref={box} className="canvas-grid relative min-h-0 flex-1 touch-none overflow-hidden select-none">
+    <div ref={box} {...area} className="canvas-grid relative min-h-0 flex-1 touch-none overflow-hidden select-none">
       <svg ref={svg} role="group" aria-label={r.onPage} width={space.w} height={space.h} viewBox={`${view.x} ${view.y} ${px(space.w)} ${px(space.h)}`} className="absolute inset-0"
         onPointerDown={() => onSelect(null)} onPointerMove={move} onPointerUp={() => end(true)} onPointerCancel={() => end(false)}>
         <polygon points={pts(plan.walls.map((w) => [w.x, w.y]))} className="fill-card" />

@@ -1,6 +1,7 @@
 import { ROOM_PRESETS, type RoomPlan, type RoomPreset } from "@timbr/project-file";
 import { Check, Plus, Redo2, TriangleAlert, Undo2 } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
@@ -14,6 +15,7 @@ import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useI18n } from "../../i18n";
+import { planMenu } from "../../lib/context-menu/plan";
 import { addInner, addObstacle, addOpening, dragPiece, piecesOf, turnPiece, type Piece } from "../../lib/scene/plan-pieces";
 import { addSpot, type PlanUnit } from "../../lib/scene/plan-scene";
 import { planProblems, removePiece, wallLine, type Pt } from "../../lib/scene/room-plan";
@@ -85,6 +87,22 @@ export function RoomPlanDialog({ start, units, sketch, aside, checks, dirty = fa
     edit(made.plan);
     setSelected(made.id);
   };
+  const unplaced = units.filter((u) => !plan.spots.some((s) => s.meuble === u.id));
+  const menu = (id: string | null, at: Pt | null) => {
+    const piece = pieces.find((p) => p.id === id) ?? null;
+    flushSync(() => setSelected(piece?.id ?? null));
+    return planMenu({
+      t, plan: draft.plan, unplaced, name, canUndo: history.past.length > 0, canRedo: history.next.length > 0, onUndo: undo, onRedo: redo,
+      onChange: (made) => {
+        edit(made.plan);
+        setSelected(made.id);
+      },
+      onRemove: (gone) => {
+        edit(removePiece(draft.plan, gone));
+        setSelected(null);
+      },
+    }, piece, at);
+  };
   const canUse = problems.length === 0 && live === null;
   const use = () => {
     if (canUse) onUse(draft);
@@ -112,7 +130,6 @@ export function RoomPlanDialog({ start, units, sketch, aside, checks, dirty = fa
     nudge("farLeft", km.farLeft, [-100, 0]), nudge("farRight", km.farRight, [100, 0]), nudge("farUp", km.farUp, [0, -100]), nudge("farDown", km.farDown, [0, 100]),
   ], r.scope);
 
-  const unplaced = units.filter((u) => !plan.spots.some((s) => s.meuble === u.id));
   const lines = useMemo(() => (checks && canUse ? checks(draft) : []), [checks, canUse, draft]);
   const addMenu = (
     <DropdownMenu>
@@ -175,7 +192,7 @@ export function RoomPlanDialog({ start, units, sketch, aside, checks, dirty = fa
           )}
           <ResizablePanel id="plan-canvas" minSize={320} className="flex min-h-0 flex-col">
             <PlanCanvas plan={plan} pieces={pieces} names={names} selected={selected} problems={new Set(problems.map((p) => p.item))} unitName={(id) => units.find((u) => u.id === id)?.name ?? null}
-              onSelect={setSelected} onDrag={setLive} onDrop={(p) => {
+              menu={menu} onSelect={setSelected} onDrag={setLive} onDrop={(p) => {
                 setLive(null);
                 if (p) edit(p);
               }} />

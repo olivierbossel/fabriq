@@ -86,7 +86,7 @@ export function ObjectsPanel({ objects, automatic, decor, room, selected, blocke
             const current = x.id === selected;
             const under = x.visible && hiddenByUnit(x, room);
             return (
-              <li key={x.id} className={cn("flex min-w-0 items-center gap-1 rounded-md pr-1", current && "bg-primary-soft")}>
+              <li key={x.id} data-scene-object={x.id} className={cn("flex min-w-0 items-center gap-1 rounded-md pr-1", current && "bg-primary-soft")}>
                 <button type="button" onClick={() => onSelect(current ? null : x.id)} aria-current={current ? "true" : undefined}
                   className={cn("flex h-9 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
                     current ? "font-medium text-primary-ink" : "text-foreground hover:bg-accent", (!x.visible || under) && "text-muted-foreground")}>

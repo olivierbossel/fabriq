@@ -14,6 +14,8 @@ export const KEYMAP = {
   global: {
     palette: "mod+k",
     shortcuts: ["mod+?", "mod+shift+/"],
+    /** The right-click menu of what is selected or focused (Windows keyboards have a Menu key for it too). */
+    contextMenu: "shift+f10",
     newProject: "mod+n",
     open: "mod+o",
     settings: "mod+,",

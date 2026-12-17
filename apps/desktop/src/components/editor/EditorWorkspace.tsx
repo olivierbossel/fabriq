@@ -29,6 +29,8 @@ import { Segmented } from "../Field";
 import { KeyTab, TipWithKeys } from "../shell/Keys";
 import { IconButton } from "../shell/TopBar";
 import { CABINET_PANELS, EditorContext, type CabinetPanel, type EditorApi, type EditorTab } from "./context";
+import { SHOW_PART_3D_EVENT } from "./show-part";
+import { useDesignMenu } from "./useDesignMenu";
 import { PieceBar } from "./PieceBar";
 import { PieceTextureDialog } from "../textures/PieceTextureDialog";
 import { pieceTexture, resetPieceTexture, takesTexture } from "../../lib/editor/piece-texture";
@@ -478,17 +480,53 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
     else if (s) setSelection(s);
     setPicked((p) => p && { ...p, selection: s ?? selection, trim: piece ?? (s ? null : trimState) });
   }, [design, selection, trimState]);
+  // "Show in 3D", from the parts list.
+  const show3d = useRef<(src: string) => void>(() => undefined);
+  show3d.current = (src) => {
+    selectSource(src);
+    panes("3d")();
+  };
+  useEffect(() => {
+    const on = (e: Event) => show3d.current((e as CustomEvent<string>).detail);
+    window.addEventListener(SHOW_PART_3D_EVENT, on);
+    return () => window.removeEventListener(SHOW_PART_3D_EVENT, on);
+  }, []);
   const pickPiece = useCallback((piece: PieceRef) => setPicked({ piece, selection, trim: trimState }), [selection, trimState]);
 
   const finishOf = useFinishOf(design, profile);
   // The hardware in the 3D view: hinges, runners, shelf pins, feet, hangers and lift systems.
   const fittings = useMemo(() => sceneFittings(shownBuild, profile), [shownBuild, profile]);
+  const showPart = (id: string) => {
+    const p = previewRef.current;
+    if (p?.isCollapsed()) p.expand();
+    setRight("parts");
+    // The row lights like a pointed one once the list is there.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const row = root.current?.querySelector<HTMLElement>(`[data-part="${id}"]`);
+      row?.scrollIntoView({ block: "center" });
+      row?.focus({ preventScroll: true });
+    }));
+  };
+  const menu = useDesignMenu({
+    design, profile, build: shownBuild, selection: sel, trim, picked: pickedPiece, whole, hasGlass: api.hasGlass, apply,
+    select: (s, piece) => {
+      setSelection(s);
+      setTrim(null);
+      setPicked(piece && { piece, selection: s, trim: null });
+    },
+    selectTrim: (id, piece) => {
+      setTrim(id);
+      setPicked(piece ? { piece, selection, trim: id } : null);
+    },
+    removeTrim: removePiece, showCabinet, showPart: compact ? null : showPart,
+    groupTexture: (pieces) => turn(resetPieceTexture(design, pieces)),
+  });
   const preview3d = (
     <ErrorBoundary fallback={<p className="absolute inset-x-4 top-16 text-xs text-foreground" role="status">{t.preview3d.unavailable}</p>}>
       <Suspense fallback={<p className="absolute inset-x-4 top-16 text-xs text-muted-foreground" role="status">{t.preview3d.loading}</p>}>
         <Preview3D keys="design" layout={shownBuild.layout} cabinets={shownBuild.cabinets} boards={profile.boards} finishOf={finishOf} activePart={hovered} onHoverPart={setHovered}
           fittings={fittings}
-          onSelectSource={selectSource} onPickPiece={pickPiece} grainOf={grainOf} isSelected={isSelected} litCabinet={menuCabinet ?? (whole ? overCabinet : null)} litSource={overPiece} focus={cabinetId} open={open} onOpenChange={setOpen}>
+          onSelectSource={selectSource} onPickPiece={pickPiece} onMenuPiece={menu.onMenuPiece} grainOf={grainOf} isSelected={isSelected} litCabinet={menuCabinet ?? (whole ? overCabinet : null)} litSource={overPiece} focus={cabinetId} open={open} onOpenChange={setOpen}>
           {CHECKS_UI && <WarningsPanel design={design} build={build} onSelect={setSelection} />}
           {target && (
             <PieceBar target={target} onTurn={turnTarget} onTurnFronts={GRAIN_FRONTS.has(target.line.role) ? turnAllFronts : null}
@@ -500,7 +538,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
   );
 
   const elevation = (
-    <section aria-label={t.ed.panes.view2d} className="canvas-grid relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+    <section {...menu.area2d} aria-label={t.ed.panes.view2d} className="canvas-grid relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <div className="flex shrink-0 items-center gap-2 px-3 pt-3">
         <Tabs value={tab} onValueChange={(v) => setTab(v as EditorTab)} className="min-w-0">
           <TabsList aria-label={t.ed.tabs.label} className="floating h-9">
@@ -556,7 +594,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
           {compact ? (
             <ResizablePanel id="main" minSize={380} className="relative flex min-h-0 flex-col">
               {single === "2d" ? elevation : (
-                <div className="relative min-h-0 flex-1">
+                <div className="relative min-h-0 flex-1" {...menu.area3d}>
                   {preview3d}
                   <div className="absolute top-3 right-44">
                     <Segmented label={t.ed.panes.label} value={single} onChange={setSingle} className="floating"
@@ -577,7 +615,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
                     {mm(cabinet.width, intl)} × {mm(cabinet.height, intl)} × {mm(cabinet.depth, intl)}
                   </p>
                 </div>
-                <div className="relative min-h-0 flex-1">
+                <div className="relative min-h-0 flex-1" {...(right === "3d" ? menu.area3d : {})}>
                   {right === "3d" ? preview3d : <div className="absolute inset-0 flex min-h-0 flex-col">{parts}</div>}
                 </div>
               </ResizablePanel>

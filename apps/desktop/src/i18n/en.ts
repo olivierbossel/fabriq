@@ -1,5 +1,6 @@
 import type { AngledCut, EngineMessage, FrontKind, PartRole } from "@timbr/engine";
 import { calibrationEn } from "./calibration.en";
+import { menusEn } from "./menus.en";
 import { editor3dEn } from "./editor3d.en";
 import { filesEn } from "./files.en";
 import { presentEn } from "./present.en";
@@ -51,6 +52,7 @@ export const en = {
   calibration: calibrationEn,
   machining: machiningEn,
   ed: editor3dEn,
+  cm: menusEn,
   files: filesEn,
   present: presentEn,
   roomPlan: roomPlanEn,

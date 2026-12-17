@@ -76,7 +76,17 @@ test.describe("Render step", () => {
     await page.getByRole("button", { name: "Render all views (2)" }).click();
     const gallery = page.getByRole("region", { name: "Renders" });
     await expect(gallery.getByRole("button", { name: "Render 2 · Shelves" })).toBeVisible({ timeout: 45_000 });
-    await expect(gallery.getByRole("button", { name: "Render 1 · From the door" })).toBeVisible();
+    const first = gallery.getByRole("button", { name: /^Render 1 · From the door/ });
+    await expect(first).toBeVisible();
+
+    // Its right-click menu: the project's picture, then deleted once confirmed.
+    await first.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Set as thumbnail" }).click();
+    await expect(first).toHaveAccessibleName(/thumbnail/i);
+    await first.click({ button: "right" });
+    await page.getByRole("menuitem", { name: /^Delete/ }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: /^Delete/ }).click();
+    await expect(first).toHaveCount(0);
     // The camera is where it was, and the views are still there.
     await expect(views.getByRole("button", { name: "Go to Shelves" })).toHaveAttribute("aria-current", "true");
   });

@@ -74,8 +74,8 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
       ? { onClick: (e: React.MouseEvent) => { e.stopPropagation(); onPick(source); }, className: "cursor-pointer" }
       : {};
     const piece = (r: ElevationRect) => (r.points
-      ? <polygon key={r.source} points={pts(r.points)} className={cn(pieceClass(r.source), onPick && "cursor-pointer")} strokeWidth={1.2} onClick={pick(r.source).onClick} />
-      : box(r.source + r.x + r.z, r.x, r.z, r.w, r.h, { className: cn(pieceClass(r.source), onPick && "cursor-pointer"), strokeWidth: 1.2, onClick: pick(r.source).onClick }));
+      ? <polygon key={r.source} data-source={r.source} points={pts(r.points)} className={cn(pieceClass(r.source), onPick && "cursor-pointer")} strokeWidth={1.2} onClick={pick(r.source).onClick} />
+      : box(r.source + r.x + r.z, r.x, r.z, r.w, r.h, { ...{ "data-source": r.source }, className: cn(pieceClass(r.source), onPick && "cursor-pointer"), strokeWidth: 1.2, onClick: pick(r.source).onClick }));
     const g = elevationGeometry(c, doorGap);
     const out: ReactNode[] = [...g.carcass.map(piece), ...g.inner.map(piece)];
     for (const r of unitRuns(c)) {
@@ -100,7 +100,7 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
       const on = lit(f.source);
       const stroke = on ? "stroke-highlight" : "stroke-drawing";
       out.push(
-        <g key={f.source} {...hover(f.source)} {...pick(f.source)}>
+        <g key={f.source} data-source={f.source} {...hover(f.source)} {...pick(f.source)}>
           {f.points
             ? <polygon points={pts(f.points)} fill={colorOf(f.boardId)} fillOpacity={f.glass ? 0.45 : 1} className={stroke} strokeWidth={on ? 2.4 : 1.2} />
             : box("r", f.x, f.z, f.w, f.h, { fill: colorOf(f.boardId), fillOpacity: f.glass ? 0.45 : 1, className: stroke, strokeWidth: on ? 2.4 : 1.2 })}
@@ -119,7 +119,7 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
     const leave = () => { setOver(null); onHoverCabinet?.(null); onHoverSource?.(null); };
     return (
       <g key={c.id} {...pick(c.id)} onPointerEnter={enter} onPointerLeave={leave}>
-        {onPick && box("hit", 0, 0, c.width, c.height, { className: "fill-transparent", pointerEvents: "all" })}
+        {onPick && box("hit", 0, 0, c.width, c.height, { className: "fill-transparent", pointerEvents: "all", ...{ "data-cabinet": c.id } })}
         {out}
         {pointed && box("over", -3, -3, c.width + 6, c.height + 6, { className: "fill-primary-soft stroke-highlight", fillOpacity: 0.35, strokeWidth: 1.5, pointerEvents: "none", ...{ "data-pointed": c.id } })}
         {whole && box("sel", -3, -3, c.width + 6, c.height + 6, { className: "fill-none stroke-highlight", strokeWidth: 2, strokeDasharray: "6 4", pointerEvents: "none" })}

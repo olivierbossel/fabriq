@@ -1,13 +1,16 @@
 import { machineParts, type Board, type CompanyProfile, type EngineMessage, type PartLine, type ResolvedCabinet } from "@timbr/engine";
-import { ArrowLeftRight, Drill } from "lucide-react";
+import { ArrowLeftRight, Box, Copy, Drill, Paintbrush } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { toast } from "sonner";
 import { useI18n, type Messages } from "../i18n";
+import { writeClipboardText } from "../lib/clipboard";
 import { mm } from "../lib/format";
 import { messageText } from "../lib/labels";
 import { decorNames, materialName } from "../lib/textures/decor";
 import { useTexturesVersion } from "../lib/textures/service";
 import { cn } from "@/lib/utils";
 import { Chip } from "./Chip";
+import { useMenuArea } from "./context-menu/context";
 import { InfoTip } from "./InfoTip";
 import { MachiningPreview } from "./MachiningPreview";
 
@@ -34,6 +37,8 @@ interface Props {
   onTexture?: ((line: PartLine) => void) | undefined;
   /** Lines that take a texture (not glass). */
   canTexture?: ((line: PartLine) => boolean) | undefined;
+  /** Shows a line's pieces in the 3D view. */
+  onShow3d?: ((line: PartLine) => void) | undefined;
 }
 
 const SIDES = ["length1", "length2", "width1", "width2"] as const;
@@ -48,7 +53,7 @@ function edgeSummary(t: Messages, intl: string, p: PartLine, bandThickness: (id:
 }
 
 /** Parts list with guide words (first and last part in view) and lengths drawn to scale against the sheet. */
-export function PartsList({ parts, total, boards, messages, hovered, onHover, bandThickness, machining, before, onTurn, canTurn, onTexture, canTexture }: Props) {
+export function PartsList({ parts, total, boards, messages, hovered, onHover, bandThickness, machining, before, onTurn, canTurn, onTexture, canTexture, onShow3d }: Props) {
   const { t, intl } = useI18n();
   useTexturesVersion();
   const decor = decorNames(t);
@@ -104,9 +109,31 @@ export function PartsList({ parts, total, boards, messages, hovered, onHover, ba
   const label = (p: PartLine | undefined) => (p ? `${p.id} ${t.role[p.role]}` : "");
   const shown = parts.reduce((s, p) => s + p.quantity, 0);
 
+  const area = useMenuArea((a) => {
+    const p = parts.find((x) => x.id === a.target.closest("[data-part]")?.getAttribute("data-part"));
+    if (!p) return null;
+    const b = boardOf(p.boardId);
+    return {
+      label: label(p),
+      items: [
+        onShow3d && { id: "3d", label: t.cm.lists.in3d, icon: Box, run: () => onShow3d(p) },
+        machining && { id: "machining", label: t.cm.lists.machining, icon: Drill, run: () => setSelected(p.id) },
+        "-",
+        onTurn && canTurn?.(p) && { id: "turn", label: t.parts.turn, icon: ArrowLeftRight, run: () => onTurn(p) },
+        onTexture && canTexture?.(p) && { id: "texture", label: t.parts.texture, icon: Paintbrush, run: () => onTexture(p) },
+        "-",
+        { id: "copy", label: t.cm.lists.copyLine, icon: Copy, run: () => {
+          // Columns a spreadsheet takes.
+          const line = [p.id, t.role[p.role], materialName(b?.name ?? p.boardId, p.decor, decor), mm(p.length, intl), mm(p.width, intl), mm(p.thickness, intl), p.quantity, edgeSummary(t, intl, p, bandThickness)].join("\t");
+          void writeClipboardText(line).then(() => toast(t.cm.copied(label(p))), () => undefined);
+        } },
+      ],
+    };
+  });
+
   return (
     <>
-      <div ref={scroller} onScroll={measure} className="relative min-h-0 flex-1 overflow-auto">
+      <div {...area} ref={scroller} onScroll={measure} className="relative min-h-0 flex-1 overflow-auto">
         {before}
         {/* Guide words, then the table head: both stick to the top once the legend has scrolled away. */}
         <div className="sticky top-0 z-20 flex h-9 items-center justify-between gap-4 border-b border-border-soft bg-card pr-4 pl-6 text-xs text-muted-foreground short:h-8" aria-live="polite">
@@ -138,6 +165,7 @@ export function PartsList({ parts, total, boards, messages, hovered, onHover, ba
               return (
                 <tr
                   key={p.id}
+                  data-part={p.id}
                   tabIndex={0}
                   onMouseEnter={() => onHover(p.id)}
                   onMouseLeave={() => onHover(null)}

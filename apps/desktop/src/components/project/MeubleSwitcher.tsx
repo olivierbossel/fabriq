@@ -1,5 +1,6 @@
-import { ChevronDown, Copy, Pencil, Plus, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ChevronDown, Copy, Pencil, Plus, SquareArrowOutUpRight, Trash2 } from "lucide-react";
+import { useContext, useEffect, useRef, useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
@@ -14,6 +15,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n";
 import { ariaKeys, KEYMAP, keyText } from "../../lib/shortcuts";
+import type { MenuSpec } from "../../lib/context-menu/types";
+import { MenuContext, useMenuArea } from "../context-menu/context";
 import { TipWithKeys } from "../shell/Keys";
 import type { MeublePreview } from "../../lib/meuble-preview";
 
@@ -51,6 +54,38 @@ export function MeubleSwitcher({ meubles, selected, onSelect, onAdd, onDuplicate
   const index = meubles.findIndex((x) => x.id === current.id);
   const fig = (v: number) => new Intl.NumberFormat(intl, { maximumFractionDigits: 1, useGrouping: false }).format(v);
 
+  // Right click on the button (the unit shown) or on a unit of its menu, which closes first: two menus open at once
+  // take the focus from each other.
+  const [open, setOpen] = useState(false);
+  const menus = useContext(MenuContext);
+  const button = useRef<HTMLButtonElement>(null);
+  const next = useRef<(() => void) | null>(null);
+  const area = useMenuArea((a) => {
+    const x = meubles.find((o) => o.id === a.target.closest("[data-unit]")?.getAttribute("data-unit"));
+    if (!x) return null;
+    // The actions are those of the unit shown: it is shown first.
+    const on = (run: () => void) => () => {
+      flushSync(() => onSelect(x.id));
+      run();
+    };
+    const spec: MenuSpec = {
+      label: x.name,
+      items: [
+        x.id !== current.id && { id: "open", label: t.cm.lists.open, icon: SquareArrowOutUpRight, run: () => onSelect(x.id) },
+        "-",
+        { id: "rename", label: m.rename, icon: Pencil, keys: k.renameMeuble, run: on(() => latest.current.onRename()) },
+        { id: "duplicate", label: m.duplicate, icon: Copy, keys: k.duplicateMeuble, run: on(() => latest.current.onDuplicate()) },
+        { id: "delete", label: m.delete, icon: Trash2, keys: k.deleteMeuble, run: on(() => latest.current.onDelete()) },
+      ],
+    };
+    if (!open) return spec;
+    next.current = () => button.current && menus?.open(spec, { x: a.x, y: a.y }, button.current);
+    setOpen(false);
+    return null;
+  });
+  const latest = useRef({ onRename, onDuplicate, onDelete });
+  latest.current = { onRename, onDuplicate, onDelete };
+
   if (meubles.length === 1) {
     return (
       <Tooltip>
@@ -67,11 +102,11 @@ export function MeubleSwitcher({ meubles, selected, onSelect, onAdd, onDuplicate
 
   const shown = previewOf?.(current.id) ?? null;
   return (
-    <DropdownMenu modal={false}>
+    <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" aria-label={`${m.switcher}: ${current.name}`}
+            <Button ref={button} {...area} data-unit={current.id} variant="outline" aria-label={`${m.switcher}: ${current.name}`}
               className="h-8! max-w-64 min-w-0 shrink gap-2 pr-2 pl-1 font-normal">
               <Preview preview={shown} className="h-6 w-9" />
               <span className="min-w-0 truncate">{current.name}</span>
@@ -82,13 +117,19 @@ export function MeubleSwitcher({ meubles, selected, onSelect, onAdd, onDuplicate
         </TooltipTrigger>
         <TooltipContent><TipWithKeys label={`${m.more} · ${m.count(meubles.length)}`} keys={MEUBLE_KEYS[Math.min(index, MEUBLE_KEYS.length - 1)]!} /></TooltipContent>
       </Tooltip>
-      <DropdownMenuContent align="start" className="w-80">
+      <DropdownMenuContent {...area} align="start" className="w-80" onCloseAutoFocus={(e) => {
+        const show = next.current;
+        next.current = null;
+        if (!show) return;
+        e.preventDefault();
+        setTimeout(show);
+      }}>
         <DropdownMenuLabel className="text-xs text-muted-foreground">{m.label}</DropdownMenuLabel>
         {meubles.map((x, i) => {
           const p = previewOf?.(x.id) ?? null;
           const on = x.id === current.id;
           return (
-            <DropdownMenuItem key={x.id} onSelect={() => onSelect(x.id)} aria-current={on ? "true" : undefined}
+            <DropdownMenuItem key={x.id} data-unit={x.id} onSelect={() => onSelect(x.id)} aria-current={on ? "true" : undefined}
               className={cn("gap-3 py-1.5", on && "bg-primary-soft/60")}>
               <Preview preview={p} className={cn("h-11 w-16", on && "ring-2 ring-primary")} />
               <span className="grid min-w-0 flex-1 gap-0.5">

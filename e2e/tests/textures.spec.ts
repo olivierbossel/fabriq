@@ -59,6 +59,33 @@ test.describe("Texture folders", () => {
     await expect(page.getByRole("button", { name: /^Normal · Drop an image/ })).toBeVisible();
   });
 
+  test("right-click menus: a folder's actions, a texture added then deleted", async ({ app, page }) => {
+    await withFolders(page, DECORS);
+    await placed(page);
+    await app.launch();
+    const tab = await connectShare(app, page);
+    const right = { button: "right" } as const;
+    await tab.getByRole("button", { name: /^Décors atelier( \d+)?$/ }).click(right);
+    await page.getByRole("menuitem", { name: /^Name and default/ }).click();
+    const edit = page.getByRole("dialog", { name: "Texture folder" });
+    await edit.getByRole("textbox", { name: "Name" }).fill("Atelier");
+    await edit.getByRole("button", { name: "Save" }).click();
+    await expect(tab.getByRole("button", { name: /^Atelier( \d+)?$/ })).toBeVisible();
+
+    const tile = tab.getByRole("button", { name: "U999", exact: true });
+    await tile.click(right);
+    await expect(page.getByRole("menuitem", { name: "Delete" })).toHaveCount(0);
+    await page.getByRole("menuitem", { name: /^Add/ }).click();
+    await page.getByRole("dialog", { name: "U999" }).getByRole("button", { name: /^Add/ }).click();
+    await page.getByRole("dialog", { name: "U999" }).getByRole("button", { name: "Close" }).click();
+    await tab.getByRole("button", { name: /^My textures/ }).click();
+    await tile.click(right);
+    await page.getByRole("menuitem", { name: /^Delete/ }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+    await expect(page.getByText("U999 deleted")).toBeVisible();
+    await expect(tile).toHaveCount(0);
+  });
+
   test("a board takes a texture straight from a folder; the second time nothing is read", async ({ app, page }) => {
     await withFolders(page, DECORS);
     await placed(page);

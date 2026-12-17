@@ -1,6 +1,6 @@
 import { RoomPlanSchema, type RoomPlan } from "@timbr/project-file";
 import { describe, expect, it } from "vitest";
-import { addInner, addObstacle, addOpening, doorSwing, dragCorner, dragPiece, piecesOf, turnPiece, type Piece } from "./plan-pieces";
+import { addInner, addObstacle, addOpening, doorSwing, dragCorner, dragPiece, duplicatePiece, piecesOf, turnPiece, type Piece } from "./plan-pieces";
 import { planProblems } from "./room-plan";
 
 const plan = (over: object = {}): RoomPlan => RoomPlanSchema.parse({
@@ -83,4 +83,42 @@ describe("turning", () => {
     expect(doorSwing(plan(), "o2")).toEqual({ hinge: [3800, 3000], shut: [2970, 3000], open: [3800, 2170], width: 830 });
     expect(doorSwing(plan(), "o1")).toBeNull();
   });
+});
+
+describe("adding where one points", () => {
+  it("puts an opening around the point, off the other openings and the corners", () => {
+    const at = (p: readonly [number, number], on: string | null = null) => {
+      const { plan: q, id } = addOpening(plan(), "door", on, p);
+      expect(planProblems(q)).toEqual([]);
+      return q.openings.find((o) => o.id === id)!;
+    };
+    expect(at([4000, 2300])).toMatchObject({ wall: "e", at: 1885 });
+    // Over the window: beside it.
+    expect(at([4000, 1500])).toMatchObject({ wall: "e", at: 1710 });
+    expect(at([0, 2990])).toMatchObject({ wall: "w", at: 10 });
+  });
+
+  it("puts what stands against a wall along the nearest one, inside it", () => {
+    expect(addObstacle(plan(), "radiator", null, [200, 1000]).plan.obstacles[0]).toMatchObject({ x: 50, y: 1000 });
+    expect(addObstacle(plan(), "radiator", "w", [0, 20]).plan.obstacles[0]).toMatchObject({ x: 50, y: 500 });
+    expect(addObstacle(plan(), "slope", null, [3900, 1000]).plan.obstacles[0]).toMatchObject({ wall: "e" });
+    expect(addInner(plan(), null, [1003, 40]).plan.inner[0]).toMatchObject({ x1: 1000, y1: 0, x2: 1000, y2: 1500 });
+  });
+});
+
+describe("duplicating", () => {
+  it("puts an opening further along its wall, and says when there is no room", () => {
+    const { plan: p, id } = duplicatePiece(plan(), "o1")!;
+    expect(p.openings.find((o) => o.id === id)).toMatchObject({ kind: "window", wall: "e", at: 1790, width: 1200 });
+    expect(planProblems(p)).toEqual([]);
+    expect(duplicatePiece(p, "o1")).toBeNull();
+  });
+
+  it("puts a box beside the first one, in the room", () => {
+    const { plan: p, id } = duplicatePiece(plan(), "f1")!;
+    // Not enough room on either side of it: in front.
+    expect(p.spots.find((s) => s.id === id)).toMatchObject({ x: 1500, y: 1015 });
+  });
+
+  it("does not double a wall of the room", () => expect(duplicatePiece(plan(), "n")).toBeNull());
 });

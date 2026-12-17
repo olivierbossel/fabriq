@@ -44,12 +44,12 @@ function roomBeside(design: Design, cabinetId: string, side: "left" | "right"): 
 
 /**
  * A new filler on the free side of a cabinet, the right one first, as wide as the room allows; once its free sides have
- * theirs, the one there. Null id between two cabinets: there is no gap to close.
+ * theirs, the one there. Null id between two cabinets: there is no gap to close. `sides`: where to look.
  */
-export function putFiller(design: Design, cabinetId: string): Put {
-  for (const side of ["right", "left"] as const) {
+export function putFiller(design: Design, cabinetId: string, sides: ReadonlyArray<"left" | "right"> = ["right", "left"]): Put {
+  for (const side of sides) {
     const width = Math.min(FILLER_WIDTH, Math.floor(roomBeside(design, cabinetId, side)));
     if (width >= 1 && !fillerOf(design, cabinetId, side)) return addTrim(design, { kind: "filler", cabinet: cabinetId, side, width }, "filler");
   }
-  return { design, id: (fillerOf(design, cabinetId, "right") ?? fillerOf(design, cabinetId, "left"))?.id ?? null };
+  return { design, id: sides.flatMap((side) => fillerOf(design, cabinetId, side) ?? [])[0]?.id ?? null };
 }

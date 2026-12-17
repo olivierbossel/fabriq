@@ -134,7 +134,7 @@ function keyName(key: string, mac: boolean): string {
     case "delete": return mac ? "⌦" : "Delete";
     case "tab": return mac ? "⇥" : "Tab";
     case "space": return mac ? "Space" : "Space";
-    default: return key.length === 1 ? key.toUpperCase() : key;
+    default: return key.length === 1 || /^f\d+$/.test(key) ? key.toUpperCase() : key;
   }
 }
 

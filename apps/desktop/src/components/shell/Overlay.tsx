@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n";
 import { cycledTab, SHOWN_OVERLAY_TABS, type OverlayTab } from "../../lib/nav";
 import { ariaKeys, KEYMAP, ScreenScopeContext, useShortcuts, type Keys } from "../../lib/shortcuts";
+import { ContextMenuHost } from "../context-menu/ContextMenu";
 import { ScreenLoading } from "../ScreenLoading";
 import { WorkspaceMenu } from "../workspace/WorkspaceMenu";
 import { Keys as KeyCaps, TipWithKeys } from "./Keys";
@@ -169,6 +170,7 @@ export function Overlay({ tab, dismissible, onTab, onClose, render, tabHints }: 
               </div>
             </Tabs>
           )}
+          <ContextMenuHost />
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
