@@ -267,3 +267,38 @@
     background-position: -1px -1px;
   }
 }
+
+/* The splash screen (lib/splash.ts): six F's, half a second each, then a fade. Above everything, dialogs and toasts too. */
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  display: grid;
+  place-items: center;
+  background: var(--background);
+  user-select: none;
+}
+.splash > img {
+  grid-area: 1 / 1;
+  width: min(336px, 60vmin);
+  opacity: 0;
+}
+.dark .splash > img {
+  filter: brightness(0) invert(1);
+}
+.splash-play {
+  animation: splash-out 0.3s ease-out 3s forwards;
+}
+.splash-play > img {
+  animation: splash-f 0.5s calc(var(--i) * 0.5s);
+}
+/* The last one stays for the fade. */
+.splash-play > img:last-child {
+  animation-fill-mode: forwards;
+}
+@keyframes splash-f {
+  from, to { opacity: 1; }
+}
+@keyframes splash-out {
+  to { opacity: 0; }
+}
