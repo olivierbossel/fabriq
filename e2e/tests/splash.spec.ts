@@ -24,6 +24,7 @@ test.describe("Splash screen", () => {
       await expect(splash).toBeVisible();
       const drawn = await splash.locator("img").evaluateAll((all) => all.map((i) => i.getAttribute("src")));
       expect(new Set(drawn).size).toBe(6);
+      expect(await splash.locator("img").first().evaluate((i) => (i as HTMLElement).offsetWidth)).toBe(200);
       await expect(splash).toHaveCount(0);
       return drawn;
     };
