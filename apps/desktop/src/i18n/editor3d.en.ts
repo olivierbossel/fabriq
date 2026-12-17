@@ -13,7 +13,7 @@ export const editor3dEn = {
   hint: "Click a niche or a piece",
   hintTip: "Click a niche to add to it, a piece to edit it. Esc goes up one level.",
   wholeHint: "Click a cabinet to edit it",
-  wholeHintTip: "The whole unit. Pointing at a cabinet lights it in 3D; click it (or press ], or pick it in the menu) to see it alone and edit it.",
+  wholeHintTip: "The whole unit. Pointing at a cabinet lights it in 3D; click it (or press ], or pick it in the menu) to see it alone and edit it. Drag a wall unit to move it along the wall.",
 
   unit: {
     fascia: "Fascia",
@@ -50,6 +50,15 @@ export const editor3dEn = {
     addPlinth: "Add a plinth front",
     noFillerRoom: "This cabinet has a neighbour on each side",
     deletePlinth: { title: "Delete the plinth front", hint: "What do the cabinets above it stand on?", keep: "Keep the height", keepHint: "The cabinets stay where they are, open underneath.", floor: "Down to the floor", floorHint: "The cabinets get lower by the plinth's height. Their openings stay the same." },
+  },
+  overlaps: {
+    label: "Two cabinets in the same place",
+    inside: (a: string, b: string) => `${a} is inside ${b}`,
+    move: "Move to a free place",
+    none: "No free place at this height: move or remove one of them.",
+    moved: (names: string) => `${names} moved to a free place`,
+    why: "It would have been inside another cabinet.",
+    undo: "Undo",
   },
   menu: {
     edit: "Edit",
@@ -139,6 +148,7 @@ export const editor3dEn = {
     height: "Height",
     depth: "Depth",
     fromFloor: "From floor",
+    fromLeft: "From left",
     position: "Position",
     mount: "Mounting",
     adjustable: "Adjustable",

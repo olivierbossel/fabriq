@@ -14,7 +14,7 @@ export const editor3dIt: typeof editor3dEn = {
   hint: "Clic su nicchia o pezzo",
   hintTip: "Clic su una nicchia per aggiungere, su un pezzo per modificarlo. Esc risale di un livello.",
   wholeHint: "Clic su un modulo per modificarlo",
-  wholeHintTip: "Il mobile intero. Il modulo puntato si illumina in 3D; cliccalo (o premi ], o sceglilo nel menu) per vederlo da solo e modificarlo.",
+  wholeHintTip: "Il mobile intero. Il modulo puntato si illumina in 3D; cliccalo (o premi ], o sceglilo nel menu) per vederlo da solo e modificarlo. Trascina un pensile per spostarlo lungo la parete.",
 
   unit: {
     fascia: "Fascia",
@@ -51,6 +51,15 @@ export const editor3dIt: typeof editor3dEn = {
     addPlinth: "Aggiungi uno zoccolo",
     noFillerRoom: "Questo mobile ha un vicino su ogni lato",
     deletePlinth: { title: "Elimina lo zoccolo", hint: "Su cosa poggiano i moduli sopra?", keep: "Mantieni l’altezza", keepHint: "I moduli restano dove sono, aperti sotto.", floor: "Fino a terra", floorHint: "I moduli si abbassano dell’altezza dello zoccolo. Le aperture non cambiano." },
+  },
+  overlaps: {
+    label: "Due moduli nello stesso posto",
+    inside: (a: string, b: string) => `${a} è dentro ${b}`,
+    move: "Sposta in un posto libero",
+    none: "Nessun posto libero a questa altezza: sposta o elimina uno dei due.",
+    moved: (names: string) => `Spostato in un posto libero: ${names}`,
+    why: "Altrimenti sarebbe dentro un altro modulo.",
+    undo: "Annulla",
   },
   menu: {
     edit: "Modifica",
@@ -140,6 +149,7 @@ export const editor3dIt: typeof editor3dEn = {
     height: "Altezza",
     depth: "Profondità",
     fromFloor: "Da terra",
+    fromLeft: "Da sinistra",
     position: "Posizione",
     mount: "Montaggio",
     adjustable: "Regolabile",
