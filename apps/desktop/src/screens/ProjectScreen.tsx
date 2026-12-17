@@ -638,7 +638,8 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   );
   const top = (bar: { status?: ReactNode; actions?: ReactNode } = {}) => focus ? <><FocusChrome />{saveDialogs}</> : (
     <><TopBar crumbs={[{ label: project.name }]}
-      status={<div className="flex min-w-0 items-center gap-2">{!readOnly && <SaveButton state={saveState} onSave={() => void saveFile("save")} />}{switcher}{bar.status}{meubleDialogs}{saveDialogs}{notices}</div>}
+      status={<div className="flex min-w-0 items-center gap-2">{switcher}{bar.status}{meubleDialogs}{saveDialogs}{notices}</div>}
+      end={readOnly ? undefined : <SaveButton state={saveState} onSave={() => void saveFile("save")} />}
       center={<StepTabs value={step} onChange={goStep} />}>
       {bar.actions}
       {file.path && folded && <OutsideBadge path={file.path} onShow={() => setFolded(false)} />}

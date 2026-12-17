@@ -30,6 +30,10 @@ test.describe("Saving a project", () => {
     await expect(saved(page)).toHaveAttribute("aria-disabled", "true");
     await height(page, 2100);
     await expect(save(page)).toBeVisible();
+    // The last thing at the right of the top bar.
+    const [box, search] = [(await save(page).boundingBox())!, (await page.getByRole("button", { name: "Search and commands" }).boundingBox())!];
+    expect(box.x).toBeGreaterThan(search.x + search.width);
+    expect(box.x + box.width).toBeGreaterThan(page.viewportSize()!.width - 40);
     await save(page).click();
     await expect(saved(page)).toBeVisible();
     await page.reload();
