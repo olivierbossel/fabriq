@@ -59,5 +59,7 @@ test.describe("Settings", () => {
     await settings.getByRole("button", { name: "About" }).click();
     await expect(settings).toContainText(/Fabriq \d+\.\d+\.\d+/);
     await expect(settings).toContainText(/engine \d+\.\d+\.\d+/);
+    // The sources of the render assets are in docs/reference/credits.md, not here.
+    await expect(settings).not.toContainText("Poly Haven");
   });
 });
