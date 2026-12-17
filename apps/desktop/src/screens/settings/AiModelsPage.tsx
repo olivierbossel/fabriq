@@ -559,12 +559,12 @@ function CheckSummary({ check }: { check: ModelCheck | undefined }) {
   const { t, intl } = useI18n();
   if (!check) return <span className="text-faint">{t.ai.notChecked}</span>;
   return (
-    <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5" title={t.ai.checkedOn(new Date(check.checkedAt).toLocaleString(intl))}>
+    <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5" data-tip={t.ai.checkedOn(new Date(check.checkedAt).toLocaleString(intl))}>
       {CAPABILITIES.map((c) => {
         const r = check.results[c];
         if (!r) return null;
         return (
-          <span key={c} className={cn("inline-flex items-center gap-1", r.ok ? "font-medium text-foreground" : "text-faint line-through")} title={r.error}>
+          <span key={c} className={cn("inline-flex items-center gap-1", r.ok ? "font-medium text-foreground" : "text-faint line-through")} data-tip={r.error}>
             {r.ok ? <Check aria-hidden="true" className="size-3.5" /> : <X aria-hidden="true" className="size-3.5" />}
             {t.ai.capability[c]}
             <span className="sr-only">: {r.ok ? t.ai.passed : `${t.ai.failed} (${r.error ?? ""})`}</span>

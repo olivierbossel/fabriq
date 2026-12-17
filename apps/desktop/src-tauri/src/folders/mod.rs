@@ -90,6 +90,11 @@ pub fn hidden(name: &str) -> bool {
     name.starts_with('.') || name.starts_with("~$") || matches!(name, "@eaDir" | "#recycle" | "$RECYCLE.BIN" | "System Volume Information" | "Thumbs.db" | "__MACOSX")
 }
 
+/// What systems leave in a folder by themselves: it does not count as something in it.
+pub fn litter(name: &str) -> bool {
+    matches!(name, ".DS_Store" | "Thumbs.db" | "desktop.ini") || name.starts_with("._")
+}
+
 /* Registry -------------------------------------------------------------------------------------------- */
 
 /// The connected folders and the open SMB connections.
@@ -313,6 +318,43 @@ pub(crate) async fn create_dir(app: &AppHandle, id: &str, path: &str) -> Result<
     }
 }
 
+/// Creates a folder that is not there yet, with those it is in. `exists:` when it is.
+pub(crate) async fn make_dir(app: &AppHandle, id: &str, path: &str) -> Result<(), String> {
+    let names = parts(path)?;
+    let path = path.to_string();
+    for n in 1..names.len() {
+        create_dir(app, id, &names[..n].join("/")).await?;
+    }
+    match place(app, id)? {
+        Place::Local(root) => blocking(move || local::make_dir(&root, &path)).await,
+        Place::Smb(share, base) => share.make_dir(&joined(&base, &path)).await,
+    }
+}
+
+/// Renames a file or a folder of the folder; nothing is replaced.
+pub(crate) async fn rename(app: &AppHandle, id: &str, from: &str, to: &str) -> Result<(), String> {
+    if parts(from)?.is_empty() || parts(to)?.is_empty() {
+        return Err("invalid: an empty path".into());
+    }
+    let (from, to) = (from.to_string(), to.to_string());
+    match place(app, id)? {
+        Place::Local(root) => blocking(move || local::rename(&root, &from, &to)).await,
+        Place::Smb(share, base) => share.rename(&joined(&base, &from), &joined(&base, &to)).await,
+    }
+}
+
+/// Deletes an empty folder; one that is already gone is fine.
+pub(crate) async fn remove_dir(app: &AppHandle, id: &str, path: &str) -> Result<(), String> {
+    if parts(path)?.is_empty() {
+        return Err("invalid: an empty path".into());
+    }
+    let path = path.to_string();
+    match place(app, id)? {
+        Place::Local(root) => blocking(move || local::remove_dir(&root, &path)).await,
+        Place::Smb(share, base) => share.remove_dir(&joined(&base, &path)).await,
+    }
+}
+
 /* Commands -------------------------------------------------------------------------------------------- */
 
 /// The connected folders of this computer.
@@ -402,6 +444,21 @@ pub async fn folder_create(app: AppHandle, request: tauri::ipc::Request<'_>) -> 
 #[tauri::command]
 pub async fn folder_delete(app: AppHandle, id: String, path: String) -> Result<(), String> {
     delete(&app, &id, &path).await
+}
+
+#[tauri::command]
+pub async fn folder_make(app: AppHandle, id: String, path: String) -> Result<(), String> {
+    make_dir(&app, &id, &path).await
+}
+
+#[tauri::command]
+pub async fn folder_rename(app: AppHandle, id: String, from: String, to: String) -> Result<(), String> {
+    rename(&app, &id, &from, &to).await
+}
+
+#[tauri::command]
+pub async fn folder_remove_empty(app: AppHandle, id: String, path: String) -> Result<(), String> {
+    remove_dir(&app, &id, &path).await
 }
 
 /// Connects an SMB folder named by the workspace, under its id, on this computer's login for that server and share. A new

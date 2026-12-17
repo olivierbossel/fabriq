@@ -37,6 +37,8 @@ export const shortcutsEn = {
     save: "Save",
     saveAs: "Save as…",
     download: "Download",
+    discard: "Discard changes…",
+    quit: "Quit Fabriq",
     export: "Export…",
     panel: "Side panel",
     panel2: "Second panel",

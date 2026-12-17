@@ -14,10 +14,19 @@ const clocks = new WeakMap<Map<string, string>, Map<string, number>>();
 export async function withFolders(page: Page, files: Record<string, string>, disk: Map<string, string> = new Map(), user = "Anna") {
   const times = clocks.get(disk) ?? new Map<string, number>();
   clocks.set(disk, times);
-  await page.exposeFunction("sharedDisk", (op: "list" | "read" | "create" | "replace" | "delete", path: string, data?: string) => {
+  await page.exposeFunction("sharedDisk", (op: "list" | "read" | "create" | "replace" | "delete" | "rename", path: string, data?: string) => {
     if (op === "list") return [...disk].map(([name, v]) => [name, v.length, times.get(name) ?? 0]);
     if (op === "read") return disk.get(path) ?? null;
     if (op === "delete") return disk.delete(path);
+    if (op === "rename") {
+      for (const k of [...disk.keys()].filter((x) => x === path || x.startsWith(`${path}/`))) {
+        const to = data! + k.slice(path.length);
+        disk.set(to, disk.get(k)!);
+        times.set(to, times.get(k) ?? 0);
+        disk.delete(k);
+      }
+      return true;
+    }
     if (op === "create" && disk.has(path)) return false;
     disk.set(path, data!);
     times.set(path, Date.now());
@@ -111,7 +120,7 @@ export async function withFolders(page: Page, files: Record<string, string>, dis
         list: async (id, path) => {
           reach(id);
           const root = at(id, path) ? at(id, path) + "/" : "";
-          const inside = (await window.sharedDisk("list", "")).filter(([n]) => n.startsWith(root)).map(([n, ...x]) => [n.slice(root.length), ...x]);
+          const inside = (await window.sharedDisk("list", "")).filter(([n]) => n.startsWith(root)).map(([n, ...x]) => [n.slice(root.length), ...x]).filter(([n]) => !n.startsWith("."));
           if (path && !inside.length) throw "not_found: " + path;
           const out = new Map();
           for (const [n, size, modified] of inside) { const name = n.split("/")[0]; out.set(name, { name, dir: n.includes("/"), size, modified }); }
@@ -120,6 +129,26 @@ export async function withFolders(page: Page, files: Record<string, string>, dis
         create: async (id, path, b) => { reach(id); if (!(await write("create", at(id, path), b))) throw "exists: " + path; },
         replace: async (id, path, b) => { reach(id); await write("replace", at(id, path), b); },
         delete: async (id, path) => { reach(id); await window.sharedDisk("delete", at(id, path)); },
+        // An empty folder is kept as a hidden name.
+        makeDir: async (id, path) => {
+          reach(id);
+          const p = at(id, path);
+          if ((await window.sharedDisk("list", "")).some(([n]) => n.toLowerCase().startsWith(p.toLowerCase() + "/"))) throw "exists: " + path;
+          await window.sharedDisk("create", p + "/.dir", "");
+        },
+        rename: async (id, from, to) => {
+          reach(id);
+          const [a, b] = [at(id, from), at(id, to)], all = (await window.sharedDisk("list", "")).map(([n]) => n);
+          if (!all.some((n) => n === a || n.startsWith(a + "/"))) throw "not_found: " + from;
+          if (a.toLowerCase() !== b.toLowerCase() && all.some((n) => n.toLowerCase().startsWith(b.toLowerCase() + "/"))) throw "exists: " + to;
+          await window.sharedDisk("rename", a, b);
+        },
+        removeDir: async (id, path) => {
+          reach(id);
+          const p = at(id, path);
+          if ((await window.sharedDisk("list", "")).some(([n]) => n.startsWith(p + "/") && n !== p + "/.dir")) throw "exists: not empty";
+          await window.sharedDisk("delete", p + "/.dir");
+        },
         enter: async (id, name) => {
           reach(id);
           const f = s.connected.find((c) => c.id === id);

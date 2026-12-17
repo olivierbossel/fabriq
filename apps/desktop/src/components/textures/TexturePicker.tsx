@@ -157,8 +157,8 @@ export function TexturePickerDialog({ title, current, onClose, onPick, onReset, 
         className={cn("grid content-start gap-1.5 rounded-lg border p-1.5 text-left transition-colors [content-visibility:auto] [contain-intrinsic-size:auto_8rem] hover:border-input hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50",
           on && "border-highlight bg-primary-soft ring-1 ring-highlight")}>
         <TextureImage item={o} checked={(current ?? "") === o.key} />
-        <span className="line-clamp-2 text-xs leading-tight break-words" title={o.name}>{o.name}</span>
-        {o.detail && <span className="truncate text-2xs text-muted-foreground" title={o.detail}>{o.detail}</span>}
+        <span className="line-clamp-2 text-xs leading-tight break-words" data-tip-cut={o.name}>{o.name}</span>
+        {o.detail && <span className="truncate text-2xs text-muted-foreground" data-tip-cut={o.detail}>{o.detail}</span>}
       </button>
     );
   };

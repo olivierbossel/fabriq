@@ -802,7 +802,7 @@ function RoomPanel({ misfits, onMisfit, settings, set, update, onSurface, onPlan
         <SurfaceButton surface="walls" room={room} keys={KEYMAP.scene.wallTexture} disabled={disabled} onOpen={() => onSurface("walls")} />
         {!room.wallTexture && <ToggleGroup type="single" value={room.wallColor} aria-label={r.walls} spacing={1} onValueChange={(v) => v && set("room", { wallColor: v })} className="flex flex-wrap gap-1.5">
           {WALL_COLOURS.map((c) => (
-            <ToggleGroupItem key={c} value={c} aria-label={r.wallColour(c)} title={c}
+            <ToggleGroupItem key={c} value={c} aria-label={r.wallColour(c)}
               className="size-7 min-w-0 rounded-full border p-0 data-[state=on]:ring-2 data-[state=on]:ring-highlight data-[state=on]:ring-offset-2 data-[state=on]:ring-offset-card"
               style={{ background: c }} />
           ))}
@@ -1058,7 +1058,7 @@ function CameraPanel({ settings, set }: { settings: SceneSettings; set: Set }) {
       <Row label={c.view} hint={c.freeHint}>
         <ToggleGroup type="single" value={cam.preset} aria-label={c.view} spacing={1.5} onValueChange={(v) => v && (v !== "free" || cam.free) && set("camera", { preset: v as CameraPreset })} className="grid w-full grid-cols-2 gap-1.5">
           {CAMERA_PRESETS.map((x) => (
-            <ToggleGroupItem key={x} value={x} aria-disabled={x === "free" && !cam.free ? true : undefined} title={x === "free" && !cam.free ? c.freeHint : undefined} className={cn(chip, "justify-start aria-disabled:cursor-not-allowed aria-disabled:opacity-60")}>{c.presets[x]}</ToggleGroupItem>
+            <ToggleGroupItem key={x} value={x} aria-disabled={x === "free" && !cam.free ? true : undefined} data-tip={x === "free" && !cam.free ? c.freeHint : undefined} className={cn(chip, "justify-start aria-disabled:cursor-not-allowed aria-disabled:opacity-60")}>{c.presets[x]}</ToggleGroupItem>
           ))}
         </ToggleGroup>
       </Row>

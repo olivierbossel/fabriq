@@ -64,6 +64,12 @@ export interface FoldersApi {
   replace(id: string, path: string, bytes: Uint8Array): Promise<void>;
   /** Deletes a file; one already gone is fine. */
   delete(id: string, path: string): Promise<void>;
+  /** Makes a folder, with those it is in; rejects with `exists:` when there is one, whatever its capitals. */
+  makeDir(id: string, path: string): Promise<void>;
+  /** Renames a file or a folder; rejects with `exists:` when the name is taken, `denied:` while a file of it is open. */
+  rename(id: string, from: string, to: string): Promise<void>;
+  /** Deletes an empty folder; one already gone is fine, one that holds something is refused (`exists:`). */
+  removeDir(id: string, path: string): Promise<void>;
   read(id: string, path: string): Promise<Uint8Array>;
   /** The last scan, also while the folder is offline. */
   index(id: string): Promise<FolderIndex | null>;
@@ -140,6 +146,9 @@ const tauri: FoldersApi = {
   create: (id, path, bytes) => invoke("folder_create", bytes, { headers: { "x-id": id, "x-path": encodeURIComponent(path) } }),
   replace: (id, path, bytes) => invoke("folder_create", bytes, { headers: { "x-id": id, "x-path": encodeURIComponent(path), "x-replace": "1" } }),
   delete: (id, path) => invoke("folder_delete", { id, path }),
+  makeDir: (id, path) => invoke("folder_make", { id, path }),
+  rename: (id, from, to) => invoke("folder_rename", { id, from, to }),
+  removeDir: (id, path) => invoke("folder_remove_empty", { id, path }),
   read: async (id, path) => new Uint8Array(await invoke<ArrayBuffer>("folder_read", { id, path })),
   index: (id) => invoke("texture_folder_index", { id }),
   scan: (id, onFound) => {
@@ -164,6 +173,7 @@ const none: FoldersApi = {
   available: false,
   locations: async () => [],
   pickLocal: refuse, addSmb: refuse, remove: refuse, read: refuse, scan: refuse, putThumb: refuse, forget: refuse, adopt: refuse, list: refuse, create: refuse, replace: refuse, delete: refuse,
+  makeDir: refuse, rename: refuse, removeDir: refuse,
   enter: refuse,
   keys: { hasPassword: async () => false, seal: async () => null, open: refuse },
   shares: { list: async () => [], onServer: refuse, add: refuse, update: refuse, remove: refuse, browse: refuse, createDir: refuse, shared: async () => [], apply: refuse },

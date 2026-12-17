@@ -1,13 +1,17 @@
+import { readProjectFile } from "@timbr/project-file";
 import { initialLocale, loadedMessages, loadMessages } from "../../i18n/locales";
 import { foldersApi, type ConnectedFolder } from "../folders/api";
+import { askToLeave } from "../leave";
 import { flushPendingSaves } from "../pending-saves";
 import { platform } from "../platform";
+import type { ProjectSummary } from "../projects";
 import { refreshTextures } from "../textures/service";
 import { APP_VERSION } from "../version";
 import { files, itemsPulled, keysTouched, leaving, settingsTouched, sharesTouched } from "./events";
 import { folderNameOf, readIdentity, readMoved, writeIdentity } from "./files";
 import { items } from "./items";
 import { applySettings, captureSettings, readWorkspaceFile, rememberModels, writeWorkspaceFile } from "./places";
+import { buildWorkspaceFile, restoreTextures } from "../project-files";
 import { registry, type Workspace } from "./registry";
 import { parseWorkspaceSettings } from "./settings";
 import { createSync, filesOf, type WorkspaceSync } from "./sync";
@@ -50,6 +54,7 @@ export function workspace(): Promise<WorkspaceSync> {
       settle: async () => void (await flushPendingSaves()),
       typing: () => Date.now() - typed < TYPING_MS && inProfile(),
       copyName: (name, author) => loadedMessages(initialLocale())!.workspace.copyOf(name, author),
+      projectFile: { build: buildWorkspaceFile, read: readProjectFile, textures: restoreTextures },
       me: await computer(), app: APP_VERSION,
     });
     await sync.start();
@@ -72,6 +77,24 @@ async function ownSettings(w: Workspace | null): Promise<void> {
     }
   }
   localStorage.setItem(OF_SETTINGS, w.id);
+}
+
+const FRESH_MS = 3000;
+/** The projects with what colleagues just made, when the folder answers soon; those known here otherwise. */
+export async function freshProjects(): Promise<ProjectSummary[]> {
+  const sync = await workspace();
+  if (sync.state().workspace?.ready && sync.state().folder) {
+    await Promise.race([sync.sync().catch(() => {}), new Promise((r) => setTimeout(r, FRESH_MS))]);
+  }
+  return platform.projects.list();
+}
+
+const SEND_MS = 5000;
+/** What was just saved goes to the folder when it answers soon; otherwise at the next launch. */
+export async function sendBeforeClosing(): Promise<void> {
+  const sync = await workspace();
+  if (!sync.state().workspace?.ready || !sync.state().folder || !(await sync.pending().catch(() => ""))) return;
+  await Promise.race([sync.sync().catch(() => {}), new Promise((r) => setTimeout(r, SEND_MS))]);
 }
 
 /** Keeps a ready workspace in step; returns how to stop. */
@@ -135,6 +158,7 @@ export function follow(sync: WorkspaceSync): () => void {
 
 /** Writes everything, sends it when the folder answers, then loads the window with another workspace (null: none). */
 export async function goTo(id: string | null): Promise<void> {
+  if (!(await askToLeave())) return;
   const sync = await workspace();
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   await new Promise((r) => setTimeout(r, 50)); // the field's change reaches the screen's state
@@ -157,6 +181,7 @@ export async function goTo(id: string | null): Promise<void> {
 
 /** Opens the workspace a folder holds. `empty:` when it holds none, `newer:`, `damaged:`. */
 export async function openFolder(folder: ConnectedFolder): Promise<void> {
+  if (!(await askToLeave())) return;
   const w = await readIdentity(filesOf(foldersApi, folder.id));
   if (!w) {
     await foldersApi.remove(folder.id).catch(() => {});
@@ -193,6 +218,7 @@ async function ownFolder(folder: ConnectedFolder, name: string, id?: string): Pr
 
 /** Makes a workspace in a folder and opens it. */
 export async function createIn(folder: ConnectedFolder, name: string): Promise<void> {
+  if (!(await askToLeave())) return;
   const { folder: own } = await ownFolder(folder, name);
   const w = await registry.add({ name, folder: own.id });
   await writeIdentity(filesOf(foldersApi, own.id), { id: w.id, name: w.name });

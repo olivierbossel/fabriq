@@ -154,7 +154,7 @@ function Card({ item, onRun }: { item: Item; onRun: () => void }) {
     <button type="button" aria-disabled={item.disabled ? true : undefined} className={cn(cardClass, "w-full")}
       onClick={() => !item.disabled && onRun()}>
       <Picture name={item.picture} className="h-8! w-12! shrink-0" />
-      <span className="line-clamp-2 w-full text-center text-balance break-words" title={item.label}>{item.label}</span>
+      <span className="line-clamp-2 w-full text-center text-balance break-words" data-tip-cut={item.label}>{item.label}</span>
     </button>
   );
   return item.disabled ? <Tip text={item.disabled}>{button}</Tip> : button;

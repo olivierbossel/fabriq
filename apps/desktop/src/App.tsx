@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Toaster } from "@/components/ui/sonner";
 import { toast } from "sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { TipLayer } from "./components/TipLayer";
 import { ProjectDialog } from "./components/ProjectDialog";
 import { ScreenLoading } from "./components/ScreenLoading";
 import { CommandPalette } from "./components/shell/CommandPalette";
@@ -16,7 +17,7 @@ import { LIBRARY_UI } from "./lib/features";
 import { NavContext, shownTab, toggledOverlay, type LibraryPage, type LibraryView, type Nav, type OverlayTab, type ProjectView, type ProjectsView } from "./lib/nav";
 import { platform } from "./lib/platform";
 import { isSampleProfile, useProfile } from "./lib/profile-context";
-import { fileErrorText, fileName, importProjectFile, openProjectFile } from "./lib/project-files";
+import { fileErrorText, importProjectFile } from "./lib/project-files";
 import { ProfileProvider } from "./lib/ProfileProvider";
 import { useProjects } from "./lib/projects-context";
 import { ProjectsProvider } from "./lib/ProjectsProvider";
@@ -29,12 +30,16 @@ import { refreshTextureFolders } from "./lib/textures/folders";
 import { sampleDesign } from "./sample-project";
 import { projectOf } from "@timbr/engine";
 import { ProjectHost } from "./screens/ProjectHost";
+import { useOutside } from "./components/project/useOutside";
 import { WorkspaceRoot } from "./components/workspace/WorkspaceRoot";
 import { foldersApi } from "./lib/folders/api";
 import { useWorkspace } from "./lib/workspace/context";
 import { leaving } from "./lib/workspace/events";
 import { UpdatesProvider } from "./components/updates/UpdatesProvider";
-import { usePendingSave } from "./lib/pending-saves";
+import { askToLeave } from "./lib/leave";
+import { flushPendingSaves, usePendingSave } from "./lib/pending-saves";
+import { requireFree } from "./lib/project-names";
+import { freshProjects, sendBeforeClosing } from "./lib/workspace/service";
 import { ConversionProvider } from "./components/conversion/ConversionProvider";
 
 // Overlay tabs load on first use, each in a chunk of its own (start-up bundle).
@@ -48,6 +53,7 @@ const SettingsScreen = lazy(() => import("./screens/SettingsScreen").then((m) =>
 export default function App() {
   return (
     <TooltipProvider delayDuration={400}>
+      <TipLayer />
       <ShortcutsProvider>
         <WorkspaceRoot>
           <ProfileProvider>
@@ -162,16 +168,31 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
   const closeOverlay = useCallback(() => {
     if (hasProjectRef.current) setOverlay(null);
   }, []);
+  const projectRef = useRef(project);
+  projectRef.current = project;
   const openProject = useCallback((view: ProjectView) => {
-    hasProjectRef.current = true;
-    setProject(view);
-    setOverlay(null);
+    const open = () => {
+      hasProjectRef.current = true;
+      setProject(view);
+      setOverlay(null);
+    };
+    // The project that is open already (its file or a drawing read into it) keeps its changes.
+    if (!projectRef.current || projectRef.current.id === view.id) return open();
+    void askToLeave().then((ok) => ok && open());
   }, []);
-  const closeProject = useCallback(() => {
+  const projectGone = useCallback(() => {
     hasProjectRef.current = false;
     setProject(null);
     setOverlay("projects");
   }, []);
+  const closeProject = useCallback(() => void askToLeave().then((ok) => ok && projectGone()), [projectGone]);
+  // The window's close button and Quit, with something to save.
+  useEffect(() => platform.closing.onRequest(() => void (async () => {
+    if (!(await askToLeave())) return;
+    await flushPendingSaves();
+    await sendBeforeClosing();
+    await platform.closing.quit();
+  })()), []);
   const openProjects = useCallback((view: ProjectsView) => {
     if (view.kind === "list") return openOverlay("projects");
     const { kind: _kind, ...rest } = view;
@@ -214,6 +235,7 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
     tabs: [t.keys.a.projects, ...(LIBRARY_UI ? [t.keys.a.library] : []), t.keys.a.textures, t.keys.a.browseMtextur, t.keys.a.profile, t.keys.a.settings],
     convert: t.conversion.convert,
     workspace: t.workspace.open,
+    quit: t.keys.a.quit,
   }), [t]);
   useEffect(() => {
     void platform.textureBrowser.overlayState(overlay !== null, hasProject, menuLabels).catch(() => {});
@@ -221,17 +243,9 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
 
   // Project files: Open… (dialog or file picker), recent files, and files the system asks to open.
   const opening = useRef(0);
-  const openFileAt = useCallback(async (path: string) => {
-    try {
-      const p = await openProjectFile(path);
-      await projects.reload();
-      openProject({ id: p.id, opened: ++opening.current });
-      toast.success(t.files.opened(fileName(path)));
-    } catch (e) {
-      toast.error(t.files.openFailed(fileName(path), fileErrorText(t, e)));
-      await projects.reload();
-    }
-  }, [projects, openProject, t]);
+  const showAgain = useCallback((id: string) => openProject({ id, opened: ++opening.current }), [openProject]);
+  const outside = useOutside({ open: showAgain, current: useCallback(() => projectRef.current?.id ?? null, []), profile: profile ?? null });
+  const { openAt: openFileAt, add: addToWorkspace } = outside;
   const openFile = useCallback(async () => {
     if (platform.files.native) {
       const path = await platform.files.pickOpen();
@@ -239,7 +253,7 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
       return;
     }
     const file = await platform.files.upload();
-    if (!file) return;
+    if (!file || !(await askToLeave())) return;
     try {
       const p = await importProjectFile(file);
       await projects.reload();
@@ -274,6 +288,7 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
     closeOverlay,
     openProject,
     closeProject,
+    projectGone,
     openProjects,
     openLibrary,
     openProfile,
@@ -284,8 +299,9 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
     openNewProject: () => setNewProjectOpen(true),
     openFile: () => void openFile(),
     openFileAt: (path) => void openFileAt(path),
-  }), [project, overlay, libraryView, textureId, profileSection, settingsTab, openOverlay, toggleOverlay, closeOverlay, openProject, closeProject, openProjects,
-    openLibrary, openProfile, openSettings, openFile, openFileAt]);
+    addToWorkspace: (id) => void addToWorkspace(id),
+  }), [project, overlay, libraryView, textureId, profileSection, settingsTab, openOverlay, toggleOverlay, closeOverlay, openProject, closeProject, projectGone, openProjects,
+    openLibrary, openProfile, openSettings, openFile, openFileAt, addToWorkspace]);
 
   // Everywhere, also over the overlay and dialogs: the palette, the shortcuts, files, import and the overlay's tabs.
   const g = KEYMAP.global;
@@ -341,7 +357,7 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
           {profileError ? (
             <p className="panel m-3 px-5 py-4 font-medium" role="alert">{t.profileEditor.loadError(profileError)}</p>
           ) : !profile ? null : project ? (
-            <ProjectHost view={project} onGone={closeProject} profile={profile} />
+            <ProjectHost view={project} onGone={projectGone} profile={profile} />
           ) : (
             <Welcome />
           )}
@@ -350,12 +366,15 @@ function RestoredShell({ restored, showMtextur }: { restored: Restored; showMtex
 
       <Overlay tab={overlay} dismissible={hasProject} onTab={openOverlay} onClose={closeOverlay} render={tabBody}
         tabHints={profileTip ? { profile: profileTip } : undefined} />
+      {outside.dialogs}
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
       <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
       <ProjectDialog open={newProjectOpen} onOpenChange={setNewProjectOpen} primary
         title={t.projects.new} description={t.projects.newHint} submitLabel={t.projects.create}
         initial={{ name: "", customer: "", notes: "" }}
         onSubmit={async (input) => {
+          requireFree(await freshProjects(), input.name);
+          if (!(await askToLeave())) return;
           const p = await platform.projects.create({ ...input, design: projectOf(sampleDesign, input.name) });
           await projects.reload();
           openProject({ id: p.id });

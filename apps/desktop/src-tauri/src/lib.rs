@@ -1,12 +1,14 @@
 mod ai;
 mod appearance;
 mod calibration;
+mod close_guard;
 mod downloads_watch;
 mod dropped_files;
 mod export;
 mod folders;
 mod library;
 mod project_files;
+mod project_saved;
 mod scene_assets;
 mod local_models;
 mod menu;
@@ -50,6 +52,7 @@ pub fn run() {
         .manage(downloads_watch::DownloadsWatch::default())
         .manage(menu::OverlayState::default())
         .manage(updates::Updates::default())
+        .manage(close_guard::CloseGuard::default())
         .manage(folders::Folders::default())
         .manage(texture_folders::TextureFolders::default())
         .setup(|app| {
@@ -114,7 +117,10 @@ pub fn run() {
             storage::project_create,
             storage::project_update,
             storage::project_delete,
+            storage::project_to_workspace,
             storage::project_duplicate,
+            project_saved::project_save,
+            project_saved::project_discard,
             storage::project_seed,
             storage::quote_list,
             storage::quote_get,
@@ -205,6 +211,9 @@ pub fn run() {
             folders::folder_read,
             folders::folder_create,
             folders::folder_delete,
+            folders::folder_make,
+            folders::folder_rename,
+            folders::folder_remove_empty,
             folders::folder_adopt,
             folders::folder_user_name,
             texture_folders::texture_folder_index,
@@ -212,6 +221,9 @@ pub fn run() {
             texture_folders::texture_folder_thumbs,
             texture_folders::texture_folder_thumb_put,
             texture_folders::texture_folder_forget,
+            close_guard::close_guard_set,
+            close_guard::close_guard_heard,
+            close_guard::app_quit,
             updates::update_check,
             updates::update_download,
             updates::update_install,

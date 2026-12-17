@@ -64,7 +64,7 @@ export function TokenMarks({ text, values, label }: { text: string; values: Read
         if (!key) return <Fragment key={i}>{part}</Fragment>;
         const v = values.get(key);
         return (
-          <mark key={i} title={v ? `${label?.(key) ?? key} · ${tokenText(v)}` : undefined}
+          <mark key={i} data-tip={v ? `${label?.(key) ?? key} · ${tokenText(v)}` : undefined}
             className={cn("rounded-[3px] text-inherit", v ? "bg-primary-soft" : "bg-transparent underline decoration-dashed decoration-foreground underline-offset-2")}>
             {part}
           </mark>
@@ -80,7 +80,7 @@ export function RuleReading({ text, values, label }: { text: string; values: Rea
     <>
       {pieces(text).map(({ key, text: part }, i) => {
         const v = key ? values.get(key) : undefined;
-        return v ? <mark key={i} title={`${label(v.key)} · {${v.key}}`} className="rounded-[3px] bg-primary-soft text-inherit">{tokenText(v)}</mark> : <Fragment key={i}>{part}</Fragment>;
+        return v ? <mark key={i} data-tip={`${label(v.key)} · {${v.key}}`} className="rounded-[3px] bg-primary-soft text-inherit">{tokenText(v)}</mark> : <Fragment key={i}>{part}</Fragment>;
       })}
     </>
   );

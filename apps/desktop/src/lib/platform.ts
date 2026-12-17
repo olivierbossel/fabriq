@@ -5,9 +5,12 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { localCalibrationStore, runBody, type CalibrationRun, type CalibrationStore } from "./calibration/store";
+import { browserFiles } from "./browser-files";
+import { download } from "./browser-io";
 import { currentJob, indexedDbBlobStore, localLibraryStore, type FileAdded, type Job, type JobInput, type LibraryStore } from "./library/store";
 import { localProfileStore, type ProfileDraft, type ProfileStore, type ProfileVersion, type ProfileVersionSummary } from "./profiles";
 import { boardsUsingTexture, fromRow as fromTextureRow, localTextureStore, type StoredTexture, type TextureRow, type TextureStore } from "./textures/store";
+import { watched } from "./unsaved";
 import { files } from "./workspace/events";
 import { previewName, previewStorage } from "./workspace/registry";
 import { currentDesign, localProjectStore, storedScene, type Project, type ProjectAsset, type ProjectStore, type QuoteSummary } from "./projects";
@@ -28,6 +31,7 @@ export interface Platform {
   deleteSecret(providerId: string): Promise<void>;
   secretStatus(providerIds: string[]): Promise<Record<string, boolean>>;
   transport: Transport;
+  closing: AppClosing;
   projects: ProjectStore;
   profiles: ProfileStore;
   library: LibraryStore;
@@ -90,6 +94,17 @@ export interface OverlayMenuLabels {
   convert?: string;
   /** File › Open a workspace… */
   workspace?: string;
+  /** Fabriq › Quit */
+  quit?: string;
+}
+
+/** Closing the app with unsaved changes (`src-tauri/src/close_guard.rs`). */
+export interface AppClosing {
+  /** Whether there is something to save: only then is the window's close, or Quit, held back and asked for here. */
+  setUnsaved(unsaved: boolean): Promise<void>;
+  onRequest(f: () => void): () => void;
+  /** Closes the app. */
+  quit(): Promise<void>;
 }
 
 export interface TextureBrowserApi {
@@ -289,8 +304,8 @@ export interface ExportFile {
 }
 
 /** A project as the Rust store returns it: the design travels as JSON text. */
-type ProjectRow = Omit<Project, "design" | "scene" | "profileLink"> & { designJson: string; sceneJson: string | null; profileLinkJson: string | null };
-const fromRow = ({ designJson, sceneJson, profileLinkJson, ...p }: ProjectRow): Project => ({ ...p, profileLink: profileLinkJson ? JSON.parse(profileLinkJson) as Project["profileLink"] : null, design: currentDesign(JSON.parse(designJson), p.name), scene: storedScene(sceneJson) });
+type ProjectRow = Omit<Project, "design" | "scene" | "profileLink" | "origin"> & { designJson: string; sceneJson: string | null; profileLinkJson: string | null; originJson: string | null };
+const fromRow = ({ designJson, sceneJson, profileLinkJson, originJson, ...p }: ProjectRow): Project => ({ ...p, origin: originJson ? JSON.parse(originJson) as Project["origin"] : null, profileLink: profileLinkJson ? JSON.parse(profileLinkJson) as Project["profileLink"] : null, design: currentDesign(JSON.parse(designJson), p.name), scene: storedScene(sceneJson) });
 const fromRowOrNull = (row: ProjectRow | null) => row && fromRow(row);
 const designJson = (design: ProjectDesignInput | undefined) => (design === undefined ? undefined : JSON.stringify(design));
 
@@ -306,14 +321,19 @@ const sqliteProjects: ProjectStore = {
     const row = await invoke<ProjectRow | null>("project_get", { id });
     return row && fromRow(row);
   },
-  create: async ({ design, ...input }) => fromRow(await invoke("project_create", { input: { ...input, designJson: designJson(design) } })),
+  create: async ({ design, ...input }, file) => fromRow(await invoke("project_create", {
+    input: { ...input, designJson: designJson(design), file: file && { path: file.path, modified: file.modified, createdAt: file.createdAt, originJson: file.origin && JSON.stringify(file.origin) } },
+  })),
   update: async (id, { design, scene, profileLink, ...patch }) => fromRow(await invoke("project_update", {
     id, patch: { ...patch, designJson: designJson(design), sceneJson: scene === undefined ? undefined : JSON.stringify(scene), profileLinkJson: profileLink && JSON.stringify(profileLink) },
   })),
+  save: async (id) => fromRow(await invoke("project_save", { id })),
+  discard: async (id) => fromRow(await invoke("project_discard", { id })),
   remove: (id) => invoke("project_delete", { id }),
   duplicate: async (id, name) => fromRow(await invoke("project_duplicate", { id, name })),
   findByFile: async (path) => fromRowOrNull(await invoke<ProjectRow | null>("project_find_by_file", { path })),
   linkFile: async (id, path, modified) => fromRow(await invoke("project_link_file", { id, path, modified })),
+  toWorkspace: async (id, asNew) => fromRow(await invoke("project_to_workspace", { id, asNew })),
   // The bytes travel as the raw request body, like export_save.
   addAsset: (projectId, a) => invoke<ProjectAsset>("project_asset_add", a.bytes, {
     headers: {
@@ -540,7 +560,15 @@ const desktop: Platform = {
   deleteSecret: (providerId) => invoke("secret_delete", { providerId }),
   secretStatus: (providerIds) => invoke("secret_status", { providerIds }),
   transport: (req) => invoke<HttpResponse>("ai_http", { req }),
-  projects: sqliteProjects,
+  closing: {
+    setUnsaved: (unsaved) => invoke("close_guard_set", { unsaved }),
+    onRequest: (f) => onEvent("close-requested", () => {
+      void invoke("close_guard_heard");
+      f();
+    }),
+    quit: () => invoke("app_quit"),
+  },
+  projects: watched(sqliteProjects),
   profiles: sqliteProfiles,
   library: sqliteLibrary,
   calibration: sqliteCalibration,
@@ -566,15 +594,6 @@ function settingsKey(name: string): string {
 }
 const memoryKeys = new Map<string, string>();
 
-function download(name: string, blob: Blob) {
-  const url = URL.createObjectURL(blob);
-  const a = Object.assign(document.createElement("a"), { href: url, download: name });
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
 function keyHeader(req: HttpRequest): Record<string, string> {
   const key = memoryKeys.get(req.providerId);
   if (!key) return {};
@@ -587,35 +606,6 @@ function keyHeader(req: HttpRequest): Record<string, string> {
 }
 
 /** The file picker of the browser preview, for `.timbr` files. */
-function pickFile(accept: string): Promise<File | null> {
-  return new Promise((resolve) => {
-    const input = Object.assign(document.createElement("input"), { type: "file", accept });
-    input.addEventListener("change", () => resolve(input.files?.[0] ?? null), { once: true });
-    input.addEventListener("cancel", () => resolve(null), { once: true });
-    input.click();
-  });
-}
-
-const browserFiles: ProjectFilesApi = {
-  native: false,
-  pickOpen: async () => null,
-  pickSave: async () => null,
-  read: async () => {
-    throw new Error("not_allowed: no file paths in the browser preview");
-  },
-  write: async () => {
-    throw new Error("not_allowed: no file paths in the browser preview");
-  },
-  stat: async () => null,
-  pending: async () => [],
-  onOpen: () => () => {},
-  recent: async () => [],
-  addRecent: async () => {},
-  removeRecent: async () => {},
-  download: (name, bytes) => download(name, new Blob([bytes as BlobPart], { type: "application/x-timbr-project" })),
-  upload: () => pickFile(".timbr,application/x-timbr-project,application/zip"),
-};
-
 const previewProjects = localProjectStore(previewStorage, undefined, undefined, indexedDbBlobStore(previewName("timbr-assets")));
 const readPreviewAsset = previewProjects.readAsset;
 previewProjects.readAsset = (id, sha) => arrived(sha, () => readPreviewAsset(id, sha));
@@ -651,7 +641,16 @@ const browser: Platform = {
     const res = await fetch(req.url, { method: req.method, headers: { ...req.headers, ...keyHeader(req) }, body: req.body });
     return { status: res.status, body: await res.text() };
   },
-  projects: previewProjects,
+  // A tab cannot hold back its close: the tests ask for it, and an empty page is the app closed.
+  closing: {
+    setUnsaved: async () => {},
+    onRequest: (f) => {
+      window.addEventListener("timbr:close-requested", f);
+      return () => window.removeEventListener("timbr:close-requested", f);
+    },
+    quit: async () => window.location.replace("about:blank"),
+  },
+  projects: watched(previewProjects),
   profiles: localProfileStore(previewStorage),
   library: localLibraryStore(previewStorage, indexedDbBlobStore(previewName("timbr-library"))),
   calibration: localCalibrationStore(previewStorage),

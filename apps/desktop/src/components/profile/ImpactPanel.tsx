@@ -100,7 +100,7 @@ export function ImpactPanel({ published, draft, draftValid, compact = false }: {
       ) : (
         <div className="grid gap-3" aria-live="polite">
           {"error" in before && before.error && <p className="text-xs font-medium">{im.cannot(before.error)}</p>}
-          <dl className={cn("grid gap-3 transition-opacity", pending && "opacity-50")} title={pending ? t.sheets.optimising : undefined}>
+          <dl className={cn("grid gap-3 transition-opacity", pending && "opacity-50")} data-tip={pending ? t.sheets.optimising : undefined}>
           {metrics.map((m) => {
             const a = "quote" in before ? m.value(before.quote) : null;
             const b = after && "quote" in after ? m.value(after.quote) : null;

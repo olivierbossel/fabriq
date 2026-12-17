@@ -225,8 +225,8 @@ function SheetDrawing({ sheet, nb, color, parts, kerf, activePart, onHoverPart, 
           const showId = pw >= 24 && ph >= 13;
           const showSize = pw >= size.length * 5.6 + 8 && ph >= 30;
           return (
-            <g key={`${p.partId}#${p.copy}`} onMouseEnter={() => onHoverPart(p.partId)} onMouseLeave={() => onHoverPart(null)} className="cursor-default">
-              <title>{`${p.partId} ${role(p.partId)} · ${size}${p.rotated ? ` · ${t.sheets.turned}` : ""}`}</title>
+            <g key={`${p.partId}#${p.copy}`} onMouseEnter={() => onHoverPart(p.partId)} onMouseLeave={() => onHoverPart(null)} className="cursor-default"
+              data-tip={`${p.partId} ${role(p.partId)} · ${size}${p.rotated ? ` · ${t.sheets.turned}` : ""}`}>
               <rect x={p.x} y={p.y} width={p.length} height={p.width} fill={color} className="stroke-chip-border" strokeWidth={k} />
               {on && <rect x={p.x} y={p.y} width={p.length} height={p.width} className="fill-primary-soft stroke-highlight" fillOpacity={0.75} strokeWidth={2.2 * k} />}
               {showId && (

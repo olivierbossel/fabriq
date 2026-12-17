@@ -460,7 +460,7 @@ function DistanceList({ path, value, onChange }: { path: string; value: number[]
   }, [value]);
   const problem = issues.find((i) => i.path === path || i.path.startsWith(`${path}.`));
   return (
-    <TextField label={t.profileEditor.field.mountHoles ?? "mountHoles"} value={text} placeholder={t.profileEditor.optional} title={t.machining.profile.mountHolesHint}
+    <TextField label={t.profileEditor.field.mountHoles ?? "mountHoles"} value={text} placeholder={t.profileEditor.optional} tip={t.machining.profile.mountHolesHint}
       error={problem ? t.profileEditor.issue.invalid_value : undefined}
       onChange={(v) => { setText(v); onChange(parseDistances(v)); }} />
   );

@@ -147,13 +147,13 @@ export function PartsList({ parts, total, boards, messages, hovered, onHover, ba
                   onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(p.id); } }}
                   aria-haspopup={machining ? "dialog" : undefined}
                   className={cn("whitespace-nowrap outline-offset-[-2px]", machining && "cursor-pointer", tone)}
-                  title={msgs.map((m) => messageText(t, m)).join("\n") || (machining ? t.machining.preview.openHint : undefined)}
+                  data-tip={msgs.map((m) => messageText(t, m)).join("\n") || (machining ? t.machining.preview.openHint : undefined)}
                 >
                   {/* Long roles (Schubladenrückwand) hyphenate in the interface language rather than widen the table. */}
                   <td className={cn(cell, "whitespace-normal hyphens-auto [overflow-wrap:anywhere]")}>
                     <span className="whitespace-nowrap text-muted-foreground">{p.id}</span> {t.role[p.role]}
                     {p.cuts && (
-                      <span className="ml-1.5 inline-block rounded-sm bg-muted px-1 whitespace-nowrap text-2xs font-semibold text-muted-foreground tabular-nums" title={p.cuts.map(t.exports.cut).join("\n")}>
+                      <span className="ml-1.5 inline-block rounded-sm bg-muted px-1 whitespace-nowrap text-2xs font-semibold text-muted-foreground tabular-nums" data-tip={p.cuts.map(t.exports.cut).join("\n")}>
                         {t.parts.angled(p.cuts[0]!.angle)}
                       </span>
                     )}
@@ -164,9 +164,9 @@ export function PartsList({ parts, total, boards, messages, hovered, onHover, ba
                     ))}
                   </td>
                   <td className={cell}>
-                    <span className="inline-flex items-center gap-1.5" title={materialName(b?.name ?? p.boardId, p.decor, decor)}>
+                    <span className="inline-flex items-center gap-1.5" data-tip={materialName(b?.name ?? p.boardId, p.decor, decor)}>
                       {onTexture && canTexture?.(p) ? (
-                        <button type="button" aria-label={`${t.parts.texture} · ${label(p)}`} title={t.parts.texture}
+                        <button type="button" aria-label={`${t.parts.texture} · ${label(p)}`} data-tip={t.parts.texture}
                           onClick={(e) => { e.stopPropagation(); onTexture(p); }} onKeyDown={(e) => e.stopPropagation()}
                           className="-m-1 grid place-items-center rounded-sm p-1 hover:bg-muted">
                           <Chip color={b?.color} textureId={p.decor ?? b?.finish?.textureId} />
@@ -181,7 +181,7 @@ export function PartsList({ parts, total, boards, messages, hovered, onHover, ba
                   <td className={cn(cell, "text-right")}>
                     <span className="inline-flex items-center justify-end gap-1">
                       {onTurn && canTurn?.(p) && (
-                        <button type="button" aria-pressed={!!p.turned} aria-label={`${t.parts.turn} · ${label(p)}`} title={t.parts.turn}
+                        <button type="button" aria-pressed={!!p.turned} aria-label={`${t.parts.turn} · ${label(p)}`} data-tip={t.parts.turn}
                           onClick={(e) => { e.stopPropagation(); onTurn(p); }} onKeyDown={(e) => e.stopPropagation()}
                           className="-my-1 grid size-6 place-items-center rounded-sm text-faint hover:bg-muted hover:text-foreground aria-pressed:bg-primary-soft aria-pressed:text-primary-ink">
                           <ArrowLeftRight className="size-3.5" />

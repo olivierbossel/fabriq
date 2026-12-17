@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { expect, SAMPLE, test } from "./fixtures";
 
 test.describe("Command palette, shortcuts and navigation", () => {
   test("the palette finds projects and commands, and runs a step change", async ({ app, page }) => {
@@ -131,6 +131,45 @@ test.describe("Command palette, shortcuts and navigation", () => {
 
     const icon = await page.locator("link[rel=icon]").getAttribute("href");
     expect((await page.request.get(icon!)).headers()["content-type"]).toBe("image/png");
+  });
+
+  test("tooltips are the app's: none from the browser, none over the 3D view, cut-off names in full", async ({ app, page }) => {
+    const native = page.locator("[title], svg title");
+    const tip = page.getByRole("tooltip");
+    await app.launch();
+    for (const tab of ["Projects", "Textures", "Profile", "Settings"] as const) {
+      await app.overlayTab(tab);
+      await expect(native).toHaveCount(0);
+    }
+    await app.overlayTab("Projects");
+    const long = "Kitchen and dining room with a very long name that no inspector can show on a single line";
+    await app.openProject();
+    await expect(page.getByRole("img", { name: /^3D view/ })).toBeVisible();
+    await expect(native).toHaveCount(0);
+    await page.getByRole("img", { name: /^3D view/ }).hover({ position: { x: 60, y: 200 } });
+    await page.waitForTimeout(800); // longer than the tooltips' delay
+    await expect(tip).toHaveCount(0);
+
+    await page.getByRole("radiogroup", { name: "Preview" }).getByRole("radio", { name: "Parts" }).click();
+    const turn = page.getByRole("button", { name: /^Turn grain/ }).first();
+    await turn.hover();
+    await expect(tip).toHaveText("Turn grain (swap length and width)");
+    await page.screenshot({ path: test.info().outputPath("tip.png") });
+    await page.keyboard.press("Shift");
+    await expect(tip).toHaveCount(0);
+
+    await app.step("Build");
+    await expect(native).toHaveCount(0);
+    const name = page.getByRole("heading", { level: 2, name: SAMPLE });
+    await name.hover();
+    await page.waitForTimeout(800);
+    await expect(tip).toHaveCount(0); // shown whole: nothing to add
+
+    await app.overlayTabFromProject("Projects");
+    await app.createProject(long);
+    await app.step("Build");
+    await page.getByRole("heading", { level: 2, name: long }).hover();
+    await expect(tip).toHaveText(long);
   });
 });
 

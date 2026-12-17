@@ -1,6 +1,6 @@
 //! A connected folder on an SMB server (SMB 2 and 3: Samba, NAS, Windows), through the pure-Rust `smb2` crate: no
 //! mounting, the same on every system. One connection per share, opened on first use and kept.
-use super::{hidden, parts, Entry, Login};
+use super::{hidden, litter, parts, Entry, Login};
 use smb2::{ClientConfig, Error, ErrorKind, SmbClient, Tree};
 use std::time::Duration;
 use tokio::sync::Mutex;
@@ -219,6 +219,31 @@ impl Share {
             _ => Ok(()),
         }
     }
+
+    /// Creates a folder that is not there yet. `exists:` when it is.
+    pub async fn make_dir(&self, path: &str) -> Result<(), String> {
+        retried!(self, |o| o.client.create_directory(&o.tree, path)).map(|_| ())
+    }
+
+    /// Renames a file or a folder. `exists:` when the name is taken, `denied:` while someone has a file of it open.
+    pub async fn rename(&self, from: &str, to: &str) -> Result<(), String> {
+        retried!(self, |o| o.client.rename(&o.tree, from, to)).map(|_| ())
+    }
+
+    /// Deletes a folder with nothing in it but what a system left there. `exists:` when it holds something.
+    pub async fn remove_dir(&self, path: &str) -> Result<(), String> {
+        let names: Vec<String> = match retried!(self, |o| o.client.list_directory(&mut o.tree, path)) {
+            Err(e) if e.starts_with("not_found:") => return Ok(()),
+            r => r?.into_iter().map(|e| e.name).filter(|n| n != "." && n != "..").collect(),
+        };
+        if !names.iter().all(|n| litter(n)) {
+            return Err(format!("exists: {path} is not empty"));
+        }
+        for n in names {
+            self.delete(&super::joined(path, &n)).await?;
+        }
+        retried!(self, |o| o.client.delete_directory(&o.tree, path)).map(|_| ())
+    }
 }
 
 #[cfg(test)]
@@ -313,6 +338,29 @@ mod tests {
             a.delete(&name).await.unwrap();
             b.delete(&name).await.unwrap();
             assert!(a.list(&dir).await.unwrap().is_empty());
+        });
+    }
+
+    #[test]
+    #[ignore]
+    fn smb_folders_are_made_once_renamed_and_removed_when_empty() {
+        run(async {
+            let a = Share::new(anna("secret"), "atelier");
+            let dir = format!("projects {}", crate::folders::new_id());
+            a.make_dir(&dir).await.unwrap();
+            assert!(a.make_dir(&dir).await.unwrap_err().starts_with("exists:"));
+            let at = |n: &str| format!("{dir}/{n}");
+            a.make_dir(&at("Kitchen")).await.unwrap();
+            a.make_dir(&at("Bath")).await.unwrap();
+            a.create_new(&at("Kitchen/k.timbr"), b"x").await.unwrap();
+            assert!(a.rename(&at("Kitchen"), &at("Bath")).await.unwrap_err().starts_with("exists:"));
+            a.rename(&at("Kitchen"), &at("Cuisine été")).await.unwrap();
+            assert_eq!(a.read(&at("Cuisine été/k.timbr"), 10).await.unwrap(), b"x");
+            assert!(a.remove_dir(&at("Cuisine été")).await.unwrap_err().starts_with("exists:"));
+            a.delete(&at("Cuisine été/k.timbr")).await.unwrap();
+            a.remove_dir(&at("Cuisine été")).await.unwrap();
+            a.remove_dir(&at("Cuisine été")).await.unwrap();
+            assert_eq!(a.list(&dir).await.unwrap().len(), 1);
         });
     }
 

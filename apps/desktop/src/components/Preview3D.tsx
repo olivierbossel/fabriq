@@ -182,7 +182,7 @@ export default function Preview3D({ layout, boards, cabinets, activePart, onHove
   return (
     <div className="@container/preview absolute inset-0" onPointerLeave={() => onHoverPart(null)}>
       <Canvas flat shadows="percentage" frameloop="demand" dpr={[1, 2]} gl={{ antialias: true, alpha: true }} camera={{ fov: FOV }}
-        role="img" aria-label={t.preview3d.aria(layout.cabinets.length, layout.parts.length)} title={t.preview3d.hint}
+        role="img" aria-label={t.preview3d.aria(layout.cabinets.length, layout.parts.length)}
         className={onSelectSource ? "cursor-pointer" : "cursor-grab"}>
         <Lights layout={layout} />
         <Camera layout={layout} view={view} exploded={exploded} zoom={zoom} reducedMotion={reducedMotion} open={open ? motions : undefined} />

@@ -463,7 +463,7 @@ export function ElevationEditor({ cabinet: c, ruler }: { cabinet: ResolvedCabine
   const dimX = X(-c.fillers.left) - 30;
   const colDimY = oy - 18;
   const label = (k: string, x: number, y: number, value: number, what: string, onType: ((v: number) => void) | null, vertical = false) => (
-    <button key={k} type="button" title={onType ? t.ed.doubleClickToType : undefined}
+    <button key={k} type="button" data-tip={onType ? t.ed.doubleClickToType : undefined}
       className={cn("absolute z-[5] -translate-1/2 rounded-sm bg-card/85 px-1 text-2xs text-muted-foreground tabular-nums", onType && "hover:bg-accent hover:text-foreground", vertical && "-rotate-90")}
       style={{ left: x, top: y }} aria-label={onType ? t.ed.editValue(what) : `${what} ${fig(value)}`}
       onDoubleClick={onType ? (e) => typeValue(e, value, what, onType) : undefined}
@@ -493,7 +493,7 @@ export function ElevationEditor({ cabinet: c, ruler }: { cabinet: ResolvedCabine
     }
     if (ownDepth || inSel) {
       dims.push(
-        <button key={`cd${col.id}`} type="button" title={t.ed.doubleClickToType}
+        <button key={`cd${col.id}`} type="button" data-tip={t.ed.doubleClickToType}
           className="absolute z-[5] -translate-y-1/2 rounded-sm bg-card/85 px-1 text-2xs whitespace-nowrap text-muted-foreground tabular-nums hover:bg-accent hover:text-foreground"
           style={{ left: X(col.x) + (ownHeight || inSel ? 46 : 6), top: y }} aria-label={t.ed.editValue(t.ed.fields.depth)}
           onDoubleClick={(e) => typeValue(e, col.depth, t.ed.fields.depth, (v) => api.apply(setColumnSize(api.design, ref, "depth", v)))}

@@ -1,20 +1,24 @@
 import type { CompanyProfile } from "@timbr/engine";
-import { FolderOpen } from "lucide-react";
+import { FolderInput, FolderOpen } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { Screen, TopBar } from "../components/shell/TopBar";
 import { useI18n } from "../i18n";
-import type { ProjectView } from "../lib/nav";
+import { useNav, type ProjectView } from "../lib/nav";
+import { inWorkspace } from "../lib/same-project";
+import type { Step } from "../lib/session";
 import { platform } from "../lib/platform";
 import { useProjects } from "../lib/projects-context";
-import { fileErrorText, fileName, openProjectFile, saveDesign, saveProject, syncWithFile, type FileState } from "../lib/project-files";
+import { discardChanges, downloadProject, fileErrorText, fileName, openProjectFile, saveDesign, saveOutside, saveProject, syncWithFile, type FileState } from "../lib/project-files";
 import type { Project, ProjectAsset } from "../lib/projects";
 import { useWorkspace } from "../lib/workspace/context";
+import { isRecovered } from "../lib/unsaved";
 import { itemsPulled } from "../lib/workspace/events";
 import type { Access, LockHandle } from "../lib/workspace/locks";
 import { ProjectScreen } from "./ProjectScreen";
 import { InfoTip } from "../components/InfoTip";
+import { ConfirmDialog, useQuestion } from "../components/project/OutsideDialogs";
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -104,6 +108,9 @@ function useAccess(id: string): { access: Access | null; takeOver: () => Promise
   return { access, takeOver };
 }
 
+/** Before saving outside the workspace, after a place inside it was chosen, and before replacing a file changed elsewhere. */
+type Asked = { kind: "explain" } | { kind: "inside" } | { kind: "changed"; path: string };
+
 /* One project ----------------------------------------------------------------------------------- */
 
 function OpenProject({ id, tab, step, meuble, onGone, profile }: {
@@ -119,16 +126,19 @@ function OpenProject({ id, tab, step, meuble, onGone, profile }: {
   // A file-backed project is compared with its file first: read again when it changed, "missing" when it is gone.
   const { data, error, reload } = useLoad(async () => {
     const stored = await platform.projects.get(id);
-    if (!stored) return { project: null, state: "none" as FileState, assets: [] as ProjectAsset[] };
+    if (!stored) return { project: null, state: "none" as FileState, assets: [] as ProjectAsset[], recovered: false };
     const { state, project } = await syncWithFile(stored);
-    return { project, state, assets: await platform.projects.listAssets(id) };
+    return { project, state, assets: await platform.projects.listAssets(id), recovered: isRecovered(project) };
   }, [id]);
   const { reload: reloadList } = projects;
   // The list orders projects by their last change: refresh it when leaving a project that may have been edited.
   useEffect(() => () => void reloadList(), [reloadList]);
-  // The file the project is saved to; changes with Save as.
+  // The file of a project outside the workspace; changes with Save as.
   const [path, setPath] = useState<string | null | undefined>(undefined);
   const { access, takeOver } = useAccess(id);
+  const nav = useNav();
+  const { state } = useWorkspace();
+  const { asked, ask } = useQuestion<Asked, boolean>();
   // What others save in the workspace shows here; a change of this computer is never waiting then (`settle`).
   useEffect(() => itemsPulled.on((keys) => {
     if (!keys.has(`project.${id}`)) return;
@@ -143,34 +153,70 @@ function OpenProject({ id, tab, step, meuble, onGone, profile }: {
   }
 
   if (!access) return <Pending error={null} />;
+  const file = path === undefined ? data.project.filePath : path;
 
-  const save = async (as: boolean) => {
-    try {
-      const r = await saveProject(id, profile, { as });
+  const failed = (e: unknown): never => {
+    toast.error(t.files.saveFailed(fileErrorText(t, e)));
+    throw e;
+  };
+  const save = async () => {
+    const r = await saveProject(id, profile).catch(failed);
+    if (r.kind === "changed") {
+      if (!(await ask({ kind: "changed", path: r.path }))) throw new Error("cancelled");
+      await saveProject(id, profile, { over: true }).catch(failed);
+    }
+    await reloadList();
+  };
+  const saveElsewhere = async (at: { step: Step; meuble: string }) => {
+    if (!platform.files.native) {
+      const name = await downloadProject(id, profile).catch(failed);
+      toast.success(t.files.downloaded(name));
+      return;
+    }
+    if (!file && !(await ask({ kind: "explain" }))) return;
+    for (;;) {
+      const r = await saveOutside(id, profile, { workspace: state.workspace?.id ?? null, isInside: (p) => inWorkspace(state.folder, p) !== null }).catch(failed);
       if (r.kind === "cancelled") return;
-      setPath(r.path ?? null);
+      if (r.kind === "inside") {
+        if (await ask({ kind: "inside" })) continue;
+        return;
+      }
       await reloadList();
-      if (r.path === null) toast.success(t.files.downloaded(fileName(`${r.project.name}.timbr`)));
-      else if (as || !data.project?.filePath) toast.success(t.files.savedTo(fileName(r.path)));
-    } catch (e) {
-      toast.error(t.files.saveFailed(fileErrorText(t, e)));
-      throw e;
+      if (r.project.id === id) setPath(r.path);
+      else nav.openProject({ id: r.project.id, step: at.step, meuble: at.meuble });
+      toast.success(t.files.savedTo(fileName(r.path)));
+      return;
     }
   };
+  const o = t.files.outside;
+  const words = (q: Asked) => q.kind === "explain" ? { title: o.saveTitle, text: o.saveText, confirm: o.choose }
+    : q.kind === "inside" ? { title: o.insideTitle, text: o.insideText, confirm: o.choose }
+    : { title: o.changedTitle(fileName(q.path)), text: o.changedText, confirm: o.replace, destructive: true };
 
   return (
+    <>
+    {asked && <ConfirmDialog {...words(asked.question)} onAnswer={asked.answer} />}
     <ProjectScreen project={data.project} projectId={id} profile={profile} scene={data.project.scene}
       initialTab={tab}
       initialStep={step}
       initialMeuble={meuble}
       onSaveDesign={(design) => saveDesign(id, design, profile)}
-      file={{ path: path === undefined ? data.project.filePath : path, onSave: () => save(false), onSaveAs: () => save(true) }}
+      file={{ path: file, onSave: save, onSaveAs: saveElsewhere }}
+      draft={{
+        unsaved: data.project.unsaved, recovered: data.recovered,
+        onDiscard: async () => {
+          await discardChanges(id);
+          await reload();
+          await reloadList();
+        },
+      }}
       sources={data.assets} readAsset={readAsset}
       reader={access.kind === "read" ? { by: access.by, onEdit: takeOver } : null} />
+    </>
   );
 }
 
-/** A project whose file was moved or deleted: where it was, Locate… and Remove from list. */
+/** A project whose file was moved or deleted: where it was, Locate…, Add to the workspace and Remove from list. */
 function MissingFile({ project, onLocated, onRemoved }: {
   project: Project;
   onLocated: () => void;
@@ -178,6 +224,8 @@ function MissingFile({ project, onLocated, onRemoved }: {
 }) {
   const { t } = useI18n();
   const { reload } = useProjects();
+  const nav = useNav();
+  const { state: { folder } } = useWorkspace();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const run = async (f: () => Promise<boolean>) => {
@@ -193,6 +241,10 @@ function MissingFile({ project, onLocated, onRemoved }: {
   const locate = () => run(async () => {
     const path = await platform.files.pickOpen();
     if (!path) return false;
+    if (inWorkspace(folder, path) !== null) {
+      setError(`${t.files.outside.insideTitle}. ${t.files.outside.insideText}`);
+      return false;
+    }
     await openProjectFile(path, { into: project.id });
     await reload();
     onLocated();
@@ -211,10 +263,11 @@ function MissingFile({ project, onLocated, onRemoved }: {
           <h2 id="missing-h" className="text-base font-semibold">{t.files.missing.title}</h2>
           <InfoTip label={t.files.missing.title}>{t.files.missing.hint}</InfoTip>
         </div>
-        <p className="max-w-full truncate text-xs text-muted-foreground" title={project.filePath ?? ""}>{project.filePath}</p>
+        <p className="max-w-full truncate text-xs text-muted-foreground" data-tip-cut={project.filePath ?? ""}>{project.filePath}</p>
         {error && <p className="font-medium text-foreground" role="alert">{error}</p>}
         <div className="mt-2 flex flex-wrap gap-2">
           <Button disabled={busy} onClick={() => void locate()}><FolderOpen />{t.files.missing.locate}</Button>
+          <Button variant="outline" disabled={busy} onClick={() => nav.addToWorkspace(project.id)}><FolderInput />{t.files.outside.add}</Button>
           <Button variant="outline" disabled={busy} onClick={() => void remove()}>{t.files.missing.remove}</Button>
         </div>
       </section>

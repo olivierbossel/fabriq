@@ -216,7 +216,7 @@ export function ProfileScreen() {
 
   const top = (
     <TopBar crumbs={[{ label: t.profile.title }]} status={problems || undefined}>
-      {typeof saving === "object" && <span className="hidden max-w-64 truncate text-xs font-medium lg:block" role="alert" title={saving.error}>{pe.status.saveError(saving.error)}</span>}
+      {typeof saving === "object" && <span className="hidden max-w-64 truncate text-xs font-medium lg:block" role="alert" data-tip={saving.error}>{pe.status.saveError(saving.error)}</span>}
       {saving === "saving" && <span className="sr-only" role="status">{pe.status.saving}</span>}
       <IconButton label={pe.importFile} onClick={() => fileInput.current?.click()}><Download /></IconButton>
       <IconButton label={pe.exportFile} onClick={() => void doExport()}><Upload /></IconButton>
@@ -271,7 +271,7 @@ export function ProfileScreen() {
                   <Icon className="size-4 shrink-0" />
                   <span className="min-w-0 flex-1 truncate">{pe.section[key]}</span>
                   {problems > 0 ? (
-                    <span className="shrink-0 rounded-full border border-foreground/40 px-1.5 text-2xs leading-5 font-semibold text-foreground" title={pe.problemsTitle(problems)}>
+                    <span className="shrink-0 rounded-full border border-foreground/40 px-1.5 text-2xs leading-5 font-semibold text-foreground" data-tip={pe.problemsTitle(problems)}>
                       {problems}<span className="sr-only"> · {pe.problemsTitle(problems)}</span>
                     </span>
                   ) : badge !== undefined ? <Badge variant="count">{badge}</Badge> : null}

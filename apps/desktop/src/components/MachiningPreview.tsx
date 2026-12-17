@@ -64,27 +64,27 @@ function ProgramDrawing({ t, program }: { t: Messages; program: MachiningProgram
     <svg viewBox={`${-m} ${-m} ${L + 2 * m} ${W + 2 * m}`} className="block max-h-[min(22rem,45vh)] w-full" role="img" aria-label={`${program.partId}${program.variant} ${L} × ${W} mm`}>
       <rect x={0} y={0} width={L} height={W} fill="var(--color-canvas)" stroke="var(--color-drawing)" strokeWidth={1.25} style={STROKE} />
       {program.operations.map((o, i) => {
-        const title = <title>{describe(t, o)}</title>;
+        const tip = describe(t, o);
         if (o.kind === "groove") {
           return (
             <line key={i} x1={o.x1} y1={Y(o.y1)} x2={o.x2} y2={Y(o.y2)} stroke="var(--color-warn-foreground)" strokeWidth={Math.max(o.width, rMin)} strokeOpacity={0.55}
-              strokeDasharray={o.side === "bottom" ? `${rMin * 3} ${rMin * 2}` : undefined}>{title}</line>
+              strokeDasharray={o.side === "bottom" ? `${rMin * 3} ${rMin * 2}` : undefined} data-tip={tip} />
           );
         }
         if (o.kind === "cutout") {
           return o.shape === "round"
-            ? <circle key={i} cx={o.x} cy={Y(o.y)} r={o.width / 2} fill="var(--color-canvas)" stroke="var(--color-drawing)" strokeWidth={1.25} style={STROKE}>{title}</circle>
-            : <rect key={i} x={o.x - o.width / 2} y={Y(o.y + o.height / 2)} width={o.width} height={o.height} fill="var(--color-canvas)" stroke="var(--color-drawing)" strokeWidth={1.25} style={STROKE}>{title}</rect>;
+            ? <circle key={i} cx={o.x} cy={Y(o.y)} r={o.width / 2} fill="var(--color-canvas)" stroke="var(--color-drawing)" strokeWidth={1.25} style={STROKE} data-tip={tip} />
+            : <rect key={i} x={o.x - o.width / 2} y={Y(o.y + o.height / 2)} width={o.width} height={o.height} fill="var(--color-canvas)" stroke="var(--color-drawing)" strokeWidth={1.25} style={STROKE} data-tip={tip} />;
         }
         if (o.side === "top" || o.side === "bottom") {
           const r = Math.max(o.diameter / 2, rMin);
           return o.side === "top"
-            ? <circle key={i} cx={o.x} cy={Y(o.y)} r={r} fill="var(--color-primary)" fillOpacity={o.purpose === "hinge_cup" ? 0.35 : 1} stroke="var(--color-primary)" strokeWidth={1} style={STROKE}>{title}</circle>
-            : <circle key={i} cx={o.x} cy={Y(o.y)} r={r} fill="none" stroke="var(--color-muted-foreground)" strokeWidth={1.25} strokeDasharray="3 2" style={STROKE}>{title}</circle>;
+            ? <circle key={i} cx={o.x} cy={Y(o.y)} r={r} fill="var(--color-primary)" fillOpacity={o.purpose === "hinge_cup" ? 0.35 : 1} stroke="var(--color-primary)" strokeWidth={1} style={STROKE} data-tip={tip} />
+            : <circle key={i} cx={o.x} cy={Y(o.y)} r={r} fill="none" stroke="var(--color-muted-foreground)" strokeWidth={1.25} strokeDasharray="3 2" style={STROKE} data-tip={tip} />;
         }
         const d = o.depth;
         const [x1, y1, x2, y2] = o.side === "x0" ? [0, o.y, d, o.y] : o.side === "xL" ? [L, o.y, L - d, o.y] : o.side === "y0" ? [o.x, 0, o.x, d] : [o.x, W, o.x, W - d];
-        return <line key={i} x1={x1} y1={Y(y1)} x2={x2} y2={Y(y2)} stroke="var(--color-dimension)" strokeWidth={Math.max(o.diameter, rMin)} strokeLinecap="butt">{title}</line>;
+        return <line key={i} x1={x1} y1={Y(y1)} x2={x2} y2={Y(y2)} stroke="var(--color-dimension)" strokeWidth={Math.max(o.diameter, rMin)} strokeLinecap="butt" data-tip={tip} />;
       })}
     </svg>
   );

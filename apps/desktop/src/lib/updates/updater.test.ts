@@ -37,6 +37,19 @@ describe("updater", () => {
     expect(updater.state()).toEqual({ kind: "installing", version: "0.2.0" });
   });
 
+  it("stays offered when the user keeps working on unsaved changes", async () => {
+    const install = vi.fn(async () => {});
+    let leave = false;
+    const updater = createUpdater(api({ install }), saved, async () => leave);
+    await updater.check();
+    await updater.install();
+    expect(updater.state()).toEqual({ kind: "available", version: "0.2.0" });
+    expect(install).not.toHaveBeenCalled();
+    leave = true;
+    await updater.install();
+    expect(install).toHaveBeenCalledOnce();
+  });
+
   it("does not install while work cannot be saved, and can be asked again", async () => {
     const install = vi.fn(async () => {});
     let block: "invalid" | null = "invalid";

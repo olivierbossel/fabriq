@@ -148,7 +148,7 @@ export function ColorField({ path, value, onChange }: { path: string; value: str
       <Label htmlFor={id} className="truncate">{t.profileEditor.field.color}</Label>
       <span className="flex items-center gap-1.5">
         <label className={cn("relative grid shrink-0 place-items-center rounded-md p-1 has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50", !readOnly && "cursor-pointer hover:bg-accent")}
-          title={t.profileEditor.colorPick}>
+          data-tip={t.profileEditor.colorPick}>
           <Chip color={valid ? value : undefined} size="legend" />
           <input type="color" className="absolute inset-0 size-full cursor-pointer opacity-0 disabled:cursor-default" aria-label={t.profileEditor.colorPick}
             value={valid ? value.toLowerCase() : "#d6d2c9"} onChange={(e) => onChange(e.target.value)} />
@@ -157,7 +157,7 @@ export function ColorField({ path, value, onChange }: { path: string; value: str
           aria-invalid={err ? true : undefined} aria-describedby={err ? errorId : undefined}
           onChange={(e) => onChange(e.target.value.trim() === "" ? undefined : e.target.value.trim())} />
         {value !== undefined && !readOnly && (
-          <button type="button" onClick={() => onChange(undefined)} aria-label={t.profileEditor.colorClear} title={t.profileEditor.colorClear}
+          <button type="button" onClick={() => onChange(undefined)} aria-label={t.profileEditor.colorClear} data-tip={t.profileEditor.colorClear}
             className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground">
             <X className="size-3.5" />
           </button>

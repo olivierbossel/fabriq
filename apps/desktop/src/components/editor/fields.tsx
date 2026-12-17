@@ -60,7 +60,7 @@ export function MmField({ label, value, onCommit, min = 1, max = 5000, placehold
   return (
     <div className={cn("grid min-w-0 content-start gap-1.5", className)}>
       <span className="flex min-w-0 items-center gap-1">
-        <Label htmlFor={id} className="min-w-0 truncate" title={label}>{label}</Label>
+        <Label htmlFor={id} className="min-w-0 truncate" data-tip-cut={label}>{label}</Label>
         {info}
         {g.marked && <span className="ml-auto"><GuessTag what={label} onConfirm={g.confirm} /></span>}
       </span>

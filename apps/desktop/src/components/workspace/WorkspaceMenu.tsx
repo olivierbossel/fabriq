@@ -40,7 +40,7 @@ export function WorkspaceMenu() {
         <div className="grid gap-0.5 px-2 py-1.5">
           <span className="truncate font-medium">{w.name}</span>
           <span className="text-xs text-muted-foreground" role="status">{text}</span>
-          {state.folder && <span className="truncate text-xs text-muted-foreground" title={folderPlace(state.folder)}>{folderPlace(state.folder)}</span>}
+          {state.folder && <span className="truncate text-xs text-muted-foreground" data-tip-cut={folderPlace(state.folder)}>{folderPlace(state.folder)}</span>}
           {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
         </div>
         <DropdownMenuSeparator />

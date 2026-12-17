@@ -23,12 +23,16 @@ import { Elevation } from "../components/Elevation";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { DeleteMeubleDialog, MEUBLE_KEYS, MeubleSwitcher, RenameMeubleDialog } from "../components/project/MeubleSwitcher";
 import { ExportMenu } from "../components/ExportMenu";
+import { OutsideBadge, OutsideBar } from "../components/project/OutsideBar";
 import { ReadOnlyBadge } from "../components/project/ReadOnlyBadge";
 import { TipWithKeys } from "../components/shell/Keys";
 import { Segmented } from "../components/Field";
 import { PartsList } from "../components/PartsList";
 import { turnLine } from "../lib/editor/grain";
-import { ProjectFileMenu, type FileSaveState } from "../components/ProjectFileMenu";
+import { ProjectFileMenu } from "../components/ProjectFileMenu";
+import { DiscardDialog } from "../components/project/DiscardDialog";
+import { LeaveDialog, type LeaveAnswer } from "../components/project/LeaveDialog";
+import { SaveButton, type SaveState } from "../components/project/SaveButton";
 import { SourceView } from "../components/SourceView";
 import { DrawingStep } from "../components/conversion/DrawingStep";
 import { ToCheckPill } from "../components/conversion/ToCheckPill";
@@ -64,7 +68,9 @@ import { useFinishOf } from "../lib/textures/service";
 import { PieceTextureDialog } from "../components/textures/PieceTextureDialog";
 import { piecesOfLine, takesTexture, type PieceEdit } from "../lib/editor/piece-texture";
 import { CHECKS_UI, LIBRARY_UI, MACHINING_UI } from "../lib/features";
-import { usePendingSave } from "../lib/pending-saves";
+import { guardLeaving } from "../lib/leave";
+import { settleEdits, usePendingSave } from "../lib/pending-saves";
+import { isUnsaved, useUnsaved } from "../lib/unsaved";
 
 /** three.js is large: the 3D view is its own chunk, loaded the first time 3D is chosen. */
 const Preview3D = lazy(() => import("../components/Preview3D"));
@@ -73,10 +79,13 @@ const PresentWorkspace = lazy(() => import("../components/present/PresentWorkspa
 
 const SAVE_DELAY_MS = 700;
 
+/** Projects whose notice of being outside the workspace was folded in this window. */
+const foldedHere = new Set<string>();
+
 /**
- * Saves valid designs a short time after the last change, and at once on `flush` (before leaving for intake or the
- * library) and when the screen
- * closes. Invalid designs are never saved: the stored design stays the last valid one.
+ * Keeps valid designs as the project's draft a short time after the last change, and at once on `flush` (before Save,
+ * and before leaving for intake or the library) and when the screen closes; only Save makes them count. Invalid designs
+ * are never kept: the draft stays the last valid one.
  */
 function useAutosave(design: ProjectDesignInput, valid: boolean, save: ((d: ProjectDesignInput) => Promise<unknown>) | undefined) {
   const [status, setStatus] = useState<Exclude<SaveStatus, "invalid">>("saved");
@@ -154,7 +163,7 @@ export function ProjectScreen(props: Parameters<typeof ProjectBody>[0]) {
   return <WorkLayoutContext.Provider value={layout}><ProjectBody {...props} /></WorkLayoutContext.Provider>;
 }
 
-function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, initialStep, initialMeuble, file, sources, readAsset, scene: storedScene, reader }: {
+function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, initialStep, initialMeuble, file, draft, sources, readAsset, scene: storedScene, reader }: {
   /** Another object once it was changed from elsewhere (the workspace's folder): then shown, with `scene` and `sources`. */
   project: ProjectInput;
   /** The presentation scene stored with the project (room, light, camera, renders). */
@@ -169,8 +178,10 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   initialStep?: Step | undefined;
   /** The meuble to open on (else the first). */
   initialMeuble?: string | undefined;
-  /** The project file: its path (null: not saved as a file), Save and Save as. */
-  file: { path: string | null; onSave: () => Promise<unknown>; onSaveAs: () => Promise<unknown> };
+  /** Whether the project has changes since its last save as it was read, left there by a crash (`recovered`). */
+  draft: { unsaved: boolean; recovered: boolean; onDiscard: () => Promise<unknown> };
+  /** Save, and Save outside the workspace (`at`: what is shown, to go on there); `path`: the file of a project outside it. */
+  file: { path: string | null; onSave: () => Promise<unknown>; onSaveAs: (at: { step: Step; meuble: string }) => Promise<unknown> };
   /** The project's assets as opened: source drawings and conversion records (read again after a record changes). */
   sources: ProjectAsset[];
   readAsset: (sha256: string) => Promise<Uint8Array>;
@@ -293,25 +304,70 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   }, [design]);
   if (parsed) lastParsed.current = parsed;
 
-  // Save (⌘S) writes the last change at once; Save as (⇧⌘S) asks where. Autosave writes the file after every change.
-  const [manual, setManual] = useState<FileSaveState>("saved");
+  // Save (⌘S) makes the draft count, with the field still being edited; Save as (⇧⌘S) asks where.
+  const [saving, setSaving] = useState(false);
+  // The notice of a project outside the workspace, folded to a badge until the window closes.
+  const [folded, setFolded] = useState(foldedHere.has(projectId));
+  if (folded) foldedHere.add(projectId);
+  else foldedHere.delete(projectId);
+  const unsaved = useUnsaved({ id: projectId, unsaved: draft.unsaved });
+  const tf = t.files;
   const fileRef = useRef(file);
   fileRef.current = file;
-  const saveFile = useCallback(async (command: FileCommand) => {
-    setManual("saving");
-    try {
-      await autosave.flush();
-      await (command === "saveAs" ? fileRef.current.onSaveAs() : fileRef.current.onSave());
-      setManual("saved");
-    } catch (e) {
-      setManual({ error: e instanceof Error ? e.message : String(e) });
+  const shownRef = useRef({ step, meuble: meubleId });
+  shownRef.current = { step, meuble: meubleId };
+  const saveFile = useCallback(async (command: FileCommand): Promise<boolean> => {
+    if (command === "save" && refused()) return false;
+    const block = await settleEdits();
+    if (block === "invalid" || block === "failed") {
+      toast.error(tf.saving[block]);
+      return false;
     }
-  }, [autosave.flush]); // eslint-disable-line react-hooks/exhaustive-deps
+    setSaving(command === "save");
+    try {
+      await (command === "saveAs" ? fileRef.current.onSaveAs(shownRef.current) : fileRef.current.onSave());
+      return true;
+    } catch {
+      return false; // the host has said why
+    } finally {
+      setSaving(false);
+    }
+  }, [refused, tf]);
+  const [discarding, setDiscarding] = useState(false);
+  const askDiscard = useCallback(() => setDiscarding(true), []);
+  const discard = async (): Promise<boolean> => {
+    try {
+      await settleEdits(); // nothing of it is written afterwards
+      await draft.onDiscard();
+      return true;
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e));
+      return false;
+    }
+  };
+  // Leaving with something to save asks first; null while nothing is asked.
+  const [leaving, setLeaving] = useState<{ invalid: boolean; answer: (a: LeaveAnswer) => void } | null>(null);
+  const leave = async (): Promise<boolean> => {
+    if (readerRef.current) return true;
+    const invalid = (await settleEdits()) === "invalid";
+    if (!invalid && !isUnsaved({ id: projectId, unsaved: draft.unsaved })) return true;
+    const answer = await new Promise<LeaveAnswer>((resolve) => setLeaving({ invalid, answer: resolve }));
+    setLeaving(null);
+    if (answer === "save") return saveFile("save");
+    return answer === "discard" && discard();
+  };
+  const leaveRef = useRef(leave);
+  leaveRef.current = leave;
+  useEffect(() => guardLeaving(() => leaveRef.current()), []);
   // ⌘S and ⇧⌘S; not while a dialog is open (a width change, colour or handle picker applies to the design it was opened on).
   const native = platform.files.native;
+  const unsavedRef = useRef(unsaved);
+  unsavedRef.current = unsaved;
   useShortcuts("screen", [
-    { id: "save", keys: KEYMAP.project.save, label: native ? t.keys.a.save : t.keys.a.download, group: "file", run: () => void saveFile("save") },
-    ...(native ? [{ id: "saveAs", keys: KEYMAP.project.saveAs, label: t.keys.a.saveAs, group: "file" as const, run: () => void saveFile("saveAs") }] : []),
+    { id: "save", keys: KEYMAP.project.save, label: t.keys.a.save, group: "file", run: () => void saveFile("save") },
+    { id: "saveAs", keys: KEYMAP.project.saveAs, label: !native ? t.keys.a.download : file.path ? t.keys.a.saveAs : tf.outside.save, group: "file", run: () => void saveFile("saveAs") },
+    ...(file.path ? [{ id: "addToWorkspace", keys: [], label: tf.outside.add, group: "file" as const, run: () => nav.addToWorkspace(projectId) }] : []),
+    { id: "discard", keys: [], label: t.keys.a.discard, group: "file", when: () => unsavedRef.current && !readerRef.current, run: askDiscard },
   ], t.keys.screens.project);
   // Leaving a step writes the last change first (drawing intake replaces the design; Render reads the stored one).
   const flushRef = useRef(autosave.flush);
@@ -329,15 +385,10 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   // Values to check (DESIGN.md: Values to check in Design): the kept version's unsure values not edited or confirmed.
   const marks = useMemo(() => (convRecord ? toCheck(convRecord, design) : []), [convRecord, design]);
   const markSet = useMemo(() => new Set(marks), [marks]);
-  const onSaveRef = useRef(onSaveDesign);
-  onSaveRef.current = onSaveDesign;
   const keepRecord = useCallback(async (meubleId: string, next: ConversionRecord) => {
     try {
       await writeRecord(platform.projects, projectId, meubleId, next);
       setAssets(await platform.projects.listAssets(projectId));
-      // The project file carries the record: written again with the design.
-      await flushRef.current();
-      await onSaveRef.current(historyRef.current.present);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e));
     }
@@ -375,10 +426,12 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
     // Esc leaves focus mode only when nothing in the step wants it (a selection, a drag, a render).
     { id: "leaveFocus", keys: p.leaveFocus, label: a.leaveFocus, group: "view", fallback: true, noPalette: true, when: () => focus, run: () => setFocus(false) },
   ], t.keys.screens.project);
-  const auto = autosave.status;
-  const fileState: FileSaveState = typeof manual === "object" ? manual
-    : typeof auto === "object" ? auto
-    : manual === "saving" || auto === "saving" || auto === "pending" ? "saving" : "saved";
+  const saveState: SaveState = saving ? "saving" : autosave.status === "invalid" ? "invalid" : unsaved || autosave.status !== "saved" ? "dirty" : "saved";
+
+  // The shell holds back the window's close only while there is something to save.
+  const holds = saveState !== "saved" && !readOnly;
+  useEffect(() => void platform.closing.setUnsaved(holds).catch(() => {}), [holds]);
+  useEffect(() => () => void platform.closing.setUnsaved(false).catch(() => {}), []);
 
   const change = useCallback((next: DesignInput, key: string | null) => {
     if (refused()) return;
@@ -527,18 +580,25 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   const closeNotice = (id: string, signature: string) => setClosedNotices((c) => ({ ...c, [id]: signature }));
   const warningSig = `${projectId}:${meubleId}:${current}:${blocking}:${attention.length}`;
   const toCheckSig = `${projectId}:${meubleId}:${marks.length}`;
+  const showRecovered = draft.recovered && unsaved && !readOnly && closedNotices.recovered !== projectId;
   const showWarnings = !!build && (!current || attention.length > 0) && closedNotices.warnings !== warningSig;
   const showToCheck = step === "design" && marks.length > 0 && closedNotices.toCheck !== toCheckSig;
-  const notices = (showWarnings || showToCheck) && !focus ? (
+  const notices = (showRecovered || showWarnings || showToCheck) && !focus ? (
     <NoticeStack>
+      {showRecovered && (
+        <Notice onClose={() => closeNotice("recovered", projectId)}>
+          <span className="flex h-7 items-center px-2">{tf.saving.recovered}</span>
+          <Button variant="outline" size="xs" onClick={askDiscard}>{tf.saving.discardConfirm}</Button>
+        </Notice>
+      )}
       {showToCheck && <ToCheckPill paths={marks} onConfirm={confirmMark} onClose={() => closeNotice("toCheck", toCheckSig)} />}
       {showWarnings && (!current ? (
         <Notice onClose={() => closeNotice("warnings", warningSig)}>
-          <span className={noticeBody} title={t.editor.incompleteHint}>{t.editor.incomplete}</span>
+          <span className={noticeBody} data-tip={t.editor.incompleteHint}>{t.editor.incomplete}</span>
         </Notice>
       ) : (
         <Notice tone={blocking ? "block" : "warn"} onClose={() => closeNotice("warnings", warningSig)}>
-          <button type="button" aria-pressed={flaggedOnly} title={attention.map((m) => messageText(t, m)).join("\n")} className={noticeBody}
+          <button type="button" aria-pressed={flaggedOnly} data-tip={attention.map((m) => messageText(t, m)).join("\n")} className={noticeBody}
             onClick={() => { setFlaggedOnly((v) => !v); setTab("parts"); goStep("build"); }}>
             <TriangleAlert aria-hidden="true" className="size-4 shrink-0" />
             {blocking ? t.project.blocking(blocking) : t.project.warnings(attention.length)}
@@ -552,6 +612,12 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
     <MeubleSwitcher meubles={projectDesign.meubles} selected={meubleId} onSelect={selectMeuble} onAdd={addNewMeuble}
       previewOf={(id) => meublePreview(projectDesign, id, profile)}
       onDuplicate={duplicateSelected} onRename={askRename} onDelete={askDelete} />
+  );
+  const saveDialogs = (
+    <>
+      <LeaveDialog name={project.name} open={leaving !== null} invalid={leaving?.invalid ?? false} onAnswer={(a) => leaving?.answer(a)} />
+      <DiscardDialog name={project.name} open={discarding} onClose={() => setDiscarding(false)} onDiscard={() => void discard()} />
+    </>
   );
   const meubleDialogs = (
     <>
@@ -570,13 +636,14 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
         }) : []} />
     </>
   );
-  const top = (bar: { status?: ReactNode; actions?: ReactNode } = {}) => focus ? <FocusChrome /> : (
-    <TopBar crumbs={[{ label: project.name }]}
-      status={<div className="flex min-w-0 items-center gap-2">{switcher}{bar.status}{meubleDialogs}{notices}</div>}
+  const top = (bar: { status?: ReactNode; actions?: ReactNode } = {}) => focus ? <><FocusChrome />{saveDialogs}</> : (
+    <><TopBar crumbs={[{ label: project.name }]}
+      status={<div className="flex min-w-0 items-center gap-2">{!readOnly && <SaveButton state={saveState} onSave={() => void saveFile("save")} />}{switcher}{bar.status}{meubleDialogs}{saveDialogs}{notices}</div>}
       center={<StepTabs value={step} onChange={goStep} />}>
       {bar.actions}
+      {file.path && folded && <OutsideBadge path={file.path} onShow={() => setFolded(false)} />}
       {reader && <ReadOnlyBadge by={reader.by} onEdit={reader.onEdit} />}
-      <ProjectFileMenu path={file.path} state={fileState} onSave={() => void saveFile("save")} onSaveAs={() => void saveFile("saveAs")}
+      <ProjectFileMenu path={file.path} onSave={() => void saveFile("save")} onSaveAs={() => void saveFile("saveAs")} onAdd={file.path ? () => nav.addToWorkspace(projectId) : undefined} onDiscard={unsaved && !readOnly ? askDiscard : undefined}
         onReadDrawing={readDrawing} onAddToLibrary={LIBRARY_UI ? () => void toLibrary() : undefined} />
       {build && (
         <ExportMenu project={showAll || !multi ? project.name : tm.ofProject(project.name, meuble.name)} build={build} profile={profile} finishOf={finishOf}
@@ -585,6 +652,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
           disabled={current ? null : t.editor.incompleteHint} planReason={t.sheets.optimising} />
       )}
     </TopBar>
+    {file.path && !folded && <OutsideBar path={file.path} onAdd={() => nav.addToWorkspace(projectId)} onFold={() => setFolded(true)} />}</>
   );
 
   if (step === "drawing") {
@@ -724,8 +792,8 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
         <aside aria-label={t.inspector.label} className="@container flex min-h-0 flex-1 flex-col overflow-hidden bg-card">
           <div className="flex items-start gap-4 px-6 pt-5 pb-4 short:pt-3 short:pb-2">
             <div className="min-w-0 flex-1">
-              <h2 className="truncate text-xl leading-tight font-semibold short:text-lg" title={project.name}>{project.name}</h2>
-              {multi && <p className="mt-0.5 truncate text-sm font-medium" title={showAll ? tm.all : meuble.name}>{showAll ? tm.count(projectDesign.meubles.length) : meuble.name}</p>}
+              <h2 className="truncate text-xl leading-tight font-semibold short:text-lg" data-tip-cut={project.name}>{project.name}</h2>
+              {multi && <p className="mt-0.5 truncate text-sm font-medium" data-tip-cut={showAll ? tm.all : meuble.name}>{showAll ? tm.count(projectDesign.meubles.length) : meuble.name}</p>}
               {project.customer && <p className="mt-1 truncate text-xs text-muted-foreground">{project.customer}</p>}
               <p className="truncate text-xs text-muted-foreground">
                 {cabIndex === null
@@ -817,7 +885,7 @@ function BuildSummary({ build, use, current, pending, profile }: {
   ];
   return (
     <footer aria-label={t.project.build} className={cn("flex min-w-0 items-baseline gap-3 border-t px-6 py-3.5 short:py-2.5", !current && "opacity-50")}>
-      <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground tabular-nums" title={pending ? t.sheets.estimate : undefined}>
+      <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground tabular-nums" data-tip={pending ? t.sheets.estimate : undefined}>
         {figures.join(" · ")}
       </p>
       <p className="hidden shrink-0 text-2xs text-faint @[400px]:block">{t.project.engine(build.engineVersion)}</p>

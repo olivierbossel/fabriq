@@ -184,6 +184,13 @@ const MIGRATIONS: &[&str] = &[
      ALTER TABLE projects ADD COLUMN profile_link TEXT;",
     // 10: what is shared with the workspace's folder, and what changed since (`workspace_items.rs`)
     crate::workspace_items::MIGRATION,
+    // 11: a project as last saved, while it has unsaved changes (`project_saved.rs`)
+    crate::project_saved::MIGRATION,
+    // 12: a project with a file of its own is outside the workspace. Until now any project could have one beside its
+    // place in the workspace: that is where it stays, and the file is left as it is. `origin`: the project of a
+    // workspace the file was saved from (JSON: id, workspace).
+    "UPDATE projects SET file_path = NULL, modified = NULL;
+     ALTER TABLE projects ADD COLUMN origin TEXT;",
 ];
 
 #[cfg(test)]
@@ -206,8 +213,10 @@ pub struct Project {
     pub design_json: String,
     pub created_at: String,
     pub updated_at: String,
-    /// The `.timbr` file the project is saved to, if any.
+    /// The `.timbr` file the project is saved to, when it is outside the workspace.
     pub file_path: Option<String>,
+    /// The project of a workspace that file was saved from (JSON: id, workspace).
+    pub origin_json: Option<String>,
     /// PNG data URL of the front elevation.
     pub thumbnail: Option<String>,
     /// The file's modification time (ms since the epoch) as last read or written.
@@ -216,6 +225,8 @@ pub struct Project {
     pub scene_json: Option<String>,
     /// The profile the project was made with (JSON: id, name, version); None for projects from before profiles.
     pub profile_link_json: Option<String>,
+    /// It has changes since it was last saved.
+    pub unsaved: bool,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -231,6 +242,8 @@ pub struct ProjectSummary {
     pub thumbnail: Option<String>,
     /// The project has a file and it is not there (moved or deleted).
     pub file_missing: bool,
+    /// It has changes since it was last saved.
+    pub unsaved: bool,
 }
 
 /// An asset of a project (a source drawing for now), stored once per SHA-256.
@@ -270,6 +283,19 @@ pub struct ProjectInput {
     #[serde(default)]
     pub notes: String,
     pub design_json: String,
+    /// The file of a project outside the workspace.
+    #[serde(default)]
+    pub file: Option<FileLink>,
+}
+
+#[derive(Deserialize, Debug, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct FileLink {
+    pub path: String,
+    pub modified: Option<String>,
+    /// When the project was created, as its file says: it tells later which project a file is.
+    pub created_at: String,
+    pub origin_json: Option<String>,
 }
 
 #[derive(Deserialize, Debug, Clone, Default, PartialEq)]
@@ -285,6 +311,9 @@ pub struct ProjectPatch {
     pub scene_json: Option<String>,
     /// The profile the project is made with (JSON); the stored one is kept when absent.
     pub profile_link_json: Option<String>,
+    /// All of it is a change to save, also the customer and the notes, which are otherwise saved at once.
+    #[serde(default)]
+    pub draft: bool,
 }
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -460,7 +489,8 @@ impl Store {
             .conn
             .prepare(
                 "SELECT p.id, p.name, p.customer, p.created_at, p.updated_at,
-                        (SELECT COUNT(*) FROM quotes q WHERE q.project_id = p.id), p.file_path, p.thumbnail
+                        (SELECT COUNT(*) FROM quotes q WHERE q.project_id = p.id), p.file_path, p.thumbnail,
+                        EXISTS (SELECT 1 FROM project_saved v WHERE v.project_id = p.id)
                  FROM projects p ORDER BY p.updated_at DESC, p.rowid DESC",
             )
             .map_err(err)?;
@@ -477,6 +507,7 @@ impl Store {
                     file_missing: file_path.as_deref().is_some_and(|p| !Path::new(p).is_file()),
                     file_path,
                     thumbnail: r.get(7)?,
+                    unsaved: r.get(8)?,
                 })
             })
             .map_err(err)?;
@@ -487,7 +518,8 @@ impl Store {
         self.conn
             .query_row(
                 &format!(
-                    "SELECT id, name, customer, notes, design, created_at, updated_at, file_path, thumbnail, modified, scene, profile_link FROM projects WHERE {clause} = ?1"
+                    "SELECT id, name, customer, notes, design, created_at, updated_at, file_path, thumbnail, modified, scene, profile_link,
+                            EXISTS (SELECT 1 FROM project_saved v WHERE v.project_id = projects.id), origin FROM projects WHERE {clause} = ?1"
                 ),
                 [value],
                 |r| {
@@ -504,6 +536,8 @@ impl Store {
                         modified: r.get(9)?,
                         scene_json: r.get(10)?,
                         profile_link_json: r.get(11)?,
+                        unsaved: r.get(12)?,
+                        origin_json: r.get(13)?,
                     })
                 },
             )
@@ -520,21 +554,25 @@ impl Store {
         self.project_where("file_path", path)
     }
 
-    fn require_project(&self, id: &str) -> Result<Project, String> {
+    pub(crate) fn require_project(&self, id: &str) -> Result<Project, String> {
         self.get_project(id)?.ok_or_else(|| format!("no project {id}"))
     }
 
     pub fn create_project(&mut self, input: &ProjectInput) -> Result<Project, String> {
         let name = check_name(&input.name)?;
         check_json(&input.design_json, "design")?;
+        let file = input.file.as_ref();
+        if let Some(f) = file {
+            self.drop_file_of(&f.path, None)?;
+        }
         let id: String = self
             .conn
             .query_row(
                 &format!(
-                    "INSERT INTO projects (id, name, customer, notes, design, created_at, updated_at)
-                     VALUES ({NEW_ID}, ?1, ?2, ?3, ?4, {NOW}, {NOW}) RETURNING id"
+                    "INSERT INTO projects (id, name, customer, notes, design, created_at, updated_at, file_path, modified, origin)
+                     VALUES ({NEW_ID}, ?1, ?2, ?3, ?4, COALESCE(?5, {NOW}), {NOW}, ?6, ?7, ?8) RETURNING id"
                 ),
-                params![name, input.customer.trim(), input.notes, input.design_json],
+                params![name, input.customer.trim(), input.notes, input.design_json, file.map(|f| &f.created_at), file.map(|f| &f.path), file.and_then(|f| f.modified.as_ref()), file.and_then(|f| f.origin_json.as_ref())],
                 |r| r.get(0),
             )
             .map_err(err)?;
@@ -570,6 +608,10 @@ impl Store {
         // The profile a project was opened with is not a change of the project: the list keeps its order.
         let changed = ProjectPatch { profile_link_json: None, ..patch.clone() } != ProjectPatch::default() || patch.profile_link_json.is_none();
         let updated = if changed { NOW } else { "updated_at" };
+        let draft = patch.draft || patch.design_json.is_some() || patch.scene_json.is_some();
+        if draft {
+            self.keep_saved(id)?;
+        }
         self.conn
             .execute(
                 &format!(
@@ -578,28 +620,47 @@ impl Store {
                 params![id, p.name, p.customer, p.notes, p.design_json, p.thumbnail, p.scene_json, p.profile_link_json],
             )
             .map_err(err)?;
+        if !patch.draft && (patch.name.is_some() || patch.customer.is_some() || patch.notes.is_some()) {
+            self.save_details(id, patch)?;
+        }
+        if draft {
+            self.settle_saved(id)?;
+        }
         self.require_project(id)
     }
 
     /// Links the project to a file (or unlinks it with `None`), with the file's modification time.
-    /// A file can be linked to one project only: linking it again moves the link.
+    /// A file has one project: another one that had it was a copy of what the file was, and goes.
     pub fn link_project_file(&mut self, id: &str, path: Option<&str>, modified: Option<&str>) -> Result<Project, String> {
         self.require_project(id)?;
-        let tx = self.conn.transaction().map_err(err)?;
         if let Some(path) = path {
-            tx.execute("UPDATE projects SET file_path = NULL, modified = NULL WHERE file_path = ?1 AND id <> ?2", params![path, id])
-                .map_err(err)?;
+            self.drop_file_of(path, Some(id))?;
         }
-        tx.execute("UPDATE projects SET file_path = ?2, modified = ?3 WHERE id = ?1", params![id, path, path.and(modified)])
-            .map_err(err)?;
-        tx.commit().map_err(err)?;
+        self.conn.execute("UPDATE projects SET file_path = ?2, modified = ?3 WHERE id = ?1", params![id, path, path.and(modified)]).map_err(err)?;
+        self.require_project(id)
+    }
+
+    fn drop_file_of(&mut self, path: &str, but: Option<&str>) -> Result<(), String> {
+        match self.find_project_by_file(path)? {
+            Some(p) if Some(p.id.as_str()) != but => self.delete_project(&p.id).map(|_| ()),
+            _ => Ok(()),
+        }
+    }
+
+    /// A project outside the workspace becomes one of it; its file stays where it is, as a copy. `as_new`: it is not
+    /// the project the file was made from any more, and is dated from now.
+    pub fn project_to_workspace(&mut self, id: &str, as_new: bool) -> Result<Project, String> {
+        self.require_project(id)?;
+        let created = if as_new { NOW } else { "created_at" };
+        self.conn.execute(&format!("UPDATE projects SET file_path = NULL, modified = NULL, origin = NULL, created_at = {created} WHERE id = ?1"), [id]).map_err(err)?;
         self.require_project(id)
     }
 
     /// Removes the project, its quotes and its assets (bytes no other project uses). Returns false when there was no
     /// such project. A project file is never touched.
     pub fn delete_project(&mut self, id: &str) -> Result<bool, String> {
-        let hashes: Vec<String> = self.list_assets(id)?.into_iter().map(|a| a.sha256).collect();
+        let mut hashes: Vec<String> = self.list_assets(id)?.into_iter().map(|a| a.sha256).collect();
+        hashes.extend(self.sync_read("project", id, false)?.map(|c| c.files).unwrap_or_default());
         let removed = self.conn.execute("DELETE FROM projects WHERE id = ?1", [id]).map_err(err)? > 0;
         for h in hashes {
             self.drop_asset_bytes_if_unused(&h)?;
@@ -661,6 +722,7 @@ impl Store {
             std::fs::write(&tmp, bytes).map_err(err)?;
             std::fs::rename(&tmp, &path).map_err(err)?;
         }
+        self.keep_saved(project_id)?;
         self.conn
             .execute(
                 &format!(
@@ -678,6 +740,7 @@ impl Store {
                 )
                 .map_err(err)?;
         }
+        self.settle_saved(project_id)?;
         self.list_assets(project_id)?
             .into_iter()
             .find(|a| a.sha256 == hash)
@@ -707,10 +770,12 @@ impl Store {
         if let Some(m) = meuble_id {
             check_meuble_id(m)?;
         }
+        self.keep_saved(project_id)?;
         let n = self
             .conn
             .execute("UPDATE project_assets SET meuble_id = ?3 WHERE project_id = ?1 AND sha256 = ?2", params![project_id, sha256, meuble_id])
             .map_err(err)?;
+        self.settle_saved(project_id)?;
         Ok(n > 0)
     }
 
@@ -729,18 +794,20 @@ impl Store {
 
     /// Removes the project's asset; its bytes go when no other project uses them.
     pub fn remove_asset(&mut self, project_id: &str, sha256: &str) -> Result<bool, String> {
+        self.keep_saved(project_id)?;
         let n = self
             .conn
             .execute("DELETE FROM project_assets WHERE project_id = ?1 AND sha256 = ?2", params![project_id, sha256])
             .map_err(err)?;
+        self.settle_saved(project_id)?;
         self.drop_asset_bytes_if_unused(sha256)?;
         Ok(n > 0)
     }
 
-    fn drop_asset_bytes_if_unused(&self, sha256: &str) -> Result<(), String> {
+    pub(crate) fn drop_asset_bytes_if_unused(&self, sha256: &str) -> Result<(), String> {
         let used: i64 = self
             .conn
-            .query_row("SELECT COUNT(*) FROM project_assets WHERE sha256 = ?1", [sha256], |r| r.get(0))
+            .query_row("SELECT (SELECT COUNT(*) FROM project_assets WHERE sha256 = ?1) + (SELECT COUNT(*) FROM project_saved WHERE instr(data, ?1) > 0)", [sha256], |r| r.get(0))
             .map_err(err)?;
         if used == 0 {
             let _ = std::fs::remove_file(self.assets_dir.join(sha256));
@@ -1036,13 +1103,21 @@ pub fn project_get(app: AppHandle, state: State<'_, Storage>, id: String) -> Res
 }
 
 #[tauri::command(async)]
-pub fn project_create(app: AppHandle, state: State<'_, Storage>, input: ProjectInput) -> Result<Project, String> {
+pub fn project_create(app: AppHandle, state: State<'_, Storage>, files: State<'_, crate::project_files::ProjectFiles>, input: ProjectInput) -> Result<Project, String> {
+    if let Some(f) = &input.file {
+        crate::project_files::may_write(&app, &state, &files, Path::new(&f.path))?;
+    }
     with(&app, &state, |s| s.create_project(&input))
 }
 
 #[tauri::command(async)]
 pub fn project_update(app: AppHandle, state: State<'_, Storage>, id: String, patch: ProjectPatch) -> Result<Project, String> {
     with(&app, &state, |s| s.update_project(&id, &patch))
+}
+
+#[tauri::command(async)]
+pub fn project_to_workspace(app: AppHandle, state: State<'_, Storage>, id: String, as_new: bool) -> Result<Project, String> {
+    with(&app, &state, |s| s.project_to_workspace(&id, as_new))
 }
 
 #[tauri::command(async)]
@@ -1127,7 +1202,7 @@ mod tests {
     const DESIGN: &str = r#"{"schemaVersion":1,"cabinets":[{"id":"c1","width":800,"height":720,"depth":560,"columns":[{"sections":[{"kind":"open","shelves":1}]}]}]}"#;
 
     fn input(name: &str) -> ProjectInput {
-        ProjectInput { name: name.into(), customer: "Muller".into(), notes: "".into(), design_json: DESIGN.into() }
+        ProjectInput { name: name.into(), customer: "Muller".into(), notes: "".into(), design_json: DESIGN.into(), file: None }
     }
 
     /// A quote as the engine serialises it (fields trimmed to those the store reads, plus some payload).
@@ -1373,7 +1448,7 @@ mod tests {
                 conn.execute("INSERT INTO profile_versions VALUES (?1, 'roth', ?2, 't', '', ?3)", params![v, name, PROFILE]).unwrap();
             }
             conn.execute("INSERT INTO profile_draft VALUES (1, 2, 't', '{\"id\":\"roth\"}')", []).unwrap();
-            conn.execute("INSERT INTO projects (id, name, design, created_at, updated_at) VALUES ('p', 'Kept', '{}', 't', 't')", []).unwrap();
+            conn.execute("INSERT INTO projects (id, name, design, created_at, updated_at, file_path, modified) VALUES ('p', 'Kept', '{}', 't', 't', '/docs/Kept.timbr', '1')", []).unwrap();
         }
         let mut s = Store::open(&path).unwrap();
         assert_eq!(s.current_profile().unwrap().unwrap().summary.version, 2);
@@ -1381,7 +1456,9 @@ mod tests {
         assert_eq!(s.get_profile_draft().unwrap().unwrap().based_on, 2);
         assert!(s.conn.execute("UPDATE profile_versions SET note = 'x'", []).is_err(), "versions are still immutable");
         assert_eq!(s.publish_profile(PROFILE, "").unwrap().summary.version, 3);
-        assert_eq!(s.get_project("p").unwrap().unwrap().profile_link_json, None);
+        let p = s.get_project("p").unwrap().unwrap();
+        assert_eq!((p.profile_link_json, p.file_path, p.modified), (None, None, None), "a project with a file of its own is one of the workspace");
+        assert!(s.sync_items().unwrap().iter().any(|i| i.id == "p" && i.changed));
         let link = r#"{"id":"a","name":"Roth","version":3}"#;
         let before = s.get_project("p").unwrap().unwrap().updated_at;
         let p = s.update_project("p", &ProjectPatch { profile_link_json: Some(link.into()), ..Default::default() }).unwrap();

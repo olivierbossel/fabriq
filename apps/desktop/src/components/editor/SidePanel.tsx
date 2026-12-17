@@ -85,7 +85,7 @@ function Header({ title, info, onBack, onDelete, deleteReason, after }: {
   return (
     <div className="sticky top-0 z-10 flex min-h-14 items-center gap-1 border-b border-border-soft bg-card px-3 py-2">
       {onBack && <IconButton label={t.ed.back} hint={`${t.ed.back} (Esc)`} size="icon-sm" onClick={onBack}><ArrowLeft /></IconButton>}
-      <h2 className={cn("min-w-0 flex-1 truncate text-base font-semibold", !onBack && "pl-2")} title={title}>{title}</h2>
+      <h2 className={cn("min-w-0 flex-1 truncate text-base font-semibold", !onBack && "pl-2")} data-tip-cut={title}>{title}</h2>
       {after}
       {info && <InfoTip label={title}>{info}</InfoTip>}
       {(onDelete || deleteReason) && (

@@ -39,6 +39,8 @@ export const shortcutsIt: typeof shortcutsEn = {
     save: "Salva",
     saveAs: "Salva con nome…",
     download: "Scarica",
+    discard: "Annulla le modifiche…",
+    quit: "Esci da Fabriq",
     export: "Esporta…",
     panel: "Pannello laterale",
     panel2: "Secondo pannello",

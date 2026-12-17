@@ -123,6 +123,20 @@ export function bytesToBase64(bytes: Uint8Array): string {
 /** A PNG data URL from PNG bytes (a thumbnail read from a project file). */
 export const pngDataUrl = (png: Uint8Array) => `data:image/png;base64,${bytesToBase64(png)}`;
 
+/** The PNG of a data URL, with its size from its header; null when it is not one. */
+export function pngOf(dataUrl: string): { png: Uint8Array; width: number; height: number } | null {
+  const b64 = /^data:image\/png;base64,(.+)$/.exec(dataUrl)?.[1];
+  if (!b64) return null;
+  try {
+    const png = base64ToBytes(b64);
+    const head = new DataView(png.buffer, png.byteOffset, png.byteLength);
+    const [width, height] = [head.getUint32(16), head.getUint32(20)];
+    return width > 0 && height > 0 ? { png, width, height } : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Draws the SVG onto a canvas and encodes it as PNG (browser only). */
 export async function rasterise(svg: string, width: number, height: number): Promise<Thumbnail> {
   const img = new Image();

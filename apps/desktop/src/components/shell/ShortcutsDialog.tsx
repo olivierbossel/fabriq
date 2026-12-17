@@ -70,7 +70,7 @@ function Group({ title, items }: { title: string; items: ActiveShortcut[] }) {
       <ul className="grid">
         {items.map((s) => (
           <li key={s.id} className="flex min-h-8 items-center gap-3 border-b border-border-soft py-1 last:border-0">
-            <span className="min-w-0 flex-1 truncate" title={s.label}>{s.label}</span>
+            <span className="min-w-0 flex-1 truncate" data-tip-cut={s.label}>{s.label}</span>
             <Keys keys={s.keys} />
           </li>
         ))}

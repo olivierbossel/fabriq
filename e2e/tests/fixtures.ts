@@ -55,6 +55,12 @@ export class App {
     await expect(this.page.getByRole("radio", { name })).toBeChecked();
   }
 
+  /** Saves the open project. */
+  async save() {
+    await this.page.getByRole("main").getByRole("button", { name: "Save", exact: true }).click();
+    await expect(this.page.getByRole("main").getByRole("button", { name: "Saved", exact: true })).toBeVisible();
+  }
+
   async createProject(name: string, customer = "") {
     await this.page.getByRole("button", { name: "New project" }).first().click();
     const dialog = this.page.getByRole("dialog", { name: "New project" });

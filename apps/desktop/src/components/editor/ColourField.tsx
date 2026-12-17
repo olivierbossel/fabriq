@@ -47,7 +47,7 @@ export function ColourField({ sel, slot, label }: { sel: Selection; slot: Materi
           <span className="truncate text-sm">{v.board?.name ?? t.ed.colour.none}</span>
           {v.board && <span className="truncate text-2xs text-muted-foreground">{v.board.supplierRef ?? v.board.id} · {v.board.thickness} {t.editor.mm}</span>}
         </span>
-        {v.inherited && <Badge variant="count" title={t.ed.colour.defaultHint}>{t.ed.colour.default}</Badge>}
+        {v.inherited && <Badge variant="count" data-tip={t.ed.colour.defaultHint}>{t.ed.colour.default}</Badge>}
         <Pencil aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
         <span className="sr-only">{t.ed.colour.change}</span>
       </button>
@@ -118,7 +118,7 @@ function ColourPicker({ sel, slot, title, current, inherited, boards, onClose, o
                       <span className="relative block h-12 rounded-md border border-chip-border" style={{ backgroundColor: b.color ?? "#d6d2c9" }}>
                         {current === b.id && <Check aria-hidden="true" className="absolute top-1 right-1 size-4 rounded-full bg-card p-0.5 text-foreground" />}
                       </span>
-                      <span className="line-clamp-2 text-xs leading-tight break-words" title={b.name}>{b.name}</span>
+                      <span className="line-clamp-2 text-xs leading-tight break-words" data-tip-cut={b.name}>{b.name}</span>
                       <span className="truncate text-2xs text-muted-foreground">{b.thickness} {t.editor.mm}</span>
                     </button>
                   ))}
@@ -197,7 +197,7 @@ function TextureOverride({ sel, slot, title }: { sel: Selection; slot: MaterialS
       <span className="flex items-center gap-1 text-xs font-medium text-muted-foreground">{x.override}<InfoTip label={x.override}>{x.overrideHint}</InfoTip></span>
       <span className="flex min-w-0 items-center gap-1.5">
         <span className="grid min-w-0 flex-1"><TextureButton textureId={shown} boardColor={v.board?.color} onOpen={() => setOpen(true)} /></span>
-        {!own && shown && <Badge variant="count" title={x.fromBoard}>{x.fromBoard}</Badge>}
+        {!own && shown && <Badge variant="count" data-tip={x.fromBoard}>{x.fromBoard}</Badge>}
       </span>
       {recent.length > 0 && (
         <span className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t.ed.colour.recent}>

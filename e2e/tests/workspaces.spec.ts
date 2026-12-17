@@ -162,6 +162,66 @@ test.describe("Workspaces", () => {
     await marc.context.close();
   });
 
+  test("a project is a folder in the workspace: its file is another one after Save only, follows a new name, and goes with the project", async ({ app, page, browser }) => {
+    const { disk, marc } = await shared(app, page, browser);
+    const now = new Date();
+    const at = `projects/${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, "0")}`;
+    const shown = () => [...disk.keys()].filter((k) => k.startsWith(`${at}/`) && !k.endsWith("/.dir")).map((k) => k.slice(at.length + 1)).sort();
+    await app.createProject("Kitchen Dupont");
+    await look(page);
+    await expect.poll(shown, { timeout: 20_000 }).toContain("Kitchen Dupont/Kitchen Dupont.timbr");
+    const file = () => disk.get(`${at}/Kitchen Dupont/Kitchen Dupont.timbr`);
+    const first = file();
+    await page.getByRole("button", { name: "Add cabinet" }).first().click();
+    await page.getByRole("dialog", { name: "Add cabinet" }).getByRole("button", { name: "Bookcase" }).click();
+    await exchange(page, page);
+    await page.waitForTimeout(1500);
+    expect(file()).toBe(first);
+    await app.save();
+    await look(page);
+    await expect.poll(() => file() !== first, { timeout: 20_000 }).toBe(true);
+    disk.set(`${at}/Kitchen Dupont/Quote.pdf`, btoa("mine"));
+
+    // Marc gives it another name: the folder follows, with the file Anna put there.
+    await app.command("Close project");
+    await look(marc.page);
+    await marc.page.getByRole("button", { name: "Actions for Kitchen Dupont" }).click();
+    await marc.page.getByRole("menuitem", { name: "Edit" }).click();
+    const dialog = marc.page.getByRole("dialog", { name: "Edit project" });
+    await dialog.getByRole("textbox", { name: "Name" }).fill("Villa Muller");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await exchange(marc.page, page);
+    await expect.poll(() => shown().filter((k) => /Villa|Dupont/.test(k)), { timeout: 20_000 }).toEqual(["Villa Muller/Quote.pdf", "Villa Muller/Villa Muller.timbr"]);
+    await expect(page.getByRole("button", { name: "Open Villa Muller" })).toBeVisible({ timeout: 20_000 });
+
+    // Deleted: what Fabriq wrote goes, the rest stays.
+    await page.getByRole("button", { name: "Actions for Villa Muller" }).click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await exchange(page, marc.page);
+    await expect.poll(() => shown().filter((k) => /Villa/.test(k)), { timeout: 20_000 }).toEqual(["Villa Muller/Quote.pdf"]);
+    await marc.context.close();
+  });
+
+  test("a name a colleague gave seconds ago is taken", async ({ app, page, browser }) => {
+    const { marc } = await shared(app, page, browser);
+    await app.overlayTab("Projects");
+    await marc.app.overlayTab("Projects");
+    await marc.app.createProject("Bathroom");
+    await marc.page.waitForTimeout(900);
+    await look(marc.page);
+    await marc.page.waitForTimeout(1500);
+    // Anna's list was not looked at since: creating looks in the folder first.
+    await page.getByRole("button", { name: "New project" }).first().click();
+    const creating = page.getByRole("dialog", { name: "New project" });
+    await creating.getByRole("textbox", { name: "Name" }).fill("bathroom");
+    const create = creating.getByRole("button", { name: "Create project" });
+    if (await create.isEnabled()) await create.click();
+    await expect(creating.getByRole("alert")).toHaveText("A project with this name already exists.");
+    await expect(create).toBeDisabled();
+    await marc.context.close();
+  });
+
   test("a rule pack applied on one computer, with a rule off and a value changed, is the same on the other", async ({ app, page, browser }) => {
     const { marc } = await shared(app, page, browser);
     const section = (tab: Locator, name: string) => tab.getByRole("complementary", { name: "Profile sections" }).getByRole("button", { name: new RegExp(`^${name}`) });
@@ -205,13 +265,17 @@ test.describe("Workspaces", () => {
     await marc.page.getByRole("dialog", { name: "Add cabinet" }).getByRole("button", { name: "Bookcase" }).click();
     await expect(marc.page.getByText("You see their changes as they are saved.")).toBeVisible();
 
-    // Anna's change is shown in place.
+    // Anna's change is shown in place once she saves it.
     const width = page.getByRole("textbox", { name: "Width", exact: true }).first();
     for (const p of [page, marc.page]) await p.getByRole("button", { name: /^Dimensions ./ }).click();
     await width.fill("950");
     await width.press("Enter");
     const policy = page.getByRole("dialog").getByRole("button", { name: "Apply" });
     if (await policy.isVisible().catch(() => false)) await policy.click();
+    await exchange(page, marc.page);
+    await marc.page.waitForTimeout(1500);
+    await expect(marc.page.getByRole("textbox", { name: "Width", exact: true }).first()).not.toHaveValue("950");
+    await app.save();
     await exchange(page, marc.page);
     await expect(marc.page.getByRole("textbox", { name: "Width", exact: true }).first()).toHaveValue("950", { timeout: 20_000 });
     await expect(status).toBeVisible();
@@ -341,6 +405,25 @@ test.describe("Workspaces", () => {
     await page.reload();
     await expect(start(page).getByRole("button", { name: /^Fabriq/ })).toBeVisible();
     await expect(start(page).getByRole("button", { name: /^Essais 2/ })).toHaveCount(0);
+  });
+
+  test("leaving a workspace with unsaved changes in its project asks first", async ({ app, page }) => {
+    await withFolders(page, {});
+    await placed(page);
+    await app.openSample();
+    await page.getByRole("button", { name: "Add cabinet" }).click();
+    await page.getByRole("dialog", { name: "Add cabinet" }).getByRole("button", { name: "Bookcase" }).click();
+    await app.overlayTabFromProject("Projects");
+    await menu(page, "Close workspace");
+    const ask = page.getByRole("alertdialog", { name: `Save the changes to ${SAMPLE}?` });
+    await ask.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByRole("row").filter({ hasText: SAMPLE })).toContainText("Unsaved");
+    await menu(page, "Close workspace");
+    await ask.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(start(page)).toBeVisible();
+    await start(page).getByRole("button", { name: /^Fabriq/ }).click();
+    await expect(page.getByRole("main").getByRole("button", { name: "Saved", exact: true })).toBeVisible();
+    await expect(page.getByText("Unsaved changes recovered")).toHaveCount(0);
   });
 
   test("history: an earlier profile is put in use again for everyone", async ({ app, page, browser }) => {

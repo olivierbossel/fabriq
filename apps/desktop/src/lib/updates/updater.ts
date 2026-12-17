@@ -32,9 +32,10 @@ const working = (s: UpdateState) => s.kind === "checking" || s.kind === "downloa
 
 /**
  * Checks for an update and installs it when asked. One step runs at a time: a call made while another runs does nothing.
+ * `leave` asks about unsaved changes: false, and the update stays offered.
  * `save` writes what is waiting to be saved and says why the app cannot restart now.
  */
-export function createUpdater(api: UpdatesApi, save: () => Promise<SaveBlock | null>) {
+export function createUpdater(api: UpdatesApi, save: () => Promise<SaveBlock | null>, leave: () => Promise<boolean> = async () => true) {
   let state: UpdateState = { kind: "idle" };
   const listeners = new Set<() => void>();
   const set = (s: UpdateState) => {
@@ -67,6 +68,7 @@ export function createUpdater(api: UpdatesApi, save: () => Promise<SaveBlock | n
         await api.download(({ downloaded, total }) => {
           if (state.kind === "downloading" && total) set({ kind: "downloading", version, percent: Math.min(100, Math.floor((downloaded / total) * 100)) });
         });
+        if (!(await leave())) return set({ kind: "available", version });
         // From here the window takes no more edits (UpdatesProvider), so nothing changes between the save and the restart.
         set({ kind: "installing", version });
         const block = await save();

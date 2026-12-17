@@ -123,7 +123,7 @@ export function FileFacts({ opened, drawing, disabled, onPage, onChoose }: {
       {drawing && (
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-xs">
           <dt className="text-muted-foreground">{t.intake.file}</dt>
-          <dd className="truncate font-medium" title={drawing.fileName}>{drawing.fileName}</dd>
+          <dd className="truncate font-medium" data-tip-cut={drawing.fileName}>{drawing.fileName}</dd>
           <dt className="text-muted-foreground">{t.intake.sent}</dt>
           <dd className="font-medium">{t.intake.pixels(drawing.width, drawing.height)}</dd>
         </dl>

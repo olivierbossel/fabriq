@@ -28,7 +28,7 @@ export function PieceBar({ target, onTurn, onTurnFronts, texture, onTexture, onG
     <div role="group" aria-label={t.ed.piece.label} className="floating absolute bottom-16 left-3 flex max-w-[calc(100%-1.5rem)] flex-col gap-1 p-1 pl-2.5 text-xs">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="font-semibold">{t.role[line.role]}</span>
-        <span className="flex items-center gap-1 tabular-nums text-muted-foreground" title={g.lengthIsGrain}>
+        <span className="flex items-center gap-1 tabular-nums text-muted-foreground" data-tip={g.lengthIsGrain}>
           <MoveHorizontal className="size-3.5" aria-hidden />{mm(line.length, intl)} × {mm(line.width, intl)}
         </span>
         <span className="flex items-center">

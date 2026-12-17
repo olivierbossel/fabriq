@@ -12,7 +12,9 @@ import { useI18n } from "../../i18n";
 import type { ConversionTarget } from "../../lib/conversion/commit";
 import type { ConversionOrigin } from "../../lib/conversion/context";
 import type { ProjectSummary } from "../../lib/projects";
+import { freeName, nameTaken } from "../../lib/project-names";
 import { InfoTip } from "../InfoTip";
+import { NameTaken } from "../NameTaken";
 
 type Choice = "update" | "open" | "other" | "new";
 
@@ -42,7 +44,7 @@ export function ValidateDialog({ open, onOpenChange, unitName, fileBase, origin,
   const [choice, setChoice] = useState<Choice>(first);
   const [name, setName] = useState(unitName);
   const [other, setOther] = useState<string | null>(null);
-  const [project, setProject] = useState({ name: fileBase, customer: "" });
+  const [project, setProject] = useState({ name: freeName(projects, fileBase), customer: "" });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [keep, setKeep] = useState<ReadonlySet<number>>(new Set());
@@ -52,7 +54,7 @@ export function ValidateDialog({ open, onOpenChange, unitName, fileBase, origin,
     setChoice(first);
     setName(unitName);
     setOther(null);
-    setProject({ name: fileBase, customer: openProject?.customer ?? "" });
+    setProject({ name: freeName(projects, fileBase), customer: openProject?.customer ?? "" });
     setError(null);
     setKeep(new Set(rules.map((r) => r.n)));
     // Reset when opened.
@@ -60,11 +62,12 @@ export function ValidateDialog({ open, onOpenChange, unitName, fileBase, origin,
   }, [open]);
 
   const others = projects.filter((p) => p.id !== openProject?.id);
+  const taken = choice === "new" ? nameTaken(projects, project.name) : null;
   const target: ConversionTarget | null =
     choice === "update" && origin ? { kind: "update", projectId: origin.projectId, meubleId: origin.meubleId }
     : choice === "open" && openProject ? { kind: "add", projectId: openProject.id }
     : choice === "other" && other ? { kind: "add", projectId: other }
-    : choice === "new" && project.name.trim() ? { kind: "new", name: project.name.trim(), customer: project.customer.trim(), notes: "" }
+    : choice === "new" && project.name.trim() && !taken ? { kind: "new", name: project.name.trim(), customer: project.customer.trim(), notes: "" }
     : null;
   const ready = target !== null && (choice === "update" || name.trim() !== "");
 
@@ -141,12 +144,14 @@ export function ValidateDialog({ open, onOpenChange, unitName, fileBase, origin,
                 <div className="grid grid-cols-2 gap-3 pl-7">
                   <div className="grid gap-1.5">
                     <Label htmlFor={`${id}-project`}>{d.projectName}</Label>
-                    <Input id={`${id}-project`} value={project.name} onChange={(e) => setProject({ ...project, name: e.target.value })} />
+                    <Input id={`${id}-project`} value={project.name} aria-invalid={!!taken || undefined} aria-describedby={taken ? `${id}-taken` : undefined} onChange={(e) => setProject({ ...project, name: e.target.value })} />
                   </div>
                   <div className="grid gap-1.5">
                     <Label htmlFor={`${id}-customer`}>{d.customer}</Label>
                     <Input id={`${id}-customer`} value={project.customer} onChange={(e) => setProject({ ...project, customer: e.target.value })} />
                   </div>
+                  {taken && <div className="col-span-2"><NameTaken id={`${id}-taken`} action={t.projects.addToTaken}
+                    onOpen={() => { setOther(taken.id); setChoice(taken.id === openProject?.id ? "open" : "other"); }} /></div>}
                 </div>
               ))}
             </RadioGroup>
