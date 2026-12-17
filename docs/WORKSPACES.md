@@ -32,6 +32,7 @@ projects/2026/12/Kitchen Dupont/
   Drawings/  Renders/      copies to look at
 ```
 
+- A render is named after when it was made: `Render 2026-12-09 22.14.png`.
 - A new name renames the folder. If one of its files is open on another computer, the old name stays until the next save.
 - You can add files of your own: they stay, also when the project is deleted.
 - Two projects can't have the same name. If two computers offline give the same one, the second folder is "Kitchen Dupont 2".

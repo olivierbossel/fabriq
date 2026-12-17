@@ -18,7 +18,7 @@ export interface ProjectContent {
   thumbnail: string | null;
   assets: ContentAsset[];
 }
-export interface ContentAsset { sha256: string; name: string; mediaType: string; role: AssetRole; meuble: string | null }
+export interface ContentAsset { sha256: string; name: string; mediaType: string; role: AssetRole; meuble: string | null; /** When it was added. */ at: string }
 
 type Row = Record<string, unknown>;
 interface Rows { projects: Row[]; project_assets: Row[]; quotes: Row[] }
@@ -36,7 +36,7 @@ export function contentOf(data: unknown): ProjectContent {
     profileLink: typeof link === "string" ? (JSON.parse(link) as ProfileLink) : (link as ProfileLink | null),
     thumbnail: orNull(p.thumbnail),
     assets: project_assets.map((a) => ({
-      sha256: text(a.sha256), name: text(a.name), mediaType: text(a.mediaType ?? a.media_type), role: text(a.role) as AssetRole, meuble: orNull(a.meubleId ?? a.meuble_id),
+      sha256: text(a.sha256), name: text(a.name), mediaType: text(a.mediaType ?? a.media_type), role: text(a.role) as AssetRole, meuble: orNull(a.meubleId ?? a.meuble_id), at: text(a.addedAt ?? a.added_at),
     })),
   };
 }

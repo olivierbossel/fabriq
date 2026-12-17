@@ -106,8 +106,14 @@ export async function settle(f: SharedFiles, name: string, createdAt: string, be
 const DIRS: Partial<Record<ContentAsset["role"], "Drawings" | "Renders">> = { source: "Drawings", render: "Renders" };
 const EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif", "image/svg+xml": "svg", "application/pdf": "pdf" };
 
+const two = (n: number) => String(n).padStart(2, "0");
+/** A drawing keeps its file's name; a render, which has none of its own, is named after when it was made. */
 function copyName(a: ContentAsset): string {
   const ext = EXT[a.mediaType] ?? "";
+  if (a.role === "render" && !Number.isNaN(Date.parse(a.at))) {
+    const d = new Date(a.at);
+    return `Render ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}.${two(d.getMinutes())}${ext && `.${ext}`}`;
+  }
   const given = /\.([a-z0-9]{1,5})$/i.exec(a.name);
   const own = given ? a.name.slice(0, given.index) : a.name;
   return `${folderNameOf(own, a.role === "render" ? "Render" : "Drawing")}${given ? given[0]!.toLowerCase() : ext && `.${ext}`}`;

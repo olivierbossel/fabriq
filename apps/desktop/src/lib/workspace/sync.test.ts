@@ -331,7 +331,7 @@ describe("the folders of projects", () => {
   const shown = (disk: Disk) => [...disk.keys()].filter((k) => k.startsWith("projects/") && !k.endsWith("/.dir")).map((k) => k.slice(AT.length + 1)).sort();
   const put = (disk: Disk, path: string, bytes: Uint8Array | string) => disk.set(path, { bytes: typeof bytes === "string" ? new TextEncoder().encode(bytes) : bytes, modified: Math.random() });
   const fileOf = (disk: Disk, name: string) => disk.get(`${AT}/${name}/${name}.timbr`)!.bytes;
-  const render = (c: Computer, id: string, n: number) => c.projects.addAsset(id, { name: "Render", mediaType: "image/png", role: "render", bytes: new Uint8Array([n, n]) });
+  const render = (c: Computer, id: string, n: number) => c.projects.addAsset(id, { name: `r${n}.png`, mediaType: "image/png", role: "render", bytes: new Uint8Array([n, n]) });
   const edit = async (c: Computer, id: string) => {
     const l = await c.sync.openProject(id, () => {});
     await c.sync.pending();
@@ -354,7 +354,10 @@ describe("the folders of projects", () => {
     expect(shown(disk)).toHaveLength(2); // not saved yet
     await anna.projects.save(id);
     await both(anna, marc);
-    expect(shown(disk)).toEqual(["Kitchen/Drawings/plan.png", "Kitchen/Kitchen.timbr", "Kitchen/Renders/Render 2.png", "Kitchen/Renders/Render.png"]);
+    expect(shown(disk).slice(0, 2)).toEqual(["Kitchen/Drawings/plan.png", "Kitchen/Kitchen.timbr"]);
+    // Named after when they were made; two of the same minute have a number.
+    expect(shown(disk).slice(2)).toHaveLength(2);
+    for (const k of shown(disk).slice(2)) expect(k).toMatch(/^Kitchen\/Renders\/Render \d{4}-\d\d-\d\d \d\d\.\d\d( 2)?\.png$/);
     await marc.sync.fillFiles();
     expect(await marc.projects.readAsset(id, second.sha256)).toEqual(new Uint8Array([8, 8]));
     // Marc saves it with what came from the folder; a render taken out goes from there too.
