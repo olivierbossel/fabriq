@@ -1,6 +1,6 @@
 import type { Build, CompanyProfile, Design, HandleRef, MaterialRef, PieceRef, Redistribution } from "@timbr/engine";
 import { sceneFittings } from "../../lib/editor/scene-fittings";
-import { addElementAt, equaliseColumns, lookup, columnSizeRange, plinthCabinet, removePlinth, removeTrim, setCabinetWidth, setColumnSize, setFront, split, trimIdOfSource, unitSource, type NewElement } from "@timbr/engine";
+import { addElementAt, equaliseColumns, isCabinetBoard, lookup, columnSizeRange, removeBoard, plinthCabinet, removePlinth, removeTrim, setCabinetWidth, setColumnSize, setFront, split, trimIdOfSource, unitSource, type NewElement } from "@timbr/engine";
 import { Redo2, Undo2 } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -148,6 +148,16 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
   const [picked, setPicked] = useState<{ piece: PieceRef; selection: Selection; trim: string | null } | null>(null);
   const pickedPiece = picked && picked.selection === selection && picked.trim === trimState ? picked.piece : null;
 
+  // A board of the cabinet itself picked in 2D: the selection it names, and the very board.
+  const pickBoard = useCallback((source: string) => {
+    const role = shownBuild.parts.find((p) => p.sources.includes(source))?.role;
+    const s = selectionOfPath(design, source);
+    if (!s) return;
+    setSelection(s);
+    setTrim(null);
+    setPicked(role ? { piece: { source, role }, selection: s, trim: null } : null);
+  }, [design, shownBuild]);
+
   const setTab = useCallback((next: EditorTab) => {
     setTabState(next);
     // Interior work wants the fronts out of the way; front work wants them closed.
@@ -214,6 +224,8 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
     trim,
     selectTrim: setTrim,
     removePiece,
+    picked: pickedPiece?.source ?? null,
+    pickBoard,
     apply,
     preview: setDraft,
     commit,
@@ -230,7 +242,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
     hasGlass: profile.boards.some((b) => b.kind === "glass"),
     dragging,
     guesses,
-  }), [shown, profile, shownBuild, cabinetId, sel, trim, removePiece, apply, commit, tab, setTab, panel, changeWidth, recentBoards, recentHandles, addGenericPanels, guesses]);
+  }), [shown, profile, shownBuild, cabinetId, sel, trim, removePiece, pickedPiece, pickBoard, apply, commit, tab, setTab, panel, changeWidth, recentBoards, recentHandles, addGenericPanels, guesses]);
 
   // The selected niche (a compartment without parts of its own) takes the quick-add keys.
   const niche = sel.kind === "compartment" && !lookup(design, sel.ref).hit?.node.split ? sel.ref : null;
@@ -317,6 +329,24 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
     const at = (((i + by) % (n + 1)) + n + 1) % (n + 1);
     showCabinet(at === 0 ? null : ids[at - 1]!);
   };
+  // What Delete acts on: the piece of the unit, the very board picked, else the selection.
+  const pickedBoard = pickedPiece && isCabinetBoard(pickedPiece.source) ? pickedPiece.source : null;
+  const removeSelected = () => {
+    if (trim) return removePiece(trim);
+    if (pickedBoard) {
+      const next = removeBoard(design, pickedBoard, profile);
+      if (next === design) return false;
+      apply(next);
+      return setPicked(null);
+    }
+    // With the whole unit shown, a cabinet only marks the place: its menu deletes it.
+    if (sel.kind === "cabinet" && whole) return false;
+    const r = deleteSelection(design, sel, profile);
+    if (!r) return false;
+    onChange(r.design);
+    setSelection(r.select);
+  };
+
   useShortcuts("step", [
     { id: "tab.interior", keys: k.interior, label: ka.interior, group: "view", run: () => setTab("interior") },
     { id: "tab.fronts", keys: k.fronts, label: ka.fronts, group: "view", run: () => setTab("fronts") },
@@ -407,13 +437,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
       if (whole || design.cabinets.length < 2) return false;
       setAlone(false);
     } },
-    { id: "remove", keys: k.remove, label: t.keys.a.remove, group: "selection", run: () => {
-      if (trim) return removePiece(trim);
-      const r = deleteSelection(design, sel, profile);
-      if (!r) return false;
-      onChange(r.design);
-      setSelection(r.select);
-    } },
+    { id: "remove", keys: k.remove, label: t.keys.a.remove, group: "selection", run: removeSelected },
     ...CABINET_PANELS.map((p) => ({ id: `panel.${p}`, keys: k[`${p}Panel`], label: t.ed.menu[p], group: "view" as const, run: () => {
       if (sel.kind !== "cabinet") setSelection(cabinetSelection(cabinetId));
       setPanel(p);
@@ -439,8 +463,9 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
     if (!design.cabinets.some((c) => c.id === id)) return;
     setAlone(true);
     setOverCabinet(null);
+    if (isCabinetBoard(src)) return pickBoard(src);
     setSelection(s ?? cabinetSelection(id));
-  }, [design]);
+  }, [design, pickBoard]);
   // A click in 3D: the selection it names, and the very piece for its grain. On an open front, which the click shuts,
   // the selection stays.
   const selectSource = useCallback((src: string) => {
@@ -464,7 +489,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
           {CHECKS_UI && <WarningsPanel design={design} build={build} onSelect={setSelection} />}
           {target && (
             <PieceBar target={target} onTurn={turnTarget} onTurnFronts={GRAIN_FRONTS.has(target.line.role) ? turnAllFronts : null}
-              texture={textured} onTexture={openTexture} onGroupTexture={() => turn(resetPieceTexture(design, target.pieces))} />
+              texture={textured} onTexture={openTexture} onGroupTexture={() => turn(resetPieceTexture(design, target.pieces))} onDelete={removeSelected} />
           )}
         </Preview3D>
       </Suspense>

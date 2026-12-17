@@ -2,7 +2,7 @@ import { materialKey, materialsOf } from "@timbr/engine";
 import { decorNames, materialName } from "../../lib/textures/decor";
 import {
   addColumnAt, columnMinWidth, setTopSlope, slopeHeightRange, slopeOf, columnSizeRange, equaliseColumns, setCabinetSize, setColumnSize, lookup, merge, mirrorCabinet, nudgeUpright, remove, resolvedNodeOf, setColumnWidth, setFront, setNodeSize, split,
-  addPlinth, fillersOf, joinPlinth, joinTrim, onPlinth, plinthBeside, plinthRun, setPlinthRun, splitPlinth, setFiller, setTrimRun, splitTrim, trimBeside, trimRun, unitSource, updateTrim, worktopOver, pathOfRef, TEMPLATE_IDS, updateCabinet, updateElement, type Design, type PlinthEdit, type TrimRun, type DesignRef, type Element, type Front, type FrontKind, type MaterialSlot,
+  addPlinth, holdsCarcass, missingBoards, putBoardBack, removeCabinet, fillersOf, joinPlinth, joinTrim, onPlinth, plinthBeside, plinthRun, setPlinthRun, splitPlinth, setFiller, setTrimRun, splitTrim, trimBeside, trimRun, unitSource, updateTrim, worktopOver, pathOfRef, TEMPLATE_IDS, updateCabinet, updateElement, type Design, type PlinthEdit, type TrimRun, type DesignRef, type Element, type Front, type FrontKind, type MaterialSlot,
   type ResolvedCabinet, type TemplateId, dimensionStandard, gridHeights, gridWidths, type DimensionSystem,
 } from "@timbr/engine";
 import {
@@ -23,6 +23,7 @@ import { addCabinet, duplicateCabinet, schemaPathOf } from "../../lib/design-edi
 import { boardsForSlot, handleRef, slotsOf } from "../../lib/editor/finish";
 import { putFascia, putWorktop, type Put } from "../../lib/editor/unit-pieces";
 import { frontSlots } from "../../lib/editor/hits";
+import { deleteSelection } from "../../lib/editor/actions";
 import { cabinetSelection, parentSelection, type Selection } from "../../lib/editor/selection";
 import { mm } from "../../lib/format";
 import { Chip } from "../Chip";
@@ -303,6 +304,12 @@ function CabinetMenu({ cabinet, open }: { cabinet: ResolvedCabinet; open: (p: Pa
     );
   };
   const front = api.profile.boards.find((b) => b.id === cabinet.frontBoardId);
+  const missing = missingBoards(cabinet);
+  const boardName = (b: string) => {
+    const [, kind, n] = /^(\D+)(\d*)$/.exec(b)!;
+    const name = m.boards[kind as keyof typeof m.boards];
+    return n ? `${name} · ${t.ed.kinds.column(Number(n) + 1)}` : name;
+  };
   const hardwareCount = api.build.hardware.filter((l) => l.cabinetId === cabinet.id).reduce((n, l) => n + l.quantity, 0);
   return (
     <>
@@ -319,7 +326,24 @@ function CabinetMenu({ cabinet, open }: { cabinet: ResolvedCabinet; open: (p: Pa
           <h2 className="min-w-0 flex-1 truncate text-base font-semibold">{cab.name || m.cabinet}</h2>
         )}
         <InfoTip label={m.cabinet}>{t.ed.hint}</InfoTip>
+        <IconButton label={m.deleteCabinet} hint={api.design.cabinets.length < 2 ? m.lastCabinet : m.deleteCabinet} size="icon-sm" aria-disabled={api.design.cabinets.length < 2 || undefined}
+          className={cn(api.design.cabinets.length < 2 && "opacity-50")} onClick={() => {
+            const r = removeCabinet(api.design, cabinet.id, api.profile);
+            if (r) api.apply(r.design, cabinetSelection(r.next));
+          }}><Trash2 /></IconButton>
       </div>
+      {missing.length > 0 && (
+        <div role="group" aria-label={m.removedBoards} className="grid gap-1.5 border-b border-border-soft px-5 py-3">
+          <span className="text-xs font-medium text-muted-foreground">{m.removedBoards}</span>
+          {missing.map((b) => (
+            <div key={b} className="flex items-center justify-between gap-2">
+              <span className="min-w-0 truncate">{boardName(b)}</span>
+              <Button type="button" variant="outline" size="xs" aria-label={`${m.putBack}: ${boardName(b)}`} onClick={() => api.apply(putBoardBack(api.design, cabinet.id, b))}>{m.putBack}</Button>
+            </div>
+          ))}
+          {missing.some(holdsCarcass) && <p role="status" className="text-xs text-muted-foreground">{m.boardNeeded}</p>}
+        </div>
+      )}
       <nav aria-label={m.cabinet} className="grid grid-cols-1 gap-4 px-2 pt-3">
         <div className="grid gap-1">
           <span className="px-3 text-xs font-medium text-muted-foreground">{m.edit}</span>
@@ -521,7 +545,9 @@ function CabinetPanelView({ panel, cabinet, back }: { panel: CabinetPanel; cabin
       <>
         <OptionCards label={t.ed.base.kind} value={base.kind} onChange={(k) => {
           const { front: _, split: __, ...own } = base;
-          set({ base: { ...own, kind: k } });
+          // A base chosen again comes with both its boards.
+          const removed = cab.removed?.filter((b) => b !== "plinthRear");
+          set({ base: { ...own, kind: k }, removed: removed?.length ? removed : undefined });
         }}
           options={(["plinth", "feet", "none"] as const).map((k) => ({ value: k, label: t.ed.base[k], picture: `base_${k}` as PictureName }))} />
         {base.kind !== "none" && (
@@ -725,7 +751,10 @@ function Inspector({ sel, cabinet }: { sel: Selection; cabinet: ResolvedCabinet 
     }
     case "upright": {
       info = t.ed.info.upright;
-      deleteReason = t.ed.uprightNoDelete;
+      onDelete = () => {
+        const r = deleteSelection(d, sel, p);
+        if (r) api.apply(r.design, r.select);
+      };
       const left = cabinet.columns[sel.index - 1];
       body = left && (
         <>

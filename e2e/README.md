@@ -21,7 +21,7 @@ The first time: `pnpm --filter @timbr/e2e exec playwright install chromium`.
 |---|---|
 | `projects.spec.ts` | first launch, new / edit / duplicate / delete project, .timbr download and open, close |
 | `design.spec.ts` | door triangles pointing at the handle, dimensions, width-change dialog, undo / redo, autosave, add cabinet, niches, cabinet menu, 3D tools, a plinth pointed at in 2D lit in 3D, a cabinet pointed at in the cabinet list lit in 2D and 3D, no checks button |
-| `unit-pieces.spec.ts` | pieces of the unit in Design: a worktop added by key over the run, edited, its board, made shorter, cut, joined, deleted from its panel and the keyboard; a plinth front cut, joined, made shorter, deleted with each answer and put back; undo, reload |
+| `unit-pieces.spec.ts` | pieces of the unit in Design: a worktop added by key over the run, edited, its board, made shorter, cut, joined, deleted from its panel and the keyboard; a plinth front cut, joined, made shorter, deleted with each answer and put back; a side, the bottom and an upright deleted, the warning, put back; a cabinet deleted, the last one kept; undo, reload |
 | `grain.spec.ts` | turning the grain from the parts list, the 3D view (one piece, all fronts, keys) and Build; undo, reload, sheet too small, the arrow's colour in both themes, CSV |
 | `units.spec.ts` | add / rename / duplicate / delete / switch units, "All units" in Build |
 | `build.spec.ts` | front view, parts list, board filter, Hardware tab, 2D / 3D / Sheets, no checks or warnings |

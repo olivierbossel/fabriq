@@ -65,6 +65,12 @@ export const editor3dFr: typeof editor3dEn = {
     handles: "Poignées",
     addCabinet: "Ajouter un caisson",
     unitPieces: "Pièces du meuble",
+    deleteCabinet: "Supprimer le caisson",
+    lastCabinet: "Le dernier caisson reste : supprimez plutôt le meuble",
+    removedBoards: "Planches enlevées",
+    putBack: "Remettre",
+    boardNeeded: "Sans elle, le caisson ne tient pas tout seul.",
+    boards: { sideL: "Côté gauche", sideR: "Côté droit", top: "Dessus", bottom: "Dessous", back: "Dos", plinthRear: "Planche arrière du socle" },
     cabinet: "Caisson",
     summary: (w: string, h: string, d: string) => `${w} × ${h} × ${d}`,
   },
@@ -72,7 +78,6 @@ export const editor3dFr: typeof editor3dEn = {
   delete: "Supprimer",
   deleteKey: "Suppr",
   cantDelete: "Le dernier reste",
-  uprightNoDelete: `Les montants restent${_}; supprimez plutôt une colonne`,
 
   kinds: {
     cabinet: "Caisson",
@@ -266,6 +271,7 @@ export const editor3dFr: typeof editor3dEn = {
 
   /** The piece clicked in 3D or selected (its bar over the view). */
   piece: {
+    delete: "Supprimer cette pièce",
     label: "Pièce",
     texture: "Texture…",
     textureHint: "Une autre texture sur cette pièce seulement",

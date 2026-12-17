@@ -62,6 +62,12 @@ export const editor3dEn = {
     handles: "Handles",
     addCabinet: "Add cabinet",
     unitPieces: "Pieces of the unit",
+    deleteCabinet: "Delete the cabinet",
+    lastCabinet: "The last cabinet stays: delete the unit instead",
+    removedBoards: "Removed boards",
+    putBack: "Put back",
+    boardNeeded: "Without it, the cabinet does not hold together by itself.",
+    boards: { sideL: "Left side", sideR: "Right side", top: "Top", bottom: "Bottom", back: "Back", plinthRear: "Rear plinth board" },
     cabinet: "Cabinet",
     summary: (w: string, h: string, d: string) => `${w} × ${h} × ${d}`,
   },
@@ -69,7 +75,6 @@ export const editor3dEn = {
   delete: "Delete",
   deleteKey: "Delete",
   cantDelete: "The last one stays",
-  uprightNoDelete: "Uprights stay; remove a column instead",
 
   kinds: {
     cabinet: "Cabinet",
@@ -263,6 +268,7 @@ export const editor3dEn = {
 
   /** The piece clicked in 3D or selected (its bar over the view). */
   piece: {
+    delete: "Delete this piece",
     label: "Piece",
     texture: "Texture…",
     textureHint: "Another texture on this piece only",

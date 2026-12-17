@@ -1,4 +1,4 @@
-import { MoveHorizontal, Paintbrush, RotateCwSquare } from "lucide-react";
+import { MoveHorizontal, Paintbrush, RotateCwSquare, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useI18n } from "../../i18n";
@@ -11,13 +11,14 @@ import { TipWithKeys } from "../shell/Keys";
  * The targeted piece over the 3D view: its name, length × width (the length is the grain), the keys that turn it and its
  * texture. `texture`: the piece has one of its own; null: it takes none (glass).
  */
-export function PieceBar({ target, onTurn, onTurnFronts, texture, onTexture, onGroupTexture }: {
+export function PieceBar({ target, onTurn, onTurnFronts, texture, onTexture, onGroupTexture, onDelete }: {
   target: GrainTarget;
   onTurn: () => void;
   onTurnFronts: (() => void) | null;
   texture: { own: boolean } | null;
   onTexture: () => void;
   onGroupTexture: () => void;
+  onDelete: () => void;
 }) {
   const { t, intl } = useI18n();
   const g = t.ed.grain;
@@ -54,6 +55,12 @@ export function PieceBar({ target, onTurn, onTurnFronts, texture, onTexture, onG
               <TooltipContent><TipWithKeys label={t.ed.piece.textureHint} keys={k.pieceTexture} /></TooltipContent>
             </Tooltip>
           )}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button type="button" variant="ghost" size="icon-sm" aria-label={t.ed.piece.delete} aria-keyshortcuts={ariaKeys(k.remove)} onClick={onDelete}><Trash2 /></Button>
+            </TooltipTrigger>
+            <TooltipContent><TipWithKeys label={t.ed.piece.delete} keys={k.remove} /></TooltipContent>
+          </Tooltip>
         </span>
       </div>
       {texture?.own && (

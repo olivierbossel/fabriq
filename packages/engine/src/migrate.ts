@@ -227,7 +227,7 @@ export function downgradeDesign(input: AnyDesignInput): DesignV1Input | null {
     // A top is version 1's only as a level or sloped board between the sides.
     const top = c.top;
     if (top && (top.kind !== "board" || (top.overhang && top.slope) || Object.keys(top).some((k) => k !== "kind" && k !== "slope" && k !== "overhang"))) return null;
-    if (c.back || c.doubleSided) return null;
+    if (c.back || c.doubleSided || c.removed?.length) return null;
     // A base is version 1's as a plinth, feet or none, with a height and a plinth setback.
     if (c.base && Object.keys(c.base).some((k) => k !== "kind" && k !== "height" && k !== "setback")) return null;
     const p = c.placement;

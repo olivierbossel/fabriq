@@ -172,6 +172,9 @@ export function unitRuns(c: ResolvedCabinet): ElevationRect[] {
   return out;
 }
 
+/** The boards of a cabinet without those taken out. */
+const kept = (c: ResolvedCabinet, rects: ElevationRect[]) => (c.removed ? rects.filter((r) => !c.removed!.includes(r.source)) : rects);
+
 /** How high a filler beside the cabinet reaches: its outer column's top (under a slope, the top at that side). */
 function fillerTop(c: ResolvedCabinet, side: "left" | "right"): number {
   const sl = slopeOf(c);
@@ -207,7 +210,7 @@ export function elevationGeometry(c: ResolvedCabinet, _doorGap?: number): Elevat
     }),
   ];
 
-  return { carcass, unit: unitShare(c, B + first.carcassHeight, B + last.carcassHeight), ...insideGeometry(c, null) };
+  return { carcass: kept(c, carcass), unit: unitShare(c, B + first.carcassHeight, B + last.carcassHeight), ...insideGeometry(c, null) };
 }
 
 /** The carcass under a sloped top: sides, the top along the slope, uprights up to it (outlines from the front). */
@@ -224,7 +227,7 @@ function slopedGeometry(c: ResolvedCabinet, sl: NonNullable<ReturnType<typeof sl
     { source: `${c.id}/bottom`, x: t, z: B, w: W - 2 * t, h: t },
     ...c.columns.slice(1).map((col) => shape(`${c.id}/upright${col.index}`, [[col.x - t, B + t], [col.x, B + t], [col.x, ceil(col.x)], [col.x - t, ceil(col.x - t)]])),
   ];
-  return { carcass, unit: unitShare(c, top(0), top(W)), ...insideGeometry(c, sl) };
+  return { carcass: kept(c, carcass), unit: unitShare(c, top(0), top(W)), ...insideGeometry(c, sl) };
 }
 
 /** What is inside the carcass: fixed shelves, dividers, loose shelves, fronts, cut-outs and openings. */

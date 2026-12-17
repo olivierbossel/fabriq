@@ -1,6 +1,7 @@
 import { finishedPieces, mirrorPieces, pieceCarrier, setPieceFinish, slotOfRole, type PieceRef } from "./pieces.ts";
 import type { Cabinet, Column, Compartment, Design, Element, FasciaTrim, FillerTrim, Finish, Front, HandleRef, MaterialRef, MaterialSlot, SplitAxis, TopSlope, Trim, WorktopTrim } from "./design.ts";
 import { fillerOf, freeRun, freeTrimId, trimsJoined, trimsSplit, trimsWithout, trimsWithRun } from "./trims.ts";
+import { columnRuns } from "./carcass.ts";
 import { slopeHeightRange } from "./limits.ts";
 import { elementSlot, frontSlot, resolveMaterial, slotOfRef } from "./materials.ts";
 import type { EngineMessage } from "./messages.ts";
@@ -729,6 +730,12 @@ export function mirrorCabinet(design: Design, cabinetId: string, profile: Compan
     }
     if (c.turned) out.turned = mirrorPieces(c.turned, c.columns.length - 1);
     if (c.finishes) out.finishes = mirrorPieces(c.finishes, c.columns.length - 1);
+    if (c.removed) {
+      // A run is named after its first column: mirrored, its last one.
+      const runs = new Map(columnRuns(resolved).map((r) => [String(r.first), c.columns.length - 1 - r.last]));
+      out.removed = c.removed.map((b) => b.replace(/^side([LR])$/, (_, s) => `side${s === "L" ? "R" : "L"}`)
+        .replace(/^(top|bottom|back)(\d+)$/, (all, kind, n) => (runs.has(n) ? `${kind}${runs.get(n)}` : all))).sort();
+    }
     if (c.top?.slope) out.top = { ...(out.top ?? c.top), slope: { ...c.top.slope, low: c.top.slope.low === "left" ? "right" : "left" } };
     return out;
   });

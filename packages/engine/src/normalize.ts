@@ -260,6 +260,8 @@ export interface ResolvedCabinet {
   worktopOver?: { id: string; z: number; thickness: number };
   /** Keys of the pieces whose grain is turned (grain.ts); absent when none is. */
   turned?: string[];
+  /** Carcass boards taken out, by full source (`c1/sideL`). */
+  removed?: string[];
   doubleSided: boolean;
   /** As given in the design; without one the layout puts the cabinet after the previous one. */
   placement?: { x: number; y: number; z?: number; rotation: 0 | 90 | 180 | 270; against: "wall" | "free" };
@@ -995,6 +997,7 @@ export function resolveCabinet(cab: Cabinet, profile: CompanyProfile, messages: 
   if (cab.hangers?.count) r.hangers = cab.hangers.count;
   const turned = turnedKeys(design, cab);
   if (turned.length) r.turned = turned;
+  if (cab.removed?.length) r.removed = cab.removed.map((b) => `${cab.id}/${b}`);
   // Keep the v1 key order first (readable snapshots).
   return r;
 }

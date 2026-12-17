@@ -63,6 +63,12 @@ export const editor3dDe: typeof editor3dEn = {
     handles: "Griffe",
     addCabinet: "Korpus hinzufügen",
     unitPieces: "Teile des Möbels",
+    deleteCabinet: "Korpus löschen",
+    lastCabinet: "Der letzte Korpus bleibt: stattdessen das Möbel löschen",
+    removedBoards: "Entfernte Bretter",
+    putBack: "Wieder einsetzen",
+    boardNeeded: "Ohne dieses Brett hält der Korpus nicht von selbst zusammen.",
+    boards: { sideL: "Linke Seite", sideR: "Rechte Seite", top: "Oberboden", bottom: "Unterboden", back: "Rückwand", plinthRear: "Hinteres Sockelbrett" },
     cabinet: "Korpus",
     summary: (w: string, h: string, d: string) => `${w} × ${h} × ${d}`,
   },
@@ -70,7 +76,6 @@ export const editor3dDe: typeof editor3dEn = {
   delete: "Löschen",
   deleteKey: "Entf",
   cantDelete: "Das letzte bleibt",
-  uprightNoDelete: "Mittelwände bleiben; stattdessen eine Spalte entfernen",
 
   kinds: {
     cabinet: "Korpus",
@@ -264,6 +269,7 @@ export const editor3dDe: typeof editor3dEn = {
 
   /** The piece clicked in 3D or selected (its bar over the view). */
   piece: {
+    delete: "Dieses Teil löschen",
     label: "Teil",
     texture: "Textur…",
     textureHint: "Eine andere Textur nur auf diesem Teil",

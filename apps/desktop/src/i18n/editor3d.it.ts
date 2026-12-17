@@ -63,6 +63,12 @@ export const editor3dIt: typeof editor3dEn = {
     handles: "Maniglie",
     addCabinet: "Aggiungi modulo",
     unitPieces: "Pezzi del mobile",
+    deleteCabinet: "Elimina il modulo",
+    lastCabinet: "L’ultimo modulo resta: elimina invece il mobile",
+    removedBoards: "Tavole tolte",
+    putBack: "Rimetti",
+    boardNeeded: "Senza questa tavola il modulo non sta insieme da solo.",
+    boards: { sideL: "Fianco sinistro", sideR: "Fianco destro", top: "Top", bottom: "Fondo", back: "Schienale", plinthRear: "Tavola posteriore dello zoccolo" },
     cabinet: "Modulo",
     summary: (w: string, h: string, d: string) => `${w} × ${h} × ${d}`,
   },
@@ -70,7 +76,6 @@ export const editor3dIt: typeof editor3dEn = {
   delete: "Elimina",
   deleteKey: "Canc",
   cantDelete: "L’ultimo resta",
-  uprightNoDelete: "I montanti restano; elimina invece una colonna",
 
   kinds: {
     cabinet: "Modulo",
@@ -264,6 +269,7 @@ export const editor3dIt: typeof editor3dEn = {
 
   /** The piece clicked in 3D or selected (its bar over the view). */
   piece: {
+    delete: "Elimina questo pezzo",
     label: "Pezzo",
     texture: "Texture…",
     textureHint: "Un’altra texture solo su questo pezzo",

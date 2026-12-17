@@ -375,6 +375,11 @@ export const CabinetSchema = z.object({
   turned: z.array(z.object({ source: z.string().min(1), role: z.enum(PART_ROLES) })).optional(),
   /** Pieces with a finish of their own, over their group's (pieces.ts); `source` as in `turned`. */
   finishes: z.array(PieceFinishSchema).optional(),
+  /**
+   * Carcass boards taken out (boards.ts), named as in `turned`: "sideL", "bottom", "plinthRear"; with columns of their
+   * own size "top2", "back0"… The openings keep their sizes.
+   */
+  removed: z.array(z.string().min(1)).optional(),
   /** Columns from left to right. */
   columns: z.array(ColumnSchema).min(1),
 });

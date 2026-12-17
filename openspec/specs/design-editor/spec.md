@@ -305,3 +305,17 @@ Leaving a size field SHALL apply only what was typed since it last showed the de
 #### Scenario: Enter then leave at once
 - **WHEN** the user types a height, presses Enter and leaves the field at once
 - **THEN** the new height stays
+
+### Requirement: Editing the pieces of the unit
+The cabinet menu SHALL list the pieces of the unit on the cabinet (worktop, fascia, plinth front) and add those that are missing. The panel of a worktop, a fascia or a plinth front SHALL set the cabinets it runs from and to, cut it after a cabinet, join it with the next one and delete it; a worktop's SHALL also set its thickness, overhangs and board. Deleting a plinth front SHALL ask whether the cabinets keep their height or stand on the floor, lower by the plinth's height with the same openings. Each change SHALL be one undo step.
+
+#### Scenario: Deleting a plinth front down to the floor
+- **WHEN** the user deletes the plinth front (80 mm) of 2000 mm high cabinets and chooses "Down to the floor"
+- **THEN** the cabinets are 1920 mm high, stand on the floor and their openings have not changed
+
+### Requirement: Deleting boards and cabinets
+Every board of a cabinet SHALL be deletable, with the Delete key or from the bar of the targeted piece. An upright SHALL give its space to the column on its left; the contents of the column on its right go. The cabinet menu SHALL list the boards taken out, say when the cabinet no longer holds together, and put each one back. A cabinet SHALL be deletable from its menu, and with the Delete key only when it is shown alone with no piece picked; the last one SHALL stay.
+
+#### Scenario: Deleting a side
+- **WHEN** the user clicks the left side and presses Delete
+- **THEN** the side is gone and the menu offers to put it back

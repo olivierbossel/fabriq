@@ -132,3 +132,65 @@ test.describe("Plinth front", () => {
     await expect(total.first()).toBeVisible();
   });
 });
+
+test.describe("Boards of a cabinet", () => {
+  const board = (page: Page, id: string) => page.getByRole("region", { name: "2D" }).locator(`[data-source="c1/${id}"]`);
+
+  test("a side is deleted from the keyboard, with a warning, kept after a reload and put back", async ({ app, page }) => {
+    await app.openSample();
+    await board(page, "sideL").click();
+    await page.keyboard.press("Delete");
+    await expect(board(page, "sideL")).toHaveCount(0);
+    const removed = editor(page).getByRole("group", { name: "Removed boards" });
+    await expect(removed.getByText("Left side")).toBeVisible();
+    await expect(removed.getByRole("status")).toHaveText(/does not hold together/);
+    await saved(app, /removed\W+sideL/);
+    await page.reload();
+    await expect(board(page, "bottom")).toBeVisible();
+    await expect(board(page, "sideL")).toHaveCount(0);
+    await removed.getByRole("button", { name: "Put back: Left side" }).click();
+    await expect(board(page, "sideL")).toHaveCount(1);
+    await expect(removed).toHaveCount(0);
+  });
+
+  test("the bottom is deleted from the bar over the 3D view; undo brings it back", async ({ app, page }) => {
+    await app.openSample();
+    // Its left end: a drawer front covers the middle.
+    await board(page, "bottom").click({ position: { x: 12, y: 2 } });
+    await page.getByRole("group", { name: "Piece" }).getByRole("button", { name: "Delete this piece" }).click();
+    await expect(board(page, "bottom")).toHaveCount(0);
+    await undo(page);
+    await expect(board(page, "bottom")).toHaveCount(1);
+  });
+
+  test("an upright is deleted: its two columns become one", async ({ app, page }) => {
+    await app.openSample();
+    await expect(board(page, "upright2")).toHaveCount(1);
+    await board(page, "upright1").click({ position: { x: 1, y: 8 } });
+    await editor(page).getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(board(page, "upright2")).toHaveCount(0);
+    await expect(board(page, "upright1")).toHaveCount(1);
+    await undo(page);
+    await expect(board(page, "upright2")).toHaveCount(1);
+  });
+});
+
+test("a cabinet is deleted from its menu or the keyboard; the last one stays", async ({ app, page }) => {
+  await twoCabinets(app);
+  const view = page.getByRole("img", { name: /^3D view of 2 cabinets/ });
+  // With the whole unit shown, Delete does not touch the cabinets.
+  await page.keyboard.press("Delete");
+  await expect(view).toBeVisible();
+  await editor(page).getByRole("button", { name: "Delete the cabinet" }).click();
+  await expect(view).toBeHidden();
+  const last = editor(page).getByRole("button", { name: "Delete the cabinet" });
+  await expect(last).toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Delete");
+  await expect(page.getByRole("region", { name: "2D" }).locator('[data-source="c1/sideL"]')).toHaveCount(1);
+  await undo(page);
+  await expect(view).toBeVisible();
+  // Shown alone, the Delete key removes it.
+  await page.keyboard.press("]");
+  await page.keyboard.press("Delete");
+  await expect(view).toBeHidden();
+});
