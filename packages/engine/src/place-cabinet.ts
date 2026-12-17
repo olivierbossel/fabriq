@@ -11,13 +11,17 @@ import { wallUnitsFollow } from "./wall-units-follow.ts";
 /**
  * Putting a cabinet beside or above another one. On the floor it takes its place in the row and the ones after it move
  * along, with the wall units over them. Off the floor (above a cabinet, or beside a wall unit) it has a place of its own,
- * which must be free.
+ * which must be free. Below a floor cabinet a new one takes its place in the row and the cabinet stands on it, lifted.
  */
 
 /** What can hang on the wall or stand on another cabinet: with doors, with a lift-up door, or open with a shelf. */
 export const WALL_TEMPLATE_IDS = ["doors", "lift_up", "open"] as const;
 export type WallTemplateId = (typeof WALL_TEMPLATE_IDS)[number];
-export type CabinetSide = "left" | "right" | "above";
+export type CabinetSide = "left" | "right" | "above" | "below";
+/** What can go under a cabinet: with doors, with drawers, or open with a shelf. */
+export const BELOW_TEMPLATE_IDS = ["doors", "drawers", "open"] as const;
+export type BelowTemplateId = (typeof BELOW_TEMPLATE_IDS)[number];
+type BoxKind = WallTemplateId | BelowTemplateId;
 
 /** Why a cabinet cannot go there: something is in that place, or the cabinet is turned in the room. */
 export type PlaceRefusal = "taken" | "turned";
@@ -30,13 +34,21 @@ const WALL_UNIT = { height: 720, depth: 330, gap: 450 };
 const TOP_BOX = 400;
 /** One door up to this width, two beyond. */
 const ONE_DOOR = 600;
+/** A cabinet put under a floor cabinet, which stands on it. */
+const UNDER_BOX = 400;
+/** Below this, the space under a raised cabinet is too small for one. */
+const MIN_UNDER = 150;
 
 const raised = (c: Cabinet) => (c.placement?.z ?? 0) > 0;
 type Size = Pick<Cabinet, "width" | "height" | "depth">;
 
-/** Where a cabinet can go on a side of `cabinetId`: in the floor row, at a place of its own, or not at all. */
+/**
+ * Where a cabinet can go on a side of `cabinetId`: in the floor row, at a place of its own, under it in the floor row
+ * (`lift`: the cabinet then stands on it), or not at all.
+ */
 export type CabinetPlace =
   | { floor: true }
+  | { floor: true; lift: true; size: Size }
   | { floor: false; at: { x: number; y: number; z: number }; size: Size }
   | { refused: PlaceRefusal };
 
@@ -50,13 +62,24 @@ export function placeBeside(design: Design, cabinets: readonly ResolvedCabinet[]
   const cab = design.cabinets[i];
   if (!cab) return { refused: "taken" };
   if (cab.placement?.rotation) return { refused: "turned" };
-  if (side !== "above" && !raised(cab)) return { floor: true };
+  // Its box as tall as UNDER_BOX, on the cabinet's base.
+  const baseHeight = cabinets.find((c) => c.id === cabinetId)?.baseHeight ?? 0;
+  if (side === "below" && !raised(cab)) return { floor: true, lift: true, size: { width: cab.width, height: round1(UNDER_BOX + baseHeight), depth: cab.depth } };
+  if (side !== "above" && side !== "below" && !raised(cab)) return { floor: true };
   const x = carcassX(design);
   const y = cab.placement?.y ?? 0;
   const z = cab.placement?.z ?? 0;
   let size: Size = { width: cab.width, height: cab.height, depth: cab.depth };
   let at = { x: side === "left" ? x[i]! - fillersOf(design, cab.id).left - cab.width : x[i]! + cab.width + fillersOf(design, cab.id).right, y, z };
-  if (side === "above") {
+  if (side === "below") {
+    // From the top of what is under it, or the floor, up to its bottom.
+    const ground = Math.max(0, ...design.cabinets.map((c, k) => ({ c, k }))
+      .filter(({ c, k }) => c.id !== cab.id && !c.placement?.rotation && overlap(x[k]!, c.width, x[i]!, cab.width) && (c.placement?.z ?? 0) + c.height <= z + 1)
+      .map(({ c }) => (c.placement?.z ?? 0) + c.height));
+    if (z - ground < MIN_UNDER) return { refused: "taken" };
+    size = { width: cab.width, height: round1(z - ground), depth: cab.depth };
+    at = { x: x[i]!, y, z: ground };
+  } else if (side === "above") {
     const over = cabinets.find((c) => c.id === cabinetId)?.worktopOver;
     const top = z + (over ? over.z + over.thickness : cab.height);
     if (!raised(cab) && top < TALL) {
@@ -81,26 +104,36 @@ const overlap = (a: number, la: number, b: number, lb: number) => Math.min(a + l
 
 const leaf = (more: Partial<Compartment> = {}): Cabinet["columns"] => [{ id: "col0", root: { id: "root", ...more } }];
 
-function wallCabinet(kind: WallTemplateId, id: string, name: string | undefined, size: Size): Cabinet {
+function wallCabinet(kind: BoxKind, id: string, name: string | undefined, size: Size): Cabinet {
+  if (kind === "drawers") {
+    const count = Math.max(1, Math.min(4, Math.round(size.height / 200)));
+    return { id, ...(name ? { name } : {}), ...size, columns: leaf({ elements: [{ id: "drawers", type: "drawers", count }] }) };
+  }
   const shelf = { elements: [{ id: "shelf0", type: "shelf" as const }] };
   const door = kind === "lift_up" ? "lift_up" as const : size.width > ONE_DOOR ? "double" as const : "hinged_left" as const;
   return { id, ...(name ? { name } : {}), ...size, columns: leaf({ ...shelf, ...(kind === "open" ? {} : { front: { kind: door } }) }) };
 }
 
 /** The kinds of cabinet that make sense at a place. */
-export const templatesAt = (place: CabinetPlace): readonly (TemplateId | WallTemplateId)[] => ("floor" in place ? (place.floor ? TEMPLATE_IDS : WALL_TEMPLATE_IDS) : []);
+export const templatesAt = (place: CabinetPlace, side?: CabinetSide): readonly (TemplateId | BoxKind)[] =>
+  ("refused" in place ? [] : side === "below" ? BELOW_TEMPLATE_IDS : place.floor ? TEMPLATE_IDS : WALL_TEMPLATE_IDS);
 
 /**
  * Adds a cabinet on a side of `cabinetId`. On the floor an empty one takes the size of the cabinet it stands beside.
  * The design itself when there is no place (`placeBeside` says why).
  */
 export function addCabinetBeside(design: Design, cabinets: readonly ResolvedCabinet[], profile: CompanyProfile, cabinetId: string, side: CabinetSide,
-  kind: TemplateId | WallTemplateId, name?: string, options: TemplateOptions = {}): EditResult {
+  kind: TemplateId | BoxKind, name?: string, options: TemplateOptions = {}): EditResult {
   const place = placeBeside(design, cabinets, profile, cabinetId, side);
   if ("refused" in place) return { design };
   const id = nextCabinetId(design);
+  if (side === "below" && !(BELOW_TEMPLATE_IDS as readonly string[]).includes(kind)) return { design };
+  if ("lift" in place) {
+    const baseHeight = cabinets.find((c) => c.id === cabinetId)?.baseHeight ?? 0;
+    return liftOnto(design, cabinetId, wallCabinet(kind as BelowTemplateId, id, name, place.size), baseHeight);
+  }
   if (!place.floor) {
-    if (!(WALL_TEMPLATE_IDS as readonly string[]).includes(kind)) return { design };
+    if (side !== "below" && !(WALL_TEMPLATE_IDS as readonly string[]).includes(kind)) return { design };
     return insertRaised(design, cabinetId, { ...wallCabinet(kind as WallTemplateId, id, name, place.size), placement: place.at });
   }
   if (!(TEMPLATE_IDS as readonly string[]).includes(kind)) return { design };
@@ -108,6 +141,32 @@ export function addCabinetBeside(design: Design, cabinets: readonly ResolvedCabi
   let cabinet = templateCabinet(kind as TemplateId, id, name, options);
   if (kind === "free_form") cabinet = { ...cabinet, width: like.width, height: like.height, depth: like.depth, ...(like.base ? { base: baseOf(like) } : {}) };
   return insertOnFloor(design, cabinetId, side as "left" | "right", cabinet);
+}
+
+/**
+ * Puts `under` (its height base included) in the floor row where `cabinetId` stands, with its base, and stands the
+ * cabinet on it without its base (`baseHeight`): the carcass is as it was, lifted by the height of the new one's box. The fillers beside it go
+ * to the new cabinet, and the cabinets standing on it or hanging over it rise by as much. Nothing else moves.
+ */
+export function liftOnto(design: Design, cabinetId: string, under: Cabinet, baseHeight: number): EditResult {
+  const i = design.cabinets.findIndex((c) => c.id === cabinetId);
+  const cab = design.cabinets[i];
+  if (!cab || raised(cab) || cab.placement?.rotation) return { design };
+  const x = carcassX(design);
+  const y = cab.placement?.y ?? 0;
+  const by = round1(under.height - baseHeight);
+  const top = cab.height;
+  const { base: _base, ...lifted } = cab;
+  const stacked = (c: Cabinet, k: number) => raised(c) && !c.placement?.rotation && overlap(x[k]!, c.width, x[i]!, cab.width) && (c.placement?.z ?? 0) >= top - 1;
+  const cabinets = design.cabinets.flatMap((c, k): Cabinet[] => {
+    if (k === i) {
+      const below: Cabinet = { ...under, ...(cab.base ? { base: baseOf(cab) } : {}), ...(cab.placement ? { placement: { x: cab.placement.x, y } } : {}) };
+      return [below, { ...lifted, height: round1(cab.height - baseHeight), placement: { x: round1(x[i]!), y, z: round1(under.height) } }];
+    }
+    return stacked(c, k) ? [{ ...c, placement: { ...c.placement!, z: round1(c.placement!.z! + by) } }] : [c];
+  });
+  const trims = design.trims?.map((t) => (t.kind === "filler" && t.cabinet === cabinetId ? { ...t, cabinet: under.id } : t));
+  return { design: { ...design, cabinets, ...(trims ? { trims } : {}) }, ref: { cabinetId: under.id } };
 }
 
 /** A cabinet's base without what it says about its plinth front board, which is a piece of the unit. */

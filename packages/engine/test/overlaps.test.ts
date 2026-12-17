@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Design } from "../src/design.ts";
 import {
-  addCabinetFromTemplate, cabinetOverlaps, freePlace, keepApart, moveCabinet, parseDesign, parseProfile, pasteCabinet, removeCabinet, resolvedCabinetOf, sampleSwissWorkshop, separate,
+  addCabinetBeside, BELOW_TEMPLATE_IDS, addCabinetFromTemplate, cabinetOverlaps, freePlace, keepApart, moveCabinet, parseDesign, parseProfile, pasteCabinet, removeCabinet, resolvedCabinetOf, sampleSwissWorkshop, separate,
   setCabinetSize, setCabinetWidth, setFiller, updateCabinet, wallUnitsFollow,
 } from "../src/index.ts";
 
@@ -149,6 +149,7 @@ describe("whatever the edits", () => {
           add: () => addCabinetFromTemplate(d, pick(["bookcase", "sideboard"]), c.id).design,
           paste: () => pasteCabinet(d, d.cabinets.map((y) => resolvedCabinetOf(d, y.id, profile)!), profile, pick(d.cabinets).id, { kind: "cabinet", cabinet: c }).design,
           filler: () => setFiller(d, c.id, pick(["left", "right"]), pick([0, 100])),
+          below: () => addCabinetBeside(d, d.cabinets.map((y) => resolvedCabinetOf(d, y.id, profile)!), profile, c.id, "below", pick(BELOW_TEMPLATE_IDS)).design,
           place: () => (c.placement ? updateCabinet(d, c.id, { placement: { ...c.placement, x: rnd(4000) } }) : d),
         };
         const op = pick(Object.keys(ops));
