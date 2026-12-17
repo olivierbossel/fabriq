@@ -18,7 +18,7 @@ import { cabinetSelection, childSelection, parentSelection, selectionMatcher, se
 import { duplicateCabinet } from "../../lib/design-edit";
 import { evaluate } from "../../lib/evaluate";
 import { mm } from "../../lib/format";
-import { ariaKeys, KEYMAP, useShortcuts } from "../../lib/shortcuts";
+import { KEYMAP, useShortcuts } from "../../lib/shortcuts";
 import { GRAIN_FRONTS, grainTarget, pieceKey, turnFronts, turnLine, type GrainTarget } from "../../lib/editor/grain";
 import { focusField, selectionColumn } from "../../lib/editor/column-size";
 import { openCabinetPanel, slopeTop } from "../../lib/editor/slope";
@@ -33,8 +33,8 @@ import { PieceTextureDialog } from "../textures/PieceTextureDialog";
 import { pieceTexture, resetPieceTexture, takesTexture } from "../../lib/editor/piece-texture";
 import { ElevationEditor } from "./ElevationEditor";
 import { PickerDialog } from "../shell/PickerDialog";
+import { CabinetSelect } from "../CabinetSelect";
 import { FurnitureElevation } from "../FurnitureElevation";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { OptionCards } from "./OptionCards";
 import { SidePanel } from "./SidePanel";
 import { CHECKS_UI } from "../../lib/features";
@@ -426,6 +426,8 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
   // The whole-unit view: the cabinet under the pointer lights up in 3D; a click opens it for editing, with the piece
   // clicked (a door, a shelf) selected.
   const [overCabinet, setOverCabinet] = useState<string | null>(null);
+  // The one pointed at in the open cabinet list.
+  const [menuCabinet, setMenuCabinet] = useState<string | null>(null);
   const openSource = useCallback((src: string) => {
     // A piece of the unit is selected where it is: it opens no cabinet.
     const piece = trimIdOfSource(src);
@@ -456,7 +458,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
       <Suspense fallback={<p className="absolute inset-x-4 top-16 text-xs text-muted-foreground" role="status">{t.preview3d.loading}</p>}>
         <Preview3D keys="design" layout={shownBuild.layout} cabinets={shownBuild.cabinets} boards={profile.boards} finishOf={finishOf} activePart={hovered} onHoverPart={setHovered}
           fittings={fittings}
-          onSelectSource={selectSource} onPickPiece={pickPiece} grainOf={grainOf} isSelected={isSelected} litCabinet={whole ? overCabinet : null} litSource={whole ? overPiece : null} focus={cabinetId} open={open} onOpenChange={setOpen}>
+          onSelectSource={selectSource} onPickPiece={pickPiece} grainOf={grainOf} isSelected={isSelected} litCabinet={menuCabinet ?? (whole ? overCabinet : null)} litSource={whole ? overPiece : null} focus={cabinetId} open={open} onOpenChange={setOpen}>
           {CHECKS_UI && <WarningsPanel design={design} build={build} onSelect={setSelection} />}
           {target && (
             <PieceBar target={target} onTurn={turnTarget} onTurnFronts={GRAIN_FRONTS.has(target.line.role) ? turnAllFronts : null}
@@ -478,13 +480,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
           </TabsList>
         </Tabs>
         {shownBuild.cabinets.length > 1 && (
-          <Select value={whole ? "all" : cabinetId} onValueChange={(v) => showCabinet(v === "all" ? null : v)}>
-            <SelectTrigger size="sm" aria-label={t.editor.cabinet} aria-keyshortcuts={ariaKeys(k.nextCabinet)} className="floating h-9 min-w-0 shadow-none"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{t.project.wholeUnit}</SelectItem>
-              {shownBuild.cabinets.map((c, i) => <SelectItem key={c.id} value={c.id}>{t.editor.cabinetOption(i + 1, c.name || c.id)}</SelectItem>)}
-            </SelectContent>
-          </Select>
+          <CabinetSelect cabinets={shownBuild.cabinets} value={whole ? null : cabinetId} onChange={showCabinet} onPoint={setMenuCabinet} keys={k.nextCabinet} className="floating h-9" />
         )}
         <div className="flex-1" />
         {compact && (
@@ -499,7 +495,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
         {whole
           ? <FurnitureElevation cabinets={shownBuild.cabinets} doorGap={profile.construction.doorGap} boards={profile.boards} fronts={tab !== "interior"}
               highlight={(src) => (trim ? isSelected(src) : sel.kind === "cabinet" ? src === cabinetId : isSelected(src))}
-              onHoverCabinet={setOverCabinet} onHoverSource={(src) => setOverPiece(src && trimIdOfSource(src) ? src : null)} onPick={openSource} />
+              litCabinet={menuCabinet} onHoverCabinet={setOverCabinet} onHoverSource={(src) => setOverPiece(src && trimIdOfSource(src) ? src : null)} onPick={openSource} />
           : <ElevationEditor cabinet={cabinet} ruler={ruler} />}
       </div>
       {!current && !draft ? (
