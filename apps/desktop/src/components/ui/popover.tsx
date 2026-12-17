@@ -1,4 +1,5 @@
 import * as React from "react"
+import { ContextMenuHost } from "../context-menu/ContextMenu"
 import { cn } from "@/lib/utils"
 import { Popover as PopoverPrimitive } from "radix-ui"
 
@@ -16,6 +17,7 @@ function PopoverTrigger({
 
 function PopoverContent({
   className,
+  children,
   align = "center",
   sideOffset = 4,
   ...props
@@ -31,7 +33,10 @@ function PopoverContent({
           className
         )}
         {...props}
-      />
+      >
+        {children}
+        <ContextMenuHost />
+      </PopoverPrimitive.Content>
     </PopoverPrimitive.Portal>
   )
 }

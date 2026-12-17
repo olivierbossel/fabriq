@@ -16,6 +16,8 @@ import { addTextureFolder, removeTextureFolder, scanTextureFolder, updateTexture
 import { folderPlace } from "../../lib/textures/folder-list";
 import type { FolderNode } from "../../lib/textures/group";
 import { NumberField, TextField } from "../Field";
+import type { MenuItem } from "../../lib/context-menu/types";
+import { useMenuArea } from "../context-menu/context";
 import { FolderDialog } from "../folders/FolderDialog";
 import { InfoTip } from "../InfoTip";
 
@@ -130,7 +132,7 @@ function FolderRows({ source: s, place, onPlace, onEdit, onRemove, onLocate }: {
     const shown = open.has(key);
     return (
       <li key={key}>
-        <div className={cn("group flex items-center rounded-md", here && current)} style={{ paddingLeft: `${depth * 0.875}rem` }}>
+        <div {...(depth === 0 ? area : {})} className={cn("group flex items-center rounded-md", here && current)} style={{ paddingLeft: `${depth * 0.875}rem` }}>
           {children.length > 0 ? (
             <button type="button" aria-expanded={shown} aria-label={x.expand(label)} onClick={() => toggle(key)}
               className="grid h-9 w-6 shrink-0 place-items-center rounded-md text-muted-foreground hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50">
@@ -157,6 +159,14 @@ function FolderRows({ source: s, place, onPlace, onEdit, onRemove, onLocate }: {
       </li>
     );
   };
+  const actions: Array<MenuItem | "-"> = [
+    ...(s.missing || s.error === "auth" || s.error === "not_found" || s.error === "denied" ? [{ id: "locate", label: x.locate, icon: MapPin, run: onLocate }] : []),
+    ...(s.missing ? [] : [{ id: "refresh", label: x.refresh, icon: RefreshCw, disabled: s.scanning !== null, run: () => void scanTextureFolder(id) }]),
+    { id: "edit", label: x.edit, icon: Pencil, run: onEdit },
+    "-",
+    { id: "remove", label: x.remove, icon: Trash2, run: onRemove },
+  ];
+  const area = useMenuArea(() => ({ label: name, items: actions }));
   return line("", name, s.textures.length, s.tree, 0, (
     <>
       {state && <span role="status" aria-label={`${name}: ${state.text}`} className="mr-1 text-muted-foreground">{state.icon}</span>}
@@ -165,13 +175,7 @@ function FolderRows({ source: s, place, onPlace, onEdit, onRemove, onLocate }: {
           <Button type="button" variant="ghost" size="icon-xs" aria-label={x.menu(name)} className="shrink-0 text-muted-foreground"><MoreHorizontal /></Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
-          {s.missing || s.error === "auth" || s.error === "not_found" || s.error === "denied"
-            ? <DropdownMenuItem onSelect={onLocate}><MapPin />{x.locate}</DropdownMenuItem>
-            : null}
-          {!s.missing && <DropdownMenuItem disabled={s.scanning !== null} onSelect={() => void scanTextureFolder(id)}><RefreshCw />{x.refresh}</DropdownMenuItem>}
-          <DropdownMenuItem onSelect={onEdit}><Pencil />{x.edit}</DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={onRemove}><Trash2 />{x.remove}</DropdownMenuItem>
+          {actions.map((a, i) => (a === "-" ? <DropdownMenuSeparator key={i} /> : <DropdownMenuItem key={a.id} disabled={a.disabled} onSelect={() => void a.run?.()}>{a.icon && <a.icon />}{a.label}</DropdownMenuItem>))}
         </DropdownMenuContent>
       </DropdownMenu>
     </>

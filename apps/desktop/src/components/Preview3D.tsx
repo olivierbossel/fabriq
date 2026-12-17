@@ -53,6 +53,12 @@ const FOV = 30;
  */
 /** Lighter than the ink and strong: a little dark blue over wood turns it grey. */
 const SELECT_TINT = "#3d82f0";
+/** A piece right-clicked in 3D, with a point just in front of the face pointed at (layout coordinates, mm). */
+/** `piece` null: hardware picked by itself (a clothes rail), which has no board. */
+export interface MenuPiece { source: string; piece: PieceRef | null; at: { x: number; y: number; z: number } | null }
+
+/** How far in front of a face a right click looks for the niche it opens on, mm. */
+const OFF_FACE = 12;
 const easeOut = (x: number) => 1 - (1 - x) ** 3;
 
 interface Props {
@@ -80,6 +86,8 @@ interface Props {
   /** Fronts open (controlled); without it the view keeps its own toggle. */
   open?: boolean | undefined;
   onOpenChange?: ((open: boolean) => void) | undefined;
+  /** Editing: the piece right-clicked, before the menu opens (a place in the layout only with the view at rest). */
+  onMenuPiece?: ((hit: MenuPiece) => void) | undefined;
   /** Extra floating controls (the editor's checks and undo). */
   children?: ReactNode;
   /** The step whose keys drive the view (O, X, Y, ., and ⌥1–4 for the camera in Design); none without it. */
@@ -116,7 +124,7 @@ function webglAvailable(): boolean {
 }
 
 /** 3D view of the placed parts. Loaded on demand (three.js is a separate chunk). */
-export default function Preview3D({ layout, boards, cabinets, activePart, onHoverPart, onSelectSource, onPickPiece, grainOf, isSelected, litCabinet, litSource, focus, open: openProp, onOpenChange, children, keys: keyStep, finishOf, fittings, clashing }: Props) {
+export default function Preview3D({ layout, boards, cabinets, activePart, onHoverPart, onSelectSource, onPickPiece, onMenuPiece, grainOf, isSelected, litCabinet, litSource, focus, open: openProp, onOpenChange, children, keys: keyStep, finishOf, fittings, clashing }: Props) {
   const { t } = useI18n();
   const [hideFronts, setHideFronts] = useState(false);
   const [exploded, setExploded] = useState(false);
@@ -189,7 +197,7 @@ export default function Preview3D({ layout, boards, cabinets, activePart, onHove
         <Lights layout={layout} />
         <Camera layout={layout} view={view} exploded={exploded} zoom={zoom} reducedMotion={reducedMotion} open={open ? motions : undefined} />
         <Parts fittings={fittings ?? NO_FITTINGS} layout={layout} boards={boards} finishOf={finishOf} activePart={activePart} hideFronts={hideFronts} exploded={exploded} open={open} full={full} amounts={resolved?.amounts ?? EMPTY}
-          info={info} frontsScene={frontsScene} interact={interact} handles={handles} reducedMotion={reducedMotion} onHoverPart={onHoverPart} onSelectSource={onSelectSource} onPickPiece={onPickPiece} grainOf={grainOf} isSelected={isSelected} litCabinet={litCabinet ?? null} litSource={litSource ?? null} colors={colors} />
+          info={info} frontsScene={frontsScene} interact={interact} handles={handles} reducedMotion={reducedMotion} onHoverPart={onHoverPart} onSelectSource={onSelectSource} onPickPiece={onPickPiece} onMenuPiece={onMenuPiece} grainOf={grainOf} isSelected={isSelected} litCabinet={litCabinet ?? null} litSource={litSource ?? null} colors={colors} />
         {clashing && clashing.size > 0 && !exploded && layout.cabinets.filter((c) => clashing.has(c.cabinetId)).map((c) => <Clash key={c.cabinetId} place={c} color={colors.clash} />)}
         {dimensions && <Dimensions layout={cabinetLayout(layout, focus)} />}
       </Canvas>
@@ -343,7 +351,7 @@ interface SceneColors {
 
 const EMPTY: ReadonlyMap<string, number> = new Map();
 
-function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, open, full: motions, amounts, info, frontsScene, interact, handles, reducedMotion, onHoverPart, onSelectSource, onPickPiece, grainOf, isSelected, litCabinet, litSource, colors, fittings }: {
+function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, open, full: motions, amounts, info, frontsScene, interact, handles, reducedMotion, onHoverPart, onSelectSource, onPickPiece, onMenuPiece, grainOf, isSelected, litCabinet, litSource, colors, fittings }: {
   colors: SceneColors;
   fittings: readonly SceneFitting[];
   layout: PartLayout;
@@ -364,6 +372,7 @@ function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, ope
   onHoverPart: (partId: string | null) => void;
   onSelectSource?: ((source: string) => void) | undefined;
   onPickPiece?: ((piece: PieceRef) => void) | undefined;
+  onMenuPiece?: ((hit: MenuPiece) => void) | undefined;
   grainOf?: ReadonlySet<string> | undefined;
   isSelected?: ((source: string) => boolean) | undefined;
   litCabinet: string | null;
@@ -506,6 +515,11 @@ function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, ope
       e.stopPropagation();
       onSelectSource(source);
     },
+    onContextMenu: (e: ThreeEvent<MouseEvent>) => {
+      if (!onMenuPiece) return;
+      e.stopPropagation();
+      onMenuPiece({ source, piece: null, at: null });
+    },
   });
 
   // A lit line hidden behind the fronts (shelves, drawer boxes) shows through them: the fronts turn translucent.
@@ -550,6 +564,17 @@ function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, ope
     e.stopPropagation();
     onSelectSource(p.source);
   };
+  const menu = (p: PlacedPart) => (e: ThreeEvent<MouseEvent>) => {
+    if (!onMenuPiece) return;
+    e.stopPropagation();
+    let at = null;
+    if (root.current && e.face && !exploded && !motions.has(p.source)) {
+      const v = root.current.worldToLocal(e.point.clone());
+      const n = e.face.normal;
+      at = { x: v.x + n.x * OFF_FACE, y: -(v.z + n.z * OFF_FACE), z: v.y + n.y * OFF_FACE };
+    }
+    onMenuPiece({ source: p.source, piece: { source: p.source, role: p.role }, at });
+  };
 
 
   const part = (x: (typeof placed)[number], pivot: Vec3) => {
@@ -574,7 +599,7 @@ function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, ope
       <group key={i} ref={(g) => { if (g) groups.current.set(i, g); else groups.current.delete(i); }}
         position={[at[0] - pivot[0], at[1] - pivot[1], at[2] - pivot[2]]}>
         <mesh geometry={shaped?.geometry ?? textured?.geometry ?? unitBox} material={material} scale={textured || shaped ? 1 : size} castShadow={!glass} receiveShadow
-          onPointerOver={over(p)} onPointerOut={() => !fronts.dragging() && onHoverPart(null)} onClick={click(p)} {...(movedBy.has(i) ? {} : fronts.still)} />
+          onPointerOver={over(p)} onPointerOut={() => !fronts.dragging() && onHoverPart(null)} onClick={click(p)} onContextMenu={menu(p)} {...(movedBy.has(i) ? {} : fronts.still)} />
         <lineSegments geometry={shaped?.edges ?? unitEdges} material={chosen || lit ? edges.lit : ghosted || glass ? edges.ghost : edges.normal} scale={shaped ? 1 : size} raycast={() => null} />
         {grainOf?.has(pieceKey(p)) && <GrainArrow piece={p} color={colors.highlight} />}
       </group>

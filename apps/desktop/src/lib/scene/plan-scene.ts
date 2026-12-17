@@ -51,13 +51,13 @@ export function planToEdit(plan: RoomPlan, settings: Pick<SceneSettings, "placem
   return matchSpots({ ...p, spots }, units);
 }
 
-/** Adds the place of a unit, where it stands now or in the middle of the room. */
-export function addSpot(plan: RoomPlan, unit: PlanUnit | null): { plan: RoomPlan; id: string } {
+/** Adds the place of a unit, at a point or in the middle of the room. */
+export function addSpot(plan: RoomPlan, unit: PlanUnit | null, at: readonly [number, number] | null = null): { plan: RoomPlan; id: string } {
   const id = freshId(plan, "f");
   const xs = plan.walls.map((w) => w.x);
   const ys = plan.walls.map((w) => w.y);
   const spot = {
-    id, x: round((Math.min(...xs) + Math.max(...xs)) / 2), y: round((Math.min(...ys) + Math.max(...ys)) / 2),
+    id, x: round(at?.[0] ?? (Math.min(...xs) + Math.max(...xs)) / 2), y: round(at?.[1] ?? (Math.min(...ys) + Math.max(...ys)) / 2),
     width: round(unit?.width ?? 1200), depth: round(unit?.depth ?? 600), rotation: 0, meuble: unit?.id ?? null, origin: "edited" as const,
   };
   return { plan: { ...plan, spots: [...plan.spots, spot] }, id };

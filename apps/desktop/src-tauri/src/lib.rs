@@ -1,6 +1,7 @@
 mod ai;
 mod appearance;
 mod calibration;
+mod clipboard;
 mod close_guard;
 mod downloads_watch;
 mod dropped_files;
@@ -42,6 +43,8 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         // Used from Rust only (updates.rs), like the dialogs.
         .plugin(tauri_plugin_updater::Builder::new().build())
+        // Used from Rust only (clipboard.rs), like the dialogs.
+        .plugin(tauri_plugin_clipboard_manager::init())
         // Size, position, maximised and fullscreen; restored by window_session before the window is shown.
         .plugin(window_session::plugin())
         .manage(storage::Storage::default())
@@ -89,6 +92,7 @@ pub fn run() {
             window_session::on_window_event(window, event);
         })
         .invoke_handler(tauri::generate_handler![
+            clipboard::clipboard_text,
             secrets::secret_set,
             secrets::secret_delete,
             secrets::secret_status,

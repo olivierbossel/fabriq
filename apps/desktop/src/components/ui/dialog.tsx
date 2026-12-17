@@ -1,5 +1,6 @@
 
 import * as React from "react"
+import { ContextMenuHost } from "../context-menu/ContextMenu"
 import { cn } from "@/lib/utils"
 import { XIcon } from "lucide-react"
 import { Dialog as DialogPrimitive } from "radix-ui"
@@ -77,6 +78,7 @@ function DialogContent({
             <span className="sr-only">{closeLabel}</span>
           </DialogPrimitive.Close>
         )}
+        <ContextMenuHost />
       </DialogPrimitive.Content>
     </DialogPortal>
   )

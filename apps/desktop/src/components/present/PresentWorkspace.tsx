@@ -7,6 +7,7 @@ import {
 } from "@timbr/project-file";
 import { Aperture, Armchair, Check, Download, DraftingCompass, Eye, EyeOff, Flower2, ImageIcon, RotateCcw, RotateCw, ScanSearch, Square, Star, Trash2, ScanText, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -42,7 +43,10 @@ import { customBase, frontList, frontsMode, openAllEntries, refusalOf, setFrontA
 import { ariaKeys, KEYMAP, useShortcuts, type ShortcutDef } from "../../lib/shortcuts";
 import { KeyTab, TipWithKeys } from "../shell/Keys";
 import { SavedViews } from "./SavedViews";
-import { ObjectsPanel } from "./ObjectsPanel";
+import { objectNames, ObjectsPanel } from "./ObjectsPanel";
+import { useMenuArea, useMenuFallback } from "../context-menu/context";
+import { useCommands } from "../context-menu/useCommands";
+import { sceneMenu, type SceneHit } from "../../lib/context-menu/scene";
 import { FrontsControl, frontName, refusalToast } from "./FrontsControl";
 import { SurfaceButton, SurfacePickerDialog, type Surface } from "./SurfacePicker";
 import type { RenderProgress } from "./render";
@@ -58,7 +62,7 @@ import { ACCEPT, drawingKind, type PreparedDrawing } from "../../lib/drawing-fil
 import { RoomPlanDialog, type PlanDraft } from "../room-plan/RoomPlanDialog";
 import { planFromLayout, planToEdit, withPlan, type PlanUnit } from "../../lib/scene/plan-scene";
 import { addObject, placeObject, removeObject, roomObjects, turnObject, type ObjectMove } from "../../lib/scene/objects";
-import type { PropKind } from "../../lib/scene/presets";
+import { PROP_KINDS, type PropKind } from "../../lib/scene/presets";
 import { roomLayout, type RoomLayout } from "../../lib/scene/room";
 import { recordSettings, reuseSettings, saveView } from "../../lib/scene/views";
 import { roomFit, type FitIssue } from "../../lib/scene/fit";
@@ -91,7 +95,7 @@ function builtMeuble(design: DesignInput, profile: CompanyProfile): Omit<Furnitu
   return value;
 }
 
-export default function PresentWorkspace({ mode, projectId, projectName, scene: initial, project, selected, onSelect, profile, onSceneChange, revision, readOnly }: {
+export default function PresentWorkspace({ mode, projectId, projectName, scene: initial, project, selected, onSelect, onEdit, profile, onSceneChange, revision, readOnly }: {
   /** The step shown. */
   mode: "scene" | "render";
   projectId: string;
@@ -102,6 +106,8 @@ export default function PresentWorkspace({ mode, projectId, projectName, scene: 
   /** The selected meuble (the Units tab, its fronts, T, H and Z act on it). */
   selected: string;
   onSelect: (id: string) => void;
+  /** Opens a unit in Design. */
+  onEdit: (id: string) => void;
   profile: CompanyProfile;
   /** The scene as saved (kept by the project screen for the next time Present opens). */
   onSceneChange: (scene: Scene) => void;
@@ -483,6 +489,53 @@ export default function PresentWorkspace({ mode, projectId, projectName, scene: 
   ];
   useShortcuts("step", [...shared, ...(inScene ? sceneKeys() : renderKeys())], t.keys.steps[mode]);
 
+  // Right click: in the view, what the 3D scene says was hit; in the panel, the row.
+  const commands = useCommands();
+  const hit3d = useRef<SceneHit | null>(null);
+  const menuOf = (hit: SceneHit) => {
+    flushSync(() => {
+      if (hit.kind === "object") pickObject(hit.id);
+      else if (hit.kind === "unit") {
+        onSelect(hit.id);
+        setObjectId(null);
+      }
+    });
+    const names = objectNames(objects, t);
+    return sceneMenu({
+      t, mode, busy, command: commands(),
+      units: meubles.map((m) => ({ id: m.id, name: m.name, visible: placementOf(settings, m.id).visible, fronts: infoOf(m.id).length ? (frontsMode(placementOf(settings, m.id)) === "closed" ? "closed" : "open") : null })),
+      objects: objects.map((o) => ({ id: o.id, name: names.get(o.id)!, visible: o.visible, kind: o.kind })),
+      kinds: PROP_KINDS.map((kind) => ({ kind, name: t.objects.kinds[kind] })).sort((x, y) => x.name.localeCompare(y.name, intl)),
+      views: settings.views,
+      onAdd: (kind) => {
+        newObject(kind);
+        setPanel("objects");
+      },
+      onFronts: (id, open) => setPlacement(id, open ? { doorsOpen: true, openFronts: null } : { doorsOpen: false }),
+      onShowUnit: toggleVisible, onShowObject: toggleObject, onEdit,
+      // What is on screen: in Scene, its own look.
+      onSaveView: () => {
+        const made = saveView(settings.views, viewed.camera, t.views.defaultName);
+        update((s) => ({ ...s, views: made.views }));
+        toast.success(t.cm.scene.viewSaved(made.views[made.views.length - 1]!.name));
+      },
+    }, hit);
+  };
+  const chosen = (): SceneHit => (onObject ? { kind: "object", id: onObject.id } : inScene && sel ? { kind: "unit", id: selId } : { kind: "empty" });
+  const viewArea = useMenuArea((ask) => {
+    const hit = hit3d.current;
+    hit3d.current = null;
+    if (ask.keyboard) return menuOf(chosen());
+    return ask.target.tagName === "CANVAS" ? menuOf(hit ?? { kind: "empty" }) : null;
+  });
+  const sideArea = useMenuArea((ask) => {
+    const row = ask.target.closest("[data-scene-unit],[data-scene-object]");
+    const object = row?.getAttribute("data-scene-object");
+    const unit = row?.getAttribute("data-scene-unit");
+    return object ? menuOf({ kind: "object", id: object }) : unit ? menuOf({ kind: "unit", id: unit }) : null;
+  });
+  useMenuFallback(() => menuOf(chosen()));
+
   /** Makes one image with a camera and adds it to the project; null: cancelled. */
   const shoot = async (used: SceneSettings, name?: string) => {
     const hdName = hdFile(used.environment.id);
@@ -581,7 +634,7 @@ export default function PresentWorkspace({ mode, projectId, projectName, scene: 
   const tabsList = "w-full [&>button]:min-w-0 [&>button]:overflow-hidden [&>button]:px-1 [&>button]:text-xs";
   const StepIcon = inScene ? Armchair : Aperture;
   const side = (
-    <aside aria-label={inScene ? p.tabs.label : p.tabs.renderLabel} className="flex min-h-0 flex-1 flex-col">
+    <aside {...sideArea} aria-label={inScene ? p.tabs.label : p.tabs.renderLabel} className="flex min-h-0 flex-1 flex-col">
       <div className="flex h-12 shrink-0 items-center gap-1 border-b border-border-soft px-5 short:h-11">
         <h2 className="flex items-center gap-1.5 text-base font-semibold"><StepIcon className="size-4 text-muted-foreground" />{t.keys.steps[mode]}</h2>
       </div>
@@ -645,13 +698,13 @@ export default function PresentWorkspace({ mode, projectId, projectName, scene: 
         <ResizablePanel id="present-side" panelRef={sideRef} defaultSize={320} minSize={280} maxSize={420} collapsible collapsedSize={0} className="flex min-h-0 flex-col">{side}</ResizablePanel>
         <ResizableHandle />
         <ResizablePanel id="present-main" minSize={420} className="relative flex min-h-0 flex-col">
-          <section aria-label={p.viewport} className="canvas-grid relative min-h-0 flex-1 overflow-hidden">
+          <section {...viewArea} onContextMenuCapture={() => void (hit3d.current = null)} aria-label={p.viewport} className="canvas-grid relative min-h-0 flex-1 overflow-hidden">
             {gpu ? (
               <Viewport settings={viewed} meubles={meubles} handle={view} busy={busy}
                 still={!busy && shownStill ? { url: shownStill.url, label: p.render.shown } : null} onLeaveStill={leaveStill}
                 onFreeCamera={(pose) => (inScene ? setLook({ preset: "free", free: pose }) : set("camera", { preset: "free", free: pose }))} onFronts={onFronts} onFrontClick={clickFront} onFrontDrag={dragFront} onFrontRefuse={refuseFront}
                 onSelectMeuble={onSelect} onPlaceMeuble={inScene ? placeMeuble : undefined} onRoom={setRoomShown}
-                object={onObject?.id ?? null} onSelectObject={pickObject} onObjects={inScene ? setObjects : undefined} />
+                object={onObject?.id ?? null} onSelectObject={pickObject} onObjects={inScene ? setObjects : undefined} onMenu={(hit) => void (hit3d.current = hit)} />
             ) : (
               <p className="absolute inset-x-4 top-4 text-sm text-foreground" role="status">{p.unavailable}</p>
             )}
@@ -870,7 +923,7 @@ function MeublesPanel({ meubles, selected, onSelect, settings, placed, blocked, 
             const visible = placementOf(settings, x.id).visible;
             const current = x.id === selected;
             return (
-              <li key={x.id} className={cn("flex min-w-0 items-center gap-1 rounded-md pr-1", current && "bg-primary-soft")}>
+              <li key={x.id} data-scene-unit={x.id} className={cn("flex min-w-0 items-center gap-1 rounded-md pr-1", current && "bg-primary-soft")}>
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <button type="button" onClick={() => onSelect(x.id)} aria-current={current ? "true" : undefined} aria-keyshortcuts={i < MEUBLE_KEYS.length ? ariaKeys(MEUBLE_KEYS[i]!) : undefined}
@@ -1231,6 +1284,24 @@ function Gallery({ projectId, projectName, renders, thumbnail, intl, readOnly, o
   ] : null, g.label);
   const samples = (r: RenderRecord) => (r.engine === "fast" ? g.fast : `${t.present.render.samples(new Intl.NumberFormat(intl).format(r.samples))}${r.denoised ? `, ${g.denoised}` : ""}`);
 
+  const area = useMenuArea((ask) => {
+    const r = renders.find((x) => x.id === ask.target.closest("[data-render]")?.getAttribute("data-render"));
+    return r ? {
+      label: titleOf(r),
+      items: [
+        { id: "open", label: t.cm.lists.open, icon: ImageIcon, run: () => setOpen(r.id) },
+        "-",
+        { id: "png", label: g.exportPng, icon: Download, run: () => void exportImage(r, "png") },
+        { id: "jpeg", label: g.exportJpeg, icon: Download, run: () => void exportImage(r, "jpeg") },
+        "-",
+        { id: "thumbnail", label: thumbnail === r.id ? g.clearThumbnail : g.setThumbnail, icon: Star, disabled: readOnly, run: () => onThumbnail(thumbnail === r.id ? null : r.id) },
+        { id: "settings", label: g.useSettings, run: () => onUseSettings(r.settings) },
+        "-",
+        { id: "delete", label: g.delete, icon: Trash2, disabled: readOnly, run: () => setConfirm(r.id) },
+      ],
+    } : null;
+  });
+
   const exportImage = async (r: RenderRecord, type: "png" | "jpeg") => {
     const bytes = await platform.projects.readAsset(projectId, r.sha256);
     let out = bytes;
@@ -1245,13 +1316,13 @@ function Gallery({ projectId, projectName, renders, thumbnail, intl, readOnly, o
   };
 
   return (
-    <section aria-label={g.label} className="shrink-0 border-t border-border-soft bg-card px-3 py-2">
+    <section {...area} aria-label={g.label} className="shrink-0 border-t border-border-soft bg-card px-3 py-2">
       {renders.length === 0 ? (
         <p className="flex h-16 items-center gap-2 text-xs text-muted-foreground"><ImageIcon className="size-4" />{g.empty}</p>
       ) : (
         <ul className="flex gap-2 overflow-x-auto pb-1">
           {renders.map((r) => (
-            <li key={r.id} className="shrink-0">
+            <li key={r.id} data-render={r.id} className="shrink-0">
               <button type="button" onClick={() => setOpen(r.id)} aria-label={thumbnail === r.id ? `${titleOf(r)}, ${g.thumbnail}` : titleOf(r)}
                 className="relative block h-16 overflow-hidden rounded-md border bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 // A width of its own: an aspect ratio alone can come out 0 wide in a shrink-to-fit list (WebKit).

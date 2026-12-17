@@ -28,6 +28,7 @@ import { ReadOnlyBadge } from "../components/project/ReadOnlyBadge";
 import { TipWithKeys } from "../components/shell/Keys";
 import { Segmented } from "../components/Field";
 import { PartsList } from "../components/PartsList";
+import { SHOW_PART_3D_EVENT } from "../components/editor/show-part";
 import { turnLine } from "../lib/editor/grain";
 import { sceneFittings } from "../lib/editor/scene-fittings";
 import { ProjectFileMenu } from "../components/ProjectFileMenu";
@@ -705,7 +706,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
 
   const partsList = (
     <PartsList parts={parts} total={build.parts.length} boards={profile.boards} messages={messages}
-      hovered={activePart} onHover={setHoveredPart} bandThickness={bandThickness} machining={machiningSource} onTurn={turnPart} canTurn={turnable} onTexture={textureLine} canTexture={texturable}
+      hovered={activePart} onHover={setHoveredPart} bandThickness={bandThickness} machining={machiningSource} onTurn={turnPart} canTurn={turnable} onTexture={textureLine} canTexture={texturable} onShow3d={(p) => window.dispatchEvent(new CustomEvent(SHOW_PART_3D_EVENT, { detail: p.sources[0] }))}
       before={<BoardLegend boards={profile.boards} use={boards} selected={board} onSelect={setBoard} />} />
   );
 
@@ -715,7 +716,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
         <ErrorBoundary fallback={<p className="p-4 text-sm text-foreground" role="status">{t.present.unavailable}</p>}>
           <Suspense fallback={<p className="p-4 text-sm text-muted-foreground" role="status">{t.present.loading}</p>}>
             <PresentWorkspace mode={step} projectId={projectId} projectName={project.name} scene={scene} project={projectDesign} profile={profile}
-              selected={meubleId} onSelect={selectMeuble} onSceneChange={setScene} revision={sceneRevision} readOnly={readOnly} />
+              selected={meubleId} onSelect={selectMeuble} onEdit={(id) => { selectMeuble(id); goStep("design"); }} onSceneChange={setScene} revision={sceneRevision} readOnly={readOnly} />
           </Suspense>
         </ErrorBoundary>
       </Screen>
@@ -823,7 +824,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
               <div className={cn("flex min-h-0 flex-1 flex-col", !current && "opacity-50")}>
                 {/* The legend and the flagged parts scroll with the table, so a short window gives the rows the room. */}
                 <PartsList parts={parts} total={build.parts.length} boards={profile.boards} messages={messages}
-                  hovered={activePart} onHover={setHoveredPart} bandThickness={bandThickness} machining={machiningSource} onTurn={turnPart} canTurn={turnable} onTexture={textureLine} canTexture={texturable}
+                  hovered={activePart} onHover={setHoveredPart} bandThickness={bandThickness} machining={machiningSource} onTurn={turnPart} canTurn={turnable} onTexture={textureLine} canTexture={texturable} onShow3d={(p) => { setView("3d"); setHoveredPart(p.id); }}
                   before={<>
                     <BoardLegend boards={profile.boards} use={boards} selected={board} onSelect={setBoard} />
                     {flaggedOnly && <MessageList t={t} messages={attention} parts={build.parts} onHover={setHoveredPart} compact />}

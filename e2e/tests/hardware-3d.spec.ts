@@ -121,3 +121,21 @@ test("a hole in the back is open in the 3D view, in Design and in the render sce
   await expect(view).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("build.png") });
 });
+
+test("a clothes rail right-clicked in the 3D view is deleted from its menu", async ({ app, page }) => {
+  await app.openSample();
+  await openWardrobe(page, [{ ...RAIL, at: 560 }]);
+  await page.keyboard.press("Alt+1");
+  await page.waitForTimeout(1000);
+  const box = (await page.getByRole("img", { name: /^3D view of 1 cabinet/ }).boundingBox())!;
+  const menu = page.getByRole("menu", { name: /^Rail/ });
+  // The rail is thin: the middle of the cabinet from top to bottom, until it is under the pointer.
+  for (let dy = -60; dy <= 60 && !(await menu.isVisible()); dy += 4) {
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2 + dy, { button: "right" });
+    await expect(page.getByRole("menu")).toHaveCount(1);
+  }
+  await menu.getByRole("menuitem", { name: /^Delete/ }).click();
+  await expect(page.locator('[data-source$="/r"]')).toHaveCount(0);
+});

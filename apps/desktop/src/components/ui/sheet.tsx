@@ -1,4 +1,5 @@
 import * as React from "react"
+import { ContextMenuHost } from "../context-menu/ContextMenu"
 import { cn } from "@/lib/utils"
 import { XIcon } from "lucide-react"
 import { Dialog as SheetPrimitive } from "radix-ui"
@@ -77,6 +78,7 @@ function SheetContent({
             <span className="sr-only">Close</span>
           </SheetPrimitive.Close>
         )}
+        <ContextMenuHost />
       </SheetPrimitive.Content>
     </SheetPortal>
   )

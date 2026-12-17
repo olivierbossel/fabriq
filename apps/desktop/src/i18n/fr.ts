@@ -1,6 +1,7 @@
 import type { AngledCut } from "@timbr/engine";
 import type { Messages } from "./en";
 import { calibrationFr } from "./calibration.fr";
+import { menusFr } from "./menus.fr";
 import { editor3dFr } from "./editor3d.fr";
 import { filesFr } from "./files.fr";
 import { presentFr } from "./present.fr";
@@ -49,6 +50,7 @@ export const fr: Messages = {
   calibration: calibrationFr,
   machining: machiningFr,
   ed: editor3dFr,
+  cm: menusFr,
   files: filesFr,
   present: presentFr,
   roomPlan: roomPlanFr,

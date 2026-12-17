@@ -1,5 +1,6 @@
 
 import * as React from "react"
+import { ContextMenuHost } from "../context-menu/ContextMenu"
 import { cn } from "@/lib/utils"
 import { AlertDialog as AlertDialogPrimitive } from "radix-ui"
 
@@ -45,6 +46,7 @@ function AlertDialogOverlay({
 
 function AlertDialogContent({
   className,
+  children,
   size = "default",
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content> & {
@@ -61,7 +63,10 @@ function AlertDialogContent({
           className
         )}
         {...props}
-      />
+      >
+        {children}
+        <ContextMenuHost />
+      </AlertDialogPrimitive.Content>
     </AlertDialogPortal>
   )
 }

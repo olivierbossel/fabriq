@@ -1,6 +1,6 @@
 import { setHandle, type ApplyScope, type DesignRef, type HandleRef } from "@timbr/engine";
 import { Pencil, Plus } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -23,6 +23,9 @@ export const FINISH_COLORS: Record<string, string> = { steel: "#9ea3a6", black: 
 const pictureOf = (h: HandleRef): PictureName =>
   h.kind === "model" ? (`handle_${h.style ?? "bar"}` as PictureName) : h.kind === "push" ? "handle_push" : h.kind === "predrill" ? "handle_predrill" : "handle_none";
 
+/** Opens the handle catalogue of what is selected. */
+export const OPEN_HANDLES_EVENT = "timbr:editor-handles";
+
 /** Short name of a handle choice. */
 export function handleName(t: Messages, h: HandleRef, hardwareName: (id: string | undefined) => string | undefined): string {
   if (h.kind !== "model") return t.ed.handle.modes[h.kind];
@@ -39,6 +42,12 @@ export function HandleField({ target }: { target: DesignRef }) {
   const api = useEditor();
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
+  // The right-click menu of a front or a drawer opens its catalogue.
+  useEffect(() => {
+    const on = () => setOpen(true);
+    window.addEventListener(OPEN_HANDLES_EVENT, on);
+    return () => window.removeEventListener(OPEN_HANDLES_EVENT, on);
+  }, []);
   const cabinetLevel = !target.front && target.elementId === undefined;
   const resolved = handleValue(api.design, target, api.profile);
   if (!resolved) return null;

@@ -17,7 +17,7 @@ export function FittingMesh({ f, pivot, material, castShadow = true, handlers }:
   pivot: Vec3;
   material: Material;
   castShadow?: boolean;
-  handlers?: Pick<ThreeElements["mesh"], "onClick" | "onPointerOver" | "onPointerOut" | "onPointerDown"> | undefined;
+  handlers?: Pick<ThreeElements["mesh"], "onClick" | "onPointerOver" | "onPointerOut" | "onPointerDown" | "onContextMenu"> | undefined;
 }) {
   const position: Vec3 = [f.center[0] - pivot[0], f.center[1] - pivot[1], f.center[2] - pivot[2]];
   const shared = { material, position, scale: f.size, castShadow, receiveShadow: true, ...(handlers ?? { raycast: () => null }) };
