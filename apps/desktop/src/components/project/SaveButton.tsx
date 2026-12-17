@@ -10,8 +10,8 @@ import { TipWithKeys } from "../shell/Keys";
 export type SaveState = "saved" | "dirty" | "saving" | "invalid";
 
 /**
- * Save, after the project's name in the top bar (DESIGN.md: Saving): the accent while there are changes to save, quiet
- * otherwise. It stays in place and keeps the focus in every state.
+ * Save, at the right end of the top bar (DESIGN.md: Saving): the accent while there are changes to save, quiet
+ * otherwise. It keeps its place, its width and the focus in every state.
  */
 export function SaveButton({ state, onSave }: { state: SaveState; onSave: () => void }) {
   const { t } = useI18n();
@@ -23,7 +23,7 @@ export function SaveButton({ state, onSave }: { state: SaveState; onSave: () => 
       <TooltipTrigger asChild>
         <Button variant={dirty ? "default" : "ghost"} aria-keyshortcuts={ariaKeys(KEYMAP.project.save)} aria-disabled={state !== "dirty"}
           onClick={() => state === "dirty" && onSave()}
-          className={cn("shrink-0 gap-1.5", !dirty && "font-normal text-muted-foreground", state === "invalid" && "opacity-50")}>
+          className={cn("min-w-32 shrink-0 gap-1.5 @max-[1279px]/top:min-w-28 @max-[1279px]/top:px-2", !dirty && "font-normal text-muted-foreground", state === "invalid" && "opacity-50")}>
           <Icon className={cn(state === "saving" && "animate-spin motion-reduce:animate-none")} />
           <span aria-live="polite">{dirty ? t.files.save : state === "saving" ? s.saving : s.saved}</span>
         </Button>

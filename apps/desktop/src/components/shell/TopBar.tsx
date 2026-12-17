@@ -18,19 +18,19 @@ export interface Crumb {
 
 /**
  * The 56 px top bar (48 px on short windows) of the project in the main window (DESIGN.md: Top bar): the logo, the project's name
- * (a button that opens Projects) and a status; the step tabs in the centre; the actions, the shortcuts and search on
- * the right. In the macOS desktop app it is also the window's title bar: empty parts drag the window, which has
+ * (a button that opens Projects) and a status; the step tabs in the centre; the actions, the shortcuts, search and, last, `end`
+ * (Save) on the right. In the macOS desktop app it is also the window's title bar: empty parts drag the window, which has
  * no buttons of its own (`hide_window_buttons` in `window_session.rs`).
  *
  * Inside an overlay tab the same call puts the status and actions in the overlay's header, and parent crumbs become a
  * back link over the page (the tab names the screen).
  */
-export function TopBar(props: { crumbs: Crumb[]; status?: ReactNode; center?: ReactNode; children?: ReactNode }) {
+export function TopBar(props: { crumbs: Crumb[]; status?: ReactNode; center?: ReactNode; end?: ReactNode; children?: ReactNode }) {
   const tab = useOverlayTab();
   return tab ? <TabBar {...props} /> : <WindowBar {...props} />;
 }
 
-function WindowBar({ crumbs, status, center, children }: { crumbs: Crumb[]; status?: ReactNode; center?: ReactNode; children?: ReactNode }) {
+function WindowBar({ crumbs, status, center, end, children }: { crumbs: Crumb[]; status?: ReactNode; center?: ReactNode; end?: ReactNode; children?: ReactNode }) {
   const { t } = useI18n();
   const nav = useNav();
   const title = crumbs[crumbs.length - 1]?.label ?? "";
@@ -62,9 +62,9 @@ function WindowBar({ crumbs, status, center, children }: { crumbs: Crumb[]; stat
         {status && <div className="flex shrink-0 items-center">{status}</div>}
       </div>
       {center && <div className="justify-self-center">{center}</div>}
-      <div className="flex items-center justify-end gap-4">
+      <div className="flex items-center justify-end gap-4 @max-[1279px]/top:gap-1.5">
         {children && <div className="flex shrink-0 items-center gap-2">{children}</div>}
-        <div className="-mr-1.5 flex shrink-0 items-center gap-0.5">
+        <div className={cn("flex shrink-0 items-center gap-0.5", !end && "-mr-1.5")}>
           <Tooltip>
             <TooltipTrigger asChild>
               <Button variant="ghost" size="icon" aria-label={t.keys.title} aria-keyshortcuts={ariaKeys(KEYMAP.global.shortcuts)} onClick={nav.openShortcuts}
@@ -84,6 +84,7 @@ function WindowBar({ crumbs, status, center, children }: { crumbs: Crumb[]; stat
             <TooltipContent><TipWithKeys label={t.shell.search} keys={KEYMAP.global.palette} /></TooltipContent>
           </Tooltip>
         </div>
+        {end}
       </div>
     </header>
   );
