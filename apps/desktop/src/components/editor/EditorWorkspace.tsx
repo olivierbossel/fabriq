@@ -13,7 +13,7 @@ import { Toggle } from "@/components/ui/toggle";
 import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n";
 import { deleteSelection, settle } from "../../lib/editor/actions";
-import { putFascia, putWorktop, type Put } from "../../lib/editor/unit-pieces";
+import { putFascia, putFiller, putWorktop, type Put } from "../../lib/editor/unit-pieces";
 import { pushRecent, sameHandle } from "../../lib/editor/finish";
 import { cabinetSelection, childSelection, parentSelection, selectionMatcher, selectionMemory, selectionOfPath, siblingSelection, type Selection } from "../../lib/editor/selection";
 import { duplicateCabinet } from "../../lib/design-edit";
@@ -445,6 +445,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
       setPanel(p);
     } })),
     { id: "trim.fascia", keys: k.addFascia, label: ka.addFascia, group: "add", run: () => putPiece(putFascia(design, cabinetId, shownBuild)) },
+    { id: "trim.filler", keys: k.addFiller, label: ka.addFiller, group: "add", run: () => putPiece(putFiller(design, cabinetId)) },
     { id: "trim.worktop", keys: k.addWorktop, label: ka.addWorktop, group: "add", run: () => putPiece(putWorktop(design, cabinetId, profile, shownBuild)) },
     ...(design.cabinets.length > 1 ? [{ id: "cabinet.pick", keys: k.pickCabinet, label: t.palette.pickCabinet, group: "view" as const, run: () => setPicking(true) }] : []),
     { id: "cabinet.previous", keys: k.previousCabinet, label: t.project.previousCabinet, group: "view", run: () => stepCabinet(-1) },

@@ -48,6 +48,7 @@ export const editor3dEn = {
     length: (l: string) => `${l} long`,
     joined: (n: number, l: string) => `Cut in ${n} lengths of ${l}, joined on site: longer than a board.`,
     addPlinth: "Add a plinth front",
+    noFillerRoom: "This cabinet has a neighbour on each side",
     deletePlinth: { title: "Delete the plinth front", hint: "What do the cabinets above it stand on?", keep: "Keep the height", keepHint: "The cabinets stay where they are, open underneath.", floor: "Down to the floor", floorHint: "The cabinets get lower by the plinth's height. Their openings stay the same." },
   },
   menu: {
