@@ -155,7 +155,10 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
     if (source && n) map.set(source, (map.get(source) ?? 0) + n);
   };
   const boards: Array<Omit<RawPart, "cabinetId" | "thickness" | "grain" | "boardId"> & { board: Board }> = [];
+  /** Boards taken out of the carcass: no part, no joint to them. */
+  const gone = new Set(cab.removed);
   const part = (role: PartRole, board: Board, length: number, width: number, edges: PartEdges, operations: PartOperations, source: string, cuts?: AngledCut[]) => {
+    if (gone.has(source)) return;
     const p: RawPart = {
       cabinetId: cab.id, role, boardId: board.id,
       length: round1(length), width: round1(width), thickness: board.thickness,
@@ -184,7 +187,7 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
   let angledJoints = 0;
   /** A connector joint: bolts in the face of `face`, cams in the end of `end`. */
   const joint = (face: string | null, end: string | null) => {
-    if (!face || !end) return;
+    if (!face || !end || gone.has(face) || gone.has(end)) return;
     // Joints at a sloped top meet at an angle: assembled by hand (dowels, screws), not drilled.
     if (g && (face === topSource || end === topSource)) {
       angledJoints++;
@@ -482,7 +485,7 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
   }
   // The worktop: its own thickness on its board; fixed from below on assembly, no machining.
   const w = cab.worktop;
-  if (w) part("worktop", { ...boardOf(profile, w.boardId), thickness: w.thickness }, w.length, w.depth, frontEdges(), ops(), `${id}/worktop`);
+  if (w) part("worktop", { ...boardOf(profile, w.boardId), thickness: w.thickness }, w.length, w.depth, frontEdges(), ops(), unitSource(w.id));
 
   for (const b of boards) {
     const o: PartOperations = { ...b.operations, holes: b.operations.holes + (holes.get(b.source) ?? 0) };

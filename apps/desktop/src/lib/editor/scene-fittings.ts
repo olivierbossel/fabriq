@@ -16,6 +16,8 @@ export interface SceneFitting {
   finish: "steel" | "black";
 }
 
+/** How far from a front's edge the board its fittings are screwed to can be, mm. */
+const REACH = 80;
 const HINGE_ROLES = new Set(["hinge", "wideHinge", "glassHinge"]);
 /** Shelf pins sit this far from the shelf's front and back edges. */
 const PIN_INSET = 37;
@@ -49,14 +51,14 @@ export function sceneFittings(build: Pick<Build, "cabinets" | "layout" | "hardwa
     if (!place || place.rotation !== 0) continue;
     const parts = layout.parts.filter((p) => p.cabinetId === cab.id);
     const uprights = parts.filter((p) => p.role === "side" || p.role === "upright").map(sceneBox);
-    /** The inner face of the side or upright nearest to `x`, seen from `towards`. */
-    const innerFace = (x: number, towards: number): number => {
+    /** The inner face of the side or upright at `x`, seen from `towards`. Null when that board was taken out. */
+    const innerFace = (x: number, towards: number): number | null => {
       let best: number | null = null;
       for (const u of uprights) {
         const face = towards > x ? u.center[0] + u.size[0] / 2 : u.center[0] - u.size[0] / 2;
         if (best === null || Math.abs(face - x) < Math.abs(best - x)) best = face;
       }
-      return best ?? x;
+      return best !== null && Math.abs(best - x) < REACH ? best : null;
     };
 
     // Hinges and lift systems on the fronts.
@@ -79,6 +81,7 @@ export function sceneFittings(build: Pick<Build, "cabinets" | "layout" | "hardwa
         for (const at of hingeCentres(s[1], count, m.endDistance)) {
           const y = c[1] - s[1] / 2 + at;
           out.push(cylinder("z", [cupX, y, back - 1.5], r, 3, "steel", f.source));
+          if (face === null) continue;
           // The arm on the side's inner face, from the mounting plate to the door.
           const from = face;
           const to = cupX + dir * 10;
@@ -96,6 +99,7 @@ export function sceneFittings(build: Pick<Build, "cabinets" | "layout" | "hardwa
           const tall = f.hinge === "top" ? 170 : 120;
           for (const side of [-1, 1]) {
             const face = innerFace(c[0] + (side * s[0]) / 2, c[0]);
+            if (face === null) continue;
             out.push(box([face - side * 11, edge + dir * (tall / 2 + 20), back - 140], [22, tall, 230]));
           }
         }
@@ -157,8 +161,8 @@ export function sceneFittings(build: Pick<Build, "cabinets" | "layout" | "hardwa
       const n = qty.get(`wallHanger|${cab.id}`) ?? 2;
       const top = place.z + cab.height;
       const backZ = -(place.y + cab.depth);
-      const left = innerFace(place.x, place.x + cab.width / 2);
-      const right = innerFace(place.x + cab.width, place.x + cab.width / 2);
+      const left = innerFace(place.x, place.x + cab.width / 2) ?? place.x;
+      const right = innerFace(place.x + cab.width, place.x + cab.width / 2) ?? place.x + cab.width;
       for (let i = 0; i < n; i++) {
         const x = n === 1 ? (left + right) / 2 : i % 2 === 0 ? left + 22 : right - 22;
         out.push(box([x, top - 60 - Math.floor(i / 2) * 120, backZ + 30], [44, 70, 30]));

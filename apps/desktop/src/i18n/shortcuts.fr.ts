@@ -89,6 +89,7 @@ export const shortcutsFr: typeof shortcutsEn = {
     slopeRight: "Pente vers la droite",
     slopeHeight: "Côté bas de la pente",
     addFascia: "Ajouter un bandeau",
+    addWorktop: "Ajouter un plan de travail",
     undo: "Annuler",
     redo: "Rétablir",
     openFronts: "Ouvrir les façades",

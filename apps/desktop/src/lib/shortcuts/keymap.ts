@@ -138,6 +138,8 @@ export const KEYMAP = {
     pieceTexture: "shift+x",
     /** A fascia on the cabinet's top line, stretched over the whole band (a piece of the unit). */
     addFascia: "shift+a",
+    /** A worktop over the cabinet and those beside it (a piece of the unit). */
+    addWorktop: "shift+w",
     /** A palette of the unit's cabinets (and the whole unit), to pick the one to edit. */
     pickCabinet: "mod+p",
     /** The cabinet menu's panels (the selection's cabinet). */

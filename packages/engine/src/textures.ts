@@ -2,10 +2,10 @@ import { z } from "zod";
 import type { Design, Finish, MaterialRef } from "./design.ts";
 import type { PlacedPart } from "./layout.ts";
 import { resolveMaterial } from "./materials.ts";
-import type { PartRole } from "./parts.ts";
 import { pieceCarrier, pieceFinish, slotOfRole } from "./pieces.ts";
 import type { Board, CompanyProfile } from "./profile.ts";
 import { lookup, type DesignRef } from "./tree.ts";
+import { trimIdOfSource } from "./trims.ts";
 
 /**
  * Textures of the user's library: the image maps of a real decor (a manufacturer's board, a scanned veneer), with the
@@ -142,15 +142,18 @@ export function partFinish(design: Design, profile: Pick<CompanyProfile, "constr
   if (own) return mergeFinish(board, own);
   const ref = pieceCarrier(design, part.source);
   if (!ref) return board;
-  const set = ownMaterial(design, ref, part.role);
+  const set = ownMaterial(design, ref, part);
   const r = set ?? resolveMaterial(design, ref, profile, slotOfRole(part.role));
   return r && r.boardId === part.boardId ? mergeFinish(board, r.finish) : board;
 }
 
 /** Materials kept outside the slots: a worktop's, and a drawer's boxes. */
-function ownMaterial(design: Design, ref: DesignRef, role: PartRole): MaterialRef | undefined {
-  const { cabinet, element } = lookup(design, ref);
-  if (role === "worktop") return cabinet?.worktop?.material;
+function ownMaterial(design: Design, ref: DesignRef, { role, source }: Pick<PlacedPart, "source" | "role">): MaterialRef | undefined {
+  if (role === "worktop") {
+    const t = design.trims?.find((x) => x.id === trimIdOfSource(source));
+    return t?.kind === "worktop" ? t.material : undefined;
+  }
+  const { element } = lookup(design, ref);
   return element?.type === "drawers" && slotOfRole(role) === "drawerBox" ? element.boxMaterial : undefined;
 }
 

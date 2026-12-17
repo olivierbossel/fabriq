@@ -211,7 +211,7 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
       const src = unitSource(cab.fasciaId);
       for (let k = 0, x = cab.fasciaRun?.x ?? -cab.fillers.left; peek("fascia", src); k++) place("fascia", src, FACING, (s) => [x + k * s.x, 0, H]);
     }
-    if (cab.worktop) place("worktop", `${cab.id}/worktop`, HORIZONTAL, () => [cab.worktop!.x, cab.worktop!.y, cab.worktop!.z]);
+    if (cab.worktop) place("worktop", unitSource(cab.worktop.id), HORIZONTAL, () => [cab.worktop!.x, cab.worktop!.y, cab.worktop!.z]);
 
     // Compartments in v1 order: each child after the board above (or right of) it; in a leaf, shelves, the front, then drawers.
     const placeNode = (node: ResolvedNode) => {

@@ -1,4 +1,5 @@
 import { columnRuns } from "./carcass.ts";
+import { holdsCarcass, missingBoards } from "./boards.ts";
 import { machiningOf } from "./drilling.ts";
 import type { EngineMessage } from "./messages.ts";
 import { cabinetNodes, type ResolvedCabinet } from "./normalize.ts";
@@ -158,6 +159,11 @@ export const cutoutDistance: Rule = ({ cabinets, profile }) => {
   })));
 };
 
+/** A cabinet without a side, or without its bottom or a top taken out: it does not hold together by itself. */
+export const carcassBoards: Rule = ({ cabinets }) =>
+  cabinets.flatMap((c) => missingBoards(c).filter((b) => holdsCarcass(b)).slice(0, 1)
+    .map((b): EngineMessage => ({ code: "carcass_board_missing", level: "warning", params: {}, cabinetId: c.id, path: `${c.id}/${b}` })));
+
 /** A top that overhangs more than the profile allows needs a support. */
 export const overhang: Rule = ({ cabinets, profile }) => {
   const max = profile.construction.limits.maxOverhang;
@@ -200,7 +206,7 @@ export const slopeAngle: Rule = ({ cabinets }) =>
  */
 export const RULES: Rule[] = [
   invalidDimension, partExceedsSheet, machineLimits, shelfSpan, doorSize, drawerFront, backStability,
-  glassSize, flapSize, liftUpClearance, cutoutDistance, overhang, columnDepthStep, slopeAngle,
+  glassSize, flapSize, liftUpClearance, cutoutDistance, overhang, columnDepthStep, slopeAngle, carcassBoards,
 ];
 
 export function runRules(ctx: RuleContext): EngineMessage[] {
