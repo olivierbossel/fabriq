@@ -405,6 +405,22 @@ export const it: Messages = {
     aria: (n) => `Piano di taglio, ${plural(n, "lastra", "lastre")}`,
   },
 
+  cutting: {
+    title: "Sega",
+    hint: "Riprese di taglio permesse e priorità, per questo progetto",
+    plan: "Piano di taglio",
+    planHint: "Una lastra si taglia in strisce, poi le strisce di traverso. Una ripresa gira il pezzo ancora una volta per tagliarlo di nuovo. Meno riprese significa meno movimentazione, a volte una lastra in più. Il taglio più semplice non usa mai una lastra in più. Un progetto può cambiare entrambi nel suo piano di taglio.",
+    limit: "Riprese al massimo",
+    priority: "Priorità",
+    noLimit: "Senza limite",
+    recuts: (n) => (n === 0 ? "Nessuna ripresa" : plural(n, "ripresa", "riprese")),
+    cuts: (n) => plural(n, "taglio", "tagli"),
+    priorities: { waste: "Meno scarto", simple: "Taglio più semplice" },
+    workshop: (value) => `Impostazione dell’officina · ${value}`,
+    cost: (n) => `+${plural(n, "lastra", "lastre")} per il limite di riprese`,
+    settings: (limit, priority) => `Limite di riprese: ${limit} · priorità: ${priority}`,
+  },
+
   cutPlan: {
     menu: "Piano di taglio · PDF",
     file: "piano-di-taglio",
@@ -413,7 +429,7 @@ export const it: Messages = {
     settings: (kerf, l, w) => `Spessore lama ${kerf}${_}mm · ritagli conservati da ${l} × ${w}${_}mm`,
     summary: "Pannelli",
     col: {
-      board: "Pannello", name: "Nome", sheet: "Formato (mm)", trim: "Rifilo (mm)", sheets: "Lastre", pieces: "Pezzi", used: "Utilizzo", offcuts: "Ritagli (m²)",
+      board: "Pannello", name: "Nome", sheet: "Formato (mm)", trim: "Rifilo (mm)", sheets: "Lastre", cuts: "Tagli", recuts: "Riprese", pieces: "Pezzi", used: "Utilizzo", offcuts: "Ritagli (m²)",
       part: "Pezzo", role: "Ruolo", size: "L × l (mm)", qty: "Qtà", no: "N.", stage: "Fase", cut: "Taglio", at: "A (mm)", length: "Lunghezza (mm)",
     },
     along: "lungo",
@@ -804,6 +820,8 @@ export const it: Messages = {
       grainHint: "I pezzi non possono essere ruotati sulla lastra",
       kerf: "Spessore di taglio",
       kerfHint: "Larghezza del taglio, lasciata tra i pezzi del piano di taglio",
+      maxRecuts: "Riprese al massimo",
+      cutPriority: "Priorità",
       mode: "Materiale calcolato in base a",
       nesting: "Ottimizzazione delle lastre",
       minOffcutLength: "Lunghezza min. ritaglio",

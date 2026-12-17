@@ -30,7 +30,7 @@ export * from "./money.ts";
 export { computeCost, type CostLine, type CostResult, type CostCategory, type CostUnit } from "./cost.ts";
 export { computePrice, findMarket, findChannel, type Price } from "./price.ts";
 export {
-  nestParts, nestingInput, nestingKey, profileCutting, profileKerf, recutsOf, NESTING_ALGORITHM,
+  nestParts, nestingInput, nestingKey, profileCutting, profileKerf, recutsOf, DEFAULT_MAX_RECUTS, NESTING_ALGORITHM,
   type NestingInput, type NestingBoardInput, type NestingPart, type NestingResult, type NestingResolver, type BoardNesting, type NestedSheet,
   type Placement, type Cut, type CuttingChoice, type SheetRect,
 } from "./nesting.ts";

@@ -39,6 +39,7 @@ The first time: `pnpm --filter @timbr/e2e exec playwright install chromium`.
 | `grain.spec.ts` | turning the grain from the parts list, the 3D view (one piece, all fronts, keys) and Build; undo, reload, sheet too small, the arrow's colour in both themes, CSV |
 | `units.spec.ts` | add / rename / duplicate / delete / switch units, "All units" in Build |
 | `build.spec.ts` | front view, parts list, board filter, Hardware tab, 2D / 3D / Sheets, no checks or warnings |
+| `cutting.spec.ts` | how the sheets are cut: a project's own recut limit and priority in the cutting plan (the sheet the limit costs, undo, redo, by key, kept after saving and a reload, back to the workshop's), the workshop's defaults on its saw in the Profile, followed by a project |
 | `export.spec.ts` | Export menu: client sheet PDF, CSV (both separators), Excel, STEP (one solid per piece), cutting plan PDF |
 | `drawing.spec.ts` | Drawing step, conversion without an AI model, instructions before the reading (fake model), a base unit deleted in the review and a reading with two cabinets in the same place, both separated, refused files |
 | `scene.spec.ts` | Scene step: room type, walls, window kept after reload; its place before Render, tabs and step keys; objects hidden, removed, added, turned, placed automatically again, kept after reload; one switch for them all, in Render too |

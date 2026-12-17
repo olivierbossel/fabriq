@@ -406,6 +406,22 @@ export const fr: Messages = {
     aria: (n) => `Plan de débit, ${plural(n, "panneau", "panneaux")}`,
   },
 
+  cutting: {
+    title: "Sciage",
+    hint: "Recoupes permises et priorité, pour ce projet",
+    plan: "Plan de débit",
+    planHint: "Un panneau est coupé en bandes, puis les bandes en travers. Une recoupe tourne encore une fois la pièce pour la recouper. Moins de recoupes, c’est moins de manutention, parfois un panneau de plus. Le sciage simple n’utilise jamais de panneau en plus. Un projet peut changer les deux dans son plan de débit.",
+    limit: "Recoupes au maximum",
+    priority: "Priorité",
+    noLimit: "Sans limite",
+    recuts: (n) => (n === 0 ? "Aucune recoupe" : plural(n, "recoupe", "recoupes")),
+    cuts: (n) => plural(n, "coupe", "coupes"),
+    priorities: { waste: "Moins de chutes", simple: "Sciage plus simple" },
+    workshop: (value) => `Réglage de l’atelier · ${value}`,
+    cost: (n) => `+${plural(n, "panneau", "panneaux")} à cause de la limite de recoupes`,
+    settings: (limit, priority) => `Limite de recoupes${_}: ${limit} · priorité${_}: ${priority}`,
+  },
+
   cutPlan: {
     menu: "Plan de débit · PDF",
     file: "plan-de-debit",
@@ -414,7 +430,7 @@ export const fr: Messages = {
     settings: (kerf, l, w) => `Trait de scie ${kerf}${_}mm · chutes gardées dès ${l} × ${w}${_}mm`,
     summary: "Panneaux",
     col: {
-      board: "Panneau", name: "Nom", sheet: "Format (mm)", trim: "Délignage (mm)", sheets: "Panneaux", pieces: "Pièces", used: "Utilisation", offcuts: "Chutes (m²)",
+      board: "Panneau", name: "Nom", sheet: "Format (mm)", trim: "Délignage (mm)", sheets: "Panneaux", cuts: "Coupes", recuts: "Recoupes", pieces: "Pièces", used: "Utilisation", offcuts: "Chutes (m²)",
       part: "Pièce", role: "Rôle", size: "L × l (mm)", qty: "Qté", no: "N°", stage: "Passe", cut: "Coupe", at: "À (mm)", length: "Longueur (mm)",
     },
     along: "en long",
@@ -805,6 +821,8 @@ export const fr: Messages = {
       grainHint: "Les pièces ne peuvent pas être tournées sur le panneau",
       kerf: "Trait de scie",
       kerfHint: "Largeur de la coupe, laissée entre les pièces du plan de débit",
+      maxRecuts: "Recoupes au maximum",
+      cutPriority: "Priorité",
       mode: "Matière chiffrée selon",
       nesting: "Optimisation des panneaux",
       minOffcutLength: "Longueur min. d’une chute",
