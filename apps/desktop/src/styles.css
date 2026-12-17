@@ -268,7 +268,7 @@
   }
 }
 
-/* The splash screen (lib/splash.ts): six F's, half a second each, then a fade. Above everything, dialogs and toasts too. */
+/* The splash screen (lib/splash.ts): twelve F's, a quarter of a second each, then a fade. Above everything, dialogs and toasts too. */
 .splash {
   position: fixed;
   inset: 0;
@@ -290,7 +290,7 @@
   animation: splash-out 0.3s ease-out 3s forwards;
 }
 .splash-play > img {
-  animation: splash-f 0.5s calc(var(--i) * 0.5s);
+  animation: splash-f 0.25s calc(var(--i) * 0.25s);
 }
 /* The last one stays for the fade. */
 .splash-play > img:last-child {
