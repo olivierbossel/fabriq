@@ -29,6 +29,9 @@ pub const CONVERT: &str = "file.convert";
 pub const WORKSPACE: &str = "file.workspace";
 /// Fabriq › Quit (⌘Q): ours, since the system's own item ends the app without asking about unsaved changes.
 pub const QUIT: &str = "app.quit";
+/// Edit › Undo and Redo (⌘Z, ⇧⌘Z): ours, since the system's only know the text of fields. Sent to the front end.
+pub const UNDO: &str = "edit.undo";
+pub const REDO: &str = "edit.redo";
 const TAB_PREFIX: &str = "overlay.tab.";
 
 /// What the front end sends to `main` from the menu.
@@ -39,6 +42,8 @@ pub enum OverlayCommand {
     CloseProject,
     Convert,
     Workspace,
+    Undo,
+    Redo,
     Tab { tab: String },
 }
 
@@ -57,6 +62,8 @@ struct Items<R: Runtime> {
     convert: tauri::menu::MenuItem<R>,
     workspace: tauri::menu::MenuItem<R>,
     quit: tauri::menu::MenuItem<R>,
+    undo: tauri::menu::MenuItem<R>,
+    redo: tauri::menu::MenuItem<R>,
     tabs: Vec<tauri::menu::MenuItem<R>>,
 }
 
@@ -75,6 +82,11 @@ pub struct MenuLabels {
     /// Fabriq › Quit.
     #[serde(default)]
     pub quit: Option<String>,
+    /// Edit › Undo and Redo.
+    #[serde(default)]
+    pub undo: Option<String>,
+    #[serde(default)]
+    pub redo: Option<String>,
     /// In the order of `TABS`.
     pub tabs: Vec<String>,
 }
@@ -93,6 +105,8 @@ pub enum OverlayCommandKind {
     CloseProject,
     Convert,
     Workspace,
+    Undo,
+    Redo,
     Tab(&'static str),
 }
 
@@ -103,6 +117,12 @@ pub fn action(id: &str, open: bool, dismissible: bool) -> Option<MenuAction> {
     }
     if id == WORKSPACE {
         return Some(MenuAction::Command(OverlayCommandKind::Workspace));
+    }
+    if id == UNDO {
+        return Some(MenuAction::Command(OverlayCommandKind::Undo));
+    }
+    if id == REDO {
+        return Some(MenuAction::Command(OverlayCommandKind::Redo));
     }
     if id == QUIT {
         return Some(MenuAction::Quit);
@@ -139,6 +159,8 @@ pub fn build(app: &AppHandle<tauri::Wry>) -> tauri::Result<tauri::menu::Menu<tau
     let convert = MenuItem::with_id(app, CONVERT, "Convert a drawing…", true, Some("CmdOrCtrl+Shift+O"))?;
     let workspace = MenuItem::with_id(app, WORKSPACE, "Open a workspace…", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, QUIT, format!("Quit {}", pkg.name), true, Some("CmdOrCtrl+Q"))?;
+    let undo = MenuItem::with_id(app, UNDO, "Undo", true, Some("CmdOrCtrl+Z"))?;
+    let redo = MenuItem::with_id(app, REDO, "Redo", true, Some("CmdOrCtrl+Shift+Z"))?;
     let names = ["Projects", "Textures", "mtextur", "Company profile", "Settings"];
     let tabs = TABS
         .iter()
@@ -181,8 +203,8 @@ pub fn build(app: &AppHandle<tauri::Wry>) -> tauri::Result<tauri::menu::Menu<tau
                 "Edit",
                 true,
                 &[
-                    &PredefinedMenuItem::undo(app, None)?,
-                    &PredefinedMenuItem::redo(app, None)?,
+                    &undo,
+                    &redo,
                     &PredefinedMenuItem::separator(app)?,
                     &PredefinedMenuItem::cut(app, None)?,
                     &PredefinedMenuItem::copy(app, None)?,
@@ -202,7 +224,7 @@ pub fn build(app: &AppHandle<tauri::Wry>) -> tauri::Result<tauri::menu::Menu<tau
     if let Some(state) = app.try_state::<OverlayState>()
         && let Ok(mut items) = state.items.lock()
     {
-        *items = Some(Items { close_panel, close, convert, workspace, quit, tabs });
+        *items = Some(Items { close_panel, close, convert, workspace, quit, undo, redo, tabs });
     }
     Ok(menu)
 }
@@ -223,6 +245,14 @@ pub fn on_event<R: Runtime>(app: &AppHandle<R>, id: &str) {
         Some(MenuAction::Command(OverlayCommandKind::Workspace)) => {
             let _ = app.emit_to(crate::window_session::MAIN, "overlay-command", OverlayCommand::Workspace);
         }
+        Some(MenuAction::Command(kind @ (OverlayCommandKind::Undo | OverlayCommandKind::Redo))) => {
+            let undo = kind == OverlayCommandKind::Undo;
+            // While the mtextur page is shown, it is the text of its search field, as the system's own item does.
+            if app.try_state::<crate::texture_browser::TextureBrowser>().is_some_and(|s| s.shown()) {
+                return edit_text(undo);
+            }
+            let _ = app.emit_to(crate::window_session::MAIN, "overlay-command", if undo { OverlayCommand::Undo } else { OverlayCommand::Redo });
+        }
         Some(MenuAction::Command(OverlayCommandKind::Tab(tab))) => {
             let _ = app.emit_to(crate::window_session::MAIN, "overlay-command", OverlayCommand::Tab { tab: tab.into() });
         }
@@ -238,6 +268,23 @@ pub fn on_event<R: Runtime>(app: &AppHandle<R>, id: &str) {
         }
         None => {}
     }
+}
+
+/// Sends the system's undo or redo to what has the focus.
+fn edit_text(undo: bool) {
+    #[cfg(target_os = "macos")]
+    {
+        use objc2::runtime::{AnyObject, Bool};
+        use objc2::{class, msg_send, sel};
+        let nil: *const AnyObject = std::ptr::null();
+        // Menu events come on the main thread, where AppKit must be called.
+        unsafe {
+            let ns_app: *const AnyObject = msg_send![class!(NSApplication), sharedApplication];
+            let _: Bool = msg_send![ns_app, sendAction: if undo { sel!(undo:) } else { sel!(redo:) }, to: nil, from: nil];
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = undo;
 }
 
 /// Enables the overlay items while the mtextur webview is shown (Close panel only when the overlay can close).
@@ -283,6 +330,12 @@ pub fn overlay_state<R: Runtime>(app: AppHandle<R>, open: bool, dismissible: boo
         }
         if let Some(quit) = &labels.quit {
             let _ = items.quit.set_text(quit);
+        }
+        if let Some(undo) = &labels.undo {
+            let _ = items.undo.set_text(undo);
+        }
+        if let Some(redo) = &labels.redo {
+            let _ = items.redo.set_text(redo);
         }
         for (item, text) in items.tabs.iter().zip(&labels.tabs) {
             let _ = item.set_text(text);
@@ -337,6 +390,14 @@ mod tests {
         for (open, dismissible) in [(true, true), (true, false), (false, true), (false, false)] {
             assert_eq!(action(QUIT, open, dismissible), Some(MenuAction::Quit));
         }
+    }
+
+    #[test]
+    fn undo_and_redo_are_sent_to_the_page() {
+        assert_eq!(action(UNDO, false, true), Some(MenuAction::Command(OverlayCommandKind::Undo)));
+        assert_eq!(action(REDO, true, true), Some(MenuAction::Command(OverlayCommandKind::Redo)));
+        assert_eq!(serde_json::to_value(OverlayCommand::Undo).unwrap(), serde_json::json!({ "action": "undo" }));
+        assert_eq!(serde_json::to_value(OverlayCommand::Redo).unwrap(), serde_json::json!({ "action": "redo" }));
     }
 
     #[test]
