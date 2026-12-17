@@ -5,6 +5,12 @@
 - The product is called **Fabriq** (Timbr until December 2026). Everything people see says Fabriq: interface, documents, installers, docs.
 - `timbr` stays as the technical name: the repository, the `@timbr/*` packages, the bundle identifier `ch.timbr.desktop` (app data, keychain), `timbr.*` storage keys, `timbr.db`, the `.timbr` project files and the `timbr-releases` repository. Changing one of them cuts installed copies off from their data or their updates: do it only with a migration.
 
+## Editing a design
+
+- An edit moves only what the user moves. Every other board, shelf, rail, hole or cabinet stays where it is in the furniture, unless the moved element runs into it: it is then pushed, only as far as needed.
+- Heights are stored from the floor of their niche (or not at all: spread evenly), so an edit that moves, adds or removes a board must recompute them. Use `packages/engine/src/in-place.ts`, and test the heights from the cabinet's floor, not the stored values.
+- Changing the size of a cabinet or a column is different: its content follows the rule chosen for it (in proportion, last column…).
+
 ## Tests
 
 - Every feature ships with its tests in the same commit: unit tests for its logic (`packages/*/test`, `apps/desktop/src/**/*.test.ts`) and an end-to-end test of what the user does with it (`e2e/tests`, Playwright).

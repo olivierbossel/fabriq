@@ -1,6 +1,6 @@
 import {
-  addColumnAt, ceilingAt, columnMinWidth, columnRuns, columnSizeRange, merge, moveCutout, nudge, nudgeUpright, remove, setCabinetSize, setColumnSize, setColumnWidth, setNodeSize, setSpan,
-  slopeOf, trimIdOfSource, unitSource, updateElement, type Design, type DesignRef, type ResolvedCabinet, type ResolvedColumn,
+  addColumnAt, boardRoom, ceilingAt, columnMinWidth, columnRuns, columnSizeRange, elementRange, merge, moveCutout, moveElement, nudge, nudgeUpright, remove, setCabinetSize, setColumnSize, setColumnWidth, setNodeSize, setSpan,
+  slopeOf, trimIdOfSource, unitSource, type Design, type DesignRef, type ResolvedCabinet, type ResolvedColumn,
   isCabinetBoard,
 } from "@timbr/engine";
 import { isDragPress } from "../../lib/context-menu/press";
@@ -190,14 +190,16 @@ export function ElevationEditor({ cabinet: c, ruler, onHover }: { cabinet: Resol
     } else if (d.kind === "board") {
       const delta = d.t.along === "height" ? -dyPx / s : dxPx / s;
       const total = d.t.sizes.reduce((a, b) => a + b, 0);
-      const p = snapPair(d.t.before, d.t.after, delta, { tolerance: tol, free, minSize: 20, others: [total / d.t.sizes.length] });
+      const room = boardRoom(base, d.t.ref, api.profile);
+      const p = snapPair(d.t.before, d.t.after, delta, { tolerance: tol, free, minSize: Math.max(20, room?.before ?? 0), minSizeB: Math.max(20, room?.after ?? 0), others: [total / d.t.sizes.length] });
       next = nudge(base, d.t.ref, p.a - d.t.before, api.profile);
       text = d.t.along === "height" ? `${fig(p.b)}\n${fig(p.a)}` : `${fig(p.a)} | ${fig(p.b)}`;
     } else if (d.kind === "shelf") {
       const raw = d.t.z - d.t.bottom - dyPx / s;
       const targetsAt = evenShelfHeights(d.t.height, d.t.siblings.length + 1);
-      const v = snapValue(raw, { min: 0, max: d.t.height, pitch: d.t.adjustable ? api.profile.construction.adjustableShelf.holePitch : undefined, targets: targetsAt, tolerance: tol, free });
-      next = updateElement(base, d.t.ref, { at: v.value });
+      const range = elementRange(base, d.t.ref, api.profile);
+      const v = snapValue(raw, { min: range?.min ?? 0, max: range?.max ?? d.t.height, pitch: d.t.adjustable ? api.profile.construction.adjustableShelf.holePitch : undefined, targets: targetsAt, tolerance: tol, free });
+      next = moveElement(base, d.t.ref, v.value, api.profile);
       text = `${fig(d.t.height - v.value)}\n${fig(v.value)}`;
     } else if (d.kind === "columnTop") {
       // The column's outside height: the other columns' heights and the cabinet's attract it, the profile bounds it.

@@ -58,7 +58,7 @@ export {
 } from "./machining.ts";
 export { TEMPLATE_IDS, templateCabinet, templateDesign, withoutGlass, type TemplateId, type TemplateOptions } from "./templates.ts";
 export {
-  resolvedCabinetOf, resolvedNodeOf, updateCabinet, updateColumn, updateNode, updateElement, addElementAt, remove, nudge, split, splitAt, merge,
+  resolvedCabinetOf, resolvedNodeOf, updateCabinet, updateColumn, updateNode, updateElement, addElementAt, remove, nudge, moveElement, elementRange, boardRoom, split, splitAt, merge,
   setFront, frontSpan, setSpan, setNodeSize, mirrorCabinet, setColumnWidth, setCabinetWidth, setColumnSize, setCabinetSize, setTopSlope, equaliseColumns, moveCutout, nudgeUpright, addColumnAt, nextCabinetId, addCabinetFromTemplate,
   setMaterial, setPanel, setTexture, setHandle, cabinetCompartments, updateTrim, addTrim, removeTrim, setFiller, setTrimRun, splitTrim, joinTrim, addWorktop, addFascia,
   type Redistribution, type ApplyScope, type NewElement, type EditResult,

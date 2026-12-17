@@ -2,6 +2,7 @@ import { finishedPieces, mirrorPieces, pieceCarrier, setPieceFinish, slotOfRole,
 import type { Cabinet, Column, Compartment, Design, Element, FasciaTrim, FillerTrim, Finish, Front, HandleRef, MaterialRef, MaterialSlot, SplitAxis, TopSlope, Trim, WorktopTrim } from "./design.ts";
 import { fillerOf, freeRun, freeTrimId, trimsJoined, trimsSplit, trimsWithout, trimsWithRun } from "./trims.ts";
 import { columnRuns } from "./carcass.ts";
+import { contentsInPlace, elementMoved, elementsInPlace, elementsPinned, heightRange, isPastCut, leastSize } from "./in-place.ts";
 import { slopeHeightRange } from "./limits.ts";
 import { elementSlot, frontSlot, resolveMaterial, slotOfRef } from "./materials.ts";
 import type { EngineMessage } from "./messages.ts";
@@ -16,8 +17,9 @@ import { round1 } from "./units.ts";
  * changes its input (undo keeps previous designs as they are). An edit that cannot apply (unknown reference, a size
  * that does not fit, a structure the schema forbids) returns the design unchanged; callers compare by identity.
  *
- * Edits that move boards keep every other opening where it was: sizes that were shared are fixed to their resolved
- * values where needed, so the rest of the cabinet does not move. They take the company profile for those sizes.
+ * An edit moves only what it names: every other board, shelf, rail and hole stays in its place in the cabinet, unless
+ * the moved one runs into it (see `in-place.ts`). Sizes and heights that were shared or spread evenly are fixed to their
+ * resolved values where needed; that is why these edits take the company profile.
  */
 
 export type Redistribution = "proportional" | "last";
@@ -222,11 +224,15 @@ function drawersOverShelving(design: Design, ref: DesignRef, element: NewElement
   return added.design === split.design ? { design } : added;
 }
 
-/** Remove what `ref` names: an element, a front, a compartment (merged into a neighbour), a column or a cabinet. */
+/** Remove what `ref` names, the rest staying where it is: an element, a front, a compartment (merged into a neighbour), a column or a cabinet. */
 export function remove(design: Design, ref: DesignRef, profile: CompanyProfile): Design {
   if (ref.elementId !== undefined) {
+    const r = resolvedNodeOf(design, ref, profile);
     return withNode(design, ref, (n) => {
-      const elements = (n.elements ?? []).filter((e) => e.id !== ref.elementId);
+      const rest = (n.elements ?? []).filter((e) => e.id !== ref.elementId);
+      const gone = n.elements?.find((e) => e.id === ref.elementId);
+      // Shelves spread evenly would spread again without this one.
+      const elements = r && (gone?.type === "shelf" || gone?.type === "pullout_shelf") ? elementsPinned(rest, r) : rest;
       return elements.length ? { ...n, elements } : without(n, "elements");
     });
   }
@@ -265,13 +271,39 @@ export function nudge(design: Design, ref: DesignRef, delta: number, profile: Co
     if (!el || (el.type !== "shelf" && el.type !== "rail" && el.type !== "pullout_shelf")) return design;
     const pitch = profile.construction.adjustableShelf.holePitch;
     const step = el.type === "shelf" && el.mount === "adjustable" ? Math.sign(delta) * Math.max(pitch, Math.round(Math.abs(delta) / pitch) * pitch) : delta;
-    const at = round1(Math.min(r.height, Math.max(0, el.z - r.z + step)));
-    return updateElement(design, ref, { at });
+    return moveElement(design, ref, el.z - r.z + step, profile);
   }
   return moveBoard(design, ref, delta, profile);
 }
 
-/** Moves the board after compartment `ref` in its parent's split by `delta` mm. */
+/**
+ * Put a shelf, rail or pull-out at `at` mm above its compartment's floor. The others stay where they are; one in its way
+ * is pushed along, until there is no room left (see `elementRange`).
+ */
+export function moveElement(design: Design, ref: DesignRef, at: number, profile: CompanyProfile): Design {
+  const r = resolvedNodeOf(design, ref, profile);
+  const id = ref.elementId;
+  if (!r || id === undefined) return design;
+  return withNode(design, ref, (n) => (n.elements ? { ...n, elements: elementMoved(n.elements, r, id, at) } : n));
+}
+
+/** The lowest and highest `at` that `moveElement` can give an element, or null when it has no height. */
+export function elementRange(design: Design, ref: DesignRef, profile: CompanyProfile): { min: number; max: number } | null {
+  const r = resolvedNodeOf(design, ref, profile);
+  const el = r?.elements.find((e) => e.id === ref.elementId);
+  return r && el && "z" in el ? heightRange(r, el.id) : null;
+}
+
+/** The least size that moving the board after compartment `ref` leaves before and after it, or null without a board. */
+export function boardRoom(design: Design, ref: DesignRef, profile: CompanyProfile): { before: number; after: number } | null {
+  const { hit } = lookup(design, ref);
+  const split = hit?.parent ? resolvedNodeOf(design, { ...ref, nodeId: hit.parent.id }, profile)?.split : undefined;
+  const a = split?.children[hit!.index];
+  const b = split?.children[hit!.index + 1];
+  return split && a && b ? { before: leastSize(a, split.along, "end"), after: leastSize(b, split.along, "start") } : null;
+}
+
+/** Moves the board after compartment `ref` in its parent's split by `delta` mm, as far as the contents leave room. */
 function moveBoard(design: Design, ref: DesignRef, delta: number, profile: CompanyProfile): Design {
   const { hit } = lookup(design, ref);
   const parentRef = hit?.parent ? { ...ref, nodeId: hit.parent.id } : undefined;
@@ -282,21 +314,27 @@ function moveBoard(design: Design, ref: DesignRef, delta: number, profile: Compa
   if (i >= kids.length - 1) return design;
   const along = parent.split.along;
   const sizes = parent.split.children.map((c) => (along === "height" ? c.height : c.width));
-  const a = round1(sizes[i]! + delta);
-  const b = round1(sizes[i + 1]! - delta);
-  if (a < 1 || b < 1) return design;
-  // Shared siblings keep their share: the two changed ones only trade space.
+  if (sizes[i]! + delta < 1 || sizes[i + 1]! - delta < 1) return design;
+  const [ra, rb] = [parent.split.children[i]!, parent.split.children[i + 1]!];
+  const by = Math.min(sizes[i + 1]! - leastSize(rb, along, "start"), Math.max(leastSize(ra, along, "end") - sizes[i]!, delta));
+  const a = round1(sizes[i]! + by);
+  const b = round1(sizes[i + 1]! - by);
+  // Shared siblings keep their share: the two changed ones only trade space, and what they hold stays in place.
   return withNode(design, parentRef!, (p) => ({
     ...p,
-    split: { ...p.split!, children: p.split!.children.map((k, x) => (x === i ? sizeOrDrop(k, a) : x === i + 1 ? sizeOrDrop(k, b) : k)) },
+    split: {
+      ...p.split!,
+      children: p.split!.children.map((k, x) => (x === i ? sizeOrDrop(contentsInPlace(k, ra, along, 0, by), a)
+        : x === i + 1 ? sizeOrDrop(contentsInPlace(k, rb, along, by, 0), b) : k)),
+    },
   }));
 }
 
 /* Splits ----------------------------------------------------------------------------------------- */
 
 /**
- * Split compartment `ref` along `along` into `count` equal compartments. The compartment keeps its id, front and
- * elements on the first child (bottom or left); the others are new and empty. In a compartment already split along the
+ * Split compartment `ref` along `along` into `count` equal compartments. The compartment keeps its id and front on the
+ * first child (bottom or left); its elements stay where they are, each in the child around it. In a compartment already split along the
  * same axis (and without a front), the new compartments are added beside it instead of nesting.
  */
 export function split(design: Design, ref: DesignRef, along: SplitAxis, count: number, profile: CompanyProfile): EditResult {
@@ -334,15 +372,13 @@ export function splitAt(design: Design, ref: DesignRef, along: SplitAxis, at: nu
   const ids = nodeIds(column);
   const freshNode = freshId(ids, "sec");
   const node = hit.node;
-  // Elements: positioned ones go to the side of the cut they are on, re-measured; the rest stays with the old content.
-  const below: Element[] = [];
-  const above: Element[] = [];
-  for (const e of node.elements ?? []) {
-    const pos = "at" in e ? e.at : undefined;
-    if (along === "height" && pos !== undefined && pos > lower + t / 2) above.push({ ...e, at: round1(pos - lower - t) } as Element);
-    else if (along === "height" && pos !== undefined) below.push(e);
-    else (opts.lowerFresh ? above : below).push(e);
-  }
+  // Elements stay where they are, each in the part it is in (beside the new board when it was at its height); what has no
+  // place of its own stays with the old content.
+  const cut = lower + t / 2;
+  const past = (e: Element) => isPastCut(e, r, along, cut) ?? !!opts.lowerFresh;
+  const all = node.elements ?? [];
+  const below = elementsInPlace(all.filter((e) => !past(e)), r, along, 0, lower - total);
+  const above = elementsInPlace(all.filter(past), r, along, lower + t, 0);
   const withElements = (n: Compartment, list: Element[]): Compartment => (list.length ? { ...n, elements: list } : without(n, "elements"));
   const oldPart = { ...without(without(node, "front"), "size"), id: node.id };
   const fresh: Compartment = { id: freshNode };
@@ -376,8 +412,8 @@ export function splitAt(design: Design, ref: DesignRef, along: SplitAxis, at: nu
 }
 
 /**
- * Merge compartment `ref` with its next sibling: the board between them goes, the first keeps its id. Elements of the
- * second move up by the first's height and the board. When the parent is left with one child, the parent takes it over.
+ * Merge compartment `ref` with its next sibling: the board between them goes, the first keeps its id. The elements of
+ * both stay where they are. When the parent is left with one child, the parent takes it over.
  */
 export function merge(design: Design, ref: DesignRef, profile: CompanyProfile): Design {
   const { hit } = lookup(design, ref);
@@ -395,12 +431,12 @@ export function merge(design: Design, ref: DesignRef, profile: CompanyProfile): 
   const sizes = parent.split.children.map((c) => (along === "height" ? c.height : c.width));
   const t = parent.split.thickness;
   const offset = sizes[i]! + t;
-  const moved = (b.elements ?? []).map((e) => {
+  const [ra, rb] = [parent.split.children[i]!, parent.split.children[i + 1]!];
+  const moved = elementsInPlace(b.elements ?? [], rb, along, -offset, 0).map((e) => {
     const id = elementIds(a).has(e.id) ? freshId(new Set([...elementIds(a), ...elementIds(b)]), ID_PREFIX[e.type]) : e.id;
-    const pos = "at" in e ? e.at : undefined;
-    return { ...e, id, ...(along === "height" && pos !== undefined ? { at: round1(pos + offset) } : {}) } as Element;
+    return { ...e, id } as Element;
   });
-  const elements = [...(a.elements ?? []), ...moved];
+  const elements = [...elementsInPlace(a.elements ?? [], ra, along, 0, t + sizes[i + 1]!), ...moved];
   let merged: Compartment = { ...a, ...(elements.length ? { elements } : {}) };
   if (!merged.front && b.front) merged.front = b.front;
   const combined = round1(sizes[i]! + t + sizes[i + 1]!);
@@ -585,20 +621,23 @@ export function equaliseColumns(design: Design, cabinetId: string): Design {
   return withCabinet(design, cabinetId, (c) => ({ ...c, columns: c.columns.map((col) => without(col, "width")) }));
 }
 
-/** Move upright `index` (1 = between the first two columns) by `delta` mm: the column left of it grows. */
+/** Move upright `index` (1 = between the first two columns) by `delta` mm: the column left of it grows. Boards stay. */
 export function nudgeUpright(design: Design, cabinetId: string, index: number, delta: number, profile: CompanyProfile): Design {
   const cab = resolvedCabinetOf(design, cabinetId, profile);
   if (!cab || index < 1 || index >= cab.columns.length) return design;
   const widths = cab.columns.map((c) => c.width);
-  const a = round1(widths[index - 1]! + delta);
-  const b = round1(widths[index]! - delta);
-  if (a < 1 || b < 1) return design;
+  if (widths[index - 1]! + delta < 1 || widths[index]! - delta < 1) return design;
+  const [ra, rb] = [cab.columns[index - 1]!.root, cab.columns[index]!.root];
+  const by = Math.min(widths[index]! - leastSize(rb, "width", "start"), Math.max(leastSize(ra, "width", "end") - widths[index - 1]!, delta));
+  const a = round1(widths[index - 1]! + by);
+  const b = round1(widths[index]! - by);
   const decl = design.cabinets.find((c) => c.id === cabinetId)!;
   const shared = decl.columns.map((c, i) => (c.width === undefined && i !== index - 1 && i !== index ? i : -1)).filter((i) => i >= 0);
   return withCabinet(design, cabinetId, (c) => ({
     ...c,
     columns: c.columns.map((col, i) => {
-      if (i === index - 1) return { ...col, width: a };
+      if (i === index - 1) return { ...col, root: contentsInPlace(col.root, ra, "width", 0, by), width: a };
+      if (i === index) col = { ...col, root: contentsInPlace(col.root, rb, "width", by, 0) };
       if (i === index) return shared.length === 0 && i === c.columns.length - 1 ? without(col, "width") : { ...col, width: b };
       return shared.length === 1 && i === shared[0] ? col : col.width === undefined ? { ...col, width: widths[i]! } : col;
     }),
