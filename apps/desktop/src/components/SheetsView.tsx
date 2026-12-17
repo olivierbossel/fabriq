@@ -11,28 +11,20 @@ import { area, mm, pct } from "../lib/format";
 import { boardUsage, sheetGroups } from "../lib/nesting";
 import { decorNames } from "../lib/textures/decor";
 import { useTexturesVersion } from "../lib/textures/service";
+import { arrowIn, besideArrow, FALLBACK_COLOR, inkOn, PAST_CUT, sheetFill, type FlatFill } from "../lib/textures/flat";
 import { Chip } from "./Chip";
+import { useGrainFills } from "./GrainFill";
+import { TexturesToggle } from "./TexturesToggle";
+import { flatTextureOf } from "./useFlat";
 
-const FALLBACK = "#d6d2c9";
 const ALL = "__all";
-
-/** Dark or light ink on a decor colour (board colours are data and the same in both themes). */
-function inkOn(hex: string): string {
-  const n = parseInt(hex.slice(1), 16);
-  const lin = (c: number) => {
-    const v = c / 255;
-    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-  };
-  const l = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
-  return l > 0.28 ? "#1f2322" : "#ffffff";
-}
 
 /**
  * The cutting plan on the canvas (DESIGN.md: Sheets): per board a heading and its sheets drawn to scale, pieces in the
  * board's decor colour with their part ids, reusable offcuts dashed, identical consecutive sheets once with their
  * count. Pointing at a piece lights its part line, and the reverse. Floating controls: the board shown, Cut order, Sawing.
  */
-export function SheetsView({ nesting, parts, boards, activePart, onHoverPart, pending, caption = true, controls }: {
+export function SheetsView({ nesting, parts, boards, activePart, onHoverPart, pending, caption = true, controls, textures, onTextures }: {
   nesting: NestingResult | null | undefined;
   parts: readonly PartLine[];
   boards: readonly Board[];
@@ -44,6 +36,9 @@ export function SheetsView({ nesting, parts, boards, activePart, onHoverPart, pe
   caption?: boolean;
   /** More controls beside Cut order. */
   controls?: ReactNode;
+  /** The pieces in the texture of their sheet, with its grain. */
+  textures: boolean;
+  onTextures: (on: boolean) => void;
 }) {
   const { t, intl } = useI18n();
   const fig = (v: number) => new Intl.NumberFormat(intl, { maximumFractionDigits: 1, useGrouping: false }).format(v);
@@ -64,7 +59,7 @@ export function SheetsView({ nesting, parts, boards, activePart, onHoverPart, pe
         {caption && <p className="-mb-3 text-2xs text-muted-foreground">{t.sheets.caption(fig(nesting.kerf), fig(all[0]?.trim ?? 0))}</p>}
         {(shown.length ? shown : all).map((b) => (
           <BoardSheets key={materialKey(b)} nb={b} board={boardOf(b.boardId)} parts={parts} kerf={nesting.kerf}
-            activePart={activePart} onHoverPart={onHoverPart} cuts={cuts} />
+            activePart={activePart} onHoverPart={onHoverPart} cuts={cuts} textures={textures} />
         ))}
       </div>
     );
@@ -93,9 +88,10 @@ export function SheetsView({ nesting, parts, boards, activePart, onHoverPart, pe
               </SelectContent>
             </Select>
           )}
+          <TexturesToggle on={textures} onChange={onTextures} labelClass="hidden @[640px]/canvas:inline" />
           <Tooltip>
             <TooltipTrigger asChild>
-              <Toggle size="sm" pressed={cuts} onPressedChange={setCuts} aria-label={t.sheets.cutOrder} className="gap-1.5 px-2 text-xs">
+              <Toggle size="sm" pressed={cuts} onPressedChange={setCuts} aria-label={t.sheets.cutOrder} className="gap-1.5 px-2 text-xs aria-pressed:bg-primary-soft aria-pressed:text-primary">
                 <ListOrdered /><span className="hidden @[560px]/canvas:inline">{t.sheets.cutOrder}</span>
               </Toggle>
             </TooltipTrigger>
@@ -111,7 +107,7 @@ export function SheetsView({ nesting, parts, boards, activePart, onHoverPart, pe
   );
 }
 
-function BoardSheets({ nb, board, parts, kerf, activePart, onHoverPart, cuts }: {
+function BoardSheets({ nb, board, parts, kerf, activePart, onHoverPart, cuts, textures }: {
   nb: BoardNesting;
   board: Board | undefined;
   parts: readonly PartLine[];
@@ -119,6 +115,7 @@ function BoardSheets({ nb, board, parts, kerf, activePart, onHoverPart, cuts }: 
   activePart: string | null;
   onHoverPart: (id: string | null) => void;
   cuts: boolean;
+  textures: boolean;
 }) {
   const { t, intl } = useI18n();
   const groups = sheetGroups(nb);
@@ -145,7 +142,7 @@ function BoardSheets({ nb, board, parts, kerf, activePart, onHoverPart, cuts }: 
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-x-4 gap-y-5">
         {groups.map((g) => (
           <li key={g.first} className="grid content-start gap-1.5">
-            <SheetDrawing sheet={g.sheet} nb={nb} color={board?.color ?? FALLBACK} parts={parts} kerf={kerf}
+            <SheetDrawing sheet={g.sheet} nb={nb} color={board?.color ?? FALLBACK_COLOR} flat={textures ? sheetFill(board, nb.decor, flatTextureOf) : null} parts={parts} kerf={kerf}
               activePart={activePart} onHoverPart={onHoverPart} cuts={cuts} />
             <p className="flex items-baseline gap-1.5 text-xs">
               <span className="font-semibold">{g.count > 1 ? t.sheets.sheetRange(g.first, g.first + g.count - 1) : t.sheets.sheet(g.first)}</span>
@@ -160,10 +157,12 @@ function BoardSheets({ nb, board, parts, kerf, activePart, onHoverPart, cuts }: 
 }
 
 /** One sheet to scale in SVG: the raw sheet, the trim, the pieces, the offcuts and (on demand) the numbered cuts. */
-function SheetDrawing({ sheet, nb, color, parts, kerf, activePart, onHoverPart, cuts }: {
+function SheetDrawing({ sheet, nb, color, flat, parts, kerf, activePart, onHoverPart, cuts }: {
   sheet: NestedSheet;
   nb: BoardNesting;
   color: string;
+  /** The texture and grain of the sheet, when they are shown. */
+  flat: FlatFill | null;
   parts: readonly PartLine[];
   kerf: number;
   activePart: string | null;
@@ -184,7 +183,12 @@ function SheetDrawing({ sheet, nb, color, parts, kerf, activePart, onHoverPart, 
   const W = nb.sheetWidth;
   /** Millimetres per screen pixel: text and strokes are sized in pixels. */
   const k = w > 0 ? L / w : 1;
-  const ink = inkOn(color);
+  // The texture runs over the whole sheet: the pieces are cut out of it.
+  const grain = useGrainFills({ scale: 1, px: k });
+  const fill: Partial<ReturnType<typeof grain.fill>> = flat ? grain.fill(flat) : { fill: color };
+  // Over a texture or grain lines the names sit on a plate, which is the same in both themes as the decor is.
+  const plated = fill["data-fill"] === "texture" || fill["data-fill"] === "lines";
+  const ink = plated ? "#1f2322" : inkOn(color);
   const fig = (v: number) => new Intl.NumberFormat(intl, { maximumFractionDigits: 1, useGrouping: false }).format(v);
   const role = (id: string) => {
     const p = parts.find((x) => x.id === id);
@@ -230,23 +234,35 @@ function SheetDrawing({ sheet, nb, color, parts, kerf, activePart, onHoverPart, 
           const label = `${p.rotated ? "↻ " : ""}${p.partId}`;
           const size = `${fig(p.rotated ? p.width : p.length)} × ${fig(p.rotated ? p.length : p.width)}`;
           const showId = pw >= 24 && ph >= 13;
-          const showSize = pw >= size.length * 5.6 + 8 && ph >= 30;
+          const showSize = pw >= size.length * 5.6 + 8 && ph >= (plated ? 46 : 30); // room for the grain around the plate
+          const plate = Math.min(pw - 2, Math.max(label.length * 7, showSize ? size.length * 5.6 : 0) + 8);
+          // The name moves out of the arrow's way; on a piece too small for both, the name stays.
+          const shift = cuts ? PAST_CUT : 0;
+          const arrow = flat?.grain && flat.arrow ? arrowIn({ x: 0, y: 0, w: pw, h: ph }, flat.grain, shift) : null;
+          const clear = arrow && showId ? besideArrow({ w: pw, h: ph }, { w: plate, h: showSize ? 29 : 15 }, arrow) : { dx: 0, dy: 0 };
+          const nx = p.x + p.length / 2 + (clear?.dx ?? 0) * k;
+          const ny = p.y + p.width / 2 + (clear?.dy ?? 0) * k;
           return (
             <g key={`${p.partId}#${p.copy}`} onMouseEnter={() => onHoverPart(p.partId)} onMouseLeave={() => onHoverPart(null)} className="cursor-default"
               data-tip={`${p.partId} ${role(p.partId)} · ${size}${p.rotated ? ` · ${t.sheets.turned}` : ""}`}>
-              <rect x={p.x} y={p.y} width={p.length} height={p.width} fill={color} className="stroke-chip-border" strokeWidth={k} />
+              <rect x={p.x} y={p.y} width={p.length} height={p.width} {...fill} className="stroke-chip-border" strokeWidth={k} />
               {on && <rect x={p.x} y={p.y} width={p.length} height={p.width} className="fill-primary-soft stroke-highlight" fillOpacity={0.75} strokeWidth={2.2 * k} />}
+              {plated && showId && !on && (
+                <rect x={nx - (plate / 2) * k} y={ny - (showSize ? 15 : 7.5) * k} width={plate * k} height={(showSize ? 29 : 15) * k} rx={3 * k} fill="#ffffff" fillOpacity={0.88} pointerEvents="none" />
+              )}
+              {flat && clear && grain.arrow(flat, { x: p.x, y: p.y, w: p.length, h: p.width }, shift)}
               {showId && (
-                <text x={p.x + p.length / 2} y={p.y + p.width / 2 - (showSize ? font * 0.6 : 0)} textAnchor="middle" dominantBaseline="central"
+                <text x={nx} y={ny - (showSize ? font * 0.6 : 0)} data-name textAnchor="middle" dominantBaseline="central"
                   fontSize={font} fontWeight={600} fill={on ? "var(--primary-ink)" : ink}>{label}</text>
               )}
               {showId && showSize && (
-                <text x={p.x + p.length / 2} y={p.y + p.width / 2 + font * 0.75} textAnchor="middle" dominantBaseline="central"
+                <text x={nx} y={ny + font * 0.75} textAnchor="middle" dominantBaseline="central"
                   fontSize={small} fill={on ? "var(--primary-ink)" : ink} fillOpacity={0.8}>{size}</text>
               )}
             </g>
           );
         })}
+        {flat && grain.defs()}
         {cuts && sheet.cuts.map((c, i) => {
           const mid = c.pos + kerf / 2;
           const [x1, y1, x2, y2] = c.axis === "y" ? [c.from, mid, c.to, mid] : [mid, c.from, mid, c.to];

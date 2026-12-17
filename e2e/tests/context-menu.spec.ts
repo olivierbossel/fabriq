@@ -68,7 +68,8 @@ const editor = (page: Page) => page.getByRole("complementary", { name: "Editor" 
 /** Opens submenus by name, then clicks the last one. */
 async function choose(page: Page, ...names: Array<string | RegExp>) {
   for (const name of names.slice(0, -1)) {
-    const line = item(page, name);
+    // Exact: once "View" is open, "Front view" and the others are there too.
+    const line = page.getByRole("menuitem", { name, exact: true });
     await line.hover();
     await line.press("ArrowRight");
   }

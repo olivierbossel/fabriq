@@ -389,6 +389,13 @@ export const en = {
     sheetsUsed: (pct: number) => `sheets ${pct}\u00a0% used`,
   },
 
+  /** Textures and grain on the 2D drawings and the cutting plan. */
+  flat: {
+    textures: "Textures",
+    hint: "Textures and grain",
+    grain: { upright: "Grain upright in the furniture", across: "Grain across the furniture", depth: "Grain from front to back" },
+  },
+
   sheets: {
     mode: "Sheets",
     board: "Board shown",

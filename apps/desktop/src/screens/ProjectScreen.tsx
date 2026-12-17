@@ -47,6 +47,8 @@ import { platform } from "../lib/platform";
 import { ariaKeys, KEYMAP, useShortcuts, type Keys } from "../lib/shortcuts";
 import { CuttingMenu } from "../components/CuttingMenu";
 import { SheetsView } from "../components/SheetsView";
+import { TexturesToggle } from "../components/TexturesToggle";
+import { useFlatFills, useLineGrain } from "../components/useFlat";
 import { SimilarList } from "../components/SimilarJobs";
 import { useSimilarJobs } from "../lib/library/use-similar-jobs";
 import { StepTabs } from "../components/shell/StepTabs";
@@ -72,7 +74,7 @@ import { useNesting } from "../lib/nesting";
 import { meubleSource, type ProjectAsset, type ProjectInput } from "../lib/projects";
 import type { Scene } from "@timbr/project-file";
 import { useSession, withStep, type Step } from "../lib/session";
-import { useFinishOf } from "../lib/textures/service";
+import { finishOfDesign, useFinishOf, type FinishOf } from "../lib/textures/service";
 import { PieceTextureDialog } from "../components/textures/PieceTextureDialog";
 import { piecesOfLine, takesTexture, type PieceEdit } from "../lib/editor/piece-texture";
 import { CHECKS_UI, LIBRARY_UI, MACHINING_UI } from "../lib/features";
@@ -246,13 +248,17 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   // Build's 2D view: the whole unit (null), or one cabinet.
   const [cabinetIndex, setCabinetIndex] = useState<number | null>(null);
   const [view, setView] = useState<"2d" | "3d" | "sheets">(() => session.current().canvasView);
+  // Textures and grain on the 2D drawings, the cutting plan and their PDFs: one setting, kept between sessions.
+  const [flatTextures, setFlatTextures] = useState(() => session.current().flatTextures);
+  useEffect(() => session.update({ flatTextures }), [session, flatTextures]);
   const nesting = useNesting();
   // Reopened at the next launch: the project's tab, and the canvas view everywhere.
   useEffect(() => session.update({ inspectorTab: tab }), [session, tab]);
   useEffect(() => session.update({ steps: withStep(session.current().steps, projectId, step) }), [session, projectId, step]);
   useEffect(() => session.update({ canvasView: view }), [session, view]);
 
-  const finishOf = useFinishOf(design, profile);
+  // With every unit shown, the pieces are named by their unit: their finishes are those of the units together.
+  const finishOf = useFinishOf(buildDesign, profile);
   const result = useMemo(
     () => evaluate(buildDesign, profile, nesting.resolve, projectDesign.cutting),
     // `nesting.version` changes when a cutting plan arrives from the worker.
@@ -565,6 +571,11 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
     if (inspectorRef.current?.isCollapsed()) inspectorRef.current.expand();
     setTab(next);
   };
+  useShortcuts("step", (step === "build" || step === "design") && build ? [
+    { id: "flatTextures", keys: kb.flatTextures, label: t.flat.hint, group: "view", run: () => setFlatTextures((v) => !v) },
+  ] : null, t.keys.steps[step === "design" ? "design" : "build"]);
+  const fillOf = useFlatFills(flatTextures, build?.layout, profile.boards, finishOf);
+  const grainOfLine = useLineGrain(flatTextures, build?.layout, profile.boards, finishOf);
   useShortcuts("step", step === "build" && build ? [
     { id: "view.2d", keys: kb.view2d, label: t.preview3d.twoD, group: "view", run: () => setView("2d") },
     { id: "view.3d", keys: kb.view3d, label: t.preview3d.threeD, group: "view", run: () => setView("3d") },
@@ -685,7 +696,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
       <ProjectFileMenu path={file.path} onSave={() => void saveFile("save")} onSaveAs={() => void saveFile("saveAs")} onAdd={file.path ? () => nav.addToWorkspace(projectId) : undefined} onDiscard={unsaved && !readOnly ? askDiscard : undefined}
         onReadDrawing={readDrawing} onAddToLibrary={LIBRARY_UI ? () => void toLibrary() : undefined} />
       {build && (
-        <ExportMenu project={showAll || !multi ? project.name : tm.ofProject(project.name, meuble.name)} build={build} profile={profile} finishOf={finishOf}
+        <ExportMenu project={showAll || !multi ? project.name : tm.ofProject(project.name, meuble.name)} build={build} profile={profile} finishOf={finishOf} textures={flatTextures}
           meubles={multi ? () => meubleBuilds(projectDesign, profile) : undefined}
           sheet={{ name: project.name, customer: project.customer, renders: scene.renders, thumbnail: scene.thumbnailRender, readAsset }}
           disabled={current ? null : t.editor.incompleteHint} planReason={t.sheets.optimising} />
@@ -741,7 +752,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
 
   const partsList = (
     <PartsList parts={parts} total={build.parts.length} boards={profile.boards} messages={messages}
-      hovered={activePart} onHover={setHoveredPart} bandThickness={bandThickness} machining={machiningSource} onTurn={turnPart} canTurn={turnable} onTexture={textureLine} canTexture={texturable} onShow3d={(p) => window.dispatchEvent(new CustomEvent(SHOW_PART_3D_EVENT, { detail: p.sources[0] }))}
+      hovered={activePart} onHover={setHoveredPart} bandThickness={bandThickness} machining={machiningSource} grainOf={grainOfLine} onTurn={turnPart} canTurn={turnable} onTexture={textureLine} canTexture={texturable} onShow3d={(p) => window.dispatchEvent(new CustomEvent(SHOW_PART_3D_EVENT, { detail: p.sources[0] }))}
       before={<BoardLegend boards={profile.boards} use={boards} selected={board} onSelect={setBoard} />} />
   );
 
@@ -765,6 +776,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
         <EditorWorkspace design={lastParsed.current} profile={profile} build={build} current={current}
           onChange={(next) => change(next as DesignInput)}
           pointed={pointed?.kind === "piece" && pointed.unit === meubleId ? pointed : null}
+          flatTextures={flatTextures} onFlatTextures={setFlatTextures}
           parts={partsList} guesses={convRecord ? { paths: markSet, onConfirm: confirmMark } : undefined} />
         {textureDialog}
       </Screen>
@@ -780,7 +792,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
           <div className={cn("absolute inset-0", !current && "opacity-50")}>
             {view === "sheets" ? (
               <SheetsView nesting={build.nesting ?? lastPlan.current} parts={build.parts} boards={profile.boards}
-                activePart={activePart} onHoverPart={setHoveredPart} pending={planPending} caption={current}
+                activePart={activePart} onHoverPart={setHoveredPart} pending={planPending} caption={current} textures={flatTextures} onTextures={setFlatTextures}
                 controls={<CuttingMenu profile={profile} choice={projectDesign.cutting} onChange={readOnly ? undefined : setCutting} />} />
             ) : view === "3d" ? (
               <ErrorBoundary fallback={<p className="absolute inset-x-4 top-16 text-xs text-foreground" role="status">{t.preview3d.unavailable}</p>}>
@@ -791,8 +803,8 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
             ) : (
               <div className="absolute inset-x-3 top-14 bottom-7">
                 {cabIndex === null
-                  ? <FurnitureElevation cabinets={build.cabinets} doorGap={profile.construction.doorGap} boards={profile.boards} highlight={(src) => highlight.has(src)} litCabinet={litCabinet} onHoverSource={setHoveredSource} />
-                  : <Elevation cabinet={cab} doorGap={profile.construction.doorGap} boards={profile.boards} highlight={highlight} onHoverSource={setHoveredSource} />}
+                  ? <FurnitureElevation cabinets={build.cabinets} doorGap={profile.construction.doorGap} boards={profile.boards} highlight={(src) => highlight.has(src)} litCabinet={litCabinet} onHoverSource={setHoveredSource} fillOf={fillOf} />
+                  : <Elevation cabinet={cab} doorGap={profile.construction.doorGap} boards={profile.boards} highlight={highlight} onHoverSource={setHoveredSource} fillOf={fillOf} />}
               </div>
             )}
           </div>
@@ -817,6 +829,12 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
                 onChange={(id) => setCabinetIndex(id === null ? null : build.cabinets.findIndex((c) => c.id === id))} />
             )}
           </div>
+
+          {view === "2d" && (
+            <div className="floating absolute top-3 right-3 p-1">
+              <TexturesToggle on={flatTextures} onChange={setFlatTextures} labelClass="hidden @[640px]/canvas:inline" />
+            </div>
+          )}
 
           {(view === "2d" || !current) && (
             <p className={cn("absolute bottom-2.5 left-4 max-w-[calc(100%-2rem)] truncate text-2xs", current ? "text-muted-foreground" : "font-medium text-foreground")}>
@@ -861,7 +879,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
               <div className={cn("flex min-h-0 flex-1 flex-col", !current && "opacity-50")}>
                 {/* The legend and the flagged parts scroll with the table, so a short window gives the rows the room. */}
                 <PartsList parts={parts} total={build.parts.length} boards={profile.boards} messages={messages}
-                  hovered={activePart} onHover={setHoveredPart} bandThickness={bandThickness} machining={machiningSource} onTurn={turnPart} canTurn={turnable} onTexture={textureLine} canTexture={texturable} onShow3d={(p) => { setView("3d"); setHoveredPart(p.id); }}
+                  hovered={activePart} onHover={setHoveredPart} bandThickness={bandThickness} machining={machiningSource} grainOf={grainOfLine} onTurn={turnPart} canTurn={turnable} onTexture={textureLine} canTexture={texturable} onShow3d={(p) => { setView("3d"); setHoveredPart(p.id); }}
                   before={<>
                     <BoardLegend boards={profile.boards} use={boards} selected={board} onSelect={setBoard} />
                     {flaggedOnly && <MessageList t={t} messages={attention} parts={build.parts} onHover={setHoveredPart} compact />}
@@ -1026,10 +1044,11 @@ function changedMeuble(before: ProjectDesignInput, after: ProjectDesignInput): s
 }
 
 /** Every meuble's build with its name (the client sheet's sections); a meuble the engine rejects is left out. */
-function meubleBuilds(project: ProjectDesignInput, profile: CompanyProfile): { name: string; build: Build }[] {
+function meubleBuilds(project: ProjectDesignInput, profile: CompanyProfile): { name: string; build: Build; finishOf: FinishOf }[] {
   return project.meubles.flatMap((m) => {
-    const r = evaluate(meubleDesign(project, m.id), profile, false);
-    return r.build ? [{ name: m.name, build: r.build }] : [];
+    const design = meubleDesign(project, m.id);
+    const r = evaluate(design, profile, false);
+    return r.build ? [{ name: m.name, build: r.build, finishOf: finishOfDesign(design, profile) }] : [];
   });
 }
 

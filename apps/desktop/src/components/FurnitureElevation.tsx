@@ -5,7 +5,9 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { useI18n } from "../i18n";
 import { elevationGeometry, unitRuns, type ElevationRect } from "../lib/elevation-geometry";
 import { heldKeys, KEYMAP, useShortcuts } from "../lib/shortcuts";
+import type { FlatFillOf } from "../lib/textures/flat";
 import { positions } from "../lib/thumbnail";
+import { useGrainFills } from "./GrainFill";
 
 const M = { left: 52, right: 18, top: 24, bottom: 64 };
 
@@ -15,7 +17,7 @@ const M = { left: 52, right: 18, top: 24, bottom: 64 };
  * `Elevation`. Dimensions: the floor units' widths, the overall width and the overall height. Read only; with
  * `highlight`, the pieces it names light up, and `onHoverSource` gives the front or cabinet under the pointer.
  */
-export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHoverSource, onHoverCabinet, litCabinet, onPick, fronts = true, clashing, move }: {
+export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHoverSource, onHoverCabinet, litCabinet, onPick, fronts = true, clashing, move, fillOf = null }: {
   cabinets: ResolvedCabinet[];
   doorGap: number;
   boards: Board[];
@@ -33,6 +35,8 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
   clashing?: ReadonlySet<string>;
   /** Dragging a cabinet along the wall: which ones can be, its left side wanted (mm) with the snap distance, and the end (false: put back). */
   move?: { can: (cabinetId: string) => boolean; to: (cabinetId: string, x: number, snap: number) => void; end: (keep: boolean) => void };
+  /** The textures and grain of the pieces, when they are shown. */
+  fillOf?: FlatFillOf | null;
 }) {
   const { t, intl } = useI18n();
   const fig = (v: number) => new Intl.NumberFormat(intl, { maximumFractionDigits: 1, useGrouping: false }).format(v);
@@ -56,7 +60,6 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
   latestMove.current = move;
 
   const drawn = cabinets.filter((c) => c.width > 0 && c.height > 0);
-  if (drawn.length === 0) return <div ref={box} className="absolute inset-0" />;
   const at = positions(drawn, false);
   // Extents, in mm: fillers and worktops reach past the cabinets, fascias and worktops above them.
   const left = Math.min(...drawn.map((c, i) => at[i]!.x + Math.min(-c.fillers.left, c.worktop?.x ?? 0)));
@@ -66,6 +69,8 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
   const s = Math.max(0, Math.min((size.w - M.left - M.right) / total, (size.h - M.top - M.bottom) / top));
   const ox = M.left + Math.max(0, (size.w - M.left - M.right - total * s) / 2);
   const oy = M.top + Math.max(0, (size.h - M.top - M.bottom - top * s) / 2);
+  const textures = useGrainFills({ scale: s, x: ox, y: oy });
+  if (drawn.length === 0) return <div ref={box} className="absolute inset-0" />;
   const colorOf = (id: string | null) => boards.find((b) => b.id === id)?.color ?? "#d6d2c9";
   const lit = (source: string) => highlight?.(source) ?? false;
   // Pointer events throughout: the browser sends them before the mouse events, so a cabinet's `mouseleave` would come
@@ -117,23 +122,33 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
     const pts = (points: Array<[number, number]>) => points.map(([x, z]) => `${X(x)},${Y(z)}`).join(" ");
     const box = (key: string, x: number, z: number, w: number, h: number, props: React.SVGProps<SVGRectElement>) =>
       <rect key={key} x={X(x)} y={Y(z + h)} width={Math.max(0, w * s)} height={Math.max(0, h * s)} {...props} />;
-    const pieceClass = (src: string) => (lit(src) ? "fill-primary-soft stroke-highlight" : "fill-transparent stroke-drawing");
+    /** A lit piece keeps its highlight instead of its texture. */
+    const flat = (r: ElevationRect) => (fillOf && !lit(r.source) ? fillOf(r.source, r.w, r.h) : null);
+    const arrow = (f: ReturnType<FlatFillOf>, r: ElevationRect) => f && textures.arrow(f, { x: X(r.x), y: Y(r.z + r.h), w: r.w * s, h: r.h * s });
+    const pieceClass = (r: ElevationRect) => (lit(r.source) ? "fill-primary-soft stroke-highlight" : flat(r) ? "stroke-drawing" : "fill-transparent stroke-drawing");
+    const textured = (r: ElevationRect) => {
+      const f = flat(r);
+      return f ? textures.fill(f) : {};
+    };
     const pick = (source: string) => onPick
       ? { onClick: (e: React.MouseEvent) => { e.stopPropagation(); onPick(source); }, className: "cursor-pointer" }
       : {};
     const piece = (r: ElevationRect) => (r.points
-      ? <polygon key={r.source} data-source={r.source} points={pts(r.points)} className={cn(pieceClass(r.source), onPick && "cursor-pointer")} strokeWidth={1.2} onClick={pick(r.source).onClick} />
-      : box(r.source + r.x + r.z, r.x, r.z, r.w, r.h, { ...{ "data-source": r.source }, className: cn(pieceClass(r.source), onPick && "cursor-pointer"), strokeWidth: 1.2, onClick: pick(r.source).onClick }));
+      ? <polygon key={r.source} data-source={r.source} points={pts(r.points)} {...textured(r)} className={cn(pieceClass(r), onPick && "cursor-pointer")} strokeWidth={1.2} onClick={pick(r.source).onClick} />
+      : box(r.source + r.x + r.z, r.x, r.z, r.w, r.h, { ...{ "data-source": r.source }, ...textured(r), className: cn(pieceClass(r), onPick && "cursor-pointer"), strokeWidth: 1.2, onClick: pick(r.source).onClick }));
     const g = elevationGeometry(c, doorGap);
     const out: ReactNode[] = [...g.carcass.map(piece), ...g.inner.map(piece)];
     for (const r of unitRuns(c)) {
       const on = lit(r.source) || over === r.source;
       const enter = () => { setOver(r.source); onHoverSource?.(r.source); };
       const leave = () => { setOver(null); onHoverSource?.(null); };
+      const f = on ? null : flat(r);
       pieces.push(box(r.source, r.x, r.z, r.w, r.h, {
-        className: cn(on ? "fill-primary-soft stroke-highlight" : "fill-card stroke-drawing", onPick && "cursor-pointer"), strokeWidth: on ? 2 : 1.2,
+        ...(f ? textures.fill(f) : {}),
+        className: cn(on ? "fill-primary-soft stroke-highlight" : f ? "stroke-drawing" : "fill-card stroke-drawing", onPick && "cursor-pointer"), strokeWidth: on ? 2 : 1.2,
         ...{ "data-source": r.source }, onPointerEnter: enter, onPointerLeave: leave, ...(onPick ? { onClick: (e: React.MouseEvent) => { e.stopPropagation(); onPick(r.source); } } : {}),
       }));
+      if (f) pieces.push(<g key={`${r.source}|grain`} pointerEvents="none">{arrow(f, r)}</g>);
     }
     for (const sh of g.shelves) {
       out.push(<line key={sh.source} x1={X(sh.x1)} x2={X(sh.x2)} y1={Y(sh.z)} y2={Y(sh.z)} className="stroke-dimension"
@@ -147,11 +162,15 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
     for (const f of fronts ? g.fronts : []) {
       const on = lit(f.source);
       const stroke = on ? "stroke-highlight" : "stroke-drawing";
+      // Glass stays see-through. A lit front keeps its texture under the highlight's wash.
+      const flatFront = f.glass ? null : fillOf?.(f.source, f.w, f.h) ?? null;
+      const fill = flatFront ? textures.fill(flatFront) : { fill: colorOf(f.boardId), fillOpacity: f.glass ? 0.45 : 1 };
       out.push(
         <g key={f.source} data-source={f.source} {...hover(f.source)} {...pick(f.source)}>
           {f.points
-            ? <polygon points={pts(f.points)} fill={colorOf(f.boardId)} fillOpacity={f.glass ? 0.45 : 1} className={stroke} strokeWidth={on ? 2.4 : 1.2} />
-            : box("r", f.x, f.z, f.w, f.h, { fill: colorOf(f.boardId), fillOpacity: f.glass ? 0.45 : 1, className: stroke, strokeWidth: on ? 2.4 : 1.2 })}
+            ? <polygon points={pts(f.points)} {...fill} className={stroke} strokeWidth={on ? 2.4 : 1.2} />
+            : box("r", f.x, f.z, f.w, f.h, { ...fill, className: stroke, strokeWidth: on ? 2.4 : 1.2 })}
+          {arrow(flatFront, f)}
           {on && (f.points
             ? <polygon points={pts(f.points)} className="fill-primary-soft" fillOpacity={0.7} pointerEvents="none" />
             : box("h", f.x, f.z, f.w, f.h, { className: "fill-primary-soft", fillOpacity: 0.7, pointerEvents: "none" }))}
@@ -191,6 +210,7 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
         <svg width={size.w} height={size.h} role="img" aria-label={t.elevation.furniture(fig(total), fig(top), drawn.length)} className="text-2xs" strokeLinejoin="round">
           {units}
           <g>{pieces}</g>
+          {textures.defs()}
           <g className="stroke-dimension" strokeWidth={1} pointerEvents="none">
             {floor.length > 1 && floor.map(({ c, x }) => (
               <g key={c.id}>

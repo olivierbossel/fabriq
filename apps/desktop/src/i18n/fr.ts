@@ -385,6 +385,13 @@ export const fr: Messages = {
     sheetsUsed: (pct) => `panneaux utilisés à ${pct}\u00a0%`,
   },
 
+  /** Textures and grain on the 2D drawings and the cutting plan. */
+  flat: {
+    textures: "Textures",
+    hint: "Textures et sens du fil",
+    grain: { upright: "Fil à la verticale dans le meuble", across: "Fil à l’horizontale dans le meuble", depth: "Fil de l’avant vers l’arrière" },
+  },
+
   sheets: {
     mode: "Débit",
     board: "Panneau affiché",

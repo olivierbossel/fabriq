@@ -1,7 +1,9 @@
 import { hardwareOf, type Build, type CompanyProfile, type ResolvedCabinet } from "@timbr/engine";
 import type { PDFFont, PDFImage, PDFPage, RGB } from "pdf-lib";
 import type { Messages } from "../i18n";
-import { elevationGeometry, unitRuns } from "./elevation-geometry";
+import { elevationGeometry, outlineOf, unitRuns, type ElevationRect } from "./elevation-geometry";
+import type { FlatFillOf } from "./textures/flat";
+import { pdfFills, type TileOf } from "./textures/pdf-fill";
 import { REPLACE } from "./quote-pdf";
 
 /**
@@ -31,6 +33,8 @@ export interface ClientSheetDocument {
   intl: string;
   /** The decors (library textures) the furniture is shown in, with their manufacturer and reference. */
   decors?: SheetDecor[] | undefined;
+  /** The textures and grain of the front views, when they are shown: what the pieces of a build are filled with, and the images. */
+  textures?: { of: (build: ClientSheetDocument["build"]) => FlatFillOf; tile: TileOf } | undefined;
   /**
    * The project's meubles, each with its own front view, size and materials (two or more: one section each; otherwise
    * `build` is the one furniture shown).
@@ -255,6 +259,8 @@ export async function clientSheetPdf(doc: ClientSheetDocument): Promise<Uint8Arr
 
   /* One section per meuble: front view, overall size, materials and colours ------------------- */
   const sections = doc.meubles && doc.meubles.length > 1 ? doc.meubles : [{ name: "", build: doc.build }];
+  const flat = doc.textures;
+  const filler = flat && await pdfFills(pdf, flat.tile, sections.flatMap((m) => m.build.layout.parts.map((p) => flat.of(m.build)(p.source, p.dx, p.dz))));
   sections.forEach((m, k) => {
     if (m.name) {
       if (k > 0) newPage();
@@ -373,12 +379,19 @@ export async function clientSheetPdf(doc: ClientSheetDocument): Promise<Uint8Arr
     const strokeC = rgb(0.25, 0.27, 0.26);
     const dimC = rgb(0.42, 0.44, 0.43);
     const boardOf = (id: string) => doc.workshop.boards.find((b) => b.id === id);
+    const fillOf = flat?.of(build);
+    const textured = filler?.({ scale: sc, x: x0, top: Y(maxH) });
     for (const { cab, x: cx, z: cz } of placed) {
       const g = elevationGeometry(cab, doc.workshop.construction.doorGap);
       const box = (x: number, z: number, wd: number, h: number, fill?: RGB | null, thickness = 0.6) =>
         page.drawRectangle({ x: X(cx + x), y: Y(cz + z), width: Math.max(0, wd * sc), height: Math.max(0, h * sc), borderColor: strokeC, borderWidth: thickness, ...(fill ? { color: fill } : {}) });
       // A piece cut along a sloped top is drawn as its outline.
-      const piece = (r: { x: number; z: number; w: number; h: number; points?: Array<[number, number]> | undefined }, fill?: RGB | null) => (r.points
+      const piece = (r: ElevationRect, colour?: RGB | null, glass = false) => {
+        const f = glass ? null : fillOf?.(r.source, r.w, r.h) ?? null;
+        if (f && textured) textured.fill(page, outlineOf(r).map(([x, z]) => [X(cx + x), Y(cz + z)] as const), f);
+        outlined(r, f && textured ? null : colour);
+      };
+      const outlined = (r: ElevationRect, fill?: RGB | null) => (r.points
         ? page.drawSvgPath(r.points.map(([x, z], i) => `${i ? "L" : "M"}${X(cx + x)} ${A4.h - Y(cz + z)}`).join(" ") + " Z", { x: 0, y: A4.h, borderColor: strokeC, borderWidth: 0.6, ...(fill ? { color: fill } : {}) })
         : box(r.x, r.z, r.w, r.h, fill));
       const carcass = hexColor(boardOf(cab.carcassBoardId)?.color);
@@ -387,7 +400,7 @@ export async function clientSheetPdf(doc: ClientSheetDocument): Promise<Uint8Arr
       for (const r of g.inner) piece(r, carcass);
       for (const sh of g.shelves) page.drawLine({ start: { x: X(cx + sh.x1), y: Y(cz + sh.z) }, end: { x: X(cx + sh.x2), y: Y(cz + sh.z) }, thickness: 0.5, color: dimC, dashArray: [2.5, 1.5] });
       for (const f of g.fronts) {
-        piece(f, f.glass ? rgb(0.86, 0.91, 0.92) : hexColor(boardOf(f.boardId ?? cab.frontBoardId)?.color) ?? rgb(0.84, 0.82, 0.79));
+        piece(f, f.glass ? rgb(0.86, 0.91, 0.92) : hexColor(boardOf(f.boardId ?? cab.frontBoardId)?.color) ?? rgb(0.84, 0.82, 0.79), f.glass);
         if (f.handle) page.drawLine({ start: { x: X(cx + f.handle.x1), y: Y(cz + f.handle.z1) }, end: { x: X(cx + f.handle.x2), y: Y(cz + f.handle.z2) }, thickness: 1.3, color: strokeC, lineCap: LineCapStyle.Round });
       }
     }
