@@ -126,6 +126,29 @@ export function updateElement(design: Design, ref: DesignRef, patch: Record<stri
   })), design);
 }
 
+/**
+ * Put the hole `ref` at `u`, `v` in compartment `to` of the same cabinet (its own, or another one, where it takes a free
+ * id). The design itself when `ref` is not a hole, or when the place has compartments of its own.
+ */
+export function moveCutout(design: Design, ref: DesignRef, to: DesignRef, u: number, v: number): EditResult {
+  const { element } = lookup(design, ref);
+  if (element?.type !== "cutout" || ref.cabinetId !== to.cabinetId) return { design };
+  const at = { u: round1(u), v: round1(v) };
+  if (ref.columnId === to.columnId && ref.nodeId === to.nodeId) {
+    return element.u === at.u && element.v === at.v ? { design, ref } : { design: updateElement(design, ref, at), ref };
+  }
+  const { hit } = lookup(design, to);
+  if (!hit || hit.node.split) return { design };
+  const used = elementIds(hit.node);
+  const id = used.has(element.id) ? freshId(used, ID_PREFIX.cutout) : element.id;
+  const out = withNode(design, ref, (n) => {
+    const elements = (n.elements ?? []).filter((e) => e.id !== ref.elementId);
+    return elements.length ? { ...n, elements } : without(n, "elements");
+  });
+  const next = checked(withNode(out, to, (n) => ({ ...n, elements: [...(n.elements ?? []), { ...element, ...at, id }] })), design);
+  return next === design ? { design } : { design: next, ref: { cabinetId: to.cabinetId, columnId: to.columnId!, nodeId: to.nodeId!, elementId: id } };
+}
+
 function patchObject<T extends object>(value: T, patch: object): T {
   const next = { ...value } as Record<string, unknown>;
   for (const [k, v] of Object.entries(patch)) {

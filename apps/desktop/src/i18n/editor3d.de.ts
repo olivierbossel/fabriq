@@ -12,7 +12,7 @@ export const editor3dDe: typeof editor3dEn = {
   tabsHint: "Jeder Reiter zeigt seine Ebene und was ein Klick in eine Nische hinzufügt.",
   panes: { label: "Vorschau", view3d: "3D", parts: "Teile", view2d: "2D" },
   hint: "Nische oder Teil anklicken",
-  hintTip: "Nische anklicken zum Hinzufügen, Teil zum Bearbeiten. Esc geht eine Ebene höher.",
+  hintTip: "Nische anklicken zum Hinzufügen, Teil zum Bearbeiten. Ein Loch lässt sich ziehen. Esc geht eine Ebene höher.",
   wholeHint: "Korpus anklicken zum Bearbeiten",
   wholeHintTip: "Das ganze Möbel. Der Korpus unter dem Zeiger leuchtet in 3D auf; anklicken (oder ] drücken oder im Menü wählen), um ihn allein zu sehen und zu bearbeiten. Einen Oberschrank ziehen, um ihn an der Wand zu verschieben.",
 
