@@ -513,3 +513,26 @@ describe("a hinged door and a flap that meet", () => {
     expect(r.amounts.get(door)).toBeLessThan(1);
   });
 });
+
+describe("cabinets in the same place", () => {
+  const flap = { columns: [{ id: "a", root: { id: "n", front: { kind: "lift_up" } } }] };
+  const tall = (id: string) => ({ id, width: 600, height: 2279, depth: 560, columns: [{ id: "a", root: { id: "n", split: { along: "height", children: [{ id: "low", front: { kind: "hinged_left" } }, { id: "top", size: 700, front: { kind: "lift_up" } }] } } }] });
+  const b = createBuild(parseDesign({ schemaVersion: 2, cabinets: [tall("t1"), tall("t2"), { id: "w", width: 600, height: 720, depth: 320, ...flap, placement: { x: 600, y: 0, z: 1559 } }] } as never), parseProfile(sampleSwissWorkshop), { nesting: false });
+  const wall = "w/a/n/flap";
+
+  it("hold no front shut: each opens, alone and all together", () => {
+    const all = [...frontMotions(b.cabinets, b.layout).keys()];
+    expect(all).toContain(wall);
+    expect(all.length).toBe(5);
+    for (const s of all) expect(resolveOpenFronts({ layout: b.layout, cabinets: b.cabinets, open: [s] }).amounts.get(s), s).toBe(1);
+    const { amounts } = resolveOpenFronts({ layout: b.layout, cabinets: b.cabinets, open: "all" });
+    for (const s of all) expect(amounts.get(s), s).toBeGreaterThan(0);
+    const scene = frontScene({ layout: b.layout, cabinets: b.cabinets });
+    expect(meetsOthers(scene, wall, 0.5, new Map())).toBe(false);
+  });
+
+  it("but the room still does", () => {
+    const board = boxOBB([0, 1500, 25], [1200, 2300, 60]);
+    expect(resolveOpenFronts({ layout: b.layout, cabinets: b.cabinets, open: [wall], obstacles: [board] }).amounts.get(wall)).toBe(0);
+  });
+});

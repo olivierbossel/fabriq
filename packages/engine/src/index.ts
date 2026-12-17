@@ -68,6 +68,7 @@ export * from "./trims.ts";
 export * from "./plinths.ts";
 export * from "./boards.ts";
 export * from "./wall-units-follow.ts";
+export * from "./overlaps.ts";
 export * from "./place-cabinet.ts";
 export * from "./clipboard.ts";
 export { minColumnWidth, columnContent, columnMinWidth, columnSizeRange, slopeHeightRange, slopeMinHeight, type ColumnContent } from "./limits.ts";

@@ -14,7 +14,7 @@ export const editor3dDe: typeof editor3dEn = {
   hint: "Nische oder Teil anklicken",
   hintTip: "Nische anklicken zum Hinzufügen, Teil zum Bearbeiten. Ein Loch lässt sich ziehen. Esc geht eine Ebene höher.",
   wholeHint: "Korpus anklicken zum Bearbeiten",
-  wholeHintTip: "Das ganze Möbel. Der Korpus unter dem Zeiger leuchtet in 3D auf; anklicken (oder ] drücken oder im Menü wählen), um ihn allein zu sehen und zu bearbeiten.",
+  wholeHintTip: "Das ganze Möbel. Der Korpus unter dem Zeiger leuchtet in 3D auf; anklicken (oder ] drücken oder im Menü wählen), um ihn allein zu sehen und zu bearbeiten. Einen Oberschrank ziehen, um ihn an der Wand zu verschieben.",
 
   unit: {
     fascia: "Blende",
@@ -51,6 +51,15 @@ export const editor3dDe: typeof editor3dEn = {
     addPlinth: "Sockelblende hinzufügen",
     noFillerRoom: "Dieser Korpus hat auf jeder Seite einen Nachbarn",
     deletePlinth: { title: "Sockelblende löschen", hint: "Worauf stehen die Korpusse darüber?", keep: "Höhe behalten", keepHint: "Die Korpusse bleiben, wo sie sind, unten offen.", floor: "Bis zum Boden", floorHint: "Die Korpusse werden um die Sockelhöhe niedriger. Ihre Öffnungen bleiben gleich." },
+  },
+  overlaps: {
+    label: "Zwei Korpusse am selben Ort",
+    inside: (a: string, b: string) => `${a} steckt in ${b}`,
+    move: "An einen freien Platz verschieben",
+    none: "Kein freier Platz auf dieser Höhe: einen der beiden verschieben oder löschen.",
+    moved: (names: string) => `An einen freien Platz verschoben: ${names}`,
+    why: "Sonst würde er in einem anderen Korpus stecken.",
+    undo: "Rückgängig",
   },
   menu: {
     edit: "Bearbeiten",
@@ -140,6 +149,7 @@ export const editor3dDe: typeof editor3dEn = {
     height: "Höhe",
     depth: "Tiefe",
     fromFloor: "Ab Boden",
+    fromLeft: "Ab links",
     position: "Position",
     mount: "Montage",
     adjustable: "Verstellbar",

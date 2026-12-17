@@ -1,8 +1,9 @@
 import { cn } from "../lib/utils";
 import type { Board, ResolvedCabinet } from "@timbr/engine";
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useI18n } from "../i18n";
 import { elevationGeometry, unitRuns, type ElevationRect } from "../lib/elevation-geometry";
+import { KEYMAP, useShortcuts } from "../lib/shortcuts";
 import { positions } from "../lib/thumbnail";
 
 const M = { left: 52, right: 18, top: 24, bottom: 64 };
@@ -13,7 +14,7 @@ const M = { left: 52, right: 18, top: 24, bottom: 64 };
  * `Elevation`. Dimensions: the floor units' widths, the overall width and the overall height. Read only; with
  * `highlight`, the pieces it names light up, and `onHoverSource` gives the front or cabinet under the pointer.
  */
-export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHoverSource, onHoverCabinet, litCabinet, onPick, fronts = true }: {
+export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHoverSource, onHoverCabinet, litCabinet, onPick, fronts = true, clashing, move }: {
   cabinets: ResolvedCabinet[];
   doorGap: number;
   boards: Board[];
@@ -27,6 +28,10 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
   litCabinet?: string | null;
   /** False draws the carcasses and interiors without their fronts (Design's Interior tab). */
   fronts?: boolean;
+  /** Cabinets in the same place as another one: outlined as a mistake. */
+  clashing?: ReadonlySet<string>;
+  /** Dragging a cabinet along the wall: which ones can be, its left side wanted (mm) with the snap distance, and the end (false: put back). */
+  move?: { can: (cabinetId: string) => boolean; to: (cabinetId: string, x: number, snap: number) => void; end: (keep: boolean) => void };
 }) {
   const { t, intl } = useI18n();
   const fig = (v: number) => new Intl.NumberFormat(intl, { maximumFractionDigits: 1, useGrouping: false }).format(v);
@@ -39,6 +44,15 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+
+  const [over, setOver] = useState<string | null>(null);
+  const moving = useRef<(() => void) | null>(null);
+  useEffect(() => () => moving.current?.(), []);
+  // Escape puts the cabinet back, above the editor's own Escape.
+  const [dragging, setDragging] = useState(false);
+  useShortcuts("tool", dragging ? [{ id: "cancelDrag", keys: KEYMAP.tool.cancelDrag, label: t.keys.a.cancelDrag, group: "edit", run: () => moving.current?.() }] : null);
+  const latestMove = useRef(move);
+  latestMove.current = move;
 
   const drawn = cabinets.filter((c) => c.width > 0 && c.height > 0);
   if (drawn.length === 0) return <div ref={box} className="absolute inset-0" />;
@@ -59,7 +73,40 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
     ? { onPointerEnter: () => onHoverSource(source), onPointerLeave: () => onHoverSource(null) }
     : {};
 
-  const [over, setOver] = useState<string | null>(null);
+  // The scale of the drag's start stays for the whole drag; the click that ends it picks nothing.
+  const startMove = (id: string, x0: number) => (e: React.PointerEvent) => {
+    if (e.button !== 0 || moving.current || !latestMove.current?.can(id)) return;
+    const from = e.clientX;
+    const scale = s;
+    const [lo, hi] = [left, right - (drawn.find((c) => c.id === id)?.width ?? 0)];
+    let moved = false;
+    const go = (ev: PointerEvent) => {
+      if (!moved && Math.abs(ev.clientX - from) < 4) return;
+      if (!moved) setDragging(true);
+      moved = true;
+      latestMove.current?.to(id, Math.min(hi, Math.max(lo, x0 + (ev.clientX - from) / scale)), 8 / scale);
+    };
+    const stop = (keep: boolean) => {
+      window.removeEventListener("pointermove", go);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
+      moving.current = null;
+      if (!moved) return;
+      setDragging(false);
+      latestMove.current?.end(keep);
+      const swallow = (ev: MouseEvent) => ev.stopPropagation();
+      window.addEventListener("click", swallow, { capture: true, once: true });
+      // After Escape the button is still down: its click comes whenever it is let go.
+      if (keep) setTimeout(() => window.removeEventListener("click", swallow, true), 0);
+      else window.addEventListener("pointerup", () => setTimeout(() => window.removeEventListener("click", swallow, true), 0), { once: true });
+    };
+    const up = () => stop(true);
+    const cancel = () => stop(false);
+    window.addEventListener("pointermove", go);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", cancel);
+    moving.current = cancel;
+  };
   // The unit's pieces (plinth boards, fillers, fascias) belong to no cabinet: drawn once each, above the cabinets, they
   // light up and are picked on their own.
   const pieces: ReactNode[] = [];
@@ -118,10 +165,11 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
     const enter = () => { setOver(c.id); onHoverCabinet?.(c.id); onHoverSource?.(c.id); };
     const leave = () => { setOver(null); onHoverCabinet?.(null); onHoverSource?.(null); };
     return (
-      <g key={c.id} {...pick(c.id)} onPointerEnter={enter} onPointerLeave={leave}>
+      <g key={c.id} {...pick(c.id)} onPointerDown={move?.can(c.id) ? startMove(c.id, at[i]!.x) : undefined} onPointerEnter={enter} onPointerLeave={leave}>
         {onPick && box("hit", 0, 0, c.width, c.height, { className: "fill-transparent", pointerEvents: "all", ...{ "data-cabinet": c.id } })}
         {out}
         {pointed && box("over", -3, -3, c.width + 6, c.height + 6, { className: "fill-primary-soft stroke-highlight", fillOpacity: 0.35, strokeWidth: 1.5, pointerEvents: "none", ...{ "data-pointed": c.id } })}
+        {clashing?.has(c.id) && box("clash", 1, 1, c.width - 2, c.height - 2, { className: "fill-none stroke-warn-foreground", strokeWidth: 2.5, strokeDasharray: "8 4", pointerEvents: "none", ...{ "data-clash": c.id } })}
         {whole && box("sel", -3, -3, c.width + 6, c.height + 6, { className: "fill-none stroke-highlight", strokeWidth: 2, strokeDasharray: "6 4", pointerEvents: "none" })}
       </g>
     );

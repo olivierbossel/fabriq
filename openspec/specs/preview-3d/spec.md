@@ -133,3 +133,10 @@ The 3D views of Design and Build, the Scene and the renders SHALL draw everythin
 #### Scenario: Hole in the back
 - **WHEN** a back panel has a round or rectangular cut-out
 - **THEN** what is behind the cabinet shows through it
+
+### Requirement: An overlap holds no front shut
+A front SHALL open whatever its closed boxes are already in, and through a cabinet that is in the same place as its own. The room, the floor, its own cabinet and the cabinets beside it still limit it.
+
+#### Scenario: Wall unit inside a tall unit
+- **WHEN** the user clicks the flap of a wall unit that stands inside a tall unit
+- **THEN** it opens

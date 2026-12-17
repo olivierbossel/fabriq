@@ -28,7 +28,7 @@ import { pieceKey } from "../lib/editor/grain";
 import { useReducedMotion } from "../lib/use-reduced-motion";
 import { useFrontTransitions, type FrontInteraction } from "./three/useFrontTransitions";
 import {
-  boardColor, cabinetLayout, explodeOffset, fitCamera, shouldRefit, FRONT_ROLES, mixColor, sceneBounds, sceneBox, stepProgress, VIEW_DIRECTIONS, type Vec3, type ViewPreset,
+  boardColor, cabinetLayout, explodeOffset, fitCamera, shouldRefit, FRONT_ROLES, mixColor, sceneBounds, sceneBox, stepProgress, VIEW_DIRECTIONS, turnedPoint, type Vec3, type ViewPreset,
 } from "../lib/preview3d";
 import { ENVIRONMENT_SPECS, hdriUrl } from "../lib/scene/presets";
 import { useTheme } from "../theme";
@@ -96,6 +96,8 @@ interface Props {
   finishOf?: FinishOf | undefined;
   /** Hardware to show (hinges, runners, shelf pins, feet…), from `sceneFittings`. */
   fittings?: readonly SceneFitting[] | undefined;
+  /** Cabinets in the same place as another one: outlined as a mistake. */
+  clashing?: ReadonlySet<string> | undefined;
 }
 
 /** A toolbar toggle with its name and key in a tooltip. */
@@ -122,7 +124,7 @@ function webglAvailable(): boolean {
 }
 
 /** 3D view of the placed parts. Loaded on demand (three.js is a separate chunk). */
-export default function Preview3D({ layout, boards, cabinets, activePart, onHoverPart, onSelectSource, onPickPiece, onMenuPiece, grainOf, isSelected, litCabinet, litSource, focus, open: openProp, onOpenChange, children, keys: keyStep, finishOf, fittings }: Props) {
+export default function Preview3D({ layout, boards, cabinets, activePart, onHoverPart, onSelectSource, onPickPiece, onMenuPiece, grainOf, isSelected, litCabinet, litSource, focus, open: openProp, onOpenChange, children, keys: keyStep, finishOf, fittings, clashing }: Props) {
   const { t } = useI18n();
   const [hideFronts, setHideFronts] = useState(false);
   const [exploded, setExploded] = useState(false);
@@ -135,7 +137,7 @@ export default function Preview3D({ layout, boards, cabinets, activePart, onHove
   const [gl] = useState(webglAvailable);
   const reducedMotion = useReducedMotion();
   const { theme } = useTheme();
-  const colors = useMemo(() => ({ edge: EDGE[theme], highlight: resolveCssColor("var(--highlight)", "#034fc3") }), [theme]);
+  const colors = useMemo(() => ({ edge: EDGE[theme], highlight: resolveCssColor("var(--highlight)", "#034fc3"), clash: resolveCssColor("var(--warn-foreground)", "#7a4e0b") }), [theme]);
   const handles = useMemo(() => (cabinets ? sceneHandles(cabinets, layout) : []), [cabinets, layout]);
   // Every front opens as far as it can without meeting another front, the furniture or the floor. With the fronts
   // open, a front can be clicked (open or shut) or dragged (set ajar): the view keeps that list until Open is toggled.
@@ -196,6 +198,7 @@ export default function Preview3D({ layout, boards, cabinets, activePart, onHove
         <Camera layout={layout} view={view} exploded={exploded} zoom={zoom} reducedMotion={reducedMotion} open={open ? motions : undefined} />
         <Parts fittings={fittings ?? NO_FITTINGS} layout={layout} boards={boards} finishOf={finishOf} activePart={activePart} hideFronts={hideFronts} exploded={exploded} open={open} full={full} amounts={resolved?.amounts ?? EMPTY}
           info={info} frontsScene={frontsScene} interact={interact} handles={handles} reducedMotion={reducedMotion} onHoverPart={onHoverPart} onSelectSource={onSelectSource} onPickPiece={onPickPiece} onMenuPiece={onMenuPiece} grainOf={grainOf} isSelected={isSelected} litCabinet={litCabinet ?? null} litSource={litSource ?? null} colors={colors} />
+        {clashing && clashing.size > 0 && !exploded && layout.cabinets.filter((c) => clashing.has(c.cabinetId)).map((c) => <Clash key={c.cabinetId} place={c} color={colors.clash} />)}
         {dimensions && <Dimensions layout={cabinetLayout(layout, focus)} />}
       </Canvas>
 
@@ -630,6 +633,17 @@ function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, ope
       ))}
     </group>
   );
+}
+
+/** The outline of a cabinet that is in the same place as another one, over whatever is in front of it. */
+function Clash({ place: c, color }: { place: PartLayout["cabinets"][number]; color: string }) {
+  const points = useMemo(() => {
+    const at = (x: number, y: number, z: number) => turnedPoint([c.x + x * c.width, c.z + z * c.height, -(c.y + y * c.depth)], c);
+    const ring = (z: number): Vec3[] => [at(0, 0, z), at(1, 0, z), at(1, 1, z), at(0, 1, z), at(0, 0, z)];
+    const pairs = (list: Vec3[]) => list.slice(1).flatMap((v, i) => [list[i]!, v]);
+    return [...pairs(ring(0)), ...pairs(ring(1)), ...([[0, 0], [1, 0], [1, 1], [0, 1]] as const).flatMap(([x, y]) => [at(x, y, 0), at(x, y, 1)])];
+  }, [c]);
+  return <Line points={points} segments color={color} lineWidth={2.5} depthTest={false} transparent renderOrder={9} raycast={() => null} />;
 }
 
 /** A two-way arrow through the middle of a piece, along its grain (its length), over whatever is in front of it. */

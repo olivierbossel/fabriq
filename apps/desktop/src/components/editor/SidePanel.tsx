@@ -2,7 +2,7 @@ import { materialKey, materialsOf } from "@timbr/engine";
 import { decorNames, materialName } from "../../lib/textures/decor";
 import {
   addColumnAt, columnMinWidth, setTopSlope, slopeHeightRange, slopeOf, columnSizeRange, equaliseColumns, setCabinetSize, setColumnSize, lookup, merge, mirrorCabinet, nudgeUpright, remove, resolvedNodeOf, setColumnWidth, setFront, setNodeSize, split,
-  addPlinth, holdsCarcass, missingBoards, putBoardBack, removeCabinet, fillersOf, joinPlinth, joinTrim, onPlinth, plinthBeside, plinthRun, setPlinthRun, splitPlinth, setFiller, setTrimRun, splitTrim, trimBeside, trimRun, unitSource, updateTrim, worktopOver, pathOfRef, TEMPLATE_IDS, updateCabinet, updateElement, type Design, type PlinthEdit, type TrimRun, type DesignRef, type Element, type Front, type FrontKind, type MaterialSlot,
+  addPlinth, isRaised, holdsCarcass, missingBoards, putBoardBack, removeCabinet, fillersOf, joinPlinth, joinTrim, onPlinth, plinthBeside, plinthRun, setPlinthRun, splitPlinth, setFiller, setTrimRun, splitTrim, trimBeside, trimRun, unitSource, updateTrim, worktopOver, pathOfRef, TEMPLATE_IDS, updateCabinet, updateElement, type Design, type PlinthEdit, type TrimRun, type DesignRef, type Element, type Front, type FrontKind, type MaterialSlot,
   type ResolvedCabinet, type TemplateId, dimensionStandard, gridHeights, gridWidths, type DimensionSystem,
 } from "@timbr/engine";
 import {
@@ -469,6 +469,11 @@ function CabinetPanelView({ panel, cabinet, back }: { panel: CabinetPanel; cabin
           <MmField label={t.ed.fields.width} value={cab.width} min={200} max={6000} guess={cp && `${cp}.width`} suggestions={grid?.widths} onCommit={(v) => api.changeWidth(cab.id, v)} />
           <MmField label={t.ed.fields.height} value={cab.height} min={150} max={3000} guess={cp && `${cp}.height`} suggestions={grid?.heights} onCommit={(v) => api.apply(setCabinetSize(api.design, cab.id, "height", v))} />
           <MmField label={t.ed.fields.depth} value={cab.depth} min={100} max={1200} guess={cp && `${cp}.depth`} suggestions={grid?.depths} onCommit={(v) => api.apply(setCabinetSize(api.design, cab.id, "depth", v))} />
+          {isRaised(cab) && (["x", "z"] as const).map((k) => (
+            // Where a wall unit hangs. A place inside another cabinet becomes the closest free one.
+            <MmField key={k} label={k === "x" ? t.ed.fields.fromLeft : t.ed.fields.fromFloor} value={cab.placement![k]} min={k === "x" ? -5000 : 1} max={k === "x" ? 30000 : 3000}
+              onCommit={(v) => set({ placement: { ...cab.placement!, [k]: v } })} />
+          ))}
           <Stepper label={t.ed.dims.columns} value={cab.columns.length} min={1} max={12} onChange={(n) => {
             if (n > cab.columns.length) {
               const r = addColumnAt(api.design, cab.id, cab.columns.length - 1, api.profile);
