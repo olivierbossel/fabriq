@@ -231,3 +231,23 @@ describe("pieces of the unit in a project", () => {
     expect(migrateProjectDesign(old, "x").meubles[0]!.trims).toEqual([{ id: "a-fillerL", kind: "filler", cabinet: "a", side: "left", width: 30 }]);
   });
 });
+
+describe("cutting choices of a project", () => {
+  const project: ProjectDesignInput = { ...projectOf(templateDesign("bookcase"), "P"), cutting: { maxRecuts: 0, priority: "simple" } };
+
+  it("stay in the stored design and decide the cutting plan of its build and quote", () => {
+    expect(parseProjectDesign(JSON.parse(JSON.stringify(project)), "P").cutting).toEqual({ maxRecuts: 0, priority: "simple" });
+    const build = createProjectBuild(project, profile).all.nesting!;
+    const quote = createProjectQuote(project, profile, { market: "CH", channel: "b2c", now: "2026-01-01T00:00:00Z" }).nesting!;
+    for (const n of [build, quote]) expect([n.maxRecuts, n.priority]).toEqual([0, "simple"]);
+  });
+
+  it("without them, the plan follows the workshop", () => {
+    const build = createProjectBuild({ ...project, cutting: undefined }, profile).all.nesting!;
+    expect([build.maxRecuts, build.priority]).toEqual([1, "waste"]);
+  });
+
+  it("refuses a limit that does not exist", () => {
+    expect(() => parseProjectDesign({ ...project, cutting: { maxRecuts: 7 } }, "P")).toThrow(EngineInputError);
+  });
+});

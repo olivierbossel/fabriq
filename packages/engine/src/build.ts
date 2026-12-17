@@ -3,7 +3,7 @@ import { deriveParts } from "./engine.ts";
 import { layoutParts, type PartLayout } from "./layout.ts";
 import type { EngineMessage } from "./messages.ts";
 import { parseProfile, type ResolvedCabinet } from "./normalize.ts";
-import { nestingInput, nestingKey, nestParts, type NestingResolver, type NestingResult } from "./nesting.ts";
+import { nestingInput, nestingKey, nestParts, type CuttingChoice, type NestingResolver, type NestingResult } from "./nesting.ts";
 import type { HardwareLine, PartLine } from "./parts.ts";
 import type { CompanyProfile, CompanyProfileInput } from "./profile.ts";
 import { materialKey, materialsOf } from "./textures.ts";
@@ -37,6 +37,8 @@ export interface BuildOptions {
    * the main thread; a resolver returning null means "not computed yet". `false`: no cutting plan at all.
    */
   nesting?: NestingResolver | false;
+  /** The project's own choices for the cutting plan, over the workshop's. */
+  cutting?: CuttingChoice | undefined;
 }
 
 /** Design → parts → layout (→ cutting plan). Throws `EngineInputError` when the design or profile is invalid. */
@@ -55,7 +57,7 @@ export function createBuild(design: AnyDesignInput | unknown, profileInput: Comp
     layout: layoutParts(d, profile),
   };
   if (opts.nesting === false) return build;
-  const input = nestingInput(d.parts, profile);
+  const input = nestingInput(d.parts, profile, opts.cutting);
   const key = nestingKey(input);
   const found = opts.nesting ? opts.nesting(input, key) : nestParts(input);
   build.nesting = found && found.key === key ? found : null;

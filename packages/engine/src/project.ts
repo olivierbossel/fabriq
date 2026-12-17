@@ -13,7 +13,7 @@ import { migrateDesign } from "./migrate.ts";
 import { nestingInput, nestingKey, nestParts } from "./nesting.ts";
 import { parseDesign, parseProfile } from "./normalize.ts";
 import { computePrice, findChannel, findMarket, type Price } from "./price.ts";
-import type { CompanyProfile, CompanyProfileInput, Market } from "./profile.ts";
+import { CuttingPrioritySchema, MaxRecutsSchema, type CompanyProfile, type CompanyProfileInput, type Market } from "./profile.ts";
 import type { Quote, QuoteOptions } from "./quote.ts";
 import { fromMinor, toMinor } from "./money.ts";
 import { ENGINE_VERSION } from "./version.ts";
@@ -58,6 +58,8 @@ export const ProjectDesignSchema = z.object({
   schemaVersion: z.literal(PROJECT_SCHEMA_VERSION),
   /** Defaults of the whole project, between the meubles and the company profile. */
   defaults: z.object({ materials: MaterialsSchema.optional(), handle: HandleRefSchema.optional() }).optional(),
+  /** How this project's sheets are cut, where it differs from the workshop's settings. */
+  cutting: z.object({ maxRecuts: MaxRecutsSchema.optional(), priority: CuttingPrioritySchema.optional() }).optional(),
   meubles: z.array(MeubleSchema).min(1).max(MAX_MEUBLES),
 });
 export type ProjectDesign = z.infer<typeof ProjectDesignSchema>;
@@ -376,7 +378,7 @@ export function createProjectBuild(project: ProjectDesignInput | unknown, profil
       throw e;
     }
   });
-  const all = createBuild(flattenProject(p), profile, opts.nesting === undefined ? {} : { nesting: opts.nesting });
+  const all = createBuild(flattenProject(p), profile, { cutting: p.cutting, ...(opts.nesting === undefined ? {} : { nesting: opts.nesting }) });
   return { meubles, all };
 }
 
@@ -428,7 +430,7 @@ export function createProjectQuote(project: ProjectDesignInput | unknown, profil
   const coefficient = findChannel(profile, opts.channel);
   const priceOf = (design: DesignInput) => {
     const d = deriveParts(design, profile);
-    const input = nestingInput(d.parts, profile);
+    const input = nestingInput(d.parts, profile, p.cutting);
     const key = nestingKey(input);
     const found = opts.nesting ? opts.nesting(input, key) : nestParts(input);
     const nesting = found && found.key === key ? found : null;

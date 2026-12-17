@@ -2,6 +2,7 @@ import type { Board, BoardNesting, Build, NestedSheet, NestingResult } from "@ti
 import type { PDFFont, PDFPage, RGB } from "pdf-lib";
 import { materialName, type DecorName } from "./textures/decor";
 import type { Messages } from "../i18n";
+import { limitCost, limitText } from "./cutting";
 import { area, pct } from "./format";
 import { boardUsage, sheetGroups } from "./nesting";
 import { REPLACE } from "./quote-pdf";
@@ -189,21 +190,24 @@ export async function cuttingPlanPdf(doc: CuttingPlanDocument): Promise<Uint8Arr
   text(`${subtitle} · ${date} · ${doc.workshop}`, left, y, 9, { color: muted });
   y += 14;
   text(c.settings(fig(nesting.kerf), fig(nesting.minOffcutLength), fig(nesting.minOffcutWidth)), left, y, 9, { color: muted });
+  y += 14;
+  text(t.cutting.settings(limitText(t, nesting.maxRecuts), t.cutting.priorities[nesting.priority]), left, y, 9, { color: muted });
   y += 22;
   const k = c.col;
   const summary: Table = {
     title: c.summary,
-    head: [k.board, k.name, k.sheet, k.trim, k.sheets, k.pieces, k.used, k.offcuts],
+    head: [k.board, k.name, k.sheet, k.trim, k.sheets, k.cuts, k.recuts, k.pieces, k.used, k.offcuts],
     cols: [
-      { share: 0.14, align: "left" }, { share: 0.3, align: "left" }, { share: 0.13, align: "right" }, { share: 0.09, align: "right" },
-      { share: 0.08, align: "right" }, { share: 0.08, align: "right" }, { share: 0.08, align: "right" }, { share: 0.1, align: "right" },
+      { share: 0.13, align: "left" }, { share: 0.18, align: "left" }, { share: 0.12, align: "right" }, { share: 0.1, align: "right" },
+      { share: 0.08, align: "right" }, { share: 0.07, align: "right" }, { share: 0.08, align: "right" }, { share: 0.06, align: "right" }, { share: 0.08, align: "right" }, { share: 0.1, align: "right" },
     ],
     rows: nesting.boards.map((b) => [
-      boardRef(b.boardId), nameOf(b), `${fig(b.sheetLength)} × ${fig(b.sheetWidth)}`, fig(b.trim), String(b.sheets.length),
+      boardRef(b.boardId), nameOf(b), `${fig(b.sheetLength)} × ${fig(b.sheetWidth)}`, fig(b.trim), String(b.sheets.length), String(b.cuts), String(b.recuts),
       String(b.sheets.reduce((n, s) => n + s.placements.length, 0)), pct(boardUsage(b), intl), fig(b.offcutArea),
     ]),
   };
   const notes = [
+    ...nesting.boards.filter((b) => limitCost(b) > 0).map((b) => `${[boardRef(b.boardId), b.decor && nameOf(b)].filter(Boolean).join(" · ")}: ${t.cutting.cost(limitCost(b))}`),
     ...nesting.boards.filter((b) => b.unplaced.length).map((b) => `${[boardRef(b.boardId), b.decor && nameOf(b)].filter(Boolean).join(" · ")}: ${t.sheets.notPlaced([...new Set(b.unplaced.map((u) => u.partId))].join(", "))}`),
     c.positions,
     c.turned,
