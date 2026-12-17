@@ -24,7 +24,7 @@ export function TintField({ label, hint, value, onChange, clearLabel, readOnly =
           onBlur={(e) => { const v = e.target.value.trim(); onChange(/^#[0-9a-fA-F]{6}$/.test(v) ? v : v === "" ? undefined : value); }}
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
         {value && !readOnly && (
-          <button type="button" onClick={() => onChange(undefined)} aria-label={clearLabel} title={clearLabel}
+          <button type="button" onClick={() => onChange(undefined)} aria-label={clearLabel} data-tip={clearLabel}
             className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"><X className="size-3.5" /></button>
         )}
       </span>

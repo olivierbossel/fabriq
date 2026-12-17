@@ -81,7 +81,7 @@ export function GuessTag({ what, onConfirm }: { what: string; onConfirm: () => v
   return (
     <span className="inline-flex shrink-0 items-center gap-0.5 rounded-sm border border-dashed border-faint pl-1.5 text-2xs leading-5 font-normal text-muted-foreground">
       {t.editor.guess}
-      <button type="button" className="grid size-5 place-items-center rounded-r-sm text-foreground hover:bg-accent" aria-label={t.editor.confirmGuess(what)} title={t.editor.confirm}
+      <button type="button" className="grid size-5 place-items-center rounded-r-sm text-foreground hover:bg-accent" aria-label={t.editor.confirmGuess(what)} data-tip={t.editor.confirm}
         onClick={(e) => { e.stopPropagation(); onConfirm(); }}><Check aria-hidden="true" className="size-3" /></button>
     </span>
   );
@@ -181,7 +181,7 @@ export function DesignEditor({ design, resolved, messages: allMessages, issues, 
         {lead}
         <IconButton label={t.editor.undo} size="icon-sm" onClick={undo.onUndo} disabled={!undo.canUndo} aria-keyshortcuts="Control+Z Meta+Z"><Undo2 /></IconButton>
         <IconButton label={t.editor.redo} size="icon-sm" onClick={undo.onRedo} disabled={!undo.canRedo} aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z"><Redo2 /></IconButton>
-        <span className={cn("min-w-0 flex-1 truncate pr-2 text-right text-xs", typeof status === "object" || status === "invalid" ? "font-medium text-foreground" : "text-muted-foreground")} role="status" title={statusText}>
+        <span className={cn("min-w-0 flex-1 truncate pr-2 text-right text-xs", typeof status === "object" || status === "invalid" ? "font-medium text-foreground" : "text-muted-foreground")} role="status" data-tip-cut={statusText}>
           {statusText}
         </span>
       </div>
@@ -232,7 +232,7 @@ export function DesignEditor({ design, resolved, messages: allMessages, issues, 
           <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-3">
             <TextField label={t.editor.name} value={cab.name ?? ""} error={err(`${fieldPath(ci)}.name`)} guess={guess(`${fieldPath(ci)}.name`, t.editor.name)}
               onChange={(v) => cabinetPatch("name", { name: v === "" ? undefined : v })} />
-            <TextField label={t.editor.reference} title={t.editor.referenceHint} value={cab.id} error={err(`${fieldPath(ci)}.id`)} guess={guess(`${fieldPath(ci)}.id`, t.editor.reference)}
+            <TextField label={t.editor.reference} tip={t.editor.referenceHint} value={cab.id} error={err(`${fieldPath(ci)}.id`)} guess={guess(`${fieldPath(ci)}.id`, t.editor.reference)}
               onChange={(v) => cabinetPatch("id", { id: v })} />
           </div>
           <div className="grid grid-cols-3 gap-3">
@@ -252,7 +252,7 @@ export function DesignEditor({ design, resolved, messages: allMessages, issues, 
         {/* Columns ------------------------------------------------------------------------------ */}
         <section aria-labelledby="ed-columns-h" className="grid gap-3.5 border-b border-border-soft px-6 py-5">
           <div className="flex items-center gap-3">
-            <h2 id="ed-columns-h" className={heading} title={t.editor.columnsHint}>{t.editor.columns}</h2>
+            <h2 id="ed-columns-h" className={heading} data-tip={t.editor.columnsHint}>{t.editor.columns}</h2>
             {tag(`${fieldPath(ci)}.columns`, t.editor.columns)}
             <span className="flex-1" />
             <span className="-mr-2">

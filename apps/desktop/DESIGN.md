@@ -554,7 +554,7 @@ All interactive components are shadcn/ui on Radix, so they are keyboard-operable
 - **Dialog**: New project and Edit project (name, customer, notes).
 - **AlertDialog**: delete project, remove provider.
 - **DropdownMenu**: the row actions of the projects list (Edit, Duplicate, Delete).
-- **Tooltip**: icon buttons, overlay tabs, disabled reasons, truncated labels, explanations. 400 ms delay; Foreground fill with Background text (so it inverts in dark), 13 px, at most 288 px wide.
+- **Tooltip**: icon buttons, overlay tabs, disabled reasons, truncated labels, explanations. 400 ms delay; Foreground fill with Background text (so it inverts in dark), 13 px, at most 288 px wide. Never the browser's `title` (a unit test refuses it): `Tooltip` for controls with a key or rich content, else `data-tip="…"` on the element, or `data-tip-cut="…"` for a text that only needs it while it is cut off (`components/TipLayer.tsx`, one layer for the window, in the same look). Drawings and the 3D view have none over their background: nothing pops up over the work.
 - **Info tip** (`components/InfoTip.tsx`): a 16 px lucide `Info` icon in a focusable round button after a title or label, its explanation in a tooltip. It opens on hover and on keyboard focus; its accessible name is the title it explains.
 - **Toast** (Sonner): on the project bottom left over the canvas, above the 3D toolbar, so it never covers the inspector at 960 px; over the overlay and the welcome canvas bottom centre; on the mtextur tab 16 px from the bottom, in the footer row. "… downloaded" after an export. Errors stay inline where they happened.
 - **Overlay**: the tabbed panel over the project (see Layout).

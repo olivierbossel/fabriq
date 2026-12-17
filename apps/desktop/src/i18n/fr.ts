@@ -362,7 +362,6 @@ export const fr: Messages = {
     twoD: "2D",
     threeD: "3D",
     caption: "Vue 3D · d’après la liste de débit",
-    hint: "Glisser pour tourner · molette pour zoomer · clic droit pour déplacer",
     hideFronts: "Masquer les façades",
     exploded: "Éclatée",
     reset: "Recentrer",

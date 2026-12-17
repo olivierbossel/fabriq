@@ -41,7 +41,7 @@ export function WorkspacePage() {
                 {f ? (
                   <span className="flex min-w-0 items-center gap-2">
                     {f.kind === "smb" ? <Network aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /> : <HardDrive aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />}
-                    <span className="min-w-0 truncate font-medium" title={names}>{names}</span>
+                    <span className="min-w-0 truncate font-medium" data-tip-cut={names}>{names}</span>
                   </span>
                 ) : null}
                 {f?.kind === "smb" && <span className="truncate text-xs text-muted-foreground">{f.server} · {f.username || t.folders.shares.guest}</span>}

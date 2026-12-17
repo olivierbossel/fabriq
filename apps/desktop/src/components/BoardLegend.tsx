@@ -36,7 +36,7 @@ export function BoardLegend({ boards, use, selected, onSelect }: Props) {
         return (
           <li key={key}>
             <button type="button" aria-pressed={on} onClick={() => onSelect(on ? null : key)}
-              title={`${materialName(b.name, decor, decorName)} · ${t.boards.sheetsUsed(pct)}${estimated ? ` · ${t.sheets.estimate}` : ""}`}
+              data-tip={`${materialName(b.name, decor, decorName)} · ${t.boards.sheetsUsed(pct)}${estimated ? ` · ${t.sheets.estimate}` : ""}`}
               className={cn("flex w-full items-center gap-2 rounded-md border border-transparent px-2 py-1 text-left text-xs whitespace-nowrap transition-colors short:py-0.5",
                 on ? "border-highlight bg-primary-soft ring-1 ring-highlight" : "hover:bg-accent")}>
               <Chip color={b.color} textureId={decor ?? b.finish?.textureId} size="legend" className="h-3.5 w-[21px]" />

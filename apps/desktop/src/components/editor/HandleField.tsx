@@ -57,7 +57,7 @@ export function HandleField({ target }: { target: DesignRef }) {
         className="flex h-12 min-w-0 items-center gap-3 rounded-md border bg-card px-2 text-left transition-colors hover:border-input hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50">
         <Picture name={pictureOf(v.handle)} className="h-8! w-11! shrink-0" />
         <span className="min-w-0 flex-1 truncate text-sm">{handleName(t, v.handle, hw)}</span>
-        {v.inherited && <Badge variant="count" title={t.ed.colour.defaultHint}>{t.ed.colour.default}</Badge>}
+        {v.inherited && <Badge variant="count" data-tip={t.ed.colour.defaultHint}>{t.ed.colour.default}</Badge>}
         <Pencil aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
         <span className="sr-only">{t.ed.handle.change}</span>
       </button>

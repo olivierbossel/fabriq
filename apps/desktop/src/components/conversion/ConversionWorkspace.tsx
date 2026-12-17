@@ -409,7 +409,7 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
         "[&_[data-slot=button][data-size=default]]:h-9 [&_[data-slot=button][data-size=default]]:px-3.5 short:[&_[data-slot=button][data-size=default]]:h-8")}>
       <div className="flex min-w-0 items-center gap-2.5">
         <FileImage aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
-        <DialogPrimitive.Title className="min-w-0 truncate text-lg font-semibold" title={start.file.name}>{start.file.name}</DialogPrimitive.Title>
+        <DialogPrimitive.Title className="min-w-0 truncate text-lg font-semibold" data-tip-cut={start.file.name}>{start.file.name}</DialogPrimitive.Title>
         {start.origin && <Badge variant="outline" className="shrink-0 text-muted-foreground max-[1180px]:hidden">{tc.updating(start.origin.meubleName)}</Badge>}
       </div>
       {versionChips}
@@ -537,7 +537,7 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
         <>
           <span className="mr-auto text-xs font-semibold text-muted-foreground">{tc.parts(partCount)}</span>
           {CHECKS_UI && <Badge variant={blocking ? "block" : attention.length ? "warn" : "outline"} className={cn(!attention.length && "text-muted-foreground")}
-            title={attention.map((m) => messageText(t, m)).join("\n")}>
+            data-tip={attention.map((m) => messageText(t, m)).join("\n")}>
             {blocking ? t.project.blocking(blocking) : attention.length ? t.project.warnings(attention.length) : t.project.noWarnings}
           </Badge>}
         </>
@@ -687,7 +687,7 @@ function ChangeList({ base, changes }: { base: Version | null; changes: DesignCh
           {changes.length === 0 && <li className="py-1 text-muted-foreground">{tc.noChange}</li>}
           {changes.map((c) => (
             <li key={c.path + c.kind} className="grid gap-0.5 border-b border-border-soft py-1.5 last:border-b-0">
-              <span className="truncate text-muted-foreground" title={c.path}>{pathText(t, c.path) || c.path}</span>
+              <span className="truncate text-muted-foreground" data-tip={c.path}>{pathText(t, c.path) || c.path}</span>
               <span className="font-medium tabular-nums">
                 {c.kind === "added" ? tc.added : c.kind === "removed" ? tc.removed : <>{text(c.before)} <span className="text-faint">→</span> {text(c.after)}</>}
               </span>
@@ -766,7 +766,7 @@ function Thread({ s, examples, onOpen, rules }: { s: ReturnType<typeof conversio
                 <span className="text-2xs text-muted-foreground">{examples.length ? tc.examples(examples.join(", ")) : tc.noExamples}</span>
               )}
               {v.rulesApplied && v.rulesApplied.length > 0 && (
-                <span className="text-2xs text-muted-foreground" title={v.rulesApplied.map((id) => `${id} · ${rules.text(id) ?? ""}`).join("\n")}>{tc.rule.used(v.rulesApplied.length)}</span>
+                <span className="text-2xs text-muted-foreground" data-tip={v.rulesApplied.map((id) => `${id} · ${rules.text(id) ?? ""}`).join("\n")}>{tc.rule.used(v.rulesApplied.length)}</span>
               )}
             </button>
             {v.suggestion && <RuleSuggestionCard n={v.n} card={v.suggestion} rules={rules} />}

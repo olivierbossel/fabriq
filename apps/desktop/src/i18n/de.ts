@@ -361,7 +361,6 @@ export const de: Messages = {
     twoD: "2D",
     threeD: "3D",
     caption: "3D-Ansicht · aus der Stückliste",
-    hint: "Ziehen zum Drehen · Mausrad zum Zoomen · Rechtsziehen zum Verschieben",
     hideFronts: "Fronten ausblenden",
     exploded: "Explosion",
     reset: "Ansicht zurücksetzen",

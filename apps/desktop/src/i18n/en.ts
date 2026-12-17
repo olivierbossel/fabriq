@@ -366,7 +366,6 @@ export const en = {
     twoD: "2D",
     threeD: "3D",
     caption: "3D view · from the parts list",
-    hint: "Drag to turn · scroll to zoom · right-drag to pan",
     hideFronts: "Hide fronts",
     exploded: "Exploded",
     reset: "Reset view",

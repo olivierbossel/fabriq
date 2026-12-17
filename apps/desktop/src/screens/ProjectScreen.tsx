@@ -533,11 +533,11 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
       {showToCheck && <ToCheckPill paths={marks} onConfirm={confirmMark} onClose={() => closeNotice("toCheck", toCheckSig)} />}
       {showWarnings && (!current ? (
         <Notice onClose={() => closeNotice("warnings", warningSig)}>
-          <span className={noticeBody} title={t.editor.incompleteHint}>{t.editor.incomplete}</span>
+          <span className={noticeBody} data-tip={t.editor.incompleteHint}>{t.editor.incomplete}</span>
         </Notice>
       ) : (
         <Notice tone={blocking ? "block" : "warn"} onClose={() => closeNotice("warnings", warningSig)}>
-          <button type="button" aria-pressed={flaggedOnly} title={attention.map((m) => messageText(t, m)).join("\n")} className={noticeBody}
+          <button type="button" aria-pressed={flaggedOnly} data-tip={attention.map((m) => messageText(t, m)).join("\n")} className={noticeBody}
             onClick={() => { setFlaggedOnly((v) => !v); setTab("parts"); goStep("build"); }}>
             <TriangleAlert aria-hidden="true" className="size-4 shrink-0" />
             {blocking ? t.project.blocking(blocking) : t.project.warnings(attention.length)}
@@ -728,8 +728,8 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
         <aside aria-label={t.inspector.label} className="@container flex min-h-0 flex-1 flex-col overflow-hidden bg-card">
           <div className="flex items-start gap-4 px-6 pt-5 pb-4 short:pt-3 short:pb-2">
             <div className="min-w-0 flex-1">
-              <h2 className="truncate text-xl leading-tight font-semibold short:text-lg" title={project.name}>{project.name}</h2>
-              {multi && <p className="mt-0.5 truncate text-sm font-medium" title={showAll ? tm.all : meuble.name}>{showAll ? tm.count(projectDesign.meubles.length) : meuble.name}</p>}
+              <h2 className="truncate text-xl leading-tight font-semibold short:text-lg" data-tip-cut={project.name}>{project.name}</h2>
+              {multi && <p className="mt-0.5 truncate text-sm font-medium" data-tip-cut={showAll ? tm.all : meuble.name}>{showAll ? tm.count(projectDesign.meubles.length) : meuble.name}</p>}
               {project.customer && <p className="mt-1 truncate text-xs text-muted-foreground">{project.customer}</p>}
               <p className="truncate text-xs text-muted-foreground">
                 {cabIndex === null
@@ -821,7 +821,7 @@ function BuildSummary({ build, use, current, pending, profile }: {
   ];
   return (
     <footer aria-label={t.project.build} className={cn("flex min-w-0 items-baseline gap-3 border-t px-6 py-3.5 short:py-2.5", !current && "opacity-50")}>
-      <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground tabular-nums" title={pending ? t.sheets.estimate : undefined}>
+      <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground tabular-nums" data-tip={pending ? t.sheets.estimate : undefined}>
         {figures.join(" · ")}
       </p>
       <p className="hidden shrink-0 text-2xs text-faint @[400px]:block">{t.project.engine(build.engineVersion)}</p>

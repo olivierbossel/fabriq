@@ -37,7 +37,7 @@ export function ModelField({ role, label, aside, value, inherited, onChange }: {
       <button type="button" onClick={() => setOpen(true)}
         className="flex h-10 min-w-0 items-center gap-2 rounded-md border bg-card px-3 text-left transition-colors hover:border-input hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50">
         <span className="min-w-0 flex-1 truncate text-sm">{name}</span>
-        {value === undefined && <Badge variant="count" title={t.ed.colour.defaultHint}>{t.ed.colour.default}</Badge>}
+        {value === undefined && <Badge variant="count" data-tip={t.ed.colour.defaultHint}>{t.ed.colour.default}</Badge>}
         <Pencil aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
         <span className="sr-only">{t.hw.picker.change}</span>
       </button>

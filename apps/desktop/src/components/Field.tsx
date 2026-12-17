@@ -34,11 +34,11 @@ function Labelled({ label, inputId, error, errorId, guess, className, hideLabel 
     <div className={cn("grid min-w-0 content-start gap-1.5", className)}>
       {guess ? (
         <span className="flex min-w-0 items-center gap-1">
-          <Label htmlFor={inputId} className="min-w-0 truncate" title={label}>{label}</Label>
+          <Label htmlFor={inputId} className="min-w-0 truncate" data-tip-cut={label}>{label}</Label>
           {guess.tag}
         </span>
       ) : (
-        <Label htmlFor={inputId} className={cn("min-w-0 truncate", hideLabel && "sr-only")} title={label}>{label}</Label>
+        <Label htmlFor={inputId} className={cn("min-w-0 truncate", hideLabel && "sr-only")} data-tip-cut={label}>{label}</Label>
       )}
       {children}
       {error && <span id={errorId} className="text-xs font-medium text-foreground" role="alert">{error}</span>}
@@ -103,7 +103,7 @@ export function NumberField({ label, value, onChange, placeholder, error, unit, 
   );
 }
 
-export function TextField({ label, value, onChange, error, title, className, guess, hideLabel, placeholder, autoFocus }: {
+export function TextField({ label, value, onChange, error, tip, className, guess, hideLabel, placeholder, autoFocus }: {
   label: string;
   autoFocus?: boolean;
   hideLabel?: boolean;
@@ -112,14 +112,15 @@ export function TextField({ label, value, onChange, error, title, className, gue
   value: string;
   onChange: (value: string) => void;
   error?: string | undefined;
-  title?: string;
+  /** Shown in a tooltip over the field. */
+  tip?: string;
   className?: string;
 }) {
   const errorId = useId();
   const inputId = useId();
   return (
     <Labelled label={label} inputId={inputId} error={error} errorId={errorId} guess={guess} className={className} hideLabel={hideLabel}>
-      <Input id={inputId} type="text" className={cn(guess && guessedClass)} value={value} title={title} spellCheck={false} placeholder={placeholder} autoFocus={autoFocus}
+      <Input id={inputId} type="text" className={cn(guess && guessedClass)} value={value} data-tip={tip} spellCheck={false} placeholder={placeholder} autoFocus={autoFocus}
         aria-invalid={error ? true : undefined} aria-describedby={error ? errorId : undefined}
         onChange={(e) => onChange(e.target.value)} />
     </Labelled>
@@ -192,7 +193,7 @@ export function Segmented<T extends string>({ label, value, options, onChange, c
       {options.map((o) => {
         // aria-checked marks the chosen option: a tooltip trigger overrides the item's data-state.
         const item = (
-          <ToggleGroupItem key={o.value} value={o.value} title={o.keys ? undefined : o.title} aria-keyshortcuts={o.keys ? ariaKeys(o.keys) : undefined}
+          <ToggleGroupItem key={o.value} value={o.value} data-tip={o.keys ? undefined : o.title} aria-keyshortcuts={o.keys ? ariaKeys(o.keys) : undefined}
             className="rounded-md! px-3 text-xs text-muted-foreground hover:bg-transparent hover:text-foreground aria-checked:bg-card aria-checked:text-foreground aria-checked:shadow-xs dark:aria-checked:bg-input">
             {o.label}
           </ToggleGroupItem>

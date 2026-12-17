@@ -146,11 +146,11 @@ function LibraryList({ onView }: { onView: (v: LibraryView) => void }) {
       <TopBar crumbs={[{ label: t.library.title }]}>
         {PRICING_UI && (
           <>
-            <Button variant="outline" className="shrink-0" title={t.calibration.openHint} onClick={() => onView({ kind: "calibration" })}><Target />{t.calibration.open}</Button>
+            <Button variant="outline" className="shrink-0" data-tip={t.calibration.openHint} onClick={() => onView({ kind: "calibration" })}><Target />{t.calibration.open}</Button>
             <Button variant="outline" className="shrink-0" onClick={() => onView({ kind: "priceList" })}><FileSpreadsheet />{t.library.importPriceList}</Button>
           </>
         )}
-        <Button className="shrink-0" disabled={busy !== null} title={t.library.addJobHint} onClick={picker.open}><FilePlus2 />{t.library.addJob}</Button>
+        <Button className="shrink-0" disabled={busy !== null} data-tip={t.library.addJobHint} onClick={picker.open}><FilePlus2 />{t.library.addJob}</Button>
         {picker.input}
       </TopBar>
     }>
@@ -221,7 +221,7 @@ function LibraryList({ onView }: { onView: (v: LibraryView) => void }) {
                     return (
                       <tr key={job.id} className="cursor-pointer border-t border-border-soft transition-colors hover:bg-accent" onClick={() => onView({ kind: "job", id: job.id })}>
                         <td className="py-3 pr-3 pl-6 xl:pl-8">
-                          <button type="button" className="block max-w-full truncate text-left font-semibold" title={job.title} aria-label={t.library.openJob(job.title)}
+                          <button type="button" className="block max-w-full truncate text-left font-semibold" data-tip-cut={job.title} aria-label={t.library.openJob(job.title)}
                             onClick={(e) => { e.stopPropagation(); onView({ kind: "job", id: job.id }); }}>{job.title}</button>
                           {job.tags.length > 0 && (
                             <span className="mt-1 flex flex-wrap gap-1">
@@ -229,7 +229,7 @@ function LibraryList({ onView }: { onView: (v: LibraryView) => void }) {
                             </span>
                           )}
                         </td>
-                        <td className="hidden truncate px-3 py-3 text-muted-foreground @[640px]:table-cell" title={job.customer}>{job.customer}</td>
+                        <td className="hidden truncate px-3 py-3 text-muted-foreground @[640px]:table-cell" data-tip-cut={job.customer}>{job.customer}</td>
                         <td className="px-3 py-3 whitespace-nowrap text-muted-foreground">
                           {job.date ? new Date(`${job.date}T12:00:00`).toLocaleDateString(intl, { dateStyle: "medium" }) : t.library.noDate}
                         </td>

@@ -432,7 +432,7 @@ export function CalibrationScreen({ onView }: { onView: (v: LibraryView) => void
                   <tr key={r.result.jobId} className="cursor-pointer border-t border-border-soft transition-colors hover:bg-primary-soft" onClick={() => nav.openLibrary({ kind: "job", id: r.result.jobId })}>
                     <td className="py-2 pr-3 pl-6">
                       <span className="flex min-w-0 items-center gap-2">
-                        <button type="button" className="min-w-0 truncate text-left font-medium" title={r.result.title} aria-label={c.table.open(r.result.title)}
+                        <button type="button" className="min-w-0 truncate text-left font-medium" data-tip-cut={r.result.title} aria-label={c.table.open(r.result.title)}
                           onClick={(e) => { e.stopPropagation(); nav.openLibrary({ kind: "job", id: r.result.jobId }); }}>{r.result.title}</button>
                         {r.outlier && (
                           <Tooltip>
@@ -528,7 +528,7 @@ export function CalibrationScreen({ onView }: { onView: (v: LibraryView) => void
                 </details>
               )}
               <div className="flex flex-wrap items-center gap-3">
-                <Button variant="outline" disabled={adding || adjustments.length === 0} title={adjustments.length === 0 ? c.suggest.addNone : undefined} onClick={() => void add()}>
+                <Button variant="outline" disabled={adding || adjustments.length === 0} data-tip={adjustments.length === 0 ? c.suggest.addNone : undefined} onClick={() => void add()}>
                   {c.suggest.add(adjustments.length)}
                 </Button>
               </div>

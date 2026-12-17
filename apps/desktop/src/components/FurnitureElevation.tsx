@@ -116,7 +116,6 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
     const leave = () => { setOver(null); onHoverCabinet?.(null); onHoverSource?.(null); };
     return (
       <g key={c.id} {...pick(c.id)} onPointerEnter={enter} onPointerLeave={leave}>
-        <title>{`${c.name ?? c.id} · ${fig(c.width)} × ${fig(c.height)}`}</title>
         {onPick && box("hit", 0, 0, c.width, c.height, { className: "fill-transparent", pointerEvents: "all" })}
         {out}
         {pointed && !whole && box("over", -3, -3, c.width + 6, c.height + 6, { className: "fill-primary-soft stroke-highlight", fillOpacity: 0.35, strokeWidth: 1.5, pointerEvents: "none" })}

@@ -109,7 +109,7 @@ export function RecentItems({ recent, onOpen }: { recent: ReturnType<typeof useP
   const { t } = useI18n();
   if (recent.length === 0) return <DropdownMenuLabel className="font-normal text-muted-foreground">{t.files.noRecent}</DropdownMenuLabel>;
   return recent.map((r) => (
-    <DropdownMenuItem key={r.path} disabled={r.missing} onSelect={() => onOpen(r.path)} title={r.path} className="items-start">
+    <DropdownMenuItem key={r.path} disabled={r.missing} onSelect={() => onOpen(r.path)} data-tip={r.path} className="items-start">
       <File className="mt-0.5" />
       <span className="grid min-w-0">
         <span className="truncate">{fileName(r.path)}</span>

@@ -211,7 +211,7 @@ function MissingFile({ project, onLocated, onRemoved }: {
           <h2 id="missing-h" className="text-base font-semibold">{t.files.missing.title}</h2>
           <InfoTip label={t.files.missing.title}>{t.files.missing.hint}</InfoTip>
         </div>
-        <p className="max-w-full truncate text-xs text-muted-foreground" title={project.filePath ?? ""}>{project.filePath}</p>
+        <p className="max-w-full truncate text-xs text-muted-foreground" data-tip-cut={project.filePath ?? ""}>{project.filePath}</p>
         {error && <p className="font-medium text-foreground" role="alert">{error}</p>}
         <div className="mt-2 flex flex-wrap gap-2">
           <Button disabled={busy} onClick={() => void locate()}><FolderOpen />{t.files.missing.locate}</Button>

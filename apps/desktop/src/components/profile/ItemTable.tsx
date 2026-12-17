@@ -68,7 +68,7 @@ export function ItemTable<T>({ label, rows, columns, selected, onSelect, codeOf,
             {rows.length > 0 && <ListAction icon={<Copy />} label={pe.duplicate} onClick={onDuplicate} />}
             {rows.length > 0 && <ListAction icon={<Trash2 />} label={pe.remove} onClick={onRemove} disabledReason={removeBlocked} />}
             {actions}
-            {removeBlocked && <span className="ml-auto hidden min-w-0 truncate pr-2 text-2xs text-muted-foreground @[36rem]/items:block" title={removeBlocked}>{removeBlocked}</span>}
+            {removeBlocked && <span className="ml-auto hidden min-w-0 truncate pr-2 text-2xs text-muted-foreground @[36rem]/items:block" data-tip-cut={removeBlocked}>{removeBlocked}</span>}
           </div>
         )}
         {rows.length === 0 ? (
@@ -101,7 +101,7 @@ export function ItemTable<T>({ label, rows, columns, selected, onSelect, codeOf,
                         {k === 0 ? (
                           <span className="flex min-w-0 items-center gap-1.5">
                             {c.cell(row, i)}
-                            {problems > 0 && <span className="shrink-0 rounded-full border border-foreground/40 px-1.5 text-2xs leading-5 font-semibold" title={pe.problemsTitle(problems)}>{problems}</span>}
+                            {problems > 0 && <span className="shrink-0 rounded-full border border-foreground/40 px-1.5 text-2xs leading-5 font-semibold" data-tip={pe.problemsTitle(problems)}>{problems}</span>}
                           </span>
                         ) : c.cell(row, i)}
                       </td>

@@ -95,7 +95,7 @@ export function TexturesScreen({ openId, onView }: { openId: string | undefined;
                   className="group grid w-full content-start gap-2 rounded-lg p-1.5 text-left transition-colors [content-visibility:auto] [contain-intrinsic-size:auto_11rem] hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50">
                   <TextureImage item={o} />
                   <span className="grid gap-0.5 px-0.5">
-                    <span className="truncate font-medium" title={o.name}>{o.name}</span>
+                    <span className="truncate font-medium" data-tip-cut={o.name}>{o.name}</span>
                     <span className="truncate text-xs text-muted-foreground">{o.detail}</span>
                   </span>
                 </button>

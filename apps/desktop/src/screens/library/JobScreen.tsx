@@ -292,7 +292,7 @@ function JobEditor({ initial, profile, onView, onOpenModels }: {
   const statusBadge = reviewed ? (
     <Badge variant="outline" className="shrink-0 text-foreground">{t.library.job.status.reviewed}</Badge>
   ) : (
-    <Badge variant="outline" title={t.library.job.toCheckHint} className={cn("shrink-0", left ? "border-dashed border-faint text-foreground" : "text-muted-foreground")}>
+    <Badge variant="outline" data-tip={t.library.job.toCheckHint} className={cn("shrink-0", left ? "border-dashed border-faint text-foreground" : "text-muted-foreground")}>
       {t.library.job.toCheck(left)}
     </Badge>
   );
@@ -306,14 +306,14 @@ function JobEditor({ initial, profile, onView, onOpenModels }: {
         <span className={cn("hidden min-w-0 truncate text-xs min-[1100px]:inline", save.kind === "error" ? "font-medium text-foreground" : "text-muted-foreground")} role="status">{saveText}</span>
         <IconButton label={t.library.job.delete} onClick={() => setDeleting(true)} disabled={busy || isReading}><Trash2 /></IconButton>
         {readable && !reviewed && (
-          <Button variant="outline" className="shrink-0" disabled={isReading || busy || !ai.loaded} title={t.library.job.readHint} onClick={() => void read()}>
+          <Button variant="outline" className="shrink-0" disabled={isReading || busy || !ai.loaded} data-tip={t.library.job.readHint} onClick={() => void read()}>
             {input.extraction?.model ? t.library.job.readAgain : t.library.job.read}
           </Button>
         )}
         {reviewed ? (
-          <Button variant="outline" className="shrink-0" disabled={busy} title={t.library.job.backToDraftHint} onClick={toDraft}>{t.library.job.backToDraft}</Button>
+          <Button variant="outline" className="shrink-0" disabled={busy} data-tip={t.library.job.backToDraftHint} onClick={toDraft}>{t.library.job.backToDraft}</Button>
         ) : (
-          <Button className="shrink-0" disabled={busy || isReading} title={t.library.job.markReviewedHint} onClick={() => void review()}>{t.library.job.markReviewed}</Button>
+          <Button className="shrink-0" disabled={busy || isReading} data-tip={t.library.job.markReviewedHint} onClick={() => void review()}>{t.library.job.markReviewed}</Button>
         )}
         {picker.input}
       </TopBar>
@@ -356,7 +356,7 @@ function JobEditor({ initial, profile, onView, onOpenModels }: {
             <div className="flex min-w-0 flex-wrap items-center gap-1" role="tablist" aria-label={t.library.job.documents}>
               {job.files.map((f) => (
                 <Button key={f.id} role="tab" aria-selected={shown === f.id} size="sm" variant={shown === f.id ? "secondary" : "ghost"}
-                  className={cn("max-w-56 min-w-0", shown !== f.id && "text-muted-foreground")} onClick={() => setShown(f.id)} title={f.name}>
+                  className={cn("max-w-56 min-w-0", shown !== f.id && "text-muted-foreground")} onClick={() => setShown(f.id)} data-tip={f.name}>
                   <span className="truncate">{f.name}</span>
                 </Button>
               ))}
@@ -450,9 +450,9 @@ function JobEditor({ initial, profile, onView, onOpenModels }: {
                     {job.files.map((f) => (
                       <li key={f.id} className="flex min-w-0 items-center gap-2">
                         <button type="button" className={cn("min-w-0 flex-1 truncate text-left text-xs", shown === f.id ? "font-semibold" : "text-foreground hover:underline")}
-                          title={f.name} onClick={() => setShown(f.id)}>{f.name}</button>
+                          data-tip-cut={f.name} onClick={() => setShown(f.id)}>{f.name}</button>
                         <span className="shrink-0 text-2xs text-faint tabular-nums">{fileSize(f.size)}</span>
-                        <span className="w-20 shrink-0 truncate text-2xs text-muted-foreground" title={t.library.job.kindLabel(f.name)}>{t.library.job.kind[f.kind]}</span>
+                        <span className="w-20 shrink-0 truncate text-2xs text-muted-foreground" data-tip={t.library.job.kindLabel(f.name)}>{t.library.job.kind[f.kind]}</span>
                         <IconButton label={t.library.job.removeDocument(f.name)} className="size-7" onClick={() => setRemoving(f)}><X /></IconButton>
                       </li>
                     ))}
@@ -562,7 +562,7 @@ function EngineFooter({ input, build, hasDesign }: { input: JobInput; build: Ret
   return (
     <section aria-label={t.library.job.engine} className="grid gap-1.5 border-t px-6 pt-3 pb-4">
       <div className="flex items-center gap-2">
-        <span className="mr-auto text-xs font-semibold text-muted-foreground" title={t.library.job.engineHint}>{t.library.job.engine}</span>
+        <span className="mr-auto text-xs font-semibold text-muted-foreground" data-tip={t.library.job.engineHint}>{t.library.job.engine}</span>
         {build && <span className="text-2xs text-muted-foreground">{t.library.job.parts(parts)}</span>}
       </div>
       {(!hasDesign || !build) && (

@@ -116,7 +116,7 @@ export function PriceListScreen({ profile: _published, onView, onOpenModels }: {
           </Button>
         )}
         {stage.kind === "diff" && (
-          <Button className="shrink-0" disabled={busy || selected.size === 0} title={selected.size === 0 ? t.library.priceList.applyNone : undefined} onClick={() => void apply()}>
+          <Button className="shrink-0" disabled={busy || selected.size === 0} data-tip={selected.size === 0 ? t.library.priceList.applyNone : undefined} onClick={() => void apply()}>
             {t.library.priceList.apply(selected.size)}
           </Button>
         )}
@@ -167,7 +167,7 @@ export function PriceListScreen({ profile: _published, onView, onOpenModels }: {
             ) : (
               <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-xs">
                 <dt className="text-muted-foreground">{t.library.priceList.file}</dt>
-                <dd className="truncate font-medium" title={stage.file}>{stage.file} · {t.library.priceList.lines(stage.lines.kept, stage.lines.total)}</dd>
+                <dd className="truncate font-medium" data-tip-cut={stage.file}>{stage.file} · {t.library.priceList.lines(stage.lines.kept, stage.lines.total)}</dd>
                 <dt className="text-muted-foreground">{t.library.priceList.supplier}</dt>
                 <dd className="truncate font-medium">{stage.supplier ?? "—"}</dd>
                 <dt className="text-muted-foreground">{t.library.priceList.currency}</dt>
@@ -229,13 +229,13 @@ function Diff({ stage, selected, setSelected }: {
                   <tr key={c.key} className={cn("border-t border-border-soft", !on && "text-muted-foreground")}>
                     <td className="py-3 pl-6"><Checkbox checked={on} onCheckedChange={(v) => toggle(c.key, v === true)} aria-label={t.library.priceList.select(what)} /></td>
                     <td className="px-3 py-3">
-                      <span className="block truncate font-semibold" title={c.name}>{c.name}</span>
+                      <span className="block truncate font-semibold" data-tip-cut={c.name}>{c.name}</span>
                       <span className="block truncate text-2xs text-muted-foreground">
                         {t.library.priceList.kinds[c.kind]} · {c.id} · {t.library.priceList.fieldNames[c.field]} · {t.library.priceList.matchedBy[c.matchedBy]}
                       </span>
                     </td>
                     <td className="hidden px-3 py-3 text-xs text-muted-foreground @[760px]:table-cell">
-                      <span className="block truncate" title={c.source.name}>{[c.source.ref, c.source.name].filter(Boolean).join(" · ")}</span>
+                      <span className="block truncate" data-tip={c.source.name}>{[c.source.ref, c.source.name].filter(Boolean).join(" · ")}</span>
                       <span className="block truncate text-2xs">{`${c.source.price} / ${t.library.priceList.units[c.source.unit]}${c.source.packSize ? ` (${c.source.packSize})` : ""}`}</span>
                     </td>
                     <td className="px-3 py-3 text-right whitespace-nowrap tabular-nums line-through decoration-faint">{costMoney(c.before, cur)}</td>

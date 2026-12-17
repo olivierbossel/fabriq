@@ -53,7 +53,7 @@ function WindowBar({ crumbs, status, center, children }: { crumbs: Crumb[]; stat
             <TooltipTrigger asChild>
               <button type="button" onClick={() => nav.openOverlay("projects")} aria-keyshortcuts={ariaKeys(KEYMAP.global.projects)}
                 className="group flex max-w-full min-w-0 items-center gap-1 rounded-md py-1 pr-1.5 pl-1.5 outline-hidden transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
-                <span className="truncate" title={title}>{title}</span>
+                <span className="truncate" data-tip-cut={title}>{title}</span>
                 <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" />
               </button>
             </TooltipTrigger>
@@ -114,7 +114,7 @@ function TabBar({ crumbs, status, children }: { crumbs: Crumb[]; status?: ReactN
             <span aria-hidden="true">{parent.label}</span>
           </button>
           <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-faint" />
-          <h2 className="min-w-0 truncate px-1 text-base font-semibold" aria-current="page" title={title}>{title}</h2>
+          <h2 className="min-w-0 truncate px-1 text-base font-semibold" aria-current="page" data-tip-cut={title}>{title}</h2>
         </nav>
       )}
     </>

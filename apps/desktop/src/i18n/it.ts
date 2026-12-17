@@ -361,7 +361,6 @@ export const it: Messages = {
     twoD: "2D",
     threeD: "3D",
     caption: "Vista 3D · dalla distinta pezzi",
-    hint: "Trascina per ruotare · rotella per lo zoom · trascina col destro per spostare",
     hideFronts: "Nascondi frontali",
     exploded: "Esploso",
     reset: "Ripristina vista",

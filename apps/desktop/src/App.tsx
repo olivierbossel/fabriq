@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Toaster } from "@/components/ui/sonner";
 import { toast } from "sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { TipLayer } from "./components/TipLayer";
 import { ProjectDialog } from "./components/ProjectDialog";
 import { ScreenLoading } from "./components/ScreenLoading";
 import { CommandPalette } from "./components/shell/CommandPalette";
@@ -48,6 +49,7 @@ const SettingsScreen = lazy(() => import("./screens/SettingsScreen").then((m) =>
 export default function App() {
   return (
     <TooltipProvider delayDuration={400}>
+      <TipLayer />
       <ShortcutsProvider>
         <WorkspaceRoot>
           <ProfileProvider>

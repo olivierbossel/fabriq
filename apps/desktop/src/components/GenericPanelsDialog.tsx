@@ -42,7 +42,7 @@ export function GenericPanelsDialog({ own, onAdd, onClose }: { own: ReadonlySet<
                   {items.map((x) => {
                     const has = own.has(x.id);
                     return (
-                      <label key={x.id} title={has ? p.present : undefined} className={cn("flex min-h-8 items-center gap-2 rounded-md px-1.5 text-sm tabular-nums", has ? "text-muted-foreground" : "cursor-pointer hover:bg-accent")}>
+                      <label key={x.id} data-tip={has ? p.present : undefined} className={cn("flex min-h-8 items-center gap-2 rounded-md px-1.5 text-sm tabular-nums", has ? "text-muted-foreground" : "cursor-pointer hover:bg-accent")}>
                         <Checkbox checked={has || ids.has(x.id)} disabled={has} onCheckedChange={(v) => toggle(x.id, v === true)}
                           aria-label={`${p.types[type]} ${x.thickness} ${t.editor.mm}${has ? ` · ${p.present}` : ""}`} />
                         {x.thickness} {t.editor.mm}

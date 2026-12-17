@@ -204,7 +204,7 @@ function ProjectRow({ project: p, profile, current, onOpen, onSave, onDuplicate,
             {current && <Badge variant="secondary" className="shrink-0 px-1.5 py-0 text-2xs leading-5">{t.projects.current}</Badge>}
             </span>
             {p.filePath && (
-              <span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground" title={p.filePath}>
+              <span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground" data-tip={p.filePath}>
                 <span className="truncate">{fileName(p.filePath)}</span>
                 {p.fileMissing && <Badge variant="outline" className="shrink-0 px-1.5 py-0 text-2xs leading-5"><FileQuestion />{t.files.missing.badge}</Badge>}
               </span>
