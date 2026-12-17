@@ -26,6 +26,8 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   // Generous: without a graphics card, the 3D views freeze the page for many seconds.
   timeout: 120_000,
+  // Before GitHub stops the machine (30 min), which would leave no report of what failed.
+  globalTimeout: process.env.CI ? 26 * 60_000 : 0,
   expect: { timeout: 25_000 },
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: {

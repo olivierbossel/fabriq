@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { expect, keepMessages, test } from "./fixtures";
 
 type Cabinet = { id: string; placement?: { x: number } };
 
@@ -141,6 +141,7 @@ test.describe("cabinets in the same place", () => {
 
   test("a base unit made tall sends the wall unit over it to a free place, with a message to undo", async ({ app, page }) => {
     await open(app, page, [600]);
+    await keepMessages(page);
     await page.getByRole("complementary").getByRole("combobox", { name: "Cabinet" }).click();
     await page.getByRole("option", { name: /Base 1/ }).click();
     await page.getByRole("button", { name: /^Dimensions/ }).first().click();

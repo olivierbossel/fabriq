@@ -7,6 +7,17 @@ export const SAMPLE = "Living-room wall unit";
 /** How long a click in the 3D view has to show the piece it hit, before another spot is tried. */
 export const MISS_MS = process.env.CI ? 1500 : 400;
 
+/** Messages stay until the app takes them away itself: without a graphics card, the 4 s they last are over before the next click. */
+export async function keepMessages(page: Page) {
+  const keep = () => {
+    const native = window.setTimeout.bind(window);
+    window.setTimeout = ((run: TimerHandler, ms?: number, ...args: unknown[]) =>
+      native(run, ms !== undefined && ms > 3000 && ms <= 4000 ? 10 * 60_000 : ms, ...args)) as typeof window.setTimeout;
+  };
+  await page.evaluate(keep);
+  await page.addInitScript(keep); // after a reload too
+}
+
 export type Step = "Drawing" | "Design" | "Scene" | "Render" | "Build";
 
 /** Helpers bound to one page. Each test runs in a fresh browser context: an empty localStorage, so a first launch. */

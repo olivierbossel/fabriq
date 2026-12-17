@@ -1,6 +1,7 @@
-import { expect, SAMPLE, test, type App } from "./fixtures";
+import { expect, MISS_MS, SAMPLE, test, type App } from "./fixtures";
 
 type Page = import("@playwright/test").Page;
+type Locator = import("@playwright/test").Locator;
 
 const item = (page: Page, name: string | RegExp) => page.getByRole("menuitem", { name });
 
@@ -107,6 +108,17 @@ async function cabinetMenu(page: Page, id: string, ...names: Array<string | RegE
   if (names.length > 0) await choose(page, ...names);
 }
 
+/** Right-clicks in a 3D view until its menu has this: the view can be drawn again well after the change. */
+async function rightClickFor(page: Page, x: number, y: number, shown: Locator) {
+  await expect(async () => {
+    if (await page.getByRole("menu").count() > 0) await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await page.mouse.click(x, y, right);
+    await expect(shown).toBeVisible({ timeout: MISS_MS });
+  }).toPass({ timeout: 60_000 });
+}
+const menuIn3d = (page: Page, x: number, y: number, name: string) => rightClickFor(page, x, y, page.getByRole("menu", { name, exact: true }));
+
 test.describe("Design", () => {
   test.beforeEach(async ({ app }) => emptyCabinet(app));
 
@@ -210,18 +222,15 @@ test.describe("Design", () => {
     await page.waitForTimeout(800);
     const box = (await view3d(page, 1).boundingBox())!;
     const at = [box.x + box.width / 2, box.y + box.height / 2] as const;
-    await page.mouse.click(...at, right);
-    await expect(page.getByRole("menu", { name: "Niche" })).toBeVisible();
+    await menuIn3d(page, ...at, "Niche");
     await choose(page, "Add a door", /^Pair/);
     await page.getByRole("tab", { name: "Fronts" }).click();
-    await page.waitForTimeout(800);
-    await page.mouse.click(at[0] - 40, at[1], right);
-    await expect(page.getByRole("menu", { name: "Pair" })).toBeVisible();
+    await menuIn3d(page, at[0] - 40, at[1], "Pair");
     await item(page, "Type").press("ArrowRight");
     await expect(page.getByRole("menuitemcheckbox", { name: "Pair" })).toBeChecked();
     await page.getByRole("menuitemcheckbox", { name: "Lift-up" }).click();
     await expect(editor(page).getByRole("heading", { name: "Lift-up" })).toBeVisible();
-    await page.mouse.click(at[0] - 40, at[1], right);
+    await menuIn3d(page, at[0] - 40, at[1], "Lift-up");
     await choose(page, "Handle…");
     await expect(page.getByRole("dialog", { name: "Handles" })).toBeVisible();
   });
@@ -245,26 +254,23 @@ test.describe("Scene and Render", () => {
   test("turns and hides the unit in the 3D room, shows it again and opens it in Design", async ({ app, page }) => {
     await page.keyboard.press("d"); // without the objects, which can stand in front
     const box = await roomView(page);
-    const onUnit = () => page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, right);
-    await onUnit();
-    await expect(page.getByRole("menu", { name: "Wall unit" })).toBeVisible();
+    const onUnit = (shown: Locator) => rightClickFor(page, box.x + box.width / 2, box.y + box.height / 2, shown);
+    await onUnit(page.getByRole("menu", { name: "Wall unit" }));
     await choose(page, "Open the fronts");
-    await onUnit();
-    await expect(item(page, "Close the fronts")).toBeVisible();
+    await onUnit(item(page, "Close the fronts"));
     await choose(page, /^Hide/);
-    await onUnit();
-    await expect(page.getByRole("menu", { name: "Scene" })).toBeVisible();
+    await onUnit(page.getByRole("menu", { name: "Scene" }));
     await item(page, "Show again").press("ArrowRight");
     await page.getByRole("menu", { name: "Show again" }).getByRole("menuitem").first().click();
     await page.waitForTimeout(500);
     await page.keyboard.press("m");
     const turn = settingsOf(page).getByRole("textbox", { name: "Turn" });
     const before = await turn.inputValue();
-    await onUnit();
+    await onUnit(item(page, /^Turn 90°/));
     await choose(page, /^Turn 90°/);
     await expect(turn).not.toHaveValue(before);
     await page.waitForTimeout(500);
-    await onUnit();
+    await onUnit(item(page, "Edit in Design"));
     await choose(page, "Edit in Design");
     await expect(page.getByRole("radiogroup", { name: "Steps" }).getByRole("radio", { name: "Design" })).toBeChecked();
   });

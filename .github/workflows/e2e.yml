@@ -18,11 +18,11 @@ jobs:
   e2e:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    # Three machines share the tests: without a graphics card, the 3D views take most of the time.
+    # Six machines share the tests: without a graphics card, the 3D views take most of the time.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4 # version from package.json "packageManager"
@@ -32,7 +32,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @timbr/e2e exec playwright install --with-deps chromium
-      - run: pnpm e2e --shard=${{ matrix.shard }}/3
+      - run: pnpm e2e --shard=${{ matrix.shard }}/6
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
