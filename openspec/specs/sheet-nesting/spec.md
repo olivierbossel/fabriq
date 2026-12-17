@@ -13,7 +13,7 @@ The engine SHALL compute a cutting plan per board used by the parts list, and pe
 - a piece turns 90° only when neither its board, its texture nor the part has a grain; otherwise its length runs along the sheet length;
 - every piece that fits the usable sheet area in an allowed orientation is placed exactly once; any other piece is reported as not placed.
 
-The plan SHALL use as few sheets as the method finds, then leave the largest leftover on the last sheet. For each sheet it SHALL give the placed pieces (part id, piece number, position, size along the sheet length and width, turned or not), the cuts in cutting order with their stage, the reusable offcuts (leftovers whose long side is at least the profile's minimum offcut length and short side at least its minimum offcut width), the part and offcut areas and the usage (part area ÷ sheet area); per board also the area lower bound (part area ÷ usable sheet area, rounded up).
+The plan SHALL use as few sheets as the method finds within the recut limit; the priority then decides between the plans found (see Recut limit and priority). For each sheet it SHALL give the placed pieces (part id, piece number, position, size along the sheet length and width, turned or not), the cuts in cutting order with their stage, the reusable offcuts (leftovers whose long side is at least the profile's minimum offcut length and short side at least its minimum offcut width), the part and offcut areas and the usage (part area ÷ sheet area); per board also the area lower bound (part area ÷ usable sheet area, rounded up), the number of cuts, the most recuts a sheet needs and the sheets needed without a recut limit.
 
 #### Scenario: Kerf decides the sheet count
 - **WHEN** four 1388 × 1023 mm pieces are planned on a 2800 × 2070 mm sheet with a 10 mm trim and a 4 mm kerf
@@ -31,8 +31,21 @@ The plan SHALL use as few sheets as the method finds, then leave the largest lef
 - **WHEN** a piece is longer than the usable sheet length in every allowed orientation
 - **THEN** it is reported as not placed and the other pieces are planned
 
+### Requirement: Recut limit and priority
+The recuts of a sheet SHALL be its cutting stages beyond the second (strips, then crosscuts). No sheet SHALL need more recuts than the limit: 0, 1, 2, 3, or none. A looser limit SHALL never need more sheets. Between plans with the fewest sheets, "less waste" SHALL keep the largest leftover on the last sheet, and "simpler sawing" the fewest recuts, then the fewest cuts, then the fewest saw settings; simpler sawing SHALL never use more sheets than less waste.
+
+Both SHALL come from the project when it states them, else from the profile's panel saw (the one whose kerf is used), else be one recut and less waste. The Sheets view SHALL let the user choose them for the project, or follow the workshop again, and the Profile SHALL let the user set the workshop's. The Sheets view and the cutting plan PDF SHALL give each board's cuts and recuts and say how many sheets the limit costs; the PDF SHALL also name the limit and the priority.
+
+#### Scenario: A limit that costs a sheet
+- **WHEN** the reference kitchen is planned with no recut allowed
+- **THEN** its main board needs 5 sheets, and the plan says 4 are enough without the limit
+
+#### Scenario: Back to the workshop's setting
+- **WHEN** a project with its own limit is set to the workshop default
+- **THEN** it stores no limit, and its plan follows the profile from then on
+
 ### Requirement: Reproducible cutting plan
-The same input SHALL give the same plan. The input SHALL be exactly what the plan depends on (kerf, minimum offcut size, and per board the sheet size, trim and pieces with their sizes, quantities and rotation), and every plan SHALL carry the method's identifier and a key computed from the method and the input. A plan SHALL only be used for an input with the same key.
+The same input SHALL give the same plan. The input SHALL be exactly what the plan depends on (kerf, minimum offcut size, recut limit, priority, and per board the sheet size, trim and pieces with their sizes, quantities and rotation), and every plan SHALL carry the method's identifier and a key computed from the method and the input. A plan SHALL only be used for an input with the same key.
 
 #### Scenario: Same parts, same plan
 - **WHEN** the same parts list is planned twice with the same profile

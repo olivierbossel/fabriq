@@ -51,7 +51,7 @@ function generated(seed: number, lines: number, quantity: number, grainShare: nu
     quantity,
     rotatable: r() >= grainShare,
   }));
-  return { kerf, minOffcutLength: 600, minOffcutWidth: 300, boards: [{ boardId: "B", sheetLength: 2800, sheetWidth: 2070, trim: 10, parts }] };
+  return { kerf, minOffcutLength: 600, minOffcutWidth: 300, maxRecuts: 1, priority: "waste", boards: [{ boardId: "B", sheetLength: 2800, sheetWidth: 2070, trim: 10, parts }] };
 }
 
 export const NESTING_JOBS: Array<{ name: string; input: NestingInput }> = [

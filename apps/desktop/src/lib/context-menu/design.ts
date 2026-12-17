@@ -338,7 +338,7 @@ function emptyMenu(c: DesignMenuContext): MenuSpec {
       sub("addEnd", t.cm.addAtEnd, addLines(c, end.id, "right"), { icon: PackagePlus }),
       c.clip?.kind === "cabinet" && pasteCabinetLine(c, end.id, c.clip),
       "-",
-      sub("view", t.cm.view, ["3d.front", "3d.side", "3d.top", "3d.threeQuarter"].map(c.command), { icon: Eye }),
+      sub("view", t.cm.view, [...["3d.front", "3d.side", "3d.top", "3d.threeQuarter"].map(c.command), "-", c.command("flatTextures")], { icon: Eye }),
       c.command("3d.fit"), c.command("3d.open"), c.command("3d.hideFronts"), c.command("3d.dimensions"),
       !c.whole && design.cabinets.length > 1 && { id: "whole", label: t.project.wholeUnit, run: () => c.showCabinet(null) },
       "-",

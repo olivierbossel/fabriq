@@ -10,6 +10,13 @@ import { DIMENSION_SYSTEMS } from "./standards.ts";
  * All lengths in mm, all prices in `pricing.costCurrency`, all times in minutes.
  */
 
+/** How many times a strip may be cut again after its crosscuts (see `NestingInput`). */
+export const MaxRecutsSchema = z.union([z.number().int().min(0).max(3), z.literal("unlimited")]);
+export type MaxRecuts = z.infer<typeof MaxRecutsSchema>;
+/** Between plans with the fewest sheets: the largest offcut, or the simplest sawing. */
+export const CuttingPrioritySchema = z.enum(["waste", "simple"]);
+export type CuttingPriority = z.infer<typeof CuttingPrioritySchema>;
+
 export const MachineSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -26,6 +33,9 @@ export const MachineSchema = z.object({
   perOperationMin: z.number().nonnegative().default(0),
   /** Panel saws: width of the cut (blade kerf, mm), kept between pieces by sheet optimisation. */
   kerf: z.number().nonnegative().optional(),
+  /** Panel saws: the most recuts a cutting plan may need (one when absent), and what decides between plans. */
+  maxRecuts: MaxRecutsSchema.optional(),
+  cutPriority: CuttingPrioritySchema.optional(),
   /**
    * CNC machines: the program format their software reads ("mpr" Homag woodWOP, "cix" Biesse bSolid, "dxf" DXF with
    * machining layers). Only names the machine beside the export; the three formats can always be exported.

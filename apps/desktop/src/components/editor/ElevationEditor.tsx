@@ -5,7 +5,7 @@ import {
 } from "@timbr/engine";
 import { isDragPress } from "../../lib/context-menu/press";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Plus, Trash2 } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
@@ -18,6 +18,8 @@ import { editorTargets, frontSlots, nearestSlot, openingAt, type BoardTarget, ty
 import { selectionKey, selectionMatcher, selectionOfPath, type Selection } from "../../lib/editor/selection";
 import { evenShelfHeights, snapPair, snapValue } from "../../lib/editor/snap";
 import { elevationGeometry } from "../../lib/elevation-geometry";
+import type { FlatFillOf } from "../../lib/textures/flat";
+import { useGrainFills } from "../GrainFill";
 import { isTarget, type ChangeTarget } from "../../lib/history-labels";
 import { heldKeys, KEYMAP, useShortcuts } from "../../lib/shortcuts";
 import { AddMenu } from "./AddMenu";
@@ -62,12 +64,14 @@ interface Exact {
  * it, drag the grips of uprights, boards, shelves and door edges, and the holes themselves, with snapping and live sizes, double-click a dimension
  * to type it. The Interior, Fronts and Back tabs filter what is drawn and what a click adds.
  */
-export function ElevationEditor({ cabinet: c, ruler, onHover, pointed = null }: {
+export function ElevationEditor({ cabinet: c, ruler, onHover, pointed = null, fillOf = null }: {
   cabinet: ResolvedCabinet;
   ruler: boolean;
   onHover?: ((source: string | null) => void) | undefined;
   /** What the line of the history pointed at is about. */
   pointed?: ChangeTarget | null;
+  /** The textures and grain of the pieces, when they are shown. */
+  fillOf?: FlatFillOf | null;
 }) {
   const api = useEditor();
   const { t, intl } = useI18n();
@@ -94,6 +98,7 @@ export function ElevationEditor({ cabinet: c, ruler, onHover, pointed = null }: 
   if (!drag) scaleRef.current = fit;
   const ox = M.left + c.fillers.left * s + Math.max(0, (size.w - M.left - M.right - (c.width + c.fillers.left + c.fillers.right) * s) / 2);
   const oy = M.top + Math.max(0, (size.h - M.top - M.bottom - c.height * s) / 2);
+  const textures = useGrainFills({ scale: s, x: ox, y: oy });
   const X = (x: number) => ox + x * s;
   const Y = (z: number) => oy + (c.height - z) * s;
   const toMm = (px: number, py: number) => ({ x: (px - ox) / s, z: c.height - (py - oy) / s });
@@ -314,8 +319,20 @@ export function ElevationEditor({ cabinet: c, ruler, onHover, pointed = null }: 
     : <rect key={key} x={X(r.x)} y={Y(r.z + r.h)} width={Math.max(0, r.w * s)} height={Math.max(0, r.h * s)} {...props} />);
   const sl = slopeOf(c);
   const interiorDim = tab !== "interior";
-  const carcass = [...g.carcass, ...g.unit].map((r) => outlined(r, { key: r.source, strokeWidth: 1.2, className: tone(r.source, "fill-card stroke-drawing"), ...piece(r.source) }));
-  const inner = g.inner.map((r) => outlined(r, { key: r.source, strokeWidth: 1.2, className: tone(r.source, "fill-card stroke-drawing"), ...(interiorDim ? {} : piece(r.source)) }));
+  type Shape = { x: number; z: number; w: number; h: number; points?: Array<[number, number]> | undefined };
+  const arrow = (f: ReturnType<FlatFillOf>, r: Shape) => f && textures.arrow(f, { x: X(r.x), y: Y(r.z + r.h), w: r.w * s, h: r.h * s });
+  /** A board with its texture when textures are shown (a selected one keeps its highlight), else in `base`. */
+  const board = (source: string, r: Shape, base: string, stroke: string, props: ReturnType<typeof piece> | object) => {
+    const f = selected(source) ? null : fillOf?.(source, r.w, r.h) ?? null;
+    return (
+      <Fragment key={source}>
+        {outlined(r, { ...(f ? textures.fill(f) : {}), strokeWidth: 1.2, className: tone(source, f ? stroke : `${base} ${stroke}`), ...props })}
+        {arrow(f, r)}
+      </Fragment>
+    );
+  };
+  const carcass = [...g.carcass, ...g.unit].map((r) => board(r.source, r, "fill-card", "stroke-drawing", piece(r.source)));
+  const inner = g.inner.map((r) => board(r.source, r, "fill-card", "stroke-drawing", interiorDim ? {} : piece(r.source)));
   const shelves = g.shelves.map((sh) => (
     <g key={sh.source} {...(interiorDim ? {} : piece(sh.source))}>
       <line x1={X(sh.x1)} x2={X(sh.x2)} y1={Y(sh.z)} y2={Y(sh.z)} strokeLinecap="round"
@@ -343,22 +360,29 @@ export function ElevationEditor({ cabinet: c, ruler, onHover, pointed = null }: 
     );
   });
   const fronts = g.fronts.filter((f) => (tab === "interior" ? f.kind === "drawer" : tab === "fronts"));
-  const frontShapes = fronts.map((f) => (
+  const frontShapes = fronts.map((f) => {
+    // Glass stays see-through.
+    const flat = f.glass ? null : fillOf?.(f.source, f.w, f.h) ?? null;
+    return (
     <g key={f.source} {...piece(f.source)}>
-      {outlined(f, { fill: colorOf(f.boardId), fillOpacity: f.glass ? 0.35 : 1, className: selected(f.source) || lit(f.source) ? "stroke-highlight" : "stroke-drawing", strokeWidth: selected(f.source) ? 3 : 1.2 })}
+      {outlined(f, { ...(flat ? textures.fill(flat) : { fill: colorOf(f.boardId), fillOpacity: f.glass ? 0.35 : 1 }), className: selected(f.source) || lit(f.source) ? "stroke-highlight" : "stroke-drawing", strokeWidth: selected(f.source) ? 3 : 1.2 })}
       {selected(f.source) && outlined(f, { className: "fill-highlight", fillOpacity: 0.14, pointerEvents: "none" })}
+      {arrow(flat, f)}
       {f.swing && <polyline points={f.swing.map(([x, z]) => `${X(x)},${Y(z)}`).join(" ")} fill="none" className="stroke-drawing/50" strokeWidth={0.9} strokeDasharray="6 4" pointerEvents="none" />}
       {f.handle && (f.handleStyle === "knob"
         ? <circle cx={X(f.handle.x1)} cy={Y(f.handle.z1)} r={3} className="stroke-foreground/45" strokeWidth={1} fill={HANDLE_COLORS[f.handleFinish ?? "steel"] ?? HANDLE_COLORS.steel} pointerEvents="none" />
         : <line x1={X(f.handle.x1)} x2={X(f.handle.x2)} y1={Y(f.handle.z1)} y2={Y(f.handle.z2)} className="stroke-drawing" strokeWidth={f.handleStyle === "edge" ? 3.4 : 2.4} strokeLinecap="round" pointerEvents="none" />)}
     </g>
-  ));
+    );
+  });
   // In the Interior tab the doors are only outlined, so the interior stays editable through them.
   const ghostFronts = tab === "interior" ? g.fronts.filter((f) => f.kind !== "drawer").map((f) => (
     outlined(f, { key: f.source, fill: "none", className: "stroke-dimension/60", strokeWidth: 1, strokeDasharray: "2 4", pointerEvents: "none" })
   )) : null;
   // Back tab: the cabinet's back and each niche's own back panel, dotted.
   const backs: ReactNode[] = [];
+  // With its texture the cabinet's back is opaque: it goes behind the boards in front of it.
+  const behind: ReactNode[] = [];
   if (tab === "back") {
     const dots = "url(#ed-dots)";
     // One back per run of columns of the same size, between its boards.
@@ -370,7 +394,10 @@ export function ElevationEditor({ cabinet: c, ruler, onHover, pointed = null }: 
         const shape = sl
           ? { x: r.x, z: z0, w: r.width, h: 0, points: [[r.x, z0], [r.x + r.width, z0], [r.x + r.width, ceilingAt(sl, r.x + r.width)], [r.x, ceilingAt(sl, r.x)]] as Array<[number, number]> }
           : { x: r.x, z: z0, w: r.width, h: Math.max(0, top - z0) };
-        backs.push(outlined(shape, { key: r.back ?? r.first, fill: dots, pointerEvents: "none" }));
+        const height = Math.max(shape.h, ...(shape.points ?? []).map((q) => q[1] - z0));
+        const flat = r.back ? fillOf?.(r.back, r.width, height) ?? null : null;
+        (flat ? behind : backs).push(outlined(shape, { key: r.back ?? r.first, ...(flat ? textures.fill(flat) : { fill: dots }), pointerEvents: "none" }));
+        if (flat) behind.push(<Fragment key={`${r.back}|grain`}>{arrow(flat, { ...shape, h: height })}</Fragment>);
       }
     }
     for (const col of c.columns) {
@@ -380,7 +407,9 @@ export function ElevationEditor({ cabinet: c, ruler, onHover, pointed = null }: 
           const shape = n.rise
             ? { x: n.x, z: n.z, w: n.width, h: n.height, points: [[n.x, n.z], [n.x + n.width, n.z], [n.x + n.width, top + n.rise.right], [n.x, top + n.rise.left]] as Array<[number, number]> }
             : { x: n.x, z: n.z, w: n.width, h: n.height };
-          backs.push(outlined(shape, { key: e.path, fill: dots, strokeWidth: 1.2, className: tone(e.path, "stroke-dimension"), ...piece(e.path) }));
+          const flat = selected(e.path) ? null : fillOf?.(e.path, shape.w, shape.h) ?? null;
+          backs.push(outlined(shape, { key: e.path, ...(flat ? textures.fill(flat) : { fill: dots }), strokeWidth: 1.2, className: tone(e.path, "stroke-dimension"), ...piece(e.path) }));
+          if (flat) backs.push(<Fragment key={`${e.path}|grain`}>{arrow(flat, shape)}</Fragment>);
         }
         n.split?.children.forEach(visit);
       };
@@ -588,6 +617,7 @@ export function ElevationEditor({ cabinet: c, ruler, onHover, pointed = null }: 
           </pattern>
         </defs>
         <rect x={0} y={0} width={size.w} height={size.h} fill="transparent" onClick={onGroundClick} className="cursor-crosshair" />
+        {behind}
         <g className={cn(interiorDim && "opacity-45")}>
           {carcass}
           {inner}
@@ -605,6 +635,7 @@ export function ElevationEditor({ cabinet: c, ruler, onHover, pointed = null }: 
         {cutouts}
         {ghostFronts}
         {frontShapes}
+        {textures.defs()}
         {add && <rect x={X(add.opening.x) + 1} y={Y(add.opening.z + add.opening.h) + 1} width={add.opening.w * s - 2} height={add.opening.h * s - 2} className="fill-primary-soft/70 stroke-highlight" strokeWidth={1.5} pointerEvents="none" />}
         {overlay}
         <g className="stroke-dimension" strokeWidth={1} pointerEvents="none">

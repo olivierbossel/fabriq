@@ -6,6 +6,9 @@ import { fr } from "../i18n/fr";
 import { sampleDesign } from "../sample-project";
 import { cuttingPlanPdf, type CuttingPlanDocument } from "./cutting-plan-pdf";
 import { sheetGroups } from "./nesting";
+import { sheetFill } from "./textures/flat";
+import { loadTiles } from "./textures/pdf-fill";
+import { readFileSync } from "node:fs";
 
 GlobalWorkerOptions.workerSrc = new URL("../../node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs", import.meta.url).href;
 const fonts = new URL("../../node_modules/pdfjs-dist/standard_fonts/", import.meta.url).pathname;
@@ -50,6 +53,16 @@ describe("cutting plan PDF", () => {
     });
   });
 
+  it("says how the sheets are cut, and what the recut limit costs", async () => {
+    const first = async (over: Partial<(typeof build.nesting & object)["boards"][number]> = {}) => {
+      const nesting = { ...build.nesting!, boards: build.nesting!.boards.map((b, i) => (i === 0 ? { ...b, ...over } : b)) };
+      return (await pagesText(await cuttingPlanPdf({ ...base, build: { parts: build.parts, nesting } })))[0]!;
+    };
+    expect(await first()).toContain("Recut limit: 1 recut · priority: Less waste");
+    expect(await first()).not.toContain("because of the recut limit");
+    expect(await first({ cuts: 987, sheetsWithoutLimit: build.nesting!.boards[0]!.sheets.length - 1 })).toMatch(/ 987 .*\+1 sheet because of the recut limit/);
+  });
+
   it("is the same bytes for the same input", async () => {
     const a = await cuttingPlanPdf(base);
     const b = await cuttingPlanPdf(base);
@@ -84,5 +97,30 @@ describe("cutting plan PDF", () => {
     expect(own).toHaveLength(1);
     expect(own[0]).toContain(id);
     expect(own[0]).toContain("1 piece");
+  });
+
+  it("with textures: each image embedded once, as a pattern at real size turned along the sheet, lines where there is none", async () => {
+    const design = setPieceFinish(sampleDesign, [{ source: `${sampleDesign.cabinets[0]!.id}/sideL`, role: "side" }], { textureId: "oak" });
+    const oak = createBuild(design, profile);
+    const of = (b: { boardId: string; decor?: string | undefined }) => sheetFill(profile.boards.find((x) => x.id === b.boardId), b.decor, () => null);
+    const jpeg = new Uint8Array(readFileSync(new URL("../../public/scene/textures/oak_diff.jpg", import.meta.url)));
+    const asked: string[] = [];
+    const tile = await loadTiles(oak.nesting!.boards.map(of), async (t) => { asked.push(t.id); return { jpeg }; });
+    expect(asked).toEqual(["oak"]);
+    const doc = { ...base, build: { parts: oak.parts, nesting: oak.nesting! }, decor: () => "Oak veneer" };
+    const bytes = await cuttingPlanPdf({ ...doc, textures: { of, tile } });
+    const raw = Buffer.from(bytes).toString("latin1");
+    expect(raw.match(/\/Subtype \/Image/g)).toHaveLength(1);
+    expect(raw.match(/\/PatternType 1/g)!.length).toBeGreaterThanOrEqual(2); // the image, and the lines of the oak board
+    // The scan's grain is upright: on the sheet, whose length lies flat, it is turned a quarter.
+    expect(raw).toMatch(/\/Matrix \[ 0 -[\d.]+ [\d.]+ 0 /);
+    expect(Buffer.from(await cuttingPlanPdf({ ...doc, textures: { of, tile } })).equals(Buffer.from(bytes))).toBe(true);
+    expect((await pagesText(bytes)).join(" ")).toContain("P01");
+
+    // An image that cannot be read: no pattern of it, and the plan is written all the same.
+    const without = Buffer.from(await cuttingPlanPdf({ ...doc, textures: { of, tile: () => null } })).toString("latin1");
+    expect(without).not.toContain("/Subtype /Image");
+    // Off: no patterns at all.
+    expect(Buffer.from(await cuttingPlanPdf(doc)).toString("latin1")).not.toContain("/PatternType");
   });
 });

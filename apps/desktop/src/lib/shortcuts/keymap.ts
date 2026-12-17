@@ -104,6 +104,8 @@ export const KEYMAP = {
     interior: "i",
     fronts: "f",
     back: "b",
+    /** Textures and grain on the 2D drawings (the same key and setting as in Build). */
+    flatTextures: "t",
     only2d: "2",
     only3d: "3",
     both: "0",
@@ -245,6 +247,8 @@ export const KEYMAP = {
     view2d: "2",
     view3d: "3",
     sheets: "s",
+    /** Textures and grain on the 2D drawings and the cutting plan. */
+    flatTextures: "t",
     parts: "alt+1",
     hardware: "alt+2",
     // The shown tabs are numbered in order, without gaps: the hidden ones (Checks, Similar) take the last keys.

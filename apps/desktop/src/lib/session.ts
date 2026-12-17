@@ -39,6 +39,8 @@ const sessionSchema = z.object({
   overlayTab: z.enum(OVERLAY_TABS).catch("projects"),
   inspectorTab: z.enum(TABS).catch("parts"),
   canvasView: z.enum(["2d", "3d", "sheets"]).catch("2d"),
+  /** Textures and grain on the 2D drawings, the cutting plan and their PDFs. */
+  flatTextures: z.boolean().catch(false),
   profileSection: z.enum(PROFILE_SECTIONS).catch("workshop"),
   settingsTab: z.enum(SETTINGS_TABS).catch("general"),
   /** The step each project was left on. */
@@ -59,6 +61,7 @@ export const DEFAULT_SESSION: Session = {
   overlayTab: "projects",
   inspectorTab: "parts",
   canvasView: "2d",
+  flatTextures: false,
   profileSection: "workshop",
   settingsTab: "general",
   steps: {},

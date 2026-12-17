@@ -45,6 +45,8 @@ import { CHECKS_UI } from "../../lib/features";
 import { WarningsPanel } from "./WarningsPanel";
 import { isTarget, type ChangeTarget } from "../../lib/history-labels";
 import type { Made } from "../../lib/history-store";
+import { TexturesToggle } from "../TexturesToggle";
+import { useFlatFills } from "../useFlat";
 import { useFinishOf } from "../../lib/textures/service";
 import { publishGenericPanels } from "../../lib/generic-panels";
 import { platform } from "../../lib/platform";
@@ -62,7 +64,7 @@ const COMPACT_PX = 980;
  * (or the parts list) on the right with the checks, all sharing one selection. Panes are resizable; when the workspace is under ~980 px the
  * 2D and 3D views take turns in the middle pane.
  */
-export function EditorWorkspace({ design, profile, build, current, onChange: record, pointed = null, parts, guesses }: {
+export function EditorWorkspace({ design, profile, build, current, onChange: record, pointed = null, parts, guesses, flatTextures = false, onFlatTextures = () => undefined }: {
   design: Design;
   profile: CompanyProfile;
   build: Build;
@@ -76,6 +78,9 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
   parts: ReactNode;
   /** Values a drawing conversion was unsure of, still to check (DESIGN.md: Values to check in Design). */
   guesses?: EditorApi["guesses"];
+  /** Textures and grain on the 2D drawing. */
+  flatTextures?: boolean;
+  onFlatTextures?: (on: boolean) => void;
 }) {
   const { t, intl } = useI18n();
   // Every edit goes through here: the wall units stay over the floor cabinets they belong to.
@@ -526,7 +531,8 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
   }, []);
   const pickPiece = useCallback((piece: PieceRef) => setPicked({ piece, selection, trim: trimState }), [selection, trimState]);
 
-  const finishOf = useFinishOf(design, profile);
+  const finishOf = useFinishOf(shown, profile);
+  const fillOf = useFlatFills(flatTextures, shownBuild.layout, profile.boards, finishOf);
   // The hardware in the 3D view: hinges, runners, shelf pins, feet, hangers and lift systems.
   const fittings = useMemo(() => sceneFittings(shownBuild, profile), [shownBuild, profile]);
   // Cabinets in the same place (a project from before edits kept them apart): outlined in 2D and 3D, with a way out.
@@ -585,7 +591,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
   }), [design, profile, commit]);
 
   const elevation = (
-    <section {...menu.area2d} aria-label={t.ed.panes.view2d} className="canvas-grid relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+    <section {...menu.area2d} aria-label={t.ed.panes.view2d} className="@container/view2d canvas-grid relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <div className="flex shrink-0 items-center gap-2 px-3 pt-3">
         <Tabs value={tab} onValueChange={(v) => setTab(v as EditorTab)} className="min-w-0">
           <TabsList aria-label={t.ed.tabs.label} className="floating h-9">
@@ -602,6 +608,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
           <Segmented label={t.ed.panes.label} value={single} onChange={setSingle} className="floating"
             options={[{ value: "2d", label: t.ed.panes.view2d, keys: k.only2d }, { value: "3d", label: t.ed.panes.view3d, keys: k.only3d }]} />
         )}
+        <TexturesToggle on={flatTextures} onChange={onFlatTextures} className="floating h-9 px-2.5 text-muted-foreground" labelClass="hidden @[560px]/view2d:inline" />
         {!whole && <Toggle pressed={ruler} onPressedChange={setRuler} size="sm" className="floating h-9 px-2.5 text-muted-foreground data-[state=on]:text-foreground">
           {t.ed.view.ruler}
         </Toggle>}
@@ -644,8 +651,8 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
           ? <FurnitureElevation cabinets={shownBuild.cabinets} doorGap={profile.construction.doorGap} boards={profile.boards} fronts={tab !== "interior"}
               highlight={(src) => isTarget(pointed, src) || (trim ? isSelected(src) : sel.kind === "cabinet" ? src === cabinetId : isSelected(src))}
               litCabinet={menuCabinet ?? pointedCabinet} onHoverCabinet={setOverCabinet} onHoverSource={(src) => setOverPiece(src && trimIdOfSource(src) ? src : null)} onPick={openSource}
-              clashing={clashing} move={moveCabinet} />
-          : <ElevationEditor cabinet={cabinet} ruler={ruler} onHover={setOverPiece} pointed={pointed} />}
+              clashing={clashing} move={moveCabinet} fillOf={fillOf} />
+          : <ElevationEditor cabinet={cabinet} ruler={ruler} onHover={setOverPiece} pointed={pointed} fillOf={fillOf} />}
       </div>
       {!current && !draft ? (
         <p className="shrink-0 truncate px-4 pb-2.5 text-2xs text-muted-foreground">{t.editor.lastValid}</p>

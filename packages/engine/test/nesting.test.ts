@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { PROPERTY_TIMEOUT, runs } from "./property.ts";
-import { nestingKey, nestParts, NESTING_ALGORITHM, type NestingInput, type NestingResult, type Placement } from "../src/index.ts";
+import { nestingInput, nestingKey, nestParts, NESTING_ALGORITHM, parseProfile, profileCutting, recutsOf, sampleSwissWorkshop, type CompanyProfileInput, type NestingInput, type NestingResult, type Placement } from "../src/index.ts";
 import { NESTING_JOBS } from "./nesting-jobs.ts";
 
 const EPS = 1e-6;
@@ -103,13 +103,18 @@ function expectValid(input: NestingInput, r: NestingResult) {
     expect(seen.size).toBe(expected);
     expect([...seen.values()].every((n) => n === 1)).toBe(true);
     expect(nb.sheets.length).toBeGreaterThanOrEqual(nb.lowerBound);
+    expect(nb.cuts).toBe(nb.sheets.reduce((t, x) => t + x.cuts.length, 0));
+    expect(nb.recuts).toBe(nb.sheets.reduce((t, x) => Math.max(t, recutsOf(x.stages)), 0));
+    if (input.maxRecuts !== null) expect(nb.recuts).toBeLessThanOrEqual(input.maxRecuts);
+    expect(nb.sheetsWithoutLimit).toBeLessThanOrEqual(nb.sheets.length);
+    if (input.maxRecuts === null) expect(nb.sheetsWithoutLimit).toBe(nb.sheets.length);
   }
 }
 
 const board = (parts: NestingInput["boards"][number]["parts"], over: Partial<NestingInput["boards"][number]> = {}): NestingInput["boards"][number] =>
   ({ boardId: "B", sheetLength: 2800, sheetWidth: 2070, trim: 10, parts, ...over });
 const job = (parts: NestingInput["boards"][number]["parts"], over: Partial<NestingInput> = {}): NestingInput =>
-  ({ kerf: 4, minOffcutLength: 600, minOffcutWidth: 300, boards: [board(parts)], ...over });
+  ({ kerf: 4, minOffcutLength: 600, minOffcutWidth: 300, maxRecuts: 1, priority: "waste", boards: [board(parts)], ...over });
 
 describe("sheet optimisation: examples", () => {
   it("puts four quarter sheets on one sheet, kerf and trim included", () => {
@@ -182,6 +187,8 @@ describe("sheet optimisation: properties", () => {
     kerf: fc.integer({ min: 0, max: 60 }).map((v) => v / 10),
     minOffcutLength: fc.integer({ min: 0, max: 1000 }),
     minOffcutWidth: fc.integer({ min: 0, max: 500 }),
+    maxRecuts: fc.constantFrom(0, 1, 2, 3, null),
+    priority: fc.constantFrom("waste" as const, "simple" as const),
     boards: fc.array(fc.record({
       sheetLength: fc.integer({ min: 1200, max: 3100 }),
       sheetWidth: fc.integer({ min: 600, max: 2100 }),
@@ -209,8 +216,71 @@ describe("sheet optimisation: properties", () => {
       changed.boards[0]!.parts[0]!.length += d / 10;
       expect(nestingKey(changed)).not.toBe(nestingKey(i));
       expect(nestingKey({ ...i, kerf: i.kerf + d / 10 })).not.toBe(nestingKey(i));
+      expect(nestingKey({ ...i, maxRecuts: i.maxRecuts === 2 ? null : 2 })).not.toBe(nestingKey(i));
+      expect(nestingKey({ ...i, priority: i.priority === "waste" ? "simple" : "waste" })).not.toBe(nestingKey(i));
     }), runs(50));
   }, PROPERTY_TIMEOUT);
+});
+
+describe("recut limit and priority", () => {
+  const LIMITS = [0, 1, 2, 3, null];
+  type BoardPlan = NestingResult["boards"][number];
+  const simplerOrSame = (a: BoardPlan, b: BoardPlan) => a.recuts < b.recuts || (a.recuts === b.recuts && a.cuts <= b.cuts);
+
+  it("on every job: the limit holds, loosening it costs no sheet, and simpler sawing neither", () => {
+    for (const { name, input } of NESTING_JOBS.filter((j) => !j.name.includes("300"))) {
+      let before: NestingResult | null = null;
+      for (const maxRecuts of LIMITS) {
+        const waste = nestParts({ ...input, maxRecuts, priority: "waste" });
+        const simple = nestParts({ ...input, maxRecuts, priority: "simple" });
+        expectValid({ ...input, maxRecuts, priority: "waste" }, waste);
+        expectValid({ ...input, maxRecuts, priority: "simple" }, simple);
+        for (const [i, b] of waste.boards.entries()) {
+          if (before) expect(b.sheets.length, name).toBeLessThanOrEqual(before.boards[i]!.sheets.length);
+          expect(simple.boards[i]!.sheets.length, name).toBe(b.sheets.length);
+          expect(simplerOrSame(simple.boards[i]!, b), name).toBe(true);
+        }
+        before = waste;
+      }
+    }
+  });
+
+  it("on random cut lists too", () => {
+    const part = fc.record({ length: fc.integer({ min: 100, max: 1500 }), width: fc.integer({ min: 60, max: 900 }), quantity: fc.integer({ min: 1, max: 5 }), rotatable: fc.boolean() });
+    fc.assert(fc.property(fc.array(part, { minLength: 1, maxLength: 10 }), fc.constantFrom(0, 1, 2), (parts, maxRecuts) => {
+      const i = job(parts.map((p, k) => ({ id: `P${k}`, ...p })), { maxRecuts });
+      const tight = nestParts(i).boards[0]!;
+      const simple = nestParts({ ...i, priority: "simple" }).boards[0]!;
+      expect(nestParts({ ...i, maxRecuts: maxRecuts + 1 }).boards[0]!.sheets.length).toBeLessThanOrEqual(tight.sheets.length);
+      expect(simple.sheets.length).toBe(tight.sheets.length);
+      expect(simplerOrSame(simple, tight)).toBe(true);
+    }), runs(40));
+  }, PROPERTY_TIMEOUT);
+
+  it("says what the limit costs: the kitchen needs a fifth sheet without any recut", () => {
+    const kitchen = NESTING_JOBS[0]!.input;
+    const [none, one] = [0, 1].map((maxRecuts) => nestParts({ ...kitchen, maxRecuts }).boards[0]!);
+    expect([none!.sheets.length, none!.sheetsWithoutLimit]).toEqual([5, 4]);
+    expect([one!.sheets.length, one!.sheetsWithoutLimit]).toEqual([4, 4]);
+  });
+
+  it("comes from the workshop's saw, one recut and less waste when it says nothing, then from the project", () => {
+    const workshop = (saw: object) => parseProfile({
+      ...structuredClone(sampleSwissWorkshop),
+      machines: [{ id: "cnc", name: "CNC", kind: "cnc", hourlyRate: 0 }, { id: "saw", name: "Saw", kind: "panel_saw", hourlyRate: 0, ...saw }],
+    } as CompanyProfileInput);
+    const settings = (p: ReturnType<typeof workshop>, own?: Parameters<typeof nestingInput>[2]) => {
+      const { maxRecuts, priority } = nestingInput([], p, own);
+      return [maxRecuts, priority];
+    };
+    expect(settings(workshop({}))).toEqual([1, "waste"]);
+    expect(settings({ ...workshop({}), machines: [] })).toEqual([1, "waste"]);
+    const strict = workshop({ maxRecuts: 0, cutPriority: "simple" });
+    expect(profileCutting(strict)).toEqual({ maxRecuts: 0, priority: "simple" });
+    expect(settings(strict)).toEqual([0, "simple"]);
+    expect(settings(strict, { maxRecuts: "unlimited" })).toEqual([null, "simple"]);
+    expect(settings(strict, { priority: "waste" })).toEqual([0, "waste"]);
+  });
 });
 
 /**
