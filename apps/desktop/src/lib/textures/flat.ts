@@ -144,6 +144,21 @@ export function arrowIn(r: { x: number; y: number; w: number; h: number }, grain
   return grain === "vertical" ? { x1: x, y1: y, x2: x, y2: y - ARROW.length } : { x1: x, y1: y, x2: x + ARROW.length, y2: y };
 }
 
+/**
+ * How far the name in the middle of a piece moves so that the arrow stays clear of it: up, else to the right, only as
+ * far as needed. Sizes in pixels, the arrow from the piece's top left corner; null when the piece has no room for both.
+ */
+export function besideArrow(piece: { w: number; h: number }, name: { w: number; h: number }, at: { x1: number; y1: number; x2: number; y2: number }): { dx: number; dy: number } | null {
+  const around = ARROW.tip + 1;
+  const [left, top] = [(piece.w - name.w) / 2, (piece.h - name.h) / 2];
+  const right = Math.max(at.x1, at.x2) + around;
+  const above = Math.min(at.y1, at.y2) - around;
+  if (left >= right || top + name.h <= above) return { dx: 0, dy: 0 };
+  if (above - name.h >= 1) return { dx: 0, dy: above - name.h - top };
+  if (right + name.w <= piece.w - 1) return { dx: right - left, dy: 0 };
+  return null;
+}
+
 /** The strokes of a two-way arrow between two points. */
 export function arrowStrokes({ x1, y1, x2, y2 }: { x1: number; y1: number; x2: number; y2: number }, tip: number = ARROW.tip): Array<[number, number, number, number]> {
   const len = Math.hypot(x2 - x1, y2 - y1) || 1;

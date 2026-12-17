@@ -84,6 +84,12 @@ test.describe("Textures on the drawings", () => {
     await expect(sheets.locator('[data-fill="texture"]').first()).toBeVisible({ timeout: 30_000 });
     await expect(sheets.locator('[data-arrow="horizontal"]').first()).toBeAttached();
     await expect(page.getByRole("region", { name: /Premium white$/ }).locator("[data-arrow]")).toHaveCount(0);
+    // The arrow never covers the name of a piece, however small.
+    const covered = await page.getByRole("region", { name: /^Cutting plan/ }).locator("g:has(> [data-arrow]):has(> [data-name])").evaluateAll((pieces) => pieces.filter((g) => {
+      const [a, n] = ["[data-arrow]", "[data-name]"].map((s) => g.querySelector(s)!.getBoundingClientRect());
+      return a!.left < n!.right && n!.left < a!.right && a!.top < n!.bottom && n!.top < a!.bottom;
+    }).length);
+    expect(covered).toBe(0);
 
     await toggle(page).click();
     await expect(page.getByRole("region", { name: /^Cutting plan/ }).locator('[data-fill]')).toHaveCount(0);

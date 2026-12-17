@@ -1,7 +1,7 @@
 import { createBuild, faceUv, parseProfile, sampleSwissWorkshop, setTurned, textureMapping, type Design, type DesignInput, type Finish, type PartRole, type PieceRef, type Texture } from "@timbr/engine";
 import { describe, expect, it } from "vitest";
 import { sampleDesign } from "../../sample-project";
-import { ARROW, arrowIn, arrowStrokes, flatFill, flatFills, flatPieces, lineGrain, sheetFill, type TextureOf } from "./flat";
+import { ARROW, arrowIn, arrowStrokes, besideArrow, flatFill, flatFills, flatPieces, lineGrain, sheetFill, type TextureOf } from "./flat";
 import { finishOfDesign } from "./service";
 
 const profile = parseProfile(sampleSwissWorkshop);
@@ -133,5 +133,13 @@ describe("the arrow", () => {
     expect(arrowIn({ x: 0, y: 0, w: 60, h: 20 }, "horizontal", 14)).toEqual({ x1: 22, y1: 12, x2: 42, y2: 12 });
     expect(arrowIn({ x: 0, y: 0, w: 40, h: 20 }, "horizontal", 14)).toBeNull();
     expect(arrowStrokes({ x1: 0, y1: 0, x2: 20, y2: 0 })).toHaveLength(5);
+  });
+
+  it("the name of a small piece makes room for the arrow: up, else to the right, else there is no arrow", () => {
+    const at = (w: number, h: number) => arrowIn({ x: 0, y: 0, w, h }, "horizontal")!;
+    expect(besideArrow({ w: 300, h: 200 }, { w: 60, h: 29 }, at(300, 200))).toEqual({ dx: 0, dy: 0 });
+    expect(besideArrow({ w: 80, h: 48 }, { w: 78, h: 29 }, at(80, 48))).toEqual({ dx: 0, dy: -3.5 });
+    expect(besideArrow({ w: 66, h: 26 }, { w: 29, h: 15 }, at(66, 26))).toEqual({ dx: 14.5, dy: 0 });
+    expect(besideArrow({ w: 40, h: 20 }, { w: 29, h: 15 }, at(40, 20))).toBeNull();
   });
 });

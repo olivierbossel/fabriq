@@ -11,7 +11,7 @@ import { area, mm, pct } from "../lib/format";
 import { boardUsage, sheetGroups } from "../lib/nesting";
 import { decorNames } from "../lib/textures/decor";
 import { useTexturesVersion } from "../lib/textures/service";
-import { FALLBACK_COLOR, inkOn, PAST_CUT, sheetFill, type FlatFill } from "../lib/textures/flat";
+import { arrowIn, besideArrow, FALLBACK_COLOR, inkOn, PAST_CUT, sheetFill, type FlatFill } from "../lib/textures/flat";
 import { Chip } from "./Chip";
 import { useGrainFills } from "./GrainFill";
 import { TexturesToggle } from "./TexturesToggle";
@@ -236,21 +236,27 @@ function SheetDrawing({ sheet, nb, color, flat, parts, kerf, activePart, onHover
           const showId = pw >= 24 && ph >= 13;
           const showSize = pw >= size.length * 5.6 + 8 && ph >= (plated ? 46 : 30); // room for the grain around the plate
           const plate = Math.min(pw - 2, Math.max(label.length * 7, showSize ? size.length * 5.6 : 0) + 8);
+          // The name moves out of the arrow's way; on a piece too small for both, the name stays.
+          const shift = cuts ? PAST_CUT : 0;
+          const arrow = flat?.grain && flat.arrow ? arrowIn({ x: 0, y: 0, w: pw, h: ph }, flat.grain, shift) : null;
+          const clear = arrow && showId ? besideArrow({ w: pw, h: ph }, { w: plate, h: showSize ? 29 : 15 }, arrow) : { dx: 0, dy: 0 };
+          const nx = p.x + p.length / 2 + (clear?.dx ?? 0) * k;
+          const ny = p.y + p.width / 2 + (clear?.dy ?? 0) * k;
           return (
             <g key={`${p.partId}#${p.copy}`} onMouseEnter={() => onHoverPart(p.partId)} onMouseLeave={() => onHoverPart(null)} className="cursor-default"
               data-tip={`${p.partId} ${role(p.partId)} · ${size}${p.rotated ? ` · ${t.sheets.turned}` : ""}`}>
               <rect x={p.x} y={p.y} width={p.length} height={p.width} {...fill} className="stroke-chip-border" strokeWidth={k} />
               {on && <rect x={p.x} y={p.y} width={p.length} height={p.width} className="fill-primary-soft stroke-highlight" fillOpacity={0.75} strokeWidth={2.2 * k} />}
               {plated && showId && !on && (
-                <rect x={p.x + p.length / 2 - (plate / 2) * k} y={p.y + p.width / 2 - (showSize ? 15 : 7.5) * k} width={plate * k} height={(showSize ? 29 : 15) * k} rx={3 * k} fill="#ffffff" fillOpacity={0.88} pointerEvents="none" />
+                <rect x={nx - (plate / 2) * k} y={ny - (showSize ? 15 : 7.5) * k} width={plate * k} height={(showSize ? 29 : 15) * k} rx={3 * k} fill="#ffffff" fillOpacity={0.88} pointerEvents="none" />
               )}
-              {flat && grain.arrow(flat, { x: p.x, y: p.y, w: p.length, h: p.width }, cuts ? PAST_CUT : 0)}
+              {flat && clear && grain.arrow(flat, { x: p.x, y: p.y, w: p.length, h: p.width }, shift)}
               {showId && (
-                <text x={p.x + p.length / 2} y={p.y + p.width / 2 - (showSize ? font * 0.6 : 0)} textAnchor="middle" dominantBaseline="central"
+                <text x={nx} y={ny - (showSize ? font * 0.6 : 0)} data-name textAnchor="middle" dominantBaseline="central"
                   fontSize={font} fontWeight={600} fill={on ? "var(--primary-ink)" : ink}>{label}</text>
               )}
               {showId && showSize && (
-                <text x={p.x + p.length / 2} y={p.y + p.width / 2 + font * 0.75} textAnchor="middle" dominantBaseline="central"
+                <text x={nx} y={ny + font * 0.75} textAnchor="middle" dominantBaseline="central"
                   fontSize={small} fill={on ? "var(--primary-ink)" : ink} fillOpacity={0.8}>{size}</text>
               )}
             </g>
