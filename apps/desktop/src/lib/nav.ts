@@ -60,10 +60,12 @@ export interface Nav {
   toggleOverlay: (tab: OverlayTab) => void;
   /** Closes the overlay (not while no project is open). */
   closeOverlay: () => void;
-  /** Shows a project in the main window and closes the overlay. */
+  /** Shows a project in the main window and closes the overlay, once the open one is saved or left (`leave.ts`). */
   openProject: (view: ProjectView) => void;
-  /** Leaves the open project (deleted, gone): the welcome canvas under the Projects tab. */
+  /** Leaves the open project, once it is saved or left: the welcome canvas under the Projects tab. */
   closeProject: () => void;
+  /** The open project is gone (deleted, removed from the list): as `closeProject`, without a question. */
+  projectGone: () => void;
   /** Wrappers kept from the sections: the list opens the Projects tab, a project the main window. */
   openProjects: (view: ProjectsView) => void;
   /** Opens the Library tab on a page, or the Textures tab. */

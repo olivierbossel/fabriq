@@ -96,3 +96,97 @@ test.describe("Saving a project", () => {
     await expect(page.getByRole("menuitem", { name: "Discard changes…" })).toBeDisabled();
   });
 });
+
+const leaving = (page: Page) => page.getByRole("alertdialog", { name: `Save the changes to ${SAMPLE}?` });
+const answer = (page: Page, name: "Save" | "Don’t save" | "Cancel") => leaving(page).getByRole("button", { name, exact: true }).click();
+/** As the window's close button and Quit in the desktop app. */
+const closeWindow = (page: Page) => page.evaluate(() => void window.dispatchEvent(new Event("timbr:close-requested")));
+
+test.describe("Leaving a project with unsaved changes", () => {
+  test.beforeEach(async ({ app }) => {
+    await app.openSample();
+  });
+
+  test("closing it asks: cancel stays, save keeps the changes, don't save goes back", async ({ app, page }) => {
+    await height(page, 2100);
+    await app.command("Close project");
+    await expect(leaving(page).getByRole("button", { name: "Save", exact: true })).toBeFocused();
+    await expect(page.getByPlaceholder("Search")).toHaveCount(0); // the palette is gone
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: test.info().outputPath("leaving.png") });
+    await answer(page, "Cancel");
+    await expect(elevation(page)).toHaveAccessibleName(high(2100));
+    await app.command("Close project");
+    await page.keyboard.press("Enter");
+    await expect(app.panels).toBeVisible();
+    await app.openProject();
+    await expect(elevation(page)).toHaveAccessibleName(high(2100));
+    await expect(saved(page)).toBeVisible();
+
+    await height(page, 2200);
+    await app.command("Close project");
+    await answer(page, "Don’t save");
+    await expect(page.getByRole("row").filter({ hasText: SAMPLE })).not.toContainText("Unsaved");
+    await app.openProject();
+    await expect(elevation(page)).toHaveAccessibleName(high(2100));
+    // Nothing to save: nothing is asked.
+    await app.command("Close project");
+    await expect(app.panels).toBeVisible();
+    await expect(leaving(page)).toHaveCount(0);
+  });
+
+  test("opening or making another project asks too", async ({ app, page }) => {
+    await app.command("Projects");
+    await app.createProject("Garage");
+    await app.command("Projects");
+    await app.openProject();
+    await height(page, 2100);
+    await app.command("Projects");
+    await page.getByRole("button", { name: "Open Garage", exact: true }).click();
+    await answer(page, "Cancel");
+    await page.getByRole("button", { name: `Open ${SAMPLE}`, exact: true }).click(); // the one that is open
+    await expect(leaving(page)).toHaveCount(0);
+    await expect(save(page)).toBeVisible();
+    await app.command("Projects");
+    await page.getByRole("button", { name: "Open Garage", exact: true }).click();
+    await answer(page, "Save");
+    await expect(page.getByRole("heading", { level: 1, name: "Garage" })).toBeVisible();
+    await app.command("Projects");
+    await app.openProject();
+    await expect(elevation(page)).toHaveAccessibleName(high(2100));
+
+    await height(page, 2200);
+    await app.command("New project");
+    const dialog = page.getByRole("dialog", { name: "New project" });
+    await dialog.getByRole("textbox", { name: "Name" }).fill("Attic");
+    await dialog.getByRole("button", { name: "Create project" }).click();
+    await answer(page, "Don’t save");
+    await expect(page.getByRole("heading", { level: 1, name: "Attic" })).toBeVisible();
+  });
+
+  test("closing the window asks, also in focus mode; saved, it closes", async ({ app, page }) => {
+    await height(page, 2100);
+    await app.command("Focus mode");
+    await closeWindow(page);
+    await answer(page, "Cancel");
+    await expect(elevation(page)).toHaveAccessibleName(high(2100));
+    await closeWindow(page);
+    await answer(page, "Save");
+    await expect(page).toHaveURL("about:blank");
+    await page.goto("/");
+    await expect(elevation(page)).toHaveAccessibleName(high(2100));
+    await expect(saved(page)).toBeVisible();
+    await closeWindow(page); // nothing to save
+    await expect(page).toHaveURL("about:blank");
+  });
+
+  test("deleting the open project asks nothing more", async ({ app, page }) => {
+    await height(page, 2100);
+    await app.command("Projects");
+    await page.getByRole("button", { name: `Actions for ${SAMPLE}` }).click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(page.getByText("No project yet.")).toBeVisible();
+    await expect(leaving(page)).toHaveCount(0);
+  });
+});

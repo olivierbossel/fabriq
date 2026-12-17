@@ -40,6 +40,7 @@ export const shortcutsDe: typeof shortcutsEn = {
     saveAs: "Sichern unter…",
     download: "Herunterladen",
     discard: "Änderungen verwerfen…",
+    quit: "Fabriq beenden",
     export: "Exportieren…",
     panel: "Seitenbereich",
     panel2: "Zweiter Bereich",

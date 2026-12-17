@@ -27,6 +27,8 @@ pub const CLOSE: &str = "file.close";
 pub const CONVERT: &str = "file.convert";
 /// File › Open a workspace…: always enabled, sent to the front end.
 pub const WORKSPACE: &str = "file.workspace";
+/// Fabriq › Quit (⌘Q): ours, since the system's own item ends the app without asking about unsaved changes.
+pub const QUIT: &str = "app.quit";
 const TAB_PREFIX: &str = "overlay.tab.";
 
 /// What the front end sends to `main` from the menu.
@@ -54,6 +56,7 @@ struct Items<R: Runtime> {
     close: tauri::menu::MenuItem<R>,
     convert: tauri::menu::MenuItem<R>,
     workspace: tauri::menu::MenuItem<R>,
+    quit: tauri::menu::MenuItem<R>,
     tabs: Vec<tauri::menu::MenuItem<R>>,
 }
 
@@ -69,6 +72,9 @@ pub struct MenuLabels {
     /// File › Open a workspace…
     #[serde(default)]
     pub workspace: Option<String>,
+    /// Fabriq › Quit.
+    #[serde(default)]
+    pub quit: Option<String>,
     /// In the order of `TABS`.
     pub tabs: Vec<String>,
 }
@@ -78,6 +84,7 @@ pub struct MenuLabels {
 pub enum MenuAction {
     Command(OverlayCommandKind),
     CloseWindow,
+    Quit,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -96,6 +103,9 @@ pub fn action(id: &str, open: bool, dismissible: bool) -> Option<MenuAction> {
     }
     if id == WORKSPACE {
         return Some(MenuAction::Command(OverlayCommandKind::Workspace));
+    }
+    if id == QUIT {
+        return Some(MenuAction::Quit);
     }
     if id == CLOSE_PANEL {
         return (open && dismissible).then_some(MenuAction::Command(OverlayCommandKind::Close));
@@ -128,6 +138,7 @@ pub fn build(app: &AppHandle<tauri::Wry>) -> tauri::Result<tauri::menu::Menu<tau
     let close = MenuItem::with_id(app, CLOSE, "Close", true, Some("CmdOrCtrl+W"))?;
     let convert = MenuItem::with_id(app, CONVERT, "Convert a drawing…", true, Some("CmdOrCtrl+Shift+O"))?;
     let workspace = MenuItem::with_id(app, WORKSPACE, "Open a workspace…", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, QUIT, format!("Quit {}", pkg.name), true, Some("CmdOrCtrl+Q"))?;
     let names = ["Projects", "Textures", "mtextur", "Company profile", "Settings"];
     let tabs = TABS
         .iter()
@@ -161,7 +172,7 @@ pub fn build(app: &AppHandle<tauri::Wry>) -> tauri::Result<tauri::menu::Menu<tau
                     &PredefinedMenuItem::hide(app, Some(&format!("Hide {}", pkg.name)))?,
                     &PredefinedMenuItem::hide_others(app, None)?,
                     &PredefinedMenuItem::separator(app)?,
-                    &PredefinedMenuItem::quit(app, Some(&format!("Quit {}", pkg.name)))?,
+                    &quit,
                 ],
             )?,
             &Submenu::with_items(app, "File", true, &[&convert, &PredefinedMenuItem::separator(app)?, &workspace, &PredefinedMenuItem::separator(app)?, &close])?,
@@ -191,7 +202,7 @@ pub fn build(app: &AppHandle<tauri::Wry>) -> tauri::Result<tauri::menu::Menu<tau
     if let Some(state) = app.try_state::<OverlayState>()
         && let Ok(mut items) = state.items.lock()
     {
-        *items = Some(Items { close_panel, close, convert, workspace, tabs });
+        *items = Some(Items { close_panel, close, convert, workspace, quit, tabs });
     }
     Ok(menu)
 }
@@ -218,6 +229,11 @@ pub fn on_event<R: Runtime>(app: &AppHandle<R>, id: &str) {
         Some(MenuAction::CloseWindow) => {
             if let Some(w) = app.get_window(crate::window_session::MAIN) {
                 let _ = w.close();
+            }
+        }
+        Some(MenuAction::Quit) => {
+            if crate::close_guard::may_close(app) {
+                app.exit(0);
             }
         }
         None => {}
@@ -265,6 +281,9 @@ pub fn overlay_state<R: Runtime>(app: AppHandle<R>, open: bool, dismissible: boo
         if let Some(workspace) = &labels.workspace {
             let _ = items.workspace.set_text(workspace);
         }
+        if let Some(quit) = &labels.quit {
+            let _ = items.quit.set_text(quit);
+        }
         for (item, text) in items.tabs.iter().zip(&labels.tabs) {
             let _ = item.set_text(text);
         }
@@ -311,6 +330,13 @@ mod tests {
         assert_eq!(action("overlay.tab.mtextur", false, false), Some(MenuAction::Command(OverlayCommandKind::Tab("mtextur"))));
         assert_eq!(action("overlay.tab.nowhere", true, true), None);
         assert_eq!(action("something.else", true, true), None);
+    }
+
+    #[test]
+    fn quit_is_asked_for_in_every_state() {
+        for (open, dismissible) in [(true, true), (true, false), (false, true), (false, false)] {
+            assert_eq!(action(QUIT, open, dismissible), Some(MenuAction::Quit));
+        }
     }
 
     #[test]

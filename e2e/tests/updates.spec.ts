@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { expect, SAMPLE, test } from "./fixtures";
 
 /**
  * The interface of app updates. The browser preview has no updater, so the module that calls the shell
@@ -96,16 +96,21 @@ test.describe("Updates", () => {
     expect(await installs(page)).toBe(0);
   });
 
-  test("the last change is saved before installing", async ({ app, page }) => {
+  test("unsaved changes are asked about before installing, the field being typed in included", async ({ app, page }) => {
     await withUpdater(page, { version: "9.9.9" });
     await app.launch();
     await app.openProject();
     const editor = page.getByRole("complementary", { name: "Editor" });
     await editor.getByRole("button", { name: /^Dimensions / }).click();
     await editor.getByRole("textbox", { name: "Height" }).fill("2100");
-    // Typed and not confirmed: installing from the palette must still save it.
+    // Typed and not confirmed: it counts too.
     await page.keyboard.press("ControlOrMeta+k");
     await page.getByRole("dialog", { name: "Search and commands" }).getByRole("option", { name: "Fabriq 9.9.9 is available › Install and restart" }).click();
+    const ask = page.getByRole("alertdialog", { name: `Save the changes to ${SAMPLE}?` });
+    await ask.getByRole("button", { name: "Cancel" }).click();
+    expect(await installs(page)).toBe(0);
+    await page.getByRole("button", { name: "Install and restart" }).click();
+    await ask.getByRole("button", { name: "Save", exact: true }).click();
     await expect.poll(() => installs(page), { timeout: 20_000 }).toBe(1);
     expect(await page.evaluate(() => JSON.stringify({ ...localStorage }))).toContain("2100");
   });

@@ -66,6 +66,7 @@ test.describe("Projects", () => {
       await page.getByRole("button", { name: `Actions for ${SAMPLE}`, exact: true }).click();
       await page.getByRole("menuitem", { name: "Duplicate" }).click();
       await expect(page.getByRole("button", { name: `Open ${name}`, exact: true })).toBeVisible();
+      await expect(page.getByRole("menu")).toHaveCount(0); // closed, so that the next click opens it
     }
     await expect(page.getByText("Same name")).toHaveCount(0);
   });

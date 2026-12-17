@@ -30,6 +30,7 @@ import { PartsList } from "../components/PartsList";
 import { turnLine } from "../lib/editor/grain";
 import { ProjectFileMenu } from "../components/ProjectFileMenu";
 import { DiscardDialog } from "../components/project/DiscardDialog";
+import { LeaveDialog, type LeaveAnswer } from "../components/project/LeaveDialog";
 import { SaveButton, type SaveState } from "../components/project/SaveButton";
 import { SourceView } from "../components/SourceView";
 import { DrawingStep } from "../components/conversion/DrawingStep";
@@ -66,8 +67,9 @@ import { useFinishOf } from "../lib/textures/service";
 import { PieceTextureDialog } from "../components/textures/PieceTextureDialog";
 import { piecesOfLine, takesTexture, type PieceEdit } from "../lib/editor/piece-texture";
 import { CHECKS_UI, LIBRARY_UI, MACHINING_UI } from "../lib/features";
+import { guardLeaving } from "../lib/leave";
 import { settleEdits, usePendingSave } from "../lib/pending-saves";
-import { useUnsaved } from "../lib/unsaved";
+import { isUnsaved, useUnsaved } from "../lib/unsaved";
 
 /** three.js is large: the 3D view is its own chunk, loaded the first time 3D is chosen. */
 const Preview3D = lazy(() => import("../components/Preview3D"));
@@ -303,29 +305,49 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   const tf = t.files;
   const fileRef = useRef(file);
   fileRef.current = file;
-  const saveFile = useCallback(async (command: FileCommand) => {
-    if (command === "save" && refused()) return;
+  const saveFile = useCallback(async (command: FileCommand): Promise<boolean> => {
+    if (command === "save" && refused()) return false;
     const block = await settleEdits();
-    if (block === "invalid" || block === "failed") return void toast.error(tf.saving[block]);
+    if (block === "invalid" || block === "failed") {
+      toast.error(tf.saving[block]);
+      return false;
+    }
     setSaving(true);
     try {
       await (command === "saveAs" ? fileRef.current.onSaveAs() : fileRef.current.onSave());
+      return true;
     } catch {
-      // the host has said why
+      return false; // the host has said why
     } finally {
       setSaving(false);
     }
   }, [refused, tf]);
   const [discarding, setDiscarding] = useState(false);
   const askDiscard = useCallback(() => setDiscarding(true), []);
-  const discard = async () => {
+  const discard = async (): Promise<boolean> => {
     try {
       await settleEdits(); // nothing of it is written afterwards
       await draft.onDiscard();
+      return true;
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e));
+      return false;
     }
   };
+  // Leaving with something to save asks first; null while nothing is asked.
+  const [leaving, setLeaving] = useState<{ invalid: boolean; answer: (a: LeaveAnswer) => void } | null>(null);
+  const leave = async (): Promise<boolean> => {
+    if (readerRef.current) return true;
+    const invalid = (await settleEdits()) === "invalid";
+    if (!invalid && !isUnsaved({ id: projectId, unsaved: draft.unsaved })) return true;
+    const answer = await new Promise<LeaveAnswer>((resolve) => setLeaving({ invalid, answer: resolve }));
+    setLeaving(null);
+    if (answer === "save") return saveFile("save");
+    return answer === "discard" && discard();
+  };
+  const leaveRef = useRef(leave);
+  leaveRef.current = leave;
+  useEffect(() => guardLeaving(() => leaveRef.current()), []);
   // ⌘S and ⇧⌘S; not while a dialog is open (a width change, colour or handle picker applies to the design it was opened on).
   const native = platform.files.native;
   const unsavedRef = useRef(unsaved);
@@ -393,6 +415,11 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
     { id: "leaveFocus", keys: p.leaveFocus, label: a.leaveFocus, group: "view", fallback: true, noPalette: true, when: () => focus, run: () => setFocus(false) },
   ], t.keys.screens.project);
   const saveState: SaveState = saving ? "saving" : autosave.status === "invalid" ? "invalid" : unsaved || autosave.status !== "saved" ? "dirty" : "saved";
+
+  // The shell holds back the window's close only while there is something to save.
+  const holds = saveState !== "saved" && !readOnly;
+  useEffect(() => void platform.closing.setUnsaved(holds).catch(() => {}), [holds]);
+  useEffect(() => () => void platform.closing.setUnsaved(false).catch(() => {}), []);
 
   const change = useCallback((next: DesignInput, key: string | null) => {
     if (refused()) return;
@@ -574,11 +601,16 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
       previewOf={(id) => meublePreview(projectDesign, id, profile)}
       onDuplicate={duplicateSelected} onRename={askRename} onDelete={askDelete} />
   );
+  const saveDialogs = (
+    <>
+      <LeaveDialog name={project.name} open={leaving !== null} invalid={leaving?.invalid ?? false} onAnswer={(a) => leaving?.answer(a)} />
+      <DiscardDialog name={project.name} open={discarding} onClose={() => setDiscarding(false)} onDiscard={() => void discard()} />
+    </>
+  );
   const meubleDialogs = (
     <>
       <RenameMeubleDialog name={meuble.name} open={renaming} onClose={() => setRenaming(false)}
         onRename={(name) => changeProject(renameMeuble(historyRef.current.present, meubleIdRef.current, name))} />
-      <DiscardDialog name={project.name} open={discarding} onClose={() => setDiscarding(false)} onDiscard={() => void discard()} />
       <DeleteMeubleDialog name={meuble.name} open={deleting} onClose={() => setDeleting(false)} onDelete={deleteSelected} />
       <PickerDialog open={pickingMeuble} onOpenChange={setPickingMeuble} title={t.palette.pickMeuble} placeholder={t.palette.pickMeubleHint}
         current={meubleId} onPick={selectMeuble}
@@ -592,9 +624,9 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
         }) : []} />
     </>
   );
-  const top = (bar: { status?: ReactNode; actions?: ReactNode } = {}) => focus ? <FocusChrome /> : (
+  const top = (bar: { status?: ReactNode; actions?: ReactNode } = {}) => focus ? <><FocusChrome />{saveDialogs}</> : (
     <TopBar crumbs={[{ label: project.name }]}
-      status={<div className="flex min-w-0 items-center gap-2">{!readOnly && <SaveButton state={saveState} onSave={() => void saveFile("save")} />}{switcher}{bar.status}{meubleDialogs}{notices}</div>}
+      status={<div className="flex min-w-0 items-center gap-2">{!readOnly && <SaveButton state={saveState} onSave={() => void saveFile("save")} />}{switcher}{bar.status}{meubleDialogs}{saveDialogs}{notices}</div>}
       center={<StepTabs value={step} onChange={goStep} />}>
       {bar.actions}
       {reader && <ReadOnlyBadge by={reader.by} onEdit={reader.onEdit} />}

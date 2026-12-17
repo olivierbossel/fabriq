@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useI18n } from "../../i18n";
 import { openLink } from "../../lib/open-link";
+import { askToLeave } from "../../lib/leave";
 import { settleEdits } from "../../lib/pending-saves";
 import { DOWNLOAD_PAGE, updatesApi } from "../../lib/updates/api";
 import { UpdatesContext, type Updates } from "../../lib/updates/context";
@@ -21,7 +22,7 @@ const TOAST_CLASS = "pointer-events-auto flex-wrap! justify-end [&_[data-content
 export function UpdatesProvider({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   const u = t.updates;
-  const [updater] = useState(() => createUpdater(updatesApi, settleEdits));
+  const [updater] = useState(() => createUpdater(updatesApi, settleEdits, askToLeave));
   const state = useSyncExternalStore(updater.subscribe, updater.state);
 
   useEffect(() => {

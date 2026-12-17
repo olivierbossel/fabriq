@@ -1,6 +1,7 @@
 mod ai;
 mod appearance;
 mod calibration;
+mod close_guard;
 mod downloads_watch;
 mod dropped_files;
 mod export;
@@ -51,6 +52,7 @@ pub fn run() {
         .manage(downloads_watch::DownloadsWatch::default())
         .manage(menu::OverlayState::default())
         .manage(updates::Updates::default())
+        .manage(close_guard::CloseGuard::default())
         .manage(folders::Folders::default())
         .manage(texture_folders::TextureFolders::default())
         .setup(|app| {
@@ -215,6 +217,9 @@ pub fn run() {
             texture_folders::texture_folder_thumbs,
             texture_folders::texture_folder_thumb_put,
             texture_folders::texture_folder_forget,
+            close_guard::close_guard_set,
+            close_guard::close_guard_heard,
+            close_guard::app_quit,
             updates::update_check,
             updates::update_download,
             updates::update_install,

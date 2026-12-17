@@ -173,8 +173,12 @@ pub fn on_window_event<R: Runtime>(window: &tauri::Window<R>, event: &tauri::Win
             desktop::record(window.app_handle());
         }
     }
-    #[cfg(not(target_os = "macos"))]
-    let _ = (window, event);
+    if window.label() == MAIN
+        && let tauri::WindowEvent::CloseRequested { api, .. } = event
+        && !crate::close_guard::may_close(window.app_handle())
+    {
+        api.prevent_close();
+    }
 }
 
 pub fn on_exit<R: Runtime>(app: &AppHandle<R>) {

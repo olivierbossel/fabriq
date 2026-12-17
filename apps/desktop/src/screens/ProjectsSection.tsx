@@ -143,7 +143,7 @@ export function ProjectList({ onOpen, profile }: { onOpen: (id: string) => void;
                     onDelete={() => act(async () => {
                       await platform.projects.remove(p.id);
                       // The open project deleted: the welcome canvas stays under Projects.
-                      if (nav.project?.id === p.id) nav.closeProject();
+                      if (nav.project?.id === p.id) nav.projectGone();
                     })} />
                 ))}
               </tbody>

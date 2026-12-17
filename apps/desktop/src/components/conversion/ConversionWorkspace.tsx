@@ -37,6 +37,7 @@ import { exampleOf } from "../../lib/library/job-text";
 import { pickExamples, workshopDesigns } from "../../lib/library/service";
 import { useNav } from "../../lib/nav";
 import { platform } from "../../lib/platform";
+import { askToLeave } from "../../lib/leave";
 import { saveDesign } from "../../lib/project-files";
 import { requireFree } from "../../lib/project-names";
 import { freshProjects } from "../../lib/workspace/service";
@@ -303,12 +304,12 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
   const openId = nav.project?.id ?? null;
   const openSummary = openId ? projects.projects?.find((p) => p.id === openId) ?? null : null;
   const commit = async (target: ConversionTarget, unitName: string, keepRules: readonly number[] = []) => {
-    if (!cur) return;
+    const into = target.kind === "new" ? null : target.projectId;
+    if (!cur || (openId && into !== openId && !(await askToLeave()))) return;
     for (const n of keepRules) await keepRule(n);
     // Use counts: every active rule was offered to this conversion; the kept version says which it followed.
     const active = allRules.filter((r) => r.enabled).map((r) => r.id);
     if (active.length) saveUsage(profile.id, countUse(loadUsage(profile.id), active, cur.rulesApplied ?? []));
-    const into = target.kind === "new" ? null : target.projectId;
     if (into && into === openId) await flushOpenProject();
     if (target.kind === "new") requireFree(await freshProjects(), target.name);
     const r = await commitConversion(

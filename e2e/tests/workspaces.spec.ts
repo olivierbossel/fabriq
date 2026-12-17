@@ -362,6 +362,25 @@ test.describe("Workspaces", () => {
     await expect(start(page).getByRole("button", { name: /^Essais 2/ })).toHaveCount(0);
   });
 
+  test("leaving a workspace with unsaved changes in its project asks first", async ({ app, page }) => {
+    await withFolders(page, {});
+    await placed(page);
+    await app.openSample();
+    await page.getByRole("button", { name: "Add cabinet" }).click();
+    await page.getByRole("dialog", { name: "Add cabinet" }).getByRole("button", { name: "Bookcase" }).click();
+    await app.overlayTabFromProject("Projects");
+    await menu(page, "Close workspace");
+    const ask = page.getByRole("alertdialog", { name: `Save the changes to ${SAMPLE}?` });
+    await ask.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByRole("row").filter({ hasText: SAMPLE })).toContainText("Unsaved");
+    await menu(page, "Close workspace");
+    await ask.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(start(page)).toBeVisible();
+    await start(page).getByRole("button", { name: /^Fabriq/ }).click();
+    await expect(page.getByRole("main").getByRole("button", { name: "Saved", exact: true })).toBeVisible();
+    await expect(page.getByText("Unsaved changes recovered")).toHaveCount(0);
+  });
+
   test("history: an earlier profile is put in use again for everyone", async ({ app, page, browser }) => {
     const { marc } = await shared(app, page, browser);
     const tab = await app.overlayTab("Profile");

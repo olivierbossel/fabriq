@@ -29,6 +29,7 @@ export interface Platform {
   deleteSecret(providerId: string): Promise<void>;
   secretStatus(providerIds: string[]): Promise<Record<string, boolean>>;
   transport: Transport;
+  closing: AppClosing;
   projects: ProjectStore;
   profiles: ProfileStore;
   library: LibraryStore;
@@ -91,6 +92,17 @@ export interface OverlayMenuLabels {
   convert?: string;
   /** File › Open a workspace… */
   workspace?: string;
+  /** Fabriq › Quit */
+  quit?: string;
+}
+
+/** Closing the app with unsaved changes (`src-tauri/src/close_guard.rs`). */
+export interface AppClosing {
+  /** Whether there is something to save: only then is the window's close, or Quit, held back and asked for here. */
+  setUnsaved(unsaved: boolean): Promise<void>;
+  onRequest(f: () => void): () => void;
+  /** Closes the app. */
+  quit(): Promise<void>;
 }
 
 export interface TextureBrowserApi {
@@ -543,6 +555,14 @@ const desktop: Platform = {
   deleteSecret: (providerId) => invoke("secret_delete", { providerId }),
   secretStatus: (providerIds) => invoke("secret_status", { providerIds }),
   transport: (req) => invoke<HttpResponse>("ai_http", { req }),
+  closing: {
+    setUnsaved: (unsaved) => invoke("close_guard_set", { unsaved }),
+    onRequest: (f) => onEvent("close-requested", () => {
+      void invoke("close_guard_heard");
+      f();
+    }),
+    quit: () => invoke("app_quit"),
+  },
   projects: watched(sqliteProjects),
   profiles: sqliteProfiles,
   library: sqliteLibrary,
@@ -653,6 +673,15 @@ const browser: Platform = {
   async transport(req) {
     const res = await fetch(req.url, { method: req.method, headers: { ...req.headers, ...keyHeader(req) }, body: req.body });
     return { status: res.status, body: await res.text() };
+  },
+  // A tab cannot hold back its close: the tests ask for it, and an empty page is the app closed.
+  closing: {
+    setUnsaved: async () => {},
+    onRequest: (f) => {
+      window.addEventListener("timbr:close-requested", f);
+      return () => window.removeEventListener("timbr:close-requested", f);
+    },
+    quit: async () => window.location.replace("about:blank"),
   },
   projects: watched(previewProjects),
   profiles: localProfileStore(previewStorage),

@@ -1,5 +1,6 @@
 import { initialLocale, loadedMessages, loadMessages } from "../../i18n/locales";
 import { foldersApi, type ConnectedFolder } from "../folders/api";
+import { askToLeave } from "../leave";
 import { flushPendingSaves } from "../pending-saves";
 import { platform } from "../platform";
 import type { ProjectSummary } from "../projects";
@@ -85,6 +86,14 @@ export async function freshProjects(): Promise<ProjectSummary[]> {
   return platform.projects.list();
 }
 
+const SEND_MS = 5000;
+/** What was just saved goes to the folder when it answers soon; otherwise at the next launch. */
+export async function sendBeforeClosing(): Promise<void> {
+  const sync = await workspace();
+  if (!sync.state().workspace?.ready || !sync.state().folder || !(await sync.pending().catch(() => ""))) return;
+  await Promise.race([sync.sync().catch(() => {}), new Promise((r) => setTimeout(r, SEND_MS))]);
+}
+
 /** Keeps a ready workspace in step; returns how to stop. */
 export function follow(sync: WorkspaceSync): () => void {
   let stopped = false;
@@ -146,6 +155,7 @@ export function follow(sync: WorkspaceSync): () => void {
 
 /** Writes everything, sends it when the folder answers, then loads the window with another workspace (null: none). */
 export async function goTo(id: string | null): Promise<void> {
+  if (!(await askToLeave())) return;
   const sync = await workspace();
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   await new Promise((r) => setTimeout(r, 50)); // the field's change reaches the screen's state
@@ -168,6 +178,7 @@ export async function goTo(id: string | null): Promise<void> {
 
 /** Opens the workspace a folder holds. `empty:` when it holds none, `newer:`, `damaged:`. */
 export async function openFolder(folder: ConnectedFolder): Promise<void> {
+  if (!(await askToLeave())) return;
   const w = await readIdentity(filesOf(foldersApi, folder.id));
   if (!w) {
     await foldersApi.remove(folder.id).catch(() => {});
@@ -204,6 +215,7 @@ async function ownFolder(folder: ConnectedFolder, name: string, id?: string): Pr
 
 /** Makes a workspace in a folder and opens it. */
 export async function createIn(folder: ConnectedFolder, name: string): Promise<void> {
+  if (!(await askToLeave())) return;
   const { folder: own } = await ownFolder(folder, name);
   const w = await registry.add({ name, folder: own.id });
   await writeIdentity(filesOf(foldersApi, own.id), { id: w.id, name: w.name });
