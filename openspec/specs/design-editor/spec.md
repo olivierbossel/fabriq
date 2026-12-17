@@ -160,6 +160,16 @@ Clicking an empty niche in the elevation SHALL open an add popover at the cursor
 ### Requirement: Direct manipulation in the elevation
 The selected upright, fixed board or shelf SHALL be draggable in the elevation, snapping to the 32 mm pitch, equal shares and neighbouring edges, with a live dimension label; holding Alt SHALL drag freely. Buttons next to the selection SHALL nudge it, delete it, add a column at an upright, and extend or reduce a front's span to the niche above or below; grips on a front's top and bottom edges SHALL change its span by dragging. Double-clicking a dimension (overall width and height, column widths, niche sizes) SHALL let the user type an exact value. Changing the width of a cabinet with several columns SHALL ask whether every column changes in proportion or only the last one.
 
+Moving, adding or removing a board, shelf, rail or upright SHALL leave every other one, and every hole, at its place in the cabinet. A shelf, pull-out or rail that the moved one runs into SHALL be pushed along, only as far as needed, and the move SHALL stop when there is no room left. Boards are not pushed: the move stops at them.
+
+#### Scenario: Board under a rail
+- **WHEN** the user drags a fixed shelf up in a wardrobe with a rail above it
+- **THEN** the rail stays at its height from the cabinet's floor until the shelf reaches it, then goes up with the shelf, and back when the shelf is dragged back in the same drag
+
+#### Scenario: One of several shelves spread evenly
+- **WHEN** the user moves or deletes one of three shelves spread evenly
+- **THEN** the two others stay where they are
+
 #### Scenario: Dragging an upright
 - **WHEN** the user drags the first upright of a three-column cabinet to the right
 - **THEN** the first column widens and the second narrows by the same amount, the label shows the new width during the drag, and the outer width is unchanged

@@ -1,7 +1,7 @@
 import { materialKey, materialsOf } from "@timbr/engine";
 import { decorNames, materialName } from "../../lib/textures/decor";
 import {
-  addColumnAt, columnMinWidth, setTopSlope, slopeHeightRange, slopeOf, columnSizeRange, equaliseColumns, setCabinetSize, setColumnSize, lookup, merge, mirrorCabinet, nudgeUpright, remove, resolvedNodeOf, setColumnWidth, setFront, setNodeSize, split,
+  addColumnAt, columnMinWidth, setTopSlope, slopeHeightRange, slopeOf, columnSizeRange, equaliseColumns, setCabinetSize, setColumnSize, lookup, merge, mirrorCabinet, moveElement, nudgeUpright, remove, resolvedNodeOf, setColumnWidth, setFront, setNodeSize, split,
   addPlinth, isRaised, holdsCarcass, missingBoards, putBoardBack, removeCabinet, fillersOf, joinPlinth, joinTrim, onPlinth, plinthBeside, plinthRun, setPlinthRun, splitPlinth, setFiller, setTrimRun, splitTrim, trimBeside, trimRun, unitSource, updateTrim, worktopOver, pathOfRef, TEMPLATE_IDS, updateCabinet, updateElement, type Design, type PlinthEdit, type TrimRun, type DesignRef, type Element, type Front, type FrontKind, type MaterialSlot,
   type ResolvedCabinet, type TemplateId, dimensionStandard, gridHeights, gridWidths, type DimensionSystem,
 } from "@timbr/engine";
@@ -923,7 +923,7 @@ function ElementBody({ el, at, height, floor, colours, handle }: { el: Element; 
   const set = (patch: Record<string, unknown>) => api.apply(updateElement(api.design, sel.ref, patch));
   const position = at !== undefined && (
     <div className="grid grid-cols-2 gap-3">
-      <MmField label={f.position} value={Math.round(at * 10) / 10} min={0} max={height} onCommit={(v) => set({ at: v })} />
+      <MmField label={f.position} value={Math.round(at * 10) / 10} min={0} max={height} onCommit={(v) => api.apply(moveElement(api.design, sel.ref, v, api.profile))} />
       <Measure label={f.fromFloor} value={mm(Math.round((floor + at) * 10) / 10, intl)} />
     </div>
   );
