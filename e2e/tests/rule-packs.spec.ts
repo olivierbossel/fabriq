@@ -152,7 +152,7 @@ test.describe("Rule packs and groups of rules", () => {
     await pack.getByRole("button", { name: "Remove the pack · Swiss kitchens" }).click();
     await expect(pack).toHaveCount(0);
     await expect(copy).toHaveValue("Leave 478 mm over the worktop.");
-    await page.getByRole("button", { name: "Undo" }).click();
+    await page.locator("[data-sonner-toast]").getByRole("button", { name: "Undo" }).click();
     await expect(pack.getByText("20 of 21 on")).toBeVisible();
     await expect(copy).toHaveValue("Leave {swiss.wall_gap} over the worktop.");
 
@@ -262,7 +262,7 @@ test.describe("Rule packs and groups of rules", () => {
     await expect(general.getByRole("listitem")).toHaveCount(2);
     // The only group left keeps its rules.
     await expect(general.getByRole("button", { name: "Remove the group · General" })).toHaveAttribute("aria-disabled", "true");
-    await page.getByRole("button", { name: "Undo" }).click();
+    await page.locator("[data-sonner-toast]").getByRole("button", { name: "Undo" }).click();
     await expect(offices.getByRole("listitem")).toHaveCount(2);
   });
 });

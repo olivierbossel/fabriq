@@ -3,7 +3,7 @@ import type { Board, ResolvedCabinet } from "@timbr/engine";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useI18n } from "../i18n";
 import { elevationGeometry, unitRuns, type ElevationRect } from "../lib/elevation-geometry";
-import { KEYMAP, useShortcuts } from "../lib/shortcuts";
+import { heldKeys, KEYMAP, useShortcuts } from "../lib/shortcuts";
 import { positions } from "../lib/thumbnail";
 
 const M = { left: 52, right: 18, top: 24, bottom: 64 };
@@ -50,7 +50,7 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
   useEffect(() => () => moving.current?.(), []);
   // Escape puts the cabinet back, above the editor's own Escape.
   const [dragging, setDragging] = useState(false);
-  useShortcuts("tool", dragging ? [{ id: "cancelDrag", keys: KEYMAP.tool.cancelDrag, label: t.keys.a.cancelDrag, group: "edit", run: () => moving.current?.() }] : null);
+  useShortcuts("tool", dragging ? [{ id: "cancelDrag", keys: KEYMAP.tool.cancelDrag, label: t.keys.a.cancelDrag, group: "edit", run: () => moving.current?.() }, ...heldKeys(t)] : null);
   const latestMove = useRef(move);
   latestMove.current = move;
 

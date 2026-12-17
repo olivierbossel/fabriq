@@ -24,7 +24,7 @@ import { EnvironmentStore, placeEnvironment, type LoadedEnvironment, type Placed
 import { FurnitureModel, type CarcassHandlers } from "./FurnitureModel";
 import { MaterialKit } from "./materials";
 import type { FinishOf } from "../../lib/textures/service";
-import { Props } from "./Props";
+import { FloorMark, Props } from "./Props";
 import { SceneRenderer, type RenderedImage, type RenderProgress } from "./render";
 import { RoomModel } from "./RoomModel";
 
@@ -102,6 +102,8 @@ export interface FrontsEvents {
   onRoom?: ((room: RoomLayout) => void) | undefined;
   /** The object of the room being edited. */
   object?: string | null | undefined;
+  /** Pointed at in a list: a unit or an object, framed on the floor. */
+  lit?: { kind: "unit" | "object"; id: string } | null | undefined;
   /** An object was pressed. Without it, the objects only show. */
   onSelectObject?: ((id: string) => void) | undefined;
   /** An object was dragged: the whole list after it; `blocked`: what stopped it on the way. */
@@ -191,7 +193,7 @@ type Drag = {
   controls: boolean;
 };
 
-function Stage({ settings, meubles, handle, onFreeCamera, busy, onFronts, onFrontClick, onFrontDrag, onFrontRefuse, onSelectMeuble, onPlaceMeuble, onRoom, object, onSelectObject, onObjects, onMenu }: {
+function Stage({ settings, meubles, handle, onFreeCamera, busy, onFronts, onFrontClick, onFrontDrag, onFrontRefuse, onSelectMeuble, onPlaceMeuble, onRoom, object, lit, onSelectObject, onObjects, onMenu }: {
   settings: SceneSettings;
   meubles: readonly FurnitureInput[];
   handle: Ref<ViewportHandle>;
@@ -598,7 +600,10 @@ function Stage({ settings, meubles, handle, onFreeCamera, busy, onFronts, onFron
         shadow-camera-left={-7} shadow-camera-right={7} shadow-camera-top={7} shadow-camera-bottom={-7} shadow-camera-near={1} shadow-camera-far={30} />
       <group scale={0.001}>
         <RoomModel room={layout} hidden={hiddenSet} floor={room.floor} wallColor={room.wallColor} floorTexture={room.floorTexture} wallTexture={room.wallTexture} kit={kit} onReady={onReady} />
-        <Props props={props} kit={kit} ceiling={layout.height} selected={busy || !canObjects ? null : object} handlers={objectHandlers} onReady={onReady} />
+        <Props props={props} kit={kit} ceiling={layout.height} selected={busy || !canObjects ? null : object} lit={!busy && lit?.kind === "object" ? lit.id : null} handlers={objectHandlers} onReady={onReady} />
+        {!busy && lit?.kind === "unit" && layout.meubles.filter((m) => m.id === lit.id).map(({ obb, rotation }) => (
+          <group key={lit.id} position={[obb.c[0], 0, obb.c[2]]} rotation-y={(rotation * Math.PI) / 180}><FloorMark hx={obb.e[0]} hz={obb.e[2]} /></group>
+        ))}
         {shown.map((m) => {
           const at = layout.meubles.find((x) => x.id === m.id);
           const still = rest.meubles.find((x) => x.id === m.id);

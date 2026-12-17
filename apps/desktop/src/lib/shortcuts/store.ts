@@ -18,8 +18,11 @@ export interface ShortcutDef {
   run: () => void | boolean;
   /** Enabled now (listed and dispatched only when true). */
   when?: () => boolean;
-  /** A ⌘ shortcut that text fields keep for themselves (undo, redo). */
-  inFields?: false;
+  /**
+   * A ⌘ shortcut that text fields keep for themselves: always (false), or while what is typed in them is not applied yet
+   * (undo, redo: a field says it has nothing of its own with `data-applied`).
+   */
+  inFields?: false | "applied";
   /** Runs while a dialog, sheet or popover is open. */
   inDialog?: boolean;
   /** Arrow, Enter or Space keys that run even when a control has the focus. */
@@ -161,7 +164,7 @@ export function createShortcutStore(env: ShortcutEnv = browserEnv()): ShortcutSt
             const m = matchKey(p, e, env.mac);
             if (!m) continue;
             // Letters and named keys never fire in a field; ⌘ shortcuts do unless the field keeps them.
-            if (typing && (!(p.mod || p.ctrl) || d.inFields === false)) continue;
+            if (typing && (!(p.mod || p.ctrl) || d.inFields === false || (d.inFields === "applied" && target?.getAttribute("data-applied") == null))) continue;
             if (!d.onControls && controlTakes(target, p)) continue;
             if (m === "exact" || !best) best = m;
           }

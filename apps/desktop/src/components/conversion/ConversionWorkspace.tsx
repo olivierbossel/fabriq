@@ -31,6 +31,7 @@ import { useProfile } from "../../lib/profile-context";
 import type { Selection } from "../../lib/design-edit";
 import { baseName, DrawingFileError, openDrawing, type OpenedDrawing, type PreparedDrawing } from "../../lib/drawing-file";
 import { evaluate } from "../../lib/evaluate";
+import { projectHistory } from "../../lib/history-store";
 import { initHistory, canRedo, canUndo, record, redo, undo, type History } from "../../lib/history";
 import { messageText, pathText } from "../../lib/labels";
 import { exampleOf } from "../../lib/library/job-text";
@@ -324,6 +325,8 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
         meubleName: unitName || baseName(start.file.name),
       },
     );
+    // The project opens again on its new design: one more change of its history.
+    if (into) projectHistory(into).expected = "drawing";
     await projects.reload();
     toast.success(target.kind === "update" ? tc.toast.updated(r.meubleName) : target.kind === "new" ? tc.toast.created(r.projectName) : tc.toast.added(r.meubleName, r.projectName));
     nav.openProject({ id: r.projectId, step: "design", meuble: r.meubleId, opened: Date.now() });
@@ -361,7 +364,14 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
 
   /* Keys ------------------------------------------------------------------------------------------- */
   const km = KEYMAP.conversion;
+  const stepBack = (move: typeof undo) => () => {
+    const h = history && move(history);
+    if (!h || h === history) return false;
+    edit(h.present, h);
+  };
   const keys: ShortcutDef[] = [
+    { id: "conversion.undo", keys: KEYMAP.history.undo, label: t.history.undo, group: "edit", inFields: "applied", when: () => onTop() && !!cur && !reading, run: stepBack(undo) },
+    { id: "conversion.redo", keys: KEYMAP.history.redo, label: t.history.redo, group: "edit", inFields: "applied", when: () => onTop() && !!cur && !reading, run: stepBack(redo) },
     { id: "conversion.read", keys: km.validate, label: tc.readDrawing, group: "tools", when: () => onTop() && canRead, run: () => void read() },
     { id: "conversion.validate", keys: km.validate, label: tc.keys.validate, group: "file", when: () => onTop() && canValidate, run: askValidate },
     { id: "conversion.compare", keys: km.compare, label: tc.keys.compare, group: "view", when: () => onTop() && !!cur, run: () => dispatch({ type: "compare" }) },

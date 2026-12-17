@@ -68,7 +68,7 @@ export function MmField({ label, value, onCommit, min = 1, max = 5000, placehold
         <Input id={id} name={name} type="text" inputMode="decimal" autoComplete="off" spellCheck={false} readOnly={readOnly}
           list={offered.length && !readOnly ? listId : undefined}
           className={cn("pr-10 text-right tabular-nums", readOnly && "border-dashed bg-muted/50 text-muted-foreground", g.marked && "border-dashed border-faint")}
-          value={text} placeholder={placeholder} aria-invalid={bad || undefined} aria-describedby={bad ? hintId : undefined}
+          value={text} placeholder={placeholder} aria-invalid={bad || undefined} aria-describedby={bad ? hintId : undefined} data-applied={typed.current ? undefined : ""}
           onChange={(e) => setText(e.target.value, true)}
           onBlur={() => { if (!typed.current) return; if (!bad) commit(); else setText(fmt(value)); }}
           onKeyDown={(e) => {

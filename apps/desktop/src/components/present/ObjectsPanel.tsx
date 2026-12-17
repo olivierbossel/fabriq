@@ -32,13 +32,15 @@ export function objectNames(list: readonly SceneObject[], t: ReturnType<typeof u
  * The Objects tab (DESIGN.md: Scene, Objects): the switch for everything that only dresses the scene, the room's objects
  * with their eye and Remove, Add, then the chosen one's place.
  */
-export function ObjectsPanel({ objects, automatic, decor, room, selected, blocked, disabled, onDecor, onSelect, onToggle, onRemove, onAdd, onAutomatic, onPlace, onTurn }: {
+export function ObjectsPanel({ lit, objects, automatic, decor, room, selected, blocked, disabled, onDecor, onSelect, onToggle, onRemove, onAdd, onAutomatic, onPlace, onTurn }: {
   objects: readonly SceneObject[];
   /** Nothing was changed by hand. */
   automatic: boolean;
   decor: boolean;
   room: RoomLayout;
   selected: string | null;
+  /** Pointed at in the history. */
+  lit: string | null;
   blocked: string | null;
   disabled: boolean;
   onDecor: (v: boolean) => void;
@@ -86,7 +88,7 @@ export function ObjectsPanel({ objects, automatic, decor, room, selected, blocke
             const current = x.id === selected;
             const under = x.visible && hiddenByUnit(x, room);
             return (
-              <li key={x.id} data-scene-object={x.id} className={cn("flex min-w-0 items-center gap-1 rounded-md pr-1", current && "bg-primary-soft")}>
+              <li key={x.id} data-scene-object={x.id} className={cn("flex min-w-0 items-center gap-1 rounded-md pr-1", current && "bg-primary-soft", lit === x.id && "ring-2 ring-highlight ring-inset")}>
                 <button type="button" onClick={() => onSelect(current ? null : x.id)} aria-current={current ? "true" : undefined}
                   className={cn("flex h-9 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-ring",
                     current ? "font-medium text-primary-ink" : "text-foreground hover:bg-accent", (!x.visible || under) && "text-muted-foreground")}>

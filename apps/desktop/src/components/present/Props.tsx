@@ -323,6 +323,11 @@ function CoatRack({ k }: { k: Kit }) {
 /** The footprint of the object being edited, drawn on the floor. */
 function Footprint({ kind }: { kind: PropKind }) {
   const { hx, hz } = OBJECT_SIZES[kind];
+  return <FloorMark hx={hx} hz={hz} />;
+}
+
+/** A frame on the floor around what stands there (half sizes): what is selected, or pointed at in a list. */
+export function FloorMark({ hx, hz }: { hx: number; hz: number }) {
   const w = 14;
   const x = hx + 30;
   const z = hz + 30;
@@ -336,11 +341,13 @@ function Footprint({ kind }: { kind: PropKind }) {
 }
 
 /** The objects of the room; with `handlers` they can be picked and dragged (the Scene step). */
-export function Props({ props, kit, ceiling, selected = null, handlers, onReady }: {
+export function Props({ props, kit, ceiling, selected = null, lit = null, handlers, onReady }: {
   props: readonly PlacedProp[];
   kit: MaterialKit;
   ceiling: number;
   selected?: string | null;
+  /** Pointed at in a list. */
+  lit?: string | null;
   handlers?: ((id: string) => CarcassHandlers | undefined) | undefined;
   onReady: () => void;
 }) {
@@ -374,7 +381,7 @@ export function Props({ props, kit, ceiling, selected = null, handlers, onReady 
       {props.map((p, i) => (
         <group key={p.id ?? `${p.kind}${i}`} position={p.position} rotation={[0, p.rotation, 0]} {...(p.id ? handlers?.(p.id) : undefined)}>
           {draw(p, i)}
-          {p.id && p.id === selected && p.kind !== "mirror" && p.kind !== "pendant" && <Footprint kind={p.kind} />}
+          {p.id && (p.id === selected || p.id === lit) && p.kind !== "mirror" && p.kind !== "pendant" && <Footprint kind={p.kind} />}
         </group>
       ))}
     </>

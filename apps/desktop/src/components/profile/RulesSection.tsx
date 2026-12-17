@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { undoToast } from "../../lib/undo-toast";
 import { useI18n } from "../../i18n";
 import {
   addRuleGroup, applyRulesToTokens, GENERAL_GROUP, groupAfter, isUnused, loadUsage, mergeRuleGroups, mergeRules, mergeTokens, moveRule, parseRulesFile, parseRulesFileGroups, parseRulesFilePacks, parseRulesFileTokens,
@@ -356,9 +357,8 @@ function RuleGroupBlock({ id, name, total, on, folded, canFold, fresh, onFold, o
   const to = total > 0 && after ? ruleGroupName(t, after) : null;
   const last = total > 0 && !after;
   const remove = () => {
-    const before = { intakeRules: rulesOf(profile), intakeRuleGroups: ruleGroupsOf(profile) };
-    edit((p) => removeRuleGroup(p, id));
-    toast.success(g.removed(name, to), { action: { label: g.undo, onClick: () => edit((p) => ({ ...p, ...before })) } });
+    const made = edit((p) => removeRuleGroup(p, id));
+    if (made) undoToast(made, (o) => toast.success(g.removed(name, to), o), g.undo);
   };
   const icon = (text: string, child: ReactNode, onClick: () => void, tip: string = text, blocked = false) => (
     <Tooltip>
