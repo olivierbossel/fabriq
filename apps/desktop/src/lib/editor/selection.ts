@@ -220,3 +220,7 @@ export function selectionMemory(): SelectionMemory {
     recall: (design) => map.get(design),
   };
 }
+
+/** Is cabinet `id` the one lit, or one of those lit? */
+export const isLitCabinet = (lit: string | ReadonlySet<string> | null | undefined, id: string): boolean =>
+  typeof lit === "string" ? lit === id : lit?.has(id) ?? false;

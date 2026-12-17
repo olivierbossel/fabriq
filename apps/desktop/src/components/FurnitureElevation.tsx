@@ -1,3 +1,4 @@
+import { isLitCabinet } from "../lib/editor/selection";
 import { cn } from "../lib/utils";
 import type { Board, ResolvedCabinet } from "@timbr/engine";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -25,7 +26,7 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
   /** The cabinet under the pointer (it is outlined), or null. */
   onHoverCabinet?: (cabinetId: string | null) => void;
   /** A cabinet pointed at elsewhere (the cabinet list), drawn as if it were under the pointer. */
-  litCabinet?: string | null;
+  litCabinet?: string | ReadonlySet<string> | null;
   /** False draws the carcasses and interiors without their fronts (Design's Interior tab). */
   fronts?: boolean;
   /** Cabinets in the same place as another one: outlined as a mistake. */
@@ -160,7 +161,7 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
     }
     // The whole cabinet, under its pieces: clicking an empty spot of it picks the cabinet. The one pointed at is outlined.
     const whole = lit(c.id);
-    const listed = litCabinet === c.id;
+    const listed = isLitCabinet(litCabinet, c.id);
     const pointed = listed || (!!onHoverCabinet && over === c.id && !whole);
     const enter = () => { setOver(c.id); onHoverCabinet?.(c.id); onHoverSource?.(c.id); };
     const leave = () => { setOver(null); onHoverCabinet?.(null); onHoverSource?.(null); };
@@ -168,8 +169,9 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
       <g key={c.id} {...pick(c.id)} onPointerDown={move?.can(c.id) ? startMove(c.id, at[i]!.x) : undefined} onPointerEnter={enter} onPointerLeave={leave}>
         {onPick && box("hit", 0, 0, c.width, c.height, { className: "fill-transparent", pointerEvents: "all", ...{ "data-cabinet": c.id } })}
         {out}
-        {pointed && box("over", -3, -3, c.width + 6, c.height + 6, { className: "fill-primary-soft stroke-highlight", fillOpacity: 0.35, strokeWidth: 1.5, pointerEvents: "none", ...{ "data-pointed": c.id } })}
-        {clashing?.has(c.id) && box("clash", 1, 1, c.width - 2, c.height - 2, { className: "fill-none stroke-warn-foreground", strokeWidth: 2.5, strokeDasharray: "8 4", pointerEvents: "none", ...{ "data-clash": c.id } })}
+        {pointed && box("over", -3, -3, c.width + 6, c.height + 6, { className: "fill-primary-soft stroke-highlight", fillOpacity: listed ? 0.75 : 0.35, strokeWidth: listed ? 3 : 1.5, pointerEvents: "none", ...{ "data-pointed": c.id } })}
+        {/* Pointed at from the notice, the highlight takes the place of the dashes. */}
+        {clashing?.has(c.id) && !listed && box("clash", 1, 1, c.width - 2, c.height - 2, { className: "fill-none stroke-warn-foreground", strokeWidth: 2.5, strokeDasharray: "8 4", pointerEvents: "none", ...{ "data-clash": c.id } })}
         {whole && box("sel", -3, -3, c.width + 6, c.height + 6, { className: "fill-none stroke-highlight", strokeWidth: 2, strokeDasharray: "6 4", pointerEvents: "none" })}
       </g>
     );
