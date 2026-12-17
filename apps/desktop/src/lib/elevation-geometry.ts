@@ -43,13 +43,13 @@ export interface ElevationShelf {
   z: number;
 }
 
-/** A door leaf, flap, fixed panel or drawer front, with the handle and, for hinged fronts, the swing lines towards the hinges. */
+/** A door leaf, flap, fixed panel or drawer front, with the handle and, for hinged fronts, the swing lines, pointing at the handle's side. */
 export interface ElevationFront extends ElevationRect {
   kind: "door" | "flap" | "panel" | "drawer";
   /** Board of the front, for its colour; null when it has none (glass without a glass board). */
   boardId: string | null;
   glass: boolean;
-  /** Swing: from the free edge's corners to the middle of the hinge edge. */
+  /** Swing: from the hinge edge's corners to the middle of the free edge, where the handle is. */
   swing?: Array<[number, number]>;
   /** Absent for push-to-open fronts, fronts without a handle and panels. */
   handle?: { x1: number; z1: number; x2: number; z2: number };
@@ -304,7 +304,7 @@ function insideGeometry(c: ResolvedCabinet, sl: ReturnType<typeof slopeOf>): Omi
           const freeX = leaf.hinge === "left" ? x + w : x;
           const hingeH = leaf.hinge === "left" ? e.left : e.right;
           const freeH = leaf.hinge === "left" ? e.right : e.left;
-          out.swing = [[freeX, z + freeH], [hingeX, z + hingeH / 2], [freeX, z]];
+          out.swing = [[hingeX, z + hingeH], [freeX, z + freeH / 2], [hingeX, z]];
           const inset = style === "edge" ? EDGE_DROP : DOOR_HANDLE_INSET;
           // A horizontal bar lies along the free edge's side of the door, all of it on the door.
           const along = f.handle.orientation === "horizontal" ? Math.min(segment(0, 0, "horizontal", style, w).x2, Math.max(0, w / 2 - inset)) : 0;
@@ -317,7 +317,7 @@ function insideGeometry(c: ResolvedCabinet, sl: ReturnType<typeof slopeOf>): Omi
         } else if (leaf.hinge === "top" || leaf.hinge === "bottom") {
           const hingeZ = leaf.hinge === "top" ? z + h : z;
           const freeZ = leaf.hinge === "top" ? z : z + h;
-          out.swing = [[x, freeZ], [x + w / 2, hingeZ], [x + w, freeZ]];
+          out.swing = [[x, hingeZ], [x + w / 2, freeZ], [x + w, hingeZ]];
           const inset = style === "edge" ? EDGE_DROP : DOOR_HANDLE_INSET;
           const hz = freeZ + (leaf.hinge === "top" ? inset : -inset);
           if (withHandle) {

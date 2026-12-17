@@ -24,6 +24,17 @@ test.describe("Design step", () => {
     await app.openSample();
   });
 
+  test("the triangle of a door points at its handle", async ({ page }) => {
+    await page.getByRole("tab", { name: "Fronts", exact: true }).click();
+    await expect(elevation(page).locator('[data-source*="/door"] polyline').first()).toBeVisible();
+    const doors = await elevation(page).locator('[data-source*="/door"]').evaluateAll((all) => all.map((g) => {
+      const x = g.querySelector("polyline")!.getAttribute("points")!.split(" ").map((p) => Number(p.split(",")[0]));
+      return { base: x[0]!, point: x[1]!, handle: Number(g.querySelector("line")!.getAttribute("x1")) };
+    }));
+    expect(doors).toHaveLength(4);
+    for (const d of doors) expect(Math.abs(d.handle - d.point)).toBeLessThan(Math.abs(d.handle - d.base));
+  });
+
   test("changes the cabinet width, applied to all columns, then undoes and redoes it", async ({ page }) => {
     const editor = page.getByRole("complementary", { name: "Editor" });
     await editor.getByRole("button", { name: /^Dimensions / }).click();

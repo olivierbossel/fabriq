@@ -18,11 +18,13 @@ describe("elevation geometry", () => {
     expect(g.openings).toHaveLength(6);
   });
 
-  it("keeps the door gap between fronts and swings doors towards their hinges", () => {
+  it("keeps the door gap between fronts and points the swing of doors at their handle", () => {
     const [l, r] = g.fronts.filter((f) => f.source.startsWith("c1/col0/sec0/door"));
     expect(r!.x - (l!.x + l!.w)).toBeCloseTo(3);
-    expect(l!.swing![1]![0]).toBeCloseTo(l!.x);
-    expect(r!.swing![1]![0]).toBeCloseTo(r!.x + r!.w);
+    // The left leaf is hinged on the left, its handle on the right; the right leaf the other way round.
+    expect(l!.swing!.map((p) => p[0])).toEqual([l!.x, l!.x + l!.w, l!.x]);
+    expect(r!.swing!.map((p) => p[0])).toEqual([r!.x + r!.w, r!.x, r!.x + r!.w]);
+    for (const f of [l!, r!]) expect(Math.abs(f.handle!.x1 - f.swing![1]![0])).toBeLessThan(f.w / 2);
     const drawers = g.fronts.filter((f) => f.kind === "drawer");
     expect(drawers[1]!.z - (drawers[0]!.z + drawers[0]!.h)).toBeCloseTo(3);
   });
@@ -34,7 +36,7 @@ describe("elevation geometry", () => {
     const r = deriveParts(d, sampleSwissWorkshop);
     const v = elevationGeometry(r.cabinets[0]!);
     expect(v.fronts.map((f) => [f.kind, f.source])).toEqual([["flap", "c1/col0/sec0/flap"], ["panel", "c1/col2/a/panel"]]);
-    expect(v.fronts[0]!.swing![1]![1]).toBeCloseTo(v.fronts[0]!.z + v.fronts[0]!.h);
+    expect(v.fronts[0]!.swing![1]![1]).toBeCloseTo(v.fronts[0]!.z); // lifts up: it opens at the bottom
     expect(v.fronts.every((f) => !f.handle)).toBe(true); // push to open, and a fixed panel
     expect(v.inner.map((x) => x.source)).toEqual(["c1/col2/a/right"]);
     expect(v.shelves.map((x) => [x.kind, x.source])).toEqual([["shelf", "c1/col0/sec0/shelf0"], ["glass", "c1/col1/sec0/shelf0"]]);

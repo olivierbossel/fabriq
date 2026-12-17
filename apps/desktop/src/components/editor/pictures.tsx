@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 /**
  * Small line drawings of the editor's option cards, in the elevation's own technique: a carcass in Drawing, fronts on a
- * Muted fill, dashed swing lines towards the hinges, handles as short round-capped strokes. 64 × 44 units.
+ * Muted fill, dashed swing lines pointing at the handle's side, handles as short round-capped strokes. 64 × 44 units.
  */
 export type PictureName =
   | "hinged_left" | "hinged_right" | "double" | "panel" | "lift_up" | "drop_down" | "glass_door" | "glass_pair"
@@ -49,12 +49,12 @@ const Section = ({ children }: { children?: ReactNode }) => (
 );
 
 const PICTURES: Record<PictureName, () => ReactNode> = {
-  hinged_left: () => <><Box /><Front x={13.5} y={5.5} w={37} h={33} /><Swing d="M50 6 L14 22 L50 38" /><Handle x1={46} y1={18} x2={46} y2={26} /></>,
-  hinged_right: () => <><Box /><Front x={13.5} y={5.5} w={37} h={33} /><Swing d="M14 6 L50 22 L14 38" /><Handle x1={18} y1={18} x2={18} y2={26} /></>,
+  hinged_left: () => <><Box /><Front x={13.5} y={5.5} w={37} h={33} /><Swing d="M14 6 L50 22 L14 38" /><Handle x1={46} y1={18} x2={46} y2={26} /></>,
+  hinged_right: () => <><Box /><Front x={13.5} y={5.5} w={37} h={33} /><Swing d="M50 6 L14 22 L50 38" /><Handle x1={18} y1={18} x2={18} y2={26} /></>,
   double: () => <><Box /><Front x={13.5} y={5.5} w={18} h={33} /><Front x={32.5} y={5.5} w={18} h={33} /><Handle x1={28.5} y1={18} x2={28.5} y2={26} /><Handle x1={35.5} y1={18} x2={35.5} y2={26} /></>,
   panel: () => <><Box /><Front x={13.5} y={5.5} w={37} h={33} /></>,
-  lift_up: () => <><Box /><Front x={13.5} y={5.5} w={37} h={33} /><Swing d="M14 38 L32 6 L50 38" /><Handle x1={26} y1={34} x2={38} y2={34} /></>,
-  drop_down: () => <><Box /><Front x={13.5} y={5.5} w={37} h={33} /><Swing d="M14 6 L32 38 L50 6" /><Handle x1={26} y1={10} x2={38} y2={10} /></>,
+  lift_up: () => <><Box /><Front x={13.5} y={5.5} w={37} h={33} /><Swing d="M14 6 L32 38 L50 6" /><Handle x1={26} y1={34} x2={38} y2={34} /></>,
+  drop_down: () => <><Box /><Front x={13.5} y={5.5} w={37} h={33} /><Swing d="M14 38 L32 6 L50 38" /><Handle x1={26} y1={10} x2={38} y2={10} /></>,
   glass_door: () => <><Box /><Front x={13.5} y={5.5} w={37} h={33} glass /><Handle x1={46} y1={18} x2={46} y2={26} /></>,
   glass_pair: () => <><Box /><Front x={13.5} y={5.5} w={18} h={33} glass /><Front x={32.5} y={5.5} w={18} h={33} glass /></>,
   overlay: () => <Section><rect x={11} y={3} width={5} height={38} className={`${line} fill-muted`} strokeWidth={1.2} /></Section>,
