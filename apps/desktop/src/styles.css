@@ -280,7 +280,7 @@
 }
 .splash > img {
   grid-area: 1 / 1;
-  width: min(336px, 60vmin);
+  width: min(200px, 36vmin);
   opacity: 0;
 }
 .dark .splash > img {
