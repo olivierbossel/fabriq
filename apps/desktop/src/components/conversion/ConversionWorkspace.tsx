@@ -14,6 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Toggle } from "@/components/ui/toggle";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { ContextMenuHost } from "../context-menu/ContextMenu";
 import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n";
 import { useAiSettings } from "../../lib/ai-settings";
@@ -623,6 +624,7 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
           <ValidateDialog open={validating} onOpenChange={setValidating} unitName={unitName} fileBase={fileBase} origin={start.origin}
             openProject={openSummary ? { id: openSummary.id, name: openSummary.name, customer: openSummary.customer } : null}
             projects={projects.projects ?? []} onConfirm={commit} rules={pendingRules.map(({ n, card }) => ({ n, text: card.text || tc.rule.offLabel(card.conflict ?? "", ruleText(card.conflict) ?? "") }))} />
+          <ContextMenuHost />
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

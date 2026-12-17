@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Toaster } from "@/components/ui/sonner";
 import { toast } from "sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { ContextMenuProvider } from "./components/context-menu/ContextMenu";
 import { TipLayer } from "./components/TipLayer";
 import { ProjectDialog } from "./components/ProjectDialog";
 import { ScreenLoading } from "./components/ScreenLoading";
@@ -55,6 +56,7 @@ export default function App() {
     <TooltipProvider delayDuration={400}>
       <TipLayer />
       <ShortcutsProvider>
+        <ContextMenuProvider>
         <WorkspaceRoot>
           <ProfileProvider>
             <ProjectsProvider>
@@ -64,6 +66,7 @@ export default function App() {
             </ProjectsProvider>
           </ProfileProvider>
         </WorkspaceRoot>
+        </ContextMenuProvider>
       </ShortcutsProvider>
     </TooltipProvider>
   );
