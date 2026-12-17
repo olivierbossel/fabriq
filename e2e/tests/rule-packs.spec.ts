@@ -83,6 +83,7 @@ test.describe("Rule packs and groups of rules", () => {
 
   test("removes General, undoes it, and applies it again without a size system", async ({ app, page }) => {
     await launchBare(app, page);
+    await keepMessages(page);
     let profile = await app.overlayTab("Profile");
     await section(profile, "Drawing rules").click();
     const general = group(profile, "General");
