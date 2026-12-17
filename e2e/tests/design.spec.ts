@@ -1,6 +1,7 @@
 import { expect, test } from "./fixtures";
 
 type Page = import("@playwright/test").Page;
+type Locator = import("@playwright/test").Locator;
 const elevation = (page: Page) => page.getByRole("img", { name: /^Front elevation, / });
 
 /** Clicks a free spot of a niche of the 2D elevation (one not covered by a shelf or a front). */
@@ -18,6 +19,17 @@ async function clickNiche(page: Page) {
   expect(at, "a free spot in a niche").not.toBeNull();
   await page.mouse.click(at!.x, at!.y);
 }
+
+/** Pictures of the 3D view: now, and once it has stopped changing. */
+const pictures = (view: Locator) => {
+  const shot = async () => (await view.screenshot()).toString("base64");
+  const settled = async () => {
+    let last = await shot();
+    await expect.poll(async () => { const now = await shot(); const same = now === last; last = now; return same; }, { intervals: [300] }).toBe(true);
+    return last;
+  };
+  return { shot, settled };
+};
 
 test.describe("Design step", () => {
   test.beforeEach(async ({ app }) => {
@@ -89,13 +101,7 @@ test.describe("Design step", () => {
     const plinth = front.locator('[data-source^="@unit/plinth"]').first();
     const box = (await plinth.boundingBox())!;
     const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-    const shot = async () => (await view.screenshot()).toString("base64");
-    /** The 3D view once it has stopped changing. */
-    const settled = async () => {
-      let last = await shot();
-      await expect.poll(async () => { const now = await shot(); const same = now === last; last = now; return same; }, { intervals: [300] }).toBe(true);
-      return last;
-    };
+    const { shot, settled } = pictures(view);
     await page.mouse.move(at.x, box.y + box.height + 60); // under the furniture
     const rest = await settled();
 
@@ -110,6 +116,38 @@ test.describe("Design step", () => {
     await expect.poll(shot).not.toBe(rest);
     await page.mouse.move(at.x, at.y);
     await expect.poll(shot).toBe(lit);
+  });
+
+  test("a cabinet pointed at in the cabinet list lights up in 2D and in 3D, by key too", async ({ page }) => {
+    test.slow(); // the 3D view is compared picture by picture
+    await page.getByRole("button", { name: "Add cabinet" }).click();
+    await page.getByRole("dialog", { name: "Add cabinet" }).getByRole("button", { name: "Bookcase" }).click();
+    const front = page.locator('[role="img"][aria-label^="Front view of the whole furniture"]');
+    const pointed = front.locator("[data-pointed]");
+    const { shot, settled } = pictures(page.locator('[role="img"][aria-label^="3D view"]'));
+    const list = page.getByRole("region", { name: "2D" }).getByRole("combobox", { name: "Cabinet" });
+    const line = (k: number) => page.getByRole("option", { name: new RegExp(`^${k} · `) });
+    await expect(front).toBeVisible();
+
+    await list.click();
+    await page.getByRole("option", { name: "Whole unit" }).hover();
+    await expect(pointed).toHaveCount(0);
+    const rest = await settled();
+
+    await line(1).hover();
+    await expect(pointed).toHaveCount(1);
+    const first = await pointed.getAttribute("data-pointed");
+    await expect.poll(shot).not.toBe(rest);
+    const lit = await settled();
+
+    await page.keyboard.press("ArrowDown");
+    await expect(pointed).not.toHaveAttribute("data-pointed", first!);
+    await expect.poll(shot).not.toBe(lit);
+
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+    await expect(pointed).toHaveCount(0);
+    await expect.poll(shot).toBe(rest);
   });
 
   test("the 2D canvas shows interior, fronts and back", async ({ page }) => {
