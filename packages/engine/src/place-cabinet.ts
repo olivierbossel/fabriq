@@ -111,7 +111,7 @@ export function addCabinetBeside(design: Design, cabinets: readonly ResolvedCabi
 }
 
 /** A cabinet's base without what it says about its plinth front board, which is a piece of the unit. */
-function baseOf(c: Cabinet): NonNullable<Cabinet["base"]> {
+export function baseOf(c: Cabinet): NonNullable<Cabinet["base"]> {
   const { front: _front, split: _split, ...base } = c.base!;
   return base;
 }

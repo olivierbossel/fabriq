@@ -29,6 +29,7 @@ import { countUse, loadUsage, publishRuleChange, saveUsage, type RuleChange } fr
 import { packTexts } from "../../lib/rule-packs";
 import { useProfile } from "../../lib/profile-context";
 import type { Selection } from "../../lib/design-edit";
+import { apart, tellApart } from "../../lib/editor/apart";
 import { baseName, DrawingFileError, openDrawing, type OpenedDrawing, type PreparedDrawing } from "../../lib/drawing-file";
 import { evaluate } from "../../lib/evaluate";
 import { projectHistory } from "../../lib/history-store";
@@ -232,6 +233,32 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
     setHist(h);
     dispatch({ type: "edit", design: next, at: Date.now() });
   }, []);
+  const undoEdit = () => { typedFrom.current = null; const h = history && undo(history); if (h && h !== history) edit(h.present, h); };
+  const undoRef = useRef(undoEdit);
+  undoRef.current = undoEdit;
+  // As in Design: the wall units follow, and no cabinet ends up inside another one. A value being typed changes the
+  // design at each key, so that waits until its field is left, from the design before the typing.
+  const typedFrom = useRef<DesignInput | null>(null);
+  const change = (next: DesignInput, key: string | null) => {
+    if (!cur || !history) return;
+    if (key !== null) {
+      typedFrom.current ??= cur.design;
+      return edit(next, record(history, next, key, Date.now()));
+    }
+    const r = apart(cur.design, next, profile);
+    edit(r.design, record(history, r.design, null, Date.now()));
+    tellApart(r, t, () => undoRef.current());
+  };
+  const settleTyped = () => {
+    const from = typedFrom.current;
+    typedFrom.current = null;
+    if (!from || !cur || !history) return;
+    const r = apart(from, cur.design, profile);
+    if (r.design === cur.design) return;
+    // Part of the typing's own step.
+    edit(r.design, { ...history, present: r.design, lastKey: null });
+    tellApart(r, t, () => undoRef.current());
+  };
   const result = useMemo(() => (cur ? evaluate(cur.design, profile, false) : null), [cur, profile]);
   const lastValid = useRef<Build | null>(null);
   if (result?.build) lastValid.current = result.build;
@@ -322,13 +349,14 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
         target: target.kind === "new" ? { ...target, notes: tc.newNotes(start.file.name, cur.model ?? route.route?.model ?? "") } : target,
         session: s, kept: cur.n, page: drawing?.page,
         drawing: { name: start.file.name, mediaType: mediaTypeOf(start.file), bytes: new Uint8Array(await start.file.arrayBuffer()) },
-        meubleName: unitName || baseName(start.file.name),
+        meubleName: unitName || baseName(start.file.name), profile,
       },
     );
     // The project opens again on its new design: one more change of its history.
     if (into) projectHistory(into).expected = "drawing";
     await projects.reload();
     toast.success(target.kind === "update" ? tc.toast.updated(r.meubleName) : target.kind === "new" ? tc.toast.created(r.projectName) : tc.toast.added(r.meubleName, r.projectName));
+    if (r.apart.moved.length || r.apart.ended.length) tellApart(r.apart, t);
     nav.openProject({ id: r.projectId, step: "design", meuble: r.meubleId, opened: Date.now() });
     onClose();
   };
@@ -367,6 +395,7 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
   const stepBack = (move: typeof undo) => () => {
     const h = history && move(history);
     if (!h || h === history) return false;
+    typedFrom.current = null;
     edit(h.present, h);
   };
   const keys: ShortcutDef[] = [
@@ -585,14 +614,14 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
             )}
           </div>
         </TabsContent>
-        <TabsContent value="values" className="flex min-h-0 flex-col">
+        <TabsContent value="values" className="flex min-h-0 flex-col" onBlur={settleTyped}>
           {cur && history ? (
             <DesignEditor design={cur.design} resolved={valid && result?.build ? result.build.cabinets : null} messages={valid && result?.build ? result.build.messages : []}
               issues={result?.issues ?? []} boards={profile.boards} defaults={profile.construction} selection={{ ...selection, cabinet: cabIndex }} onSelect={setSelection}
-              onChange={(next, key) => edit(next, record(history, next, key, Date.now()))} status="draft"
+              onChange={(next, key) => change(next, key)} status="draft"
               undo={{
                 canUndo: canUndo(history), canRedo: canRedo(history),
-                onUndo: () => { const h = undo(history); if (h !== history) edit(h.present, h); },
+                onUndo: undoEdit,
                 onRedo: () => { const h = redo(history); if (h !== history) edit(h.present, h); },
               }}
               guesses={{ paths: new Set(cur.uncertain), onConfirm: (path) => dispatch({ type: "confirm", path }) }} />

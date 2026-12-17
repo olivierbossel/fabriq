@@ -8,6 +8,7 @@
 ## Editing a design
 
 - An edit moves only what the user moves. Every other board, shelf, rail, hole or cabinet stays where it is in the furniture, unless the moved element runs into it: it is then pushed, only as far as needed.
+- No edit leaves two cabinets in the same place. Edits go through `keepApart` (`packages/engine/src/overlaps.ts`): a wall unit goes to the closest free place, else past the right end with a message; a new edit joins the random test in `packages/engine/test/overlaps.test.ts`.
 - Heights are stored from the floor of their niche (or not at all: spread evenly), so an edit that moves, adds or removes a board must recompute them. Use `packages/engine/src/in-place.ts`, and test the heights from the cabinet's floor, not the stored values.
 - Changing the size of a cabinet or a column is different: its content follows the rule chosen for it (in proportion, last column…).
 

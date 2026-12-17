@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Design } from "../src/design.ts";
-import { cabinetOverlaps, freePlace, keepApart, parseDesign, parseProfile, sampleSwissWorkshop, separate, updateCabinet } from "../src/index.ts";
+import {
+  addCabinetFromTemplate, cabinetOverlaps, freePlace, keepApart, moveCabinet, parseDesign, parseProfile, pasteCabinet, removeCabinet, resolvedCabinetOf, sampleSwissWorkshop, separate,
+  setCabinetSize, setCabinetWidth, setFiller, updateCabinet, wallUnitsFollow,
+} from "../src/index.ts";
 
 const profile = parseProfile(sampleSwissWorkshop);
 const cab = (id: string, width: number, height: number, x?: number, more: object = {}) =>
@@ -69,10 +72,96 @@ describe("an edit never puts a cabinet inside another one", () => {
     expect(xs(typed.design)).toEqual([600, 1200]);
   });
 
-  it("says which ones have no place, and leaves what was already so", () => {
+  it("sends one with no place left to the right end, and leaves what was already so", () => {
     const full = design(cab("b1", 600, 870), cab("w1", 600, 720, 0));
-    expect(keepApart(full, updateCabinet(full, "b1", { height: 2279 }), profile)).toMatchObject({ moved: [], stuck: [["w1", "b1"]] });
+    const r = keepApart(full, updateCabinet(full, "b1", { height: 2279 }), profile);
+    expect(r).toMatchObject({ moved: [], ended: ["w1"] });
+    expect(xs(r.design)).toEqual([600]);
     const old = broken();
-    expect(keepApart(old, updateCabinet(old, "base", { depth: 500 }), profile)).toMatchObject({ moved: [], stuck: [] });
+    const same = keepApart(old, updateCabinet(old, "base", { depth: 500 }), profile);
+    expect(same).toMatchObject({ moved: [], ended: [] });
+    expect(xs(same.design)).toEqual(xs(old));
+  });
+
+  it("deleting a base unit or a tall one never slides a tall one under a wall unit", () => {
+    const d = design(cab("t1", 600, 2279), cab("b1", 600, 870), cab("t2", 600, 2279), cab("t3", 600, 2279), cab("w1", 600, 720, 600));
+    for (const id of ["t1", "b1", "t2", "t3"]) {
+      const r = edit(d, removeCabinet(d, id, profile)!.design);
+      expect(cabinetOverlaps(r.design, profile), id).toEqual([]);
+      expect(r.ended, id).toEqual(id === "b1" ? ["w1"] : []);
+      expect(r.design.cabinets, id).toHaveLength(4);
+    }
+    expect(xs(edit(d, removeCabinet(d, "b1", profile)!.design).design)).toEqual([1800]);
+  });
+
+  it("pushes a floor cabinet with a place of its own, and the wall unit over it", () => {
+    const own = (id: string, x: number, rotation?: number) => cab(id, 600, 870, undefined, { placement: { x, y: 0, ...(rotation ? { rotation } : {}) } });
+    const d = design(own("a", 0), own("b", 600), own("c", 1200), cab("w", 600, 720, 600));
+    const r = edit(d, updateCabinet(d, "a", { width: 900 }));
+    expect(r.ended).toEqual([]);
+    expect(xs(r.design)).toEqual([0, 900, 1500, 900]);
+    // A turned one (it stands to the left of its corner) keeps its turn.
+    const t = design(own("a", 0), own("b", 1200, 90));
+    const q = edit(t, updateCabinet(t, "a", { width: 1000 }));
+    expect(cabinetOverlaps(q.design, profile)).toEqual([]);
+    expect(q.design.cabinets[1]!.placement).toMatchObject({ rotation: 90 });
+  });
+});
+
+const edit = (before: Design, after: Design) => keepApart(before, wallUnitsFollow(before, after), profile);
+
+describe("whatever the edits", () => {
+  it("no two cabinets end up in the same place, and none is lost", () => {
+    // Numbers that look random and are the same at each run.
+    let seed = 20261217;
+    const rnd = (n: number) => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) % n;
+    };
+    const pick = <T,>(list: readonly T[]) => list[rnd(list.length)]!;
+    const done: Record<string, number> = {};
+    const ended = { n: 0 };
+    for (let run = 0; run < 250; run++) {
+      const own = run % 3;
+      const floor: object[] = [];
+      const walls: object[] = [];
+      let x = 0;
+      for (let i = 0; i < 5; i++) {
+        const width = pick([600, 900, 1200]);
+        const tall = rnd(2) === 1;
+        const fixed = own === 1 || (own === 2 && i % 2 === 1);
+        const turned = fixed && run % 5 === 0 && i === 4;
+        floor.push(cab(`f${i}`, width, tall ? 2279 : 870, undefined, fixed ? { placement: { x: turned ? x + 560 : x, y: 0, ...(turned ? { rotation: 90 } : {}) } } : {}));
+        if (!tall && !turned) walls.push(cab(`w${i}`, width, 720, x));
+        x += width;
+      }
+      let d = design(...floor, ...walls);
+      expect(cabinetOverlaps(d, profile)).toEqual([]);
+      for (let k = 0; k < 10; k++) {
+        const c = pick(d.cabinets);
+        const ops: Record<string, () => Design> = {
+          delete: () => removeCabinet(d, c.id, profile)?.design ?? d,
+          width: () => setCabinetWidth(d, c.id, pick([500, 800, 1500]), "proportional", profile),
+          height: () => setCabinetSize(d, c.id, "height", pick([870, 2279])),
+          move: () => moveCabinet(d, c.id, pick([1, -1])),
+          add: () => addCabinetFromTemplate(d, pick(["bookcase", "sideboard"]), c.id).design,
+          paste: () => pasteCabinet(d, d.cabinets.map((y) => resolvedCabinetOf(d, y.id, profile)!), profile, pick(d.cabinets).id, { kind: "cabinet", cabinet: c }).design,
+          filler: () => setFiller(d, c.id, pick(["left", "right"]), pick([0, 100])),
+          place: () => (c.placement ? updateCabinet(d, c.id, { placement: { ...c.placement, x: rnd(4000) } }) : d),
+        };
+        const op = pick(Object.keys(ops));
+        const next = ops[op]!();
+        const r = edit(d, next);
+        done[op] = (done[op] ?? 0) + 1;
+        ended.n += r.ended.length;
+        expect(cabinetOverlaps(r.design, profile), `run ${run}, ${op} ${c.id}`).toEqual([]);
+        expect(r.design.cabinets.map((y) => y.id)).toEqual(next.cabinets.map((y) => y.id));
+        d = r.design;
+      }
+    }
+    expect(Math.min(...Object.values(done))).toBeGreaterThan(200);
+    expect(ended.n).toBeGreaterThan(20);
   });
 });
