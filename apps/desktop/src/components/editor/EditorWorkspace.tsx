@@ -1,4 +1,4 @@
-import type { Build, CompanyProfile, Design, HandleRef, MaterialRef, PieceRef, Redistribution } from "@timbr/engine";
+import type { Build, CabinetSide, CompanyProfile, Design, HandleRef, MaterialRef, PieceRef, Redistribution } from "@timbr/engine";
 import { sceneFittings } from "../../lib/editor/scene-fittings";
 import { addElementAt, equaliseColumns, isCabinetBoard, lookup, columnSizeRange, removeBoard, plinthCabinet, removePlinth, removeTrim, setCabinetWidth, setColumnSize, setFront, split, trimIdOfSource, unitSource, wallUnitsFollow, cabinetOverlaps, freePlace, isRaised, keepApart, overlapFixes, placeCabinet, type NewElement } from "@timbr/engine";
 import { TriangleAlert } from "lucide-react";
@@ -35,6 +35,8 @@ import { PieceBar } from "./PieceBar";
 import { PieceTextureDialog } from "../textures/PieceTextureDialog";
 import { pieceTexture, resetPieceTexture, takesTexture } from "../../lib/editor/piece-texture";
 import { ElevationEditor } from "./ElevationEditor";
+import { WholeAddButtons } from "./AddCabinetButtons";
+import { SIDES } from "../../lib/editor/add-cabinet";
 import { PickerDialog } from "../shell/PickerDialog";
 import { CabinetSelect } from "../CabinetSelect";
 import { FurnitureElevation } from "../FurnitureElevation";
@@ -150,6 +152,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
   useEffect(() => setTrim(null), [selection]);
   // The side panel's cabinet menu or one of its panels; a selection below the cabinet goes back to the menu.
   const [panel, setPanel] = useState<CabinetPanel | "menu">("menu");
+  const [addSide, setAddSide] = useState<CabinetSide | null>(null);
   const [panelKind, setPanelKind] = useState(sel.kind);
   if (panelKind !== sel.kind) {
     setPanelKind(sel.kind);
@@ -254,6 +257,8 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
     commit,
     tab,
     setTab,
+    addSide,
+    setAddSide,
     panel,
     setPanel,
     changeWidth,
@@ -265,7 +270,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
     hasGlass: profile.boards.some((b) => b.kind === "glass"),
     dragging,
     guesses,
-  }), [shown, profile, shownBuild, cabinetId, sel, trim, removePiece, pickedPiece, pickBoard, apply, commit, tab, setTab, panel, changeWidth, recentBoards, recentHandles, addGenericPanels, guesses]);
+  }), [shown, profile, shownBuild, cabinetId, sel, trim, removePiece, pickedPiece, pickBoard, apply, commit, tab, setTab, addSide, panel, changeWidth, recentBoards, recentHandles, addGenericPanels, guesses]);
 
   // The selected hole moved by its keys; the keys do nothing on anything else.
   const moveHole = (dx: number, dz: number) => () => {
@@ -407,6 +412,12 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
       if (!s) return false;
       setSelection(s);
     } },
+    ...SIDES.map((side) => ({ id: `addCabinet.${side}`, keys: [] as readonly string[], label: t.cm.addOn[side], group: "edit" as const, inFields: false as const, run: () => {
+      setTrim(null);
+      if (sel.kind !== "cabinet") setSelection(cabinetSelection(cabinetId));
+      // Once the buttons of the selected cabinet are there.
+      requestAnimationFrame(() => setAddSide(side));
+    } })),
     { id: "duplicate", keys: k.duplicate, label: ka.duplicate, group: "edit", inFields: false, run: () => {
       const i = design.cabinets.findIndex((c) => c.id === cabinetId);
       const name = design.cabinets[i]?.name;
@@ -648,10 +659,11 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
       )}
       <div className={cn("relative min-h-0 flex-1", !current && !draft && "opacity-60")}>
         {whole
-          ? <FurnitureElevation cabinets={shownBuild.cabinets} doorGap={profile.construction.doorGap} boards={profile.boards} fronts={tab !== "interior"}
+          ? <><FurnitureElevation cabinets={shownBuild.cabinets} doorGap={profile.construction.doorGap} boards={profile.boards} fronts={tab !== "interior"}
               highlight={(src) => isTarget(pointed, src) || (trim ? isSelected(src) : sel.kind === "cabinet" ? src === cabinetId : isSelected(src))}
               litCabinet={menuCabinet ?? pointedCabinet} onHoverCabinet={setOverCabinet} onHoverSource={(src) => setOverPiece(src && trimIdOfSource(src) ? src : null)} onPick={openSource}
-              clashing={clashing} move={moveCabinet} fillOf={fillOf} />
+              clashing={clashing} move={moveCabinet} fillOf={fillOf} roomy />
+            {sel.kind === "cabinet" && !trim && !draft && <WholeAddButtons cabinetId={cabinetId} watch={[shown, tab, compact, single]} />}</>
           : <ElevationEditor cabinet={cabinet} ruler={ruler} onHover={setOverPiece} pointed={pointed} fillOf={fillOf} />}
       </div>
       {!current && !draft ? (

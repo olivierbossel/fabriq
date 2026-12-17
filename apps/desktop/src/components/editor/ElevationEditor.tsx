@@ -23,9 +23,11 @@ import { useGrainFills } from "../GrainFill";
 import { isTarget, type ChangeTarget } from "../../lib/history-labels";
 import { heldKeys, KEYMAP, useShortcuts } from "../../lib/shortcuts";
 import { AddMenu } from "./AddMenu";
+import { AddCabinetButtons } from "./AddCabinetButtons";
 import { useEditor } from "./context";
 
-const M = { left: 60, right: 28, top: 44, bottom: 56 };
+/** Around the cabinet: its dimensions, and outside them the "+" buttons that add a cabinet. */
+const M = { left: 96, right: 52, top: 80, bottom: 86 };
 /** Snap distance on screen. */
 const SNAP_PX = 7;
 const HANDLE_COLORS: Record<string, string> = { black: "#2b2d2e", brass: "#b08d57", white: "#f4f4f2", steel: "#9ea3a6" };
@@ -656,6 +658,10 @@ export function ElevationEditor({ cabinet: c, ruler, onHover, pointed = null, fi
       </svg>
       {dims}
       {controls}
+      {sel.kind === "cabinet" && !api.trim && !api.dragging.current && (
+        // Outside the dimensions, clear of their figures.
+        <AddCabinetButtons cabinetId={c.id} box={{ left: dimX - 22, top: colDimY - 14, right: X(c.width + c.fillers.right), bottom: dimY + 16 }} open={api.addSide} onOpen={api.setAddSide} />
+      )}
       <span key={key} className="sr-only" aria-live="polite">{key}</span>
       {live && (
         <span className="pointer-events-none absolute z-20 rounded-md bg-foreground px-2 py-1 text-xs whitespace-pre text-background tabular-nums shadow-float" style={{ left: live.x, top: live.y }}>
