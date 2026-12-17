@@ -7,7 +7,6 @@ import { useI18n } from "../../i18n";
 import { useNav } from "../../lib/nav";
 import { ariaKeys, KEYMAP } from "../../lib/shortcuts";
 import { showSplash } from "../../lib/splash";
-import { useTitleBarInset } from "../../hooks/use-title-bar-inset";
 import { BrandMark } from "../BrandMark";
 import { TipWithKeys } from "./Keys";
 import { OverlayActions, useOverlayTab } from "./Overlay";
@@ -21,8 +20,8 @@ export interface Crumb {
 /**
  * The 56 px top bar (48 px on short windows) of the project in the main window (DESIGN.md: Top bar): the logo, the project's name
  * (a button that opens Projects) and a status; the step tabs in the centre; the actions, the shortcuts and search on
- * the right. In the macOS desktop app it is also the window's title bar: empty parts drag the window and the left inset
- * leaves room for the window buttons.
+ * the right. In the macOS desktop app it is also the window's title bar: empty parts drag the window, which has
+ * no buttons of its own (`hide_window_buttons` in `window_session.rs`).
  *
  * Inside an overlay tab the same call puts the status and actions in the overlay's header, and parent crumbs become a
  * back link over the page (the tab names the screen).
@@ -35,15 +34,13 @@ export function TopBar(props: { crumbs: Crumb[]; status?: ReactNode; center?: Re
 function WindowBar({ crumbs, status, center, children }: { crumbs: Crumb[]; status?: ReactNode; center?: ReactNode; children?: ReactNode }) {
   const { t } = useI18n();
   const nav = useNav();
-  const inset = useTitleBarInset();
   const title = crumbs[crumbs.length - 1]?.label ?? "";
   return (
     // Three columns: the tabs sit on the window's centre line whatever the name, the status or the actions.
     <header data-tauri-drag-region="deep"
       className={cn(
-        "@container/top grid h-14 min-w-0 shrink-0 items-center gap-4 border-b bg-card pr-5 select-none short:h-12",
+        "@container/top grid h-14 min-w-0 shrink-0 items-center gap-4 border-b bg-card px-5 select-none short:h-12",
         center ? "grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)]" : "grid-cols-[minmax(0,1fr)_auto]",
-        inset ? "pl-[84px]" : "pl-5",
         // Actions take the 36 px size (32 px on short windows), aligned with the step tabs.
         "[&_[data-slot=button][data-size=default]]:h-9 [&_[data-slot=button][data-size=default]]:px-3.5 [&_[data-slot=button][data-size=icon]]:size-9",
         "short:[&_[data-slot=button][data-size=default]]:h-8 short:[&_[data-slot=button][data-size=icon]]:size-8",

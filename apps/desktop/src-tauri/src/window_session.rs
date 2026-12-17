@@ -71,6 +71,28 @@ fn keep_visible<R: Runtime>(window: &WebviewWindow<R>) -> tauri::Result<()> {
     Ok(())
 }
 
+/// Takes the close, minimise and zoom buttons off the window: on macOS the app's header is the title bar, with the logo
+/// in their place. ⌘W, ⌘M, full screen and the Window menu still work, and so does a double click on the header.
+/// Main thread only.
+#[cfg(target_os = "macos")]
+fn hide_window_buttons(ns_window: tauri::Result<*mut std::ffi::c_void>) {
+    let Ok(ptr) = ns_window else { return };
+    if ptr.is_null() {
+        return;
+    }
+    // NSWindowCloseButton, NSWindowMiniaturizeButton, NSWindowZoomButton.
+    for kind in 0usize..3 {
+        // SAFETY: Tauri hands out a live NSWindow pointer; a button the window lacks comes back as None.
+        unsafe {
+            let w = &*(ptr as *const objc2::runtime::AnyObject);
+            let button: Option<&objc2::runtime::AnyObject> = objc2::msg_send![w, standardWindowButton: kind];
+            if let Some(b) = button {
+                let _: () = objc2::msg_send![b, setHidden: true];
+            }
+        }
+    }
+}
+
 /// Restores the main window and shows it. Every step is best effort: the window is shown whatever fails.
 ///
 /// Debug builds show the window without focusing it, so the app is not activated: a `tauri dev` relaunch leaves the
@@ -78,6 +100,8 @@ fn keep_visible<R: Runtime>(window: &WebviewWindow<R>) -> tauri::Result<()> {
 pub fn open_main_window(app: &App) {
     let Some(window) = app.get_webview_window(MAIN) else { return };
     crate::appearance::apply(&window);
+    #[cfg(target_os = "macos")]
+    hide_window_buttons(window.ns_window());
     let _ = window.restore_state(StateFlags::SIZE | StateFlags::POSITION);
     let _ = keep_visible(&window);
     #[cfg(target_os = "macos")]
@@ -141,6 +165,10 @@ pub fn on_window_event<R: Runtime>(window: &tauri::Window<R>, event: &tauri::Win
     #[cfg(target_os = "macos")]
     if window.label() == MAIN {
         use tauri::WindowEvent::*;
+        // macOS may lay its buttons out again, for example on leaving full screen.
+        if matches!(event, Resized(_)) {
+            hide_window_buttons(window.ns_window());
+        }
         if matches!(event, Focused(_) | Moved(_) | CloseRequested { .. }) {
             desktop::record(window.app_handle());
         }

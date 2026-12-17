@@ -3,8 +3,8 @@ import { useEffect, useState } from "react";
 import { isMacPlatform } from "../lib/shortcuts/store";
 
 /**
- * Whether the top bar must leave room for the macOS window buttons: the desktop app on macOS draws its title bar over
- * the page (`titleBarStyle: Overlay`), except in full screen, where the buttons are hidden.
+ * Whether the page must offer a strip to drag the window by when the top bar is hidden: the desktop app on macOS draws
+ * its title bar over the page (`titleBarStyle: Overlay`), except in full screen.
  */
 export function useTitleBarInset(): boolean {
   const overlay = isTauri() && isMacPlatform();

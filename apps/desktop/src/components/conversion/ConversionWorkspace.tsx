@@ -15,7 +15,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Toggle } from "@/components/ui/toggle";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { useTitleBarInset } from "@/hooks/use-title-bar-inset";
 import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n";
 import { useAiSettings } from "../../lib/ai-settings";
@@ -85,7 +84,6 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
   const route = resolveRoute(ai.settings, "drawing_intake", (id) => !!ai.keys[id]);
   const nav = useNav();
   const projects = useProjects();
-  const inset = useTitleBarInset();
 
   const [s, dispatch] = useReducer(conversionReducer, start.restored ?? initialConversion);
   useEffect(() => onVersions(s.versions.length), [s.versions.length, onVersions]);
@@ -404,8 +402,7 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
 
   const top = (
     <header data-tauri-drag-region="deep"
-      className={cn("grid h-14 shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)] items-center gap-4 border-b bg-card pr-5 select-none short:h-12",
-        inset ? "pl-[84px]" : "pl-5",
+      className={cn("grid h-14 shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)] items-center gap-4 border-b bg-card px-5 select-none short:h-12",
         "[&_[data-slot=button][data-size=default]]:h-9 [&_[data-slot=button][data-size=default]]:px-3.5 short:[&_[data-slot=button][data-size=default]]:h-8")}>
       <div className="flex min-w-0 items-center gap-2.5">
         <FileImage aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />

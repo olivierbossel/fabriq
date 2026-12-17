@@ -40,6 +40,6 @@ The first time: `pnpm --filter @timbr/e2e exec playwright install chromium`.
 | `navigation.spec.ts` | command palette (projects, commands, theme, straight to a profile section or Settings page), keyboard steps, shortcuts help, focus mode, overlay, session restore, the logo, Textures |
 | `splash.spec.ts` | the splash screen at launch: six different F's, half a second each, the fade, another draw at the next launch, the temporary button. The other tests run without it (`navigator.webdriver`) |
 
-Not covered (desktop only): saving to a path, recent files, Show in Finder / Explorer, the native menu, native file
+Not covered (desktop only): the macOS window without its buttons, saving to a path, recent files, Show in Finder / Explorer, the native menu, native file
 drops, local models, the keychain, a real SMB server (`apps/desktop/scripts/test-smb.sh`), the mtextur webview, downloading and installing an update. Not covered on purpose: an actual AI reading, of furniture or of a room (needs a cloud key)
 and a path-traced render (needs WebGPU). Dragging units and objects in the 3D room is not tested. The mtextur tab is never opened.

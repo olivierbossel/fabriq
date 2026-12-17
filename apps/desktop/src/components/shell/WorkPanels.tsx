@@ -95,7 +95,7 @@ export function usePanelKeys(scopeName: string, primary: Pane | null, secondary?
 
 /**
  * Focus mode's only chrome: a quiet "Leave focus mode" pill at the top centre (Esc or ⇧⌘F also leave), and in the
- * macOS window a 28 px strip to drag it by, under the window buttons.
+ * macOS window a 28 px strip to drag it by.
  */
 export function FocusChrome() {
   const { t } = useI18n();
