@@ -131,13 +131,15 @@ export function lineGrain(pieces: ReadonlyMap<string, FlatPiece>, line: { role: 
 
 /** Size of the arrow, in screen pixels or PDF points: it is left out of pieces that have no room for it. */
 export const ARROW = { length: 20, across: 14, inset: 8, tip: 4 } as const;
+/** How far the arrow moves to leave room for the number of a cut. */
+export const PAST_CUT = 14;
 
-/** The arrow's ends (from, to) in a rectangle given in pixels (y down), in its lower left corner; null when it has no room. */
-export function arrowIn(r: { x: number; y: number; w: number; h: number }, grain: GrainDirection): { x1: number; y1: number; x2: number; y2: number } | null {
+/** The arrow's ends (from, to) in a rectangle given in pixels (y down), in its lower left corner, `shift` further right (beside a cut's number); null when it has no room. */
+export function arrowIn(r: { x: number; y: number; w: number; h: number }, grain: GrainDirection, shift = 0): { x1: number; y1: number; x2: number; y2: number } | null {
   const room = ARROW.length + 2 * ARROW.inset - 2;
   const [along, across] = grain === "vertical" ? [r.h, r.w] : [r.w, r.h];
-  if (along < room || across < ARROW.across) return null;
-  const x = r.x + ARROW.inset;
+  if (along < room + (grain === "horizontal" ? shift : 0) || across < ARROW.across + (grain === "vertical" ? shift : 0)) return null;
+  const x = r.x + ARROW.inset + shift;
   const y = r.y + r.h - ARROW.inset;
   return grain === "vertical" ? { x1: x, y1: y, x2: x, y2: y - ARROW.length } : { x1: x, y1: y, x2: x + ARROW.length, y2: y };
 }

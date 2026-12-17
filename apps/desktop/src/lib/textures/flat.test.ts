@@ -130,6 +130,8 @@ describe("the arrow", () => {
     expect(arrowIn({ x: 10, y: 0, w: 100, h: 20 }, "horizontal")).toEqual({ x1: 18, y1: 12, x2: 38, y2: 12 });
     expect(arrowIn({ x: 0, y: 0, w: 100, h: 5 }, "horizontal")).toBeNull();
     expect(arrowIn({ x: 0, y: 0, w: 30, h: 200 }, "horizontal")).toBeNull();
+    expect(arrowIn({ x: 0, y: 0, w: 60, h: 20 }, "horizontal", 14)).toEqual({ x1: 22, y1: 12, x2: 42, y2: 12 });
+    expect(arrowIn({ x: 0, y: 0, w: 40, h: 20 }, "horizontal", 14)).toBeNull();
     expect(arrowStrokes({ x1: 0, y1: 0, x2: 20, y2: 0 })).toHaveLength(5);
   });
 });

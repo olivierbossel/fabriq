@@ -7,6 +7,8 @@ import { en } from "../i18n/en";
 import { fr } from "../i18n/fr";
 import { sampleDesign } from "../sample-project";
 import { clientSheetPdf, overallSize, sheetDecors, sheetMaterials, sheetRenders, type ClientSheetDocument, type SheetImage } from "./client-sheet-pdf";
+import { flatFills } from "./textures/flat";
+import { finishOfDesign } from "./textures/service";
 
 GlobalWorkerOptions.workerSrc = new URL("../../node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs", import.meta.url).href;
 const fonts = new URL("../../node_modules/pdfjs-dist/standard_fonts/", import.meta.url).pathname;
@@ -125,5 +127,16 @@ describe("client sheet PDF", () => {
     expect(sheetRenders(list, "a").map((x) => x.id)).toEqual(["a", "d", "b"]);
     expect(sheetRenders(list, null).map((x) => x.id)).toEqual(["d", "b", "c"]);
     expect(sheetRenders(list, "gone", 2).map((x) => x.id)).toEqual(["d", "b"]);
+  });
+
+  it("with textures, the front view has the grain of its pieces; without, it has none", async () => {
+    const of = (b: ClientSheetDocument["build"]) => flatFills(b.layout, profile.boards, finishOfDesign(sampleDesign, profile), () => null);
+    const raw = async (d: ClientSheetDocument) => Buffer.from(await (await import("pdf-lib")).PDFDocument.load(await clientSheetPdf(d)).then((p) => p.save({ useObjectStreams: false }))).toString("latin1");
+    const shown = await raw({ ...base, textures: { of, tile: () => null } });
+    // Upright on the doors, across on the drawers.
+    expect(shown.match(/\/PatternType 1/g)).toHaveLength(2);
+    expect(await raw(base)).not.toContain("/PatternType");
+    const { text } = await read(await clientSheetPdf({ ...base, meubles: [{ name: "One", build }, { name: "Two", build }], textures: { of, tile: () => null } }));
+    expect(text.join(" ")).toContain("Two");
   });
 });

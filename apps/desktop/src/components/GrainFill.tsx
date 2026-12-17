@@ -4,12 +4,14 @@ import { peekFlatTile, tileKey, useFlatTilesVersion } from "../lib/textures/flat
 
 /** Distance between two grain lines of a board without a texture, px. */
 const LINES = 6;
+/** Length of the repeated piece of those lines, px: long, because WebKit leaves a faint seam where two meet. */
+const LINE_LENGTH = 4000;
 
 export interface GrainFills {
   /** The `fill` of a piece: its texture, its colour with lines along the grain, or its colour. */
   fill: (f: FlatFill) => { fill: string; "data-fill": "texture" | "lines" | "plain"; "data-grain"?: string };
   /** The two-way arrow along the grain in a piece's rectangle (in the drawing's units, y down); null when it has no room. */
-  arrow: (f: FlatFill, r: { x: number; y: number; w: number; h: number }) => ReactNode;
+  arrow: (f: FlatFill, r: { x: number; y: number; w: number; h: number }, shift?: number) => ReactNode;
   /** The patterns used: rendered in the same SVG, after the pieces. */
   defs: () => ReactNode;
 }
@@ -48,17 +50,17 @@ export function useGrainFills({ scale, px = 1, x = 0, y = 0 }: { scale: number; 
       // While an image loads the piece has its plain colour; without one, its grain is drawn as lines.
       if (!f.grain || (t && tile === undefined)) return { fill: f.color, "data-fill": "plain", ...grain };
       const id = name(`${f.color}|${f.grain}`);
-      const step = LINES * px;
+      const [step, long] = [LINES * px, LINE_LENGTH * px];
       patterns.set(id, (
-        <pattern key={id} id={id} width={step} height={step} patternUnits="userSpaceOnUse" patternTransform={`translate(${x} ${y})${f.grain === "vertical" ? " rotate(90)" : ""}`}>
-          <rect width={step} height={step} fill={f.color} />
-          <line x1={0} x2={step} y1={step / 2} y2={step / 2} stroke={inkOn(f.color)} strokeOpacity={0.24} strokeWidth={0.8 * px} />
+        <pattern key={id} id={id} width={long} height={step} patternUnits="userSpaceOnUse" patternTransform={`translate(${x} ${y})${f.grain === "vertical" ? " rotate(90)" : ""}`}>
+          <rect width={long} height={step} fill={f.color} />
+          <line x1={0} x2={long} y1={step / 2} y2={step / 2} stroke={inkOn(f.color)} strokeOpacity={0.24} strokeWidth={0.8 * px} />
         </pattern>
       ));
       return { fill: `url(#${id})`, "data-fill": "lines", ...grain };
     },
-    arrow: (f, r) => {
-      const at = f.arrow && f.grain ? arrowIn({ x: r.x / px, y: r.y / px, w: r.w / px, h: r.h / px }, f.grain) : null;
+    arrow: (f, r, shift) => {
+      const at = f.arrow && f.grain ? arrowIn({ x: r.x / px, y: r.y / px, w: r.w / px, h: r.h / px }, f.grain, shift) : null;
       if (!at) return null;
       const d = arrowStrokes(at).map(([x1, y1, x2, y2]) => `M${x1 * px} ${y1 * px}L${x2 * px} ${y2 * px}`).join("");
       // A pale outline keeps it readable on any decor.

@@ -10,7 +10,7 @@ import { area, mm, pct } from "../lib/format";
 import { boardUsage, sheetGroups } from "../lib/nesting";
 import { decorNames } from "../lib/textures/decor";
 import { useTexturesVersion } from "../lib/textures/service";
-import { FALLBACK_COLOR, inkOn, sheetFill, type FlatFill } from "../lib/textures/flat";
+import { FALLBACK_COLOR, inkOn, PAST_CUT, sheetFill, type FlatFill } from "../lib/textures/flat";
 import { Chip } from "./Chip";
 import { useGrainFills } from "./GrainFill";
 import { TexturesToggle } from "./TexturesToggle";
@@ -237,7 +237,7 @@ function SheetDrawing({ sheet, nb, color, flat, parts, kerf, activePart, onHover
               {plated && showId && !on && (
                 <rect x={p.x + p.length / 2 - (plate / 2) * k} y={p.y + p.width / 2 - (showSize ? 15 : 7.5) * k} width={plate * k} height={(showSize ? 29 : 15) * k} rx={3 * k} fill="#ffffff" fillOpacity={0.88} pointerEvents="none" />
               )}
-              {flat && grain.arrow(flat, { x: p.x, y: p.y, w: p.length, h: p.width })}
+              {flat && grain.arrow(flat, { x: p.x, y: p.y, w: p.length, h: p.width }, cuts ? PAST_CUT : 0)}
               {showId && (
                 <text x={p.x + p.length / 2} y={p.y + p.width / 2 - (showSize ? font * 0.6 : 0)} textAnchor="middle" dominantBaseline="central"
                   fontSize={font} fontWeight={600} fill={on ? "var(--primary-ink)" : ink}>{label}</text>

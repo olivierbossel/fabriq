@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { downloadBytes, expect, test } from "./fixtures";
 import { connectShare, placed, withFolders } from "./folders.fake";
 
 type Page = import("@playwright/test").Page;
@@ -111,5 +111,22 @@ test.describe("Textures on the drawings", () => {
     const image = drawing(page).locator("pattern image").first();
     expect(Number(await image.getAttribute("width")) / plinth.width).toBeCloseTo(2800 / 2400, 1);
     expect(Number(await image.getAttribute("width")) / Number(await image.getAttribute("height"))).toBeCloseTo(2800 / 2070, 2);
+  });
+
+  test("the cutting plan and the client sheet as PDF carry the textures while they are shown", async ({ app, page }) => {
+    test.slow(); // the sheets are optimised in a worker: slow when every test runs at once
+    await app.openSample();
+    await dressDoors(page, "Walnut veneer");
+    const exported = async (item: RegExp) => {
+      const bytes = await downloadBytes(await app.exportItem(item));
+      expect(bytes.subarray(0, 4).toString()).toBe("%PDF");
+      return { length: bytes.length };
+    };
+    const plain = { plan: await exported(/^Cutting plan/), sheet: await exported(/^Client sheet/) };
+    await page.keyboard.press("t");
+    const shown = { plan: await exported(/^Cutting plan/), sheet: await exported(/^Client sheet/) };
+    // The image of the texture is in them.
+    expect(shown.plan.length).toBeGreaterThan(plain.plan.length + 20_000);
+    expect(shown.sheet.length).toBeGreaterThan(plain.sheet.length + 20_000);
   });
 });

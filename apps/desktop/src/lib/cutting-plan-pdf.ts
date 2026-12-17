@@ -5,6 +5,8 @@ import type { Messages } from "../i18n";
 import { area, pct } from "./format";
 import { boardUsage, sheetGroups } from "./nesting";
 import { REPLACE } from "./quote-pdf";
+import { PAST_CUT, type FlatFill } from "./textures/flat";
+import { pdfFills, type TileOf } from "./textures/pdf-fill";
 
 export interface CuttingPlanDocument {
   /** The build whose cutting plan is printed (its plan computed). */
@@ -20,6 +22,8 @@ export interface CuttingPlanDocument {
   intl: string;
   /** Names a texture: boards cut in another one than their own have their own sheets. */
   decor?: DecorName | undefined;
+  /** The textures and grain of the sheets, when they are shown: what a board's sheets are filled with, and the images. */
+  textures?: { of: (b: Pick<BoardNesting, "boardId" | "decor">) => FlatFill; tile: TileOf } | undefined;
 }
 
 const MM = 72 / 25.4;
@@ -209,6 +213,9 @@ export async function cuttingPlanPdf(doc: CuttingPlanDocument): Promise<Uint8Arr
   y = tableTop + 14 + ROW * (summary.rows.length + 1) + 14;
   if (y + notes.length * 12 <= bottom) notes.forEach((n, i) => text(n, left, y + i * 12, 8, { color: muted, max: contentW }));
 
+  const flat = doc.textures;
+  const filler = flat && await pdfFills(pdf, flat.tile, nesting.boards.map((b) => flat.of(b)));
+
   /* One page per distinct sheet ------------------------------------------------------------------- */
 
   for (const b of nesting.boards) {
@@ -285,7 +292,7 @@ export async function cuttingPlanPdf(doc: CuttingPlanDocument): Promise<Uint8Arr
         ...(o.dash ? { borderDashArray: o.dash } : {}),
       });
     /** A centred label, turned when the rectangle is taller than wide and only fits that way; left out when it fits neither way. */
-    const label = (lines: Array<{ s: string; size: number; font: PDFFont; color: RGB }>, rx: number, ry: number, rw: number, rh: number): void => {
+    const label = (lines: Array<{ s: string; size: number; font: PDFFont; color: RGB }>, rx: number, ry: number, rw: number, rh: number, plate = false): void => {
       const w = rw * s - 3;
       const h = rh * s - 2;
       const textW = Math.max(...lines.map((l) => width(l.s, l.size, l.font)));
@@ -293,11 +300,16 @@ export async function cuttingPlanPdf(doc: CuttingPlanDocument): Promise<Uint8Arr
       const flat = textW <= w && textH <= h;
       const turned = !flat && textW <= h && textH <= w;
       if (!flat && !turned) {
-        if (lines.length > 1) label(lines.slice(0, 1), rx, ry, rw, rh);
+        if (lines.length > 1) label(lines.slice(0, 1), rx, ry, rw, rh, plate);
         return;
       }
       const cx = X(rx + rw / 2);
       const cy = Y(ry + rh / 2);
+      // Over a texture the names sit on a plate.
+      if (plate) {
+        const [pw, ph] = flat ? [textW + 5, textH + 1.5] : [textH + 1.5, textW + 5];
+        page.drawRectangle({ x: cx - pw / 2, y: cy - ph / 2, width: pw, height: ph, color: white, opacity: 0.88 });
+      }
       let off = textH / 2;
       for (const l of lines) {
         const str = clean(l.s);
@@ -316,11 +328,16 @@ export async function cuttingPlanPdf(doc: CuttingPlanDocument): Promise<Uint8Arr
       label([{ s: `${t.sheets.offcut} ${fig(o.length)} × ${fig(o.width)}`, size: 6.5, font: regular, color: muted }], o.x, o.y, o.length, o.width);
     }
     const fill = hex(board?.color);
-    const on = lightOn(board?.color) ? white : ink;
+    const over = flat?.of(b);
+    // The texture runs over the whole sheet: the pieces are cut out of it.
+    const textured = filler?.({ scale: s, x, top: PAGE.h - top });
     for (const p of sheet.placements) {
-      rect(p.x, p.y, p.length, p.width, { fill, border: muted, borderWidth: 0.5 });
+      const corners = [[p.x, p.y], [p.x + p.length, p.y], [p.x + p.length, p.y + p.width], [p.x, p.y + p.width]].map(([cx, cy]) => [X(cx!), Y(cy!)] as const);
+      const plate = textured && over ? textured.fill(page, corners, over, PAST_CUT) : false;
+      const on = plate || !lightOn(over?.color ?? board?.color) ? ink : white;
+      rect(p.x, p.y, p.length, p.width, { ...(textured ? {} : { fill }), border: muted, borderWidth: 0.5 });
       const size = `${fig(p.rotated ? p.width : p.length)} × ${fig(p.rotated ? p.length : p.width)}`;
-      label([{ s: `${p.partId}${p.rotated ? "*" : ""}`, size: 7.5, font: bold, color: on }, { s: size, size: 6, font: regular, color: on }], p.x, p.y, p.length, p.width);
+      label([{ s: `${p.partId}${p.rotated ? "*" : ""}`, size: 7.5, font: bold, color: on }, { s: size, size: 6, font: regular, color: on }], p.x, p.y, p.length, p.width, plate);
     }
     sheet.cuts.forEach((cut, i) => {
       const mid = cut.pos + nesting.kerf / 2;

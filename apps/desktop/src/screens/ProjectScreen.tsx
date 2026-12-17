@@ -73,7 +73,7 @@ import { useNesting } from "../lib/nesting";
 import { meubleSource, type ProjectAsset, type ProjectInput } from "../lib/projects";
 import type { Scene } from "@timbr/project-file";
 import { useSession, withStep, type Step } from "../lib/session";
-import { useFinishOf } from "../lib/textures/service";
+import { finishOfDesign, useFinishOf, type FinishOf } from "../lib/textures/service";
 import { PieceTextureDialog } from "../components/textures/PieceTextureDialog";
 import { piecesOfLine, takesTexture, type PieceEdit } from "../lib/editor/piece-texture";
 import { CHECKS_UI, LIBRARY_UI, MACHINING_UI } from "../lib/features";
@@ -690,7 +690,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
       <ProjectFileMenu path={file.path} onSave={() => void saveFile("save")} onSaveAs={() => void saveFile("saveAs")} onAdd={file.path ? () => nav.addToWorkspace(projectId) : undefined} onDiscard={unsaved && !readOnly ? askDiscard : undefined}
         onReadDrawing={readDrawing} onAddToLibrary={LIBRARY_UI ? () => void toLibrary() : undefined} />
       {build && (
-        <ExportMenu project={showAll || !multi ? project.name : tm.ofProject(project.name, meuble.name)} build={build} profile={profile} finishOf={finishOf}
+        <ExportMenu project={showAll || !multi ? project.name : tm.ofProject(project.name, meuble.name)} build={build} profile={profile} finishOf={finishOf} textures={flatTextures}
           meubles={multi ? () => meubleBuilds(projectDesign, profile) : undefined}
           sheet={{ name: project.name, customer: project.customer, renders: scene.renders, thumbnail: scene.thumbnailRender, readAsset }}
           disabled={current ? null : t.editor.incompleteHint} planReason={t.sheets.optimising} />
@@ -1037,10 +1037,11 @@ function changedMeuble(before: ProjectDesignInput, after: ProjectDesignInput): s
 }
 
 /** Every meuble's build with its name (the client sheet's sections); a meuble the engine rejects is left out. */
-function meubleBuilds(project: ProjectDesignInput, profile: CompanyProfile): { name: string; build: Build }[] {
+function meubleBuilds(project: ProjectDesignInput, profile: CompanyProfile): { name: string; build: Build; finishOf: FinishOf }[] {
   return project.meubles.flatMap((m) => {
-    const r = evaluate(meubleDesign(project, m.id), profile, false);
-    return r.build ? [{ name: m.name, build: r.build }] : [];
+    const design = meubleDesign(project, m.id);
+    const r = evaluate(design, profile, false);
+    return r.build ? [{ name: m.name, build: r.build, finishOf: finishOfDesign(design, profile) }] : [];
   });
 }
 
