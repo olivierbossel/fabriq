@@ -319,3 +319,10 @@ Every board of a cabinet SHALL be deletable, with the Delete key or from the bar
 #### Scenario: Deleting a side
 - **WHEN** the user clicks the left side and presses Delete
 - **THEN** the side is gone and the menu offers to put it back
+
+### Requirement: Wall units follow
+When an edit moves floor cabinets (one added, removed, or given another width or a filler), the cabinets raised above them SHALL move with the floor cabinet under them, in the same undo step, unless raised cabinets would then overlap.
+
+#### Scenario: Cabinet added before a wall unit
+- **WHEN** a 1200 mm cabinet is added before a base unit with a wall unit over it
+- **THEN** the wall unit moves 1200 mm to the right and stays over that base unit
