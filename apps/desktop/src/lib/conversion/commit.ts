@@ -1,4 +1,5 @@
-import { addMeuble, meubleDesign, projectOf, type ProjectDesignInput } from "@timbr/engine";
+import { addMeuble, meubleDesign, projectOf, type CompanyProfile, type DesignInput, type ProjectDesignInput } from "@timbr/engine";
+import { apart, type Apart } from "../editor/apart";
 import { sha256Hex, type ProjectAsset, type ProjectStore } from "../projects";
 import { RECORD_MEDIA_TYPE, recordBytes, toRecord, type ConversionRecord } from "./record";
 import { versionOf, type ConversionState } from "./session";
@@ -27,6 +28,7 @@ export interface CommitInput {
   page?: number | undefined;
   /** The meuble's name (made unique in the project; an update keeps the meuble's own name). */
   meubleName: string;
+  profile: CompanyProfile;
 }
 
 export interface CommitDeps {
@@ -40,6 +42,8 @@ export interface Committed {
   projectName: string;
   meubleId: string;
   meubleName: string;
+  /** The cabinets that were read in the same place as another one, and moved. */
+  apart: Apart<DesignInput>;
 }
 
 /** The conversion record asset of a meuble, if it has one. */
@@ -61,6 +65,8 @@ export async function commitConversion(deps: CommitDeps, input: CommitInput): Pr
   const { store } = deps;
   const version = versionOf(input.session, input.kept);
   if (!version) throw new Error(`no version ${input.kept}`);
+  // The record keeps the reading as it is; the unit is built without two cabinets in the same place.
+  const placed = apart(null, version.design, input.profile);
   const sha = await sha256Hex(input.drawing.bytes);
   const record = toRecord(input.session, { source: sha, fileName: input.drawing.name, page: input.page, kept: input.kept });
 
@@ -72,7 +78,7 @@ export async function commitConversion(deps: CommitDeps, input: CommitInput): Pr
   if (input.target.kind === "new") {
     const p = await store.create({
       name: input.target.name, customer: input.target.customer, notes: input.target.notes,
-      design: projectOf(version.design, input.meubleName, { sourceAssetSha: sha }),
+      design: projectOf(placed.design, input.meubleName, { sourceAssetSha: sha }),
     });
     created = true;
     projectId = p.id;
@@ -85,7 +91,7 @@ export async function commitConversion(deps: CommitDeps, input: CommitInput): Pr
     if (!stored) throw new Error(`no project ${projectId}`);
     projectName = stored.name;
     if (input.target.kind === "add") {
-      const r = addMeuble(stored.design, version.design, input.meubleName, { sourceAssetSha: sha });
+      const r = addMeuble(stored.design, placed.design, input.meubleName, { sourceAssetSha: sha });
       design = r.project;
       meubleId = r.id;
     } else {
@@ -97,7 +103,7 @@ export async function commitConversion(deps: CommitDeps, input: CommitInput): Pr
       const own = meubleDesign(stored.design, id).defaults;
       // Its cabinets and its trims (fascias, plinths, fillers) are the reading's, built as a new meuble would be: the old
       // trims referred to the old cabinets and go with them.
-      const read = addMeuble({ ...stored.design, meubles: [] }, version.design, m.name, { id }).project.meubles[0]!;
+      const read = addMeuble({ ...stored.design, meubles: [] }, placed.design, m.name, { id }).project.meubles[0]!;
       design = {
         ...stored.design,
         meubles: stored.design.meubles.map((x) => {
@@ -135,5 +141,5 @@ export async function commitConversion(deps: CommitDeps, input: CommitInput): Pr
   }
   if (created) await store.save(projectId); // a new project is stored at once
   const meuble = design.meubles.find((m) => m.id === meubleId)!;
-  return { projectId, projectName, meubleId, meubleName: meuble.name };
+  return { projectId, projectName, meubleId, meubleName: meuble.name, apart: placed };
 }

@@ -1,10 +1,11 @@
-import { meubleDesign, migrateDesign, projectOf, withValueAtPath, type DesignInput, type DesignV1Input } from "@timbr/engine";
+import { cabinetOverlaps, meubleDesign, migrateDesign, parseDesign, parseProfile, projectOf, sampleSwissWorkshop, withValueAtPath, type DesignInput, type DesignV1Input } from "@timbr/engine";
 import { describe, expect, it } from "vitest";
 import { localProjectStore, memoryAssetBlobs, type ProjectStore } from "../projects";
 import { commitConversion, recordAsset, writeRecord, type CommitDeps } from "./commit";
 import { parseRecord, RECORD_MEDIA_TYPE, toCheck, toRecord, withConfirmed } from "./record";
 import { conversionReducer as reduce, initialConversion, type ConversionAction, type ConversionState } from "./session";
 
+const profile = parseProfile(sampleSwissWorkshop);
 const v1: DesignV1Input = {
   schemaVersion: 1,
   cabinets: [{ id: "c1", name: "Sideboard", width: 1200, height: 800, depth: 450, columns: [{ sections: [{ kind: "drawers", drawers: 3 }] }] }],
@@ -35,7 +36,7 @@ describe("commitConversion", () => {
   it("adds the version as a new meuble with its drawing and record", async () => {
     const { store, deps } = setup();
     const p = await existing(store);
-    const r = await commitConversion(deps, { target: { kind: "add", projectId: p.id }, session, kept: 1, drawing: drawing(), meubleName: "Tall unit" });
+    const r = await commitConversion(deps, { target: { kind: "add", projectId: p.id }, session, kept: 1, drawing: drawing(), meubleName: "Tall unit", profile });
     const after = (await store.get(p.id))!;
     expect(after.design.meubles.map((m) => m.name)).toEqual(["Bookcase", "Tall unit"]);
     expect(r).toMatchObject({ projectId: p.id, projectName: "Dupont kitchen", meubleName: "Tall unit" });
@@ -48,7 +49,7 @@ describe("commitConversion", () => {
 
   it("creates a new project with the version as its only meuble", async () => {
     const { store, deps } = setup();
-    const r = await commitConversion(deps, { target: { kind: "new", name: "tall-unit", customer: "Muller", notes: "" }, session, kept: 1, drawing: drawing(), meubleName: "Tall unit" });
+    const r = await commitConversion(deps, { target: { kind: "new", name: "tall-unit", customer: "Muller", notes: "" }, session, kept: 1, drawing: drawing(), meubleName: "Tall unit", profile });
     const p = (await store.get(r.projectId))!;
     expect(p).toMatchObject({ name: "tall-unit", customer: "Muller" });
     expect(p.design.meubles).toHaveLength(1);
@@ -59,9 +60,9 @@ describe("commitConversion", () => {
     const { store, deps } = setup();
     const p = await existing(store);
     const id = p.design.meubles[0]!.id;
-    await commitConversion(deps, { target: { kind: "update", projectId: p.id, meubleId: id }, session, kept: 1, drawing: drawing("a"), meubleName: "x" });
+    await commitConversion(deps, { target: { kind: "update", projectId: p.id, meubleId: id }, session, kept: 1, drawing: drawing("a"), meubleName: "x", profile });
     const wider = run(session, { type: "edit", design: withValueAtPath(d1, "cabinets.0.width", 1500)!, at: 2 });
-    await commitConversion(deps, { target: { kind: "update", projectId: p.id, meubleId: id }, session: wider, kept: 2, drawing: drawing("b"), meubleName: "x" });
+    await commitConversion(deps, { target: { kind: "update", projectId: p.id, meubleId: id }, session: wider, kept: 2, drawing: drawing("b"), meubleName: "x", profile });
     const after = (await store.get(p.id))!;
     expect(after.design.meubles).toHaveLength(1);
     expect(after.design.meubles[0]!.name).toBe("Bookcase");
@@ -72,6 +73,20 @@ describe("commitConversion", () => {
     expect(parseRecord(await store.readAsset(p.id, recordAsset(assets, id)!.sha256))!.kept).toBe(2);
   });
 
+  it("builds the unit without two cabinets read in the same place, and keeps the reading in the record", async () => {
+    const { store, deps } = setup();
+    const box = (id: string, height: number, x?: number) => ({ id, width: 600, height, depth: 400, columns: [{ id: "a", root: { id: "r" } }], ...(x === undefined ? {} : { placement: { x, y: 0, z: 1400 } }) });
+    const read: DesignInput = { schemaVersion: 2, cabinets: [box("t", 2200), box("b", 800), box("w1", 600, 0), box("w2", 600, 100)] };
+    const s = run(initialConversion, { type: "reading", started: 0, rework: false }, { type: "read", design: read, notes: [], uncertain: [], at: 1, model: "m" });
+    const r = await commitConversion(deps, { target: { kind: "new", name: "n", customer: "", notes: "" }, session: s, kept: 1, drawing: drawing(), meubleName: "U", profile });
+    const built = meubleDesign((await store.get(r.projectId))!.design, r.meubleId);
+    expect(cabinetOverlaps(parseDesign(built), profile)).toEqual([]);
+    expect(built.cabinets).toHaveLength(4);
+    expect([...r.apart.moved, ...r.apart.ended].sort()).toEqual(["w1", "w2"]);
+    const rec = parseRecord(await store.readAsset(r.projectId, recordAsset(await store.listAssets(r.projectId), r.meubleId)!.sha256))!;
+    expect(JSON.stringify(rec)).toContain('"x":100');
+  });
+
   it("updates a meuble whose trims refer to cabinets the reading does not have", async () => {
     const { store, deps } = setup();
     const p = await existing(store);
@@ -80,7 +95,7 @@ describe("commitConversion", () => {
     const c10 = { ...m.cabinets[0]!, id: "c10" };
     const withTrim = { ...p.design, meubles: [{ ...m, cabinets: [...m.cabinets, c10], trims: [{ id: "f", kind: "filler" as const, cabinet: "c10", side: "left" as const, width: 40 }] }] };
     await store.update(p.id, { design: withTrim });
-    await commitConversion(deps, { target: { kind: "update", projectId: p.id, meubleId: id }, session, kept: 1, drawing: drawing("a"), meubleName: "x" });
+    await commitConversion(deps, { target: { kind: "update", projectId: p.id, meubleId: id }, session, kept: 1, drawing: drawing("a"), meubleName: "x", profile });
     const after = (await store.get(p.id))!.design.meubles[0]!;
     expect(after.cabinets.map((c) => c.id)).toEqual(["c1"]);
     expect(after).not.toHaveProperty("trims");
@@ -91,18 +106,18 @@ describe("commitConversion", () => {
     const { store } = setup();
     const p = await existing(store);
     const deps: CommitDeps = { store, save: async () => { throw new Error("disk full"); } };
-    await expect(commitConversion(deps, { target: { kind: "add", projectId: p.id }, session, kept: 1, drawing: drawing(), meubleName: "T" })).rejects.toThrow("disk full");
+    await expect(commitConversion(deps, { target: { kind: "add", projectId: p.id }, session, kept: 1, drawing: drawing(), meubleName: "T", profile })).rejects.toThrow("disk full");
     expect(await store.listAssets(p.id)).toEqual([]);
     expect((await store.get(p.id))!.design.meubles).toHaveLength(1);
 
-    await expect(commitConversion(deps, { target: { kind: "new", name: "n", customer: "", notes: "" }, session, kept: 1, drawing: drawing(), meubleName: "T" })).rejects.toThrow();
+    await expect(commitConversion(deps, { target: { kind: "new", name: "n", customer: "", notes: "" }, session, kept: 1, drawing: drawing(), meubleName: "T", profile })).rejects.toThrow();
     expect((await store.list()).map((x) => x.name)).toEqual(["Dupont kitchen"]);
   });
 
   it("refuses an unknown version or project", async () => {
     const { deps } = setup();
-    await expect(commitConversion(deps, { target: { kind: "add", projectId: "nope" }, session, kept: 1, drawing: drawing(), meubleName: "T" })).rejects.toThrow();
-    await expect(commitConversion(deps, { target: { kind: "new", name: "n", customer: "", notes: "" }, session, kept: 7, drawing: drawing(), meubleName: "T" })).rejects.toThrow();
+    await expect(commitConversion(deps, { target: { kind: "add", projectId: "nope" }, session, kept: 1, drawing: drawing(), meubleName: "T", profile })).rejects.toThrow();
+    await expect(commitConversion(deps, { target: { kind: "new", name: "n", customer: "", notes: "" }, session, kept: 7, drawing: drawing(), meubleName: "T", profile })).rejects.toThrow();
   });
 });
 
