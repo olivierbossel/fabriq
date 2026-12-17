@@ -1,10 +1,10 @@
 import type { PartLayout, ResolvedCabinet } from "@timbr/engine";
 import { elevationGeometry } from "../elevation-geometry";
 import { openPoint, sceneBox, type Vec3, turnedPoint } from "../preview3d";
-import { frontMotions, sceneHandles, type FrontMotion, type SceneHandle } from "./motion";
+import { frontMotions, isRailMotion, sceneHandles, type FrontMotion, type SceneHandle } from "./motion";
 
 /**
- * Collision-free open fronts. Every moving front (door, flap, drawer, inner drawer, pull-out shelf) is a set of oriented boxes: its
+ * Collision-free open fronts. Every moving front (door, flap, drawer, inner drawer, pull-out shelf, fold-down or pull-out clothes rail) is a set of oriented boxes: its
  * parts and its handle, turned about its hinge or slid out. The resolver gives each requested front the pose its
  * hardware allows, then brings poses back until no two open fronts overlap and no open front meets a still part, a
  * closed front, the floor or an obstacle of the room (walls, ceiling, room objects), along its whole opening:
@@ -25,7 +25,7 @@ export interface OBB {
   e: Vec3;
 }
 
-export type FrontKind = "door" | "flap" | "drawer" | "inner" | "pullout";
+export type FrontKind = "door" | "flap" | "drawer" | "inner" | "pullout" | "rail";
 
 /** A moving front as listed for the user. */
 export interface FrontInfo {
@@ -39,7 +39,7 @@ export interface FrontInfo {
   leaf: "left" | "right" | null;
   /** 1-based among the fronts of the same kind (and leaf) in the column, from the top; 0 when it is the only one. */
   ordinal: number;
-  /** Doors or flaps in front of it (an inner drawer or pull-out behind its door): they must open for it to slide out. */
+  /** Doors or flaps in front of it (an inner drawer, pull-out or rail behind its door): they must open for it to come out. */
   behind: string[];
 }
 
@@ -128,7 +128,7 @@ export function obbOverlap(a: OBB, b: OBB, tol = TOLERANCE): boolean {
 
 /** The motion scaled to a fraction of its full opening (0: closed). */
 export function scaleMotion(m: FrontMotion, k: number): FrontMotion {
-  return m.kind === "slide" ? { kind: "slide", distance: m.distance * k } : { ...m, angle: m.angle * k };
+  return m.kind === "slide" ? { ...m, distance: m.distance * k } : { ...m, angle: m.angle * k };
 }
 
 /** A box of a front moved by its motion (scaled to the pose). */
@@ -177,6 +177,7 @@ export function furnitureBoxes(layout: PartLayout, motions: ReadonlyMap<string, 
     if (motions.has(p.source)) add(p.source, o);
     else keep(o, p.cabinetId);
   }
+  for (const [source, m] of motions) for (const b of m.boxes ?? []) add(source, { c: b.center, u: IDENTITY, e: [b.size[0] / 2, b.size[1] / 2, b.size[2] / 2] });
   for (const h of handles) {
     if (h.flat) continue;
     if (motions.has(h.source)) add(h.source, handleOBB(h));
@@ -226,18 +227,18 @@ function passesThrough(layout: PartLayout, fronts: ReadonlyMap<string, readonly 
 }
 
 /**
- * For each drawer or pull-out, the doors and flaps in front of it: those whose closed boxes lie in the path it slides
- * along (from closed to fully out).
+ * For each drawer, pull-out or rail, the doors and flaps in front of it: those whose closed boxes lie in its path (from
+ * closed to fully out).
  */
 export function frontCovers(layout: PartLayout, motions: ReadonlyMap<string, FrontMotion>, handles: readonly SceneHandle[]): Map<string, string[]> {
   const { fronts } = furnitureBoxes(layout, motions, handles);
   const through = passesThrough(layout, new Map([...fronts].map(([s, list]) => [s, list.map(place)])));
-  const turns = [...fronts].filter(([s]) => motions.get(s)!.kind === "turn").map(([s, list]) => [s, list.map(place)] as const);
+  const turns = [...fronts].filter(([s]) => motions.get(s)!.kind === "turn" && !isRailMotion(motions.get(s))).map(([s, list]) => [s, list.map(place)] as const);
   const out = new Map<string, string[]>();
   for (const [source, list] of fronts) {
     const m = motions.get(source)!;
-    if (m.kind !== "slide" || m.distance <= 0) continue;
-    const path = list.map((o) => place({ c: [o.c[0], o.c[1], o.c[2] + m.distance / 2], u: o.u, e: [o.e[0], o.e[1], o.e[2] + m.distance / 2] }));
+    if (m.kind === "turn" ? !isRailMotion(m) : m.distance <= 0) continue;
+    const path = m.kind === "turn" ? Array.from({ length: 2 * SWEEP_STEPS }, (_, i) => list.map((o) => place(poseOBB(o, scaleMotion(m, (i + 1) / (2 * SWEEP_STEPS)))))).flat() : list.map((o) => place({ c: [o.c[0], o.c[1], o.c[2] + m.distance / 2], u: o.u, e: [o.e[0], o.e[1], o.e[2] + m.distance / 2] }));
     const by = turns.filter(([s, boxes]) => !through.front(source, s) && hits(path, boxes)).map(([s]) => s);
     if (by.length) out.set(source, by);
   }
@@ -267,8 +268,8 @@ export function frontList(
       listed.add(f.source);
     }
     for (const s of g.shelves) {
-      if (s.kind !== "pullout" || !motions.has(s.source)) continue;
-      add(s.source, "pullout", null, s.z, s.x1);
+      if ((s.kind !== "pullout" && s.kind !== "rail") || !motions.has(s.source)) continue;
+      add(s.source, s.kind, null, s.z, s.x1);
       listed.add(s.source);
     }
     // Inner drawers are not on the elevation (their door is): their fronts come from the layout.
@@ -289,7 +290,7 @@ export function frontList(
   return out.map(({ top: _t, x: _x, ...f }) => {
     const n = (seen.get(key(f)) ?? 0) + 1;
     seen.set(key(f), n);
-    return { ...f, ordinal: counts.get(key(f))! > 1 || f.kind === "drawer" || f.kind === "inner" || f.kind === "pullout" ? n : 0 };
+    return { ...f, ordinal: counts.get(key(f))! > 1 || f.kind === "drawer" || f.kind === "inner" || f.kind === "pullout" || f.kind === "rail" ? n : 0 };
   });
 }
 
@@ -405,7 +406,7 @@ function resolveWith(input: ResolveInput, dropped: ReadonlySet<string>): { out: 
   // drawer still slides out past them (checked along its whole travel).
   const need = new Map<string, number>();
   const topMover = movers.find((m) => m.source === top);
-  if (topMover && !topMover.turn) {
+  if (topMover && behind.has(topMover.source)) {
     for (const d of behind.get(topMover.source) ?? []) {
       const door = movers.find((m) => m.source === d);
       if (!door) continue;
@@ -493,7 +494,7 @@ function resolveWith(input: ResolveInput, dropped: ReadonlySet<string>): { out: 
       // A door opens less, then a drawer comes out less, then the lower one stays closed, unless the higher one
       // could not stay open in front of it (a pull-out behind its door): then the higher one does. A door with a
       // drawer out behind it does not open less (the drawer would meet it): the other front gives way.
-      const holding = (m: Mover) => m.turn && open.some((x) => !x.turn && covering(m.source, x.source));
+      const holding = (m: Mover) => m.turn && open.some((x) => covering(m.source, x.source));
       // Between a hinged door and a flap, the door turns less first: a door at 90° looks right, a flap half up does not.
       const side = (m: Mover) => m.full.kind === "turn" && m.full.axis === "y";
       const turning = [lo, hi].filter((m) => m.turn && !holding(m) && room(m, k.get(m.source)!));

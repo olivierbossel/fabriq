@@ -1,7 +1,7 @@
 import { createQuote, layoutParts, parseProfile, sampleSwissWorkshop } from "@timbr/engine";
 import { describe, expect, it } from "vitest";
 import { sampleDesign } from "../sample-project";
-import { boardColor, explodeOffset, fitCamera, FALLBACK_BOARD_COLOR, mixColor, sceneBounds, sceneBox, shouldRefit, stepProgress } from "./preview3d";
+import { boardColor, explodeOffset, fitCamera, FALLBACK_BOARD_COLOR, FRONT_ROLES, mixColor, sceneBounds, sceneBox, shouldRefit, stepProgress } from "./preview3d";
 
 const profile = parseProfile(sampleSwissWorkshop);
 const quote = createQuote(sampleDesign, profile, { market: "CH", channel: "b2c", now: "2026-12-04T00:00:00Z" });
@@ -15,6 +15,11 @@ describe("3D preview helpers", () => {
     // Fronts sit at negative layout y, so in front (positive scene Z).
     expect(center[2]).toBeGreaterThan(0);
     expect(center[1]).toBe(door.z + door.dz / 2);
+  });
+
+  it("takes every piece that closes a niche for a front, and no board of the unit", () => {
+    for (const role of ["door", "flap", "front_panel", "drawer_front"]) expect(FRONT_ROLES.has(role)).toBe(true);
+    for (const role of ["filler", "fascia", "plinth", "side", "back"]) expect(FRONT_ROLES.has(role)).toBe(false);
   });
 
   it("takes board colours from the profile, with the neutral fallback", () => {

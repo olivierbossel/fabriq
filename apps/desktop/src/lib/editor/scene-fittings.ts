@@ -1,6 +1,7 @@
-import { cabinetNodes, hingeCentres, machiningOf, turnedBox, type Build, type CompanyProfile, type PlacedPart, type ResolvedRail } from "@timbr/engine";
+import { cabinetNodes, hingeCentres, machiningOf, turnedBox, type Build, type CompanyProfile, type PlacedPart } from "@timbr/engine";
 import { elevationGeometry } from "../elevation-geometry";
 import { sceneBox, turnedPoint, type Vec3 } from "../preview3d";
+import { railOpening, railParts } from "./rail";
 
 /**
  * A piece of hardware in the 3D scene (scene coordinates, mm, see `lib/preview3d.ts`): a box, or a cylinder along an
@@ -17,6 +18,10 @@ export interface SceneFitting {
   center: Vec3;
   size: Vec3;
   finish: "steel" | "black";
+  /** Belongs to a piece that opens (a rail) but stays in the cabinet: its runner, the cases of its arms. */
+  fixed?: true;
+  /** Hangs from this point of a piece that turns, and stays upright as it does: the pull rod of a wardrobe lift. */
+  hangs?: Vec3;
 }
 
 type Solid = Omit<SceneFitting, "cabinetId">;
@@ -189,7 +194,7 @@ export function sceneFittings(build: Pick<Build, "cabinets" | "layout" | "hardwa
       const rear = front - node.depth;
 
       for (const e of node.elements) {
-        if (e.type === "rail") out.push(...rail(e, { x0, x1, bottom, top: ceiling, front, rear }, place.z + e.z));
+        if (e.type === "rail") out.push(...railParts(e, railOpening(node, e, place), place.z + e.z).solids);
         // A push latch pushes a drawer from behind its box.
         if (e.type === "drawers" && e.handle.kind === "push") {
           e.fronts.forEach((_, k) => {
@@ -229,7 +234,7 @@ export function sceneFittings(build: Pick<Build, "cabinets" | "layout" | "hardwa
 
 /** A fitting of a cabinet standing square, turned with its cabinet. */
 function turnFitting(f: Solid, place: Parameters<typeof turnedPoint>[1]): Solid {
-  const t: Solid = { ...f, center: turnedPoint(f.center, place) };
+  const t: Solid = { ...f, center: turnedPoint(f.center, place), ...(f.hangs ? { hangs: turnedPoint(f.hangs, place) } : {}) };
   if (place.rotation === 180) return t;
   if (f.shape === "box") t.size = [f.size[2], f.size[1], f.size[0]];
   else if (f.axis !== "y") {
@@ -238,43 +243,4 @@ function turnFitting(f: Solid, place: Parameters<typeof turnedPoint>[1]): Solid 
     t.size = [f.size[2], f.size[1], f.size[0]];
   }
   return t;
-}
-
-/** A compartment's opening in the scene. */
-interface Opening { x0: number; x1: number; bottom: number; top: number; front: number; rear: number }
-
-/**
- * A clothes rail at height `y`: an oval tube between two supports; a fold-down one (wardrobe lift) on two arms from
- * their cases on the sides, with its pull rod; a pull-out one from front to back, hung under the board above.
- */
-function rail(e: ResolvedRail, o: Opening, y: number): Solid[] {
-  const source = e.path;
-  const steel = { source, finish: "steel" } as const;
-  const xm = (o.x0 + o.x1) / 2;
-  const zm = (o.front + o.rear) / 2;
-  const width = o.x1 - o.x0;
-  const depth = o.front - o.rear;
-  const box = (center: Vec3, size: Vec3, finish: SceneFitting["finish"] = "steel"): Solid => ({ source, shape: "box", center, size, finish });
-  if (e.kind === "pull_out") {
-    const length = Math.max(40, depth - 60);
-    const under = Math.max(y + 20, o.top - 9);
-    const posts = [zm + length / 2 - 15, zm - length / 2 + 15];
-    return [
-      { ...steel, shape: "cylinder", axis: "z", center: [xm, y, zm], size: [16, length, 16] },
-      box([xm, under, zm], [26, 18, length]),
-      ...posts.map((z): Solid => ({ ...steel, shape: "cylinder", axis: "y", center: [xm, (y + under) / 2, z], size: [10, under - y, 10] })),
-    ];
-  }
-  // In the cylinder's frame x is up once it lies across the cabinet: 30 mm high, 15 mm deep.
-  const tube = (inset: number): Solid => ({ ...steel, shape: "cylinder", axis: "x", center: [xm, y, zm], size: [30, width - 2 * inset, 15] });
-  if (e.kind === "fold_down") {
-    const low = Math.max(o.bottom + 80, y - 420);
-    return [
-      tube(26),
-      ...[o.x0 + 11, o.x1 - 11].map((x) => box([x, low, zm], [22, 150, 70], "black")),
-      ...[o.x0 + 27, o.x1 - 27].map((x) => box([x, (low + y) / 2, zm], [8, Math.max(20, y - low + 20), 22])),
-      { ...steel, shape: "cylinder", axis: "y", center: [xm, y - Math.min(260, Math.max(40, y - o.bottom - 40)) / 2, zm], size: [9, Math.min(260, Math.max(40, y - o.bottom - 40)), 9] },
-    ];
-  }
-  return [tube(4), ...[o.x0 + 4, o.x1 - 4].map((x) => box([x, y, zm], [8, 48, 26]))];
 }
