@@ -1,4 +1,4 @@
-import { downloadBytes, downloadText, expect, test } from "./fixtures";
+import { downloadBytes, downloadText, expect, MISS_MS, test } from "./fixtures";
 
 type Page = import("@playwright/test").Page;
 
@@ -102,7 +102,7 @@ async function pick(page: Page, role: string) {
   for (const y of [0.5, 0.4, 0.6, 0.3, 0.7]) {
     for (const x of [0.3, 0.7, 0.2, 0.8, 0.5]) {
       await page.mouse.click(box.x + box.width * x, box.y + box.height * y);
-      if (await expect(bar(page)).toContainText(role, { timeout: 1200 }).then(() => true, () => false)) return;
+      if (await expect(bar(page)).toContainText(role, { timeout: MISS_MS }).then(() => true, () => false)) return;
     }
   }
   throw new Error(`no ${role} found in the 3D view`);

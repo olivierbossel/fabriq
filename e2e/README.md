@@ -1,6 +1,6 @@
 # Fabriq end-to-end tests
 
-Playwright tests of the app's front end in its browser preview: the desktop app's React UI served by Vite, with
+Playwright tests of the app's front end in its browser preview: the desktop app's React UI built by Vite, with
 `platform.kind === "browser"` (projects, profile and settings in localStorage; files by download and upload).
 
 ```sh
@@ -11,7 +11,14 @@ pnpm --filter @timbr/e2e exec playwright test design   # one file
 
 The first time: `pnpm --filter @timbr/e2e exec playwright install chromium`.
 
-- Playwright starts its own Vite server on port 1530 (`--bypass-lock`, so a `pnpm dev` on 1520 can keep running).
+- Playwright builds the app into `e2e/.app` (`apps/desktop/vite.e2e.config.ts`, a few seconds) and serves it on a port of
+  its own for each checkout: a `pnpm dev` and the tests of other worktrees can run at the same time. `E2E_DEV=1` (and UI
+  mode) uses the dev server instead.
+- The modules that call the shell (`lib/folders/api.ts`, `lib/updates/api.ts`) stay apart in that build, so that a test can
+  replace them. A new one to fake goes in `FAKED` in the same file.
+- The 3D views are drawn by the graphics card on macOS and Windows. GitHub's runners have none: `E2E_SOFTWARE_GL=1` draws
+  like them, about ten times slower. There the suite is shared between three machines.
+- On a recent Mac the whole suite takes about 2 minutes with the default number of workers; more workers gain little.
 - Each test gets a fresh browser context, so an empty localStorage: a first launch with the sample project
   "Living-room wall unit" and the sample profile. Tests use roles and accessible names in English (`locale: en-US`).
 - A test fails on any uncaught error in the page (`tests/fixtures.ts`).
