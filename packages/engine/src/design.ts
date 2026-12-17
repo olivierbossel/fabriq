@@ -305,6 +305,10 @@ export const BaseSpecSchema = z.object({
   height: z.number().nonnegative().optional(),
   /** Plinth: front board set back from the carcass front. */
   setback: z.number().nonnegative().optional(),
+  /** Plinth: false when no front board stands under this cabinet (the plinth keeps its height). Omitted: there is one. */
+  front: z.literal(false).optional(),
+  /** Plinth: a new front board starts under this cabinet, even beside one on the same plinth (plinths.ts). */
+  split: z.literal(true).optional(),
   /** A notch at the back of the sides' bottom for a skirting board. */
   skirting: z.object({ height: z.number().positive(), depth: z.number().positive() }).optional(),
 });
@@ -395,7 +399,8 @@ const TrimIdSchema = z.string().min(1).regex(/^[^/]+$/, { message: "may not cont
  * that of its cabinet's fronts.
  *
  * The plinth's front board is a piece of the unit too, with no entry here: one board under every floor cabinet that
- * stands beside the next on the same plinth (`plinth-<first cabinet id>`).
+ * stands beside the next on the same plinth (`plinth-<first cabinet id>`). Where it was cut, made shorter or deleted is
+ * said by the cabinets' `base` (`split`, `front`).
  */
 export const TrimSchema = z.discriminatedUnion("kind", [
   z.object({ id: TrimIdSchema, kind: z.literal("fascia"), from: z.string().min(1), to: z.string().min(1).optional(), height: z.number().positive(), turned: z.boolean().optional(), finish: FinishSchema.optional() }),

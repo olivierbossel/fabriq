@@ -2,7 +2,7 @@ import { materialKey, materialsOf } from "@timbr/engine";
 import { decorNames, materialName } from "../../lib/textures/decor";
 import {
   addColumnAt, columnMinWidth, setTopSlope, slopeHeightRange, slopeOf, columnSizeRange, equaliseColumns, setCabinetSize, setColumnSize, lookup, merge, mirrorCabinet, nudgeUpright, remove, resolvedNodeOf, setColumnWidth, setFront, setNodeSize, split,
-  fillersOf, joinTrim, removeTrim, setFiller, setTrimRun, splitTrim, trimBeside, trimRun, unitSource, updateTrim, worktopOver, pathOfRef, TEMPLATE_IDS, updateCabinet, updateElement, type Design, type DesignRef, type Element, type Front, type FrontKind, type MaterialSlot,
+  addPlinth, fillersOf, joinPlinth, joinTrim, onPlinth, plinthBeside, plinthRun, setPlinthRun, splitPlinth, setFiller, setTrimRun, splitTrim, trimBeside, trimRun, unitSource, updateTrim, worktopOver, pathOfRef, TEMPLATE_IDS, updateCabinet, updateElement, type Design, type PlinthEdit, type TrimRun, type DesignRef, type Element, type Front, type FrontKind, type MaterialSlot,
   type ResolvedCabinet, type TemplateId, dimensionStandard, gridHeights, gridWidths, type DimensionSystem,
 } from "@timbr/engine";
 import {
@@ -101,8 +101,8 @@ const Body = ({ children }: { children: ReactNode }) => <div className="grid gri
 
 /**
  * A piece of the whole unit, not of a cabinet: a fascia (its height) or a worktop (its thickness, overhangs and board),
- * with the cabinets it runs from and to, cut in two or joined with the next one; a filler (its width, beside which cabinet) or a plinth front (the height and setback of every cabinet's plinth
- * under it). Esc goes back to the cabinet; delete removes the others.
+ * with the cabinets it runs from and to, cut in two or joined with the next one; a filler (its width, beside which cabinet) or a plinth
+ * front (where it runs, and the height and setback of the plinth of every cabinet over it). Esc goes back to the cabinet.
  */
 function TrimPanel({ id }: { id: string }) {
   const api = useEditor();
@@ -117,10 +117,7 @@ function TrimPanel({ id }: { id: string }) {
   };
   const line = api.build.parts.find((p) => p.sources.includes(unitSource(id)));
   const facts = line && (line.quantity > 1 ? u.joined(line.quantity, mm(line.length, intl)) : u.length(mm(line.length, intl)));
-  const remove = () => {
-    api.apply(removeTrim(design, id));
-    back();
-  };
+  const remove = () => api.removePiece(id);
   const cabinetSelect = (label: string, value: string, options: string[], onChange: (v: string) => void, placeholder?: string) => (
     <div className="grid gap-1.5">
       <Label className="text-xs text-muted-foreground">{label}</Label>
@@ -131,11 +128,38 @@ function TrimPanel({ id }: { id: string }) {
     </div>
   );
 
+  /** Where a piece runs: from and to which cabinet, cut after one, joined with the piece that follows. */
+  const runOf = (run: TrimRun, on: { onRun: (from: string, to: string) => void; onCut: (after: string) => void; onJoin: (() => void) | null }) => {
+    const [a, b] = [run.options.indexOf(run.from), run.options.indexOf(run.to)];
+    return (
+      <>
+        <div className="grid grid-cols-2 gap-3">
+          {cabinetSelect(u.from, run.from, run.options.slice(0, b + 1), (v) => on.onRun(v, run.to))}
+          {cabinetSelect(u.to, run.to, run.options.slice(a), (v) => on.onRun(run.from, v))}
+        </div>
+        {b > a && (
+          <div className="grid gap-1.5">
+            {cabinetSelect(u.cut, "", run.options.slice(a, b), on.onCut, u.cutPick)}
+            <p className="text-xs text-muted-foreground">{u.cutHint}</p>
+          </div>
+        )}
+        {on.onJoin && <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={on.onJoin}>{u.join}</Button>}
+      </>
+    );
+  };
+
   if (!trim) {
     // A plinth front: one board under the floor cabinets beside each other on the same plinth.
     const under = api.build.cabinets.filter((c) => c.plinthId === id);
     const first = under[0];
     if (!first) return null;
+    const { cabinets } = api.build;
+    const run = plinthRun(design, cabinets, id);
+    // The board is named after its first cabinet: a new start is a new name.
+    const edit = (e: PlinthEdit) => {
+      api.apply(e.design);
+      api.selectTrim(e.id);
+    };
     const setBase = (patch: { height?: number; setback?: number }) => {
       let next = design;
       for (const c of under) {
@@ -146,13 +170,18 @@ function TrimPanel({ id }: { id: string }) {
     };
     return (
       <>
-        <Header title={u.plinth} info={u.plinthHint} onBack={back} deleteReason={u.keep} />
+        <Header title={u.plinth} info={u.plinthHint} onBack={back} onDelete={remove} />
         <Body>
           <p className="text-sm text-muted-foreground">{u.under(under.length)}{facts ? ` · ${facts}` : ""}</p>
           <div className="grid grid-cols-2 gap-3">
             <MmField label={u.height} value={first.baseHeight} min={1} max={300} onCommit={(v) => setBase({ height: v })} />
             <MmField label={u.setback} value={first.base.setback} min={0} max={200} onCommit={(v) => setBase({ setback: v })} />
           </div>
+          {run && runOf(run, {
+            onRun: (from, to) => edit(setPlinthRun(design, cabinets, id, from, to)),
+            onCut: (after) => edit(splitPlinth(design, cabinets, id, after)),
+            onJoin: plinthBeside(design, cabinets, id) ? () => edit(joinPlinth(design, cabinets, id)) : null,
+          })}
         </Body>
       </>
     );
@@ -176,25 +205,14 @@ function TrimPanel({ id }: { id: string }) {
     );
   }
 
+  const path = `trims.${design.trims!.indexOf(trim)}`;
   // A fascia or a worktop runs along one top line: it starts and ends on cabinets of that run, left to right.
   const run = trimRun(design, trim);
-  const path = `trims.${design.trims!.indexOf(trim)}`;
-  const within = run ? run.options.slice(run.options.indexOf(run.from), run.options.indexOf(run.to)) : [];
-  const runFields = run && (
-    <>
-      <div className="grid grid-cols-2 gap-3">
-        {cabinetSelect(u.from, run.from, run.options.slice(0, run.options.indexOf(run.to) + 1), (v) => api.apply(setTrimRun(design, id, v, run.to)))}
-        {cabinetSelect(u.to, run.to, run.options.slice(run.options.indexOf(run.from)), (v) => api.apply(setTrimRun(design, id, run.from, v)))}
-      </div>
-      {within.length > 0 && (
-        <div className="grid gap-1.5">
-          {cabinetSelect(u.cut, "", within, (v) => api.apply(splitTrim(design, id, v)), u.cutPick)}
-          <p className="text-xs text-muted-foreground">{u.cutHint}</p>
-        </div>
-      )}
-      {trimBeside(design, trim) && <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => api.apply(joinTrim(design, id))}>{u.join}</Button>}
-    </>
-  );
+  const runFields = run && runOf(run, {
+    onRun: (from, to) => api.apply(setTrimRun(design, id, from, to)),
+    onCut: (after) => api.apply(splitTrim(design, id, after)),
+    onJoin: trimBeside(design, trim) ? () => api.apply(joinTrim(design, id)) : null,
+  });
 
   if (trim.kind === "worktop") {
     const resolved = api.build.cabinets.find((c) => c.worktop?.id === id)?.worktop;
@@ -330,7 +348,9 @@ function CabinetMenu({ cabinet, open }: { cabinet: ResolvedCabinet; open: (p: Pa
                 onClick={() => put(putWorktop(api.design, cabinet.id, api.profile, api.build))} />
               <UnitPiece label={t.ed.unit.fascia} there={!!cabinet.fasciaOver} add={t.keys.a.addFascia} keys={KEYMAP.design.addFascia}
                 onClick={() => put(putFascia(api.design, cabinet.id, api.build))} />
-              {cabinet.plinthId && <UnitPiece label={t.ed.unit.plinth} there onClick={() => api.selectTrim(cabinet.plinthId!)} />}
+              {onPlinth(cabinet) && (
+                <UnitPiece label={t.ed.unit.plinth} there={!!cabinet.plinthId} add={t.ed.unit.addPlinth} onClick={() => put(addPlinth(api.design, api.build.cabinets, cabinet.id))} />
+              )}
             </div>
           </div>
         </div>
@@ -499,7 +519,10 @@ function CabinetPanelView({ panel, cabinet, back }: { panel: CabinetPanel; cabin
     const base = cab.base ?? { kind: cabinet.base.kind };
     body = (
       <>
-        <OptionCards label={t.ed.base.kind} value={base.kind} onChange={(k) => set({ base: { ...base, kind: k } })}
+        <OptionCards label={t.ed.base.kind} value={base.kind} onChange={(k) => {
+          const { front: _, split: __, ...own } = base;
+          set({ base: { ...own, kind: k } });
+        }}
           options={(["plinth", "feet", "none"] as const).map((k) => ({ value: k, label: t.ed.base[k], picture: `base_${k}` as PictureName }))} />
         {base.kind !== "none" && (
           <div className="grid grid-cols-2 gap-3">

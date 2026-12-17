@@ -21,6 +21,8 @@ export interface EditorApi {
   /** The piece of the unit selected instead (a fascia, a filler or a plinth front: its trim id), or null. */
   trim: string | null;
   selectTrim: (id: string | null) => void;
+  /** Deletes a piece of the unit; for a plinth front, asks first what its cabinets stand on. */
+  removePiece: (id: string) => void;
   /** Records a change as one undo step and optionally selects something. */
   apply: (next: Design, select?: Selection) => void;
   /** A drag under way: shows `next` without recording it; null cancels. */

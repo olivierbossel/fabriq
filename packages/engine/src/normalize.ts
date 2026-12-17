@@ -984,7 +984,7 @@ export function resolveCabinet(cab: Cabinet, profile: CompanyProfile, messages: 
     r.fasciaRun = { x: -r.fillers.left, length: round1(r.fillers.left + cab.width + r.fillers.right) };
     r.fasciaOver = { id: fascia.id, height: fascia.height };
   }
-  if (baseKind === "plinth" && baseHeight > 0) {
+  if (baseKind === "plinth" && baseHeight > 0 && cab.base?.front !== false) {
     r.plinthFront = { id: plinthId(cab.id), x: -r.fillers.left, length: round1(r.fillers.left + cab.width + r.fillers.right) };
     r.plinthId = r.plinthFront.id;
   }

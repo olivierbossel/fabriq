@@ -1,6 +1,6 @@
 import type { Build, CompanyProfile, Design, HandleRef, MaterialRef, PieceRef, Redistribution } from "@timbr/engine";
 import { sceneFittings } from "../../lib/editor/scene-fittings";
-import { addElementAt, equaliseColumns, lookup, columnSizeRange, removeTrim, setCabinetWidth, setColumnSize, setFront, split, trimIdOfSource, unitSource, type NewElement } from "@timbr/engine";
+import { addElementAt, equaliseColumns, lookup, columnSizeRange, plinthCabinet, removePlinth, removeTrim, setCabinetWidth, setColumnSize, setFront, split, trimIdOfSource, unitSource, type NewElement } from "@timbr/engine";
 import { Redo2, Undo2 } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -168,6 +168,14 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
     setTrim(put.id);
   }, [apply]);
 
+  // Deletes a piece of the unit. A plinth front leaves a question first: what its cabinets stand on.
+  const [askPlinth, setAskPlinth] = useState<string | null>(null);
+  const removePiece = useCallback((id: string) => {
+    if (plinthCabinet(id) !== null) return setAskPlinth(id);
+    apply(removeTrim(design, id));
+    setTrim(null);
+  }, [design, apply]);
+
   // A pointer drag under way in the elevation: Escape then cancels the drag instead of going up a level.
   const dragging = useRef(false);
   const draftRef = useRef<Design | null>(null);
@@ -205,6 +213,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
     select: setSelection,
     trim,
     selectTrim: setTrim,
+    removePiece,
     apply,
     preview: setDraft,
     commit,
@@ -221,7 +230,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
     hasGlass: profile.boards.some((b) => b.kind === "glass"),
     dragging,
     guesses,
-  }), [shown, profile, shownBuild, cabinetId, sel, trim, apply, commit, tab, setTab, panel, changeWidth, recentBoards, recentHandles, addGenericPanels, guesses]);
+  }), [shown, profile, shownBuild, cabinetId, sel, trim, removePiece, apply, commit, tab, setTab, panel, changeWidth, recentBoards, recentHandles, addGenericPanels, guesses]);
 
   // The selected niche (a compartment without parts of its own) takes the quick-add keys.
   const niche = sel.kind === "compartment" && !lookup(design, sel.ref).hit?.node.split ? sel.ref : null;
@@ -399,13 +408,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
       setAlone(false);
     } },
     { id: "remove", keys: k.remove, label: t.keys.a.remove, group: "selection", run: () => {
-      // A fascia, a worktop or a filler goes; a plinth front comes with the cabinets' plinth.
-      if (trim) {
-        const next = removeTrim(design, trim);
-        if (next === design) return false;
-        apply(next);
-        return setTrim(null);
-      }
+      if (trim) return removePiece(trim);
       const r = deleteSelection(design, sel, profile);
       if (!r) return false;
       onChange(r.design);
@@ -564,6 +567,13 @@ export function EditorWorkspace({ design, profile, build, current, onChange, und
         <PieceTextureDialog design={design} profile={profile} line={texturing.line} pieces={texturing.pieces} onClose={() => setTexturing(null)}
           onApply={(edit) => latest.current.apply(edit(latest.current.design, latest.current.build))} />
       )}
+      {askPlinth && (
+        <PlinthDialog onClose={() => setAskPlinth(null)} onApply={(how) => {
+          apply(removePlinth(design, build.cabinets, askPlinth, how));
+          setTrim(null);
+          setAskPlinth(null);
+        }} />
+      )}
       {askWidth && (
         <WidthDialog from={design.cabinets.find((c) => c.id === askWidth.cabinetId)?.width ?? 0} to={askWidth.width} onClose={() => setAskWidth(null)}
           onApply={(policy) => {
@@ -595,6 +605,33 @@ function WidthDialog({ from, to, onClose, onApply }: { from: number; to: number;
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>{t.ed.width.cancel}</Button>
           <Button type="button" onClick={() => onApply(policy)}>{t.ed.width.apply}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** What the cabinets stand on once their plinth front is gone. */
+function PlinthDialog({ onClose, onApply }: { onClose: () => void; onApply: (how: "keep" | "floor") => void }) {
+  const { t } = useI18n();
+  const [how, setHow] = useState<"keep" | "floor">("keep");
+  const p = t.ed.unit.deletePlinth;
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{p.title}</DialogTitle>
+          <DialogDescription>{p.hint}</DialogDescription>
+        </DialogHeader>
+        <OptionCards label={p.title} value={how} onChange={setHow} columns={2}
+          options={[
+            { value: "keep", label: p.keep, picture: "base_open" },
+            { value: "floor", label: p.floor, picture: "base_none" },
+          ]} />
+        <p className="text-xs text-muted-foreground">{how === "keep" ? p.keepHint : p.floorHint}</p>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onClose}>{t.ed.width.cancel}</Button>
+          <Button type="button" onClick={() => onApply(how)}>{t.ed.delete}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

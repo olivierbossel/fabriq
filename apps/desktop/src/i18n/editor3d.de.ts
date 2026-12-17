@@ -48,7 +48,8 @@ export const editor3dDe: typeof editor3dEn = {
     under: (n: number) => (n === 1 ? "Unter 1 Korpus" : `Unter ${n} Korpussen`),
     length: (l: string) => `${l} lang`,
     joined: (n: number, l: string) => `In ${n} Längen zu ${l} geschnitten, bei der Montage gestossen: länger als eine Platte.`,
-    keep: "Die Sockelblende kommt mit dem Sockel der Korpusse: zum Entfernen den Korpussen Füsse oder keinen Sockel geben.",
+    addPlinth: "Sockelblende hinzufügen",
+    deletePlinth: { title: "Sockelblende löschen", hint: "Worauf stehen die Korpusse darüber?", keep: "Höhe behalten", keepHint: "Die Korpusse bleiben, wo sie sind, unten offen.", floor: "Bis zum Boden", floorHint: "Die Korpusse werden um die Sockelhöhe niedriger. Ihre Öffnungen bleiben gleich." },
   },
   menu: {
     edit: "Bearbeiten",

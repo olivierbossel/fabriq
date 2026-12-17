@@ -81,3 +81,54 @@ test.describe("Worktop", () => {
     await expect(board).toHaveText(name);
   });
 });
+
+test.describe("Plinth front", () => {
+  test.beforeEach(async ({ app, page }) => {
+    await twoCabinets(app);
+    await pieces(page).getByRole("button", { name: "Plinth front", exact: true }).click();
+    await expect(editor(page).getByText("Under 2 cabinets")).toBeVisible();
+  });
+
+  test("is cut in two, joined again and made shorter, kept after a reload", async ({ app, page }) => {
+    await choose(page, "Cut after", /^1 · /);
+    await expect(drawn(page, "plinth-")).toHaveCount(2);
+    await editor(page).getByRole("button", { name: "Join with the next one" }).click();
+    await expect(drawn(page, "plinth-")).toHaveCount(1);
+    await choose(page, "From", /^2 · /);
+    await expect(editor(page).getByText("Under 1 cabinet")).toBeVisible();
+    await saved(app, /front\W+false/);
+    await page.reload();
+    await expect(drawn(page, "plinth-")).toHaveCount(1);
+    await drawn(page, "plinth-").click();
+    await expect(editor(page).getByText("Under 1 cabinet")).toBeVisible();
+  });
+
+  test("asks what the cabinets stand on when it is deleted, and is put back", async ({ page }) => {
+    const total = page.getByRole("region", { name: "2D" }).getByText(/^2[’',  ]?000$/);
+    const dialog = page.getByRole("dialog", { name: "Delete the plinth front" });
+    await page.keyboard.press("Delete");
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(drawn(page, "plinth-")).toHaveCount(1);
+
+    // The height stays.
+    await editor(page).getByRole("button", { name: "Delete", exact: true }).click();
+    await dialog.getByRole("button", { name: "Delete" }).click();
+    await expect(drawn(page, "plinth-")).toHaveCount(0);
+    await expect(total.first()).toBeVisible();
+    await pieces(page).getByRole("button", { name: "Add a plinth front" }).click();
+    await expect(drawn(page, "plinth-")).toHaveCount(1);
+
+    // Down to the floor: the unit gets lower.
+    await page.keyboard.press("Delete");
+    await dialog.getByRole("radio", { name: "Down to the floor" }).click();
+    await dialog.getByRole("button", { name: "Delete" }).click();
+    await expect(drawn(page, "plinth-")).toHaveCount(0);
+    await expect(total).toHaveCount(0);
+    await expect(pieces(page).getByRole("button", { name: /plinth/i })).toHaveCount(0);
+    await undo(page);
+    await expect(drawn(page, "plinth-")).toHaveCount(1);
+    await expect(total.first()).toBeVisible();
+  });
+});

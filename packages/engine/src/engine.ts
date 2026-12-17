@@ -1,6 +1,7 @@
 import { partDecor } from "./textures.ts";
 import type { AnyDesignInput, Design } from "./design.ts";
 import { fasciasOf, worktopsOf, type FrontEdge } from "./trims.ts";
+import { plinthRows } from "./plinths.ts";
 import { deriveCabinet, mergeHardware, mergeParts, type DerivedCabinet } from "./derive.ts";
 import { isManufacturable, type EngineMessage } from "./messages.ts";
 import { EngineInputError } from "./errors.ts";
@@ -49,24 +50,23 @@ function resolveWorktops(d: Design, cabinets: ResolvedCabinet[], profile: Compan
       if (!e.turned && Math.abs(e.top - edges[i]!.top) < 1 && e.left >= edges[i]!.left - 1 && e.right <= right + 1) cabinets[k]!.fasciaOver = { id: f.id, height: f.height };
     });
   }
-  // The plinth front: one board under the floor cabinets side by side on the same plinth (height, setback, front line).
-  const floor = cabinets.map((_, k) => k).filter((k) => {
-    const c = cabinets[k]!;
-    return c.plinthFront && !(c.placement?.z ?? 0) && !c.placement?.rotation;
-  }).sort((a, b) => edges[a]!.left - edges[b]!.left);
-  const same = (a: ResolvedCabinet, b: ResolvedCabinet) => a.baseHeight === b.baseHeight && a.base.setback === b.base.setback && (a.placement?.y ?? 0) === (b.placement?.y ?? 0);
-  for (let n = 0; n < floor.length;) {
-    const first = floor[n]!;
-    let last = first;
-    let m = n + 1;
-    while (m < floor.length && Math.abs(edges[floor[m]!]!.left - edges[last]!.right) < 1 && same(cabinets[first]!, cabinets[floor[m]!]!)) last = floor[m++]!;
-    for (let k = n + 1; k < m; k++) {
-      delete cabinets[floor[k]!]!.plinthFront;
-      cabinets[floor[k]!]!.plinthId = cabinets[first]!.plinthFront!.id;
+  // The plinth front: one board under the floor cabinets side by side on the same plinth (height, setback, front line),
+  // but where the design cuts it (`base.split`) or has none (`base.front`).
+  for (const ids of plinthRows(d, cabinets)) {
+    const row = ids.map((id) => index.get(id)!);
+    for (let i = 0; i < row.length;) {
+      const first = row[i]!;
+      const c = cabinets[first]!;
+      let last = first;
+      i++;
+      if (!c.plinthFront) continue;
+      for (; i < row.length && cabinets[row[i]!]!.plinthFront && !d.cabinets[row[i]!]!.base?.split; i++) {
+        last = row[i]!;
+        delete cabinets[last]!.plinthFront;
+        cabinets[last]!.plinthId = c.plinthFront.id;
+      }
+      c.plinthFront = { id: c.plinthFront.id, x: Math.round((edges[first]!.left - xs[first]!) * 10) / 10, length: Math.round((edges[last]!.right - edges[first]!.left) * 10) / 10 };
     }
-    const c = cabinets[first]!;
-    c.plinthFront = { id: c.plinthFront!.id, x: Math.round((edges[first]!.left - xs[first]!) * 10) / 10, length: Math.round((edges[last]!.right - edges[first]!.left) * 10) / 10 };
-    n = m;
   }
   for (const w of worktopsOf(d)) {
     const i = index.get(w.cabinets[0]!)!;

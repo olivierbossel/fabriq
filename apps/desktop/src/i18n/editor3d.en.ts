@@ -47,7 +47,8 @@ export const editor3dEn = {
     under: (n: number) => (n === 1 ? "Under 1 cabinet" : `Under ${n} cabinets`),
     length: (l: string) => `${l} long`,
     joined: (n: number, l: string) => `Cut in ${n} lengths of ${l}, joined on site: longer than a board.`,
-    keep: "The plinth front comes with the cabinets' plinth: give them feet or no base to remove it.",
+    addPlinth: "Add a plinth front",
+    deletePlinth: { title: "Delete the plinth front", hint: "What do the cabinets above it stand on?", keep: "Keep the height", keepHint: "The cabinets stay where they are, open underneath.", floor: "Down to the floor", floorHint: "The cabinets get lower by the plinth's height. Their openings stay the same." },
   },
   menu: {
     edit: "Edit",

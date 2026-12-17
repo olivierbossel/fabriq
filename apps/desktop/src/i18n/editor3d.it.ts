@@ -48,7 +48,8 @@ export const editor3dIt: typeof editor3dEn = {
     under: (n: number) => (n === 1 ? "Sotto 1 modulo" : `Sotto ${n} moduli`),
     length: (l: string) => `${l} di lunghezza`,
     joined: (n: number, l: string) => `Tagliato in ${n} lunghezze da ${l}, giuntate al montaggio: più lungo di un pannello.`,
-    keep: "Lo zoccolo segue lo zoccolo dei moduli: dai loro piedini o nessuna base per toglierlo.",
+    addPlinth: "Aggiungi uno zoccolo",
+    deletePlinth: { title: "Elimina lo zoccolo", hint: "Su cosa poggiano i moduli sopra?", keep: "Mantieni l’altezza", keepHint: "I moduli restano dove sono, aperti sotto.", floor: "Fino a terra", floorHint: "I moduli si abbassano dell’altezza dello zoccolo. Le aperture non cambiano." },
   },
   menu: {
     edit: "Modifica",

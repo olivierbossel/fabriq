@@ -50,7 +50,8 @@ export const editor3dFr: typeof editor3dEn = {
     under: (n: number) => (n === 1 ? "Sous 1 caisson" : `Sous ${n} caissons`),
     length: (l: string) => `${l} de long`,
     joined: (n: number, l: string) => `Coupé en ${n} longueurs de ${l}, jointes à la pose : plus long qu’un panneau.`,
-    keep: "Le socle vient avec le socle des caissons : donnez-leur des pieds ou aucune base pour l’enlever.",
+    addPlinth: "Ajouter un socle",
+    deletePlinth: { title: "Supprimer le socle", hint: "Sur quoi reposent les caissons au-dessus ?", keep: "Garder la hauteur", keepHint: "Les caissons restent où ils sont, ouverts en dessous.", floor: "Jusqu’au sol", floorHint: "Les caissons perdent la hauteur du socle. Leurs ouvertures ne changent pas." },
   },
   menu: {
     edit: "Modifier",
