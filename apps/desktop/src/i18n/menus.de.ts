@@ -40,4 +40,7 @@ export const menusDe: typeof menusEn = {
   addAtEnd: "Korpus am Ende hinzufügen",
   view: "Ansicht",
   copied: (what: string) => `Kopiert: ${what}`,
+  lists: { open: "Öffnen" },
+  scene: { openFronts: "Fronten öffnen", closeFronts: "Fronten schliessen", viewSaved: (name: string) => `Gespeichert: ${name}`, edit: "Im Entwurf bearbeiten", hide: "Ausblenden", show: "Einblenden", showAgain: "Wieder einblenden" },
+  plan: { corner: "Hier eine Ecke einfügen", hinge: "Bänder auf der anderen Seite", outwards: "Nach aussen öffnen", inwards: "Nach innen öffnen", duplicate: "Duplizieren", threeWalls: "Ein Raum hat mindestens drei Wände" },
 };

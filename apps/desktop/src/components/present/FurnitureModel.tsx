@@ -84,7 +84,7 @@ interface Piece {
 }
 
 /** Pointer handlers for the still parts (the carcass): Render drags a meuble by them. */
-export type CarcassHandlers = Partial<Pick<ThreeElements["mesh"], "onPointerDown" | "onPointerMove" | "onPointerUp" | "onPointerCancel" | "onPointerOver" | "onPointerOut">>;
+export type CarcassHandlers = Partial<Pick<ThreeElements["mesh"], "onPointerDown" | "onPointerMove" | "onPointerUp" | "onPointerCancel" | "onPointerOver" | "onPointerOut" | "onContextMenu">>;
 
 export function FurnitureModel({ layout, cabinets, boards, finishOf, kit, motions, fronts, carcass, onReady, fittings = [] }: {
   layout: PartLayout;

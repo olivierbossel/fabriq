@@ -40,4 +40,7 @@ export const menusFr: typeof menusEn = {
   addAtEnd: "Ajouter un caisson au bout",
   view: "Vue",
   copied: (what: string) => `Copié : ${what}`,
+  lists: { open: "Ouvrir" },
+  scene: { openFronts: "Ouvrir les façades", closeFronts: "Fermer les façades", viewSaved: (name: string) => `Enregistré : ${name}`, edit: "Modifier dans Conception", hide: "Masquer", show: "Afficher", showAgain: "Afficher à nouveau" },
+  plan: { corner: "Ajouter un angle ici", hinge: "Charnières de l’autre côté", outwards: "Ouvrir vers l’extérieur", inwards: "Ouvrir vers l’intérieur", duplicate: "Dupliquer", threeWalls: "Une pièce a au moins trois murs" },
 };

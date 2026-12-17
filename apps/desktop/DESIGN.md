@@ -572,6 +572,8 @@ One menu for the whole app (`components/context-menu`), drawn like the dropdown 
 - **Text fields**: Cut, Copy, Paste, Select all; Paste alone in a password field. Text selected elsewhere: Copy.
 - **Design** (`lib/context-menu/design.ts`): a piece, a niche, a cabinet or the empty space, the same in 2D and 3D. The menu of a piece or a niche ends with "Cabinet …", the whole menu of its cabinet. In 3D the back of a cabinet stands for the niche in front of it, its board being one line of the menu; from the other boards the niche is one line too. Things are added at the height pointed at. A cabinet is added on the left, on the right (the next ones move along) or above.
 - **Copy and paste** (⌘C ⌘V, Ctrl on Windows): the selected cabinet, without the unit's own pieces, or the content of the selected niche; between units and projects until Fabriq is closed. Copying text comes first.
+- **Scene and Render** (`lib/context-menu/scene.ts`): a unit, an object, or the empty room (add an object, show again what is hidden, the plan, save the view on screen). While a render runs, only Stop. The rows of the panel, the saved views and the renders have the menus of their buttons.
+- **Room plan** (`lib/context-menu/plan.ts`): what is added goes where one clicked: along that wall, around that point of it, or on the floor.
 - An element gets its menu with `useMenuArea`; the nearest one around the pointer answers. Menus and buttons call the same functions.
 
 ### Board legend

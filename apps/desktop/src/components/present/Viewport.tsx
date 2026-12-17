@@ -12,6 +12,7 @@ import { frontMotions, sceneHandles } from "../../lib/editor/motion";
 import { customBase, frontList, frontScene, openRequest, requestFront, resolveOpenFronts, type OpenEntry, type ResolvedFronts } from "../../lib/editor/open-fronts";
 import { useReducedMotion } from "../../lib/use-reduced-motion";
 import { useFrontTransitions, type FrontInteraction, type FrontTransitions } from "../three/useFrontTransitions";
+import type { SceneHit } from "../../lib/context-menu/scene";
 import { sceneBounds, type Vec3 } from "../../lib/preview3d";
 import { aspectRatio, cameraDepth, cameraPose, fitFrame, focusDistance, framePose, hiddenFrom, outputSize, type CameraPose } from "../../lib/scene/camera";
 import { moveObject, roomObjects, shownObjects, type ObjectMove } from "../../lib/scene/objects";
@@ -105,6 +106,8 @@ export interface FrontsEvents {
   onSelectObject?: ((id: string) => void) | undefined;
   /** An object was dragged: the whole list after it; `blocked`: what stopped it on the way. */
   onObjects?: ((objects: SceneObject[], blocked: Blocked | null) => void) | undefined;
+  /** A unit or an object was right-clicked, before the menu opens. */
+  onMenu?: ((hit: SceneHit) => void) | undefined;
 }
 
 export function Viewport({ settings, meubles, handle, onFreeCamera, busy, still, onLeaveStill, ...events }: {
@@ -188,7 +191,7 @@ type Drag = {
   controls: boolean;
 };
 
-function Stage({ settings, meubles, handle, onFreeCamera, busy, onFronts, onFrontClick, onFrontDrag, onFrontRefuse, onSelectMeuble, onPlaceMeuble, onRoom, object, onSelectObject, onObjects }: {
+function Stage({ settings, meubles, handle, onFreeCamera, busy, onFronts, onFrontClick, onFrontDrag, onFrontRefuse, onSelectMeuble, onPlaceMeuble, onRoom, object, onSelectObject, onObjects, onMenu }: {
   settings: SceneSettings;
   meubles: readonly FurnitureInput[];
   handle: Ref<ViewportHandle>;
@@ -418,8 +421,8 @@ function Stage({ settings, meubles, handle, onFreeCamera, busy, onFronts, onFron
 
   // Dragging an object, the same way; what stands on it goes along.
   const objectDrag = useRef<{ id: string; pointerId: number; start: [number, number]; at: [number, number]; from: SceneObject[]; last: ObjectMove | null; controls: boolean } | null>(null);
-  const objectsRef = useRef({ list, auto, onSelectObject, onObjects });
-  objectsRef.current = { list, auto, onSelectObject, onObjects };
+  const objectsRef = useRef({ list, auto, onSelectObject, onObjects, onMenu });
+  objectsRef.current = { list, auto, onSelectObject, onObjects, onMenu };
   const endObjectDrag = useCallback((commit: boolean) => {
     const d = objectDrag.current;
     objectDrag.current = null;
@@ -469,6 +472,10 @@ function Stage({ settings, meubles, handle, onFreeCamera, busy, onFronts, onFron
         endObjectDrag(true);
       },
       onPointerCancel: () => endObjectDrag(false),
+      onContextMenu: (e) => {
+        e.stopPropagation();
+        objectsRef.current.onMenu?.({ kind: "object", id });
+      },
       onPointerOver: (e) => {
         e.stopPropagation();
         if (!objectDrag.current) cursor("move");
@@ -598,7 +605,7 @@ function Stage({ settings, meubles, handle, onFreeCamera, busy, onFronts, onFron
           if (!at || !still) return null;
           return (
             <MeubleStage key={m.id} m={m} at={at} placed={still} rest={rest} placement={placements.get(m.id)!} decor={decor} kit={kit} busy={busy} onReady={onReady}
-              carcass={carcass(m.id)} settlers={settlers.current} onFronts={onFronts} onFrontClick={onFrontClick} onFrontDrag={onFrontDrag} onFrontRefuse={onFrontRefuse} />
+              carcass={carcass(m.id)} settlers={settlers.current} onFronts={onFronts} onFrontClick={onFrontClick} onFrontDrag={onFrontDrag} onFrontRefuse={onFrontRefuse} onMenu={onMenu} />
           );
         })}
       </group>
@@ -610,7 +617,7 @@ function Stage({ settings, meubles, handle, onFreeCamera, busy, onFronts, onFron
  * One meuble in the room: its fronts resolved against the walls, the room objects and the other meubles (taken into its
  * own coordinates), clickable and draggable; its carcass drags the meuble.
  */
-function MeubleStage({ m, at, placed, rest, placement, decor, kit, busy, onReady, carcass, settlers, onFronts, onFrontClick, onFrontDrag, onFrontRefuse }: {
+function MeubleStage({ m, at, placed, rest, placement, decor, kit, busy, onReady, carcass, settlers, onFronts, onFrontClick, onFrontDrag, onFrontRefuse, onMenu }: {
   m: FurnitureInput;
   /** Where it is shown (while dragged, where the pointer has it). */
   at: PlacedMeuble;
@@ -625,7 +632,7 @@ function MeubleStage({ m, at, placed, rest, placement, decor, kit, busy, onReady
   onReady: () => void;
   carcass: CarcassHandlers | undefined;
   settlers: Map<string, FrontTransitions>;
-} & Pick<FrontsEvents, "onFronts" | "onFrontClick" | "onFrontDrag" | "onFrontRefuse">) {
+} & Pick<FrontsEvents, "onFronts" | "onFrontClick" | "onFrontDrag" | "onFrontRefuse" | "onMenu">) {
   const full = useMemo(() => frontMotions(m.cabinets, m.layout), [m.cabinets, m.layout]);
   const handles = useMemo(() => sceneHandles(m.cabinets, m.layout), [m.cabinets, m.layout]);
   const info = useMemo(() => frontList(m.cabinets, m.layout, full, handles), [m.cabinets, m.layout, full, handles]);
@@ -654,7 +661,10 @@ function MeubleStage({ m, at, placed, rest, placement, decor, kit, busy, onReady
     return () => void settlers.delete(m.id);
   }, [settlers, m.id, moving]);
   return (
-    <group position={at.position} rotation-y={(at.rotation * Math.PI) / 180}>
+    <group position={at.position} rotation-y={(at.rotation * Math.PI) / 180} onContextMenu={(e) => {
+      e.stopPropagation();
+      onMenu?.({ kind: "unit", id: m.id });
+    }}>
       <group ref={root} position={[-at.pivot[0], -at.pivot[1], -at.pivot[2]]}>
         <FurnitureModel fittings={m.fittings} layout={m.layout} cabinets={m.cabinets} boards={m.boards} finishOf={m.finishOf} kit={kit} motions={full} fronts={moving} carcass={carcass} onReady={onReady} />
         {decor && placement.styling && <ShelfDecor cabinets={m.cabinets} placements={m.layout.cabinets} kit={kit} onReady={onReady} />}

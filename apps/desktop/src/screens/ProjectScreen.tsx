@@ -711,7 +711,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
         <ErrorBoundary fallback={<p className="p-4 text-sm text-foreground" role="status">{t.present.unavailable}</p>}>
           <Suspense fallback={<p className="p-4 text-sm text-muted-foreground" role="status">{t.present.loading}</p>}>
             <PresentWorkspace mode={step} projectId={projectId} projectName={project.name} scene={scene} project={projectDesign} profile={profile}
-              selected={meubleId} onSelect={selectMeuble} onSceneChange={setScene} revision={sceneRevision} readOnly={readOnly} />
+              selected={meubleId} onSelect={selectMeuble} onEdit={(id) => { selectMeuble(id); goStep("design"); }} onSceneChange={setScene} revision={sceneRevision} readOnly={readOnly} />
           </Suspense>
         </ErrorBoundary>
       </Screen>

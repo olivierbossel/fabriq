@@ -225,3 +225,110 @@ test.describe("Design", () => {
     await expect(page.getByRole("dialog", { name: "Handles" })).toBeVisible();
   });
 });
+
+test.describe("Scene and Render", () => {
+  const settingsOf = (page: Page) => page.getByRole("complementary", { name: "Scene settings" });
+  /** The 3D view once drawn at its size. */
+  const roomView = async (page: Page) => {
+    const canvas = page.getByRole("region", { name: "Scene" }).locator("canvas");
+    await expect.poll(async () => (await canvas.boundingBox())?.width ?? 0).toBeGreaterThan(600);
+    await page.waitForTimeout(1500);
+    return (await canvas.boundingBox())!;
+  };
+  test.beforeEach(async ({ app, page }) => {
+    await app.openSample();
+    await app.step("Scene");
+    await expect(settingsOf(page).getByRole("tab", { name: "Room" })).toBeVisible();
+  });
+
+  test("turns and hides the unit in the 3D room, shows it again and opens it in Design", async ({ app, page }) => {
+    await page.keyboard.press("d"); // without the objects, which can stand in front
+    const box = await roomView(page);
+    const onUnit = () => page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, right);
+    await onUnit();
+    await expect(page.getByRole("menu", { name: "Wall unit" })).toBeVisible();
+    await choose(page, "Open the fronts");
+    await onUnit();
+    await expect(item(page, "Close the fronts")).toBeVisible();
+    await choose(page, /^Hide/);
+    await onUnit();
+    await expect(page.getByRole("menu", { name: "Scene" })).toBeVisible();
+    await item(page, "Show again").press("ArrowRight");
+    await page.getByRole("menu", { name: "Show again" }).getByRole("menuitem").first().click();
+    await page.waitForTimeout(500);
+    await page.keyboard.press("m");
+    const turn = settingsOf(page).getByRole("textbox", { name: "Turn" });
+    const before = await turn.inputValue();
+    await onUnit();
+    await choose(page, /^Turn 90°/);
+    await expect(turn).not.toHaveValue(before);
+    await page.waitForTimeout(500);
+    await onUnit();
+    await choose(page, "Edit in Design");
+    await expect(page.getByRole("radiogroup", { name: "Steps" }).getByRole("radio", { name: "Design" })).toBeChecked();
+  });
+
+  test("adds an object and removes it, from the list too; saves the view; kept after a reload", async ({ app, page }) => {
+    await page.keyboard.press("d");
+    const box = await roomView(page);
+    // The floor, in a corner of the picture.
+    const onRoom = () => page.mouse.click(box.x + box.width - 12, box.y + box.height - 12, right);
+    await onRoom();
+    await choose(page, "Add an object", "Stool");
+    const list = settingsOf(page).getByRole("list", { name: "In the room" });
+    await expect(list.getByRole("button", { name: "Stool", exact: true })).toBeVisible();
+    await list.getByRole("button", { name: "Sofa", exact: true }).click(right);
+    await expect(page.getByRole("menu", { name: "Sofa" })).toBeVisible();
+    await choose(page, /^Remove/);
+    await expect(list.getByRole("button", { name: "Sofa", exact: true })).toHaveCount(0);
+    await page.keyboard.press("d");
+    await onRoom();
+    await choose(page, "Save this view");
+    await expect(page.getByText("Saved: View 1")).toBeVisible();
+    await app.step("Design");
+    await page.reload();
+    await app.step("Render");
+    await page.getByRole("complementary", { name: "Render settings" }).getByRole("tab", { name: "Camera" }).click();
+    const views = page.getByRole("list", { name: "Saved views" });
+    await views.getByRole("button", { name: /View 1/ }).first().click(right);
+    await choose(page, "Rename");
+    await page.keyboard.type("Corner");
+    await page.keyboard.press("Enter");
+    await expect(views).toContainText("Corner");
+    await views.getByRole("button", { name: /Corner/ }).first().click(right);
+    await choose(page, "Remove");
+    await expect(page.getByText("No saved view.")).toBeVisible();
+  });
+
+  test("room plan: a window where the wall was clicked, its twin, undo", async ({ page }) => {
+    await page.keyboard.press("p");
+    const dialog = page.getByRole("dialog", { name: "Room plan" });
+    const pieces = dialog.getByRole("group", { name: /^The plan/ });
+    const wall = (await pieces.getByRole("button", { name: /^Wall 2, / }).boundingBox())!;
+    const at = { x: wall.x + wall.width / 2, y: wall.y + wall.height * 0.75 };
+    const windows = pieces.getByRole("button", { name: /^Window / });
+    const n = await windows.count();
+    await page.mouse.click(at.x, at.y, right);
+    await expect(page.getByRole("menu", { name: "Wall 2" })).toBeVisible();
+    await choose(page, /^Add$/, "Window");
+    await expect(windows).toHaveCount(n + 1);
+    const made = pieces.getByRole("button", { name: `Window ${n + 1}` });
+    await expect(made).toHaveAttribute("aria-pressed", "true");
+    const box = (await made.boundingBox())!;
+    expect(at.y).toBeGreaterThan(box.y);
+    expect(at.y).toBeLessThan(box.y + box.height);
+    await made.click(right);
+    await choose(page, "Duplicate");
+    await expect(windows).toHaveCount(n + 2);
+    // From the empty plan, then with the keyboard.
+    const plan = (await pieces.boundingBox())!;
+    await page.mouse.click(plan.x + 8, plan.y + 8, right);
+    await choose(page, /^Undo/);
+    await expect(windows).toHaveCount(n + 1);
+    await made.focus();
+    await page.keyboard.press("Shift+F10");
+    await choose(page, /^Delete/);
+    await expect(windows).toHaveCount(n);
+    await expect(dialog).toBeVisible();
+  });
+});
