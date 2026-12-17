@@ -49,6 +49,7 @@ export const editor3dIt: typeof editor3dEn = {
     length: (l: string) => `${l} di lunghezza`,
     joined: (n: number, l: string) => `Tagliato in ${n} lunghezze da ${l}, giuntate al montaggio: più lungo di un pannello.`,
     addPlinth: "Aggiungi uno zoccolo",
+    noFillerRoom: "Questo mobile ha un vicino su ogni lato",
     deletePlinth: { title: "Elimina lo zoccolo", hint: "Su cosa poggiano i moduli sopra?", keep: "Mantieni l’altezza", keepHint: "I moduli restano dove sono, aperti sotto.", floor: "Fino a terra", floorHint: "I moduli si abbassano dell’altezza dello zoccolo. Le aperture non cambiano." },
   },
   menu: {

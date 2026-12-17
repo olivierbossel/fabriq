@@ -1,7 +1,7 @@
 import { createBuild, parseDesign, parseProfile, sampleSwissWorkshop, unitSource, worktopsOf, type Design, type Trim } from "@timbr/engine";
 import { describe, expect, it } from "vitest";
 import { elevationGeometry, unitRuns } from "../elevation-geometry";
-import { FASCIA_HEIGHT, putFascia, putWorktop } from "./unit-pieces";
+import { FASCIA_HEIGHT, FILLER_WIDTH, putFascia, putFiller, putWorktop } from "./unit-pieces";
 
 const profile = parseProfile(sampleSwissWorkshop);
 const cab = (id: string, height = 870) => ({ id, width: 600, height, depth: 560, columns: [{ id: "col0", root: { id: "sec0" } }] });
@@ -35,5 +35,27 @@ describe("pieces of the unit put from the cabinet menu", () => {
     expect([...of(unitRuns(t!)), ...of(unitRuns(b2!))]).toEqual([]);
     for (const c of [b1!, b2!]) expect(of(elevationGeometry(c).unit)).toEqual([expect.objectContaining({ z: 870, w: 600, h: 40 })]);
     expect(of(elevationGeometry(t!).unit)).toEqual([]);
+  });
+
+  it("puts a filler on the free side of a cabinet, the right one first, then opens the one there", () => {
+    const right = putFiller(kitchen(), "b2");
+    expect(right.design.trims).toEqual([{ id: right.id, kind: "filler", cabinet: "b2", side: "right", width: FILLER_WIDTH }]);
+    expect(putFiller(right.design, "b2")).toEqual(right); // its left side has b1
+    expect(putFiller(kitchen(), "t").design.trims).toEqual([expect.objectContaining({ cabinet: "t", side: "left" })]);
+    expect(putFiller(kitchen(), "b1")).toEqual({ design: kitchen(), id: null });
+
+    const alone = parseDesign({ schemaVersion: 2, cabinets: [cab("b1")] });
+    const both = putFiller(putFiller(alone, "b1").design, "b1");
+    expect(both.design.trims).toMatchObject([{ side: "right" }, { side: "left" }]);
+    expect(putFiller(both.design, "b1").id).toBe(both.design.trims![0]!.id);
+  });
+
+  it("looks for a filler's room at the cabinet's own height, and fits it in a narrow gap", () => {
+    const wall = { ...cab("w", 720), placement: { x: 1200, y: 0, z: 1450 } };
+    const d = parseDesign({ schemaVersion: 2, cabinets: [cab("b1"), cab("b2"), wall] });
+    expect(putFiller(d, "w").design.trims).toEqual([expect.objectContaining({ cabinet: "w", side: "right" })]);
+    expect(putFiller(d, "b2").design.trims).toEqual([expect.objectContaining({ cabinet: "b2", side: "right" })]);
+    const gap = parseDesign({ schemaVersion: 2, cabinets: [cab("b1"), { ...cab("b2"), placement: { x: 630, y: 0 } }] });
+    expect(putFiller(gap, "b1").design.trims).toEqual([expect.objectContaining({ side: "right", width: 30 })]);
   });
 });
