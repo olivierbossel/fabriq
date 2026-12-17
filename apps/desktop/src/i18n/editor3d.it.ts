@@ -12,7 +12,7 @@ export const editor3dIt: typeof editor3dEn = {
   tabsHint: "Ogni scheda mostra il suo livello e cosa aggiunge un clic su una nicchia.",
   panes: { label: "Anteprima", view3d: "3D", parts: "Pezzi", view2d: "2D" },
   hint: "Clic su nicchia o pezzo",
-  hintTip: "Clic su una nicchia per aggiungere, su un pezzo per modificarlo. Esc risale di un livello.",
+  hintTip: "Clic su una nicchia per aggiungere, su un pezzo per modificarlo. Trascina un foro per spostarlo. Esc risale di un livello.",
   wholeHint: "Clic su un modulo per modificarlo",
   wholeHintTip: "Il mobile intero. Il modulo puntato si illumina in 3D; cliccalo (o premi ], o sceglilo nel menu) per vederlo da solo e modificarlo.",
 

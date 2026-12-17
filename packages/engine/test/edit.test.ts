@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  addCabinetFromTemplate, addColumnAt, addElementAt, deriveParts, equaliseColumns, frontSpan, lookup, merge, nudge, nudgeUpright, parseDesign,
+  addCabinetFromTemplate, addColumnAt, addElementAt, deriveParts, equaliseColumns, frontSpan, lookup, merge, moveCutout, nudge, nudgeUpright, parseDesign,
   parseProfile, remove, resolveHandle, resolveMaterial, resolvedCabinetOf, resolvedNodeOf, sampleSwissWorkshop, setCabinetWidth, setColumnWidth,
   setFront, setHandle, setMaterial, setSpan, split, splitAt, templateDesign, setNodeSize, mirrorCabinet, templateCabinet, TEMPLATE_IDS,
   type Design, type DesignRef,
@@ -366,5 +366,28 @@ describe("mirror", () => {
     const d = sided();
     const count = (x: Design) => deriveParts(x, profile).parts.reduce((n, p) => n + p.quantity, 0);
     expect(count(mirrorCabinet(d, "c1", profile))).toBe(count(d));
+  });
+});
+
+describe("moving a hole", () => {
+  const hole = { type: "cutout", panel: "back", shape: "round", width: 60, u: 100, v: 100 } as const;
+  it("moves in its niche, and into a niche of another column with a free id", () => {
+    const one = addElementAt(base(), ref("a", "mid"), hole, undefined, profile);
+    const two = addElementAt(one.design, ref("b", "r"), hole, undefined, profile);
+    const near = moveCutout(two.design, one.ref!, ref("a", "mid"), 150.04, 220);
+    expect(near.ref).toEqual(one.ref);
+    expect(lookup(near.design, near.ref!).element).toMatchObject({ u: 150, v: 220, width: 60 });
+    const far = moveCutout(two.design, one.ref!, ref("b", "r"), 200, 300);
+    expect(far.ref!.columnId).toBe("b");
+    expect(far.ref!.elementId).not.toBe(two.ref!.elementId);
+    expect(lookup(far.design, far.ref!).element).toMatchObject({ type: "cutout", u: 200, v: 300 });
+    expect(lookup(far.design, two.ref!).element).toMatchObject({ u: 100, v: 100 }); // the hole already there stays
+    expect(node(far.design, ref("a", "mid")).elements.map((e) => e.type)).toEqual(["shelf"]);
+    valid(far.design);
+  });
+  it("leaves the design alone for another element, or a place divided in compartments", () => {
+    const one = addElementAt(base(), ref("a", "mid"), hole, undefined, profile);
+    expect(moveCutout(one.design, ref("b", "r", { elementId: "shelf0" }), ref("a", "lo"), 10, 10).design).toBe(one.design);
+    expect(moveCutout(one.design, one.ref!, ref("a", "r"), 10, 10).design).toBe(one.design);
   });
 });

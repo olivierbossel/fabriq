@@ -1,5 +1,5 @@
 import {
-  addColumnAt, ceilingAt, columnMinWidth, columnRuns, columnSizeRange, merge, nudge, nudgeUpright, remove, setCabinetSize, setColumnSize, setColumnWidth, setNodeSize, setSpan,
+  addColumnAt, ceilingAt, columnMinWidth, columnRuns, columnSizeRange, merge, moveCutout, nudge, nudgeUpright, remove, setCabinetSize, setColumnSize, setColumnWidth, setNodeSize, setSpan,
   slopeOf, trimIdOfSource, unitSource, updateElement, type Design, type DesignRef, type ResolvedCabinet, type ResolvedColumn,
   isCabinetBoard,
 } from "@timbr/engine";
@@ -13,6 +13,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n";
 import { parseNumber } from "../../lib/design-edit";
+import { holeTargets, nudgeHole, placeHole, type HoleTarget } from "../../lib/editor/cutouts";
 import { editorTargets, frontSlots, nearestSlot, openingAt, type BoardTarget, type OpeningTarget, type PositionedTarget, type UprightTarget } from "../../lib/editor/hits";
 import { selectionKey, selectionMatcher, selectionOfPath, type Selection } from "../../lib/editor/selection";
 import { evenShelfHeights, snapPair, snapValue } from "../../lib/editor/snap";
@@ -31,7 +32,9 @@ type Drag =
   | { kind: "board"; t: BoardTarget }
   | { kind: "shelf"; t: PositionedTarget }
   | { kind: "span"; edge: "top" | "bottom"; ref: DesignRef }
-  | { kind: "columnTop"; col: ResolvedColumn };
+  | { kind: "columnTop"; col: ResolvedColumn }
+  /** `cab`: the cabinet as it was when the drag started. */
+  | { kind: "hole"; hole: HoleTarget; cab: ResolvedCabinet };
 
 interface DragState {
   drag: Drag;
@@ -55,7 +58,7 @@ interface Exact {
 
 /**
  * The 2D front elevation as the main editing surface (docs/scope/editor-ux.md): click a niche to add, a piece to select
- * it, drag the grips of uprights, boards, shelves and door edges with snapping and live sizes, double-click a dimension
+ * it, drag the grips of uprights, boards, shelves and door edges, and the holes themselves, with snapping and live sizes, double-click a dimension
  * to type it. The Interior, Fronts and Back tabs filter what is drawn and what a click adds.
  */
 export function ElevationEditor({ cabinet: c, ruler, onHover }: { cabinet: ResolvedCabinet; ruler: boolean; onHover?: ((source: string | null) => void) | undefined }) {
@@ -90,6 +93,7 @@ export function ElevationEditor({ cabinet: c, ruler, onHover }: { cabinet: Resol
 
   const g = useMemo(() => elevationGeometry(c), [c]);
   const targets = useMemo(() => editorTargets(c), [c]);
+  const holes = useMemo(() => holeTargets(c).holes, [c]);
   const matcher = useMemo(() => selectionMatcher(api.design, api.selection), [api.design, api.selection]);
   // A piece of the unit selected (fascia, filler, plinth front) is the only piece lit.
   const selected = useMemo(() => (api.trim ? (src: string) => src === unitSource(api.trim!) : (src: string) => src === api.picked || matcher(src)), [api.trim, api.picked, matcher]);
@@ -130,6 +134,7 @@ export function ElevationEditor({ cabinet: c, ruler, onHover }: { cabinet: Resol
 
   /* Clicks on the ground: a niche opens the add popover (or selects the front over it). ---------------------------- */
   const onGroundClick = (e: React.MouseEvent<SVGRectElement>) => {
+    if (drag?.moved) return;
     const r = box.current!.getBoundingClientRect();
     const px = e.clientX - r.left;
     const py = e.clientY - r.top;
@@ -155,7 +160,8 @@ export function ElevationEditor({ cabinet: c, ruler, onHover }: { cabinet: Resol
     if (!isDragPress(e)) return;
     e.stopPropagation();
     e.preventDefault();
-    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    // A hole that changes niche is drawn anew: the view itself follows the pointer.
+    (d.kind === "hole" ? box.current! : (e.currentTarget as Element)).setPointerCapture(e.pointerId);
     setAdd(null);
     api.dragging.current = true;
     setDrag({ drag: d, base: api.design, x0: e.clientX, y0: e.clientY, moved: false, before: api.selection });
@@ -201,6 +207,15 @@ export function ElevationEditor({ cabinet: c, ruler, onHover }: { cabinet: Resol
       const v = snapValue(d.col.height - dyPx / s, { min: range.min, max: range.max, targets: [...targets, c.height], tolerance: tol, free });
       next = setColumnSize(base, ref, "height", v.value);
       text = fig(v.value);
+    } else if (d.kind === "hole") {
+      const p = placeHole(d.cab, d.hole, d.hole.x + dxPx / s, d.hole.z - dyPx / s, { edge: api.profile.construction.limits.cutoutEdgeDistance, tolerance: tol, free });
+      const res = p && moveCutout(base, d.hole.ref, p.niche, p.u, p.v);
+      if (p && res?.ref) {
+        next = res.design;
+        after = { kind: "element", ref: res.ref };
+        // Its centre to the niche's four sides.
+        text = `← ${fig(p.u)} | ${fig(p.width - p.u)} →\n↑ ${fig(p.height - p.v)} | ${fig(p.v)} ↓`;
+      }
     } else {
       const fs = frontSlots(base, c, d.ref);
       if (fs) {
@@ -234,6 +249,8 @@ export function ElevationEditor({ cabinet: c, ruler, onHover }: { cabinet: Resol
       api.preview(null);
       // A click on a front's grip (no drag) covers one more niche on that side.
       const d = drag.drag;
+      // The view took the pointer, so a plain click on a hole is answered here.
+      if (d.kind === "hole") api.select({ kind: "element", ref: d.hole.ref });
       const fs = d.kind === "span" ? frontSlots(drag.base, c, d.ref) : null;
       if (d.kind === "span" && fs) {
         const first = d.edge === "bottom" ? fs.first - 1 : fs.first;
@@ -298,11 +315,22 @@ export function ElevationEditor({ cabinet: c, ruler, onHover }: { cabinet: Resol
       <line x1={X(sh.x1)} x2={X(sh.x2)} y1={Y(sh.z)} y2={Y(sh.z)} stroke="transparent" strokeWidth={12} />
     </g>
   ));
-  const cutouts = g.cutouts.map((k) => (k.shape === "round"
-    ? <circle key={k.source} cx={X(k.x + k.w / 2)} cy={Y(k.z + k.h / 2)} r={Math.max(2, (k.w / 2) * s)} strokeWidth={1.2}
-      className={tone(k.source, "fill-canvas stroke-dimension")} {...(tab === "back" ? piece(k.source) : {})} />
-    : <rect key={k.source} x={X(k.x)} y={Y(k.z + k.h)} width={k.w * s} height={k.h * s} strokeWidth={1.2}
-      className={tone(k.source, "fill-canvas stroke-dimension")} {...(tab === "back" ? piece(k.source) : {})} />));
+  // A hole is pressed and moved directly, in both directions. Behind the fronts (Fronts tab) it is only drawn.
+  const cutouts = g.cutouts.map((k) => {
+    const hole = tab === "fronts" ? undefined : holes.find((x) => x.path === k.source);
+    const cx = X(k.x + k.w / 2);
+    const cy = Y(k.z + k.h / 2);
+    const tones = tone(k.source, "fill-canvas stroke-dimension");
+    return (
+      <g key={k.source} {...(hole ? { ...piece(k.source), className: "cursor-move", onPointerDown: startDrag({ kind: "hole", hole, cab: c }) } : {})}>
+        {/* A wider invisible area makes a small hole easy to hit. */}
+        {hole && <circle cx={cx} cy={cy} r={11} fill="transparent" />}
+        {k.shape === "round"
+          ? <circle cx={cx} cy={cy} r={Math.max(2, (k.w / 2) * s)} strokeWidth={1.2} className={tones} />
+          : <rect x={X(k.x)} y={Y(k.z + k.h)} width={k.w * s} height={k.h * s} strokeWidth={1.2} className={tones} />}
+      </g>
+    );
+  });
   const fronts = g.fronts.filter((f) => (tab === "interior" ? f.kind === "drawer" : tab === "fronts"));
   const frontShapes = fronts.map((f) => (
     <g key={f.source} {...piece(f.source)}>
@@ -357,7 +385,7 @@ export function ElevationEditor({ cabinet: c, ruler, onHover }: { cabinet: Resol
     <Tooltip key={k}>
       <TooltipTrigger asChild>
         <Button type="button" size="icon-xs" variant="outline" aria-label={label} disabled={extra?.disabled}
-          className="absolute z-10 -translate-1/2 rounded-full bg-card shadow-float" style={{ left: x, top: y }}
+          className="absolute z-10 -translate-1/2 rounded-full bg-card shadow-float transition-colors" style={{ left: x, top: y }}
           onClick={(e) => { e.stopPropagation(); onClick(e); }}>
           {icon}
         </Button>
@@ -408,6 +436,7 @@ export function ElevationEditor({ cabinet: c, ruler, onHover }: { cabinet: Resol
     }
   } else if (sel.kind === "element") {
     const p = targets.positioned.find((x) => x.path === `${c.id}/${sel.ref.columnId}/${sel.ref.nodeId}/${sel.ref.elementId}`);
+    const hole = tab === "fronts" ? undefined : holes.find((x) => x.path === `${c.id}/${sel.ref.columnId}/${sel.ref.nodeId}/${sel.ref.elementId}`);
     if (p && tab === "interior") {
       const y = Y(p.z);
       overlay.push(grip("s-grip", X((p.x1 + p.x2) / 2), y, "y", startDrag({ kind: "shelf", t: p }), t.ed.drag));
@@ -415,8 +444,25 @@ export function ElevationEditor({ cabinet: c, ruler, onHover }: { cabinet: Resol
       controls.push(ctl("s-del", X(p.x1) - 18, y, t.ed.delete, <Trash2 />, () => api.apply(remove(api.design, sel.ref, api.profile), { kind: "compartment", ref: { ...sel.ref, elementId: undefined } as DesignRef })));
       controls.push(ctl("s-up", X(p.x2) + 18, y - 13, t.ed.nudgeUp, <ChevronUp />, () => api.apply(nudge(api.design, sel.ref, pitch, api.profile))));
       controls.push(ctl("s-dn", X(p.x2) + 18, y + 13, t.ed.nudgeDown, <ChevronDown />, () => api.apply(nudge(api.design, sel.ref, -pitch, api.profile))));
+    } else if (hole && drag?.moved) {
+      // Nothing around a hole on the move.
+    } else if (hole) {
+      // The hole itself is the grip; around it, a chevron on each side and delete at the corner.
+      const cx = X(hole.x);
+      const cy = Y(hole.z);
+      const rx = Math.max(8, (hole.w / 2) * s) + 18;
+      const ry = Math.max(8, (hole.h / 2) * s) + 18;
+      const by = (dx: number, dz: number) => (e: React.MouseEvent) => {
+        const r = nudgeHole(api.design, c, hole.ref, step(e, dx), step(e, dz), api.profile);
+        api.apply(r.design, r.ref && { kind: "element", ref: r.ref });
+      };
+      controls.push(ctl("k-l", cx - rx, cy, t.ed.nudgeLeft, <ChevronLeft />, by(-1, 0)));
+      controls.push(ctl("k-r", cx + rx, cy, t.ed.nudgeRight, <ChevronRight />, by(1, 0)));
+      controls.push(ctl("k-u", cx, cy - ry, t.ed.nudgeUp, <ChevronUp />, by(0, 1)));
+      controls.push(ctl("k-d", cx, cy + ry, t.ed.nudgeDown, <ChevronDown />, by(0, -1)));
+      controls.push(ctl("k-del", cx + rx, cy - ry, t.ed.delete, <Trash2 />, () => api.apply(remove(api.design, sel.ref, api.profile), { kind: "compartment", ref: { cabinetId: sel.ref.cabinetId, columnId: sel.ref.columnId!, nodeId: sel.ref.nodeId! } })));
     } else {
-      // Drawers, backs, cut-outs: a delete control at the top left of the compartment.
+      // Drawers, backs: a delete control at the top left of the compartment.
       const o = targets.openings.find((x) => x.ref.nodeId === sel.ref.nodeId && x.ref.columnId === sel.ref.columnId);
       if (o) controls.push(ctl("e-del", X(o.x) + 14, Y(o.z + o.h) + 14, t.ed.delete, <Trash2 />, () => api.apply(remove(api.design, sel.ref, api.profile), { kind: "compartment", ref: { cabinetId: sel.ref.cabinetId, columnId: sel.ref.columnId!, nodeId: sel.ref.nodeId! } })));
     }

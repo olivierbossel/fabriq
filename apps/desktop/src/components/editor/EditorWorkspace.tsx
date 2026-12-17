@@ -38,6 +38,7 @@ import { ElevationEditor } from "./ElevationEditor";
 import { PickerDialog } from "../shell/PickerDialog";
 import { CabinetSelect } from "../CabinetSelect";
 import { FurnitureElevation } from "../FurnitureElevation";
+import { nudgeHole } from "../../lib/editor/cutouts";
 import { OptionCards } from "./OptionCards";
 import { SidePanel } from "./SidePanel";
 import { CHECKS_UI } from "../../lib/features";
@@ -248,6 +249,14 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
     guesses,
   }), [shown, profile, shownBuild, cabinetId, sel, trim, removePiece, pickedPiece, pickBoard, apply, commit, tab, setTab, panel, changeWidth, recentBoards, recentHandles, addGenericPanels, guesses]);
 
+  // The selected hole moved by its keys; the keys do nothing on anything else.
+  const moveHole = (dx: number, dz: number) => () => {
+    if (sel.kind !== "element" || dragging.current) return false;
+    const r = nudgeHole(design, cabinet, sel.ref, dx, dz, profile);
+    if (!r.ref) return false;
+    apply(r.design, { kind: "element", ref: r.ref });
+  };
+
   // The selected niche (a compartment without parts of its own) takes the quick-add keys.
   const niche = sel.kind === "compartment" && !lookup(design, sel.ref).hit?.node.split ? sel.ref : null;
   const add = (e: NewElement) => () => {
@@ -399,6 +408,14 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
     { id: "column.fullSize", keys: k.columnFullSize, label: ka.columnFullSize, group: "edit", run: resizeColumn(() => [fullHeight?.height ?? 0, fullHeight?.depth ?? 0]) },
     { id: "column.taller", keys: k.columnTaller, label: ka.columnTaller, group: "edit", run: resizeColumn((h, d) => [h + 10, d]) },
     { id: "column.lower", keys: k.columnLower, label: ka.columnLower, group: "edit", run: resizeColumn((h, d) => [h - 10, d]) },
+    { id: "hole.left", keys: k.holeLeft, label: ka.holeLeft, group: "edit", inFields: false, run: moveHole(-1, 0) },
+    { id: "hole.right", keys: k.holeRight, label: ka.holeRight, group: "edit", inFields: false, run: moveHole(1, 0) },
+    { id: "hole.up", keys: k.holeUp, label: ka.holeUp, group: "edit", inFields: false, run: moveHole(0, 1) },
+    { id: "hole.down", keys: k.holeDown, label: ka.holeDown, group: "edit", inFields: false, run: moveHole(0, -1) },
+    { id: "hole.farLeft", keys: k.holeFarLeft, label: ka.holeFarLeft, group: "edit", inFields: false, run: moveHole(-10, 0) },
+    { id: "hole.farRight", keys: k.holeFarRight, label: ka.holeFarRight, group: "edit", inFields: false, run: moveHole(10, 0) },
+    { id: "hole.farUp", keys: k.holeFarUp, label: ka.holeFarUp, group: "edit", inFields: false, run: moveHole(0, 10) },
+    { id: "hole.farDown", keys: k.holeFarDown, label: ka.holeFarDown, group: "edit", inFields: false, run: moveHole(0, -10) },
     { id: "slope.left", keys: k.slopeLeft, label: ka.slopeLeft, group: "edit", run: () => {
       const next = slopeTop(design, cabinetId, "left", profile, true);
       if (next === design) return false;
