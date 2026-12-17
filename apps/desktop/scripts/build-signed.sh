@@ -23,5 +23,7 @@ APPLE_API_KEY=$(basename "$key" .p8 | sed 's/^AuthKey_//')
 APPLE_API_ISSUER=$(tr -d '[:space:]' < "$dir/issuer")
 export APPLE_SIGNING_IDENTITY APPLE_API_KEY_PATH APPLE_API_KEY APPLE_API_ISSUER
 
-pnpm tauri build --bundles app,dmg "$@"
+# --ci: the .dmg is packed as on GitHub, without Finder arranging its window: Finder can keep the image busy, and the
+# packing then fails.
+pnpm tauri build --ci --bundles app,dmg "$@"
 ./scripts/check-signed.sh src-tauri/target/release/bundle/macos/Fabriq.app
