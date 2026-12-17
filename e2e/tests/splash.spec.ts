@@ -34,25 +34,23 @@ test.describe("Splash screen", () => {
     await expect(page.getByRole("heading", { level: 1, name: SAMPLE })).toBeVisible();
   });
 
-  test("the button plays it again: six F's in 3 s, one at a time, then a fade", async ({ app, page }) => {
-    await app.openSample();
-    // The launch's own is over: only the button's is watched.
+  test("six F's in 3 s, one at a time, then a fade", async ({ page }) => {
+    await page.addInitScript(() => {
+      const held = new CSSStyleSheet();
+      held.replaceSync(".splash-play, .splash-play > img { animation-play-state: paused !important; }");
+      document.adoptedStyleSheets = [held];
+    });
+    await page.goto("/");
+    // Just after each change and just before the next one, then halfway through the fade.
+    const seen = await at(page, [10, 490, 510, 990, 1010, 1490, 1510, 1990, 2010, 2490, 2510, 2990, 3150]);
+    expect(seen.map((s) => s.shown.length)).toEqual(seen.map(() => 1));
+    const shown = seen.map((s) => s.shown[0]);
+    for (let i = 0; i < 12; i += 2) expect(shown[i + 1]).toBe(shown[i]);
+    expect(new Set(shown).size).toBe(6);
+    expect(shown[12]).toBe(shown[11]);
+    expect(seen.slice(0, 12).every((s) => s.opacity === 1)).toBe(true);
+    expect(seen[12]!.opacity).toBeGreaterThan(0);
+    expect(seen[12]!.opacity).toBeLessThan(1);
     await expect(page.locator(".splash")).toHaveCount(0);
-    await page.addStyleTag({ content: ".splash-play, .splash-play > img { animation-play-state: paused !important; }" });
-    const button = page.getByRole("button", { name: "Splashscreen" });
-    for (let k = 0; k < 2; k++) {
-      await button.click();
-      // Just after each change and just before the next one, then halfway through the fade.
-      const seen = await at(page, [10, 490, 510, 990, 1010, 1490, 1510, 1990, 2010, 2490, 2510, 2990, 3150]);
-      expect(seen.map((s) => s.shown.length)).toEqual(seen.map(() => 1));
-      const shown = seen.map((s) => s.shown[0]);
-      for (let i = 0; i < 12; i += 2) expect(shown[i + 1]).toBe(shown[i]);
-      expect(new Set(shown).size).toBe(6);
-      expect(shown[12]).toBe(shown[11]);
-      expect(seen.slice(0, 12).every((s) => s.opacity === 1)).toBe(true);
-      expect(seen[12]!.opacity).toBeGreaterThan(0);
-      expect(seen[12]!.opacity).toBeLessThan(1);
-      await expect(page.locator(".splash")).toHaveCount(0);
-    }
   });
 });
