@@ -1,7 +1,8 @@
-import { isBuiltinToken, tokenText, tokenValues, type TokenValue } from "@timbr/ai";
-import { BASE_GROUP, DEFAULT_TOKEN_GROUPS, freeRuleId, IntakeRuleGroupSchema, IntakeRuleSchema, IntakeTokenSchema, tokensIn, type CompanyProfileInput, type InputIssue, type IntakeRuleGroupInput, type IntakeRuleInput, type IntakeTokenGroupInput, type IntakeTokenInput } from "@timbr/engine";
+import { isBuiltinToken, splitPackKey, tokenText, tokenValues, type TokenValue } from "@timbr/ai";
+import { BASE_GROUP, DEFAULT_TOKEN_GROUPS, freeRuleId, IntakePackSchema, IntakeRuleGroupSchema, IntakeRuleSchema, IntakeTokenSchema, tokensIn, type CompanyProfileInput, type InputIssue, type IntakePackInput, type IntakeRuleGroupInput, type IntakeRuleInput, type IntakeTokenGroupInput, type IntakeTokenInput } from "@timbr/engine";
 import { z } from "zod";
 import type { ProfileStore, ProfileVersion } from "./profiles";
+import { adoptPacks, packOf, switchPackRule } from "./rule-packs";
 
 /**
  * The workshop's rules for reading drawings (DESIGN.md: Drawing rules): adding one approved in a conversion as a new
@@ -14,9 +15,6 @@ export const withRules = (p: CompanyProfileInput, intakeRules: Rules): CompanyPr
 export const today = (now: Date) => now.toISOString().slice(0, 10);
 export const sameText = (a: string, b: string) => a.replace(/\s+/g, " ").trim().toLowerCase() === b.replace(/\s+/g, " ").trim().toLowerCase();
 
-/** A rule with a new text. An industry rule reworded is the workshop's own from then on (see `isBaseRule`). */
-export const reworded = (r: IntakeRuleInput, text: string): IntakeRuleInput => ({ ...r, text, ...(r.base && !sameText(r.text, text) ? { changed: true } : {}) });
-
 export interface RuleChange {
   /** A new rule, or the new text of `replaces`. */
   text?: string;
@@ -28,15 +26,23 @@ export interface RuleChange {
 
 /**
  * The profile with the change made: a new rule (none when the same text exists), the text of `replaces` changed in
- * place (it keeps its id, so its use count goes on), or a rule turned off. A new rule goes to the general group.
+ * place (it keeps its id, so its use count goes on), or a rule turned off. A new rule goes to the general group. A rule
+ * of a pack is never changed: the new text becomes a rule of the workshop's own, and the pack's one is turned off.
  */
 export function applyRuleChange(p: CompanyProfileInput, c: RuleChange, now = new Date()): CompanyProfileInput {
+  const ofPack = (id: string | undefined) => { const at = id ? splitPackKey(id) : null; return at && packOf(p, at.pack) ? at : null; };
+  const out = [ofPack(c.disable), c.text?.trim() ? ofPack(c.replaces) : null].filter((x) => x !== null);
+  if (out.length) {
+    const off = out.reduce((q, x) => switchPackRule(q, x.pack, x.key, false), p);
+    const { disable, replaces, ...rest } = c;
+    return applyRuleChange(off, { ...rest, ...(disable && !ofPack(disable) ? { disable } : {}), ...(replaces && !ofPack(replaces) ? { replaces } : {}) }, now);
+  }
   let rules = [...rulesOf(p)];
   if (c.disable) rules = rules.map((r) => (r.id === c.disable ? { ...r, enabled: false } : r));
   const text = c.text?.replace(/\s+/g, " ").trim();
   if (text) {
     const old = c.replaces ? rules.find((r) => r.id === c.replaces) : undefined;
-    if (old) rules = rules.map((r) => (r === old ? { ...reworded(r, text), enabled: true, ...(c.source ? { source: c.source } : {}) } : r));
+    if (old) rules = rules.map((r) => (r === old ? { ...r, text, enabled: true, ...(c.source ? { source: c.source } : {}) } : r));
     else if (!rules.some((r) => sameText(r.text, text))) {
       rules.push({ id: freeRuleId(rules), text, enabled: true, created: today(now), ...(c.source ? { source: c.source } : {}) });
     }
@@ -52,8 +58,8 @@ export async function publishRuleChange(store: ProfileStore, c: RuleChange, note
   const current = await store.current();
   if (!current) return null;
   const draft = await store.getDraft();
-  const v = await store.publish(applyRuleChange(current.profile, c), note);
-  if (draft) await store.saveDraft(applyRuleChange(draft.profile, c), v.version);
+  const v = await store.publish(applyRuleChange(adoptPacks(current.profile), c), note);
+  if (draft) await store.saveDraft(applyRuleChange(adoptPacks(draft.profile), c), v.version);
   return v;
 }
 
@@ -123,7 +129,7 @@ export function applyRulesToTokens(p: CompanyProfileInput, changes: ReadonlyArra
 export function renameToken(p: CompanyProfileInput, from: string, to: string): CompanyProfileInput {
   if (from === to) return p;
   const tokens = tokensOf(p).map((t) => (t.key === from ? { ...t, key: to } : t));
-  const rules = rulesOf(p).map((r) => (tokensIn(r.text).includes(from) ? reworded(r, r.text.replace(keyPattern(from), `{${to}}`)) : r));
+  const rules = rulesOf(p).map((r) => (tokensIn(r.text).includes(from) ? { ...r, text: r.text.replace(keyPattern(from), `{${to}}`) } : r));
   return withRules(withTokens(p, tokens), rules);
 }
 
@@ -134,7 +140,7 @@ export function renameToken(p: CompanyProfileInput, from: string, to: string): C
 export function removeToken(p: CompanyProfileInput, key: string): CompanyProfileInput {
   const v = tokenValues(p as never).get(key);
   const text = v ? tokenText(v) : key;
-  const rules = rulesOf(p).map((r) => (tokensIn(r.text).includes(key) ? reworded(r, r.text.replace(keyPattern(key), text)) : r));
+  const rules = rulesOf(p).map((r) => (tokensIn(r.text).includes(key) ? { ...r, text: r.text.replace(keyPattern(key), text) } : r));
   return withRules(withTokens(p, tokensOf(p).filter((t) => t.key !== key)), rules);
 }
 
@@ -184,9 +190,9 @@ export function addRuleGroup(p: CompanyProfileInput, label: string): { profile: 
   return { profile: withRuleGroups(p, [...ruleGroupsOf(p), { id, label }]), id };
 }
 
-/** Renames a group; the general group and the one of industry rules left blank take their usual name again. */
+/** Renames a group; the general group left blank takes its usual name again. */
 export function renameRuleGroup(p: CompanyProfileInput, id: string, label: string): CompanyProfileInput {
-  return withRuleGroups(p, ruleGroupsOf(p).map((g) => (g.id !== id ? g : (id === BASE_GROUP || id === GENERAL_GROUP) && !label.trim() ? { id } : { ...g, label })));
+  return withRuleGroups(p, ruleGroupsOf(p).map((g) => (g.id !== id ? g : id === GENERAL_GROUP && !label.trim() ? { id } : { ...g, label })));
 }
 
 /** Where the rules of a removed group go: the general group, else the first one left; null when it is the only group. */
@@ -227,7 +233,7 @@ export function addTokenGroup(p: CompanyProfileInput, label: string): { profile:
 
 /** Renames a group; a starting group left blank takes its usual name again. */
 export function renameTokenGroup(p: CompanyProfileInput, id: string, label: string): CompanyProfileInput {
-  const starting = id === BASE_GROUP || DEFAULT_TOKEN_GROUPS.some((g) => g.id === id);
+  const starting = DEFAULT_TOKEN_GROUPS.some((g) => g.id === id);
   return withGroups(p, tokenGroupsOf(p).map((g) => (g.id !== id ? g : starting && !label.trim() ? { id } : { ...g, label })));
 }
 
@@ -290,19 +296,33 @@ export function tokenProblems(p: CompanyProfileInput): InputIssue[] {
 
 /* Rules file ------------------------------------------------------------------------------------ */
 
-export const RULES_FILE_SCHEMA = 3;
+export const RULES_FILE_SCHEMA = 4;
 const RulesFileSchema = z.union([
   z.object({ schema: z.literal(1), rules: z.array(IntakeRuleSchema) }),
   z.object({ schema: z.literal(2), rules: z.array(IntakeRuleSchema), tokens: z.array(IntakeTokenSchema).default([]) }),
   z.object({ schema: z.literal(3), rules: z.array(IntakeRuleSchema), groups: z.array(IntakeRuleGroupSchema).default([]), tokens: z.array(IntakeTokenSchema).default([]) }),
+  z.object({ schema: z.literal(4), rules: z.array(IntakeRuleSchema), groups: z.array(IntakeRuleGroupSchema).default([]), tokens: z.array(IntakeTokenSchema).default([]), packs: z.array(IntakePackSchema).default([]) }),
 ]);
 
-/** The rules file: the rules with their groups, and the workshop's own values they refer to (built-in values exist everywhere). */
-export function rulesFile(rules: Rules, tokens: Tokens = [], groups: RuleGroups = []): string {
+/**
+ * The rules file: the workshop's rules with their groups, its own values they refer to (built-in values exist
+ * everywhere), and the packs it applies with what is off and changed in them.
+ */
+export function rulesFile(rules: Rules, tokens: Tokens = [], groups: RuleGroups = [], packs: IntakePackInput[] = []): string {
   const used = new Set(rules.flatMap((r) => tokensIn(r.text)));
   // Groups of values belong to this profile's Values: the file carries the values without them.
   const own = tokens.filter((t) => used.has(t.key) && !isBuiltinToken(t.key)).map(({ group: _g, ...t }) => t);
-  return `${JSON.stringify({ schema: RULES_FILE_SCHEMA, rules, groups, tokens: own }, null, 2)}\n`;
+  return `${JSON.stringify({ schema: RULES_FILE_SCHEMA, rules, groups, tokens: own, packs }, null, 2)}\n`;
+}
+
+/** The packs a rules file applies; none before schema 4. */
+export function parseRulesFilePacks(text: string): IntakePackInput[] {
+  try {
+    const r = RulesFileSchema.safeParse(JSON.parse(text));
+    return r.success && "packs" in r.data ? r.data.packs : [];
+  } catch {
+    return [];
+  }
 }
 
 /** The values of a rules file, or null when it is not one. */

@@ -1,4 +1,4 @@
-import { resolveRoute, resolveTokens, runIntake, runRework, type IntakeExample, type TokenValue } from "@timbr/ai";
+import { packRules, resolveRoute, resolveTokens, runIntake, runRework, type IntakeExample, type TokenValue } from "@timbr/ai";
 import { diffDesigns, MAX_RULE_LENGTH, type AnyDesignInput, type Build, type CompanyProfile, type DesignChange, type DesignInput } from "@timbr/engine";
 import { ChevronLeft, ChevronRight, Crosshair, FileImage, GitCompareArrows, PencilLine, ScanText, ScrollText, Send, X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
@@ -26,6 +26,7 @@ import {
 } from "../../lib/conversion/session";
 import { CHECKS_UI } from "../../lib/features";
 import { countUse, loadUsage, publishRuleChange, saveUsage, type RuleChange } from "../../lib/intake-rules";
+import { packTexts } from "../../lib/rule-packs";
 import { useProfile } from "../../lib/profile-context";
 import type { Selection } from "../../lib/design-edit";
 import { baseName, DrawingFileError, openDrawing, type OpenedDrawing, type PreparedDrawing } from "../../lib/drawing-file";
@@ -148,6 +149,8 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
     examples.current = out;
     return out;
   };
+  // The workshop's rules and those of its packs.
+  const allRules = useMemo(() => [...profile.intakeRules, ...packRules(profile, packTexts(t))], [profile, t]);
   const reading = s.stage.kind === "reading";
   const ready = ai.loaded && route.ok && !!drawing && !loading;
 
@@ -163,7 +166,7 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
       ...(ex.list.length ? { examples: ex.list } : {}),
       habits: ex.habits,
       instructions: s.draft.feedback,
-      transport: platform.transport, provider: route.provider, model: route.route.model, image: drawing.image, profile, signal: controller.signal, locale,
+      transport: platform.transport, provider: route.provider, model: route.route.model, image: drawing.image, profile, signal: controller.signal, locale, packTexts: packTexts(t),
       onProgress: (progress) => !controller.signal.aborted && dispatch({ type: "progress", progress }),
     });
     if (abort.current !== controller) return;
@@ -190,7 +193,7 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
       habits: ex.habits,
       transport: platform.transport, provider: route.provider, model: route.route.model, image: drawing.image, profile, signal: controller.signal,
       onProgress: (progress) => !controller.signal.aborted && dispatch({ type: "progress", progress }),
-      current: v.design, feedback: s.draft.feedback, pointed: s.draft.pointed, keep: v.locked, earlier: earlierFeedback(s), instructions: firstInstructions(s), locale,
+      current: v.design, feedback: s.draft.feedback, pointed: s.draft.pointed, keep: v.locked, earlier: earlierFeedback(s), instructions: firstInstructions(s), locale, packTexts: packTexts(t),
     });
     if (abort.current !== controller) return;
     abort.current = null;
@@ -301,7 +304,7 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
     if (!cur) return;
     for (const n of keepRules) await keepRule(n);
     // Use counts: every active rule was offered to this conversion; the kept version says which it followed.
-    const active = profile.intakeRules.filter((r) => r.enabled).map((r) => r.id);
+    const active = allRules.filter((r) => r.enabled).map((r) => r.id);
     if (active.length) saveUsage(profile.id, countUse(loadUsage(profile.id), active, cur.rulesApplied ?? []));
     const into = target.kind === "new" ? null : target.projectId;
     if (into && into === openId) await flushOpenProject();
@@ -323,7 +326,7 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
   /* Rule suggestions (DESIGN.md: Drawing rules) ---------------------------------------------------- */
   const { reload: reloadProfile } = useProfile();
   const [editingRule, setEditingRule] = useState<number | null>(null);
-  const ruleText = (id: string | undefined) => profile.intakeRules.find((r) => r.id === id)?.text;
+  const ruleText = (id: string | undefined) => allRules.find((r) => r.id === id)?.text;
   const tokens = useTokens(profile);
   const keepRule = async (n: number, text?: string) => {
     const card = versionOf(s, n)?.suggestion;

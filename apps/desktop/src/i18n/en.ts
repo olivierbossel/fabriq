@@ -14,7 +14,7 @@ import { shortcutsEn } from "./shortcuts.en";
 import { libraryEn } from "./library.en";
 import { texturesEn } from "./textures.en";
 import { foldersEn } from "./folders.en";
-import { baseRulesEn } from "./base-rules.en";
+import { rulePacksEn } from "./rule-packs.en";
 import { workspaceEn } from "./workspace.en";
 import { localModelsEn } from "./localModels.en";
 import { updatesEn } from "./updates.en";
@@ -44,7 +44,7 @@ export const en = {
   library: libraryEn,
   textures: texturesEn,
   folders: foldersEn,
-  baseRules: baseRulesEn,
+  rulePacks: rulePacksEn,
   workspace: workspaceEn,
   localModels: localModelsEn,
   updates: updatesEn,
@@ -650,7 +650,7 @@ export const en = {
         wall_unit_height: "Wall unit height", fascia_height: "Fascia height", end_panel: "End panel thickness", worktop_thickness: "Worktop thickness",
         module: "Usual module", module_step: "Module step", desk_overhang: "Desk top overhang",
       },
-      group: { depth: "Depths", height: "Heights", thickness: "Thicknesses", module: "Modules", custom: "Your values", base: "Swiss kitchens" },
+      group: { depth: "Depths", height: "Heights", thickness: "Thicknesses", module: "Modules", custom: "Your values" },
       insert: "Insert a value",
       insertHint: "Insert a value ({)",
       search: "Search values",
@@ -725,7 +725,6 @@ export const en = {
       toValuesRule: (id: string) => `Replace in ${id}`,
       starterLabel: "Starter rule",
       add: "Add rule",
-      packs: "Add predefined rules…",
       importFile: "Import rules…",
       exportFile: "Export rules",
       nothingToExport: "No rules to export",
@@ -737,7 +736,7 @@ export const en = {
       unused: "Unused",
       unusedHint: "Rules the AI never followed in the last validated conversions",
       off: "Off",
-      empty: "No rules yet. Add predefined rules, keep a rule the AI suggests while you rework a drawing, or write one here.",
+      empty: "No rules yet. Apply a rule pack, keep a rule the AI suggests while you rework a drawing, or write one here.",
       noneFiltered: "No rule matches this filter.",
       enabled: (id: string) => `Use rule ${id}`,
       text: (id: string) => `Rule ${id}`,

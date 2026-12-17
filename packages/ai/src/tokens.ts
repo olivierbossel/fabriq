@@ -1,5 +1,6 @@
-import { DEFAULT_TOKEN_GROUPS, type CompanyProfile, type IntakeTokenGroupInput, type IntakeTokenInput } from "@timbr/engine";
+import { DEFAULT_TOKEN_GROUPS, TOKEN_REFERENCE, type CompanyProfile, type IntakePackInput, type IntakeTokenGroupInput, type IntakeTokenInput } from "@timbr/engine";
 import { defaultsFor, type IntakeDefaults } from "./intake.ts";
+import { packValues } from "./packs.ts";
 
 /**
  * Values (tokens) of a workshop (DESIGN.md: Values): named values rules refer to as `{key}`. The built-in ones are the
@@ -55,24 +56,30 @@ export interface TokenValue {
   key: string;
   value: number | string;
   unit?: string;
-  /** The workshop's own value's name; built-in values are named by the interface. */
+  /** The workshop's own value's name; built-in values and those of packs are named by the interface. */
   label?: string;
   builtin: boolean;
-  /** The group it is listed in: one of the profile's `intakeTokenGroups`, or "ungrouped" when its group is gone. */
+  /** The pack it comes with: its key and name are the pack's, its figure can be changed. */
+  pack?: string;
+  /** The group it is listed in: one of the profile's `intakeTokenGroups`, "ungrouped" when its group is gone, or its pack's (`packGroup`). */
   group: string;
   /** Its usual group, where it goes back when it leaves a group. */
   home: TokenGroup | "custom";
-  /** Built-in values: the standard value (industry default or size grid), and whether it is overridden. */
-  standard?: number;
+  /** Built-in values and those of packs: the standard value (industry default, size grid or pack), and whether it is overridden. */
+  standard?: number | string;
   overridden?: boolean;
 }
+
+/** The group the values of a pack are listed in. */
+export const packGroup = (pack: string) => `pack:${pack}`;
 
 type TokenSource = Pick<CompanyProfile, "dimensionSystem"> & {
   intakeTokens?: readonly IntakeTokenInput[] | undefined;
   intakeTokenGroups?: readonly IntakeTokenGroupInput[] | undefined;
+  intakePacks?: readonly IntakePackInput[] | undefined;
 };
 
-/** Every value of a profile: the built-in ones (standard, or overridden) then the workshop's own, with later layers on top. */
+/** Every value of a profile: the built-in ones (standard, or overridden), the workshop's own with later layers on top, then those of its packs. */
 export function tokenValues(profile: TokenSource, ...layers: ReadonlyArray<readonly IntakeTokenInput[]>): Map<string, TokenValue> {
   const d = defaultsFor(profile.dimensionSystem);
   const groups = new Set<string>((profile.intakeTokenGroups ?? DEFAULT_TOKEN_GROUPS).map((g) => g.id));
@@ -98,6 +105,12 @@ export function tokenValues(profile: TokenSource, ...layers: ReadonlyArray<reado
       }
     }
   }
+  for (const v of packValues(profile)) {
+    out.set(v.key, {
+      key: v.key, value: v.value, ...(typeof v.value === "number" ? { unit: "mm" } : {}), builtin: false, pack: v.pack,
+      group: packGroup(v.pack), home: "custom", standard: v.standard, overridden: v.value !== v.standard,
+    });
+  }
   return out;
 }
 
@@ -116,7 +129,7 @@ export function tokenText(v: Pick<TokenValue, "value" | "unit">): string {
 
 /** The text with each `{key}` replaced by its value; an unknown key is left as written. */
 export function resolveTokens(text: string, values: ReadonlyMap<string, Pick<TokenValue, "value" | "unit">>): string {
-  return text.replace(/\{([a-z][a-z0-9_]*)\}/g, (all, key: string) => {
+  return text.replace(TOKEN_REFERENCE, (all, key: string) => {
     const v = values.get(key);
     return v ? tokenText(v) : all;
   });

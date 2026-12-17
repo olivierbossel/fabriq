@@ -15,7 +15,7 @@ import { shortcutsDe } from "./shortcuts.de";
 import { libraryDe } from "./library.de";
 import { texturesDe } from "./textures.de";
 import { foldersDe } from "./folders.de";
-import { baseRulesDe } from "./base-rules.de";
+import { rulePacksDe } from "./rule-packs.de";
 import { workspaceDe } from "./workspace.de";
 import { localModelsDe } from "./localModels.de";
 import { updatesDe } from "./updates.de";
@@ -41,7 +41,7 @@ export const de: Messages = {
   library: libraryDe,
   textures: texturesDe,
   folders: foldersDe,
-  baseRules: baseRulesDe,
+  rulePacks: rulePacksDe,
   workspace: workspaceDe,
   localModels: localModelsDe,
   updates: updatesDe,
@@ -642,7 +642,7 @@ export const de: Messages = {
         wall_unit_height: "Höhe Oberschränke", fascia_height: "Blendenhöhe", end_panel: "Dicke Sichtseiten", worktop_thickness: "Dicke Arbeitsplatte",
         module: "Übliches Modul", module_step: "Modulraster", desk_overhang: "Überstand Schreibtischplatte",
       },
-      group: { depth: "Tiefen", height: "Höhen", thickness: "Dicken", module: "Module", custom: "Ihre Werte", base: "Schweizer Küchen" },
+      group: { depth: "Tiefen", height: "Höhen", thickness: "Dicken", module: "Module", custom: "Ihre Werte" },
       insert: "Wert einfügen",
       insertHint: "Wert einfügen ({)",
       search: "Werte suchen",
@@ -717,7 +717,6 @@ export const de: Messages = {
       toValuesRule: (id: string) => `In ${id} ersetzen`,
       starterLabel: "Startregel",
       add: "Regel hinzufügen",
-      packs: "Vordefinierte Regeln hinzufügen…",
       importFile: "Regeln importieren…",
       exportFile: "Regeln exportieren",
       nothingToExport: "Keine Regeln zum Exportieren",
@@ -729,7 +728,7 @@ export const de: Messages = {
       unused: "Unbenutzt",
       unusedHint: "Regeln, die die KI in den letzten bestätigten Umwandlungen nie befolgt hat",
       off: "Aus",
-      empty: "Noch keine Regeln. Fügen Sie vordefinierte Regeln hinzu, behalten Sie eine von der KI vorgeschlagene Regel, während Sie eine Zeichnung überarbeiten, oder schreiben Sie hier eine.",
+      empty: "Noch keine Regeln. Wenden Sie ein Regelpaket an, behalten Sie eine von der KI vorgeschlagene Regel, während Sie eine Zeichnung überarbeiten, oder schreiben Sie hier eine.",
       noneFiltered: "Keine Regel passt zu diesem Filter.",
       enabled: (id: string) => `Regel ${id} verwenden`,
       text: (id: string) => `Regel ${id}`,

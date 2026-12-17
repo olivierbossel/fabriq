@@ -325,17 +325,11 @@ describe("groups of rules", () => {
     expect(ruleGroupsOf(removeRuleGroup({ ...without, intakeRules: [] } as CompanyProfileInput, "g1"))).toEqual([]);
   });
 
-  it("flags a group without a name; the Base group takes its usual one again", () => {
+  it("flags a group without a name", () => {
     const { profile, id } = addRuleGroup(p0, "x");
     expect(tokenProblems(renameRuleGroup(profile, id, " ")).map((i) => i.path)).toEqual(["intakeRuleGroups.0.label"]);
-    const withBase = { ...p0, intakeRuleGroups: [{ id: "base", label: "Métier" }] } as CompanyProfileInput;
-    expect(ruleGroupsOf(renameRuleGroup(withBase, "base", ""))).toEqual([{ id: "base" }]);
   });
 
-  it("makes a reworded industry rule the workshop's own", () => {
-    expect(rules(applyRuleChange(p0, { text: "C2.", replaces: "r3" }, now))[2]).toMatchObject({ base: "c", changed: true });
-    expect(rules(applyRuleChange(p0, { text: "A2.", replaces: "r1" }, now))[0]!.changed).toBeUndefined();
-  });
 
   it("carries groups in the rules file and matches them by name", () => {
     const file = rulesFile([{ id: "r1", text: "A.", group: "g1" }], [], [{ id: "g1", label: "Cuisine" }, { id: "base" }]);

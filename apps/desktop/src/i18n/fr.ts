@@ -15,7 +15,7 @@ import { shortcutsFr } from "./shortcuts.fr";
 import { libraryFr } from "./library.fr";
 import { texturesFr } from "./textures.fr";
 import { foldersFr } from "./folders.fr";
-import { baseRulesFr } from "./base-rules.fr";
+import { rulePacksFr } from "./rule-packs.fr";
 import { workspaceFr } from "./workspace.fr";
 import { localModelsFr } from "./localModels.fr";
 import { updatesFr } from "./updates.fr";
@@ -42,7 +42,7 @@ export const fr: Messages = {
   library: libraryFr,
   textures: texturesFr,
   folders: foldersFr,
-  baseRules: baseRulesFr,
+  rulePacks: rulePacksFr,
   workspace: workspaceFr,
   localModels: localModelsFr,
   updates: updatesFr,
@@ -643,7 +643,7 @@ export const fr: Messages = {
         wall_unit_height: "Hauteur meubles hauts", fascia_height: "Hauteur du bandeau", end_panel: "Épaisseur des joues", worktop_thickness: "Épaisseur du plan de travail",
         module: "Module courant", module_step: "Pas des modules", desk_overhang: "Dépassement du plateau de bureau",
       },
-      group: { depth: "Profondeurs", height: "Hauteurs", thickness: "Épaisseurs", module: "Modules", custom: "Vos valeurs", base: "Cuisines Suisses" },
+      group: { depth: "Profondeurs", height: "Hauteurs", thickness: "Épaisseurs", module: "Modules", custom: "Vos valeurs" },
       insert: "Insérer une valeur",
       insertHint: "Insérer une valeur ({)",
       search: "Rechercher une valeur",
@@ -718,7 +718,6 @@ export const fr: Messages = {
       toValuesRule: (id: string) => `Remplacer dans ${id}`,
       starterLabel: "Règle de départ",
       add: "Ajouter une règle",
-      packs: "Ajouter des règles prédéfinies…",
       importFile: "Importer des règles…",
       exportFile: "Exporter les règles",
       nothingToExport: "Aucune règle à exporter",
@@ -730,7 +729,7 @@ export const fr: Messages = {
       unused: "Inutilisées",
       unusedHint: "Règles que l'IA n'a jamais suivies dans les dernières conversions validées",
       off: "Désactivées",
-      empty: "Aucune règle pour l'instant. Ajoutez des règles prédéfinies, gardez une règle suggérée par l'IA pendant que vous retravaillez un dessin, ou écrivez-en une ici.",
+      empty: "Aucune règle pour l'instant. Appliquez un pack de règles, gardez une règle suggérée par l'IA pendant que vous retravaillez un dessin, ou écrivez-en une ici.",
       noneFiltered: "Aucune règle ne correspond à ce filtre.",
       enabled: (id: string) => `Utiliser la règle ${id}`,
       text: (id: string) => `Règle ${id}`,

@@ -15,7 +15,7 @@ import { shortcutsIt } from "./shortcuts.it";
 import { libraryIt } from "./library.it";
 import { texturesIt } from "./textures.it";
 import { foldersIt } from "./folders.it";
-import { baseRulesIt } from "./base-rules.it";
+import { rulePacksIt } from "./rule-packs.it";
 import { workspaceIt } from "./workspace.it";
 import { localModelsIt } from "./localModels.it";
 import { updatesIt } from "./updates.it";
@@ -41,7 +41,7 @@ export const it: Messages = {
   library: libraryIt,
   textures: texturesIt,
   folders: foldersIt,
-  baseRules: baseRulesIt,
+  rulePacks: rulePacksIt,
   workspace: workspaceIt,
   localModels: localModelsIt,
   updates: updatesIt,
@@ -642,7 +642,7 @@ export const it: Messages = {
         wall_unit_height: "Altezza pensili", fascia_height: "Altezza veletta", end_panel: "Spessore fianchi", worktop_thickness: "Spessore piano di lavoro",
         module: "Modulo usuale", module_step: "Passo dei moduli", desk_overhang: "Sporgenza piano scrivania",
       },
-      group: { depth: "Profondità", height: "Altezze", thickness: "Spessori", module: "Moduli", custom: "I tuoi valori", base: "Cucine Svizzere" },
+      group: { depth: "Profondità", height: "Altezze", thickness: "Spessori", module: "Moduli", custom: "I tuoi valori" },
       insert: "Inserisci un valore",
       insertHint: "Inserisci un valore ({)",
       search: "Cerca valori",
@@ -717,7 +717,6 @@ export const it: Messages = {
       toValuesRule: (id: string) => `Sostituisci in ${id}`,
       starterLabel: "Regola di partenza",
       add: "Aggiungi regola",
-      packs: "Aggiungi regole predefinite…",
       importFile: "Importa regole…",
       exportFile: "Esporta regole",
       nothingToExport: "Nessuna regola da esportare",
@@ -729,7 +728,7 @@ export const it: Messages = {
       unused: "Inutilizzate",
       unusedHint: "Regole che l'IA non ha mai seguito nelle ultime conversioni convalidate",
       off: "Disattivate",
-      empty: "Ancora nessuna regola. Aggiungi regole predefinite, tieni una regola suggerita dall'IA mentre rielabori un disegno, oppure scrivila qui.",
+      empty: "Ancora nessuna regola. Applica un pacchetto di regole, tieni una regola suggerita dall'IA mentre rielabori un disegno, oppure scrivila qui.",
       noneFiltered: "Nessuna regola corrisponde a questo filtro.",
       enabled: (id: string) => `Usa la regola ${id}`,
       text: (id: string) => `Regola ${id}`,

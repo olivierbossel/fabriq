@@ -1,7 +1,7 @@
 import { EngineInputError, type InputIssue } from "./errors.ts";
 import { parseProfile } from "./normalize.ts";
 import {
-  BoardSchema, CompanyProfileSchema, ConstructionSchema, ContactSchema, DocumentsSchema, EdgeBandSchema, HardwareSchema, IntakeRuleGroupSchema, IntakeRuleSchema, IntakeTokenGroupSchema, IntakeTokenSchema, MachineSchema, MarketSchema, PaymentSchema,
+  BoardSchema, CompanyProfileSchema, ConstructionSchema, ContactSchema, DocumentsSchema, EdgeBandSchema, HardwareSchema, IntakePackSchema, IntakeRuleGroupSchema, IntakeRuleSchema, IntakeTokenGroupSchema, IntakeTokenSchema, MachineSchema, MarketSchema, PaymentSchema,
   PricingSchema,
   DEFAULT_TOKEN_GROUPS, MAX_INTAKE_RULES,
   type CompanyProfileInput,
@@ -38,7 +38,7 @@ export interface ProfileChange {
 }
 
 /** Lists matched by a key field rather than by position. */
-const KEYED: Record<string, string> = { machines: "id", boards: "id", edgeBands: "id", hardware: "id", intakeRules: "id", intakeRuleGroups: "id", intakeTokens: "key", intakeTokenGroups: "id", "pricing.markets": "code" };
+const KEYED: Record<string, string> = { machines: "id", boards: "id", edgeBands: "id", hardware: "id", intakeRules: "id", intakePacks: "id", intakeRuleGroups: "id", intakeTokens: "key", intakeTokenGroups: "id", "pricing.markets": "code" };
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -75,6 +75,7 @@ function normalised(p: unknown): unknown {
   out.edgeBands = list(p.edgeBands, EdgeBandSchema as unknown as Schema);
   out.hardware = list(p.hardware, HardwareSchema as unknown as Schema);
   out.intakeRules = list(p.intakeRules ?? [], IntakeRuleSchema as unknown as Schema);
+  out.intakePacks = list(p.intakePacks ?? [], IntakePackSchema as unknown as Schema);
   out.intakeRuleGroups = list(p.intakeRuleGroups ?? [], IntakeRuleGroupSchema as unknown as Schema);
   out.intakeTokens = list(p.intakeTokens ?? [], IntakeTokenSchema as unknown as Schema);
   out.intakeTokenGroups = list(p.intakeTokenGroups ?? DEFAULT_TOKEN_GROUPS, IntakeTokenGroupSchema as unknown as Schema);
@@ -166,11 +167,11 @@ export function freeRuleId(rules: readonly { id: string }[]): string {
   return `r${used.length ? Math.max(...used) + 1 : 1}`;
 }
 
-/** An industry rule as it came: it ranks below the workshop's habits and own rules. */
+/** A rule of a pack: it ranks below the workshop's habits and own rules. */
 export const isBaseRule = (r: { base?: string | undefined; changed?: boolean | undefined }): boolean => r.base !== undefined && !r.changed;
 
 /**
- * Active rules in their order, at most `MAX_INTAKE_RULES`: with more, industry rules are left out first (the last
+ * Active rules in their order, at most `MAX_INTAKE_RULES`: with more, those of packs are left out first (the last
  * ones), then the workshop's oldest.
  */
 export function activeRules<T extends { enabled?: boolean; base?: string | undefined; changed?: boolean | undefined }>(rules: readonly T[] | undefined): T[] {
@@ -181,7 +182,10 @@ export function activeRules<T extends { enabled?: boolean; base?: string | undef
   return on.filter((r) => keep.has(r));
 }
 
+/** A reference to a value in a text: `{key}`, or `{pack.key}` for a pack's. Global, with the key as its group. */
+export const TOKEN_REFERENCE = /\{([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)?)\}/g;
+
 /** The keys a text refers to as `{key}`, in order, each once. */
 export function tokensIn(text: string): string[] {
-  return [...new Set([...text.matchAll(/\{([a-z][a-z0-9_]*)\}/g)].map((m) => m[1]!))];
+  return [...new Set([...text.matchAll(TOKEN_REFERENCE)].map((m) => m[1]!))];
 }

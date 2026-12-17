@@ -62,7 +62,7 @@ export function profileIssueText(t: Messages, i: InputIssue): string {
 }
 
 const SECTION_OF: Record<string, keyof Messages["profileEditor"]["section"]> = {
-  machines: "machines", boards: "boards", edgeBands: "edgeBands", hardware: "hardware", construction: "construction", machining: "machining", intakeRules: "rules", intakeRuleGroups: "rules", intakeTokens: "values", intakeTokenGroups: "values",
+  machines: "machines", boards: "boards", edgeBands: "edgeBands", hardware: "hardware", construction: "construction", machining: "machining", intakeRules: "rules", intakePacks: "rules", intakeRuleGroups: "rules", intakeTokens: "values", intakeTokenGroups: "values",
 };
 
 /** "Boards › W1000-19 › Sheet price": where a change or a problem is, with item codes rather than positions. */
@@ -120,6 +120,7 @@ export function issuePath(profile: Profile, dotted: string): string[] {
   const [head, idx, ...rest] = parts;
   const list = head === "machines" || head === "boards" || head === "edgeBands" || head === "hardware" ? profile[head]
     : head === "intakeRules" ? (profile as { intakeRules?: Array<{ id: string }> }).intakeRules ?? null
+    : head === "intakePacks" ? (profile as { intakePacks?: Array<{ id: string }> }).intakePacks ?? null
     : head === "intakeRuleGroups" ? (profile as { intakeRuleGroups?: Array<{ id: string }> }).intakeRuleGroups ?? null
     : head === "intakeTokenGroups" ? (profile as { intakeTokenGroups?: Array<{ id: string }> }).intakeTokenGroups ?? null : null;
   if (head === "intakeTokens" && idx !== undefined) {

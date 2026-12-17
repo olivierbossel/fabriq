@@ -4,6 +4,7 @@ import {
 } from "@timbr/engine";
 import { complete } from "./adapters.ts";
 import { habitsText } from "./habits.ts";
+import { packRules, type PackTexts } from "./packs.ts";
 import { defaultsOf, resolveTokens, tokenText, tokenValues, type TokenValue } from "./tokens.ts";
 import { ProviderError, type CompleteRequest, type ContentPart, type ProviderConfig, type TokenUsage, type Transport } from "./types.ts";
 
@@ -113,6 +114,8 @@ export interface IntakeOptions {
   effort?: CompleteRequest["effort"];
   /** Overrides of the profile's values, nearest last (a project's, later): see `tokenValues`. */
   tokenLayers?: ReadonlyArray<readonly IntakeTokenInput[]>;
+  /** The texts of the packs' rules: without them the packs the profile applies are not followed. */
+  packTexts?: PackTexts;
 }
 
 /** A past job of the workshop, read and checked by a person: a short description and its design. */
@@ -366,8 +369,7 @@ const ruleLine = (r: PromptRule, values: PromptValues) => `- [${r.id}] ${resolve
 const RULES_APPLIED = `Add "rulesApplied": ["r3", …] to your answer: the ids of the rules that changed your reading ([] when none did).`;
 
 /**
- * The industry rules the workshop added (the "Base" rules, from the Cuisine Suisse manual) and has not reworded: they
- * rank above the built-in defaults, below its habits and own rules. "" without any.
+ * The rules of the packs the workshop applies (and copies of them in a profile written before): they rank above the built-in defaults, below its habits and own rules. "" without any.
  */
 export function baseRulesText(rules: readonly PromptRule[] | undefined, values: PromptValues = new Map()): string {
   const active = activeRules(rules);
@@ -432,6 +434,8 @@ export interface WorkshopKnowledge {
   defaults?: IntakeDefaults | undefined;
   /** Overrides of the profile's values, nearest last (see `tokenValues`). */
   tokenLayers?: ReadonlyArray<readonly IntakeTokenInput[]> | undefined;
+  /** The texts of the packs' rules (see `packRules`). */
+  packTexts?: PackTexts | undefined;
 }
 
 /** The system prompt for a profile, with what is known of the workshop: defaults, learned habits, examples. */
@@ -440,14 +444,17 @@ export function intakeSystemPrompt(profileInput: CompanyProfileInput | CompanyPr
   const profile = parseProfile(profileInput as CompanyProfileInput);
   const layers = k.tokenLayers ?? [];
   const defaults = k.defaults ?? defaultsOf(profile, ...layers);
+  // Together, so that the limit of rules counts them all.
+  const rules = [...profile.intakeRules, ...packRules(profile, k.packTexts ?? {})];
+  const values = tokenValues(profile, ...layers);
   return [
     "You read technical drawings and sketches of panel furniture (cabinets, wardrobes, sideboards, shelving) for a joinery workshop, and describe the furniture as a structured design. The workshop's software computes the parts and the price from your description; you never do.",
     DESIGN_DESCRIPTION,
     rulesText(defaults.system, defaults),
     defaultsText(defaults),
-    baseRulesText(profile.intakeRules, tokenValues(profile, ...layers)),
+    baseRulesText(rules, values),
     habitsText(k.habits ?? []),
-    workshopRulesText(profile.intakeRules, tokenValues(profile, ...layers)),
+    workshopRulesText(rules, values),
     boardsText(profile),
     examplesText(k.examples),
     ANSWER,
@@ -563,9 +570,9 @@ function ruleOf(v: unknown): RuleSuggestion | undefined {
   return { text, ...(replaces ? { replaces } : {}) };
 }
 
-/** The rule fields of an answer, with only ids of the profile's rules. */
-function ruleFields(a: ReturnType<typeof extractAnswer>, profile: CompanyProfile): Pick<Extract<IntakeResult, { status: "ok" }>, "rulesApplied" | "rule" | "ruleConflict"> {
-  const known = new Set(profile.intakeRules.map((r) => r.id));
+/** The rule fields of an answer, with only ids of the profile's rules and its packs'. */
+function ruleFields(a: ReturnType<typeof extractAnswer>, profile: CompanyProfile, packTexts: PackTexts = {}): Pick<Extract<IntakeResult, { status: "ok" }>, "rulesApplied" | "rule" | "ruleConflict"> {
+  const known = new Set([...profile.intakeRules, ...packRules(profile, packTexts)].map((r) => r.id));
   const rule = a.rule && a.rule.replaces !== undefined && !known.has(a.rule.replaces) ? { text: a.rule.text } : a.rule;
   return {
     ...(known.size ? { rulesApplied: (a.rulesApplied ?? []).filter((id) => known.has(id)) } : {}),
@@ -798,7 +805,7 @@ async function askDesign(o: IntakeOptions, system: string, firstText: string, ex
       // a fascia given on each cabinet of a run becomes one board over them.
       const design = mergeFascias(handleDefaults(alignToRaised(v.design, profile), profile));
       const kept = trimPathsAfter(uncertain, v.design, design);
-      return { value: { design, notes: a.notes, uncertain: kept.filter((p) => pathExists(design, p)), ...(a.frame ? { frame: a.frame } : {}), ...(boxes ? { boxes } : {}), ...ruleFields(a, profile) } };
+      return { value: { design, notes: a.notes, uncertain: kept.filter((p) => pathExists(design, p)), ...(a.frame ? { frame: a.frame } : {}), ...(boxes ? { boxes } : {}), ...ruleFields(a, profile, o.packTexts) } };
     },
   });
   return r.status === "ok" ? { status: "ok", ...r.value, attempts: r.attempts } : r;

@@ -162,24 +162,31 @@ test.describe("Workspaces", () => {
     await marc.context.close();
   });
 
-  test("predefined rules added on one computer, with their group and values, appear on the other", async ({ app, page, browser }) => {
+  test("a rule pack applied on one computer, with a rule off and a value changed, is the same on the other", async ({ app, page, browser }) => {
     const { marc } = await shared(app, page, browser);
     const section = (tab: Locator, name: string) => tab.getByRole("complementary", { name: "Profile sections" }).getByRole("button", { name: new RegExp(`^${name}`) });
     const tab = await app.overlayTab("Profile");
     await section(tab, "Drawing rules").click();
-    await tab.getByRole("button", { name: "Add predefined rules…" }).click();
+    await tab.getByRole("button", { name: "Rule packs…" }).click();
     await page.getByRole("menuitem", { name: /^Swiss kitchens/ }).click();
     const dialog = page.getByRole("dialog", { name: "Swiss kitchens" });
     await dialog.getByRole("radio", { name: /^EURO/ }).click();
-    await dialog.getByRole("button", { name: "Add 19 rules" }).click();
-    await expect(tab.getByRole("region", { name: "Swiss kitchens", exact: true }).getByRole("listitem")).toHaveCount(19);
+    await dialog.getByRole("button", { name: "Apply", exact: true }).click();
+    const pack = tab.getByRole("region", { name: "Swiss kitchens", exact: true });
+    await pack.getByRole("switch", { name: "Use rule swiss.hood_width" }).click();
+    await expect(pack.getByText("18 of 19 on")).toBeVisible();
+    await section(tab, "Values").click();
+    const gap = tab.getByRole("textbox", { name: "Worktop to wall unit gap" });
+    await gap.fill("500");
+    await gap.blur();
     await exchange(page, marc.page);
 
     const other = await marc.app.overlayTab("Profile");
     await section(other, "Drawing rules").click();
-    await expect(other.getByRole("region", { name: "Swiss kitchens", exact: true }).getByRole("listitem")).toHaveCount(19, { timeout: 20_000 });
+    await expect(other.getByRole("region", { name: "Swiss kitchens", exact: true }).getByText("18 of 19 on")).toBeVisible({ timeout: 20_000 });
+    await expect(other.getByRole("switch", { name: "Use rule swiss.hood_width" })).not.toBeChecked();
     await section(other, "Values").click();
-    await expect(other.getByRole("region", { name: "Swiss kitchens", exact: true }).locator('input[value="wall_gap"]')).toBeVisible();
+    await expect(other.getByRole("textbox", { name: "Worktop to wall unit gap" })).toHaveValue("500");
     await marc.context.close();
   });
 

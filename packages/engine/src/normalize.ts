@@ -295,6 +295,7 @@ export function profileReferenceIssues(p: CompanyProfile): InputIssue[] {
     ["edgeBands", p.edgeBands],
     ["hardware", p.hardware],
     ["intakeRules", p.intakeRules],
+    ["intakePacks", p.intakePacks],
   ] as const;
   for (const [key, list] of lists) {
     const seen = new Set<string>();
