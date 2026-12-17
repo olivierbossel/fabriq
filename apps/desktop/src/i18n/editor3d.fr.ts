@@ -14,7 +14,7 @@ export const editor3dFr: typeof editor3dEn = {
   tabsHint: "Chaque onglet montre sa couche et ce qu’un clic sur une niche ajoute.",
   panes: { label: "Aperçu", view3d: "3D", parts: "Pièces", view2d: "2D" },
   hint: "Cliquez une niche ou une pièce",
-  hintTip: "Cliquez une niche pour y ajouter, une pièce pour la modifier. Échap remonte d’un niveau.",
+  hintTip: "Cliquez une niche pour y ajouter, une pièce pour la modifier. Glissez un trou pour le déplacer. Échap remonte d’un niveau.",
   wholeHint: "Cliquez un caisson pour le modifier",
   wholeHintTip: "Le meuble entier. Le caisson pointé s’allume en 3D ; cliquez-le (ou appuyez sur ], ou choisissez-le dans le menu) pour le voir seul et le modifier. Faites glisser un meuble haut pour le déplacer le long du mur.",
 

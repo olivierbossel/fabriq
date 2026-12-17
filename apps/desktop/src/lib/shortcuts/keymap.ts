@@ -129,6 +129,15 @@ export const KEYMAP = {
     columnFullSize: "shift+e",
     columnTaller: "shift+arrowup",
     columnLower: "shift+arrowdown",
+    /** The selected hole, by 1 mm, by 10 with ⇧. */
+    holeLeft: "alt+arrowleft",
+    holeRight: "alt+arrowright",
+    holeUp: "alt+arrowup",
+    holeDown: "alt+arrowdown",
+    holeFarLeft: "shift+alt+arrowleft",
+    holeFarRight: "shift+alt+arrowright",
+    holeFarUp: "shift+alt+arrowup",
+    holeFarDown: "shift+alt+arrowdown",
     /** The unit's top: down to the left or right (again: level), its low side's field. */
     slopeLeft: "shift+l",
     slopeRight: "shift+r",
@@ -270,7 +279,7 @@ export type KeymapScope = keyof typeof KEYMAP;
  * Text-editing keys bound outside text fields only: ⌥← / ⌥→ step between a conversion's versions. They are named keys,
  * which never fire while a field has the focus, so the word moves of a field are left alone.
  */
-export const OUTSIDE_FIELDS: ReadonlySet<string> = new Set(["conversion.previous", "conversion.next"]);
+export const OUTSIDE_FIELDS: ReadonlySet<string> = new Set(["conversion.previous", "conversion.next", "design.holeLeft", "design.holeRight", "design.holeUp", "design.holeDown"]);
 
 /** Shortcuts that give way to any more specific one on the same key (not conflicts). */
 export const FALLBACKS: ReadonlySet<string> = new Set(["project.leaveFocus"]);
