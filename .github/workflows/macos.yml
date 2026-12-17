@@ -6,8 +6,9 @@
 # Signing: with the repository secrets below the app is signed with a Developer ID and notarized, and opens without a
 # warning. Without them it is signed ad hoc: after downloading, the first launch needs System Settings › Privacy &
 # Security › "Open Anyway" (or `xattr -dr com.apple.quarantine /Applications/Fabriq.app`).
-#   APPLE_CERTIFICATE (base64 .p12), APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY,
-#   APPLE_ID, APPLE_PASSWORD (app-specific password), APPLE_TEAM_ID
+#   APPLE_CERTIFICATE (base64 .p12), APPLE_CERTIFICATE_PASSWORD: the Developer ID
+#   APPLE_API_KEY (the key's id), APPLE_API_ISSUER, APPLE_API_KEY_P8 (the .p8 file's text): the notarization key
+# On a Mac, `pnpm build:mac` makes the same signed build (docs/RELEASING.md).
 # With the secrets TAURI_SIGNING_PRIVATE_KEY and TAURI_SIGNING_PRIVATE_KEY_PASSWORD each installer also gets its update
 # signature (.sig), which installed copies check before updating (docs/RELEASING.md).
 # For updates the app itself is also packed as .app.tar.gz.
@@ -92,19 +93,26 @@ jobs:
         env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           updater=()
           if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then updater=(--config src-tauri/tauri.updater.conf.json); fi
           if [ -n "$APPLE_CERTIFICATE" ]; then
+            # Without the key Tauri only warns and leaves the app without notarization.
+            if [ -z "$APPLE_API_KEY" ] || [ -z "$APPLE_API_ISSUER" ] || [ -z "$APPLE_API_KEY_P8" ]; then
+              echo "::error::APPLE_CERTIFICATE is set without APPLE_API_KEY, APPLE_API_ISSUER and APPLE_API_KEY_P8 (docs/RELEASING.md)."; exit 1
+            fi
+            export APPLE_API_KEY_PATH="$RUNNER_TEMP/AuthKey_$APPLE_API_KEY.p8"
+            (umask 077; printf '%s\n' "$APPLE_API_KEY_P8" > "$APPLE_API_KEY_PATH")
+            trap 'rm -f "$APPLE_API_KEY_PATH"' EXIT
             pnpm tauri build --bundles app,dmg ${updater[@]+"${updater[@]}"}
+            ./scripts/check-signed.sh src-tauri/target/release/bundle/macos/Fabriq.app
           else
-            unset APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID
+            unset APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_API_KEY APPLE_API_ISSUER APPLE_API_KEY_P8
             pnpm tauri build --bundles app,dmg ${updater[@]+"${updater[@]}"} --config '{"bundle":{"macOS":{"signingIdentity":"-"}}}'
           fi
           # The packed app has no version nor architecture in its name; the release holds one per architecture.

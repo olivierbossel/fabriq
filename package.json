@@ -6,6 +6,7 @@
     "dev": "pnpm --filter @timbr/desktop tauri dev",
     "dev:web": "pnpm --filter @timbr/desktop dev",
     "build": "pnpm -r build",
+    "build:mac": "apps/desktop/scripts/build-signed.sh",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
     "bench:intake": "pnpm --silent --filter @timbr/bench intake",

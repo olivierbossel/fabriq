@@ -24,6 +24,7 @@ Run from the repository root.
 | `pnpm bench:intake --provider ollama --model gemma3:12b` | Drawing intake benchmark on `bench/drawings` (see [bench/README.md](bench/README.md)) |
 | `pnpm build` | Production build of the UI (`apps/desktop/dist`) |
 | `pnpm --filter @timbr/desktop tauri build` | Build installers for the current OS |
+| `pnpm build:mac` | Build the macOS app signed and notarized (docs/RELEASING.md) |
 | `pnpm --filter @timbr/desktop fetch:llama-server` | Build the `llama-server` sidecar (run by `pnpm dev` and `tauri build`; needed once before `cargo test`) |
 
 Port 1520 (HMR 1521) is fixed for Tauri. It avoids 1420, the port other Tauri projects use by default. If 1520 is taken, stop the other server, or run the UI on another port and point Tauri at it:
