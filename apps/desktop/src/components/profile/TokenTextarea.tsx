@@ -1,5 +1,5 @@
-import { resolveTokens, UNGROUPED, tokenText, tokenValues, type TokenValue } from "@timbr/ai";
-import { DEFAULT_TOKEN_GROUPS, tokensIn, type IntakeTokenGroupInput, type IntakeTokenInput } from "@timbr/engine";
+import { packGroup, resolveTokens, splitPackKey, UNGROUPED, tokenText, tokenValues, type TokenValue } from "@timbr/ai";
+import { DEFAULT_TOKEN_GROUPS, TOKEN_REFERENCE, tokensIn, type IntakePackInput, type IntakeTokenGroupInput, type IntakeTokenInput } from "@timbr/engine";
 import { Braces } from "lucide-react";
 import { Fragment, useCallback, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -8,12 +8,13 @@ import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useI18n, type Messages } from "../../i18n";
+import { packText } from "./rule-groups";
 
-/** A group of values as listed, with its name: one of the profile's groups, or "ungrouped" (values whose group is gone). */
+/** A group of values as listed, with its name: one of the profile's groups, a pack's, or "ungrouped" (values whose group is gone). */
 export interface TokenGroupView {
   id: string;
   name: string;
-  /** One of the profile's groups (renamed and removed in Settings › Values); false for "ungrouped". */
+  /** One of the profile's groups (renamed and removed in Settings › Values); false for a pack's and "ungrouped". */
   own: boolean;
 }
 
@@ -21,6 +22,7 @@ type TokenProfile = {
   dimensionSystem?: string | undefined;
   intakeTokens?: readonly IntakeTokenInput[] | undefined;
   intakeTokenGroups?: readonly IntakeTokenGroupInput[] | undefined;
+  intakePacks?: readonly IntakePackInput[] | undefined;
 };
 
 /** The values of a profile with their names in the interface language, and the groups they are listed in, in order. */
@@ -31,8 +33,9 @@ export function useTokens(profile: TokenProfile) {
   const label = useCallback((key: string) => tokenLabel(t, values.get(key), key), [t, values]);
   const groups = useMemo<TokenGroupView[]>(() => [
     ...(profile.intakeTokenGroups ?? DEFAULT_TOKEN_GROUPS).map((g) => ({ id: g.id, name: groupName(tv, g), own: true })),
+    ...(profile.intakePacks ?? []).flatMap((x) => { const pack = packText(t, x.id); return pack ? [{ id: packGroup(x.id), name: pack.title, own: false }] : []; }),
     { id: UNGROUPED, name: tv.ungrouped, own: false },
-  ], [profile.intakeTokenGroups, tv]);
+  ], [profile.intakeTokenGroups, profile.intakePacks, t, tv]);
   return { values, label, groups };
 }
 
@@ -44,18 +47,20 @@ export function groupName(tv: Messages["profileEditor"]["values"], g: IntakeToke
 
 export function tokenLabel(t: Messages, v: TokenValue | undefined, key: string): string {
   if (!v) return key;
+  const at = v.pack ? splitPackKey(key) : null;
+  if (at) return (packText(t, at.pack)?.value as Record<string, string> | undefined)?.[at.key] ?? key;
   return v.builtin ? t.profileEditor.values.builtin[key as keyof Messages["profileEditor"]["values"]["builtin"]] ?? key : v.label ?? key;
 }
 
-const TOKEN = /(\{[a-z][a-z0-9_]*\})/g;
+/** A text cut at its references: every second piece is a key. */
+const pieces = (text: string) => text.split(TOKEN_REFERENCE).map((part, i) => (i % 2 ? { key: part, text: `{${part}}` } : { key: null, text: part }));
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
 /** A text with its `{key}` references marked: known ones in Primary Soft, unknown ones underlined. */
 export function TokenMarks({ text, values, label }: { text: string; values: ReadonlyMap<string, TokenValue>; label?: (key: string) => string }) {
   return (
     <>
-      {text.split(TOKEN).map((part, i) => {
-        const key = /^\{([a-z][a-z0-9_]*)\}$/.exec(part)?.[1];
+      {pieces(text).map(({ key, text: part }, i) => {
         if (!key) return <Fragment key={i}>{part}</Fragment>;
         const v = values.get(key);
         return (
@@ -73,8 +78,8 @@ export function TokenMarks({ text, values, label }: { text: string; values: Read
 export function RuleReading({ text, values, label }: { text: string; values: ReadonlyMap<string, TokenValue>; label: (key: string) => string }) {
   return (
     <>
-      {text.split(TOKEN).map((part, i) => {
-        const v = values.get(/^\{([a-z][a-z0-9_]*)\}$/.exec(part)?.[1] ?? "");
+      {pieces(text).map(({ key, text: part }, i) => {
+        const v = key ? values.get(key) : undefined;
         return v ? <mark key={i} title={`${label(v.key)} · {${v.key}}`} className="rounded-[3px] bg-primary-soft text-inherit">{tokenText(v)}</mark> : <Fragment key={i}>{part}</Fragment>;
       })}
     </>

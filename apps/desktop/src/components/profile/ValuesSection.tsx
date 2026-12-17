@@ -1,5 +1,5 @@
-import { tokenText, type TokenValue } from "@timbr/ai";
-import { TOKEN_KEY, type IntakeTokenInput } from "@timbr/engine";
+import { packRules, tokenText, type TokenValue } from "@timbr/ai";
+import { TOKEN_KEY, tokensIn, type IntakeTokenInput } from "@timbr/engine";
 import { FolderInput, FolderPlus, Plus, RotateCcw, Search, Trash2, TriangleAlert } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -13,6 +13,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n";
 import { addTokenGroup, freeTokenKey, moveToken, removeToken, removeTokenGroup, renameToken, renameTokenGroup, rulesUsing, setBuiltinToken, tokenGroupsOf, tokensOf } from "../../lib/intake-rules";
+import { packTexts, setPackValue } from "../../lib/rule-packs";
 import { SelectField, TextField } from "../Field";
 import { useEditing } from "./editing";
 import { Num } from "./fields";
@@ -27,7 +28,7 @@ const longText = (v: TokenValue) => !v.unit && String(v.value).length > 12;
 /**
  * Settings › Values (DESIGN.md: Values): the named values rules refer to as `{key}`. Built-in values are the AI's
  * industry defaults (standard from the industry or the size grid; changing one changes the defaults and the rules
- * using it; Reset brings the standard back). The workshop's own values are created, renamed, changed and deleted here;
+ * using it; Reset brings the standard back). Those of a pack are the same, for its rules. The workshop's own values are created, renamed, changed and deleted here;
  * deleting one that rules use asks first and writes its value into those rules.
  */
 export function ValuesSection() {
@@ -45,7 +46,9 @@ export function ValuesSection() {
   /** The group just added, whose name field takes the focus. */
   const [freshGroup, setFreshGroup] = useState<string | null>(null);
 
-  const rules = (key: string) => rulesUsing(profile, key);
+  const ofPacks = useMemo(() => packRules(profile as never, packTexts(t)), [profile, t]);
+  /** The rules naming a value: the workshop's own, then those of the packs. */
+  const rules = (key: string) => [...rulesUsing(profile, key), ...ofPacks.filter((r) => tokensIn(r.text).includes(key)).map((rule) => ({ rule }))];
   const shown = useMemo(() => {
     const q = norm(query.trim());
     return [...values.values()].filter((v) => !q || norm(`${label(v.key)} ${v.key}`).includes(q));
@@ -183,7 +186,9 @@ export function ValuesSection() {
                     <TooltipContent className="max-w-80 whitespace-pre-line">{usedTip}</TooltipContent>
                   </Tooltip>
                 );
-                return v.builtin ? (
+                const set = (n: number | string) => edit((p) => (v.pack ? setPackValue(p, v.key, n) : setBuiltinToken(p, v.key, n as number)));
+                const standard = tokenText({ value: v.standard ?? "", ...(v.unit ? { unit: v.unit } : {}) });
+                return v.builtin || v.pack ? (
                   <li key={v.key} className="grid grid-cols-[1fr_9rem_auto] items-center gap-3 rounded-lg border px-3 py-2">
                     <div className="grid min-w-0 gap-0.5">
                       <span className="truncate text-sm text-foreground">{label(v.key)}</span>
@@ -191,25 +196,27 @@ export function ValuesSection() {
                         <span className="font-mono text-2xs text-muted-foreground">{`{${v.key}}`}</span>
                         {usedBy}
                         {v.overridden
-                          ? <span className="text-2xs text-faint">{tv.modified(tokenText({ value: v.standard!, unit: "mm" }))}</span>
+                          ? <span className="text-2xs text-faint">{tv.modified(standard)}</span>
                           : <span className="text-2xs text-faint">{tv.standard}</span>}
                       </span>
                     </div>
-                    <Num hideLabel label={label(v.key)} path={`intakeTokens.${i < 0 ? "x" : i}.value`} value={v.value as number} unit="mm" decimals={1}
-                      onChange={(n) => n !== undefined && Number.isFinite(n) && edit((p) => setBuiltinToken(p, v.key, n))} />
-                    <span className="flex w-14 items-center justify-end">
+                    {v.unit
+                      ? <Num hideLabel label={label(v.key)} path={`intakeTokens.${i < 0 ? "x" : i}.value`} value={v.value as number} unit="mm" decimals={1}
+                          onChange={(n) => n !== undefined && Number.isFinite(n) && set(n)} />
+                      : <ListField label={label(v.key)} value={String(v.value)} readOnly={readOnly} onCommit={set} />}
+                    <span className="col-start-3 flex w-14 items-center justify-end">
                       {v.overridden && !readOnly && (
                         <Tooltip>
                           <TooltipTrigger asChild>
                             <Button type="button" variant="ghost" size="icon-xs" aria-label={`${tv.reset} · ${v.key}`} className="text-muted-foreground hover:text-foreground"
-                              onClick={() => edit((p) => setBuiltinToken(p, v.key, v.standard!))}>
+                              onClick={() => set(v.standard!)}>
                               <RotateCcw />
                             </Button>
                           </TooltipTrigger>
-                          <TooltipContent>{tv.resetHint(tokenText({ value: v.standard!, unit: "mm" }))}</TooltipContent>
+                          <TooltipContent>{tv.resetHint(standard)}</TooltipContent>
                         </Tooltip>
                       )}
-                      {moveMenu(v)}
+                      {v.builtin && moveMenu(v)}
                     </span>
                   </li>
                 ) : (
@@ -272,6 +279,19 @@ export function ValuesSection() {
         </AlertDialogContent>
       </AlertDialog>
     </div>
+  );
+}
+
+/** A pack's value that is a text (a list of widths), on a line of its own; applied on blur or ↵. Left empty, it stays. */
+function ListField({ label, value, readOnly, onCommit }: { label: string; value: string; readOnly: boolean; onCommit: (v: string) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = () => {
+    if (draft?.trim() && draft.trim() !== value) onCommit(draft.trim());
+    setDraft(null);
+  };
+  return (
+    <Input aria-label={label} value={draft ?? value} readOnly={readOnly} className="order-last col-span-full" onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commit(); } if (e.key === "Escape" && draft !== null) { e.preventDefault(); e.stopPropagation(); setDraft(null); } }} />
   );
 }
 

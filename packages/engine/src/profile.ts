@@ -386,8 +386,9 @@ export const IntakeRuleSchema = z.object({
   /** The group it is listed in (one of `intakeRuleGroups`); none, or a group that is gone: ungrouped. Display only. */
   group: z.string().regex(/^[a-z][a-z0-9_]*$/).optional(),
   /**
-   * Key of the industry rule (the "Base" rules, from the Cuisine Suisse manual) this one is. Such a rule ranks below
-   * the workshop's habits and its own rules, until it is `changed`.
+   * Key of the rule of a pack (see `IntakePackSchema`) this one is: it ranks below the workshop's habits and its own
+   * rules. Profiles written before packs were applied hold copies of them, `changed` once reworded; they are converted
+   * when read.
    */
   base: z.string().min(1).optional(),
   /** An industry rule reworded by the workshop: it is then one of its own. */
@@ -434,7 +435,26 @@ export const IntakeRuleGroupSchema = IntakeTokenGroupSchema;
 export type IntakeRuleGroup = z.infer<typeof IntakeRuleGroupSchema>;
 export type IntakeRuleGroupInput = z.input<typeof IntakeRuleGroupSchema>;
 
-/** The id of the group of industry rules, and of their values: the interface names it until it is renamed. */
+/**
+ * A pack of rules the workshop applies (DESIGN.md: Rule packs). Only its choices are here: the rules, their texts and
+ * the standard values come with the application, so an update of a pack reaches every profile that applies it. Names a
+ * version of the application does not know are ignored.
+ */
+export const IntakePackSchema = z.object({
+  id: z.string().regex(TOKEN_KEY),
+  /** Off: none of its rules is used; its values stay. */
+  enabled: z.boolean().default(true),
+  /** The rules turned off, by key (names rather than a list, so that two people's changes add up). */
+  off: z.record(z.string(), z.literal(true)).default({}),
+  /** The workshop's own numbers for the pack's values, by key without the pack's prefix. */
+  values: z.record(z.string(), z.union([z.number(), z.string().trim().min(1)])).default({}),
+  /** The revision of the pack last looked at: rules added since are marked as new. */
+  seen: z.number().int().nonnegative().default(0),
+});
+export type IntakePack = z.infer<typeof IntakePackSchema>;
+export type IntakePackInput = z.input<typeof IntakePackSchema>;
+
+/** The id of the group copies of a pack's rules and values were in, before packs were applied. */
 export const BASE_GROUP = "base";
 
 /** The groups of a profile that never changed them, in order. */
@@ -463,6 +483,8 @@ export const CompanyProfileSchema = z.object({
   machining: MachiningSchema.prefault({}),
   /** Rules for reading drawings (see `IntakeRuleSchema`). */
   intakeRules: z.array(IntakeRuleSchema).default([]),
+  /** The packs of rules applied (see `IntakePackSchema`). */
+  intakePacks: z.array(IntakePackSchema).default([]),
   /** The groups the rules are listed in, in order (see `IntakeRuleGroupSchema`). */
   intakeRuleGroups: z.array(IntakeRuleGroupSchema).default([]),
   /** Values the rules refer to, and overrides of the built-in ones (see `IntakeTokenSchema`). */

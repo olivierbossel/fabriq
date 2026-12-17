@@ -1,3 +1,4 @@
+import { packRules } from "@timbr/ai";
 import { Download, Upload } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -24,6 +25,7 @@ import { usePendingSave } from "../lib/pending-saves";
 import { isSampleProfile, useProfile } from "../lib/profile-context";
 import { profileProblems, type Profile } from "../lib/profile-edit";
 import { changePathText, issuePath, profileIssueText } from "../lib/profile-labels";
+import { adoptPacks, packTexts } from "../lib/rule-packs";
 import { PRICING_UI } from "../lib/features";
 import { useNav } from "../lib/nav";
 import { SHOWN_PROFILE_SECTIONS, shownProfileSection } from "../lib/sections";
@@ -37,7 +39,7 @@ function sectionOf(path: string): SectionKey {
   const head = path.split(".")[0] ?? "";
   if (head === "pricing") return path.startsWith("pricing.markets") ? "markets" : "pricing";
   if (head === "nesting") return "pricing";
-  if (head === "intakeRules") return "rules";
+  if (head === "intakeRules" || head === "intakePacks") return "rules";
   if (head === "intakeTokens" || head === "intakeTokenGroups") return "values";
   if (head === "machines" || head === "boards" || head === "edgeBands" || head === "hardware" || head === "construction" || head === "machining") return head;
   return "workshop";
@@ -67,7 +69,7 @@ export function ProfileScreen() {
   const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    void platform.profiles.getDraft().then((d) => setEdited(d?.profile ?? null), () => setEdited(null));
+    void platform.profiles.getDraft().then((d) => setEdited(d ? adoptPacks(d.profile) : null), () => setEdited(null));
   }, []);
 
   /* Edits: kept in memory, saved shortly after the last change, put in use after a pause, flushed when leaving. */
@@ -152,7 +154,7 @@ export function ProfileScreen() {
   }, [issues]);
   const sizes: Partial<Record<SectionKey, number>> = {
     machines: shown.machines.length, boards: shown.boards.length, edgeBands: shown.edgeBands.length, hardware: shown.hardware.length,
-    markets: shown.pricing.markets.length, rules: (shown as { intakeRules?: unknown[] }).intakeRules?.length ?? 0,
+    markets: shown.pricing.markets.length, rules: ((shown as { intakeRules?: unknown[] }).intakeRules?.length ?? 0) + packRules(shown as never, packTexts(t)).length,
     // Changed and own values; a built-in value that only moved to a group is not counted.
     values: ((shown as { intakeTokens?: Array<{ value?: unknown }> }).intakeTokens ?? []).filter((x) => x.value !== undefined).length,
   };
@@ -191,7 +193,7 @@ export function ProfileScreen() {
       return;
     }
     // The whole profile is replaced: asked first.
-    setImportState({ name: file.name, profile: { ...candidate, version: pub.version } });
+    setImportState({ name: file.name, profile: adoptPacks({ ...candidate, version: pub.version }) });
   };
 
   const applyImport = (name: string, profile: Profile) => {

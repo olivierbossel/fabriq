@@ -6,6 +6,7 @@ import { platform } from "./platform";
 import { ProfileContext } from "./profile-context";
 import { applyProfile, type ProfileVersion } from "./profiles";
 import { profileProblems } from "./profile-edit";
+import { adoptPacks } from "./rule-packs";
 import { itemsPulled, profileGeneration } from "./workspace/events";
 
 /** The bundled sample, with the generic panels, is stored as version 1 on the first start, once. */
@@ -43,7 +44,8 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
       await applyLeftoverEdits();
       const current = await platform.profiles.current();
       if (!current) throw new Error("no published profile");
-      setPublished(current);
+      // Copies of a pack's rules, from before packs were applied, are read as the pack; stored so with the next change.
+      setPublished({ ...current, profile: adoptPacks(current.profile) });
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
