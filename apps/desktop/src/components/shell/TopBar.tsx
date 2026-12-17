@@ -45,8 +45,7 @@ function WindowBar({ crumbs, status, center, end, children }: { crumbs: Crumb[];
         "short:[&_[data-slot=button][data-size=default]]:h-8 short:[&_[data-slot=button][data-size=icon]]:size-8",
       )}>
       <div className="flex min-w-0 items-center gap-3">
-        {/* In a narrow window (1280 px inside the bar) the cupboard alone: the project's name needs the room. */}
-        <BrandMark className="@max-[1279px]/top:w-[30px]" />
+        <BrandMark />
         <h1 className="min-w-0 text-lg font-semibold">
           <Tooltip>
             <TooltipTrigger asChild>
