@@ -9,7 +9,9 @@ import type { FlatFillOf } from "../lib/textures/flat";
 import { positions } from "../lib/thumbnail";
 import { useGrainFills } from "./GrainFill";
 
-const M = { left: 52, right: 18, top: 24, bottom: 64 };
+const MARGINS = { left: 52, right: 18, top: 24, bottom: 64 };
+/** With room around for the "+" buttons that add a cabinet, outside the dimensions. */
+const ROOMY = { left: 92, right: 44, top: 48, bottom: 104 };
 
 /**
  * Front elevation of the whole furniture: every cabinet where the layout puts it (side by side and touching, wall units
@@ -17,7 +19,7 @@ const M = { left: 52, right: 18, top: 24, bottom: 64 };
  * `Elevation`. Dimensions: the floor units' widths, the overall width and the overall height. Read only; with
  * `highlight`, the pieces it names light up, and `onHoverSource` gives the front or cabinet under the pointer.
  */
-export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHoverSource, onHoverCabinet, litCabinet, onPick, fronts = true, clashing, move, fillOf = null }: {
+export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHoverSource, onHoverCabinet, litCabinet, onPick, fronts = true, clashing, move, fillOf = null, roomy = false }: {
   cabinets: ResolvedCabinet[];
   doorGap: number;
   boards: Board[];
@@ -37,6 +39,8 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
   move?: { can: (cabinetId: string) => boolean; to: (cabinetId: string, x: number, snap: number) => void; end: (keep: boolean) => void };
   /** The textures and grain of the pieces, when they are shown. */
   fillOf?: FlatFillOf | null;
+  /** Room around the drawing for the "+" buttons (`data-plus-left`, `data-plus-below`: where they go past the dimensions, px). */
+  roomy?: boolean;
 }) {
   const { t, intl } = useI18n();
   const fig = (v: number) => new Intl.NumberFormat(intl, { maximumFractionDigits: 1, useGrouping: false }).format(v);
@@ -66,6 +70,7 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
   const right = Math.max(...drawn.map((c, i) => at[i]!.x + Math.max(c.width + c.fillers.right, c.worktop ? c.worktop.x + c.worktop.length : 0)));
   const top = Math.max(...drawn.map((c, i) => at[i]!.z + Math.max(c.height + (c.fascia ?? 0), c.worktop ? c.worktop.z + c.worktop.thickness : 0)));
   const total = right - left;
+  const M = roomy ? ROOMY : MARGINS;
   const s = Math.max(0, Math.min((size.w - M.left - M.right) / total, (size.h - M.top - M.bottom) / top));
   const ox = M.left + Math.max(0, (size.w - M.left - M.right - total * s) / 2);
   const oy = M.top + Math.max(0, (size.h - M.top - M.bottom - top * s) / 2);
@@ -207,7 +212,7 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
   return (
     <div ref={box} className="absolute inset-0">
       {s > 0 && (
-        <svg width={size.w} height={size.h} role="img" aria-label={t.elevation.furniture(fig(total), fig(top), drawn.length)} className="text-2xs" strokeLinejoin="round">
+        <svg width={size.w} height={size.h} data-plus-left={dimX - 34} data-plus-below={totalY + 36} role="img" aria-label={t.elevation.furniture(fig(total), fig(top), drawn.length)} className="text-2xs" strokeLinejoin="round">
           {units}
           <g>{pieces}</g>
           {textures.defs()}

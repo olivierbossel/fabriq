@@ -1,4 +1,4 @@
-import type { Build, CompanyProfile, Design, DesignRef, HandleRef, MaterialRef } from "@timbr/engine";
+import type { Build, CabinetSide, CompanyProfile, Design, DesignRef, HandleRef, MaterialRef } from "@timbr/engine";
 import { createContext, useContext, type RefObject } from "react";
 import type { Selection } from "../../lib/editor/selection";
 
@@ -38,6 +38,9 @@ export interface EditorApi {
   panel: CabinetPanel | "menu";
   setPanel: (p: CabinetPanel | "menu") => void;
   setTab: (t: EditorTab) => void;
+  /** The side whose "+" menu is open around the selected cabinet (also opened from the palette). */
+  addSide: CabinetSide | null;
+  setAddSide: (side: CabinetSide | null) => void;
   /** Asks how the columns share a width change, then applies it. */
   changeWidth: (cabinetId: string, width: number) => void;
   recentBoards: string[];
