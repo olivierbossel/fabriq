@@ -158,7 +158,7 @@ describe("model listing", () => {
   it("Mammouth: the list for the key, without image generators", async () => {
     const { transport, calls } = fake(() => ok({ data: [{ id: "gpt-image-2" }, { id: "gemini-nano-banana-3" }, { id: "gemini-3.1-flash-image-preview" }, { id: "text-embedding-3-small" }, { id: "claude-opus-5-5" }] }));
     expect(await listModels(transport, provider("mammouth"))).toEqual(["claude-opus-5-5", "text-embedding-3-small"]);
-    expect(calls[0]!.url).toBe("https://api.mammouth.ai/cursor/v1/models");
+    expect(calls[0]!.url).toBe("https://api.mammouth.ai/v1/models");
   });
 
   it("lists OpenAI-compatible models sorted and unique", async () => {
