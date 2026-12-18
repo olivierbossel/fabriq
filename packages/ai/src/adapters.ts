@@ -214,8 +214,7 @@ export async function listModels(transport: Transport, p: ProviderConfig): Promi
   const wire = KINDS[p.kind].wire;
   const path = wire === "anthropic" ? "/v1/models?limit=1000" : wire === "google" ? "/models?pageSize=1000" : "/models";
   const req = request(p, "GET", path, undefined, wire === "anthropic" ? ANTHROPIC_HEADERS : {});
-  // Mammouth's published API has no /v1/models; this is its list for a key, so it also checks the key.
-  if (p.kind === "mammouth") req.url = req.url.replace(/(\/v1)?\/models$/, "/cursor/v1/models");
+  // Mammouth answers the standard /v1/models for a key (and refuses a wrong key); the /cursor/v1/models it served before is gone.
   const body = (await send(transport, req)) as Record<string, any>;
   const ids: string[] = wire === "google"
     ? (body.models ?? [])
