@@ -1,0 +1,30 @@
+---
+/** A drawing's title block: the product's facts in ruled rows, the download as its last row. */
+import { href, t, type Lang } from "@/i18n";
+import DownloadButton from "./DownloadButton";
+
+interface Props { lang: Lang; version?: string | null; class?: string; id?: string }
+const { lang, version, class: className, id } = Astro.props;
+const d = t(lang);
+const rows: [string, string][] = [
+  [d.titleBlock.product, "Fabriq"],
+  [d.titleBlock.for, d.titleBlock.forValue],
+  [d.titleBlock.systems, d.common.systems],
+  [d.titleBlock.price, d.common.free],
+  ...(version ? ([[d.titleBlock.version, version]] as [string, string][]) : []),
+];
+---
+<div id={id} class:list={["title-block border-[1.5px] border-drawing bg-card text-sm shadow-plate", className]}>
+  <dl>
+    {rows.map(([k, v], i) => (
+      <div class:list={["grid grid-cols-[5.75rem_1fr] gap-3 px-4 py-2", i > 0 && "border-t border-scale"]}>
+        <dt class="text-dimension">{k}</dt>
+        <dd class:list={["text-foreground", i === 0 ? "font-bold" : "tabular"]}>{v}</dd>
+      </div>
+    ))}
+  </dl>
+  <div class="border-t-[1.5px] border-drawing p-2">
+    <DownloadButton client:load page={href(lang, "download")} className="w-full"
+      labels={{ downloadFor: d.common.downloadFor("{os}"), downloadFabriq: d.common.downloadFabriq, os: d.common.os }} />
+  </div>
+</div>

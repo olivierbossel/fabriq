@@ -1,0 +1,73 @@
+---
+import { getCollection } from "astro:content";
+import Base from "@/layouts/Base.astro";
+import { LANGS, formatDate, t, type Lang } from "@/i18n";
+import { renderMarkdown } from "@/lib/markdown";
+import thirdParty from "@/data/third-party.json";
+
+type Doc = "notice" | "privacy" | "terms" | "licence" | "third-party";
+
+export function getStaticPaths() {
+  // Inside the function: Astro runs getStaticPaths apart from the rest of the page.
+  const docs: Doc[] = ["notice", "privacy", "terms", "licence", "third-party"];
+  return LANGS.flatMap((lang) => docs.map((doc) => ({ params: { lang, doc } })));
+}
+
+const lang = Astro.params.lang as Lang;
+const doc = Astro.params.doc as Doc;
+const d = t(lang);
+const tp = d.legal.thirdParty;
+
+const entries = await getCollection("legal");
+// A document not yet translated falls back to English.
+const entry = entries.find((e) => e.data.doc === doc && e.data.lang === lang) ?? entries.find((e) => e.data.doc === doc && e.data.lang === "en");
+const title = doc === "third-party" ? tp.title : (entry?.data.title ?? doc);
+const updated = doc === "third-party" ? thirdParty.generated : entry?.data.updated;
+const html = entry?.body ? renderMarkdown(entry.body) : "";
+const groups = [
+  { title: tp.npm, items: thirdParty.npm },
+  { title: tp.rust, items: thirdParty.rust },
+];
+---
+<Base lang={lang} title={title}>
+  <article class="mx-auto max-w-[1320px] px-5 pb-8 pt-12 sm:px-8 lg:pt-16">
+    <h1 class="text-4xl font-extrabold tracking-[-0.03em] sm:text-5xl">{title}</h1>
+    {updated && (
+      <p class="tabular mt-3 text-sm text-muted-foreground">
+        {doc === "third-party" ? tp.generated(formatDate(lang, updated)) : d.legal.updated(formatDate(lang, updated))}
+      </p>
+    )}
+    {doc !== "third-party" ? (
+      <div class="prose-drawing mt-8" set:html={html} />
+    ) : (
+      <div class="prose-drawing mt-8 max-w-none">
+        <p class="max-w-[60ch]">{tp.intro}</p>
+        <h2>{tp.other}</h2>
+        <table>
+          <thead><tr><th>{tp.name}</th><th>{tp.licence}</th></tr></thead>
+          <tbody>
+            {thirdParty.other.map((o) => (
+              <tr>
+                <td><a href={o.url} rel="noopener">{o.name}</a> <span class="text-xs">({tp.otherNotes[o.note as keyof typeof tp.otherNotes]})</span></td>
+                <td>{o.licence}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {groups.map((g) => (
+          <details class="mt-10">
+            <summary class="cursor-pointer text-[1.375rem] font-bold text-foreground">{g.title} <span class="tabular text-base font-normal text-muted-foreground">({g.items.length})</span></summary>
+            <table>
+              <thead><tr><th>{tp.name}</th><th>{tp.version}</th><th>{tp.licence}</th></tr></thead>
+              <tbody>
+                {g.items.map((p) => (
+                  <tr><td><a href={p.url} rel="noopener">{p.name}</a></td><td class="tabular">{p.version}</td><td>{p.licence}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
+        ))}
+      </div>
+    )}
+  </article>
+</Base>

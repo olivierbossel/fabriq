@@ -1,0 +1,28 @@
+---
+import Base from "@/layouts/Base.astro";
+import ContactForm from "@/components/ContactForm";
+import { href, t, type Lang } from "@/i18n";
+import { everyLang } from "@/lib/paths";
+
+export const getStaticPaths = everyLang;
+const lang = Astro.params.lang as Lang;
+const d = t(lang);
+const c = d.contact;
+const siteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY as string | undefined;
+---
+<Base lang={lang} title={c.title} description={c.intro}>
+  <div class="mx-auto grid max-w-[1320px] gap-12 px-5 pt-12 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,40rem)] lg:gap-20 lg:pt-16">
+    <div>
+      <h1 class="text-4xl font-extrabold tracking-[-0.03em] sm:text-5xl lg:text-[3.5rem]">{c.title}</h1>
+      <p class="mt-4 max-w-[46ch] text-lg leading-relaxed text-muted-foreground">{c.intro}</p>
+      <div id="demo" class="mt-12 scroll-mt-28 border-t-[1.5px] border-drawing pt-6">
+        <h2 class="text-xl font-bold">{c.demoTitle}</h2>
+        <p class="mt-2 max-w-[46ch] leading-relaxed text-muted-foreground">{c.demoText}</p>
+      </div>
+    </div>
+    <ContactForm client:load lang={lang} siteKey={siteKey} privacyHref={href(lang, "legal/privacy")} labels={{
+      name: c.name, workshop: c.workshop, email: c.email, message: c.message, messageHint: c.messageHint, demo: c.demo,
+      send: c.send, sending: c.sending, sent: c.sent, sendAnother: c.sendAnother, privacy: c.privacy, errors: c.errors,
+    }} />
+  </div>
+</Base>

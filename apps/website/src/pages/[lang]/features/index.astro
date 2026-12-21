@@ -1,0 +1,36 @@
+---
+import Base from "@/layouts/Base.astro";
+import { Picture } from "astro:assets";
+import { href, t, type Lang } from "@/i18n";
+import { FEATURES } from "@/lib/features";
+import { screen } from "@/lib/screens";
+import { everyLang } from "@/lib/paths";
+
+export const getStaticPaths = everyLang;
+const lang = Astro.params.lang as Lang;
+const d = t(lang);
+---
+<Base lang={lang} title={d.features.title} description={d.features.intro}>
+  <div class="mx-auto max-w-[1320px] px-5 pt-12 sm:px-8 lg:pt-16">
+    <h1 class="text-4xl font-extrabold tracking-[-0.03em] sm:text-5xl lg:text-[3.5rem]">{d.features.title}</h1>
+    <p class="mt-4 max-w-[60ch] text-lg text-muted-foreground">{d.features.intro}</p>
+    <ul class="mt-14 grid gap-x-10 gap-y-16 md:grid-cols-2">
+      {FEATURES.map((f, i) => {
+        const item = d.features.items[f.slug];
+        const shot = f.plates[0]!.screen;
+        return (
+          <li class:list={[i === 0 && "md:col-span-2"]}>
+            <a href={href(lang, `features/${f.slug}`)} class="group block">
+              <span class="block overflow-hidden rounded-xl border border-border bg-card shadow-plate transition-transform duration-300 group-hover:-translate-y-0.5">
+                <Picture fallbackFormat="webp" src={screen(lang, "light", shot)} alt="" widths={[640, 960, 1280, 1920]} sizes={i === 0 ? "(min-width: 1320px) 1256px, 100vw" : "(min-width: 768px) 50vw, 100vw"} formats={["avif", "webp"]} loading={i < 3 ? "eager" : "lazy"} class="block w-full dark:hidden" />
+                <Picture fallbackFormat="webp" src={screen(lang, "dark", shot)} alt="" widths={[640, 960, 1280, 1920]} sizes={i === 0 ? "(min-width: 1320px) 1256px, 100vw" : "(min-width: 768px) 50vw, 100vw"} formats={["avif", "webp"]} class="hidden w-full dark:block" />
+              </span>
+              <h2 class="mt-5 text-xl font-bold group-hover:text-primary-ink">{item.nav}</h2>
+              <p class="mt-1.5 max-w-[60ch] leading-relaxed text-muted-foreground">{item.summary}</p>
+            </a>
+          </li>
+        );
+      })}
+    </ul>
+  </div>
+</Base>

@@ -1,0 +1,43 @@
+---
+import { getCollection } from "astro:content";
+import Base from "@/layouts/Base.astro";
+import { formatDate, t, type Lang } from "@/i18n";
+import { everyLang } from "@/lib/paths";
+import { renderMarkdown } from "@/lib/markdown";
+import { RELEASES_PAGE } from "@/lib/assets";
+
+export const getStaticPaths = everyLang;
+const lang = Astro.params.lang as Lang;
+const d = t(lang);
+const x = d.changelog;
+
+/** Compares "0.1.10" and "0.1.9" as numbers, newest first. */
+const newestFirst = (a: string, b: string) => {
+  const pa = a.split(".").map(Number), pb = b.split(".").map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pb[i] ?? 0) - (pa[i] ?? 0);
+  return 0;
+};
+const all = await getCollection("changelog");
+const versions = [...new Set(all.map((e) => e.data.version))].sort(newestFirst);
+// An entry not yet translated falls back to English.
+const entries = versions.flatMap((v) => all.find((e) => e.data.version === v && e.data.lang === lang) ?? all.find((e) => e.data.version === v && e.data.lang === "en") ?? []);
+---
+<Base lang={lang} title={x.title} description={x.intro}>
+  <div class="mx-auto max-w-[1320px] px-5 pb-8 pt-12 sm:px-8 lg:pt-16">
+    <h1 class="text-4xl font-extrabold tracking-[-0.03em] sm:text-5xl lg:text-[3.5rem]">{x.title}</h1>
+    <p class="mt-4 max-w-[60ch] text-lg text-muted-foreground">{x.intro}</p>
+    <ol class="mt-12 grid">
+      {entries.map((e) => (
+        <li id={`v${e.data.version}`} class="grid gap-x-10 gap-y-3 border-t-[1.5px] border-drawing py-10 lg:grid-cols-[18rem_minmax(0,1fr)]">
+          <div>
+            <h2 class="tabular text-2xl font-bold tracking-[-0.01em]">
+              <a href={`${RELEASES_PAGE}/tag/v${e.data.version}`} rel="noopener" class="hover:text-primary-ink">{e.data.version}</a>
+            </h2>
+            <p class="tabular mt-1 text-sm text-muted-foreground"><time datetime={e.data.date.toISOString().slice(0, 10)}>{x.released(formatDate(lang, e.data.date))}</time></p>
+          </div>
+          <div class="prose-drawing [&>:first-child]:mt-0" set:html={renderMarkdown(e.body ?? "")} />
+        </li>
+      ))}
+    </ol>
+  </div>
+</Base>

@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "cabinets": [
+    {
+      "id": "c1",
+      "name": "Sideboard",
+      "width": 1800,
+      "height": 850,
+      "depth": 450,
+      "columns": [
+        {
+          "width": 600,
+          "sections": [
+            {
+              "kind": "door",
+              "door": "left",
+              "shelves": 1
+            }
+          ]
+        },
+        {
+          "width": 524,
+          "sections": [
+            {
+              "kind": "drawers",
+              "drawers": 4
+            }
+          ]
+        },
+        {
+          "width": 600,
+          "sections": [
+            {
+              "kind": "door",
+              "door": "right",
+              "shelves": 1
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,81 @@
+---
+import Base from "@/layouts/Base.astro";
+import Plate from "@/components/Plate.astro";
+import TitleBlock from "@/components/TitleBlock.astro";
+import VideoLoop from "@/components/VideoLoop.astro";
+import { LANGS, href, t, type Lang } from "@/i18n";
+import { FEATURES, featureBySlug } from "@/lib/features";
+
+export function getStaticPaths() {
+  return LANGS.flatMap((lang) => FEATURES.map((f) => ({ params: { lang, slug: f.slug } })));
+}
+const lang = Astro.params.lang as Lang;
+const d = t(lang);
+const feature = featureBySlug(Astro.params.slug!)!;
+const item = d.features.items[feature.slug];
+const plates = item.plates as Record<string, { dimension: string; alt: string; callouts: Record<string, { title: string; text: string }> }>;
+const index = FEATURES.indexOf(feature);
+const prev = FEATURES[index - 1];
+const next = FEATURES[index + 1];
+const video = feature.video === "steps" ? d.home.videos.steps : feature.video === "open-fronts" ? d.home.videos.fronts : null;
+---
+<Base lang={lang} title={item.nav} description={item.summary}>
+  <article>
+    <header class="mx-auto max-w-[1320px] px-5 pt-12 sm:px-8 lg:pt-16">
+      <nav aria-label={d.nav.features} class="text-sm text-muted-foreground">
+        <a href={href(lang, "features")} class="hover:text-foreground hover:underline">{d.nav.features}</a>
+        <span aria-hidden="true" class="mx-2 text-faint">/</span>
+        <span aria-current="page">{item.nav}</span>
+      </nav>
+      <div class="mt-5 grid gap-6 lg:grid-cols-[minmax(0,1fr)_17.5rem] lg:gap-x-14">
+        <div>
+          <h1 class="max-w-[20ch] text-4xl font-extrabold leading-[1.04] tracking-[-0.03em] sm:text-5xl lg:text-[3.5rem]">{item.title}</h1>
+          <p class="mt-6 max-w-[62ch] text-lg leading-relaxed text-muted-foreground">{item.intro}</p>
+        </div>
+      </div>
+    </header>
+
+    <div class="mx-auto mt-14 grid max-w-[1320px] gap-24 px-5 sm:px-8">
+      {feature.plates.map((plate, i) => {
+        const words = plates[plate.key]!;
+        return (
+          <Plate lang={lang} name={plate.screen} alt={words.alt} dimension={words.dimension} priority={i === 0} flip={i % 2 === 1}
+            notes={plate.callouts.map((c) => ({ ...c, ...words.callouts[c.id]! }))} />
+        );
+      })}
+
+      {feature.video && video && (
+        <div class="lg:mr-[21rem]">
+          <VideoLoop lang={lang} name={feature.video} title={video.title} alt={video.alt} play={d.home.videoPlay} pause={d.home.videoPause} />
+        </div>
+      )}
+
+      <ul class="grid gap-x-12 border-t-[1.5px] border-drawing sm:grid-cols-2">
+        {item.points.map((p) => (
+          <li class="flex gap-3 border-b border-scale py-4 text-[0.9375rem] leading-relaxed">
+            <svg aria-hidden="true" viewBox="0 0 24 24" class="mt-1 size-4 shrink-0 text-primary" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+            {p}
+          </li>
+        ))}
+      </ul>
+
+      <div class="grid items-end gap-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <nav aria-label={d.nav.features} class="grid gap-3 sm:grid-cols-2">
+          {prev && (
+            <a href={href(lang, `features/${prev.slug}`)} class="group rounded-lg border border-border bg-card p-5 hover:border-primary">
+              <span aria-hidden="true" class="text-dimension group-hover:text-primary">←</span>
+              <span class="mt-2 block font-semibold">{d.features.items[prev.slug].nav}</span>
+            </a>
+          )}
+          {next && (
+            <a href={href(lang, `features/${next.slug}`)} class="group rounded-lg border border-border bg-card p-5 text-right hover:border-primary sm:col-start-2">
+              <span aria-hidden="true" class="text-dimension group-hover:text-primary">→</span>
+              <span class="mt-2 block font-semibold">{d.features.items[next.slug].nav}</span>
+            </a>
+          )}
+        </nav>
+        <TitleBlock lang={lang} />
+      </div>
+    </div>
+  </article>
+</Base>
