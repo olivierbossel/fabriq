@@ -19,6 +19,8 @@ Run from the repository root.
 | `pnpm install` | Install all workspace packages |
 | `pnpm dev` | Start the desktop app (Tauri window, Vite on port 1520) |
 | `pnpm dev:web` | Start only the UI in a browser at http://localhost:1520 |
+| `pnpm dev:site` | Start the website at http://localhost:4321 (see [apps/website/README.md](apps/website/README.md)) |
+| `pnpm build:site` | Build the website into `apps/website/dist` |
 | `pnpm test` | Run all tests (engine: unit, golden files, property tests; AI providers and drawing intake; desktop; benchmark scoring). Rust storage: `cargo test` in `apps/desktop/src-tauri` |
 | `pnpm typecheck` | Type-check every package |
 | `pnpm bench:intake --provider ollama --model gemma3:12b` | Drawing intake benchmark on `bench/drawings` (see [bench/README.md](bench/README.md)) |
@@ -51,6 +53,7 @@ Installed copies update themselves from the public repository [timbr-releases](h
 apps/desktop/        Tauri 2 app: React 19 UI (src/), Rust shell (src-tauri/)
   PRODUCT.md         Product and design context
   DESIGN.md          Design system (tokens, components) of the UI
+apps/website/        Public website (Astro, React, Tailwind, shadcn/ui), in English, French, German and Italian
 packages/engine/     Furniture engine: design schema, company profile, parts, rules, cost, price, quote
 packages/ai/         AI providers: Anthropic, OpenAI-compatible (OpenAI, Mistral, Mammouth AI, Ollama, LM Studio, llama.cpp, built-in), Google; local model catalogue, probes, routing, drawing intake
 bench/               Drawing intake benchmark: reference drawings, expected designs, reports

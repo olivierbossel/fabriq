@@ -5,7 +5,9 @@ A release is built from a tag and offered to every installed copy once you publi
 1. Set the new version in `apps/desktop/package.json` (the only place: the installers, Settings › About and the updater read it) and commit.
 2. Tag and push: `git tag v0.2.0 && git push origin main v0.2.0`.
 3. The **Release** workflow checks the tag and the secrets, runs the end-to-end tests, builds Windows, macOS and Linux, and makes a **draft** in [olivierbossel/timbr-releases](https://github.com/olivierbossel/timbr-releases/releases) with the installers, their signatures and `latest.json`.
-4. Try an installer from the draft, write the notes, then **Publish release**. From then on, installed copies find the update at their next launch. Keep "Set as the latest release" ticked: the app reads the latest release.
+4. Write the changelog entry for the website: `apps/website/src/content/changelog/<version>.en.md` (for the people who use Fabriq: what changed for them, not the commits), then its French, German and Italian versions (`.fr.md`, `.de.md`, `.it.md`). A unit test fails while a language is missing.
+5. Try an installer from the draft, paste the English changelog entry as the release notes, then **Publish release**. From then on, installed copies find the update at their next launch. Keep "Set as the latest release" ticked: the app and the website's download page read the latest release.
+6. Deploy the website (it goes out with the next push to `main` once Cloudflare Pages is set up: `apps/website/README.md`), so that the changelog shows the new version. The download page finds the new installers by itself.
 
 To take back a bad release, publish a newer fixed version. Copies that already updated do not go back to an older one.
 
