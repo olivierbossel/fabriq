@@ -1,4 +1,4 @@
-import { missingPanel, thicknessesOf, type Board, type CompanyProfile, type CompanyProfileInput, type ThicknessKind } from "@timbr/engine";
+import { missingPanel, resolveMaterial, thicknessesOf, thicknessFor, type Board, type CompanyProfile, type CompanyProfileInput, type Design, type ThicknessKind } from "@timbr/engine";
 
 /**
  * Thicknesses per kind of piece, as the profile and the Dimensions panel offer them (engine: board-thickness.ts). The
@@ -32,3 +32,15 @@ export function thicknessChoices(p: Boards, base: Board | undefined): ThicknessC
 /** The generic panel to add for `base` at `mm`, or undefined when the profile has it. */
 export const panelToAdd = (p: Boards, base: Board | undefined, mm: number | undefined): string | undefined =>
   base && mm !== undefined ? missingPanel(asProfile(p), base, mm)?.id : undefined;
+
+/** The board a kind of piece of cabinet `cabinetId` is cut from without a thickness: its back or carcass colour. */
+export function cabinetKindBase(design: Design, cabinetId: string, kind: ThicknessKind, profile: CompanyProfile): Board | undefined {
+  const m = resolveMaterial(design, { cabinetId }, profile, kind === "back" ? "back" : "carcass");
+  return profile.boards.find((b) => b.id === m?.boardId);
+}
+
+/** The thickness of a new divider in cabinet `cabinetId` (the board drawers get between them and what is above). */
+export function dividerThickness(design: Design, cabinetId: string, profile: CompanyProfile): number {
+  const cab = design.cabinets.find((c) => c.id === cabinetId);
+  return thicknessFor(profile, cab, "divider", cabinetKindBase(design, cabinetId, "divider", profile)) ?? 19;
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  addColumnAt, boardAt, deriveParts, downgradeDesign, layoutParts, missingPanel, parseDesign, parseProfile, sampleSwissWorkshop,
+  addColumnAt, boardAt, setCabinetThickness, deriveParts, downgradeDesign, layoutParts, missingPanel, parseDesign, parseProfile, sampleSwissWorkshop,
   STANDARD_BOARDS, thicknessesOf, type CompanyProfile, type Design, type PartLine,
 } from "../src/index.ts";
 
@@ -149,5 +149,31 @@ describe("thicknesses per kind of piece", () => {
   it("are left out of version 1", () => {
     expect(downgradeDesign(design())).not.toBeNull();
     expect(downgradeDesign(design({ thicknesses: { top: 22 } }))).toBeNull();
+  });
+
+  it("are set on a cabinet with the boards inside left where they were", () => {
+    const d = parseDesign({
+      schemaVersion: 2,
+      cabinets: [{
+        id: "c", width: 800, height: 870, depth: 560, base: { kind: "none" },
+        columns: [
+          { id: "col0", width: 300, root: { id: "sec0", elements: [{ id: "s0", type: "shelf", mount: "fixed", at: 400 }] } },
+          { id: "col1", width: 443, root: { id: "sec1" } },
+        ],
+      }],
+    });
+    const shelfZ = (x: Design) => (resolved(x).columns[0]!.root.elements[0] as { z: number }).z;
+    const before = shelfZ(d);
+    const next = setCabinetThickness(d, "c", "bottom", 25, profile);
+    expect(next.cabinets[0]!.thicknesses).toEqual({ bottom: 25 });
+    expect(of(parts(next), "c/bottom").thickness).toBe(25);
+    expect(shelfZ(next)).toBe(before);
+    // Every column has a width: the last one gives way to thicker uprights.
+    const wide = setCabinetThickness(d, "c", "upright", 25, profile);
+    expect(wide.cabinets[0]!.columns.map((c) => c.width)).toEqual([300, 437]);
+    expect(deriveParts(wide, profile).messages.filter((m) => m.code === "dimensions_adjusted")).toEqual([]);
+    // Back to the workshop's: nothing left on the cabinet.
+    expect(setCabinetThickness(next, "c", "bottom", undefined, profile).cabinets[0]!.thicknesses).toBeUndefined();
+    expect(setCabinetThickness(d, "c", "bottom", undefined, profile)).toBe(d);
   });
 });

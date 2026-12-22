@@ -157,6 +157,8 @@ Module mode (cabinet selected)
 1. The workshop's: Profile › Construction › Thicknesses. One select per kind of piece (sides, top, bottom, uprights, dividers, shelves, back): the board's own thickness, or another of the same panel. A thickness the profile has no board of that panel for adds the generic panel ("22 mm · adds MEL-22").
 2. Backs are 8 mm white melamine (MEL-8) in a new profile; a profile still on the sample's 3 mm hardboard back moves to it once. Drawer bottoms stay on the hardboard.
 3. A divider or a shelf given a board of its own keeps that board's thickness.
+4. One cabinet: Dimensions › Thicknesses, the same selects over the workshop's ("19 mm · workshop" gives it back). Uprights show with two columns or more. The boards inside each column stay where they are in the cabinet; columns of a given width keep it, the last one giving way. History: "Thickness · Top".
+5. The 2D drawing, the 3D view, the drilling, the parts list and the cut list follow each piece's thickness.
 
 ### 3.9 Open doors
 1. The doors toggle appears in the bottom toolbar once the cabinet has a front.

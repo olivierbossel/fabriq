@@ -15,6 +15,7 @@ import type { OpeningTarget } from "../editor/hits";
 import { cabinetSelection, type Selection } from "../editor/selection";
 import { putFiller } from "../editor/unit-pieces";
 import { sub, type MenuEntry, type MenuItem, type MenuSpec } from "./types";
+import { dividerThickness } from "../thicknesses";
 
 /** What a right click landed on in Design: a niche, a piece of the unit or of a cabinet, a cabinet, or nothing. */
 export type DesignHit =
@@ -172,11 +173,11 @@ function pasteCabinetLine(c: DesignMenuContext, id: string, clip: Extract<Clip, 
 /* Niche -------------------------------------------------------------------------------------------------------------- */
 
 function nicheLines(c: DesignMenuContext, { opening, at, u }: { opening: OpeningTarget; at: number; u: number }): MenuEntry[] {
-  const { t, design, build, profile, apply } = c;
+  const { t, design, profile, apply } = c;
   const m = t.cm;
   const ref = opening.ref;
   const node = lookup(design, ref).hit;
-  const thickness = build.cabinets.find((x) => x.id === ref.cabinetId)?.thickness ?? 19;
+  const thickness = dividerThickness(design, ref.cabinetId, profile);
   const groups = addItems({ design, profile, opening, at, u, thickness, hasGlass: c.hasGlass, t });
   const group = (id: AddGroup["id"], label: string, reason?: string): MenuEntry => {
     const g = [...groups.interior, ...groups.fronts, ...groups.back].find((x) => x.id === id)!;

@@ -1,4 +1,4 @@
-import { unitSource, type Compartment, type Design, type Element, type Front, type ProjectDesignInput } from "@timbr/engine";
+import { unitSource, type Compartment, type Design, type Element, type Front, type ProjectDesignInput, THICKNESS_KINDS } from "@timbr/engine";
 import type { SceneSettings } from "@timbr/project-file";
 import type { Messages } from "../i18n";
 import { sectionOf } from "./sections";
@@ -101,6 +101,10 @@ function unitLabel(c: LabelContext, was: Unit, unit: Unit): ChangeLabel {
   const at = { cabinet: own.id };
   for (const k of ["width", "height", "depth"] as const) {
     if (keys.includes(k)) return piece(h.value(of(t.ed.fields[k]), `${figure(c.intl, own[k])} mm`), at);
+  }
+  if (keys.includes("thicknesses")) {
+    const kind = THICKNESS_KINDS.find((k) => prev.thicknesses?.[k] !== own.thicknesses?.[k]) ?? "side";
+    return piece(h.changed(of(t.thickness.history(t.thickness.kinds[kind]))), at);
   }
   if (keys.includes("columns")) {
     const inside = columnsLabel(c, prev, own);

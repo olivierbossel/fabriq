@@ -62,7 +62,7 @@ export { TEMPLATE_IDS, templateCabinet, templateDesign, withoutGlass, type Templ
 export {
   resolvedCabinetOf, resolvedNodeOf, updateCabinet, updateColumn, updateNode, updateElement, addElementAt, remove, nudge, moveElement, elementRange, boardRoom, split, splitAt, merge,
   setFront, frontSpan, setSpan, setNodeSize, mirrorCabinet, setColumnWidth, setCabinetWidth, setColumnSize, setCabinetSize, setTopSlope, equaliseColumns, moveCutout, nudgeUpright, addColumnAt, nextCabinetId, addCabinetFromTemplate,
-  setMaterial, setPanel, setTexture, setHandle, setHandleOffset, withHandleOffset, setDepthPosition, alignDepths, cabinetCompartments, updateTrim, addTrim, removeTrim, setFiller, setTrimRun, splitTrim, joinTrim, addWorktop, addFascia,
+  setMaterial, setPanel, setTexture, setHandle, setHandleOffset, withHandleOffset, setDepthPosition, alignDepths, setCabinetThickness, cabinetCompartments, updateTrim, addTrim, removeTrim, setFiller, setTrimRun, splitTrim, joinTrim, addWorktop, addFascia,
   type Redistribution, type ApplyScope, type HandleScope, type NewElement, type EditResult,
 } from "./edit.ts";
 export { alignToRaised, ALIGN_TOLERANCE, handleDefaults, HIGH_DOOR, LOW_DOOR, SIDE_TOLERANCE } from "./align.ts";

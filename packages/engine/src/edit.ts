@@ -13,7 +13,7 @@ import { templateCabinet, type TemplateId, type TemplateOptions } from "./templa
 import { elementIds, findNode, freshId, lookup, mapNode, nodeIds, nodesOf, type DesignRef } from "./tree.ts";
 import { round1 } from "./units.ts";
 import { carcassThickness, thicknessFor } from "./board-thickness.ts";
-import type { ThicknessKind } from "./design.ts";
+import type { Thicknesses, ThicknessKind } from "./design.ts";
 
 /**
  * Pure edit operations on a version 2 design, as the editor makes them. Every function returns a new design and never
@@ -680,6 +680,46 @@ export function setCabinetSize(design: Design, cabinetId: string, axis: "height"
     if (axis === "height" && c.top?.slope && c.top.slope.height >= v) return withTop(out, without(c.top, "slope"));
     return out;
   });
+}
+
+/**
+ * Gives a kind of piece of a cabinet its own thickness (board-thickness.ts), or with undefined the workshop's back. The
+ * other boards stay where they are in the cabinet: the contents of each column keep their place when its bottom, top or
+ * sides move, and columns of a given width keep it (the last one gives way when every column has one).
+ */
+export function setCabinetThickness(design: Design, cabinetId: string, kind: ThicknessKind, mm: number | undefined, profile: CompanyProfile): Design {
+  const decl = design.cabinets.find((c) => c.id === cabinetId);
+  const before = resolvedCabinetOf(design, cabinetId, profile);
+  if (!decl || !before || (mm !== undefined && !(mm > 0))) return design;
+  const value = mm === undefined ? undefined : round1(mm);
+  if (decl.thicknesses?.[kind] === value) return design;
+  const thicknesses: Thicknesses = { ...decl.thicknesses };
+  if (value === undefined) delete thicknesses[kind];
+  else thicknesses[kind] = value;
+  const plain = Object.keys(thicknesses).length ? { ...decl, thicknesses } : without(decl, "thicknesses");
+  let next = withCabinet(design, cabinetId, () => plain);
+  const after = resolvedCabinetOf(next, cabinetId, profile);
+  if (!after) return design;
+  // Columns of a given width keep it: the last one takes what the sides or uprights gave or took.
+  const inner = (c: ResolvedCabinet) => c.width - 2 * c.thickness - (c.columns.length - 1) * carcassThickness(c, "upright");
+  const diff = round1(inner(after) - inner(before));
+  if (diff !== 0 && plain.columns.every((col) => col.width !== undefined)) {
+    const last = plain.columns.length - 1;
+    next = withCabinet(next, cabinetId, (c) => ({ ...c, columns: c.columns.map((col, i) => (i === last ? { ...col, width: round1(col.width! + diff) } : col)) }));
+  }
+  const settled = resolvedCabinetOf(next, cabinetId, profile);
+  if (!settled) return design;
+  // Each column's contents where they were: its floor, top and sides may have moved.
+  return withCabinet(next, cabinetId, (c) => ({
+    ...c,
+    columns: c.columns.map((col, i) => {
+      const a = before.columns[i]?.root;
+      const b = settled.columns[i]?.root;
+      if (!a || !b) return col;
+      const up = contentsInPlace(col.root, a, "height", round1(b.z - a.z), round1(b.z + b.height - a.z - a.height));
+      return { ...col, root: contentsInPlace(up, a, "width", round1(b.x - a.x), round1(b.x + b.width - a.x - a.width)) };
+    }),
+  }));
 }
 
 /** A cabinet with `top`, or without one when it is the default (a level board between the sides). */

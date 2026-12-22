@@ -4,6 +4,7 @@ import {
   addColumnAt, columnMinWidth, setTopSlope, slopeHeightRange, slopeOf, columnSizeRange, equaliseColumns, setCabinetSize, setColumnSize, lookup, merge, mirrorCabinet, moveElement, nudgeUpright, remove, resolvedNodeOf, setColumnWidth, setFront, setNodeSize, split,
   addPlinth, isRaised, holdsCarcass, missingBoards, putBoardBack, removeCabinet, fillersOf, joinPlinth, joinTrim, onPlinth, plinthBeside, plinthRun, setPlinthRun, splitPlinth, setFiller, setTrimRun, splitTrim, trimBeside, trimRun, unitSource, updateTrim, worktopOver, pathOfRef, TEMPLATE_IDS, updateCabinet, updateElement, type Design, type PlinthEdit, type TrimRun, type DesignRef, type Element, type Front, type FrontKind, type MaterialSlot,
   type ResolvedCabinet, type TemplateId, dimensionStandard, gridHeights, gridWidths, type DimensionSystem, depthPositionOf, setDepthPosition, type DepthPosition,
+  THICKNESS_KINDS, askedThickness, carcassThickness, setCabinetThickness,
 } from "@timbr/engine";
 import {
   ArrowLeft, ChevronRight, Copy, FlipHorizontal2, Layers, Move3d, PaintBucket, PanelTop, Plus, Settings2, SquareDashedBottom, Trash2, Wrench, type LucideIcon,
@@ -40,7 +41,8 @@ import { fittingAt, sourceMatches } from "../../lib/hardware-edit";
 import { Measure, MmField, Stepper } from "./fields";
 import { OPEN_PANEL_EVENT, slopeBlocked, slopeTop } from "../../lib/editor/slope";
 import { Group, OptionCards } from "./OptionCards";
-import { Segmented } from "../Field";
+import { Segmented, SelectField } from "../Field";
+import { cabinetKindBase, panelToAdd, thicknessChoices } from "../../lib/thicknesses";
 import { Picture, type PictureName } from "./pictures";
 
 type Panel = CabinetPanel | "menu";
@@ -477,6 +479,39 @@ function DepthPositionField({ cabinetId }: { cabinetId: string }) {
   );
 }
 
+/** A thickness for each kind of piece of the cabinet, over the workshop's; one the profile has no panel for adds it. */
+function ThicknessFields({ cabinetId, columns }: { cabinetId: string; columns: number }) {
+  const api = useEditor();
+  const { t } = useI18n();
+  const th = t.thickness;
+  const cab = api.design.cabinets.find((c) => c.id === cabinetId)!;
+  const kinds = THICKNESS_KINDS.filter((k) => k !== "upright" || columns > 1);
+  return (
+    <Group label={th.title} info={<InfoTip label={th.title}>{th.cabinetHint}</InfoTip>}>
+      <div className="grid grid-cols-2 gap-3">
+        {kinds.map((kind) => {
+          const base = cabinetKindBase(api.design, cabinetId, kind, api.profile);
+          const workshop = askedThickness(api.profile, undefined, kind) ?? base?.thickness;
+          const own = cab.thicknesses?.[kind];
+          const choices = [
+            { value: "", label: workshop === undefined ? "" : th.workshop(workshop) },
+            ...thicknessChoices(api.profile, base).filter((c) => c.mm !== workshop).map((c) => ({ value: String(c.mm), label: c.adds ? th.adds(c.mm, c.adds) : th.mm(c.mm) })),
+          ];
+          return (
+            <SelectField key={kind} label={th.kinds[kind]} value={own === undefined ? "" : String(own)} choices={choices}
+              onChange={async (v) => {
+                const mm = v === "" ? undefined : Number(v);
+                const add = panelToAdd(api.profile, base, mm);
+                if (add) await api.addGenericPanels(new Set([add]));
+                api.apply(setCabinetThickness(api.design, cabinetId, kind, mm, api.profile));
+              }} />
+          );
+        })}
+      </div>
+    </Group>
+  );
+}
+
 function CabinetPanelView({ panel, cabinet, back }: { panel: CabinetPanel; cabinet: ResolvedCabinet; back: () => void }) {
   const api = useEditor();
   const { t, intl } = useI18n();
@@ -507,6 +542,7 @@ function CabinetPanelView({ panel, cabinet, back }: { panel: CabinetPanel; cabin
           }} />
         </div>
         {!cab.placement?.rotation && <DepthPositionField cabinetId={cab.id} />}
+        <ThicknessFields cabinetId={cab.id} columns={cab.columns.length} />
         <Group label={t.ed.dims.columnWidths} info={<Button type="button" variant="ghost" size="xs" className="ml-auto text-muted-foreground" onClick={() => api.apply(equaliseColumns(api.design, cab.id))}>{t.ed.fields.equalise}</Button>}>
           <div className="grid grid-cols-2 gap-3">
             {cabinet.columns.map((col) => (
@@ -795,7 +831,7 @@ function Inspector({ sel, cabinet }: { sel: Selection; cabinet: ResolvedCabinet 
           <MmField label={`${t.ed.kinds.column(sel.index)} · ${f.clearWidth}`} value={left.width} min={columnMinWidth(d, { cabinetId: sel.ref.cabinetId, columnId: left.id }, p)}
             max={left.width + (cabinet.columns[sel.index]?.width ?? 0) - columnMinWidth(d, { cabinetId: sel.ref.cabinetId, columnId: cabinet.columns[sel.index]?.id }, p)}
             onCommit={(v) => api.apply(nudgeUpright(d, sel.ref.cabinetId, sel.index, v - left.width, p))} />
-          <Measure label={f.position} value={fig(left.x + left.width + cabinet.thickness / 2)} />
+          <Measure label={f.position} value={fig(left.x + left.width + carcassThickness(cabinet, "upright") / 2)} />
           <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => {
             const r = addColumnAt(d, sel.ref.cabinetId, sel.index, p);
             api.apply(r.design, r.ref ? { kind: "column", ref: r.ref } : undefined);

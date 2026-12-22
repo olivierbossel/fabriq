@@ -31,6 +31,10 @@ describe("names of the changes of the furniture", () => {
     expect(edited((d) => { d.cabinets[0]!.depthPosition = "back"; }).text).toMatch(/· Position in depth/);
   });
 
+  it("the thickness of a kind of piece", () => {
+    expect(edited((d) => { d.cabinets[0]!.thicknesses = { top: 22 }; }).text).toMatch(/· Thickness · Top/);
+  });
+
   it("the edges of a piece", () => {
     expect(edited((d) => { d.cabinets[0]!.edges = [{ source: "sideL", role: "side", edges: { length2: "front" } }]; }).text).toMatch(/· Edges/);
   });

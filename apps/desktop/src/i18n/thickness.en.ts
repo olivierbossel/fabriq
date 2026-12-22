@@ -4,9 +4,9 @@ export const thicknessEn = {
   hint: "The thickness of each kind of piece. Another thickness than its board's takes the same panel at that thickness, and adds the generic panel when the profile has none.",
   kinds: { side: "Sides", top: "Top", bottom: "Bottom", upright: "Uprights", divider: "Dividers", shelf: "Shelves", back: "Back" },
   /** The choice that keeps the board's own thickness. */
-  board: (mm: number) => `Board's · ${mm} mm`,
+  board: (mm: number) => `${mm} mm · board's`,
   /** The workshop's value, on a cabinet. */
-  workshop: (mm: number) => `Workshop · ${mm} mm`,
+  workshop: (mm: number) => `${mm} mm · workshop`,
   mm: (mm: number) => `${mm} mm`,
   /** A thickness whose panel the profile does not have yet. */
   adds: (mm: number, panel: string) => `${mm} mm · adds ${panel}`,

@@ -1,4 +1,4 @@
-import { ceilingAt, handleSegment, placeHandle, type HandlePlace, columnRuns, leafEdges, slopeOf, topAt, unitSource, uprightOf, type FrontKind, type ResolvedCabinet, type ResolvedDrawerFront, type ResolvedHandle, type ResolvedNode } from "@timbr/engine";
+import { ceilingAt, handleSegment, placeHandle, type HandlePlace, columnRuns, leafEdges, slopeOf, topAt, unitSource, uprightOf, type FrontKind, type ResolvedCabinet, type ResolvedDrawerFront, type ResolvedHandle, type ResolvedNode, carcassThickness } from "@timbr/engine";
 
 /**
  * The front elevation of a resolved cabinet as shapes in mm (x from the left outer face, z up from the floor): what the
@@ -186,6 +186,9 @@ function fillerTop(c: ResolvedCabinet, side: "left" | "right"): number {
 
 export function elevationGeometry(c: ResolvedCabinet, _doorGap?: number): ElevationGeometry {
   const t = c.thickness;
+  const tt = carcassThickness(c, "top");
+  const tb = carcassThickness(c, "bottom");
+  const tu = carcassThickness(c, "upright");
   const B = c.baseHeight;
   // Columns of the same size form runs, each with its top and bottom; a column lower than its neighbour has its own top
   // and the upright beside it rises from the base to the taller top (engine: carcass.ts).
@@ -197,16 +200,16 @@ export function elevationGeometry(c: ResolvedCabinet, _doorGap?: number): Elevat
   const sl = slopeOf(c);
   if (sl) return slopedGeometry(c, sl);
   const carcass: ElevationRect[] = [
-    { source: `${c.id}/sideL`, x: 0, z: B, w: t, h: on ? c.carcassHeight - t : first.carcassHeight },
-    { source: `${c.id}/sideR`, x: c.width - t, z: B, w: t, h: on ? c.carcassHeight - t : last.carcassHeight },
-    ...(on ? [{ source: `${c.id}/top`, x: -c.top.overhang.left, z: c.height - t, w: c.width + c.top.overhang.left + c.top.overhang.right, h: t }] : []),
+    { source: `${c.id}/sideL`, x: 0, z: B, w: t, h: on ? c.carcassHeight - tt : first.carcassHeight },
+    { source: `${c.id}/sideR`, x: c.width - t, z: B, w: t, h: on ? c.carcassHeight - tt : last.carcassHeight },
+    ...(on ? [{ source: `${c.id}/top`, x: -c.top.overhang.left, z: c.height - tt, w: c.width + c.top.overhang.left + c.top.overhang.right, h: tt }] : []),
     ...runs.flatMap((r) => [
-      ...(r.top !== null && !on ? [{ source: r.top, x: r.x, z: r.height - t, w: r.width, h: t }] : []),
-      { source: r.bottom, x: r.x, z: B, w: r.width, h: t },
+      ...(r.top !== null && !on ? [{ source: r.top, x: r.x, z: r.height - tt, w: r.width, h: tt }] : []),
+      { source: r.bottom, x: r.x, z: B, w: r.width, h: tb },
     ]),
     ...c.columns.slice(1).map((col) => {
       const u = uprightOf(c, runs, col.index);
-      return { source: `${c.id}/upright${col.index}`, x: col.x - t, z: u.z, w: t, h: u.length };
+      return { source: `${c.id}/upright${col.index}`, x: col.x - tu, z: u.z, w: tu, h: u.length };
     }),
   ];
 
@@ -216,6 +219,8 @@ export function elevationGeometry(c: ResolvedCabinet, _doorGap?: number): Elevat
 /** The carcass under a sloped top: sides, the top along the slope, uprights up to it (outlines from the front). */
 function slopedGeometry(c: ResolvedCabinet, sl: NonNullable<ReturnType<typeof slopeOf>>): ElevationGeometry {
   const t = c.thickness;
+  const tb = carcassThickness(c, "bottom");
+  const tu = carcassThickness(c, "upright");
   const B = c.baseHeight;
   const top = (x: number) => topAt(sl, x);
   const ceil = (x: number) => ceilingAt(sl, x);
@@ -224,8 +229,8 @@ function slopedGeometry(c: ResolvedCabinet, sl: NonNullable<ReturnType<typeof sl
     shape(`${c.id}/sideL`, [[0, B], [t, B], [t, top(t)], [0, top(0)]]),
     shape(`${c.id}/sideR`, [[W - t, B], [W, B], [W, top(W)], [W - t, top(W - t)]]),
     ...(c.top.kind === "none" ? [] : [shape(`${c.id}/top`, [[t, ceil(t)], [W - t, ceil(W - t)], [W - t, top(W - t)], [t, top(t)]])]),
-    { source: `${c.id}/bottom`, x: t, z: B, w: W - 2 * t, h: t },
-    ...c.columns.slice(1).map((col) => shape(`${c.id}/upright${col.index}`, [[col.x - t, B + t], [col.x, B + t], [col.x, ceil(col.x)], [col.x - t, ceil(col.x - t)]])),
+    { source: `${c.id}/bottom`, x: t, z: B, w: W - 2 * t, h: tb },
+    ...c.columns.slice(1).map((col) => shape(`${c.id}/upright${col.index}`, [[col.x - tu, B + tb], [col.x, B + tb], [col.x, ceil(col.x)], [col.x - tu, ceil(col.x - tu)]])),
   ];
   return { carcass: kept(c, carcass), unit: unitShare(c, top(0), top(W)), ...insideGeometry(c, sl) };
 }

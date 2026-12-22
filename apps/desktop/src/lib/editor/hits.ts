@@ -1,4 +1,4 @@
-import { columnRuns, frontSpan, resolvedNodes, uprightOf, type DesignInput, type DesignRef, type ResolvedCabinet, type ResolvedNode } from "@timbr/engine";
+import { columnRuns, frontSpan, resolvedNodes, uprightOf, type DesignInput, type DesignRef, type ResolvedCabinet, type ResolvedNode, carcassThickness } from "@timbr/engine";
 
 /**
  * What the 2D editor can click and drag on a resolved cabinet, in mm (x from the cabinet's left outer face, z up from
@@ -79,7 +79,7 @@ export interface EditorTargets {
 }
 
 export function editorTargets(c: ResolvedCabinet): EditorTargets {
-  const t = c.thickness;
+  const t = carcassThickness(c, "upright");
   const runs = columnRuns(c);
   const widths = c.columns.map((col) => col.width);
   const uprights: UprightTarget[] = c.columns.slice(1).map((col, i) => {

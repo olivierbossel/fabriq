@@ -1,8 +1,7 @@
 import {
   addColumnAt, boardRoom, ceilingAt, columnMinWidth, columnRuns, columnSizeRange, elementRange, merge, moveCutout, moveElement, nudge, nudgeUpright, remove, setCabinetSize, setColumnSize, setColumnWidth, setNodeSize, setSpan,
   setHandleOffset, slopeOf, trimIdOfSource, unitSource, type Design, type DesignRef, type ResolvedCabinet, type ResolvedColumn,
-  isCabinetBoard,
-} from "@timbr/engine";
+  isCabinetBoard, carcassThickness } from "@timbr/engine";
 import { isDragPress } from "../../lib/context-menu/press";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Plus, Trash2 } from "lucide-react";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
@@ -424,8 +423,8 @@ export function ElevationEditor({ cabinet: c, ruler, onHover, pointed = null, fi
     // One back per run of columns of the same size, between its boards.
     if (c.back.kind !== "none") {
       for (const r of columnRuns(c)) {
-        const top = r.top === null ? r.height : r.height - c.thickness;
-        const z0 = c.baseHeight + c.thickness;
+        const top = r.top === null ? r.height : r.height - carcassThickness(c, "top");
+        const z0 = c.baseHeight + carcassThickness(c, "bottom");
         // Under a sloped top the back's top edge follows the slope.
         const shape = sl
           ? { x: r.x, z: z0, w: r.width, h: 0, points: [[r.x, z0], [r.x + r.width, z0], [r.x + r.width, ceilingAt(sl, r.x + r.width)], [r.x, ceilingAt(sl, r.x)]] as Array<[number, number]> }
