@@ -8,7 +8,7 @@ const plinths = (page: Page) => details(page).getByRole("row").filter({ hasText:
 /** Plinth board rows of that length, mm. */
 const long = (page: Page, mm: string) => plinths(page).filter({ has: page.getByRole("cell", { name: mm, exact: true }) });
 
-test("the rear plinth board is one board behind a row of cabinets, or one per cabinet as the workshop sets; kept after a reload", async ({ app, page }) => {
+test("the rear plinth board is one per cabinet, or one board behind a row of cabinets as the workshop sets; kept after a reload", async ({ app, page }) => {
   await page.setViewportSize({ width: 1600, height: 1000 });
   await app.openSample();
   // Three base units side by side on the plinth.
@@ -25,25 +25,25 @@ test("the rear plinth board is one board behind a row of cabinets, or one per ca
   });
   await page.reload();
   await app.step("Build");
-  // The front board and the rear one, each as long as the row.
-  await expect(long(page, "1800.0")).toHaveCount(2);
-  await expect(long(page, "600.0")).toHaveCount(0);
+  // The front board as long as the row; the rear boards one per cabinet, 600 mm each.
+  await expect(long(page, "1800.0")).toHaveCount(1);
+  await expect(long(page, "600.0").first()).toBeVisible();
 
   const profile = await app.overlayTabFromProject("Profile");
   await profile.getByRole("complementary", { name: "Profile sections" }).getByRole("button", { name: /^Construction/ }).click();
   const choice = profile.getByRole("combobox", { name: "Rear plinth board", exact: true });
-  await expect(choice).toHaveText("One per row");
-  await choice.click();
-  await page.getByRole("option", { name: "One per cabinet" }).click();
   await expect(choice).toHaveText("One per cabinet");
+  await choice.click();
+  await page.getByRole("option", { name: "One per row" }).click();
+  await expect(choice).toHaveText("One per row");
   await page.keyboard.press("Escape");
 
-  // The rear boards are now one per cabinet, 600 mm each; the front board is still one.
-  await expect(long(page, "1800.0")).toHaveCount(1);
-  await expect(long(page, "600.0").first()).toBeVisible();
+  // The front board and the rear one, each as long as the row.
+  await expect(long(page, "1800.0")).toHaveCount(2);
+  await expect(long(page, "600.0")).toHaveCount(0);
 
   await page.reload();
   await app.step("Build");
-  await expect(long(page, "1800.0")).toHaveCount(1);
-  await expect(long(page, "600.0").first()).toBeVisible();
+  await expect(long(page, "1800.0")).toHaveCount(2);
+  await expect(long(page, "600.0")).toHaveCount(0);
 });

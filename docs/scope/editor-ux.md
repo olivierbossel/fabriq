@@ -164,7 +164,7 @@ Module mode (cabinet selected)
 ### 3.8d Panel of the pieces of the unit
 1. The plinth front, the fascia, the fillers and the worktop take, by default, the panel of their cabinet: the fronts' for the fascia, the fillers and the worktop, the carcass's for the plinth front.
 2. Another panel: the "Board" select in the piece's side panel, or "Panel…" in the piece bar and its right-click menu (the panel picker, "Use default" back to the usual one). The piece keeps its own texture.
-3. The rear plinth board stays on the carcass board. It is one board behind a row of cabinets side by side on the same plinth, as the front board is (cut where the front board is cut, where the backs are not on one line, where a cabinet has none, and in equal lengths past a board's length), or one per cabinet when the workshop sets its cabinets up one by one (Profile › Construction › Base › Rear plinth board). A plinth front's panel goes with it when it starts under another cabinet, is cut or joined. History: "Filler · Panel", "Plinth front · Panel".
+3. The rear plinth board stays on the carcass board. It is one per cabinet by default, so that each cabinet can be set up on its own. When the workshop chooses it (Profile › Construction › Base › Rear plinth board), it is one board behind a row of cabinets side by side on the same plinth, as the front board is (cut where the front board is cut, where the backs are not on one line, where a cabinet has none, and in equal lengths past a board's length). A plinth front's panel goes with it when it starts under another cabinet, is cut or joined. History: "Filler · Panel", "Plinth front · Panel".
 
 ### 3.9 Open doors
 1. The doors toggle appears in the bottom toolbar once the cabinet has a front.
