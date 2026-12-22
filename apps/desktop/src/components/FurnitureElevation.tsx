@@ -155,7 +155,8 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
       if (keep) setTimeout(() => window.removeEventListener("click", swallow, true), 0);
       else window.addEventListener("pointerup", () => setTimeout(() => window.removeEventListener("click", swallow, true), 0), { once: true });
     };
-    const up = () => stop(true);
+    // Only the left button lets go: the mouse's back button (Escape) puts things back instead.
+    const up = (ev: PointerEvent) => ev.button === 0 && stop(true);
     const cancel = () => stop(false);
     window.addEventListener("pointermove", go);
     window.addEventListener("pointerup", up);
@@ -204,7 +205,8 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
       if (keep) setTimeout(() => window.removeEventListener("click", swallow, true), 0);
       else window.addEventListener("pointerup", () => setTimeout(() => window.removeEventListener("click", swallow, true), 0), { once: true });
     };
-    const up = () => stop(true);
+    // Only the left button lets go: the mouse's back button (Escape) puts things back instead.
+    const up = (ev: PointerEvent) => ev.button === 0 && stop(true);
     const cancel = () => stop(false);
     window.addEventListener("pointermove", go);
     window.addEventListener("pointerup", up);

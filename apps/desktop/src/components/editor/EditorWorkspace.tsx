@@ -20,7 +20,7 @@ import { duplicateCabinet } from "../../lib/design-edit";
 import { evaluate } from "../../lib/evaluate";
 import { mm } from "../../lib/format";
 import { tellApart } from "../../lib/editor/apart";
-import { KEYMAP, useShortcuts } from "../../lib/shortcuts";
+import { KEYMAP, leftBy, useShortcuts } from "../../lib/shortcuts";
 import { GRAIN_FRONTS, grainTarget, pieceKey, turnFronts, turnLine, type GrainTarget } from "../../lib/editor/grain";
 import { focusField, selectionColumn } from "../../lib/editor/column-size";
 import { openCabinetPanel, slopeTop } from "../../lib/editor/slope";
@@ -497,16 +497,33 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
     { id: "divideAcross", keys: k.divideAcross, label: ka.divideAcross, group: "add", run: divide("width") },
     { id: "divideHeight", keys: k.divideHeight, label: ka.divideHeight, group: "add", run: divide("height") },
     { id: "parent", keys: k.parent, label: t.keys.a.parent, group: "selection", run: () => {
+      // Each step up can be brought back by the mouse's forward button (lib/shortcuts/back-forward.ts).
       // A side or a top picked in 3D, with its cabinet selected: let go of it first.
-      if (pickedPiece && !named) return setPicked(null);
+      if (pickedPiece && !named) {
+        const was = picked;
+        leftBy(() => setPicked(was));
+        return setPicked(null);
+      }
       // A piece of the unit selected: back to the cabinet selection.
-      if (trim) return setTrim(null);
+      if (trim) {
+        leftBy(() => setTrim(trim));
+        return setTrim(null);
+      }
       // An open panel of the cabinet menu closes first.
-      if (sel.kind === "cabinet" && panel !== "menu") return setPanel("menu");
+      if (sel.kind === "cabinet" && panel !== "menu") {
+        const was = panel;
+        leftBy(() => setPanel(was));
+        return setPanel("menu");
+      }
       const up = parentSelection(design, sel);
-      if (up) return setSelection(up);
+      if (up) {
+        const was = selection;
+        leftBy(() => setSelection(was));
+        return setSelection(up);
+      }
       // The cabinet itself selected, shown alone: back to the whole unit.
       if (whole || design.cabinets.length < 2) return false;
+      leftBy(() => setAlone(true));
       setAlone(false);
     } },
     { id: "remove", keys: k.remove, label: t.keys.a.remove, group: "selection", run: removeSelected },

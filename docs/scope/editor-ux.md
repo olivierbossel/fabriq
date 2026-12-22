@@ -190,6 +190,8 @@ Module mode (cabinet selected)
 
 *timbr:* reuse `lib/history.ts`. One drag is one step. Bind Cmd/Ctrl+Z and Shift+Cmd/Ctrl+Z, Delete for the selection, Escape to go up a level, and add tooltips that show the shortcut.
 
+**Fabriq, the mouse's side buttons** (`lib/shortcuts/back-forward.ts`). The back button does what Escape does, wherever the focus is (an Escape key is sent to the focused element): closes a dialog or the overlay, goes up a level in the editor, cancels a drag, leaves focus mode. The forward button brings back what the last back or Escape left: the editor's piece, panel, selection or single-cabinet view, the overlay tab, focus mode, the object in Present. A cancelled dialog is not opened again. Any other click or key forgets what forward could bring back. The browser's own history moves are stopped.
+
 ## 4. Drag and snap rules
 
 - Kapture has no drag tool, so drags were inferred from the affordances, not exercised.

@@ -3,6 +3,7 @@ import { KEYMAP } from "./keymap";
 import { isMacPlatform, type ShortcutDef } from "./store";
 
 export { KEYMAP } from "./keymap";
+export { leftBy } from "./back-forward";
 export { ScreenScopeContext, ShortcutsProvider, useShortcutStore, useShortcuts } from "./ShortcutsProvider";
 export type { ActiveShortcut, ShortcutDef, ShortcutGroup } from "./store";
 export type { Keys, Scope } from "./registry";

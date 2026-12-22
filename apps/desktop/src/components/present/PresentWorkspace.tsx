@@ -40,7 +40,7 @@ import { newRenderId } from "../../lib/scene/renders";
 import { NumberField, Segmented, SelectField } from "../Field";
 import { InfoTip } from "../InfoTip";
 import { customBase, frontList, frontsMode, openAllEntries, refusalOf, setFrontAmount, toggleFront, type OpenEntry, type Refusal, type ResolvedFronts } from "../../lib/editor/open-fronts";
-import { ariaKeys, KEYMAP, useShortcuts, type ShortcutDef } from "../../lib/shortcuts";
+import { ariaKeys, KEYMAP, leftBy, useShortcuts, type ShortcutDef } from "../../lib/shortcuts";
 import { KeyTab, TipWithKeys } from "../shell/Keys";
 import { SavedViews } from "./SavedViews";
 import { objectNames, ObjectsPanel } from "./ObjectsPanel";
@@ -487,7 +487,11 @@ export default function PresentWorkspace({ mode, projectId, projectName, scene: 
       { id: "object.turnBack", keys: ks.turnBack, label: tm.turnBack, group: "render" as const, run: () => (busy ? false : applyObject(turnObject(objects, onObject.id, -90, layout))) },
       { id: "object.toggle", keys: ks.toggleMeuble, label: t.objects.toggleOne, group: "render" as const, run: () => (busy ? false : toggleObject(onObject.id)) },
       { id: "object.remove", keys: ks.removeObject, label: t.objects.remove, group: "render" as const, run: () => (busy ? false : dropObject(onObject.id)) },
-      { id: "object.leave", keys: ks.leaveObject, label: t.objects.leave, group: "view" as const, when: () => !busy, run: () => setObjectId(null) },
+      { id: "object.leave", keys: ks.leaveObject, label: t.objects.leave, group: "view" as const, when: () => !busy, run: () => {
+        const was = onObject.id;
+        leftBy(() => setObjectId(was));
+        setObjectId(null);
+      } },
     ] : []),
     ...(sel && !onObject ? [
       { id: "meuble.turn", keys: ks.turn, label: tm.turn, group: "render" as const, run: () => (busy ? false : turnSelected(90)) },
