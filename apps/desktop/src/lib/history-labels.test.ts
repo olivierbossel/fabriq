@@ -27,6 +27,10 @@ describe("names of the changes of the furniture", () => {
     expect(l.target).toMatchObject({ kind: "piece", unit, cabinet: base.meubles[0]!.cabinets[0]!.id });
   });
 
+  it("a cabinet placed in depth", () => {
+    expect(edited((d) => { d.cabinets[0]!.depthPosition = "back"; }).text).toMatch(/· Position in depth/);
+  });
+
   it("a shelf added, moved and deleted, with the piece to light", () => {
     const shelf = { id: "new", type: "shelf", fixed: true, at: 300 };
     const into = (d: Design) => {

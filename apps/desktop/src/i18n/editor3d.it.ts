@@ -207,6 +207,12 @@ export const editor3dIt: typeof editor3dEn = {
   },
 
   dims: {
+    depthPosition: "Posizione in profondità",
+    depthFront: "Frontale allineato",
+    depthBack: "Schienale allineato",
+    depthSet: "Arretrato",
+    setBack: "Arretrato di",
+    depthHint: "Frontale allineato: il frontale sulla stessa linea degli altri. Schienale allineato: il retro in linea con quello del modulo più profondo, contro il muro. Arretrato: il frontale a questa distanza dietro la linea dei frontali. La scelta resta quando una profondità cambia.",
     title: "Dimensioni",
     columns: "Colonne",
     columnWidths: "Larghezze delle colonne",

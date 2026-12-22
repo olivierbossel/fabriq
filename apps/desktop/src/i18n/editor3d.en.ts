@@ -206,6 +206,12 @@ export const editor3dEn = {
   },
 
   dims: {
+    depthPosition: "Position in depth",
+    depthFront: "Front flush",
+    depthBack: "Back flush",
+    depthSet: "Set back",
+    setBack: "Set back by",
+    depthHint: "Front flush: its front on the same line as the others. Back flush: its back in line with the deepest cabinet's, against the wall. Set back: its front this far behind the front line. The choice stays when a depth changes.",
     title: "Dimensions",
     columns: "Columns",
     columnWidths: "Column widths",

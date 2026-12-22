@@ -1,4 +1,4 @@
-import { createBuild, parseProfile, resolveHandle, sampleSwissWorkshop, setHandleOffset, unitSource, type Clip, type Design } from "@timbr/engine";
+import { cabinetY, createBuild, setCabinetSize, parseProfile, resolveHandle, sampleSwissWorkshop, setHandleOffset, unitSource, type Clip, type Design } from "@timbr/engine";
 import { describe, expect, it, vi } from "vitest";
 import { en } from "../../i18n/en";
 import { sampleDesign } from "../../sample-project";
@@ -73,6 +73,22 @@ describe("the menu of a cabinet", () => {
     const p = menu(two, { kind: "cabinet", cabinetId: id }, { clip });
     p.find("pasteCabinet")!.run!();
     expect(p.applied().cabinets).toHaveLength(3);
+  });
+  it("places a cabinet in depth, with its position checked, and every floor cabinet at once", () => {
+    const other = two.cabinets[1]!.id;
+    const shallow = setCabinetSize(two, other, "depth", 300) as Design;
+    const m = menu(shallow, { kind: "cabinet", cabinetId: other });
+    expect(m.find("depth", "depth.front")!.checked).toBe(true);
+    expect(m.find("depth", "depth.back")!.checked).toBe(false);
+    m.find("depth", "depth.back")!.run!();
+    const back = m.applied();
+    expect(back.cabinets[1]!.depthPosition).toBe("back");
+    expect(cabinetY(back, back.cabinets[1]!)).toBe(shallow.cabinets[0]!.depth - 300);
+    expect(menu(back, { kind: "cabinet", cabinetId: other }).find("depth", "depth.back")!.checked).toBe(true);
+    const all = menu(back, { kind: "cabinet", cabinetId: id });
+    all.find("depth", "depth.allFront")!.run!();
+    expect(all.applied().cabinets.map((c) => c.depthPosition)).toEqual([undefined, undefined]);
+    expect(menu(sampleDesign, { kind: "cabinet", cabinetId: id }).find("depth", "depth.allBack")).toBeUndefined();
   });
 });
 

@@ -1,10 +1,10 @@
 import {
   addColumnAt, addPlinth, copyCabinet, copyNiche, isCabinetBoard, joinPlinth, joinTrim, lookup, merge, mirrorCabinet, missingBoards, moveCabinet, onPlinth, pasteCabinet, pasteNiche,
-  plinthBeside, plinthRun, putBoardBack, removeCabinet, resolveHandle, setFront, setHandleOffset, splitPlinth, splitTrim, trimBeside, trimRun, updateElement, updateNode, worktopOver,
+  alignDepths, depthPositionOf, setDepthPosition, plinthBeside, plinthRun, putBoardBack, removeCabinet, resolveHandle, setFront, setHandleOffset, splitPlinth, splitTrim, trimBeside, trimRun, updateElement, updateNode, worktopOver,
   type Build, type CabinetSide, type Clip, type CompanyProfile, type Design, type DesignRef, type FrontKind, type PieceRef,
 } from "@timbr/engine";
 import {
-  Blinds, ClipboardPaste, Columns2, Copy, CopyPlus, DoorOpen, Eraser, Eye, FlipHorizontal2, Focus, GripHorizontal, Link2, List, MoveHorizontal, MoveLeft, MoveRight, Package, PackagePlus, Paintbrush, PanelTop, Plus, RotateCcw, RotateCwSquare,
+  AlignVerticalJustifyEnd, Blinds, ClipboardPaste, Columns2, Copy, CopyPlus, DoorOpen, Eraser, Eye, FlipHorizontal2, Focus, GripHorizontal, Link2, List, MoveHorizontal, MoveLeft, MoveRight, Package, PackagePlus, Paintbrush, PanelTop, Plus, RotateCcw, RotateCwSquare,
   Rows3, Scissors, Settings2, Shirt, SquareStack, Trash2, Undo2, type LucideIcon,
 } from "lucide-react";
 import type { Messages } from "../../i18n";
@@ -144,6 +144,7 @@ function cabinetLines(c: DesignMenuContext, id: string): MenuEntry[] {
     withCommand(c, "duplicate", { icon: CopyPlus }),
     { id: "mirror", label: t.ed.options.mirror, icon: FlipHorizontal2, run: () => edit(mirrorCabinet(design, id, profile)) },
     move(-1, m.moveLeft, MoveLeft), move(1, m.moveRight, MoveRight),
+    depthLines(c, id),
     design.cabinets.length > 1 && (c.whole
       ? { id: "alone", label: m.alone, icon: Focus, run: () => c.showCabinet(id) }
       : { id: "whole", label: t.project.wholeUnit, icon: Eye, run: () => c.showCabinet(null) }),
@@ -254,6 +255,23 @@ function frontLines(c: DesignMenuContext, ref: DesignRef): MenuEntry[] {
     resetHandleLine(c, ref),
     "-",
   ];
+}
+
+/** Front or back flush for this cabinet, and for every floor cabinet when there are several (not for a turned one). */
+function depthLines(c: DesignMenuContext, id: string): MenuEntry {
+  const { t, design, apply } = c;
+  const cab = design.cabinets.find((x) => x.id === id);
+  if (!cab || cab.placement?.rotation) return null;
+  const pos = depthPositionOf(cab);
+  const edit = (next: Design) => next !== design && apply(next, cabinetSelection(id));
+  const floor = design.cabinets.filter((x) => !(x.placement?.z ?? 0)).length;
+  return sub("depth", t.cm.depth, [
+    { id: "depth.front", label: t.cm.depthFront, checked: pos === "front", run: () => edit(setDepthPosition(design, id, "front")) },
+    { id: "depth.back", label: t.cm.depthBack, checked: pos === "back", run: () => edit(setDepthPosition(design, id, "back")) },
+    floor > 1 && "-",
+    floor > 1 && { id: "depth.allFront", label: t.cm.allFront, run: () => edit(alignDepths(design, "front")) },
+    floor > 1 && { id: "depth.allBack", label: t.cm.allBack, run: () => edit(alignDepths(design, "back")) },
+  ], { icon: AlignVerticalJustifyEnd });
 }
 
 /** Puts a moved handle back where its preset puts it (this front or these drawers only). */

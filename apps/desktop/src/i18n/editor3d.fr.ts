@@ -209,6 +209,12 @@ export const editor3dFr: typeof editor3dEn = {
   },
 
   dims: {
+    depthPosition: "Position en profondeur",
+    depthFront: "Façade alignée",
+    depthBack: "Dos aligné",
+    depthSet: "En retrait",
+    setBack: "Retrait de",
+    depthHint: "Façade alignée : sa façade sur la même ligne que les autres. Dos aligné : son dos aligné sur celui du caisson le plus profond, contre le mur. En retrait : sa façade à cette distance derrière la ligne des façades. Le choix est gardé quand une profondeur change.",
     title: "Dimensions",
     columns: "Colonnes",
     columnWidths: "Largeurs des colonnes",

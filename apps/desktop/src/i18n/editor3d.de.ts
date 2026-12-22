@@ -207,6 +207,12 @@ export const editor3dDe: typeof editor3dEn = {
   },
 
   dims: {
+    depthPosition: "Position in der Tiefe",
+    depthFront: "Front bündig",
+    depthBack: "Rückwand bündig",
+    depthSet: "Zurückgesetzt",
+    setBack: "Zurückgesetzt um",
+    depthHint: "Front bündig: seine Front auf derselben Linie wie die anderen. Rückwand bündig: seine Rückseite auf der Linie des tiefsten Korpus, an der Wand. Zurückgesetzt: seine Front um diesen Abstand hinter der Frontlinie. Die Wahl bleibt, wenn sich eine Tiefe ändert.",
     title: "Masse",
     columns: "Spalten",
     columnWidths: "Spaltenbreiten",

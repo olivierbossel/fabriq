@@ -159,6 +159,7 @@ Module mode (cabinet selected)
 1. 2D: the ruler toggle shows every niche height, the base height and the column widths. Column widths are always shown under the elevation.
 2. 3D: the layer menu has a Dimensions checkbox that draws overall width and depth lines.
 3. Labels are read-only; values are typed in inspectors or the Dimensions panel.
+4. Cabinets of different depths: the Dimensions panel's "Position in depth" puts a cabinet front flush (its front on the furniture's front line, the default), back flush (its back in line with the deepest cabinet's, against the wall) or set back by a distance. The choice is kept, not a distance, so a back-flush cabinet stays against the wall when a depth changes. The cabinet's right-click menu has the same choice, and "Every floor cabinet front flush / back flush" for the whole furniture; wall units keep their place. The worktop runs from the frontmost front to the deepest back, and the plinth front is cut where the fronts are not on one line.
 
 *timbr:* dimension lines as drei `Line` + `Html` labels; DTM's read-only labels are a gap. timbr adds double-click on a label to type a value (plan 2.3), going through the same engine helpers.
 

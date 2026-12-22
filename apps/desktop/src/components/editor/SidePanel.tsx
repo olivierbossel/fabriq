@@ -3,7 +3,7 @@ import { decorNames, materialName } from "../../lib/textures/decor";
 import {
   addColumnAt, columnMinWidth, setTopSlope, slopeHeightRange, slopeOf, columnSizeRange, equaliseColumns, setCabinetSize, setColumnSize, lookup, merge, mirrorCabinet, moveElement, nudgeUpright, remove, resolvedNodeOf, setColumnWidth, setFront, setNodeSize, split,
   addPlinth, isRaised, holdsCarcass, missingBoards, putBoardBack, removeCabinet, fillersOf, joinPlinth, joinTrim, onPlinth, plinthBeside, plinthRun, setPlinthRun, splitPlinth, setFiller, setTrimRun, splitTrim, trimBeside, trimRun, unitSource, updateTrim, worktopOver, pathOfRef, TEMPLATE_IDS, updateCabinet, updateElement, type Design, type PlinthEdit, type TrimRun, type DesignRef, type Element, type Front, type FrontKind, type MaterialSlot,
-  type ResolvedCabinet, type TemplateId, dimensionStandard, gridHeights, gridWidths, type DimensionSystem,
+  type ResolvedCabinet, type TemplateId, dimensionStandard, gridHeights, gridWidths, type DimensionSystem, depthPositionOf, setDepthPosition, type DepthPosition,
 } from "@timbr/engine";
 import {
   ArrowLeft, ChevronRight, Copy, FlipHorizontal2, Layers, Move3d, PaintBucket, PanelTop, Plus, Settings2, SquareDashedBottom, Trash2, Wrench, type LucideIcon,
@@ -452,6 +452,31 @@ function gridSuggestions(system: DimensionSystem | undefined, baseHeight: number
   };
 }
 
+/** Where a cabinet stands front to back: front flush, back flush (with the deepest one) or set back by a distance. */
+function DepthPositionField({ cabinetId }: { cabinetId: string }) {
+  const api = useEditor();
+  const { t } = useI18n();
+  const d = t.ed.dims;
+  const cab = api.design.cabinets.find((c) => c.id === cabinetId)!;
+  const pos = depthPositionOf(cab);
+  const kind = pos === "front" || pos === "back" ? pos : "set";
+  const set = (next: DepthPosition) => api.apply(setDepthPosition(api.design, cabinetId, next));
+  return (
+    <Group label={d.depthPosition} info={<InfoTip label={d.depthPosition}>{d.depthHint}</InfoTip>}>
+      <OptionCards label={d.depthPosition} value={kind}
+        onChange={(v) => set(v === "set" ? { setBack: typeof pos === "object" ? pos.setBack : 100 } : v)}
+        options={[
+          { value: "front", label: d.depthFront, picture: "depth_front" },
+          { value: "back", label: d.depthBack, picture: "depth_back" },
+          { value: "set", label: d.depthSet, picture: "depth_set" },
+        ]} />
+      {typeof pos === "object" && (
+        <MmField label={d.setBack} name="set-back" value={pos.setBack} min={0} max={2000} onCommit={(v) => set({ setBack: v })} />
+      )}
+    </Group>
+  );
+}
+
 function CabinetPanelView({ panel, cabinet, back }: { panel: CabinetPanel; cabinet: ResolvedCabinet; back: () => void }) {
   const api = useEditor();
   const { t, intl } = useI18n();
@@ -481,6 +506,7 @@ function CabinetPanelView({ panel, cabinet, back }: { panel: CabinetPanel; cabin
             } else api.apply(remove(api.design, { cabinetId: cab.id, columnId: cab.columns[cab.columns.length - 1]!.id }, api.profile));
           }} />
         </div>
+        {!cab.placement?.rotation && <DepthPositionField cabinetId={cab.id} />}
         <Group label={t.ed.dims.columnWidths} info={<Button type="button" variant="ghost" size="xs" className="ml-auto text-muted-foreground" onClick={() => api.apply(equaliseColumns(api.design, cab.id))}>{t.ed.fields.equalise}</Button>}>
           <div className="grid grid-cols-2 gap-3">
             {cabinet.columns.map((col) => (

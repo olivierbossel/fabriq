@@ -107,6 +107,7 @@ function unitLabel(c: LabelContext, was: Unit, unit: Unit): ChangeLabel {
     return piece(inside.text, inside.source ? { cabinet: own.id, source: inside.source } : at);
   }
   if (keys.includes("name")) return piece(h.renamed(label), at);
+  if (keys.includes("depthPosition")) return piece(h.changed(of(t.ed.dims.depthPosition)), at);
   if (keys.includes("removed")) return piece((own.removed?.length ?? 0) > (prev.removed?.length ?? 0) ? h.removed(of(h.things.board)) : h.added(of(h.things.board)), at);
   if (keys.includes("turned")) return piece(h.changed(of(h.things.grain)), at);
   if (keys.includes("finishes")) return piece(h.changed(of(h.things.texture)), at);

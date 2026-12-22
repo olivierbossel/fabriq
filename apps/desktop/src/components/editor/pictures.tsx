@@ -18,6 +18,7 @@ export type PictureName =
   | "hole_round" | "hole_rect"
   | "handle_bar" | "handle_knob" | "handle_edge" | "handle_push" | "handle_predrill" | "handle_none"
   | "width_proportional" | "width_last"
+  | "depth_front" | "depth_back" | "depth_set"
   | "tpl_wardrobe" | "tpl_bookcase" | "tpl_tv_unit" | "tpl_desk" | "tpl_sideboard" | "tpl_free_form";
 
 const line = "stroke-drawing";
@@ -48,7 +49,23 @@ const Section = ({ children }: { children?: ReactNode }) => (
   </g>
 );
 
+/** Two cabinets seen from above under the wall line: the deep one front flush, the shallow one with its back at `y`. */
+function TopView({ y }: { y: number }) {
+  return (
+    <>
+      <line x1={4} x2={60} y1={6} y2={6} className={dim} strokeWidth={2} />
+      <rect x={8} y={8} width={22} height={30} className={`${line} fill-card`} strokeWidth={1.2} />
+      <rect x={33} y={y} width={22} height={18} className={`${line} fill-muted`} strokeWidth={1.2} />
+      <line x1={4} x2={60} y1={38} y2={38} className={dim} strokeWidth={0.8} strokeDasharray="2 2" />
+    </>
+  );
+}
+
 const PICTURES: Record<PictureName, () => ReactNode> = {
+  // Seen from above: the wall at the top, a deep cabinet on the left and the one placed on the right.
+  depth_front: () => <TopView y={20} />,
+  depth_back: () => <TopView y={8} />,
+  depth_set: () => <><TopView y={14} /><path d="M58 38 V32 M56 38 h4 M56 32 h4" className={dim} strokeWidth={1} /></>,
   hinged_left: () => <><Box /><Front x={13.5} y={5.5} w={37} h={33} /><Swing d="M14 6 L50 22 L14 38" /><Handle x1={46} y1={18} x2={46} y2={26} /></>,
   hinged_right: () => <><Box /><Front x={13.5} y={5.5} w={37} h={33} /><Swing d="M50 6 L14 22 L50 38" /><Handle x1={18} y1={18} x2={18} y2={26} /></>,
   double: () => <><Box /><Front x={13.5} y={5.5} w={18} h={33} /><Front x={32.5} y={5.5} w={18} h={33} /><Handle x1={28.5} y1={18} x2={28.5} y2={26} /><Handle x1={35.5} y1={18} x2={35.5} y2={26} /></>,
