@@ -43,6 +43,7 @@ import { OPEN_PANEL_EVENT, slopeBlocked, slopeTop } from "../../lib/editor/slope
 import { Group, OptionCards } from "./OptionCards";
 import { Segmented, SelectField } from "../Field";
 import { UnitBoardField } from "./UnitPanel";
+import { pointing } from "../CabinetSelect";
 import { cabinetKindBase, panelToAdd, thicknessChoices } from "../../lib/thicknesses";
 import { Picture, type PictureName } from "./pictures";
 
@@ -125,9 +126,9 @@ function TrimPanel({ id }: { id: string }) {
   const cabinetSelect = (label: string, value: string, options: string[], onChange: (v: string) => void, placeholder?: string) => (
     <div className="grid gap-1.5">
       <Label className="text-xs text-muted-foreground">{label}</Label>
-      <Select value={value} onValueChange={onChange}>
+      <Select value={value} onValueChange={onChange} onOpenChange={(o) => !o && api.pointCabinet(null)}>
         <SelectTrigger size="sm" aria-label={label} className="w-full min-w-0"><SelectValue placeholder={placeholder} /></SelectTrigger>
-        <SelectContent>{options.map((c) => <SelectItem key={c} value={c}>{cabinetName(c)}</SelectItem>)}</SelectContent>
+        <SelectContent>{options.map((c) => <SelectItem key={c} value={c} {...pointing(api.pointCabinet, c)}>{cabinetName(c)}</SelectItem>)}</SelectContent>
       </Select>
     </div>
   );
@@ -312,10 +313,10 @@ function CabinetMenu({ cabinet, open }: { cabinet: ResolvedCabinet; open: (p: Pa
       <div className="flex min-h-14 items-center gap-2 border-b border-border-soft px-5 py-2">
         <Chip color={front?.color} textureId={front?.finish?.textureId} size="legend" />
         {api.design.cabinets.length > 1 ? (
-          <Select value={cabinet.id} onValueChange={(id) => api.select(cabinetSelection(id))}>
+          <Select value={cabinet.id} onValueChange={(id) => api.select(cabinetSelection(id))} onOpenChange={(o) => !o && api.pointCabinet(null)}>
             <SelectTrigger size="sm" aria-label={m.cabinet} className="min-w-0 flex-1"><SelectValue /></SelectTrigger>
             <SelectContent>
-              {api.design.cabinets.map((c, k) => <SelectItem key={c.id} value={c.id}>{t.editor.cabinetOption(k + 1, c.name || c.id)}</SelectItem>)}
+              {api.design.cabinets.map((c, k) => <SelectItem key={c.id} value={c.id} {...pointing(api.pointCabinet, c.id)}>{t.editor.cabinetOption(k + 1, c.name || c.id)}</SelectItem>)}
             </SelectContent>
           </Select>
         ) : (

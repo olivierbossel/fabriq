@@ -59,6 +59,7 @@ Module mode (cabinet selected)
 | × next to the 2D tabs | Leaves module mode. |
 
 - Selection is visible in **2D only**, as a blue fill or outline. The 3D view does not show the selection.
+- A cabinet pointed at in any list of cabinets (the cabinet list over the views, the side panel's cabinet select, a plinth's or a trim's From / To / Cut after, a filler's Beside, the ⌘P picker, the cabinet select of a conversion) lights up in the 3D view and the 2D drawing, by pointer or by arrow keys, and goes dark when the list closes.
 - Inline 2D controls by element:
   - shelf and drawer: delete icon on the left, ▲▼ nudge arrows on the right;
   - upright: ‹ › 1 mm nudges and a drag grip at the bottom, plus a "+" on the upright that adds a column;

@@ -242,6 +242,8 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
     }
   }, [reloadProfile, t]);
 
+  // The cabinet pointed at in an open list of cabinets (or the two of a clash): the views light it.
+  const [menuCabinet, setMenuCabinet] = useState<string | ReadonlySet<string> | null>(null);
   const api: EditorApi = useMemo(() => ({
     design: shown,
     profile,
@@ -269,6 +271,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
     rememberBoard: (m: MaterialRef) => setRecentBoards((r) => pushRecent(r, m.boardId)),
     rememberHandle: (h: HandleRef) => setRecentHandles((r) => pushRecent(r, h, 6, sameHandle)),
     addGenericPanels,
+    pointCabinet: setMenuCabinet,
     hasGlass: profile.boards.some((b) => b.kind === "glass"),
     dragging,
     guesses,
@@ -518,8 +521,6 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
   // The whole-unit view: the cabinet under the pointer lights up in 3D; a click opens it for editing, with the piece
   // clicked (a door, a shelf) selected.
   const [overCabinet, setOverCabinet] = useState<string | null>(null);
-  // The one pointed at in the open cabinet list.
-  const [menuCabinet, setMenuCabinet] = useState<string | ReadonlySet<string> | null>(null);
   // The line of the history pointed at: its cabinet, or its piece.
   const pointedCabinet = pointed?.kind === "piece" && !pointed.source ? pointed.cabinet ?? null : null;
   const litPiece = useMemo(() => (pointed ? (src: string) => isTarget(pointed, src) || isSelected(src) : isSelected), [pointed, isSelected]);
@@ -738,7 +739,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
         </WorkPanels>
       </div>
       <PickerDialog open={picking} onOpenChange={setPicking} title={t.palette.pickCabinet} placeholder={t.palette.pickCabinetHint}
-        current={whole ? "all" : cabinetId} onPick={(id) => showCabinet(id === "all" ? null : id)}
+        current={whole ? "all" : cabinetId} onPick={(id) => showCabinet(id === "all" ? null : id)} onPoint={(id) => setMenuCabinet(id === "all" ? null : id)}
         items={[
           { id: "all", label: t.project.wholeUnit, detail: t.project.cabinets(shownBuild.cabinets.length) },
           ...shownBuild.cabinets.map((c, i) => ({ id: c.id, label: t.editor.cabinetOption(i + 1, c.name || c.id), detail: `${mm(c.width, intl)} × ${mm(c.height, intl)} × ${mm(c.depth, intl)}` })),

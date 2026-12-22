@@ -170,6 +170,48 @@ test.describe("Design step", () => {
     await toShow(rest);
   });
 
+  test("a cabinet pointed at in the editor's other cabinet lists lights up too: the panel's, a filler's, the ⌘P picker", async ({ page }) => {
+    await page.getByRole("button", { name: "Add cabinet" }).click();
+    await page.getByRole("dialog", { name: "Add cabinet" }).getByRole("button", { name: "Bookcase" }).click();
+    const front = page.locator('[role="img"][aria-label^="Front view of the whole furniture"]');
+    const pointed = front.locator("[data-pointed]");
+    const editor = page.getByRole("complementary", { name: "Editor" });
+    await expect(front).toBeVisible();
+    await expect(pointed).toHaveCount(0);
+
+    // The cabinet list at the top of the panel.
+    await editor.getByRole("combobox", { name: "Cabinet", exact: true }).click();
+    await page.getByRole("option", { name: /^1 · / }).hover();
+    await expect(pointed).toHaveCount(1);
+    const first = await pointed.getAttribute("data-pointed");
+    await page.getByRole("option", { name: /^2 · / }).hover();
+    await expect(pointed).not.toHaveAttribute("data-pointed", first!);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+    await page.mouse.move(5, 5);
+    await expect(pointed).toHaveCount(0);
+
+    // A filler's "Beside".
+    await editor.getByRole("group", { name: "Pieces of the unit" }).getByRole("button", { name: "Add a filler" }).click();
+    await editor.getByRole("combobox", { name: "Beside" }).click();
+    await page.getByRole("option", { name: /^1 · / }).hover();
+    await expect(pointed).toHaveAttribute("data-pointed", first!);
+    await page.keyboard.press("Escape");
+    await page.mouse.move(5, 5);
+    await expect(pointed).toHaveCount(0);
+
+    // The cabinet picker, by key.
+    await page.keyboard.press("ControlOrMeta+p");
+    const picker = page.getByRole("dialog", { name: "Cabinet to edit" });
+    await expect(picker).toBeVisible();
+    await picker.getByRole("option", { name: /^1 · / }).hover();
+    await expect(pointed).toHaveAttribute("data-pointed", first!);
+    await page.keyboard.press("Escape");
+    await expect(picker).toHaveCount(0);
+    await page.mouse.move(5, 5);
+    await expect(pointed).toHaveCount(0);
+  });
+
   test("the 2D canvas shows interior, fronts and back", async ({ page }) => {
     const canvas = page.getByRole("region", { name: "2D" });
     for (const tab of ["Fronts", "Back", "Interior"]) {
