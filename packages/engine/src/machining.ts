@@ -1,7 +1,7 @@
 import { columnRuns, runBack, uprightOf } from "./carcass.ts";
 import { leafHinges, selectSlide } from "./derive.ts";
-import { hardwareOf } from "./hardware-catalog.ts";
 import { connectorStations, hingeCentres, machiningOf, shelfPinHeights } from "./drilling.ts";
+import { placeHandle, type HandleFrame } from "./handle-place.ts";
 import { layoutParts, type Axis, type PartLayout, type PlacedPart } from "./layout.ts";
 import { cabinetNodes, type ResolvedCabinet, type ResolvedHandle, type ResolvedShelf } from "./normalize.ts";
 import { unturned } from "./grain.ts";
@@ -499,34 +499,12 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
       });
     }
 
-    /**
-     * Handle holes through a front: a vertical bar on doors (horizontal when the door is too short for it), a
-     * horizontal one on drawer fronts and flaps. Holes of a handle longer than its front are pulled inside the front.
-     */
-    const handleBores = (handleRef: ResolvedHandle, p: PlacedPart, x: number, z: number, vertical: boolean, zTop?: number) => {
-      if ((handleRef.kind !== "model" && handleRef.kind !== "predrill") || !handleRef.hardwareId) return;
-      const handle = hardwareOf(profile, handleRef.hardwareId);
-      if (!handle) return;
-      const s = handle.holeSpacing;
-      const r = m.handles.diameter / 2;
-      const upright = vertical && (!s || (zTop === undefined ? p.dz : zTop - p.z) >= s + 2 * m.handles.edgeDistance);
-      // A horizontal pair of holes moves as one, so its spacing stays the handle's: inside the front, centred when it is too narrow.
-      const ed = m.handles.edgeDistance;
-      const across = (v: number) => !s ? v : p.dx < s + 2 * ed ? p.x + p.dx / 2 : Math.min(hi(p, "x") - ed - s / 2, Math.max(lo(p, "x") + ed + s / 2, v));
-      const cx = vertical && !upright ? p.x + p.dx / 2 : upright ? x : across(x);
-      const at: Array<[number, number]> = !s ? [[cx, z]] : upright ? [[cx, z - s / 2], [cx, z + s / 2]] : [[cx - s / 2, z], [cx + s / 2, z]];
-      const clamp = (v: number, a: number, b: number) => Math.min(b - r, Math.max(a + r, v));
-      for (const [ax, az] of at) {
-        const hx = clamp(ax, lo(p, "x"), hi(p, "x"));
-        const hz = clamp(az, lo(p, "z"), zTop ?? hi(p, "z"));
+    /** Handle holes through a front, where the handle is drawn (`placeHandle`). */
+    const handleBores = (handleRef: ResolvedHandle, p: PlacedPart, frame: Pick<HandleFrame, "kind" | "hinge" | "freeHeight">) => {
+      const place = placeHandle({ ...frame, x: p.x, z: p.z, width: p.dx, height: p.dz }, handleRef);
+      for (const [hx, hz] of place?.holes ?? []) {
         addBore(p, { at: [hx, hi(p, "y"), hz], dir: [0, -1, 0], diameter: m.handles.diameter, depth: p.dy, through: true, purpose: "handle" });
       }
-    };
-    /** Height of a door handle: middle (default), or near the top or bottom of its edge (`dz` high). */
-    const handleZ = (handleRef: ResolvedHandle, p: PlacedPart, dz = p.dz) => {
-      const pos = handleRef.position ?? "middle";
-      const inset = Math.min(dz / 2, 150);
-      return pos === "top" ? p.z + dz - inset : pos === "bottom" ? p.z + inset : p.z + dz / 2;
     };
 
     for (const node of cabinetNodes(cab)) {
@@ -582,8 +560,7 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
               const plate = h.plateHoles === 1 ? [z] : h.plateHoles === 2 ? [z - h.plateHoleSpacing / 2, z + h.plateHoleSpacing / 2] : [];
               for (const pz of plate) intoVertical(vertical, hingedOnLeft, h.plateFrontDistance, pz, m.screwHoles.diameter, m.screwHoles.depth, "hinge_plate");
             }
-            const hx = hingedOnLeft ? hi(door, "x") - m.handles.edgeDistance : lo(door, "x") + m.handles.edgeDistance;
-            handleBores(f.handle, door, hx, handleZ(f.handle, door, freeLength), f.handle.orientation !== "horizontal", edges ? door.z + freeLength : undefined);
+            handleBores(f.handle, door, { kind: "door", hinge: leaf.hinge, freeHeight: freeLength });
           } else {
             const atTop = leaf.hinge === "top";
             const count = leafHinges(profile, f, round1(door.dx), door.dx, true).count;
@@ -595,9 +572,7 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
               const plate = h.plateHoles === 1 ? [x] : h.plateHoles === 2 ? [x - h.plateHoleSpacing / 2, x + h.plateHoleSpacing / 2] : [];
               for (const px of plate) intoHorizontal(horizontal, !atTop, px, h.plateFrontDistance, m.screwHoles.diameter, m.screwHoles.depth, "hinge_plate");
             }
-            // Handle at the free edge.
-            const hz = atTop ? lo(door, "z") + m.handles.edgeDistance : hi(door, "z") - m.handles.edgeDistance;
-            handleBores(f.handle, door, door.x + door.dx / 2, hz, false);
+            handleBores(f.handle, door, { kind: "flap", hinge: leaf.hinge });
           }
         }
       }
@@ -626,7 +601,7 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
         for (let k = 0; k < e.count; k++) {
           const path = `${node.path}/drawer${k}`;
           const front = find("drawer_front", path);
-          if (front) handleBores(e.handle, front, front.x + front.dx / 2, front.z + front.dz / 2, false);
+          if (front) handleBores(e.handle, front, { kind: "drawer" });
           const sides = findAll("drawer_side", path).sort((a, b) => a.x - b.x);
           const ends = findAll("drawer_box_end", path).sort((a, b) => a.y - b.y);
           if (sides.length < 2) continue;

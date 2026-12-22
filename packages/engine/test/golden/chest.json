@@ -79,7 +79,8 @@
                 "boxBoardId": "W1000-16",
                 "handle": {
                   "kind": "model",
-                  "hardwareId": "handle-160"
+                  "hardwareId": "handle-160",
+                  "holeSpacing": 160
                 },
                 "fronts": [
                   {

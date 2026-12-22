@@ -83,3 +83,4 @@ export {
   removeMeuble, moveMeuble, parseProjectDesign, flatCabinetId, flattenProject, meubleOfCabinet, createProjectBuild, createProjectQuote, quoteLines, sumPrices,
   type Meuble, type MeubleInput, type ProjectDesign, type ProjectDesignInput, type MeubleBuild, type ProjectBuild, type QuoteLine, type ProjectQuote,
 } from "./project.ts";
+export { placeHandle, handleSegment, HANDLE_MACHINING, type HandleFrame, type HandlePlace, type HandleOffset } from "./handle-place.ts";

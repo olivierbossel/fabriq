@@ -1,4 +1,4 @@
-import { ceilingAt, columnRuns, leafEdges, slopeOf, topAt, unitSource, uprightOf, type FrontKind, type ResolvedCabinet, type ResolvedDrawerFront, type ResolvedHandle, type ResolvedNode } from "@timbr/engine";
+import { ceilingAt, handleSegment, placeHandle, type HandlePlace, columnRuns, leafEdges, slopeOf, topAt, unitSource, uprightOf, type FrontKind, type ResolvedCabinet, type ResolvedDrawerFront, type ResolvedHandle, type ResolvedNode } from "@timbr/engine";
 
 /**
  * The front elevation of a resolved cabinet as shapes in mm (x from the left outer face, z up from the floor): what the
@@ -53,6 +53,8 @@ export interface ElevationFront extends ElevationRect {
   swing?: Array<[number, number]>;
   /** Absent for push-to-open fronts, fronts without a handle and panels. */
   handle?: { x1: number; z1: number; x2: number; z2: number };
+  /** Where the handle is placed (its preset and offset), for moving it. */
+  handlePlace?: HandlePlace;
   /** Shape and finish of the handle model (display only). */
   handleStyle?: "bar" | "knob" | "edge";
   handleFinish?: string;
@@ -102,31 +104,18 @@ export interface ElevationGeometry {
   openings: ElevationOpening[];
 }
 
-/** Handle length and its distance from a drawer front's top edge, in mm. */
-const HANDLE_HALF = 80;
-const DRAWER_HANDLE_DROP = 45;
-/** Inset of a door's handle from its free edge. */
-const DOOR_HANDLE_INSET = 40;
-/** Distance of a handle at the top or bottom of a door from that end. */
-const DOOR_HANDLE_END = 150;
-/** An edge pull sits right at the edge. */
-const EDGE_DROP = 8;
-
-/** The handle as a segment centred on (cx, cz): a knob is a point, an edge pull is wider than a bar. */
-function segment(cx: number, cz: number, dir: "vertical" | "horizontal", style: "bar" | "knob" | "edge", frontWidth: number): { x1: number; z1: number; x2: number; z2: number } {
-  const half = style === "knob" ? 0 : style === "edge" ? Math.min(150, frontWidth / 3) : HANDLE_HALF;
-  return dir === "vertical" ? { x1: cx, z1: cz + half, x2: cx, z2: cz - half } : { x1: cx - half, z1: cz, x2: cx + half, z2: cz };
+/** The handle of a drawer front, in the front's plane; null when it has none (push to open). */
+export function drawerHandle(f: ResolvedDrawerFront, h: ResolvedHandle): ReturnType<typeof handleSegment> | null {
+  const p = placeHandle({ kind: "drawer", x: f.x, z: f.z, width: f.width, height: f.height }, h);
+  return p && handleSegment(p);
 }
 
-/** The handle of a drawer front, in the front's plane; null when it has none (push to open). */
-export function drawerHandle(f: ResolvedDrawerFront, h: ResolvedHandle): ReturnType<typeof segment> | null {
-  if (h.kind !== "model" && h.kind !== "predrill") return null;
-  const style = h.style ?? "bar";
-  const z = style === "edge" ? f.z + f.height - EDGE_DROP
-    : h.position === "middle" ? f.z + f.height / 2
-    : h.position === "bottom" ? f.z + DRAWER_HANDLE_DROP
-    : f.z + f.height - Math.min(DRAWER_HANDLE_DROP, f.height / 2);
-  return segment(f.x + f.width / 2, z, h.orientation === "vertical" ? "vertical" : "horizontal", style, f.width);
+/** Puts a placed handle on a front of the drawing. */
+function putHandle(out: ElevationFront, place: HandlePlace | null, h: ResolvedHandle) {
+  if (!place) return;
+  out.handle = handleSegment(place);
+  out.handlePlace = place;
+  dress(out, h);
 }
 
 function dress(out: ElevationFront, h: { style?: "bar" | "knob" | "edge"; finish?: string }) {
@@ -277,11 +266,7 @@ function insideGeometry(c: ResolvedCabinet, sl: ReturnType<typeof slopeOf>): Omi
       } else if (e.type === "drawers" && !e.inner) {
         e.fronts.forEach((f, k) => {
           const out: ElevationFront = { source: `${e.path}/drawer${k}`, kind: "drawer", boardId: e.boardId, glass: false, x: f.x, z: f.z, w: f.width, h: f.height, y: e.frontY };
-          const handle = drawerHandle(f, e.handle);
-          if (handle) {
-            out.handle = handle;
-            dress(out, e.handle);
-          }
+          putHandle(out, placeHandle({ kind: "drawer", x: f.x, z: f.z, width: f.width, height: f.height }, e.handle), e.handle);
           fronts.push(out);
         });
       } else if (e.type === "cutout" && e.panel === "back" && e.panelSource) {
@@ -291,7 +276,6 @@ function insideGeometry(c: ResolvedCabinet, sl: ReturnType<typeof slopeOf>): Omi
     const f = n.front;
     if (f) {
       const kind = f.kind === "panel" ? "panel" : f.kind === "lift_up" || f.kind === "drop_down" ? "flap" : "door";
-      const withHandle = f.handle.kind === "model" || f.handle.kind === "predrill";
       for (const leaf of f.leaves) {
         const x = leaf.x;
         const w = leaf.width;
@@ -302,7 +286,6 @@ function insideGeometry(c: ResolvedCabinet, sl: ReturnType<typeof slopeOf>): Omi
         const source = `${f.path}/${kind === "door" ? `door${leaf.suffix}` : kind}`;
         const out: ElevationFront = { source, kind, boardId: f.boardId, glass: f.glass, x, z, w, h, y: f.y };
         if (f.rise) out.points = [[x, z], [x + w, z], [x + w, z + e.right], [x, z + e.left]];
-        const style = f.handle.style ?? "bar";
         if (leaf.hinge) out.hinge = leaf.hinge;
         if (kind === "door") out.opening = f.opening;
         if (leaf.hinge === "left" || leaf.hinge === "right") {
@@ -311,25 +294,12 @@ function insideGeometry(c: ResolvedCabinet, sl: ReturnType<typeof slopeOf>): Omi
           const hingeH = leaf.hinge === "left" ? e.left : e.right;
           const freeH = leaf.hinge === "left" ? e.right : e.left;
           out.swing = [[hingeX, z + hingeH], [freeX, z + freeH / 2], [hingeX, z]];
-          const inset = style === "edge" ? EDGE_DROP : DOOR_HANDLE_INSET;
-          // A horizontal bar lies along the free edge's side of the door, all of it on the door.
-          const along = f.handle.orientation === "horizontal" ? Math.min(segment(0, 0, "horizontal", style, w).x2, Math.max(0, w / 2 - inset)) : 0;
-          const hx = freeX + (leaf.hinge === "left" ? -(inset + along) : inset + along);
-          const hz = f.handle.position === "top" ? z + freeH - Math.min(DOOR_HANDLE_END, freeH / 3) : f.handle.position === "bottom" ? z + Math.min(DOOR_HANDLE_END, freeH / 3) : z + freeH / 2;
-          if (withHandle) {
-            out.handle = segment(hx, hz, f.handle.orientation === "horizontal" ? "horizontal" : "vertical", style, w);
-            dress(out, f.handle);
-          }
+          putHandle(out, placeHandle({ kind: "door", x, z, width: w, height: h, hinge: leaf.hinge, freeHeight: freeH }, f.handle), f.handle);
         } else if (leaf.hinge === "top" || leaf.hinge === "bottom") {
           const hingeZ = leaf.hinge === "top" ? z + h : z;
           const freeZ = leaf.hinge === "top" ? z : z + h;
           out.swing = [[x, hingeZ], [x + w / 2, freeZ], [x + w, hingeZ]];
-          const inset = style === "edge" ? EDGE_DROP : DOOR_HANDLE_INSET;
-          const hz = freeZ + (leaf.hinge === "top" ? inset : -inset);
-          if (withHandle) {
-            out.handle = segment(x + w / 2, hz, f.handle.orientation === "vertical" ? "vertical" : "horizontal", style, w);
-            dress(out, f.handle);
-          }
+          putHandle(out, placeHandle({ kind: "flap", x, z, width: w, height: h, hinge: leaf.hinge }, f.handle), f.handle);
         }
         fronts.push(out);
       }

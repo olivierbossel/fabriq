@@ -9,6 +9,8 @@ import type { EngineMessage } from "./messages.ts";
 import { migrateDesign } from "./migrate.ts";
 import { CompanyProfileSchema, type Board, type CompanyProfile, type CompanyProfileInput } from "./profile.ts";
 import { round1 } from "./units.ts";
+import { machiningOf } from "./drilling.ts";
+import { HANDLE_MACHINING } from "./handle-place.ts";
 import { slopeMinHeight } from "./limits.ts";
 import { hardwareOf, ROLE_KIND, type HardwareRole } from "./hardware-catalog.ts";
 import { ceilingAt, nodeRiseAt, slopeOf, type SlopeGeometry } from "./slope.ts";
@@ -27,6 +29,13 @@ export interface ResolvedHandle {
   /** Display only: shape and finish of a handle model. */
   style?: "bar" | "knob" | "edge";
   finish?: string;
+  /** Moves the handle from its preset, mm (see `placeHandle`). */
+  offset?: { x?: number; z?: number };
+  /** Of the handle hardware: distance between its two holes (none: a knob's single hole). */
+  holeSpacing?: number;
+  /** Of the profile's machining, when it is not the default: hole line from a door's opening edge, and hole diameter (mm). */
+  inset?: number;
+  holeDiameter?: number;
 }
 
 /** One leaf of a front: the whole front, or the left or right leaf of a pair. */
@@ -574,6 +583,11 @@ function resolveHandleRef(h: HandleRef, profile: CompanyProfile): ResolvedHandle
   const hardwareId = h.hardwareId ?? profile.construction.handleId;
   if (hardwareId === undefined) return { kind: h.kind === "model" ? "none" : "predrill" };
   const out: ResolvedHandle = { kind: h.kind, hardwareId };
+  const spacing = hardwareOf(profile, hardwareId)?.holeSpacing;
+  if (spacing) out.holeSpacing = spacing;
+  const m = machiningOf(profile).handles;
+  if (m.edgeDistance !== HANDLE_MACHINING.edgeDistance) out.inset = m.edgeDistance;
+  if (m.diameter !== HANDLE_MACHINING.diameter) out.holeDiameter = m.diameter;
   if (h.kind === "model") {
     if (h.orientation) out.orientation = h.orientation;
     if (h.position) out.position = h.position;
