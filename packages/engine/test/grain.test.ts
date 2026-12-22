@@ -28,8 +28,8 @@ const DESIGNS: Array<[string, Design]> = [
   ...TEMPLATE_IDS.map((id): [string, Design] => [id, parseDesign(templateDesign(id))]),
 ];
 
-/** All the pieces but the plinth front: turned, it comes in shorter lengths (its own test). */
-const cabinetPieces = (d: Design) => all(d).filter((p) => !p.source.startsWith("@unit/"));
+/** All the pieces but the plinth front and the rear plinth board: turned, they come in shorter lengths (their own tests). */
+const cabinetPieces = (d: Design) => all(d).filter((p) => !p.source.startsWith("@unit/") && !p.source.endsWith("/plinthRear"));
 
 /** Every operation of a build in the furniture's coordinates, by piece, whatever the frame it is written in. */
 function holes(d: Design, p = profile) {

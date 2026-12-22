@@ -548,6 +548,10 @@ export function ConstructionSection() {
           <FieldGrid>
             <Pick path="construction.base.type" value={base.type} choices={kindChoices(pe.baseType, ["plinth", "feet", "none"])}
               onChange={(v) => edit((p) => updateGroup(p, "base", { type: v as typeof base.type }))} />
+            {base.type === "plinth" && (
+              <Pick path="construction.base.rearPlinth" value={base.rearPlinth ?? "row"} choices={kindChoices(pe.rearPlinth, ["row", "cabinet"])}
+                onChange={(v) => edit((p) => updateGroup(p, "base", { rearPlinth: v as "row" | "cabinet" }))} />
+            )}
             {base.type !== "none" && (
               <Num path="construction.base.height" decimals={1} value={base.height ?? 80} onChange={(v) => edit((p) => updateGroup(p, "base", { height: v as number }))} />
             )}

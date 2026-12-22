@@ -478,7 +478,11 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
       const j = joinedLengths(profile, pb, pf.length, isTurned(cab.turned, { source: unitSource(pf.id), role: "plinth" }));
       for (let k = 0; k < j.count; k++) part("plinth", pb, j.length, cab.baseHeight, edgesOf("plinth"), ops(), unitSource(pf.id));
     }
-    part("plinth", carcass, cab.width, cab.baseHeight, edgesOf("plinth", { bare: true }), ops(), `${id}/plinthRear`);
+    // The rear board: this cabinet's, or one behind its row (engine.ts), longer than a board in equal lengths.
+    if (!cab.plinthRearIn) {
+      const j = joinedLengths(profile, carcass, cab.plinthRearRun?.length ?? cab.width, isTurned(cab.turned, { source: `${id}/plinthRear`, role: "plinth" }));
+      for (let k = 0; k < j.count; k++) part("plinth", carcass, j.length, cab.baseHeight, edgesOf("plinth", { bare: true }), ops(), `${id}/plinthRear`);
+    }
   } else if (cab.base.kind === "feet") {
     fitting("foot", cab.feet ?? feetRule(n), id, undefined, feetRule(n));
   }

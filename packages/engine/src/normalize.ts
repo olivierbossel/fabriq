@@ -267,6 +267,10 @@ export interface ResolvedCabinet {
   plinthFront?: { id: string; x: number; length: number; boardId?: string };
   /** The plinth front board under this cabinet (its own, or one starting under a cabinet to its left). */
   plinthId?: string;
+  /** The rear plinth board behind this cabinet and those after it in its row (engine.ts): its length from the left side. */
+  plinthRearRun?: { length: number };
+  /** The cabinet whose rear plinth board runs behind this one: it has none of its own. */
+  plinthRearIn?: string;
   /** The fascia over this cabinet (starting on it, or on a cabinet to its left): its id and height. */
   fasciaOver?: { id: string; height: number };
   /**

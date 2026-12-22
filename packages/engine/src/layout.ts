@@ -237,7 +237,7 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
     }
     // The rear plinth board stands under the back of the shallowest column.
     const rear = Math.min(...cab.columns.map((col) => columnSize(cab, col).depth));
-    place("plinth", `${cab.id}/plinthRear`, FACING, (s) => [0, rear - s.y, 0]);
+    for (let k = 0; !cab.plinthRearIn && peek("plinth", `${cab.id}/plinthRear`); k++) place("plinth", `${cab.id}/plinthRear`, FACING, (s) => [k * s.x, rear - s.y, 0]);
     if (cab.fillerIds?.left) place("filler", unitSource(cab.fillerIds.left), DOOR, (s) => [-s.x, -s.y, B]);
     if (cab.fillerIds?.right) place("filler", unitSource(cab.fillerIds.right), DOOR, (s) => [W, -s.y, B]);
     if (cab.fasciaId) {
