@@ -43,7 +43,8 @@ describe("a board of their own for the pieces of the unit", () => {
     const d = setUnitPieceBoard(row(), "plinth-a", "W1000-16");
     expect(d.cabinets[0]!.base).toEqual({ kind: "plinth", material: { boardId: "W1000-16" } });
     expect(line(d, unitSource("plinth-a"))!.boardId).toBe("W1000-16");
-    expect(line(d, "a/plinthRear")!.boardId).toBe(carcass);
+    const perCabinet = { ...sampleSwissWorkshop, construction: { ...sampleSwissWorkshop.construction, base: { ...sampleSwissWorkshop.construction.base, rearPlinth: "cabinet" as const } } };
+    expect(createBuild(d, perCabinet, { nesting: false }).parts.find((p: PartLine) => p.sources.includes("a/plinthRear"))!.boardId).toBe(carcass);
     expect(unitPieceBoard(d, build(d).cabinets, "plinth-a")).toMatchObject({ boardId: "W1000-16", own: true });
     expect(setUnitPieceBoard(d, "plinth-a", undefined).cabinets[0]!.base).toEqual({ kind: "plinth" });
   });

@@ -1,5 +1,5 @@
 import { cabinetNodes, hingeCentres, machiningOf, turnedBox, type Build, type CompanyProfile, type PlacedPart } from "@timbr/engine";
-import { elevationGeometry } from "../elevation-geometry";
+import { elevationGeometry, FOOT_DIAMETER } from "../elevation-geometry";
 import { sceneBox, turnedPoint, type Vec3 } from "../preview3d";
 import { railOpening, railParts } from "./rail";
 
@@ -166,8 +166,15 @@ export function sceneFittings(build: Pick<Build, "cabinets" | "layout" | "hardwa
         const inRow = row === 0 ? perRow : n - perRow;
         for (let i = 0; i < inRow; i++) {
           const x = place.x + FOOT_INSET + (inRow === 1 ? (cab.width - 2 * FOOT_INSET) / 2 : (i * (cab.width - 2 * FOOT_INSET)) / (inRow - 1));
-          out.push(cylinder("y", [x, place.z + cab.base.height / 2, z], 36, cab.base.height, "black"));
+          out.push(cylinder("y", [x, place.z + cab.base.height / 2, z], FOOT_DIAMETER, cab.base.height, "black"));
         }
+      }
+    }
+
+    // Feet behind the plinth front: where the engine puts them (feet.ts).
+    if (cab.base.kind === "plinth" && cab.baseHeight > 0) {
+      for (const f of cab.plinthFeet?.at ?? []) {
+        out.push(cylinder("y", [place.x + f.x, place.z + cab.baseHeight / 2, -(place.y + f.y)], FOOT_DIAMETER, cab.baseHeight, "black"));
       }
     }
 

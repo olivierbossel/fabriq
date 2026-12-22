@@ -59,7 +59,7 @@ describe("cutting plan PDF", () => {
       return (await pagesText(await cuttingPlanPdf({ ...base, build: { parts: build.parts, nesting } })))[0]!;
     };
     expect(await first()).toContain("Recut limit: 1 recut · priority: Less waste");
-    expect(await first()).not.toContain("because of the recut limit");
+    expect(await first({ sheetsWithoutLimit: build.nesting!.boards[0]!.sheets.length })).not.toContain("because of the recut limit");
     expect(await first({ cuts: 987, sheetsWithoutLimit: build.nesting!.boards[0]!.sheets.length - 1 })).toMatch(/ 987 .*\+1 sheet because of the recut limit/);
   });
 

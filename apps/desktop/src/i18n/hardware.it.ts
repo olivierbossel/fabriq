@@ -30,6 +30,7 @@ export const hardwareIt: typeof hardwareEn = {
     shelfPin: "4 per ripiano regolabile.",
     connector: "Secondo le giunzioni della carcassa e dei cassetti.",
     foot: (n) => `${n} per carcassa, e 2 in più per ogni colonna in più.`,
+    footGrid: (mm) => `Dietro il frontale dello zoccolo: uno in ogni angolo del modulo, e un’altra fila ovunque due sarebbero a più di ${mm} mm l’uno dall’altro.`,
     wallHanger: (n) => `${n} per pensile.`,
     one: "Uno per pezzo.",
   },

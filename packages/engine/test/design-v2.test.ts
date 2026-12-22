@@ -223,7 +223,9 @@ describe("cabinet construction", () => {
     expect(byRole(none.parts, "plinth")).toEqual([]);
     expect(byRole(none.parts, "side")[0]!.length).toBe(1000);
     const plinth = run(leaf({}, { base: { kind: "plinth", height: 100, setback: 40 } }));
-    expect(qty(plinth.parts, "plinth")).toBe(2);
+    // The plinth front, and adjustable feet behind it.
+    expect(qty(plinth.parts, "plinth")).toBe(1);
+    expect(hw(plinth, "foot-adj")).toBeGreaterThanOrEqual(4);
   });
 
   it("a top with overhang lies on the sides; no top leaves the carcass open", () => {

@@ -82,11 +82,5 @@
     "role": "plinth",
     "quantity": 1,
     "operations": {}
-  },
-  {
-    "id": "P08",
-    "role": "plinth",
-    "quantity": 1,
-    "operations": {}
   }
 ]

@@ -196,7 +196,44 @@
         "x": 0,
         "length": 1600
       },
-      "plinthId": "plinth-bookcase"
+      "plinthId": "plinth-bookcase",
+      "plinthFeet": {
+        "at": [
+          {
+            "x": 50,
+            "y": 69
+          },
+          {
+            "x": 550,
+            "y": 69
+          },
+          {
+            "x": 1050,
+            "y": 69
+          },
+          {
+            "x": 1550,
+            "y": 69
+          },
+          {
+            "x": 50,
+            "y": 350
+          },
+          {
+            "x": 550,
+            "y": 350
+          },
+          {
+            "x": 1050,
+            "y": 350
+          },
+          {
+            "x": 1550,
+            "y": 350
+          }
+        ],
+        "rule": 8
+      }
     }
   ],
   "parts": [
@@ -382,31 +419,6 @@
       "sources": [
         "@unit/plinth-bookcase"
       ]
-    },
-    {
-      "cabinetId": "bookcase",
-      "role": "plinth",
-      "boardId": "W1000-19",
-      "length": 1600,
-      "width": 80,
-      "thickness": 19,
-      "grain": "none",
-      "edges": {
-        "length1": null,
-        "length2": null,
-        "width1": null,
-        "width2": null
-      },
-      "operations": {
-        "holes": 0,
-        "hingeCups": 0,
-        "grooves": 0
-      },
-      "id": "P08",
-      "quantity": 1,
-      "sources": [
-        "bookcase/plinthRear"
-      ]
     }
   ],
   "hardware": [
@@ -446,6 +458,22 @@
         }
       ],
       "role": "connector"
+    },
+    {
+      "cabinetId": "bookcase",
+      "hardwareId": "foot-adj",
+      "kind": "foot",
+      "quantity": 8,
+      "sources": [
+        "bookcase"
+      ],
+      "pieces": [
+        {
+          "source": "bookcase",
+          "quantity": 8
+        }
+      ],
+      "role": "foot"
     }
   ],
   "messages": [],

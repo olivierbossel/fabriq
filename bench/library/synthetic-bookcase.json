@@ -3,8 +3,8 @@
   "customer": "Synthetic customer A",
   "date": "2026-02-10",
   "currency": "CHF",
-  "actualPrice": 540,
-  "actualCost": 305,
+  "actualPrice": 560,
+  "actualCost": 319,
   "tags": [
     "bookcase",
     "oak",

@@ -61,12 +61,6 @@
   },
   {
     "id": "P06",
-    "role": "plinth",
-    "quantity": 1,
-    "operations": {}
-  },
-  {
-    "id": "P07",
     "role": "drawer_front",
     "quantity": 4,
     "operations": {
@@ -75,7 +69,7 @@
     }
   },
   {
-    "id": "P08",
+    "id": "P07",
     "role": "drawer_side",
     "quantity": 8,
     "operations": {
@@ -85,7 +79,7 @@
     }
   },
   {
-    "id": "P09",
+    "id": "P08",
     "role": "drawer_box_end",
     "quantity": 8,
     "operations": {
@@ -98,7 +92,7 @@
     }
   },
   {
-    "id": "P10",
+    "id": "P09",
     "role": "drawer_bottom",
     "quantity": 4,
     "operations": {}

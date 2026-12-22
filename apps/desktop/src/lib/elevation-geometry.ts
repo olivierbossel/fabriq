@@ -102,7 +102,15 @@ export interface ElevationGeometry {
   fronts: ElevationFront[];
   cutouts: ElevationCutout[];
   openings: ElevationOpening[];
+  /** The adjustable feet behind the plinth front, seen through it: one per place across the width. */
+  feet: ElevationFoot[];
 }
+
+/** A foot behind the plinth front, drawn dashed from the floor to the cabinet's bottom. */
+export interface ElevationFoot { x: number; w: number; h: number }
+
+/** How wide a foot is drawn, mm (3D draws the same). */
+export const FOOT_DIAMETER = 36;
 
 /** The handle of a drawer front, in the front's plane; null when it has none (push to open). */
 export function drawerHandle(f: ResolvedDrawerFront, h: ResolvedHandle): ReturnType<typeof handleSegment> | null {
@@ -318,5 +326,8 @@ function insideGeometry(c: ResolvedCabinet, sl: ReturnType<typeof slopeOf>): Omi
       visit(row, col.index, k);
     });
   }
-  return { inner, shelves, fronts, cutouts, openings };
+  // The feet behind the plinth front: each place across the width once, whatever rows stand behind it.
+  const xs = [...new Set((c.plinthFeet?.at ?? []).map((f) => f.x))].sort((a, b) => a - b);
+  const feet = c.baseHeight > 0 ? xs.map((x) => ({ x: x - FOOT_DIAMETER / 2, w: FOOT_DIAMETER, h: c.baseHeight })) : [];
+  return { inner, shelves, fronts, cutouts, openings, feet };
 }

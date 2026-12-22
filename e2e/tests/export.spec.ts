@@ -40,7 +40,7 @@ test.describe("Exports of the sample project", () => {
     const step = await downloadText(file);
     expect(step.startsWith("ISO-10303-21;")).toBe(true);
     expect(step).toContain("AUTOMOTIVE_DESIGN"); // AP214
-    expect(step.match(/MANIFOLD_SOLID_BREP\(/g)?.length).toBe(42);
+    expect(step.match(/MANIFOLD_SOLID_BREP\(/g)?.length).toBe(41);
     expect(step).not.toContain("NEXT_ASSEMBLY_USAGE_OCCURRENCE");
   });
 

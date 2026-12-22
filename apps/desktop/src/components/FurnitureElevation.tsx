@@ -230,6 +230,10 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
       }));
       if (f) pieces.push(<g key={`${r.source}|grain`} pointerEvents="none">{arrow(f, r)}</g>);
     }
+    // The feet behind the plinth front, seen through it.
+    for (const f of g.feet) {
+      pieces.push(box(`${c.id}/foot@${f.x}`, f.x, 0, f.w, f.h, { className: "fill-transparent stroke-dimension", strokeDasharray: "4 3", strokeWidth: 1, pointerEvents: "none", ...{ "data-foot": "" } }));
+    }
     for (const sh of g.shelves) {
       out.push(<line key={sh.source} x1={X(sh.x1)} x2={X(sh.x2)} y1={Y(sh.z)} y2={Y(sh.z)} className="stroke-dimension"
         strokeWidth={sh.kind === "rail" ? 2.4 : 1.2} strokeDasharray={sh.kind === "rail" ? undefined : sh.kind === "glass" ? "2 3" : "5 3"} strokeLinecap="round" />);

@@ -17,7 +17,9 @@ describe("carcass", () => {
       const [p] = byRole(r.parts, role);
       expect([p!.length, p!.width, p!.thickness, p!.quantity]).toEqual([562, 560, 19, 1]);
     }
-    expect(qty(r.parts, "plinth")).toBe(2);
+    // The plinth front; behind it, a foot in each corner.
+    expect(qty(r.parts, "plinth")).toBe(1);
+    expect(r.hardware.filter((h) => h.kind === "foot").reduce((s, h) => s + h.quantity, 0)).toBe(4);
     expect(byRole(r.parts, "back")).toEqual([]);
   });
 

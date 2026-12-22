@@ -31,7 +31,7 @@ export function missingBoards(cab: ResolvedCabinet): string[] {
   const runs = columnRuns(cab);
   const own = new Set([
     `${cab.id}/sideL`, `${cab.id}/sideR`, ...(cab.top.kind === "on" ? [`${cab.id}/top`] : runs.flatMap((r) => r.top ?? [])),
-    ...runs.flatMap((r) => [r.bottom, ...(r.back ? [r.back] : [])]), ...(cab.base.kind === "plinth" && cab.baseHeight > 0 ? [`${cab.id}/plinthRear`] : []),
+    ...runs.flatMap((r) => [r.bottom, ...(r.back ? [r.back] : [])]), ...(cab.base.kind === "plinth" && cab.baseHeight > 0 && !cab.plinthFeet ? [`${cab.id}/plinthRear`] : []),
   ]);
   return cab.removed.filter((s) => own.has(s)).map((s) => split(s)[1]);
 }
@@ -45,6 +45,8 @@ export function removeBoard(design: Design, source: string, profile: CompanyProf
   if (upright) return removeUpright(design, cabinetId, Number(upright[1]), profile);
   if (board === "top") return updateCabinet(design, cabinetId, { top: { kind: "none", ...(cab.top?.slope ? { slope: cab.top.slope } : {}) } });
   if (board === "back") return updateCabinet(design, cabinetId, { back: { kind: "none" } });
+  // On feet, the plinth has no rear board to take out.
+  if (board === "plinthRear" && profile.construction.base.rearPlinth === "feet") return design;
   if (!BOARD.test(board) || cab.removed?.includes(board)) return design;
   return updateCabinet(design, cabinetId, { removed: [...(cab.removed ?? []), board].sort() });
 }

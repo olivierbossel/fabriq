@@ -31,6 +31,7 @@ export const hardwareEn = {
     shelfPin: "4 per adjustable shelf.",
     connector: "By the joints of the carcass and the drawer boxes.",
     foot: (n: number) => `${n} per cabinet, and 2 more per extra column.`,
+    footGrid: (mm: number) => `Behind the plinth front: one in each corner of the cabinet, and another row wherever two would be more than ${mm} mm apart.`,
     wallHanger: (n: number) => `${n} per wall unit.`,
     one: "One per piece.",
   },

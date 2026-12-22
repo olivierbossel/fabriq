@@ -1,4 +1,4 @@
-import { HARDWARE_ROLES, hardwareOf, lookup, refOfPath, type Build, type CompanyProfile, type Design, type HardwareLine, type HardwareRole } from "@timbr/engine";
+import { FOOT_SPACING, HARDWARE_ROLES, hardwareOf, lookup, refOfPath, type Build, type CompanyProfile, type Design, type HardwareLine, type HardwareRole } from "@timbr/engine";
 import type { Messages } from "../../i18n";
 import { modelName } from "./HardwarePicker";
 
@@ -70,7 +70,10 @@ export function ruleText(t: Messages, profile: CompanyProfile, key: GroupKey): s
     case "slide": return r.slide;
     case "shelfPin": return r.shelfPin;
     case "connector": return r.connector;
-    case "foot": return r.foot(4);
+    case "foot": {
+      const base = profile.construction.base;
+      return base.type === "plinth" && (base.rearPlinth ?? "feet") === "feet" ? r.footGrid(FOOT_SPACING) : r.foot(4);
+    }
     case "wallHanger": return r.wallHanger(2);
     default: return r.one;
   }

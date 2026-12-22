@@ -45,7 +45,7 @@ test.describe("The panel of the pieces of the unit", () => {
     await expect(lines(page, "Filler")).toContainText("H1145");
   });
 
-  test("the plinth front in oak from the piece bar; the rear plinth board stays on the carcass board", async ({ page }) => {
+  test("the plinth front in oak from the piece bar; behind it, feet and no board", async ({ page }) => {
     await drawn(page, "plinth-").first().click();
     await expect(bar(page)).toContainText("Plinth");
     await bar(page).getByRole("button", { name: "Panel…" }).click();
@@ -55,7 +55,7 @@ test.describe("The panel of the pieces of the unit", () => {
     await expect(dialog).toHaveCount(0);
     await expect(editor(page).getByRole("combobox", { name: "Board", exact: true })).toHaveText("Bardolino oak");
     await pane(page, "Parts");
-    await expect(lines(page, "Plinth").filter({ hasText: "W1000" })).toHaveCount(1);
     await expect(lines(page, "Plinth").filter({ hasText: "H1145" })).toHaveCount(1);
+    await expect(lines(page, "Plinth").filter({ hasText: "W1000" })).toHaveCount(0);
   });
 });

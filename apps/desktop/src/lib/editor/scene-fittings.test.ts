@@ -2,6 +2,7 @@ import { createBuild, parseDesign, parseProfile, removeBoard, sampleSwissWorksho
 import { describe, expect, it } from "vitest";
 import { sampleDesign } from "../../sample-project";
 import { sceneHandles } from "./motion";
+import { FOOT_DIAMETER } from "../elevation-geometry";
 import { sceneFittings } from "./scene-fittings";
 
 const profile = parseProfile(sampleSwissWorkshop);
@@ -45,6 +46,23 @@ describe("hardware in the 3D scene", () => {
     expect(feet.every((f) => f.center[1] === 50 && f.size[1] === 100)).toBe(true);
   });
 
+  it("stands a cabinet on a plinth on feet behind the plinth front, as many as the list counts", () => {
+    const d = parseDesign(sampleDesign);
+    d.cabinets[0]!.base = { kind: "plinth", height: 100, setback: 30 };
+    const b2 = createBuild(d, profile, { nesting: false });
+    const cab = b2.cabinets[0]!;
+    const feet = sceneFittings(b2, profile).filter((f) => f.axis === "y");
+    expect(feet.length).toBe(total(b2, ["foot"]));
+    expect(feet.length).toBe(cab.plinthFeet!.at.length);
+    expect(feet.every((f) => f.center[1] === 50 && f.size[1] === 100 && f.finish === "black")).toBe(true);
+    // All behind the plinth front board (set back 30 mm), none past the back.
+    const front = b2.layout.parts.find((p) => p.role === "plinth")!;
+    for (const f of feet) {
+      expect(-f.center[2]).toBeGreaterThan(front.y + front.dy);
+      expect(-f.center[2]).toBeLessThan(cab.depth);
+    }
+  });
+
   it("draws no hinge arm to a side that was taken out", () => {
     const d = removeBoard(parseDesign(sampleDesign), "c1/sideL", profile);
     const after = sceneFittings(createBuild(d, profile, { nesting: false }), profile);
@@ -74,7 +92,8 @@ describe("hardware in the 3D scene", () => {
   });
 
   it("draws the push latches of doors and drawers, and the clips of a fixed panel", () => {
-    const black = (b2: ReturnType<typeof build>) => sceneFittings(b2, profile).filter((f) => f.finish === "black").length;
+    // Black too, the feet behind the plinth front are left out.
+    const black = (b2: ReturnType<typeof build>) => sceneFittings(b2, profile).filter((f) => f.finish === "black" && !(f.axis === "y" && f.size[0] === FOOT_DIAMETER)).length;
     expect(black(one({ front: { kind: "double", handle: { kind: "push" } } }))).toBe(2);
     expect(black(one({ elements: [{ id: "d", type: "drawers", count: 3, handle: { kind: "push" } }] }))).toBe(3);
     expect(black(one({ front: { kind: "panel" } }))).toBe(4);
