@@ -107,8 +107,9 @@ export function ElevationEditor({ cabinet: c, ruler, onHover, pointed = null, fi
   // What stands on the cabinet (its fascia, the worktop on a wall unit's base) is drawn above it, so the drawing fits it too.
   const over = Math.max(0, ...g.unit.map((r) => r.z + r.h - c.height));
   const fit = Math.max(0, Math.min((size.w - M.left - M.right) / (c.width + c.fillers.left + c.fillers.right), (size.h - M.top - M.bottom) / (c.height + over)));
-  // A grip held: the drawing keeps its scale, origin and top (the cabinet's width or height changes under the pointer).
-  const [frozen, setFrozen] = useState<{ s: number; ox: number; oy: number; H: number } | null>(null);
+  // A grip held: the drawing keeps its scale, origin and top (the cabinet's width or height changes under the pointer), and
+  // where the cabinet was: a wall unit's left side or bottom dragged moves the cabinet itself, so it is drawn moved by as much.
+  const [frozen, setFrozen] = useState<{ s: number; ox: number; oy: number; H: number; px: number; pz: number } | null>(null);
   const liveS = drag ? scaleRef.current || fit : fit;
   if (!drag && !frozen) scaleRef.current = fit;
   const liveOx = M.left + c.fillers.left * liveS + Math.max(0, (size.w - M.left - M.right - (c.width + c.fillers.left + c.fillers.right) * liveS) / 2);
@@ -117,10 +118,12 @@ export function ElevationEditor({ cabinet: c, ruler, onHover, pointed = null, fi
   const ox = frozen?.ox ?? liveOx;
   const oy = frozen?.oy ?? liveOy;
   const H = frozen?.H ?? c.height;
+  const dx = frozen ? (c.placement?.x ?? 0) - frozen.px : 0;
+  const dz = frozen ? (c.placement?.z ?? 0) - frozen.pz : 0;
   const textures = useGrainFills({ scale: s, x: ox, y: oy });
-  const X = (x: number) => ox + x * s;
-  const Y = (z: number) => oy + (H - z) * s;
-  const toMm = (px: number, py: number) => ({ x: (px - ox) / s, z: H - (py - oy) / s });
+  const X = (x: number) => ox + (x + dx) * s;
+  const Y = (z: number) => oy + (H - z - dz) * s;
+  const toMm = (px: number, py: number) => ({ x: (px - ox) / s - dx, z: H - dz - (py - oy) / s });
 
   const targets = useMemo(() => editorTargets(c), [c]);
   const holes = useMemo(() => holeTargets(c).holes, [c]);
@@ -702,8 +705,8 @@ export function ElevationEditor({ cabinet: c, ruler, onHover, pointed = null, fi
           ))}
         </g>
         {resize && !drag && (
-          <GripLayer resize={resize} X={(x) => X(x - at.x)} Y={(z) => Y(z - at.z)} s={s} width={size.w}
-            onHold={(on) => setFrozen(on ? { s: liveS, ox: liveOx, oy: liveOy, H: c.height } : null)}
+          <GripLayer resize={resize} X={(x) => ox + (x - at.x) * s} Y={(z) => oy + (H - z + at.z) * s} s={s} width={size.w}
+            onHold={(on) => setFrozen(on ? { s: liveS, ox: liveOx, oy: liveOy, H: c.height, px: c.placement?.x ?? 0, pz: c.placement?.z ?? 0 } : null)}
             drawn={(id) => id === c.id || [c.plinthId, c.fillerIds?.left, c.fillerIds?.right, c.fasciaId, c.fasciaOver?.id, c.worktop?.id, c.worktopOver?.id].includes(id)} />
         )}
       </svg>

@@ -298,3 +298,30 @@ test("a fascia over cases set apart: its end goes back to a case before the gap,
   await page.getByRole("button", { name: "Undo" }).click();
   await expect.poll(async () => Math.round((await drawn(page, "f").boundingBox())!.width)).toBe(Math.round(before));
 });
+
+test("a wall unit shown alone: its bottom dragged down, it gets taller and lower, its top stays where it is; undo", async ({ app, page }) => {
+  await kitchen(app);
+  await pickCabinet(page, /Wall 1/);
+  await page.keyboard.press("]");
+  await expect(page.getByRole("img", { name: /^Front view of the whole furniture/ })).toHaveCount(0);
+  const height = page.getByRole("slider", { name: /^Height of \d · Wall 1$/ });
+  const bottom = page.getByRole("slider", { name: /^Bottom of \d · Wall 1$/ });
+  // Both give the cabinet's height.
+  await expect(height).toHaveAttribute("aria-valuenow", "700");
+  await expect(bottom).toHaveAttribute("aria-valuenow", "700");
+  const topBoard = region(page).locator('[data-source^="w1/top"]').first();
+  const top = (await topBoard.boundingBox())!.y;
+  const b = (await bottom.boundingBox())!;
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2 + 40, { steps: 5 });
+  // While held, the top does not move and the bottom follows the pointer.
+  expect(Math.abs((await topBoard.boundingBox())!.y - top)).toBeLessThan(2);
+  expect((await region(page).locator('[data-source^="w1/bottom"]').first().boundingBox())!.y).toBeGreaterThan(b.y + 30);
+  expect((await bottom.boundingBox())!.y).toBeGreaterThan(b.y + 30);
+  await page.mouse.up();
+  await expect.poll(async () => Number(await height.getAttribute("aria-valuenow"))).toBeGreaterThan(700);
+  await expect(bottom).toHaveAttribute("aria-valuenow", (await height.getAttribute("aria-valuenow"))!);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(height).toHaveAttribute("aria-valuenow", "700");
+});

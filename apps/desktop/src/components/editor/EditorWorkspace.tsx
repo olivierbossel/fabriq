@@ -671,13 +671,13 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
     const target = trim ? { trim } : sel.kind === "cabinet" ? { cabinet: cabinetId } : null;
     if (!target) return null;
     const rects = wholeRects(design, build.cabinets);
-    // Shown alone, the cabinet has the grips that need no other cabinet (not a run's ends, a worktop's overhangs or a
-    // wall unit's height above the floor), placed on what is drawn of it.
+    // Shown alone, the cabinet has the grips that need no other cabinet (not a run's ends nor a worktop's overhangs),
+    // placed on what is drawn of it.
     const all = gripsOf(design, build.cabinets, profile, target);
     const own = rects.find((r) => r.id === cabinetId);
     const fill = build.cabinets.find((c) => c.id === cabinetId)?.fillers ?? { left: 0, right: 0 };
     const grips = whole || !own ? all : all
-      .filter((g) => !g.edge.stops && g.what !== "bottom" && g.what !== "overhangLeft" && g.what !== "overhangRight")
+      .filter((g) => !g.edge.stops && g.what !== "overhangLeft" && g.what !== "overhangRight")
       .map((g) => {
         const [lo, hi] = g.edge.axis === "x" ? [own.z, own.z + own.h] : [own.x - fill.left, own.x + own.w + fill.right];
         return { ...g, span: [Math.max(lo, g.span[0]), Math.min(hi, g.span[1])] as [number, number] };
