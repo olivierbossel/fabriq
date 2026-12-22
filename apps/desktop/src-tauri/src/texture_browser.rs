@@ -13,6 +13,9 @@
 //! `<app data>/downloads/textures/<random>.<ext>` (the only folder `textures.rs` reads without a drop or a dialog) and
 //! are announced to `main` with `texture-downloaded`. Files are deleted once their import is done
 //! (`texture_download_discard`), and any left after 7 days when the app starts.
+//!
+//! Its commands are `async`, so they run off the main thread: a synchronous command runs on it, and on Windows creating
+//! a webview there waits for WebView2, which waits for that same thread, and the app freezes.
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -185,7 +188,7 @@ fn set_shown<R: Runtime>(app: &AppHandle<R>, shown: bool) {
 /// Shows mtextur over the given box of the main window: creates the child webview the first time, else moves it there
 /// and shows it again (its page and login kept).
 #[tauri::command]
-pub fn texture_browser_open<R: Runtime>(app: AppHandle<R>, locale: String, x: f64, y: f64, width: f64, height: f64) -> Result<(), String> {
+pub async fn texture_browser_open<R: Runtime>(app: AppHandle<R>, locale: String, x: f64, y: f64, width: f64, height: f64) -> Result<(), String> {
     let (position, size) = view_rect(x, y, width, height).ok_or("invalid: empty box")?;
     if let Some(w) = app.get_webview(LABEL) {
         w.set_bounds(Rect { position: position.into(), size: size.into() }).map_err(|e| e.to_string())?;
@@ -236,7 +239,7 @@ pub fn texture_browser_open<R: Runtime>(app: AppHandle<R>, locale: String, x: f6
 
 /// Moves and sizes the webview over the tab's box (the window or the overlay changed size).
 #[tauri::command]
-pub fn texture_browser_bounds<R: Runtime>(app: AppHandle<R>, x: f64, y: f64, width: f64, height: f64) -> Result<(), String> {
+pub async fn texture_browser_bounds<R: Runtime>(app: AppHandle<R>, x: f64, y: f64, width: f64, height: f64) -> Result<(), String> {
     let (Some(w), Some((position, size))) = (app.get_webview(LABEL), view_rect(x, y, width, height)) else { return Ok(()) };
     w.set_bounds(Rect { position: position.into(), size: size.into() }).map_err(|e| e.to_string())
 }
@@ -244,7 +247,7 @@ pub fn texture_browser_bounds<R: Runtime>(app: AppHandle<R>, x: f64, y: f64, wid
 /// Hides the webview (another tab, the overlay closed, a dialog over it), keeping its page and login, and gives the
 /// keyboard back to the main webview.
 #[tauri::command]
-pub fn texture_browser_hide<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
+pub async fn texture_browser_hide<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
     let was_shown = app.try_state::<TextureBrowser>().is_some_and(|s| s.shown());
     if let Some(w) = app.get_webview(LABEL) {
         w.hide().map_err(|e| e.to_string())?;
@@ -258,7 +261,7 @@ pub fn texture_browser_hide<R: Runtime>(app: AppHandle<R>) -> Result<(), String>
 
 /// Destroys the webview (the browser turned off).
 #[tauri::command]
-pub fn texture_browser_close<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
+pub async fn texture_browser_close<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
     if let Some(w) = app.get_webview(LABEL) {
         w.close().map_err(|e| e.to_string())?;
     }
@@ -429,6 +432,15 @@ mod tests {
             let text = std::fs::read_to_string(entry.path()).unwrap();
             let other: serde_json::Value = serde_json::from_str(&text).unwrap();
             assert!(!capability_applies(&other, "main", LABEL), "{} grants the mtextur webview", entry.path().display());
+        }
+    }
+
+    /// A synchronous command creating the webview froze the app on Windows (see the module's doc).
+    #[test]
+    fn webview_commands_are_async() {
+        let src = include_str!("texture_browser.rs");
+        for name in ["texture_browser_open", "texture_browser_bounds", "texture_browser_hide", "texture_browser_close"] {
+            assert!(src.contains(&format!("#[tauri::command]\npub async fn {name}<")), "{name} must be an async command");
         }
     }
 
