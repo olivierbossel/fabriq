@@ -9,7 +9,7 @@ A release is built from a tag and offered to every installed copy once you publi
 
 To take back a bad release, publish a newer fixed version. Copies that already updated do not go back to an older one.
 
-## Secrets (repository olivierbossel/timbr)
+## Secrets (repository olivierbossel/fabriq)
 
 | Secret | What |
 |---|---|
