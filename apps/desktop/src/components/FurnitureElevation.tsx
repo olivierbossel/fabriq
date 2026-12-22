@@ -299,7 +299,8 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
                 : <line key={k} data-guide={g.kind} x1={X0(left) - 10} x2={X0(right) + 10} y1={Y0(g.at)} y2={Y0(g.at)} strokeDasharray="4 3" />))}
             </g>
           )}
-          {resize && <GripLayer resize={resize} X={X0} Y={Y0} s={s} width={size.w} onHold={(on) => setFrozen(on ? liveFrame.current : null)} />}
+          {/* While a case is moved, its grips (drawn where it was) wait for it to be let go. */}
+          {resize && !dragging && <GripLayer resize={resize} X={X0} Y={Y0} s={s} width={size.w} onHold={(on) => setFrozen(on ? liveFrame.current : null)} />}
           <g className="stroke-dimension" strokeWidth={1} pointerEvents="none">
             {floor.length > 1 && floor.map(({ c, x }) => (
               <g key={c.id}>

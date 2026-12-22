@@ -122,6 +122,22 @@ test.describe("Moving cases with the move key", () => {
     await expect.poll(() => leftOf(page, "b2")).toBe(750);
   });
 
+  test("in the whole view: a wall unit moved up hides its grips while it moves, which come back where it went", async ({ app, page }) => {
+    await apart(app);
+    await page.getByRole("complementary", { name: "Editor" }).getByRole("combobox", { name: "Cabinet", exact: true }).click();
+    await page.getByRole("option", { name: /Wall 1/ }).click();
+    const height = page.getByRole("slider", { name: /^Height of \d · Wall 1$/ });
+    await expect(height).toBeVisible();
+    const before = (await height.boundingBox())!.y;
+    const w = (await drawnCabinet(page, "w1").boundingBox())!;
+    const h = await press(page, w.x + w.width / 2, w.y + w.height / 2);
+    await h.to(0, -40);
+    await expect(page.getByRole("slider")).toHaveCount(0);
+    await h.up();
+    await expect(height).toBeVisible();
+    await expect.poll(async () => (await height.boundingBox())!.y).toBeLessThan(before - 10);
+  });
+
   test("in 3D: a case dragged with the key goes against the one before it, the free space shown; the view itself does not turn", async ({ app, page }) => {
     await apart(app);
     const v = (await view3d(page).boundingBox())!;
