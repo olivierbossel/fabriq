@@ -4,7 +4,7 @@ import {
   applyDimensionSystem, setDimensionSystem, addChannel, addHingeRow, addItem, addMarket, duplicateItem, duplicateMarket, freeCode, itemReferences, profileProblems, projectsUsingBoard,
   removeChannel, removeItem, removeMarket, renameChannel, setChannel, setConditions, updateConstruction, updateContact, updateDocuments, updateGroup, updateItem,
   updateMarket, updatePayment, type Profile,
-  parseDistances, updateMachining, updateMachiningRoot, resetEdgingRule, setEdgingRule,
+  parseDistances, updateMachining, updateMachiningRoot, resetEdgingRule, setEdgingRule, setThickness,
 } from "./profile-edit";
 
 const p = sampleSwissWorkshop;
@@ -177,6 +177,20 @@ describe("edging rules", () => {
     expect(setEdgingRule(b, "door", "width1", undefined).construction.edging).toEqual({ adjustable_shelf: { length2: "carcass" } });
     expect(resetEdgingRule(a, "adjustable_shelf").construction.edging).toBeUndefined();
     expect(p.construction.edging).toBeUndefined();
+    expect(validateProfile(b)).toEqual([]);
+  });
+
+  it("sets the thickness of a kind of piece, adding the generic panel it needs", () => {
+    const names = { melamine: "White melamine", mdf: "MDF", plywood: "Plywood", hdf: "Hardboard", compact: "Compact" };
+    const a = setThickness(p, "upright", 16, names);
+    expect(a.construction.thicknesses).toEqual({ upright: 16 });
+    // W1000-16 is the same panel: nothing to add.
+    expect(a.boards).toBe(p.boards);
+    const b = setThickness(a, "top", 22, names);
+    expect(b.construction.thicknesses).toEqual({ upright: 16, top: 22 });
+    expect(b.boards.find((x) => x.id === "MEL-22")).toMatchObject({ name: "White melamine", thickness: 22, generic: "melamine" });
+    expect(setThickness(setThickness(b, "top", undefined, names), "upright", undefined, names).construction.thicknesses).toBeUndefined();
+    expect(p.construction.thicknesses).toBeUndefined();
     expect(validateProfile(b)).toEqual([]);
   });
 

@@ -3,17 +3,17 @@ import { expect, test } from "./fixtures";
 type Page = import("@playwright/test").Page;
 
 /** One cabinet with these elements inside, open or with a front. */
-async function openWardrobe(page: Page, elements: object[], front?: object) {
-  await page.evaluate(([inside, front]) => {
+async function openWardrobe(page: Page, elements: object[], front?: object, more: object = {}) {
+  await page.evaluate(([inside, front, more]) => {
     const data = JSON.parse(localStorage.getItem("timbr.projects")!);
     for (const p of data.projects) {
       const design = JSON.parse(p.designJson);
-      design.meubles[0].cabinets = [{ id: "c1", width: 1000, height: 1200, depth: 500, columns: [{ id: "a", root: { id: "n", elements: inside, ...(front ? { front } : {}) } }] }];
+      design.meubles[0].cabinets = [{ id: "c1", width: 1000, height: 1200, depth: 500, columns: [{ id: "a", root: { id: "n", elements: inside, ...(front ? { front } : {}) } }], ...more }];
       delete design.meubles[0].trims;
       p.designJson = JSON.stringify(design);
     }
     localStorage.setItem("timbr.projects", JSON.stringify(data));
-  }, [elements, front] as const);
+  }, [elements, front, more] as const);
   await page.reload();
   await expect(page.getByRole("img", { name: /^3D view of 1 cabinet/ })).toBeVisible();
 }
@@ -82,7 +82,7 @@ test("a hole in the back is open in the 3D view, in Design and in the render sce
     await expect.poll(async () => { const now = await middle(); const still = now === last; last = now; return still; }, { intervals: [500] }).toBe(true);
     return last;
   };
-  /** Points of the render scene that are not the grey of the wall: the back panel is brown. */
+  /** Points of the render scene that are not the grey of the wall: the back panel is brown (hardboard). */
   const brown = async () => {
     await app.step("Render");
     const canvas = page.getByRole("main").locator("canvas").first();
@@ -106,10 +106,11 @@ test("a hole in the back is open in the 3D view, in Design and in the render sce
     await app.step("Design");
     return last;
   };
-  await openWardrobe(page, []);
+  const hardboard = { materials: { back: { boardId: "HDF-3" } } };
+  await openWardrobe(page, [], undefined, hardboard);
   const closed = await front();
   const closedRender = await brown();
-  await openWardrobe(page, [HOLE]);
+  await openWardrobe(page, [HOLE], undefined, hardboard);
   const open = await front();
   expect(open).not.toBe(closed);
   await page.screenshot({ path: test.info().outputPath("hole.png") });

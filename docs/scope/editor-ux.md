@@ -153,6 +153,11 @@ Module mode (cabinet selected)
 3. One piece: the piece bar's Edges button (or "Edges…" in the right-click menu) opens a dialog with a box per edge and its band, for this piece or every piece of its kind in the cabinet. "Follow the workshop rules" removes the piece's own choice.
 4. Edges are named in the piece's own frame, so turning the grain keeps the same physical edges banded. The parts list, the cut list, the cost and the exports follow.
 
+### 3.8c Thicknesses
+1. The workshop's: Profile › Construction › Thicknesses. One select per kind of piece (sides, top, bottom, uprights, dividers, shelves, back): the board's own thickness, or another of the same panel. A thickness the profile has no board of that panel for adds the generic panel ("22 mm · adds MEL-22").
+2. Backs are 8 mm white melamine (MEL-8) in a new profile; a profile still on the sample's 3 mm hardboard back moves to it once. Drawer bottoms stay on the hardboard.
+3. A divider or a shelf given a board of its own keeps that board's thickness.
+
 ### 3.9 Open doors
 1. The doors toggle appears in the bottom toolbar once the cabinet has a front.
 2. Module mode opens doors in 3D automatically so the interior is visible.

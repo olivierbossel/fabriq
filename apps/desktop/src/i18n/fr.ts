@@ -9,6 +9,7 @@ import { roomPlanFr } from "./room-plan.fr";
 import { objectsFr } from "./objects.fr";
 import { viewsFr } from "./views.fr";
 import { edgingFr } from "./edging.fr";
+import { thicknessFr } from "./thickness.fr";
 import { historyFr } from "./history.fr";
 import { hardwareFr } from "./hardware.fr";
 import { panelsFr } from "./panels.fr";
@@ -60,6 +61,7 @@ export const fr: Messages = {
   views: viewsFr,
   history: historyFr,
   edging: edgingFr,
+  thickness: thicknessFr,
   meubles: meublesFr,
   hw: hardwareFr,
   panels: panelsFr,

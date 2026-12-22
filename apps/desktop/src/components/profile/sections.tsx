@@ -30,6 +30,7 @@ import { CatalogDialog } from "../hardware/CatalogDialog";
 import { GenericPanelsDialog } from "../GenericPanelsDialog";
 import { withGenericPanels } from "../../lib/generic-panels";
 import { EdgingRules } from "./EdgingRules";
+import { Thicknesses } from "./Thicknesses";
 
 const MACHINE_KINDS = ["panel_saw", "edge_bander", "cnc", "drill", "assembly", "other"] as const;
 const BOARD_KINDS = ["chipboard", "mdf", "plywood", "hdf", "solid", "glass", "other"] as const;
@@ -528,6 +529,7 @@ export function ConstructionSection() {
           <Pick path="construction.frontEdgeId" value={c.frontEdgeId} choices={edges} onChange={(v) => set({ frontEdgeId: v })} />
         </FieldGrid>
       </Group>
+      <Thicknesses />
       <EdgingRules />
       <div className="grid gap-6 @[40rem]/section:grid-cols-2">
         <Group title={pe.groups.back}>

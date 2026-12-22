@@ -9,6 +9,7 @@ import { roomPlanDe } from "./room-plan.de";
 import { objectsDe } from "./objects.de";
 import { viewsDe } from "./views.de";
 import { edgingDe } from "./edging.de";
+import { thicknessDe } from "./thickness.de";
 import { historyDe } from "./history.de";
 import { hardwareDe } from "./hardware.de";
 import { panelsDe } from "./panels.de";
@@ -59,6 +60,7 @@ export const de: Messages = {
   views: viewsDe,
   history: historyDe,
   edging: edgingDe,
+  thickness: thicknessDe,
   meubles: meublesDe,
   hw: hardwareDe,
   panels: panelsDe,
