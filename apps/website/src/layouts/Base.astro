@@ -1,0 +1,170 @@
+---
+import "@/styles/global.css";
+import { Image } from "astro:assets";
+import { LANGS, LANG_NAMES, href, switchLang, t, type Lang } from "@/i18n";
+import logoLight from "@/assets/brand/logo-light.png";
+import logoDark from "@/assets/brand/logo-dark.png";
+import ConsentBanner from "@/components/ConsentBanner";
+
+interface Props {
+  lang: Lang;
+  title?: string;
+  description?: string;
+  /** The page's path without the language, for the other languages' addresses. */
+  path?: string;
+}
+const { lang, title, description } = Astro.props;
+const d = t(lang);
+const pageTitle = title ? `${title} · Fabriq` : d.meta.title;
+const pageDescription = description ?? d.meta.description;
+const current = Astro.url.pathname;
+const site = Astro.site ?? new URL("https://fabriq.pages.dev");
+const nav = [
+  { href: href(lang, "features"), label: d.nav.features, match: "/features" },
+  { href: href(lang, "download"), label: d.nav.download, match: "/download" },
+  { href: href(lang, "changelog"), label: d.nav.changelog, match: "/changelog" },
+  { href: href(lang, "contact"), label: d.nav.contact, match: "/contact" },
+];
+const posthogKey = import.meta.env.PUBLIC_POSTHOG_KEY as string | undefined;
+const posthogHost = (import.meta.env.PUBLIC_POSTHOG_HOST as string | undefined) ?? "https://eu.i.posthog.com";
+const year = new Date().getFullYear();
+---
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={pageDescription} />
+    <link rel="canonical" href={new URL(current, site)} />
+    {LANGS.map((l) => <link rel="alternate" hreflang={l} href={new URL(switchLang(current, l), site)} />)}
+    <link rel="alternate" hreflang="x-default" href={new URL(switchLang(current, "en"), site)} />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={pageDescription} />
+    <meta property="og:url" content={new URL(current, site)} />
+    <meta property="og:image" content={new URL("/og.png", site)} />
+    <meta property="og:locale" content={{ en: "en_GB", fr: "fr_CH", de: "de_CH", it: "it_CH" }[lang]} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#f3f7ff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#061125" media="(prefers-color-scheme: dark)" />
+    <script is:inline>
+      (() => {
+        let theme = null;
+        try { theme = localStorage.getItem("fabriq.theme"); } catch {}
+        if (theme !== "light" && theme !== "dark") theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.classList.toggle("dark", theme === "dark");
+      })();
+    </script>
+  </head>
+  <body class="drawing-grid min-h-dvh">
+    <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:bg-card focus:px-4 focus:py-2 focus:shadow-float">{d.nav.skip}</a>
+
+    <header class="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur-md supports-[backdrop-filter]:bg-background/70">
+      <div class="mx-auto flex h-16 max-w-[1320px] items-center gap-6 px-5 sm:px-8">
+        <a href={href(lang)} class="flex shrink-0 items-center" aria-label={d.nav.home}>
+          <Image src={logoLight} alt="" width={120} height={40} class="h-8 w-auto dark:hidden" loading="eager" />
+          <Image src={logoDark} alt="" width={120} height={40} class="hidden h-8 w-auto dark:block" loading="eager" />
+        </a>
+        <nav aria-label={d.nav.menu} class="ml-4 hidden md:block">
+          <ul class="flex items-center gap-1">
+            {nav.map((item) => {
+              const active = current.includes(item.match);
+              return (
+                <li>
+                  <a href={item.href} aria-current={active ? "page" : undefined}
+                    class:list={["rounded-md px-3 py-2 text-[0.9375rem] font-medium transition-colors hover:bg-accent hover:text-foreground",
+                      active ? "text-foreground" : "text-muted-foreground"]}>{item.label}</a>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+        <div class="ml-auto flex items-center gap-1">
+          <details class="lang-menu relative" data-menu>
+            <summary class="flex h-10 cursor-pointer list-none items-center gap-1.5 rounded-md px-2.5 text-sm font-semibold uppercase text-muted-foreground hover:bg-accent hover:text-foreground [&::-webkit-details-marker]:hidden" aria-label={`${d.nav.language}: ${LANG_NAMES[lang]}`}>
+              <svg aria-hidden="true" viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+              {lang}
+            </summary>
+            <ul class="absolute right-0 top-full mt-2 grid min-w-40 gap-0.5 rounded-lg border border-border bg-popover p-1.5 shadow-float">
+              {LANGS.map((l) => (
+                <li><a href={switchLang(current, l)} hreflang={l} lang={l} aria-current={l === lang ? "true" : undefined}
+                  class:list={["flex items-center justify-between rounded-md px-3 py-2 text-sm hover:bg-accent", l === lang && "font-semibold text-primary-ink"]}>
+                  {LANG_NAMES[l]}<span class="text-xs uppercase text-faint">{l}</span></a></li>
+              ))}
+            </ul>
+          </details>
+          <button type="button" data-theme-toggle class="grid size-10 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+            aria-label={d.nav.theme} data-light={d.nav.light} data-dark={d.nav.dark}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" class="size-[1.125rem] dark:hidden" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+            <svg aria-hidden="true" viewBox="0 0 24 24" class="hidden size-[1.125rem] dark:block" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+          </button>
+          <details class="relative md:hidden" data-menu>
+            <summary class="grid size-10 cursor-pointer list-none place-items-center rounded-md text-foreground hover:bg-accent [&::-webkit-details-marker]:hidden" aria-label={d.nav.menu}>
+              <svg aria-hidden="true" viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+            </summary>
+            <nav aria-label={d.nav.menu} class="absolute right-0 top-full mt-2 w-64 rounded-lg border border-border bg-popover p-2 shadow-float">
+              <ul class="grid gap-0.5">
+                {nav.map((item) => <li><a href={item.href} class="block rounded-md px-3 py-2.5 text-[0.9375rem] font-medium hover:bg-accent">{item.label}</a></li>)}
+              </ul>
+            </nav>
+          </details>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <slot />
+    </main>
+
+    <footer class="mt-24 border-t border-border bg-card/70">
+      <div class="mx-auto grid max-w-[1320px] gap-10 px-5 py-14 sm:px-8 md:grid-cols-[1.4fr_1fr_1fr]">
+        <div class="grid content-start gap-3">
+          <Image src={logoLight} alt="Fabriq" width={110} height={36} class="h-7 w-auto dark:hidden" />
+          <Image src={logoDark} alt="Fabriq" width={110} height={36} class="hidden h-7 w-auto dark:block" />
+          <p class="max-w-xs text-sm text-muted-foreground">{d.footer.tagline}</p>
+          <p class="text-sm text-faint">{d.footer.rights(year)}</p>
+        </div>
+        <nav aria-labelledby="footer-product">
+          <h2 id="footer-product" class="text-sm font-semibold">{d.footer.product}</h2>
+          <ul class="mt-3 grid gap-2 text-sm text-muted-foreground">
+            {nav.map((item) => <li><a href={item.href} class="hover:text-foreground hover:underline">{item.label}</a></li>)}
+          </ul>
+        </nav>
+        <nav aria-labelledby="footer-legal">
+          <h2 id="footer-legal" class="text-sm font-semibold">{d.footer.legal}</h2>
+          <ul class="mt-3 grid gap-2 text-sm text-muted-foreground">
+            <li><a href={href(lang, "legal/notice")} class="hover:text-foreground hover:underline">{d.footer.notice}</a></li>
+            <li><a href={href(lang, "legal/privacy")} class="hover:text-foreground hover:underline">{d.footer.privacy}</a></li>
+            <li><a href={href(lang, "legal/terms")} class="hover:text-foreground hover:underline">{d.footer.terms}</a></li>
+            <li><a href={href(lang, "legal/licence")} class="hover:text-foreground hover:underline">{d.footer.licence}</a></li>
+            <li><a href={href(lang, "legal/third-party")} class="hover:text-foreground hover:underline">{d.footer.thirdParty}</a></li>
+            {posthogKey && <li><button type="button" data-consent-again class="hover:text-foreground hover:underline">{d.consent.change}</button></li>}
+          </ul>
+        </nav>
+      </div>
+    </footer>
+
+    <ConsentBanner client:idle posthogKey={posthogKey} posthogHost={posthogHost} labels={d.consent}
+      privacyHref={href(lang, "legal/privacy")} privacyLabel={d.footer.privacy} />
+
+    <script>
+      import { ASK_AGAIN } from "@/lib/consent";
+      document.querySelector("[data-theme-toggle]")?.addEventListener("click", () => {
+        const dark = !document.documentElement.classList.contains("dark");
+        document.documentElement.classList.toggle("dark", dark);
+        try { localStorage.setItem("fabriq.theme", dark ? "dark" : "light"); } catch { /* the choice lasts for this page */ }
+      });
+      document.querySelector("[data-consent-again]")?.addEventListener("click", () => window.dispatchEvent(new Event(ASK_AGAIN)));
+      // Menus close on Escape and when clicking elsewhere.
+      const menus = [...document.querySelectorAll<HTMLDetailsElement>("[data-menu]")];
+      document.addEventListener("click", (e) => { for (const m of menus) if (!m.contains(e.target as Node)) m.open = false; });
+      document.addEventListener("keydown", (e) => {
+        if (e.key !== "Escape") return;
+        for (const m of menus) if (m.open) { m.open = false; m.querySelector("summary")?.focus(); }
+      });
+    </script>
+  </body>
+</html>

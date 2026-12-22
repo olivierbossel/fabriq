@@ -1,0 +1,241 @@
+---
+/**
+ * A screen of the app as a plate of a technical drawing: a dimension line naming it, lettered markers on the capture,
+ * and notes joined to them by leader lines (laid out by the script below on wide screens; a list under the plate on
+ * narrow ones or without JavaScript). Hovering or focusing a note outlines the region it is about.
+ */
+import { Picture } from "astro:assets";
+import type { Lang } from "@/i18n";
+import type { Callout, Screen } from "@/lib/features";
+import { screen } from "@/lib/screens";
+
+export interface Note extends Callout { title: string; text: string }
+interface Props {
+  lang: Lang;
+  name: Screen;
+  alt: string;
+  dimension: string;
+  notes: Note[];
+  /** The first plate of a page: loaded at once. */
+  priority?: boolean;
+  /** Notes column on the left. */
+  flip?: boolean;
+  class?: string;
+}
+const { lang, name, alt, dimension, notes, priority = false, flip = false, class: className } = Astro.props;
+const light = screen(lang, "light", name);
+const dark = screen(lang, "dark", name);
+const sizes = "(min-width: 1280px) 860px, (min-width: 1024px) 66vw, 100vw";
+const widths = [640, 960, 1280, 1720, 2560];
+// Lettered from top to bottom, as the notes are read: A is always the highest marker on the plate.
+const ordered = [...notes].sort((a, b) => a.at[1] - b.at[1]);
+const letters = new Map(ordered.map((n, i) => [n.id, String.fromCharCode(65 + i)]));
+const letter = (id: string) => letters.get(id) ?? id.toUpperCase();
+const hasAside = Astro.slots.has("aside");
+const hasSide = notes.length > 0 || hasAside;
+---
+<figure class:list={["plate", flip && "plate-flip", !hasSide && "plate-bare", className]} data-plate>
+  <div class="plate-dimension" aria-hidden="true"><span>{dimension}</span></div>
+  <figcaption class="sr-only">{dimension}</figcaption>
+  <div class="plate-grid">
+    <div class="plate-shot">
+      <Picture fallbackFormat="webp" src={light} alt={alt} widths={widths} sizes={sizes} formats={["avif", "webp"]} quality={78}
+        loading={priority ? "eager" : "lazy"} fetchpriority={priority ? "high" : "auto"} class="plate-img block dark:hidden" />
+      <Picture fallbackFormat="webp" src={dark} alt={alt} widths={widths} sizes={sizes} formats={["avif", "webp"]} quality={78}
+        loading="lazy" class="plate-img hidden dark:block" />
+      {notes.map((n) => n.area && (
+        <span class="plate-area" data-for={n.id} aria-hidden="true"
+          style={`left:${n.area[0]}%;top:${n.area[1]}%;width:${n.area[2]}%;height:${n.area[3]}%`}></span>
+      ))}
+      {notes.map((n) => (
+        <span class="plate-marker" data-for={n.id} aria-hidden="true" style={`left:${n.at[0]}%;top:${n.at[1]}%`}>{letter(n.id)}</span>
+      ))}
+    </div>
+    {hasSide && <div class="plate-side">
+    {notes.length > 0 && <ol class="plate-notes">
+      {ordered.map((n) => (
+        <li class="plate-note" data-id={n.id} data-y={n.at[1]} tabindex="0">
+          <span class="plate-letter" aria-hidden="true">{letter(n.id)}</span>
+          <span class="plate-note-body">
+            <strong>{n.title}</strong>
+            <span>{n.text}</span>
+          </span>
+        </li>
+      ))}
+    </ol>}
+    {hasAside && <div class="plate-aside"><slot name="aside" /></div>}
+    </div>}
+    <svg class="plate-leaders" aria-hidden="true"></svg>
+  </div>
+</figure>
+
+<style>
+  /* No margin here: an unlayered rule would beat the margin utilities passed in `class`. */
+  .plate { position: relative; }
+  .plate-dimension {
+    position: relative; display: flex; justify-content: center; margin-bottom: 1rem; height: 1.25rem;
+    color: var(--dimension); font-size: 0.8125rem; font-variant-numeric: tabular-nums;
+  }
+  .plate-dimension::before {
+    content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid var(--dimension);
+  }
+  .plate-dimension::after {
+    content: ""; position: absolute; inset: calc(50% - 6px) 0 auto 0; height: 12px;
+    border-left: 1px solid var(--dimension); border-right: 1px solid var(--dimension);
+  }
+  .plate-dimension span { position: relative; z-index: 1; background: var(--background); padding: 0 0.75rem; }
+  .plate-grid { position: relative; display: grid; gap: 1.5rem; }
+  .plate-side { display: grid; gap: 1.75rem; align-content: start; }
+  @media (min-width: 1024px) {
+    .plate-grid { grid-template-columns: minmax(0, 1fr) 20rem; column-gap: 3.5rem; }
+    .plate-bare .plate-grid { grid-template-columns: minmax(0, 1fr); }
+    .plate-bare .plate-dimension { margin-right: 0 !important; }
+    .plate-flip .plate-grid { grid-template-columns: 20rem minmax(0, 1fr); }
+    .plate-flip .plate-shot { order: 2; }
+    .plate-flip .plate-dimension { margin-left: calc(20rem + 3.5rem); }
+    .plate:not(.plate-flip) .plate-dimension { margin-right: calc(20rem + 3.5rem); }
+  }
+  .plate-shot {
+    position: relative; align-self: start; border-radius: 0.75rem; overflow: hidden;
+    border: 1px solid var(--border); background: var(--card); box-shadow: var(--plate-shadow);
+  }
+  .plate-shot :global(img) { width: 100%; height: auto; }
+  .plate-marker {
+    position: absolute; z-index: 2; translate: -50% -50%; display: grid; place-items: center;
+    width: 1.625rem; height: 1.625rem; border-radius: 999px; background: var(--primary); color: var(--primary-foreground);
+    font-size: 0.75rem; font-weight: 700; box-shadow: 0 0 0 3px color-mix(in oklab, var(--card) 85%, transparent), 0 2px 6px rgb(8 28 70 / 0.25);
+    transition: scale 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .plate-area {
+    position: absolute; z-index: 1; border: 1.5px dashed var(--primary); border-radius: 6px;
+    background: color-mix(in oklab, var(--primary) 7%, transparent); opacity: 0;
+    transition: opacity 0.2s ease-out;
+  }
+  .plate-notes { display: grid; gap: 1rem; margin: 0; padding: 0; list-style: none; }
+  .plate-note { display: flex; gap: 0.75rem; border-radius: 8px; outline-offset: 4px; }
+  .plate-letter {
+    flex: none; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; margin-top: 0.0625rem; border-radius: 999px;
+    border: 1.5px solid var(--primary); color: var(--primary-ink); font-size: 0.75rem; font-weight: 700;
+  }
+  .plate-note-body { display: grid; gap: 0.25rem; font-size: 0.9375rem; line-height: 1.5; color: var(--muted-foreground); }
+  .plate-note-body strong { color: var(--foreground); font-weight: 650; }
+  .plate-leaders { display: none; }
+
+  /* Laid out on a wide screen (see the script): notes beside the capture, at the height of their marker. */
+  :global(.plate.is-laid) .plate-side { position: relative; display: block; }
+  :global(.plate.is-laid) .plate-notes { position: relative; display: block; }
+  :global(.plate.is-laid) .plate-aside { position: absolute; left: 0; right: 0; }
+  :global(.plate.is-laid) .plate-note { position: absolute; left: 0; right: 0; }
+  :global(.plate.is-laid) .plate-leaders {
+    display: block; position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 3;
+  }
+  :global(.plate-leaders path) {
+    fill: none; stroke: var(--dimension); stroke-width: 1; vector-effect: non-scaling-stroke;
+    transition: stroke 0.2s ease-out;
+  }
+  :global(.plate-leaders circle) { fill: var(--dimension); transition: fill 0.2s ease-out; }
+  :global(.plate.is-laid:not(.is-drawn) .plate-leaders path) { stroke-dashoffset: var(--length); }
+  :global(.plate.is-drawn .plate-leaders path) { animation: var(--animate-draw); }
+  @media (prefers-reduced-motion: reduce) {
+    :global(.plate.is-drawn .plate-leaders path) { animation: none; }
+    :global(.plate.is-laid:not(.is-drawn) .plate-leaders path) { stroke-dashoffset: 0; }
+  }
+
+  /* One note at a time: its region, its marker and its leader light up. */
+  :global(.plate [data-active="true"].plate-area) { opacity: 1; }
+  :global(.plate [data-active="true"].plate-marker) { scale: 1.18; }
+  :global(.plate-leaders path[data-active="true"]) { stroke: var(--primary); stroke-width: 1.5; }
+  :global(.plate-leaders circle[data-active="true"]) { fill: var(--primary); }
+  :global(.plate .plate-note[data-active="true"] .plate-letter) { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+</style>
+
+<script>
+  const MIN_GAP = 18;
+
+  function layout(plate: HTMLElement) {
+    const grid = plate.querySelector<HTMLElement>(".plate-grid")!;
+    const shot = plate.querySelector<HTMLElement>(".plate-shot")!;
+    const list = plate.querySelector<HTMLElement>(".plate-notes");
+    const side = plate.querySelector<HTMLElement>(".plate-side");
+    const svg = plate.querySelector<SVGSVGElement>(".plate-leaders")!;
+    const notes = [...plate.querySelectorAll<HTMLElement>(".plate-note")];
+    const wide = window.matchMedia("(min-width: 1024px)").matches && !!side;
+    plate.classList.toggle("is-laid", wide);
+    if (!wide || !list || !side) { if (list) list.style.height = ""; if (side) side.style.height = ""; svg.innerHTML = ""; return; }
+
+    const g = grid.getBoundingClientRect();
+    const s = shot.getBoundingClientRect();
+    const l = list.getBoundingClientRect();
+    const flip = plate.classList.contains("plate-flip");
+    // Each note at the height of its marker, pushed down when the one above is in the way.
+    let bottom = -Infinity;
+    const placed = notes
+      .map((note) => ({ note, y: (Number(note.dataset.y) / 100) * s.height + (s.top - l.top) }))
+      .sort((a, b) => a.y - b.y)
+      .map(({ note, y }) => {
+        const h = note.offsetHeight;
+        const top = Math.max(y - 12, bottom + MIN_GAP, 0);
+        note.style.top = `${top}px`;
+        bottom = top + h;
+        return { note, top };
+      });
+    list.style.height = `${Math.max(bottom, 0)}px`;
+    // The aside (the title block) sits at the foot of the column, under the last note: the column grows when they would meet.
+    // The aside (the title block, a link) follows the last note.
+    const aside = plate.querySelector<HTMLElement>(".plate-aside");
+    const asideTop = notes.length ? Math.max(bottom, 0) + MIN_GAP * 2 : 0;
+    if (aside) aside.style.top = `${asideTop}px`;
+    const room = aside ? asideTop + aside.offsetHeight : Math.max(bottom, 0);
+    side.style.height = `${Math.max(room, s.height)}px`;
+
+    const ns = "http://www.w3.org/2000/svg";
+    svg.innerHTML = "";
+    svg.setAttribute("viewBox", `0 0 ${g.width} ${g.height}`);
+    for (const { note, top } of placed) {
+      const id = note.dataset.id!;
+      const marker = shot.querySelector<HTMLElement>(`.plate-marker[data-for="${id}"]`)!;
+      const m = marker.getBoundingClientRect();
+      const mx = m.left + m.width / 2 - g.left;
+      const my = m.top + m.height / 2 - g.top;
+      const edge = flip ? s.left - g.left - 14 : s.right - g.left + 14;
+      const nx = flip ? l.right - g.left + 10 : l.left - g.left - 10;
+      const ny = top + (l.top - g.top) + 12;
+      const start = flip ? mx - m.width / 2 : mx + m.width / 2;
+      const path = document.createElementNS(ns, "path");
+      path.setAttribute("d", `M${start},${my} H${edge} L${nx},${ny}`);
+      const length = Math.abs(edge - start) + Math.hypot(nx - edge, ny - my);
+      path.style.setProperty("--length", String(length));
+      path.style.strokeDasharray = String(length);
+      path.dataset.for = id;
+      const dot = document.createElementNS(ns, "circle");
+      dot.setAttribute("cx", String(nx)); dot.setAttribute("cy", String(ny)); dot.setAttribute("r", "2.5");
+      dot.dataset.for = id;
+      svg.append(path, dot);
+    }
+  }
+
+  function activate(plate: HTMLElement, id: string | null) {
+    for (const el of plate.querySelectorAll<HTMLElement | SVGElement>("[data-for], .plate-note")) {
+      const of = el.dataset.for ?? el.dataset.id;
+      el.dataset.active = String(of === id);
+    }
+  }
+
+  for (const plate of document.querySelectorAll<HTMLElement>("[data-plate]")) {
+    const run = () => layout(plate);
+    new ResizeObserver(run).observe(plate);
+    plate.querySelectorAll("img").forEach((img) => img.addEventListener("load", run));
+    for (const note of plate.querySelectorAll<HTMLElement>(".plate-note")) {
+      const on = () => activate(plate, note.dataset.id!);
+      const off = () => activate(plate, null);
+      note.addEventListener("pointerenter", on);
+      note.addEventListener("pointerleave", off);
+      note.addEventListener("focus", on);
+      note.addEventListener("blur", off);
+    }
+    // The leaders draw themselves once, when the plate comes into view.
+    new IntersectionObserver((entries, observer) => {
+      if (entries.some((e) => e.isIntersecting)) { plate.classList.add("is-drawn"); observer.disconnect(); }
+    }, { threshold: 0.35 }).observe(plate);
+  }
+</script>

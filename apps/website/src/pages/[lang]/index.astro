@@ -1,0 +1,151 @@
+---
+import Base from "@/layouts/Base.astro";
+import Plate from "@/components/Plate.astro";
+import TitleBlock from "@/components/TitleBlock.astro";
+import VideoLoop from "@/components/VideoLoop.astro";
+import Faq from "@/components/Faq.astro";
+import { Picture } from "astro:assets";
+import { href, t, type Lang } from "@/i18n";
+import { FEATURES, HERO, featureBySlug } from "@/lib/features";
+import { screen } from "@/lib/screens";
+import { everyLang } from "@/lib/paths";
+import { fetchLatest } from "@/lib/assets";
+
+export const getStaticPaths = everyLang;
+const lang = Astro.params.lang as Lang;
+const d = t(lang);
+const h = d.home;
+const version = await fetchLatest().then((r) => r?.version ?? null).catch(() => null);
+
+const items = d.features.items;
+const modelWords = items.data.plates.models;
+const modelPlate = featureBySlug("data")!.plates.find((p) => p.key === "models")!;
+const models = { screen: modelPlate.screen, notes: modelPlate.callouts.map((c) => ({ ...c, ...modelWords.callouts[c.id as "a" | "b"] })) };
+// Each step shows the first plate of its feature page, with that plate's notes.
+const STEP_PLATES = [["drawing", "reading"], ["design", "editor"], ["render", "render"], ["build", "sheets"]] as const;
+const steps = STEP_PLATES.map(([key, plateKey]) => {
+  const plate = featureBySlug(key)!.plates.find((p) => p.key === plateKey)!;
+  const words = (items[key].plates as Record<string, { alt: string; callouts: Record<string, { title: string; text: string }> }>)[plateKey]!;
+  return { key, screen: plate.screen, alt: words.alt, notes: plate.callouts.map((c) => ({ ...c, ...words.callouts[c.id]! })) };
+});
+---
+<Base lang={lang}>
+  <!-- The first viewport: what Fabriq is, the app at work, and the title block with the download. -->
+  <section class="mx-auto max-w-[1320px] px-5 pt-10 sm:px-8 lg:pt-6" aria-labelledby="hero-title">
+    <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-x-14">
+      <h1 id="hero-title" class="max-w-[16ch] text-balance lg:max-w-[24ch] text-[2.5rem] font-extrabold leading-[1.02] tracking-[-0.03em] sm:text-5xl lg:text-[3.75rem]">
+        {h.headline}
+      </h1>
+      <p class="self-end text-[1.0625rem] leading-relaxed text-muted-foreground">{h.pitch}</p>
+    </div>
+    <Plate class="mt-12 lg:mt-6" lang={lang} name={HERO.screen} alt={h.heroAlt} dimension={h.heroDimension} priority
+      notes={HERO.callouts.map((c) => ({ ...c, ...h.heroCallouts[c.id as "a" | "b"] }))}>
+      <TitleBlock slot="aside" lang={lang} version={version} id="title-block" />
+    </Plate>
+    <p class="mt-4 text-xs text-faint">{d.common.demoNote}</p>
+  </section>
+
+  <!-- The four steps of a project, each on its own plate. -->
+  <section class="mx-auto mt-28 max-w-[1320px] px-5 sm:px-8" aria-labelledby="steps-title">
+    <div class="max-w-2xl">
+      <h2 id="steps-title" class="text-3xl font-extrabold tracking-[-0.02em] sm:text-4xl">{h.stepsTitle}</h2>
+      <p class="mt-3 text-lg text-muted-foreground">{h.stepsIntro}</p>
+    </div>
+    <div class="mt-14 grid gap-24">
+      {steps.map((s, i) => {
+        const step = h.steps[s.key];
+        return (
+          <Plate lang={lang} name={s.screen} alt={s.alt} dimension={`${i + 1} · ${step.label}`} flip={i % 2 === 1} notes={s.notes}>
+            <div slot="aside" class="border-t-[1.5px] border-drawing pt-4">
+              <h3 class="text-lg font-bold">{step.title}</h3>
+              <p class="mt-1.5 text-[0.9375rem] leading-relaxed text-muted-foreground">{step.text}</p>
+              <a href={href(lang, `features/${s.key}`)}
+                class="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-primary-ink hover:underline">
+                {d.common.learnMore}<span aria-hidden="true">→</span>
+              </a>
+            </div>
+          </Plate>
+        );
+      })}
+    </div>
+  </section>
+
+  <!-- Your data, your AI. -->
+  <section class="mt-32 border-y border-border bg-card/80" aria-labelledby="data-title">
+    <div class="mx-auto max-w-[1320px] px-5 py-20 sm:px-8">
+      <div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-16">
+        <div>
+          <h2 id="data-title" class="text-3xl font-extrabold tracking-[-0.02em] sm:text-4xl">{h.dataTitle}</h2>
+          <p class="mt-4 max-w-[52ch] text-lg leading-relaxed text-muted-foreground">{h.dataText}</p>
+          <a href={href(lang, "features/data")} class="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-primary-ink hover:underline">{d.common.learnMore}<span aria-hidden="true">→</span></a>
+        </div>
+        <ul class="border-t border-drawing self-start">
+          {h.dataPoints.map((p) => (
+            <li class="flex gap-3 border-b border-scale py-3.5 text-[0.9375rem] leading-relaxed">
+              <svg aria-hidden="true" viewBox="0 0 24 24" class="mt-1 size-4 shrink-0 text-primary" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+              {p}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <Plate class="mt-14" lang={lang} name={models.screen} alt={h.dataAlt} dimension={modelWords.dimension} notes={models.notes} flip />
+    </div>
+  </section>
+
+  <!-- Videos. -->
+  <section class="mx-auto mt-28 max-w-[1320px] px-5 sm:px-8" aria-labelledby="videos-title">
+    <h2 id="videos-title" class="text-3xl font-extrabold tracking-[-0.02em] sm:text-4xl">{h.videosTitle}</h2>
+    <div class="mt-10 grid gap-10 lg:grid-cols-2">
+      <VideoLoop lang={lang} name="steps" title={h.videos.steps.title} alt={h.videos.steps.alt} play={h.videoPlay} pause={h.videoPause} />
+      <VideoLoop lang={lang} name="open-fronts" title={h.videos.fronts.title} alt={h.videos.fronts.alt} play={h.videoPlay} pause={h.videoPause} />
+    </div>
+  </section>
+
+  <!-- Every feature, as a drawing register. -->
+  <section class="mx-auto mt-28 max-w-[1320px] px-5 sm:px-8" aria-labelledby="features-title">
+    <h2 id="features-title" class="text-3xl font-extrabold tracking-[-0.02em] sm:text-4xl">{h.featuresTitle}</h2>
+    <ul class="mt-10 border-t-[1.5px] border-drawing">
+      {FEATURES.map((f) => {
+        const item = d.features.items[f.slug];
+        const first = f.plates[0]!;
+        return (
+          <li class="border-b border-scale">
+            <a href={href(lang, `features/${f.slug}`)} class="group grid items-center gap-5 py-5 sm:grid-cols-[11rem_minmax(0,1fr)_auto] sm:gap-8">
+              <span class="block overflow-hidden rounded-md border border-border bg-card">
+                <Picture fallbackFormat="webp" src={screen(lang, "light", first.screen)} alt="" widths={[352, 528]} sizes="11rem" formats={["avif", "webp"]} class="block aspect-[16/10] w-full object-cover object-left-top dark:hidden" />
+                <Picture fallbackFormat="webp" src={screen(lang, "dark", first.screen)} alt="" widths={[352, 528]} sizes="11rem" formats={["avif", "webp"]} class="hidden aspect-[16/10] w-full object-cover object-left-top dark:block" />
+              </span>
+              <span>
+                <span class="block text-lg font-bold group-hover:text-primary-ink">{item.nav}</span>
+                <span class="mt-1 block max-w-[62ch] text-[0.9375rem] leading-relaxed text-muted-foreground">{item.summary}</span>
+              </span>
+              <span aria-hidden="true" class="hidden text-xl text-dimension transition-transform group-hover:translate-x-1 group-hover:text-primary sm:block">→</span>
+            </a>
+          </li>
+        );
+      })}
+    </ul>
+  </section>
+
+  <!-- Questions. -->
+  <section class="mx-auto mt-28 max-w-[1320px] px-5 sm:px-8" aria-labelledby="faq-title">
+    <div class="grid gap-10 lg:grid-cols-[18rem_minmax(0,1fr)]">
+      <h2 id="faq-title" class="text-3xl font-extrabold tracking-[-0.02em] sm:text-4xl">{h.faqTitle}</h2>
+      <Faq items={h.faq} />
+    </div>
+  </section>
+
+  <!-- The close: the title block again. -->
+  <section class="mx-auto mt-28 max-w-[1320px] px-5 sm:px-8" aria-labelledby="close-title">
+    <div class="grid items-end gap-10 border-t-[1.5px] border-drawing pt-12 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div>
+        <h2 id="close-title" class="max-w-[18ch] text-4xl font-extrabold tracking-[-0.03em] sm:text-5xl">{h.closeTitle}</h2>
+        <p class="mt-4 max-w-[52ch] text-lg leading-relaxed text-muted-foreground">{h.closeText}</p>
+        <div class="mt-7 flex flex-wrap gap-3">
+          <a href={href(lang, "contact#demo")} class="inline-flex h-12 items-center rounded-md border border-input bg-card px-6 text-base font-semibold hover:bg-accent">{d.common.bookDemo}</a>
+        </div>
+      </div>
+      <TitleBlock lang={lang} version={version} />
+    </div>
+  </section>
+</Base>

@@ -22,6 +22,9 @@ The first time: `pnpm --filter @timbr/e2e exec playwright install chromium`.
 - Each test gets a fresh browser context, so an empty localStorage: a first launch with the sample project
   "Living-room wall unit" and the sample profile. Tests use roles and accessible names in English (`locale: en-US`).
 - A test fails on any uncaught error in the page (`tests/fixtures.ts`).
+- The website's tests (`website.spec.ts`) run against `apps/website`, built into `e2e/.site` and served on a port of its own.
+  The first build optimises every screenshot (a few minutes); later ones reuse Astro's cache. `E2E_SITE=0` leaves them out,
+  `E2E_APP=0` leaves out the app's tests: CI runs them on separate machines.
 - Shortcuts use `ControlOrMeta`, so the same tests run on macOS (⌘) and Windows/Linux (Ctrl).
 
 | File | Covers |
@@ -66,8 +69,10 @@ The first time: `pnpm --filter @timbr/e2e exec playwright install chromium`.
 | `updates.spec.ts` | update notice, install, Later, Check for updates, failures, last change saved first (the shell's updater is replaced by a fake one) |
 | `navigation.spec.ts` | command palette (projects, commands, theme, straight to a profile section or Settings page), keyboard steps, tooltips (none from the browser, on hover, for cut-off names), shortcuts help, focus mode, overlay, session restore, the logo and the equal space around it at three window sizes, Textures |
 | `context-menu.spec.ts` | right-click menus: the browser's own never shows, on any step; Cut, Copy, Paste and Select all in text fields, in a dialog and in the overlay; in Design, a cabinet added left, right, above and below (kept after a reload), moved, copied and deleted, a niche divided, filled, copied, a piece deleted from the 3D view and undone, a door's type, a right drag that opens nothing, ⇧F10, the empty space; in Scene, the unit in the 3D room opened, hidden, shown again, turned and edited, an object added and removed, the view saved, renamed and removed; in the room plan, a window added where the wall was clicked, duplicated, undone and deleted; a project, a unit and a line of the parts list from their rows |
+| `website.spec.ts` | the website (`apps/website`, project `website`, built with a fake PostHog key): the menu to each page and a feature page, the language menu keeping the page, the root address sending a French browser to `/fr/`, the 404 page; the download button naming the visitor's system (faked) and opening its installers; the download list from a faked GitHub answer, signatures and update files left out, the release page when GitHub fails; the contact form sent (faked function), its fields to correct, a failed sending keeping the text, `#demo` ticking the demo box; consent refused (no PostHog request, kept after a reload), accepted (PostHog loads, also after a reload), asked again from the footer; the legal pages from the German footer, the services named in the privacy policy, the third-party list |
 | `splash.spec.ts` | the splash screen at launch: twelve different F's, a quarter of a second each, the fade, another draw at the next launch. The other tests run without it (`navigator.webdriver`) |
 
 Not covered (desktop only): the macOS window without its buttons, the file dialogs and the shell's reading and writing of files (`cargo test`), Show in Finder / Explorer, the native menu (Quit, ⌘Q, Edit › Undo and Redo), the window's own close button, native file
 drops, local models, the keychain, a real SMB server (`apps/desktop/scripts/test-smb.sh`), the mtextur webview, downloading and installing an update, the mouse's real side buttons in the macOS and Windows webviews (the test sends the browser's events for them). Not covered on purpose: an actual AI reading, of furniture or of a room (needs a cloud key)
-and a path-traced render (needs WebGPU). Dragging units and objects in the 3D room is not tested. The mtextur tab is never opened.
+and a path-traced render (needs WebGPU). Website: the real Turnstile check and the real sending through Resend (`functions/api/contact.ts` is unit-tested against fakes of both;
+try it with `wrangler pages dev` before going live), and PostHog's own recording of the visit (its requests are only counted). Dragging units and objects in the 3D room is not tested. The mtextur tab is never opened.

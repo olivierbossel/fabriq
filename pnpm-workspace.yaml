@@ -3,3 +3,6 @@ packages:
   - "packages/*"
   - "bench"
   - "e2e"
+
+allowBuilds:
+  core-js: false

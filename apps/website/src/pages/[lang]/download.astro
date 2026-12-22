@@ -1,0 +1,37 @@
+---
+import Base from "@/layouts/Base.astro";
+import DownloadList from "@/components/DownloadList";
+import { INTL, href, t, type Lang } from "@/i18n";
+import { fetchLatest } from "@/lib/assets";
+import { everyLang } from "@/lib/paths";
+
+export const getStaticPaths = everyLang;
+const lang = Astro.params.lang as Lang;
+const d = t(lang);
+const x = d.download;
+// The latest release when the site is built; the page asks GitHub again when it opens.
+const initial = await fetchLatest().catch(() => null);
+---
+<Base lang={lang} title={x.title} description={x.intro}>
+  <div class="mx-auto max-w-[1320px] px-5 pt-12 sm:px-8 lg:pt-16">
+    <h1 class="text-4xl font-extrabold tracking-[-0.03em] sm:text-5xl lg:text-[3.5rem]">{x.title}</h1>
+    <p class="mt-4 max-w-[60ch] text-lg text-muted-foreground">{x.intro}</p>
+    <div class="mt-10">
+      <DownloadList client:load initial={initial} intl={INTL[lang]} labels={{
+        latest: x.latest("{v}"), published: x.published("{d}"), recommended: x.recommended, loading: x.loading,
+        none: x.none, failed: x.failed, allFiles: x.allFiles, size: x.size("{mb}"), systems: x.systems, files: x.files,
+      }} />
+    </div>
+    <div class="mt-16 grid gap-10 border-t-[1.5px] border-drawing pt-10 lg:grid-cols-[18rem_minmax(0,1fr)]">
+      <h2 class="text-xl font-bold">{x.requirementsTitle}</h2>
+      <div>
+        <ul class="grid gap-3 text-[0.9375rem] leading-relaxed text-muted-foreground">
+          {x.requirements.map((r) => <li class="flex gap-3"><span aria-hidden="true" class="mt-2.5 h-px w-3 shrink-0 bg-dimension"></span>{r}</li>)}
+        </ul>
+        <p class="mt-8 text-sm text-muted-foreground">
+          <a href={href(lang, "legal/licence")} class="font-medium text-primary-ink underline">{x.licence}</a>
+        </p>
+      </div>
+    </div>
+  </div>
+</Base>

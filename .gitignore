@@ -11,10 +11,14 @@ audit/reference/dtm-ui-strings-fr.txt
 # Impeccable working material (mocks, scratch)
 apps/desktop/.impeccable/mocks/
 apps/desktop/.impeccable/tmp/
+apps/website/.impeccable/mocks/
+apps/website/.impeccable/review/
+apps/website/.impeccable/tmp/
 dist-linux/
 
 # Playwright
 e2e/.app/
+e2e/.site/
 e2e/test-results/
 e2e/playwright-report/
 e2e/blob-report/
