@@ -6,6 +6,7 @@ import { cabinetNodes, type ResolvedCabinet, type ResolvedNode } from "./normali
 import type { PartLine, PartRole } from "./parts.ts";
 import type { CompanyProfile } from "./profile.ts";
 import { ceilingAt, leafEdges, slopedBackEdges, slopeOf, topAt } from "./slope.ts";
+import { carcassThickness } from "./board-thickness.ts";
 
 /**
  * Part layout: where every piece of the parts list sits, in millimetres.
@@ -219,7 +220,8 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
     }
     for (const col of cab.columns.slice(1)) {
       const u = uprightOf(cab, runs, col.index);
-      place("upright", `${cab.id}/upright${col.index}`, VERTICAL_X, () => [col.x - t, 0, u.z], g ? standing(col.x - t, u.z, ceil, t) : undefined);
+      const tu = carcassThickness(cab, "upright");
+      place("upright", `${cab.id}/upright${col.index}`, VERTICAL_X, () => [col.x - tu, 0, u.z], g ? standing(col.x - tu, u.z, ceil, tu) : undefined);
     }
     runs.forEach((r, k) => {
       const b = runBack(cab, runs, k, c.back);

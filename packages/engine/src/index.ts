@@ -22,6 +22,7 @@ export type {
 export { sampleSwissWorkshop } from "./samples/swiss-workshop.ts";
 export * from "./parts.ts";
 export { canTurn, isTurned, setTurned, turnedKeys } from "./grain.ts";
+export { askedThickness, boardAt, carcassPiece, carcassThickness, genericOf, kindThickness, missingPanel, thicknessesOf, thicknessFor, type CarcassKind, type CarcassPiece } from "./board-thickness.ts";
 export { bandOf, BUILT_IN_EDGING, edgesFor, edgingRule, pieceEdgesOf, withPieceEdges, type EdgeCases } from "./edging.ts";
 export { carryPieces, pieceEdges, pieceFinish, pieceKey, setPieceEdges, prunePieces, setPieceFinish, slotOfRole, withoutPieces, type PieceRef } from "./pieces.ts";
 export { hingeCount, selectSlide, handleHoleCount, hingeOf, leafHinges, feetRule, WALL_HANGERS, type FittingKey } from "./derive.ts";

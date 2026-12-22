@@ -352,7 +352,16 @@ export type TopSlope = NonNullable<TopSpec["slope"]>;
 export const BackSpecSchema = z.object({ kind: z.enum(["inset", "overlay", "none"]) });
 export type BackSpec = z.infer<typeof BackSpecSchema>;
 
-/** One piece of a cabinet with a finish of its own. */
+/**
+ * The kinds of piece with a thickness of their own (board-thickness.ts): the sides, the top, the bottom, the uprights
+ * between columns, the dividers inside a column (across or along it), the shelves and the back.
+ */
+export const THICKNESS_KINDS = ["side", "top", "bottom", "upright", "divider", "shelf", "back"] as const;
+export type ThicknessKind = (typeof THICKNESS_KINDS)[number];
+const mm = z.number().min(1).max(100);
+export const ThicknessesSchema = z.object({ side: mm, top: mm, bottom: mm, upright: mm, divider: mm, shelf: mm, back: mm }).partial();
+export type Thicknesses = z.infer<typeof ThicknessesSchema>;
+
 /** The four edges of a piece, in its own frame before any grain turn (parts.ts `PartEdges`). */
 export const EDGE_SIDES = ["length1", "length2", "width1", "width2"] as const;
 export type EdgeSide = (typeof EDGE_SIDES)[number];
@@ -373,6 +382,7 @@ export type EdgeRule = z.infer<typeof EdgeRuleSchema>;
 export const PieceEdgesSchema = z.object({ source: z.string().min(1), role: z.enum(PART_ROLES), edges: EdgeRuleSchema });
 export type PieceEdges = z.infer<typeof PieceEdgesSchema>;
 
+/** One piece of a cabinet with a finish of its own. */
 export const PieceFinishSchema = z.object({ source: z.string().min(1), role: z.enum(PART_ROLES), finish: FinishSchema });
 export type PieceFinish = z.infer<typeof PieceFinishSchema>;
 
@@ -412,6 +422,8 @@ export const CabinetSchema = z.object({
   turned: z.array(z.object({ source: z.string().min(1), role: z.enum(PART_ROLES) })).optional(),
   /** Pieces with a finish of their own, over their group's (pieces.ts); `source` as in `turned`. */
   finishes: z.array(PieceFinishSchema).optional(),
+  /** Thicknesses of its pieces, over the workshop's (board-thickness.ts). */
+  thicknesses: ThicknessesSchema.optional(),
   /** Pieces whose edges are chosen here, over the workshop's rules (edging.ts); `source` as in `turned`. */
   edges: z.array(PieceEdgesSchema).optional(),
   /**

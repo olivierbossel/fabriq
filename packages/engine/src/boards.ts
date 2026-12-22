@@ -4,6 +4,7 @@ import { remove, resolvedCabinetOf, updateCabinet } from "./edit.ts";
 import type { ResolvedCabinet } from "./normalize.ts";
 import type { CompanyProfile } from "./profile.ts";
 import { round1 } from "./units.ts";
+import { carcassThickness } from "./board-thickness.ts";
 
 /**
  * Taking single boards out of a cabinet, and putting them back. A board the design has a setting for uses it (no top, no
@@ -70,7 +71,7 @@ export function removeUpright(design: Design, cabinetId: string, index: number, 
   const merged: Column = { ...a };
   // With every other column fixed, the shared one takes what is left.
   const shared = cab.columns.some((c) => c !== a && c !== b && c.width === undefined);
-  if (shared || (a.width !== undefined && b.width !== undefined)) merged.width = round1(ra.width + resolved.thickness + rb.width);
+  if (shared || (a.width !== undefined && b.width !== undefined)) merged.width = round1(ra.width + carcassThickness(resolved, "upright") + rb.width);
   else delete merged.width;
   for (const axis of ["height", "depth"] as const) {
     const v = larger(a[axis], b[axis]);

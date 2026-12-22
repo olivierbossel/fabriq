@@ -1,6 +1,6 @@
 import { GENERIC_PANELS } from "./standard-boards.ts";
 import { z } from "zod";
-import { EdgeRuleSchema, FinishSchema } from "./design.ts";
+import { EdgeRuleSchema, FinishSchema, ThicknessesSchema } from "./design.ts";
 import { PART_ROLES } from "./parts.ts";
 import { isValidIban } from "./iban.ts";
 import { DIMENSION_SYSTEMS } from "./standards.ts";
@@ -127,6 +127,8 @@ export const ConstructionSchema = z.object({
   drawerBottomBoardId: z.string(),
   carcassEdgeId: z.string(),
   frontEdgeId: z.string(),
+  /** The thickness of each kind of piece (board-thickness.ts), over its board's. */
+  thicknesses: ThicknessesSchema.optional(),
   /**
    * The edges each kind of piece gets (edging.ts), over the built-in rules: a kind or an edge left out keeps the
    * built-in one.

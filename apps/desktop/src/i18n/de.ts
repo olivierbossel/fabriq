@@ -523,6 +523,7 @@ export const de: Messages = {
     sloped_top_height: (p) => `Tiefe Seite der Schräge ${p.height} mm: von ${p.min} bis unter ${p.max} mm`,
     sloped_top_too_steep: (p) => `Schräge von ${p.angle}°: höchstens ${p.max}° für die Säge`,
     sloped_top_joints: (p) => `${p.joints} Verbindungen an der Schräge: von Hand montiert, nicht gebohrt`,
+    no_board_at_thickness: (p) => `Keine ${p.thickness}-mm-Platte desselben Typs für ${({ side: "die Seiten", top: "den Deckel", bottom: "den Boden", upright: "die Mittelwände", divider: "die Trennwände", shelf: "die Tablare", back: "die Rückwand" } as Record<string, string>)[String(p.kind)] ?? p.kind}: im Firmenprofil hinzufügen`,
     hinge_count_below_rule: (p): string => `${p.count} Scharniere pro Flügel, weniger als die ${p.rule} der Regel für seine Grösse`,
     fitting_not_set: (p): string => {
       const label = (de.profileEditor.field as Record<string, unknown>)[p.fitting === "foot" ? "footId" : String(p.fitting)];
@@ -560,6 +561,7 @@ export const de: Messages = {
     sloped_top_height: "tiefe Seite",
     sloped_top_too_steep: "zu steil",
     sloped_top_joints: "Handmontage",
+    no_board_at_thickness: "Stärke",
     hinge_count_below_rule: "Scharniere",
     fitting_not_set: "Beschlag",
   },

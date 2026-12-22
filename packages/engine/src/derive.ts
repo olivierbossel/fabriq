@@ -11,6 +11,7 @@ import type { HardwareChoices } from "./design.ts";
 import { hardwareOf, STANDARD_HARDWARE, type HardwareRole } from "./hardware-catalog.ts";
 import { connectorBores, machiningOf, shelfPinHeights } from "./drilling.ts";
 import { round1 } from "./units.ts";
+import { carcassPiece, type CarcassKind } from "./board-thickness.ts";
 import { ceilingAt, leafEdges, leafHingeHeight, radians, slopeCut, slopedBackEdges, slopeOf, topAt } from "./slope.ts";
 
 /**
@@ -125,6 +126,18 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
   const c = profile.construction;
   const t = cab.thickness;
   const carcass = boardOf(profile, cab.carcassBoardId);
+  // The sides, top, bottom and uprights: the carcass board, each at its own thickness (board-thickness.ts).
+  const pieceBoard = (kind: CarcassKind) => {
+    const p = carcassPiece(cab, kind);
+    return p.boardId === carcass.id && p.thickness === carcass.thickness ? carcass : boardOf(profile, p.boardId);
+  };
+  const sideBoard = pieceBoard("side");
+  const topBoard = pieceBoard("top");
+  const bottomBoard_ = pieceBoard("bottom");
+  const uprightBoard = pieceBoard("upright");
+  const tt = topBoard.thickness;
+  const tb = bottomBoard_.thickness;
+  const tu = uprightBoard.thickness;
   const back = boardOf(profile, cab.back.boardId);
   const bottomBoard = boardOf(profile, c.drawerBottomBoardId);
   const cpj = c.connectorsPerJoint;
@@ -406,16 +419,16 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
     const outer = (x: number) => topAt(g, x);
     const l = bevelled(0, t, cab.baseHeight, outer);
     const r = bevelled(cab.width - t, cab.width, cab.baseHeight, outer);
-    board("side", carcass, l.length, firstRun.sideDepth, edgesOf("side"), ops({ grooves }), `${id}/sideL`, l.cuts);
-    board("side", carcass, r.length, lastRun.sideDepth, edgesOf("side"), ops({ grooves }), `${id}/sideR`, r.cuts);
+    board("side", sideBoard, l.length, firstRun.sideDepth, edgesOf("side"), ops({ grooves }), `${id}/sideL`, l.cuts);
+    board("side", sideBoard, r.length, lastRun.sideDepth, edgesOf("side"), ops({ grooves }), `${id}/sideR`, r.cuts);
   } else {
-    board("side", carcass, cab.top.kind === "on" ? cab.carcassHeight - t : firstRun.carcassHeight, firstRun.sideDepth, edgesOf("side"), ops({ grooves }), `${id}/sideL`);
-    board("side", carcass, cab.top.kind === "on" ? cab.carcassHeight - t : lastRun.carcassHeight, lastRun.sideDepth, edgesOf("side"), ops({ grooves }), `${id}/sideR`);
+    board("side", sideBoard, cab.top.kind === "on" ? cab.carcassHeight - tt : firstRun.carcassHeight, firstRun.sideDepth, edgesOf("side"), ops({ grooves }), `${id}/sideL`);
+    board("side", sideBoard, cab.top.kind === "on" ? cab.carcassHeight - tt : lastRun.carcassHeight, lastRun.sideDepth, edgesOf("side"), ops({ grooves }), `${id}/sideR`);
   }
   if (cab.top.kind === "on") {
     const o = cab.top.overhang;
     const edges = edgesOf("top", { overhang: { length2: o.back > 0, width1: o.left > 0, width2: o.right > 0 } });
-    board("top", carcass, cab.width + o.left + o.right, cab.sideDepth + o.front + o.back, edges, ops({ grooves }), `${id}/top`);
+    board("top", topBoard, cab.width + o.left + o.right, cab.sideDepth + o.front + o.back, edges, ops({ grooves }), `${id}/top`);
   }
   runs.forEach((r, k) => {
     if (r.top !== null && cab.top.kind === "between") {
@@ -423,13 +436,13 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
         // Along the slope between the sides, both ends bevelled to stand vertical against them.
         const a = radians(g.angle);
         const face = r.width / Math.cos(a);
-        const long = face + t * Math.tan(a);
-        board("top", carcass, long, r.sideDepth, edgesOf("top"), ops({ grooves }), r.top, cut(slopeCut("bevel", "ends", g.angle, long, face)));
+        const long = face + tt * Math.tan(a);
+        board("top", topBoard, long, r.sideDepth, edgesOf("top"), ops({ grooves }), r.top, cut(slopeCut("bevel", "ends", g.angle, long, face)));
       } else {
-        board("top", carcass, r.width, r.sideDepth, edgesOf("top"), ops({ grooves }), r.top);
+        board("top", topBoard, r.width, r.sideDepth, edgesOf("top"), ops({ grooves }), r.top);
       }
     }
-    board("bottom", carcass, r.width, r.sideDepth, edgesOf("bottom"), ops({ grooves }), r.bottom);
+    board("bottom", bottomBoard_, r.width, r.sideDepth, edgesOf("bottom"), ops({ grooves }), r.bottom);
     const b = runBack(cab, runs, k, c.back);
     if (b && r.back) {
       if (g) {
@@ -444,13 +457,13 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
     const u = uprightOf(cab, runs, i);
     if (g) {
       // Up to the slope, bevelled.
-      const x0 = cab.columns[i]!.x - t;
-      const v = bevelled(x0, x0 + t, cab.baseHeight + t, (x) => ceilingAt(g, x));
-      board("upright", carcass, v.length, u.depth, edgesOf("upright"), ops(), `${id}/upright${i}`, v.cuts);
+      const x0 = cab.columns[i]!.x - tu;
+      const v = bevelled(x0, x0 + tu, cab.baseHeight + tb, (x) => ceilingAt(g, x));
+      board("upright", uprightBoard, v.length, u.depth, edgesOf("upright"), ops(), `${id}/upright${i}`, v.cuts);
       continue;
     }
     // A step upright carries the groove of the shallower run's inset back.
-    board("upright", carcass, u.length, u.depth, edgesOf("upright"), ops({ grooves: u.groove ? 1 : 0 }), `${id}/upright${i}`);
+    board("upright", uprightBoard, u.length, u.depth, edgesOf("upright"), ops({ grooves: u.groove ? 1 : 0 }), `${id}/upright${i}`);
   }
   if (angledJoints > 0) messages.push({ code: "sloped_top_joints", level: "info", cabinetId: id, path: topSource, params: { joints: angledJoints } });
   hw(choices?.connector ?? c.connectorId, joints * cpj, id, "connector");

@@ -236,6 +236,8 @@ export function downgradeDesign(input: AnyDesignInput): DesignV1Input | null {
     if (c.depthPosition) return null;
     // Version 1 has no edges chosen for single pieces.
     if (c.edges?.length) return null;
+    // Nor thicknesses chosen for a cabinet.
+    if (c.thicknesses && Object.keys(c.thicknesses).length) return null;
     const h = c.handle ? handleV1(c.handle) : undefined;
     if (h === null) return null;
     const m = c.materials ?? {};

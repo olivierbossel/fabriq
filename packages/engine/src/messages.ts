@@ -30,7 +30,8 @@ export type MessageCode =
   | "sloped_top_unsupported"
   | "sloped_top_height"
   | "sloped_top_too_steep"
-  | "sloped_top_joints";
+  | "sloped_top_joints"
+  | "no_board_at_thickness";
 
 export type MessageLevel = "info" | "warning" | "blocking";
 

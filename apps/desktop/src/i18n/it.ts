@@ -523,6 +523,7 @@ export const it: Messages = {
     sloped_top_height: (p) => `Lato basso del piano inclinato ${p.height} mm: da ${p.min} a meno di ${p.max} mm`,
     sloped_top_too_steep: (p) => `Piano inclinato a ${p.angle}°: al massimo ${p.max}° per la sega`,
     sloped_top_joints: (p) => `${p.joints} giunzioni al piano inclinato: montate a mano, senza foratura`,
+    no_board_at_thickness: (p) => `Nessun pannello da ${p.thickness} mm dello stesso tipo per ${({ side: "i fianchi", top: "il cielo", bottom: "il fondo", upright: "i montanti", divider: "le divisioni", shelf: "i ripiani", back: "lo schienale" } as Record<string, string>)[String(p.kind)] ?? p.kind}: aggiungerlo al profilo aziendale`,
     hinge_count_below_rule: (p): string => `${p.count} cerniere per anta, meno delle ${p.rule} della regola per la sua misura`,
     fitting_not_set: (p): string => {
       const label = (it.profileEditor.field as Record<string, unknown>)[p.fitting === "foot" ? "footId" : String(p.fitting)];
@@ -560,6 +561,7 @@ export const it: Messages = {
     sloped_top_height: "lato basso",
     sloped_top_too_steep: "troppo ripido",
     sloped_top_joints: "montaggio a mano",
+    no_board_at_thickness: "spessore",
     hinge_count_below_rule: "cerniere",
     fitting_not_set: "ferramenta",
   },

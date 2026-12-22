@@ -524,6 +524,7 @@ export const fr: Messages = {
     sloped_top_height: (p) => `Côté bas du dessus incliné de ${p.height}${_}mm${_}: de ${p.min} à moins de ${p.max}${_}mm`,
     sloped_top_too_steep: (p) => `Dessus incliné à ${p.angle}°${_}: au plus ${p.max}° pour la scie`,
     sloped_top_joints: (p) => `${p.joints} assemblages au dessus incliné${_}: montés à la main, sans perçage`,
+    no_board_at_thickness: (p) => `Aucun panneau de ${p.thickness}${_}mm du même type pour ${({ side: "les côtés", top: "le dessus", bottom: "le fond", upright: "les montants", divider: "les séparations", shelf: "les rayons", back: "le dos" } as Record<string, string>)[String(p.kind)] ?? p.kind}${_}: ajoutez-le au profil d’entreprise`,
     hinge_count_below_rule: (p): string => `${p.count} charnières par vantail, moins que les ${p.rule} de la règle pour sa taille`,
     fitting_not_set: (p): string => {
       const label = (fr.profileEditor.field as Record<string, unknown>)[p.fitting === "foot" ? "footId" : String(p.fitting)];
@@ -561,6 +562,7 @@ export const fr: Messages = {
     sloped_top_height: "côté bas",
     sloped_top_too_steep: "trop raide",
     sloped_top_joints: "assemblage manuel",
+    no_board_at_thickness: "épaisseur",
     hinge_count_below_rule: "charnières",
     fitting_not_set: "quincaillerie",
   },

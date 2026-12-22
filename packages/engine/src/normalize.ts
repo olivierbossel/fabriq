@@ -13,6 +13,7 @@ import { machiningOf } from "./drilling.ts";
 import { cabinetY } from "./depth-position.ts";
 import { HANDLE_MACHINING } from "./handle-place.ts";
 import { slopeMinHeight } from "./limits.ts";
+import { boardFor, type CarcassKind, type CarcassPiece } from "./board-thickness.ts";
 import { hardwareOf, ROLE_KIND, type HardwareRole } from "./hardware-catalog.ts";
 import { ceilingAt, nodeRiseAt, slopeOf, type SlopeGeometry } from "./slope.ts";
 import { turnedKeys } from "./grain.ts";
@@ -229,9 +230,11 @@ export interface ResolvedCabinet {
   depth: number;
   baseHeight: number;
   carcassHeight: number;
-  /** Carcass board thickness. */
+  /** Thickness of the sides (board-thickness.ts). */
   thickness: number;
   carcassBoardId: string;
+  /** The sides, top, bottom and uprights that are not the carcass board at `thickness`: read them with `carcassPiece`. */
+  pieces?: Partial<Record<CarcassKind, CarcassPiece>>;
   frontBoardId: string;
   base: { kind: "plinth" | "feet" | "none"; height: number; setback: number; skirting?: { height: number; depth: number } };
   /** `between`: a top between the sides; `on`: on the sides, overhanging; `none`: no top. */
@@ -619,8 +622,10 @@ interface Ctx {
   messages: EngineMessage[];
   col: Column;
   colPath: string;
-  /** Carcass thickness: half of it is covered by overlay fronts. */
+  /** Thickness of the sides: half of an inner board is covered by overlay fronts. */
   t: number;
+  /** Thickness of the boards around the openings, by source (sides, top, bottom, uprights, dividers); `t` otherwise. */
+  boards: Map<string, number>;
   gap: number;
   innerDepth: number;
   /** Source of the cabinet's full back, or null without one. */
@@ -650,11 +655,15 @@ function innerSpacer(cover: Cover, ctx: Ctx): number {
  * bottom), half of an inner one (upright, fixed shelf), less half the door gap either way, so fronts of cabinets side by
  * side keep one gap between them, as inside a cabinet. Past an edge with no board (no top) it stops half a gap short.
  */
-export function overlayReach(bounds: ResolvedNode["bounds"], ctx: Pick<Ctx, "cab" | "t" | "gap">): { left: number; right: number; below: number; above: number } {
+export function overlayReach(bounds: ResolvedNode["bounds"], ctx: Pick<Ctx, "cab" | "t" | "gap"> & Partial<Pick<Ctx, "boards">>): { left: number; right: number; below: number; above: number } {
   const { cab, t, gap } = ctx;
   const own = `${cab.id}/`;
   const outer = (b: string) => b.startsWith(own) && /^(sideL|sideR|bottom\d*|top\d*)$/.test(b.slice(own.length));
-  const reach = (b: string | null) => (b === null ? -gap / 2 : outer(b) ? t - gap / 2 : (t - gap) / 2);
+  const reach = (b: string | null) => {
+    if (b === null) return -gap / 2;
+    const bt = ctx.boards?.get(b) ?? t;
+    return outer(b) ? bt - gap / 2 : (bt - gap) / 2;
+  };
   return { left: reach(bounds.left), right: reach(bounds.right), below: reach(bounds.below), above: reach(bounds.above) };
 }
 
@@ -721,7 +730,8 @@ function resolveElements(n: Compartment, path: string, node: Omit<ResolvedNode, 
       case "shelf": {
         const glass = e.glass ?? false;
         const b = board();
-        const boardId = b?.boardId ?? null;
+        // A shelf of a board of its own keeps its thickness; the others take the shelves' (board-thickness.ts).
+        const boardId = b && !glass && b.inherited ? boardFor(profile, ctx.cab, "shelf", boardOf(profile, b.boardId), ctx.messages, at(e)).id : b?.boardId ?? null;
         out.push({
           type: "shelf", id: e.id, path: at(e), z: shelfZ[shelves.indexOf(e)]!, mount: glass ? "adjustable" : e.mount ?? "adjustable", depth: e.depth ?? "full", glass,
           boardId, thickness: boardId ? boardOf(profile, boardId).thickness : 0,
@@ -814,7 +824,8 @@ function resolveNode(n: Compartment, rect: { x: number; z: number; width: number
 
   if (n.split) {
     const s = n.split;
-    const dividerBoardId = s.divider?.boardId ?? carcassBoardId;
+    // A divider of a board of its own keeps its thickness; one of the carcass board takes the dividers' (board-thickness.ts).
+    const dividerBoardId = s.divider?.boardId ?? boardFor(profile, cab, "divider", boardOf(profile, carcassBoardId), messages, path).id;
     const dt = boardOf(profile, dividerBoardId).thickness;
     const kids = s.children;
     const along = s.along;
@@ -835,6 +846,7 @@ function resolveNode(n: Compartment, rect: { x: number; z: number; width: number
       const kidBounds = along === "height"
         ? { ...bounds, below: prev ? `${prev}/top` : bounds.below, above: last ? bounds.above : `${kidPath}/top` }
         : { ...bounds, left: prev ? `${prev}/right` : bounds.left, right: last ? bounds.right : `${kidPath}/right` };
+      if (!last) ctx.boards.set(along === "height" ? `${kidPath}/top` : `${kidPath}/right`, dt);
       children.push(resolveNode(k, kidRect, [...ancestors, n], kidBounds, covering, false, ctx));
       at += size + dt;
     });
@@ -870,6 +882,15 @@ function underSlope(cab: ResolvedCabinet, g: SlopeGeometry, messages: EngineMess
   }
 }
 
+/** The carcass pieces that are not `board` at `t`, as `ResolvedCabinet.pieces`. */
+function piecesOf(board: Board, t: number, boards: Record<CarcassKind, Board>): Pick<ResolvedCabinet, "pieces"> {
+  const pieces: Partial<Record<CarcassKind, CarcassPiece>> = {};
+  for (const [kind, b] of Object.entries(boards) as [CarcassKind, Board][]) {
+    if (b.id !== board.id || b.thickness !== t) pieces[kind] = { boardId: b.id, thickness: b.thickness };
+  }
+  return Object.keys(pieces).length ? { pieces } : {};
+}
+
 /** `index` is the cabinet's position in the design, used in the path of input issues. */
 export function resolveCabinet(cab: Cabinet, profile: CompanyProfile, messages: EngineMessage[], index = 0, design: Pick<Design, "defaults" | "trims"> & Partial<Pick<Design, "cabinets">> = {}): ResolvedCabinet {
   const c = profile.construction;
@@ -882,8 +903,18 @@ export function resolveCabinet(cab: Cabinet, profile: CompanyProfile, messages: 
   };
   const board = slotBoard("carcass");
   const frontBoard = slotBoard("front");
-  const backBoard = slotBoard("back");
-  const t = board.thickness;
+  const backBoard = boardFor(profile, cab, "back", slotBoard("back"), messages, `${cab.id}/back`);
+  // Each kind of carcass piece: the carcass board at its own thickness (board-thickness.ts).
+  const piece = (kind: CarcassKind): Board => boardFor(profile, cab, kind, board, messages, `${cab.id}/${kind === "side" ? "sideL" : kind === "upright" ? "upright1" : kind}`);
+  const sideBoard = piece("side");
+  const topBoard = piece("top");
+  const bottomBoard = piece("bottom");
+  // One column has no upright, but keeps the uprights' board for the one an edit adds (no message then).
+  const uprightBoard = cab.columns.length > 1 ? piece("upright") : boardFor(profile, cab, "upright", board, [], "");
+  const t = sideBoard.thickness;
+  const tt = topBoard.thickness;
+  const tb = bottomBoard.thickness;
+  const tu = uprightBoard.thickness;
 
   // A cabinet hung on the wall stands on nothing: no base unless the design gives one.
   const baseKind = cab.base?.kind ?? ((cab.placement?.z ?? 0) > 0 ? "none" : c.base.type);
@@ -920,7 +951,7 @@ export function resolveCabinet(cab: Cabinet, profile: CompanyProfile, messages: 
   const sl = cab.top?.slope;
   if (sl) {
     const topPath = `${cab.id}/top`;
-    const min = slopeMinHeight(profile, baseHeight, t, topKind === "none");
+    const min = slopeMinHeight(profile, baseHeight, tb, topKind === "none", tt);
     if (topKind === "on") {
       messages.push({ code: "sloped_top_unsupported", level: "blocking", cabinetId: cab.id, path: topPath, params: { with: "overhang" } });
     } else if (heights.some((h) => h !== cab.height) || depths.some((d) => d !== cab.depth)) {
@@ -931,7 +962,7 @@ export function resolveCabinet(cab: Cabinet, profile: CompanyProfile, messages: 
       slope = { low: sl.low, height: sl.height };
     }
   }
-  const g = slope ? slopeOf({ top: { kind: topKind, overhang, slope }, width: cab.width, height: cab.height, thickness: t } as ResolvedCabinet) : null;
+  const g = slope ? slopeOf({ top: { kind: topKind, overhang, slope }, width: cab.width, height: cab.height, thickness: t, carcassBoardId: board.id, ...(tt !== t && { pieces: { top: { boardId: topBoard.id, thickness: tt } } }) } as ResolvedCabinet) : null;
   const sideDepthOf = (d: number) => (backKind === "overlay" ? d - bt : d);
   const innerDepthOf = (d: number) => (backKind === "inset" ? d - c.back.insetFromRear - bt : sideDepthOf(d));
   // Runs of columns of the same size share a top, a bottom and a back (one run: the cabinet's).
@@ -939,7 +970,7 @@ export function resolveCabinet(cab: Cabinet, profile: CompanyProfile, messages: 
   const stepped = runStart.some((v, i) => v && i > 0);
   const runFirst = runStart.map((_, i) => runStart.lastIndexOf(true, i));
 
-  const innerWidth = cab.width - 2 * t - (cab.columns.length - 1) * t;
+  const innerWidth = cab.width - 2 * t - (cab.columns.length - 1) * tu;
   const cols = share(cab.columns.map((col) => col.width), innerWidth);
   if (cols.overflow) {
     messages.push({ code: "dimensions_overflow", level: "blocking", cabinetId: cab.id, path: `${cab.id}`, params: { axis: "width", available: round1(innerWidth) } });
@@ -949,6 +980,13 @@ export function resolveCabinet(cab: Cabinet, profile: CompanyProfile, messages: 
   }
 
   const n = cab.columns.length;
+  // Thickness of the boards around the openings, for the overlay fronts (`overlayReach`).
+  const runs = new Set(runFirst.map((f) => (stepped ? String(f) : "")));
+  const outerBoards = new Map<string, number>([
+    [`${cab.id}/sideL`, t], [`${cab.id}/sideR`, t],
+    ...[...runs].flatMap((run): [string, number][] => [[`${cab.id}/top${run}`, tt], [`${cab.id}/bottom${run}`, tb]]),
+    ...cab.columns.slice(1).map((_, i): [string, number] => [`${cab.id}/upright${i + 1}`, tu]),
+  ]);
   let x = t;
   const columns: ResolvedColumn[] = cab.columns.map((col, ci) => {
     const width = cols.sizes[ci] as number;
@@ -961,9 +999,9 @@ export function resolveCabinet(cab: Cabinet, profile: CompanyProfile, messages: 
     const colCarcassHeight = round1(colHeight - baseHeight);
     // Under a sloped top: up to the slope at the column's lower edge.
     const innerHeight = g
-      ? round1(ceilingAt(g, g.low === "left" ? x : x + width) - (baseHeight + t))
-      : topKind === "none" ? colCarcassHeight - t : colCarcassHeight - 2 * t;
-    const ctx: Ctx = { cab, design, profile, messages, col, colPath, t, gap: c.doorGap, innerDepth: colInnerDepth, cabinetBack: backKind === "none" ? null : `${cab.id}/back${run}` };
+      ? round1(ceilingAt(g, g.low === "left" ? x : x + width) - (baseHeight + tb))
+      : topKind === "none" ? colCarcassHeight - tb : colCarcassHeight - (tb + tt);
+    const ctx: Ctx = { cab, design, profile, messages, col, colPath, t, boards: new Map(outerBoards), gap: c.doorGap, innerDepth: colInnerDepth, cabinetBack: backKind === "none" ? null : `${cab.id}/back${run}` };
     // The root stacks alone along the column's height: a given size is checked like a section height.
     let height = innerHeight;
     if (col.root.size !== undefined || !col.root.split) {
@@ -978,18 +1016,19 @@ export function resolveCabinet(cab: Cabinet, profile: CompanyProfile, messages: 
       below: `${cab.id}/bottom${run}`,
       above: topKind === "none" ? null : `${cab.id}/top${run}`,
     };
-    const root = resolveNode(col.root, { x: round1(x), z: round1(baseHeight + t), width, height }, [], bounds, null, true, ctx);
+    const root = resolveNode(col.root, { x: round1(x), z: round1(baseHeight + tb), width, height }, [], bounds, null, true, ctx);
     const resolved: ResolvedColumn = {
       index: ci, id: col.id, path: colPath, width, x: round1(x),
       height: colHeight, depth: colDepth, sideDepth: sideDepthOf(colDepth), innerDepth: colInnerDepth, root,
     };
-    x += width + t;
+    x += width + tu;
     return resolved;
   });
 
   const r: ResolvedCabinet = {
     id: cab.id, width: cab.width, height: cab.height, depth: cab.depth, baseHeight, carcassHeight, thickness: t,
     carcassBoardId: board.id, frontBoardId: frontBoard.id,
+    ...piecesOf(board, t, { side: sideBoard, top: topBoard, bottom: bottomBoard, upright: uprightBoard }),
     base: { kind: baseKind, height: baseHeight, setback: cab.base?.setback ?? 0 },
     top: slope ? { kind: topKind, overhang, slope } : { kind: topKind, overhang },
     back: { kind: backKind, boardId: backBoard.id, thickness: bt },

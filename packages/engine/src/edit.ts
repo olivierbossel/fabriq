@@ -12,6 +12,8 @@ import type { CompanyProfile } from "./profile.ts";
 import { templateCabinet, type TemplateId, type TemplateOptions } from "./templates.ts";
 import { elementIds, findNode, freshId, lookup, mapNode, nodeIds, nodesOf, type DesignRef } from "./tree.ts";
 import { round1 } from "./units.ts";
+import { carcassThickness, thicknessFor } from "./board-thickness.ts";
+import type { ThicknessKind } from "./design.ts";
 
 /**
  * Pure edit operations on a version 2 design, as the editor makes them. Every function returns a new design and never
@@ -209,7 +211,7 @@ function drawersOverShelving(design: Design, ref: DesignRef, element: NewElement
   }
   const r = resolvedNodeOf(design, ref, profile);
   if (!r) return { design };
-  const top = at + boardThickness(profile, r.carcassBoardId) / 2;
+  const top = at + kindThickness(design, ref, "shelf", r.carcassBoardId, profile) / 2;
   const clear = profile.construction.adjustableShelf.holePitch;
   const heights = new Map(r.elements.flatMap((e) => ("z" in e ? [[e.id, round1(e.z - r.z)] as const] : [])));
   const elements = els.flatMap((e): Element[] => {
@@ -342,7 +344,7 @@ export function split(design: Design, ref: DesignRef, along: SplitAxis, count: n
   const r = resolvedNodeOf(design, ref, profile);
   if (!r || count < 2) return { design };
   const total = along === "height" ? r.height : r.width;
-  const t = r.split?.thickness ?? boardThickness(profile, r.carcassBoardId);
+  const t = r.split?.thickness ?? kindThickness(design, ref, "divider", r.carcassBoardId, profile);
   const size = (total - (count - 1) * t) / count;
   if (size < 1) return { design };
   // Equal shares: cuts at the centre of each board.
@@ -365,7 +367,7 @@ export function splitAt(design: Design, ref: DesignRef, along: SplitAxis, at: nu
   const { column, hit } = lookup(design, ref);
   const r = resolvedNodeOf(design, ref, profile);
   if (!column || !hit || !r || hit.node.split) return { design };
-  const t = boardThickness(profile, r.carcassBoardId);
+  const t = kindThickness(design, ref, "divider", r.carcassBoardId, profile);
   const total = along === "height" ? r.height : r.width;
   const lower = round1(at - t / 2);
   const upper = round1(total - lower - t);
@@ -715,8 +717,9 @@ export function addColumnAt(design: Design, cabinetId: string, index: number, pr
   const decl = design.cabinets.find((c) => c.id === cabinetId);
   if (!cab || !decl || index < 0 || index >= cab.columns.length) return { design };
   const w = cab.columns[index]!.width;
-  const a = round1((w - cab.thickness) / 2);
-  const b = round1(w - cab.thickness - a);
+  const tu = carcassThickness(cab, "upright");
+  const a = round1((w - tu) / 2);
+  const b = round1(w - tu - a);
   if (a < 1 || b < 1) return { design };
   const id = freshId(new Set(decl.columns.map((c) => c.id)), "col");
   const added: Column = { id, width: b, root: { id: "sec0" } };
@@ -1173,8 +1176,10 @@ export function setHandleOffset(design: Design, ref: DesignRef, offset: HandleOf
 
 /* Helpers ---------------------------------------------------------------------------------------- */
 
-function boardThickness(profile: CompanyProfile, boardId: string): number {
-  return profile.boards.find((b) => b.id === boardId)?.thickness ?? 0;
+/** The thickness of a new piece of `kind` cut from `boardId` in the cabinet of `ref` (board-thickness.ts). */
+function kindThickness(design: Design, ref: { cabinetId: string }, kind: ThicknessKind, boardId: string, profile: CompanyProfile): number {
+  const cab = design.cabinets.find((c) => c.id === ref.cabinetId);
+  return thicknessFor(profile, cab, kind, profile.boards.find((b) => b.id === boardId)) ?? 0;
 }
 
 /** Every compartment of a cabinet with its column, for callers that list them. */
