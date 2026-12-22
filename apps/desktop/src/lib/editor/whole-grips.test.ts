@@ -102,7 +102,10 @@ describe("grips of the whole unit", () => {
     const d = kitchen();
     const g = grip(d, { cabinet: "b1" }, "right");
     // The wall unit over b1 and its fascia stay put.
-    expect(carriedBy(d, build(d), profile, g, "proportional")).toEqual(new Set(["b2", "w2", "plinth-b1", "wt", "fl"]));
+    const c = carriedBy(d, build(d), profile, g, "proportional");
+    expect(c.carried).toEqual(new Set(["b2", "w2", "plinth-b1", "wt", "fl"]));
+    // Those only moved keep their size, and are still compared by size.
+    expect(c.resized).toEqual(new Set(["plinth-b1", "wt"]));
   });
 
   it("lines a base unit's filler up with the wider filler of the wall unit over it, which stays put", () => {
@@ -113,8 +116,8 @@ describe("grips of the whole unit", () => {
     });
     const g = grip(d, { trim: "fb" }, "right");
     const carried = carriedBy(d, build(d), profile, g, "proportional");
-    expect(carried.has("fw")).toBe(false);
-    const s = snapEdge(wholeRects(d, build(d)), { ...g.edge, carried }, g.edge.at + 7, 8);
+    expect(carried.carried.has("fw")).toBe(false);
+    const s = snapEdge(wholeRects(d, build(d)), { ...g.edge, ...carried }, g.edge.at + 7, 8);
     expect(s).toMatchObject({ at: 660, size: 60 });
     expect(s.guides).toContainEqual(expect.objectContaining({ kind: "align", ids: expect.arrayContaining(["fw"]) }));
     expect(s.guides).toContainEqual({ kind: "same", axis: "x", size: 60, ids: ["fw"] });
@@ -125,8 +128,8 @@ describe("grips of the whole unit", () => {
     const d = parseDesign({ schemaVersion: 2, cabinets: [cab("b1"), wall("w1", 0, 700)] });
     const g = grip(d, { cabinet: "b1" }, "right");
     const carried = carriedBy(d, build(d), profile, g, "proportional");
-    expect(carried.has("w1")).toBe(false);
-    const s = snapEdge(wholeRects(d, build(d)), { ...g.edge, carried }, 695, 8);
+    expect(carried.carried.has("w1")).toBe(false);
+    const s = snapEdge(wholeRects(d, build(d)), { ...g.edge, ...carried }, 695, 8);
     expect(s.at).toBe(700);
     expect(s.guides).toContainEqual(expect.objectContaining({ kind: "align", ids: ["w1"] }));
   });
@@ -143,5 +146,13 @@ describe("grips of the whole unit", () => {
       const kept = keepApart(d, wallUnitsFollow(d, next), profile).design;
       expect(cabinetOverlaps(kept, profile), `${g.id}`).toEqual([]);
     }
+  });
+
+  it("gives a base unit the width of the one after it, which moves along but keeps its size", () => {
+    const d = kitchen();
+    const g = grip(d, { cabinet: "b1" }, "right");
+    const s = snapEdge(wholeRects(d, build(d)), { ...g.edge, ...carriedBy(d, build(d), profile, g, "proportional") }, 796, 8);
+    expect(s).toMatchObject({ at: 800, size: 800 });
+    expect(s.guides).toEqual([{ kind: "same", axis: "x", size: 800, ids: ["b2"] }]);
   });
 });

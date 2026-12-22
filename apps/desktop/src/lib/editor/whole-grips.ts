@@ -173,22 +173,28 @@ function runEnds(id: string, kind: GripKind, r: GuideRect, run: { options: strin
  * them, a worktop or a plinth front that stretches): the guides never snap to these. Measured by trying the drag (20 mm,
  * or back when there is no room), as the editor's draft makes it, and comparing the drawing before and after.
  */
-export function carriedBy(design: Design, cabinets: readonly ResolvedCabinet[], profile: CompanyProfile, g: Grip, policy: Redistribution): Set<string> {
-  if (g.edge.carried) return new Set(g.edge.carried);
-  if (g.edge.stops) return new Set();
+export function carriedBy(design: Design, cabinets: readonly ResolvedCabinet[], profile: CompanyProfile, g: Grip, policy: Redistribution): Carried {
+  if (g.edge.carried) return { carried: new Set(g.edge.carried), resized: new Set(g.edge.resized ?? g.edge.carried) };
+  const none = { carried: new Set<string>(), resized: new Set<string>() };
+  if (g.edge.stops) return none;
   const m = g.edge;
   const by = m.size + 20 <= m.max ? 20 : -Math.min(20, Math.max(0, m.size - m.min));
-  if (!by) return new Set();
+  if (!by) return none;
   const tried = wallUnitsFollow(design, dragGrip(design, cabinets, profile, g, m.at + m.sign * by, policy).design);
   const after = new Map(wholeRects(tried, createBuild(tried, profile, { nesting: false }).cabinets).map((r) => [r.id, r]));
-  const moved = new Set<string>();
+  const out = { carried: new Set<string>(), resized: new Set<string>() };
   for (const r of wholeRects(design, cabinets)) {
     if (r.id === m.id) continue;
     const a = after.get(r.id);
-    if (!a || Math.abs(a.x - r.x) > EPS || Math.abs(a.z - r.z) > EPS || Math.abs(a.w - r.w) > EPS || Math.abs(a.h - r.h) > EPS) moved.add(r.id);
+    const resized = !a || Math.abs(a.w - r.w) > EPS || Math.abs(a.h - r.h) > EPS;
+    if (resized || Math.abs(a.x - r.x) > EPS || Math.abs(a.z - r.z) > EPS) out.carried.add(r.id);
+    if (resized) out.resized.add(r.id);
   }
-  return moved;
+  return out;
 }
+
+/** What moves along with a grip (never lined up with), and what of it changes size (never compared by size either). */
+export interface Carried { carried: Set<string>; resized: Set<string> }
 
 /** The design with grip `g` dragged so that its edge is at `at` (mm, snapped), and the piece to select after (its id may change). */
 export function dragGrip(design: Design, cabinets: readonly ResolvedCabinet[], profile: CompanyProfile, g: Grip, at: number, policy: Redistribution): { design: Design; select?: string } {

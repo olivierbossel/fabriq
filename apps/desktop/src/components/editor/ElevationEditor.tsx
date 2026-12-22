@@ -24,6 +24,7 @@ import { isTarget, type ChangeTarget } from "../../lib/history-labels";
 import { heldKeys, KEYMAP, useShortcuts } from "../../lib/shortcuts";
 import { AddMenu } from "./AddMenu";
 import { AddCabinetButtons } from "./AddCabinetButtons";
+import { GripLayer, type WholeResize } from "../GripLayer";
 import { useEditor } from "./context";
 import { MOVE_ALL_KEY } from "./HandleField";
 
@@ -69,7 +70,7 @@ interface Exact {
  * it, drag the grips of uprights, boards, shelves and door edges, and the holes themselves, with snapping and live sizes, double-click a dimension
  * to type it. The Interior, Fronts and Back tabs filter what is drawn and what a click adds.
  */
-export function ElevationEditor({ cabinet: c, ruler, onHover, pointed = null, fillOf = null }: {
+export function ElevationEditor({ cabinet: c, ruler, onHover, pointed = null, fillOf = null, resize = null, at = { x: 0, z: 0 } }: {
   cabinet: ResolvedCabinet;
   ruler: boolean;
   onHover?: ((source: string | null) => void) | undefined;
@@ -77,6 +78,10 @@ export function ElevationEditor({ cabinet: c, ruler, onHover, pointed = null, fi
   pointed?: ChangeTarget | null;
   /** The textures and grain of the pieces, when they are shown. */
   fillOf?: FlatFillOf | null;
+  /** Grips on the edges of the cabinet or of its selected piece of the unit, in the whole unit's mm. */
+  resize?: WholeResize | null;
+  /** Where the cabinet stands in the whole unit's mm. */
+  at?: { x: number; z: number };
 }) {
   const api = useEditor();
   const { t, intl } = useI18n();
@@ -99,14 +104,20 @@ export function ElevationEditor({ cabinet: c, ruler, onHover, pointed = null, fi
   // The scale stays the one of the drag's start while dragging (a live width change would move the grip under the pointer).
   const scaleRef = useRef(0);
   const fit = Math.max(0, Math.min((size.w - M.left - M.right) / (c.width + c.fillers.left + c.fillers.right), (size.h - M.top - M.bottom) / c.height));
-  const s = drag ? scaleRef.current || fit : fit;
-  if (!drag) scaleRef.current = fit;
-  const ox = M.left + c.fillers.left * s + Math.max(0, (size.w - M.left - M.right - (c.width + c.fillers.left + c.fillers.right) * s) / 2);
-  const oy = M.top + Math.max(0, (size.h - M.top - M.bottom - c.height * s) / 2);
+  // A grip held: the drawing keeps its scale, origin and top (the cabinet's width or height changes under the pointer).
+  const [frozen, setFrozen] = useState<{ s: number; ox: number; oy: number; H: number } | null>(null);
+  const liveS = drag ? scaleRef.current || fit : fit;
+  if (!drag && !frozen) scaleRef.current = fit;
+  const liveOx = M.left + c.fillers.left * liveS + Math.max(0, (size.w - M.left - M.right - (c.width + c.fillers.left + c.fillers.right) * liveS) / 2);
+  const liveOy = M.top + Math.max(0, (size.h - M.top - M.bottom - c.height * liveS) / 2);
+  const s = frozen?.s ?? liveS;
+  const ox = frozen?.ox ?? liveOx;
+  const oy = frozen?.oy ?? liveOy;
+  const H = frozen?.H ?? c.height;
   const textures = useGrainFills({ scale: s, x: ox, y: oy });
   const X = (x: number) => ox + x * s;
-  const Y = (z: number) => oy + (c.height - z) * s;
-  const toMm = (px: number, py: number) => ({ x: (px - ox) / s, z: c.height - (py - oy) / s });
+  const Y = (z: number) => oy + (H - z) * s;
+  const toMm = (px: number, py: number) => ({ x: (px - ox) / s, z: H - (py - oy) / s });
 
   const g = useMemo(() => elevationGeometry(c), [c]);
   const targets = useMemo(() => editorTargets(c), [c]);
@@ -688,6 +699,11 @@ export function ElevationEditor({ cabinet: c, ruler, onHover, pointed = null, fi
             </g>
           ))}
         </g>
+        {resize && !drag && (
+          <GripLayer resize={resize} X={(x) => X(x - at.x)} Y={(z) => Y(z - at.z)} s={s} width={size.w}
+            onHold={(on) => setFrozen(on ? { s: liveS, ox: liveOx, oy: liveOy, H: c.height } : null)}
+            drawn={(id) => id === c.id || [c.plinthId, c.fillerIds?.left, c.fillerIds?.right, c.fasciaId, c.fasciaOver?.id, c.worktop?.id, c.worktopOver?.id].includes(id)} />
+        )}
       </svg>
       {dims}
       {controls}

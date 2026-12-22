@@ -33,8 +33,10 @@ export interface MovingEdge {
   max: number;
   /** Only these edge positions can be reached (a plinth or a fascia ends on a cabinet side). */
   stops?: readonly number[] | undefined;
-  /** Rectangles that move along with the edge (the cabinets after a floor cabinet): never snapped to. */
+  /** Rectangles that move along with the edge (the cabinets after a floor cabinet): never lined up with. */
   carried?: ReadonlySet<string> | undefined;
+  /** Rectangles whose size changes with the edge (a worktop or plinth front that stretches): never compared by size. */
+  resized?: ReadonlySet<string> | undefined;
   /** The size measured on the other rectangles of the family: their width on x, their height on z. Default: by axis. */
   compare?: "w" | "h" | undefined;
 }
@@ -95,7 +97,8 @@ export function guidesAt(rects: readonly GuideRect[], m: MovingEdge, at: number)
     const all = self ? [self, ...lined] : lined;
     out.push({ kind: "align", axis: m.axis, at, from: Math.min(...all.map((r) => lo(r, other))), to: Math.max(...all.map((r) => hi(r, other))), ids: lined.map((r) => r.id) });
   }
-  const same = others.filter((r) => r.family === m.family && Math.abs(sizeOf(r, m) - size) < EPS);
+  // A piece that only moves along keeps its size: it is still compared by size.
+  const same = rects.filter((r) => r.id !== m.id && !m.resized?.has(r.id) && r.family === m.family && Math.abs(sizeOf(r, m) - size) < EPS);
   if (same.length) out.push({ kind: "same", axis: m.axis, size, ids: same.map((r) => r.id) });
   if (self?.raised && m.axis === "x") {
     const moved = m.sign > 0 ? { ...self, w: size } : { ...self, x: at, w: size };
@@ -137,7 +140,7 @@ export function snapEdge(rects: readonly GuideRect[], m: MovingEdge, raw: number
   const others = rects.filter((r) => r.id !== m.id && !m.carried?.has(r.id));
   const candidates: Candidate[] = [];
   for (const r of others) candidates.push({ at: lo(r, m.axis), rank: 0 }, { at: hi(r, m.axis), rank: 0 });
-  for (const r of others) if (r.family === m.family) candidates.push({ at: edgeOf(sizeOf(r, m)), rank: 1 });
+  for (const r of rects) if (r.id !== m.id && !m.resized?.has(r.id) && r.family === m.family) candidates.push({ at: edgeOf(sizeOf(r, m)), rank: 1 });
   if (self?.raised && m.axis === "x") {
     const gaps = rowGaps(rects, self).map((g) => g.b - g.a);
     const { left, right } = neighbours(rects, self, m.carried);

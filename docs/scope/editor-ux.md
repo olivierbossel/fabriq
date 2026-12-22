@@ -210,6 +210,8 @@ Module mode (cabinet selected)
 
 A cabinet's new width is shared among its columns by the rule last chosen in the width dialog ("in proportion" at first), named beside the live size. While dragging, guides (`lib/editor/guides.ts`) snap within 8 px and are drawn: an edge in line with another piece's edge (dashed line), the same width or height as a piece of the same family ("=" on each), the same gap between wall units of a row as between two others ("=" in each gap). Nothing snaps to what moves along with the edge (the cabinets after a widened base unit, the wall units following them, a worktop or plinth front that stretches): this is measured when a grip is taken, by trying the edit, so a piece that stays put (a wall unit's filler over a base unit's) is always lined up with. After a step by key the guides show for a moment. Alt turns snapping off; Escape puts everything back; letting go records one undo step. Each grip is a slider for the keyboard: arrows move it by 1 mm (Shift: 10 mm), or a run's end to the next cabinet side.
 
+The same grips work on a cabinet shown alone (`components/GripLayer.tsx`, shared by both views): its width and height, a wall unit's left side, the height of its plinth front and fascia, its fillers' width and the worktop's thickness. What reaches past the cabinet (a run's ends, a worktop's overhangs, a wall unit's bottom) stays in the whole view. Guides there are drawn only across what the view shows; a match with a piece not drawn ("same width as cabinet 2") is named in the live label. A piece that only moves along with the edge still counts for same-size guides: only pieces whose size the edit changes are left out.
+
 ## 5. Exact value entry
 
 - Number fields with steppers in inspectors; Enter or blur applies.

@@ -207,3 +207,47 @@ test("a base unit's filler lines up with the wider filler of the wall unit over 
   await expect(guide(page)).toHaveCount(0, { timeout: 3000 });
 });
 
+
+test.describe("Resizing a cabinet shown alone", () => {
+  test.beforeEach(async ({ app, page }) => {
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await app.openSample();
+  });
+
+  test("its width by dragging, live, kept in one undo step; Escape puts its height back", async ({ page }) => {
+    const width = grip(page, "Width of 1 · Wall unit");
+    await expect(width).toHaveAttribute("aria-valuenow", "2400");
+    await expect(page.getByRole("slider", { name: /^(Start|End|Bottom|Left overhang|Right overhang) of/ })).toHaveCount(0);
+    const h = await hold(page, "Width of 1 · Wall unit");
+    await h.to(60);
+    await expect(live(page)).toHaveText(/^\d+ mm · in proportion$/);
+    const shown = await liveMm(page);
+    expect(shown).toBeGreaterThan(2400);
+    await page.mouse.up();
+    await expect(width).toHaveAttribute("aria-valuenow", String(shown));
+    await expect(page.getByRole("img", { name: new RegExp(`^Front elevation.*${shown}`) }).or(page.getByRole("img", { name: new RegExp(`${shown}`) })).first()).toBeVisible();
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(width).toHaveAttribute("aria-valuenow", "2400");
+
+    const tall = await hold(page, "Height of 1 · Wall unit");
+    await tall.to(0, -50);
+    await expect(live(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    await expect(grip(page, "Height of 1 · Wall unit")).toHaveAttribute("aria-valuenow", "2000");
+  });
+
+  test("the same width as a cabinet the view does not draw is named beside the live size", async ({ page }) => {
+    await page.keyboard.press("ControlOrMeta+d");
+    await expect(page.getByRole("img", { name: /^Front view of the whole furniture/ })).toBeVisible();
+    await page.keyboard.press("]");
+    await expect(page.getByRole("img", { name: /^Front view of the whole furniture/ })).toHaveCount(0);
+    const width = page.getByRole("slider", { name: /^Width of \d · Wall unit$/ });
+    await width.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(width).toHaveAttribute("aria-valuenow", "2401");
+    await page.keyboard.press("ArrowLeft");
+    await expect(width).toHaveAttribute("aria-valuenow", "2400");
+    await expect(live(page)).toContainText(/= \d · Wall unit/);
+  });
+});

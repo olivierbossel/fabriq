@@ -41,7 +41,8 @@ import { WholeAddButtons } from "./AddCabinetButtons";
 import { SIDES } from "../../lib/editor/add-cabinet";
 import { PickerDialog } from "../shell/PickerDialog";
 import { CabinetSelect } from "../CabinetSelect";
-import { FurnitureElevation, type WholeResize } from "../FurnitureElevation";
+import { FurnitureElevation } from "../FurnitureElevation";
+import type { WholeResize } from "../GripLayer";
 import { carriedBy, dragGrip, gripsOf, wholeRects, type Grip } from "../../lib/editor/whole-grips";
 import { isMac } from "../../lib/window-settings";
 import { nudgeHole } from "../../lib/editor/cutouts";
@@ -645,9 +646,21 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
   // pointer is let go (one undo step); by key, each step is recorded.
   const resizeSelect = useRef<string | undefined>(undefined);
   const resize = useMemo((): WholeResize | null => {
-    if (!whole || tab === "back") return null;
+    if (tab === "back") return null;
     const target = trim ? { trim } : sel.kind === "cabinet" ? { cabinet: cabinetId } : null;
     if (!target) return null;
+    const rects = wholeRects(design, build.cabinets);
+    // Shown alone, the cabinet has the grips that need no other cabinet (not a run's ends, a worktop's overhangs or a
+    // wall unit's height above the floor), placed on what is drawn of it.
+    const all = gripsOf(design, build.cabinets, profile, target);
+    const own = rects.find((r) => r.id === cabinetId);
+    const fill = build.cabinets.find((c) => c.id === cabinetId)?.fillers ?? { left: 0, right: 0 };
+    const grips = whole || !own ? all : all
+      .filter((g) => !g.edge.stops && g.what !== "bottom" && g.what !== "overhangLeft" && g.what !== "overhangRight")
+      .map((g) => {
+        const [lo, hi] = g.edge.axis === "x" ? [own.z, own.z + own.h] : [own.x - fill.left, own.x + own.w + fill.right];
+        return { ...g, span: [Math.max(lo, g.span[0]), Math.min(hi, g.span[1])] as [number, number] };
+      });
     const name = (g: Grip) => {
       const k = design.cabinets.findIndex((c) => c.id === g.target);
       const what = k >= 0 ? t.editor.cabinetOption(k + 1, design.cabinets[k]!.name || g.target) : t.ed.unit[g.kind === "cabinet" ? "plinth" : g.kind];
@@ -655,8 +668,14 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
     };
     const edit = (g: Grip, at: number) => dragGrip(design, build.cabinets, profile, g, at, widthRule);
     return {
-      grips: gripsOf(design, build.cabinets, profile, target),
-      rects: wholeRects(design, build.cabinets),
+      grips,
+      rects,
+      label: (id) => {
+        const k = design.cabinets.findIndex((c) => c.id === id);
+        const family = rects.find((r) => r.id === id)?.family;
+        return k >= 0 ? t.editor.cabinetOption(k + 1, design.cabinets[k]!.name || id)
+          : family === "plinth" || family === "fascia" || family === "filler" || family === "worktop" ? t.ed.unit[family] : id;
+      },
       carried: (g) => carriedBy(design, build.cabinets, profile, g, widthRule),
       name,
       note: (g) => (g.kind === "cabinet" && (g.what === "width" || g.what === "left") && (design.cabinets.find((c) => c.id === g.target)?.columns.length ?? 0) > 1
@@ -678,6 +697,11 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
       },
     };
   }, [whole, tab, trim, sel.kind, cabinetId, design, build, profile, widthRule, t, commit, apply]);
+  // Where the cabinet shown alone stands in the whole unit's mm, which the grips are in.
+  const aloneAt = useMemo(() => {
+    const r = wholeRects(design, build.cabinets).find((x) => x.id === cabinetId);
+    return r ? { x: r.x, z: r.z } : { x: 0, z: 0 };
+  }, [design, build, cabinetId]);
 
   const elevation = (
     <section {...menu.area2d} aria-label={t.ed.panes.view2d} className="@container/view2d canvas-grid relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
@@ -742,7 +766,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
               litCabinet={menuCabinet ?? pointedCabinet} onHoverCabinet={setOverCabinet} onHoverSource={(src) => setOverPiece(src && trimIdOfSource(src) ? src : null)} onPick={openSource}
               clashing={clashing} move={moveCabinet} resize={resize} fillOf={fillOf} roomy />
             {sel.kind === "cabinet" && !trim && !draft && <WholeAddButtons cabinetId={cabinetId} watch={[shown, tab, compact, single]} />}</>
-          : <ElevationEditor cabinet={cabinet} ruler={ruler} onHover={setOverPiece} pointed={pointed} fillOf={fillOf} />}
+          : <ElevationEditor cabinet={cabinet} ruler={ruler} onHover={setOverPiece} pointed={pointed} fillOf={fillOf} resize={resize} at={aloneAt} />}
       </div>
       {!current && !draft ? (
         <p className="shrink-0 truncate px-4 pb-2.5 text-2xs text-muted-foreground">{t.editor.lastValid}</p>
