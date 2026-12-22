@@ -173,7 +173,6 @@ export const conversionEn = {
     unreadable: "The drawing could not be opened.",
   },
   design: {
-    toCheck: (n: number) => (n === 1 ? "1 value to check" : `${n} values to check`),
     toCheckHint: "Values the model was unsure of when this unit was converted. Edit them or confirm them (✓).",
   },
   keys: {

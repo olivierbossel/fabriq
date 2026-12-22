@@ -83,7 +83,7 @@ export const en = {
     cabinets: (n: number) => plural(n, "cabinet", "cabinets"),
     previousCabinet: "Previous cabinet",
     nextCabinet: "Next cabinet",
-    notices: { label: "Notices", hide: "Hide", hideHint: "Hide until it changes", show: "Show values to check" },
+    notices: { label: "Notices", hide: "Hide", hideHint: "Hide until it changes", show: "Show hidden notices" },
     readDrawing: "Read drawing",
     readDrawingShort: "Drawing",
     readDrawingHint: "Read a scanned drawing, photo or PDF into a design with an AI model",

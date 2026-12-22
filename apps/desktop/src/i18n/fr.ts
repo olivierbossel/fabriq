@@ -81,7 +81,7 @@ export const fr: Messages = {
     cabinets: (n) => plural(n, "caisson", "caissons"),
     previousCabinet: "Caisson précédent",
     nextCabinet: "Caisson suivant",
-    notices: { label: "Avis", hide: "Masquer", hideHint: "Masquer jusqu'au prochain changement", show: "Afficher les valeurs à vérifier" },
+    notices: { label: "Avis", hide: "Masquer", hideHint: "Masquer jusqu'au prochain changement", show: "Afficher les avis masqués" },
     readDrawing: "Lire un plan",
     readDrawingShort: "Plan",
     readDrawingHint: "Lire un plan scanné, une photo ou un PDF en conception avec un modèle d’IA",

@@ -27,7 +27,6 @@ export const filesIt: typeof filesEn = {
     discardTitle: "Annullare le modifiche?",
     discardText: (name: string) => `${name} torna all’ultimo salvataggio.`,
     discardConfirm: "Annulla le modifiche",
-    recovered: "Modifiche non salvate recuperate",
     badge: "Non salvato",
     badgeHint: "Questo progetto ha modifiche non salvate.",
   },

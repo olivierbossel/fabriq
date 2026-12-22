@@ -27,7 +27,6 @@ export const filesDe: typeof filesEn = {
     discardTitle: "Änderungen verwerfen?",
     discardText: (name: string) => `${name} kehrt zum zuletzt gesicherten Stand zurück.`,
     discardConfirm: "Verwerfen",
-    recovered: "Ungesicherte Änderungen wiederhergestellt",
     badge: "Ungesichert",
     badgeHint: "Dieses Projekt hat ungesicherte Änderungen.",
   },

@@ -168,7 +168,6 @@ export const conversionDe: typeof conversionEn = {
     unreadable: "Die Zeichnung konnte nicht geöffnet werden.",
   },
   design: {
-    toCheck: (n) => (n === 1 ? "1 Wert zu prüfen" : `${n} Werte zu prüfen`),
     toCheckHint: "Werte, bei denen das Modell bei der Umwandlung unsicher war. Ändern oder bestätigen (✓).",
   },
   keys: {

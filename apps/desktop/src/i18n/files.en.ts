@@ -25,7 +25,6 @@ export const filesEn = {
     discardTitle: "Discard the changes?",
     discardText: (name: string) => `${name} goes back to its last save.`,
     discardConfirm: "Discard",
-    recovered: "Unsaved changes recovered",
     badge: "Unsaved",
     badgeHint: "This project has changes that are not saved.",
   },

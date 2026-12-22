@@ -80,7 +80,7 @@ export const de: Messages = {
     cabinets: (n) => plural(n, "Korpus", "Korpusse"),
     previousCabinet: "Vorheriger Korpus",
     nextCabinet: "Nächster Korpus",
-    notices: { label: "Hinweise", hide: "Ausblenden", hideHint: "Ausblenden, bis sich etwas ändert", show: "Zu prüfende Werte zeigen" },
+    notices: { label: "Hinweise", hide: "Ausblenden", hideHint: "Ausblenden, bis sich etwas ändert", show: "Ausgeblendete Hinweise zeigen" },
     readDrawing: "Zeichnung lesen",
     readDrawingShort: "Zeichnung",
     readDrawingHint: "Gescannte Zeichnung, Foto oder PDF mit einem KI-Modell in eine Konstruktion einlesen",
