@@ -69,9 +69,9 @@ function resolveWorktops(d: Design, cabinets: ResolvedCabinet[], profile: Compan
       c.plinthFront = { ...c.plinthFront, x: Math.round((edges[first]!.left - xs[first]!) * 10) / 10, length: Math.round((edges[last]!.right - edges[first]!.left) * 10) / 10 };
     }
   }
-  // The rear plinth board: one behind the cabinets of a row whose backs are on one line, of the same board, cut where the
-  // front board is cut (the workshop's choice; else one per cabinet).
-  if (profile.construction.base.rearPlinth !== "cabinet") {
+  // The rear plinth board: one per cabinet, so that each cabinet can stand on its own; or, when the workshop chooses
+  // it, one behind the cabinets of a row whose backs are on one line, of the same board, cut where the front board is cut.
+  if (profile.construction.base.rearPlinth === "row") {
     const rear = (k: number) => resolvedY(cabinets[k]!) + Math.min(...cabinets[k]!.columns.map((col) => col.depth));
     const own = (k: number) => !d.cabinets[k]!.removed?.includes("plinthRear");
     for (const ids of plinthRows(d, cabinets)) {

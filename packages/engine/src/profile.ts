@@ -149,7 +149,7 @@ export const ConstructionSchema = z.object({
      * front board is cut, where the backs are not on one line or the board differs), or one per cabinet (`cabinet`: each
      * cabinet set up on its own).
      */
-    rearPlinth: z.enum(["row", "cabinet"]).default("row"),
+    rearPlinth: z.enum(["row", "cabinet"]).default("cabinet"),
   }),
   doorGap: z.number().nonnegative().default(3),
   adjustableShelf: z.object({
