@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
 import { useI18n, type Messages } from "../../i18n";
 import { addCabinet, duplicateCabinet, schemaPathOf } from "../../lib/design-edit";
 import { handleRef, slotsOf } from "../../lib/editor/finish";
-import { putFascia, putFiller, putWorktop, type Put } from "../../lib/editor/unit-pieces";
+import { putFascia, putFiller, putWorktop, setPlinthBase, type Put } from "../../lib/editor/unit-pieces";
 import { frontSlots } from "../../lib/editor/hits";
 import { deleteSelection } from "../../lib/editor/actions";
 import { cabinetSelection, parentSelection, type Selection } from "../../lib/editor/selection";
@@ -165,14 +165,7 @@ function TrimPanel({ id }: { id: string }) {
       api.apply(e.design);
       api.selectTrim(e.id);
     };
-    const setBase = (patch: { height?: number; setback?: number }) => {
-      let next = design;
-      for (const c of under) {
-        const cab = next.cabinets.find((x) => x.id === c.id);
-        if (cab) next = updateCabinet(next, c.id, { base: { ...cab.base, kind: "plinth", ...patch } });
-      }
-      api.apply(next);
-    };
+    const setBase = (patch: { height?: number; setback?: number }) => api.apply(setPlinthBase(design, under.map((c) => c.id), patch));
     return (
       <>
         <Header title={u.plinth} info={u.plinthHint} onBack={back} onDelete={remove} />

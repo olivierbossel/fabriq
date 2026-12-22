@@ -41,7 +41,9 @@ import { WholeAddButtons } from "./AddCabinetButtons";
 import { SIDES } from "../../lib/editor/add-cabinet";
 import { PickerDialog } from "../shell/PickerDialog";
 import { CabinetSelect } from "../CabinetSelect";
-import { FurnitureElevation } from "../FurnitureElevation";
+import { FurnitureElevation, type WholeResize } from "../FurnitureElevation";
+import { dragGrip, gripsOf, wholeRects, type Grip } from "../../lib/editor/whole-grips";
+import { isMac } from "../../lib/window-settings";
 import { nudgeHole } from "../../lib/editor/cutouts";
 import { OptionCards } from "./OptionCards";
 import { SidePanel } from "./SidePanel";
@@ -107,6 +109,8 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
   const [recentBoards, setRecentBoards] = useState<string[]>([]);
   const [recentHandles, setRecentHandles] = useState<HandleRef[]>([]);
   const [askWidth, setAskWidth] = useState<{ cabinetId: string; width: number } | null>(null);
+  // How the columns follow a new width: the last way chosen in the width dialog, which a drag uses without asking.
+  const [widthRule, setWidthRule] = useState<Redistribution>("proportional");
   const [right, setRight] = useState<"3d" | "parts">("3d");
   const [single, setSingle] = useState<"2d" | "3d">("2d");
   const [hovered, setHovered] = useState<string | null>(null);
@@ -620,6 +624,43 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
     end: (keep: boolean) => (keep ? commit() : setDraft(null)),
   }), [design, profile, commit]);
 
+  // The grips of the selected cabinet or piece of the unit in the whole view: dragged, the change is a draft until the
+  // pointer is let go (one undo step); by key, each step is recorded.
+  const resizeSelect = useRef<string | undefined>(undefined);
+  const resize = useMemo((): WholeResize | null => {
+    if (!whole || tab === "back") return null;
+    const target = trim ? { trim } : sel.kind === "cabinet" ? { cabinet: cabinetId } : null;
+    if (!target) return null;
+    const name = (g: Grip) => {
+      const k = design.cabinets.findIndex((c) => c.id === g.target);
+      const what = k >= 0 ? t.editor.cabinetOption(k + 1, design.cabinets[k]!.name || g.target) : t.ed.unit[g.kind === "cabinet" ? "plinth" : g.kind];
+      return t.ed.resize[g.what](what);
+    };
+    const edit = (g: Grip, at: number) => dragGrip(design, build.cabinets, profile, g, at, widthRule);
+    return {
+      grips: gripsOf(design, build.cabinets, profile, target),
+      rects: wholeRects(design, build.cabinets),
+      name,
+      note: (g) => (g.kind === "cabinet" && (g.what === "width" || g.what === "left") && (design.cabinets.find((c) => c.id === g.target)?.columns.length ?? 0) > 1
+        ? t.ed.resize[widthRule === "last" ? "last" : "proportional"] : null),
+      to: (g, at) => {
+        const r = edit(g, at);
+        resizeSelect.current = r.select;
+        setDraft(wallUnitsFollow(design, r.design));
+      },
+      end: (keep) => {
+        if (!keep) return setDraft(null);
+        commit();
+        if (resizeSelect.current) setTrim(resizeSelect.current);
+      },
+      set: (g, at) => {
+        const r = edit(g, at);
+        apply(r.design);
+        if (r.select) setTrim(r.select);
+      },
+    };
+  }, [whole, tab, trim, sel.kind, cabinetId, design, build, profile, widthRule, t, commit, apply]);
+
   const elevation = (
     <section {...menu.area2d} aria-label={t.ed.panes.view2d} className="@container/view2d canvas-grid relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <div className="flex shrink-0 items-center gap-2 px-3 pt-3">
@@ -681,7 +722,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
           ? <><FurnitureElevation cabinets={shownBuild.cabinets} doorGap={profile.construction.doorGap} boards={profile.boards} fronts={tab !== "interior"}
               highlight={(src) => isTarget(pointed, src) || (trim ? isSelected(src) : sel.kind === "cabinet" ? src === cabinetId : isSelected(src))}
               litCabinet={menuCabinet ?? pointedCabinet} onHoverCabinet={setOverCabinet} onHoverSource={(src) => setOverPiece(src && trimIdOfSource(src) ? src : null)} onPick={openSource}
-              clashing={clashing} move={moveCabinet} fillOf={fillOf} roomy />
+              clashing={clashing} move={moveCabinet} resize={resize} fillOf={fillOf} roomy />
             {sel.kind === "cabinet" && !trim && !draft && <WholeAddButtons cabinetId={cabinetId} watch={[shown, tab, compact, single]} />}</>
           : <ElevationEditor cabinet={cabinet} ruler={ruler} onHover={setOverPiece} pointed={pointed} fillOf={fillOf} />}
       </div>
@@ -690,7 +731,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
       ) : (
         <p className="flex shrink-0 items-center gap-0.5 px-4 pb-1.5 text-2xs text-muted-foreground">
           <span className="min-w-0 truncate">{whole ? t.ed.wholeHint : t.ed.hint}</span>
-          <InfoTip label={whole ? t.ed.wholeHint : t.ed.hint}>{whole ? t.ed.wholeHintTip : t.ed.hintTip}</InfoTip>
+          <InfoTip label={whole ? t.ed.wholeHint : t.ed.hint}>{whole ? t.ed.wholeHintTip(isMac() ? "⌥" : "Alt") : t.ed.hintTip}</InfoTip>
         </p>
       )}
     </section>
@@ -762,7 +803,8 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
       )}
       {askWidth && (
         <WidthDialog from={design.cabinets.find((c) => c.id === askWidth.cabinetId)?.width ?? 0} to={askWidth.width} onClose={() => setAskWidth(null)}
-          onApply={(policy) => {
+          rule={widthRule} onApply={(policy) => {
+            setWidthRule(policy);
             onChange(setCabinetWidth(design, askWidth.cabinetId, askWidth.width, policy, profile));
             setAskWidth(null);
           }} />
@@ -772,9 +814,9 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
 }
 
 /** How a cabinet with several columns takes a new width: every column in proportion, or the right-hand one alone. */
-function WidthDialog({ from, to, onClose, onApply }: { from: number; to: number; onClose: () => void; onApply: (p: Redistribution) => void }) {
+function WidthDialog({ from, to, rule, onClose, onApply }: { from: number; to: number; rule: Redistribution; onClose: () => void; onApply: (p: Redistribution) => void }) {
   const { t, intl } = useI18n();
-  const [policy, setPolicy] = useState<Redistribution>("proportional");
+  const [policy, setPolicy] = useState<Redistribution>(rule);
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md">

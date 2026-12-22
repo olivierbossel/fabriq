@@ -14,7 +14,7 @@ export const editor3dDe: typeof editor3dEn = {
   hint: "Nische oder Teil anklicken",
   hintTip: "Nische anklicken zum Hinzufügen, Teil zum Bearbeiten. Ein Loch lässt sich ziehen. Esc geht eine Ebene höher.",
   wholeHint: "Korpus anklicken zum Bearbeiten",
-  wholeHintTip: "Das ganze Möbel. Der Korpus unter dem Zeiger leuchtet in 3D auf; anklicken (oder ] drücken oder im Menü wählen), um ihn allein zu sehen und zu bearbeiten. Einen Oberschrank ziehen, um ihn an der Wand zu verschieben.",
+  wholeHintTip: (alt: string) => `Das ganze Möbel. Der Korpus unter dem Zeiger leuchtet in 3D auf; anklicken (oder ] drücken oder im Menü wählen), um ihn allein zu sehen und zu bearbeiten. Einen Oberschrank ziehen, um ihn an der Wand zu verschieben. Einen Korpus oder ein Teil des Möbels wählen und die Griffe an seinen Kanten ziehen, um die Größe zu ändern (Pfeiltasten: 1 mm, Umschalt: 10 mm); Hilfslinien zeigen bündige Kanten, gleiche Größen und gleiche Abstände. ${alt} gedrückt halten: kein Einrasten.`,
 
   unit: {
     fascia: "Blende",
@@ -237,6 +237,19 @@ export const editor3dDe: typeof editor3dEn = {
     remove: "Korpus entfernen",
   },
 
+  resize: {
+    width: (n: string) => `Breite von ${n}`,
+    height: (n: string) => `Höhe von ${n}`,
+    left: (n: string) => `Linke Seite von ${n}`,
+    bottom: (n: string) => `Unterkante von ${n}`,
+    overhangLeft: (n: string) => `Überstand links von ${n}`,
+    overhangRight: (n: string) => `Überstand rechts von ${n}`,
+    thickness: (n: string) => `Stärke von ${n}`,
+    from: (n: string) => `Anfang von ${n}`,
+    to: (n: string) => `Ende von ${n}`,
+    proportional: "proportional",
+    last: "letzte Spalte",
+  },
   width: {
     title: "Breitenänderung",
     hint: "Wie die Spalten die Differenz aufteilen.",

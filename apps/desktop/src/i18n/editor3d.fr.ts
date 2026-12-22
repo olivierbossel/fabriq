@@ -16,7 +16,7 @@ export const editor3dFr: typeof editor3dEn = {
   hint: "Cliquez une niche ou une pièce",
   hintTip: "Cliquez une niche pour y ajouter, une pièce pour la modifier. Glissez un trou pour le déplacer. Échap remonte d’un niveau.",
   wholeHint: "Cliquez un caisson pour le modifier",
-  wholeHintTip: "Le meuble entier. Le caisson pointé s’allume en 3D ; cliquez-le (ou appuyez sur ], ou choisissez-le dans le menu) pour le voir seul et le modifier. Faites glisser un meuble haut pour le déplacer le long du mur.",
+  wholeHintTip: (alt: string) => `Le meuble entier. Le caisson pointé s’allume en 3D ; cliquez-le (ou appuyez sur ], ou choisissez-le dans le menu) pour le voir seul et le modifier. Faites glisser un meuble haut pour le déplacer le long du mur. Sélectionnez un caisson ou une pièce du meuble et tirez les poignées de ses bords pour le redimensionner (flèches : 1 mm, Maj : 10 mm) ; des repères montrent les bords alignés, les tailles égales et les écarts égaux. Maintenez ${alt} pour ne pas aimanter.`,
 
   unit: {
     fascia: "Bandeau",
@@ -239,6 +239,19 @@ export const editor3dFr: typeof editor3dEn = {
     remove: "Supprimer le caisson",
   },
 
+  resize: {
+    width: (n: string) => `Largeur de ${n}`,
+    height: (n: string) => `Hauteur de ${n}`,
+    left: (n: string) => `Côté gauche de ${n}`,
+    bottom: (n: string) => `Bas de ${n}`,
+    overhangLeft: (n: string) => `Débord gauche de ${n}`,
+    overhangRight: (n: string) => `Débord droit de ${n}`,
+    thickness: (n: string) => `Épaisseur de ${n}`,
+    from: (n: string) => `Début de ${n}`,
+    to: (n: string) => `Fin de ${n}`,
+    proportional: "en proportion",
+    last: "dernière colonne",
+  },
   width: {
     title: "Changement de largeur",
     hint: "Comment les colonnes se partagent la différence.",

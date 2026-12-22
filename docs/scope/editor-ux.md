@@ -200,6 +200,14 @@ Module mode (cabinet selected)
 
 *timbr:* snap to whole mm by default, to the 32 mm pitch for adjustable shelves, and to equal shares when within a few mm. Show a live dimension label while dragging. Hold Alt to disable snapping.
 
+**Fabriq, the whole unit.** In the front view of the whole unit, the selected cabinet or piece of the unit has grips on its edges (`lib/editor/whole-grips.ts`):
+- a floor cabinet: its right side (width; the cabinets after it move along, the wall units over them follow) and its top (height);
+- a wall unit or a cabinet standing on another: all four sides (the left side keeps the right one in place, the bottom keeps the top);
+- a plinth front: its top (the plinth height of every cabinet over it) and its ends, which go from one cabinet side to another (a shorter run leaves the rest without a board, or to a new one);
+- a fascia: its top and its ends; a filler: its outer side; a worktop: its overhangs at both ends and its thickness.
+
+A cabinet's new width is shared among its columns by the rule last chosen in the width dialog ("in proportion" at first), named beside the live size. While dragging, guides (`lib/editor/guides.ts`) snap within 8 px and are drawn: an edge in line with another piece's edge (dashed line), the same width or height as a piece of the same family ("=" on each), the same gap between wall units of a row as between two others ("=" in each gap). Nothing snaps to what moves along with the edge. Alt turns snapping off; Escape puts everything back; letting go records one undo step. Each grip is a slider for the keyboard: arrows move it by 1 mm (Shift: 10 mm), or a run's end to the next cabinet side.
+
 ## 5. Exact value entry
 
 - Number fields with steppers in inspectors; Enter or blur applies.

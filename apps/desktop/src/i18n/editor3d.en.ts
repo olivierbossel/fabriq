@@ -13,7 +13,7 @@ export const editor3dEn = {
   hint: "Click a niche or a piece",
   hintTip: "Click a niche to add to it, a piece to edit it. Drag a hole to move it. Esc goes up one level.",
   wholeHint: "Click a cabinet to edit it",
-  wholeHintTip: "The whole unit. Pointing at a cabinet lights it in 3D; click it (or press ], or pick it in the menu) to see it alone and edit it. Drag a wall unit to move it along the wall.",
+  wholeHintTip: (alt: string) => `The whole unit. Pointing at a cabinet lights it in 3D; click it (or press ], or pick it in the menu) to see it alone and edit it. Drag a wall unit to move it along the wall. Select a cabinet or a piece of the unit and drag the grips on its edges to resize it (arrow keys: 1 mm, Shift: 10 mm); guides show aligned edges, equal sizes and equal gaps. Hold ${alt} for no snapping.`,
 
   unit: {
     fascia: "Fascia",
@@ -236,6 +236,19 @@ export const editor3dEn = {
     remove: "Remove cabinet",
   },
 
+  resize: {
+    width: (n: string) => `Width of ${n}`,
+    height: (n: string) => `Height of ${n}`,
+    left: (n: string) => `Left side of ${n}`,
+    bottom: (n: string) => `Bottom of ${n}`,
+    overhangLeft: (n: string) => `Left overhang of ${n}`,
+    overhangRight: (n: string) => `Right overhang of ${n}`,
+    thickness: (n: string) => `Thickness of ${n}`,
+    from: (n: string) => `Start of ${n}`,
+    to: (n: string) => `End of ${n}`,
+    proportional: "in proportion",
+    last: "last column",
+  },
   width: {
     title: "Width change",
     hint: "How the columns share the difference.",

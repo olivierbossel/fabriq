@@ -14,7 +14,7 @@ export const editor3dIt: typeof editor3dEn = {
   hint: "Clic su nicchia o pezzo",
   hintTip: "Clic su una nicchia per aggiungere, su un pezzo per modificarlo. Trascina un foro per spostarlo. Esc risale di un livello.",
   wholeHint: "Clic su un modulo per modificarlo",
-  wholeHintTip: "Il mobile intero. Il modulo puntato si illumina in 3D; cliccalo (o premi ], o sceglilo nel menu) per vederlo da solo e modificarlo. Trascina un pensile per spostarlo lungo la parete.",
+  wholeHintTip: (alt: string) => `Il mobile intero. Il modulo puntato si illumina in 3D; cliccalo (o premi ], o sceglilo nel menu) per vederlo da solo e modificarlo. Trascina un pensile per spostarlo lungo la parete. Seleziona un modulo o un pezzo del mobile e trascina le maniglie sui suoi bordi per ridimensionarlo (frecce: 1 mm, Maiusc: 10 mm); le guide mostrano bordi allineati, misure uguali e distanze uguali. Tieni premuto ${alt} per non agganciare.`,
 
   unit: {
     fascia: "Fascia",
@@ -237,6 +237,19 @@ export const editor3dIt: typeof editor3dEn = {
     remove: "Elimina modulo",
   },
 
+  resize: {
+    width: (n: string) => `Larghezza di ${n}`,
+    height: (n: string) => `Altezza di ${n}`,
+    left: (n: string) => `Lato sinistro di ${n}`,
+    bottom: (n: string) => `Base di ${n}`,
+    overhangLeft: (n: string) => `Sporgenza sinistra di ${n}`,
+    overhangRight: (n: string) => `Sporgenza destra di ${n}`,
+    thickness: (n: string) => `Spessore di ${n}`,
+    from: (n: string) => `Inizio di ${n}`,
+    to: (n: string) => `Fine di ${n}`,
+    proportional: "in proporzione",
+    last: "ultima colonna",
+  },
   width: {
     title: "Modifica larghezza",
     hint: "Come le colonne si dividono la differenza.",
