@@ -103,13 +103,16 @@ export function ElevationEditor({ cabinet: c, ruler, onHover, pointed = null, fi
 
   // The scale stays the one of the drag's start while dragging (a live width change would move the grip under the pointer).
   const scaleRef = useRef(0);
-  const fit = Math.max(0, Math.min((size.w - M.left - M.right) / (c.width + c.fillers.left + c.fillers.right), (size.h - M.top - M.bottom) / c.height));
+  const g = useMemo(() => elevationGeometry(c), [c]);
+  // What stands on the cabinet (its fascia, the worktop on a wall unit's base) is drawn above it, so the drawing fits it too.
+  const over = Math.max(0, ...g.unit.map((r) => r.z + r.h - c.height));
+  const fit = Math.max(0, Math.min((size.w - M.left - M.right) / (c.width + c.fillers.left + c.fillers.right), (size.h - M.top - M.bottom) / (c.height + over)));
   // A grip held: the drawing keeps its scale, origin and top (the cabinet's width or height changes under the pointer).
   const [frozen, setFrozen] = useState<{ s: number; ox: number; oy: number; H: number } | null>(null);
   const liveS = drag ? scaleRef.current || fit : fit;
   if (!drag && !frozen) scaleRef.current = fit;
   const liveOx = M.left + c.fillers.left * liveS + Math.max(0, (size.w - M.left - M.right - (c.width + c.fillers.left + c.fillers.right) * liveS) / 2);
-  const liveOy = M.top + Math.max(0, (size.h - M.top - M.bottom - c.height * liveS) / 2);
+  const liveOy = M.top + over * liveS + Math.max(0, (size.h - M.top - M.bottom - (c.height + over) * liveS) / 2);
   const s = frozen?.s ?? liveS;
   const ox = frozen?.ox ?? liveOx;
   const oy = frozen?.oy ?? liveOy;
@@ -119,7 +122,6 @@ export function ElevationEditor({ cabinet: c, ruler, onHover, pointed = null, fi
   const Y = (z: number) => oy + (H - z) * s;
   const toMm = (px: number, py: number) => ({ x: (px - ox) / s, z: H - (py - oy) / s });
 
-  const g = useMemo(() => elevationGeometry(c), [c]);
   const targets = useMemo(() => editorTargets(c), [c]);
   const holes = useMemo(() => holeTargets(c).holes, [c]);
   const matcher = useMemo(() => selectionMatcher(api.design, api.selection), [api.design, api.selection]);
@@ -599,7 +601,7 @@ export function ElevationEditor({ cabinet: c, ruler, onHover, pointed = null, fi
   /* Dimensions --------------------------------------------------------------------------------------------------------- */
   const dimY = Y(0) + 30;
   const dimX = X(-c.fillers.left) - 30;
-  const colDimY = oy - 18;
+  const colDimY = Y(c.height + over) - 18;
   const label = (k: string, x: number, y: number, value: number, what: string, onType: ((v: number) => void) | null, vertical = false) => (
     <button key={k} type="button" data-tip={onType ? t.ed.doubleClickToType : undefined}
       className={cn("absolute z-[5] -translate-1/2 rounded-sm bg-card/85 px-1 text-2xs text-muted-foreground tabular-nums", onType && "hover:bg-accent hover:text-foreground", vertical && "-rotate-90")}

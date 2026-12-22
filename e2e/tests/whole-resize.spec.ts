@@ -251,3 +251,20 @@ test.describe("Resizing a cabinet shown alone", () => {
     await expect(live(page)).toContainText(/= \d · Wall unit/);
   });
 });
+
+test("a cabinet shown alone fits its fascia too: nothing of it is under the toolbar", async ({ app, page }) => {
+  await kitchen(app);
+  // From the whole view, "]" shows the cabinet picked alone.
+  await pickCabinet(page, /Wall 1/);
+  await page.keyboard.press("]");
+  await expect(page.getByRole("img", { name: /^Front view of the whole furniture/ })).toHaveCount(0);
+  await expect(editor(page).getByRole("combobox", { name: "Cabinet", exact: true })).toContainText("Wall 1");
+  // A short window: the height of the cabinet and its fascia sets the scale.
+  await page.setViewportSize({ width: 1600, height: 650 });
+  await expect.poll(async () => (await region(page).boundingBox())!.height).toBeLessThan(600);
+  const fascia = (await drawn(page, "f1").boundingBox())!;
+  const bar = (await editor(page).getByRole("combobox", { name: "Cabinet", exact: true }).boundingBox())!;
+  expect(fascia.y).toBeGreaterThan(bar.y + bar.height);
+  const area = (await region(page).boundingBox())!;
+  expect(fascia.y).toBeGreaterThan(area.y);
+});
