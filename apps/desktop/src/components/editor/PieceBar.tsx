@@ -45,7 +45,7 @@ export function PieceBar({ target, onTurn, onTurnFronts, texture, onTexture, onG
           {onTurnFronts && (
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button type="button" variant="ghost" size="sm" className="text-xs" aria-keyshortcuts={ariaKeys(k.turnFronts)} onClick={onTurnFronts}>{g.allFronts}</Button>
+                <Button type="button" variant="ghost" size="sm" className="gap-1.5 text-xs" aria-keyshortcuts={ariaKeys(k.turnFronts)} onClick={onTurnFronts}><RotateCwSquare />{g.allFronts}</Button>
               </TooltipTrigger>
               <TooltipContent><TipWithKeys label={g.allFrontsHint} keys={k.turnFronts} /></TooltipContent>
             </Tooltip>

@@ -118,6 +118,14 @@ describe("the menu of a piece", () => {
     expect(JSON.stringify(m.applied())).toContain("lift_up");
     expect(m.find("cabinet", "duplicate")).toBeDefined();
   });
+  it("gives the grain of all the fronts the icon of the grain of one", () => {
+    const door = build(sampleDesign).parts.find((p) => p.role === "door")!;
+    const m = menu(sampleDesign, hitOfSource(sampleDesign, build(sampleDesign), door.sources[0]!, { source: door.sources[0]!, role: "door" }));
+    const all = (list: readonly MenuEntry[]): MenuItem[] => tidy(list).flatMap((x) => (x === "-" ? [] : [x, ...all(x.children ?? [])]));
+    const [one, every] = ["turnGrain", "turnFronts"].map((cid) => all(m.spec.items).find((x) => x.id === cid));
+    expect(every?.icon).toBeDefined();
+    expect(every?.icon).toBe(one?.icon);
+  });
   it("puts a moved handle back to its preset, and offers it only when the handle was moved", () => {
     const door = build(sampleDesign).parts.find((p) => p.role === "door")!;
     const hit = hitOfSource(sampleDesign, build(sampleDesign), door.sources[0]!);

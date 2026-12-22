@@ -236,7 +236,7 @@ function finishLines(c: DesignMenuContext): MenuEntry[] {
   const unit = trimIdOfSource(target.pieces[0]?.source ?? "");
   return [
     withCommand(c, "turnGrain", { icon: RotateCwSquare, ...(target.turnable ? {} : { reason: t.ed.grain.fixed }) }),
-    GRAIN_FRONTS.has(target.line.role) && withCommand(c, "turnFronts"),
+    GRAIN_FRONTS.has(target.line.role) && withCommand(c, "turnFronts", { icon: RotateCwSquare }),
     !!c.texture && withCommand(c, "pieceTexture", { icon: Paintbrush, label: t.cm.texture }),
     !!c.texture?.own && { id: "groupTexture", label: t.ed.piece.group, icon: Undo2, run: () => c.groupTexture(target.pieces) },
     !!unit && { id: "panel", label: t.ed.piece.panel, icon: Layers, run: () => c.openPanel(unit) },

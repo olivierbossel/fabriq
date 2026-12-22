@@ -80,7 +80,7 @@ export const shortcutsFr: typeof shortcutsEn = {
     backPanel: "Panneau de dos",
     equalise: "Largeurs égales",
     turnGrain: "Inverser le fil",
-    turnFronts: "Inverser le fil, toutes les façades",
+    turnFronts: "Inverser le fil (toutes)",
     pieceTexture: "Texture de la pièce",
     columnHeight: "Hauteur de colonne",
     columnDepth: "Profondeur de colonne",
