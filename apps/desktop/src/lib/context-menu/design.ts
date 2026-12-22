@@ -1,10 +1,10 @@
 import {
   addColumnAt, addPlinth, copyCabinet, copyNiche, isCabinetBoard, joinPlinth, joinTrim, lookup, merge, mirrorCabinet, missingBoards, moveCabinet, onPlinth, pasteCabinet, pasteNiche,
-  alignDepths, depthPositionOf, pieceEdges, setDepthPosition, setPieceEdges, plinthBeside, plinthRun, putBoardBack, removeCabinet, resolveHandle, setFront, setHandleOffset, splitPlinth, splitTrim, trimBeside, trimRun, updateElement, updateNode, worktopOver,
+  alignDepths, depthPositionOf, pieceEdges, setDepthPosition, setPieceEdges, trimIdOfSource, plinthBeside, plinthRun, putBoardBack, removeCabinet, resolveHandle, setFront, setHandleOffset, splitPlinth, splitTrim, trimBeside, trimRun, updateElement, updateNode, worktopOver,
   type Build, type CabinetSide, type Clip, type CompanyProfile, type Design, type DesignRef, type FrontKind, type PieceRef,
 } from "@timbr/engine";
 import {
-  AlignVerticalJustifyEnd, Blinds, ClipboardPaste, Columns2, Copy, CopyPlus, DoorOpen, Eraser, Eye, FlipHorizontal2, Focus, GripHorizontal, Link2, List, MoveHorizontal, MoveLeft, MoveRight, Package, PackagePlus, Paintbrush, PanelTop, Plus, RotateCcw, RotateCwSquare,
+  AlignVerticalJustifyEnd, Blinds, ClipboardPaste, Layers, Columns2, Copy, CopyPlus, DoorOpen, Eraser, Eye, FlipHorizontal2, Focus, GripHorizontal, Link2, List, MoveHorizontal, MoveLeft, MoveRight, Package, PackagePlus, Paintbrush, PanelTop, Plus, RotateCcw, RotateCwSquare,
   Rows3, Scissors, Settings2, Shirt, SquareDashed, SquareStack, Trash2, Undo2, type LucideIcon,
 } from "lucide-react";
 import type { Messages } from "../../i18n";
@@ -50,6 +50,8 @@ export interface DesignMenuContext {
   groupTexture: (pieces: readonly PieceRef[]) => void;
   /** Opens the edges of single pieces. */
   openEdges: (pieces: readonly PieceRef[]) => void;
+  /** Opens the panel picker of a piece of the unit. */
+  openPanel: (id: string) => void;
   copied: (c: Clip, what: string) => void;
 }
 
@@ -231,11 +233,13 @@ function nicheMenu(c: DesignMenuContext, hit: Extract<DesignHit, { kind: "niche"
 function finishLines(c: DesignMenuContext): MenuEntry[] {
   const { t, target } = c;
   if (!target) return [];
+  const unit = trimIdOfSource(target.pieces[0]?.source ?? "");
   return [
     withCommand(c, "turnGrain", { icon: RotateCwSquare, ...(target.turnable ? {} : { reason: t.ed.grain.fixed }) }),
     GRAIN_FRONTS.has(target.line.role) && withCommand(c, "turnFronts"),
     !!c.texture && withCommand(c, "pieceTexture", { icon: Paintbrush, label: t.cm.texture }),
     !!c.texture?.own && { id: "groupTexture", label: t.ed.piece.group, icon: Undo2, run: () => c.groupTexture(target.pieces) },
+    !!unit && { id: "panel", label: t.ed.piece.panel, icon: Layers, run: () => c.openPanel(unit) },
     { id: "edges", label: t.edging.piece.menu, icon: SquareDashed, run: () => c.openEdges(target.pieces) },
     !!pieceEdges(c.design, target.pieces[0]!) && { id: "followRules", label: t.edging.piece.follow, icon: Undo2, run: () => c.apply(setPieceEdges(c.design, target.pieces, null)) },
     !!c.showPart && { id: "part", label: t.cm.inParts, icon: List, run: () => c.showPart!(target.line.id) },

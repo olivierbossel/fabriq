@@ -32,6 +32,7 @@ export const editor3dIt: typeof editor3dEn = {
     rear: "Dietro",
     board: "Pannello",
     boardDefault: (name: string) => `Come i frontali (${name})`,
+    boardCarcass: (name: string) => `Come la struttura (${name})`,
     cut: "Taglia dopo",
     cutPick: "Scegli un modulo",
     cutHint: "Crea due tavole, modificabili una per una.",
@@ -308,6 +309,9 @@ export const editor3dIt: typeof editor3dEn = {
     textureHint: "Un’altra texture solo su questo pezzo",
     own: "Texture propria",
     group: "Torna alla texture del gruppo",
+    panel: "Pannello…",
+    panelHint: "Un altro pannello per questo pezzo: materiale, spessore e prezzo. La texture resta.",
+    panelName: "Pannello",
   },
 
   grain: {

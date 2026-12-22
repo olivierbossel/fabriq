@@ -160,6 +160,11 @@ Module mode (cabinet selected)
 4. One cabinet: Dimensions › Thicknesses, the same selects over the workshop's ("19 mm · workshop" gives it back). Uprights show with two columns or more. The boards inside each column stay where they are in the cabinet; columns of a given width keep it, the last one giving way. History: "Thickness · Top".
 5. The 2D drawing, the 3D view, the drilling, the parts list and the cut list follow each piece's thickness.
 
+### 3.8d Panel of the pieces of the unit
+1. The plinth front, the fascia, the fillers and the worktop take, by default, the panel of their cabinet: the fronts' for the fascia, the fillers and the worktop, the carcass's for the plinth front.
+2. Another panel: the "Board" select in the piece's side panel, or "Panel…" in the piece bar and its right-click menu (the panel picker, "Use default" back to the usual one). The piece keeps its own texture.
+3. The rear plinth board stays on the carcass board. A plinth front's panel goes with it when it starts under another cabinet, is cut or joined. History: "Filler · Panel", "Plinth front · Panel".
+
 ### 3.9 Open doors
 1. The doors toggle appears in the bottom toolbar once the cabinet has a front.
 2. Module mode opens doors in 3D automatically so the interior is visible.

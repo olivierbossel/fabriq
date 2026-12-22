@@ -72,8 +72,9 @@ export function ColourField({ sel, slot, label }: { sel: Selection; slot: Materi
   );
 }
 
-function ColourPicker({ sel, slot, title, current, inherited, boards, onClose, onApply }: {
-  sel: Selection;
+/** The panel picker: swatches by kind, a preview and, for a selection inside a cabinet, the apply scope (none without `sel`). */
+export function ColourPicker({ sel, slot, title, current, inherited, boards, onClose, onApply }: {
+  sel: Selection | null;
   slot: MaterialSlot;
   title: string;
   current: string | null;
@@ -90,7 +91,7 @@ function ColourPicker({ sel, slot, title, current, inherited, boards, onClose, o
   const [adding, setAdding] = useState(false);
   const board = boards.find((b) => b.id === pick);
   const groupName = (kind: string) => (kind === "generic" ? t.panels.group : t.profileEditor.boardKind[kind] ?? kind);
-  const whole = sel.kind === "cabinet" || sel.kind === "upright";
+  const whole = !sel || sel.kind === "cabinet" || sel.kind === "upright";
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent onOpenAutoFocus={focusChosen} className="grid max-h-[calc(100vh-4rem)] max-w-[min(52rem,calc(100vw-4rem))] grid-rows-[auto_minmax(0,1fr)_auto] gap-5 sm:max-w-[min(52rem,calc(100vw-4rem))]">

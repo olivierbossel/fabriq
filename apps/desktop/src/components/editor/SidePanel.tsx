@@ -4,7 +4,7 @@ import {
   addColumnAt, columnMinWidth, setTopSlope, slopeHeightRange, slopeOf, columnSizeRange, equaliseColumns, setCabinetSize, setColumnSize, lookup, merge, mirrorCabinet, moveElement, nudgeUpright, remove, resolvedNodeOf, setColumnWidth, setFront, setNodeSize, split,
   addPlinth, isRaised, holdsCarcass, missingBoards, putBoardBack, removeCabinet, fillersOf, joinPlinth, joinTrim, onPlinth, plinthBeside, plinthRun, setPlinthRun, splitPlinth, setFiller, setTrimRun, splitTrim, trimBeside, trimRun, unitSource, updateTrim, worktopOver, pathOfRef, TEMPLATE_IDS, updateCabinet, updateElement, type Design, type PlinthEdit, type TrimRun, type DesignRef, type Element, type Front, type FrontKind, type MaterialSlot,
   type ResolvedCabinet, type TemplateId, dimensionStandard, gridHeights, gridWidths, type DimensionSystem, depthPositionOf, setDepthPosition, type DepthPosition,
-  THICKNESS_KINDS, askedThickness, carcassThickness, setCabinetThickness,
+  THICKNESS_KINDS, askedThickness, carcassThickness, setCabinetThickness, unitPieceBoard,
 } from "@timbr/engine";
 import {
   ArrowLeft, ChevronRight, Copy, FlipHorizontal2, Layers, Move3d, PaintBucket, PanelTop, Plus, Settings2, SquareDashedBottom, Trash2, Wrench, type LucideIcon,
@@ -21,7 +21,7 @@ import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 import { useI18n, type Messages } from "../../i18n";
 import { addCabinet, duplicateCabinet, schemaPathOf } from "../../lib/design-edit";
-import { boardsForSlot, handleRef, slotsOf } from "../../lib/editor/finish";
+import { handleRef, slotsOf } from "../../lib/editor/finish";
 import { putFascia, putFiller, putWorktop, type Put } from "../../lib/editor/unit-pieces";
 import { frontSlots } from "../../lib/editor/hits";
 import { deleteSelection } from "../../lib/editor/actions";
@@ -42,6 +42,7 @@ import { Measure, MmField, Stepper } from "./fields";
 import { OPEN_PANEL_EVENT, slopeBlocked, slopeTop } from "../../lib/editor/slope";
 import { Group, OptionCards } from "./OptionCards";
 import { Segmented, SelectField } from "../Field";
+import { UnitBoardField } from "./UnitPanel";
 import { cabinetKindBase, panelToAdd, thicknessChoices } from "../../lib/thicknesses";
 import { Picture, type PictureName } from "./pictures";
 
@@ -185,6 +186,7 @@ function TrimPanel({ id }: { id: string }) {
             onCut: (after) => edit(splitPlinth(design, cabinets, id, after)),
             onJoin: plinthBeside(design, cabinets, id) ? () => edit(joinPlinth(design, cabinets, id)) : null,
           })}
+          <UnitBoardField id={id} />
         </Body>
       </>
     );
@@ -198,6 +200,7 @@ function TrimPanel({ id }: { id: string }) {
           {facts && <p className="text-sm text-muted-foreground">{facts}</p>}
           <MmField label={u.width} value={trim.width} min={1} max={300} onCommit={(v) => api.apply(updateTrim(design, id, { width: v }))} />
           {cabinetSelect(u.beside, trim.cabinet, design.cabinets.map((c) => c.id), (v) => api.apply(updateTrim(design, id, { cabinet: v })))}
+          <UnitBoardField id={id} />
           <div className="grid gap-1.5">
             <Label className="text-xs text-muted-foreground">{u.side}</Label>
             <Segmented label={u.side} value={trim.side} onChange={(side) => api.apply(updateTrim(design, id, { side }))} className="w-full [&>*]:flex-1"
@@ -219,9 +222,7 @@ function TrimPanel({ id }: { id: string }) {
 
   if (trim.kind === "worktop") {
     const resolved = api.build.cabinets.find((c) => c.worktop?.id === id)?.worktop;
-    const boards = boardsForSlot(api.profile.boards, "front");
-    const usual = api.profile.boards.find((b) => b.id === api.build.cabinets.find((c) => c.id === trim.cabinets[0])?.frontBoardId);
-    const own = trim.material ? api.profile.boards.find((b) => b.id === trim.material!.boardId) : usual;
+    const own = api.profile.boards.find((b) => b.id === unitPieceBoard(design, api.build.cabinets, id)?.boardId);
     const overhang = (side: "front" | "back" | "left" | "right", v: number) => {
       const next = { ...trim.overhang, [side]: v };
       if (v === 0) delete next[side];
@@ -242,16 +243,7 @@ function TrimPanel({ id }: { id: string }) {
             </div>
           </Group>
           {runFields}
-          <div className="grid gap-1.5">
-            <Label className="text-xs text-muted-foreground">{u.board}</Label>
-            <Select value={trim.material?.boardId ?? "default"} onValueChange={(v) => api.apply(updateTrim(design, id, { material: v === "default" ? undefined : { boardId: v } }))}>
-              <SelectTrigger size="sm" aria-label={u.board} className="w-full min-w-0"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="default">{u.boardDefault(usual?.name ?? "")}</SelectItem>
-                {boards.map((b) => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
+          <UnitBoardField id={id} />
         </Body>
       </>
     );
@@ -264,6 +256,7 @@ function TrimPanel({ id }: { id: string }) {
         {facts && <p className="text-sm text-muted-foreground">{facts}</p>}
         <MmField label={u.height} value={trim.height} min={1} max={1000} guess={`${path}.height`} onCommit={(v) => api.apply(updateTrim(design, id, { height: v }))} />
         {runFields}
+        <UnitBoardField id={id} />
       </Body>
     </>
   );

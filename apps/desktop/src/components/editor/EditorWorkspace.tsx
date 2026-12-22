@@ -32,6 +32,7 @@ import { CABINET_PANELS, EditorContext, type CabinetPanel, type EditorApi, type 
 import { SHOW_PART_3D_EVENT } from "./show-part";
 import { useDesignMenu } from "./useDesignMenu";
 import { PieceBar } from "./PieceBar";
+import { UnitPanelDialog, unitPieceOf } from "./UnitPanel";
 import { PieceTextureDialog } from "../textures/PieceTextureDialog";
 import { PieceEdgesDialog } from "../edging/PieceEdgesDialog";
 import { pieceTexture, resetPieceTexture, takesTexture } from "../../lib/editor/piece-texture";
@@ -354,6 +355,13 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
   const turnAllFronts = () => turn(turnFronts(design, build, profile, whole ? null : cabinetId));
   // The edges of the targeted piece alone, over the workshop's rules.
   const [edging, setEdging] = useState<readonly PieceRef[] | null>(null);
+  // The panel of a piece of the unit.
+  const [panelOf, setPanelOf] = useState<string | null>(null);
+  const targetUnit = target ? unitPieceOf(target.pieces) : null;
+  const openPanel = (id: string | null = targetUnit) => {
+    if (!id || !current || draft) return false;
+    setPanelOf(id);
+  };
   const openEdges = (pieces: readonly PieceRef[] | undefined = target?.pieces) => {
     if (!pieces?.length || !current || draft) return false;
     setEdging(pieces);
@@ -582,6 +590,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
     removeTrim: removePiece, showCabinet, showPart: compact ? null : showPart,
     groupTexture: (pieces) => turn(resetPieceTexture(design, pieces)),
     openEdges: (pieces) => openEdges(pieces),
+    openPanel: (id) => openPanel(id),
   });
   const preview3d = (
     <ErrorBoundary fallback={<p className="absolute inset-x-4 top-16 text-xs text-foreground" role="status">{t.preview3d.unavailable}</p>}>
@@ -592,7 +601,8 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
           {CHECKS_UI && <WarningsPanel design={design} build={build} onSelect={setSelection} />}
           {target && (
             <PieceBar target={target} onTurn={turnTarget} onTurnFronts={GRAIN_FRONTS.has(target.line.role) ? turnAllFronts : null}
-              texture={textured} onTexture={openTexture} onGroupTexture={() => turn(resetPieceTexture(design, target.pieces))} onEdges={() => openEdges()} onDelete={removeSelected} />
+              texture={textured} onTexture={openTexture} onGroupTexture={() => turn(resetPieceTexture(design, target.pieces))}
+              onPanel={targetUnit ? () => openPanel() : null} onEdges={() => openEdges()} onDelete={removeSelected} />
           )}
         </Preview3D>
       </Suspense>
@@ -733,6 +743,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
           { id: "all", label: t.project.wholeUnit, detail: t.project.cabinets(shownBuild.cabinets.length) },
           ...shownBuild.cabinets.map((c, i) => ({ id: c.id, label: t.editor.cabinetOption(i + 1, c.name || c.id), detail: `${mm(c.width, intl)} × ${mm(c.height, intl)} × ${mm(c.depth, intl)}` })),
         ]} />
+      {panelOf && <UnitPanelDialog id={panelOf} onClose={() => setPanelOf(null)} />}
       {edging && (
         <PieceEdgesDialog design={design} profile={profile} build={build} pieces={edging} onClose={() => setEdging(null)}
           onApply={(next) => latest.current.apply(next)} />

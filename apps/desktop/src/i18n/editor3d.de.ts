@@ -32,6 +32,7 @@ export const editor3dDe: typeof editor3dEn = {
     rear: "Hinten",
     board: "Platte",
     boardDefault: (name: string) => `Wie die Fronten (${name})`,
+    boardCarcass: (name: string) => `Wie der Korpus (${name})`,
     cut: "Trennen nach",
     cutPick: "Korpus wählen",
     cutHint: "Ergibt zwei Bretter, einzeln bearbeitbar.",
@@ -308,6 +309,9 @@ export const editor3dDe: typeof editor3dEn = {
     textureHint: "Eine andere Textur nur auf diesem Teil",
     own: "Eigene Textur",
     group: "Zurück zur Textur der Gruppe",
+    panel: "Platte…",
+    panelHint: "Eine andere Platte für dieses Teil: Material, Stärke und Preis. Die Textur bleibt.",
+    panelName: "Platte",
   },
 
   grain: {

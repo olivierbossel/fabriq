@@ -31,6 +31,10 @@ describe("names of the changes of the furniture", () => {
     expect(edited((d) => { d.cabinets[0]!.depthPosition = "back"; }).text).toMatch(/· Position in depth/);
   });
 
+  it("the panel of a piece of the unit", () => {
+    expect(edited((d) => { d.cabinets[0]!.base = { kind: "plinth", material: { boardId: "W1000-16" } }; }).text).toMatch(/Plinth front · Panel/);
+  });
+
   it("the thickness of a kind of piece", () => {
     expect(edited((d) => { d.cabinets[0]!.thicknesses = { top: 22 }; }).text).toMatch(/· Thickness · Top/);
   });

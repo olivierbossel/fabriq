@@ -85,7 +85,7 @@ function unitLabel(c: LabelContext, was: Unit, unit: Unit): ChangeLabel {
     const trim = trimsNow.find((x) => !same(known.get(x.id), x));
     if (trim) {
       const keys = differing(known.get(trim.id)!, trim);
-      const what = keys.includes("turned") ? `${trimName(trim)} · ${h.things.grain}` : keys.includes("edges") ? `${trimName(trim)} · ${t.edging.piece.button}` : keys.includes("finish") || keys.includes("material") ? `${trimName(trim)} · ${h.things.colours}` : trimName(trim);
+      const what = keys.includes("turned") ? `${trimName(trim)} · ${h.things.grain}` : keys.includes("edges") ? `${trimName(trim)} · ${t.edging.piece.button}` : keys.includes("material") ? `${trimName(trim)} · ${t.ed.piece.panelName}` : keys.includes("finish") ? `${trimName(trim)} · ${h.things.colours}` : trimName(trim);
       return piece(h.changed(what), { source: unitSource(trim.id) });
     }
     if (touched[0]) return piece(h.moved(name(b, touched[0])), { cabinet: touched[0].id });
@@ -119,7 +119,13 @@ function unitLabel(c: LabelContext, was: Unit, unit: Unit): ChangeLabel {
   if (keys.includes("materials")) return piece(h.changed(of(h.things.colours)), at);
   if (keys.includes("handle")) return piece(h.changed(of(h.things.handles)), at);
   if (keys.some((k) => k === "hardware" || k === "feet" || k === "hangers")) return piece(h.changed(of(h.things.hardware)), at);
-  if (keys.includes("base")) return piece(h.changed(of(h.things.base)), at);
+  if (keys.includes("base")) {
+    // The plinth front's panel is a piece of the unit.
+    const { material: a, ...was } = prev.base ?? { kind: "plinth" };
+    const { material: b, ...now } = own.base ?? { kind: "plinth" };
+    if (!same(a, b) && same(was, now)) return piece(h.changed(`${t.ed.unit.plinth} · ${t.ed.piece.panelName}`), { source: unitSource(`plinth-${own.id}`) });
+    return piece(h.changed(of(h.things.base)), at);
+  }
   if (keys.includes("top")) return piece(h.changed(of(h.things.top)), at);
   if (keys.includes("back")) return piece(h.changed(of(h.things.back)), at);
   return piece(h.changed(keys.includes("doubleSided") ? of(h.things.options) : label), at);

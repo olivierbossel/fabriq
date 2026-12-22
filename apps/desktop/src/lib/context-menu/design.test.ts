@@ -22,7 +22,7 @@ function menu(design: Design, hit: DesignHit, more: Partial<DesignMenuContext> =
     t: en, design, profile, build: b, whole: true, hasGlass: true, clip: null,
     command: (cid) => ({ id: cid, label: cid }), titleOf: (s) => s.kind,
     target: grainTarget(b, profile, "piece" in hit ? hit.piece ?? null : null, null), texture: { own: false },
-    apply: vi.fn(), selectTrim: vi.fn(), removeTrim: vi.fn(), showCabinet: vi.fn(), showPart: vi.fn(), openHandles: vi.fn(), groupTexture: vi.fn(), openEdges: vi.fn(), copied: vi.fn(), ...more,
+    apply: vi.fn(), selectTrim: vi.fn(), removeTrim: vi.fn(), showCabinet: vi.fn(), showPart: vi.fn(), openHandles: vi.fn(), groupTexture: vi.fn(), openEdges: vi.fn(), openPanel: vi.fn(), copied: vi.fn(), ...more,
   };
   const spec = designMenu(ctx, hit);
   const find = (...path: string[]): MenuItem | undefined => {

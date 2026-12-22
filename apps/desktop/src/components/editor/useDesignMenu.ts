@@ -35,6 +35,7 @@ interface Options {
   showPart: ((id: string) => void) | null;
   groupTexture: (pieces: readonly PieceRef[]) => void;
   openEdges: (pieces: readonly PieceRef[]) => void;
+  openPanel: (id: string) => void;
 }
 
 /**
@@ -78,7 +79,7 @@ export function useDesignMenu(given: Options) {
       target, texture: target && takesTexture(target.line, profile) ? pieceTexture(design, profile, target.line, target.pieces) : null,
       apply: (next, select) => latest.current.apply(next, select),
       selectTrim: (id) => latest.current.selectTrim(id),
-      removeTrim: o.removeTrim, showCabinet: o.showCabinet, showPart: o.showPart, groupTexture: o.groupTexture, openEdges: o.openEdges,
+      removeTrim: o.removeTrim, showCabinet: o.showCabinet, showPart: o.showPart, groupTexture: o.groupTexture, openEdges: o.openEdges, openPanel: o.openPanel,
       openHandles: () => window.dispatchEvent(new Event(OPEN_HANDLES_EVENT)),
       copied,
     }, hit);

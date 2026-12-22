@@ -31,6 +31,7 @@ export const editor3dEn = {
     rear: "Back",
     board: "Board",
     boardDefault: (name: string) => `As the fronts (${name})`,
+    boardCarcass: (name: string) => `As the carcass (${name})`,
     cut: "Cut after",
     cutPick: "Choose a cabinet",
     cutHint: "Makes two boards, each edited on its own.",
@@ -307,6 +308,9 @@ export const editor3dEn = {
     textureHint: "Another texture on this piece only",
     own: "Texture of its own",
     group: "Back to the group’s texture",
+    panel: "Panel…",
+    panelHint: "Another panel for this piece: its board, thickness and price. Its texture stays.",
+    panelName: "Panel",
   },
 
   grain: {

@@ -1,4 +1,4 @@
-import { MoveHorizontal, Paintbrush, RotateCwSquare, SquareDashed, Trash2 } from "lucide-react";
+import { Layers, MoveHorizontal, Paintbrush, RotateCwSquare, SquareDashed, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useI18n } from "../../i18n";
@@ -11,13 +11,15 @@ import { TipWithKeys } from "../shell/Keys";
  * The targeted piece over the 3D view: its name, length × width (the length is the grain), the keys that turn it and its
  * texture. `texture`: the piece has one of its own; null: it takes none (glass).
  */
-export function PieceBar({ target, onTurn, onTurnFronts, texture, onTexture, onGroupTexture, onEdges, onDelete }: {
+export function PieceBar({ target, onTurn, onTurnFronts, texture, onTexture, onGroupTexture, onPanel, onEdges, onDelete }: {
   target: GrainTarget;
   onTurn: () => void;
   onTurnFronts: (() => void) | null;
   texture: { own: boolean } | null;
   onTexture: () => void;
   onGroupTexture: () => void;
+  /** Opens the panel picker of a piece of the unit; null for a piece of a cabinet. */
+  onPanel: (() => void) | null;
   onEdges: () => void;
   onDelete: () => void;
 }) {
@@ -54,6 +56,14 @@ export function PieceBar({ target, onTurn, onTurnFronts, texture, onTexture, onG
                 <Button type="button" variant="ghost" size="sm" aria-keyshortcuts={ariaKeys(k.pieceTexture)} onClick={onTexture} className="gap-1.5 text-xs"><Paintbrush />{t.ed.piece.texture}</Button>
               </TooltipTrigger>
               <TooltipContent><TipWithKeys label={t.ed.piece.textureHint} keys={k.pieceTexture} /></TooltipContent>
+            </Tooltip>
+          )}
+          {onPanel && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button type="button" variant="ghost" size="sm" onClick={onPanel} className="gap-1.5 text-xs"><Layers />{t.ed.piece.panel}</Button>
+              </TooltipTrigger>
+              <TooltipContent>{t.ed.piece.panelHint}</TooltipContent>
             </Tooltip>
           )}
           <Tooltip>

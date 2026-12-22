@@ -34,6 +34,7 @@ export const editor3dFr: typeof editor3dEn = {
     rear: "Arrière",
     board: "Panneau",
     boardDefault: (name: string) => `Comme les façades (${name})`,
+    boardCarcass: (name: string) => `Comme le corps (${name})`,
     cut: "Couper après",
     cutPick: "Choisir un caisson",
     cutHint: "Fait deux planches, modifiables chacune.",
@@ -310,6 +311,9 @@ export const editor3dFr: typeof editor3dEn = {
     textureHint: "Une autre texture sur cette pièce seulement",
     own: "Texture propre à la pièce",
     group: "Revenir à celle du groupe",
+    panel: "Panneau…",
+    panelHint: `Un autre panneau pour cette pièce${_}: son matériau, son épaisseur et son prix. Sa texture reste.`,
+    panelName: "Panneau",
   },
 
   grain: {
