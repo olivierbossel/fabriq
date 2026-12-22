@@ -549,13 +549,13 @@ export function ConstructionSection() {
             <Pick path="construction.base.type" value={base.type} choices={kindChoices(pe.baseType, ["plinth", "feet", "none"])}
               onChange={(v) => edit((p) => updateGroup(p, "base", { type: v as typeof base.type }))} />
             {base.type === "plinth" && (
-              <Pick path="construction.base.rearPlinth" value={base.rearPlinth ?? "cabinet"} choices={kindChoices(pe.rearPlinth, ["cabinet", "row"])}
-                onChange={(v) => edit((p) => updateGroup(p, "base", { rearPlinth: v as "row" | "cabinet" }))} />
+              <Pick path="construction.base.rearPlinth" value={base.rearPlinth ?? "feet"} choices={kindChoices(pe.rearPlinth, ["feet", "cabinet", "row"])}
+                onChange={(v) => edit((p) => updateGroup(p, "base", { rearPlinth: v as "feet" | "cabinet" | "row" }))} />
             )}
             {base.type !== "none" && (
               <Num path="construction.base.height" decimals={1} value={base.height ?? 80} onChange={(v) => edit((p) => updateGroup(p, "base", { height: v as number }))} />
             )}
-            {(base.type === "feet" || c.footId !== undefined) && (
+            {(base.type === "feet" || (base.type === "plinth" && (base.rearPlinth ?? "feet") === "feet") || c.footId !== undefined) && (
               <Pick path="construction.footId" value={c.footId ?? ""} choices={hw("foot", true)} onChange={(v) => set({ footId: v || undefined })} />
             )}
           </FieldGrid>

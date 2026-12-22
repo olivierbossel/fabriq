@@ -3,6 +3,7 @@ import { partDecor } from "./textures.ts";
 import type { AnyDesignInput, Design } from "./design.ts";
 import { fasciasOf, worktopsOf, type FrontEdge } from "./trims.ts";
 import { plinthRows } from "./plinths.ts";
+import { plinthFeet } from "./feet.ts";
 import { deriveCabinet, mergeHardware, mergeParts, type DerivedCabinet } from "./derive.ts";
 import { isManufacturable, type EngineMessage } from "./messages.ts";
 import { EngineInputError } from "./errors.ts";
@@ -89,6 +90,16 @@ function resolveWorktops(d: Design, cabinets: ResolvedCabinet[], profile: Compan
         }
         if (last !== first) cabinets[first]!.plinthRearRun = { length: Math.round((xs[last]! + cabinets[last]!.width - xs[first]!) * 10) / 10 };
       }
+    }
+  }
+  // Or no rear board: adjustable feet in the corners of each cabinet, the front row behind the plinth front board.
+  if (profile.construction.base.rearPlinth === "feet") {
+    const fronts = new Map(cabinets.flatMap((c) => (c.plinthFront ? [[c.plinthFront.id, c.plinthFront] as const] : [])));
+    for (const c of cabinets) {
+      if (c.base.kind !== "plinth" || c.baseHeight <= 0) continue;
+      const pf = c.plinthId ? fronts.get(c.plinthId) : undefined;
+      const board = pf ? profile.boards.find((b) => b.id === (pf.boardId ?? c.carcassBoardId)) : undefined;
+      c.plinthFeet = plinthFeet(c.width, Math.min(...c.columns.map((col) => col.depth)), c.base.setback + (board?.thickness ?? 0), c.feet);
     }
   }
   for (const w of worktopsOf(d)) {

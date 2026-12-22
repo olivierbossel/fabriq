@@ -30,6 +30,7 @@ export const hardwareDe: typeof hardwareEn = {
     shelfPin: "4 pro verstellbarem Tablar.",
     connector: "Nach den Verbindungen von Korpus und Schubkästen.",
     foot: (n) => `${n} pro Korpus und 2 mehr pro zusätzlicher Spalte.`,
+    footGrid: (mm) => `Hinter der Sockelblende: einer in jeder Ecke des Korpus und eine weitere Reihe überall, wo zwei mehr als ${mm} mm auseinander wären.`,
     wallHanger: (n) => `${n} pro Hängeschrank.`,
     one: "Einer pro Teil.",
   },

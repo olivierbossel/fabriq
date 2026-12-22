@@ -145,11 +145,12 @@ export const ConstructionSchema = z.object({
     type: z.enum(["plinth", "feet", "none"]),
     height: z.number().nonnegative().default(80),
     /**
-     * The rear plinth board: one board behind every row of cabinets side by side on the same plinth (`row`, cut where the
-     * front board is cut, where the backs are not on one line or the board differs), or one per cabinet (`cabinet`: each
-     * cabinet set up on its own).
+     * Behind the plinth front: adjustable feet (`feet`: in the corners of each cabinet, and another row wherever two are
+     * more than 500 mm apart, feet.ts), or a rear plinth board: one per cabinet (`cabinet`: each cabinet set up on its
+     * own), or one behind every row of cabinets side by side on the same plinth (`row`, cut where the front board is cut,
+     * where the backs are not on one line or the board differs).
      */
-    rearPlinth: z.enum(["row", "cabinet"]).default("cabinet"),
+    rearPlinth: z.enum(["feet", "cabinet", "row"]).default("feet"),
   }),
   doorGap: z.number().nonnegative().default(3),
   adjustableShelf: z.object({

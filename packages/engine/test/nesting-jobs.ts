@@ -6,7 +6,8 @@ import { deriveParts, nestingInput, parseProfile, sampleSwissWorkshop, type AnyD
  * PackingSolver (see the add-nesting design).
  */
 
-const profile = parseProfile(sampleSwissWorkshop);
+// The jobs the reference results were measured on: with a rear plinth board under each cabinet, as before the feet.
+const profile = parseProfile({ ...sampleSwissWorkshop, construction: { ...sampleSwissWorkshop.construction, base: { ...sampleSwissWorkshop.construction.base, rearPlinth: "cabinet" } } });
 
 /** Park–Miller style generator: the same seed, the same jobs. */
 export function rng(seed: number) {

@@ -622,7 +622,7 @@ function CabinetPanelView({ panel, cabinet, back }: { panel: CabinetPanel; cabin
           }} />
           {t.ed.base.skirting}
         </Label>
-        {base.kind === "feet" && (() => {
+        {(base.kind === "feet" || cabinet.plinthFeet) && (() => {
           const feet = fittingAt(api.build, ["foot"], (s) => s === cab.id);
           return feet.quantity > 0 && (
             <CountField label={t.hw.field.feet} value={feet.quantity} rule={feet.rule} max={24}

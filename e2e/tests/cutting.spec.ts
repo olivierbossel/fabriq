@@ -22,18 +22,24 @@ test.describe("How the sheets are cut", () => {
     await app.step("Build");
     const sheets = page.getByRole("radiogroup", { name: "Drawing view" }).getByRole("radio", { name: "Sheets" });
     await sheets.click();
-    await expect(board(page)).toContainText(/2 sheets · \d+ cuts · 1 recut ·/, { timeout: 60_000 });
+    // The workshop's limit, 1 recut: what the sample needs with it, to compare with.
+    await expect(board(page)).toContainText(/\d+ sheets( \(\+\d+ sheets? because of the recut limit\))? · \d+ cuts · 1 recut ·/, { timeout: 60_000 });
+    const workshop = (await board(page).textContent())!;
+    const count = (text: string) => Number(/(\d+) sheets/.exec(text)![1]);
 
     await choose(page, "Maximum recuts", "No recut");
-    await expect(board(page)).toContainText(/3 sheets \(\+1 sheet because of the recut limit\) · \d+ cuts · \d+\s%/);
+    await expect(board(page)).toContainText(/\d+ sheets \(\+\d+ sheets? because of the recut limit\) · \d+ cuts · \d+\s%/);
     await expect(sawing(page)).toHaveAccessibleName("Sawing · No recut");
+    const none = (await board(page).textContent())!;
+    // Without any recut, another plan, which costs sheets.
+    expect(none).not.toBe(workshop);
 
     await page.keyboard.press("ControlOrMeta+z");
-    await expect(board(page)).toContainText(/2 sheets · /);
+    await expect(board(page)).toHaveText(workshop);
     await expect(sawing(page)).toHaveAccessibleName("Sawing");
     await expect(page.getByRole("button", { name: "Redo", exact: true })).toBeEnabled();
     await page.getByRole("button", { name: "Redo", exact: true }).click();
-    await expect(board(page)).toContainText("3 sheets");
+    await expect(board(page)).toHaveText(none);
 
     // By keyboard too.
     await sawing(page).focus();
@@ -47,12 +53,12 @@ test.describe("How the sheets are cut", () => {
     await page.reload();
     await sheets.click();
     await expect(sawing(page)).toHaveAccessibleName("Sawing · No recut · Simpler sawing");
-    await expect(board(page)).toContainText("3 sheets", { timeout: 60_000 });
+    await expect(board(page)).toContainText(`${count(none)} sheets`, { timeout: 60_000 });
 
     await choose(page, "Maximum recuts", "Workshop default · 1 recut");
     await choose(page, "Priority", "Workshop default · Less waste");
     await expect(sawing(page)).toHaveAccessibleName("Sawing");
-    await expect(board(page)).toContainText("2 sheets · ");
+    await expect(board(page)).toHaveText(workshop);
   });
 
   test("the workshop's defaults on its saw, followed by a project", async ({ app, page }) => {

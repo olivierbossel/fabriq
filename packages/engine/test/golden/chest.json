@@ -120,7 +120,36 @@
         "x": 0,
         "length": 900
       },
-      "plinthId": "plinth-chest"
+      "plinthId": "plinth-chest",
+      "plinthFeet": {
+        "at": [
+          {
+            "x": 50,
+            "y": 69
+          },
+          {
+            "x": 450,
+            "y": 69
+          },
+          {
+            "x": 850,
+            "y": 69
+          },
+          {
+            "x": 50,
+            "y": 450
+          },
+          {
+            "x": 450,
+            "y": 450
+          },
+          {
+            "x": 850,
+            "y": 450
+          }
+        ],
+        "rule": 6
+      }
     }
   ],
   "parts": [
@@ -252,31 +281,6 @@
     },
     {
       "cabinetId": "chest",
-      "role": "plinth",
-      "boardId": "W1000-19",
-      "length": 900,
-      "width": 80,
-      "thickness": 19,
-      "grain": "none",
-      "edges": {
-        "length1": null,
-        "length2": null,
-        "width1": null,
-        "width2": null
-      },
-      "operations": {
-        "holes": 0,
-        "hingeCups": 0,
-        "grooves": 0
-      },
-      "id": "P06",
-      "quantity": 1,
-      "sources": [
-        "chest/plinthRear"
-      ]
-    },
-    {
-      "cabinetId": "chest",
       "role": "drawer_front",
       "boardId": "W1000-19",
       "length": 897,
@@ -294,7 +298,7 @@
         "hingeCups": 0,
         "grooves": 0
       },
-      "id": "P07",
+      "id": "P06",
       "quantity": 4,
       "sources": [
         "chest/col0/sec0/drawer0",
@@ -322,7 +326,7 @@
         "hingeCups": 0,
         "grooves": 1
       },
-      "id": "P08",
+      "id": "P07",
       "quantity": 8,
       "sources": [
         "chest/col0/sec0/drawer0",
@@ -354,7 +358,7 @@
         "hingeCups": 0,
         "grooves": 1
       },
-      "id": "P09",
+      "id": "P08",
       "quantity": 8,
       "sources": [
         "chest/col0/sec0/drawer0",
@@ -386,7 +390,7 @@
         "hingeCups": 0,
         "grooves": 0
       },
-      "id": "P10",
+      "id": "P09",
       "quantity": 4,
       "sources": [
         "chest/col0/sec0/drawer0",
@@ -463,6 +467,22 @@
         }
       ],
       "role": "connector"
+    },
+    {
+      "cabinetId": "chest",
+      "hardwareId": "foot-adj",
+      "kind": "foot",
+      "quantity": 6,
+      "sources": [
+        "chest"
+      ],
+      "pieces": [
+        {
+          "source": "chest",
+          "quantity": 6
+        }
+      ],
+      "role": "foot"
     },
     {
       "cabinetId": "chest",

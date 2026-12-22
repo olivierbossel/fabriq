@@ -115,8 +115,14 @@ describe("part layout", () => {
     expect(right).toMatchObject({ x: 581, z: 80 });
     expect(top).toMatchObject({ x: 19, z: 781, dx: 562, dz: 19 });
     expect(bottom).toMatchObject({ x: 19, z: 80 });
-    // Plinth boards under the bottom, front and rear.
+    // The plinth front under the bottom; behind it feet, not a board.
     expect(find(layout, "@unit/plinth-c1")[0]).toMatchObject({ x: 0, y: 0, z: 0, dx: 600, dy: 19, dz: 80 });
+    expect(find(layout, "c1/plinthRear")).toEqual([]);
+  });
+
+  it("places the rear plinth board at the back when the workshop has one", () => {
+    const { layout } = run(one({ width: 600, height: 800, depth: 560, columns: [{ sections: [{ kind: "door", door: "left" }] }] }),
+      { ...sampleSwissWorkshop, construction: { ...sampleSwissWorkshop.construction, base: { ...sampleSwissWorkshop.construction.base, rearPlinth: "cabinet" } } });
     expect(find(layout, "c1/plinthRear")[0]).toMatchObject({ y: 541, z: 0 });
   });
 

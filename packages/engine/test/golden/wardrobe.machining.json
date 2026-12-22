@@ -104,10 +104,22 @@
     "operations": {}
   },
   {
-    "id": "P10",
-    "role": "plinth",
+    "id": "P10a",
+    "role": "door",
     "quantity": 1,
-    "operations": {}
+    "operations": {
+      "handle@top": 2,
+      "hinge_cup@top": 5
+    }
+  },
+  {
+    "id": "P10b",
+    "role": "door",
+    "quantity": 1,
+    "operations": {
+      "handle@top": 2,
+      "hinge_cup@top": 5
+    }
   },
   {
     "id": "P11a",
@@ -115,7 +127,7 @@
     "quantity": 1,
     "operations": {
       "handle@top": 2,
-      "hinge_cup@top": 5
+      "hinge_cup@top": 4
     }
   },
   {
@@ -124,29 +136,11 @@
     "quantity": 1,
     "operations": {
       "handle@top": 2,
-      "hinge_cup@top": 5
-    }
-  },
-  {
-    "id": "P12a",
-    "role": "door",
-    "quantity": 1,
-    "operations": {
-      "handle@top": 2,
       "hinge_cup@top": 4
     }
   },
   {
-    "id": "P12b",
-    "role": "door",
-    "quantity": 1,
-    "operations": {
-      "handle@top": 2,
-      "hinge_cup@top": 4
-    }
-  },
-  {
-    "id": "P13",
+    "id": "P12",
     "role": "drawer_front",
     "quantity": 2,
     "operations": {
@@ -155,7 +149,7 @@
     }
   },
   {
-    "id": "P14",
+    "id": "P13",
     "role": "drawer_side",
     "quantity": 4,
     "operations": {
@@ -165,7 +159,7 @@
     }
   },
   {
-    "id": "P15",
+    "id": "P14",
     "role": "drawer_box_end",
     "quantity": 4,
     "operations": {
@@ -178,7 +172,7 @@
     }
   },
   {
-    "id": "P16",
+    "id": "P15",
     "role": "drawer_bottom",
     "quantity": 2,
     "operations": {}

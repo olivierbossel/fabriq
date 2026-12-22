@@ -99,6 +99,10 @@ export function Elevation({ cabinet: c, doorGap, boards, highlight, onHoverSourc
     }
   }
 
+  // The feet behind the plinth front, seen through it.
+  for (const f of g.feet) {
+    carcass.push(rect(`${c.id}/foot@${f.x}`, f.x, 0, f.w, f.h, { className: "fill-transparent stroke-dimension", strokeDasharray: "4 3", pointerEvents: "none", "data-foot": "" } as never));
+  }
   for (const sh of g.shelves) {
     inner.push(<line key={sh.source} x1={X(sh.x1)} x2={X(sh.x2)} y1={Y(sh.z)} y2={Y(sh.z)}
       className={on(sh.source) ? "stroke-highlight" : "stroke-dimension"} strokeWidth={on(sh.source) ? 3 : sh.kind === "rail" ? 2.4 : 1.2}

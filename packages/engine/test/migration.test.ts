@@ -11,7 +11,9 @@ import { machineParts as legacyMachine } from "./legacy-v1/machining.ts";
 import { profileWith, withoutUnitPieces } from "./helpers.ts";
 
 /** The older engines have no width rule for hinges: compared with them, it is off. */
-const noWidthRule = <P extends { construction: { hingeWidthExtra?: unknown } }>(p: P): P => ({ ...p, construction: { ...p.construction, hingeWidthExtra: { over: 600, add: 0 } } });
+/** As the engines before: no more hinges for wide doors, and a rear plinth board under each cabinet (not feet). */
+const noWidthRule = <P extends { construction: { hingeWidthExtra?: unknown; base: object } }>(p: P): P =>
+  ({ ...p, construction: { ...p.construction, hingeWidthExtra: { over: 600, add: 0 }, base: { ...p.construction.base, rearPlinth: "cabinet" } } });
 
 
 const section = fc.oneof(

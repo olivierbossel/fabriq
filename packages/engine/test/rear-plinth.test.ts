@@ -7,6 +7,7 @@ const profile = parseProfile(sampleSwissWorkshop);
 const cab = (id: string, width: number, extra: object = {}) =>
   ({ id, width, height: 870, depth: 560, base: { kind: "plinth", height: 100 }, columns: [{ id: "col0", root: { id: "sec0" } }], ...extra });
 const design = (...cabinets: object[]): Design => parseDesign({ schemaVersion: 2, cabinets });
+const perCabinet = { ...sampleSwissWorkshop, construction: { ...sampleSwissWorkshop.construction, base: { ...sampleSwissWorkshop.construction.base, rearPlinth: "cabinet" } } };
 const perRow = { ...sampleSwissWorkshop, construction: { ...sampleSwissWorkshop.construction, base: { ...sampleSwissWorkshop.construction.base, rearPlinth: "row" } } };
 /** The rear plinth boards in 3D: source, left, length, depth line. */
 const rears = (d: Design, p: object = sampleSwissWorkshop) => createBuild(d, p as typeof sampleSwissWorkshop, { nesting: false }).layout.parts
@@ -14,10 +15,20 @@ const rears = (d: Design, p: object = sampleSwissWorkshop) => createBuild(d, p a
 const rearLines = (d: Design, p: object = sampleSwissWorkshop) => deriveParts(d, p as typeof sampleSwissWorkshop).parts.filter((x) => x.role === "plinth" && x.sources.some((s) => s.endsWith("/plinthRear")));
 
 describe("the rear plinth board", () => {
-  it("is one per cabinet by default, so that each cabinet stands on its own", () => {
+  it("is not there by default: adjustable feet stand behind the plinth front instead", () => {
     const d = design(cab("a", 600), cab("b", 600), cab("c", 600));
-    expect(rears(d)).toEqual([["a", 0, 600, 560], ["b", 600, 600, 560], ["c", 1200, 600, 560]]);
-    expect(rearLines(d).map((l) => l.length)).toEqual([600, 600, 600]);
+    expect(rears(d)).toEqual([]);
+    expect(rearLines(d)).toEqual([]);
+    expect(deriveParts(d, sampleSwissWorkshop).parts.filter((x) => x.role === "plinth").map((l) => l.length)).toEqual([1800]);
+    const feet = createBuild(d, sampleSwissWorkshop, { nesting: false }).hardware.filter((h) => h.kind === "foot");
+    expect(feet.reduce((n, h) => n + h.quantity, 0)).toBe(12);
+  });
+
+  it("is one per cabinet when the workshop chooses it, so that each cabinet stands on its own", () => {
+    const d = design(cab("a", 600), cab("b", 600), cab("c", 600));
+    expect(rears(d, perCabinet)).toEqual([["a", 0, 600, 560], ["b", 600, 600, 560], ["c", 1200, 600, 560]]);
+    expect(rearLines(d, perCabinet).map((l) => l.length)).toEqual([600, 600, 600]);
+    expect(createBuild(d, perCabinet as typeof sampleSwissWorkshop, { nesting: false }).hardware.filter((h) => h.kind === "foot")).toEqual([]);
   });
 
   it("is one board behind the cabinets of a row, as the front board is, when the workshop chooses it", () => {

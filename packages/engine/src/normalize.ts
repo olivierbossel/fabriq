@@ -2,6 +2,7 @@ import {
   DesignSchema, SUPPORTED_SCHEMA_VERSION,
   type Cabinet, type Column, type Compartment, type Design, type EdgeRule, type Element, type Front, type FrontKind, type HandleOffset, type HandleRef, type HardwareChoices, type MaterialRef, type SplitAxis,
 } from "./design.ts";
+import type { FootAt } from "./feet.ts";
 import { DESIGN_V1_VERSION, DesignV1Schema } from "./design-v1.ts";
 import { EngineInputError, issuesFromZod, type InputIssue } from "./errors.ts";
 import { chainOf, elementEntry, elementSlot, frontSlot, resolveHandleAlong, resolveSlot, type MaterialLevelEntry } from "./materials.ts";
@@ -271,6 +272,8 @@ export interface ResolvedCabinet {
   plinthRearRun?: { length: number };
   /** The cabinet whose rear plinth board runs behind this one: it has none of its own. */
   plinthRearIn?: string;
+  /** On a plinth whose rear stands on adjustable feet instead of a board (engine.ts, feet.ts): where they are, and how many the rule gives. */
+  plinthFeet?: { at: FootAt[]; rule: number };
   /** The fascia over this cabinet (starting on it, or on a cabinet to its left): its id and height. */
   fasciaOver?: { id: string; height: number };
   /**

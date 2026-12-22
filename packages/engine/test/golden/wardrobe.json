@@ -308,7 +308,52 @@
         "x": 0,
         "length": 2000
       },
-      "plinthId": "plinth-wardrobe"
+      "plinthId": "plinth-wardrobe",
+      "plinthFeet": {
+        "at": [
+          {
+            "x": 50,
+            "y": 69
+          },
+          {
+            "x": 525,
+            "y": 69
+          },
+          {
+            "x": 1000,
+            "y": 69
+          },
+          {
+            "x": 1475,
+            "y": 69
+          },
+          {
+            "x": 1950,
+            "y": 69
+          },
+          {
+            "x": 50,
+            "y": 550
+          },
+          {
+            "x": 525,
+            "y": 550
+          },
+          {
+            "x": 1000,
+            "y": 550
+          },
+          {
+            "x": 1475,
+            "y": 550
+          },
+          {
+            "x": 1950,
+            "y": 550
+          }
+        ],
+        "rule": 10
+      }
     }
   ],
   "parts": [
@@ -543,31 +588,6 @@
     },
     {
       "cabinetId": "wardrobe",
-      "role": "plinth",
-      "boardId": "W1000-19",
-      "length": 2000,
-      "width": 80,
-      "thickness": 19,
-      "grain": "none",
-      "edges": {
-        "length1": null,
-        "length2": null,
-        "width1": null,
-        "width2": null
-      },
-      "operations": {
-        "holes": 0,
-        "hingeCups": 0,
-        "grooves": 0
-      },
-      "id": "P10",
-      "quantity": 1,
-      "sources": [
-        "wardrobe/plinthRear"
-      ]
-    },
-    {
-      "cabinetId": "wardrobe",
       "role": "door",
       "boardId": "W1000-19",
       "length": 2217,
@@ -585,7 +605,7 @@
         "hingeCups": 5,
         "grooves": 0
       },
-      "id": "P11",
+      "id": "P10",
       "quantity": 2,
       "sources": [
         "wardrobe/col0/sec0/doorL",
@@ -611,7 +631,7 @@
         "hingeCups": 4,
         "grooves": 0
       },
-      "id": "P12",
+      "id": "P11",
       "quantity": 2,
       "sources": [
         "wardrobe/col1/sec1/doorL",
@@ -637,7 +657,7 @@
         "hingeCups": 0,
         "grooves": 0
       },
-      "id": "P13",
+      "id": "P12",
       "quantity": 2,
       "sources": [
         "wardrobe/col1/sec0/drawer0",
@@ -663,7 +683,7 @@
         "hingeCups": 0,
         "grooves": 1
       },
-      "id": "P14",
+      "id": "P13",
       "quantity": 4,
       "sources": [
         "wardrobe/col1/sec0/drawer0",
@@ -691,7 +711,7 @@
         "hingeCups": 0,
         "grooves": 1
       },
-      "id": "P15",
+      "id": "P14",
       "quantity": 4,
       "sources": [
         "wardrobe/col1/sec0/drawer0",
@@ -719,7 +739,7 @@
         "hingeCups": 0,
         "grooves": 0
       },
-      "id": "P16",
+      "id": "P15",
       "quantity": 2,
       "sources": [
         "wardrobe/col1/sec0/drawer0",
@@ -816,6 +836,22 @@
         }
       ],
       "role": "connector"
+    },
+    {
+      "cabinetId": "wardrobe",
+      "hardwareId": "foot-adj",
+      "kind": "foot",
+      "quantity": 10,
+      "sources": [
+        "wardrobe"
+      ],
+      "pieces": [
+        {
+          "source": "wardrobe",
+          "quantity": 10
+        }
+      ],
+      "role": "foot"
     },
     {
       "cabinetId": "wardrobe",

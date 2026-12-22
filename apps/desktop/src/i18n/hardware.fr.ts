@@ -30,6 +30,7 @@ export const hardwareFr: typeof hardwareEn = {
     shelfPin: "4 par tablette réglable.",
     connector: "Selon les assemblages du caisson et des tiroirs.",
     foot: (n) => `${n} par caisson, et 2 de plus par colonne supplémentaire.`,
+    footGrid: (mm) => `Derrière la face du socle : un à chaque coin du caisson, et une rangée de plus partout où deux seraient à plus de ${mm} mm l’un de l’autre.`,
     wallHanger: (n) => `${n} par élément mural.`,
     one: "Une par pièce.",
   },

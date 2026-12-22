@@ -97,3 +97,26 @@ describe("elevation geometry: handles", () => {
     }
   });
 });
+
+describe("elevation geometry: the feet behind the plinth front", () => {
+  const cabinetOn = (base: object) => {
+    const d = { schemaVersion: 2, cabinets: [{ id: "a", width: 1200, height: 870, depth: 560, base, columns: [{ id: "col0", root: { id: "sec0" } }] }] };
+    return deriveParts(d, sampleSwissWorkshop).cabinets[0]!;
+  };
+
+  it("draws each place across the width once, from the floor to the cabinet's bottom", () => {
+    const c = cabinetOn({ kind: "plinth", height: 100 });
+    const g = elevationGeometry(c);
+    const xs = [...new Set(c.plinthFeet!.at.map((f) => f.x))];
+    expect(g.feet).toHaveLength(xs.length);
+    expect(g.feet.map((f) => f.x + f.w / 2)).toEqual(xs);
+    expect(g.feet.every((f) => f.h === 100)).toBe(true);
+  });
+
+  it("draws none without a plinth, or with a rear plinth board", () => {
+    expect(elevationGeometry(cabinetOn({ kind: "none" })).feet).toEqual([]);
+    const perCabinet = { ...sampleSwissWorkshop, construction: { ...sampleSwissWorkshop.construction, base: { ...sampleSwissWorkshop.construction.base, rearPlinth: "cabinet" as const } } };
+    const c = deriveParts({ schemaVersion: 2, cabinets: [{ id: "a", width: 600, height: 870, depth: 560, base: { kind: "plinth", height: 100 }, columns: [{ id: "col0", root: { id: "sec0" } }] }] }, perCabinet).cabinets[0]!;
+    expect(elevationGeometry(c).feet).toEqual([]);
+  });
+});

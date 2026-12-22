@@ -11,7 +11,7 @@ test.describe("Build step", () => {
     const details = page.getByRole("complementary", { name: "Project details" });
     await expect(details).toContainText("2400 × 2000 × 420 mm · 3 columns");
     await expect(details.getByRole("row", { name: /^P01 Side/ })).toBeVisible();
-    await expect(details.getByRole("row", { name: /^P12 Door/ })).toBeVisible();
+    await expect(details.getByRole("row", { name: /^P11 Door/ })).toBeVisible();
     await expect(details).toContainText(/\d+ pieces · \d+ sheets · [\d.]+ m edging/);
   });
 
