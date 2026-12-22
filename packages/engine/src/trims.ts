@@ -254,7 +254,12 @@ export function trimRun(design: DesignLike, trim: Trim): TrimRun | null {
   const covered = (trim.kind === "worktop" ? trim.cabinets : [trim.from, trim.to ?? trim.from]).map(at).filter((k) => k >= 0);
   if (!covered.length) return null;
   const highest = covered.reduce((a, b) => (edges[b]!.top > edges[a]!.top + 1 ? b : a));
-  const all = [...new Set([...topBand(edges, highest), ...(trim.kind === "worktop" ? covered : [])])];
+  // A fascia may run across gaps between cases (cases set apart under one board): every case on its top line is a place
+  // for its ends, not only those side by side.
+  const level = (k: number) => !edges[k]!.turned && Math.abs(edges[k]!.top - edges[highest]!.top) < 1;
+  const all = trim.kind === "fascia"
+    ? edges.map((_, k) => k).filter(level)
+    : [...new Set([...topBand(edges, highest), ...covered])];
   const overlap = (a: number, b: number) => Math.min(edges[a]!.right, edges[b]!.right) - Math.max(edges[a]!.left, edges[b]!.left) > 1;
   const run = all.filter((k) => !all.some((o) => o !== k && edges[o]!.top > edges[k]!.top + 1 && overlap(o, k))).sort((a, b) => edges[a]!.left - edges[b]!.left);
   const own = run.filter((k) => covered.includes(k));

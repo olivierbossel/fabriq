@@ -268,3 +268,33 @@ test("a cabinet shown alone fits its fascia too: nothing of it is under the tool
   const area = (await region(page).boundingBox())!;
   expect(fascia.y).toBeGreaterThan(area.y);
 });
+
+test("a fascia over cases set apart: its end goes back to a case before the gap, and out again", async ({ app, page }) => {
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  await app.openSample();
+  await page.evaluate(() => {
+    const box = (id: string, width: number, more: object = {}) => ({ id, name: id, width, height: 2400, depth: 560, columns: [{ id: "col0", root: { id: "sec0" } }], ...more });
+    const data = JSON.parse(localStorage.getItem("timbr.projects")!);
+    for (const p of data.projects) {
+      const design = JSON.parse(p.designJson);
+      design.meubles[0].cabinets = [box("a", 1200), box("b", 1200, { placement: { x: 1500, y: 0 } }), box("c", 600), box("d", 600, { placement: { x: 3600, y: 0 } })];
+      design.meubles[0].trims = [{ id: "f", kind: "fascia", from: "a", to: "d", height: 150 }];
+      p.designJson = JSON.stringify(design);
+    }
+    localStorage.setItem("timbr.projects", JSON.stringify(data));
+  });
+  await page.reload();
+  await expect(page.getByRole("img", { name: /^Front view of the whole furniture/ })).toBeVisible();
+  await drawn(page, "f").click();
+  await expect(editor(page).getByRole("heading", { name: "Fascia" })).toBeVisible();
+  const before = (await drawn(page, "f").boundingBox())!.width;
+  const end = page.getByRole("slider", { name: /^End of Fascia/ });
+  await end.focus();
+  // Back over the gap to c, then to b.
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  await expect.poll(async () => (await drawn(page, "f").boundingBox())!.width).toBeLessThan(before * 0.75);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect.poll(async () => Math.round((await drawn(page, "f").boundingBox())!.width)).toBe(Math.round(before));
+});
