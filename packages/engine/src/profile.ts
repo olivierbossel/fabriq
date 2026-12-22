@@ -1,6 +1,7 @@
 import { GENERIC_PANELS } from "./standard-boards.ts";
 import { z } from "zod";
-import { FinishSchema } from "./design.ts";
+import { EdgeRuleSchema, FinishSchema } from "./design.ts";
+import { PART_ROLES } from "./parts.ts";
 import { isValidIban } from "./iban.ts";
 import { DIMENSION_SYSTEMS } from "./standards.ts";
 
@@ -126,6 +127,11 @@ export const ConstructionSchema = z.object({
   drawerBottomBoardId: z.string(),
   carcassEdgeId: z.string(),
   frontEdgeId: z.string(),
+  /**
+   * The edges each kind of piece gets (edging.ts), over the built-in rules: a kind or an edge left out keeps the
+   * built-in one.
+   */
+  edging: z.object(Object.fromEntries(PART_ROLES.map((r) => [r, EdgeRuleSchema.optional()])) as Record<(typeof PART_ROLES)[number], z.ZodOptional<typeof EdgeRuleSchema>>).optional(),
   back: z.object({
     type: z.enum(["inset", "overlay", "none"]),
     /** Inset backs: depth of the groove in sides/top/bottom. */

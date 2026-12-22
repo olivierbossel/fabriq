@@ -1,5 +1,5 @@
 import { finishedPieces, mirrorPieces, pieceCarrier, setPieceFinish, slotOfRole, type PieceRef } from "./pieces.ts";
-import type { Cabinet, Column, Compartment, Design, Element, FasciaTrim, FillerTrim, Finish, Front, HandleOffset, HandleRef, MaterialRef, MaterialSlot, SplitAxis, TopSlope, Trim, WorktopTrim } from "./design.ts";
+import type { Cabinet, Column, Compartment, Design, Element, FasciaTrim, FillerTrim, Finish, Front, HandleOffset, HandleRef, MaterialRef, MaterialSlot, PieceEdges, SplitAxis, TopSlope, Trim, WorktopTrim } from "./design.ts";
 import { fillerOf, freeRun, freeTrimId, trimsJoined, trimsSplit, trimsWithout, trimsWithRun } from "./trims.ts";
 import { columnRuns } from "./carcass.ts";
 import { contentsInPlace, elementMoved, elementsInPlace, elementsPinned, heightRange, isPastCut, leastSize } from "./in-place.ts";
@@ -793,6 +793,7 @@ export function mirrorCabinet(design: Design, cabinetId: string, profile: Compan
     }
     if (c.turned) out.turned = mirrorPieces(c.turned, c.columns.length - 1);
     if (c.finishes) out.finishes = mirrorPieces(c.finishes, c.columns.length - 1);
+    if (c.edges) out.edges = mirrorPieces(c.edges, c.columns.length - 1).map(mirrorEdges);
     if (c.removed) {
       // A run is named after its first column: mirrored, its last one.
       const runs = new Map(columnRuns(resolved).map((r) => [String(r.first), c.columns.length - 1 - r.last]));
@@ -932,6 +933,14 @@ export function setMaterial(design: Design, ref: DesignRef, material: MaterialRe
 }
 
 const slotsFor = (scope: ApplyScope, s: MaterialSlot): MaterialSlot[] => (scope === "cabinet" && DECOR_SLOTS.includes(s) ? DECOR_SLOTS : [s]);
+
+/** Boards lying left to right: their ends (`width1` left, `width2` right, as a top's overhangs) change sides in a mirror. */
+const LYING: ReadonlySet<string> = new Set(["top", "bottom", "fixed_shelf", "adjustable_shelf", "pullout_shelf", "plinth"]);
+function mirrorEdges(e: PieceEdges): PieceEdges {
+  if (!LYING.has(e.role)) return e;
+  const { width1, width2, ...rest } = e.edges;
+  return { ...e, edges: { ...rest, ...(width2 !== undefined ? { width1: width2 } : {}), ...(width1 !== undefined ? { width2: width1 } : {}) } };
+}
 
 /** The design without the finishes of the single pieces that a choice on `ref` covers. */
 function clearPieces(design: Design, ref: DesignRef, scope: ApplyScope, s: MaterialSlot): Design {

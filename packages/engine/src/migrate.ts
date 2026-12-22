@@ -221,6 +221,7 @@ export function downgradeDesign(input: AnyDesignInput): DesignV1Input | null {
   if (input.defaults?.materials && Object.keys(input.defaults.materials).length) return null;
   // Version 1 (the intake's shape) has no hardware choices or counts.
   if (hasHardwareChoices(input)) return null;
+  if (input.trims?.some((t) => t.edges)) return null;
   const cabinets: CabinetV1[] = [];
   const edges = frontEdges(input);
   for (const [ci, c] of input.cabinets.entries()) {
@@ -233,6 +234,8 @@ export function downgradeDesign(input: AnyDesignInput): DesignV1Input | null {
     const p = c.placement;
     if (p && ((p.rotation ?? 0) !== 0 || p.y !== 0 || p.against === "free")) return null;
     if (c.depthPosition) return null;
+    // Version 1 has no edges chosen for single pieces.
+    if (c.edges?.length) return null;
     const h = c.handle ? handleV1(c.handle) : undefined;
     if (h === null) return null;
     const m = c.materials ?? {};

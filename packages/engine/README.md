@@ -160,5 +160,8 @@ Units: lengths in mm, money in the profile's cost currency, times in minutes.
 ## Part conventions
 
 - `length` is the main axis of the part: the grain direction when the board has one (height for sides, uprights and doors; width for tops, shelves and drawer fronts).
-- `edges.length1` is the visible front edge of carcass parts. Fronts are banded on all four sides.
+- `edges.length1` is the visible front edge of carcass parts, `length2` the back edge, `width1` / `width2` the ends (the left / right ends of a board lying left to right). Which edges are banded, and with which band, is `edging.ts`:
+  - each kind of piece follows its rule: `construction.edging[role]` in the profile, edge by edge, each `"none"`, `"carcass"`, `"front"` (the two bands of `construction`) or `{ band }`; what it leaves out follows `BUILT_IN_EDGING` (carcass boards and shelves on their front edge, fronts, fillers, fascia and worktop on all four, backs, glass and drawer bottoms on none);
+  - then the automatic cases: the back edge of a double-sided cabinet's boards, the overhanging sides of a top on the sides, nothing on glass or the rear plinth board;
+  - then a piece's own choice, `Cabinet.edges` (sources as in `turned`) or a trim's `edges`, set with `setPieceEdges(design, pieces, rule | null)`. It is kept like `turned` and `finishes`: by a copy, a merge, a mirror (the ends of lying boards change sides), and dropped with the piece. Edges are named before any grain turn, so a turned piece keeps the same physical edges. Version 1 has no piece edges.
 - `operations` counts holes, hinge cups and grooves per piece, for machine time.

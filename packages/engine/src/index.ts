@@ -22,7 +22,8 @@ export type {
 export { sampleSwissWorkshop } from "./samples/swiss-workshop.ts";
 export * from "./parts.ts";
 export { canTurn, isTurned, setTurned, turnedKeys } from "./grain.ts";
-export { carryPieces, pieceFinish, pieceKey, prunePieces, setPieceFinish, slotOfRole, withoutPieces, type PieceRef } from "./pieces.ts";
+export { bandOf, BUILT_IN_EDGING, edgesFor, edgingRule, pieceEdgesOf, withPieceEdges, type EdgeCases } from "./edging.ts";
+export { carryPieces, pieceEdges, pieceFinish, pieceKey, setPieceEdges, prunePieces, setPieceFinish, slotOfRole, withoutPieces, type PieceRef } from "./pieces.ts";
 export { hingeCount, selectSlide, handleHoleCount, hingeOf, leafHinges, feetRule, WALL_HANGERS, type FittingKey } from "./derive.ts";
 export { HARDWARE_ROLES, ROLE_KIND, STANDARD_HARDWARE, STANDARD_PREFIX, hardwareFor, hardwareOf, roleDefault, roleOf, type HardwareRole } from "./hardware-catalog.ts";
 export { deriveParts, type DeriveResult } from "./engine.ts";

@@ -1,6 +1,6 @@
 import {
   DesignSchema, SUPPORTED_SCHEMA_VERSION,
-  type Cabinet, type Column, type Compartment, type Design, type Element, type Front, type FrontKind, type HandleOffset, type HandleRef, type HardwareChoices, type MaterialRef, type SplitAxis,
+  type Cabinet, type Column, type Compartment, type Design, type EdgeRule, type Element, type Front, type FrontKind, type HandleOffset, type HandleRef, type HardwareChoices, type MaterialRef, type SplitAxis,
 } from "./design.ts";
 import { DESIGN_V1_VERSION, DesignV1Schema } from "./design-v1.ts";
 import { EngineInputError, issuesFromZod, type InputIssue } from "./errors.ts";
@@ -16,6 +16,7 @@ import { slopeMinHeight } from "./limits.ts";
 import { hardwareOf, ROLE_KIND, type HardwareRole } from "./hardware-catalog.ts";
 import { ceilingAt, nodeRiseAt, slopeOf, type SlopeGeometry } from "./slope.ts";
 import { turnedKeys } from "./grain.ts";
+import { pieceEdgesOf } from "./edging.ts";
 import { fasciasOf, fillerOf, fillersOf, liftTrims, plinthId } from "./trims.ts";
 
 /* Resolved design ------------------------------------------------------------------------------------ */
@@ -270,6 +271,8 @@ export interface ResolvedCabinet {
   worktopOver?: { id: string; z: number; thickness: number };
   /** Keys of the pieces whose grain is turned (grain.ts); absent when none is. */
   turned?: string[];
+  /** The edges chosen for single pieces, by piece key (pieces.ts `pieceKey`), over the rules (edging.ts). */
+  edges?: Record<string, EdgeRule>;
   /** Carcass boards taken out, by full source (`c1/sideL`). */
   removed?: string[];
   doubleSided: boolean;
@@ -345,6 +348,13 @@ export function profileReferenceIssues(p: CompanyProfile): InputIssue[] {
   }
   for (const key of ["carcassEdgeId", "frontEdgeId"] as const) {
     if (!edges.has(c[key])) issues.push({ path: `construction.${key}`, message: `unknown edge band ${c[key]}`, code: "unknown_edge_band", params: { edgeId: c[key] } });
+  }
+  for (const [role, rule] of Object.entries(c.edging ?? {})) {
+    for (const [side, choice] of Object.entries(rule ?? {})) {
+      if (typeof choice === "object" && !edges.has(choice.band)) {
+        issues.push({ path: `construction.edging.${role}.${side}`, message: `unknown edge band ${choice.band}`, code: "unknown_edge_band", params: { edgeId: choice.band } });
+      }
+    }
   }
   const needHw: Array<[keyof typeof c, string | undefined, string]> = [
     ["hingeId", c.hingeId, "hinge"],
@@ -1019,6 +1029,8 @@ export function resolveCabinet(cab: Cabinet, profile: CompanyProfile, messages: 
   if (cab.hangers?.count) r.hangers = cab.hangers.count;
   const turned = turnedKeys(design, cab);
   if (turned.length) r.turned = turned;
+  const edged = pieceEdgesOf(design, cab);
+  if (Object.keys(edged).length) r.edges = edged;
   if (cab.removed?.length) r.removed = cab.removed.map((b) => `${cab.id}/${b}`);
   // Keep the v1 key order first (readable snapshots).
   return r;

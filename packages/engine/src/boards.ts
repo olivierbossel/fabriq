@@ -93,7 +93,7 @@ export function removeUpright(design: Design, cabinetId: string, index: number, 
   const removed = cab.removed?.flatMap((r) => renumber(r) ?? []);
   return updateCabinet(design, cabinetId, {
     columns: cab.columns.flatMap((c) => (c === a ? [merged] : c === b ? [] : [c])),
-    turned: entries(cab.turned), finishes: entries(cab.finishes), removed: removed?.length ? removed : undefined,
+    turned: entries(cab.turned), finishes: entries(cab.finishes), edges: entries(cab.edges), removed: removed?.length ? removed : undefined,
   });
 }
 

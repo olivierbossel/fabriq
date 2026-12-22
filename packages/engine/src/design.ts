@@ -353,6 +353,26 @@ export const BackSpecSchema = z.object({ kind: z.enum(["inset", "overlay", "none
 export type BackSpec = z.infer<typeof BackSpecSchema>;
 
 /** One piece of a cabinet with a finish of its own. */
+/** The four edges of a piece, in its own frame before any grain turn (parts.ts `PartEdges`). */
+export const EDGE_SIDES = ["length1", "length2", "width1", "width2"] as const;
+export type EdgeSide = (typeof EDGE_SIDES)[number];
+/**
+ * The band on one edge (edging.ts): none, the workshop's carcass or front band (they follow `construction`), or a band of
+ * the profile by its id.
+ */
+export const EdgeChoiceSchema = z.union([z.enum(["none", "carcass", "front"]), z.object({ band: z.string().min(1) })]);
+export type EdgeChoice = z.infer<typeof EdgeChoiceSchema>;
+/** Some edges of a piece; the others keep what they had. */
+export const EdgeRuleSchema = z.object({
+  length1: EdgeChoiceSchema.optional(),
+  length2: EdgeChoiceSchema.optional(),
+  width1: EdgeChoiceSchema.optional(),
+  width2: EdgeChoiceSchema.optional(),
+});
+export type EdgeRule = z.infer<typeof EdgeRuleSchema>;
+export const PieceEdgesSchema = z.object({ source: z.string().min(1), role: z.enum(PART_ROLES), edges: EdgeRuleSchema });
+export type PieceEdges = z.infer<typeof PieceEdgesSchema>;
+
 export const PieceFinishSchema = z.object({ source: z.string().min(1), role: z.enum(PART_ROLES), finish: FinishSchema });
 export type PieceFinish = z.infer<typeof PieceFinishSchema>;
 
@@ -392,6 +412,8 @@ export const CabinetSchema = z.object({
   turned: z.array(z.object({ source: z.string().min(1), role: z.enum(PART_ROLES) })).optional(),
   /** Pieces with a finish of their own, over their group's (pieces.ts); `source` as in `turned`. */
   finishes: z.array(PieceFinishSchema).optional(),
+  /** Pieces whose edges are chosen here, over the workshop's rules (edging.ts); `source` as in `turned`. */
+  edges: z.array(PieceEdgesSchema).optional(),
   /**
    * Carcass boards taken out (boards.ts), named as in `turned`: "sideL", "bottom", "plinthRear"; with columns of their
    * own size "top2", "back0"… The openings keep their sizes.
@@ -425,8 +447,8 @@ const TrimIdSchema = z.string().min(1).regex(/^[^/]+$/, { message: "may not cont
  * said by the cabinets' `base` (`split`, `front`).
  */
 export const TrimSchema = z.discriminatedUnion("kind", [
-  z.object({ id: TrimIdSchema, kind: z.literal("fascia"), from: z.string().min(1), to: z.string().min(1).optional(), height: z.number().positive(), turned: z.boolean().optional(), finish: FinishSchema.optional() }),
-  z.object({ id: TrimIdSchema, kind: z.literal("filler"), cabinet: z.string().min(1), side: z.enum(["left", "right"]), width: z.number().positive(), turned: z.boolean().optional(), finish: FinishSchema.optional() }),
+  z.object({ id: TrimIdSchema, kind: z.literal("fascia"), from: z.string().min(1), to: z.string().min(1).optional(), height: z.number().positive(), turned: z.boolean().optional(), finish: FinishSchema.optional(), edges: EdgeRuleSchema.optional() }),
+  z.object({ id: TrimIdSchema, kind: z.literal("filler"), cabinet: z.string().min(1), side: z.enum(["left", "right"]), width: z.number().positive(), turned: z.boolean().optional(), finish: FinishSchema.optional(), edges: EdgeRuleSchema.optional() }),
   z.object({
     id: TrimIdSchema,
     kind: z.literal("worktop"),
@@ -436,6 +458,7 @@ export const TrimSchema = z.discriminatedUnion("kind", [
     material: MaterialRefSchema.optional(),
     turned: z.boolean().optional(),
     finish: FinishSchema.optional(),
+    edges: EdgeRuleSchema.optional(),
   }),
 ]);
 export type Trim = z.infer<typeof TrimSchema>;
