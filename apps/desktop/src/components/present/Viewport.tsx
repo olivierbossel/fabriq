@@ -1,4 +1,5 @@
 import type { Board, PartLayout, ResolvedCabinet } from "@timbr/engine";
+import { steadyCameraSteps } from "../../lib/camera-steps";
 import { isDragPress } from "../../lib/context-menu/press";
 import type { SceneFitting } from "../../lib/editor/scene-fittings";
 import { placementOf, type MeublePlacement, type SceneObject, type SceneSettings } from "@timbr/project-file";
@@ -305,6 +306,8 @@ function Stage({ settings, meubles, handle, onFreeCamera, busy, onFronts, onFron
 
   // Camera: the preset's pose (or the free one); depth of field on the target.
     const controls = useRef<CameraControls>(null);
+    // Every move starts smoothly, even the first after the view sat still (camera-steps.ts).
+    useEffect(() => (controls.current ? steadyCameraSteps(controls.current) : undefined), []);
   const pose: CameraPose = useMemo(() => cameraPose(cam.preset, cam, rest.focus, rest), [cam, rest]);
   const settingCamera = useRef(false);
   const seeThroughRef = useRef(() => {});

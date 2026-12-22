@@ -28,6 +28,7 @@ import {
 } from "../lib/editor/open-fronts";
 import { pieceKey } from "../lib/editor/grain";
 import { useReducedMotion } from "../lib/use-reduced-motion";
+import { steadyCameraSteps } from "../lib/camera-steps";
 import { levelHanging, useFrontTransitions, type FrontInteraction } from "./three/useFrontTransitions";
 import {
   boardColor, cabinetLayout, explodeOffset, fitCamera, shouldRefit, FRONT_ROLES, mixColor, sceneBounds, sceneBox, stepProgress, VIEW_DIRECTIONS, turnedPoint, type Vec3, type ViewPreset,
@@ -328,6 +329,8 @@ function Camera({ layout, view, exploded, zoom, reducedMotion, open, hold }: {
   hold: React.MutableRefObject<boolean>;
 }) {
   const ref = useRef<CameraControls>(null);
+  // Every move starts smoothly, even the first after the view sat still (camera-steps.ts).
+  useEffect(() => (ref.current ? steadyCameraSteps(ref.current) : undefined), []);
   const openRef = useRef(open);
   openRef.current = open;
   const isOpen = open !== undefined && open.size > 0;
