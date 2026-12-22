@@ -55,6 +55,8 @@ const STYLES: HandleRef[] = [
   { kind: "model", style: "knob" },
   { kind: "model", style: "edge" },
   { kind: "predrill" },
+  { kind: "model", offset: { x: 40, z: -30 } },
+  { kind: "predrill", offset: { x: -900, z: 900 } },
 ];
 
 describe("handles: drawn where they are drilled", () => {
@@ -128,5 +130,42 @@ describe("placeHandle", () => {
   it("takes the profile's machining from the resolved handle", () => {
     const p = placeHandle(door("left"), { ...bar, inset: 60 })!;
     expect(p.x).toBe(440);
+  });
+
+  it("moves a handle by its offset: from the free edge towards the hinges on doors, so paired doors stay mirrored", () => {
+    const moved = { ...bar, offset: { x: 30, z: 100 } };
+    const l = placeHandle(door("left"), moved)!;
+    const r = placeHandle(door("right", { x: 500 }), moved)!;
+    expect([l.x, l.z]).toEqual([430, 450]);
+    expect([r.x, r.z]).toEqual([570, 450]);
+    expect(l.x + r.x).toBe(1000);
+    expect(l.holes).toEqual([[430, 370], [430, 530]]);
+    expect(l.preset).toEqual({ x: 460, z: 350 });
+    expect(l.offset).toEqual({ x: 30, z: 100 });
+  });
+
+  it("moves drawer and flap handles right and up", () => {
+    const p = placeHandle({ kind: "drawer", x: 0, z: 0, width: 600, height: 200 }, { ...bar, offset: { x: -100, z: -55 } })!;
+    expect([p.x, p.z]).toEqual([200, 100]);
+    const f = placeHandle({ kind: "flap", x: 0, z: 0, width: 600, height: 400, hinge: "top" }, { ...bar, offset: { x: 50 } })!;
+    expect(f.x).toBe(350);
+  });
+
+  it("stops a handle at the front's edge, and gives the offset in use", () => {
+    const p = placeHandle(door("left"), { ...bar, offset: { x: 2000, z: 2000 } })!;
+    expect(p.z).toBe(700 - 82.5);
+    expect(p.x).toBe(2.5);
+    expect(p.offset).toEqual({ x: 457.5, z: 267.5 });
+    for (const [x, z] of p.holes) {
+      expect(x).toBeGreaterThanOrEqual(2.5);
+      expect(z).toBeLessThanOrEqual(697.5);
+    }
+  });
+
+  it("moves an edge pull only along its edge", () => {
+    const p = placeHandle(door("left"), { ...bar, style: "edge", offset: { x: 100, z: 60 } })!;
+    expect(p.x).toBe(500 - 8);
+    expect(p.z).toBe(410);
+    expect(p.offset).toEqual({ x: 0, z: 60 });
   });
 });

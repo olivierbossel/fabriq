@@ -80,6 +80,17 @@ export const MaterialsSchema = z.object({
 export type Materials = z.infer<typeof MaterialsSchema>;
 
 /**
+ * Moves a handle from where its preset puts it, mm: on doors `x` goes from the free edge towards the hinges (a left and
+ * a right door with the same offset are mirrored), on flaps and drawers it goes right; `z` goes up. The handle stays on
+ * its front (see `placeHandle`).
+ */
+export const HandleOffsetSchema = z.object({
+  x: z.number().min(-2000).max(2000).optional(),
+  z: z.number().min(-2000).max(2000).optional(),
+});
+export type HandleOffset = z.infer<typeof HandleOffsetSchema>;
+
+/**
  * What opens a front: a handle model (a `handle` hardware of the profile, the profile's default when omitted), push to
  * open (a latch, no handle), pre-drilled holes only (the customer fits the handle) or nothing.
  */
@@ -95,9 +106,10 @@ export const HandleRefSchema = z.discriminatedUnion("kind", [
     orientation: z.enum(["vertical", "horizontal"]).optional(),
     /** Where on the front. Default: middle on doors, top on drawers. */
     position: z.enum(["top", "middle", "bottom"]).optional(),
+    offset: HandleOffsetSchema.optional(),
   }),
   z.object({ kind: z.literal("push") }),
-  z.object({ kind: z.literal("predrill"), hardwareId: z.string().min(1).optional() }),
+  z.object({ kind: z.literal("predrill"), hardwareId: z.string().min(1).optional(), offset: HandleOffsetSchema.optional() }),
   z.object({ kind: z.literal("none") }),
 ]);
 export type HandleRef = z.infer<typeof HandleRefSchema>;

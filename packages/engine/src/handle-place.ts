@@ -53,9 +53,6 @@ export interface HandlePlace {
   sense: 1 | -1;
 }
 
-/** A handle offset as stored: either axis may be missing. */
-export type HandleOffset = { x?: number; z?: number };
-
 /** Places a handle on its front; null when the front has none (push to open, nothing). */
 export function placeHandle(frame: HandleFrame, h: ResolvedHandle): HandlePlace | null {
   if (h.kind !== "model" && h.kind !== "predrill") return null;

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  addCabinetFromTemplate, addColumnAt, addElementAt, deriveParts, equaliseColumns, frontSpan, lookup, merge, moveCutout, nudge, nudgeUpright, parseDesign,
+  addCabinetFromTemplate, addColumnAt, cabinetNodes, addElementAt, deriveParts, equaliseColumns, frontSpan, lookup, merge, moveCutout, nudge, nudgeUpright, parseDesign,
   parseProfile, remove, resolveHandle, resolveMaterial, resolvedCabinetOf, resolvedNodeOf, sampleSwissWorkshop, setCabinetWidth, setColumnWidth,
-  setFront, setHandle, setMaterial, setSpan, split, splitAt, templateDesign, setNodeSize, mirrorCabinet, templateCabinet, TEMPLATE_IDS,
+  setFront, setHandle, setHandleOffset, setMaterial, setSpan, split, splitAt, templateDesign, setNodeSize, mirrorCabinet, templateCabinet, TEMPLATE_IDS,
   type Design, type DesignRef,
 } from "../src/index.ts";
 
@@ -285,6 +285,59 @@ describe("materials and handles", () => {
     expect(hw.find((h) => h.hardwareId === "handle-160")).toBeUndefined();
   });
 });
+
+describe("handle offsets", () => {
+  const lo = ref("a", "lo", { front: true });
+  const br = ref("b", "r", { front: true });
+  const knob = { kind: "model" as const, style: "knob" as const, finish: "black" };
+  const setup = () => setHandle(setFront(base(), ref("b", "r"), { kind: "hinged_right" }), lo, knob, "element");
+  const offsetOf = (d: Design, r: DesignRef) => {
+    const h = resolveHandle(d, r, profile)!.handle;
+    return h.kind === "model" || h.kind === "predrill" ? h.offset : undefined;
+  };
+
+  it("moves one handle, keeping its model, style and finish", () => {
+    const d = setHandleOffset(setup(), lo, { x: 20, z: -50 }, "element", profile);
+    expect(resolveHandle(d, lo, profile)!.handle).toEqual({ ...knob, offset: { x: 20, z: -50 } });
+    expect(offsetOf(d, br)).toBeUndefined();
+  });
+
+  it("moves every door of the cabinet, each keeping its own model", () => {
+    const d = setHandleOffset(setup(), lo, { z: 100 }, "type", profile);
+    expect(resolveHandle(d, lo, profile)!.handle).toEqual({ ...knob, offset: { z: 100 } });
+    expect(resolveHandle(d, br, profile)!.handle).toMatchObject({ kind: "model", offset: { z: 100 } });
+  });
+
+  it("moves every handle of the cabinet, and leaves push to open alone", () => {
+    let d = setFront(setup(), ref("a", "up"), { kind: "hinged_left" });
+    d = setHandle(d, ref("a", "up", { front: true }), { kind: "push" }, "element");
+    d = setHandleOffset(d, lo, { x: 15 }, "cabinet", profile);
+    expect(offsetOf(d, lo)).toEqual({ x: 15 });
+    expect(offsetOf(d, br)).toEqual({ x: 15 });
+    expect(resolveHandle(d, ref("a", "up", { front: true }), profile)!.handle).toEqual({ kind: "push" });
+    // A front added later inherits it from the cabinet.
+    const later = setFront(d, ref("a", "mid"), { kind: "hinged_right" });
+    expect(offsetOf(later, ref("a", "mid", { front: true }))).toEqual({ x: 15 });
+  });
+
+  it("moves every handle of the design, and puts them back", () => {
+    const two: Design = { ...setup(), cabinets: [...setup().cabinets, templateCabinet("sideboard", "c2")] };
+    const d = setHandleOffset(two, lo, { z: -40 }, "design", profile);
+    expect(d.defaults?.handle).toMatchObject({ offset: { z: -40 } });
+    const fronts = deriveParts(d, profile).cabinets.flatMap((c) => resolvedNodesOfCabinet(c));
+    expect(fronts.length).toBeGreaterThan(2);
+    for (const h of fronts) if (h.kind === "model") expect(h.offset).toEqual({ z: -40 });
+    const back = setHandleOffset(d, lo, undefined, "design", profile);
+    expect(JSON.stringify(back)).not.toContain("offset");
+    // Putting back adds no handle where there was none.
+    expect(setHandleOffset(two, lo, undefined, "design", profile)).toEqual(two);
+  });
+});
+
+/** Every resolved handle of a cabinet's fronts and drawers. */
+function resolvedNodesOfCabinet(c: ReturnType<typeof deriveParts>["cabinets"][number]) {
+  return cabinetNodes(c).flatMap((n) => [...(n.front ? [n.front.handle] : []), ...n.elements.flatMap((e) => (e.type === "drawers" ? [e.handle] : []))]);
+}
 
 describe("templates", () => {
   it("a template design has one cabinet c1", () => {

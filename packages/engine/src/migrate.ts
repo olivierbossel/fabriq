@@ -291,7 +291,7 @@ export function downgradeDesign(input: AnyDesignInput): DesignV1Input | null {
 
 /** The version 1 form of a handle: a model given only by its direction and position. Null when it has more. */
 function handleV1(h: Compartment["handle"]): NonNullable<SectionV1["handle"]> | null {
-  if (!h || h.kind !== "model" || h.hardwareId !== undefined || h.finish !== undefined || h.style !== undefined) return null;
+  if (!h || h.kind !== "model" || h.hardwareId !== undefined || h.finish !== undefined || h.style !== undefined || h.offset !== undefined) return null;
   const out: NonNullable<SectionV1["handle"]> = {};
   if (h.orientation) out.orientation = h.orientation;
   if (h.position) out.position = h.position;

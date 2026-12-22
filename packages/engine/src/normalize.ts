@@ -1,6 +1,6 @@
 import {
   DesignSchema, SUPPORTED_SCHEMA_VERSION,
-  type Cabinet, type Column, type Compartment, type Design, type Element, type Front, type FrontKind, type HandleRef, type HardwareChoices, type MaterialRef, type SplitAxis,
+  type Cabinet, type Column, type Compartment, type Design, type Element, type Front, type FrontKind, type HandleOffset, type HandleRef, type HardwareChoices, type MaterialRef, type SplitAxis,
 } from "./design.ts";
 import { DESIGN_V1_VERSION, DesignV1Schema } from "./design-v1.ts";
 import { EngineInputError, issuesFromZod, type InputIssue } from "./errors.ts";
@@ -29,8 +29,8 @@ export interface ResolvedHandle {
   /** Display only: shape and finish of a handle model. */
   style?: "bar" | "knob" | "edge";
   finish?: string;
-  /** Moves the handle from its preset, mm (see `placeHandle`). */
-  offset?: { x?: number; z?: number };
+  /** Moves the handle from its preset, mm (see `HandleOffsetSchema`). */
+  offset?: HandleOffset;
   /** Of the handle hardware: distance between its two holes (none: a knob's single hole). */
   holeSpacing?: number;
   /** Of the profile's machining, when it is not the default: hole line from a door's opening edge, and hole diameter (mm). */
@@ -581,13 +581,15 @@ const boardOf = (profile: CompanyProfile, id: string): Board => {
 function resolveHandleRef(h: HandleRef, profile: CompanyProfile): ResolvedHandle {
   if (h.kind === "push" || h.kind === "none") return { kind: h.kind };
   const hardwareId = h.hardwareId ?? profile.construction.handleId;
-  if (hardwareId === undefined) return { kind: h.kind === "model" ? "none" : "predrill" };
+  const offset = h.offset && (h.offset.x || h.offset.z) ? { ...h.offset } : undefined;
+  if (hardwareId === undefined) return h.kind === "model" ? { kind: "none" } : { kind: "predrill", ...(offset && { offset }) };
   const out: ResolvedHandle = { kind: h.kind, hardwareId };
   const spacing = hardwareOf(profile, hardwareId)?.holeSpacing;
   if (spacing) out.holeSpacing = spacing;
   const m = machiningOf(profile).handles;
   if (m.edgeDistance !== HANDLE_MACHINING.edgeDistance) out.inset = m.edgeDistance;
   if (m.diameter !== HANDLE_MACHINING.diameter) out.holeDiameter = m.diameter;
+  if (offset) out.offset = offset;
   if (h.kind === "model") {
     if (h.orientation) out.orientation = h.orientation;
     if (h.position) out.position = h.position;

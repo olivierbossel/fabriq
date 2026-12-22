@@ -1,10 +1,10 @@
 import { finishedPieces, mirrorPieces, pieceCarrier, setPieceFinish, slotOfRole, type PieceRef } from "./pieces.ts";
-import type { Cabinet, Column, Compartment, Design, Element, FasciaTrim, FillerTrim, Finish, Front, HandleRef, MaterialRef, MaterialSlot, SplitAxis, TopSlope, Trim, WorktopTrim } from "./design.ts";
+import type { Cabinet, Column, Compartment, Design, Element, FasciaTrim, FillerTrim, Finish, Front, HandleOffset, HandleRef, MaterialRef, MaterialSlot, SplitAxis, TopSlope, Trim, WorktopTrim } from "./design.ts";
 import { fillerOf, freeRun, freeTrimId, trimsJoined, trimsSplit, trimsWithout, trimsWithRun } from "./trims.ts";
 import { columnRuns } from "./carcass.ts";
 import { contentsInPlace, elementMoved, elementsInPlace, elementsPinned, heightRange, isPastCut, leastSize } from "./in-place.ts";
 import { slopeHeightRange } from "./limits.ts";
-import { elementSlot, frontSlot, resolveMaterial, slotOfRef } from "./materials.ts";
+import { elementSlot, frontSlot, resolveHandle, resolveHandleAlong, resolveMaterial, slotOfRef } from "./materials.ts";
 import type { EngineMessage } from "./messages.ts";
 import { designStructureIssues, resolveCabinet, resolvedNodes, type ResolvedCabinet, type ResolvedNode } from "./normalize.ts";
 import type { CompanyProfile } from "./profile.ts";
@@ -1062,6 +1062,79 @@ export function setHandle(design: Design, ref: DesignRef, handle: HandleRef | un
     return withCabinet(design, cabinet.id, (c) => ({ ...c, columns: c.columns.map((col) => ({ ...col, root: node(col.root, false) })) }));
   }
   return withCabinet(design, cabinet.id, (c) => put({ ...c, columns: c.columns.map((col) => without({ ...col, root: node(col.root, true) }, "handle")) }));
+}
+
+/** Where a handle position applies: the `ApplyScope`s, or every cabinet of the design (`design`). */
+export type HandleScope = ApplyScope | "design";
+
+/** A handle with `offset` (or with `undefined`, without one); push to open and none have no position. */
+export function withHandleOffset(h: HandleRef, offset: HandleOffset | undefined): HandleRef {
+  if (h.kind !== "model" && h.kind !== "predrill") return h;
+  const clean: HandleOffset = {};
+  if (offset?.x) clean.x = round1(offset.x);
+  if (offset?.z) clean.z = round1(offset.z);
+  return clean.x !== undefined || clean.z !== undefined ? { ...h, offset: clean } : without(h, "offset");
+}
+
+/**
+ * Move handles from their preset (`offset`, or with `undefined` back to it), keeping each one's model, style and
+ * finish: on that front or drawers (`element`), on every front of the same family in the cabinet (`type`), on every
+ * handle of the cabinet (`cabinet`) or of the design (`design`). In a cabinet or the design, every handle set at any
+ * level gets the offset, and so does the top one (the cabinet's, or the design's default), set to the handle it
+ * inherits when it has none: every front below then has it, and nothing else changes.
+ */
+export function setHandleOffset(design: Design, ref: DesignRef, offset: HandleOffset | undefined, scope: HandleScope, profile: Pick<CompanyProfile, "construction">): Design {
+  const put = (h: HandleRef) => withHandleOffset(h, offset);
+  const own = <T extends { handle?: HandleRef }>(o: T): T => (o.handle ? { ...o, handle: put(o.handle) } : o);
+  const inherited = (d: Design): HandleRef => d.defaults?.handle ?? resolveHandleAlong([], profile).handle;
+  const everyHandle = (n: Compartment): Compartment => {
+    let out = own(n);
+    if (out.front) out = { ...out, front: own(out.front) };
+    if (out.elements) out = { ...out, elements: out.elements.map((e) => (e.type === "drawers" ? own(e) : e)) };
+    return out.split ? { ...out, split: { ...out.split, children: out.split.children.map(everyHandle) } } : out;
+  };
+  const wholeCabinet = (d: Design, c: Cabinet): Cabinet => {
+    const top = c.handle ?? (offset ? inherited(d) : undefined);
+    const next = { ...c, columns: c.columns.map((col) => own({ ...col, root: everyHandle(col.root) })) };
+    return top ? { ...next, handle: put(top) } : next;
+  };
+  if (scope === "design") {
+    const top = design.defaults?.handle ?? (offset ? inherited(design) : undefined);
+    const out = { ...design, cabinets: design.cabinets.map((c) => wholeCabinet(design, c)) };
+    return top ? { ...out, defaults: { ...out.defaults, handle: put(top) } } : out;
+  }
+  const { cabinet, column, hit, element } = lookup(design, ref);
+  if (!cabinet) return design;
+  if (scope === "cabinet") return withCabinet(design, cabinet.id, (c) => wholeCabinet(design, c));
+  /** The handle a front or drawers has now, moved. */
+  const moved = (r: DesignRef) => {
+    const h = resolveHandle(design, r, profile);
+    return h ? put(h.handle) : undefined;
+  };
+  if (scope === "element") {
+    const h = moved(ref);
+    return h ? setHandle(design, ref, h, "element") : design;
+  }
+  const family: FrontFamily | null = element?.type === "drawers" ? "drawers" : ref.front && hit?.node.front ? familyOf(hit.node.front) : null;
+  if (!family || !column) return design;
+  let out = design;
+  for (const col of cabinet.columns) {
+    for (const n of nodesOf(col.root)) {
+      const at = { cabinetId: cabinet.id, columnId: col.id, nodeId: n.id };
+      if (family !== "drawers" && n.front && familyOf(n.front) === family) {
+        const h = moved({ ...at, front: true });
+        if (h) out = setHandle(out, { ...at, front: true }, h, "element");
+      }
+      if (family === "drawers") {
+        for (const e of n.elements ?? []) {
+          if (e.type !== "drawers") continue;
+          const h = moved({ ...at, elementId: e.id });
+          if (h) out = setHandle(out, { ...at, elementId: e.id }, h, "element");
+        }
+      }
+    }
+  }
+  return out;
 }
 
 /* Helpers ---------------------------------------------------------------------------------------- */
