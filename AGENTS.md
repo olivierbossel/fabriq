@@ -30,3 +30,31 @@
 - Commit only your own changes: leave out those of the user or of another session, and say so. Do not commit into a merge or rebase that someone else has under way.
 - Never commit secrets, or temporary files.
 - Committing is automatic; pushing, merging into `main` and releasing are not: do them only when asked.
+
+## Disk space
+
+Keep the project small: delete what can be built or downloaded again as soon as it is no longer needed, instead of letting it pile up.
+
+- **What can go at any time** (ignored by git, rebuilt when needed):
+
+  | What | Where | Delete with | Cost of deleting it |
+  |---|---|---|---|
+  | Rust build of the desktop app (the largest: several GB) | `apps/desktop/src-tauri/target/` | `cargo clean --manifest-path apps/desktop/src-tauri/Cargo.toml`, or only `target/release/` after a local release build | The next `pnpm dev` or build compiles again (several minutes) |
+  | End-to-end builds and results | `e2e/.app/`, `e2e/.site/`, `e2e/test-results/`, `e2e/playwright-report/`, `e2e/blob-report/` | `rm -rf` | The next `pnpm e2e` builds again |
+  | Builds of the apps | `dist/`, `dist-linux/`, `apps/website/.astro/` | `rm -rf` | None |
+  | The website's optimised images | `apps/website/node_modules/.astro/` | `rm -rf` | The next website build takes minutes longer |
+  | Installers downloaded to try a release | `releases/` | `rm -rf releases/*` | None: they stay on the releases page |
+  | Impeccable mocks and scratch | `apps/*/.impeccable/{mocks,tmp,review}/` | `rm -rf` | None |
+  | Temporary files of a session | the session's scratchpad | `rm -rf` | None |
+
+- **When:**
+  - at the end of a task that built something large (a local release build, a full `pnpm e2e`, downloaded installers), delete what it left behind, unless the user still needs it (installers not tried yet, a report they are reading);
+  - downloaded installers go once their release is published;
+  - before a long task, and when a build fails with "no space left" (`ENOSPC`): check `df -h .` and `du -sh apps/desktop/src-tauri/target`. Below 20 GB free, or with `target/` over 10 GB, run `cargo clean` first;
+  - a removed worktree takes its own `target/` and `node_modules/` with it: remove merged worktrees (see Git hygiene in `CLAUDE.md`).
+- **Never, without asking:**
+  - delete a file tracked by git (`git ls-files` lists them: `assets/` is the project's own material, not a cache) or one with uncommitted changes;
+  - delete what a running process uses: stop the dev server or the tests before you clean `target/`, `node_modules/` or `e2e/.app/`;
+  - touch anything outside the project: the app's data (`ch.timbr.desktop`, `timbr.db`, keychain), the global caches (pnpm store, `~/.cargo`, `~/Library/Caches/ms-playwright`). Suggest the command instead (`pnpm store prune`, `cargo cache --autoclean`), with the size it would free;
+  - delete `node_modules/`: `pnpm install` brings it back, but only when there is a reason (a broken install, or very little space left).
+- Say in the report what was deleted and how much space it freed (`du -sh` before and after).
