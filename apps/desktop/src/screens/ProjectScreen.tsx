@@ -38,7 +38,6 @@ import { LeaveDialog, type LeaveAnswer } from "../components/project/LeaveDialog
 import { SaveButton, type SaveState } from "../components/project/SaveButton";
 import { SourceView } from "../components/SourceView";
 import { DrawingStep } from "../components/conversion/DrawingStep";
-import { ToCheckPill } from "../components/conversion/ToCheckPill";
 import { useConversion, useConversionFlush } from "../lib/conversion/context";
 import { recordAsset, writeRecord } from "../lib/conversion/commit";
 import { editedSince, parseRecord, toCheck, withConfirmed, type ConversionRecord } from "../lib/conversion/record";
@@ -188,8 +187,8 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   initialStep?: Step | undefined;
   /** The meuble to open on (else the first). */
   initialMeuble?: string | undefined;
-  /** Whether the project has changes since its last save as it was read, left there by a crash (`recovered`). */
-  draft: { unsaved: boolean; recovered: boolean; onDiscard: () => Promise<unknown> };
+  /** Whether the project has changes since its last save as it was read. */
+  draft: { unsaved: boolean; onDiscard: () => Promise<unknown> };
   /** Save, and Save outside the workspace (`at`: what is shown, to go on there); `path`: the file of a project outside it. */
   file: { path: string | null; onSave: () => Promise<unknown>; onSaveAs: (at: { step: Step; meuble: string }) => Promise<unknown> };
   /** The project's assets as opened: source drawings and conversion records (read again after a record changes). */
@@ -622,19 +621,9 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   closedNoticesRef.current = closedNotices;
   const closeNotice = (id: string, signature: string) => setClosedNotices((c) => ({ ...c, [id]: signature }));
   const warningSig = `${projectId}:${meubleId}:${current}:${blocking}:${attention.length}`;
-  const toCheckSig = `${projectId}:${meubleId}:${marks.length}`;
-  const showRecovered = draft.recovered && unsaved && !readOnly && closedNotices.recovered !== projectId;
   const showWarnings = !!build && (!current || attention.length > 0) && closedNotices.warnings !== warningSig;
-  const showToCheck = step === "design" && marks.length > 0 && closedNotices.toCheck !== toCheckSig;
-  const notices = (showRecovered || showWarnings || showToCheck) && !focus ? (
+  const notices = showWarnings && !focus ? (
     <NoticeStack>
-      {showRecovered && (
-        <Notice onClose={() => closeNotice("recovered", projectId)}>
-          <span className="flex h-7 items-center px-2">{tf.saving.recovered}</span>
-          <Button variant="outline" size="xs" onClick={askDiscard}>{tf.saving.discardConfirm}</Button>
-        </Notice>
-      )}
-      {showToCheck && <ToCheckPill paths={marks} onConfirm={confirmMark} onClose={() => closeNotice("toCheck", toCheckSig)} />}
       {showWarnings && (!current ? (
         <Notice onClose={() => closeNotice("warnings", warningSig)}>
           <span className={noticeBody} data-tip={t.editor.incompleteHint}>{t.editor.incomplete}</span>

@@ -30,7 +30,6 @@ export const filesFr: typeof filesEn = {
     discardTitle: `Annuler les modifications${_}?`,
     discardText: (name: string) => `${name} revient à son dernier enregistrement.`,
     discardConfirm: "Revenir en arrière",
-    recovered: "Modifications non enregistrées récupérées",
     badge: "Non enregistré",
     badgeHint: "Ce projet a des modifications non enregistrées.",
   },

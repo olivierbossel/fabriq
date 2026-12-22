@@ -13,7 +13,6 @@ import { useProjects } from "../lib/projects-context";
 import { discardChanges, downloadProject, fileErrorText, fileName, openProjectFile, saveDesign, saveOutside, saveProject, syncWithFile, type FileState } from "../lib/project-files";
 import type { Project, ProjectAsset } from "../lib/projects";
 import { useWorkspace } from "../lib/workspace/context";
-import { isRecovered } from "../lib/unsaved";
 import { itemsPulled } from "../lib/workspace/events";
 import type { Access, LockHandle } from "../lib/workspace/locks";
 import { ProjectScreen } from "./ProjectScreen";
@@ -126,9 +125,9 @@ function OpenProject({ id, tab, step, meuble, onGone, profile }: {
   // A file-backed project is compared with its file first: read again when it changed, "missing" when it is gone.
   const { data, error, reload } = useLoad(async () => {
     const stored = await platform.projects.get(id);
-    if (!stored) return { project: null, state: "none" as FileState, assets: [] as ProjectAsset[], recovered: false };
+    if (!stored) return { project: null, state: "none" as FileState, assets: [] as ProjectAsset[] };
     const { state, project } = await syncWithFile(stored);
-    return { project, state, assets: await platform.projects.listAssets(id), recovered: isRecovered(project) };
+    return { project, state, assets: await platform.projects.listAssets(id) };
   }, [id]);
   const { reload: reloadList } = projects;
   // The list orders projects by their last change: refresh it when leaving a project that may have been edited.
@@ -203,7 +202,7 @@ function OpenProject({ id, tab, step, meuble, onGone, profile }: {
       onSaveDesign={(design) => saveDesign(id, design, profile)}
       file={{ path: file, onSave: save, onSaveAs: saveElsewhere }}
       draft={{
-        unsaved: data.project.unsaved, recovered: data.recovered,
+        unsaved: data.project.unsaved,
         onDiscard: async () => {
           await discardChanges(id);
           await reload();

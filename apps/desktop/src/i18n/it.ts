@@ -80,7 +80,7 @@ export const it: Messages = {
     cabinets: (n) => plural(n, "carcassa", "carcasse"),
     previousCabinet: "Carcassa precedente",
     nextCabinet: "Carcassa successiva",
-    notices: { label: "Avvisi", hide: "Nascondi", hideHint: "Nascondi fino alla prossima modifica", show: "Mostra valori da verificare" },
+    notices: { label: "Avvisi", hide: "Nascondi", hideHint: "Nascondi fino alla prossima modifica", show: "Mostra avvisi nascosti" },
     readDrawing: "Leggi disegno",
     readDrawingShort: "Disegno",
     readDrawingHint: "Leggi un disegno scansionato, una foto o un PDF in una configurazione con un modello IA",

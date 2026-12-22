@@ -60,27 +60,30 @@ test.describe("Saving a project", () => {
     await expect(saved(page)).toBeVisible();
   });
 
-  test("left without saving, the changes are recovered, marked in the list, and can be discarded", async ({ app, page }) => {
+  test("left without saving, the changes are recovered without a notice, marked in the list, and can be discarded", async ({ app, page }) => {
     await height(page, 2100);
     await page.waitForTimeout(1200);
     await page.reload();
-    const notices = page.getByRole("region", { name: "Notices" });
-    await expect(notices.getByText("Unsaved changes recovered")).toBeVisible();
     await expect(elevation(page)).toHaveAccessibleName(high(2100));
-    await page.screenshot({ path: test.info().outputPath("recovered.png") });
+    await expect(save(page)).toBeVisible();
+    await expect(page.getByText("Unsaved changes recovered")).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Notices" })).toHaveCount(0);
     await app.command("Projects");
     const row = page.getByRole("row").filter({ hasText: SAMPLE });
     await expect(row).toContainText("Unsaved");
     await page.keyboard.press("Escape");
 
-    await notices.getByRole("button", { name: "Discard" }).click();
+    const discardChanges = async () => {
+      await page.getByRole("button", { name: "File", exact: true }).click();
+      await page.getByRole("menuitem", { name: "Discard changes…" }).click();
+    };
+    await discardChanges();
     await discard(page, "Cancel");
     await expect(save(page)).toBeVisible();
-    await notices.getByRole("button", { name: "Discard" }).click();
+    await discardChanges();
     await discard(page, "Discard");
     await expect(elevation(page)).toHaveAccessibleName(high(2000));
     await expect(saved(page)).toBeVisible();
-    await expect(notices.getByText("Unsaved changes recovered")).toHaveCount(0);
     await app.command("Projects");
     await expect(row).not.toContainText("Unsaved");
     await page.reload();
