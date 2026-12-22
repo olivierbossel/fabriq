@@ -8,6 +8,7 @@ import { presentIt } from "./present.it";
 import { roomPlanIt } from "./room-plan.it";
 import { objectsIt } from "./objects.it";
 import { viewsIt } from "./views.it";
+import { edgingIt } from "./edging.it";
 import { historyIt } from "./history.it";
 import { hardwareIt } from "./hardware.it";
 import { panelsIt } from "./panels.it";
@@ -57,6 +58,7 @@ export const it: Messages = {
   objects: objectsIt,
   views: viewsIt,
   history: historyIt,
+  edging: edgingIt,
   meubles: meublesIt,
   hw: hardwareIt,
   panels: panelsIt,

@@ -2,9 +2,9 @@ import { parseProfile, sampleSwissWorkshop, validateProfile, type DesignV1Input 
 import { describe, expect, it } from "vitest";
 import {
   applyDimensionSystem, setDimensionSystem, addChannel, addHingeRow, addItem, addMarket, duplicateItem, duplicateMarket, freeCode, itemReferences, profileProblems, projectsUsingBoard,
-  removeChannel, removeItem, removeMarket, renameChannel, setChannel, setConditions, updateContact, updateDocuments, updateGroup, updateItem,
+  removeChannel, removeItem, removeMarket, renameChannel, setChannel, setConditions, updateConstruction, updateContact, updateDocuments, updateGroup, updateItem,
   updateMarket, updatePayment, type Profile,
-  parseDistances, updateMachining, updateMachiningRoot,
+  parseDistances, updateMachining, updateMachiningRoot, resetEdgingRule, setEdgingRule,
 } from "./profile-edit";
 
 const p = sampleSwissWorkshop;
@@ -164,5 +164,27 @@ describe("dimension system", () => {
     expect(sms.construction.base).toMatchObject({ type: "plinth", height: 110 });
     expect(sms.construction.doorGap).toBe(4);
     expect(applyDimensionSystem(sampleSwissWorkshop, "euro").construction.base).toMatchObject({ type: "feet", height: 100 });
+  });
+});
+
+describe("edging rules", () => {
+  const band = p.edgeBands[1]!.id;
+  it("sets an edge, removes a kind and the table when they are back to the built-in rules", () => {
+    const a = setEdgingRule(p, "adjustable_shelf", "length2", "carcass");
+    expect(a.construction.edging).toEqual({ adjustable_shelf: { length2: "carcass" } });
+    const b = setEdgingRule(a, "door", "width1", { band });
+    expect(b.construction.edging).toEqual({ adjustable_shelf: { length2: "carcass" }, door: { width1: { band } } });
+    expect(setEdgingRule(b, "door", "width1", undefined).construction.edging).toEqual({ adjustable_shelf: { length2: "carcass" } });
+    expect(resetEdgingRule(a, "adjustable_shelf").construction.edging).toBeUndefined();
+    expect(p.construction.edging).toBeUndefined();
+    expect(validateProfile(b)).toEqual([]);
+  });
+
+  it("keeps a band used by a rule, and carries its new code", () => {
+    const own = setEdgingRule(updateConstruction(p, { frontEdgeId: p.edgeBands[0]!.id }), "door", "length1", { band });
+    expect(itemReferences(own, "edgeBands", 1)).toEqual(["construction.edging.door.length1"]);
+    expect(removeItem(own, "edgeBands", 1)).toBe(own);
+    const renamed = updateItem(own, "edgeBands", 1, { id: "PVC-2" });
+    expect(renamed.construction.edging).toEqual({ door: { length1: { band: "PVC-2" } } });
   });
 });

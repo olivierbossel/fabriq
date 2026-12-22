@@ -1,6 +1,6 @@
 import { tokenProblems } from "./intake-rules";
 import {
-  PROFILE_REFERENCE_KEYS, dimensionStandard, profileReferences, validateProfile, type DimensionSystem,
+  PROFILE_REFERENCE_KEYS, dimensionStandard, renameEdgingBand, type EdgeChoice, type EdgeSide, type PartRole, profileReferences, validateProfile, type DimensionSystem,
   type Board, type AnyDesignInput, type CompanyProfileInput, type EdgeBand, type Hardware, type InputIssue, type Machine, type Market, type ProjectDesignInput,
 } from "@timbr/engine";
 
@@ -113,6 +113,7 @@ export function updateItem<L extends ItemList>(p: Profile, list: L, index: numbe
       }
     }
     construction = c as ConstructionInput;
+    if (list === "edgeBands") construction = renameEdgingBand(construction, item.id, patch.id);
   }
   return { ...p, [list]: items.map((x, i) => (i === index ? next : x)), construction };
 }
@@ -132,6 +133,25 @@ export function applyDimensionSystem(p: Profile, system: DimensionSystem): Profi
 
 export function updateConstruction(p: Profile, patch: Patch<ConstructionInput>): Profile {
   return { ...p, construction: patched(p.construction, patch) };
+}
+
+/**
+ * Sets the band on one edge of a kind of piece (`construction.edging`), or with undefined gives the edge back to the
+ * built-in rule. A kind left with no edge of its own, and a table left empty, are removed.
+ */
+export function setEdgingRule(p: Profile, role: PartRole, side: EdgeSide, choice: EdgeChoice | undefined): Profile {
+  const rules = { ...p.construction.edging };
+  const rule = patched({ ...rules[role] }, { [side]: choice });
+  if (Object.keys(rule).length) rules[role] = rule;
+  else delete rules[role];
+  return updateConstruction(p, { edging: Object.keys(rules).length ? rules : undefined });
+}
+
+/** Gives a kind of piece back its built-in edges. */
+export function resetEdgingRule(p: Profile, role: PartRole): Profile {
+  const rules = { ...p.construction.edging };
+  delete rules[role];
+  return updateConstruction(p, { edging: Object.keys(rules).length ? rules : undefined });
 }
 
 /** Changes a field of a nested group of the construction standards (back, base, adjustable shelves, drawers). */

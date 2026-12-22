@@ -7,6 +7,7 @@ import { presentEn } from "./present.en";
 import { roomPlanEn } from "./room-plan.en";
 import { objectsEn } from "./objects.en";
 import { viewsEn } from "./views.en";
+import { edgingEn } from "./edging.en";
 import { historyEn } from "./history.en";
 import { hardwareEn } from "./hardware.en";
 import { panelsEn } from "./panels.en";
@@ -60,6 +61,7 @@ export const en = {
   objects: objectsEn,
   views: viewsEn,
   history: historyEn,
+  edging: edgingEn,
   meubles: meublesEn,
   hw: hardwareEn,
   panels: panelsEn,

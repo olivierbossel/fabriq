@@ -39,7 +39,7 @@ export { createQuote, type Quote, type QuoteOptions } from "./quote.ts";
 export { createBuild, boardUse, edgeUse, type Build, type BuildOptions, type BoardUse, type EdgeUse } from "./build.ts";
 export { layoutParts, turnedBox, type Axis, type PlacedCut, type PlacedPart, type PartLayout, type CabinetPlacement } from "./layout.ts";
 export { profileReferenceIssues } from "./normalize.ts";
-export { validateProfile, diffProfiles, profileReferences, constructionValue, freeRuleId, activeRules, isBaseRule, tokensIn, TOKEN_REFERENCE, PROFILE_REFERENCE_KEYS, FITTING_KEYS, type ProfileChange, type ProfileChangeKind, type ProfileItemKind } from "./profile-tools.ts";
+export { validateProfile, diffProfiles, profileReferences, renameEdgingBand, constructionValue, freeRuleId, activeRules, isBaseRule, tokensIn, TOKEN_REFERENCE, PROFILE_REFERENCE_KEYS, FITTING_KEYS, type ProfileChange, type ProfileChangeKind, type ProfileItemKind } from "./profile-tools.ts";
 export {
   normalizeIban, isValidIban, formatIban, isQrIban, mod10Recursive, qrReference, isValidQrReference, creditorReference, isValidCreditorReference,
 } from "./iban.ts";
