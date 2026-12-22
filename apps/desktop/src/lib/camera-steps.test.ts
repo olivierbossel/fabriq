@@ -1,7 +1,7 @@
 import { CameraControlsImpl as CameraControls } from "@react-three/drei";
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { MAX_CAMERA_STEP, steadyCameraSteps } from "./camera-steps";
+import { FIRST_STEP, MAX_STEP, steadyCameraSteps } from "./camera-steps";
 
 CameraControls.install({ THREE });
 // The tests run without a browser: the controls only need DOMRect to exist.
@@ -41,15 +41,31 @@ describe("camera steps", () => {
     expect(c.distance).toBeLessThan(5.5);
   });
 
-  it("leaves short steps as they are, and can be undone", () => {
+  it("counts the first frame after a pause as one frame, then follows real time up to a tenth of a second", () => {
     const seen: number[] = [];
-    const c = { update: (d: number) => { seen.push(d); return false; } };
+    // Moving until the fourth step, still after.
+    const c = { update: (d: number) => { seen.push(d); return seen.length < 4; } };
     const undo = steadyCameraSteps(c);
-    c.update(0.016);
     c.update(3);
-    expect(seen).toEqual([0.016, MAX_CAMERA_STEP]);
+    c.update(0.2);
+    c.update(0.05);
+    c.update(0.05);
+    c.update(2);
+    expect(seen).toEqual([FIRST_STEP, MAX_STEP, 0.05, 0.05, FIRST_STEP]);
     undo();
     c.update(3);
     expect(seen[seen.length - 1]).toBe(3);
+  });
+
+  it("takes about the same time on a slow machine (5 frames a second) as on a fast one", () => {
+    const settle = (dt: number) => {
+      const c = controls();
+      steadyCameraSteps(c);
+      void c.dollyTo(5, true);
+      let t = 0;
+      for (c.update(dt); Math.abs(c.distance - 5) > 0.05 && t < 20; t += dt) c.update(dt);
+      return t;
+    };
+    expect(settle(0.2)).toBeLessThan(settle(1 / 60) * 2 + 0.5);
   });
 });
