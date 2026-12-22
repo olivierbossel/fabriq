@@ -143,7 +143,7 @@ Module mode (cabinet selected)
 2. Modes on the left: handle, push-to-open, pre-drill only, nothing.
 3. Category filter and a strip of handles already used in the cabinet.
 4. Pick a card: a side pane shows its reference, length and hole spacing, and the scope (this front, all fronts of this type, whole cabinet). Confirm.
-5. Handle position is set per front: direction, preset height, or fixed distance.
+5. Handle position is set per front: direction and preset height in the catalogue, then X / Y offsets from the preset in the inspector ("Handle position"), for this front, every front of its kind, the cabinet or every cabinet. On doors X goes from the opening edge towards the hinges, so a pair stays mirrored. The handle can also be dragged in the 2D drawing (Shift: every handle of its kind), snapping to its preset and the front's middle lines; Escape cancels. The handle stays on its front, and the holes are drilled where it is drawn.
 
 *timbr:* `Dialog` with `Tabs` (vertical) for the modes, a `Select` for category, a card grid and a side pane. GLB handle models loaded lazily with drei `useGLTF`.
 

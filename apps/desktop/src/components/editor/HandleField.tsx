@@ -1,20 +1,27 @@
-import { setHandle, type ApplyScope, type DesignRef, type HandleRef } from "@timbr/engine";
-import { Pencil, Plus } from "lucide-react";
+import { resolvedNodeOf, setHandle, setHandleOffset, withHandleOffset, type ApplyScope, type DesignRef, type HandleRef, type HandleScope } from "@timbr/engine";
+import { Pencil, Plus, RotateCcw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useI18n, type Messages } from "../../i18n";
+import { elevationGeometry } from "../../lib/elevation-geometry";
+import { isMacPlatform } from "../../lib/shortcuts/store";
 import { handleValue, sameHandle } from "../../lib/editor/finish";
 import { InfoTip } from "../InfoTip";
 import { useEditor } from "./context";
+import { MmField } from "./fields";
 import { Group, OptionCards } from "./OptionCards";
 import { Picture, type PictureName } from "./pictures";
+
+/** The key that moves every handle of a kind, as each system names it (Shift while dragging a handle). */
+export const MOVE_ALL_KEY = isMacPlatform() ? "⇧" : "Shift";
 
 export const HANDLE_FINISHES = ["steel", "black", "brass", "white"] as const;
 /** Display colours of the handle finishes (data, the same in both themes). */
@@ -55,8 +62,10 @@ export function HandleField({ target }: { target: DesignRef }) {
   const v = cabinetLevel ? { ...resolved, inherited: !api.design.cabinets.find((c) => c.id === target.cabinetId)?.handle } : resolved;
   const hw = (id: string | undefined) => api.profile.hardware.find((h) => h.id === (id ?? api.profile.construction.handleId))?.name;
   const apply = (h: HandleRef | undefined, scope: ApplyScope) => {
-    api.apply(setHandle(api.design, target, h, cabinetLevel ? "cabinet" : scope));
-    if (h) api.rememberHandle(h);
+    // Another model keeps the handle where it was moved to; recent handles are remembered without a position.
+    const placed = h && (h.kind === "model" || h.kind === "predrill") && !h.offset && (v.handle.kind === "model" || v.handle.kind === "predrill") ? withHandleOffset(h, v.handle.offset) : h;
+    api.apply(setHandle(api.design, target, placed, cabinetLevel ? "cabinet" : scope));
+    if (h) api.rememberHandle(withHandleOffset(h, undefined));
   };
   const recent = api.recentHandles.filter((h) => !sameHandle(h, v.handle)).slice(0, 4);
   return (
@@ -84,9 +93,63 @@ export function HandleField({ target }: { target: DesignRef }) {
         ))}
         <Button type="button" variant="outline" size="icon-xs" className="rounded-full" aria-label={t.ed.handle.catalogue} onClick={() => setOpen(true)}><Plus /></Button>
       </span>
+      <HandlePosition target={target} handle={v.handle} inherited={v.inherited} cabinetLevel={cabinetLevel} />
       {open && <HandleCatalogue current={v.handle} inherited={v.inherited} scoped={!cabinetLevel} onClose={() => setOpen(false)} onApply={apply} />}
     </div>
   );
+}
+
+/**
+ * Where the handle sits: X and Y offsets from its preset position, applied to this front, its kind, the cabinet or every
+ * cabinet. A handle that a front's edge stops shows the offset in use under the fields.
+ */
+function HandlePosition({ target, handle, inherited, cabinetLevel }: { target: DesignRef; handle: HandleRef; inherited: boolean; cabinetLevel: boolean }) {
+  const api = useEditor();
+  const { t, intl } = useI18n();
+  const h = t.ed.handle;
+  const scopes: HandleScope[] = cabinetLevel ? ["cabinet", "design"] : ["element", "type", "cabinet", "design"];
+  const [scope, setScope] = useState<HandleScope>(scopes[0]!);
+  if (handle.kind !== "model" && handle.kind !== "predrill") return null;
+  const offset = handle.offset ?? {};
+  const moved = !!(offset.x || offset.z);
+  const commit = (next: { x?: number; z?: number } | undefined) => api.apply(setHandleOffset(api.design, target, next, scope, api.profile));
+  const used = cabinetLevel ? undefined : usedOffset(api, target);
+  const stopped = used && (Math.abs(used.x - (offset.x ?? 0)) > 0.05 || Math.abs(used.z - (offset.z ?? 0)) > 0.05) ? used : undefined;
+  const fmt = (v: number) => new Intl.NumberFormat(intl, { maximumFractionDigits: 1, signDisplay: "exceptZero" }).format(v);
+  return (
+    <div role="group" aria-label={h.offset} className="grid gap-2 pt-1">
+      <span className="flex items-center gap-1">
+        <span className="text-xs font-medium text-muted-foreground">{h.offset}</span>
+        <InfoTip label={h.offset}>{h.offsetHint(MOVE_ALL_KEY)}</InfoTip>
+        {moved && inherited && <Badge variant="count" data-tip={t.ed.colour.defaultHint}>{t.ed.colour.default}</Badge>}
+        <Button type="button" variant="ghost" size="icon-xs" className="ml-auto" disabled={!moved} aria-label={t.cm.resetHandle} data-tip={t.cm.resetHandle} onClick={() => commit(undefined)}><RotateCcw /></Button>
+      </span>
+      <div className="grid grid-cols-2 gap-2">
+        <MmField label={h.offsetX} name="handle-offset-x" value={offset.x ?? 0} min={-2000} max={2000} onCommit={(x) => commit({ ...offset, x })} />
+        <MmField label={h.offsetZ} name="handle-offset-z" value={offset.z ?? 0} min={-2000} max={2000} onCommit={(z) => commit({ ...offset, z })} />
+      </div>
+      {stopped && <p className="text-2xs text-muted-foreground" role="status">{h.offsetStopped(fmt(stopped.x), fmt(stopped.z))}</p>}
+      <span className="flex items-center gap-2">
+        <span aria-hidden="true" className="text-xs text-muted-foreground">{h.offsetScope}</span>
+        <Select value={scope} onValueChange={(v) => setScope(v as HandleScope)}>
+          <SelectTrigger size="sm" aria-label={h.offsetScope} className="min-w-0 flex-1"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {scopes.map((s) => <SelectItem key={s} value={s}>{s === "design" ? h.scopeDesign : t.ed.colour.scopes[s]}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </span>
+    </div>
+  );
+}
+
+/** The offset a front's edges let the handle have, as drawn; undefined when it is drawn as asked or not drawn. */
+function usedOffset(api: ReturnType<typeof useEditor>, target: DesignRef): { x: number; z: number } | undefined {
+  const cab = api.build.cabinets.find((c) => c.id === target.cabinetId);
+  const node = target.nodeId ? resolvedNodeOf(api.design, target, api.profile) : undefined;
+  if (!cab || !node) return undefined;
+  const drawers = target.elementId !== undefined;
+  const fronts = elevationGeometry(cab).fronts.filter((f) => f.source.startsWith(`${node.path}/`) && (drawers ? f.kind === "drawer" : f.kind === "door" || f.kind === "flap"));
+  return fronts.map((f) => f.handlePlace?.offset).find((o) => o !== undefined);
 }
 
 function HandleCatalogue({ current, inherited, scoped, onClose, onApply }: {

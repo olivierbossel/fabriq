@@ -38,6 +38,7 @@ export const menusEn = {
   inParts: "Show in the parts list",
   frontKind: "Type",
   handle: "Handle…",
+  resetHandle: "Reset handle position",
   unit: "Unit",
   addAtEnd: "Add a cabinet at the end",
   view: "View",

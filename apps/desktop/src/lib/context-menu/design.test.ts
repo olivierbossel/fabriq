@@ -1,9 +1,10 @@
-import { createBuild, parseProfile, sampleSwissWorkshop, unitSource, type Clip, type Design } from "@timbr/engine";
+import { createBuild, parseProfile, resolveHandle, sampleSwissWorkshop, setHandleOffset, unitSource, type Clip, type Design } from "@timbr/engine";
 import { describe, expect, it, vi } from "vitest";
 import { en } from "../../i18n/en";
 import { sampleDesign } from "../../sample-project";
 import { duplicateCabinet } from "../design-edit";
 import { grainTarget } from "../editor/grain";
+import { selectionOfPath } from "../editor/selection";
 import { editorTargets } from "../editor/hits";
 import { putWorktop } from "../editor/unit-pieces";
 import { designMenu, type DesignHit, type DesignMenuContext } from "./design";
@@ -100,6 +101,17 @@ describe("the menu of a piece", () => {
     kinds.find((k) => k.id === "lift_up")!.run!();
     expect(JSON.stringify(m.applied())).toContain("lift_up");
     expect(m.find("cabinet", "duplicate")).toBeDefined();
+  });
+  it("puts a moved handle back to its preset, and offers it only when the handle was moved", () => {
+    const door = build(sampleDesign).parts.find((p) => p.role === "door")!;
+    const hit = hitOfSource(sampleDesign, build(sampleDesign), door.sources[0]!);
+    expect(menu(sampleDesign, hit).find("resetHandle")).toBeUndefined();
+    const ref = selectionOfPath(sampleDesign, door.sources[0]!)!.ref;
+    const moved = setHandleOffset(sampleDesign, ref, { x: 25, z: -60 }, "element", profile);
+    const m = menu(moved, hitOfSource(moved, build(moved), door.sources[0]!));
+    m.find("resetHandle")!.run!();
+    const h = resolveHandle(m.applied(), ref, profile)!.handle;
+    expect(h.kind === "model" && h.offset).toBeFalsy();
   });
   it("cuts a worktop after a cabinet it runs over, and belongs to none", () => {
     const put = putWorktop(two, id, profile, build(two));

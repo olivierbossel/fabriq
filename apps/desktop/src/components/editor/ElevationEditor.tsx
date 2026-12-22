@@ -1,6 +1,6 @@
 import {
   addColumnAt, boardRoom, ceilingAt, columnMinWidth, columnRuns, columnSizeRange, elementRange, merge, moveCutout, moveElement, nudge, nudgeUpright, remove, setCabinetSize, setColumnSize, setColumnWidth, setNodeSize, setSpan,
-  slopeOf, trimIdOfSource, unitSource, type Design, type DesignRef, type ResolvedCabinet, type ResolvedColumn,
+  setHandleOffset, slopeOf, trimIdOfSource, unitSource, type Design, type DesignRef, type ResolvedCabinet, type ResolvedColumn,
   isCabinetBoard,
 } from "@timbr/engine";
 import { isDragPress } from "../../lib/context-menu/press";
@@ -17,7 +17,8 @@ import { holeTargets, nudgeHole, placeHole, type HoleTarget } from "../../lib/ed
 import { editorTargets, frontSlots, nearestSlot, openingAt, type BoardTarget, type OpeningTarget, type PositionedTarget, type UprightTarget } from "../../lib/editor/hits";
 import { selectionKey, selectionMatcher, selectionOfPath, type Selection } from "../../lib/editor/selection";
 import { evenShelfHeights, snapPair, snapValue } from "../../lib/editor/snap";
-import { elevationGeometry } from "../../lib/elevation-geometry";
+import { elevationGeometry, type ElevationFront } from "../../lib/elevation-geometry";
+import { handleRef } from "../../lib/editor/finish";
 import type { FlatFillOf } from "../../lib/textures/flat";
 import { useGrainFills } from "../GrainFill";
 import { isTarget, type ChangeTarget } from "../../lib/history-labels";
@@ -25,6 +26,7 @@ import { heldKeys, KEYMAP, useShortcuts } from "../../lib/shortcuts";
 import { AddMenu } from "./AddMenu";
 import { AddCabinetButtons } from "./AddCabinetButtons";
 import { useEditor } from "./context";
+import { MOVE_ALL_KEY } from "./HandleField";
 
 /** Around the cabinet: its dimensions, and outside them the "+" buttons that add a cabinet. */
 const M = { left: 96, right: 52, top: 80, bottom: 86 };
@@ -39,7 +41,9 @@ type Drag =
   | { kind: "span"; edge: "top" | "bottom"; ref: DesignRef }
   | { kind: "columnTop"; col: ResolvedColumn }
   /** `cab`: the cabinet as it was when the drag started. */
-  | { kind: "hole"; hole: HoleTarget; cab: ResolvedCabinet };
+  | { kind: "hole"; hole: HoleTarget; cab: ResolvedCabinet }
+  /** A handle, from where it is drawn; `ref` is its front or drawers. */
+  | { kind: "handle"; front: ElevationFront; ref: DesignRef };
 
 interface DragState {
   drag: Drag;
@@ -224,6 +228,18 @@ export function ElevationEditor({ cabinet: c, ruler, onHover, pointed = null, fi
       const v = snapValue(d.col.height - dyPx / s, { min: range.min, max: range.max, targets: [...targets, c.height], tolerance: tol, free });
       next = setColumnSize(base, ref, "height", v.value);
       text = fig(v.value);
+    } else if (d.kind === "handle") {
+      // Its offset from the preset, as the pointer moves it: snapped to the preset and to the front's middle lines.
+      const f = d.front;
+      const p = f.handlePlace!;
+      const lim = { min: -2000, max: 2000, tolerance: tol, free };
+      const ox = snapValue(p.sense * (p.x + dxPx / s - p.preset.x), { ...lim, targets: [0, p.sense * (f.x + f.w / 2 - p.preset.x)] }).value;
+      const oz = snapValue(p.z - dyPx / s - p.preset.z, { ...lim, targets: [0, f.z + f.h / 2 - p.preset.z] }).value;
+      // Shift moves every handle of the same kind in the cabinet.
+      next = setHandleOffset(base, d.ref, { x: ox, z: oz }, e.shiftKey ? "type" : "element", api.profile);
+      const cx = Math.min(f.x + f.w, Math.max(f.x, p.preset.x + p.sense * ox));
+      const cz = Math.min(f.z + f.h, Math.max(f.z, p.preset.z + oz));
+      text = `X ${fig(ox)} · Y ${fig(oz)}\n← ${fig(cx - f.x)} | ${fig(f.x + f.w - cx)} →\n↓ ${fig(cz - f.z)}`;
     } else if (d.kind === "hole") {
       const p = placeHole(d.cab, d.hole, d.hole.x + dxPx / s, d.hole.z - dyPx / s, { edge: api.profile.construction.limits.cutoutEdgeDistance, tolerance: tol, free });
       const res = p && moveCutout(base, d.hole.ref, p.niche, p.u, p.v);
@@ -362,6 +378,23 @@ export function ElevationEditor({ cabinet: c, ruler, onHover, pointed = null, fi
     );
   });
   const fronts = g.fronts.filter((f) => (tab === "interior" ? f.kind === "drawer" : tab === "fronts"));
+  /** The handle being dragged. */
+  const handleMoving = (f: ElevationFront) => drag?.drag.kind === "handle" && drag.moved && drag.drag.front.source === f.source;
+  /** A wide invisible stroke over a handle: pressing it drags the handle (Shift: every handle of its kind). */
+  const handleGrip = (f: ElevationFront) => {
+    if (!f.handle || !f.handlePlace) return null;
+    const hit = selectionOfPath(api.design, f.source);
+    const ref = hit && handleRef(api.design, hit);
+    if (!ref) return null;
+    const h = f.handle;
+    const tip = t.ed.handle.dragTip(MOVE_ALL_KEY);
+    return (
+      <line data-handle={f.source} role="button" aria-label={t.ed.handle.offset} data-tip={tip} className="cursor-move" stroke="transparent" strokeWidth={14} strokeLinecap="round"
+        x1={X(h.x1)} x2={X(h.x2) + (h.x1 === h.x2 && h.z1 === h.z2 ? 0.01 : 0)} y1={Y(h.z1)} y2={Y(h.z2)}
+        onClick={(e) => { e.stopPropagation(); if (!drag?.moved) api.select(hit); }}
+        onPointerDown={startDrag({ kind: "handle", front: f, ref })} />
+    );
+  };
   const frontShapes = fronts.map((f) => {
     // Glass stays see-through.
     const flat = f.glass ? null : fillOf?.(f.source, f.w, f.h) ?? null;
@@ -373,7 +406,8 @@ export function ElevationEditor({ cabinet: c, ruler, onHover, pointed = null, fi
       {f.swing && <polyline points={f.swing.map(([x, z]) => `${X(x)},${Y(z)}`).join(" ")} fill="none" className="stroke-drawing/50" strokeWidth={0.9} strokeDasharray="6 4" pointerEvents="none" />}
       {f.handle && (f.handleStyle === "knob"
         ? <circle cx={X(f.handle.x1)} cy={Y(f.handle.z1)} r={3} className="stroke-foreground/45" strokeWidth={1} fill={HANDLE_COLORS[f.handleFinish ?? "steel"] ?? HANDLE_COLORS.steel} pointerEvents="none" />
-        : <line x1={X(f.handle.x1)} x2={X(f.handle.x2)} y1={Y(f.handle.z1)} y2={Y(f.handle.z2)} className="stroke-drawing" strokeWidth={f.handleStyle === "edge" ? 3.4 : 2.4} strokeLinecap="round" pointerEvents="none" />)}
+        : <line x1={X(f.handle.x1)} x2={X(f.handle.x2)} y1={Y(f.handle.z1)} y2={Y(f.handle.z2)} className={handleMoving(f) ? "stroke-highlight" : "stroke-drawing"} strokeWidth={f.handleStyle === "edge" ? 3.4 : 2.4} strokeLinecap="round" pointerEvents="none" />)}
+      {handleGrip(f)}
     </g>
     );
   });

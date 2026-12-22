@@ -1,10 +1,10 @@
 import {
   addColumnAt, addPlinth, copyCabinet, copyNiche, isCabinetBoard, joinPlinth, joinTrim, lookup, merge, mirrorCabinet, missingBoards, moveCabinet, onPlinth, pasteCabinet, pasteNiche,
-  plinthBeside, plinthRun, putBoardBack, removeCabinet, setFront, splitPlinth, splitTrim, trimBeside, trimRun, updateElement, updateNode, worktopOver,
+  plinthBeside, plinthRun, putBoardBack, removeCabinet, resolveHandle, setFront, setHandleOffset, splitPlinth, splitTrim, trimBeside, trimRun, updateElement, updateNode, worktopOver,
   type Build, type CabinetSide, type Clip, type CompanyProfile, type Design, type DesignRef, type FrontKind, type PieceRef,
 } from "@timbr/engine";
 import {
-  Blinds, ClipboardPaste, Columns2, Copy, CopyPlus, DoorOpen, Eraser, Eye, FlipHorizontal2, Focus, GripHorizontal, Link2, List, MoveHorizontal, MoveLeft, MoveRight, Package, PackagePlus, Paintbrush, PanelTop, Plus, RotateCwSquare,
+  Blinds, ClipboardPaste, Columns2, Copy, CopyPlus, DoorOpen, Eraser, Eye, FlipHorizontal2, Focus, GripHorizontal, Link2, List, MoveHorizontal, MoveLeft, MoveRight, Package, PackagePlus, Paintbrush, PanelTop, Plus, RotateCcw, RotateCwSquare,
   Rows3, Scissors, Settings2, Shirt, SquareStack, Trash2, Undo2, type LucideIcon,
 } from "lucide-react";
 import type { Messages } from "../../i18n";
@@ -251,8 +251,16 @@ function frontLines(c: DesignMenuContext, ref: DesignRef): MenuEntry[] {
       if (kind !== front.kind && next !== design) c.apply(next);
     } })), { icon: DoorOpen }),
     { id: "handle", label: t.cm.handle, icon: GripHorizontal, run: c.openHandles },
+    resetHandleLine(c, ref),
     "-",
   ];
+}
+
+/** Puts a moved handle back where its preset puts it (this front or these drawers only). */
+function resetHandleLine(c: DesignMenuContext, ref: DesignRef): MenuEntry {
+  const h = resolveHandle(c.design, ref, c.profile)?.handle;
+  const moved = (h?.kind === "model" || h?.kind === "predrill") && !!(h.offset?.x || h.offset?.z);
+  return moved && { id: "resetHandle", label: c.t.cm.resetHandle, icon: RotateCcw, run: () => c.apply(setHandleOffset(c.design, ref, undefined, "element", c.profile)) };
 }
 
 function elementLines(c: DesignMenuContext, ref: DesignRef): MenuEntry[] {
@@ -273,6 +281,7 @@ function elementLines(c: DesignMenuContext, ref: DesignRef): MenuEntry[] {
     return [
       sub("count", f.count, [1, 2, 3, 4, 5, 6].map((n) => ({ id: `count${n}`, label: t.ed.add.drawerCount(n), checked: n === count, run: set({ count: n }) })), { icon: GripHorizontal }),
       { id: "handle", label: t.cm.handle, icon: GripHorizontal, run: c.openHandles },
+      resetHandleLine(c, ref),
       "-",
     ];
   }

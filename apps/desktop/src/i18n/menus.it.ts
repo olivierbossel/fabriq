@@ -39,6 +39,7 @@ export const menusIt: typeof menusEn = {
   inParts: "Mostra nella lista dei pezzi",
   frontKind: "Tipo",
   handle: "Maniglia…",
+  resetHandle: "Ripristina la posizione della maniglia",
   unit: "Mobile",
   addAtEnd: "Aggiungi un modulo in fondo",
   view: "Vista",

@@ -39,6 +39,7 @@ export const menusFr: typeof menusEn = {
   inParts: "Voir dans la liste des pièces",
   frontKind: "Type",
   handle: "Poignée…",
+  resetHandle: "Réinitialiser la position de la poignée",
   unit: "Meuble",
   addAtEnd: "Ajouter un caisson au bout",
   view: "Vue",

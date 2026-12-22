@@ -39,6 +39,7 @@ export const menusDe: typeof menusEn = {
   inParts: "In der Teileliste zeigen",
   frontKind: "Typ",
   handle: "Griff…",
+  resetHandle: "Griffposition zurücksetzen",
   unit: "Möbel",
   addAtEnd: "Korpus am Ende hinzufügen",
   view: "Ansicht",
