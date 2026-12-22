@@ -12,8 +12,10 @@ export const editor3dEn = {
   panes: { label: "Preview", view3d: "3D", parts: "Parts", view2d: "2D" },
   hint: "Click a niche or a piece",
   hintTip: "Click a niche to add to it, a piece to edit it. Drag a hole to move it. Esc goes up one level.",
+  moveHint: (mod: string, alt: string) => `${mod}-drag a cabinet to move it: it snaps to the others and stops against them · ${alt}: no snapping`,
+  moveHint3d: (mod: string, alt: string) => `${mod}-drag a cabinet in 3D to move it: it snaps to the others and stops against them · ${alt}: no snapping`,
   wholeHint: "Click a cabinet to edit it",
-  wholeHintTip: (alt: string) => `The whole unit. Pointing at a cabinet lights it in 3D; click it (or press ], or pick it in the menu) to see it alone and edit it. Drag a wall unit to move it along the wall. Select a cabinet or a piece of the unit and drag the grips on its edges to resize it (arrow keys: 1 mm, Shift: 10 mm); guides show aligned edges, equal sizes and equal gaps. Hold ${alt} for no snapping.`,
+  wholeHintTip: (alt: string, mod: string) => `The whole unit. Pointing at a cabinet lights it in 3D; click it (or press ], or pick it in the menu) to see it alone and edit it. Drag a wall unit to move it along the wall; hold ${mod} and drag any cabinet, here or in 3D, to move it (it snaps to the others and stops against them). Select a cabinet or a piece of the unit and drag the grips on its edges to resize it (arrow keys: 1 mm, Shift: 10 mm); guides show aligned edges, equal sizes and equal gaps. Hold ${alt} for no snapping.`,
 
   unit: {
     fascia: "Fascia",

@@ -148,7 +148,8 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
     const oz = cab.placement?.z ?? 0;
     const rotation = cab.placement?.rotation ?? 0;
     // A raised cabinet (a wall unit) hangs above the others: the next cabinets stand where they would without it.
-    if (!cab.placement || (rotation === 0 && oz === 0)) cursor = ox + W + cab.fillers.right;
+    // As in frontEdges: a floor cabinet placed back in the row does not send the next ones back into it.
+    if (!cab.placement || (rotation === 0 && oz === 0)) cursor = cab.placement ? Math.max(cursor, ox + W + cab.fillers.right) : ox + W + cab.fillers.right;
 
     const peek = (role: PartRole, source: string) => pool.get(key(cab.id, role, source))?.[0];
     /** Takes the next piece of `role` from `source` and places it; `at` gets the oriented size. */

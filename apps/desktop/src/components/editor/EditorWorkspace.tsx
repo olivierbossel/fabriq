@@ -1,6 +1,6 @@
 import type { Build, CabinetSide, CompanyProfile, Design, HandleRef, MaterialRef, PieceRef, Redistribution } from "@timbr/engine";
 import { sceneFittings } from "../../lib/editor/scene-fittings";
-import { addElementAt, equaliseColumns, isCabinetBoard, lookup, columnSizeRange, removeBoard, plinthCabinet, removePlinth, removeTrim, setCabinetWidth, setColumnSize, setFront, split, trimIdOfSource, unitSource, wallUnitsFollow, cabinetOverlaps, freePlace, isRaised, keepApart, overlapFixes, placeCabinet, type NewElement } from "@timbr/engine";
+import { addElementAt, equaliseColumns, isCabinetBoard, lookup, columnSizeRange, removeBoard, plinthCabinet, removePlinth, removeTrim, setCabinetWidth, setColumnSize, setFront, split, trimIdOfSource, unitSource, wallUnitsFollow, cabinetOverlaps, dragAxes, dragCabinet, freePlace, isRaised, keepApart, overlapFixes, placeCabinet, type NewElement } from "@timbr/engine";
 import { TriangleAlert } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,7 @@ import { duplicateCabinet } from "../../lib/design-edit";
 import { evaluate } from "../../lib/evaluate";
 import { mm } from "../../lib/format";
 import { tellApart } from "../../lib/editor/apart";
+import type { CaseMove } from "../three/CaseMover";
 import { KEYMAP, leftBy, useShortcuts } from "../../lib/shortcuts";
 import { GRAIN_FRONTS, grainTarget, pieceKey, turnFronts, turnLine, type GrainTarget } from "../../lib/editor/grain";
 import { focusField, selectionColumn } from "../../lib/editor/column-size";
@@ -615,12 +616,32 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
     openEdges: (pieces) => openEdges(pieces),
     openPanel: (id) => openPanel(id),
   });
+  // A cabinet dragged in 3D with the move key: a draft from the design as it was, snapped and stopped against the others;
+  // letting go records it, without the wall units over it following (only what the user moves moves).
+  const move3d = useMemo((): CaseMove => ({
+    can: (id) => design.cabinets.some((c) => c.id === id),
+    axes: (id) => { const c = design.cabinets.find((x) => x.id === id); return c ? dragAxes(c) : []; },
+    to: (id, by, tolerance, free) => {
+      const r = dragCabinet(design, profile, id, by, { tolerance, free });
+      setDraft(r.design);
+      return r.snaps;
+    },
+    end: (keep) => {
+      const d = draftRef.current;
+      setDraft(null);
+      if (!keep || !d || d === design) return;
+      const r = keepApart(design, d, profile);
+      const made = record(r.design);
+      if (made) tellApart(r, t, made);
+    },
+  }), [design, profile, record, t]);
+
   const preview3d = (
     <ErrorBoundary fallback={<p className="absolute inset-x-4 top-16 text-xs text-foreground" role="status">{t.preview3d.unavailable}</p>}>
       <Suspense fallback={<p className="absolute inset-x-4 top-16 text-xs text-muted-foreground" role="status">{t.preview3d.loading}</p>}>
         <Preview3D keys="design" layout={shownBuild.layout} cabinets={shownBuild.cabinets} boards={profile.boards} finishOf={finishOf} activePart={hovered} onHoverPart={setHovered}
           fittings={fittings}
-          onSelectSource={selectSource} onPickPiece={pickPiece} onMenuPiece={menu.onMenuPiece} grainOf={grainOf} isSelected={litPiece} litCabinet={menuCabinet ?? pointedCabinet ?? (whole ? overCabinet : null)} litSource={overPiece} clashing={clashing} focus={cabinetId} open={open} onOpenChange={setOpen}>
+          onSelectSource={selectSource} onPickPiece={pickPiece} onMenuPiece={menu.onMenuPiece} grainOf={grainOf} isSelected={litPiece} litCabinet={menuCabinet ?? pointedCabinet ?? (whole ? overCabinet : null)} litSource={overPiece} clashing={clashing} focus={cabinetId} open={open} onOpenChange={setOpen} move={move3d}>
           {CHECKS_UI && <WarningsPanel design={design} build={build} onSelect={setSelection} />}
           {target && (
             <PieceBar target={target} onTurn={turnTarget} onTurnFronts={GRAIN_FRONTS.has(target.line.role) ? turnAllFronts : null}
@@ -764,7 +785,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
           ? <><FurnitureElevation cabinets={shownBuild.cabinets} doorGap={profile.construction.doorGap} boards={profile.boards} fronts={tab !== "interior"}
               highlight={(src) => isTarget(pointed, src) || (trim ? isSelected(src) : sel.kind === "cabinet" ? src === cabinetId : isSelected(src))}
               litCabinet={menuCabinet ?? pointedCabinet} onHoverCabinet={setOverCabinet} onHoverSource={(src) => setOverPiece(src && trimIdOfSource(src) ? src : null)} onPick={openSource}
-              clashing={clashing} move={moveCabinet} resize={resize} fillOf={fillOf} roomy />
+              clashing={clashing} move={moveCabinet} caseMove={move3d} resize={resize} fillOf={fillOf} roomy />
             {sel.kind === "cabinet" && !trim && !draft && <WholeAddButtons cabinetId={cabinetId} watch={[shown, tab, compact, single]} />}</>
           : <ElevationEditor cabinet={cabinet} ruler={ruler} onHover={setOverPiece} pointed={pointed} fillOf={fillOf} resize={resize} at={aloneAt} />}
       </div>
@@ -773,7 +794,10 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
       ) : (
         <p className="flex shrink-0 items-center gap-0.5 px-4 pb-1.5 text-2xs text-muted-foreground">
           <span className="min-w-0 truncate">{whole ? t.ed.wholeHint : t.ed.hint}</span>
-          <InfoTip label={whole ? t.ed.wholeHint : t.ed.hint}>{whole ? t.ed.wholeHintTip(isMac() ? "⌥" : "Alt") : t.ed.hintTip}</InfoTip>
+          <InfoTip label={whole ? t.ed.wholeHint : t.ed.hint}>{whole ? t.ed.wholeHintTip(isMac() ? "⌥" : "Alt", isMac() ? "⌘" : "Ctrl") : t.ed.hintTip}</InfoTip>
+          <span className="min-w-0 truncate before:mx-1.5 before:content-['·']" data-hint="move">
+            {(whole ? t.ed.moveHint : t.ed.moveHint3d)(isMac() ? "⌘" : "Ctrl", isMac() ? "⌥" : "Alt")}
+          </span>
         </p>
       )}
     </section>

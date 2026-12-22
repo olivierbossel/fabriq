@@ -15,8 +15,10 @@ export const editor3dFr: typeof editor3dEn = {
   panes: { label: "Aperçu", view3d: "3D", parts: "Pièces", view2d: "2D" },
   hint: "Cliquez une niche ou une pièce",
   hintTip: "Cliquez une niche pour y ajouter, une pièce pour la modifier. Glissez un trou pour le déplacer. Échap remonte d’un niveau.",
+  moveHint: (mod: string, alt: string) => `${mod}+glisser un caisson pour le déplacer : il s’aimante aux autres et s’arrête contre eux · ${alt} : sans aimanter`,
+  moveHint3d: (mod: string, alt: string) => `${mod}+glisser un caisson en 3D pour le déplacer : il s’aimante aux autres et s’arrête contre eux · ${alt} : sans aimanter`,
   wholeHint: "Cliquez un caisson pour le modifier",
-  wholeHintTip: (alt: string) => `Le meuble entier. Le caisson pointé s’allume en 3D ; cliquez-le (ou appuyez sur ], ou choisissez-le dans le menu) pour le voir seul et le modifier. Faites glisser un meuble haut pour le déplacer le long du mur. Sélectionnez un caisson ou une pièce du meuble et tirez les poignées de ses bords pour le redimensionner (flèches : 1 mm, Maj : 10 mm) ; des repères montrent les bords alignés, les tailles égales et les écarts égaux. Maintenez ${alt} pour ne pas aimanter.`,
+  wholeHintTip: (alt: string, mod: string) => `Le meuble entier. Le caisson pointé s’allume en 3D ; cliquez-le (ou appuyez sur ], ou choisissez-le dans le menu) pour le voir seul et le modifier. Faites glisser un meuble haut pour le déplacer le long du mur ; maintenez ${mod} et faites glisser n’importe quel caisson, ici ou en 3D, pour le déplacer (il s’aimante aux autres et s’arrête contre eux). Sélectionnez un caisson ou une pièce du meuble et tirez les poignées de ses bords pour le redimensionner (flèches : 1 mm, Maj : 10 mm) ; des repères montrent les bords alignés, les tailles égales et les écarts égaux. Maintenez ${alt} pour ne pas aimanter.`,
 
   unit: {
     fascia: "Bandeau",

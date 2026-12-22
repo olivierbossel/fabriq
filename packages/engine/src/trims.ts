@@ -61,7 +61,8 @@ export function frontEdges(design: { cabinets: readonly CabinetLike[] } & TrimsO
     const f = fillersOf(design, c.id);
     const z = c.placement?.z ?? 0;
     const x = c.placement ? c.placement.x : cursor + f.left;
-    if (!c.placement || ((c.placement.rotation ?? 0) === 0 && !z)) cursor = x + c.width + f.right;
+    // A floor cabinet placed back in the row (behind another, or moved left) does not send the next ones back into it.
+    if (!c.placement || ((c.placement.rotation ?? 0) === 0 && !z)) cursor = c.placement ? Math.max(cursor, x + c.width + f.right) : x + c.width + f.right;
     return { left: x - f.left, right: x + c.width + f.right, top: z + c.height, turned: !!c.placement?.rotation };
   });
 }

@@ -13,8 +13,10 @@ export const editor3dIt: typeof editor3dEn = {
   panes: { label: "Anteprima", view3d: "3D", parts: "Pezzi", view2d: "2D" },
   hint: "Clic su nicchia o pezzo",
   hintTip: "Clic su una nicchia per aggiungere, su un pezzo per modificarlo. Trascina un foro per spostarlo. Esc risale di un livello.",
+  moveHint: (mod: string, alt: string) => `${mod}+trascina un modulo per spostarlo: si aggancia agli altri e si ferma contro di loro · ${alt}: senza agganciare`,
+  moveHint3d: (mod: string, alt: string) => `${mod}+trascina un modulo in 3D per spostarlo: si aggancia agli altri e si ferma contro di loro · ${alt}: senza agganciare`,
   wholeHint: "Clic su un modulo per modificarlo",
-  wholeHintTip: (alt: string) => `Il mobile intero. Il modulo puntato si illumina in 3D; cliccalo (o premi ], o sceglilo nel menu) per vederlo da solo e modificarlo. Trascina un pensile per spostarlo lungo la parete. Seleziona un modulo o un pezzo del mobile e trascina le maniglie sui suoi bordi per ridimensionarlo (frecce: 1 mm, Maiusc: 10 mm); le guide mostrano bordi allineati, misure uguali e distanze uguali. Tieni premuto ${alt} per non agganciare.`,
+  wholeHintTip: (alt: string, mod: string) => `Il mobile intero. Il modulo puntato si illumina in 3D; cliccalo (o premi ], o sceglilo nel menu) per vederlo da solo e modificarlo. Trascina un pensile per spostarlo lungo la parete; tieni premuto ${mod} e trascina un modulo qualsiasi, qui o in 3D, per spostarlo (si aggancia agli altri e si ferma contro di loro). Seleziona un modulo o un pezzo del mobile e trascina le maniglie sui suoi bordi per ridimensionarlo (frecce: 1 mm, Maiusc: 10 mm); le guide mostrano bordi allineati, misure uguali e distanze uguali. Tieni premuto ${alt} per non agganciare.`,
 
   unit: {
     fascia: "Fascia",

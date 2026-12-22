@@ -10,6 +10,7 @@ import {
   type BufferGeometry, type Group, type Material, type Texture,
 } from "three";
 import { writeUvs } from "./present/FurnitureModel";
+import { CaseMover, moveKey, type CaseMove } from "./three/CaseMover";
 import { MaterialKit } from "./present/materials";
 import { useTexturesVersion, type FinishOf } from "../lib/textures/service";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
@@ -99,6 +100,8 @@ interface Props {
   fittings?: readonly SceneFitting[] | undefined;
   /** Cabinets in the same place as another one: outlined as a mistake. */
   clashing?: ReadonlySet<string> | undefined;
+  /** Editing: a cabinet dragged with ⌘ (Ctrl) held moves in the furniture. */
+  move?: CaseMove | undefined;
 }
 
 /** A toolbar toggle with its name and key in a tooltip. */
@@ -125,7 +128,7 @@ function webglAvailable(): boolean {
 }
 
 /** 3D view of the placed parts. Loaded on demand (three.js is a separate chunk). */
-export default function Preview3D({ layout, boards, cabinets, activePart, onHoverPart, onSelectSource, onPickPiece, onMenuPiece, grainOf, isSelected, litCabinet, litSource, focus, open: openProp, onOpenChange, children, keys: keyStep, finishOf, fittings, clashing }: Props) {
+export default function Preview3D({ layout, boards, cabinets, activePart, onHoverPart, onSelectSource, onPickPiece, onMenuPiece, grainOf, isSelected, litCabinet, litSource, focus, open: openProp, onOpenChange, children, keys: keyStep, finishOf, fittings, clashing, move }: Props) {
   const { t } = useI18n();
   const [hideFronts, setHideFronts] = useState(false);
   const [exploded, setExploded] = useState(false);
@@ -136,6 +139,24 @@ export default function Preview3D({ layout, boards, cabinets, activePart, onHove
   const [view, setView] = useState<{ preset: ViewPreset; n: number }>({ preset: "threeQuarter", n: 0 });
   const [zoom, setZoom] = useState({ n: 0, factor: 1 });
   const [gl] = useState(webglAvailable);
+  // A cabinet dragged with the move key: the camera holds still, and the parts hand the press to the mover.
+  const hold = useRef(false);
+  const startMove = useRef<((cabinetId: string, e: ThreeEvent<PointerEvent>) => boolean) | null>(null);
+  const movable = !!move && !exploded;
+  const [moveHeld, setMoveHeld] = useState(false);
+  useEffect(() => {
+    if (!movable) return;
+    const key = (e: KeyboardEvent) => setMoveHeld(moveKey(e));
+    const off = () => setMoveHeld(false);
+    window.addEventListener("keydown", key);
+    window.addEventListener("keyup", key);
+    window.addEventListener("blur", off);
+    return () => {
+      window.removeEventListener("keydown", key);
+      window.removeEventListener("keyup", key);
+      window.removeEventListener("blur", off);
+    };
+  }, [movable]);
   const reducedMotion = useReducedMotion();
   const { theme } = useTheme();
   const colors = useMemo(() => ({ edge: EDGE[theme], highlight: resolveCssColor("var(--highlight)", "#034fc3"), clash: resolveCssColor("var(--warn-foreground)", "#7a4e0b") }), [theme]);
@@ -194,11 +215,12 @@ export default function Preview3D({ layout, boards, cabinets, activePart, onHove
     <div className="@container/preview absolute inset-0" onPointerLeave={() => onHoverPart(null)}>
       <Canvas flat shadows="percentage" frameloop="demand" dpr={[1, 2]} gl={{ antialias: true, alpha: true }} camera={{ fov: FOV }}
         role="img" aria-label={t.preview3d.aria(layout.cabinets.length, layout.parts.length)}
-        className={onSelectSource ? "cursor-pointer" : "cursor-grab"}>
+        className={movable && moveHeld ? "cursor-move" : onSelectSource ? "cursor-pointer" : "cursor-grab"}>
         <Lights layout={layout} />
-        <Camera layout={layout} view={view} exploded={exploded} zoom={zoom} reducedMotion={reducedMotion} open={open ? motions : undefined} />
+        <Camera layout={layout} view={view} exploded={exploded} zoom={zoom} reducedMotion={reducedMotion} open={open ? motions : undefined} hold={hold} />
+        <CaseMover move={movable ? move : undefined} layout={layout} hold={hold} start={startMove} fov={FOV} color={colors.highlight} />
         <Parts fittings={fittings ?? NO_FITTINGS} layout={layout} boards={boards} finishOf={finishOf} activePart={activePart} hideFronts={hideFronts} exploded={exploded} open={open} full={full} amounts={resolved?.amounts ?? EMPTY}
-          info={info} frontsScene={frontsScene} interact={interact} handles={handles} reducedMotion={reducedMotion} onHoverPart={onHoverPart} onSelectSource={onSelectSource} onPickPiece={onPickPiece} onMenuPiece={onMenuPiece} grainOf={grainOf} isSelected={isSelected} litCabinet={litCabinet ?? null} litSource={litSource ?? null} colors={colors} />
+          info={info} frontsScene={frontsScene} interact={interact} handles={handles} reducedMotion={reducedMotion} onHoverPart={onHoverPart} onSelectSource={onSelectSource} onPickPiece={onPickPiece} onMenuPiece={onMenuPiece} grainOf={grainOf} isSelected={isSelected} litCabinet={litCabinet ?? null} litSource={litSource ?? null} colors={colors} startMove={movable ? startMove : null} />
         {clashing && clashing.size > 0 && !exploded && layout.cabinets.filter((c) => clashing.has(c.cabinetId)).map((c) => <Clash key={c.cabinetId} place={c} color={colors.clash} />)}
         {dimensions && <Dimensions layout={cabinetLayout(layout, focus)} />}
       </Canvas>
@@ -294,7 +316,7 @@ const shadowFloor = new ShadowMaterial({ opacity: 0.12 });
  * fully open), but only if the user has not moved the camera since the last fit. Smooth transitions unless motion is
  * reduced.
  */
-function Camera({ layout, view, exploded, zoom, reducedMotion, open }: {
+function Camera({ layout, view, exploded, zoom, reducedMotion, open, hold }: {
   layout: PartLayout;
   view: { preset: ViewPreset; n: number };
   exploded: boolean;
@@ -302,6 +324,8 @@ function Camera({ layout, view, exploded, zoom, reducedMotion, open }: {
   reducedMotion: boolean;
   /** Motions of the fronts when they are open: the frame takes them in fully open. */
   open: ReadonlyMap<string, FrontMotion> | undefined;
+  /** A cabinet being dragged: no fit under the pointer, nor after it (the camera stays where the user left it). */
+  hold: React.MutableRefObject<boolean>;
 }) {
   const ref = useRef<CameraControls>(null);
   const openRef = useRef(open);
@@ -320,6 +344,7 @@ function Camera({ layout, view, exploded, zoom, reducedMotion, open }: {
   useEffect(() => {
     const c = ref.current;
     if (!c) return;
+    if (hold.current) moved.current = true;
     const forced = first.current || forcedBy.current !== view;
     forcedBy.current = view;
     if (!shouldRefit(forced, moved.current)) return;
@@ -358,8 +383,10 @@ function cabinetSpread(layout: PartLayout, cabinetId: string): Vec3 {
   return part ? explodeOffset({ ...part, role: "upright" }, layout) : [0, 0, 0];
 }
 
-function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, open, full: motions, amounts, info, frontsScene, interact, handles, reducedMotion, onHoverPart, onSelectSource, onPickPiece, onMenuPiece, grainOf, isSelected, litCabinet, litSource, colors, fittings }: {
+function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, open, full: motions, amounts, info, frontsScene, interact, handles, reducedMotion, onHoverPart, onSelectSource, onPickPiece, onMenuPiece, grainOf, isSelected, litCabinet, litSource, colors, fittings, startMove }: {
   colors: SceneColors;
+  /** The press handler of the cabinet mover, when cabinets can be moved: true when it took the press. */
+  startMove: React.MutableRefObject<((cabinetId: string, e: ThreeEvent<PointerEvent>) => boolean) | null> | null;
   fittings: readonly SceneFitting[];
   layout: PartLayout;
   boards: Board[];
@@ -617,7 +644,8 @@ function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, ope
       <group key={i} ref={(g) => { if (g) groups.current.set(i, g); else groups.current.delete(i); }}
         position={[at[0] - pivot[0], at[1] - pivot[1], at[2] - pivot[2]]}>
         <mesh geometry={shaped?.geometry ?? textured?.geometry ?? unitBox} material={material} scale={textured || shaped ? 1 : size} castShadow={!glass} receiveShadow
-          onPointerOver={over(p)} onPointerOut={() => !fronts.dragging() && onHoverPart(null)} onClick={click(p)} onContextMenu={menu(p)} {...(movedBy.has(i) ? {} : fronts.still)} />
+          onPointerOver={over(p)} onPointerOut={() => !fronts.dragging() && onHoverPart(null)} onClick={click(p)} onContextMenu={menu(p)} {...(movedBy.has(i) ? {} : fronts.still)}
+          {...(startMove ? { onPointerDown: (e: ThreeEvent<PointerEvent>) => { if (!startMove.current?.(p.cabinetId, e) && !movedBy.has(i) && fronts.still.onPointerDown) e.stopPropagation(); } } : {})} />
         <lineSegments geometry={shaped?.edges ?? unitEdges} material={chosen || lit ? edges.lit : ghosted || glass ? edges.ghost : edges.normal} scale={shaped ? 1 : size} raycast={() => null} />
         {grainOf?.has(pieceKey(p)) && <GrainArrow piece={p} color={colors.highlight} />}
       </group>

@@ -1,6 +1,6 @@
 import { isLitCabinet } from "../lib/editor/selection";
 import { cn } from "../lib/utils";
-import type { Board, ResolvedCabinet } from "@timbr/engine";
+import type { Board, ResolvedCabinet, Snap } from "@timbr/engine";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useI18n } from "../i18n";
 import { elevationGeometry, unitRuns, type ElevationRect } from "../lib/elevation-geometry";
@@ -9,6 +9,7 @@ import type { FlatFillOf } from "../lib/textures/flat";
 import { positions } from "../lib/thumbnail";
 import { useGrainFills } from "./GrainFill";
 import { GripLayer, type WholeResize } from "./GripLayer";
+import { moveKey, type CaseMove } from "./three/CaseMover";
 
 /** Where the drawing stands: its scale (px per mm), its origin (px) and the mm at its left and top edges. */
 interface Frame { s: number; ox: number; oy: number; left: number; top: number }
@@ -23,7 +24,7 @@ const ROOMY = { left: 92, right: 44, top: 48, bottom: 104 };
  * `Elevation`. Dimensions: the floor units' widths, the overall width and the overall height. Read only; with
  * `highlight`, the pieces it names light up, and `onHoverSource` gives the front or cabinet under the pointer.
  */
-export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHoverSource, onHoverCabinet, litCabinet, onPick, fronts = true, clashing, move, fillOf = null, roomy = false, resize = null }: {
+export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHoverSource, onHoverCabinet, litCabinet, onPick, fronts = true, clashing, move, fillOf = null, roomy = false, resize = null, caseMove = null }: {
   cabinets: ResolvedCabinet[];
   doorGap: number;
   boards: Board[];
@@ -47,6 +48,8 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
   roomy?: boolean;
   /** Grips on the edges of the selected cabinet or piece. */
   resize?: WholeResize | null;
+  /** Any cabinet dragged with ⌘ (Ctrl) held: along the row, and up or down off the floor; snapped, stopped by the others. */
+  caseMove?: CaseMove | null;
 }) {
   const { t, intl } = useI18n();
   const fig = (v: number) => new Intl.NumberFormat(intl, { maximumFractionDigits: 1, useGrouping: false }).format(v);
@@ -68,6 +71,9 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
   useShortcuts("tool", dragging ? [{ id: "cancelDrag", keys: KEYMAP.tool.cancelDrag, label: t.keys.a.cancelDrag, group: "edit", run: () => moving.current?.() }, ...heldKeys(t)] : null);
   const latestMove = useRef(move);
   latestMove.current = move;
+  const latestCase = useRef(caseMove);
+  latestCase.current = caseMove;
+  const [caseSnaps, setCaseSnaps] = useState<Snap[] | null>(null);
   // A grip being held: the drawing keeps the frame of the drag's start (it would otherwise rescale under the pointer).
   const [frozen, setFrozen] = useState<Frame | null>(null);
   const liveFrame = useRef<Frame | null>(null);
@@ -132,6 +138,60 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", cancel);
     moving.current = cancel;
+  };
+  // A cabinet moved with the move key, in the frame of the drag's start: what it lines up with is drawn.
+  const startCase = (id: string) => (e: React.PointerEvent) => {
+    const m = latestCase.current;
+    if (!m || moving.current || !m.can(id)) return;
+    e.stopPropagation();
+    const from = [e.clientX, e.clientY] as const;
+    const scale = s;
+    const axes = m.axes(id).filter((a) => a !== "y");
+    setFrozen(liveFrame.current);
+    let moved = false;
+    const go = (ev: PointerEvent) => {
+      if (!moved && Math.hypot(ev.clientX - from[0], ev.clientY - from[1]) < 4) return;
+      if (!moved) setDragging(true);
+      moved = true;
+      const by = { x: (ev.clientX - from[0]) / scale, z: -(ev.clientY - from[1]) / scale };
+      const snaps = latestCase.current?.to(id, Object.fromEntries(axes.map((a) => [a, Math.round(by[a as "x" | "z"] * 10) / 10])), 8 / scale, ev.altKey) ?? [];
+      setCaseSnaps(snaps.filter((g) => g.axis !== "y"));
+    };
+    const stop = (keep: boolean) => {
+      window.removeEventListener("pointermove", go);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("keydown", key, true);
+      moving.current = null;
+      setFrozen(null);
+      setCaseSnaps(null);
+      if (!moved) return;
+      setDragging(false);
+      latestCase.current?.end(keep);
+      const swallow = (ev: MouseEvent) => ev.stopPropagation();
+      window.addEventListener("click", swallow, { capture: true, once: true });
+      if (keep) setTimeout(() => window.removeEventListener("click", swallow, true), 0);
+      else window.addEventListener("pointerup", () => setTimeout(() => window.removeEventListener("click", swallow, true), 0), { once: true });
+    };
+    const up = (ev: PointerEvent) => ev.button === 0 && stop(true);
+    const cancel = () => stop(false);
+    // The move key is still held: Escape comes with it, and still puts the case back.
+    const key = (ev: KeyboardEvent) => {
+      if (ev.key !== "Escape") return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      stop(false);
+    };
+    window.addEventListener("pointermove", go);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", cancel);
+    window.addEventListener("keydown", key, true);
+    moving.current = cancel;
+  };
+  const press = (id: string, x0: number) => (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    if (latestCase.current && moveKey(e)) return startCase(id)(e);
+    if (move?.can(id)) startMove(id, x0)(e);
   };
   // The unit's pieces (plinth boards, fillers, fascias) belong to no cabinet: drawn once each, above the cabinets, they
   // light up and are picked on their own.
@@ -205,7 +265,7 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
     const enter = () => { setOver(c.id); onHoverCabinet?.(c.id); onHoverSource?.(c.id); };
     const leave = () => { setOver(null); onHoverCabinet?.(null); onHoverSource?.(null); };
     return (
-      <g key={c.id} {...pick(c.id)} onPointerDown={move?.can(c.id) ? startMove(c.id, at[i]!.x) : undefined} onPointerEnter={enter} onPointerLeave={leave}>
+      <g key={c.id} {...pick(c.id)} onPointerDown={move?.can(c.id) || caseMove ? press(c.id, at[i]!.x) : undefined} onPointerEnter={enter} onPointerLeave={leave}>
         {onPick && box("hit", 0, 0, c.width, c.height, { className: "fill-transparent", pointerEvents: "all", ...{ "data-cabinet": c.id } })}
         {out}
         {pointed && box("over", -3, -3, c.width + 6, c.height + 6, { className: "fill-primary-soft stroke-highlight", fillOpacity: listed ? 0.75 : 0.35, strokeWidth: listed ? 3 : 1.5, pointerEvents: "none", ...{ "data-pointed": c.id } })}
@@ -232,6 +292,13 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
           {units}
           <g>{pieces}</g>
           {textures.defs()}
+          {caseSnaps && caseSnaps.length > 0 && (
+            <g pointerEvents="none" className="stroke-highlight" strokeWidth={1}>
+              {caseSnaps.map((g, k) => (g.axis === "x"
+                ? <line key={k} data-guide={g.kind} x1={X0(g.at)} x2={X0(g.at)} y1={Y0(top) - 10} y2={Y0(0) + 10} strokeDasharray={g.kind === "touch" ? undefined : "4 3"} />
+                : <line key={k} data-guide={g.kind} x1={X0(left) - 10} x2={X0(right) + 10} y1={Y0(g.at)} y2={Y0(g.at)} strokeDasharray="4 3" />))}
+            </g>
+          )}
           {resize && <GripLayer resize={resize} X={X0} Y={Y0} s={s} width={size.w} onHold={(on) => setFrozen(on ? liveFrame.current : null)} />}
           <g className="stroke-dimension" strokeWidth={1} pointerEvents="none">
             {floor.length > 1 && floor.map(({ c, x }) => (

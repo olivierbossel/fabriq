@@ -13,8 +13,10 @@ export const editor3dDe: typeof editor3dEn = {
   panes: { label: "Vorschau", view3d: "3D", parts: "Teile", view2d: "2D" },
   hint: "Nische oder Teil anklicken",
   hintTip: "Nische anklicken zum Hinzufügen, Teil zum Bearbeiten. Ein Loch lässt sich ziehen. Esc geht eine Ebene höher.",
+  moveHint: (mod: string, alt: string) => `${mod} + Ziehen verschiebt einen Korpus: er rastet an den anderen ein und hält an ihnen an · ${alt}: kein Einrasten`,
+  moveHint3d: (mod: string, alt: string) => `${mod} + Ziehen in 3D verschiebt einen Korpus: er rastet an den anderen ein und hält an ihnen an · ${alt}: kein Einrasten`,
   wholeHint: "Korpus anklicken zum Bearbeiten",
-  wholeHintTip: (alt: string) => `Das ganze Möbel. Der Korpus unter dem Zeiger leuchtet in 3D auf; anklicken (oder ] drücken oder im Menü wählen), um ihn allein zu sehen und zu bearbeiten. Einen Oberschrank ziehen, um ihn an der Wand zu verschieben. Einen Korpus oder ein Teil des Möbels wählen und die Griffe an seinen Kanten ziehen, um die Größe zu ändern (Pfeiltasten: 1 mm, Umschalt: 10 mm); Hilfslinien zeigen bündige Kanten, gleiche Größen und gleiche Abstände. ${alt} gedrückt halten: kein Einrasten.`,
+  wholeHintTip: (alt: string, mod: string) => `Das ganze Möbel. Der Korpus unter dem Zeiger leuchtet in 3D auf; anklicken (oder ] drücken oder im Menü wählen), um ihn allein zu sehen und zu bearbeiten. Einen Oberschrank ziehen, um ihn an der Wand zu verschieben; mit gedrückter ${mod}-Taste jeden Korpus ziehen, hier oder in 3D, um ihn zu verschieben (er rastet an den anderen ein und hält an ihnen an). Einen Korpus oder ein Teil des Möbels wählen und die Griffe an seinen Kanten ziehen, um die Größe zu ändern (Pfeiltasten: 1 mm, Umschalt: 10 mm); Hilfslinien zeigen bündige Kanten, gleiche Größen und gleiche Abstände. ${alt} gedrückt halten: kein Einrasten.`,
 
   unit: {
     fascia: "Blende",

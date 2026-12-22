@@ -71,6 +71,7 @@ export * from "./plinths.ts";
 export * from "./boards.ts";
 export * from "./wall-units-follow.ts";
 export * from "./overlaps.ts";
+export * from "./drag-cabinet.ts";
 export { overlapFixes, type OverlapFix } from "./overlap-fixes.ts";
 export * from "./place-cabinet.ts";
 export * from "./clipboard.ts";
