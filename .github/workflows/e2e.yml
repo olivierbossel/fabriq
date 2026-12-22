@@ -44,7 +44,7 @@ jobs:
   # The website (apps/website) on a machine of its own: its build optimises every screenshot once.
   website:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -54,9 +54,17 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @timbr/e2e exec playwright install --with-deps chromium
+      # Astro's optimised images (about 2,000 of them): built once, then kept from one run to the next.
+      - uses: actions/cache@v4
+        with:
+          path: apps/website/node_modules/.astro
+          key: astro-${{ hashFiles('apps/website/src/assets/**', 'apps/website/src/**/*.astro', 'pnpm-lock.yaml') }}
+          restore-keys: astro-
       - run: pnpm e2e
         env:
           E2E_APP: "0"
+          # The first build, without the cache, takes about 30 minutes of one processor.
+          E2E_SITE_TIMEOUT: "2100000"
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
