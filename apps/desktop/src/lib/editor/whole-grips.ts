@@ -1,5 +1,5 @@
 import {
-  columnMinWidth, plinthCabinet, plinthRun, setCabinetSize, setCabinetWidth, setPlinthRun, setTrimRun, trimIdOfSource, trimRun, updateTrim,
+  columnMinWidth, createBuild, plinthCabinet, plinthRun, setCabinetSize, setCabinetWidth, setPlinthRun, setTrimRun, trimIdOfSource, trimRun, updateTrim, wallUnitsFollow,
   type CompanyProfile, type Design, type Redistribution, type ResolvedCabinet,
 } from "@timbr/engine";
 import { unitRuns } from "../elevation-geometry";
@@ -62,12 +62,6 @@ export function wholeRects(design: Design, cabinets: readonly ResolvedCabinet[])
 
 const right = (r: GuideRect) => r.x + r.w;
 const top = (r: GuideRect) => r.z + r.h;
-const overlapsX = (a: GuideRect, b: GuideRect) => Math.min(right(a), right(b)) - Math.max(a.x, b.x) > EPS;
-
-/** What a floor edit pushes along: everything reaching right of `at`. */
-const pushedRight = (rects: readonly GuideRect[], self: string, at: number) => new Set(rects.filter((r) => r.id !== self && right(r) > at + EPS).map((r) => r.id));
-/** What stands on `r` and moves up or down with its top. */
-const onTop = (rects: readonly GuideRect[], r: GuideRect) => new Set(rects.filter((o) => o.id !== r.id && o.z >= top(r) - EPS && overlapsX(o, r)).map((o) => o.id));
 
 function edge(r: GuideRect, side: GripSide, size: number, min: number, max: number, more: Partial<MovingEdge> = {}): Pick<Grip, "edge" | "span" | "side"> {
   const axis = side === "left" || side === "right" ? "x" : "z";
@@ -103,11 +97,11 @@ export function gripsOf(design: Design, cabinets: readonly ResolvedCabinet[], pr
     if (r.raised) {
       out.push(grip(r.id, "cabinet", "left", edge(r, "left", r.w, minW, Math.min(6000, right(r)))));
       out.push(grip(r.id, "cabinet", "width", edge(r, "right", r.w, minW, 6000)));
-      out.push(grip(r.id, "cabinet", "height", edge(r, "top", r.h, 150, 3000, { carried: onTop(rects, r) })));
+      out.push(grip(r.id, "cabinet", "height", edge(r, "top", r.h, 150, 3000, {})));
       out.push(grip(r.id, "cabinet", "bottom", edge(r, "bottom", r.h, 150, Math.min(3000, top(r) - 1))));
     } else {
-      out.push(grip(r.id, "cabinet", "width", edge(r, "right", r.w, minW, 6000, { carried: pushedRight(rects, r.id, right(r)) })));
-      out.push(grip(r.id, "cabinet", "height", edge(r, "top", r.h, 150, 3000, { carried: onTop(rects, r) })));
+      out.push(grip(r.id, "cabinet", "width", edge(r, "right", r.w, minW, 6000)));
+      out.push(grip(r.id, "cabinet", "height", edge(r, "top", r.h, 150, 3000, {})));
     }
     return out;
   }
@@ -140,8 +134,9 @@ export function gripsOf(design: Design, cabinets: readonly ResolvedCabinet[], pr
   if (trim.kind === "filler") {
     const cab = rectOf(trim.cabinet);
     const floor = !cab?.raised;
-    // On the floor a filler on the left pushes its cabinet and the ones after it: nothing stays put to line up with.
-    const carried = !floor ? undefined : trim.side === "right" ? pushedRight(rects, id, right(r)) : new Set(rects.map((x) => x.id));
+    // On the floor a filler on the left pushes its cabinet and the ones after it to the right while its own left side stays
+    // put: its edge is not where the pointer is, so it lines up with nothing.
+    const carried = floor && trim.side === "left" ? new Set(rects.map((x) => x.id)) : undefined;
     return [grip(id, "filler", "width", edge(r, trim.side, trim.width, 1, 300, { carried }))];
   }
   // A worktop: its overhangs past the cabinets at both ends, and its thickness.
@@ -171,6 +166,28 @@ function runEnds(id: string, kind: GripKind, r: GuideRect, run: { options: strin
     return { id: `${id}:${side}`, target: id, kind, what: side === "left" ? "from" : "to", ...g, stopCabinets: names };
   };
   return [ends("left", leftStops, lefts), ends("right", rightStops, rights)];
+}
+
+/**
+ * What moves or changes size along with grip `g` (the cabinets after a widened base unit, the wall units that follow
+ * them, a worktop or a plinth front that stretches): the guides never snap to these. Measured by trying the drag (20 mm,
+ * or back when there is no room), as the editor's draft makes it, and comparing the drawing before and after.
+ */
+export function carriedBy(design: Design, cabinets: readonly ResolvedCabinet[], profile: CompanyProfile, g: Grip, policy: Redistribution): Set<string> {
+  if (g.edge.carried) return new Set(g.edge.carried);
+  if (g.edge.stops) return new Set();
+  const m = g.edge;
+  const by = m.size + 20 <= m.max ? 20 : -Math.min(20, Math.max(0, m.size - m.min));
+  if (!by) return new Set();
+  const tried = wallUnitsFollow(design, dragGrip(design, cabinets, profile, g, m.at + m.sign * by, policy).design);
+  const after = new Map(wholeRects(tried, createBuild(tried, profile, { nesting: false }).cabinets).map((r) => [r.id, r]));
+  const moved = new Set<string>();
+  for (const r of wholeRects(design, cabinets)) {
+    if (r.id === m.id) continue;
+    const a = after.get(r.id);
+    if (!a || Math.abs(a.x - r.x) > EPS || Math.abs(a.z - r.z) > EPS || Math.abs(a.w - r.w) > EPS || Math.abs(a.h - r.h) > EPS) moved.add(r.id);
+  }
+  return moved;
 }
 
 /** The design with grip `g` dragged so that its edge is at `at` (mm, snapped), and the piece to select after (its id may change). */

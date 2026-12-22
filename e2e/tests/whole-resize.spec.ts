@@ -16,11 +16,11 @@ const field = (page: Page, name: string) => editor(page).getByRole("textbox", { 
  * A kitchen: base units on plinths (the first two on one plinth front, the third on its own), a filler and a worktop,
  * two wall units over them with a fascia on the first.
  */
-async function kitchen(app: App) {
+async function kitchen(app: App, trims?: object[]) {
   const { page } = app;
   await page.setViewportSize({ width: 1600, height: 1000 });
   await app.openSample();
-  await page.evaluate(() => {
+  await page.evaluate((own) => {
     const box = (id: string, name: string, width: number, height: number, more: object = {}) =>
       ({ id, name, width, height, depth: 560, columns: [{ id: "col0", root: { id: "sec0" } }], ...more });
     const data = JSON.parse(localStorage.getItem("timbr.projects")!);
@@ -31,7 +31,7 @@ async function kitchen(app: App) {
         box("w1", "Wall 1", 600, 700, { depth: 350, placement: { x: 0, y: 0, z: 1400 } }),
         box("w2", "Wall 2", 500, 700, { depth: 350, placement: { x: 800, y: 0, z: 1400 } }),
       ];
-      design.meubles[0].trims = [
+      design.meubles[0].trims = own ?? [
         { id: "f1", kind: "fascia", from: "w1", height: 100 },
         { id: "fl", kind: "filler", cabinet: "w2", side: "right", width: 50 },
         { id: "wt", kind: "worktop", cabinets: ["b1", "b2", "b3"], thickness: 40 },
@@ -39,7 +39,7 @@ async function kitchen(app: App) {
       p.designJson = JSON.stringify(design);
     }
     localStorage.setItem("timbr.projects", JSON.stringify(data));
-  });
+  }, trims ?? null);
   await page.reload();
   await expect(page.getByRole("img", { name: /^Front view of the whole furniture/ })).toBeVisible();
 }
@@ -180,3 +180,30 @@ test.describe("Resizing in the whole unit", () => {
     await expect(field(page, "Left")).toHaveValue("10");
   });
 });
+
+test("a base unit's filler lines up with the wider filler of the wall unit over it: guides by drag and by key", async ({ app, page }) => {
+  await kitchen(app, [
+    { id: "fb", kind: "filler", cabinet: "b1", side: "right", width: 50 },
+    { id: "fw", kind: "filler", cabinet: "w1", side: "right", width: 60 },
+  ]);
+  await drawn(page, "fb").click();
+  await expect(editor(page).getByRole("heading", { name: "Filler" })).toBeVisible();
+  const name = "Width of Filler";
+  const h = await hold(page, name);
+  await h.sweep(1, 0, async () => (await guide(page, "same").count()) > 0, 60);
+  await expect(live(page)).toHaveText("60 mm");
+  await expect(guide(page, "align")).toHaveCount(1);
+  await page.mouse.up();
+  await expect(field(page, "Width")).toHaveValue("60");
+
+  // By key: away from it, no guide; back onto it, the guides for a moment.
+  await grip(page, name).focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(field(page, "Width")).toHaveValue("59");
+  await expect(guide(page)).toHaveCount(0);
+  await page.keyboard.press("ArrowRight");
+  await expect(field(page, "Width")).toHaveValue("60");
+  await expect(guide(page, "same")).toHaveCount(1);
+  await expect(guide(page)).toHaveCount(0, { timeout: 3000 });
+});
+

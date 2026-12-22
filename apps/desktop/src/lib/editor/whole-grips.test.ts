@@ -1,6 +1,7 @@
 import { cabinetOverlaps, createBuild, keepApart, parseDesign, parseProfile, sampleSwissWorkshop, wallUnitsFollow, type Design } from "@timbr/engine";
 import { describe, expect, it } from "vitest";
-import { dragGrip, gripsOf, wholeRects, type Grip } from "./whole-grips";
+import { snapEdge } from "./guides";
+import { carriedBy, dragGrip, gripsOf, wholeRects, type Grip } from "./whole-grips";
 
 const profile = parseProfile(sampleSwissWorkshop);
 const col = (id: string, width?: number) => ({ id, ...(width ? { width } : {}), root: { id: `${id}-s` } });
@@ -97,10 +98,37 @@ describe("grips of the whole unit", () => {
     expect(trim(drag(d, grip(d, { trim: "wt" }, "top"), -2).design, "wt")).toMatchObject({ thickness: 38 });
   });
 
-  it("does not snap a floor cabinet's right side to what it pushes along", () => {
+  it("does not snap a floor cabinet's right side to what it pushes along or stretches, measured by trying the drag", () => {
     const d = kitchen();
     const g = grip(d, { cabinet: "b1" }, "right");
-    expect(g.edge.carried).toEqual(new Set(["b2", "w2", "plinth-b1", "wt", "fl"]));
+    // The wall unit over b1 and its fascia stay put.
+    expect(carriedBy(d, build(d), profile, g, "proportional")).toEqual(new Set(["b2", "w2", "plinth-b1", "wt", "fl"]));
+  });
+
+  it("lines a base unit's filler up with the wider filler of the wall unit over it, which stays put", () => {
+    const d = parseDesign({
+      schemaVersion: 2,
+      cabinets: [cab("b1"), wall("w1", 0)],
+      trims: [{ id: "fb", kind: "filler", cabinet: "b1", side: "right", width: 50 }, { id: "fw", kind: "filler", cabinet: "w1", side: "right", width: 60 }],
+    });
+    const g = grip(d, { trim: "fb" }, "right");
+    const carried = carriedBy(d, build(d), profile, g, "proportional");
+    expect(carried.has("fw")).toBe(false);
+    const s = snapEdge(wholeRects(d, build(d)), { ...g.edge, carried }, g.edge.at + 7, 8);
+    expect(s).toMatchObject({ at: 660, size: 60 });
+    expect(s.guides).toContainEqual(expect.objectContaining({ kind: "align", ids: expect.arrayContaining(["fw"]) }));
+    expect(s.guides).toContainEqual({ kind: "same", axis: "x", size: 60, ids: ["fw"] });
+    expect(dragGrip(d, build(d), profile, g, s.at, "proportional").design.trims!.find((t) => t.id === "fb")).toMatchObject({ width: 60 });
+  });
+
+  it("lines a base unit's side up with the side of a wider wall unit over it", () => {
+    const d = parseDesign({ schemaVersion: 2, cabinets: [cab("b1"), wall("w1", 0, 700)] });
+    const g = grip(d, { cabinet: "b1" }, "right");
+    const carried = carriedBy(d, build(d), profile, g, "proportional");
+    expect(carried.has("w1")).toBe(false);
+    const s = snapEdge(wholeRects(d, build(d)), { ...g.edge, carried }, 695, 8);
+    expect(s.at).toBe(700);
+    expect(s.guides).toContainEqual(expect.objectContaining({ kind: "align", ids: ["w1"] }));
   });
 
   it("leaves no two cabinets in the same place once the edit is kept, whatever is dragged", () => {

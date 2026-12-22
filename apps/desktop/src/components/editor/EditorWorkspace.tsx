@@ -42,7 +42,7 @@ import { SIDES } from "../../lib/editor/add-cabinet";
 import { PickerDialog } from "../shell/PickerDialog";
 import { CabinetSelect } from "../CabinetSelect";
 import { FurnitureElevation, type WholeResize } from "../FurnitureElevation";
-import { dragGrip, gripsOf, wholeRects, type Grip } from "../../lib/editor/whole-grips";
+import { carriedBy, dragGrip, gripsOf, wholeRects, type Grip } from "../../lib/editor/whole-grips";
 import { isMac } from "../../lib/window-settings";
 import { nudgeHole } from "../../lib/editor/cutouts";
 import { OptionCards } from "./OptionCards";
@@ -640,6 +640,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
     return {
       grips: gripsOf(design, build.cabinets, profile, target),
       rects: wholeRects(design, build.cabinets),
+      carried: (g) => carriedBy(design, build.cabinets, profile, g, widthRule),
       name,
       note: (g) => (g.kind === "cabinet" && (g.what === "width" || g.what === "left") && (design.cabinets.find((c) => c.id === g.target)?.columns.length ?? 0) > 1
         ? t.ed.resize[widthRule === "last" ? "last" : "proportional"] : null),

@@ -8,7 +8,7 @@ import { heldKeys, KEYMAP, useShortcuts } from "../lib/shortcuts";
 import type { FlatFillOf } from "../lib/textures/flat";
 import { positions } from "../lib/thumbnail";
 import { useGrainFills } from "./GrainFill";
-import { snapEdge, type Guide, type GuideRect, type SnappedEdge } from "../lib/editor/guides";
+import { guidesAt, snapEdge, type Guide, type GuideRect, type SnappedEdge } from "../lib/editor/guides";
 import type { Grip } from "../lib/editor/whole-grips";
 
 /** Resizing by the grips of the selected cabinet or piece (lib/editor/whole-grips.ts), with guides (lib/editor/guides.ts). */
@@ -16,6 +16,8 @@ export interface WholeResize {
   grips: Grip[];
   /** The drawing's rectangles at the start of a drag, which the guides compare with. */
   rects: GuideRect[];
+  /** What moves along with the grip's edge (measured once, when it is taken): never snapped to. */
+  carried: (g: Grip) => ReadonlySet<string>;
   /** The grip's accessible name. */
   name: (g: Grip) => string;
   /** A word after the live size (how the columns follow a new width). */
@@ -27,6 +29,9 @@ export interface WholeResize {
   /** A step by key: applied at once. */
   set: (g: Grip, at: number) => void;
 }
+
+/** A grip being dragged (or just stepped by key): where its edge is, and the drawing it is compared with. */
+interface Held { grip: Grip; snapped: SnappedEdge; rects: readonly GuideRect[] }
 
 /** Where the drawing stands: its scale (px per mm), its origin (px) and the mm at its left and top edges. */
 interface Frame { s: number; ox: number; oy: number; left: number; top: number }
@@ -89,7 +94,14 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
   const latestResize = useRef(resize);
   latestResize.current = resize;
   // A grip being dragged: the drawing keeps the frame of the drag's start (it would otherwise rescale under the pointer).
-  const [held, setHeld] = useState<{ grip: Grip; snapped: SnappedEdge; frame: Frame } | null>(null);
+  const [held, setHeld] = useState<Held & { frame: Frame } | null>(null);
+  // After a step by key, the guides of the new place for a moment.
+  const [flash, setFlash] = useState<Held | null>(null);
+  useEffect(() => {
+    if (!flash) return;
+    const id = setTimeout(() => setFlash(null), 1200);
+    return () => clearTimeout(id);
+  }, [flash]);
 
   const drawn = cabinets.filter((c) => c.width > 0 && c.height > 0);
   const at = positions(drawn, false);
@@ -160,6 +172,7 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
     const [fx, fy] = [e.clientX, e.clientY];
     const frame: Frame = { s, ox, oy, left, top };
     const rects = latestResize.current.rects;
+    grip = { ...grip, edge: { ...grip.edge, carried: latestResize.current.carried(grip) } };
     let moved = false;
     const go = (ev: PointerEvent) => {
       if (!moved && Math.hypot(ev.clientX - fx, ev.clientY - fy) < 4) return;
@@ -167,7 +180,7 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
       moved = true;
       const raw = grip.edge.at + (grip.edge.axis === "x" ? ev.clientX - fx : fy - ev.clientY) / frame.s;
       const snapped = snapEdge(rects, grip.edge, raw, 8 / frame.s, ev.altKey);
-      setHeld({ grip, snapped, frame });
+      setHeld({ grip, snapped, frame, rects });
       latestResize.current?.to(grip, snapped.at);
     };
     const escape = (ev: KeyboardEvent) => {
@@ -216,7 +229,10 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
       const size = Math.min(m.max, Math.max(m.min, Math.round(m.size + m.sign * dir * (e.shiftKey ? 10 : 1))));
       at = m.at + m.sign * (size - m.size);
     }
-    if (at !== m.at) r.set(grip, at);
+    if (at === m.at) return;
+    const edge = { ...m, carried: r.carried(grip) };
+    setFlash({ grip: { ...grip, edge }, snapped: { at, size: Math.round((m.size + m.sign * (at - m.at)) * 10) / 10, guides: guidesAt(r.rects, edge, at) }, rects: r.rects });
+    r.set(grip, at);
   };
 
   // The unit's pieces (plinth boards, fillers, fascias) belong to no cabinet: drawn once each, above the cabinets, they
@@ -318,7 +334,7 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
           {units}
           <g>{pieces}</g>
           {textures.defs()}
-          {held && <Guides held={held} X0={X0} Y0={Y0} fig={fig} rects={resize?.rects ?? []} note={resize?.note?.(held.grip) ?? null} />}
+          {(held ?? flash) && <Guides held={(held ?? flash)!} X0={X0} Y0={Y0} fig={fig} note={resize?.note?.((held ?? flash)!.grip) ?? null} />}
           {resize && resize.grips.map((g) => {
             // While one is dragged it stands where the pointer took it.
             const m = g.edge;
@@ -372,15 +388,14 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
  * What a drag lines up with: aligned edges (a dashed line across the pieces), equal sizes ("=" on each), equal gaps
  * between wall units ("=" in each gap), and the size being dragged next to its grip.
  */
-function Guides({ held, rects, X0, Y0, fig, note }: {
-  held: { grip: Grip; snapped: SnappedEdge };
-  rects: readonly GuideRect[];
+function Guides({ held, X0, Y0, fig, note }: {
+  held: Held;
   X0: (x: number) => number;
   Y0: (z: number) => number;
   fig: (v: number) => string;
   note: string | null;
 }) {
-  const { grip, snapped } = held;
+  const { grip, snapped, rects } = held;
   const m = grip.edge;
   const self = rects.find((r) => r.id === m.id);
   // The dragged rectangle as it is now.
