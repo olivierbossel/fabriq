@@ -473,8 +473,10 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
     // The front board is a piece of the unit: one under every cabinet beside this one on the same plinth, and the fillers.
     const pf = cab.plinthFront;
     if (pf) {
-      const j = joinedLengths(profile, carcass, pf.length, isTurned(cab.turned, { source: unitSource(pf.id), role: "plinth" }));
-      for (let k = 0; k < j.count; k++) part("plinth", carcass, j.length, cab.baseHeight, edgesOf("plinth"), ops(), unitSource(pf.id));
+      // Its own board, else the carcass board; the rear board stays on the carcass board.
+      const pb = pf.boardId ? boardOf(profile, pf.boardId) : carcass;
+      const j = joinedLengths(profile, pb, pf.length, isTurned(cab.turned, { source: unitSource(pf.id), role: "plinth" }));
+      for (let k = 0; k < j.count; k++) part("plinth", pb, j.length, cab.baseHeight, edgesOf("plinth"), ops(), unitSource(pf.id));
     }
     part("plinth", carcass, cab.width, cab.baseHeight, edgesOf("plinth", { bare: true }), ops(), `${id}/plinthRear`);
   } else if (cab.base.kind === "feet") {
@@ -487,12 +489,14 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
   // Fillers and the fascia are pieces of the unit, named after their trim.
   const fl = cab.fillerIds?.left;
   const fr = cab.fillerIds?.right;
-  if (cab.fillers.left > 0 && fl) part("filler", front, firstRun.carcassHeight, cab.fillers.left, edgesOf("filler"), ops(), unitSource(fl));
-  if (cab.fillers.right > 0 && fr) part("filler", front, lastRun.carcassHeight, cab.fillers.right, edgesOf("filler"), ops(), unitSource(fr));
+  const own = (id: string | undefined) => (id ? boardOf(profile, id) : front);
+  if (cab.fillers.left > 0 && fl) part("filler", own(cab.fillerBoardIds?.left), firstRun.carcassHeight, cab.fillers.left, edgesOf("filler"), ops(), unitSource(fl));
+  if (cab.fillers.right > 0 && fr) part("filler", own(cab.fillerBoardIds?.right), lastRun.carcassHeight, cab.fillers.right, edgesOf("filler"), ops(), unitSource(fr));
   // The fascia covers its cabinets and their fillers; fixed with brackets on assembly, no machining.
   if (cab.fascia && cab.fasciaId) {
-    const j = joinedLengths(profile, front, cab.fasciaRun?.length ?? cab.fillers.left + cab.width + cab.fillers.right, isTurned(cab.turned, { source: unitSource(cab.fasciaId), role: "fascia" }));
-    for (let k = 0; k < j.count; k++) part("fascia", front, j.length, cab.fascia, edgesOf("fascia"), ops(), unitSource(cab.fasciaId));
+    const fb = own(cab.fasciaBoardId);
+    const j = joinedLengths(profile, fb, cab.fasciaRun?.length ?? cab.fillers.left + cab.width + cab.fillers.right, isTurned(cab.turned, { source: unitSource(cab.fasciaId), role: "fascia" }));
+    for (let k = 0; k < j.count; k++) part("fascia", fb, j.length, cab.fascia, edgesOf("fascia"), ops(), unitSource(cab.fasciaId));
   }
   // The worktop: its own thickness on its board; fixed from below on assembly, no machining.
   const w = cab.worktop;

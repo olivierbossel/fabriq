@@ -56,10 +56,10 @@ export function plinthBeside(design: Design, cabinets: Built, id: string): strin
   return r ? r.boards[r.boards.lastIndexOf(id) + 1] ?? null : null;
 }
 
-/** A cabinet's `turned`, `finishes` and `edges` for its plinth board. */
+/** A cabinet's `turned`, `finishes` and `edges` for its plinth board, and the board's own board. */
 function boardEntries(c: Cabinet | undefined) {
   const own = (e: { source: string }) => e.source === "plinthFront";
-  return { turned: c?.turned?.filter(own) ?? [], finishes: c?.finishes?.filter(own) ?? [], edges: c?.edges?.filter(own) ?? [] };
+  return { turned: c?.turned?.filter(own) ?? [], finishes: c?.finishes?.filter(own) ?? [], edges: c?.edges?.filter(own) ?? [], material: c?.base?.material };
 }
 
 /** The design with `boards` in front of the cabinets of `row`; each board keeps its grain and finish under a new name. */
@@ -75,12 +75,13 @@ function withBoards(design: Design, { row, boards: before }: { row: string[]; bo
   const cabinets = design.cabinets.map((c): Cabinet => {
     const i = row.indexOf(c.id);
     if (i < 0) return c;
-    const { front: _, split: __, ...own }: BaseSpec = c.base ?? { kind: "plinth" };
+    const { front: _, split: __, material: ___, ...own }: BaseSpec = c.base ?? { kind: "plinth" };
     const board = boards[i]!;
     const split = i > 0 && board !== null && boards[i - 1] !== null && boards[i - 1] !== board;
-    const base: BaseSpec = { ...own, kind: "plinth", ...(board === null ? { front: false as const } : {}), ...(split ? { split: true as const } : {}) };
+    const material = entries.get(c.id)?.material;
+    const base: BaseSpec = { ...own, kind: "plinth", ...(board === null ? { front: false as const } : {}), ...(split ? { split: true as const } : {}), ...(material ? { material } : {}) };
     const next: Cabinet = { ...c };
-    if (c.base || board === null || split) next.base = base;
+    if (c.base || board === null || split || material) next.base = base;
     for (const key of ["turned", "finishes", "edges"] as const) {
       const list = [...(c[key] ?? []).filter((e) => e.source !== "plinthFront"), ...(entries.get(c.id)?.[key] ?? [])]
         .sort((a, b) => (pieceKey(a) < pieceKey(b) ? -1 : 1));

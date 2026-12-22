@@ -251,16 +251,20 @@ export interface ResolvedCabinet {
   /** Widths of the filler trims beside the cabinet (0 without one), and their ids. */
   fillers: { left: number; right: number };
   fillerIds?: { left?: string; right?: string };
+  /** The boards chosen for the fillers beside it, absent for the front board. */
+  fillerBoardIds?: { left?: string; right?: string };
   /** Height of the fascia trim starting on this cabinet; absent without one. */
   fascia?: number;
   /** That fascia's id, and where it runs in this cabinet's frame: from `x` (its left end), `length` long (to its last cabinet). */
   fasciaId?: string;
+  /** The board chosen for that fascia, absent for the front board. */
+  fasciaBoardId?: string;
   fasciaRun?: { x: number; length: number };
   /**
    * The plinth front board starting under this cabinet, in its frame: from `x`, `length` long (under the next floor
    * cabinets on the same plinth too). Absent when the cabinet has no plinth, or stands on the board of a cabinet to its left.
    */
-  plinthFront?: { id: string; x: number; length: number };
+  plinthFront?: { id: string; x: number; length: number; boardId?: string };
   /** The plinth front board under this cabinet (its own, or one starting under a cabinet to its left). */
   plinthId?: string;
   /** The fascia over this cabinet (starting on it, or on a cabinet to its left): its id and height. */
@@ -527,10 +531,11 @@ export function designReferenceIssues(d: Design, profile: CompanyProfile): Input
   materials(d.defaults?.materials, "defaults.materials");
   handle(d.defaults?.handle, "defaults.handle");
   choices(d.defaults?.hardware, "defaults.hardware");
-  (d.trims ?? []).forEach((t, k) => { if (t.kind === "worktop") material(t.material, `trims.${k}.material`); });
+  (d.trims ?? []).forEach((t, k) => material(t.material, `trims.${k}.material`));
   d.cabinets.forEach((cab, ci) => {
     const cp = `cabinets.${ci}`;
     materials(cab.materials, `${cp}.materials`);
+    material(cab.base?.material, `${cp}.base.material`);
     handle(cab.handle, `${cp}.handle`);
     choices(cab.hardware, `${cp}.hardware`);
     cab.columns.forEach((col, coi) => {
@@ -1049,16 +1054,19 @@ export function resolveCabinet(cab: Cabinet, profile: CompanyProfile, messages: 
   const fl = fillerOf(design, cab.id, "left");
   const fr = fillerOf(design, cab.id, "right");
   if (fl || fr) r.fillerIds = { ...(fl ? { left: fl.id } : {}), ...(fr ? { right: fr.id } : {}) };
+  if (fl?.material || fr?.material) r.fillerBoardIds = { ...(fl?.material ? { left: fl.material.boardId } : {}), ...(fr?.material ? { right: fr.material.boardId } : {}) };
   // Alone, the fascia covers this cabinet and the plinth board runs under it; the engine, which sees every cabinet, extends them.
   const fascia = fasciasOf(design).find((f) => f.from === cab.id);
   if (fascia) {
     r.fascia = fascia.height;
     r.fasciaId = fascia.id;
+    if (fascia.material) r.fasciaBoardId = fascia.material.boardId;
     r.fasciaRun = { x: -r.fillers.left, length: round1(r.fillers.left + cab.width + r.fillers.right) };
     r.fasciaOver = { id: fascia.id, height: fascia.height };
   }
   if (baseKind === "plinth" && baseHeight > 0 && cab.base?.front !== false) {
     r.plinthFront = { id: plinthId(cab.id), x: -r.fillers.left, length: round1(r.fillers.left + cab.width + r.fillers.right) };
+    if (cab.base?.material) r.plinthFront.boardId = cab.base.material.boardId;
     r.plinthId = r.plinthFront.id;
   }
   if (cab.name !== undefined) r.name = cab.name;

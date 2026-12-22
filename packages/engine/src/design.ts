@@ -321,6 +321,8 @@ export const BaseSpecSchema = z.object({
   front: z.literal(false).optional(),
   /** Plinth: a new front board starts under this cabinet, even beside one on the same plinth (plinths.ts). */
   split: z.literal(true).optional(),
+  /** Plinth: the board of the front board named after this cabinet; omitted, the carcass board. The rear board keeps it. */
+  material: MaterialRefSchema.optional(),
   /** A notch at the back of the sides' bottom for a skirting board. */
   skirting: z.object({ height: z.number().positive(), depth: z.number().positive() }).optional(),
 });
@@ -451,16 +453,16 @@ const TrimIdSchema = z.string().min(1).regex(/^[^/]+$/, { message: "may not cont
  *   their fillers, on the highest of them, overhanging the carcasses by `overhang`. `thickness`: its own (default: its
  *   board's); `material`: its board (default: the front board of its first cabinet). Not counted in any cabinet's height.
  *
- * `turned`: the board's grain is turned, its length and width swapped (grain.ts). `finish`: the board's own finish, over
- * that of its cabinet's fronts.
+ * `material`: the board of a fascia or a filler (default: the front board of its cabinet). `turned`: the board's grain is
+ * turned, its length and width swapped (grain.ts). `finish`: the board's own finish, over that of its cabinet's fronts.
  *
  * The plinth's front board is a piece of the unit too, with no entry here: one board under every floor cabinet that
  * stands beside the next on the same plinth (`plinth-<first cabinet id>`). Where it was cut, made shorter or deleted is
- * said by the cabinets' `base` (`split`, `front`).
+ * said by the cabinets' `base` (`split`, `front`), its board by its first cabinet's `base.material`.
  */
 export const TrimSchema = z.discriminatedUnion("kind", [
-  z.object({ id: TrimIdSchema, kind: z.literal("fascia"), from: z.string().min(1), to: z.string().min(1).optional(), height: z.number().positive(), turned: z.boolean().optional(), finish: FinishSchema.optional(), edges: EdgeRuleSchema.optional() }),
-  z.object({ id: TrimIdSchema, kind: z.literal("filler"), cabinet: z.string().min(1), side: z.enum(["left", "right"]), width: z.number().positive(), turned: z.boolean().optional(), finish: FinishSchema.optional(), edges: EdgeRuleSchema.optional() }),
+  z.object({ id: TrimIdSchema, kind: z.literal("fascia"), from: z.string().min(1), to: z.string().min(1).optional(), height: z.number().positive(), material: MaterialRefSchema.optional(), turned: z.boolean().optional(), finish: FinishSchema.optional(), edges: EdgeRuleSchema.optional() }),
+  z.object({ id: TrimIdSchema, kind: z.literal("filler"), cabinet: z.string().min(1), side: z.enum(["left", "right"]), width: z.number().positive(), material: MaterialRefSchema.optional(), turned: z.boolean().optional(), finish: FinishSchema.optional(), edges: EdgeRuleSchema.optional() }),
   z.object({
     id: TrimIdSchema,
     kind: z.literal("worktop"),

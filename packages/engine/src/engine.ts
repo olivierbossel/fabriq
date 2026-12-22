@@ -66,7 +66,7 @@ function resolveWorktops(d: Design, cabinets: ResolvedCabinet[], profile: Compan
         delete cabinets[last]!.plinthFront;
         cabinets[last]!.plinthId = c.plinthFront.id;
       }
-      c.plinthFront = { id: c.plinthFront.id, x: Math.round((edges[first]!.left - xs[first]!) * 10) / 10, length: Math.round((edges[last]!.right - edges[first]!.left) * 10) / 10 };
+      c.plinthFront = { ...c.plinthFront, x: Math.round((edges[first]!.left - xs[first]!) * 10) / 10, length: Math.round((edges[last]!.right - edges[first]!.left) * 10) / 10 };
     }
   }
   for (const w of worktopsOf(d)) {

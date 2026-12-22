@@ -1,6 +1,6 @@
 import { finishedPieces, mirrorPieces, pieceCarrier, setPieceFinish, slotOfRole, type PieceRef } from "./pieces.ts";
 import type { Cabinet, Column, Compartment, Design, Element, FasciaTrim, FillerTrim, Finish, Front, HandleOffset, HandleRef, MaterialRef, MaterialSlot, PieceEdges, SplitAxis, TopSlope, Trim, WorktopTrim } from "./design.ts";
-import { fillerOf, freeRun, freeTrimId, trimsJoined, trimsSplit, trimsWithout, trimsWithRun } from "./trims.ts";
+import { fillerOf, freeRun, freeTrimId, plinthCabinet, trimsJoined, trimsSplit, trimsWithout, trimsWithRun } from "./trims.ts";
 import { columnRuns } from "./carcass.ts";
 import { contentsInPlace, elementMoved, elementsInPlace, elementsPinned, heightRange, isPastCut, leastSize } from "./in-place.ts";
 import { slopeHeightRange } from "./limits.ts";
@@ -870,6 +870,43 @@ export function updateTrim(design: Design, id: string, patch: Partial<Omit<Fasci
     if (next.kind === "fascia" && (next.to === undefined || next.to === next.from)) delete next.to;
     return next;
   }));
+}
+
+/**
+ * Gives a piece of the unit (a fascia, a filler, a worktop or a plinth front board, by its id) a board of its own, or
+ * with undefined back its usual one. Its own finish stays. The design itself when nothing changes.
+ */
+export function setUnitPieceBoard(design: Design, trimId: string, boardId: string | undefined): Design {
+  const material = boardId ? { boardId } : undefined;
+  const plinth = plinthCabinet(trimId);
+  if (plinth !== null) {
+    const cab = design.cabinets.find((c) => c.id === plinth);
+    if (!cab || cab.base?.material?.boardId === boardId) return design;
+    const { material: _, ...rest } = cab.base ?? { kind: "plinth" as const };
+    return withCabinet(design, plinth, (c) => ({ ...c, base: { ...rest, ...(material ? { material } : {}) } }));
+  }
+  const trim = design.trims?.find((t) => t.id === trimId);
+  if (!trim || trim.material?.boardId === boardId) return design;
+  return updateTrim(design, trimId, { material });
+}
+
+/**
+ * The board of a piece of the unit as built (`cabinets`: the resolved ones), its usual board (the front board of its
+ * cabinet, the carcass board for a plinth) and whether it has one of its own. Null for an unknown piece.
+ */
+export function unitPieceBoard(design: Design, cabinets: readonly ResolvedCabinet[], trimId: string): { boardId: string; usual: string; own: boolean } | null {
+  const of = (id: string | undefined) => cabinets.find((c) => c.id === id);
+  const plinth = plinthCabinet(trimId);
+  if (plinth !== null) {
+    const c = of(plinth);
+    const own = design.cabinets.find((x) => x.id === plinth)?.base?.material?.boardId;
+    return c ? { boardId: own ?? c.carcassBoardId, usual: c.carcassBoardId, own: own !== undefined } : null;
+  }
+  const t = design.trims?.find((x) => x.id === trimId);
+  if (!t) return null;
+  const c = of(t.kind === "fascia" ? t.from : t.kind === "worktop" ? t.cabinets[0] : t.cabinet);
+  if (!c) return null;
+  return { boardId: t.material?.boardId ?? c.frontBoardId, usual: c.frontBoardId, own: t.material !== undefined };
 }
 
 /** The design with a new trim (its id made unique from `base`); returns the id given. */

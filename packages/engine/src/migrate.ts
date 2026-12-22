@@ -221,7 +221,7 @@ export function downgradeDesign(input: AnyDesignInput): DesignV1Input | null {
   if (input.defaults?.materials && Object.keys(input.defaults.materials).length) return null;
   // Version 1 (the intake's shape) has no hardware choices or counts.
   if (hasHardwareChoices(input)) return null;
-  if (input.trims?.some((t) => t.edges)) return null;
+  if (input.trims?.some((t) => t.edges || (t.kind !== "worktop" && t.material))) return null;
   const cabinets: CabinetV1[] = [];
   const edges = frontEdges(input);
   for (const [ci, c] of input.cabinets.entries()) {
