@@ -13,8 +13,10 @@ export const editor3dDe: typeof editor3dEn = {
   panes: { label: "Vorschau", view3d: "3D", parts: "Teile", view2d: "2D" },
   hint: "Nische oder Teil anklicken",
   hintTip: "Nische anklicken zum Hinzufügen, Teil zum Bearbeiten. Ein Loch lässt sich ziehen. Esc geht eine Ebene höher.",
+  moveHint: (mod: string, alt: string) => `${mod} + Ziehen verschiebt einen Korpus: er rastet an den anderen ein und hält an ihnen an · ${alt}: kein Einrasten`,
+  moveHint3d: (mod: string, alt: string) => `${mod} + Ziehen in 3D verschiebt einen Korpus: er rastet an den anderen ein und hält an ihnen an · ${alt}: kein Einrasten`,
   wholeHint: "Korpus anklicken zum Bearbeiten",
-  wholeHintTip: "Das ganze Möbel. Der Korpus unter dem Zeiger leuchtet in 3D auf; anklicken (oder ] drücken oder im Menü wählen), um ihn allein zu sehen und zu bearbeiten. Einen Oberschrank ziehen, um ihn an der Wand zu verschieben.",
+  wholeHintTip: (alt: string, mod: string) => `Das ganze Möbel. Der Korpus unter dem Zeiger leuchtet in 3D auf; anklicken (oder ] drücken oder im Menü wählen), um ihn allein zu sehen und zu bearbeiten. Einen Oberschrank ziehen, um ihn an der Wand zu verschieben; mit gedrückter ${mod}-Taste jeden Korpus ziehen, hier oder in 3D, um ihn zu verschieben (er rastet an den anderen ein und hält an ihnen an). Einen Korpus oder ein Teil des Möbels wählen und die Griffe an seinen Kanten ziehen, um die Größe zu ändern (Pfeiltasten: 1 mm, Umschalt: 10 mm); Hilfslinien zeigen bündige Kanten, gleiche Größen und gleiche Abstände. ${alt} gedrückt halten: kein Einrasten.`,
 
   unit: {
     fascia: "Blende",
@@ -32,6 +34,7 @@ export const editor3dDe: typeof editor3dEn = {
     rear: "Hinten",
     board: "Platte",
     boardDefault: (name: string) => `Wie die Fronten (${name})`,
+    boardCarcass: (name: string) => `Wie der Korpus (${name})`,
     cut: "Trennen nach",
     cutPick: "Korpus wählen",
     cutHint: "Ergibt zwei Bretter, einzeln bearbeitbar.",
@@ -207,6 +210,12 @@ export const editor3dDe: typeof editor3dEn = {
   },
 
   dims: {
+    depthPosition: "Position in der Tiefe",
+    depthFront: "Front bündig",
+    depthBack: "Rückwand bündig",
+    depthSet: "Zurückgesetzt",
+    setBack: "Zurückgesetzt um",
+    depthHint: "Front bündig: seine Front auf derselben Linie wie die anderen. Rückwand bündig: seine Rückseite auf der Linie des tiefsten Korpus, an der Wand. Zurückgesetzt: seine Front um diesen Abstand hinter der Frontlinie. Die Wahl bleibt, wenn sich eine Tiefe ändert.",
     title: "Masse",
     columns: "Spalten",
     columnWidths: "Spaltenbreiten",
@@ -230,6 +239,19 @@ export const editor3dDe: typeof editor3dEn = {
     remove: "Korpus entfernen",
   },
 
+  resize: {
+    width: (n: string) => `Breite von ${n}`,
+    height: (n: string) => `Höhe von ${n}`,
+    left: (n: string) => `Linke Seite von ${n}`,
+    bottom: (n: string) => `Unterkante von ${n}`,
+    overhangLeft: (n: string) => `Überstand links von ${n}`,
+    overhangRight: (n: string) => `Überstand rechts von ${n}`,
+    thickness: (n: string) => `Stärke von ${n}`,
+    from: (n: string) => `Anfang von ${n}`,
+    to: (n: string) => `Ende von ${n}`,
+    proportional: "proportional",
+    last: "letzte Spalte",
+  },
   width: {
     title: "Breitenänderung",
     hint: "Wie die Spalten die Differenz aufteilen.",
@@ -282,6 +304,14 @@ export const editor3dDe: typeof editor3dEn = {
     pushNote: "Ein Druckauswerfer pro Flügel oder Schublade",
     predrillNote: "Nur Löcher; der Kunde montiert den Griff",
     noneNote: "Kein Griff, keine Löcher",
+    offset: "Griffposition",
+    offsetHint: (key: string) => `Verschiebt den Griff von seiner voreingestellten Position, in mm. X: bei Türen von der Öffnungskante zu den Scharnieren, damit ein Türpaar spiegelgleich bleibt; bei Schubladen und Klappen nach rechts. Y: nach oben. Sie können den Griff auch in der Zeichnung ziehen; halten Sie ${key} gedrückt, um alle Griffe derselben Art im Korpus zu verschieben.`,
+    offsetX: "X (mm)",
+    offsetZ: "Y (mm)",
+    offsetScope: "Verschieben",
+    offsetStopped: (x: string, z: string) => `Die Kante der Front hält ihn bei X ${x}, Y ${z} an`,
+    scopeDesign: "Alle Korpusse",
+    dragTip: (key: string) => `Ziehen, um den Griff zu verschieben; ${key} verschiebt alle Griffe dieser Art im Korpus`,
     apply: "Anwenden",
     inUse: "In diesem Korpus",
   },
@@ -294,6 +324,9 @@ export const editor3dDe: typeof editor3dEn = {
     textureHint: "Eine andere Textur nur auf diesem Teil",
     own: "Eigene Textur",
     group: "Zurück zur Textur der Gruppe",
+    panel: "Platte…",
+    panelHint: "Eine andere Platte für dieses Teil: Material, Stärke und Preis. Die Textur bleibt.",
+    panelName: "Platte",
   },
 
   grain: {

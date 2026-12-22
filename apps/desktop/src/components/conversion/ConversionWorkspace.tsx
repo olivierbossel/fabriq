@@ -618,7 +618,7 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
           {cur && history ? (
             <DesignEditor design={cur.design} resolved={valid && result?.build ? result.build.cabinets : null} messages={valid && result?.build ? result.build.messages : []}
               issues={result?.issues ?? []} boards={profile.boards} defaults={profile.construction} selection={{ ...selection, cabinet: cabIndex }} onSelect={setSelection}
-              onChange={(next, key) => change(next, key)} status="draft"
+              onChange={(next, key) => change(next, key)} status="draft" onPointCabinet={setMenuCabinet}
               undo={{
                 canUndo: canUndo(history), canRedo: canRedo(history),
                 onUndo: undoEdit,

@@ -8,6 +8,8 @@ import { presentDe } from "./present.de";
 import { roomPlanDe } from "./room-plan.de";
 import { objectsDe } from "./objects.de";
 import { viewsDe } from "./views.de";
+import { edgingDe } from "./edging.de";
+import { thicknessDe } from "./thickness.de";
 import { historyDe } from "./history.de";
 import { hardwareDe } from "./hardware.de";
 import { panelsDe } from "./panels.de";
@@ -57,6 +59,8 @@ export const de: Messages = {
   objects: objectsDe,
   views: viewsDe,
   history: historyDe,
+  edging: edgingDe,
+  thickness: thicknessDe,
   meubles: meublesDe,
   hw: hardwareDe,
   panels: panelsDe,
@@ -521,6 +525,7 @@ export const de: Messages = {
     sloped_top_height: (p) => `Tiefe Seite der Schräge ${p.height} mm: von ${p.min} bis unter ${p.max} mm`,
     sloped_top_too_steep: (p) => `Schräge von ${p.angle}°: höchstens ${p.max}° für die Säge`,
     sloped_top_joints: (p) => `${p.joints} Verbindungen an der Schräge: von Hand montiert, nicht gebohrt`,
+    no_board_at_thickness: (p) => `Keine ${p.thickness}-mm-Platte desselben Typs für ${({ side: "die Seiten", top: "den Deckel", bottom: "den Boden", upright: "die Mittelwände", divider: "die Trennwände", shelf: "die Tablare", back: "die Rückwand" } as Record<string, string>)[String(p.kind)] ?? p.kind}: im Firmenprofil hinzufügen`,
     hinge_count_below_rule: (p): string => `${p.count} Scharniere pro Flügel, weniger als die ${p.rule} der Regel für seine Grösse`,
     fitting_not_set: (p): string => {
       const label = (de.profileEditor.field as Record<string, unknown>)[p.fitting === "foot" ? "footId" : String(p.fitting)];
@@ -558,6 +563,7 @@ export const de: Messages = {
     sloped_top_height: "tiefe Seite",
     sloped_top_too_steep: "zu steil",
     sloped_top_joints: "Handmontage",
+    no_board_at_thickness: "Stärke",
     hinge_count_below_rule: "Scharniere",
     fitting_not_set: "Beschlag",
   },
@@ -849,6 +855,7 @@ export const de: Messages = {
       dimensionSystem: "Rastermass",
       base: "Sockel",
       type: "Art",
+      rearPlinth: "Hinteres Sockelbrett",
       grooveDepth: "Nuttiefe",
       insetFromRear: "Nut ab Hinterkante",
       height: "Höhe",
@@ -910,6 +917,7 @@ export const de: Messages = {
     dimensionSystems: { sms: "SMS (Schweiz, 550)", sms_plus: "SMS+ (Schweiz, 550, Unterbau 797)", euro: "EURO (EN 1116, 600)" } as Record<string, string>,
     gridSummary: (widths: readonly number[], base: string, height: number, joint: number, step: number | null) => `Breiten ${widths.join(" / ")}${step ? ` · Höhen in Sechsteln von ${step}` : ""} · ${base} ${height}\u00a0mm · Türfuge ${joint}\u00a0mm`,
     gridApply: "Sockel und Türfuge übernehmen",
+    rearPlinth: { row: "Eines pro Reihe", cabinet: "Eines pro Korpus" },
     baseType: { plinth: "Sockel", feet: "Füsse", none: "Keiner" },
     materialMode: { area: "Flächenschätzung", optimised: "Optimierte Platten" },
     materialHint: "Flächenschätzung: Nettofläche der Teile plus der Verschnitt jeder Platte. Optimierte Platten: die Platten des Zuschnittplans; bei Platten, die nicht ganz verrechnet werden, werden wiederverwendbare Reststücke (mindestens die Mindestgrösse) zum Satz unten gutgeschrieben.",

@@ -29,6 +29,8 @@ import type { DimensionSystem } from "@timbr/engine";
 import { CatalogDialog } from "../hardware/CatalogDialog";
 import { GenericPanelsDialog } from "../GenericPanelsDialog";
 import { withGenericPanels } from "../../lib/generic-panels";
+import { EdgingRules } from "./EdgingRules";
+import { Thicknesses } from "./Thicknesses";
 
 const MACHINE_KINDS = ["panel_saw", "edge_bander", "cnc", "drill", "assembly", "other"] as const;
 const BOARD_KINDS = ["chipboard", "mdf", "plywood", "hdf", "solid", "glass", "other"] as const;
@@ -527,6 +529,8 @@ export function ConstructionSection() {
           <Pick path="construction.frontEdgeId" value={c.frontEdgeId} choices={edges} onChange={(v) => set({ frontEdgeId: v })} />
         </FieldGrid>
       </Group>
+      <Thicknesses />
+      <EdgingRules />
       <div className="grid gap-6 @[40rem]/section:grid-cols-2">
         <Group title={pe.groups.back}>
           <FieldGrid>
@@ -544,6 +548,10 @@ export function ConstructionSection() {
           <FieldGrid>
             <Pick path="construction.base.type" value={base.type} choices={kindChoices(pe.baseType, ["plinth", "feet", "none"])}
               onChange={(v) => edit((p) => updateGroup(p, "base", { type: v as typeof base.type }))} />
+            {base.type === "plinth" && (
+              <Pick path="construction.base.rearPlinth" value={base.rearPlinth ?? "row"} choices={kindChoices(pe.rearPlinth, ["row", "cabinet"])}
+                onChange={(v) => edit((p) => updateGroup(p, "base", { rearPlinth: v as "row" | "cabinet" }))} />
+            )}
             {base.type !== "none" && (
               <Num path="construction.base.height" decimals={1} value={base.height ?? 80} onChange={(v) => edit((p) => updateGroup(p, "base", { height: v as number }))} />
             )}

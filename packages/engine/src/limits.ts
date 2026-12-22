@@ -2,6 +2,7 @@ import type { Column, Design } from "./design.ts";
 import type { CompanyProfile } from "./profile.ts";
 import { nodesOf } from "./tree.ts";
 import { MAX_SLOPE_ANGLE } from "./slope.ts";
+import { kindThickness } from "./board-thickness.ts";
 
 /**
  * Size limits of a design that follow from the company profile, for the editor's fields and drags. Pure. Lengths in mm.
@@ -64,7 +65,7 @@ export function columnMinWidth(design: Design, ref: { cabinetId: string; columnI
   const col = cab?.columns.find((c) => c.id === ref.columnId);
   if (!cab || !col) return 0;
   const carcass = cab.materials?.carcass?.boardId ?? design.defaults?.materials?.carcass?.boardId ?? profile.construction.carcassBoardId;
-  return minColumnWidth(profile, columnContent(col), boardThickness(profile, carcass));
+  return minColumnWidth(profile, columnContent(col), kindThickness(profile, cab, "side", boardThickness(profile, carcass)));
 }
 
 /**
@@ -84,38 +85,40 @@ export function columnSizeRange(design: Design, ref: { cabinetId: string; column
   const c = profile.construction;
   const carcass = cab.materials?.carcass?.boardId ?? design.defaults?.materials?.carcass?.boardId ?? c.carcassBoardId;
   const t = boardThickness(profile, carcass);
+  const th = (kind: "side" | "top" | "bottom" | "divider") => kindThickness(profile, cab, kind, t);
   const machineMin = Math.max(0, ...profile.machines.map((m) => m.minPartWidth ?? 0));
   let min: number;
   if (axis === "height") {
     const baseKind = cab.base?.kind ?? c.base.type;
     const base = baseKind === "none" ? 0 : cab.base?.height ?? c.base.height;
-    const boards = cab.top?.kind === "none" ? t : 2 * t;
+    const boards = th("bottom") + (cab.top?.kind === "none" ? 0 : th("top"));
     const root = col.root;
     const rows = root.split?.along === "height" ? root.split.children : [root];
-    const given = rows.reduce((s, r) => s + (r.size ?? 0), 0) + (rows.length - 1) * t;
-    min = base + boards + Math.max(2 * t, machineMin, given);
+    const dt = root.split?.divider?.boardId ? boardThickness(profile, root.split.divider.boardId) : th("divider");
+    const given = rows.reduce((s, r) => s + (r.size ?? 0), 0) + (rows.length - 1) * dt;
+    min = base + boards + Math.max(2 * th("side"), machineMin, given);
   } else {
     const backBoard = cab.materials?.back?.boardId ?? design.defaults?.materials?.back?.boardId ?? c.backBoardId;
-    const bt = boardThickness(profile, backBoard, 8);
+    const bt = kindThickness(profile, cab, "back", boardThickness(profile, backBoard, 8));
     const backKind = cab.doubleSided ? "none" : cab.back?.kind ?? c.back.type;
     const back = backKind === "inset" ? c.back.insetFromRear + bt : backKind === "overlay" ? bt : 0;
     const sliding = nodesOf(col.root).some((n) => n.elements?.some((e) => e.type === "drawers" || e.type === "pullout_shelf"));
     const slides = profile.hardware.filter((h) => h.kind === "slide" && h.slideLength !== undefined).map((h) => h.slideLength!);
     const slide = sliding && slides.length ? Math.min(...slides) + c.drawer.rearClearance : 0;
-    min = back + Math.max(2 * t, machineMin, slide);
+    min = back + Math.max(2 * th("side"), machineMin, slide);
   }
   const max = cab[axis];
   return { min: Math.min(max, Math.ceil(min - 1e-9)), max };
 }
 
 /**
- * The lowest outside height of a sloped top's low side (shaped-units): the base, the bottom and the top (none without
- * a top) and a clear height that is the largest of two carcass boards and the machines' smallest part width. Not
- * rounded.
+ * The lowest outside height of a sloped top's low side (shaped-units): the base, the bottom (`thickness`) and the top
+ * (`top`, none without a top) and a clear height that is the largest of two bottoms and the machines' smallest part
+ * width. Not rounded.
  */
-export function slopeMinHeight(profile: CompanyProfile, base: number, thickness: number, noTop: boolean): number {
+export function slopeMinHeight(profile: CompanyProfile, base: number, thickness: number, noTop: boolean, top = thickness): number {
   const machineMin = Math.max(0, ...profile.machines.map((m) => m.minPartWidth ?? 0));
-  return base + (noTop ? thickness : 2 * thickness) + Math.max(2 * thickness, machineMin);
+  return base + thickness + (noTop ? 0 : top) + Math.max(2 * thickness, machineMin);
 }
 
 /**
@@ -131,7 +134,7 @@ export function slopeHeightRange(design: Design, cabinetId: string, profile: Com
   const t = boardThickness(profile, carcass);
   const baseKind = cab.base?.kind ?? c.base.type;
   const base = baseKind === "none" ? 0 : cab.base?.height ?? c.base.height;
-  const structural = slopeMinHeight(profile, base, t, cab.top?.kind === "none");
+  const structural = slopeMinHeight(profile, base, kindThickness(profile, cab, "bottom", t), cab.top?.kind === "none", kindThickness(profile, cab, "top", t));
   const steepest = cab.height - cab.width * Math.tan((MAX_SLOPE_ANGLE * Math.PI) / 180);
   const max = Math.max(0, cab.height - 1);
   return { min: Math.min(max, Math.ceil(Math.max(structural, steepest) - 1e-9)), max };

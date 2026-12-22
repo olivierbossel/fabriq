@@ -3,7 +3,8 @@ import { decorNames, materialName } from "../../lib/textures/decor";
 import {
   addColumnAt, columnMinWidth, setTopSlope, slopeHeightRange, slopeOf, columnSizeRange, equaliseColumns, setCabinetSize, setColumnSize, lookup, merge, mirrorCabinet, moveElement, nudgeUpright, remove, resolvedNodeOf, setColumnWidth, setFront, setNodeSize, split,
   addPlinth, isRaised, holdsCarcass, missingBoards, putBoardBack, removeCabinet, fillersOf, joinPlinth, joinTrim, onPlinth, plinthBeside, plinthRun, setPlinthRun, splitPlinth, setFiller, setTrimRun, splitTrim, trimBeside, trimRun, unitSource, updateTrim, worktopOver, pathOfRef, TEMPLATE_IDS, updateCabinet, updateElement, type Design, type PlinthEdit, type TrimRun, type DesignRef, type Element, type Front, type FrontKind, type MaterialSlot,
-  type ResolvedCabinet, type TemplateId, dimensionStandard, gridHeights, gridWidths, type DimensionSystem,
+  type ResolvedCabinet, type TemplateId, dimensionStandard, gridHeights, gridWidths, type DimensionSystem, depthPositionOf, setDepthPosition, type DepthPosition,
+  THICKNESS_KINDS, askedThickness, carcassThickness, setCabinetThickness, unitPieceBoard,
 } from "@timbr/engine";
 import {
   ArrowLeft, ChevronRight, Copy, FlipHorizontal2, Layers, Move3d, PaintBucket, PanelTop, Plus, Settings2, SquareDashedBottom, Trash2, Wrench, type LucideIcon,
@@ -20,8 +21,8 @@ import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 import { useI18n, type Messages } from "../../i18n";
 import { addCabinet, duplicateCabinet, schemaPathOf } from "../../lib/design-edit";
-import { boardsForSlot, handleRef, slotsOf } from "../../lib/editor/finish";
-import { putFascia, putFiller, putWorktop, type Put } from "../../lib/editor/unit-pieces";
+import { handleRef, slotsOf } from "../../lib/editor/finish";
+import { putFascia, putFiller, putWorktop, setPlinthBase, type Put } from "../../lib/editor/unit-pieces";
 import { frontSlots } from "../../lib/editor/hits";
 import { deleteSelection } from "../../lib/editor/actions";
 import { cabinetSelection, parentSelection, type Selection } from "../../lib/editor/selection";
@@ -40,7 +41,10 @@ import { fittingAt, sourceMatches } from "../../lib/hardware-edit";
 import { Measure, MmField, Stepper } from "./fields";
 import { OPEN_PANEL_EVENT, slopeBlocked, slopeTop } from "../../lib/editor/slope";
 import { Group, OptionCards } from "./OptionCards";
-import { Segmented } from "../Field";
+import { Segmented, SelectField } from "../Field";
+import { UnitBoardField } from "./UnitPanel";
+import { pointing } from "../CabinetSelect";
+import { cabinetKindBase, panelToAdd, thicknessChoices } from "../../lib/thicknesses";
 import { Picture, type PictureName } from "./pictures";
 
 type Panel = CabinetPanel | "menu";
@@ -122,9 +126,9 @@ function TrimPanel({ id }: { id: string }) {
   const cabinetSelect = (label: string, value: string, options: string[], onChange: (v: string) => void, placeholder?: string) => (
     <div className="grid gap-1.5">
       <Label className="text-xs text-muted-foreground">{label}</Label>
-      <Select value={value} onValueChange={onChange}>
+      <Select value={value} onValueChange={onChange} onOpenChange={(o) => !o && api.pointCabinet(null)}>
         <SelectTrigger size="sm" aria-label={label} className="w-full min-w-0"><SelectValue placeholder={placeholder} /></SelectTrigger>
-        <SelectContent>{options.map((c) => <SelectItem key={c} value={c}>{cabinetName(c)}</SelectItem>)}</SelectContent>
+        <SelectContent>{options.map((c) => <SelectItem key={c} value={c} {...pointing(api.pointCabinet, c)}>{cabinetName(c)}</SelectItem>)}</SelectContent>
       </Select>
     </div>
   );
@@ -161,14 +165,7 @@ function TrimPanel({ id }: { id: string }) {
       api.apply(e.design);
       api.selectTrim(e.id);
     };
-    const setBase = (patch: { height?: number; setback?: number }) => {
-      let next = design;
-      for (const c of under) {
-        const cab = next.cabinets.find((x) => x.id === c.id);
-        if (cab) next = updateCabinet(next, c.id, { base: { ...cab.base, kind: "plinth", ...patch } });
-      }
-      api.apply(next);
-    };
+    const setBase = (patch: { height?: number; setback?: number }) => api.apply(setPlinthBase(design, under.map((c) => c.id), patch));
     return (
       <>
         <Header title={u.plinth} info={u.plinthHint} onBack={back} onDelete={remove} />
@@ -183,6 +180,7 @@ function TrimPanel({ id }: { id: string }) {
             onCut: (after) => edit(splitPlinth(design, cabinets, id, after)),
             onJoin: plinthBeside(design, cabinets, id) ? () => edit(joinPlinth(design, cabinets, id)) : null,
           })}
+          <UnitBoardField id={id} />
         </Body>
       </>
     );
@@ -196,6 +194,7 @@ function TrimPanel({ id }: { id: string }) {
           {facts && <p className="text-sm text-muted-foreground">{facts}</p>}
           <MmField label={u.width} value={trim.width} min={1} max={300} onCommit={(v) => api.apply(updateTrim(design, id, { width: v }))} />
           {cabinetSelect(u.beside, trim.cabinet, design.cabinets.map((c) => c.id), (v) => api.apply(updateTrim(design, id, { cabinet: v })))}
+          <UnitBoardField id={id} />
           <div className="grid gap-1.5">
             <Label className="text-xs text-muted-foreground">{u.side}</Label>
             <Segmented label={u.side} value={trim.side} onChange={(side) => api.apply(updateTrim(design, id, { side }))} className="w-full [&>*]:flex-1"
@@ -217,9 +216,7 @@ function TrimPanel({ id }: { id: string }) {
 
   if (trim.kind === "worktop") {
     const resolved = api.build.cabinets.find((c) => c.worktop?.id === id)?.worktop;
-    const boards = boardsForSlot(api.profile.boards, "front");
-    const usual = api.profile.boards.find((b) => b.id === api.build.cabinets.find((c) => c.id === trim.cabinets[0])?.frontBoardId);
-    const own = trim.material ? api.profile.boards.find((b) => b.id === trim.material!.boardId) : usual;
+    const own = api.profile.boards.find((b) => b.id === unitPieceBoard(design, api.build.cabinets, id)?.boardId);
     const overhang = (side: "front" | "back" | "left" | "right", v: number) => {
       const next = { ...trim.overhang, [side]: v };
       if (v === 0) delete next[side];
@@ -240,16 +237,7 @@ function TrimPanel({ id }: { id: string }) {
             </div>
           </Group>
           {runFields}
-          <div className="grid gap-1.5">
-            <Label className="text-xs text-muted-foreground">{u.board}</Label>
-            <Select value={trim.material?.boardId ?? "default"} onValueChange={(v) => api.apply(updateTrim(design, id, { material: v === "default" ? undefined : { boardId: v } }))}>
-              <SelectTrigger size="sm" aria-label={u.board} className="w-full min-w-0"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="default">{u.boardDefault(usual?.name ?? "")}</SelectItem>
-                {boards.map((b) => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
+          <UnitBoardField id={id} />
         </Body>
       </>
     );
@@ -262,6 +250,7 @@ function TrimPanel({ id }: { id: string }) {
         {facts && <p className="text-sm text-muted-foreground">{facts}</p>}
         <MmField label={u.height} value={trim.height} min={1} max={1000} guess={`${path}.height`} onCommit={(v) => api.apply(updateTrim(design, id, { height: v }))} />
         {runFields}
+        <UnitBoardField id={id} />
       </Body>
     </>
   );
@@ -317,10 +306,10 @@ function CabinetMenu({ cabinet, open }: { cabinet: ResolvedCabinet; open: (p: Pa
       <div className="flex min-h-14 items-center gap-2 border-b border-border-soft px-5 py-2">
         <Chip color={front?.color} textureId={front?.finish?.textureId} size="legend" />
         {api.design.cabinets.length > 1 ? (
-          <Select value={cabinet.id} onValueChange={(id) => api.select(cabinetSelection(id))}>
+          <Select value={cabinet.id} onValueChange={(id) => api.select(cabinetSelection(id))} onOpenChange={(o) => !o && api.pointCabinet(null)}>
             <SelectTrigger size="sm" aria-label={m.cabinet} className="min-w-0 flex-1"><SelectValue /></SelectTrigger>
             <SelectContent>
-              {api.design.cabinets.map((c, k) => <SelectItem key={c.id} value={c.id}>{t.editor.cabinetOption(k + 1, c.name || c.id)}</SelectItem>)}
+              {api.design.cabinets.map((c, k) => <SelectItem key={c.id} value={c.id} {...pointing(api.pointCabinet, c.id)}>{t.editor.cabinetOption(k + 1, c.name || c.id)}</SelectItem>)}
             </SelectContent>
           </Select>
         ) : (
@@ -452,6 +441,64 @@ function gridSuggestions(system: DimensionSystem | undefined, baseHeight: number
   };
 }
 
+/** Where a cabinet stands front to back: front flush, back flush (with the deepest one) or set back by a distance. */
+function DepthPositionField({ cabinetId }: { cabinetId: string }) {
+  const api = useEditor();
+  const { t } = useI18n();
+  const d = t.ed.dims;
+  const cab = api.design.cabinets.find((c) => c.id === cabinetId)!;
+  const pos = depthPositionOf(cab);
+  const kind = pos === "front" || pos === "back" ? pos : "set";
+  const set = (next: DepthPosition) => api.apply(setDepthPosition(api.design, cabinetId, next));
+  return (
+    <Group label={d.depthPosition} info={<InfoTip label={d.depthPosition}>{d.depthHint}</InfoTip>}>
+      <OptionCards label={d.depthPosition} value={kind}
+        onChange={(v) => set(v === "set" ? { setBack: typeof pos === "object" ? pos.setBack : 100 } : v)}
+        options={[
+          { value: "front", label: d.depthFront, picture: "depth_front" },
+          { value: "back", label: d.depthBack, picture: "depth_back" },
+          { value: "set", label: d.depthSet, picture: "depth_set" },
+        ]} />
+      {typeof pos === "object" && (
+        <MmField label={d.setBack} name="set-back" value={pos.setBack} min={0} max={2000} onCommit={(v) => set({ setBack: v })} />
+      )}
+    </Group>
+  );
+}
+
+/** A thickness for each kind of piece of the cabinet, over the workshop's; one the profile has no panel for adds it. */
+function ThicknessFields({ cabinetId, columns }: { cabinetId: string; columns: number }) {
+  const api = useEditor();
+  const { t } = useI18n();
+  const th = t.thickness;
+  const cab = api.design.cabinets.find((c) => c.id === cabinetId)!;
+  const kinds = THICKNESS_KINDS.filter((k) => k !== "upright" || columns > 1);
+  return (
+    <Group label={th.title} info={<InfoTip label={th.title}>{th.cabinetHint}</InfoTip>}>
+      <div className="grid grid-cols-2 gap-3">
+        {kinds.map((kind) => {
+          const base = cabinetKindBase(api.design, cabinetId, kind, api.profile);
+          const workshop = askedThickness(api.profile, undefined, kind) ?? base?.thickness;
+          const own = cab.thicknesses?.[kind];
+          const choices = [
+            { value: "", label: workshop === undefined ? "" : th.workshop(workshop) },
+            ...thicknessChoices(api.profile, base).filter((c) => c.mm !== workshop).map((c) => ({ value: String(c.mm), label: c.adds ? th.adds(c.mm, c.adds) : th.mm(c.mm) })),
+          ];
+          return (
+            <SelectField key={kind} label={th.kinds[kind]} value={own === undefined ? "" : String(own)} choices={choices}
+              onChange={async (v) => {
+                const mm = v === "" ? undefined : Number(v);
+                const add = panelToAdd(api.profile, base, mm);
+                if (add) await api.addGenericPanels(new Set([add]));
+                api.apply(setCabinetThickness(api.design, cabinetId, kind, mm, api.profile));
+              }} />
+          );
+        })}
+      </div>
+    </Group>
+  );
+}
+
 function CabinetPanelView({ panel, cabinet, back }: { panel: CabinetPanel; cabinet: ResolvedCabinet; back: () => void }) {
   const api = useEditor();
   const { t, intl } = useI18n();
@@ -481,6 +528,8 @@ function CabinetPanelView({ panel, cabinet, back }: { panel: CabinetPanel; cabin
             } else api.apply(remove(api.design, { cabinetId: cab.id, columnId: cab.columns[cab.columns.length - 1]!.id }, api.profile));
           }} />
         </div>
+        {!cab.placement?.rotation && <DepthPositionField cabinetId={cab.id} />}
+        <ThicknessFields cabinetId={cab.id} columns={cab.columns.length} />
         <Group label={t.ed.dims.columnWidths} info={<Button type="button" variant="ghost" size="xs" className="ml-auto text-muted-foreground" onClick={() => api.apply(equaliseColumns(api.design, cab.id))}>{t.ed.fields.equalise}</Button>}>
           <div className="grid grid-cols-2 gap-3">
             {cabinet.columns.map((col) => (
@@ -769,7 +818,7 @@ function Inspector({ sel, cabinet }: { sel: Selection; cabinet: ResolvedCabinet 
           <MmField label={`${t.ed.kinds.column(sel.index)} · ${f.clearWidth}`} value={left.width} min={columnMinWidth(d, { cabinetId: sel.ref.cabinetId, columnId: left.id }, p)}
             max={left.width + (cabinet.columns[sel.index]?.width ?? 0) - columnMinWidth(d, { cabinetId: sel.ref.cabinetId, columnId: cabinet.columns[sel.index]?.id }, p)}
             onCommit={(v) => api.apply(nudgeUpright(d, sel.ref.cabinetId, sel.index, v - left.width, p))} />
-          <Measure label={f.position} value={fig(left.x + left.width + cabinet.thickness / 2)} />
+          <Measure label={f.position} value={fig(left.x + left.width + carcassThickness(cabinet, "upright") / 2)} />
           <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => {
             const r = addColumnAt(d, sel.ref.cabinetId, sel.index, p);
             api.apply(r.design, r.ref ? { kind: "column", ref: r.ref } : undefined);

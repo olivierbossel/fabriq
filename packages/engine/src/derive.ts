@@ -1,5 +1,7 @@
 import { canTurn, isTurned, turnPart } from "./grain.ts";
 import { unitSource } from "./trims.ts";
+import { edgesFor, withPieceEdges, type EdgeCases } from "./edging.ts";
+import { pieceKey } from "./pieces.ts";
 import type { EngineMessage } from "./messages.ts";
 import { columnRuns, runBack, uprightOf } from "./carcass.ts";
 import { cabinetNodes, type ResolvedCabinet, type ResolvedFront, type ResolvedHandle, type ResolvedNode, type ResolvedShelf } from "./normalize.ts";
@@ -9,6 +11,7 @@ import type { HardwareChoices } from "./design.ts";
 import { hardwareOf, STANDARD_HARDWARE, type HardwareRole } from "./hardware-catalog.ts";
 import { connectorBores, machiningOf, shelfPinHeights } from "./drilling.ts";
 import { round1 } from "./units.ts";
+import { carcassPiece, type CarcassKind } from "./board-thickness.ts";
 import { ceilingAt, leafEdges, leafHingeHeight, radians, slopeCut, slopedBackEdges, slopeOf, topAt } from "./slope.ts";
 
 /**
@@ -28,7 +31,6 @@ export interface DerivedCabinet {
   hardware: Array<{ cabinetId: string; hardwareId: string; quantity: number; source: string; role?: HardwareRole; rule?: number }>;
 }
 
-const noEdges = (): PartEdges => ({ length1: null, length2: null, width1: null, width2: null });
 const ops = (o: Partial<PartOperations> = {}): PartOperations => ({ holes: 0, hingeCups: 0, grooves: 0, ...o });
 
 /**
@@ -124,10 +126,20 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
   const c = profile.construction;
   const t = cab.thickness;
   const carcass = boardOf(profile, cab.carcassBoardId);
+  // The sides, top, bottom and uprights: the carcass board, each at its own thickness (board-thickness.ts).
+  const pieceBoard = (kind: CarcassKind) => {
+    const p = carcassPiece(cab, kind);
+    return p.boardId === carcass.id && p.thickness === carcass.thickness ? carcass : boardOf(profile, p.boardId);
+  };
+  const sideBoard = pieceBoard("side");
+  const topBoard = pieceBoard("top");
+  const bottomBoard_ = pieceBoard("bottom");
+  const uprightBoard = pieceBoard("upright");
+  const tt = topBoard.thickness;
+  const tb = bottomBoard_.thickness;
+  const tu = uprightBoard.thickness;
   const back = boardOf(profile, cab.back.boardId);
   const bottomBoard = boardOf(profile, c.drawerBottomBoardId);
-  const ce = c.carcassEdgeId;
-  const fe = c.frontEdgeId;
   const cpj = c.connectorsPerJoint;
   const mach = machiningOf(profile);
   const per = connectorBores(mach);
@@ -162,7 +174,7 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
     const p: RawPart = {
       cabinetId: cab.id, role, boardId: board.id,
       length: round1(length), width: round1(width), thickness: board.thickness,
-      grain: board.grain ? "length" : "none", edges, operations, source,
+      grain: board.grain ? "length" : "none", edges: withPieceEdges(edges, cab.edges?.[pieceKey({ source, role })], profile), operations, source,
     };
     if (cuts?.length) p.cuts = cuts;
     // A turned piece keeps its length along the sheet even on a board without grain: the decor on it has a direction.
@@ -197,9 +209,8 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
     add(holes, end, cpj * per.end);
     joints++;
   };
-  /** Carcass edges: the visible front edge, and the rear one too on double-sided cabinets. */
-  const carcassEdges = (): PartEdges => ({ ...noEdges(), length1: ce, ...(cab.doubleSided ? { length2: ce } : {}) });
-  const frontEdges = (): PartEdges => ({ length1: fe, length2: fe, width1: fe, width2: fe });
+  /** The edges of a piece of kind `role` (edging.ts): its kind's rule, and the back edge too on double-sided cabinets. */
+  const edgesOf = (role: PartRole, cases: EdgeCases = {}): PartEdges => edgesFor(role, profile, { doubleSided: cab.doubleSided, ...cases });
 
   const n = cab.columns.length;
   const id = cab.id;
@@ -250,7 +261,7 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
       node.split.children.slice(0, -1).forEach((kid) => {
         if (node.split!.along === "height") {
           const src = `${kid.path}/top`;
-          board("fixed_shelf", dividerBoard, node.width, node.depth, carcassEdges(), ops(), src);
+          board("fixed_shelf", dividerBoard, node.width, node.depth, edgesOf("fixed_shelf"), ops(), src);
           joint(node.bounds.left, src);
           joint(node.bounds.right, src);
         } else {
@@ -258,9 +269,9 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
           if (g && node.rise) {
             const x0 = kid.x + kid.width;
             const d = bevelled(x0, x0 + node.split!.thickness, node.z, (x) => ceilingAt(g, x));
-            board("divider", dividerBoard, d.length, node.depth, carcassEdges(), ops(), src, d.cuts);
+            board("divider", dividerBoard, d.length, node.depth, edgesOf("divider"), ops(), src, d.cuts);
           } else {
-            board("divider", dividerBoard, node.height, node.depth, carcassEdges(), ops(), src);
+            board("divider", dividerBoard, node.height, node.depth, edgesOf("divider"), ops(), src);
           }
           joint(node.bounds.below, src);
           joint(node.bounds.above, src);
@@ -277,7 +288,7 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
       return;
     }
     const b = boardOf(profile, f.boardId);
-    const edges = f.glass ? noEdges() : frontEdges();
+    const edges = (role: PartRole) => edgesOf(role, { bare: f.glass });
     /** A leaf under a sloped top is a trapezoid: as tall as its taller edge, its top end cut at the slope's angle. */
     const shaped = (leaf: { x: number; width: number }): { height: number; cuts?: AngledCut[] } => {
       if (!f.rise || !g) return { height: f.height };
@@ -287,7 +298,7 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
     };
     if (f.kind === "panel") {
       const sh = shaped(f);
-      part("front_panel", b, sh.height, f.width, edges, ops(), `${f.path}/panel`, sh.cuts);
+      part("front_panel", b, sh.height, f.width, edges("front_panel"), ops(), `${f.path}/panel`, sh.cuts);
       fitting("panelClip", PANEL_CLIPS, f.path);
       return;
     }
@@ -302,7 +313,7 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
       const handleHoles = handleOf(f.handle, f.path);
       const plateBoard = leaf.hinge === "left" ? node.bounds.left : leaf.hinge === "right" ? node.bounds.right : leaf.hinge === "top" ? node.bounds.above : node.bounds.below;
       const sh = shaped(leaf);
-      part(flap ? "flap" : "door", b, sh.height, leaf.width, edges, ops({ hingeCups: f.glass ? 0 : hinges, holes: handleHoles }), `${f.path}/${flap ? "flap" : `door${leaf.suffix}`}`, sh.cuts);
+      part(flap ? "flap" : "door", b, sh.height, leaf.width, edges(flap ? "flap" : "door"), ops({ hingeCups: f.glass ? 0 : hinges, holes: handleHoles }), `${f.path}/${flap ? "flap" : `door${leaf.suffix}`}`, sh.cuts);
       add(holes, plateBoard, mach.hinges.plateHoles * hinges);
       hw(hinge.id, hinges, f.path, f.glass ? "glassHinge" : f.opening === "wide" ? "wideHinge" : "hinge", lh.rule);
       if (lh.count < lh.rule) messages.push({ code: "hinge_count_below_rule", level: "info", cabinetId: id, path: f.path, params: { count: lh.count, rule: lh.rule } });
@@ -322,13 +333,13 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
           }
           const b = boardOf(profile, e.boardId);
           if (e.mount === "fixed") {
-            board("fixed_shelf", b, node.width, e.depth === "half" ? node.depth / 2 : node.depth, carcassEdges(), ops(), e.path);
+            board("fixed_shelf", b, node.width, e.depth === "half" ? node.depth / 2 : node.depth, edgesOf("fixed_shelf"), ops(), e.path);
             joint(node.bounds.left, e.path);
             joint(node.bounds.right, e.path);
           } else {
             const full = node.depth - c.adjustableShelf.frontSetback;
             part(e.glass ? "glass_shelf" : "adjustable_shelf", b, node.width - c.adjustableShelf.widthClearance, e.depth === "half" ? node.depth / 2 : full,
-              e.glass ? noEdges() : { ...noEdges(), length1: ce }, ops(), e.path);
+              edgesOf(e.glass ? "glass_shelf" : "adjustable_shelf", { bare: e.glass }), ops(), e.path);
           }
           break;
         }
@@ -339,7 +350,7 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
             messages.push({ code: "no_slide_fits", level: "blocking", cabinetId: id, path: e.path, params: { available, shortest: shortestSlide(profile) } });
             break;
           }
-          part("pullout_shelf", boardOf(profile, e.boardId), node.width - c.drawer.boxWidthDeduction, slide.slideLength as number, { ...noEdges(), length1: ce }, ops(), e.path);
+          part("pullout_shelf", boardOf(profile, e.boardId), node.width - c.drawer.boxWidthDeduction, slide.slideLength as number, edgesOf("pullout_shelf"), ops(), e.path);
           hw(slide.id, 1, e.path, "slide");
           add(holes, node.bounds.left, slide.mountHoles?.length ?? 0);
           add(holes, node.bounds.right, slide.mountHoles?.length ?? 0);
@@ -362,13 +373,13 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
           e.fronts.forEach((fr, k) => {
             const path = `${node.path}/drawer${k}`;
             const handleHoles = handleOf(e.handle, path);
-            part("drawer_front", front, fr.width, fr.height, frontEdges(), ops({ holes: handleHoles + (slide ? FRONT_FIXING_HOLES : 0) }), path);
+            part("drawer_front", front, fr.width, fr.height, edgesOf("drawer_front"), ops({ holes: handleHoles + (slide ? FRONT_FIXING_HOLES : 0) }), path);
             if (!slide) return;
             const len = slide.slideLength as number;
             const boxHeight = fr.height - c.drawer.boxHeightDeduction;
-            for (let s = 0; s < 2; s++) part("drawer_side", boxBoard, len, boxHeight, { ...noEdges(), length1: ce }, ops({ grooves: 1, holes: 2 * cpj * per.face }), path);
-            for (let s = 0; s < 2; s++) part("drawer_box_end", boxBoard, boxWidth - 2 * bt, boxHeight, { ...noEdges(), length1: ce }, ops({ grooves: 1, holes: 2 * cpj * per.end }), path);
-            part("drawer_bottom", bottomBoard, boxWidth - 2 * bt + 2 * gd, len - 2 * bt + 2 * gd, noEdges(), ops(), path);
+            for (let s = 0; s < 2; s++) part("drawer_side", boxBoard, len, boxHeight, edgesOf("drawer_side"), ops({ grooves: 1, holes: 2 * cpj * per.face }), path);
+            for (let s = 0; s < 2; s++) part("drawer_box_end", boxBoard, boxWidth - 2 * bt, boxHeight, edgesOf("drawer_box_end"), ops({ grooves: 1, holes: 2 * cpj * per.end }), path);
+            part("drawer_bottom", bottomBoard, boxWidth - 2 * bt + 2 * gd, len - 2 * bt + 2 * gd, edgesOf("drawer_bottom"), ops(), path);
             hw(slide.id, 1, path, "slide");
             hw(choices?.connector ?? c.connectorId, 4 * cpj, path, "connector");
             const railHoles = slide.mountHoles?.length ?? 0;
@@ -381,9 +392,9 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
           if (g && node.rise) {
             const hl = node.height + node.rise.left;
             const hr = node.height + node.rise.right;
-            board("back", boardOf(profile, e.boardId), node.width, Math.max(hl, hr), noEdges(), ops(), e.path, cut(slopeCut("face", "edge", g.angle, Math.max(hl, hr), Math.min(hl, hr))));
+            board("back", boardOf(profile, e.boardId), node.width, Math.max(hl, hr), edgesOf("back"), ops(), e.path, cut(slopeCut("face", "edge", g.angle, Math.max(hl, hr), Math.min(hl, hr))));
           } else {
-            board("back", boardOf(profile, e.boardId), node.width, node.height, noEdges(), ops(), e.path);
+            board("back", boardOf(profile, e.boardId), node.width, node.height, edgesOf("back"), ops(), e.path);
           }
           break;
         case "cutout":
@@ -408,16 +419,16 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
     const outer = (x: number) => topAt(g, x);
     const l = bevelled(0, t, cab.baseHeight, outer);
     const r = bevelled(cab.width - t, cab.width, cab.baseHeight, outer);
-    board("side", carcass, l.length, firstRun.sideDepth, carcassEdges(), ops({ grooves }), `${id}/sideL`, l.cuts);
-    board("side", carcass, r.length, lastRun.sideDepth, carcassEdges(), ops({ grooves }), `${id}/sideR`, r.cuts);
+    board("side", sideBoard, l.length, firstRun.sideDepth, edgesOf("side"), ops({ grooves }), `${id}/sideL`, l.cuts);
+    board("side", sideBoard, r.length, lastRun.sideDepth, edgesOf("side"), ops({ grooves }), `${id}/sideR`, r.cuts);
   } else {
-    board("side", carcass, cab.top.kind === "on" ? cab.carcassHeight - t : firstRun.carcassHeight, firstRun.sideDepth, carcassEdges(), ops({ grooves }), `${id}/sideL`);
-    board("side", carcass, cab.top.kind === "on" ? cab.carcassHeight - t : lastRun.carcassHeight, lastRun.sideDepth, carcassEdges(), ops({ grooves }), `${id}/sideR`);
+    board("side", sideBoard, cab.top.kind === "on" ? cab.carcassHeight - tt : firstRun.carcassHeight, firstRun.sideDepth, edgesOf("side"), ops({ grooves }), `${id}/sideL`);
+    board("side", sideBoard, cab.top.kind === "on" ? cab.carcassHeight - tt : lastRun.carcassHeight, lastRun.sideDepth, edgesOf("side"), ops({ grooves }), `${id}/sideR`);
   }
   if (cab.top.kind === "on") {
     const o = cab.top.overhang;
-    const edges: PartEdges = { length1: ce, length2: o.back > 0 || cab.doubleSided ? ce : null, width1: o.left > 0 ? ce : null, width2: o.right > 0 ? ce : null };
-    board("top", carcass, cab.width + o.left + o.right, cab.sideDepth + o.front + o.back, edges, ops({ grooves }), `${id}/top`);
+    const edges = edgesOf("top", { overhang: { length2: o.back > 0, width1: o.left > 0, width2: o.right > 0 } });
+    board("top", topBoard, cab.width + o.left + o.right, cab.sideDepth + o.front + o.back, edges, ops({ grooves }), `${id}/top`);
   }
   runs.forEach((r, k) => {
     if (r.top !== null && cab.top.kind === "between") {
@@ -425,20 +436,20 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
         // Along the slope between the sides, both ends bevelled to stand vertical against them.
         const a = radians(g.angle);
         const face = r.width / Math.cos(a);
-        const long = face + t * Math.tan(a);
-        board("top", carcass, long, r.sideDepth, carcassEdges(), ops({ grooves }), r.top, cut(slopeCut("bevel", "ends", g.angle, long, face)));
+        const long = face + tt * Math.tan(a);
+        board("top", topBoard, long, r.sideDepth, edgesOf("top"), ops({ grooves }), r.top, cut(slopeCut("bevel", "ends", g.angle, long, face)));
       } else {
-        board("top", carcass, r.width, r.sideDepth, carcassEdges(), ops({ grooves }), r.top);
+        board("top", topBoard, r.width, r.sideDepth, edgesOf("top"), ops({ grooves }), r.top);
       }
     }
-    board("bottom", carcass, r.width, r.sideDepth, carcassEdges(), ops({ grooves }), r.bottom);
+    board("bottom", bottomBoard_, r.width, r.sideDepth, edgesOf("bottom"), ops({ grooves }), r.bottom);
     const b = runBack(cab, runs, k, c.back);
     if (b && r.back) {
       if (g) {
         const e = slopedBackEdges(cab, b, c.back.grooveDepth);
-        board("back", back, b.width, Math.max(e.left, e.right), noEdges(), ops(), r.back, cut(slopeCut("face", "edge", g.angle, Math.max(e.left, e.right), Math.min(e.left, e.right))));
+        board("back", back, b.width, Math.max(e.left, e.right), edgesOf("back"), ops(), r.back, cut(slopeCut("face", "edge", g.angle, Math.max(e.left, e.right), Math.min(e.left, e.right))));
       } else {
-        board("back", back, b.width, b.height, noEdges(), ops(), r.back);
+        board("back", back, b.width, b.height, edgesOf("back"), ops(), r.back);
       }
     }
   });
@@ -446,13 +457,13 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
     const u = uprightOf(cab, runs, i);
     if (g) {
       // Up to the slope, bevelled.
-      const x0 = cab.columns[i]!.x - t;
-      const v = bevelled(x0, x0 + t, cab.baseHeight + t, (x) => ceilingAt(g, x));
-      board("upright", carcass, v.length, u.depth, carcassEdges(), ops(), `${id}/upright${i}`, v.cuts);
+      const x0 = cab.columns[i]!.x - tu;
+      const v = bevelled(x0, x0 + tu, cab.baseHeight + tb, (x) => ceilingAt(g, x));
+      board("upright", uprightBoard, v.length, u.depth, edgesOf("upright"), ops(), `${id}/upright${i}`, v.cuts);
       continue;
     }
     // A step upright carries the groove of the shallower run's inset back.
-    board("upright", carcass, u.length, u.depth, carcassEdges(), ops({ grooves: u.groove ? 1 : 0 }), `${id}/upright${i}`);
+    board("upright", uprightBoard, u.length, u.depth, edgesOf("upright"), ops({ grooves: u.groove ? 1 : 0 }), `${id}/upright${i}`);
   }
   if (angledJoints > 0) messages.push({ code: "sloped_top_joints", level: "info", cabinetId: id, path: topSource, params: { joints: angledJoints } });
   hw(choices?.connector ?? c.connectorId, joints * cpj, id, "connector");
@@ -462,10 +473,16 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
     // The front board is a piece of the unit: one under every cabinet beside this one on the same plinth, and the fillers.
     const pf = cab.plinthFront;
     if (pf) {
-      const j = joinedLengths(profile, carcass, pf.length, isTurned(cab.turned, { source: unitSource(pf.id), role: "plinth" }));
-      for (let k = 0; k < j.count; k++) part("plinth", carcass, j.length, cab.baseHeight, { ...noEdges(), length1: ce }, ops(), unitSource(pf.id));
+      // Its own board, else the carcass board; the rear board stays on the carcass board.
+      const pb = pf.boardId ? boardOf(profile, pf.boardId) : carcass;
+      const j = joinedLengths(profile, pb, pf.length, isTurned(cab.turned, { source: unitSource(pf.id), role: "plinth" }));
+      for (let k = 0; k < j.count; k++) part("plinth", pb, j.length, cab.baseHeight, edgesOf("plinth"), ops(), unitSource(pf.id));
     }
-    part("plinth", carcass, cab.width, cab.baseHeight, noEdges(), ops(), `${id}/plinthRear`);
+    // The rear board: this cabinet's, or one behind its row (engine.ts), longer than a board in equal lengths.
+    if (!cab.plinthRearIn) {
+      const j = joinedLengths(profile, carcass, cab.plinthRearRun?.length ?? cab.width, isTurned(cab.turned, { source: `${id}/plinthRear`, role: "plinth" }));
+      for (let k = 0; k < j.count; k++) part("plinth", carcass, j.length, cab.baseHeight, edgesOf("plinth", { bare: true }), ops(), `${id}/plinthRear`);
+    }
   } else if (cab.base.kind === "feet") {
     fitting("foot", cab.feet ?? feetRule(n), id, undefined, feetRule(n));
   }
@@ -476,16 +493,18 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
   // Fillers and the fascia are pieces of the unit, named after their trim.
   const fl = cab.fillerIds?.left;
   const fr = cab.fillerIds?.right;
-  if (cab.fillers.left > 0 && fl) part("filler", front, firstRun.carcassHeight, cab.fillers.left, frontEdges(), ops(), unitSource(fl));
-  if (cab.fillers.right > 0 && fr) part("filler", front, lastRun.carcassHeight, cab.fillers.right, frontEdges(), ops(), unitSource(fr));
+  const own = (id: string | undefined) => (id ? boardOf(profile, id) : front);
+  if (cab.fillers.left > 0 && fl) part("filler", own(cab.fillerBoardIds?.left), firstRun.carcassHeight, cab.fillers.left, edgesOf("filler"), ops(), unitSource(fl));
+  if (cab.fillers.right > 0 && fr) part("filler", own(cab.fillerBoardIds?.right), lastRun.carcassHeight, cab.fillers.right, edgesOf("filler"), ops(), unitSource(fr));
   // The fascia covers its cabinets and their fillers; fixed with brackets on assembly, no machining.
   if (cab.fascia && cab.fasciaId) {
-    const j = joinedLengths(profile, front, cab.fasciaRun?.length ?? cab.fillers.left + cab.width + cab.fillers.right, isTurned(cab.turned, { source: unitSource(cab.fasciaId), role: "fascia" }));
-    for (let k = 0; k < j.count; k++) part("fascia", front, j.length, cab.fascia, frontEdges(), ops(), unitSource(cab.fasciaId));
+    const fb = own(cab.fasciaBoardId);
+    const j = joinedLengths(profile, fb, cab.fasciaRun?.length ?? cab.fillers.left + cab.width + cab.fillers.right, isTurned(cab.turned, { source: unitSource(cab.fasciaId), role: "fascia" }));
+    for (let k = 0; k < j.count; k++) part("fascia", fb, j.length, cab.fascia, edgesOf("fascia"), ops(), unitSource(cab.fasciaId));
   }
   // The worktop: its own thickness on its board; fixed from below on assembly, no machining.
   const w = cab.worktop;
-  if (w) part("worktop", { ...boardOf(profile, w.boardId), thickness: w.thickness }, w.length, w.depth, frontEdges(), ops(), unitSource(w.id));
+  if (w) part("worktop", { ...boardOf(profile, w.boardId), thickness: w.thickness }, w.length, w.depth, edgesOf("worktop"), ops(), unitSource(w.id));
 
   for (const b of boards) {
     const o: PartOperations = { ...b.operations, holes: b.operations.holes + (holes.get(b.source) ?? 0) };

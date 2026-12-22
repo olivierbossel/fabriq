@@ -44,7 +44,7 @@ import { recordAsset, writeRecord } from "../lib/conversion/commit";
 import { editedSince, parseRecord, toCheck, withConfirmed, type ConversionRecord } from "../lib/conversion/record";
 import { type FileCommand } from "../lib/project-files";
 import { platform } from "../lib/platform";
-import { ariaKeys, KEYMAP, useShortcuts, type Keys } from "../lib/shortcuts";
+import { ariaKeys, KEYMAP, leftBy, useShortcuts, type Keys } from "../lib/shortcuts";
 import { CuttingMenu } from "../components/CuttingMenu";
 import { SheetsView } from "../components/SheetsView";
 import { TexturesToggle } from "../components/TexturesToggle";
@@ -448,7 +448,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
     { id: "closeProject", keys: [], label: a.closeProject, group: "file", run: () => nav.closeProject() },
     { id: "focus", keys: p.focus, label: focus ? t.keys.focus.leave : a.focus, group: "view", run: () => setFocus(!focus) },
     // Esc leaves focus mode only when nothing in the step wants it (a selection, a drag, a render).
-    { id: "leaveFocus", keys: p.leaveFocus, label: a.leaveFocus, group: "view", fallback: true, noPalette: true, when: () => focus, run: () => setFocus(false) },
+    { id: "leaveFocus", keys: p.leaveFocus, label: a.leaveFocus, group: "view", fallback: true, noPalette: true, when: () => focus, run: () => { leftBy(() => setFocus(true)); setFocus(false); } },
   ], t.keys.screens.project);
   const saveState: SaveState = saving ? "saving" : autosave.status === "invalid" ? "invalid" : unsaved || autosave.status !== "saved" ? "dirty" : "saved";
 

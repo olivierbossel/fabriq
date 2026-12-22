@@ -2,13 +2,15 @@ import { downloadBytes, downloadText, expect, MISS_MS, test } from "./fixtures";
 
 type Page = import("@playwright/test").Page;
 
-/** A profile from before the generic panels: the sample's own boards only. */
+/** A profile from before the generic panels: the sample's own boards only (already looked at for 8 mm backs). */
 async function withoutGeneric(page: Page) {
   await page.evaluate(() => {
     const doc = JSON.parse(localStorage.getItem("timbr.profiles")!);
     for (const v of doc.versions) {
       const p = JSON.parse(v.profileJson);
       p.boards = p.boards.filter((b: { generic?: string }) => !b.generic);
+      // Its backs were the sample's hardboard then.
+      p.construction.backBoardId = "HDF-3";
       v.profileJson = JSON.stringify(p);
     }
     localStorage.setItem("timbr.profiles", JSON.stringify(doc));

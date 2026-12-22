@@ -80,6 +80,17 @@ export const MaterialsSchema = z.object({
 export type Materials = z.infer<typeof MaterialsSchema>;
 
 /**
+ * Moves a handle from where its preset puts it, mm: on doors `x` goes from the free edge towards the hinges (a left and
+ * a right door with the same offset are mirrored), on flaps and drawers it goes right; `z` goes up. The handle stays on
+ * its front (see `placeHandle`).
+ */
+export const HandleOffsetSchema = z.object({
+  x: z.number().min(-2000).max(2000).optional(),
+  z: z.number().min(-2000).max(2000).optional(),
+});
+export type HandleOffset = z.infer<typeof HandleOffsetSchema>;
+
+/**
  * What opens a front: a handle model (a `handle` hardware of the profile, the profile's default when omitted), push to
  * open (a latch, no handle), pre-drilled holes only (the customer fits the handle) or nothing.
  */
@@ -95,9 +106,10 @@ export const HandleRefSchema = z.discriminatedUnion("kind", [
     orientation: z.enum(["vertical", "horizontal"]).optional(),
     /** Where on the front. Default: middle on doors, top on drawers. */
     position: z.enum(["top", "middle", "bottom"]).optional(),
+    offset: HandleOffsetSchema.optional(),
   }),
   z.object({ kind: z.literal("push") }),
-  z.object({ kind: z.literal("predrill"), hardwareId: z.string().min(1).optional() }),
+  z.object({ kind: z.literal("predrill"), hardwareId: z.string().min(1).optional(), offset: HandleOffsetSchema.optional() }),
   z.object({ kind: z.literal("none") }),
 ]);
 export type HandleRef = z.infer<typeof HandleRefSchema>;
@@ -309,6 +321,8 @@ export const BaseSpecSchema = z.object({
   front: z.literal(false).optional(),
   /** Plinth: a new front board starts under this cabinet, even beside one on the same plinth (plinths.ts). */
   split: z.literal(true).optional(),
+  /** Plinth: the board of the front board named after this cabinet; omitted, the carcass board. The rear board keeps it. */
+  material: MaterialRefSchema.optional(),
   /** A notch at the back of the sides' bottom for a skirting board. */
   skirting: z.object({ height: z.number().positive(), depth: z.number().positive() }).optional(),
 });
@@ -340,6 +354,36 @@ export type TopSlope = NonNullable<TopSpec["slope"]>;
 export const BackSpecSchema = z.object({ kind: z.enum(["inset", "overlay", "none"]) });
 export type BackSpec = z.infer<typeof BackSpecSchema>;
 
+/**
+ * The kinds of piece with a thickness of their own (board-thickness.ts): the sides, the top, the bottom, the uprights
+ * between columns, the dividers inside a column (across or along it), the shelves and the back.
+ */
+export const THICKNESS_KINDS = ["side", "top", "bottom", "upright", "divider", "shelf", "back"] as const;
+export type ThicknessKind = (typeof THICKNESS_KINDS)[number];
+const mm = z.number().min(1).max(100);
+export const ThicknessesSchema = z.object({ side: mm, top: mm, bottom: mm, upright: mm, divider: mm, shelf: mm, back: mm }).partial();
+export type Thicknesses = z.infer<typeof ThicknessesSchema>;
+
+/** The four edges of a piece, in its own frame before any grain turn (parts.ts `PartEdges`). */
+export const EDGE_SIDES = ["length1", "length2", "width1", "width2"] as const;
+export type EdgeSide = (typeof EDGE_SIDES)[number];
+/**
+ * The band on one edge (edging.ts): none, the workshop's carcass or front band (they follow `construction`), or a band of
+ * the profile by its id.
+ */
+export const EdgeChoiceSchema = z.union([z.enum(["none", "carcass", "front"]), z.object({ band: z.string().min(1) })]);
+export type EdgeChoice = z.infer<typeof EdgeChoiceSchema>;
+/** Some edges of a piece; the others keep what they had. */
+export const EdgeRuleSchema = z.object({
+  length1: EdgeChoiceSchema.optional(),
+  length2: EdgeChoiceSchema.optional(),
+  width1: EdgeChoiceSchema.optional(),
+  width2: EdgeChoiceSchema.optional(),
+});
+export type EdgeRule = z.infer<typeof EdgeRuleSchema>;
+export const PieceEdgesSchema = z.object({ source: z.string().min(1), role: z.enum(PART_ROLES), edges: EdgeRuleSchema });
+export type PieceEdges = z.infer<typeof PieceEdgesSchema>;
+
 /** One piece of a cabinet with a finish of its own. */
 export const PieceFinishSchema = z.object({ source: z.string().min(1), role: z.enum(PART_ROLES), finish: FinishSchema });
 export type PieceFinish = z.infer<typeof PieceFinishSchema>;
@@ -355,6 +399,11 @@ export const CabinetSchema = z.object({
   height: z.number(),
   depth: z.number(),
   placement: PlacementSchema.optional(),
+  /**
+   * Where it stands front to back (see depth-position.ts): its back on the furniture's back line (`back`), or set back
+   * from the front line. Omitted: its front on the front line, or the `placement.y` it has.
+   */
+  depthPosition: z.union([z.literal("back"), z.object({ setBack: z.number().min(0).max(2000) })]).optional(),
   base: BaseSpecSchema.optional(),
   top: TopSpecSchema.optional(),
   back: BackSpecSchema.optional(),
@@ -375,6 +424,10 @@ export const CabinetSchema = z.object({
   turned: z.array(z.object({ source: z.string().min(1), role: z.enum(PART_ROLES) })).optional(),
   /** Pieces with a finish of their own, over their group's (pieces.ts); `source` as in `turned`. */
   finishes: z.array(PieceFinishSchema).optional(),
+  /** Thicknesses of its pieces, over the workshop's (board-thickness.ts). */
+  thicknesses: ThicknessesSchema.optional(),
+  /** Pieces whose edges are chosen here, over the workshop's rules (edging.ts); `source` as in `turned`. */
+  edges: z.array(PieceEdgesSchema).optional(),
   /**
    * Carcass boards taken out (boards.ts), named as in `turned`: "sideL", "bottom", "plinthRear"; with columns of their
    * own size "top2", "back0"… The openings keep their sizes.
@@ -400,16 +453,16 @@ const TrimIdSchema = z.string().min(1).regex(/^[^/]+$/, { message: "may not cont
  *   their fillers, on the highest of them, overhanging the carcasses by `overhang`. `thickness`: its own (default: its
  *   board's); `material`: its board (default: the front board of its first cabinet). Not counted in any cabinet's height.
  *
- * `turned`: the board's grain is turned, its length and width swapped (grain.ts). `finish`: the board's own finish, over
- * that of its cabinet's fronts.
+ * `material`: the board of a fascia or a filler (default: the front board of its cabinet). `turned`: the board's grain is
+ * turned, its length and width swapped (grain.ts). `finish`: the board's own finish, over that of its cabinet's fronts.
  *
  * The plinth's front board is a piece of the unit too, with no entry here: one board under every floor cabinet that
  * stands beside the next on the same plinth (`plinth-<first cabinet id>`). Where it was cut, made shorter or deleted is
- * said by the cabinets' `base` (`split`, `front`).
+ * said by the cabinets' `base` (`split`, `front`), its board by its first cabinet's `base.material`.
  */
 export const TrimSchema = z.discriminatedUnion("kind", [
-  z.object({ id: TrimIdSchema, kind: z.literal("fascia"), from: z.string().min(1), to: z.string().min(1).optional(), height: z.number().positive(), turned: z.boolean().optional(), finish: FinishSchema.optional() }),
-  z.object({ id: TrimIdSchema, kind: z.literal("filler"), cabinet: z.string().min(1), side: z.enum(["left", "right"]), width: z.number().positive(), turned: z.boolean().optional(), finish: FinishSchema.optional() }),
+  z.object({ id: TrimIdSchema, kind: z.literal("fascia"), from: z.string().min(1), to: z.string().min(1).optional(), height: z.number().positive(), material: MaterialRefSchema.optional(), turned: z.boolean().optional(), finish: FinishSchema.optional(), edges: EdgeRuleSchema.optional() }),
+  z.object({ id: TrimIdSchema, kind: z.literal("filler"), cabinet: z.string().min(1), side: z.enum(["left", "right"]), width: z.number().positive(), material: MaterialRefSchema.optional(), turned: z.boolean().optional(), finish: FinishSchema.optional(), edges: EdgeRuleSchema.optional() }),
   z.object({
     id: TrimIdSchema,
     kind: z.literal("worktop"),
@@ -419,6 +472,7 @@ export const TrimSchema = z.discriminatedUnion("kind", [
     material: MaterialRefSchema.optional(),
     turned: z.boolean().optional(),
     finish: FinishSchema.optional(),
+    edges: EdgeRuleSchema.optional(),
   }),
 ]);
 export type Trim = z.infer<typeof TrimSchema>;

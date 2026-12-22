@@ -1,4 +1,4 @@
-import { deriveParts, sampleSwissWorkshop, templateDesign } from "@timbr/engine";
+import { deriveParts, machineParts, parseProfile, sampleSwissWorkshop, templateDesign, toCabinet, type Design } from "@timbr/engine";
 import { describe, expect, it } from "vitest";
 import { sampleDesign } from "../sample-project";
 import { elevationGeometry } from "./elevation-geometry";
@@ -66,5 +66,34 @@ describe("elevation geometry of columns of their own size", () => {
     expect(step.z + step.h).toBeCloseTo(cabinet.height);
     const t2 = g.carcass.find((r) => r.source === "c1/top2")!;
     expect(t2.z + t2.h).toBeCloseTo(cabinet.height - 400);
+  });
+});
+
+describe("elevation geometry: handles", () => {
+  /** The middle of each front's drilled handle holes, in the cabinet's frame (x, z). */
+  const drilledCentres = (design: Design) => {
+    const profile = parseProfile(sampleSwissWorkshop);
+    const out = new Map<string, [number, number]>();
+    const all = new Map<string, Array<[number, number, number]>>();
+    for (const pm of machineParts(deriveParts(design, profile), profile).pieces) {
+      for (const o of pm.operations) if (o.kind === "bore" && o.purpose === "handle") all.set(pm.piece.source, [...(all.get(pm.piece.source) ?? []), toCabinet(pm.frame, [o.x, o.y, o.z])]);
+    }
+    for (const [s, at] of all) out.set(s, [at.reduce((a, p) => a + p[0], 0) / at.length, at.reduce((a, p) => a + p[2], 0) / at.length]);
+    return out;
+  };
+
+  it("draws every handle over its drilled holes (doors, flaps and drawers)", () => {
+    for (const design of [sampleDesign, templateDesign("sideboard"), templateDesign("wardrobe"), { ...templateDesign("sideboard"), defaults: { handle: { kind: "model" as const, position: "top" as const, style: "knob" as const } } }]) {
+      const cab = deriveParts(design, sampleSwissWorkshop).cabinets[0]!;
+      const drilled = drilledCentres(design);
+      const fronts = elevationGeometry(cab).fronts.filter((f) => f.handle);
+      expect(fronts.length).toBeGreaterThan(0);
+      for (const f of fronts) {
+        const at = drilled.get(f.source);
+        expect(at, f.source).toBeDefined();
+        expect(Math.abs((f.handle!.x1 + f.handle!.x2) / 2 - at![0]), f.source).toBeLessThanOrEqual(0.2);
+        expect(Math.abs((f.handle!.z1 + f.handle!.z2) / 2 - at![1]), f.source).toBeLessThanOrEqual(0.2);
+      }
+    }
   });
 });

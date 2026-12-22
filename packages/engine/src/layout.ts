@@ -1,3 +1,4 @@
+import { resolvedY } from "./depth-position.ts";
 import { unturned } from "./grain.ts";
 import { unitSource } from "./trims.ts";
 import { columnRuns, columnSize, runBack, uprightOf } from "./carcass.ts";
@@ -5,6 +6,7 @@ import { cabinetNodes, type ResolvedCabinet, type ResolvedNode } from "./normali
 import type { PartLine, PartRole } from "./parts.ts";
 import type { CompanyProfile } from "./profile.ts";
 import { ceilingAt, leafEdges, slopedBackEdges, slopeOf, topAt } from "./slope.ts";
+import { carcassThickness } from "./board-thickness.ts";
 
 /**
  * Part layout: where every piece of the parts list sits, in millimetres.
@@ -142,11 +144,12 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
     const B = cab.baseHeight;
     const gd = c.back.grooveDepth;
     const ox = cab.placement ? cab.placement.x : cursor + cab.fillers.left;
-    const oy = cab.placement ? cab.placement.y : 0;
+    const oy = resolvedY(cab);
     const oz = cab.placement?.z ?? 0;
     const rotation = cab.placement?.rotation ?? 0;
     // A raised cabinet (a wall unit) hangs above the others: the next cabinets stand where they would without it.
-    if (!cab.placement || (rotation === 0 && oz === 0)) cursor = ox + W + cab.fillers.right;
+    // As in frontEdges: a floor cabinet placed back in the row does not send the next ones back into it.
+    if (!cab.placement || (rotation === 0 && oz === 0)) cursor = cab.placement ? Math.max(cursor, ox + W + cab.fillers.right) : ox + W + cab.fillers.right;
 
     const peek = (role: PartRole, source: string) => pool.get(key(cab.id, role, source))?.[0];
     /** Takes the next piece of `role` from `source` and places it; `at` gets the oriented size. */
@@ -218,7 +221,8 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
     }
     for (const col of cab.columns.slice(1)) {
       const u = uprightOf(cab, runs, col.index);
-      place("upright", `${cab.id}/upright${col.index}`, VERTICAL_X, () => [col.x - t, 0, u.z], g ? standing(col.x - t, u.z, ceil, t) : undefined);
+      const tu = carcassThickness(cab, "upright");
+      place("upright", `${cab.id}/upright${col.index}`, VERTICAL_X, () => [col.x - tu, 0, u.z], g ? standing(col.x - tu, u.z, ceil, tu) : undefined);
     }
     runs.forEach((r, k) => {
       const b = runBack(cab, runs, k, c.back);
@@ -233,7 +237,7 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
     }
     // The rear plinth board stands under the back of the shallowest column.
     const rear = Math.min(...cab.columns.map((col) => columnSize(cab, col).depth));
-    place("plinth", `${cab.id}/plinthRear`, FACING, (s) => [0, rear - s.y, 0]);
+    for (let k = 0; !cab.plinthRearIn && peek("plinth", `${cab.id}/plinthRear`); k++) place("plinth", `${cab.id}/plinthRear`, FACING, (s) => [k * s.x, rear - s.y, 0]);
     if (cab.fillerIds?.left) place("filler", unitSource(cab.fillerIds.left), DOOR, (s) => [-s.x, -s.y, B]);
     if (cab.fillerIds?.right) place("filler", unitSource(cab.fillerIds.right), DOOR, (s) => [W, -s.y, B]);
     if (cab.fasciaId) {

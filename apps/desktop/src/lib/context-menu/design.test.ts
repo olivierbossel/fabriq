@@ -1,9 +1,10 @@
-import { createBuild, parseProfile, sampleSwissWorkshop, unitSource, type Clip, type Design } from "@timbr/engine";
+import { cabinetY, createBuild, setCabinetSize, setPieceEdges, parseProfile, resolveHandle, sampleSwissWorkshop, setHandleOffset, unitSource, type Clip, type Design } from "@timbr/engine";
 import { describe, expect, it, vi } from "vitest";
 import { en } from "../../i18n/en";
 import { sampleDesign } from "../../sample-project";
 import { duplicateCabinet } from "../design-edit";
 import { grainTarget } from "../editor/grain";
+import { selectionOfPath } from "../editor/selection";
 import { editorTargets } from "../editor/hits";
 import { putWorktop } from "../editor/unit-pieces";
 import { designMenu, type DesignHit, type DesignMenuContext } from "./design";
@@ -21,7 +22,7 @@ function menu(design: Design, hit: DesignHit, more: Partial<DesignMenuContext> =
     t: en, design, profile, build: b, whole: true, hasGlass: true, clip: null,
     command: (cid) => ({ id: cid, label: cid }), titleOf: (s) => s.kind,
     target: grainTarget(b, profile, "piece" in hit ? hit.piece ?? null : null, null), texture: { own: false },
-    apply: vi.fn(), selectTrim: vi.fn(), removeTrim: vi.fn(), showCabinet: vi.fn(), showPart: vi.fn(), openHandles: vi.fn(), groupTexture: vi.fn(), copied: vi.fn(), ...more,
+    apply: vi.fn(), selectTrim: vi.fn(), removeTrim: vi.fn(), showCabinet: vi.fn(), showPart: vi.fn(), openHandles: vi.fn(), groupTexture: vi.fn(), openEdges: vi.fn(), openPanel: vi.fn(), copied: vi.fn(), ...more,
   };
   const spec = designMenu(ctx, hit);
   const find = (...path: string[]): MenuItem | undefined => {
@@ -73,6 +74,22 @@ describe("the menu of a cabinet", () => {
     p.find("pasteCabinet")!.run!();
     expect(p.applied().cabinets).toHaveLength(3);
   });
+  it("places a cabinet in depth, with its position checked, and every floor cabinet at once", () => {
+    const other = two.cabinets[1]!.id;
+    const shallow = setCabinetSize(two, other, "depth", 300) as Design;
+    const m = menu(shallow, { kind: "cabinet", cabinetId: other });
+    expect(m.find("depth", "depth.front")!.checked).toBe(true);
+    expect(m.find("depth", "depth.back")!.checked).toBe(false);
+    m.find("depth", "depth.back")!.run!();
+    const back = m.applied();
+    expect(back.cabinets[1]!.depthPosition).toBe("back");
+    expect(cabinetY(back, back.cabinets[1]!)).toBe(shallow.cabinets[0]!.depth - 300);
+    expect(menu(back, { kind: "cabinet", cabinetId: other }).find("depth", "depth.back")!.checked).toBe(true);
+    const all = menu(back, { kind: "cabinet", cabinetId: id });
+    all.find("depth", "depth.allFront")!.run!();
+    expect(all.applied().cabinets.map((c) => c.depthPosition)).toEqual([undefined, undefined]);
+    expect(menu(sampleDesign, { kind: "cabinet", cabinetId: id }).find("depth", "depth.allBack")).toBeUndefined();
+  });
 });
 
 describe("the menu of a niche", () => {
@@ -101,6 +118,38 @@ describe("the menu of a piece", () => {
     expect(JSON.stringify(m.applied())).toContain("lift_up");
     expect(m.find("cabinet", "duplicate")).toBeDefined();
   });
+  it("gives the grain of all the fronts the icon of the grain of one", () => {
+    const door = build(sampleDesign).parts.find((p) => p.role === "door")!;
+    const m = menu(sampleDesign, hitOfSource(sampleDesign, build(sampleDesign), door.sources[0]!, { source: door.sources[0]!, role: "door" }));
+    const all = (list: readonly MenuEntry[]): MenuItem[] => tidy(list).flatMap((x) => (x === "-" ? [] : [x, ...all(x.children ?? [])]));
+    const [one, every] = ["turnGrain", "turnFronts"].map((cid) => all(m.spec.items).find((x) => x.id === cid));
+    expect(every?.icon).toBeDefined();
+    expect(every?.icon).toBe(one?.icon);
+  });
+  it("puts a moved handle back to its preset, and offers it only when the handle was moved", () => {
+    const door = build(sampleDesign).parts.find((p) => p.role === "door")!;
+    const hit = hitOfSource(sampleDesign, build(sampleDesign), door.sources[0]!);
+    expect(menu(sampleDesign, hit).find("resetHandle")).toBeUndefined();
+    const ref = selectionOfPath(sampleDesign, door.sources[0]!)!.ref;
+    const moved = setHandleOffset(sampleDesign, ref, { x: 25, z: -60 }, "element", profile);
+    const m = menu(moved, hitOfSource(moved, build(moved), door.sources[0]!));
+    m.find("resetHandle")!.run!();
+    const h = resolveHandle(m.applied(), ref, profile)!.handle;
+    expect(h.kind === "model" && h.offset).toBeFalsy();
+  });
+  it("opens the edges of a piece, and gives them back to the rules when it has its own", () => {
+    const side = { source: `${id}/sideL`, role: "side" as const };
+    const hit = hitOfPiece(sampleDesign, build(sampleDesign), side, null);
+    const m = menu(sampleDesign, hit);
+    expect(m.find("followRules")).toBeUndefined();
+    m.find("edges")!.run!();
+    expect(m.ctx.openEdges).toHaveBeenCalledWith([side]);
+    const own = setPieceEdges(sampleDesign, [side], { length2: "front" });
+    const o = menu(own, hitOfPiece(own, build(own), side, null));
+    o.find("followRules")!.run!();
+    expect(o.applied().cabinets[0]!.edges).toBeUndefined();
+  });
+
   it("cuts a worktop after a cabinet it runs over, and belongs to none", () => {
     const put = putWorktop(two, id, profile, build(two));
     const m = menu(put.design, hitOfSource(put.design, build(put.design), unitSource(put.id!)));

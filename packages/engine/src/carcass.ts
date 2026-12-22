@@ -1,5 +1,6 @@
 import type { ResolvedCabinet, ResolvedColumn } from "./normalize.ts";
 import { round1 } from "./units.ts";
+import { carcassThickness } from "./board-thickness.ts";
 
 /**
  * Columns of their own height or depth (design.md of `column-sizes`): the carcass in runs.
@@ -97,11 +98,12 @@ export const runOf = (runs: readonly ColumnRun[], index: number): ColumnRun => r
  * as the deeper run's uprights). `groove`: the side of a step upright grooved for the shallower run's inset back.
  */
 export function uprightOf(cab: ResolvedCabinet, runs: readonly ColumnRun[], index: number): { step: boolean; z: number; length: number; depth: number; groove: "left" | "right" | null } {
-  const t = cab.thickness;
+  const tt = carcassThickness(cab, "top");
+  const tb = carcassThickness(cab, "bottom");
   const a = runOf(runs, index - 1);
   const b = runOf(runs, index);
   if (a === b) {
-    return { step: false, z: cab.baseHeight + t, length: a.top === null ? a.carcassHeight - t : a.carcassHeight - 2 * t, depth: a.innerDepth, groove: null };
+    return { step: false, z: cab.baseHeight + tb, length: a.top === null ? a.carcassHeight - tb : a.carcassHeight - (tb + tt), depth: a.innerDepth, groove: null };
   }
   const groove = cab.back.kind !== "inset" || a.depth === b.depth ? null : a.depth < b.depth ? "left" : "right";
   return { step: true, z: cab.baseHeight, length: Math.max(a.carcassHeight, b.carcassHeight), depth: Math.max(a.innerDepth, b.innerDepth), groove };
@@ -116,6 +118,9 @@ export function runBack(cab: ResolvedCabinet, runs: readonly ColumnRun[], k: num
   if (cab.back.kind === "none") return null;
   const r = runs[k]!;
   const t = cab.thickness;
+  const tu = carcassThickness(cab, "upright");
+  const tt = carcassThickness(cab, "top");
+  const tb = carcassThickness(cab, "bottom");
   const gd = c.grooveDepth;
   const inset = cab.back.kind === "inset";
   const edge = (side: "left" | "right"): number => {
@@ -126,14 +131,14 @@ export function runBack(cab: ResolvedCabinet, runs: readonly ColumnRun[], k: num
     const face = left ? r.x : r.x + r.width;
     const into = left ? -1 : 1;
     if (r.depth < next.depth) return inset ? face + into * gd : face;
-    if (r.depth === next.depth) return face + (into * t) / 2;
-    return face + into * t;
+    if (r.depth === next.depth) return face + (into * tu) / 2;
+    return face + into * tu;
   };
   const x = edge("left");
   const width = edge("right") - x;
   if (inset) {
-    const height = r.top === null ? r.carcassHeight - t + gd : r.carcassHeight - 2 * t + 2 * gd;
-    return { x, width, z: cab.baseHeight + t - gd, height, y: r.depth - c.insetFromRear - cab.back.thickness };
+    const height = r.top === null ? r.carcassHeight - tb + gd : r.carcassHeight - (tb + tt) + 2 * gd;
+    return { x, width, z: cab.baseHeight + tb - gd, height, y: r.depth - c.insetFromRear - cab.back.thickness };
   }
   return { x, width, z: cab.baseHeight, height: r.carcassHeight, y: r.sideDepth };
 }

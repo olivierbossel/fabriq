@@ -1,11 +1,11 @@
 import {
   addColumnAt, addPlinth, copyCabinet, copyNiche, isCabinetBoard, joinPlinth, joinTrim, lookup, merge, mirrorCabinet, missingBoards, moveCabinet, onPlinth, pasteCabinet, pasteNiche,
-  plinthBeside, plinthRun, putBoardBack, removeCabinet, setFront, splitPlinth, splitTrim, trimBeside, trimRun, updateElement, updateNode, worktopOver,
+  alignDepths, depthPositionOf, pieceEdges, setDepthPosition, setPieceEdges, trimIdOfSource, plinthBeside, plinthRun, putBoardBack, removeCabinet, resolveHandle, setFront, setHandleOffset, splitPlinth, splitTrim, trimBeside, trimRun, updateElement, updateNode, worktopOver,
   type Build, type CabinetSide, type Clip, type CompanyProfile, type Design, type DesignRef, type FrontKind, type PieceRef,
 } from "@timbr/engine";
 import {
-  Blinds, ClipboardPaste, Columns2, Copy, CopyPlus, DoorOpen, Eraser, Eye, FlipHorizontal2, Focus, GripHorizontal, Link2, List, MoveHorizontal, MoveLeft, MoveRight, Package, PackagePlus, Paintbrush, PanelTop, Plus, RotateCwSquare,
-  Rows3, Scissors, Settings2, Shirt, SquareStack, Trash2, Undo2, type LucideIcon,
+  AlignVerticalJustifyEnd, Blinds, ClipboardPaste, Layers, Columns2, Copy, CopyPlus, DoorOpen, Eraser, Eye, FlipHorizontal2, Focus, GripHorizontal, Link2, List, MoveHorizontal, MoveLeft, MoveRight, Package, PackagePlus, Paintbrush, PanelTop, Plus, RotateCcw, RotateCwSquare,
+  Rows3, Scissors, Settings2, Shirt, SquareDashed, SquareStack, Trash2, Undo2, type LucideIcon,
 } from "lucide-react";
 import type { Messages } from "../../i18n";
 import { addCabinet, addChoice, SIDES } from "../editor/add-cabinet";
@@ -15,6 +15,7 @@ import type { OpeningTarget } from "../editor/hits";
 import { cabinetSelection, type Selection } from "../editor/selection";
 import { putFiller } from "../editor/unit-pieces";
 import { sub, type MenuEntry, type MenuItem, type MenuSpec } from "./types";
+import { dividerThickness } from "../thicknesses";
 
 /** What a right click landed on in Design: a niche, a piece of the unit or of a cabinet, a cabinet, or nothing. */
 export type DesignHit =
@@ -47,6 +48,10 @@ export interface DesignMenuContext {
   showPart: ((partId: string) => void) | null;
   openHandles: () => void;
   groupTexture: (pieces: readonly PieceRef[]) => void;
+  /** Opens the edges of single pieces. */
+  openEdges: (pieces: readonly PieceRef[]) => void;
+  /** Opens the panel picker of a piece of the unit. */
+  openPanel: (id: string) => void;
   copied: (c: Clip, what: string) => void;
 }
 
@@ -144,6 +149,7 @@ function cabinetLines(c: DesignMenuContext, id: string): MenuEntry[] {
     withCommand(c, "duplicate", { icon: CopyPlus }),
     { id: "mirror", label: t.ed.options.mirror, icon: FlipHorizontal2, run: () => edit(mirrorCabinet(design, id, profile)) },
     move(-1, m.moveLeft, MoveLeft), move(1, m.moveRight, MoveRight),
+    depthLines(c, id),
     design.cabinets.length > 1 && (c.whole
       ? { id: "alone", label: m.alone, icon: Focus, run: () => c.showCabinet(id) }
       : { id: "whole", label: t.project.wholeUnit, icon: Eye, run: () => c.showCabinet(null) }),
@@ -169,11 +175,11 @@ function pasteCabinetLine(c: DesignMenuContext, id: string, clip: Extract<Clip, 
 /* Niche -------------------------------------------------------------------------------------------------------------- */
 
 function nicheLines(c: DesignMenuContext, { opening, at, u }: { opening: OpeningTarget; at: number; u: number }): MenuEntry[] {
-  const { t, design, build, profile, apply } = c;
+  const { t, design, profile, apply } = c;
   const m = t.cm;
   const ref = opening.ref;
   const node = lookup(design, ref).hit;
-  const thickness = build.cabinets.find((x) => x.id === ref.cabinetId)?.thickness ?? 19;
+  const thickness = dividerThickness(design, ref.cabinetId, profile);
   const groups = addItems({ design, profile, opening, at, u, thickness, hasGlass: c.hasGlass, t });
   const group = (id: AddGroup["id"], label: string, reason?: string): MenuEntry => {
     const g = [...groups.interior, ...groups.fronts, ...groups.back].find((x) => x.id === id)!;
@@ -227,11 +233,15 @@ function nicheMenu(c: DesignMenuContext, hit: Extract<DesignHit, { kind: "niche"
 function finishLines(c: DesignMenuContext): MenuEntry[] {
   const { t, target } = c;
   if (!target) return [];
+  const unit = trimIdOfSource(target.pieces[0]?.source ?? "");
   return [
     withCommand(c, "turnGrain", { icon: RotateCwSquare, ...(target.turnable ? {} : { reason: t.ed.grain.fixed }) }),
-    GRAIN_FRONTS.has(target.line.role) && withCommand(c, "turnFronts"),
+    GRAIN_FRONTS.has(target.line.role) && withCommand(c, "turnFronts", { icon: RotateCwSquare }),
     !!c.texture && withCommand(c, "pieceTexture", { icon: Paintbrush, label: t.cm.texture }),
     !!c.texture?.own && { id: "groupTexture", label: t.ed.piece.group, icon: Undo2, run: () => c.groupTexture(target.pieces) },
+    !!unit && { id: "panel", label: t.ed.piece.panel, icon: Layers, run: () => c.openPanel(unit) },
+    { id: "edges", label: t.edging.piece.menu, icon: SquareDashed, run: () => c.openEdges(target.pieces) },
+    !!pieceEdges(c.design, target.pieces[0]!) && { id: "followRules", label: t.edging.piece.follow, icon: Undo2, run: () => c.apply(setPieceEdges(c.design, target.pieces, null)) },
     !!c.showPart && { id: "part", label: t.cm.inParts, icon: List, run: () => c.showPart!(target.line.id) },
   ];
 }
@@ -251,8 +261,33 @@ function frontLines(c: DesignMenuContext, ref: DesignRef): MenuEntry[] {
       if (kind !== front.kind && next !== design) c.apply(next);
     } })), { icon: DoorOpen }),
     { id: "handle", label: t.cm.handle, icon: GripHorizontal, run: c.openHandles },
+    resetHandleLine(c, ref),
     "-",
   ];
+}
+
+/** Front or back flush for this cabinet, and for every floor cabinet when there are several (not for a turned one). */
+function depthLines(c: DesignMenuContext, id: string): MenuEntry {
+  const { t, design, apply } = c;
+  const cab = design.cabinets.find((x) => x.id === id);
+  if (!cab || cab.placement?.rotation) return null;
+  const pos = depthPositionOf(cab);
+  const edit = (next: Design) => next !== design && apply(next, cabinetSelection(id));
+  const floor = design.cabinets.filter((x) => !(x.placement?.z ?? 0)).length;
+  return sub("depth", t.cm.depth, [
+    { id: "depth.front", label: t.cm.depthFront, checked: pos === "front", run: () => edit(setDepthPosition(design, id, "front")) },
+    { id: "depth.back", label: t.cm.depthBack, checked: pos === "back", run: () => edit(setDepthPosition(design, id, "back")) },
+    floor > 1 && "-",
+    floor > 1 && { id: "depth.allFront", label: t.cm.allFront, run: () => edit(alignDepths(design, "front")) },
+    floor > 1 && { id: "depth.allBack", label: t.cm.allBack, run: () => edit(alignDepths(design, "back")) },
+  ], { icon: AlignVerticalJustifyEnd });
+}
+
+/** Puts a moved handle back where its preset puts it (this front or these drawers only). */
+function resetHandleLine(c: DesignMenuContext, ref: DesignRef): MenuEntry {
+  const h = resolveHandle(c.design, ref, c.profile)?.handle;
+  const moved = (h?.kind === "model" || h?.kind === "predrill") && !!(h.offset?.x || h.offset?.z);
+  return moved && { id: "resetHandle", label: c.t.cm.resetHandle, icon: RotateCcw, run: () => c.apply(setHandleOffset(c.design, ref, undefined, "element", c.profile)) };
 }
 
 function elementLines(c: DesignMenuContext, ref: DesignRef): MenuEntry[] {
@@ -273,6 +308,7 @@ function elementLines(c: DesignMenuContext, ref: DesignRef): MenuEntry[] {
     return [
       sub("count", f.count, [1, 2, 3, 4, 5, 6].map((n) => ({ id: `count${n}`, label: t.ed.add.drawerCount(n), checked: n === count, run: set({ count: n }) })), { icon: GripHorizontal }),
       { id: "handle", label: t.cm.handle, icon: GripHorizontal, run: c.openHandles },
+      resetHandleLine(c, ref),
       "-",
     ];
   }

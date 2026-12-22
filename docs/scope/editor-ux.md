@@ -59,6 +59,7 @@ Module mode (cabinet selected)
 | × next to the 2D tabs | Leaves module mode. |
 
 - Selection is visible in **2D only**, as a blue fill or outline. The 3D view does not show the selection.
+- A cabinet pointed at in any list of cabinets (the cabinet list over the views, the side panel's cabinet select, a plinth's or a trim's From / To / Cut after, a filler's Beside, the ⌘P picker, the cabinet select of a conversion) lights up in the 3D view and the 2D drawing, by pointer or by arrow keys, and goes dark when the list closes.
 - Inline 2D controls by element:
   - shelf and drawer: delete icon on the left, ▲▼ nudge arrows on the right;
   - upright: ‹ › 1 mm nudges and a drag grip at the bottom, plus a "+" on the upright that adds a column;
@@ -143,9 +144,27 @@ Module mode (cabinet selected)
 2. Modes on the left: handle, push-to-open, pre-drill only, nothing.
 3. Category filter and a strip of handles already used in the cabinet.
 4. Pick a card: a side pane shows its reference, length and hole spacing, and the scope (this front, all fronts of this type, whole cabinet). Confirm.
-5. Handle position is set per front: direction, preset height, or fixed distance.
+5. Handle position is set per front: direction and preset height in the catalogue, then X / Y offsets from the preset in the inspector ("Handle position"), for this front, every front of its kind, the cabinet or every cabinet. On doors X goes from the opening edge towards the hinges, so a pair stays mirrored. The handle can also be dragged in the 2D drawing (Shift: every handle of its kind), snapping to its preset and the front's middle lines; Escape cancels. The handle stays on its front, and the holes are drilled where it is drawn.
 
 *timbr:* `Dialog` with `Tabs` (vertical) for the modes, a `Select` for category, a card grid and a side pane. GLB handle models loaded lazily with drei `useGLTF`.
+
+### 3.8b Edge banding
+1. The workshop's rules: Profile › Construction › Edge banding. Per kind of piece, the band on each of its four edges: none, the carcass band, the front band (both follow the two bands chosen above) or any band of the profile. A small picture shows the banded edges; "Usual edges" gives a kind its built-in ones back.
+2. The automatic cases stay: the back edge of a double-sided cabinet's boards, the overhanging ends of a top on the sides, nothing on glass.
+3. One piece: the piece bar's Edges button (or "Edges…" in the right-click menu) opens a dialog with a box per edge and its band, for this piece or every piece of its kind in the cabinet. "Follow the workshop rules" removes the piece's own choice.
+4. Edges are named in the piece's own frame, so turning the grain keeps the same physical edges banded. The parts list, the cut list, the cost and the exports follow.
+
+### 3.8c Thicknesses
+1. The workshop's: Profile › Construction › Thicknesses. One select per kind of piece (sides, top, bottom, uprights, dividers, shelves, back): the board's own thickness, or another of the same panel. A thickness the profile has no board of that panel for adds the generic panel ("22 mm · adds MEL-22").
+2. Backs are 8 mm white melamine (MEL-8) in a new profile; a profile still on the sample's 3 mm hardboard back moves to it once. Drawer bottoms stay on the hardboard.
+3. A divider or a shelf given a board of its own keeps that board's thickness.
+4. One cabinet: Dimensions › Thicknesses, the same selects over the workshop's ("19 mm · workshop" gives it back). Uprights show with two columns or more. The boards inside each column stay where they are in the cabinet; columns of a given width keep it, the last one giving way. History: "Thickness · Top".
+5. The 2D drawing, the 3D view, the drilling, the parts list and the cut list follow each piece's thickness.
+
+### 3.8d Panel of the pieces of the unit
+1. The plinth front, the fascia, the fillers and the worktop take, by default, the panel of their cabinet: the fronts' for the fascia, the fillers and the worktop, the carcass's for the plinth front.
+2. Another panel: the "Board" select in the piece's side panel, or "Panel…" in the piece bar and its right-click menu (the panel picker, "Use default" back to the usual one). The piece keeps its own texture.
+3. The rear plinth board stays on the carcass board. It is one board behind a row of cabinets side by side on the same plinth, as the front board is (cut where the front board is cut, where the backs are not on one line, where a cabinet has none, and in equal lengths past a board's length), or one per cabinet when the workshop sets its cabinets up one by one (Profile › Construction › Base › Rear plinth board). A plinth front's panel goes with it when it starts under another cabinet, is cut or joined. History: "Filler · Panel", "Plinth front · Panel".
 
 ### 3.9 Open doors
 1. The doors toggle appears in the bottom toolbar once the cabinet has a front.
@@ -159,6 +178,7 @@ Module mode (cabinet selected)
 1. 2D: the ruler toggle shows every niche height, the base height and the column widths. Column widths are always shown under the elevation.
 2. 3D: the layer menu has a Dimensions checkbox that draws overall width and depth lines.
 3. Labels are read-only; values are typed in inspectors or the Dimensions panel.
+4. Cabinets of different depths: the Dimensions panel's "Position in depth" puts a cabinet front flush (its front on the furniture's front line, the default), back flush (its back in line with the deepest cabinet's, against the wall) or set back by a distance. The choice is kept, not a distance, so a back-flush cabinet stays against the wall when a depth changes. The cabinet's right-click menu has the same choice, and "Every floor cabinet front flush / back flush" for the whole furniture; wall units keep their place. The worktop runs from the frontmost front to the deepest back, and the plinth front is cut where the fronts are not on one line.
 
 *timbr:* dimension lines as drei `Line` + `Html` labels; DTM's read-only labels are a gap. timbr adds double-click on a label to type a value (plan 2.3), going through the same engine helpers.
 
@@ -170,6 +190,8 @@ Module mode (cabinet selected)
 
 *timbr:* reuse `lib/history.ts`. One drag is one step. Bind Cmd/Ctrl+Z and Shift+Cmd/Ctrl+Z, Delete for the selection, Escape to go up a level, and add tooltips that show the shortcut.
 
+**Fabriq, the mouse's side buttons** (`lib/shortcuts/back-forward.ts`). The back button does what Escape does, wherever the focus is (an Escape key is sent to the focused element): closes a dialog or the overlay, goes up a level in the editor, cancels a drag, leaves focus mode. The forward button brings back what the last back or Escape left: the editor's piece, panel, selection or single-cabinet view, the overlay tab, focus mode, the object in Present. A cancelled dialog is not opened again. Any other click or key forgets what forward could bring back. The browser's own history moves are stopped.
+
 ## 4. Drag and snap rules
 
 - Kapture has no drag tool, so drags were inferred from the affordances, not exercised.
@@ -179,6 +201,18 @@ Module mode (cabinet selected)
 - Limits clamp values and appear as messages: column ≥ 27 cm (≥ 56 cm with a rail), drawer ≥ 92 mm, door ≤ 2300 mm, panel ≤ 2300 mm, lift-up door ≥ 20 × 12 cm, glass door ≤ 100 × 60 cm.
 
 *timbr:* snap to whole mm by default, to the 32 mm pitch for adjustable shelves, and to equal shares when within a few mm. Show a live dimension label while dragging. Hold Alt to disable snapping.
+
+**Fabriq, the whole unit.** In the front view of the whole unit, the selected cabinet or piece of the unit has grips on its edges (`lib/editor/whole-grips.ts`):
+- a floor cabinet: its right side (width; the cabinets after it move along, the wall units over them follow) and its top (height);
+- a wall unit or a cabinet standing on another: all four sides (the left side keeps the right one in place, the bottom keeps the top);
+- a plinth front: its top (the plinth height of every cabinet over it) and its ends, which go from one cabinet side to another (a shorter run leaves the rest without a board, or to a new one);
+- a fascia: its top and its ends; a filler: its outer side; a worktop: its overhangs at both ends and its thickness.
+
+A cabinet's new width is shared among its columns by the rule last chosen in the width dialog ("in proportion" at first), named beside the live size. While dragging, guides (`lib/editor/guides.ts`) snap within 8 px and are drawn: an edge in line with another piece's edge (dashed line), the same width or height as a piece of the same family ("=" on each), the same gap between wall units of a row as between two others ("=" in each gap). Nothing snaps to what moves along with the edge (the cabinets after a widened base unit, the wall units following them, a worktop or plinth front that stretches): this is measured when a grip is taken, by trying the edit, so a piece that stays put (a wall unit's filler over a base unit's) is always lined up with. After a step by key the guides show for a moment. Alt turns snapping off; Escape puts everything back; letting go records one undo step. Each grip is a slider for the keyboard: arrows move it by 1 mm (Shift: 10 mm), or a run's end to the next cabinet side.
+
+The same grips work on a cabinet shown alone (`components/GripLayer.tsx`, shared by both views): its width and height, a wall unit's left side, the height of its plinth front and fascia, its fillers' width and the worktop's thickness. A wall unit's bottom too: dragged, the cabinet gets taller and lower and the drawing keeps its top where it was (and its right side for its left grip). What reaches past the cabinet (a run's ends, a worktop's overhangs) stays in the whole view. Guides there are drawn only across what the view shows; a match with a piece not drawn ("same width as cabinet 2") is named in the live label. A piece that only moves along with the edge still counts for same-size guides: only pieces whose size the edit changes are left out.
+
+**Moving cases.** In the 3D view, and in the front view of the whole unit, a case dragged with ⌘ held (Ctrl on Windows) moves (`packages/engine/src/drag-cabinet.ts`, `components/three/CaseMover.tsx`). A floor case slides on the floor, along the row and, in 3D, front to back; a wall unit along the wall and up or down; a turned one keeps its turn. It takes its place as its own, and so do the cases after it in the row, so dragging it away separates it (a gap opens, the others stay) and dragging it back closes the gap. Within 8 px it snaps: side against another case's side, its front or back in line with another's, its sides in line with a case above or below, its top or bottom level with another's; lines show what it lined up with and, in 3D, the free space on each side. It does not go into another case: it stops against it, and goes on once the place past it is free; nothing is pushed, and the wall units over a moved base unit stay where they are. Alt turns snapping off; Escape (or the mouse's back button) puts it back; letting go records one undo step. A floor case placed back in the row (behind another one, say) no longer sends the next cases of the row back into the ones already there.
 
 ## 5. Exact value entry
 

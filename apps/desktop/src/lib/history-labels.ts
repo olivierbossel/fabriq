@@ -1,4 +1,4 @@
-import { unitSource, type Compartment, type Design, type Element, type Front, type ProjectDesignInput } from "@timbr/engine";
+import { unitSource, type Compartment, type Design, type Element, type Front, type ProjectDesignInput, THICKNESS_KINDS } from "@timbr/engine";
 import type { SceneSettings } from "@timbr/project-file";
 import type { Messages } from "../i18n";
 import { sectionOf } from "./sections";
@@ -85,7 +85,7 @@ function unitLabel(c: LabelContext, was: Unit, unit: Unit): ChangeLabel {
     const trim = trimsNow.find((x) => !same(known.get(x.id), x));
     if (trim) {
       const keys = differing(known.get(trim.id)!, trim);
-      const what = keys.includes("turned") ? `${trimName(trim)} · ${h.things.grain}` : keys.includes("finish") || keys.includes("material") ? `${trimName(trim)} · ${h.things.colours}` : trimName(trim);
+      const what = keys.includes("turned") ? `${trimName(trim)} · ${h.things.grain}` : keys.includes("edges") ? `${trimName(trim)} · ${t.edging.piece.button}` : keys.includes("material") ? `${trimName(trim)} · ${t.ed.piece.panelName}` : keys.includes("finish") ? `${trimName(trim)} · ${h.things.colours}` : trimName(trim);
       return piece(h.changed(what), { source: unitSource(trim.id) });
     }
     if (touched[0]) return piece(h.moved(name(b, touched[0])), { cabinet: touched[0].id });
@@ -102,18 +102,30 @@ function unitLabel(c: LabelContext, was: Unit, unit: Unit): ChangeLabel {
   for (const k of ["width", "height", "depth"] as const) {
     if (keys.includes(k)) return piece(h.value(of(t.ed.fields[k]), `${figure(c.intl, own[k])} mm`), at);
   }
+  if (keys.includes("thicknesses")) {
+    const kind = THICKNESS_KINDS.find((k) => prev.thicknesses?.[k] !== own.thicknesses?.[k]) ?? "side";
+    return piece(h.changed(of(t.thickness.history(t.thickness.kinds[kind]))), at);
+  }
   if (keys.includes("columns")) {
     const inside = columnsLabel(c, prev, own);
     return piece(inside.text, inside.source ? { cabinet: own.id, source: inside.source } : at);
   }
   if (keys.includes("name")) return piece(h.renamed(label), at);
+  if (keys.includes("depthPosition")) return piece(h.changed(of(t.ed.dims.depthPosition)), at);
+  if (keys.includes("edges")) return piece(h.changed(of(t.edging.piece.button)), at);
   if (keys.includes("removed")) return piece((own.removed?.length ?? 0) > (prev.removed?.length ?? 0) ? h.removed(of(h.things.board)) : h.added(of(h.things.board)), at);
   if (keys.includes("turned")) return piece(h.changed(of(h.things.grain)), at);
   if (keys.includes("finishes")) return piece(h.changed(of(h.things.texture)), at);
   if (keys.includes("materials")) return piece(h.changed(of(h.things.colours)), at);
   if (keys.includes("handle")) return piece(h.changed(of(h.things.handles)), at);
   if (keys.some((k) => k === "hardware" || k === "feet" || k === "hangers")) return piece(h.changed(of(h.things.hardware)), at);
-  if (keys.includes("base")) return piece(h.changed(of(h.things.base)), at);
+  if (keys.includes("base")) {
+    // The plinth front's panel is a piece of the unit.
+    const { material: a, ...was } = prev.base ?? { kind: "plinth" };
+    const { material: b, ...now } = own.base ?? { kind: "plinth" };
+    if (!same(a, b) && same(was, now)) return piece(h.changed(`${t.ed.unit.plinth} · ${t.ed.piece.panelName}`), { source: unitSource(`plinth-${own.id}`) });
+    return piece(h.changed(of(h.things.base)), at);
+  }
   if (keys.includes("top")) return piece(h.changed(of(h.things.top)), at);
   if (keys.includes("back")) return piece(h.changed(of(h.things.back)), at);
   return piece(h.changed(keys.includes("doubleSided") ? of(h.things.options) : label), at);

@@ -19,9 +19,11 @@ test.describe("Build step", () => {
     const details = page.getByRole("complementary", { name: "Project details" });
     const rows = details.getByRole("row").filter({ hasText: /^P\d+/ });
     const all = await rows.count();
-    await details.getByRole("list", { name: "Boards in use" }).getByRole("button").filter({ hasText: "HDF" }).click();
+    // The backs are the only pieces of 8 mm melamine.
+    await details.getByRole("list", { name: "Boards in use" }).getByRole("button").filter({ hasText: "MEL" }).click();
     await expect.poll(() => rows.count()).toBeLessThan(all);
-    await expect(details.getByRole("row", { name: /^P09 Back/ })).toBeVisible();
+    await expect(details.getByRole("row", { name: /^P\d+ Back/ }).first()).toBeVisible();
+    await expect(details.getByRole("row", { name: /^P\d+ Side/ })).toHaveCount(0);
   });
 
   test("switches the inspector tabs, without Checks", async ({ page }) => {

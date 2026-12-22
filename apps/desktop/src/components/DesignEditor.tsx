@@ -17,6 +17,7 @@ import { issueText, messageText } from "../lib/labels";
 import { Chip } from "./Chip";
 import { NumberField, Segmented, SelectField, TextField, type Guess } from "./Field";
 import { IconButton } from "./shell/TopBar";
+import { pointing } from "./CabinetSelect";
 
 /** `draft`: a proposal not stored yet (drawing intake review). */
 export type SaveStatus = "saved" | "pending" | "saving" | "invalid" | "draft" | { error: string };
@@ -47,6 +48,8 @@ interface Props {
   /** Shown at the top of the scrolling area, before the issues (the model's notes on the intake review). */
   intro?: ReactNode;
   guesses?: Guesses;
+  /** The cabinet pointed at in the open cabinet list, for the views to light it; null when none is. */
+  onPointCabinet?: (cabinetId: string | null) => void;
 }
 
 const heading = "text-xs font-semibold text-muted-foreground";
@@ -88,7 +91,7 @@ export function GuessTag({ what, onConfirm }: { what: string; onConfirm: () => v
 }
 
 /** Edits every field of the design schema: cabinets, their columns and the sections of the selected column. */
-export function DesignEditor({ design, resolved, messages: allMessages, issues, boards, defaults, selection, onSelect, onChange, undo, status, lead, intro, guesses }: Props) {
+export function DesignEditor({ design, resolved, messages: allMessages, issues, boards, defaults, selection, onSelect, onChange, undo, status, lead, intro, guesses, onPointCabinet }: Props) {
   const messages = CHECKS_UI ? allMessages : [];
   const { t, intl } = useI18n();
   const marked = (path: string) => guesses?.paths.has(path) ?? false;
@@ -203,10 +206,10 @@ export function DesignEditor({ design, resolved, messages: allMessages, issues, 
             <h2 id="ed-cabinet-h" className={heading}>{t.editor.cabinet}</h2>
             {tag(fieldPath(ci), t.editor.cabinet)}
             {design.cabinets.length > 1 && (
-              <Select value={String(ci)} onValueChange={(v) => select({ cabinet: Number(v), column: 0, section: null })}>
+              <Select value={String(ci)} onValueChange={(v) => select({ cabinet: Number(v), column: 0, section: null })} onOpenChange={(o) => !o && onPointCabinet?.(null)}>
                 <SelectTrigger size="sm" aria-label={t.editor.cabinet} className="min-w-0 max-w-44"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {design.cabinets.map((c, k) => <SelectItem key={k} value={String(k)}>{t.editor.cabinetOption(k + 1, c.name || c.id)}</SelectItem>)}
+                  {design.cabinets.map((c, k) => <SelectItem key={k} value={String(k)} {...(c.id ? pointing(onPointCabinet, c.id) : {})}>{t.editor.cabinetOption(k + 1, c.name || c.id)}</SelectItem>)}
                 </SelectContent>
               </Select>
             )}

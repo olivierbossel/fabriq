@@ -27,6 +27,22 @@ describe("names of the changes of the furniture", () => {
     expect(l.target).toMatchObject({ kind: "piece", unit, cabinet: base.meubles[0]!.cabinets[0]!.id });
   });
 
+  it("a cabinet placed in depth", () => {
+    expect(edited((d) => { d.cabinets[0]!.depthPosition = "back"; }).text).toMatch(/· Position in depth/);
+  });
+
+  it("the panel of a piece of the unit", () => {
+    expect(edited((d) => { d.cabinets[0]!.base = { kind: "plinth", material: { boardId: "W1000-16" } }; }).text).toMatch(/Plinth front · Panel/);
+  });
+
+  it("the thickness of a kind of piece", () => {
+    expect(edited((d) => { d.cabinets[0]!.thicknesses = { top: 22 }; }).text).toMatch(/· Thickness · Top/);
+  });
+
+  it("the edges of a piece", () => {
+    expect(edited((d) => { d.cabinets[0]!.edges = [{ source: "sideL", role: "side", edges: { length2: "front" } }]; }).text).toMatch(/· Edges/);
+  });
+
   it("a shelf added, moved and deleted, with the piece to light", () => {
     const shelf = { id: "new", type: "shelf", fixed: true, at: 300 };
     const into = (d: Design) => {

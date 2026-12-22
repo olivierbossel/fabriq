@@ -8,6 +8,7 @@ import type { OpeningTarget } from "../../lib/editor/hits";
 import { useEditor } from "./context";
 import { cardClass } from "./OptionCards";
 import { Picture } from "./pictures";
+import { dividerThickness } from "../../lib/thicknesses";
 
 /**
  * The add popover of a clicked niche: picture cards grouped by kind, for the tab in use. Shelves, rails and drawers land
@@ -18,7 +19,7 @@ export function AddMenu({ opening, at, u, cabinet, onDone }: { opening: OpeningT
   const { t, intl } = useI18n();
   const a = t.ed.add;
   const fig = (v: number) => new Intl.NumberFormat(intl, { maximumFractionDigits: 0, useGrouping: false }).format(v);
-  const groups = addItems({ design: api.design, profile: api.profile, opening, at, u, thickness: cabinet.thickness, hasGlass: api.hasGlass, t })[api.tab];
+  const groups = addItems({ design: api.design, profile: api.profile, opening, at, u, thickness: dividerThickness(api.design, cabinet.id, api.profile), hasGlass: api.hasGlass, t })[api.tab];
 
   return (
     <div className="grid max-h-[min(34rem,calc(100vh-6rem))] gap-3 overflow-auto p-3" role="group" aria-label={a.title}>

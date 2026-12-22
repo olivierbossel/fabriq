@@ -8,6 +8,8 @@ import { presentIt } from "./present.it";
 import { roomPlanIt } from "./room-plan.it";
 import { objectsIt } from "./objects.it";
 import { viewsIt } from "./views.it";
+import { edgingIt } from "./edging.it";
+import { thicknessIt } from "./thickness.it";
 import { historyIt } from "./history.it";
 import { hardwareIt } from "./hardware.it";
 import { panelsIt } from "./panels.it";
@@ -57,6 +59,8 @@ export const it: Messages = {
   objects: objectsIt,
   views: viewsIt,
   history: historyIt,
+  edging: edgingIt,
+  thickness: thicknessIt,
   meubles: meublesIt,
   hw: hardwareIt,
   panels: panelsIt,
@@ -521,6 +525,7 @@ export const it: Messages = {
     sloped_top_height: (p) => `Lato basso del piano inclinato ${p.height} mm: da ${p.min} a meno di ${p.max} mm`,
     sloped_top_too_steep: (p) => `Piano inclinato a ${p.angle}°: al massimo ${p.max}° per la sega`,
     sloped_top_joints: (p) => `${p.joints} giunzioni al piano inclinato: montate a mano, senza foratura`,
+    no_board_at_thickness: (p) => `Nessun pannello da ${p.thickness} mm dello stesso tipo per ${({ side: "i fianchi", top: "il cielo", bottom: "il fondo", upright: "i montanti", divider: "le divisioni", shelf: "i ripiani", back: "lo schienale" } as Record<string, string>)[String(p.kind)] ?? p.kind}: aggiungerlo al profilo aziendale`,
     hinge_count_below_rule: (p): string => `${p.count} cerniere per anta, meno delle ${p.rule} della regola per la sua misura`,
     fitting_not_set: (p): string => {
       const label = (it.profileEditor.field as Record<string, unknown>)[p.fitting === "foot" ? "footId" : String(p.fitting)];
@@ -558,6 +563,7 @@ export const it: Messages = {
     sloped_top_height: "lato basso",
     sloped_top_too_steep: "troppo ripido",
     sloped_top_joints: "montaggio a mano",
+    no_board_at_thickness: "spessore",
     hinge_count_below_rule: "cerniere",
     fitting_not_set: "ferramenta",
   },
@@ -849,6 +855,7 @@ export const it: Messages = {
       dimensionSystem: "Sistema di misure",
       base: "Zoccolo",
       type: "Tipo",
+      rearPlinth: "Tavola posteriore dello zoccolo",
       grooveDepth: "Profondità scanalatura",
       insetFromRear: "Scanalatura dal bordo posteriore",
       height: "Altezza",
@@ -910,6 +917,7 @@ export const it: Messages = {
     dimensionSystems: { sms: "SMS (svizzero, 550)", sms_plus: "SMS+ (svizzero, 550, base 797)", euro: "EURO (EN 1116, 600)" } as Record<string, string>,
     gridSummary: (widths: readonly number[], base: string, height: number, joint: number, step: number | null) => `Larghezze ${widths.join(" / ")}${step ? ` · altezze in sesti di ${step}` : ""} · ${base.toLowerCase()} ${height}\u00a0mm · fuga delle ante ${joint}\u00a0mm`,
     gridApply: "Usa il suo zoccolo e la sua fuga",
+    rearPlinth: { row: "Una per fila", cabinet: "Una per modulo" },
     baseType: { plinth: "Zoccolo", feet: "Piedini", none: "Nessuna" },
     materialMode: { area: "Stima per superficie", optimised: "Lastre ottimizzate" },
     materialHint: "Stima per superficie: superficie netta dei pezzi più lo scarto di ogni pannello. Lastre ottimizzate: le lastre del piano di taglio; sui pannelli non fatturati a lastre intere, i ritagli riutilizzabili (almeno la dimensione minima) sono accreditati alla percentuale qui sotto.",

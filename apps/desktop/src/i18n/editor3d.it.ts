@@ -13,8 +13,10 @@ export const editor3dIt: typeof editor3dEn = {
   panes: { label: "Anteprima", view3d: "3D", parts: "Pezzi", view2d: "2D" },
   hint: "Clic su nicchia o pezzo",
   hintTip: "Clic su una nicchia per aggiungere, su un pezzo per modificarlo. Trascina un foro per spostarlo. Esc risale di un livello.",
+  moveHint: (mod: string, alt: string) => `${mod}+trascina un modulo per spostarlo: si aggancia agli altri e si ferma contro di loro · ${alt}: senza agganciare`,
+  moveHint3d: (mod: string, alt: string) => `${mod}+trascina un modulo in 3D per spostarlo: si aggancia agli altri e si ferma contro di loro · ${alt}: senza agganciare`,
   wholeHint: "Clic su un modulo per modificarlo",
-  wholeHintTip: "Il mobile intero. Il modulo puntato si illumina in 3D; cliccalo (o premi ], o sceglilo nel menu) per vederlo da solo e modificarlo. Trascina un pensile per spostarlo lungo la parete.",
+  wholeHintTip: (alt: string, mod: string) => `Il mobile intero. Il modulo puntato si illumina in 3D; cliccalo (o premi ], o sceglilo nel menu) per vederlo da solo e modificarlo. Trascina un pensile per spostarlo lungo la parete; tieni premuto ${mod} e trascina un modulo qualsiasi, qui o in 3D, per spostarlo (si aggancia agli altri e si ferma contro di loro). Seleziona un modulo o un pezzo del mobile e trascina le maniglie sui suoi bordi per ridimensionarlo (frecce: 1 mm, Maiusc: 10 mm); le guide mostrano bordi allineati, misure uguali e distanze uguali. Tieni premuto ${alt} per non agganciare.`,
 
   unit: {
     fascia: "Fascia",
@@ -32,6 +34,7 @@ export const editor3dIt: typeof editor3dEn = {
     rear: "Dietro",
     board: "Pannello",
     boardDefault: (name: string) => `Come i frontali (${name})`,
+    boardCarcass: (name: string) => `Come la struttura (${name})`,
     cut: "Taglia dopo",
     cutPick: "Scegli un modulo",
     cutHint: "Crea due tavole, modificabili una per una.",
@@ -207,6 +210,12 @@ export const editor3dIt: typeof editor3dEn = {
   },
 
   dims: {
+    depthPosition: "Posizione in profondità",
+    depthFront: "Frontale allineato",
+    depthBack: "Schienale allineato",
+    depthSet: "Arretrato",
+    setBack: "Arretrato di",
+    depthHint: "Frontale allineato: il frontale sulla stessa linea degli altri. Schienale allineato: il retro in linea con quello del modulo più profondo, contro il muro. Arretrato: il frontale a questa distanza dietro la linea dei frontali. La scelta resta quando una profondità cambia.",
     title: "Dimensioni",
     columns: "Colonne",
     columnWidths: "Larghezze delle colonne",
@@ -230,6 +239,19 @@ export const editor3dIt: typeof editor3dEn = {
     remove: "Elimina modulo",
   },
 
+  resize: {
+    width: (n: string) => `Larghezza di ${n}`,
+    height: (n: string) => `Altezza di ${n}`,
+    left: (n: string) => `Lato sinistro di ${n}`,
+    bottom: (n: string) => `Base di ${n}`,
+    overhangLeft: (n: string) => `Sporgenza sinistra di ${n}`,
+    overhangRight: (n: string) => `Sporgenza destra di ${n}`,
+    thickness: (n: string) => `Spessore di ${n}`,
+    from: (n: string) => `Inizio di ${n}`,
+    to: (n: string) => `Fine di ${n}`,
+    proportional: "in proporzione",
+    last: "ultima colonna",
+  },
   width: {
     title: "Modifica larghezza",
     hint: "Come le colonne si dividono la differenza.",
@@ -282,6 +304,14 @@ export const editor3dIt: typeof editor3dEn = {
     pushNote: "Un’apertura a pressione per anta o cassetto",
     predrillNote: "Solo fori; il cliente monta la maniglia",
     noneNote: "Nessuna maniglia, nessun foro",
+    offset: "Posizione della maniglia",
+    offsetHint: (key: string) => `Sposta la maniglia dalla sua posizione predefinita, in mm. X: sulle ante, dal bordo di apertura verso le cerniere, così una coppia di ante resta simmetrica; su cassetti e ribalte, verso destra. Y: verso l'alto. Puoi anche trascinare la maniglia nel disegno; tieni premuto ${key} per spostare tutte le maniglie dello stesso tipo nel modulo.`,
+    offsetX: "X (mm)",
+    offsetZ: "Y (mm)",
+    offsetScope: "Sposta",
+    offsetStopped: (x: string, z: string) => `Il bordo del frontale la ferma a X ${x}, Y ${z}`,
+    scopeDesign: "Tutti i moduli",
+    dragTip: (key: string) => `Trascina per spostare la maniglia; ${key} sposta tutte le maniglie di questo tipo nel modulo`,
     apply: "Applica",
     inUse: "In questo modulo",
   },
@@ -294,6 +324,9 @@ export const editor3dIt: typeof editor3dEn = {
     textureHint: "Un’altra texture solo su questo pezzo",
     own: "Texture propria",
     group: "Torna alla texture del gruppo",
+    panel: "Pannello…",
+    panelHint: "Un altro pannello per questo pezzo: materiale, spessore e prezzo. La texture resta.",
+    panelName: "Pannello",
   },
 
   grain: {

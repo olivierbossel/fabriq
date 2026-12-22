@@ -1,14 +1,20 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { ShortcutsContext, createShortcutStore, type ShortcutDef, type ShortcutStore } from "./store";
 import type { Scope } from "./registry";
+import { listenBackForward } from "./back-forward";
 
 /** Holds the registered shortcuts and listens to the keyboard for the whole app (one capture-phase listener). */
 export function ShortcutsProvider({ children, store: given }: { children: ReactNode; store?: ShortcutStore }) {
   const store = useMemo(() => given ?? createShortcutStore(), [given]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => store.dispatch(e);
+    // Registered first, the side buttons' listener clears what forward brings back before a key is handled.
+    const stopSide = listenBackForward(window);
     window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
+    return () => {
+      stopSide();
+      window.removeEventListener("keydown", onKey, true);
+    };
   }, [store]);
   return <ShortcutsContext.Provider value={store}>{children}</ShortcutsContext.Provider>;
 }

@@ -22,7 +22,9 @@ export type {
 export { sampleSwissWorkshop } from "./samples/swiss-workshop.ts";
 export * from "./parts.ts";
 export { canTurn, isTurned, setTurned, turnedKeys } from "./grain.ts";
-export { carryPieces, pieceFinish, pieceKey, prunePieces, setPieceFinish, slotOfRole, withoutPieces, type PieceRef } from "./pieces.ts";
+export { askedThickness, boardAt, carcassPiece, carcassThickness, genericOf, kindThickness, missingPanel, thicknessesOf, thicknessFor, type CarcassKind, type CarcassPiece } from "./board-thickness.ts";
+export { bandOf, BUILT_IN_EDGING, edgesFor, edgingRule, pieceEdgesOf, withPieceEdges, type EdgeCases } from "./edging.ts";
+export { carryPieces, pieceEdges, pieceFinish, pieceKey, setPieceEdges, prunePieces, setPieceFinish, slotOfRole, withoutPieces, type PieceRef } from "./pieces.ts";
 export { hingeCount, selectSlide, handleHoleCount, hingeOf, leafHinges, feetRule, WALL_HANGERS, type FittingKey } from "./derive.ts";
 export { HARDWARE_ROLES, ROLE_KIND, STANDARD_HARDWARE, STANDARD_PREFIX, hardwareFor, hardwareOf, roleDefault, roleOf, type HardwareRole } from "./hardware-catalog.ts";
 export { deriveParts, type DeriveResult } from "./engine.ts";
@@ -38,7 +40,7 @@ export { createQuote, type Quote, type QuoteOptions } from "./quote.ts";
 export { createBuild, boardUse, edgeUse, type Build, type BuildOptions, type BoardUse, type EdgeUse } from "./build.ts";
 export { layoutParts, turnedBox, type Axis, type PlacedCut, type PlacedPart, type PartLayout, type CabinetPlacement } from "./layout.ts";
 export { profileReferenceIssues } from "./normalize.ts";
-export { validateProfile, diffProfiles, profileReferences, constructionValue, freeRuleId, activeRules, isBaseRule, tokensIn, TOKEN_REFERENCE, PROFILE_REFERENCE_KEYS, FITTING_KEYS, type ProfileChange, type ProfileChangeKind, type ProfileItemKind } from "./profile-tools.ts";
+export { validateProfile, diffProfiles, profileReferences, renameEdgingBand, constructionValue, freeRuleId, activeRules, isBaseRule, tokensIn, TOKEN_REFERENCE, PROFILE_REFERENCE_KEYS, FITTING_KEYS, type ProfileChange, type ProfileChangeKind, type ProfileItemKind } from "./profile-tools.ts";
 export {
   normalizeIban, isValidIban, formatIban, isQrIban, mod10Recursive, qrReference, isValidQrReference, creditorReference, isValidCreditorReference,
 } from "./iban.ts";
@@ -60,8 +62,8 @@ export { TEMPLATE_IDS, templateCabinet, templateDesign, withoutGlass, type Templ
 export {
   resolvedCabinetOf, resolvedNodeOf, updateCabinet, updateColumn, updateNode, updateElement, addElementAt, remove, nudge, moveElement, elementRange, boardRoom, split, splitAt, merge,
   setFront, frontSpan, setSpan, setNodeSize, mirrorCabinet, setColumnWidth, setCabinetWidth, setColumnSize, setCabinetSize, setTopSlope, equaliseColumns, moveCutout, nudgeUpright, addColumnAt, nextCabinetId, addCabinetFromTemplate,
-  setMaterial, setPanel, setTexture, setHandle, cabinetCompartments, updateTrim, addTrim, removeTrim, setFiller, setTrimRun, splitTrim, joinTrim, addWorktop, addFascia,
-  type Redistribution, type ApplyScope, type NewElement, type EditResult,
+  setMaterial, setPanel, setTexture, setHandle, setHandleOffset, withHandleOffset, setDepthPosition, alignDepths, setCabinetThickness, setUnitPieceBoard, unitPieceBoard, cabinetCompartments, updateTrim, addTrim, removeTrim, setFiller, setTrimRun, splitTrim, joinTrim, addWorktop, addFascia,
+  type Redistribution, type ApplyScope, type HandleScope, type NewElement, type EditResult,
 } from "./edit.ts";
 export { alignToRaised, ALIGN_TOLERANCE, handleDefaults, HIGH_DOOR, LOW_DOOR, SIDE_TOLERANCE } from "./align.ts";
 export * from "./trims.ts";
@@ -69,6 +71,7 @@ export * from "./plinths.ts";
 export * from "./boards.ts";
 export * from "./wall-units-follow.ts";
 export * from "./overlaps.ts";
+export * from "./drag-cabinet.ts";
 export { overlapFixes, type OverlapFix } from "./overlap-fixes.ts";
 export * from "./place-cabinet.ts";
 export * from "./clipboard.ts";
@@ -83,3 +86,5 @@ export {
   removeMeuble, moveMeuble, parseProjectDesign, flatCabinetId, flattenProject, meubleOfCabinet, createProjectBuild, createProjectQuote, quoteLines, sumPrices,
   type Meuble, type MeubleInput, type ProjectDesign, type ProjectDesignInput, type MeubleBuild, type ProjectBuild, type QuoteLine, type ProjectQuote,
 } from "./project.ts";
+export { placeHandle, handleSegment, HANDLE_MACHINING, type HandleFrame, type HandlePlace } from "./handle-place.ts";
+export { backLine, cabinetY, cabinetYs, depthPositionOf, resolvedY, type DepthPosition } from "./depth-position.ts";

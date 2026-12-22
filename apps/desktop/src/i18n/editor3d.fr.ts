@@ -15,8 +15,10 @@ export const editor3dFr: typeof editor3dEn = {
   panes: { label: "Aperçu", view3d: "3D", parts: "Pièces", view2d: "2D" },
   hint: "Cliquez une niche ou une pièce",
   hintTip: "Cliquez une niche pour y ajouter, une pièce pour la modifier. Glissez un trou pour le déplacer. Échap remonte d’un niveau.",
+  moveHint: (mod: string, alt: string) => `${mod}+glisser un caisson pour le déplacer : il s’aimante aux autres et s’arrête contre eux · ${alt} : sans aimanter`,
+  moveHint3d: (mod: string, alt: string) => `${mod}+glisser un caisson en 3D pour le déplacer : il s’aimante aux autres et s’arrête contre eux · ${alt} : sans aimanter`,
   wholeHint: "Cliquez un caisson pour le modifier",
-  wholeHintTip: "Le meuble entier. Le caisson pointé s’allume en 3D ; cliquez-le (ou appuyez sur ], ou choisissez-le dans le menu) pour le voir seul et le modifier. Faites glisser un meuble haut pour le déplacer le long du mur.",
+  wholeHintTip: (alt: string, mod: string) => `Le meuble entier. Le caisson pointé s’allume en 3D ; cliquez-le (ou appuyez sur ], ou choisissez-le dans le menu) pour le voir seul et le modifier. Faites glisser un meuble haut pour le déplacer le long du mur ; maintenez ${mod} et faites glisser n’importe quel caisson, ici ou en 3D, pour le déplacer (il s’aimante aux autres et s’arrête contre eux). Sélectionnez un caisson ou une pièce du meuble et tirez les poignées de ses bords pour le redimensionner (flèches : 1 mm, Maj : 10 mm) ; des repères montrent les bords alignés, les tailles égales et les écarts égaux. Maintenez ${alt} pour ne pas aimanter.`,
 
   unit: {
     fascia: "Bandeau",
@@ -34,6 +36,7 @@ export const editor3dFr: typeof editor3dEn = {
     rear: "Arrière",
     board: "Panneau",
     boardDefault: (name: string) => `Comme les façades (${name})`,
+    boardCarcass: (name: string) => `Comme le corps (${name})`,
     cut: "Couper après",
     cutPick: "Choisir un caisson",
     cutHint: "Fait deux planches, modifiables chacune.",
@@ -209,6 +212,12 @@ export const editor3dFr: typeof editor3dEn = {
   },
 
   dims: {
+    depthPosition: "Position en profondeur",
+    depthFront: "Façade alignée",
+    depthBack: "Dos aligné",
+    depthSet: "En retrait",
+    setBack: "Retrait de",
+    depthHint: "Façade alignée : sa façade sur la même ligne que les autres. Dos aligné : son dos aligné sur celui du caisson le plus profond, contre le mur. En retrait : sa façade à cette distance derrière la ligne des façades. Le choix est gardé quand une profondeur change.",
     title: "Dimensions",
     columns: "Colonnes",
     columnWidths: "Largeurs des colonnes",
@@ -232,6 +241,19 @@ export const editor3dFr: typeof editor3dEn = {
     remove: "Supprimer le caisson",
   },
 
+  resize: {
+    width: (n: string) => `Largeur de ${n}`,
+    height: (n: string) => `Hauteur de ${n}`,
+    left: (n: string) => `Côté gauche de ${n}`,
+    bottom: (n: string) => `Bas de ${n}`,
+    overhangLeft: (n: string) => `Débord gauche de ${n}`,
+    overhangRight: (n: string) => `Débord droit de ${n}`,
+    thickness: (n: string) => `Épaisseur de ${n}`,
+    from: (n: string) => `Début de ${n}`,
+    to: (n: string) => `Fin de ${n}`,
+    proportional: "en proportion",
+    last: "dernière colonne",
+  },
   width: {
     title: "Changement de largeur",
     hint: "Comment les colonnes se partagent la différence.",
@@ -284,6 +306,14 @@ export const editor3dFr: typeof editor3dEn = {
     pushNote: "Un poussoir par vantail ou tiroir",
     predrillNote: `Perçages seuls${_}; le client pose la poignée`,
     noneNote: "Ni poignée, ni perçages",
+    offset: "Position de la poignée",
+    offsetHint: (key: string) => `Déplace la poignée depuis sa position prédéfinie, en mm. X : sur une porte, depuis le bord d'ouverture vers les charnières, pour qu'une paire de portes reste symétrique ; sur un tiroir ou un abattant, vers la droite. Y : vers le haut. Vous pouvez aussi faire glisser la poignée dans le dessin ; maintenez ${key} pour déplacer toutes les poignées du même type du caisson.`,
+    offsetX: "X (mm)",
+    offsetZ: "Y (mm)",
+    offsetScope: "Déplacer",
+    offsetStopped: (x: string, z: string) => `Le bord de la façade l'arrête à X ${x}, Y ${z}`,
+    scopeDesign: "Tous les caissons",
+    dragTip: (key: string) => `Faites glisser pour déplacer la poignée ; ${key} déplace toutes les poignées de ce type du caisson`,
     apply: "Appliquer",
     inUse: "Dans ce caisson",
   },
@@ -296,6 +326,9 @@ export const editor3dFr: typeof editor3dEn = {
     textureHint: "Une autre texture sur cette pièce seulement",
     own: "Texture propre à la pièce",
     group: "Revenir à celle du groupe",
+    panel: "Panneau…",
+    panelHint: `Un autre panneau pour cette pièce${_}: son matériau, son épaisseur et son prix. Sa texture reste.`,
+    panelName: "Panneau",
   },
 
   grain: {

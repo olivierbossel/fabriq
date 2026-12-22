@@ -1,4 +1,4 @@
-import { addFascia, addTrim, addWorktop, dimensionStandard, fasciasOf, fillerOf, frontEdges, worktopOver, type Build, type CompanyProfile, type Design } from "@timbr/engine";
+import { addFascia, addTrim, addWorktop, dimensionStandard, fasciasOf, fillerOf, frontEdges, updateCabinet, worktopOver, type Build, type CompanyProfile, type Design } from "@timbr/engine";
 
 /** A new fascia's height, mm (the industry's usual band up to the ceiling). */
 export const FASCIA_HEIGHT = 100;
@@ -52,4 +52,14 @@ export function putFiller(design: Design, cabinetId: string, sides: ReadonlyArra
     if (width >= 1 && !fillerOf(design, cabinetId, side)) return addTrim(design, { kind: "filler", cabinet: cabinetId, side, width }, "filler");
   }
   return { design, id: sides.flatMap((side) => fillerOf(design, cabinetId, side) ?? [])[0]?.id ?? null };
+}
+
+/** The plinth of cabinets `ids` (those over one plinth front) given another height or setback, the same for each. */
+export function setPlinthBase(design: Design, ids: readonly string[], patch: { height?: number; setback?: number }): Design {
+  let next = design;
+  for (const id of ids) {
+    const cab = next.cabinets.find((x) => x.id === id);
+    if (cab) next = updateCabinet(next, id, { base: { ...cab.base, kind: "plinth", ...patch } });
+  }
+  return next;
 }

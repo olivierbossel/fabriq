@@ -76,7 +76,7 @@ export const shortcutsEn = {
     backPanel: "Back panel",
     equalise: "Equal widths",
     turnGrain: "Turn grain",
-    turnFronts: "Turn grain, all fronts",
+    turnFronts: "Turn grain (all fronts)",
     pieceTexture: "Piece texture",
     columnHeight: "Column height",
     columnDepth: "Column depth",

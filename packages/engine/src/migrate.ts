@@ -221,6 +221,7 @@ export function downgradeDesign(input: AnyDesignInput): DesignV1Input | null {
   if (input.defaults?.materials && Object.keys(input.defaults.materials).length) return null;
   // Version 1 (the intake's shape) has no hardware choices or counts.
   if (hasHardwareChoices(input)) return null;
+  if (input.trims?.some((t) => t.edges || (t.kind !== "worktop" && t.material))) return null;
   const cabinets: CabinetV1[] = [];
   const edges = frontEdges(input);
   for (const [ci, c] of input.cabinets.entries()) {
@@ -232,6 +233,11 @@ export function downgradeDesign(input: AnyDesignInput): DesignV1Input | null {
     if (c.base && Object.keys(c.base).some((k) => k !== "kind" && k !== "height" && k !== "setback")) return null;
     const p = c.placement;
     if (p && ((p.rotation ?? 0) !== 0 || p.y !== 0 || p.against === "free")) return null;
+    if (c.depthPosition) return null;
+    // Version 1 has no edges chosen for single pieces.
+    if (c.edges?.length) return null;
+    // Nor thicknesses chosen for a cabinet.
+    if (c.thicknesses && Object.keys(c.thicknesses).length) return null;
     const h = c.handle ? handleV1(c.handle) : undefined;
     if (h === null) return null;
     const m = c.materials ?? {};
@@ -291,7 +297,7 @@ export function downgradeDesign(input: AnyDesignInput): DesignV1Input | null {
 
 /** The version 1 form of a handle: a model given only by its direction and position. Null when it has more. */
 function handleV1(h: Compartment["handle"]): NonNullable<SectionV1["handle"]> | null {
-  if (!h || h.kind !== "model" || h.hardwareId !== undefined || h.finish !== undefined || h.style !== undefined) return null;
+  if (!h || h.kind !== "model" || h.hardwareId !== undefined || h.finish !== undefined || h.style !== undefined || h.offset !== undefined) return null;
   const out: NonNullable<SectionV1["handle"]> = {};
   if (h.orientation) out.orientation = h.orientation;
   if (h.position) out.position = h.position;

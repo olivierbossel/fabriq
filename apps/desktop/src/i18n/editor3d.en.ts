@@ -12,8 +12,10 @@ export const editor3dEn = {
   panes: { label: "Preview", view3d: "3D", parts: "Parts", view2d: "2D" },
   hint: "Click a niche or a piece",
   hintTip: "Click a niche to add to it, a piece to edit it. Drag a hole to move it. Esc goes up one level.",
+  moveHint: (mod: string, alt: string) => `${mod}-drag a cabinet to move it: it snaps to the others and stops against them · ${alt}: no snapping`,
+  moveHint3d: (mod: string, alt: string) => `${mod}-drag a cabinet in 3D to move it: it snaps to the others and stops against them · ${alt}: no snapping`,
   wholeHint: "Click a cabinet to edit it",
-  wholeHintTip: "The whole unit. Pointing at a cabinet lights it in 3D; click it (or press ], or pick it in the menu) to see it alone and edit it. Drag a wall unit to move it along the wall.",
+  wholeHintTip: (alt: string, mod: string) => `The whole unit. Pointing at a cabinet lights it in 3D; click it (or press ], or pick it in the menu) to see it alone and edit it. Drag a wall unit to move it along the wall; hold ${mod} and drag any cabinet, here or in 3D, to move it (it snaps to the others and stops against them). Select a cabinet or a piece of the unit and drag the grips on its edges to resize it (arrow keys: 1 mm, Shift: 10 mm); guides show aligned edges, equal sizes and equal gaps. Hold ${alt} for no snapping.`,
 
   unit: {
     fascia: "Fascia",
@@ -31,6 +33,7 @@ export const editor3dEn = {
     rear: "Back",
     board: "Board",
     boardDefault: (name: string) => `As the fronts (${name})`,
+    boardCarcass: (name: string) => `As the carcass (${name})`,
     cut: "Cut after",
     cutPick: "Choose a cabinet",
     cutHint: "Makes two boards, each edited on its own.",
@@ -206,6 +209,12 @@ export const editor3dEn = {
   },
 
   dims: {
+    depthPosition: "Position in depth",
+    depthFront: "Front flush",
+    depthBack: "Back flush",
+    depthSet: "Set back",
+    setBack: "Set back by",
+    depthHint: "Front flush: its front on the same line as the others. Back flush: its back in line with the deepest cabinet's, against the wall. Set back: its front this far behind the front line. The choice stays when a depth changes.",
     title: "Dimensions",
     columns: "Columns",
     columnWidths: "Column widths",
@@ -229,6 +238,19 @@ export const editor3dEn = {
     remove: "Remove cabinet",
   },
 
+  resize: {
+    width: (n: string) => `Width of ${n}`,
+    height: (n: string) => `Height of ${n}`,
+    left: (n: string) => `Left side of ${n}`,
+    bottom: (n: string) => `Bottom of ${n}`,
+    overhangLeft: (n: string) => `Left overhang of ${n}`,
+    overhangRight: (n: string) => `Right overhang of ${n}`,
+    thickness: (n: string) => `Thickness of ${n}`,
+    from: (n: string) => `Start of ${n}`,
+    to: (n: string) => `End of ${n}`,
+    proportional: "in proportion",
+    last: "last column",
+  },
   width: {
     title: "Width change",
     hint: "How the columns share the difference.",
@@ -281,6 +303,14 @@ export const editor3dEn = {
     pushNote: "A push latch per leaf or drawer",
     predrillNote: "Holes only; the customer fits the handle",
     noneNote: "No handle, no holes",
+    offset: "Handle position",
+    offsetHint: (key: string) => `Moves the handle from its preset position, in mm. X: on doors, from the opening edge towards the hinges, so a pair of doors stays mirrored; on drawers and flaps, to the right. Y: up. You can also drag the handle in the drawing; hold ${key} to move every handle of the same kind in the cabinet.`,
+    offsetX: "X (mm)",
+    offsetZ: "Y (mm)",
+    offsetScope: "Move",
+    offsetStopped: (x: string, z: string) => `The front's edge stops it at X ${x}, Y ${z}`,
+    scopeDesign: "Every cabinet",
+    dragTip: (key: string) => `Drag to move the handle; ${key} moves every handle of this kind in the cabinet`,
     apply: "Apply",
     inUse: "In this cabinet",
   },
@@ -293,6 +323,9 @@ export const editor3dEn = {
     textureHint: "Another texture on this piece only",
     own: "Texture of its own",
     group: "Back to the group’s texture",
+    panel: "Panel…",
+    panelHint: "Another panel for this piece: its board, thickness and price. Its texture stays.",
+    panelName: "Panel",
   },
 
   grain: {

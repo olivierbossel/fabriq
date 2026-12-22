@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { PROPERTY_TIMEOUT, runs } from "./property.ts";
 import {
   deriveParts, designJsonSchema, downgradeDesign, templateDesign, DesignV1Schema, designV1JsonSchema, layoutParts, machineParts, migrateDesign, migrateDesignPath, parseDesign, parseProfile,
-  sampleSwissWorkshop, v1PathOf, type CompanyProfileInput, type DesignV1Input,
+  sampleSwissWorkshop, v1PathOf, type CompanyProfileInput, type Design, type DesignV1Input, type HandleRef,
 } from "../src/index.ts";
 import { deriveParts as legacyDerive } from "./legacy-v1/engine.ts";
 import { layoutParts as legacyLayout } from "./legacy-v1/layout.ts";
@@ -89,6 +89,11 @@ describe("v1 → v2 migration", () => {
     }), runs(60));
     expect(downgradeDesign(templateDesign("bookcase"))).toMatchObject({ schemaVersion: 1, cabinets: [{ columns: [{ sections: [{ kind: "open", shelves: 5 }] }, {}] }] });
     for (const t of ["wardrobe", "tv_unit", "desk", "sideboard"] as const) expect(downgradeDesign(templateDesign(t)), t).toBeNull();
+    // A handle moved from its preset: version 1 has no offset.
+    const placed = templateDesign("bookcase");
+    const withHandle = (handle: HandleRef): Design => ({ ...placed, cabinets: placed.cabinets.map((c) => ({ ...c, handle })) });
+    expect(downgradeDesign(withHandle({ kind: "model", position: "top" }))).not.toBeNull();
+    expect(downgradeDesign(withHandle({ kind: "model", position: "top", offset: { z: 30 } }))).toBeNull();
   });
 
   it("keeps v1 ids so design paths do not change", () => {

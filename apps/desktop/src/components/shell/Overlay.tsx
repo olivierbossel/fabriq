@@ -8,7 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils";
 import { useI18n } from "../../i18n";
 import { cycledTab, SHOWN_OVERLAY_TABS, type OverlayTab } from "../../lib/nav";
-import { ariaKeys, KEYMAP, ScreenScopeContext, useShortcuts, type Keys } from "../../lib/shortcuts";
+import { ariaKeys, KEYMAP, leftBy, ScreenScopeContext, useShortcuts, type Keys } from "../../lib/shortcuts";
 import { ContextMenuHost } from "../context-menu/ContextMenu";
 import { ScreenLoading } from "../ScreenLoading";
 import { WorkspaceMenu } from "../workspace/WorkspaceMenu";
@@ -104,7 +104,12 @@ export function Overlay({ tab, dismissible, onTab, onClose, render, tabHints }: 
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/40 duration-150 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none dark:bg-black/55" />
         <DialogPrimitive.Content data-overlay aria-describedby={undefined} onOpenAutoFocus={(e) => e.preventDefault()}
-          onEscapeKeyDown={(e) => !dismissible && e.preventDefault()}
+          onEscapeKeyDown={(e) => {
+            if (!dismissible) return e.preventDefault();
+            // The mouse's forward button opens the same tab again.
+            const was = tab;
+            if (was) leftBy(() => onTab(was));
+          }}
           // Toasts and the native title bar are outside: a click there never closes the overlay.
           onPointerDownOutside={(e) => e.preventDefault()}
           onInteractOutside={(e) => e.preventDefault()}

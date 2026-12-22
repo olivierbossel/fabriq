@@ -1,3 +1,4 @@
+import { cabinetYs } from "./depth-position.ts";
 import { columnRuns } from "./carcass.ts";
 import type { Cabinet, Design } from "./design.ts";
 import { resolvedCabinetOf } from "./edit.ts";
@@ -26,9 +27,10 @@ const meet = (a: readonly Box[], b: readonly Box[]) => a.some((p) => b.some((q) 
 /** The space each cabinet takes: one box, or one per run of columns of the same size (a unit may stand on a low column). */
 function boxesOf(design: Design, profile: CompanyProfile): Map<string, Box[]> {
   const edges = frontEdges(design);
+  const ys = cabinetYs(design);
   return new Map(design.cabinets.map((c, k) => {
     const x = edges[k]!.left + fillersOf(design, c.id).left;
-    const y = c.placement?.y ?? 0;
+    const y = ys.get(c.id) ?? 0;
     const z = c.placement?.z ?? 0;
     let runs = [{ x: 0, width: c.width, height: c.height, depth: c.depth }];
     if (c.top?.slope || c.columns.some((col) => col.height !== undefined || col.depth !== undefined)) {

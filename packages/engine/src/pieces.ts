@@ -1,4 +1,4 @@
-import type { Cabinet, Design, Finish, MaterialSlot, PieceFinish, Trim } from "./design.ts";
+import type { Cabinet, Design, EdgeRule, Finish, MaterialSlot, PieceEdges, PieceFinish, Trim } from "./design.ts";
 import type { PartLine, PartRole } from "./parts.ts";
 import { refOfPath, type DesignRef } from "./tree.ts";
 import { plinthCabinet, plinthId, trimIdOfSource, unitSource } from "./trims.ts";
@@ -85,6 +85,43 @@ export function setPieceFinish(design: Design, pieces: readonly PieceRef[], fini
   return nextTrims ? { ...design, cabinets, trims: nextTrims } : { ...design, cabinets };
 }
 
+function withEdges(c: Cabinet, entries: readonly PieceEdges[]): Cabinet {
+  const { edges: _, ...rest } = c;
+  return entries.length ? { ...rest, edges: sorted(entries) } : rest;
+}
+
+/** Gives `pieces` edges of their own (edging.ts), or (null) back their kind's rule. The design itself when nothing changes. */
+export function setPieceEdges(design: Design, pieces: readonly PieceRef[], edges: EdgeRule | null): Design {
+  const { cabinets: byCabinet, trims } = ownersOf(pieces);
+  const own = edges && Object.values(edges).some((v) => v !== undefined) ? edges : null;
+  let changed = false;
+  const cabinets = design.cabinets.map((c) => {
+    const entries = byCabinet.get(c.id);
+    if (!entries) return c;
+    const after = new Map((c.edges ?? []).map((e) => [pieceKey(e), e]));
+    for (const e of entries) if (own) after.set(pieceKey(e), { ...e, edges: own }); else after.delete(pieceKey(e));
+    const next = withEdges(c, [...after.values()]);
+    if (same(next.edges, c.edges)) return c;
+    changed = true;
+    return next;
+  });
+  const nextTrims = design.trims?.map((t): Trim => {
+    if (!trims.has(t.id) || same(t.edges, own ?? undefined)) return t;
+    changed = true;
+    const { edges: _, ...rest } = t;
+    return own ? { ...rest, edges: own } : rest;
+  });
+  if (!changed) return design;
+  return nextTrims ? { ...design, cabinets, trims: nextTrims } : { ...design, cabinets };
+}
+
+/** The edges a piece has of its own, if any. */
+export function pieceEdges(design: Pick<Design, "cabinets" | "trims">, p: PieceRef): EdgeRule | undefined {
+  const own = cabinetEntry(p);
+  if (!own) return design.trims?.find((t) => t.id === trimIdOfSource(p.source))?.edges;
+  return design.cabinets.find((c) => c.id === own.cabinetId)?.edges?.find((e) => pieceKey(e) === pieceKey(own.entry))?.edges;
+}
+
 /** The finish a piece has of its own, if any. */
 export function pieceFinish(design: Pick<Design, "cabinets" | "trims">, p: PieceRef): Finish | undefined {
   const own = cabinetEntry(p);
@@ -129,27 +166,27 @@ export function slotOfRole(role: PartRole): MaterialSlot {
  * nothing of them.
  */
 export function carryPieces<T extends Pick<Design, "cabinets" | "trims">>(from: Pick<Design, "cabinets" | "trims">, to: T): T {
-  const cabs = new Map(from.cabinets.filter((c) => c.turned?.length || c.finishes?.length).map((c) => [c.id, c]));
-  const trims = new Map((from.trims ?? []).filter((t) => t.turned || t.finish).map((t) => [t.id, t]));
+  const cabs = new Map(from.cabinets.filter((c) => c.turned?.length || c.finishes?.length || c.edges?.length).map((c) => [c.id, c]));
+  const trims = new Map((from.trims ?? []).filter((t) => t.turned || t.finish || t.edges).map((t) => [t.id, t]));
   if (!trims.size && !cabs.size) return to;
-  const own = (o: { turned?: unknown; finish?: unknown; finishes?: unknown } | undefined) =>
-    Object.fromEntries((["turned", "finish", "finishes"] as const).flatMap((k) => (o?.[k] ? [[k, o[k]]] : [])));
+  const own = (o: { turned?: unknown; finish?: unknown; finishes?: unknown; edges?: unknown } | undefined) =>
+    Object.fromEntries((["turned", "finish", "finishes", "edges"] as const).flatMap((k) => (o?.[k] ? [[k, o[k]]] : [])));
   const out = { ...to, cabinets: to.cabinets.map((c) => (cabs.has(c.id) ? { ...c, ...own(cabs.get(c.id)) } : c)) };
   if (to.trims) out.trims = to.trims.map((t) => (trims.has(t.id) ? { ...t, ...own(trims.get(t.id)) } as Trim : t));
   return out;
 }
 
-/** `design` without its turned pieces and piece finishes: how a model sees it. */
+/** `design` without its turned pieces, piece finishes and piece edges: how a model sees it. */
 export function withoutPieces(design: Design): Design {
-  if (!design.cabinets.some((c) => c.turned || c.finishes) && !design.trims?.some((t) => t.turned || t.finish)) return design;
-  const out: Design = { ...design, cabinets: design.cabinets.map((c) => withFinishes(withTurned(c, []), [])) };
-  if (design.trims) out.trims = design.trims.map(({ turned: _, finish: __, ...t }) => t as Trim);
+  if (!design.cabinets.some((c) => c.turned || c.finishes || c.edges) && !design.trims?.some((t) => t.turned || t.finish || t.edges)) return design;
+  const out: Design = { ...design, cabinets: design.cabinets.map((c) => withEdges(withFinishes(withTurned(c, []), []), [])) };
+  if (design.trims) out.trims = design.trims.map(({ turned: _, finish: __, edges: ___, ...t }) => t as Trim);
   return out;
 }
 
 /** Drops the entries no piece of `parts` (the design's own build) answers to: pieces removed by later edits. */
 export function prunePieces(design: Design, parts: readonly Pick<PartLine, "role" | "sources">[]): Design {
-  if (!design.cabinets.some((c) => c.turned || c.finishes)) return design;
+  if (!design.cabinets.some((c) => c.turned || c.finishes || c.edges)) return design;
   const alive = new Set(parts.flatMap((p) => p.sources.map((source) => pieceKey({ source, role: p.role }))));
   let changed = false;
   const cabinets = design.cabinets.map((c) => {
@@ -157,6 +194,7 @@ export function prunePieces(design: Design, parts: readonly Pick<PartLine, "role
     let out = c;
     if (c.turned && !c.turned.every(lives)) out = withTurned(out, c.turned.filter(lives));
     if (c.finishes && !c.finishes.every(lives)) out = withFinishes(out, c.finishes.filter(lives));
+    if (c.edges && !c.edges.every(lives)) out = withEdges(out, c.edges.filter(lives));
     if (out !== c) changed = true;
     return out;
   });

@@ -1,6 +1,7 @@
 import type { AngledCut } from "./parts.ts";
 import type { ResolvedCabinet, ResolvedFront, ResolvedLeaf, ResolvedNode } from "./normalize.ts";
 import { round1 } from "./units.ts";
+import { carcassThickness } from "./board-thickness.ts";
 
 /**
  * Sloped tops (design.md of `shaped-units`): the top of a cabinet falls from its height on one side to a lower height
@@ -45,7 +46,7 @@ export function slopeOf(cab: ResolvedCabinet): SlopeGeometry | null {
   const right = s.low === "left" ? cab.height : s.height;
   const grade = (right - left) / cab.width;
   const a = Math.atan(Math.abs(grade));
-  return { low: s.low, left, right, grade, angle: degrees(a), topThickness: cab.top.kind === "none" ? 0 : cab.thickness / Math.cos(a) };
+  return { low: s.low, left, right, grade, angle: degrees(a), topThickness: cab.top.kind === "none" ? 0 : carcassThickness(cab, "top") / Math.cos(a) };
 }
 
 /** Outside height at `x`: the top line of the sides and the top board's upper face. */

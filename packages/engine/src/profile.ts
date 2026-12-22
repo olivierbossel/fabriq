@@ -1,6 +1,7 @@
 import { GENERIC_PANELS } from "./standard-boards.ts";
 import { z } from "zod";
-import { FinishSchema } from "./design.ts";
+import { EdgeRuleSchema, FinishSchema, ThicknessesSchema } from "./design.ts";
+import { PART_ROLES } from "./parts.ts";
 import { isValidIban } from "./iban.ts";
 import { DIMENSION_SYSTEMS } from "./standards.ts";
 
@@ -126,6 +127,13 @@ export const ConstructionSchema = z.object({
   drawerBottomBoardId: z.string(),
   carcassEdgeId: z.string(),
   frontEdgeId: z.string(),
+  /** The thickness of each kind of piece (board-thickness.ts), over its board's. */
+  thicknesses: ThicknessesSchema.optional(),
+  /**
+   * The edges each kind of piece gets (edging.ts), over the built-in rules: a kind or an edge left out keeps the
+   * built-in one.
+   */
+  edging: z.object(Object.fromEntries(PART_ROLES.map((r) => [r, EdgeRuleSchema.optional()])) as Record<(typeof PART_ROLES)[number], z.ZodOptional<typeof EdgeRuleSchema>>).optional(),
   back: z.object({
     type: z.enum(["inset", "overlay", "none"]),
     /** Inset backs: depth of the groove in sides/top/bottom. */
@@ -136,6 +144,12 @@ export const ConstructionSchema = z.object({
   base: z.object({
     type: z.enum(["plinth", "feet", "none"]),
     height: z.number().nonnegative().default(80),
+    /**
+     * The rear plinth board: one board behind every row of cabinets side by side on the same plinth (`row`, cut where the
+     * front board is cut, where the backs are not on one line or the board differs), or one per cabinet (`cabinet`: each
+     * cabinet set up on its own).
+     */
+    rearPlinth: z.enum(["row", "cabinet"]).default("row"),
   }),
   doorGap: z.number().nonnegative().default(3),
   adjustableShelf: z.object({

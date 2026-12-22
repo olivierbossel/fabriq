@@ -35,7 +35,8 @@ export function positions(cabinets: ResolvedCabinet[], spaced = true): Array<{ x
   return cabinets.map((c) => {
     const z = c.placement?.z ?? 0;
     const x = c.placement ? c.placement.x : cursor + c.fillers.left;
-    if (!c.placement || ((c.placement.rotation ?? 0) === 0 && z === 0)) cursor = x + c.width + c.fillers.right + gap;
+    // As in frontEdges: a floor cabinet placed back in the row does not send the next ones back into it.
+    if (!c.placement || ((c.placement.rotation ?? 0) === 0 && z === 0)) cursor = c.placement ? Math.max(cursor, x + c.width + c.fillers.right + gap) : x + c.width + c.fillers.right + gap;
     return { x, z };
   });
 }

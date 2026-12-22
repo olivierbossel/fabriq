@@ -7,6 +7,8 @@ import { presentEn } from "./present.en";
 import { roomPlanEn } from "./room-plan.en";
 import { objectsEn } from "./objects.en";
 import { viewsEn } from "./views.en";
+import { edgingEn } from "./edging.en";
+import { thicknessEn } from "./thickness.en";
 import { historyEn } from "./history.en";
 import { hardwareEn } from "./hardware.en";
 import { panelsEn } from "./panels.en";
@@ -60,6 +62,8 @@ export const en = {
   objects: objectsEn,
   views: viewsEn,
   history: historyEn,
+  edging: edgingEn,
+  thickness: thicknessEn,
   meubles: meublesEn,
   hw: hardwareEn,
   panels: panelsEn,
@@ -529,6 +533,7 @@ export const en = {
     sloped_top_height: (p) => `Sloped top's low side ${p.height} mm: from ${p.min} to under ${p.max} mm`,
     sloped_top_too_steep: (p) => `Sloped top at ${p.angle}°: at most ${p.max}° for the saw`,
     sloped_top_joints: (p) => `${p.joints} joints at the sloped top: assembled by hand, not drilled`,
+    no_board_at_thickness: (p) => `No ${p.thickness} mm board of the same panel for the ${({ side: "sides", top: "top", bottom: "bottom", upright: "uprights", divider: "dividers", shelf: "shelves", back: "back" } as Record<string, string>)[String(p.kind)] ?? p.kind}: add one to the company profile`,
     hinge_count_below_rule: (p): string => `${p.count} hinges per leaf, fewer than the ${p.rule} the rule gives for its size`,
     fitting_not_set: (p): string => {
       const label = (en.profileEditor.field as Record<string, unknown>)[p.fitting === "foot" ? "footId" : String(p.fitting)];
@@ -567,6 +572,7 @@ export const en = {
     sloped_top_height: "low side",
     sloped_top_too_steep: "too steep",
     sloped_top_joints: "hand joints",
+    no_board_at_thickness: "thickness",
     hinge_count_below_rule: "hinges",
     fitting_not_set: "fitting",
   } satisfies Record<Code, string> as Record<Code, string>,
@@ -858,6 +864,7 @@ export const en = {
       dimensionSystem: "Size grid",
       base: "Base",
       type: "Type",
+      rearPlinth: "Rear plinth board",
       grooveDepth: "Groove depth",
       insetFromRear: "Groove from the rear edge",
       height: "Height",
@@ -919,6 +926,7 @@ export const en = {
     dimensionSystems: { sms: "SMS (Swiss, 550)", sms_plus: "SMS+ (Swiss, 550, 797 base units)", euro: "EURO (EN 1116, 600)" } as Record<string, string>,
     gridSummary: (widths: readonly number[], base: string, height: number, joint: number, step: number | null) => `Widths ${widths.join(" / ")}${step ? ` · heights in sixths of ${step}` : ""} · ${base} ${height} mm · door gap ${joint} mm`,
     gridApply: "Use its base and door gap",
+    rearPlinth: { row: "One per row", cabinet: "One per cabinet" } as Record<string, string>,
     baseType: { plinth: "Plinth", feet: "Feet", none: "None" } as Record<string, string>,
     materialMode: { area: "Area estimate", optimised: "Optimised sheets" } as Record<string, string>,
     materialHint: "Area estimate: net part area plus each board’s waste. Optimised sheets: the sheets of the cutting plan; on boards not charged by whole sheets, the reusable offcuts (at least the minimum size) are credited back at the rate below.",

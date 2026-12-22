@@ -155,7 +155,23 @@ export function constructionValue(construction: unknown, key: string): unknown {
 
 /** The construction settings (`construction.carcassBoardId`, …) that use the board, edge band or hardware item `id`. */
 export function profileReferences(profile: Pick<CompanyProfileInput, "construction">, kind: ProfileItemKind, id: string): string[] {
-  return USES[kind].filter((key) => constructionValue(profile.construction, key) === id).map((key) => `construction.${key}`);
+  const out = USES[kind].filter((key) => constructionValue(profile.construction, key) === id).map((key) => `construction.${key}`);
+  // The edging rules may name a band of their own (`{ band }`).
+  if (kind === "edgeBand") {
+    for (const [role, rule] of Object.entries(profile.construction.edging ?? {})) {
+      for (const [side, choice] of Object.entries(rule ?? {})) if (typeof choice === "object" && choice.band === id) out.push(`construction.edging.${role}.${side}`);
+    }
+  }
+  return out;
+}
+
+/** The edging rules with band `from` renamed `to`. */
+export function renameEdgingBand<T extends { edging?: CompanyProfileInput["construction"]["edging"] }>(construction: T, from: string, to: string): T {
+  if (!construction.edging) return construction;
+  const edging = Object.fromEntries(Object.entries(construction.edging).map(([role, rule]) => [role, rule && Object.fromEntries(
+    Object.entries(rule).map(([side, choice]) => [side, typeof choice === "object" && choice.band === from ? { band: to } : choice]),
+  )]));
+  return { ...construction, edging };
 }
 
 /** The construction setting keys that hold a reference of each kind. */

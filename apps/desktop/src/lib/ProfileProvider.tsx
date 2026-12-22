@@ -2,6 +2,7 @@ import { parseProfile, sampleSwissWorkshop } from "@timbr/engine";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useI18n } from "../i18n";
 import { withGenericPanels, type PanelNames } from "./generic-panels";
+import { publishMelamineBacks, withMelamineBacks } from "./melamine-backs";
 import { platform } from "./platform";
 import { ProfileContext } from "./profile-context";
 import { applyProfile, type ProfileVersion } from "./profiles";
@@ -9,10 +10,10 @@ import { profileProblems } from "./profile-edit";
 import { adoptPacks, withDefaultPacks } from "./rule-packs";
 import { itemsPulled, profileGeneration } from "./workspace/events";
 
-/** The bundled sample, with the generic panels and the usual packs of rules, is stored as version 1 on the first start, once. */
+/** The bundled sample, with the generic panels, 8 mm backs and the usual packs of rules, is stored as version 1 on the first start, once. */
 let seeding: Promise<unknown> | null = null;
 function ensureSeeded(note: string, names: PanelNames) {
-  seeding ??= platform.profiles.seed(withDefaultPacks(withGenericPanels(sampleSwissWorkshop, names)), note).catch((e) => {
+  seeding ??= platform.profiles.seed(withDefaultPacks(withMelamineBacks(withGenericPanels(sampleSwissWorkshop, names), names)), note).catch((e) => {
     seeding = null;
     throw e;
   });
@@ -42,6 +43,8 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     try {
       await ensureSeeded(seedNote, panelNames);
       await applyLeftoverEdits();
+      // A profile still on the sample's 3 mm hardboard backs moves to 8 mm melamine, once.
+      await publishMelamineBacks(platform.profiles, panelNames).catch(() => null);
       const current = await platform.profiles.current();
       if (!current) throw new Error("no published profile");
       // Copies of a pack's rules, from before packs were applied, are read as the pack; stored so with the next change.

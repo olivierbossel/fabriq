@@ -8,6 +8,8 @@ import { presentFr } from "./present.fr";
 import { roomPlanFr } from "./room-plan.fr";
 import { objectsFr } from "./objects.fr";
 import { viewsFr } from "./views.fr";
+import { edgingFr } from "./edging.fr";
+import { thicknessFr } from "./thickness.fr";
 import { historyFr } from "./history.fr";
 import { hardwareFr } from "./hardware.fr";
 import { panelsFr } from "./panels.fr";
@@ -58,6 +60,8 @@ export const fr: Messages = {
   objects: objectsFr,
   views: viewsFr,
   history: historyFr,
+  edging: edgingFr,
+  thickness: thicknessFr,
   meubles: meublesFr,
   hw: hardwareFr,
   panels: panelsFr,
@@ -522,6 +526,7 @@ export const fr: Messages = {
     sloped_top_height: (p) => `Côté bas du dessus incliné de ${p.height}${_}mm${_}: de ${p.min} à moins de ${p.max}${_}mm`,
     sloped_top_too_steep: (p) => `Dessus incliné à ${p.angle}°${_}: au plus ${p.max}° pour la scie`,
     sloped_top_joints: (p) => `${p.joints} assemblages au dessus incliné${_}: montés à la main, sans perçage`,
+    no_board_at_thickness: (p) => `Aucun panneau de ${p.thickness}${_}mm du même type pour ${({ side: "les côtés", top: "le dessus", bottom: "le fond", upright: "les montants", divider: "les séparations", shelf: "les rayons", back: "le dos" } as Record<string, string>)[String(p.kind)] ?? p.kind}${_}: ajoutez-le au profil d’entreprise`,
     hinge_count_below_rule: (p): string => `${p.count} charnières par vantail, moins que les ${p.rule} de la règle pour sa taille`,
     fitting_not_set: (p): string => {
       const label = (fr.profileEditor.field as Record<string, unknown>)[p.fitting === "foot" ? "footId" : String(p.fitting)];
@@ -559,6 +564,7 @@ export const fr: Messages = {
     sloped_top_height: "côté bas",
     sloped_top_too_steep: "trop raide",
     sloped_top_joints: "assemblage manuel",
+    no_board_at_thickness: "épaisseur",
     hinge_count_below_rule: "charnières",
     fitting_not_set: "quincaillerie",
   },
@@ -850,6 +856,7 @@ export const fr: Messages = {
       dimensionSystem: "Système de cotes",
       base: "Socle",
       type: "Type",
+      rearPlinth: "Planche arrière du socle",
       grooveDepth: "Profondeur de rainure",
       insetFromRear: "Rainure depuis l’arrière",
       height: "Hauteur",
@@ -911,6 +918,7 @@ export const fr: Messages = {
     dimensionSystems: { sms: "SMS (suisse, 550)", sms_plus: "SMS+ (suisse, 550, meuble bas 797)", euro: "EURO (EN 1116, 600)" } as Record<string, string>,
     gridSummary: (widths: readonly number[], base: string, height: number, joint: number, step: number | null) => `Largeurs ${widths.join(" / ")}${step ? ` · hauteurs en sixièmes de ${step}` : ""} · ${base.toLowerCase()} ${height}\u00a0mm · jeu des portes ${joint}\u00a0mm`,
     gridApply: "Reprendre son socle et son jeu de portes",
+    rearPlinth: { row: "Une par rangée", cabinet: "Une par caisson" },
     baseType: { plinth: "Socle", feet: "Pieds", none: "Aucun" },
     materialMode: { area: "Estimation par surface", optimised: "Panneaux optimisés" },
     materialHint: `Estimation par surface${_}: surface nette des pièces plus la perte de chaque panneau. Panneaux optimisés${_}: les panneaux bruts du plan de débit${_}; sur les panneaux non facturés entiers, les chutes réutilisables (au moins la taille minimale) sont créditées au taux ci-dessous.`,

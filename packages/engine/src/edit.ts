@@ -1,16 +1,19 @@
 import { finishedPieces, mirrorPieces, pieceCarrier, setPieceFinish, slotOfRole, type PieceRef } from "./pieces.ts";
-import type { Cabinet, Column, Compartment, Design, Element, FasciaTrim, FillerTrim, Finish, Front, HandleRef, MaterialRef, MaterialSlot, SplitAxis, TopSlope, Trim, WorktopTrim } from "./design.ts";
-import { fillerOf, freeRun, freeTrimId, trimsJoined, trimsSplit, trimsWithout, trimsWithRun } from "./trims.ts";
+import type { Cabinet, Column, Compartment, Design, Element, FasciaTrim, FillerTrim, Finish, Front, HandleOffset, HandleRef, MaterialRef, MaterialSlot, PieceEdges, SplitAxis, TopSlope, Trim, WorktopTrim } from "./design.ts";
+import { fillerOf, freeRun, freeTrimId, plinthCabinet, trimsJoined, trimsSplit, trimsWithout, trimsWithRun } from "./trims.ts";
 import { columnRuns } from "./carcass.ts";
 import { contentsInPlace, elementMoved, elementsInPlace, elementsPinned, heightRange, isPastCut, leastSize } from "./in-place.ts";
 import { slopeHeightRange } from "./limits.ts";
-import { elementSlot, frontSlot, resolveMaterial, slotOfRef } from "./materials.ts";
+import { elementSlot, frontSlot, resolveHandle, resolveHandleAlong, resolveMaterial, slotOfRef } from "./materials.ts";
 import type { EngineMessage } from "./messages.ts";
+import type { DepthPosition } from "./depth-position.ts";
 import { designStructureIssues, resolveCabinet, resolvedNodes, type ResolvedCabinet, type ResolvedNode } from "./normalize.ts";
 import type { CompanyProfile } from "./profile.ts";
 import { templateCabinet, type TemplateId, type TemplateOptions } from "./templates.ts";
 import { elementIds, findNode, freshId, lookup, mapNode, nodeIds, nodesOf, type DesignRef } from "./tree.ts";
 import { round1 } from "./units.ts";
+import { carcassThickness, thicknessFor } from "./board-thickness.ts";
+import type { Thicknesses, ThicknessKind } from "./design.ts";
 
 /**
  * Pure edit operations on a version 2 design, as the editor makes them. Every function returns a new design and never
@@ -208,7 +211,7 @@ function drawersOverShelving(design: Design, ref: DesignRef, element: NewElement
   }
   const r = resolvedNodeOf(design, ref, profile);
   if (!r) return { design };
-  const top = at + boardThickness(profile, r.carcassBoardId) / 2;
+  const top = at + kindThickness(design, ref, "shelf", r.carcassBoardId, profile) / 2;
   const clear = profile.construction.adjustableShelf.holePitch;
   const heights = new Map(r.elements.flatMap((e) => ("z" in e ? [[e.id, round1(e.z - r.z)] as const] : [])));
   const elements = els.flatMap((e): Element[] => {
@@ -341,7 +344,7 @@ export function split(design: Design, ref: DesignRef, along: SplitAxis, count: n
   const r = resolvedNodeOf(design, ref, profile);
   if (!r || count < 2) return { design };
   const total = along === "height" ? r.height : r.width;
-  const t = r.split?.thickness ?? boardThickness(profile, r.carcassBoardId);
+  const t = r.split?.thickness ?? kindThickness(design, ref, "divider", r.carcassBoardId, profile);
   const size = (total - (count - 1) * t) / count;
   if (size < 1) return { design };
   // Equal shares: cuts at the centre of each board.
@@ -364,7 +367,7 @@ export function splitAt(design: Design, ref: DesignRef, along: SplitAxis, at: nu
   const { column, hit } = lookup(design, ref);
   const r = resolvedNodeOf(design, ref, profile);
   if (!column || !hit || !r || hit.node.split) return { design };
-  const t = boardThickness(profile, r.carcassBoardId);
+  const t = kindThickness(design, ref, "divider", r.carcassBoardId, profile);
   const total = along === "height" ? r.height : r.width;
   const lower = round1(at - t / 2);
   const upper = round1(total - lower - t);
@@ -679,6 +682,46 @@ export function setCabinetSize(design: Design, cabinetId: string, axis: "height"
   });
 }
 
+/**
+ * Gives a kind of piece of a cabinet its own thickness (board-thickness.ts), or with undefined the workshop's back. The
+ * other boards stay where they are in the cabinet: the contents of each column keep their place when its bottom, top or
+ * sides move, and columns of a given width keep it (the last one gives way when every column has one).
+ */
+export function setCabinetThickness(design: Design, cabinetId: string, kind: ThicknessKind, mm: number | undefined, profile: CompanyProfile): Design {
+  const decl = design.cabinets.find((c) => c.id === cabinetId);
+  const before = resolvedCabinetOf(design, cabinetId, profile);
+  if (!decl || !before || (mm !== undefined && !(mm > 0))) return design;
+  const value = mm === undefined ? undefined : round1(mm);
+  if (decl.thicknesses?.[kind] === value) return design;
+  const thicknesses: Thicknesses = { ...decl.thicknesses };
+  if (value === undefined) delete thicknesses[kind];
+  else thicknesses[kind] = value;
+  const plain = Object.keys(thicknesses).length ? { ...decl, thicknesses } : without(decl, "thicknesses");
+  let next = withCabinet(design, cabinetId, () => plain);
+  const after = resolvedCabinetOf(next, cabinetId, profile);
+  if (!after) return design;
+  // Columns of a given width keep it: the last one takes what the sides or uprights gave or took.
+  const inner = (c: ResolvedCabinet) => c.width - 2 * c.thickness - (c.columns.length - 1) * carcassThickness(c, "upright");
+  const diff = round1(inner(after) - inner(before));
+  if (diff !== 0 && plain.columns.every((col) => col.width !== undefined)) {
+    const last = plain.columns.length - 1;
+    next = withCabinet(next, cabinetId, (c) => ({ ...c, columns: c.columns.map((col, i) => (i === last ? { ...col, width: round1(col.width! + diff) } : col)) }));
+  }
+  const settled = resolvedCabinetOf(next, cabinetId, profile);
+  if (!settled) return design;
+  // Each column's contents where they were: its floor, top and sides may have moved.
+  return withCabinet(next, cabinetId, (c) => ({
+    ...c,
+    columns: c.columns.map((col, i) => {
+      const a = before.columns[i]?.root;
+      const b = settled.columns[i]?.root;
+      if (!a || !b) return col;
+      const up = contentsInPlace(col.root, a, "height", round1(b.z - a.z), round1(b.z + b.height - a.z - a.height));
+      return { ...col, root: contentsInPlace(up, a, "width", round1(b.x - a.x), round1(b.x + b.width - a.x - a.width)) };
+    }),
+  }));
+}
+
 /** A cabinet with `top`, or without one when it is the default (a level board between the sides). */
 function withTop(c: Cabinet, top: NonNullable<Cabinet["top"]>): Cabinet {
   const plain = top.kind === "board" && top.overhang === undefined && top.slope === undefined;
@@ -714,8 +757,9 @@ export function addColumnAt(design: Design, cabinetId: string, index: number, pr
   const decl = design.cabinets.find((c) => c.id === cabinetId);
   if (!cab || !decl || index < 0 || index >= cab.columns.length) return { design };
   const w = cab.columns[index]!.width;
-  const a = round1((w - cab.thickness) / 2);
-  const b = round1(w - cab.thickness - a);
+  const tu = carcassThickness(cab, "upright");
+  const a = round1((w - tu) / 2);
+  const b = round1(w - tu - a);
   if (a < 1 || b < 1) return { design };
   const id = freshId(new Set(decl.columns.map((c) => c.id)), "col");
   const added: Column = { id, width: b, root: { id: "sec0" } };
@@ -792,6 +836,7 @@ export function mirrorCabinet(design: Design, cabinetId: string, profile: Compan
     }
     if (c.turned) out.turned = mirrorPieces(c.turned, c.columns.length - 1);
     if (c.finishes) out.finishes = mirrorPieces(c.finishes, c.columns.length - 1);
+    if (c.edges) out.edges = mirrorPieces(c.edges, c.columns.length - 1).map(mirrorEdges);
     if (c.removed) {
       // A run is named after its first column: mirrored, its last one.
       const runs = new Map(columnRuns(resolved).map((r) => [String(r.first), c.columns.length - 1 - r.last]));
@@ -825,6 +870,43 @@ export function updateTrim(design: Design, id: string, patch: Partial<Omit<Fasci
     if (next.kind === "fascia" && (next.to === undefined || next.to === next.from)) delete next.to;
     return next;
   }));
+}
+
+/**
+ * Gives a piece of the unit (a fascia, a filler, a worktop or a plinth front board, by its id) a board of its own, or
+ * with undefined back its usual one. Its own finish stays. The design itself when nothing changes.
+ */
+export function setUnitPieceBoard(design: Design, trimId: string, boardId: string | undefined): Design {
+  const material = boardId ? { boardId } : undefined;
+  const plinth = plinthCabinet(trimId);
+  if (plinth !== null) {
+    const cab = design.cabinets.find((c) => c.id === plinth);
+    if (!cab || cab.base?.material?.boardId === boardId) return design;
+    const { material: _, ...rest } = cab.base ?? { kind: "plinth" as const };
+    return withCabinet(design, plinth, (c) => ({ ...c, base: { ...rest, ...(material ? { material } : {}) } }));
+  }
+  const trim = design.trims?.find((t) => t.id === trimId);
+  if (!trim || trim.material?.boardId === boardId) return design;
+  return updateTrim(design, trimId, { material });
+}
+
+/**
+ * The board of a piece of the unit as built (`cabinets`: the resolved ones), its usual board (the front board of its
+ * cabinet, the carcass board for a plinth) and whether it has one of its own. Null for an unknown piece.
+ */
+export function unitPieceBoard(design: Design, cabinets: readonly ResolvedCabinet[], trimId: string): { boardId: string; usual: string; own: boolean } | null {
+  const of = (id: string | undefined) => cabinets.find((c) => c.id === id);
+  const plinth = plinthCabinet(trimId);
+  if (plinth !== null) {
+    const c = of(plinth);
+    const own = design.cabinets.find((x) => x.id === plinth)?.base?.material?.boardId;
+    return c ? { boardId: own ?? c.carcassBoardId, usual: c.carcassBoardId, own: own !== undefined } : null;
+  }
+  const t = design.trims?.find((x) => x.id === trimId);
+  if (!t) return null;
+  const c = of(t.kind === "fascia" ? t.from : t.kind === "worktop" ? t.cabinets[0] : t.cabinet);
+  if (!c) return null;
+  return { boardId: t.material?.boardId ?? c.frontBoardId, usual: c.frontBoardId, own: t.material !== undefined };
 }
 
 /** The design with a new trim (its id made unique from `base`); returns the id given. */
@@ -931,6 +1013,14 @@ export function setMaterial(design: Design, ref: DesignRef, material: MaterialRe
 }
 
 const slotsFor = (scope: ApplyScope, s: MaterialSlot): MaterialSlot[] => (scope === "cabinet" && DECOR_SLOTS.includes(s) ? DECOR_SLOTS : [s]);
+
+/** Boards lying left to right: their ends (`width1` left, `width2` right, as a top's overhangs) change sides in a mirror. */
+const LYING: ReadonlySet<string> = new Set(["top", "bottom", "fixed_shelf", "adjustable_shelf", "pullout_shelf", "plinth"]);
+function mirrorEdges(e: PieceEdges): PieceEdges {
+  if (!LYING.has(e.role)) return e;
+  const { width1, width2, ...rest } = e.edges;
+  return { ...e, edges: { ...rest, ...(width2 !== undefined ? { width1: width2 } : {}), ...(width1 !== undefined ? { width2: width1 } : {}) } };
+}
 
 /** The design without the finishes of the single pieces that a choice on `ref` covers. */
 function clearPieces(design: Design, ref: DesignRef, scope: ApplyScope, s: MaterialSlot): Design {
@@ -1064,10 +1154,109 @@ export function setHandle(design: Design, ref: DesignRef, handle: HandleRef | un
   return withCabinet(design, cabinet.id, (c) => put({ ...c, columns: c.columns.map((col) => without({ ...col, root: node(col.root, true) }, "handle")) }));
 }
 
+/* Depth position ---------------------------------------------------------------------------------- */
+
+/**
+ * Puts a cabinet front flush (its front on the furniture's front line), back flush (its back on the back line, the
+ * deepest cabinet's) or set back by `setBack` mm. The choice is kept, so a depth change keeps it. A turned cabinet has a
+ * place of its own and is left alone.
+ */
+export function setDepthPosition(design: Design, cabinetId: string, pos: DepthPosition): Design {
+  const c = design.cabinets.find((x) => x.id === cabinetId);
+  if (!c || c.placement?.rotation) return design;
+  return withCabinet(design, cabinetId, (cab) => {
+    const { depthPosition: _old, ...rest } = cab;
+    // The stored distance gives way to the choice.
+    const base: Cabinet = cab.placement ? { ...rest, placement: { ...cab.placement, y: 0 } } : rest;
+    if (pos === "front") return base;
+    return { ...base, depthPosition: pos === "back" ? "back" : { setBack: round1(Math.max(0, Math.min(2000, pos.setBack))) } };
+  });
+}
+
+/** Every floor cabinet front flush or back flush (wall units and turned cabinets keep their place). */
+export function alignDepths(design: Design, pos: "front" | "back"): Design {
+  return design.cabinets.reduce((d, c) => ((c.placement?.z ?? 0) > 0 ? d : setDepthPosition(d, c.id, pos)), design);
+}
+
+/** Where a handle position applies: the `ApplyScope`s, or every cabinet of the design (`design`). */
+export type HandleScope = ApplyScope | "design";
+
+/** A handle with `offset` (or with `undefined`, without one); push to open and none have no position. */
+export function withHandleOffset(h: HandleRef, offset: HandleOffset | undefined): HandleRef {
+  if (h.kind !== "model" && h.kind !== "predrill") return h;
+  const clean: HandleOffset = {};
+  if (offset?.x) clean.x = round1(offset.x);
+  if (offset?.z) clean.z = round1(offset.z);
+  return clean.x !== undefined || clean.z !== undefined ? { ...h, offset: clean } : without(h, "offset");
+}
+
+/**
+ * Move handles from their preset (`offset`, or with `undefined` back to it), keeping each one's model, style and
+ * finish: on that front or drawers (`element`), on every front of the same family in the cabinet (`type`), on every
+ * handle of the cabinet (`cabinet`) or of the design (`design`). In a cabinet or the design, every handle set at any
+ * level gets the offset, and so does the top one (the cabinet's, or the design's default), set to the handle it
+ * inherits when it has none: every front below then has it, and nothing else changes.
+ */
+export function setHandleOffset(design: Design, ref: DesignRef, offset: HandleOffset | undefined, scope: HandleScope, profile: Pick<CompanyProfile, "construction">): Design {
+  const put = (h: HandleRef) => withHandleOffset(h, offset);
+  const own = <T extends { handle?: HandleRef }>(o: T): T => (o.handle ? { ...o, handle: put(o.handle) } : o);
+  const inherited = (d: Design): HandleRef => d.defaults?.handle ?? resolveHandleAlong([], profile).handle;
+  const everyHandle = (n: Compartment): Compartment => {
+    let out = own(n);
+    if (out.front) out = { ...out, front: own(out.front) };
+    if (out.elements) out = { ...out, elements: out.elements.map((e) => (e.type === "drawers" ? own(e) : e)) };
+    return out.split ? { ...out, split: { ...out.split, children: out.split.children.map(everyHandle) } } : out;
+  };
+  const wholeCabinet = (d: Design, c: Cabinet): Cabinet => {
+    const top = c.handle ?? (offset ? inherited(d) : undefined);
+    const next = { ...c, columns: c.columns.map((col) => own({ ...col, root: everyHandle(col.root) })) };
+    return top ? { ...next, handle: put(top) } : next;
+  };
+  if (scope === "design") {
+    const top = design.defaults?.handle ?? (offset ? inherited(design) : undefined);
+    const out = { ...design, cabinets: design.cabinets.map((c) => wholeCabinet(design, c)) };
+    return top ? { ...out, defaults: { ...out.defaults, handle: put(top) } } : out;
+  }
+  const { cabinet, column, hit, element } = lookup(design, ref);
+  if (!cabinet) return design;
+  if (scope === "cabinet") return withCabinet(design, cabinet.id, (c) => wholeCabinet(design, c));
+  /** The handle a front or drawers has now, moved. */
+  const moved = (r: DesignRef) => {
+    const h = resolveHandle(design, r, profile);
+    return h ? put(h.handle) : undefined;
+  };
+  if (scope === "element") {
+    const h = moved(ref);
+    return h ? setHandle(design, ref, h, "element") : design;
+  }
+  const family: FrontFamily | null = element?.type === "drawers" ? "drawers" : ref.front && hit?.node.front ? familyOf(hit.node.front) : null;
+  if (!family || !column) return design;
+  let out = design;
+  for (const col of cabinet.columns) {
+    for (const n of nodesOf(col.root)) {
+      const at = { cabinetId: cabinet.id, columnId: col.id, nodeId: n.id };
+      if (family !== "drawers" && n.front && familyOf(n.front) === family) {
+        const h = moved({ ...at, front: true });
+        if (h) out = setHandle(out, { ...at, front: true }, h, "element");
+      }
+      if (family === "drawers") {
+        for (const e of n.elements ?? []) {
+          if (e.type !== "drawers") continue;
+          const h = moved({ ...at, elementId: e.id });
+          if (h) out = setHandle(out, { ...at, elementId: e.id }, h, "element");
+        }
+      }
+    }
+  }
+  return out;
+}
+
 /* Helpers ---------------------------------------------------------------------------------------- */
 
-function boardThickness(profile: CompanyProfile, boardId: string): number {
-  return profile.boards.find((b) => b.id === boardId)?.thickness ?? 0;
+/** The thickness of a new piece of `kind` cut from `boardId` in the cabinet of `ref` (board-thickness.ts). */
+function kindThickness(design: Design, ref: { cabinetId: string }, kind: ThicknessKind, boardId: string, profile: CompanyProfile): number {
+  const cab = design.cabinets.find((c) => c.id === ref.cabinetId);
+  return thicknessFor(profile, cab, kind, profile.boards.find((b) => b.id === boardId)) ?? 0;
 }
 
 /** Every compartment of a cabinet with its column, for callers that list them. */
