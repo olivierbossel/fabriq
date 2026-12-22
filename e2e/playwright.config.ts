@@ -73,6 +73,6 @@ export default defineConfig({
     env: SITE_ENV,
     url: `http://localhost:${SITE_PORT}/en/`,
     reuseExistingServer: DEV,
-    timeout: 600_000,
+    timeout: Number(process.env.E2E_SITE_TIMEOUT ?? 600_000),
   }])],
 });
