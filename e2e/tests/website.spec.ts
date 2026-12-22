@@ -69,8 +69,11 @@ test.describe("navigation", () => {
   test("the changelog lists the versions, newest first", async ({ page }) => {
     await page.goto("/en/changelog/");
     const versions = page.getByRole("main").getByRole("heading", { level: 2 });
-    await expect(versions.first()).toHaveText("0.1.4");
     await expect(versions).toContainText(["0.1.4", "0.1.3", "0.1.1", "0.1.0"]);
+    // Each release adds its own at the top: newest first, whatever the newest is.
+    const shown = (await versions.allTextContents()).map((v) => v.trim());
+    const order = (v: string) => v.split(".").reduce((n, part) => n * 1000 + Number(part), 0);
+    expect(shown).toEqual([...shown].sort((a, b) => order(b) - order(a)));
   });
 
   test("an unknown address shows the page-not-found page, with a way home in each language", async ({ page }) => {

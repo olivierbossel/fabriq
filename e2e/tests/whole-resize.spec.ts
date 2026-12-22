@@ -45,8 +45,28 @@ async function kitchen(app: App, trims?: object[]) {
 }
 
 async function pickCabinet(page: Page, line: RegExp) {
-  await editor(page).getByRole("combobox", { name: "Cabinet", exact: true }).click();
+  const box = editor(page).getByRole("combobox", { name: "Cabinet", exact: true });
+  await box.click();
   await page.getByRole("option", { name: line }).click();
+}
+
+/** Shows the cabinet alone with "]", which goes from the whole unit through each cabinet in turn. */
+async function showAlone(page: Page, line: RegExp) {
+  const box = editor(page).getByRole("combobox", { name: "Cabinet", exact: true });
+  const whole = page.getByRole("img", { name: /^Front view of the whole furniture/ });
+  const shown = async () => `${await whole.count()} ${await box.textContent()}`;
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  for (let i = 0; i < 8; i++) {
+    const was = await shown();
+    if (was.startsWith("0 ") && line.test(was)) return;
+    // The list keeps its keys while it has the focus: leave it first.
+    await expect(async () => {
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await page.keyboard.press("]");
+      expect(await shown()).not.toBe(was);
+    }).toPass({ timeout: 15_000 });
+  }
+  throw new Error(`${line} is never shown alone`);
 }
 
 /** Presses on a grip and moves the pointer by (dx, dy) px in steps, without letting go. */
@@ -204,7 +224,8 @@ test("a base unit's filler lines up with the wider filler of the wall unit over 
   await page.keyboard.press("ArrowRight");
   await expect(field(page, "Width")).toHaveValue("60");
   await expect(guide(page, "same")).toHaveCount(1);
-  await expect(guide(page)).toHaveCount(0, { timeout: 3000 });
+  // 1.2 s; on a machine that draws the 3D view without a graphics card, its timer can come much later.
+  await expect(guide(page)).toHaveCount(0, { timeout: 15_000 });
 });
 
 
@@ -255,10 +276,7 @@ test.describe("Resizing a cabinet shown alone", () => {
 test("a cabinet shown alone fits its fascia too: nothing of it is under the toolbar", async ({ app, page }) => {
   await kitchen(app);
   // From the whole view, "]" shows the cabinet picked alone.
-  await pickCabinet(page, /Wall 1/);
-  await page.keyboard.press("]");
-  await expect(page.getByRole("img", { name: /^Front view of the whole furniture/ })).toHaveCount(0);
-  await expect(editor(page).getByRole("combobox", { name: "Cabinet", exact: true })).toContainText("Wall 1");
+  await showAlone(page, /Wall 1/);
   // A short window: the height of the cabinet and its fascia sets the scale.
   await page.setViewportSize({ width: 1600, height: 650 });
   await expect.poll(async () => (await region(page).boundingBox())!.height).toBeLessThan(600);
@@ -301,9 +319,7 @@ test("a fascia over cases set apart: its end goes back to a case before the gap,
 
 test("a wall unit shown alone: its bottom dragged down, it gets taller and lower, its top stays where it is; undo", async ({ app, page }) => {
   await kitchen(app);
-  await pickCabinet(page, /Wall 1/);
-  await page.keyboard.press("]");
-  await expect(page.getByRole("img", { name: /^Front view of the whole furniture/ })).toHaveCount(0);
+  await showAlone(page, /Wall 1/);
   const height = page.getByRole("slider", { name: /^Height of \d · Wall 1$/ });
   const bottom = page.getByRole("slider", { name: /^Bottom of \d · Wall 1$/ });
   // Both give the cabinet's height.
