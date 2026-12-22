@@ -25,6 +25,8 @@ export const edgingEn = {
     band: (side: string) => `Band on the ${side.toLowerCase()}`,
     own: "Own edges",
     rules: "Workshop rules",
+    done: "Done",
+    menu: "Edges…",
     follow: "Follow the workshop rules",
     scope: "Apply to",
     scopePiece: "This piece",

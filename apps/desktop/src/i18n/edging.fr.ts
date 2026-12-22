@@ -25,6 +25,8 @@ export const edgingFr: typeof edgingEn = {
     band: (side) => `Chant : ${side.toLowerCase()}`,
     own: "Chants propres",
     rules: "Règles de l’atelier",
+    done: "Terminé",
+    menu: "Chants…",
     follow: "Suivre les règles de l’atelier",
     scope: "Appliquer à",
     scopePiece: "Cette pièce",

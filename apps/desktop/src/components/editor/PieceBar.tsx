@@ -1,4 +1,4 @@
-import { MoveHorizontal, Paintbrush, RotateCwSquare, Trash2 } from "lucide-react";
+import { MoveHorizontal, Paintbrush, RotateCwSquare, SquareDashed, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useI18n } from "../../i18n";
@@ -11,13 +11,14 @@ import { TipWithKeys } from "../shell/Keys";
  * The targeted piece over the 3D view: its name, length × width (the length is the grain), the keys that turn it and its
  * texture. `texture`: the piece has one of its own; null: it takes none (glass).
  */
-export function PieceBar({ target, onTurn, onTurnFronts, texture, onTexture, onGroupTexture, onDelete }: {
+export function PieceBar({ target, onTurn, onTurnFronts, texture, onTexture, onGroupTexture, onEdges, onDelete }: {
   target: GrainTarget;
   onTurn: () => void;
   onTurnFronts: (() => void) | null;
   texture: { own: boolean } | null;
   onTexture: () => void;
   onGroupTexture: () => void;
+  onEdges: () => void;
   onDelete: () => void;
 }) {
   const { t, intl } = useI18n();
@@ -55,6 +56,12 @@ export function PieceBar({ target, onTurn, onTurnFronts, texture, onTexture, onG
               <TooltipContent><TipWithKeys label={t.ed.piece.textureHint} keys={k.pieceTexture} /></TooltipContent>
             </Tooltip>
           )}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button type="button" variant="ghost" size="sm" onClick={onEdges} className="gap-1.5 text-xs"><SquareDashed />{t.edging.piece.button}</Button>
+            </TooltipTrigger>
+            <TooltipContent>{t.edging.piece.hint}</TooltipContent>
+          </Tooltip>
           <Tooltip>
             <TooltipTrigger asChild>
               <Button type="button" variant="ghost" size="icon-sm" aria-label={t.ed.piece.delete} aria-keyshortcuts={ariaKeys(k.remove)} onClick={onDelete}><Trash2 /></Button>

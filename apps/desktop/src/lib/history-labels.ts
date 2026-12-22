@@ -85,7 +85,7 @@ function unitLabel(c: LabelContext, was: Unit, unit: Unit): ChangeLabel {
     const trim = trimsNow.find((x) => !same(known.get(x.id), x));
     if (trim) {
       const keys = differing(known.get(trim.id)!, trim);
-      const what = keys.includes("turned") ? `${trimName(trim)} · ${h.things.grain}` : keys.includes("finish") || keys.includes("material") ? `${trimName(trim)} · ${h.things.colours}` : trimName(trim);
+      const what = keys.includes("turned") ? `${trimName(trim)} · ${h.things.grain}` : keys.includes("edges") ? `${trimName(trim)} · ${t.edging.piece.button}` : keys.includes("finish") || keys.includes("material") ? `${trimName(trim)} · ${h.things.colours}` : trimName(trim);
       return piece(h.changed(what), { source: unitSource(trim.id) });
     }
     if (touched[0]) return piece(h.moved(name(b, touched[0])), { cabinet: touched[0].id });
@@ -108,6 +108,7 @@ function unitLabel(c: LabelContext, was: Unit, unit: Unit): ChangeLabel {
   }
   if (keys.includes("name")) return piece(h.renamed(label), at);
   if (keys.includes("depthPosition")) return piece(h.changed(of(t.ed.dims.depthPosition)), at);
+  if (keys.includes("edges")) return piece(h.changed(of(t.edging.piece.button)), at);
   if (keys.includes("removed")) return piece((own.removed?.length ?? 0) > (prev.removed?.length ?? 0) ? h.removed(of(h.things.board)) : h.added(of(h.things.board)), at);
   if (keys.includes("turned")) return piece(h.changed(of(h.things.grain)), at);
   if (keys.includes("finishes")) return piece(h.changed(of(h.things.texture)), at);

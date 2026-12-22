@@ -1,4 +1,4 @@
-import { cabinetY, createBuild, setCabinetSize, parseProfile, resolveHandle, sampleSwissWorkshop, setHandleOffset, unitSource, type Clip, type Design } from "@timbr/engine";
+import { cabinetY, createBuild, setCabinetSize, setPieceEdges, parseProfile, resolveHandle, sampleSwissWorkshop, setHandleOffset, unitSource, type Clip, type Design } from "@timbr/engine";
 import { describe, expect, it, vi } from "vitest";
 import { en } from "../../i18n/en";
 import { sampleDesign } from "../../sample-project";
@@ -22,7 +22,7 @@ function menu(design: Design, hit: DesignHit, more: Partial<DesignMenuContext> =
     t: en, design, profile, build: b, whole: true, hasGlass: true, clip: null,
     command: (cid) => ({ id: cid, label: cid }), titleOf: (s) => s.kind,
     target: grainTarget(b, profile, "piece" in hit ? hit.piece ?? null : null, null), texture: { own: false },
-    apply: vi.fn(), selectTrim: vi.fn(), removeTrim: vi.fn(), showCabinet: vi.fn(), showPart: vi.fn(), openHandles: vi.fn(), groupTexture: vi.fn(), copied: vi.fn(), ...more,
+    apply: vi.fn(), selectTrim: vi.fn(), removeTrim: vi.fn(), showCabinet: vi.fn(), showPart: vi.fn(), openHandles: vi.fn(), groupTexture: vi.fn(), openEdges: vi.fn(), copied: vi.fn(), ...more,
   };
   const spec = designMenu(ctx, hit);
   const find = (...path: string[]): MenuItem | undefined => {
@@ -129,6 +129,19 @@ describe("the menu of a piece", () => {
     const h = resolveHandle(m.applied(), ref, profile)!.handle;
     expect(h.kind === "model" && h.offset).toBeFalsy();
   });
+  it("opens the edges of a piece, and gives them back to the rules when it has its own", () => {
+    const side = { source: `${id}/sideL`, role: "side" as const };
+    const hit = hitOfPiece(sampleDesign, build(sampleDesign), side, null);
+    const m = menu(sampleDesign, hit);
+    expect(m.find("followRules")).toBeUndefined();
+    m.find("edges")!.run!();
+    expect(m.ctx.openEdges).toHaveBeenCalledWith([side]);
+    const own = setPieceEdges(sampleDesign, [side], { length2: "front" });
+    const o = menu(own, hitOfPiece(own, build(own), side, null));
+    o.find("followRules")!.run!();
+    expect(o.applied().cabinets[0]!.edges).toBeUndefined();
+  });
+
   it("cuts a worktop after a cabinet it runs over, and belongs to none", () => {
     const put = putWorktop(two, id, profile, build(two));
     const m = menu(put.design, hitOfSource(put.design, build(put.design), unitSource(put.id!)));

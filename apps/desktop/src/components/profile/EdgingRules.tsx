@@ -5,24 +5,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useI18n } from "../../i18n";
 import { choiceOf, choiceValue, EDGING_GROUPS, sameChoice, sideFamily } from "../../lib/edge-sides";
 import { resetEdgingRule, setEdgingRule } from "../../lib/profile-edit";
+import { bandChoices } from "../edging/band-choices";
 import { EdgePicture } from "../edging/EdgePicture";
 import { useEditing } from "./editing";
 import { Group } from "./fields";
 import { ListAction } from "./ItemTable";
-
-/** The band choices of an edge: none, the carcass and front bands (by what they are now), then every band of the profile. */
-export function useEdgeChoices() {
-  const { t } = useI18n();
-  const e = t.edging;
-  const { profile } = useEditing();
-  const c = profile.construction;
-  return [
-    { value: "none", label: e.none },
-    { value: "carcass", label: e.carcassBand, detail: c.carcassEdgeId },
-    { value: "front", label: e.frontBand, detail: c.frontEdgeId },
-    ...profile.edgeBands.map((b) => ({ value: choiceValue({ band: b.id }), label: b.id, detail: b.name })),
-  ];
-}
 
 /** The edge names over each group's columns; each cell also says its own. */
 const GROUP_FAMILY = { carcass: "standing", shelves: "lying", fronts: "other", drawers: "other", unit: "other" } as const;
@@ -32,7 +19,7 @@ export function EdgingRules() {
   const { t } = useI18n();
   const e = t.edging;
   const { profile, edit, readOnly } = useEditing();
-  const choices = useEdgeChoices();
+  const choices = bandChoices(t, profile);
   const rules = profile.construction.edging ?? {};
   // The profile may be mid-edit; what is shown is the rule as the engine reads it.
   const ruleOf = (role: PartRole) => edgingRule(role, { construction: { ...profile.construction, edging: rules } } as Parameters<typeof edgingRule>[1]);

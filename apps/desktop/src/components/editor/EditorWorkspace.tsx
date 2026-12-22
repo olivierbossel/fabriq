@@ -33,6 +33,7 @@ import { SHOW_PART_3D_EVENT } from "./show-part";
 import { useDesignMenu } from "./useDesignMenu";
 import { PieceBar } from "./PieceBar";
 import { PieceTextureDialog } from "../textures/PieceTextureDialog";
+import { PieceEdgesDialog } from "../edging/PieceEdgesDialog";
 import { pieceTexture, resetPieceTexture, takesTexture } from "../../lib/editor/piece-texture";
 import { ElevationEditor } from "./ElevationEditor";
 import { WholeAddButtons } from "./AddCabinetButtons";
@@ -351,6 +352,12 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
     setTexturing({ line: target.line, pieces: target.pieces });
   };
   const turnAllFronts = () => turn(turnFronts(design, build, profile, whole ? null : cabinetId));
+  // The edges of the targeted piece alone, over the workshop's rules.
+  const [edging, setEdging] = useState<readonly PieceRef[] | null>(null);
+  const openEdges = (pieces: readonly PieceRef[] | undefined = target?.pieces) => {
+    if (!pieces?.length || !current || draft) return false;
+    setEdging(pieces);
+  };
 
   // Escape goes up one level and Delete removes the selection (outside text fields, dialogs and drags: a drag takes
   // Escape in the tool scope, above this one). Letters work outside text fields.
@@ -574,6 +581,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
     },
     removeTrim: removePiece, showCabinet, showPart: compact ? null : showPart,
     groupTexture: (pieces) => turn(resetPieceTexture(design, pieces)),
+    openEdges: (pieces) => openEdges(pieces),
   });
   const preview3d = (
     <ErrorBoundary fallback={<p className="absolute inset-x-4 top-16 text-xs text-foreground" role="status">{t.preview3d.unavailable}</p>}>
@@ -584,7 +592,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
           {CHECKS_UI && <WarningsPanel design={design} build={build} onSelect={setSelection} />}
           {target && (
             <PieceBar target={target} onTurn={turnTarget} onTurnFronts={GRAIN_FRONTS.has(target.line.role) ? turnAllFronts : null}
-              texture={textured} onTexture={openTexture} onGroupTexture={() => turn(resetPieceTexture(design, target.pieces))} onDelete={removeSelected} />
+              texture={textured} onTexture={openTexture} onGroupTexture={() => turn(resetPieceTexture(design, target.pieces))} onEdges={() => openEdges()} onDelete={removeSelected} />
           )}
         </Preview3D>
       </Suspense>
@@ -725,6 +733,10 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
           { id: "all", label: t.project.wholeUnit, detail: t.project.cabinets(shownBuild.cabinets.length) },
           ...shownBuild.cabinets.map((c, i) => ({ id: c.id, label: t.editor.cabinetOption(i + 1, c.name || c.id), detail: `${mm(c.width, intl)} × ${mm(c.height, intl)} × ${mm(c.depth, intl)}` })),
         ]} />
+      {edging && (
+        <PieceEdgesDialog design={design} profile={profile} build={build} pieces={edging} onClose={() => setEdging(null)}
+          onApply={(next) => latest.current.apply(next)} />
+      )}
       {texturing && (
         <PieceTextureDialog design={design} profile={profile} line={texturing.line} pieces={texturing.pieces} onClose={() => setTexturing(null)}
           onApply={(edit) => latest.current.apply(edit(latest.current.design, latest.current.build))} />

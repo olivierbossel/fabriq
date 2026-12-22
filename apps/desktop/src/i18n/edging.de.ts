@@ -25,6 +25,8 @@ export const edgingDe: typeof edgingEn = {
     band: (side) => `Kante: ${side}`,
     own: "Eigene Kanten",
     rules: "Regeln der Werkstatt",
+    done: "Fertig",
+    menu: "Kanten…",
     follow: "Den Regeln der Werkstatt folgen",
     scope: "Anwenden auf",
     scopePiece: "Dieses Teil",

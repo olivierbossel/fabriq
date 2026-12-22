@@ -147,6 +147,12 @@ Module mode (cabinet selected)
 
 *timbr:* `Dialog` with `Tabs` (vertical) for the modes, a `Select` for category, a card grid and a side pane. GLB handle models loaded lazily with drei `useGLTF`.
 
+### 3.8b Edge banding
+1. The workshop's rules: Profile › Construction › Edge banding. Per kind of piece, the band on each of its four edges: none, the carcass band, the front band (both follow the two bands chosen above) or any band of the profile. A small picture shows the banded edges; "Usual edges" gives a kind its built-in ones back.
+2. The automatic cases stay: the back edge of a double-sided cabinet's boards, the overhanging ends of a top on the sides, nothing on glass.
+3. One piece: the piece bar's Edges button (or "Edges…" in the right-click menu) opens a dialog with a box per edge and its band, for this piece or every piece of its kind in the cabinet. "Follow the workshop rules" removes the piece's own choice.
+4. Edges are named in the piece's own frame, so turning the grain keeps the same physical edges banded. The parts list, the cut list, the cost and the exports follow.
+
 ### 3.9 Open doors
 1. The doors toggle appears in the bottom toolbar once the cabinet has a front.
 2. Module mode opens doors in 3D automatically so the interior is visible.

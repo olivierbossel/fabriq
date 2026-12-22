@@ -25,6 +25,8 @@ export const edgingIt: typeof edgingEn = {
     band: (side) => `Bordo: ${side.toLowerCase()}`,
     own: "Bordi propri",
     rules: "Regole del laboratorio",
+    done: "Fatto",
+    menu: "Bordi…",
     follow: "Seguire le regole del laboratorio",
     scope: "Applica a",
     scopePiece: "Questo pezzo",
