@@ -331,7 +331,7 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
   // Every cabinet in its own frame (origin at its front left bottom corner, not turned): operations are placed from the
   // resolved compartments, which are in that frame too.
   // Every piece with its role's usual length and width: joints and grooves go by them. Turned pieces are turned at the end.
-  const local = input.cabinets.map((cab) => ({ ...cab, placement: { x: 0, y: 0, rotation: 0 as const, against: cab.placement?.against ?? "wall" as const } }));
+  const local = input.cabinets.map((cab) => ({ ...cab, y: 0, placement: { x: 0, y: 0, rotation: 0 as const, against: cab.placement?.against ?? "wall" as const } }));
   const layout = layoutParts({ parts: input.parts.map(unturned), cabinets: local }, profile);
   const m = machiningOf(profile);
   const c = profile.construction;

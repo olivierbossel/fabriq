@@ -232,6 +232,7 @@ export function downgradeDesign(input: AnyDesignInput): DesignV1Input | null {
     if (c.base && Object.keys(c.base).some((k) => k !== "kind" && k !== "height" && k !== "setback")) return null;
     const p = c.placement;
     if (p && ((p.rotation ?? 0) !== 0 || p.y !== 0 || p.against === "free")) return null;
+    if (c.depthPosition) return null;
     const h = c.handle ? handleV1(c.handle) : undefined;
     if (h === null) return null;
     const m = c.materials ?? {};

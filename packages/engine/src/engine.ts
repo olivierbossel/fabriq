@@ -1,3 +1,4 @@
+import { resolvedY } from "./depth-position.ts";
 import { partDecor } from "./textures.ts";
 import type { AnyDesignInput, Design } from "./design.ts";
 import { fasciasOf, worktopsOf, type FrontEdge } from "./trims.ts";
@@ -76,13 +77,15 @@ function resolveWorktops(d: Design, cabinets: ResolvedCabinet[], profile: Compan
     const left = Math.min(...idx.map((k) => xs[k]! - cabinets[k]!.fillers.left));
     const right = Math.max(...idx.map((k) => xs[k]! + cabinets[k]!.width + cabinets[k]!.fillers.right));
     const top = Math.max(...idx.map((k) => (cabinets[k]!.placement?.z ?? 0) + cabinets[k]!.height));
-    const depth = Math.max(...idx.map((k) => cabinets[k]!.depth));
+    // From the frontmost front to the deepest back of the cabinets it covers, in the carrier's frame.
+    const front = Math.min(...idx.map((k) => resolvedY(cabinets[k]!)));
+    const depth = Math.max(...idx.map((k) => resolvedY(cabinets[k]!) + cabinets[k]!.depth)) - front;
     const o = { front: w.overhang?.front ?? 0, left: w.overhang?.left ?? 0, right: w.overhang?.right ?? 0, back: w.overhang?.back ?? 0 };
     const board = profile.boards.find((b) => b.id === w.material?.boardId) ?? profile.boards.find((b) => b.id === r.frontBoardId)!;
     const round1 = (v: number) => Math.round(v * 10) / 10;
     r.worktop = {
       id: w.id,
-      x: round1(left - xs[i]! - o.left), y: -o.front, z: round1(top - (r.placement?.z ?? 0)),
+      x: round1(left - xs[i]! - o.left), y: round1(front - resolvedY(r) - o.front), z: round1(top - (r.placement?.z ?? 0)),
       length: round1(right - left + o.left + o.right), depth: round1(depth + o.front + o.back), thickness: w.thickness ?? board.thickness, boardId: board.id,
     };
     for (const k of idx) cabinets[k]!.worktopOver = { id: w.id, z: round1(top - (cabinets[k]!.placement?.z ?? 0)), thickness: r.worktop.thickness };

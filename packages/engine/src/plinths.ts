@@ -1,3 +1,4 @@
+import { resolvedY } from "./depth-position.ts";
 import type { BaseSpec, Cabinet, Design } from "./design.ts";
 import type { ResolvedCabinet } from "./normalize.ts";
 import { pieceKey } from "./pieces.ts";
@@ -28,7 +29,7 @@ export function plinthRows(design: Pick<Design, "cabinets" | "trims">, cabinets:
     const row = rows[rows.length - 1];
     const last = row?.[row.length - 1];
     if (last && Math.abs(x.e.left - last.e.right) < 1 && x.c.baseHeight === last.c.baseHeight && x.c.base.setback === last.c.base.setback
-      && (x.c.placement?.y ?? 0) === (last.c.placement?.y ?? 0)) row.push(x);
+      && resolvedY(x.c) === resolvedY(last.c)) row.push(x);
     else rows.push([x]);
   }
   return rows.map((r) => r.map((x) => x.c.id));

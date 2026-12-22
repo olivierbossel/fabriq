@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Design } from "../src/design.ts";
 import {
-  addCabinetBeside, BELOW_TEMPLATE_IDS, addCabinetFromTemplate, cabinetOverlaps, freePlace, keepApart, moveCabinet, parseDesign, parseProfile, pasteCabinet, removeCabinet, resolvedCabinetOf, sampleSwissWorkshop, separate,
+  addCabinetBeside, alignDepths, setDepthPosition, BELOW_TEMPLATE_IDS, addCabinetFromTemplate, cabinetOverlaps, freePlace, keepApart, moveCabinet, parseDesign, parseProfile, pasteCabinet, removeCabinet, resolvedCabinetOf, sampleSwissWorkshop, separate,
   setCabinetSize, setCabinetWidth, setFiller, updateCabinet, wallUnitsFollow,
 } from "../src/index.ts";
 
@@ -151,6 +151,7 @@ describe("whatever the edits", () => {
           filler: () => setFiller(d, c.id, pick(["left", "right"]), pick([0, 100])),
           below: () => addCabinetBeside(d, d.cabinets.map((y) => resolvedCabinetOf(d, y.id, profile)!), profile, c.id, "below", pick(BELOW_TEMPLATE_IDS)).design,
           place: () => (c.placement ? updateCabinet(d, c.id, { placement: { ...c.placement, x: rnd(4000) } }) : d),
+          depth: () => (rnd(3) === 0 ? alignDepths(d, pick(["front", "back"] as const)) : setDepthPosition(setCabinetSize(d, c.id, "depth", pick([320, 560, 650])), c.id, pick(["front", "back", { setBack: pick([0, 150, 400]) }] as const))),
         };
         const op = pick(Object.keys(ops));
         const next = ops[op]!();

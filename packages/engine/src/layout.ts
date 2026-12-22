@@ -1,3 +1,4 @@
+import { resolvedY } from "./depth-position.ts";
 import { unturned } from "./grain.ts";
 import { unitSource } from "./trims.ts";
 import { columnRuns, columnSize, runBack, uprightOf } from "./carcass.ts";
@@ -142,7 +143,7 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
     const B = cab.baseHeight;
     const gd = c.back.grooveDepth;
     const ox = cab.placement ? cab.placement.x : cursor + cab.fillers.left;
-    const oy = cab.placement ? cab.placement.y : 0;
+    const oy = resolvedY(cab);
     const oz = cab.placement?.z ?? 0;
     const rotation = cab.placement?.rotation ?? 0;
     // A raised cabinet (a wall unit) hangs above the others: the next cabinets stand where they would without it.

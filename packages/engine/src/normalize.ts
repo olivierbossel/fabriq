@@ -10,6 +10,7 @@ import { migrateDesign } from "./migrate.ts";
 import { CompanyProfileSchema, type Board, type CompanyProfile, type CompanyProfileInput } from "./profile.ts";
 import { round1 } from "./units.ts";
 import { machiningOf } from "./drilling.ts";
+import { cabinetY } from "./depth-position.ts";
 import { HANDLE_MACHINING } from "./handle-place.ts";
 import { slopeMinHeight } from "./limits.ts";
 import { hardwareOf, ROLE_KIND, type HardwareRole } from "./hardware-catalog.ts";
@@ -274,6 +275,8 @@ export interface ResolvedCabinet {
   doubleSided: boolean;
   /** As given in the design; without one the layout puts the cabinet after the previous one. */
   placement?: { x: number; y: number; z?: number; rotation: 0 | 90 | 180 | 270; against: "wall" | "free" };
+  /** Distance from the furniture's front line to its front, when its depth position gives one (see `resolvedY`). */
+  y?: number;
   /** Hardware model per role chosen in the design (its defaults, then this cabinet's); absent when none is. */
   hardware?: HardwareChoices;
   /** Counts the design gives: feet under the cabinet, hangers of a hung cabinet. */
@@ -858,7 +861,7 @@ function underSlope(cab: ResolvedCabinet, g: SlopeGeometry, messages: EngineMess
 }
 
 /** `index` is the cabinet's position in the design, used in the path of input issues. */
-export function resolveCabinet(cab: Cabinet, profile: CompanyProfile, messages: EngineMessage[], index = 0, design: Pick<Design, "defaults" | "trims"> = {}): ResolvedCabinet {
+export function resolveCabinet(cab: Cabinet, profile: CompanyProfile, messages: EngineMessage[], index = 0, design: Pick<Design, "defaults" | "trims"> & Partial<Pick<Design, "cabinets">> = {}): ResolvedCabinet {
   const c = profile.construction;
   const cabChain = chainOf(design, cab, undefined, []);
   const slotBoard = (slot: "carcass" | "front" | "back") => {
@@ -987,8 +990,11 @@ export function resolveCabinet(cab: Cabinet, profile: CompanyProfile, messages: 
   };
   if (g) underSlope(r, g, messages);
   if (cab.base?.skirting) r.base.skirting = cab.base.skirting;
+  // Its place front to back follows the other cabinets (a back-flush one, the deepest's back).
+  const y = "cabinets" in design && design.cabinets ? cabinetY(design as Pick<Design, "cabinets">, cab) : cab.placement?.y ?? 0;
+  if (cab.depthPosition) r.y = y;
   if (cab.placement) {
-    r.placement = { x: cab.placement.x, y: cab.placement.y, rotation: cab.placement.rotation ?? 0, against: cab.placement.against ?? "wall" };
+    r.placement = { x: cab.placement.x, y, rotation: cab.placement.rotation ?? 0, against: cab.placement.against ?? "wall" };
     if (cab.placement.z) r.placement.z = cab.placement.z;
   }
   const fl = fillerOf(design, cab.id, "left");

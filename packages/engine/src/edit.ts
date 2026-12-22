@@ -6,6 +6,7 @@ import { contentsInPlace, elementMoved, elementsInPlace, elementsPinned, heightR
 import { slopeHeightRange } from "./limits.ts";
 import { elementSlot, frontSlot, resolveHandle, resolveHandleAlong, resolveMaterial, slotOfRef } from "./materials.ts";
 import type { EngineMessage } from "./messages.ts";
+import type { DepthPosition } from "./depth-position.ts";
 import { designStructureIssues, resolveCabinet, resolvedNodes, type ResolvedCabinet, type ResolvedNode } from "./normalize.ts";
 import type { CompanyProfile } from "./profile.ts";
 import { templateCabinet, type TemplateId, type TemplateOptions } from "./templates.ts";
@@ -1062,6 +1063,30 @@ export function setHandle(design: Design, ref: DesignRef, handle: HandleRef | un
     return withCabinet(design, cabinet.id, (c) => ({ ...c, columns: c.columns.map((col) => ({ ...col, root: node(col.root, false) })) }));
   }
   return withCabinet(design, cabinet.id, (c) => put({ ...c, columns: c.columns.map((col) => without({ ...col, root: node(col.root, true) }, "handle")) }));
+}
+
+/* Depth position ---------------------------------------------------------------------------------- */
+
+/**
+ * Puts a cabinet front flush (its front on the furniture's front line), back flush (its back on the back line, the
+ * deepest cabinet's) or set back by `setBack` mm. The choice is kept, so a depth change keeps it. A turned cabinet has a
+ * place of its own and is left alone.
+ */
+export function setDepthPosition(design: Design, cabinetId: string, pos: DepthPosition): Design {
+  const c = design.cabinets.find((x) => x.id === cabinetId);
+  if (!c || c.placement?.rotation) return design;
+  return withCabinet(design, cabinetId, (cab) => {
+    const { depthPosition: _old, ...rest } = cab;
+    // The stored distance gives way to the choice.
+    const base: Cabinet = cab.placement ? { ...rest, placement: { ...cab.placement, y: 0 } } : rest;
+    if (pos === "front") return base;
+    return { ...base, depthPosition: pos === "back" ? "back" : { setBack: round1(Math.max(0, Math.min(2000, pos.setBack))) } };
+  });
+}
+
+/** Every floor cabinet front flush or back flush (wall units and turned cabinets keep their place). */
+export function alignDepths(design: Design, pos: "front" | "back"): Design {
+  return design.cabinets.reduce((d, c) => ((c.placement?.z ?? 0) > 0 ? d : setDepthPosition(d, c.id, pos)), design);
 }
 
 /** Where a handle position applies: the `ApplyScope`s, or every cabinet of the design (`design`). */

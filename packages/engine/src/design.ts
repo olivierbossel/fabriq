@@ -367,6 +367,11 @@ export const CabinetSchema = z.object({
   height: z.number(),
   depth: z.number(),
   placement: PlacementSchema.optional(),
+  /**
+   * Where it stands front to back (see depth-position.ts): its back on the furniture's back line (`back`), or set back
+   * from the front line. Omitted: its front on the front line, or the `placement.y` it has.
+   */
+  depthPosition: z.union([z.literal("back"), z.object({ setBack: z.number().min(0).max(2000) })]).optional(),
   base: BaseSpecSchema.optional(),
   top: TopSpecSchema.optional(),
   back: BackSpecSchema.optional(),

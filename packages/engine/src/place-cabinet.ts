@@ -1,3 +1,4 @@
+import { cabinetY } from "./depth-position.ts";
 import type { Cabinet, Compartment, Design } from "./design.ts";
 import { nextCabinetId, updateCabinet, type EditResult } from "./edit.ts";
 import type { ResolvedCabinet } from "./normalize.ts";
@@ -67,7 +68,7 @@ export function placeBeside(design: Design, cabinets: readonly ResolvedCabinet[]
   if (side === "below" && !raised(cab)) return { floor: true, lift: true, size: { width: cab.width, height: round1(UNDER_BOX + baseHeight), depth: cab.depth } };
   if (side !== "above" && side !== "below" && !raised(cab)) return { floor: true };
   const x = carcassX(design);
-  const y = cab.placement?.y ?? 0;
+  const y = cabinetY(design, cab);
   const z = cab.placement?.z ?? 0;
   let size: Size = { width: cab.width, height: cab.height, depth: cab.depth };
   let at = { x: side === "left" ? x[i]! - fillersOf(design, cab.id).left - cab.width : x[i]! + cab.width + fillersOf(design, cab.id).right, y, z };
@@ -153,7 +154,7 @@ export function liftOnto(design: Design, cabinetId: string, under: Cabinet, base
   const cab = design.cabinets[i];
   if (!cab || raised(cab) || cab.placement?.rotation) return { design };
   const x = carcassX(design);
-  const y = cab.placement?.y ?? 0;
+  const y = cabinetY(design, cab);
   const by = round1(under.height - baseHeight);
   const top = cab.height;
   const { base: _base, ...lifted } = cab;
