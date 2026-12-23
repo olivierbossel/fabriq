@@ -33,6 +33,9 @@ const _ = " ";
 /** An angle or a length to 0.1, in the interface's number style. */
 const deg = (v: number, locale: string) => new Intl.NumberFormat(locale, { maximumFractionDigits: 1, useGrouping: false }).format(v);
 
+/** The name of a rounded corner in a message (corners.ts). */
+const cornerName = (c: string | number | undefined): string => ({ topLeft: "oben links", topRight: "oben rechts", bottomLeft: "unten links", bottomRight: "unten rechts", frontLeft: "vorne links", frontRight: "vorne rechts", backLeft: "hinten links", backRight: "hinten rechts", plan: "von oben" } as Record<string, string>)[String(c)] ?? String(c);
+
 export const de: Messages = {
   nav: {
     label: "Hauptnavigation",
@@ -490,6 +493,8 @@ export const de: Messages = {
     worktop: "Arbeitsplatte",
     front_panel: "Blende, fest",
     flap: "Klappe",
+    corner_block: "Eckklotz",
+    bent_corner: "Gebogene Ecke",
   },
 
   message: {
@@ -525,6 +530,22 @@ export const de: Messages = {
     sloped_top_height: (p) => `Tiefe Seite der Schräge ${p.height} mm: von ${p.min} bis unter ${p.max} mm`,
     sloped_top_too_steep: (p) => `Schräge von ${p.angle}°: höchstens ${p.max}° für die Säge`,
     sloped_top_joints: (p) => `${p.joints} Verbindungen an der Schräge: von Hand montiert, nicht gebohrt`,
+    corner_unsupported: (p) => {
+      const at = cornerName(p.corner);
+      return p.with === "plinth" ? `Die Rundung ${at} braucht Füsse oder keinen Sockel`
+        : p.with === "overhang" ? `Die Rundung ${at} braucht eine Deckplatte zwischen den Seiten, ohne Überstand`
+        : p.with === "no_top" ? `Die Rundung ${at} braucht eine Deckplatte`
+        : p.with === "slope" ? `Die Rundung ${at} kann keiner schrägen Deckplatte folgen`
+        : p.with === "column_sizes" ? `Die Rundung ${at} braucht Spalten in Korpusgrösse`
+        : p.with === "removed" ? `Die Rundung ${at} verbindet eine entfernte Platte`
+        : p.with === "thickness" ? `Eine gebogene Rundung (${at}) braucht gleich dicke Platten`
+        : p.with === "closed" ? "Vier gekerbte Ecken lassen sich nicht aus einem Stück schneiden: eine bleibt eckig"
+        : "Abgerundete Ecken von oben brauchen eine überstehende Deckplatte";
+    },
+    corner_radius: (p) => `Rundung ${cornerName(p.corner)} mit ${p.radius} mm: von ${p.min} bis ${p.max} mm`,
+    corner_clash: (p) => `In der innen runden Rundung ${cornerName(p.corner)} darf nichts stehen: verschieben, oder die Rundung als Massivklotz bauen`,
+    corner_joints: (p) => `${p.joints} Verbindungen an den Rundungen: von Hand geleimt oder befestigt, nicht gebohrt`,
+    kerf_radius_tight: (p) => `Enge Kerbbiegung (${cornerName(p.corner)}, ${p.radius} mm): ab ${p.min} mm biegt sie sicher`,
     no_board_at_thickness: (p) => `Keine ${p.thickness}-mm-Platte desselben Typs für ${({ side: "die Seiten", top: "den Deckel", bottom: "den Boden", upright: "die Mittelwände", divider: "die Trennwände", shelf: "die Tablare", back: "die Rückwand" } as Record<string, string>)[String(p.kind)] ?? p.kind}: im Firmenprofil hinzufügen`,
     hinge_count_below_rule: (p): string => `${p.count} Scharniere pro Flügel, weniger als die ${p.rule} der Regel für seine Grösse`,
     fitting_not_set: (p): string => {
@@ -563,6 +584,11 @@ export const de: Messages = {
     sloped_top_height: "tiefe Seite",
     sloped_top_too_steep: "zu steil",
     sloped_top_joints: "Handmontage",
+    corner_unsupported: "Rundung",
+    corner_radius: "Radius",
+    corner_clash: "Rundung",
+    corner_joints: "Handmontage",
+    kerf_radius_tight: "enge Biegung",
     no_board_at_thickness: "Stärke",
     hinge_count_below_rule: "Scharniere",
     fitting_not_set: "Beschlag",

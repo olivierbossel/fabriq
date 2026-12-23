@@ -172,9 +172,14 @@ export const recutsOf = (stages: number) => Math.max(0, stages - 2);
  * a board with a grain, or with a grain of their own, keep their length along the sheet length. `cutting`: the choices of
  * the project, over the workshop's.
  */
+/** Pieces not cut from sheets: a solid block is cut from a bar, a bent shell pressed or bought. */
+export const NOT_NESTED: ReadonlySet<PartLine["role"]> = new Set(["corner_block", "bent_corner"]);
+
 export function nestingInput(parts: readonly PartLine[], profile: Pick<CompanyProfile, "machines" | "boards" | "nesting">, cutting?: CuttingChoice): NestingInput {
   const boards: NestingBoardInput[] = [];
-  for (const { board: b, decor, parts: used } of materialsOf(parts.filter((p) => p.length > 0 && p.width > 0 && p.quantity > 0), profile.boards)) {
+  // Solid corner blocks and bent shells are not cut from sheets (corners.ts).
+  const sheet = parts.filter((p) => p.length > 0 && p.width > 0 && p.quantity > 0 && !NOT_NESTED.has(p.role));
+  for (const { board: b, decor, parts: used } of materialsOf(sheet, profile.boards)) {
     boards.push({
       boardId: b.id, ...(decor ? { decor } : {}), sheetLength: b.sheetLength, sheetWidth: b.sheetWidth, trim: b.sheetTrim,
       parts: used.map((p) => ({ id: p.id, length: p.length, width: p.width, quantity: p.quantity, rotatable: !b.grain && p.grain !== "length" })),

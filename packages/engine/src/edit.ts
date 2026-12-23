@@ -4,6 +4,7 @@ import { fillerOf, freeRun, freeTrimId, plinthCabinet, trimsJoined, trimsSplit, 
 import { columnRuns } from "./carcass.ts";
 import { contentsInPlace, elementMoved, elementsInPlace, elementsPinned, heightRange, isPastCut, leastSize } from "./in-place.ts";
 import { slopeHeightRange } from "./limits.ts";
+import { cornersFitHeight, mirroredCorners, mirroredPlan } from "./corner-edits.ts";
 import { elementSlot, frontSlot, resolveHandle, resolveHandleAlong, resolveMaterial, slotOfRef } from "./materials.ts";
 import type { EngineMessage } from "./messages.ts";
 import type { DepthPosition } from "./depth-position.ts";
@@ -678,6 +679,8 @@ export function setCabinetSize(design: Design, cabinetId: string, axis: "height"
     };
     // A sloped top whose low side is no longer lower than the cabinet levels out.
     if (axis === "height" && c.top?.slope && c.top.slope.height >= v) return withTop(out, without(c.top, "slope"));
+    // Rounded corners stay within the sides (the base as the design gives it).
+    if (axis === "height" && c.corners) return cornersFitHeight(out, v - (c.base?.kind === "none" ? 0 : c.base?.height ?? 0));
     return out;
   });
 }
@@ -724,7 +727,7 @@ export function setCabinetThickness(design: Design, cabinetId: string, kind: Thi
 
 /** A cabinet with `top`, or without one when it is the default (a level board between the sides). */
 function withTop(c: Cabinet, top: NonNullable<Cabinet["top"]>): Cabinet {
-  const plain = top.kind === "board" && top.overhang === undefined && top.slope === undefined;
+  const plain = top.kind === "board" && top.overhang === undefined && top.slope === undefined && top.plan === undefined;
   return plain ? without(c, "top") : { ...c, top };
 }
 
@@ -844,6 +847,8 @@ export function mirrorCabinet(design: Design, cabinetId: string, profile: Compan
         .replace(/^(top|bottom|back)(\d+)$/, (all, kind, n) => (runs.has(n) ? `${kind}${runs.get(n)}` : all))).sort();
     }
     if (c.top?.slope) out.top = { ...(out.top ?? c.top), slope: { ...c.top.slope, low: c.top.slope.low === "left" ? "right" : "left" } };
+    if (c.top?.plan) out.top = { ...(out.top ?? c.top), plan: mirroredPlan(c.top.plan) };
+    if (c.corners) out.corners = mirroredCorners(c.corners);
     return out;
   });
   // Its fillers change sides.

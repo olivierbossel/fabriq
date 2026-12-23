@@ -31,6 +31,11 @@ export type MessageCode =
   | "sloped_top_height"
   | "sloped_top_too_steep"
   | "sloped_top_joints"
+  | "corner_unsupported"
+  | "corner_radius"
+  | "corner_clash"
+  | "corner_joints"
+  | "kerf_radius_tight"
   | "no_board_at_thickness";
 
 export type MessageLevel = "info" | "warning" | "blocking";

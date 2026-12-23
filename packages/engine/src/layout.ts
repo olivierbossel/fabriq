@@ -7,6 +7,8 @@ import type { PartLine, PartRole } from "./parts.ts";
 import type { CompanyProfile } from "./profile.ts";
 import { ceilingAt, leafEdges, slopedBackEdges, slopeOf, topAt } from "./slope.ts";
 import { carcassThickness } from "./board-thickness.ts";
+import { CABINET_CORNERS } from "./design.ts";
+import { backRounded, blockOutline, cornerSource, kerfStrips, radiusAt, roundedOf, roundedRect, shellOutline, stripGeometry, type Rounded } from "./corners.ts";
 
 /**
  * Part layout: where every piece of the parts list sits, in millimetres.
@@ -41,11 +43,13 @@ export interface PlacedPart {
   /** Axis carrying the part's length (grain direction when the board has one), width and thickness. */
   axes: { length: Axis; width: Axis; thickness: Axis };
   /**
-   * A shaped piece (under a sloped top): its true outline, a polygon in the plane across `along` (points (x, z) along
-   * y, (y, z) along x, in layout coordinates), extruded over the box's extent along `along`. The box is its bounding
-   * box. Absent on rectangular pieces.
+   * A shaped piece (under a sloped top, a rounded corner, rounded corners seen on its face): its true outline, a polygon
+   * in the plane across `along` (points (x, z) along y, (y, z) along x, (x, y) along z, in layout coordinates), extruded
+   * over the box's extent along `along`. The box is its bounding box. Absent on rectangular pieces.
    */
   outline?: { along: Axis; points: Array<[number, number]> };
+  /** A kerf-bent piece (corners.ts): its outline is the piece bent; its part line gives it flat. */
+  bent?: true;
   /**
    * A tilted piece (a sloped top): its length axis rises by `tilt` degrees towards the positive end of that axis (the
    * box's own length runs along `axes.length`). Its size is the part line's; the box is its bounding box.
@@ -72,7 +76,10 @@ export interface PlacedCut {
 
 /** What a shaped piece adds to its placement (cabinet coordinates before the cabinet's offset and turn). */
 interface Shape {
+  /** Across y unless said: points (x, z); across z: points (x, y). */
+  along?: "y" | "z";
   outline: Array<[number, number]>;
+  bent?: true;
   /** Bounding box in x and z, for a tilted piece whose box is not its part line's size. */
   box?: { x: number; z: number; dx: number; dz: number };
   tilt?: number;
@@ -174,10 +181,13 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
         x: ox + x, y: oy === 0 ? y : oy + y, z: z + oz, dx: s.x, dy: s.y, dz: s.z, axes,
       };
       if (shape) {
-        p.outline = { along: "y", points: shape.outline.map(([px, pz]) => [ox + px, pz + oz]) };
+        p.outline = shape.along === "z"
+          ? { along: "z", points: shape.outline.map(([px, py]) => [ox + px, oy === 0 ? py : oy + py]) }
+          : { along: "y", points: shape.outline.map(([px, pz]) => [ox + px, pz + oz]) };
         if (shape.tilt !== undefined) p.tilt = shape.tilt;
+        if (shape.bent) p.bent = true;
       }
-      const cuts = CUT_ROLES.has(role) ? holes.get(source) : undefined;
+      const cuts = CUT_ROLES.has(role) && !shape?.bent ? holes.get(source) : undefined;
       if (cuts) {
         // Along the thickness (the direction the hole has no size in) it goes through the whole piece.
         const t = usual.thickness;
@@ -201,9 +211,26 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
     // Carcass, by runs of columns of the same size (carcass.ts; one run for the whole cabinet).
     const runs = columnRuns(cab);
     const outer = (x: number) => topAt(g!, x);
-    place("side", `${cab.id}/sideL`, VERTICAL_X, () => [0, 0, B], g ? standing(0, B, outer, t) : undefined);
-    place("side", `${cab.id}/sideR`, VERTICAL_X, (s) => [W - s.x, 0, B], g ? standing(W - t, B, outer, t) : undefined);
-    if (cab.top.kind === "on") place("top", `${cab.id}/top`, HORIZONTAL, (s) => [-cab.top.overhang.left, -cab.top.overhang.front, H - s.z]);
+    // Rounded corners (corners.ts): the boards stop where a curve starts; a block, a shell or a bent strip fills it.
+    const rc = (k: (typeof CABINET_CORNERS)[number]) => radiusAt(cab, k);
+    const inset = (k: (typeof CABINET_CORNERS)[number]) => (cab.corners?.[k] ? rc(k) - t : 0);
+    place("side", `${cab.id}/sideL`, VERTICAL_X, () => [0, 0, B + rc("bottomLeft")], g ? standing(0, B, outer, t) : undefined);
+    place("side", `${cab.id}/sideR`, VERTICAL_X, (s) => [W - s.x, 0, B + rc("bottomRight")], g ? standing(W - t, B, outer, t) : undefined);
+    if (cab.top.kind === "on") {
+      const o = cab.top.overhang;
+      const r = roundedOf(cab.top.plan);
+      place("top", `${cab.id}/top`, HORIZONTAL, (s) => [-o.left, -o.front, H - s.z], r ? lyingRounded(-o.left, -o.front, W + o.right, cab.sideDepth + o.back, H - carcassThickness(cab, "top"), carcassThickness(cab, "top"), r) : undefined);
+    }
+    for (const strip of kerfStrips(cab)) {
+      const geo = stripGeometry(cab, strip, { spacing: c.corners.kerfSpacing, skin: c.corners.kerfSkin });
+      place(strip.main, `${cab.id}/${strip.main}`, HORIZONTAL, () => [0, 0, 0], { ...boxed(geo.outline), bent: true });
+    }
+    for (const k of CABINET_CORNERS) {
+      const corner = cab.corners?.[k];
+      if (!corner || corner.method === "kerf") continue;
+      const outline = corner.method === "block" ? blockOutline(cab, k) : shellOutline(cab, k);
+      place(corner.method === "block" ? "corner_block" : "bent_corner", `${cab.id}/${cornerSource(k)}`, corner.method === "block" ? along("y", "x", "z") : HORIZONTAL, () => [0, 0, 0], boxed(outline));
+    }
     for (const r of runs) {
       if (r.top !== null && cab.top.kind !== "on") {
         let shape: Shape | undefined;
@@ -215,9 +242,9 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
           const hi = Math.max(outer(x0), outer(x1));
           shape = { outline: [[x0, ceil(x0)], [x1, ceil(x1)], [x1, outer(x1)], [x0, outer(x0)]], box: { x: x0, z: lo, dx: r.width, dz: hi - lo }, tilt: Math.sign(g.grade) * g.angle };
         }
-        place("top", r.top, HORIZONTAL, (s) => [r.x, 0, r.height - s.z], shape);
+        place("top", r.top, HORIZONTAL, (s) => [r.x + inset("topLeft"), 0, r.height - s.z], shape);
       }
-      place("bottom", r.bottom, HORIZONTAL, () => [r.x, 0, B]);
+      place("bottom", r.bottom, HORIZONTAL, () => [r.x + inset("bottomLeft"), 0, B]);
     }
     for (const col of cab.columns.slice(1)) {
       const u = uprightOf(cab, runs, col.index);
@@ -228,7 +255,8 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
       const b = runBack(cab, runs, k, c.back);
       if (!b || !r.back) return;
       const e = g ? slopedBackEdges(cab, b, c.back.grooveDepth) : null;
-      place("back", r.back, FACING, (s) => [b.x, cab.back.kind === "inset" ? r.depth - c.back.insetFromRear - s.y : r.depth - s.y, b.z], e ? across(b.x, b.x + b.width, b.z, e.left, e.right) : undefined);
+      const rounded = backRounded(cab, c.back.grooveDepth);
+      place("back", r.back, FACING, (s) => [b.x, cab.back.kind === "inset" ? r.depth - c.back.insetFromRear - s.y : r.depth - s.y, b.z], rounded ? { outline: roundedRect(b.x, b.z, b.x + b.width, b.z + b.height, rounded) } : e ? across(b.x, b.x + b.width, b.z, e.left, e.right) : undefined);
     });
     // A piece of the unit longer than a board comes in equal lengths, end to end.
     if (cab.plinthFront) {
@@ -244,7 +272,11 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
       const src = unitSource(cab.fasciaId);
       for (let k = 0, x = cab.fasciaRun?.x ?? -cab.fillers.left; peek("fascia", src); k++) place("fascia", src, FACING, (s) => [x + k * s.x, 0, H]);
     }
-    if (cab.worktop) place("worktop", unitSource(cab.worktop.id), HORIZONTAL, () => [cab.worktop!.x, cab.worktop!.y, cab.worktop!.z]);
+    if (cab.worktop) {
+      const w = cab.worktop;
+      const r = roundedOf(w.plan);
+      place("worktop", unitSource(w.id), HORIZONTAL, () => [w.x, w.y, w.z], r ? lyingRounded(w.x, w.y, w.x + w.length, w.y + w.depth, w.z, w.thickness, r) : undefined);
+    }
 
     // Compartments in v1 order: each child after the board above (or right of) it; in a leaf, shelves, the front, then drawers.
     const placeNode = (node: ResolvedNode) => {
@@ -315,6 +347,20 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
   return { cabinets, parts };
 }
 
+/** A shape seen from the front whose box is its outline's bounds. */
+function boxed(outline: Array<[number, number]>): Shape {
+  const xs = outline.map((p) => p[0]);
+  const zs = outline.map((p) => p[1]);
+  const x = Math.min(...xs);
+  const z = Math.min(...zs);
+  return { outline, box: { x, z, dx: Math.max(...xs) - x, dz: Math.max(...zs) - z } };
+}
+
+/** A lying board (x0..x1 by y0..y1, from `z` up, `th` thick) with rounded corners seen from above. */
+function lyingRounded(x0: number, y0: number, x1: number, y1: number, z: number, th: number, r: Rounded): Shape {
+  return { along: "z", outline: roundedRect(x0, y0, x1, y1, r), box: { x: x0, z, dx: x1 - x0, dz: th } };
+}
+
 /** Carcass boards: the pieces a cut-out can go through. */
 const CUT_ROLES: ReadonlySet<PartRole> = new Set<PartRole>(["side", "top", "bottom", "upright", "divider", "fixed_shelf", "back"]);
 
@@ -369,7 +415,17 @@ export function turnedBox(b: { x: number; y: number; dx: number; dy: number }, o
 
 /** An outline turned like its piece: across y it becomes across x for a quarter turn (and the reverse). */
 function turnedOutline(o: NonNullable<PlacedPart["outline"]>, ox: number, oy: number, rotation: 90 | 180 | 270): NonNullable<PlacedPart["outline"]> {
-  if (o.along === "z") return o;
+  if (o.along === "z") {
+    // Seen from above: the points turn about (ox, oy) like the box.
+    return {
+      along: "z",
+      points: o.points.map(([x, y]) => {
+        const lx = x - ox;
+        const ly = y - oy;
+        return rotation === 90 ? [round(ox - ly), round(oy + lx)] : rotation === 180 ? [round(ox - lx), round(oy - ly)] : [round(ox + ly), round(oy - lx)];
+      }),
+    };
+  }
   const map = (u: number): number => {
     // u is x (along y) or y (along x), in layout coordinates.
     if (o.along === "y") {

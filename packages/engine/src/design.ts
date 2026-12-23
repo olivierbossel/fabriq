@@ -328,6 +328,38 @@ export const BaseSpecSchema = z.object({
 });
 export type BaseSpec = z.infer<typeof BaseSpecSchema>;
 
+/** Rounded corners of a board seen from above, radius in mm per corner (corners.ts). */
+export const PlanCornersSchema = z.object({
+  frontLeft: z.number().nonnegative().optional(),
+  frontRight: z.number().nonnegative().optional(),
+  backLeft: z.number().nonnegative().optional(),
+  backRight: z.number().nonnegative().optional(),
+});
+export type PlanCorners = z.infer<typeof PlanCornersSchema>;
+export const PLAN_CORNERS = ["frontLeft", "frontRight", "backLeft", "backRight"] as const;
+export type PlanCorner = (typeof PLAN_CORNERS)[number];
+
+/**
+ * How a rounded corner between two carcass boards is made (corners.ts): a solid block glued between them (`block`), the
+ * board itself bent with saw kerfs on its inner face, so both boards are one piece (`kerf`), or a bent plywood shell
+ * pressed in a mould or bought (`bent`).
+ */
+export const CORNER_METHODS = ["block", "kerf", "bent"] as const;
+export type CornerMethod = (typeof CORNER_METHODS)[number];
+/** The corners of a cabinet seen from the front, where the top or the bottom meets a side. */
+export const CABINET_CORNERS = ["topLeft", "topRight", "bottomLeft", "bottomRight"] as const;
+export type CabinetCorner = (typeof CABINET_CORNERS)[number];
+/** One rounded corner: its outside radius in mm, and how it is made (omitted: the workshop's way). */
+export const CornerSpecSchema = z.object({ radius: z.number().positive(), method: z.enum(CORNER_METHODS).optional() });
+export type CornerSpec = z.infer<typeof CornerSpecSchema>;
+export const CornersSchema = z.object({
+  topLeft: CornerSpecSchema.optional(),
+  topRight: CornerSpecSchema.optional(),
+  bottomLeft: CornerSpecSchema.optional(),
+  bottomRight: CornerSpecSchema.optional(),
+});
+export type Corners = z.infer<typeof CornersSchema>;
+
 /**
  * The top: a board between the sides (default), no top, or a board on the sides that overhangs them (any overhang
  * given). A top between the sides, or no top, can slope from one side to the other.
@@ -346,6 +378,11 @@ export const TopSpecSchema = z.object({
    * outer face, base included, lower than the cabinet's. Omitted: a level top.
    */
   slope: z.object({ low: z.enum(["left", "right"]), height: z.number().positive() }).optional(),
+  /**
+   * Rounded corners of the top board seen from above (cut on the CNC), radius in mm per corner. Only on a top that
+   * overhangs the sides (corners.ts). Omitted: square corners.
+   */
+  plan: PlanCornersSchema.optional(),
 });
 export type TopSpec = z.infer<typeof TopSpecSchema>;
 export type TopSlope = NonNullable<TopSpec["slope"]>;
@@ -406,6 +443,11 @@ export const CabinetSchema = z.object({
   depthPosition: z.union([z.literal("back"), z.object({ setBack: z.number().min(0).max(2000) })]).optional(),
   base: BaseSpecSchema.optional(),
   top: TopSpecSchema.optional(),
+  /**
+   * Rounded corners seen from the front, where the top or the bottom meets a side (corners.ts): the top between the
+   * sides, the bottom on feet or without a base. Omitted: square corners.
+   */
+  corners: CornersSchema.optional(),
   back: BackSpecSchema.optional(),
   /** Used from both sides (room divider): no back, rear edges banded. */
   doubleSided: z.boolean().optional(),
@@ -473,6 +515,8 @@ export const TrimSchema = z.discriminatedUnion("kind", [
     turned: z.boolean().optional(),
     finish: FinishSchema.optional(),
     edges: EdgeRuleSchema.optional(),
+    /** Rounded corners seen from above, radius in mm per corner (corners.ts). */
+    plan: PlanCornersSchema.optional(),
   }),
 ]);
 export type Trim = z.infer<typeof TrimSchema>;

@@ -158,6 +158,13 @@ export const DESIGN_DESCRIPTION = `The design object (JSON):
         "low": "left",           // the LOWER side as seen from the front: "left" or "right"
         "height": 1400           // OUTSIDE height from the floor at that lower side, base INCLUDED; the cabinet's "height" is the higher side
       },
+      "corners": {               // optional: ROUNDED corners in the front view, where the top or the bottom curves into a side (a console whose top bends down into its legs); omit for square corners
+        "topLeft": {             // also "topRight", "bottomLeft", "bottomRight": only the corners drawn round
+          "radius": 120,         // the OUTSIDE radius in mm: written, else estimated from the drawing (at least the board thickness)
+          "method": "kerf"       // optional, only when the drawing says how: "block" (a solid wood block, "massif"), "kerf" (the board bent with saw kerfs, "cintré", "rainuré") or "bent" (bent plywood, "contreplaqué cintré", "moulé"); omit otherwise
+        }
+      },
+      "planCorners": { "frontLeft": 40, "frontRight": 40, "backLeft": 0, "backRight": 0 },  // optional, with "overhang" only: the top's corners drawn ROUND in the top view (radius in mm); omit for square corners
       "placement": {             // optional: ONLY for a cabinet hung or standing ABOVE others (a kitchen wall unit); omit for cabinets on the floor
         "x": 2400,               // its left side from the left of the whole furniture: the widths (and fillers) of the floor cabinets to its left added up
         "z": 1644                // its bottom above the floor: for a wall unit under the same top line as tall units, the tall units' height minus its own
@@ -172,7 +179,8 @@ export const DESIGN_DESCRIPTION = `The design object (JSON):
       "worktop": {               // optional: a worktop (plan de travail) drawn over this cabinet AND the next ones: one board on top of the run, often thicker and wider; give it on the FIRST cabinet it covers only
         "span": 3,               // how many cabinets it covers, this one first, in the order you list them
         "thickness": 36,         // its thickness (written, or the industry default); thicker than the carcass boards when drawn thicker
-        "overhang": { "front": 40, "left": 20, "right": 20, "back": 0 }  // how far it sticks out past the carcasses; its overall length minus the cabinets' widths, split between the sides it sticks out of
+        "overhang": { "front": 40, "left": 20, "right": 20, "back": 0 },  // how far it sticks out past the carcasses; its overall length minus the cabinets' widths, split between the sides it sticks out of
+        "plan": { "frontLeft": 50, "frontRight": 50 }  // optional: its corners drawn ROUND in the top view, radius in mm ("backLeft", "backRight" too); omit for square corners
       },
       "overhang": { "front": 20, "left": 0, "right": 0, "back": 0 },  // optional: the cabinet's OWN top board lies ON its sides and sticks out by these amounts (a desk top over its drawers); omit for a top between the sides. Not with "slope"
       "handle": {                // optional: how the handles are DRAWN on the cabinet's fronts; omit for the usual (vertical in the middle of doors)
@@ -216,6 +224,8 @@ export const RULES = `Rules:
 - Never put the cabinet's outside width into a column width.
 - Give a column "height" or "depth" only when that column is visibly lower or shallower than the rest of the cabinet (a stepped top in the front view, a shallower part in the side or top view). They are OUTSIDE sizes like the cabinet's, never larger: the cabinet's "height" and "depth" are those of its tallest and deepest column.
 - Give a cabinet "slope" only when its top visibly runs at an angle in the front view (one side lower than the other, as under a roof). The cabinet's "height" is then its HIGHER side and the slope's "height" its lower side. Do not combine a slope with column heights or depths.
+- Give "corners" only when a corner of the cabinet is drawn ROUND in the front view: the top (or the bottom) and a side meet in a curve instead of a right angle, often with the grain or the edge line running on around it. The radius is written ("R 120", "r=120") or estimated from the drawing against a written size, never less than the board thickness; list an estimated radius in "uncertain". A top with rounded corners lies between the sides (no "overhang"), and a cabinet with rounded BOTTOM corners stands on its sides or on feet ("base": "none" or "feet"), never on a plinth. Give "method" only when a note says how the curve is made.
+- Give "planCorners" (with "overhang") or a worktop's "plan" only when the top view draws the top's corners round.
 - If the drawing shows several separate cabinets, describe each one as its own cabinet.
 - Do not compute parts, materials, hardware or prices. Only describe the furniture.
 - If a value is not readable or cannot be deduced, take the workshop's habit, the industry default or the drawing's proportions (see "How to get every size") and list its path in "uncertain".
@@ -490,6 +500,14 @@ export function instructionsText(instructions = ""): string {
   ].join("\n\n");
 }
 
+/** The path of a rounded corner in the design as proposed (version 1 names the top's plan corners `planCorners`). */
+function cornerPath(parsed: Design, cabinetId: string, corner: string, v1: boolean): string {
+  const head = `cabinets.${Math.max(0, parsed.cabinets.findIndex((c) => c.id === cabinetId))}`;
+  if (corner === "plan") return v1 ? `${head}.planCorners` : `${head}.top.plan`;
+  if (corner.startsWith("front") || corner.startsWith("back")) return v1 ? `${head}.planCorners.${corner}` : `${head}.top.plan.${corner}`;
+  return `${head}.corners.${corner}`;
+}
+
 /** A hint on how to fix a problem, for the codes models most often get wrong. */
 function hint(p: IntakeProblem): string {
   if (p.code === "dimensions_overflow") {
@@ -497,6 +515,18 @@ function hint(p: IntakeProblem): string {
   }
   if (p.code === "sloped_top_height") {
     return `The slope's "height" is the OUTSIDE height at the LOWER side, from the floor: lower than the cabinet's "height" (the higher side) and at least ${p.params?.min ?? "the base plus two boards"} mm. Fix it, or omit "slope" when the top is level.`;
+  }
+  if (p.code === "corner_radius") {
+    return `A rounded corner's "radius" is its OUTSIDE radius in mm, from ${p.params?.min ?? "the board thickness"} to ${p.params?.max ?? "what the cabinet leaves"} mm. Fix it, or omit the corner when the drawing shows it square.`;
+  }
+  if (p.code === "corner_unsupported") {
+    const w = p.params?.with;
+    return w === "plinth" ? "A cabinet with rounded BOTTOM corners stands on its sides or on feet: give \"base\": {\"kind\": \"none\"} or {\"kind\": \"feet\"}, or omit those corners."
+      : w === "overhang" || w === "no_top" ? "Rounded TOP corners need the top between the sides: omit \"overhang\" on that cabinet, or omit the corners."
+      : w === "slope" ? "A sloped top cannot have rounded corners: omit \"slope\" or the corners."
+      : w === "column_sizes" ? "A cabinet with rounded corners has columns of its own size: omit the columns' \"height\" and \"depth\", or the corners."
+      : w === "between" ? "\"planCorners\" need a top lying on the sides (\"overhang\"); omit them otherwise."
+      : "Omit this corner's \"method\", or the corner.";
   }
   if (p.code === "column_exceeds_cabinet") {
     return `A column's ${p.params?.axis === "depth" ? "depth" : "height"} is an OUTSIDE size and at most the cabinet's: the cabinet's ${p.params?.axis === "depth" ? "depth" : "height"} is that of its ${p.params?.axis === "depth" ? "deepest" : "tallest"} column. Fix the cabinet's size, or omit the column's when it is as large as the cabinet.`;
@@ -670,7 +700,7 @@ function problemOfIssue(i: InputIssue): IntakeProblem {
 
 /**
  * The engine's verdict on a proposed design: the parsed design (unknown keys such as a price dropped, defaults applied,
- * version 1 migrated to version 2), or the problems to repair, named by paths of the design as proposed. Problems are input issues, `dimensions_overflow` (given sizes that do not fit), `column_exceeds_cabinet` (a column larger than its cabinet) and `sloped_top_height` (a slope's low side out of range); other
+ * version 1 migrated to version 2), or the problems to repair, named by paths of the design as proposed. Problems are input issues, `dimensions_overflow` (given sizes that do not fit), `column_exceeds_cabinet` (a column larger than its cabinet), `sloped_top_height` (a slope's low side out of range) and the rounded corners that cannot be built (`corner_unsupported`, `corner_radius`); other
  * engine messages are facts about the furniture, shown to the reviewer, not reading errors.
  */
 export function validateProposal(design: unknown, profileInput: CompanyProfileInput | CompanyProfile): { design: Design; problems: [] } | { design: null; problems: IntakeProblem[] } {
@@ -679,12 +709,21 @@ export function validateProposal(design: unknown, profileInput: CompanyProfileIn
     const parsed = parseDesign(design);
     // The proposal itself, so that issues name its own (version 1) fields.
     const result = deriveParts(design, profileInput);
-    const overflow = result.messages.filter((m) => m.code === "dimensions_overflow" || m.code === "column_exceeds_cabinet" || m.code === "sloped_top_height");
+    const overflow = result.messages.filter((m) => m.code === "dimensions_overflow" || m.code === "column_exceeds_cabinet" || m.code === "sloped_top_height" || ((m.code === "corner_unsupported" || m.code === "corner_radius") && !m.path?.includes("/")));
     const v1 = (design as { schemaVersion?: unknown }).schemaVersion === DESIGN_V1_VERSION;
     if (overflow.length) {
       return {
         design: null,
-        problems: overflow.map((m) => (m.code === "sloped_top_height"
+        problems: overflow.map((m) => (m.code === "corner_unsupported" || m.code === "corner_radius"
+          ? {
+            path: cornerPath(parsed, m.cabinetId, String(m.params.corner), v1),
+            code: m.code,
+            message: m.code === "corner_radius"
+              ? `the corner's radius ${m.params.radius} mm must be from ${m.params.min} to ${m.params.max} mm`
+              : `this rounded corner cannot be built here (${m.params.with})`,
+            params: m.params,
+          }
+          : m.code === "sloped_top_height"
           ? {
             path: `cabinets.${Math.max(0, parsed.cabinets.findIndex((c) => c.id === m.cabinetId))}.${v1 ? "slope" : "top.slope"}.height`,
             code: m.code,

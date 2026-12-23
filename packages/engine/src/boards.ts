@@ -1,6 +1,7 @@
 import { columnRuns } from "./carcass.ts";
 import type { Column, Design } from "./design.ts";
 import { remove, resolvedCabinetOf, updateCabinet } from "./edit.ts";
+import { cornersWithout } from "./corner-edits.ts";
 import type { ResolvedCabinet } from "./normalize.ts";
 import type { CompanyProfile } from "./profile.ts";
 import { round1 } from "./units.ts";
@@ -43,6 +44,9 @@ export function removeBoard(design: Design, source: string, profile: CompanyProf
   if (!cab) return design;
   const upright = UPRIGHT.exec(board);
   if (upright) return removeUpright(design, cabinetId, Number(upright[1]), profile);
+  // A board taken out takes the rounded corners it meets with it (corners.ts).
+  const square = cornersWithout(cab, board);
+  if (square !== cab) design = { ...design, cabinets: design.cabinets.map((c) => (c.id === cabinetId ? square : c)) };
   if (board === "top") return updateCabinet(design, cabinetId, { top: { kind: "none", ...(cab.top?.slope ? { slope: cab.top.slope } : {}) } });
   if (board === "back") return updateCabinet(design, cabinetId, { back: { kind: "none" } });
   // On feet, the plinth has no rear board to take out.

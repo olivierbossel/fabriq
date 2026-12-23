@@ -33,6 +33,9 @@ const _ = " ";
 /** An angle or a length to 0.1, in the interface's number style. */
 const deg = (v: number, locale: string) => new Intl.NumberFormat(locale, { maximumFractionDigits: 1, useGrouping: false }).format(v);
 
+/** The name of a rounded corner in a message (corners.ts). */
+const cornerName = (c: string | number | undefined): string => ({ topLeft: "in alto a sinistra", topRight: "in alto a destra", bottomLeft: "in basso a sinistra", bottomRight: "in basso a destra", frontLeft: "davanti a sinistra", frontRight: "davanti a destra", backLeft: "dietro a sinistra", backRight: "dietro a destra", plan: "visto dall’alto" } as Record<string, string>)[String(c)] ?? String(c);
+
 export const it: Messages = {
   nav: {
     label: "Navigazione principale",
@@ -490,6 +493,8 @@ export const it: Messages = {
     worktop: "Piano di lavoro",
     front_panel: "Pannello frontale fisso",
     flap: "Ribalta",
+    corner_block: "Blocco d’angolo",
+    bent_corner: "Angolo curvato",
   },
 
   message: {
@@ -525,6 +530,22 @@ export const it: Messages = {
     sloped_top_height: (p) => `Lato basso del piano inclinato ${p.height} mm: da ${p.min} a meno di ${p.max} mm`,
     sloped_top_too_steep: (p) => `Piano inclinato a ${p.angle}°: al massimo ${p.max}° per la sega`,
     sloped_top_joints: (p) => `${p.joints} giunzioni al piano inclinato: montate a mano, senza foratura`,
+    corner_unsupported: (p) => {
+      const at = cornerName(p.corner);
+      return p.with === "plinth" ? `La curva ${at} richiede piedini o nessuna base`
+        : p.with === "overhang" ? `La curva ${at} richiede il piano tra i fianchi, senza sporgenza`
+        : p.with === "no_top" ? `La curva ${at} richiede un piano`
+        : p.with === "slope" ? `La curva ${at} non può seguire un piano inclinato`
+        : p.with === "column_sizes" ? `La curva ${at} richiede colonne della misura del mobile`
+        : p.with === "removed" ? `La curva ${at} unisce un pannello tolto`
+        : p.with === "thickness" ? `Una curva piegata (${at}) richiede pannelli dello stesso spessore`
+        : p.with === "closed" ? "Quattro angoli piegati a taglio non si tagliano da un solo pezzo: uno resta squadrato"
+        : "Gli angoli arrotondati visti dall’alto richiedono un piano che sporge dai fianchi";
+    },
+    corner_radius: (p) => `Curva ${cornerName(p.corner)} di ${p.radius} mm: da ${p.min} a ${p.max} mm`,
+    corner_clash: (p) => `Niente può stare nella curva ${cornerName(p.corner)}, tonda all’interno: spostalo, o fai la curva con un blocco massiccio`,
+    corner_joints: (p) => `${p.joints} giunzioni alle curve: incollate o fissate a mano, senza foratura`,
+    kerf_radius_tight: (p) => `Piegatura stretta (${cornerName(p.corner)}, ${p.radius} mm): da ${p.min} mm si piega senza rischi`,
     no_board_at_thickness: (p) => `Nessun pannello da ${p.thickness} mm dello stesso tipo per ${({ side: "i fianchi", top: "il cielo", bottom: "il fondo", upright: "i montanti", divider: "le divisioni", shelf: "i ripiani", back: "lo schienale" } as Record<string, string>)[String(p.kind)] ?? p.kind}: aggiungerlo al profilo aziendale`,
     hinge_count_below_rule: (p): string => `${p.count} cerniere per anta, meno delle ${p.rule} della regola per la sua misura`,
     fitting_not_set: (p): string => {
@@ -563,6 +584,11 @@ export const it: Messages = {
     sloped_top_height: "lato basso",
     sloped_top_too_steep: "troppo ripido",
     sloped_top_joints: "montaggio a mano",
+    corner_unsupported: "curva",
+    corner_radius: "raggio",
+    corner_clash: "curva",
+    corner_joints: "montaggio a mano",
+    kerf_radius_tight: "piegatura stretta",
     no_board_at_thickness: "spessore",
     hinge_count_below_rule: "cerniere",
     fitting_not_set: "ferramenta",
