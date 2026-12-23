@@ -18,7 +18,7 @@ import { boardFor, type CarcassKind, type CarcassPiece } from "./board-thickness
 import { hardwareOf, ROLE_KIND, type HardwareRole } from "./hardware-catalog.ts";
 import { ceilingAt, nodeRiseAt, slopeOf, type SlopeGeometry } from "./slope.ts";
 import { CABINET_CORNERS, PLAN_CORNERS, type CabinetCorner, type PlanCorners } from "./design.ts";
-import { cornerFrame, cornerRange, isLeft, isTop, planRadiusMax, type ResolvedCorners } from "./corners.ts";
+import { cornerFrame, cornerRange, isLeft, isTop, planRadiusMax, roundInside, type ResolvedCorners } from "./corners.ts";
 import { carcassThickness } from "./board-thickness.ts";
 import { turnedKeys } from "./grain.ts";
 import { pieceEdgesOf } from "./edging.ts";
@@ -940,7 +940,7 @@ function resolveCorners(cab: Cabinet, r: ResolvedCabinet, profile: CompanyProfil
     } else if (r.base.kind === "plinth" && r.baseHeight > 0) { refuse(c, "plinth"); continue; }
     if (stepped) { refuse(c, "column_sizes"); continue; }
     if (removed.has(isTop(c) ? "top" : "bottom") || removed.has(isLeft(c) ? "sideL" : "sideR")) { refuse(c, "removed"); continue; }
-    if (method !== "block" && carcassThickness(r, isTop(c) ? "top" : "bottom") !== t) { refuse(c, "thickness"); continue; }
+    if (roundInside({ radius: spec.radius, method }, t) && carcassThickness(r, isTop(c) ? "top" : "bottom") !== t) { refuse(c, "thickness"); continue; }
     out[c] = { radius: spec.radius, method };
   }
   // A closed loop of kerf-bent boards cannot be cut from one flat piece: the last corner stays square.
@@ -966,7 +966,7 @@ function resolveCorners(cab: Cabinet, r: ResolvedCabinet, profile: CompanyProfil
   // A corner round inside too (kerf-bent or bent) takes the inner corner of the opening: nothing may stand there.
   for (const c of CABINET_CORNERS) {
     const k = out[c];
-    if (!k || k.method === "block") continue;
+    if (!k || !roundInside(k, t)) continue;
     const rad = k.radius;
     const zone = {
       x0: isLeft(c) ? 0 : r.width - rad, x1: isLeft(c) ? rad : r.width,

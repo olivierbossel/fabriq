@@ -123,12 +123,24 @@ function ccw(points: Array<[number, number]>): Array<[number, number]> {
 }
 
 /**
+ * A solid corner block is square inside (rebated to the boards' inner faces) while the rebate's corner stays at least
+ * half a board inside its round face, up to about 2.2 board thicknesses; a larger block would be cut through there, so
+ * it is round inside too, as thick as the boards it joins (a solid ring cut from its r × r blank).
+ */
+export const blockSquareInside = (radius: number, thickness: number): boolean => radius - (radius - thickness) * Math.SQRT2 >= thickness / 2 - 1e-9;
+
+/** Whether a rounded corner is round inside too (kerf-bent, bent, or a large solid block): nothing may stand there. */
+export const roundInside = (corner: { radius: number; method: CornerMethod }, thickness: number): boolean =>
+  corner.method !== "block" || !blockSquareInside(corner.radius, thickness);
+
+/**
  * The outline seen from the front of a solid corner block (`block`): round outside, square inside against the side
- * (thickness `ts`) and the top or bottom (`th`).
+ * (thickness `ts`) and the top or bottom (`th`); a large one round inside too (`blockSquareInside`).
  */
 export function blockOutline(cab: ResolvedCabinet, c: CabinetCorner): Array<[number, number]> {
   const r = radiusAt(cab, c);
   const ts = cab.thickness;
+  if (!blockSquareInside(r, ts)) return shellOutline(cab, c);
   const th = carcassThickness(cab, isTop(c) ? "top" : "bottom");
   const at = fromCorner(cab, c);
   const pts: Array<[number, number]> = [[0, r], [ts, r], [ts, th], [r, th], ...quarter(r, r, true).slice(0, -1)];
@@ -337,7 +349,7 @@ export function backRounded(cab: Pick<ResolvedCabinet, "corners" | "thickness" |
   const key: Record<CabinetCorner, keyof Rounded> = { bottomLeft: "x0y0", bottomRight: "xLy0", topLeft: "x0yW", topRight: "xLyW" };
   for (const c of CABINET_CORNERS) {
     const k = cab.corners?.[c];
-    if (!k || k.method === "block") continue;
+    if (!k || !roundInside(k, cab.thickness)) continue;
     const radius = round1(cab.back.kind === "inset" ? k.radius - cab.thickness + grooveDepth : k.radius);
     if (radius > 0) out[key[c]] = radius;
   }

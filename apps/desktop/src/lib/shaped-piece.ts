@@ -131,7 +131,8 @@ export function triangulate(pts: Array<[number, number]>): Array<[number, number
     const [cx, cy] = pts[c]!;
     return (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
   };
-  const inside = (p: number, a: number, b: number, c: number) => cross(a, b, p) >= -1e-9 && cross(b, c, p) >= -1e-9 && cross(c, a, p) >= -1e-9;
+  // A point on the ear's two outline edges (a straight run) does not stop it; one on its new edge (c to a) does.
+  const inside = (p: number, a: number, b: number, c: number) => cross(a, b, p) > 1e-9 && cross(b, c, p) > 1e-9 && cross(c, a, p) >= -1e-9;
   const out: Array<[number, number, number]> = [];
   let guard = 0;
   while (idx.length > 3 && guard++ < n * n) {
@@ -147,15 +148,18 @@ export function triangulate(pts: Array<[number, number]>): Array<[number, number
       clipped = true;
       break;
     }
-    // Only collinear points left: drop one.
-    if (!clipped) idx.splice(0, 1);
+    if (clipped) continue;
+    // No ear: a point on a straight run is dropped (it adds no area); without one, the outline is not simple.
+    const flat = idx.findIndex((b, k) => Math.abs(cross(idx[(k + idx.length - 1) % idx.length]!, b, idx[(k + 1) % idx.length]!)) <= 1e-9);
+    if (flat < 0) break;
+    idx.splice(flat, 1);
   }
-  if (idx.length === 3) out.push(ccw ? [idx[0]!, idx[1]!, idx[2]!] : [idx[2]!, idx[1]!, idx[0]!]);
+  if (idx.length === 3 && cross(idx[0]!, idx[1]!, idx[2]!) > 1e-9) out.push(ccw ? [idx[0]!, idx[1]!, idx[2]!] : [idx[2]!, idx[1]!, idx[0]!]);
   return out;
 }
 
 /** Arcs are drawn smooth: two side faces whose normals are this close (degrees) share the normal at their common edge. */
-const SMOOTH_ANGLE = 20;
+export const SMOOTH_ANGLE = 20;
 
 /**
  * The triangles of a shaped piece (see `shapedFaces`) or of a piece with holes (cut-piece.ts), with texture coordinates in mm when a mapping is given: on each

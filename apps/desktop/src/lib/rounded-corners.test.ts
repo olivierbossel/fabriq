@@ -48,6 +48,19 @@ function meshVolume(p: PlacedPart): number {
   return vol;
 }
 
+/** How many vertex normals point against their triangle's own facing. */
+function inward(m: { positions: Float32Array; normals: Float32Array }): number {
+  const [P, N] = [m.positions, m.normals];
+  let bad = 0;
+  for (let i = 0; i < P.length; i += 9) {
+    const u = [P[i + 3]! - P[i]!, P[i + 4]! - P[i + 1]!, P[i + 5]! - P[i + 2]!];
+    const v = [P[i + 6]! - P[i]!, P[i + 7]! - P[i + 1]!, P[i + 8]! - P[i + 2]!];
+    const g = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!];
+    for (let k = 0; k < 3; k++) if (g[0]! * N[i + 3 * k]! + g[1]! * N[i + 3 * k + 1]! + g[2]! * N[i + 3 * k + 2]! < 0) bad++;
+  }
+  return bad;
+}
+
 describe("triangulating a non-convex outline", () => {
   it("covers an L shape with triangles of its area", () => {
     const L: Array<[number, number]> = [[0, 0], [100, 0], [100, 20], [20, 20], [20, 100], [0, 100]];
@@ -56,12 +69,28 @@ describe("triangulating a non-convex outline", () => {
     const sum = tris.reduce((s, [a, b, c]) => s + area([L[a]!, L[b]!, L[c]!]), 0);
     expect(sum).toBeCloseTo(area(L), 6);
   });
+
+  it("clips past points on a straight run, every triangle turning like the outline", () => {
+    // A square notch with points along its edges, and the same clockwise.
+    const U: Array<[number, number]> = [[0, 0], [10, 0], [20, 0], [30, 0], [30, 30], [20, 30], [20, 10], [10, 10], [10, 30], [0, 30], [0, 20], [0, 10]];
+    for (const pts of [U, [...U].reverse()]) {
+      const tris = triangulate(pts);
+      const sum = tris.reduce((s, [a, b, c]) => s + area([pts[a]!, pts[b]!, pts[c]!]), 0);
+      expect(sum).toBeCloseTo(area(pts), 6);
+      const turn = (t: [number, number, number]) => {
+        const [[ax, ay], [bx, by], [cx, cy]] = t.map((k) => pts[k]!) as Array<[number, number]>;
+        return Math.sign((bx! - ax!) * (cy! - ay!) - (by! - ay!) * (cx! - ax!));
+      };
+      const way = pts === U ? 1 : -1;
+      for (const t of tris) expect(turn(t)).toBe(way);
+    }
+  });
 });
 
 describe("rounded corners through the desktop", () => {
-  for (const method of ["block", "kerf", "bent"] as const) {
-    it(`makes closed solids of the curved pieces (${method}), of the outline's area times their length`, () => {
-      const b = build(consoleTable(both(120, method)));
+  for (const [method, radius] of [["block", 120], ["block", 111], ["block", 60], ["kerf", 120], ["kerf", 157], ["bent", 120], ["bent", 111]] as const) {
+    it(`makes closed solids of the curved pieces (${method}, R ${radius}), of the outline's area times their length, every triangle facing out`, () => {
+      const b = build(consoleTable(both(radius, method)));
       expect(b.manufacturable).toBe(true);
       const pieces = shaped(b);
       expect(pieces.length).toBeGreaterThan(0);
@@ -73,6 +102,7 @@ describe("rounded corners through the desktop", () => {
         expect(meshVolume(p) / want, p.source).toBeCloseTo(1, 3);
         const mesh = shapedMesh(p)!;
         expect(mesh.positions.length % 9).toBe(0);
+        expect(inward(mesh), p.source).toBe(0);
         expect(mesh.groups.map((g) => g.face)).toEqual([true, false]);
       }
     });

@@ -2,7 +2,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { PROPERTY_TIMEOUT, runs } from "./property.ts";
 import {
-  arcPoints, bendLength, cornerRadiusRange, deriveParts, downgradeDesign, downgradeDesignPath, layoutParts, machineParts, migrateDesign, migrateDesignPath,
+  arcPoints, bendLength, blockSquareInside, cornerRadiusRange, deriveParts, downgradeDesign, downgradeDesignPath, layoutParts, machineParts, migrateDesign, migrateDesignPath,
   mirrorCabinet, nestingInput, operationCounts, parseProfile, removeBoard, sampleSwissWorkshop, setCabinetSize, setCorner, setPlanCorner,
   type Cabinet, type CabinetCorner, type CompanyProfileInput, type CornerMethod, type Corners, type Design, type DesignV1Input, type PlacedPart,
 } from "../src/index.ts";
@@ -157,11 +157,17 @@ describe("rounded corners: parts", () => {
     expect(deriveParts(consoleTable({ topLeft: { radius: 150 } }), sampleSwissWorkshop).parts.some((p) => p.role === "corner_block")).toBe(true);
   });
 
-  it("the outlines: a block's section is a quarter disc less its rebate, the pieces fill the cabinet's outline", () => {
-    const r = deriveParts(consoleTable(both(100, "block")), profile);
+  it("the outlines: a small block's section is a quarter disc less its rebate, a large one a ring; the pieces fill the cabinet's outline", () => {
+    const r = deriveParts(consoleTable(both(40, "block")), profile);
     const block = layoutParts(r, profile).parts.find((p) => p.role === "corner_block")!;
     expect(block.outline!.along).toBe("y");
-    expect(area(block.outline!.points)).toBeCloseTo((Math.PI * 100 * 100) / 4 - (100 - T) * (100 - T), -1);
+    expect(blockSquareInside(40, T)).toBe(true);
+    expect(area(block.outline!.points)).toBeCloseTo((Math.PI * 40 * 40) / 4 - (40 - T) * (40 - T), -1);
+    // Square inside, its rebate's corner would cut through the round face: the block is round inside too, as thick as the boards.
+    expect(blockSquareInside(100, T)).toBe(false);
+    const large = layoutParts(deriveParts(consoleTable(both(100, "block")), profile), profile).parts.find((p) => p.role === "corner_block")!;
+    expect(area(large.outline!.points)).toBeCloseTo((Math.PI / 4) * (100 * 100 - 81 * 81), -1);
+    expect(large).toMatchObject({ dx: 100, dz: 100 });
     const bent = layoutParts(deriveParts(consoleTable(both(100, "bent")), profile), profile).parts.find((p) => p.role === "bent_corner")!;
     expect(area(bent.outline!.points)).toBeCloseTo((Math.PI / 4) * (100 * 100 - 81 * 81), -1);
     const strip = layoutParts(deriveParts(consoleTable(both(100, "kerf")), profile), profile).parts.find((p) => p.bent)!;
@@ -210,8 +216,9 @@ describe("rounded corners: checks", () => {
     const withDoor = (method: CornerMethod) => consoleTable({ topLeft: { radius: 100, method } }, { columns: [{ id: "col0", root: { id: "sec0", front: { kind: "hinged_left" } } }] });
     expect(codes(withDoor("bent"))).toContain("corner_clash");
     expect(codes(withDoor("kerf"))).toContain("corner_clash");
-    // A block keeps the inside square.
-    expect(codes(withDoor("block"))).not.toContain("corner_clash");
+    // A small block keeps the inside square; a large one is round inside too.
+    expect(codes(withDoor("block"))).toContain("corner_clash");
+    expect(codes(consoleTable({ topLeft: { radius: 40, method: "block" } }, { columns: [{ id: "col0", root: { id: "sec0", front: { kind: "hinged_left" } } }] }))).not.toContain("corner_clash");
     const shelf = consoleTable({ topLeft: { radius: 100, method: "kerf" } }, { columns: [{ id: "col0", root: { id: "sec0", elements: [{ id: "s1", type: "shelf", mount: "fixed", at: 750 }] } }] });
     expect(codes(shelf)).toContain("corner_clash");
   });

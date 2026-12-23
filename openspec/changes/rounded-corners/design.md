@@ -22,6 +22,7 @@ The sloped top (`shaped-units`) brought the first non-rectangular pieces: `Place
 
 ### Parts and machining
 - Blocks (`corner_block`: length = depth, width = thickness = r, the profile's `blockBoardId` or the sides' board) and shells (`bent_corner`: length = the bend, width = depth) are listed but not nested.
+- A block is square inside (rebated to the boards' inner faces) while the rebate's corner stays at least t/2 inside its round face (`blockSquareInside`: r − (r − t)·√2 ≥ t/2, about r ≤ 2.2 t). A larger block would be cut through there, so it is round inside too, t thick like the boards it joins (a solid ring cut from its r × r blank), and nothing may stand in its curve either (`roundInside`).
 - Joints between two boards that meet in a curve, and every joint with a kerf-bent strip, are glued or fixed by hand (`corner_joints`, info). Machining skips them likewise; a strip is machined flat (`stripOperations`): its back groove along it and its kerfs across it (`kerf` grooves), so its counts match its line.
 - The cabinet back follows corners round inside: radius r − t + groove depth in a groove, r nailed on.
 
