@@ -5,7 +5,7 @@ import {
   addPlinth, isRaised, holdsCarcass, missingBoards, putBoardBack, removeCabinet, fillersOf, joinPlinth, joinTrim, onPlinth, plinthBeside, plinthRun, setPlinthRun, splitPlinth, setFiller, setTrimRun, splitTrim, trimBeside, trimRun, unitSource, updateTrim, worktopOver, pathOfRef, TEMPLATE_IDS, updateCabinet, updateElement, type Design, type PlinthEdit, type TrimRun, type DesignRef, type Element, type Front, type FrontKind, type MaterialSlot,
   type ResolvedCabinet, type TemplateId, dimensionStandard, gridHeights, gridWidths, type DimensionSystem, depthPositionOf, setDepthPosition, type DepthPosition,
   THICKNESS_KINDS, askedThickness, carcassThickness, setCabinetThickness, unitPieceBoard,
-  CABINET_CORNERS, CORNER_METHODS, PLAN_CORNERS, cornerBlocked, keepCorners, cornerRadiusRange, planRadiusRange, setCorner, setPlanCorner, type CabinetCorner, type CornerMethod,
+  CABINET_CORNERS, CORNER_METHODS, PLAN_CORNERS, cornerBlocked, frontAtCurve, frontCanBeSquare, keepCorners, cornerRadiusRange, planRadiusRange, setCorner, setPlanCorner, type CabinetCorner, type CornerMethod,
 } from "@timbr/engine";
 import {
   ArrowLeft, ChevronRight, Copy, FlipHorizontal2, Layers, Move3d, PaintBucket, PanelTop, Plus, Settings2, SquareDashedBottom, SquareRoundCorner, Trash2, Wrench, type LucideIcon,
@@ -906,6 +906,19 @@ function Inspector({ sel, cabinet }: { sel: Selection; cabinet: ResolvedCabinet 
             <OptionCards label={f.position} columns={2} value={fr.position ?? "overlay"} onChange={(v) => setF({ position: v === "overlay" ? undefined : v })}
               options={[{ value: "overlay", label: f.overlay, picture: "overlay" }, { value: "inset", label: f.inset, picture: "inset" }]} />
           </Group>
+          {(() => {
+            // A front that reaches a rounded corner follows the curve, unless kept square (and nothing stands in the curve).
+            const rc = api.build.cabinets.find((x) => x.id === sel.ref.cabinetId);
+            const at = pathOfRef({ ...sel.ref, front: undefined });
+            if (!rc || !frontAtCurve(rc, at)) return null;
+            const locked = fr.followCurve !== false && !frontCanBeSquare(rc, at);
+            return (
+              <Label className="flex items-center gap-2 text-sm font-normal text-foreground" data-tip={locked ? t.corners.follow.inside : undefined}>
+                <Checkbox checked={fr.followCurve !== false} disabled={locked} onCheckedChange={(on) => setF({ followCurve: on ? undefined : false })} />
+                {t.corners.follow.label}<InfoTip label={t.corners.follow.label}>{t.corners.follow.hint}</InfoTip>
+              </Label>
+            );
+          })()}
           {hinged && (
             <Group label={f.hinges}>
               <OptionCards label={f.hinges} columns={2} value={fr.opening ?? "standard"} onChange={(v) => setF({ opening: v === "standard" ? undefined : v })}

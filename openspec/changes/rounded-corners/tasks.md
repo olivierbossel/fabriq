@@ -19,3 +19,4 @@
 - [x] 3.1 Corner handles in the elevation (drag, snap, Alt, keys, Esc, undo)
 - [x] 3.2 Corners section in the cabinet panel; plan corners in the Top and Worktop panels; Profile › Construction › Corners
 - [x] 3.3 End-to-end test `e2e/tests/corners.spec.ts`, row in `e2e/README.md`, `docs/scope/editor-ux.md`, `DESIGN.md`
+- [x] 3.4 Fronts follow the curve (`Front.followCurve`, default on): rounded leaves in parts, layout, 2D and DXF; "Follow the curve" in the door panel, "Follow / Unfollow curves" in the door menu; highlights clipped to the curves; blocked corners shown with their reason

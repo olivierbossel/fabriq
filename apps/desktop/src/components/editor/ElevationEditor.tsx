@@ -1,7 +1,7 @@
 import {
   addColumnAt, boardRoom, ceilingAt, columnMinWidth, columnRuns, columnSizeRange, elementRange, merge, moveCutout, moveElement, nudge, nudgeUpright, remove, setCabinetSize, setColumnSize, setColumnWidth, setNodeSize, setSpan,
   setHandleOffset, slopeOf, trimIdOfSource, unitSource, type Design, type DesignRef, type ResolvedCabinet, type ResolvedColumn,
-  isCabinetBoard, carcassThickness } from "@timbr/engine";
+  isCabinetBoard, carcassThickness, hasCorners, innerOutline } from "@timbr/engine";
 import { isDragPress } from "../../lib/context-menu/press";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Plus, Trash2 } from "lucide-react";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
@@ -588,7 +588,7 @@ export function ElevationEditor({ cabinet: c, ruler, onHover, pointed = null, fi
   } else if (sel.kind === "compartment" || sel.kind === "column") {
     const col = c.columns.find((x) => x.id === sel.ref.columnId);
     const n = sel.kind === "column" ? col?.root : col && findResolved(col.root, sel.ref.nodeId!);
-    if (n) overlay.push(<rect key="n-out" x={X(n.x) + 2} y={Y(n.z + n.height) + 2} width={Math.max(0, n.width * s - 4)} height={Math.max(0, n.height * s - 4)} className="fill-highlight/10 stroke-highlight" strokeWidth={2} strokeDasharray="6 4" pointerEvents="none" />);
+    if (n) overlay.push(<rect key="n-out" clipPath={hasCorners(c) ? `url(#ed-inside-${c.id})` : undefined} x={X(n.x) + 2} y={Y(n.z + n.height) + 2} width={Math.max(0, n.width * s - 4)} height={Math.max(0, n.height * s - 4)} className="fill-highlight/10 stroke-highlight" strokeWidth={2} strokeDasharray="6 4" pointerEvents="none" />);
     if (sel.kind === "column" && col && !sl) {
       // The column's top edge: drag it to set the column's height; the chevrons nudge it.
       const cx = X(col.x + col.width / 2);
@@ -664,6 +664,8 @@ export function ElevationEditor({ cabinet: c, ruler, onHover, pointed = null, fi
     <div ref={box} className="absolute inset-0 select-none" onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onCancel}>
       <svg width={size.w} height={size.h} role="img" aria-label={t.elevation.aria(c.width, c.height, c.columns.length)} className="absolute inset-0 text-2xs" strokeLinejoin="round">
         <defs>
+          {/* Rounded corners: the washes of the niches stay inside the curves (engine: innerOutline). */}
+          {hasCorners(c) && <clipPath id={`ed-inside-${c.id}`}><polygon points={innerOutline(c).map(([x, z]) => `${X(x)},${Y(z)}`).join(" ")} /></clipPath>}
           <pattern id="ed-dots" width="8" height="8" patternUnits="userSpaceOnUse">
             <circle cx="4" cy="4" r="0.9" className="fill-dimension" />
           </pattern>
@@ -675,7 +677,7 @@ export function ElevationEditor({ cabinet: c, ruler, onHover, pointed = null, fi
           {inner}
         </g>
         {/* Openings: clicking anywhere inside one opens the add popover; the pieces above take their own clicks. */}
-        <g>
+        <g clipPath={hasCorners(c) ? `url(#ed-inside-${c.id})` : undefined}>
           {targets.openings.map((o) => (
             <rect key={o.path} x={X(o.x)} y={Y(o.z + o.h)} width={Math.max(0, o.w * s)} height={Math.max(0, o.h * s)}
               fill="transparent" className={cn("cursor-pointer", hover === o.path && "fill-primary-soft/60")} data-opening={o.path}

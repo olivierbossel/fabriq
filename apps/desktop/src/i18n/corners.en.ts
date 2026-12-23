@@ -22,6 +22,8 @@ export const cornersEn = {
   } as Record<string, string>,
   /** A part list of what the corners add. */
   adds: { block: (n: number) => (n === 1 ? "1 solid block" : `${n} solid blocks`), bent: (n: number) => (n === 1 ? "1 bent shell" : `${n} bent shells`), kerf: (n: number) => (n === 1 ? "1 kerf-bent piece" : `${n} kerf-bent pieces`) },
+  /** A door at a rounded corner. */
+  follow: { label: "Follow the curve", hint: "The door is cut round where it reaches a rounded corner of the cabinet. Off: it stays square.", inside: "The corner is round inside: the door must follow it." },
   plan: {
     title: "Rounded corners seen from above",
     hint: "Rounds the corners of the top board, cut on the CNC.",

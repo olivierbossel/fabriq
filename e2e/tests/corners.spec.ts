@@ -8,18 +8,18 @@ const pane = (page: Page, name: "3D" | "Parts") => page.getByRole("radiogroup", 
 const rows = (page: Page, role: RegExp) => page.getByRole("row", { name: role });
 const corners = (page: Page) => editor(page).getByRole("group", { name: "Corners" });
 
-/** The sample project as one console: 1000 × 800 × 350, standing on its sides, one open column. */
-async function console_(page: Page) {
-  await page.evaluate(() => {
+/** The sample project as one console: 1000 × 800 × 350, standing on its sides, one open column (or as `more` says). */
+async function console_(page: Page, more: Record<string, unknown> = {}) {
+  await page.evaluate((more) => {
     const data = JSON.parse(localStorage.getItem("timbr.projects")!);
     for (const p of data.projects) {
       const design = JSON.parse(p.designJson);
-      design.meubles[0].cabinets = [{ id: "c1", width: 1000, height: 800, depth: 350, base: { kind: "none" }, back: { kind: "none" }, columns: [{ id: "col0", root: { id: "sec0" } }] }];
+      design.meubles[0].cabinets = [{ id: "c1", width: 1000, height: 800, depth: 350, base: { kind: "none" }, back: { kind: "none" }, columns: [{ id: "col0", root: { id: "sec0" } }], ...more }];
       design.meubles[0].trims = [];
       p.designJson = JSON.stringify(design);
     }
     localStorage.setItem("timbr.projects", JSON.stringify(data));
-  });
+  }, more);
   await page.reload();
 }
 
@@ -134,5 +134,50 @@ test.describe("Rounded corners", () => {
     await page.reload();
     await editor(page).getByRole("button", { name: /^Top/ }).click();
     await expect(editor(page).getByRole("group", { name: "Rounded corners seen from above" }).getByRole("textbox", { name: "Front left", exact: true })).toHaveValue("50");
+  });
+
+  test("a door follows the curve of its corner; kept square from its menu or its panel; undo; kept after a reload", async ({ app, page }) => {
+    await console_(page, { corners: { topLeft: { radius: 40, method: "block" } }, columns: [{ id: "col0", root: { id: "sec0", front: { kind: "hinged_left" } } }] });
+    const fronts = () => page.getByRole("tab", { name: "Fronts", exact: true }).click();
+    await fronts();
+    const door = page.getByRole("img", { name: /^Front elevation, / }).locator('[data-source="c1/col0/sec0/door"]').first();
+    const round = door.locator("polygon");
+    // It follows the curve: drawn as a rounded outline.
+    await expect(round.first()).toBeAttached();
+
+    // Its menu keeps it square.
+    await door.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Unfollow curves" }).click();
+    await expect(round).toHaveCount(0);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(round.first()).toBeAttached();
+    await page.getByRole("button", { name: "Redo" }).click();
+    await expect(round).toHaveCount(0);
+
+    // Its panel shows it, and follows the curve again.
+    await door.click();
+    const follow = editor(page).getByRole("checkbox", { name: "Follow the curve" });
+    await expect(follow).not.toBeChecked();
+    await follow.check();
+    await expect(round.first()).toBeAttached();
+    await door.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Unfollow curves" }).click();
+    await expect(round).toHaveCount(0);
+
+    await app.save();
+    await page.reload();
+    await fronts();
+    await expect(door).toBeVisible();
+    await expect(round).toHaveCount(0);
+    await door.click({ button: "right" });
+    await expect(page.getByRole("menuitem", { name: "Follow curves" })).toBeVisible();
+  });
+
+  test("a bottom corner on a plinth cannot be rounded, and its faded dot says why", async ({ page }) => {
+    await console_(page, { base: { kind: "plinth", height: 80 } });
+    const dot = page.getByRole("img", { name: /^Bottom left corner radius: / });
+    await expect(dot).toHaveAttribute("data-tip", /plinth/);
+    await expect(page.getByRole("slider", { name: "Bottom left corner radius" })).toHaveCount(0);
+    await expect(handle(page, "Top left")).toBeVisible();
   });
 });

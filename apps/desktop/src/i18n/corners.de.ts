@@ -19,6 +19,8 @@ export const cornersDe: typeof cornersEn = {
     column_sizes: "Spalten mit eigener Grösse", removed: "Platte entfernt", thickness: "Deckel oder Boden in anderer Stärke", closed: "Nicht alle vier kerbgebogen",
   },
   adds: { block: (n: number) => (n === 1 ? "1 Massivklotz" : `${n} Massivklötze`), bent: (n: number) => (n === 1 ? "1 Formschale" : `${n} Formschalen`), kerf: (n: number) => (n === 1 ? "1 kerbgebogenes Teil" : `${n} kerbgebogene Teile`) },
+  /** A door at a rounded corner. */
+  follow: { label: "Der Rundung folgen", hint: "Die Tür wird rund zugeschnitten, wo sie eine abgerundete Ecke des Möbels erreicht. Aus: sie bleibt eckig.", inside: "Die Ecke ist innen rund: die Tür muss ihr folgen." },
   plan: {
     title: "Abgerundete Ecken von oben",
     hint: "Rundet die Ecken der Deckplatte ab, auf der CNC gefräst.",

@@ -1,4 +1,4 @@
-import type { ResolvedCabinet } from "@timbr/engine";
+import { CABINET_CORNERS, cornerBlocked, isLeft, isTop, type ResolvedCabinet } from "@timbr/engine";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "../i18n";
 import { cornerGrips, cornerSnaps, dragRadius, gripPoint, stepRadius, withCornerRadius, type CornerGrip } from "../lib/editor/corner-grips";
@@ -93,8 +93,27 @@ export function CornerGrips({ cabinet: c, X, Y, s }: {
     api.apply(withCornerRadius(api.design, c.id, g.corner, radius, api.profile));
   };
 
+  // The corners that cannot be round: a faded dot, its reason in a tooltip (an overhanging or missing top shows none).
+  const method = api.profile.construction.corners.method;
+  const blocked = CABINET_CORNERS.filter((k) => !grips.some((g) => g.corner === k)).flatMap((k) => {
+    const why = cornerBlocked(c, k, method);
+    return why && why !== "overhang" && why !== "no_top" ? [{ corner: k, why }] : [];
+  });
+
   return (
     <g data-corner-grips="">
+      {blocked.map(({ corner, why }) => {
+        const d = LEAST_PX / s;
+        const cx = X(isLeft(corner) ? d : c.width - d);
+        const cy = Y(isTop(corner) ? c.height - d : c.baseHeight + d);
+        const reason = C.blocked[why] ?? why;
+        return (
+          <g key={corner} role="img" aria-label={`${C.handle(C.names[corner])}: ${reason}`} data-tip={reason} data-corner-blocked={corner}>
+            {/* Only the dot answers the pointer: a wider target would take the clicks meant for the boards around it. */}
+            <circle cx={cx} cy={cy} r={3.5} className="fill-transparent stroke-dimension" pointerEvents="all" strokeWidth={1.2} strokeDasharray="2 2" />
+          </g>
+        );
+      })}
       {grips.map((g) => {
         const radius = held?.corner === g.corner ? held.radius : g.radius;
         const p = gripPoint(g, radius, LEAST_PX / s);

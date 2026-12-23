@@ -1,4 +1,4 @@
-import { blockOutline, cornerSource, CABINET_CORNERS, hasCorners, kerfStrips, radiusAt, shellOutline, stripGeometry, ceilingAt, handleSegment, placeHandle, type HandlePlace, columnRuns, leafEdges, slopeOf, topAt, unitSource, uprightOf, type FrontKind, type ResolvedCabinet, type ResolvedDrawerFront, type ResolvedHandle, type ResolvedNode, carcassThickness } from "@timbr/engine";
+import { blockOutline, frontRounded, roundedRect, cornerSource, CABINET_CORNERS, hasCorners, kerfStrips, radiusAt, shellOutline, stripGeometry, ceilingAt, handleSegment, placeHandle, type HandlePlace, columnRuns, leafEdges, slopeOf, topAt, unitSource, uprightOf, type FrontKind, type ResolvedCabinet, type ResolvedDrawerFront, type ResolvedHandle, type ResolvedNode, carcassThickness } from "@timbr/engine";
 
 /**
  * The front elevation of a resolved cabinet as shapes in mm (x from the left outer face, z up from the floor): what the
@@ -330,6 +330,8 @@ function insideGeometry(c: ResolvedCabinet, sl: ReturnType<typeof slopeOf>): Omi
         const source = `${f.path}/${kind === "door" ? `door${leaf.suffix}` : kind}`;
         const out: ElevationFront = { source, kind, boardId: f.boardId, glass: f.glass, x, z, w, h, y: f.y };
         if (f.rise) out.points = [[x, z], [x + w, z], [x + w, z + e.right], [x, z + e.left]];
+        // A leaf that follows the cabinet's rounded corners (engine: leafCorners).
+        else if (leaf.corners) out.points = roundedRect(x, z, x + w, z + h, frontRounded(leaf.corners));
         if (leaf.hinge) out.hinge = leaf.hinge;
         if (kind === "door") out.opening = f.opening;
         if (leaf.hinge === "left" || leaf.hinge === "right") {

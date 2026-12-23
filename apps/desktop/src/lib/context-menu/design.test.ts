@@ -137,6 +137,29 @@ describe("the menu of a piece", () => {
     const h = resolveHandle(m.applied(), ref, profile)!.handle;
     expect(h.kind === "model" && h.offset).toBeFalsy();
   });
+  it("lets a door at a rounded corner stop following the curve and follow it again, but not where it is round inside", () => {
+    const table = (method: "block" | "bent", front: Record<string, unknown> = {}): Design => ({
+      schemaVersion: 2,
+      cabinets: [{ id: "c1", width: 1000, height: 800, depth: 350, base: { kind: "none" }, back: { kind: "none" }, corners: { topLeft: { radius: method === "block" ? 40 : 100, method } },
+        columns: [{ id: "col0", root: { id: "sec0", front: { kind: "hinged_left", ...front } } }] }],
+    } as Design);
+    const doorHit = (d: Design) => { const b = build(d); return hitOfSource(d, b, b.parts.find((p) => p.role === "door")!.sources[0]!); };
+    const block = table("block");
+    const m = menu(block, doorHit(block));
+    expect(m.find("followCurve")).toBeUndefined();
+    m.find("unfollowCurve")!.run!();
+    const square = m.applied();
+    expect(square.cabinets[0]!.columns[0]!.root.front!.followCurve).toBe(false);
+    const back = menu(square, doorHit(square));
+    expect(back.find("unfollowCurve")).toBeUndefined();
+    back.find("followCurve")!.run!();
+    expect(back.applied().cabinets[0]!.columns[0]!.root.front!).not.toHaveProperty("followCurve");
+    const bent = table("bent");
+    expect(menu(bent, doorHit(bent)).find("unfollowCurve")!.reason).toBe(en.cm.curveInside);
+    // A door far from any curve has neither.
+    const plain = menu(sampleDesign, doorHit(sampleDesign));
+    expect(plain.find("followCurve") ?? plain.find("unfollowCurve")).toBeUndefined();
+  });
   it("opens the edges of a piece, and gives them back to the rules when it has its own", () => {
     const side = { source: `${id}/sideL`, role: "side" as const };
     const hit = hitOfPiece(sampleDesign, build(sampleDesign), side, null);

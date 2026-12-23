@@ -19,6 +19,8 @@ export const cornersIt: typeof cornersEn = {
     column_sizes: "Colonne di misura propria", removed: "Pannello tolto", thickness: "Cielo o fondo di altro spessore", closed: "Non tutti e quattro curvati a intagli",
   },
   adds: { block: (n: number) => (n === 1 ? "1 blocco massiccio" : `${n} blocchi massicci`), bent: (n: number) => (n === 1 ? "1 guscio curvato" : `${n} gusci curvati`), kerf: (n: number) => (n === 1 ? "1 pezzo curvato a intagli" : `${n} pezzi curvati a intagli`) },
+  /** A door at a rounded corner. */
+  follow: { label: "Segui la curva", hint: "L’anta è tagliata arrotondata dove raggiunge un angolo arrotondato del mobile. Disattivato: resta squadrata.", inside: "L’angolo è arrotondato anche all’interno: l’anta deve seguirlo." },
   plan: {
     title: "Angoli arrotondati visti dall'alto",
     hint: "Arrotonda gli angoli del pannello del cielo, fresati sulla CNC.",

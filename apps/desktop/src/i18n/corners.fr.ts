@@ -19,6 +19,8 @@ export const cornersFr: typeof cornersEn = {
     column_sizes: "Colonnes de taille propre", removed: "Panneau retiré", thickness: "Dessus ou fond d’une autre épaisseur", closed: "Pas les quatre rainurés cintrés",
   },
   adds: { block: (n: number) => (n === 1 ? "1 bloc massif" : `${n} blocs massifs`), bent: (n: number) => (n === 1 ? "1 coque cintrée" : `${n} coques cintrées`), kerf: (n: number) => (n === 1 ? "1 pièce rainurée cintrée" : `${n} pièces rainurées cintrées`) },
+  /** A door at a rounded corner. */
+  follow: { label: "Suivre la courbe", hint: "La porte est découpée en arrondi là où elle atteint un angle arrondi du meuble. Désactivé : elle reste carrée.", inside: "L’angle est arrondi à l’intérieur : la porte doit le suivre." },
   plan: {
     title: "Coins arrondis vus de dessus",
     hint: "Arrondit les coins du panneau de dessus, découpés sur la CNC.",
