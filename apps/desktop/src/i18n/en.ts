@@ -550,8 +550,7 @@ export const en = {
     sloped_top_joints: (p) => `${p.joints} joints at the sloped top: assembled by hand, not drilled`,
     corner_unsupported: (p) => {
       const at = cornerName(p.corner);
-      return p.with === "plinth" ? `The ${at} curve needs a base of feet or none, not a plinth`
-        : p.with === "overhang" ? `The ${at} curve needs the top between the sides, without overhang`
+      return p.with === "overhang" ? `The ${at} curve needs the top between the sides, without overhang`
         : p.with === "no_top" ? `The ${at} curve needs a top`
         : p.with === "slope" ? `The ${at} curve can't follow a sloped top`
         : p.with === "column_sizes" ? `The ${at} curve needs columns of the cabinet's size`
@@ -562,6 +561,7 @@ export const en = {
     },
     corner_radius: (p) => `${cornerName(p.corner)[0]!.toUpperCase()}${cornerName(p.corner).slice(1)} curve of ${p.radius} mm: from ${p.min} to ${p.max} mm`,
     corner_clash: (p) => `Nothing can stand in the ${cornerName(p.corner)} curve, round inside: move it, or make the curve a small solid block (square inside up to about twice the board’s thickness)`,
+    front_in_curve: (p) => `The door stays square at the ${cornerName(p.corner)} curve, round inside: its corner runs into the curve. Let it follow the curve, or make it an overlay door`,
     corner_joints: (p) => `${p.joints} joints at the curves: glued or fixed by hand, not drilled`,
     kerf_radius_tight: (p) => `Tight kerf bend (${cornerName(p.corner)}, ${p.radius} mm): from ${p.min} mm it bends without risk`,
     no_board_at_thickness: (p) => `No ${p.thickness} mm board of the same panel for the ${({ side: "sides", top: "top", bottom: "bottom", upright: "uprights", divider: "dividers", shelf: "shelves", back: "back" } as Record<string, string>)[String(p.kind)] ?? p.kind}: add one to the company profile`,
@@ -606,6 +606,7 @@ export const en = {
     corner_unsupported: "curve",
     corner_radius: "radius",
     corner_clash: "curve",
+    front_in_curve: "door in curve",
     corner_joints: "hand joints",
     kerf_radius_tight: "tight bend",
     no_board_at_thickness: "thickness",

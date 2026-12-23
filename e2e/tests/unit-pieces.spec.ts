@@ -201,8 +201,8 @@ test.describe("Boards of a cabinet", () => {
 
   test("the bottom is deleted from the bar over the 3D view; undo brings it back", async ({ app, page }) => {
     await app.openSample();
-    // Its left end: a drawer front covers the middle.
-    await board(page, "bottom").click({ position: { x: 12, y: 2 } });
+    // Its left end (past the corner's radius handle): a drawer front covers the middle.
+    await board(page, "bottom").click({ position: { x: 40, y: 2 } });
     await page.getByRole("group", { name: "Piece" }).getByRole("button", { name: "Delete this piece" }).click();
     await expect(board(page, "bottom")).toHaveCount(0);
     await undo(page);

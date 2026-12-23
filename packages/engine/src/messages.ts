@@ -34,6 +34,7 @@ export type MessageCode =
   | "corner_unsupported"
   | "corner_radius"
   | "corner_clash"
+  | "front_in_curve"
   | "corner_joints"
   | "kerf_radius_tight"
   | "no_board_at_thickness";

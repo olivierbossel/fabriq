@@ -223,16 +223,16 @@ describe("intake pipeline", () => {
     expect(t.userText(1)).toContain("OUTSIDE height at the LOWER side");
   });
 
-  it("reads rounded corners, and repairs bottom corners on a plinth, with a hint", async () => {
-    const round = { ...valid, cabinets: [{ ...valid.cabinets[0]!, base: { kind: "none" }, corners: { bottomLeft: { radius: 80 }, topLeft: { radius: 120, method: "kerf" } } }] };
-    const onPlinth = { ...valid, cabinets: [{ ...valid.cabinets[0]!, base: { kind: "plinth", height: 100 }, corners: { bottomLeft: { radius: 80 } } }] };
-    const t = scripted(answer({ design: onPlinth }), answer({ design: round }));
+  it("reads rounded corners, on a plinth too, and repairs top corners under an overhang, with a hint", async () => {
+    const round = { ...valid, cabinets: [{ ...valid.cabinets[0]!, base: { kind: "plinth", height: 100 }, corners: { bottomLeft: { radius: 80 }, topLeft: { radius: 120, method: "kerf" } } }] };
+    const overhang = { ...valid, cabinets: [{ ...valid.cabinets[0]!, overhang: { front: 20 }, corners: { bottomLeft: { radius: 80 }, topLeft: { radius: 120, method: "kerf" } } }] };
+    const t = scripted(answer({ design: overhang }), answer({ design: round }));
     const r = await run(t.transport);
     expect(r.status).toBe("ok");
     if (r.status !== "ok") return;
     expect(r.design.cabinets[0]!.corners).toEqual({ bottomLeft: { radius: 80 }, topLeft: { radius: 120, method: "kerf" } });
-    expect(r.attempts[0]!.problems).toEqual([expect.objectContaining({ path: "cabinets.0.corners.bottomLeft", code: "corner_unsupported" })]);
-    expect(t.userText(1)).toContain("stands on its sides or on feet");
+    expect(r.attempts[0]!.problems).toEqual([expect.objectContaining({ path: "cabinets.0.corners.topLeft", code: "corner_unsupported" })]);
+    expect(t.userText(1)).toContain("need the top between the sides");
   });
 
   it("asks again for a board that is not in the profile", async () => {
@@ -327,6 +327,6 @@ describe("furniture requests", () => {
     const t = scripted(answer("no"), answer({ design: { schemaVersion: 1, cabinets: [] } }), answer({ design: valid }));
     await run(t.transport, { instructions: "oak fronts", locale: "fr", now: () => 0 });
     expect(t.calls).toHaveLength(3);
-    expect(createHash("sha256").update(JSON.stringify(t.calls)).digest("hex")).toBe("f8e8bfe24784c69f9ab730a778f9d16d1b2ea75e845ce5231245e50502ca993c");
+    expect(createHash("sha256").update(JSON.stringify(t.calls)).digest("hex")).toBe("d641bb114821ba22bd6fab31e851f8c9f30bfbacd6e8fca21081ce30b95e173d");
   });
 });

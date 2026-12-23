@@ -2,7 +2,7 @@ import { resolvedY } from "./depth-position.ts";
 import { partDecor } from "./textures.ts";
 import { PLAN_CORNERS, type AnyDesignInput, type Design, type PlanCorners } from "./design.ts";
 import { fasciasOf, unitSource, worktopsOf, type FrontEdge } from "./trims.ts";
-import { planRadiusMax } from "./corners.ts";
+import { bottomInset, planRadiusMax } from "./corners.ts";
 import { plinthRows } from "./plinths.ts";
 import { plinthFeet } from "./feet.ts";
 import { deriveCabinet, mergeHardware, mergeParts, type DerivedCabinet } from "./derive.ts";
@@ -68,7 +68,10 @@ function resolveWorktops(d: Design, cabinets: ResolvedCabinet[], profile: Compan
         delete cabinets[last]!.plinthFront;
         cabinets[last]!.plinthId = c.plinthFront.id;
       }
-      c.plinthFront = { ...c.plinthFront, x: Math.round((edges[first]!.left - xs[first]!) * 10) / 10, length: Math.round((edges[last]!.right - edges[first]!.left) * 10) / 10 };
+      // Its ends keep clear of a rounded bottom corner (where no filler stands beside it).
+      const il = cabinets[first]!.fillers.left ? 0 : bottomInset(cabinets[first]!, "left");
+      const ir = cabinets[last]!.fillers.right ? 0 : bottomInset(cabinets[last]!, "right");
+      c.plinthFront = { ...c.plinthFront, x: Math.round((edges[first]!.left - xs[first]! + il) * 10) / 10, length: Math.round((edges[last]!.right - edges[first]!.left - il - ir) * 10) / 10 };
     }
   }
   // The rear plinth board: one per cabinet, so that each cabinet can stand on its own; or, when the workshop chooses
@@ -93,6 +96,14 @@ function resolveWorktops(d: Design, cabinets: ResolvedCabinet[], profile: Compan
       }
     }
   }
+  // A rear board keeps clear of a rounded bottom corner at its ends, as the front one does.
+  for (const c of cabinets) {
+    if (c.base.kind !== "plinth" || c.baseHeight <= 0 || c.plinthRearIn) continue;
+    const run = cabinets.filter((k) => k.plinthRearIn === c.id);
+    const tail = run[run.length - 1] ?? c;
+    const il = bottomInset(c, "left"), ir = bottomInset(tail, "right");
+    if (il || ir) c.plinthRearRun = { x: il, length: Math.round(((c.plinthRearRun?.length ?? c.width) - il - ir) * 10) / 10 };
+  }
   // Or no rear board: adjustable feet in the corners of each cabinet, the front row behind the plinth front board.
   if (profile.construction.base.rearPlinth === "feet") {
     const fronts = new Map(cabinets.flatMap((c) => (c.plinthFront ? [[c.plinthFront.id, c.plinthFront] as const] : [])));
@@ -100,7 +111,7 @@ function resolveWorktops(d: Design, cabinets: ResolvedCabinet[], profile: Compan
       if (c.base.kind !== "plinth" || c.baseHeight <= 0) continue;
       const pf = c.plinthId ? fronts.get(c.plinthId) : undefined;
       const board = pf ? profile.boards.find((b) => b.id === (pf.boardId ?? c.carcassBoardId)) : undefined;
-      c.plinthFeet = plinthFeet(c.width, Math.min(...c.columns.map((col) => col.depth)), c.base.setback + (board?.thickness ?? 0), c.feet);
+      c.plinthFeet = plinthFeet(c.width, Math.min(...c.columns.map((col) => col.depth)), c.base.setback + (board?.thickness ?? 0), c.feet, { left: bottomInset(c, "left"), right: bottomInset(c, "right") });
     }
   }
   for (const w of worktopsOf(d)) {

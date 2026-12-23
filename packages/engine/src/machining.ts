@@ -9,6 +9,7 @@ import type { PartLine, PartOperations, PartRole } from "./parts.ts";
 import type { CompanyProfile } from "./profile.ts";
 import { round1 } from "./units.ts";
 import { CABINET_CORNERS } from "./design.ts";
+import { hingeClear } from "./corners.ts";
 import { leafEdges, leafHingeHeight, radians } from "./slope.ts";
 
 /**
@@ -580,7 +581,7 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
             const count = leafHinges(profile, f, hingeLength, door.dx, false).count;
             const cupX = hingedOnLeft ? lo(door, "x") + h.cupEdgeDistance : hi(door, "x") - h.cupEdgeDistance;
             const vertical = hingedOnLeft ? left : right;
-            for (const zc of hingeCentres(hingeLength, count, h.endDistance)) {
+            for (const zc of hingeCentres(hingeLength, count, h.endDistance, edges ? undefined : hingeClear(cab, f, leaf))) {
               // The plate screws into the hinge-side board: a hinge stays where its holes are on that board.
               const z = vertical ? onBoard(door.z + zc, vertical, "z", h.plateHoles === 2 ? h.plateHoleSpacing / 2 : 0, m.screwHoles.diameter / 2) : door.z + zc;
               if (!f.glass) addBore(door, { at: [cupX, hi(door, "y"), z], dir: [0, -1, 0], diameter: h.cupDiameter, depth: h.cupDepth, through: false, purpose: "hinge_cup" });
@@ -593,7 +594,7 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
             const count = leafHinges(profile, f, round1(door.dx), door.dx, true).count;
             const cupZ = atTop ? hi(door, "z") - h.cupEdgeDistance : lo(door, "z") + h.cupEdgeDistance;
             const horizontal = atTop ? above : below;
-            for (const xc of hingeCentres(door.dx, count, h.endDistance)) {
+            for (const xc of hingeCentres(door.dx, count, h.endDistance, hingeClear(cab, f, leaf))) {
               const x = horizontal ? onBoard(door.x + xc, horizontal, "x", h.plateHoles === 2 ? h.plateHoleSpacing / 2 : 0, m.screwHoles.diameter / 2) : door.x + xc;
               if (!f.glass) addBore(door, { at: [x, hi(door, "y"), cupZ], dir: [0, -1, 0], diameter: h.cupDiameter, depth: h.cupDepth, through: false, purpose: "hinge_cup" });
               const plate = h.plateHoles === 1 ? [x] : h.plateHoles === 2 ? [x - h.plateHoleSpacing / 2, x + h.plateHoleSpacing / 2] : [];

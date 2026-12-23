@@ -2,7 +2,7 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { PROPERTY_TIMEOUT, runs } from "./property.ts";
 import {
-  arcPoints, bendLength, blockSquareInside, cabinetOutline, innerOutline, frontAtCurve, frontCanBeSquare, cornerRadiusRange, deriveParts, downgradeDesign, downgradeDesignPath, layoutParts, machineParts, migrateDesign, migrateDesignPath,
+  arcPoints, bendLength, blockSquareInside, cabinetOutline, innerOutline, insideOutline, hingeCentres, hingeClear, baseFeet, plinthFeet, frontAtCurve, frontCanBeSquare, cornerRadiusRange, deriveParts, downgradeDesign, downgradeDesignPath, layoutParts, machineParts, migrateDesign, migrateDesignPath,
   keepCorners, machiningFrame, mirrorCabinet, nestingInput, toLocal, updateCabinet, operationCounts, parseProfile, removeBoard, sampleSwissWorkshop, setCabinetSize, setCorner, setPlanCorner,
   type Cabinet, type CabinetCorner, type CompanyProfileInput, type CornerMethod, type Corners, type Design, type DesignV1Input, type PlacedPart,
 } from "../src/index.ts";
@@ -187,7 +187,8 @@ describe("rounded corners: parts", () => {
 describe("rounded corners: checks", () => {
   it("refuses what cannot be built, and keeps the corner square", () => {
     const params = (d: Design) => deriveParts(d, profile).messages.filter((m) => m.code === "corner_unsupported").map((m) => m.params.with);
-    expect(params(consoleTable({ bottomLeft: { radius: 60 } }, { base: { kind: "plinth", height: 80 } }))).toEqual(["plinth"]);
+    // A plinth does not stop a bottom corner (it keeps clear of the curve).
+    expect(params(consoleTable({ bottomLeft: { radius: 60 } }, { base: { kind: "plinth", height: 80 } }))).toEqual([]);
     expect(params(consoleTable({ topLeft: { radius: 60 } }, { top: { kind: "board", overhang: { front: 20 } } }))).toEqual(["overhang"]);
     expect(params(consoleTable({ topLeft: { radius: 60 } }, { top: { kind: "none" } }))).toEqual(["no_top"]);
     expect(params(consoleTable({ topLeft: { radius: 60 } }, { top: { kind: "board", slope: { low: "left", height: 600 } } }))).toEqual(["slope"]);
@@ -195,7 +196,7 @@ describe("rounded corners: checks", () => {
     expect(params(consoleTable({ topLeft: { radius: 60 } }, { removed: ["sideL"] }))).toEqual(["removed"]);
     const all: Corners = { topLeft: { radius: 100, method: "kerf" }, topRight: { radius: 100, method: "kerf" }, bottomLeft: { radius: 100, method: "kerf" }, bottomRight: { radius: 100, method: "kerf" } };
     expect(params(consoleTable(all))).toEqual(["closed"]);
-    const refused = deriveParts(consoleTable({ bottomLeft: { radius: 60 } }, { base: { kind: "plinth", height: 80 } }), profile);
+    const refused = deriveParts(consoleTable({ topLeft: { radius: 60 } }, { removed: ["sideL"] }), profile);
     expect(refused.parts.some((p) => p.role === "corner_block")).toBe(false);
     expect(refused.manufacturable).toBe(false);
   });
@@ -212,14 +213,21 @@ describe("rounded corners: checks", () => {
     expect(codes(consoleTable({ topLeft: { radius: 200, method: "kerf" } }))).not.toContain("kerf_radius_tight");
   });
 
-  it("nothing may stand in a corner round inside: a door, a shelf in the curve", () => {
+  it("nothing may stand in a corner round inside; a door kept square there is only warned about when inset", () => {
     // A door kept square (a door follows the curve by default: see below).
-    const withDoor = (method: CornerMethod) => consoleTable({ topLeft: { radius: 100, method } }, { columns: [{ id: "col0", root: { id: "sec0", front: { kind: "hinged_left", followCurve: false } } }] });
-    expect(codes(withDoor("bent"))).toContain("corner_clash");
-    expect(codes(withDoor("kerf"))).toContain("corner_clash");
-    // A small block keeps the inside square; a large one is round inside too.
-    expect(codes(withDoor("block"))).toContain("corner_clash");
-    expect(codes(consoleTable({ topLeft: { radius: 40, method: "block" } }, { columns: [{ id: "col0", root: { id: "sec0", front: { kind: "hinged_left", followCurve: false } } }] }))).not.toContain("corner_clash");
+    const withDoor = (method: CornerMethod, radius = 100, position?: "inset") =>
+      consoleTable({ topLeft: { radius, method } }, { columns: [{ id: "col0", root: { id: "sec0", front: { kind: "hinged_left", followCurve: false, ...(position ? { position } : {}) } } }] });
+    for (const method of ["bent", "kerf", "block"] as const) {
+      // Overlay: it stands in front of the curve.
+      expect(codes(withDoor(method))).not.toContain("corner_clash");
+      expect(codes(withDoor(method))).not.toContain("front_in_curve");
+      // Inset: it runs into the curve (a large block is round inside too).
+      const inset = deriveParts(withDoor(method, 100, "inset"), profile);
+      expect(inset.messages.find((m) => m.code === "front_in_curve")?.level).toBe("warning");
+      expect(inset.messages.map((m) => m.code)).not.toContain("corner_clash");
+    }
+    // A small block keeps the inside square.
+    expect(codes(withDoor("block", 40, "inset"))).not.toContain("front_in_curve");
     const shelf = consoleTable({ topLeft: { radius: 100, method: "kerf" } }, { columns: [{ id: "col0", root: { id: "sec0", elements: [{ id: "s1", type: "shelf", mount: "fixed", at: 750 }] } }] });
     expect(codes(shelf)).toContain("corner_clash");
   });
@@ -241,9 +249,11 @@ describe("rounded corners: edits", () => {
   });
 
   it("a corner that cannot be round has no range, and is not set", () => {
-    const d = consoleTable({}, { base: { kind: "plinth", height: 80 } });
-    expect(cornerRadiusRange(d, "c1", "bottomLeft", profile)).toBeNull();
-    expect(setCorner(d, "c1", "bottomLeft", { radius: 60 }, profile)).toBe(d);
+    const d = consoleTable({}, { top: { kind: "none" } });
+    expect(cornerRadiusRange(d, "c1", "topLeft", profile)).toBeNull();
+    expect(setCorner(d, "c1", "topLeft", { radius: 60 }, profile)).toBe(d);
+    // On a plinth, a bottom corner can be round.
+    expect(cornerRadiusRange(consoleTable({}, { base: { kind: "plinth", height: 80 } }), "c1", "bottomLeft", profile)).not.toBeNull();
   });
 
   it("the other corner on the same board leaves room", () => {
@@ -273,8 +283,9 @@ describe("rounded corners: edits", () => {
     const d = consoleTable({ topLeft: { radius: 100 }, bottomLeft: { radius: 100, method: "kerf" } });
     const overhang = updateCabinet(d, "c1", { top: { kind: "board", overhang: { front: 20 } } });
     expect(keepCorners(overhang, "c1", profile).cabinets[0]!.corners).toEqual({ bottomLeft: { radius: 100, method: "kerf" } });
+    // A plinth keeps the bottom curves.
     const plinth = updateCabinet(d, "c1", { base: { kind: "plinth", height: 100 } });
-    expect(keepCorners(plinth, "c1", profile).cabinets[0]!.corners).toEqual({ topLeft: { radius: 100 } });
+    expect(keepCorners(plinth, "c1", profile).cabinets[0]!.corners).toEqual(d.cabinets[0]!.corners);
     for (const x of [overhang, plinth]) expect(codes(keepCorners(x, "c1", profile))).not.toContain("corner_unsupported");
     expect(keepCorners(d, "c1", profile)).toBe(d);
   });
@@ -386,10 +397,12 @@ describe("rounded corners: fronts follow the curve", () => {
     expect(block.cabinets[0]!.columns[0]!.root.front!.leaves[0]!.corners).toBeUndefined();
   });
 
-  it("kept square, a door is refused in a curve round inside", () => {
+  it("kept square, a door stays square in a curve round inside: overlay without a word, inset with a warning", () => {
     const d = withDoor({ topLeft: { radius: 100, method: "bent" } }, { followCurve: false });
-    expect(codes(d)).toContain("corner_clash");
+    expect(deriveParts(d, profile).manufacturable).toBe(true);
+    expect(codes(d)).not.toContain("front_in_curve");
     expect(deriveParts(d, profile).parts.find((p) => p.role === "door")!.rounded).toBeUndefined();
+    expect(codes(withDoor({ topLeft: { radius: 100, method: "bent" } }, { followCurve: false, position: "inset" }))).toContain("front_in_curve");
   });
 
   it("tells whether a front reaches a curve, and whether it may stay square", () => {
@@ -399,7 +412,8 @@ describe("rounded corners: fronts follow the curve", () => {
     expect(frontCanBeSquare(block, "c1/col0/sec0")).toBe(true);
     const bent = at(withDoor({ topLeft: { radius: 100, method: "bent" } }));
     expect(frontAtCurve(bent, "c1/col0/sec0")).toBe(true);
-    expect(frontCanBeSquare(bent, "c1/col0/sec0")).toBe(false);
+    expect(frontCanBeSquare(bent, "c1/col0/sec0")).toBe(true);
+    expect(frontCanBeSquare(at(withDoor({ topLeft: { radius: 100, method: "bent" } }, { position: "inset" })), "c1/col0/sec0")).toBe(false);
     const square = at(withDoor({}));
     expect(frontAtCurve(square, "c1/col0/sec0")).toBe(false);
     expect(frontAtCurve(block, "c1/col0/nothing")).toBe(false);
@@ -424,3 +438,85 @@ describe("rounded corners: outlines for highlights", () => {
     expect(area(inner)).toBeCloseTo((1000 - 2 * T) * (800 - 2 * T) - (1 - Math.PI / 4) * 81 * 81, -2);
   });
 });
+
+describe("rounded bottom corners on a plinth, and feet clear of the curves", () => {
+  const onPlinth = (corners: Corners, more: Partial<Cabinet> = {}) => consoleTable(corners, { base: { kind: "plinth", height: 80 }, ...more });
+  const perCabinet = parseProfile(profileWith((p) => { p.construction.base.rearPlinth = "cabinet"; }));
+
+  it("the plinth front starts where the bottom is flat, under the curve", () => {
+    const r = deriveParts(onPlinth({ bottomLeft: { radius: 60, method: "block" } }), profile);
+    expect(r.manufacturable).toBe(true);
+    expect(r.cabinets[0]!.plinthFront).toMatchObject({ x: 60, length: 940 });
+    const placed = layoutParts(r, profile).parts.filter((p) => p.role === "plinth");
+    expect(Math.min(...placed.map((p) => p.x))).toBe(60);
+  });
+
+  it("a plinth front under a row keeps clear of the curve at its end only", () => {
+    const d: Design = { schemaVersion: 2, cabinets: [
+      { id: "c1", width: 600, height: 800, depth: 350, base: { kind: "plinth", height: 80 }, back: { kind: "none" }, columns: [{ id: "col0", root: { id: "sec0" } }] },
+      { id: "c2", width: 600, height: 800, depth: 350, base: { kind: "plinth", height: 80 }, back: { kind: "none" }, corners: { bottomRight: { radius: 80, method: "block" } }, columns: [{ id: "col0", root: { id: "sec0" } }] },
+    ] };
+    const r = deriveParts(d, profile);
+    expect(r.cabinets[0]!.plinthFront).toMatchObject({ x: 0, length: 1120 });
+  });
+
+  it("the rear plinth board is shorter by the curves too", () => {
+    const r = deriveParts(onPlinth({ bottomLeft: { radius: 60, method: "block" }, bottomRight: { radius: 40, method: "block" } }), perCabinet);
+    expect(r.cabinets[0]!.plinthRearRun).toEqual({ x: 60, length: 900 });
+    const rear = layoutParts(r, perCabinet).parts.find((p) => p.source === "c1/plinthRear")!;
+    expect(rear.x).toBe(60);
+  });
+
+  it("feet behind the plinth and feet of a cabinet on feet stand where the bottom is flat", () => {
+    const r = deriveParts(onPlinth({ bottomLeft: { radius: 100, method: "block" } }), profile);
+    const xs = r.cabinets[0]!.plinthFeet!.at.map((f) => f.x);
+    expect(Math.min(...xs)).toBe(150);
+    expect(Math.max(...xs)).toBe(950);
+    expect(plinthFeet(1000, 350, 70).at[0]!.x).toBe(50);
+    expect(baseFeet(1000, 350, 4, { left: 100, right: 0 }).map((f) => f.x)).toEqual([150, 950, 150, 950]);
+    expect(baseFeet(1000, 350, 6).map((f) => f.x)).toEqual([50, 500, 950, 50, 500, 950]);
+  });
+
+  it("a niche's outline runs along the inside of a curve round inside", () => {
+    const cab = deriveParts(consoleTable({ topLeft: { radius: 100, method: "kerf" } }), profile).cabinets[0]!;
+    const pts = insideOutline(cab, T, T, 1000 - T, 800 - T);
+    expect(pts.length).toBeGreaterThan(4);
+    for (const [x, z] of pts) if (x < 100 && z > 700) expect(Math.hypot(x - 100, z - 700)).toBeCloseTo(100 - T, 0);
+    expect(insideOutline(cab, 400, T, 600, 300)).toHaveLength(4);
+  });
+});
+
+describe("hinges keep clear of rounded corners", () => {
+  const withDoor = (corners: Corners, front: Record<string, unknown> = {}) =>
+    consoleTable(corners, { columns: [{ id: "col0", root: { id: "sec0", front: { kind: "hinged_left", ...front } } }] });
+
+  it("on the straight part of the hinge edge, as on a door of that length", () => {
+    expect(hingeCentres(700, 2, 100)).toEqual([100, 600]);
+    expect(hingeCentres(700, 2, 100, { start: 0, end: 150 })).toEqual([100, 450]);
+    expect(hingeCentres(700, 3, 100, { start: 100, end: 100 })).toEqual([200, 350, 500]);
+  });
+
+  it("a door at a rounded corner: its hinge edge is clear of the curve at that end, followed or kept square", () => {
+    for (const front of [{}, { followCurve: false }]) {
+      const r = deriveParts(withDoor({ topLeft: { radius: 150, method: "kerf" } }, front), profile);
+      const f = r.cabinets[0]!.columns[0]!.root.front!;
+      const clear = hingeClear(r.cabinets[0]!, f, f.leaves[0]!);
+      expect(clear.start).toBe(0);
+      expect(clear.end).toBeGreaterThan(140);
+    }
+    // The corner on the other side is not on its hinge edge.
+    const r = deriveParts(withDoor({ topRight: { radius: 150, method: "kerf" } }), profile);
+    const f = r.cabinets[0]!.columns[0]!.root.front!;
+    expect(hingeClear(r.cabinets[0]!, f, f.leaves[0]!)).toEqual({ start: 0, end: 0 });
+  });
+
+  it("the cups are drilled lower on a door under a rounded top corner", () => {
+    const cups = (d: Design) => {
+      const r = deriveParts(d, profile);
+      const door = machineParts(r, profile).pieces.find((p) => p.piece.source === "c1/col0/sec0/door")!;
+      return door.operations.filter((o) => o.kind === "bore" && o.purpose === "hinge_cup").map((o) => (o.kind === "bore" ? [o.x, o.y] : [])).flat();
+    };
+    expect(cups(withDoor({ topLeft: { radius: 150, method: "kerf" } }))).not.toEqual(cups(withDoor({})));
+  });
+});
+

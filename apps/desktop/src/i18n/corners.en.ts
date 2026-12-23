@@ -17,13 +17,13 @@ export const cornersEn = {
   },
   /** Why a corner cannot be round (engine: cornerBlocked). */
   blocked: {
-    no_top: "No top", overhang: "Top laid on with an overhang", slope: "Sloped top", plinth: "On a plinth: put it on feet or on the floor",
+    no_top: "No top", overhang: "Top laid on with an overhang", slope: "Sloped top",
     column_sizes: "Columns of their own size", removed: "Board taken out", thickness: "Top or bottom of another thickness", closed: "Not all four kerf-bent",
   } as Record<string, string>,
   /** A part list of what the corners add. */
   adds: { block: (n: number) => (n === 1 ? "1 solid block" : `${n} solid blocks`), bent: (n: number) => (n === 1 ? "1 bent shell" : `${n} bent shells`), kerf: (n: number) => (n === 1 ? "1 kerf-bent piece" : `${n} kerf-bent pieces`) },
   /** A door at a rounded corner. */
-  follow: { label: "Follow the curve", hint: "The door is cut round where it reaches a rounded corner of the cabinet. Off: it stays square.", inside: "The corner is round inside: the door must follow it." },
+  follow: { label: "Follow the curve", hint: "The door is cut round where it reaches a rounded corner of the cabinet. Off: it stays square.", inside: "Kept square, its corner runs into the curve, round inside: a warning until it follows the curve or overlays the carcass." },
   plan: {
     title: "Rounded corners seen from above",
     hint: "Rounds the corners of the top board, cut on the CNC.",

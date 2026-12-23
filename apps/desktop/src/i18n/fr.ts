@@ -543,8 +543,7 @@ export const fr: Messages = {
     sloped_top_joints: (p) => `${p.joints} assemblages au dessus incliné${_}: montés à la main, sans perçage`,
     corner_unsupported: (p) => {
       const at = cornerName(p.corner);
-      return p.with === "plinth" ? `L’arrondi ${at} demande un caisson sur pieds ou sans socle`
-        : p.with === "overhang" ? `L’arrondi ${at} demande un dessus entre les côtés, sans débord`
+      return p.with === "overhang" ? `L’arrondi ${at} demande un dessus entre les côtés, sans débord`
         : p.with === "no_top" ? `L’arrondi ${at} demande un dessus`
         : p.with === "slope" ? `L’arrondi ${at} ne peut pas suivre un dessus incliné`
         : p.with === "column_sizes" ? `L’arrondi ${at} demande des colonnes à la taille du caisson`
@@ -555,6 +554,7 @@ export const fr: Messages = {
     },
     corner_radius: (p) => `Arrondi ${cornerName(p.corner)} de ${p.radius} mm${_}: de ${p.min} à ${p.max} mm`,
     corner_clash: (p) => `Rien ne peut se trouver dans l’arrondi ${cornerName(p.corner)}, rond à l’intérieur${_}: déplacez-le, ou faites un petit arrondi en bloc massif (angle droit à l’intérieur jusqu’à environ deux fois l’épaisseur du panneau)`,
+    front_in_curve: (p) => `La porte reste carrée à l’arrondi ${cornerName(p.corner)}, rond à l’intérieur${_}: son angle entre dans l’arrondi. Laissez-la suivre la courbe, ou faites-en une porte en applique`,
     corner_joints: (p) => `${p.joints} assemblages aux arrondis${_}: collés ou fixés à la main, sans perçage`,
     kerf_radius_tight: (p) => `Cintrage serré (${cornerName(p.corner)}, ${p.radius} mm)${_}: dès ${p.min} mm il se plie sans risque`,
     no_board_at_thickness: (p) => `Aucun panneau de ${p.thickness}${_}mm du même type pour ${({ side: "les côtés", top: "le dessus", bottom: "le fond", upright: "les montants", divider: "les séparations", shelf: "les rayons", back: "le dos" } as Record<string, string>)[String(p.kind)] ?? p.kind}${_}: ajoutez-le au profil d’entreprise`,
@@ -598,6 +598,7 @@ export const fr: Messages = {
     corner_unsupported: "arrondi",
     corner_radius: "rayon",
     corner_clash: "arrondi",
+    front_in_curve: "porte dans l’arrondi",
     corner_joints: "assemblage manuel",
     kerf_radius_tight: "cintrage serré",
     no_board_at_thickness: "épaisseur",

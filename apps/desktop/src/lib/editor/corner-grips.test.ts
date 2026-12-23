@@ -13,9 +13,11 @@ const grips = (d: Design) => cornerGrips(d, resolved(d), profile);
 const grip = (d: Design, corner: CornerGrip["corner"]) => grips(d).find((g) => g.corner === corner)!;
 
 describe("corner handles", () => {
-  it("offers the four corners of a console, only the top ones on a plinth, none under a top laid on with an overhang", () => {
+  it("offers the four corners of a console, on a plinth too (the bottom ones over it), none under a top laid on with an overhang", () => {
     expect(grips(consoleTable()).map((g) => g.corner)).toEqual(["topLeft", "topRight", "bottomLeft", "bottomRight"]);
-    expect(grips(consoleTable({ base: { kind: "plinth", height: 100 } })).map((g) => g.corner)).toEqual(["topLeft", "topRight"]);
+    const plinth = grips(consoleTable({ base: { kind: "plinth", height: 100 } }));
+    expect(plinth.map((g) => g.corner)).toEqual(["topLeft", "topRight", "bottomLeft", "bottomRight"]);
+    expect(plinth.find((g) => g.corner === "bottomLeft")!.at).toEqual({ x: 0, z: 100 });
     expect(grips(consoleTable({ top: { kind: "board", overhang: { front: 20 } } })).map((g) => g.corner)).toEqual(["bottomLeft", "bottomRight"]);
   });
 

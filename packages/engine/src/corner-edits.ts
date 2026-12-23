@@ -18,7 +18,7 @@ export function cornerBlocked(cab: ResolvedCabinet, corner: CabinetCorner, metho
     if (cab.top.kind === "none") return "no_top";
     if (cab.top.kind === "on") return "overhang";
     if (cab.top.slope) return "slope";
-  } else if (cab.base.kind === "plinth" && cab.baseHeight > 0) return "plinth";
+  }
   if (cab.columns.some((c) => c.height !== cab.height || c.depth !== cab.depth)) return "column_sizes";
   const removed = new Set(cab.removed ?? []);
   if (removed.has(`${cab.id}/${isTop(corner) ? "top" : "bottom"}`) || removed.has(`${cab.id}/${isLeft(corner) ? "sideL" : "sideR"}`)) return "removed";

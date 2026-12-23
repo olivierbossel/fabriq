@@ -46,6 +46,20 @@ describe("hardware in the 3D scene", () => {
     expect(feet.every((f) => f.center[1] === 50 && f.size[1] === 100)).toBe(true);
   });
 
+  it("keeps the feet clear of rounded bottom corners, on feet or behind a plinth", () => {
+    const xs = (base: Record<string, unknown>) => {
+      const b2 = build({ schemaVersion: 2, cabinets: [{ id: "c1", width: 1000, height: 800, depth: 350, base, back: { kind: "none" }, corners: { bottomLeft: { radius: 120 }, bottomRight: { radius: 80 } }, columns: [{ id: "col0", root: { id: "sec0" } }] }] } as DesignInput);
+      const x0 = b2.layout.parts.reduce((m, p) => Math.min(m, p.x), Infinity);
+      return sceneFittings(b2, profile).filter((f) => f.axis === "y").map((f) => f.center[0] - x0);
+    };
+    for (const base of [{ kind: "feet", height: 100 }, { kind: "plinth", height: 100, setback: 30 }]) {
+      const at = xs(base);
+      expect(at.length).toBeGreaterThan(0);
+      expect(Math.min(...at)).toBeCloseTo(50 + 120, 0);
+      expect(Math.max(...at)).toBeCloseTo(1000 - 50 - 80, 0);
+    }
+  });
+
   it("stands a cabinet on a plinth on feet behind the plinth front, as many as the list counts", () => {
     const d = parseDesign(sampleDesign);
     d.cabinets[0]!.base = { kind: "plinth", height: 100, setback: 30 };

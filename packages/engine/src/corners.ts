@@ -325,6 +325,27 @@ export function leafCorners(
   return Object.keys(out).length ? out : undefined;
 }
 
+/** The radius of the cabinet's rounded bottom corner on `side`, else 0: the plinth and the feet keep clear of it. */
+export function bottomInset(cab: Pick<ResolvedCabinet, "corners">, side: "left" | "right"): number {
+  return cab.corners?.[side === "left" ? "bottomLeft" : "bottomRight"]?.radius ?? 0;
+}
+
+/**
+ * How much of a leaf's hinge edge is in a curve at each end (`start`: the bottom of a door, the left of a flap), mm:
+ * the radius its corner there has or would have following the curve, kept square or not. The hinges keep clear of it.
+ */
+export function hingeClear(
+  cab: Pick<ResolvedCabinet, "corners" | "thickness" | "width" | "height" | "baseHeight" | "pieces">,
+  f: { position: "overlay" | "inset"; z: number; height: number },
+  leaf: { x: number; width: number; hinge: "left" | "right" | "top" | "bottom" | null },
+): { start: number; end: number } {
+  const k = leaf.hinge ? leafCorners(cab, f, leaf) : undefined;
+  if (!k) return { start: 0, end: 0 };
+  const [a, b]: [CabinetCorner, CabinetCorner] =
+    leaf.hinge === "left" ? ["bottomLeft", "topLeft"] : leaf.hinge === "right" ? ["bottomRight", "topRight"] : leaf.hinge === "top" ? ["topLeft", "topRight"] : ["bottomLeft", "bottomRight"];
+  return { start: k[a] ?? 0, end: k[b] ?? 0 };
+}
+
 /** The front of compartment `path` reaches a rounded corner: it can follow the curve or stay square. */
 export function frontAtCurve(cab: ResolvedCabinet, path: string): boolean {
   const f = cabinetNodes(cab).find((n) => n.path === path)?.front;
@@ -332,12 +353,13 @@ export function frontAtCurve(cab: ResolvedCabinet, path: string): boolean {
 }
 
 /**
- * The front of compartment `path` may stay square: no corner that is round inside too (kerf-bent or bent) reaches its
- * opening, where a square front would stand in the curve.
+ * The front of compartment `path` may stay square without a warning: an overlay front always (it stands in front of the
+ * curve), an inset one unless a corner that is round inside too (kerf-bent or bent) reaches its opening.
  */
 export function frontCanBeSquare(cab: ResolvedCabinet, path: string): boolean {
   const node = cabinetNodes(cab).find((n) => n.path === path);
   if (!node) return false;
+  if (node.front?.position !== "inset") return true;
   return CABINET_CORNERS.every((c) => {
     const k = cab.corners?.[c];
     if (!k || !roundInside(k, cab.thickness)) return true;
@@ -357,6 +379,17 @@ export function cabinetOutline(cab: Pick<ResolvedCabinet, "corners" | "width" | 
   const r = (c: CabinetCorner) => (cab.corners?.[c] ? cab.corners[c]!.radius + grow : 0);
   const bottom = cab.corners?.bottomLeft || cab.corners?.bottomRight ? cab.baseHeight : 0;
   return roundedRect(-grow, bottom - grow, cab.width + grow, cab.height + grow, { x0y0: r("bottomLeft"), xLy0: r("bottomRight"), x0yW: r("topLeft"), xLyW: r("topRight") });
+}
+
+/**
+ * A rectangle inside the carcass (a niche, x0..x1 × z0..z1 seen from the front), rounded where it reaches a corner that
+ * is round inside, parallel to the curve: its outline for a highlight.
+ */
+export function insideOutline(
+  cab: Pick<ResolvedCabinet, "corners" | "thickness" | "width" | "height" | "baseHeight" | "pieces">, x0: number, z0: number, x1: number, z1: number,
+): Array<[number, number]> {
+  const k = leafCorners(cab, { position: "inset", z: z0, height: z1 - z0 }, { x: x0, width: x1 - x0 });
+  return roundedRect(x0, z0, x1, z1, k ? frontRounded(k) : {});
 }
 
 /** The inside of the carcass seen from the front (x, z): between its boards, round where a corner is round inside. */

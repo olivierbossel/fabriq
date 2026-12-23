@@ -542,8 +542,7 @@ export const it: Messages = {
     sloped_top_joints: (p) => `${p.joints} giunzioni al piano inclinato: montate a mano, senza foratura`,
     corner_unsupported: (p) => {
       const at = cornerName(p.corner);
-      return p.with === "plinth" ? `La curva ${at} richiede piedini o nessuna base`
-        : p.with === "overhang" ? `La curva ${at} richiede il piano tra i fianchi, senza sporgenza`
+      return p.with === "overhang" ? `La curva ${at} richiede il piano tra i fianchi, senza sporgenza`
         : p.with === "no_top" ? `La curva ${at} richiede un piano`
         : p.with === "slope" ? `La curva ${at} non può seguire un piano inclinato`
         : p.with === "column_sizes" ? `La curva ${at} richiede colonne della misura del mobile`
@@ -554,6 +553,7 @@ export const it: Messages = {
     },
     corner_radius: (p) => `Curva ${cornerName(p.corner)} di ${p.radius} mm: da ${p.min} a ${p.max} mm`,
     corner_clash: (p) => `Niente può stare nella curva ${cornerName(p.corner)}, tonda all’interno: spostalo, o fai una piccola curva con un blocco massiccio (retto all’interno fino a circa due volte lo spessore del pannello)`,
+    front_in_curve: (p) => `L’anta resta squadrata alla curva ${cornerName(p.corner)}, tonda all’interno: il suo angolo entra nella curva. Lasciala seguire la curva, o falla in appoggio`,
     corner_joints: (p) => `${p.joints} giunzioni alle curve: incollate o fissate a mano, senza foratura`,
     kerf_radius_tight: (p) => `Piegatura stretta (${cornerName(p.corner)}, ${p.radius} mm): da ${p.min} mm si piega senza rischi`,
     no_board_at_thickness: (p) => `Nessun pannello da ${p.thickness} mm dello stesso tipo per ${({ side: "i fianchi", top: "il cielo", bottom: "il fondo", upright: "i montanti", divider: "le divisioni", shelf: "i ripiani", back: "lo schienale" } as Record<string, string>)[String(p.kind)] ?? p.kind}: aggiungerlo al profilo aziendale`,
@@ -597,6 +597,7 @@ export const it: Messages = {
     corner_unsupported: "curva",
     corner_radius: "raggio",
     corner_clash: "curva",
+    front_in_curve: "anta nella curva",
     corner_joints: "montaggio a mano",
     kerf_radius_tight: "piegatura stretta",
     no_board_at_thickness: "spessore",

@@ -224,7 +224,7 @@ export const RULES = `Rules:
 - Never put the cabinet's outside width into a column width.
 - Give a column "height" or "depth" only when that column is visibly lower or shallower than the rest of the cabinet (a stepped top in the front view, a shallower part in the side or top view). They are OUTSIDE sizes like the cabinet's, never larger: the cabinet's "height" and "depth" are those of its tallest and deepest column.
 - Give a cabinet "slope" only when its top visibly runs at an angle in the front view (one side lower than the other, as under a roof). The cabinet's "height" is then its HIGHER side and the slope's "height" its lower side. Do not combine a slope with column heights or depths.
-- Give "corners" only when a corner of the cabinet is drawn ROUND in the front view: the top (or the bottom) and a side meet in a curve instead of a right angle, often with the grain or the edge line running on around it. The radius is written ("R 120", "r=120") or estimated from the drawing against a written size, never less than the board thickness; list an estimated radius in "uncertain". A top with rounded corners lies between the sides (no "overhang"), and a cabinet with rounded BOTTOM corners stands on its sides or on feet ("base": "none" or "feet"), never on a plinth. Give "method" only when a note says how the curve is made.
+- Give "corners" only when a corner of the cabinet is drawn ROUND in the front view: the top (or the bottom) and a side meet in a curve instead of a right angle, often with the grain or the edge line running on around it. The radius is written ("R 120", "r=120") or estimated from the drawing against a written size, never less than the board thickness; list an estimated radius in "uncertain". A top with rounded corners lies between the sides (no "overhang") A cabinet with rounded BOTTOM corners may stand on its sides, on feet or on a plinth (the plinth keeps clear of the curve). Give "method" only when a note says how the curve is made.
 - Give "planCorners" (with "overhang") or a worktop's "plan" only when the top view draws the top's corners round.
 - If the drawing shows several separate cabinets, describe each one as its own cabinet.
 - Do not compute parts, materials, hardware or prices. Only describe the furniture.
@@ -521,8 +521,7 @@ function hint(p: IntakeProblem): string {
   }
   if (p.code === "corner_unsupported") {
     const w = p.params?.with;
-    return w === "plinth" ? "A cabinet with rounded BOTTOM corners stands on its sides or on feet: give \"base\": {\"kind\": \"none\"} or {\"kind\": \"feet\"}, or omit those corners."
-      : w === "overhang" || w === "no_top" ? "Rounded TOP corners need the top between the sides: omit \"overhang\" on that cabinet, or omit the corners."
+    return w === "overhang" || w === "no_top" ? "Rounded TOP corners need the top between the sides: omit \"overhang\" on that cabinet, or omit the corners."
       : w === "slope" ? "A sloped top cannot have rounded corners: omit \"slope\" or the corners."
       : w === "column_sizes" ? "A cabinet with rounded corners has columns of its own size: omit the columns' \"height\" and \"depth\", or the corners."
       : w === "between" ? "\"planCorners\" need a top lying on the sides (\"overhang\"); omit them otherwise."

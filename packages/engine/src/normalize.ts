@@ -18,7 +18,7 @@ import { boardFor, type CarcassKind, type CarcassPiece } from "./board-thickness
 import { hardwareOf, ROLE_KIND, type HardwareRole } from "./hardware-catalog.ts";
 import { ceilingAt, nodeRiseAt, slopeOf, type SlopeGeometry } from "./slope.ts";
 import { CABINET_CORNERS, PLAN_CORNERS, type CabinetCorner, type PlanCorners } from "./design.ts";
-import { cornerFrame, cornerRange, isLeft, isTop, leafCorners, planRadiusMax, roundInside, type ResolvedCorners } from "./corners.ts";
+import { bottomInset, cornerFrame, cornerRange, isLeft, isTop, leafCorners, planRadiusMax, roundInside, type ResolvedCorners } from "./corners.ts";
 import { carcassThickness } from "./board-thickness.ts";
 import { turnedKeys } from "./grain.ts";
 import { pieceEdgesOf } from "./edging.ts";
@@ -280,7 +280,7 @@ export interface ResolvedCabinet {
   /** The plinth front board under this cabinet (its own, or one starting under a cabinet to its left). */
   plinthId?: string;
   /** The rear plinth board behind this cabinet and those after it in its row (engine.ts): its length from the left side. */
-  plinthRearRun?: { length: number };
+  plinthRearRun?: { length: number; x?: number };
   /** The cabinet whose rear plinth board runs behind this one: it has none of its own. */
   plinthRearIn?: string;
   /** On a plinth whose rear stands on adjustable feet instead of a board (engine.ts, feet.ts): where they are, and how many the rule gives. */
@@ -942,7 +942,7 @@ function resolveCorners(cab: Cabinet, r: ResolvedCabinet, profile: CompanyProfil
       if (r.top.kind === "none") { refuse(c, "no_top"); continue; }
       if (r.top.kind === "on") { refuse(c, "overhang"); continue; }
       if (r.top.slope) { refuse(c, "slope"); continue; }
-    } else if (r.base.kind === "plinth" && r.baseHeight > 0) { refuse(c, "plinth"); continue; }
+    }
     if (stepped) { refuse(c, "column_sizes"); continue; }
     if (removed.has(isTop(c) ? "top" : "bottom") || removed.has(isLeft(c) ? "sideL" : "sideR")) { refuse(c, "removed"); continue; }
     if (roundInside({ radius: spec.radius, method }, t) && carcassThickness(r, isTop(c) ? "top" : "bottom") !== t) { refuse(c, "thickness"); continue; }
@@ -996,7 +996,10 @@ function resolveCorners(cab: Cabinet, r: ResolvedCabinet, profile: CompanyProfil
     for (const node of cabinetNodes(r)) {
       const touches = inX(node.x, node.x + node.width) && inZ(node.z, node.z + node.height);
       if (!touches) continue;
-      if (node.front && !following.has(node.front.path)) clash(node.front.path);
+      // A front kept square: an overlay one stands in front of the curve; an inset one runs into it (a warning).
+      if (node.front && !following.has(node.front.path) && node.front.position === "inset") {
+        messages.push({ code: "front_in_curve", level: "warning", cabinetId: cab.id, path: node.front.path, params: { corner: c } });
+      }
       if (node.split) {
         for (const kid of node.split.children.slice(0, -1)) {
           if (node.split.along === "height" ? inZ(kid.z + kid.height, kid.z + kid.height + 1) && inX(node.x, node.x + node.width) : inX(kid.x + kid.width, kid.x + kid.width + 1)) clash(`${kid.path}/${node.split.along === "height" ? "top" : "right"}`);
@@ -1189,7 +1192,9 @@ export function resolveCabinet(cab: Cabinet, profile: CompanyProfile, messages: 
     r.fasciaOver = { id: fascia.id, height: fascia.height };
   }
   if (baseKind === "plinth" && baseHeight > 0 && cab.base?.front !== false) {
-    r.plinthFront = { id: plinthId(cab.id), x: -r.fillers.left, length: round1(r.fillers.left + cab.width + r.fillers.right) };
+    // Under a rounded bottom corner (and no filler there) it starts where the bottom is flat, hidden by the curve.
+    const il = r.fillers.left ? 0 : bottomInset(r, "left"), ir = r.fillers.right ? 0 : bottomInset(r, "right");
+    r.plinthFront = { id: plinthId(cab.id), x: round1(il - r.fillers.left), length: round1(r.fillers.left + cab.width + r.fillers.right - il - ir) };
     if (cab.base?.material) r.plinthFront.boardId = cab.base.material.boardId;
     r.plinthId = r.plinthFront.id;
   }

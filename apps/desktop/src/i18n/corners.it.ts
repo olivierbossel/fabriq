@@ -15,12 +15,12 @@ export const cornersIt: typeof cornersEn = {
     bent: "Un guscio di compensato curvato acquistato, tra il cielo e il fianco: tondo anche all'interno.",
   },
   blocked: {
-    no_top: "Senza cielo", overhang: "Cielo appoggiato con sporgenza", slope: "Cielo inclinato", plinth: "Su zoccolo: mettetelo su piedini o a terra",
+    no_top: "Senza cielo", overhang: "Cielo appoggiato con sporgenza", slope: "Cielo inclinato",
     column_sizes: "Colonne di misura propria", removed: "Pannello tolto", thickness: "Cielo o fondo di altro spessore", closed: "Non tutti e quattro curvati a intagli",
   },
   adds: { block: (n: number) => (n === 1 ? "1 blocco massiccio" : `${n} blocchi massicci`), bent: (n: number) => (n === 1 ? "1 guscio curvato" : `${n} gusci curvati`), kerf: (n: number) => (n === 1 ? "1 pezzo curvato a intagli" : `${n} pezzi curvati a intagli`) },
   /** A door at a rounded corner. */
-  follow: { label: "Segui la curva", hint: "L’anta è tagliata arrotondata dove raggiunge un angolo arrotondato del mobile. Disattivato: resta squadrata.", inside: "L’angolo è arrotondato anche all’interno: l’anta deve seguirlo." },
+  follow: { label: "Segui la curva", hint: "L’anta è tagliata arrotondata dove raggiunge un angolo arrotondato del mobile. Disattivato: resta squadrata.", inside: "Squadrata, il suo angolo entra nella curva tonda all’interno: un avviso finché non segue la curva o non è in appoggio." },
   plan: {
     title: "Angoli arrotondati visti dall'alto",
     hint: "Arrotonda gli angoli del pannello del cielo, fresati sulla CNC.",

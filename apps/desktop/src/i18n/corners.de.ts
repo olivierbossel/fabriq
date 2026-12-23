@@ -15,12 +15,12 @@ export const cornersDe: typeof cornersEn = {
     bent: "Eine gekaufte Schale aus Formsperrholz zwischen Deckel und Seite: auch innen rund.",
   },
   blocked: {
-    no_top: "Ohne Deckel", overhang: "Aufliegender Deckel mit Überstand", slope: "Schräger Deckel", plinth: "Auf Sockel: auf Füsse oder auf den Boden stellen",
+    no_top: "Ohne Deckel", overhang: "Aufliegender Deckel mit Überstand", slope: "Schräger Deckel",
     column_sizes: "Spalten mit eigener Grösse", removed: "Platte entfernt", thickness: "Deckel oder Boden in anderer Stärke", closed: "Nicht alle vier kerbgebogen",
   },
   adds: { block: (n: number) => (n === 1 ? "1 Massivklotz" : `${n} Massivklötze`), bent: (n: number) => (n === 1 ? "1 Formschale" : `${n} Formschalen`), kerf: (n: number) => (n === 1 ? "1 kerbgebogenes Teil" : `${n} kerbgebogene Teile`) },
   /** A door at a rounded corner. */
-  follow: { label: "Der Rundung folgen", hint: "Die Tür wird rund zugeschnitten, wo sie eine abgerundete Ecke des Möbels erreicht. Aus: sie bleibt eckig.", inside: "Die Ecke ist innen rund: die Tür muss ihr folgen." },
+  follow: { label: "Der Rundung folgen", hint: "Die Tür wird rund zugeschnitten, wo sie eine abgerundete Ecke des Möbels erreicht. Aus: sie bleibt eckig.", inside: "Eckig ragt ihre Ecke in die innen runde Rundung: eine Warnung, bis sie der Rundung folgt oder aufliegend ist." },
   plan: {
     title: "Abgerundete Ecken von oben",
     hint: "Rundet die Ecken der Deckplatte ab, auf der CNC gefräst.",

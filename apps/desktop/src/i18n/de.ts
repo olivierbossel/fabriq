@@ -542,8 +542,7 @@ export const de: Messages = {
     sloped_top_joints: (p) => `${p.joints} Verbindungen an der Schräge: von Hand montiert, nicht gebohrt`,
     corner_unsupported: (p) => {
       const at = cornerName(p.corner);
-      return p.with === "plinth" ? `Die Rundung ${at} braucht Füsse oder keinen Sockel`
-        : p.with === "overhang" ? `Die Rundung ${at} braucht eine Deckplatte zwischen den Seiten, ohne Überstand`
+      return p.with === "overhang" ? `Die Rundung ${at} braucht eine Deckplatte zwischen den Seiten, ohne Überstand`
         : p.with === "no_top" ? `Die Rundung ${at} braucht eine Deckplatte`
         : p.with === "slope" ? `Die Rundung ${at} kann keiner schrägen Deckplatte folgen`
         : p.with === "column_sizes" ? `Die Rundung ${at} braucht Spalten in Korpusgrösse`
@@ -554,6 +553,7 @@ export const de: Messages = {
     },
     corner_radius: (p) => `Rundung ${cornerName(p.corner)} mit ${p.radius} mm: von ${p.min} bis ${p.max} mm`,
     corner_clash: (p) => `In der innen runden Rundung ${cornerName(p.corner)} darf nichts stehen: verschieben, oder eine kleine Rundung als Massivklotz bauen (innen rechtwinklig bis etwa zur doppelten Plattenstärke)`,
+    front_in_curve: (p) => `Die Tür bleibt eckig an der innen runden Rundung ${cornerName(p.corner)}: ihre Ecke ragt in die Rundung. Lassen Sie sie der Rundung folgen, oder machen Sie sie aufliegend`,
     corner_joints: (p) => `${p.joints} Verbindungen an den Rundungen: von Hand geleimt oder befestigt, nicht gebohrt`,
     kerf_radius_tight: (p) => `Enge Kerbbiegung (${cornerName(p.corner)}, ${p.radius} mm): ab ${p.min} mm biegt sie sicher`,
     no_board_at_thickness: (p) => `Keine ${p.thickness}-mm-Platte desselben Typs für ${({ side: "die Seiten", top: "den Deckel", bottom: "den Boden", upright: "die Mittelwände", divider: "die Trennwände", shelf: "die Tablare", back: "die Rückwand" } as Record<string, string>)[String(p.kind)] ?? p.kind}: im Firmenprofil hinzufügen`,
@@ -597,6 +597,7 @@ export const de: Messages = {
     corner_unsupported: "Rundung",
     corner_radius: "Radius",
     corner_clash: "Rundung",
+    front_in_curve: "Tür in Rundung",
     corner_joints: "Handmontage",
     kerf_radius_tight: "enge Biegung",
     no_board_at_thickness: "Stärke",
