@@ -47,7 +47,6 @@ export const menusFr: typeof menusEn = {
   resetHandle: "Réinitialiser la position de la poignée",
   followCurve: "Suivre les courbes",
   unfollowCurve: "Ne plus suivre les courbes",
-  curveInside: "L’angle est arrondi à l’intérieur : la porte doit le suivre",
   unit: "Meuble",
   addAtEnd: "Ajouter un caisson au bout",
   view: "Vue",

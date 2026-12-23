@@ -1,7 +1,7 @@
 import {
   addColumnAt, boardRoom, ceilingAt, columnMinWidth, columnRuns, columnSizeRange, elementRange, merge, moveCutout, moveElement, nudge, nudgeUpright, remove, setCabinetSize, setColumnSize, setColumnWidth, setNodeSize, setSpan,
   setHandleOffset, slopeOf, trimIdOfSource, unitSource, type Design, type DesignRef, type ResolvedCabinet, type ResolvedColumn,
-  isCabinetBoard, carcassThickness, hasCorners, innerOutline } from "@timbr/engine";
+  isCabinetBoard, carcassThickness, hasCorners, innerOutline, insideOutline } from "@timbr/engine";
 import { isDragPress } from "../../lib/context-menu/press";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Plus, Trash2 } from "lucide-react";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
@@ -588,7 +588,14 @@ export function ElevationEditor({ cabinet: c, ruler, onHover, pointed = null, fi
   } else if (sel.kind === "compartment" || sel.kind === "column") {
     const col = c.columns.find((x) => x.id === sel.ref.columnId);
     const n = sel.kind === "column" ? col?.root : col && findResolved(col.root, sel.ref.nodeId!);
-    if (n) overlay.push(<rect key="n-out" clipPath={hasCorners(c) ? `url(#ed-inside-${c.id})` : undefined} x={X(n.x) + 2} y={Y(n.z + n.height) + 2} width={Math.max(0, n.width * s - 4)} height={Math.max(0, n.height * s - 4)} className="fill-highlight/10 stroke-highlight" strokeWidth={2} strokeDasharray="6 4" pointerEvents="none" />);
+    if (n) {
+      const props = { className: "fill-highlight/10 stroke-highlight", strokeWidth: 2, strokeDasharray: "6 4", pointerEvents: "none" } as const;
+      // 2 px inside the niche; at a curve round inside, its dotted line runs along the curve.
+      const e = 2 / s;
+      overlay.push(hasCorners(c)
+        ? <polygon key="n-out" points={insideOutline(c, n.x + e, n.z + e, n.x + n.width - e, n.z + n.height - e).map(([x, z]) => `${X(x)},${Y(z)}`).join(" ")} {...props} />
+        : <rect key="n-out" x={X(n.x) + 2} y={Y(n.z + n.height) + 2} width={Math.max(0, n.width * s - 4)} height={Math.max(0, n.height * s - 4)} {...props} />);
+    }
     if (sel.kind === "column" && col && !sl) {
       // The column's top edge: drag it to set the column's height; the chevrons nudge it.
       const cx = X(col.x + col.width / 2);
@@ -690,7 +697,9 @@ export function ElevationEditor({ cabinet: c, ruler, onHover, pointed = null, fi
         {ghostFronts}
         {frontShapes}
         {textures.defs()}
-        {add && <rect x={X(add.opening.x) + 1} y={Y(add.opening.z + add.opening.h) + 1} width={add.opening.w * s - 2} height={add.opening.h * s - 2} className="fill-primary-soft/70 stroke-highlight" strokeWidth={1.5} pointerEvents="none" />}
+        {add && (hasCorners(c)
+          ? <polygon points={insideOutline(c, add.opening.x + 1 / s, add.opening.z + 1 / s, add.opening.x + add.opening.w - 1 / s, add.opening.z + add.opening.h - 1 / s).map(([x, z]) => `${X(x)},${Y(z)}`).join(" ")} className="fill-primary-soft/70 stroke-highlight" strokeWidth={1.5} pointerEvents="none" />
+          : <rect x={X(add.opening.x) + 1} y={Y(add.opening.z + add.opening.h) + 1} width={add.opening.w * s - 2} height={add.opening.h * s - 2} className="fill-primary-soft/70 stroke-highlight" strokeWidth={1.5} pointerEvents="none" />)}
         {overlay}
         <g className="stroke-dimension" strokeWidth={1} pointerEvents="none">
           <line x1={X(0)} x2={X(c.width)} y1={dimY} y2={dimY} />

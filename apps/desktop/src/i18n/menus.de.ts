@@ -47,7 +47,6 @@ export const menusDe: typeof menusEn = {
   resetHandle: "Griffposition zurücksetzen",
   followCurve: "Rundungen folgen",
   unfollowCurve: "Rundungen nicht folgen",
-  curveInside: "Die Ecke ist innen rund: die Tür muss ihr folgen",
   unit: "Möbel",
   addAtEnd: "Korpus am Ende hinzufügen",
   view: "Ansicht",

@@ -137,7 +137,7 @@ describe("the menu of a piece", () => {
     const h = resolveHandle(m.applied(), ref, profile)!.handle;
     expect(h.kind === "model" && h.offset).toBeFalsy();
   });
-  it("lets a door at a rounded corner stop following the curve and follow it again, but not where it is round inside", () => {
+  it("lets a door at a rounded corner stop following the curve and follow it again, even where it is round inside", () => {
     const table = (method: "block" | "bent", front: Record<string, unknown> = {}): Design => ({
       schemaVersion: 2,
       cabinets: [{ id: "c1", width: 1000, height: 800, depth: 350, base: { kind: "none" }, back: { kind: "none" }, corners: { topLeft: { radius: method === "block" ? 40 : 100, method } },
@@ -155,7 +155,11 @@ describe("the menu of a piece", () => {
     back.find("followCurve")!.run!();
     expect(back.applied().cabinets[0]!.columns[0]!.root.front!).not.toHaveProperty("followCurve");
     const bent = table("bent");
-    expect(menu(bent, doorHit(bent)).find("unfollowCurve")!.reason).toBe(en.cm.curveInside);
+    // Round inside too: still possible (an inset door is warned about by the engine).
+    const atBent = menu(bent, doorHit(bent));
+    expect(atBent.find("unfollowCurve")!.reason).toBeUndefined();
+    atBent.find("unfollowCurve")!.run!();
+    expect(atBent.applied().cabinets[0]!.columns[0]!.root.front!.followCurve).toBe(false);
     // A door far from any curve has neither.
     const plain = menu(sampleDesign, doorHit(sampleDesign));
     expect(plain.find("followCurve") ?? plain.find("unfollowCurve")).toBeUndefined();

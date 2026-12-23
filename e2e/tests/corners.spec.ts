@@ -173,11 +173,45 @@ test.describe("Rounded corners", () => {
     await expect(page.getByRole("menuitem", { name: "Follow curves" })).toBeVisible();
   });
 
-  test("a bottom corner on a plinth cannot be rounded, and its faded dot says why", async ({ page }) => {
+  test("a bottom corner rounds on a plinth too: the plinth front keeps clear of the curve; undo; kept after a reload", async ({ app, page }) => {
     await console_(page, { base: { kind: "plinth", height: 80 } });
-    const dot = page.getByRole("img", { name: /^Bottom left corner radius: / });
-    await expect(dot).toHaveAttribute("data-tip", /plinth/);
-    await expect(page.getByRole("slider", { name: "Bottom left corner radius" })).toHaveCount(0);
-    await expect(handle(page, "Top left")).toBeVisible();
+    await pane(page, "Parts");
+    const plinth = rows(page, /^P\d+ Plinth/);
+    await expect(plinth).toContainText("1000");
+    // A handle, not a faded dot: the plinth does not stop it.
+    await expect(page.getByRole("slider", { name: "Bottom left corner radius" })).toBeVisible();
+    await expect(page.locator("[data-corner-blocked]")).toHaveCount(0);
+
+    await editor(page).getByRole("button", { name: /^Corners/ }).click();
+    const field = corners(page).getByRole("textbox", { name: "Bottom left", exact: true });
+    await field.fill("60");
+    await field.press("Enter");
+    await expect.poll(async () => Number(await page.getByRole("slider", { name: "Bottom left corner radius" }).getAttribute("aria-valuenow"))).toBe(60);
+    await expect(plinth).toContainText("940");
+
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(plinth).toContainText("1000");
+    await page.getByRole("button", { name: "Redo" }).click();
+    await expect(plinth).toContainText("940");
+
+    await app.save();
+    await page.reload();
+    await pane(page, "Parts");
+    await expect(rows(page, /^P\d+ Plinth/)).toContainText("940");
+  });
+
+  test("an inset door kept square at a kerf-bent corner: allowed from its menu, with a warning in its panel", async ({ page }) => {
+    await console_(page, { corners: { topLeft: { radius: 100, method: "kerf" } }, columns: [{ id: "col0", root: { id: "sec0", front: { kind: "hinged_left", position: "inset" } } }] });
+    await page.getByRole("tab", { name: "Fronts", exact: true }).click();
+    const door = page.getByRole("img", { name: /^Front elevation, / }).locator('[data-source="c1/col0/sec0/door"]').first();
+    await expect(door.locator("polygon").first()).toBeAttached();
+    await door.click({ button: "right" });
+    const unfollow = page.getByRole("menuitem", { name: "Unfollow curves" });
+    await expect(unfollow).not.toHaveAttribute("aria-disabled", "true");
+    await unfollow.click();
+    await expect(door.locator("polygon")).toHaveCount(0);
+    await door.click();
+    await expect(editor(page).getByRole("checkbox", { name: "Follow the curve" })).not.toBeChecked();
+    await expect(editor(page).getByRole("status").filter({ hasText: "its corner runs into the curve" })).toBeVisible();
   });
 });

@@ -911,12 +911,16 @@ function Inspector({ sel, cabinet }: { sel: Selection; cabinet: ResolvedCabinet 
             const rc = api.build.cabinets.find((x) => x.id === sel.ref.cabinetId);
             const at = pathOfRef({ ...sel.ref, front: undefined });
             if (!rc || !frontAtCurve(rc, at)) return null;
-            const locked = fr.followCurve !== false && !frontCanBeSquare(rc, at);
+            // Kept square, an inset door runs into a curve round inside: said under the box (a warning, not refused).
+            const warn = fr.followCurve === false && !frontCanBeSquare(rc, at);
             return (
-              <Label className="flex items-center gap-2 text-sm font-normal text-foreground" data-tip={locked ? t.corners.follow.inside : undefined}>
-                <Checkbox checked={fr.followCurve !== false} disabled={locked} onCheckedChange={(on) => setF({ followCurve: on ? undefined : false })} />
-                {t.corners.follow.label}<InfoTip label={t.corners.follow.label}>{t.corners.follow.hint}</InfoTip>
-              </Label>
+              <div className="grid gap-1">
+                <Label className="flex items-center gap-2 text-sm font-normal text-foreground">
+                  <Checkbox checked={fr.followCurve !== false} onCheckedChange={(on) => setF({ followCurve: on ? undefined : false })} />
+                  {t.corners.follow.label}<InfoTip label={t.corners.follow.label}>{t.corners.follow.hint}</InfoTip>
+                </Label>
+                {warn && <p role="status" className="pl-6 text-xs text-warn-foreground">{t.corners.follow.inside}</p>}
+              </div>
             );
           })()}
           {hinged && (

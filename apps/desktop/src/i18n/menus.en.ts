@@ -46,7 +46,6 @@ export const menusEn = {
   resetHandle: "Reset handle position",
   followCurve: "Follow curves",
   unfollowCurve: "Unfollow curves",
-  curveInside: "The corner is round inside: the door must follow it",
   unit: "Unit",
   addAtEnd: "Add a cabinet at the end",
   view: "View",

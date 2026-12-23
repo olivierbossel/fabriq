@@ -20,3 +20,5 @@
 - [x] 3.2 Corners section in the cabinet panel; plan corners in the Top and Worktop panels; Profile › Construction › Corners
 - [x] 3.3 End-to-end test `e2e/tests/corners.spec.ts`, row in `e2e/README.md`, `docs/scope/editor-ux.md`, `DESIGN.md`
 - [x] 3.4 Fronts follow the curve (`Front.followCurve`, default on): rounded leaves in parts, layout, 2D and DXF; "Follow the curve" in the door panel, "Follow / Unfollow curves" in the door menu; highlights clipped to the curves; blocked corners shown with their reason
+- [x] 3.5 Square doors at any curve (overlay silent, inset warned); bottom curves on a plinth with the plinth boards and feet clear of them; niche outlines along the curve
+- [x] 3.6 Hinges on the straight part of the hinge edge; the scene's bounds reach a cabinet's floor (feet counted)

@@ -47,7 +47,6 @@ export const menusIt: typeof menusEn = {
   resetHandle: "Ripristina la posizione della maniglia",
   followCurve: "Segui le curve",
   unfollowCurve: "Non seguire le curve",
-  curveInside: "L’angolo è arrotondato anche all’interno: l’anta deve seguirlo",
   unit: "Mobile",
   addAtEnd: "Aggiungi un modulo in fondo",
   view: "Vista",
