@@ -104,13 +104,14 @@ export function operationLayer(o: Operation, layers: Machining["dxfLayers"]): st
 }
 
 /**
- * One panel with its machining for CAM software that reads DXF by layer: the outline on the outline layer, every
+ * One panel with its machining for CAM software that reads DXF by layer: the outline on the outline layer (its rounded
+ * corners as short segments), every
  * vertical bore as a CIRCLE at its centre (true diameter) on a layer naming its diameter and depth, the bores of the
  * other face (seen through the panel, same X and Y) on their own layers, every horizontal bore as a LINE from its
  * entry point along its axis for its depth, every groove as a LINE on its centre line on a layer naming its width
  * and depth, and the part's description on layer TEXT.
  */
-export function machiningDxf(file: { length: number; width: number; operations: Operation[]; texts: string[] }, layers: Machining["dxfLayers"]): string {
+export function machiningDxf(file: { length: number; width: number; operations: Operation[]; texts: string[]; outline?: Array<[number, number]> }, layers: Machining["dxfLayers"]): string {
   const L = file.length;
   const W = file.width;
   const e: string[] = [];
@@ -121,7 +122,8 @@ export function machiningDxf(file: { length: number; width: number; operations: 
   const colour = (o: Operation) => (o.kind === "cutout" ? 2 : o.kind === "groove" ? 4 : o.side === "top" ? 1 : o.side === "bottom" ? 6 : 3);
 
   g(0, "POLYLINE"); g(8, outline); g(66, 1); g(10, 0); g(20, 0); g(30, 0); g(70, 1);
-  for (const [x, y] of [[0, 0], [L, 0], [L, W], [0, W]] as const) {
+  // A panel with rounded corners (rounded corners seen from above, a back following curves) has its contour as points.
+  for (const [x, y] of file.outline ?? [[0, 0], [L, 0], [L, W], [0, W]]) {
     g(0, "VERTEX"); g(8, outline); g(10, x); g(20, y); g(30, 0);
   }
   g(0, "SEQEND"); g(8, outline);

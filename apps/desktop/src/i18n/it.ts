@@ -1,4 +1,4 @@
-import type { AngledCut } from "@timbr/engine";
+import type { AngledCut, PartLine } from "@timbr/engine";
 import type { Messages } from "./en";
 import { calibrationIt } from "./calibration.it";
 import { menusIt } from "./menus.it";
@@ -190,10 +190,16 @@ export const it: Messages = {
       part: "Pezzo", role: "Descrizione", cabinet: "Modulo", board: "Pannello", boardName: "Nome pannello", thickness: "Spessore (mm)",
       length: "Lunghezza (mm)", width: "Larghezza (mm)", qty: "Q.tà", grain: "Venatura",
       l1: "Bordo L1", l2: "Bordo L2", w1: "Bordo La1", w2: "Bordo La2",
-      holes: "Fori", hingeCups: "Sedi cerniera", grooves: "Scanalature", cuts: "Tagli inclinati", notes: "Note",
+      holes: "Fori", hingeCups: "Sedi cerniera", grooves: "Scanalature", cuts: "Tagli inclinati", shape: "Forma", notes: "Note",
       band: "Bordo", code: "Codice", name: "Nome", kind: "Tipo", edges: "Bordi", metres: "Metri", parts: "Pezzi", netArea: "Superficie netta (m²)", sheets: "Pannelli interi",
     },
     grainAlong: "nel senso della lunghezza",
+    /** A curved piece (rounded corners): its kerf bends, its corners rounded seen on its face, or its curve. */
+    shape: (p: Pick<PartLine, "bends" | "rounded" | "curve">) => [
+      ...(p.bends ?? []).map((b) => `Curvatura a intagli a ${deg(b.at, "it-CH")}, R ${deg(b.radius, "it-CH")}: ${b.kerfs} intagli ogni ${deg(b.spacing, "it-CH")}, profondità ${deg(b.depth, "it-CH")}`),
+      ...(p.rounded ? [`Angoli arrotondati R ${[...new Set(Object.values(p.rounded))].map((r) => deg(r!, "it-CH")).join(" / ")}`] : []),
+      ...(p.curve ? [`Curva R ${deg(p.curve.radius, "it-CH")}`] : []),
+    ].join("; "),
     cut: (c: AngledCut) => `${c.kind === "bevel" ? "Smusso" : "Taglio inclinato"} ${deg(c.angle, "it-CH")}°, ${c.at === "end" ? "un'estremità" : c.at === "ends" ? "due estremità" : "un bordo"}, lato corto ${deg(c.short, "it-CH")}`,
     csv: {
       title: "Distinta di taglio in CSV",

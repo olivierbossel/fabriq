@@ -1,4 +1,4 @@
-import type { AngledCut } from "@timbr/engine";
+import type { AngledCut, PartLine } from "@timbr/engine";
 import type { Messages } from "./en";
 import { calibrationFr } from "./calibration.fr";
 import { menusFr } from "./menus.fr";
@@ -191,10 +191,16 @@ export const fr: Messages = {
       part: "Pièce", role: "Désignation", cabinet: "Caisson", board: "Panneau", boardName: "Nom du panneau", thickness: "Épaisseur (mm)",
       length: "Longueur (mm)", width: "Largeur (mm)", qty: "Qté", grain: "Fil",
       l1: "Chant L1", l2: "Chant L2", w1: "Chant l1", w2: "Chant l2",
-      holes: "Perçages", hingeCups: "Boîtiers de charnière", grooves: "Rainures", cuts: "Coupes d’angle", notes: "Remarques",
+      holes: "Perçages", hingeCups: "Boîtiers de charnière", grooves: "Rainures", cuts: "Coupes d’angle", shape: "Forme", notes: "Remarques",
       band: "Chant", code: "Code", name: "Nom", kind: "Type", edges: "Chants posés", metres: "Mètres", parts: "Pièces", netArea: "Surface nette (m²)", sheets: "Panneaux entiers",
     },
     grainAlong: "dans la longueur",
+    /** A curved piece (rounded corners): its kerf bends, its corners rounded seen on its face, or its curve. */
+    shape: (p: Pick<PartLine, "bends" | "rounded" | "curve">) => [
+      ...(p.bends ?? []).map((b) => `Pliage à rainures à ${deg(b.at, "fr-CH")}, R ${deg(b.radius, "fr-CH")} : ${b.kerfs} rainures tous les ${deg(b.spacing, "fr-CH")}, profondeur ${deg(b.depth, "fr-CH")}`),
+      ...(p.rounded ? [`Coins arrondis R ${[...new Set(Object.values(p.rounded))].map((r) => deg(r!, "fr-CH")).join(" / ")}`] : []),
+      ...(p.curve ? [`Arrondi R ${deg(p.curve.radius, "fr-CH")}`] : []),
+    ].join("; "),
     cut: (c: AngledCut) => `${c.kind === "bevel" ? "Biseau" : "Coupe d’angle"} ${deg(c.angle, "fr-CH")}°, ${c.at === "end" ? "une extrémité" : c.at === "ends" ? "deux extrémités" : "un chant"}, côté court ${deg(c.short, "fr-CH")}`,
     csv: {
       title: "Liste de débit en CSV",

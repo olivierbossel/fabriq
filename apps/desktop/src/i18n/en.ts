@@ -1,4 +1,4 @@
-import type { AngledCut, EngineMessage, FrontKind, PartRole } from "@timbr/engine";
+import type { AngledCut, PartLine, EngineMessage, FrontKind, PartRole } from "@timbr/engine";
 import { calibrationEn } from "./calibration.en";
 import { menusEn } from "./menus.en";
 import { editor3dEn } from "./editor3d.en";
@@ -195,10 +195,16 @@ export const en = {
       part: "Part", role: "Role", cabinet: "Cabinet", board: "Board", boardName: "Board name", thickness: "Thickness (mm)",
       length: "Length (mm)", width: "Width (mm)", qty: "Qty", grain: "Grain",
       l1: "Edge L1", l2: "Edge L2", w1: "Edge W1", w2: "Edge W2",
-      holes: "Holes", hingeCups: "Hinge cups", grooves: "Grooves", cuts: "Angled cuts", notes: "Notes",
+      holes: "Holes", hingeCups: "Hinge cups", grooves: "Grooves", cuts: "Angled cuts", shape: "Shape", notes: "Notes",
       band: "Edge band", code: "Code", name: "Name", kind: "Kind", edges: "Edges", metres: "Metres", parts: "Parts", netArea: "Net area (m²)", sheets: "Sheets",
     },
     grainAlong: "along length",
+    /** A curved piece (rounded corners): its kerf bends, its corners rounded seen on its face, or its curve. */
+    shape: (p: Pick<PartLine, "bends" | "rounded" | "curve">) => [
+      ...(p.bends ?? []).map((b) => `Kerf bend at ${deg(b.at, "en-GB")}, R ${deg(b.radius, "en-GB")}: ${b.kerfs} kerfs every ${deg(b.spacing, "en-GB")}, ${deg(b.depth, "en-GB")} deep`),
+      ...(p.rounded ? [`Rounded corners R ${[...new Set(Object.values(p.rounded))].map((r) => deg(r!, "en-GB")).join(" / ")}`] : []),
+      ...(p.curve ? [`Curve R ${deg(p.curve.radius, "en-GB")}`] : []),
+    ].join("; "),
     cut: (c: AngledCut) => `${c.kind === "bevel" ? "Bevel" : "Angle"} ${deg(c.angle, "en-GB")}°, ${c.at === "end" ? "one end" : c.at === "ends" ? "both ends" : "one edge"}, short side ${deg(c.short, "en-GB")}`,
     csv: {
       title: "Cut list as CSV",

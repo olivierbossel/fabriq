@@ -15,7 +15,7 @@ export const sideFamily = (role: PartRole): SideFamily => (STANDING.includes(rol
 
 /** The kinds of piece in the rules table, by group, in the order a workshop thinks of them. */
 export const EDGING_GROUPS = {
-  carcass: ["side", "top", "bottom", "upright", "divider", "back"],
+  carcass: ["side", "top", "bottom", "upright", "corner_block", "bent_corner", "divider", "back"],
   shelves: ["fixed_shelf", "adjustable_shelf", "glass_shelf", "pullout_shelf"],
   fronts: ["door", "front_panel", "flap", "drawer_front"],
   drawers: ["drawer_side", "drawer_box_end", "drawer_bottom"],

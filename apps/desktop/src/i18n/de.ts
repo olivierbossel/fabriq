@@ -1,4 +1,4 @@
-import type { AngledCut } from "@timbr/engine";
+import type { AngledCut, PartLine } from "@timbr/engine";
 import type { Messages } from "./en";
 import { calibrationDe } from "./calibration.de";
 import { menusDe } from "./menus.de";
@@ -190,10 +190,16 @@ export const de: Messages = {
       part: "Teil", role: "Bezeichnung", cabinet: "Korpus", board: "Platte", boardName: "Plattenname", thickness: "Dicke (mm)",
       length: "Länge (mm)", width: "Breite (mm)", qty: "Anz.", grain: "Faser",
       l1: "Kante L1", l2: "Kante L2", w1: "Kante B1", w2: "Kante B2",
-      holes: "Bohrungen", hingeCups: "Topfbohrungen", grooves: "Nuten", cuts: "Winkelschnitte", notes: "Bemerkungen",
+      holes: "Bohrungen", hingeCups: "Topfbohrungen", grooves: "Nuten", cuts: "Winkelschnitte", shape: "Form", notes: "Bemerkungen",
       band: "Kante", code: "Code", name: "Name", kind: "Art", edges: "Kanten", metres: "Meter", parts: "Teile", netArea: "Nettofläche (m²)", sheets: "Ganze Platten",
     },
     grainAlong: "längs",
+    /** A curved piece (rounded corners): its kerf bends, its corners rounded seen on its face, or its curve. */
+    shape: (p: Pick<PartLine, "bends" | "rounded" | "curve">) => [
+      ...(p.bends ?? []).map((b) => `Kerbbiegung bei ${deg(b.at, "de-CH")}, R ${deg(b.radius, "de-CH")}: ${b.kerfs} Kerben alle ${deg(b.spacing, "de-CH")}, ${deg(b.depth, "de-CH")} tief`),
+      ...(p.rounded ? [`Abgerundete Ecken R ${[...new Set(Object.values(p.rounded))].map((r) => deg(r!, "de-CH")).join(" / ")}`] : []),
+      ...(p.curve ? [`Rundung R ${deg(p.curve.radius, "de-CH")}`] : []),
+    ].join("; "),
     cut: (c: AngledCut) => `${c.kind === "bevel" ? "Gehrung" : "Schrägschnitt"} ${deg(c.angle, "de-CH")}°, ${c.at === "end" ? "ein Ende" : c.at === "ends" ? "beide Enden" : "eine Kante"}, kurze Seite ${deg(c.short, "de-CH")}`,
     csv: {
       title: "Zuschnittliste als CSV",
