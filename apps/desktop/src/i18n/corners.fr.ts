@@ -1,0 +1,38 @@
+import type { cornersEn } from "./corners.en";
+
+export const cornersFr: typeof cornersEn = {
+  title: "Coins",
+  summary: (n: number) => (n === 0 ? "Droits" : n === 1 ? "1 arrondi" : `${n} arrondis`),
+  hint: "Arrondit les coins où le dessus ou le fond rejoint un côté. Glissez les points à l’intérieur des coins du dessin (Alt : aussi le coin en face), ou tapez un rayon ; 0 rend le coin droit.",
+  names: { topLeft: "Haut gauche", topRight: "Haut droit", bottomLeft: "Bas gauche", bottomRight: "Bas droit" },
+  handle: (corner: string) => `Rayon du coin ${corner.toLowerCase()}`,
+  same: "Même rayon pour tous les coins",
+  method: (corner: string) => `${corner} : réalisé en`,
+  methods: { block: "Bloc massif", kerf: "Rainuré cintré", bent: "Contreplaqué cintré" },
+  methodHint: {
+    block: "Une pièce massive collée entre le dessus et le côté, arrondie à l’extérieur. Angle droit à l’intérieur jusqu’à environ deux fois l’épaisseur du panneau ; au-delà, arrondie aussi à l’intérieur, de l’épaisseur des panneaux.",
+    kerf: "Le dessus et le côté sont un seul panneau, rainuré au dos et cintré : arrondi aussi à l’intérieur.",
+    bent: "Une coque de contreplaqué cintré achetée, entre le dessus et le côté : arrondie aussi à l’intérieur.",
+  },
+  blocked: {
+    no_top: "Sans dessus", overhang: "Dessus posé avec débord", slope: "Dessus incliné", plinth: "Sur socle : mettez-le sur pieds ou au sol",
+    column_sizes: "Colonnes de taille propre", removed: "Panneau retiré", thickness: "Dessus ou fond d’une autre épaisseur", closed: "Pas les quatre rainurés cintrés",
+  },
+  adds: { block: (n: number) => (n === 1 ? "1 bloc massif" : `${n} blocs massifs`), bent: (n: number) => (n === 1 ? "1 coque cintrée" : `${n} coques cintrées`), kerf: (n: number) => (n === 1 ? "1 pièce rainurée cintrée" : `${n} pièces rainurées cintrées`) },
+  plan: {
+    title: "Coins arrondis vus de dessus",
+    hint: "Arrondit les coins du panneau de dessus, découpés sur la CNC.",
+    names: { frontLeft: "Avant gauche", frontRight: "Avant droit", backLeft: "Arrière gauche", backRight: "Arrière droit" },
+    all: "Les quatre",
+    onlyOn: "Seulement avec un débord : le dessus est alors posé sur les côtés.",
+  },
+  profile: {
+    title: "Coins arrondis",
+    hint: "Comment un coin arrondi entre le dessus ou le fond et un côté est réalisé, sauf si le caisson dit autre chose.",
+    method: "Réalisé en",
+    kerfSpacing: "Espacement des rainures",
+    kerfSkin: "Bois laissé sous les rainures",
+    block: "Panneau des blocs massifs",
+    blockSame: "Comme les côtés",
+  },
+};

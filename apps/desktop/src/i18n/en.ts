@@ -9,6 +9,7 @@ import { objectsEn } from "./objects.en";
 import { viewsEn } from "./views.en";
 import { edgingEn } from "./edging.en";
 import { thicknessEn } from "./thickness.en";
+import { cornersEn } from "./corners.en";
 import { historyEn } from "./history.en";
 import { hardwareEn } from "./hardware.en";
 import { panelsEn } from "./panels.en";
@@ -67,6 +68,7 @@ export const en = {
   history: historyEn,
   edging: edgingEn,
   thickness: thicknessEn,
+  corners: cornersEn,
   meubles: meublesEn,
   hw: hardwareEn,
   panels: panelsEn,
@@ -472,6 +474,8 @@ export const en = {
   parts: {
     /** A part cut at an angle (under a sloped top). */
     angled: (angle: number) => `∠ ${deg(angle, "en-GB")}°`,
+    /** A curved part (rounded corners): its kerf bends, else its radius. */
+    curved: (p: Pick<PartLine, "bends" | "rounded" | "curve">): string | null => (p.bends?.length ? `⌒ ${p.bends.length} ${p.bends.length === 1 ? "bend" : "bends"}` : p.rounded || p.curve ? `⌒ R ${deg(Math.max(p.curve?.radius ?? 0, ...Object.values(p.rounded ?? {}).map((r) => r ?? 0)), "en-GB")}` : null),
     none: "No parts",
     lines: (n: number) => `${n} lines`,
     linesOf: (shown: number, total: number) => `${shown} of ${total} lines`,
@@ -557,7 +561,7 @@ export const en = {
         : "Rounded corners seen from above need a top that overhangs the sides";
     },
     corner_radius: (p) => `${cornerName(p.corner)[0]!.toUpperCase()}${cornerName(p.corner).slice(1)} curve of ${p.radius} mm: from ${p.min} to ${p.max} mm`,
-    corner_clash: (p) => `Nothing can stand in the ${cornerName(p.corner)} curve, round inside: move it, or make the curve a solid block`,
+    corner_clash: (p) => `Nothing can stand in the ${cornerName(p.corner)} curve, round inside: move it, or make the curve a small solid block (square inside up to about twice the board’s thickness)`,
     corner_joints: (p) => `${p.joints} joints at the curves: glued or fixed by hand, not drilled`,
     kerf_radius_tight: (p) => `Tight kerf bend (${cornerName(p.corner)}, ${p.radius} mm): from ${p.min} mm it bends without risk`,
     no_board_at_thickness: (p) => `No ${p.thickness} mm board of the same panel for the ${({ side: "sides", top: "top", bottom: "bottom", upright: "uprights", divider: "dividers", shelf: "shelves", back: "back" } as Record<string, string>)[String(p.kind)] ?? p.kind}: add one to the company profile`,

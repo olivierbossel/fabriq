@@ -24,6 +24,7 @@ import { isTarget, type ChangeTarget } from "../../lib/history-labels";
 import { heldKeys, KEYMAP, useShortcuts } from "../../lib/shortcuts";
 import { AddMenu } from "./AddMenu";
 import { AddCabinetButtons } from "./AddCabinetButtons";
+import { CornerGrips } from "../CornerGrips";
 import { GripLayer, type WholeResize } from "../GripLayer";
 import { useEditor } from "./context";
 import { MOVE_ALL_KEY } from "./HandleField";
@@ -704,6 +705,7 @@ export function ElevationEditor({ cabinet: c, ruler, onHover, pointed = null, fi
             </g>
           ))}
         </g>
+        {sel.kind === "cabinet" && !api.trim && !drag && <CornerGrips cabinet={c} X={X} Y={Y} s={s} />}
         {resize && !drag && (
           <GripLayer resize={resize} X={(x) => ox + (x - at.x) * s} Y={(z) => oy + (H - z + at.z) * s} s={s} width={size.w}
             onHold={(on) => setFrozen(on ? { s: liveS, ox: liveOx, oy: liveOy, H: c.height, px: c.placement?.x ?? 0, pz: c.placement?.z ?? 0 } : null)}

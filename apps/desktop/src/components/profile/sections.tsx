@@ -1,4 +1,4 @@
-import { DEFAULT_MAX_RECUTS, DIMENSION_SYSTEMS, dimensionStandard, FITTING_KEYS, isQrIban, isValidIban, MachiningSchema, normalizeIban } from "@timbr/engine";
+import { CORNER_METHODS, DEFAULT_MAX_RECUTS, DIMENSION_SYSTEMS, dimensionStandard, FITTING_KEYS, isQrIban, isValidIban, MachiningSchema, normalizeIban } from "@timbr/engine";
 import { Library, Plus, Ruler } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import {
@@ -25,7 +25,7 @@ import { ColorField, FieldGrid, Flag, Group, LongText, Num, Pick, Text } from ".
 import { BoardFinish } from "../textures/BoardFinish";
 import { TextField } from "../Field";
 import { ItemTable, ListAction, RowActions } from "./ItemTable";
-import type { DimensionSystem } from "@timbr/engine";
+import type { CornerMethod, DimensionSystem } from "@timbr/engine";
 import { CatalogDialog } from "../hardware/CatalogDialog";
 import { GenericPanelsDialog } from "../GenericPanelsDialog";
 import { withGenericPanels } from "../../lib/generic-panels";
@@ -561,6 +561,20 @@ export function ConstructionSection() {
           </FieldGrid>
         </Group>
       </div>
+      <Group title={t.corners.profile.title} hint={t.corners.profile.hint}>
+        <FieldGrid min="13rem">
+          <Pick path="construction.corners.method" label={t.corners.profile.method} value={c.corners?.method ?? "block"}
+            choices={CORNER_METHODS.map((m) => ({ value: m, label: t.corners.methods[m] }))}
+            onChange={(v) => edit((p) => updateGroup(p, "corners", { method: v as CornerMethod }))} />
+          <Num path="construction.corners.kerfSpacing" label={t.corners.profile.kerfSpacing} decimals={1} value={c.corners?.kerfSpacing ?? 8}
+            onChange={(v) => edit((p) => updateGroup(p, "corners", { kerfSpacing: v as number }))} />
+          <Num path="construction.corners.kerfSkin" label={t.corners.profile.kerfSkin} decimals={1} value={c.corners?.kerfSkin ?? 2}
+            onChange={(v) => edit((p) => updateGroup(p, "corners", { kerfSkin: v as number }))} />
+          <Pick path="construction.corners.blockBoardId" label={t.corners.profile.block} value={c.corners?.blockBoardId ?? ""}
+            choices={[{ value: "", label: t.corners.profile.blockSame }, ...boards]}
+            onChange={(v) => edit((p) => updateGroup(p, "corners", { blockBoardId: v || undefined }))} />
+        </FieldGrid>
+      </Group>
       <Group title={pe.groups.doors}>
         <FieldGrid>
           <Num path="construction.doorGap" decimals={1} value={c.doorGap ?? 3} onChange={(v) => set({ doorGap: v as number })} />

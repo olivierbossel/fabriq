@@ -5,9 +5,10 @@ import {
   addPlinth, isRaised, holdsCarcass, missingBoards, putBoardBack, removeCabinet, fillersOf, joinPlinth, joinTrim, onPlinth, plinthBeside, plinthRun, setPlinthRun, splitPlinth, setFiller, setTrimRun, splitTrim, trimBeside, trimRun, unitSource, updateTrim, worktopOver, pathOfRef, TEMPLATE_IDS, updateCabinet, updateElement, type Design, type PlinthEdit, type TrimRun, type DesignRef, type Element, type Front, type FrontKind, type MaterialSlot,
   type ResolvedCabinet, type TemplateId, dimensionStandard, gridHeights, gridWidths, type DimensionSystem, depthPositionOf, setDepthPosition, type DepthPosition,
   THICKNESS_KINDS, askedThickness, carcassThickness, setCabinetThickness, unitPieceBoard,
+  CABINET_CORNERS, CORNER_METHODS, PLAN_CORNERS, cornerBlocked, keepCorners, cornerRadiusRange, planRadiusRange, setCorner, setPlanCorner, type CabinetCorner, type CornerMethod,
 } from "@timbr/engine";
 import {
-  ArrowLeft, ChevronRight, Copy, FlipHorizontal2, Layers, Move3d, PaintBucket, PanelTop, Plus, Settings2, SquareDashedBottom, Trash2, Wrench, type LucideIcon,
+  ArrowLeft, ChevronRight, Copy, FlipHorizontal2, Layers, Move3d, PaintBucket, PanelTop, Plus, Settings2, SquareDashedBottom, SquareRoundCorner, Trash2, Wrench, type LucideIcon,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -236,6 +237,7 @@ function TrimPanel({ id }: { id: string }) {
               ))}
             </div>
           </Group>
+          <PlanCornersFields owner={{ worktopId: id }} plan={trim.plan} />
           {runFields}
           <UnitBoardField id={id} />
         </Body>
@@ -342,6 +344,7 @@ function CabinetMenu({ cabinet, open }: { cabinet: ResolvedCabinet; open: (p: Pa
               guessed(["width", "height", "depth", ...cab.columns.map((_, k) => `columns.${k}.width`)]))}
             {item("top", PanelTop, m.top, [cabinet.top.kind === "none" ? t.ed.top.none : t.ed.top.board, ...(cabinet.top.slope ? [t.ed.top.sloped] : [])].join(" · "))}
             {item("base", SquareDashedBottom, m.base, t.ed.base[cabinet.base.kind])}
+            {item("corners", SquareRoundCorner, m.corners, t.corners.summary(Object.keys(cabinet.corners ?? {}).length))}
             {item("options", Settings2, m.options)}
             {item("hardware", Wrench, m.hardware, hardwareCount ? t.hw.pieces(hardwareCount) : undefined)}
           </ul>
@@ -490,7 +493,7 @@ function ThicknessFields({ cabinetId, columns }: { cabinetId: string; columns: n
                 const mm = v === "" ? undefined : Number(v);
                 const add = panelToAdd(api.profile, base, mm);
                 if (add) await api.addGenericPanels(new Set([add]));
-                api.apply(setCabinetThickness(api.design, cabinetId, kind, mm, api.profile));
+                api.apply(keepCorners(setCabinetThickness(api.design, cabinetId, kind, mm, api.profile), cabinetId, api.profile));
               }} />
           );
         })}
@@ -503,7 +506,8 @@ function CabinetPanelView({ panel, cabinet, back }: { panel: CabinetPanel; cabin
   const api = useEditor();
   const { t, intl } = useI18n();
   const cab = api.design.cabinets.find((c) => c.id === cabinet.id)!;
-  const set = (patch: Parameters<typeof updateCabinet>[2]) => api.apply(updateCabinet(api.design, cab.id, patch));
+  // An edit that makes a rounded corner impossible (an overhang, a plinth…) squares it again (engine: keepCorners).
+  const set = (patch: Parameters<typeof updateCabinet>[2]) => api.apply(keepCorners(updateCabinet(api.design, cab.id, patch), cab.id, api.profile));
   const sel = cabinetSelection(cab.id);
   const title = t.ed.menu[panel];
   const cp = schemaPathOf(api.design, { cabinetId: cab.id });
@@ -552,7 +556,7 @@ function CabinetPanelView({ panel, cabinet, back }: { panel: CabinetPanel; cabin
     const angle = slopeOf(cabinet)?.angle;
     body = (
       <>
-        <OptionCards label={t.ed.top.kind} columns={2} value={top.kind} onChange={(k) => set({ top: k === "none" ? { kind: "none", ...keep } : { kind: "board", ...(top.overhang ? { overhang: top.overhang } : {}), ...keep } })}
+        <OptionCards label={t.ed.top.kind} columns={2} value={top.kind} onChange={(k) => set({ top: k === "none" ? { kind: "none", ...keep } : { kind: "board", ...(top.overhang ? { overhang: top.overhang } : {}), ...(top.overhang && top.plan ? { plan: top.plan } : {}), ...keep } })}
           options={[{ value: "board", label: t.ed.top.board, picture: "top_board" }, { value: "none", label: t.ed.top.none, picture: "top_none" }]} />
         <Group label={t.ed.top.slope} info={(
           <InfoTip label={t.ed.top.slope}>
@@ -565,7 +569,7 @@ function CabinetPanelView({ panel, cabinet, back }: { panel: CabinetPanel; cabin
           </InfoTip>
         )}>
           <OptionCards label={t.ed.top.slope} value={top.slope?.low ?? "level"}
-            onChange={(v) => api.apply(slopeTop(api.design, cab.id, v === "level" ? null : v, api.profile))}
+            onChange={(v) => api.apply(keepCorners(slopeTop(api.design, cab.id, v === "level" ? null : v, api.profile), cab.id, api.profile))}
             options={[
               { value: "level", label: t.ed.top.level, picture: "top_level" },
               { value: "left", label: t.ed.top.lowLeft, picture: "top_slope_left", disabled: blockedWhy },
@@ -588,12 +592,14 @@ function CabinetPanelView({ panel, cabinet, back }: { panel: CabinetPanel; cabin
                   onCommit={(v) => {
                     const next = { ...o, [side]: v };
                     if (v === 0) delete next[side];
-                    set({ top: Object.keys(next).length ? { kind: "board", overhang: next, ...keep } : { kind: "board", ...keep } });
+                    // Rounded corners seen from above stay while the top still overhangs.
+                    set({ top: Object.keys(next).length ? { kind: "board", overhang: next, ...keep, ...(top.plan ? { plan: top.plan } : {}) } : { kind: "board", ...keep } });
                   }} />
               ))}
             </div>
           </Group>
         )}
+        {top.kind === "board" && <PlanCornersFields owner={{ cabinetId: cab.id }} plan={top.plan} />}
       </>
     );
   } else if (panel === "base") {
@@ -644,6 +650,8 @@ function CabinetPanelView({ panel, cabinet, back }: { panel: CabinetPanel; cabin
         )}
       </>
     );
+  } else if (panel === "corners") {
+    body = <CornersPanel cabinet={cabinet} />;
   } else if (panel === "options") {
     const o = t.ed.options;
     // Fillers are pieces of the unit; these fields add, size or remove the ones beside this cabinet.
@@ -1085,4 +1093,90 @@ function setAcross(design: Design, ref: DesignRef, n: number, profile: ReturnTyp
 function nodeGuess(d: Parameters<typeof schemaPathOf>[0], ref: Parameters<typeof schemaPathOf>[1], field: string): string | null {
   const base = schemaPathOf(d, ref);
   return base && `${base}.${field}`;
+}
+
+/**
+ * The Corners panel: the radius of each corner where the top or the bottom meets a side (0: square), with "same for
+ * all" (Figma's linked corners), and how each rounded corner is made. The handles in the drawing set the same radii.
+ */
+function CornersPanel({ cabinet }: { cabinet: ResolvedCabinet }) {
+  const api = useEditor();
+  const { t } = useI18n();
+  const C = t.corners;
+  const cab = api.design.cabinets.find((c) => c.id === cabinet.id)!;
+  const [linked, setLinked] = useState(false);
+  const ranges = Object.fromEntries(CABINET_CORNERS.map((k) => [k, cornerRadiusRange(api.design, cab.id, k, api.profile)])) as Record<CabinetCorner, ReturnType<typeof cornerRadiusRange>>;
+  const why = (k: CabinetCorner) => cornerBlocked(cabinet, k, cab.corners?.[k]?.method ?? api.profile.construction.corners.method);
+  const setRadius = (k: CabinetCorner, v: number) => {
+    const keys = linked ? CABINET_CORNERS.filter((x) => ranges[x]) : [k];
+    let d = api.design;
+    for (const x of keys) d = setCorner(d, cab.id, x, v > 0 ? { radius: v } : null, api.profile);
+    api.apply(d);
+  };
+  const round = CABINET_CORNERS.filter((k) => cab.corners?.[k]);
+  const parts = api.build.parts.filter((p) => p.cabinetId === cab.id);
+  const count = (pred: (p: (typeof parts)[number]) => boolean) => parts.filter(pred).reduce((n, p) => n + p.quantity, 0);
+  const adds = [
+    count((p) => p.role === "corner_block") && C.adds.block(count((p) => p.role === "corner_block")),
+    count((p) => p.role === "bent_corner") && C.adds.bent(count((p) => p.role === "bent_corner")),
+    count((p) => !!p.bends?.length) && C.adds.kerf(count((p) => !!p.bends?.length)),
+  ].filter(Boolean).join(" · ");
+  return (
+    <>
+      <p className="text-sm text-muted-foreground">{C.hint}</p>
+      <Group label={C.title}>
+        <div className="grid grid-cols-2 gap-3">
+          {CABINET_CORNERS.map((k) => {
+            const r = ranges[k];
+            const blocked = !r && !cab.corners?.[k] ? why(k) : null;
+            return (
+              <MmField key={k} name={`corner-${k}`} label={C.names[k]} value={cab.corners?.[k]?.radius ?? 0} min={0} max={r?.max ?? 0}
+                readOnly={!r} placeholder={blocked ? C.blocked[blocked] : undefined}
+                info={blocked ? <InfoTip label={C.names[k]}>{C.blocked[blocked]}</InfoTip> : undefined}
+                onCommit={(v) => setRadius(k, v)} />
+            );
+          })}
+        </div>
+        <Label className="flex items-center gap-2 text-sm font-normal text-foreground">
+          <Checkbox checked={linked} onCheckedChange={(on) => setLinked(on === true)} />
+          {C.same}
+        </Label>
+      </Group>
+      {round.map((k) => {
+        const method = cab.corners![k]!.method ?? api.profile.construction.corners.method;
+        return (
+          <SelectField key={k} label={C.method(C.names[k])} value={method}
+            onChange={(v) => api.apply(setCorner(api.design, cab.id, k, { method: v as CornerMethod }, api.profile))}
+            choices={CORNER_METHODS.map((x) => ({ value: x, label: C.methods[x] }))} />
+        );
+      })}
+      {round.length > 0 && <p className="text-xs text-muted-foreground">{C.methodHint[(cab.corners![round[0]!]!.method ?? api.profile.construction.corners.method)]}</p>}
+      {adds && <p role="status" className="text-xs text-muted-foreground tabular-nums">{adds}</p>}
+    </>
+  );
+}
+
+/** The corners of a top laid on the sides (or of a worktop), rounded seen from above, with "same for all". */
+export function PlanCornersFields({ owner, plan }: { owner: { cabinetId: string } | { worktopId: string }; plan: Partial<Record<(typeof PLAN_CORNERS)[number], number>> | undefined }) {
+  const api = useEditor();
+  const { t } = useI18n();
+  const C = t.corners.plan;
+  const [linked, setLinked] = useState(false);
+  const range = planRadiusRange(api.design, owner, api.profile);
+  return (
+    <Group label={C.title} info={<InfoTip label={C.title}>{C.hint}</InfoTip>}>
+      <div className="grid grid-cols-2 gap-3">
+        {PLAN_CORNERS.map((k) => (
+          <MmField key={k} name={`plan-${k}`} label={C.names[k]} value={plan?.[k] ?? 0} min={0} max={range?.max ?? 0} readOnly={!range}
+            onCommit={(v) => api.apply(setPlanCorner(api.design, owner, linked ? "all" : k, v, api.profile))} />
+        ))}
+      </div>
+      {range ? (
+        <Label className="flex items-center gap-2 text-sm font-normal text-foreground">
+          <Checkbox checked={linked} onCheckedChange={(on) => setLinked(on === true)} />
+          {t.corners.same}
+        </Label>
+      ) : <p className="text-xs text-muted-foreground">{C.onlyOn}</p>}
+    </Group>
+  );
 }

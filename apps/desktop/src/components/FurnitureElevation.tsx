@@ -8,6 +8,7 @@ import { heldKeys, KEYMAP, useShortcuts } from "../lib/shortcuts";
 import type { FlatFillOf } from "../lib/textures/flat";
 import { positions } from "../lib/thumbnail";
 import { useGrainFills } from "./GrainFill";
+import { CornerGrips } from "./CornerGrips";
 import { GripLayer, type WholeResize } from "./GripLayer";
 import { moveKey, type CaseMove } from "./three/CaseMover";
 
@@ -24,7 +25,7 @@ const ROOMY = { left: 92, right: 44, top: 48, bottom: 104 };
  * `Elevation`. Dimensions: the floor units' widths, the overall width and the overall height. Read only; with
  * `highlight`, the pieces it names light up, and `onHoverSource` gives the front or cabinet under the pointer.
  */
-export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHoverSource, onHoverCabinet, litCabinet, onPick, fronts = true, clashing, move, fillOf = null, roomy = false, resize = null, caseMove = null }: {
+export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHoverSource, onHoverCabinet, litCabinet, onPick, fronts = true, clashing, move, fillOf = null, roomy = false, resize = null, caseMove = null, corners = null }: {
   cabinets: ResolvedCabinet[];
   doorGap: number;
   boards: Board[];
@@ -48,6 +49,8 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
   roomy?: boolean;
   /** Grips on the edges of the selected cabinet or piece. */
   resize?: WholeResize | null;
+  /** The cabinet whose corner handles are shown (in the editor, with the cabinet selected). */
+  corners?: string | null;
   /** Any cabinet dragged with ⌘ (Ctrl) held: along the row, and up or down off the floor; snapped, stopped by the others. */
   caseMove?: CaseMove | null;
 }) {
@@ -304,6 +307,12 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
             </g>
           )}
           {/* While a case is moved, its grips (drawn where it was) wait for it to be let go. */}
+          {corners && !dragging && (() => {
+            const i = drawn.findIndex((c) => c.id === corners);
+            const c = drawn[i];
+            if (!c || c.placement?.rotation) return null;
+            return <CornerGrips cabinet={c} X={(x) => X0(at[i]!.x + x)} Y={(z) => Y0(at[i]!.z + z)} s={s} />;
+          })()}
           {resize && !dragging && <GripLayer resize={resize} X={X0} Y={Y0} s={s} width={size.w} onHold={(on) => setFrozen(on ? liveFrame.current : null)} />}
           <g className="stroke-dimension" strokeWidth={1} pointerEvents="none">
             {floor.length > 1 && floor.map(({ c, x }) => (

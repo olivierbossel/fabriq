@@ -10,6 +10,7 @@ import { objectsDe } from "./objects.de";
 import { viewsDe } from "./views.de";
 import { edgingDe } from "./edging.de";
 import { thicknessDe } from "./thickness.de";
+import { cornersDe } from "./corners.de";
 import { historyDe } from "./history.de";
 import { hardwareDe } from "./hardware.de";
 import { panelsDe } from "./panels.de";
@@ -64,6 +65,7 @@ export const de: Messages = {
   history: historyDe,
   edging: edgingDe,
   thickness: thicknessDe,
+  corners: cornersDe,
   meubles: meublesDe,
   hw: hardwareDe,
   panels: panelsDe,
@@ -466,6 +468,8 @@ export const de: Messages = {
   parts: {
     /** A part cut at an angle (under a sloped top). */
     angled: (angle: number) => `∠ ${deg(angle, "de-CH")}°`,
+    /** A curved part (rounded corners): its kerf bends, else its radius. */
+    curved: (p: Pick<PartLine, "bends" | "rounded" | "curve">): string | null => (p.bends?.length ? `⌒ ${p.bends.length} ${p.bends.length === 1 ? "Biegung" : "Biegungen"}` : p.rounded || p.curve ? `⌒ R ${deg(Math.max(p.curve?.radius ?? 0, ...Object.values(p.rounded ?? {}).map((r) => r ?? 0)), "de-CH")}` : null),
     none: "Keine Teile",
     lines: (n) => plural(n, "Zeile", "Zeilen"),
     linesOf: (shown, total) => `${shown} von ${total} Zeilen`,
@@ -549,7 +553,7 @@ export const de: Messages = {
         : "Abgerundete Ecken von oben brauchen eine überstehende Deckplatte";
     },
     corner_radius: (p) => `Rundung ${cornerName(p.corner)} mit ${p.radius} mm: von ${p.min} bis ${p.max} mm`,
-    corner_clash: (p) => `In der innen runden Rundung ${cornerName(p.corner)} darf nichts stehen: verschieben, oder die Rundung als Massivklotz bauen`,
+    corner_clash: (p) => `In der innen runden Rundung ${cornerName(p.corner)} darf nichts stehen: verschieben, oder eine kleine Rundung als Massivklotz bauen (innen rechtwinklig bis etwa zur doppelten Plattenstärke)`,
     corner_joints: (p) => `${p.joints} Verbindungen an den Rundungen: von Hand geleimt oder befestigt, nicht gebohrt`,
     kerf_radius_tight: (p) => `Enge Kerbbiegung (${cornerName(p.corner)}, ${p.radius} mm): ab ${p.min} mm biegt sie sicher`,
     no_board_at_thickness: (p) => `Keine ${p.thickness}-mm-Platte desselben Typs für ${({ side: "die Seiten", top: "den Deckel", bottom: "den Boden", upright: "die Mittelwände", divider: "die Trennwände", shelf: "die Tablare", back: "die Rückwand" } as Record<string, string>)[String(p.kind)] ?? p.kind}: im Firmenprofil hinzufügen`,

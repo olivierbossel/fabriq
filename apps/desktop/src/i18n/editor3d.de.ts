@@ -78,6 +78,7 @@ export const editor3dDe: typeof editor3dEn = {
     dimensions: "Masse",
     top: "Abdeckung",
     base: "Sockel",
+    corners: "Ecken",
     options: "Optionen",
     hardware: "Beschläge",
     colours: "Farben",

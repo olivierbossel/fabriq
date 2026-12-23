@@ -5,7 +5,7 @@ import type { Selection } from "../../lib/editor/selection";
 export type EditorTab = "interior" | "fronts" | "back";
 
 /** The cabinet menu's panels, in the order of the menu. */
-export const CABINET_PANELS = ["dimensions", "top", "base", "options", "hardware", "colours", "handles"] as const;
+export const CABINET_PANELS = ["dimensions", "top", "base", "corners", "options", "hardware", "colours", "handles"] as const;
 export type CabinetPanel = (typeof CABINET_PANELS)[number];
 
 /** Everything the editor's panels share: the design and its build, the selection and the ways to change them. */

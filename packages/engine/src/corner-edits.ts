@@ -72,6 +72,25 @@ export function setCorner(design: Design, cabinetId: string, corner: CabinetCorn
   return updateCabinet(design, cabinetId, { corners });
 }
 
+/**
+ * The design after another edit of a cabinet (its top, base, thicknesses…): a corner that can no longer be round there
+ * is square again, and a radius out of its new range is brought within it, so the edit never leaves a refused corner.
+ */
+export function keepCorners(design: Design, cabinetId: string, profile: CompanyProfile): Design {
+  const decl = design.cabinets.find((c) => c.id === cabinetId);
+  if (!decl?.corners) return design;
+  let out = design;
+  for (const k of CABINET_CORNERS) {
+    const spec = decl.corners[k];
+    if (!spec) continue;
+    const range = cornerRadiusRange(out, cabinetId, k, profile, spec.method);
+    const now = out.cabinets.find((c) => c.id === cabinetId)!;
+    if (!range) out = replaceCabinet(out, withoutCorner(now, k));
+    else if (spec.radius < range.min || spec.radius > range.max) out = setCorner(out, cabinetId, k, { radius: spec.radius }, profile);
+  }
+  return out;
+}
+
 /** The corners of a cabinet that stay round when `board` ("top", "bottom", "sideL", "sideR") is taken out. */
 export function cornersWithout(c: Cabinet, board: string): Cabinet {
   let out = c;

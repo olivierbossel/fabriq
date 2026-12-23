@@ -1,0 +1,138 @@
+import { expect, test } from "./fixtures";
+
+type Page = import("@playwright/test").Page;
+
+const editor = (page: Page) => page.getByRole("complementary", { name: "Editor" });
+const handle = (page: Page, corner: "Top left" | "Top right") => page.getByRole("slider", { name: `${corner} corner radius` });
+const pane = (page: Page, name: "3D" | "Parts") => page.getByRole("radiogroup", { name: "Preview" }).getByRole("radio", { name }).click();
+const rows = (page: Page, role: RegExp) => page.getByRole("row", { name: role });
+const corners = (page: Page) => editor(page).getByRole("group", { name: "Corners" });
+
+/** The sample project as one console: 1000 × 800 × 350, standing on its sides, one open column. */
+async function console_(page: Page) {
+  await page.evaluate(() => {
+    const data = JSON.parse(localStorage.getItem("timbr.projects")!);
+    for (const p of data.projects) {
+      const design = JSON.parse(p.designJson);
+      design.meubles[0].cabinets = [{ id: "c1", width: 1000, height: 800, depth: 350, base: { kind: "none" }, back: { kind: "none" }, columns: [{ id: "col0", root: { id: "sec0" } }] }];
+      design.meubles[0].trims = [];
+      p.designJson = JSON.stringify(design);
+    }
+    localStorage.setItem("timbr.projects", JSON.stringify(data));
+  });
+  await page.reload();
+}
+
+/** Drags a corner handle in along its diagonal by `by` px, with Alt held or not. */
+async function dragIn(page: Page, corner: "Top left" | "Top right", by: number, alt = false) {
+  const box = (await handle(page, corner).boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  const sx = corner === "Top left" ? 1 : -1;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  if (alt) await page.keyboard.down("Alt");
+  for (let k = 1; k <= 5; k++) await page.mouse.move(x + (sx * by * k) / 5, y + (by * k) / 5);
+  await page.mouse.up();
+  if (alt) await page.keyboard.up("Alt");
+}
+
+const radius = async (page: Page, corner: "Top left" | "Top right") => Number(await handle(page, corner).getAttribute("aria-valuenow"));
+
+test.describe("Rounded corners", () => {
+  test.beforeEach(async ({ app, page }) => {
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await app.openSample();
+    await console_(page);
+    await expect(handle(page, "Top left")).toBeVisible();
+  });
+
+  test("a corner handle rounds the top into the side with a solid block; Alt rounds the corner across too; undo, field, keys, kerf-bent; kept after a reload", async ({ app, page }) => {
+    await pane(page, "Parts");
+    await expect(rows(page, /^P\d+ Corner block/)).toHaveCount(0);
+
+    // Dragged in: the corner is round, made as a solid block.
+    await dragIn(page, "Top left", 60);
+    await expect.poll(() => radius(page, "Top left")).toBeGreaterThan(19);
+    expect(await radius(page, "Top right")).toBe(0);
+    await expect(rows(page, /^P\d+ Corner block/)).toHaveCount(1);
+    await expect(page.getByRole("img", { name: /^Front elevation, / }).locator('[data-source="c1/cornerTopLeft"]')).toHaveCount(1);
+
+    // One drag, one undo step.
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect.poll(() => radius(page, "Top left")).toBe(0);
+    await expect(rows(page, /^P\d+ Corner block/)).toHaveCount(0);
+
+    // Alt: both top corners, to the same radius.
+    await dragIn(page, "Top left", 60, true);
+    await expect.poll(() => radius(page, "Top left")).toBeGreaterThan(19);
+    expect(await radius(page, "Top right")).toBe(await radius(page, "Top left"));
+    await expect(rows(page, /^P\d+ Corner block/)).toContainText(/2/);
+
+    // The Corners panel shows the radii; 0 makes a corner square again.
+    await editor(page).getByRole("button", { name: /^Corners/ }).click();
+    const right = corners(page).getByRole("textbox", { name: "Top right", exact: true });
+    await expect(right).toHaveValue(String(await radius(page, "Top right")));
+    await right.fill("0");
+    await right.press("Enter");
+    await expect.poll(() => radius(page, "Top right")).toBe(0);
+
+    // A key on the handle: 5 mm more.
+    const before = await radius(page, "Top left");
+    await handle(page, "Top left").focus();
+    await page.keyboard.press("ArrowUp");
+    await expect.poll(() => radius(page, "Top left")).toBe(before + 5);
+
+    // Kerf-bent: the top and the side become one longer piece; no block.
+    const method = editor(page).getByRole("combobox", { name: "Top left: made as" });
+    await method.click();
+    await page.getByRole("option", { name: "Kerf-bent" }).click();
+    await expect(method).toHaveText("Kerf-bent");
+    await expect(rows(page, /^P\d+ Corner block/)).toHaveCount(0);
+    await expect(editor(page).getByRole("status").filter({ hasText: "1 kerf-bent piece" })).toBeVisible();
+
+    await app.save();
+    await page.reload();
+    await expect.poll(() => radius(page, "Top left")).toBe(before + 5);
+    expect(await radius(page, "Top right")).toBe(0);
+    await editor(page).getByRole("button", { name: /^Corners/ }).click();
+    await expect(editor(page).getByRole("combobox", { name: "Top left: made as" })).toHaveText("Kerf-bent");
+
+    // A top laid on with an overhang cannot curve into the sides: the corner is square again, nothing is refused.
+    await editor(page).getByRole("button", { name: "Back" }).first().click();
+    await editor(page).getByRole("button", { name: /^Top/ }).click();
+    const front = editor(page).getByRole("group", { name: "Overhang" }).getByRole("textbox", { name: "Front", exact: true });
+    await front.fill("20");
+    await front.press("Enter");
+    await expect(handle(page, "Top left")).toHaveCount(0);
+    await expect(page.getByText(/curve needs the top between the sides/)).toHaveCount(0);
+    await editor(page).getByRole("button", { name: "Back" }).first().click();
+    await expect(editor(page).getByRole("button", { name: /^Corners/ })).toContainText("Square");
+  });
+
+  test("a top that overhangs gets corners rounded seen from above; kept after a reload", async ({ app, page }) => {
+    await editor(page).getByRole("button", { name: /^Top/ }).click();
+    const front = editor(page).getByRole("group", { name: "Overhang" }).getByRole("textbox", { name: "Front", exact: true });
+    await front.fill("20");
+    await front.press("Enter");
+    const plan = editor(page).getByRole("group", { name: "Rounded corners seen from above" });
+    await plan.getByRole("checkbox", { name: "Same radius for all corners" }).check();
+    const fl = plan.getByRole("textbox", { name: "Front left", exact: true });
+    await fl.fill("50");
+    await fl.press("Enter");
+    for (const name of ["Front left", "Front right", "Back left", "Back right"]) {
+      await expect(plan.getByRole("textbox", { name, exact: true })).toHaveValue("50");
+    }
+    // A top laid on: no handle for its corners seen from the front.
+    await expect(handle(page, "Top left")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(plan.getByRole("textbox", { name: "Back right", exact: true })).toHaveValue("0");
+    await page.getByRole("button", { name: "Redo" }).click();
+    await expect(plan.getByRole("textbox", { name: "Back right", exact: true })).toHaveValue("50");
+
+    await app.save();
+    await page.reload();
+    await editor(page).getByRole("button", { name: /^Top/ }).click();
+    await expect(editor(page).getByRole("group", { name: "Rounded corners seen from above" }).getByRole("textbox", { name: "Front left", exact: true })).toHaveValue("50");
+  });
+});

@@ -10,12 +10,12 @@
 
 ## 2. Desktop: drawing and files
 
-- [ ] 2.1 Mesh of non-convex outlines (3D, renders, thumbnails, glTF, STEP)
-- [ ] 2.2 Elevation and plan pieces with outlines
-- [ ] 2.3 Cut list "Shape" column, parts list and cutting plan notes; machining DXF of rounded outlines and kerfs
+- [x] 2.1 Mesh of non-convex outlines (3D, renders, thumbnails, STEP; there is no furniture glTF export)
+- [x] 2.2 Elevation with outlines (the plan view is the 3D camera: no 2D plan pieces to change)
+- [x] 2.3 Cut list "Shape" column, parts list and cutting plan notes; machining DXF of rounded outlines and kerfs
 
 ## 3. Editor
 
-- [ ] 3.1 Corner handles in the elevation (drag, snap, Alt, keys, Esc, undo)
-- [ ] 3.2 Corners section in the cabinet panel; plan corners in the Top and Worktop panels; Profile › Construction › Corners
-- [ ] 3.3 End-to-end test `e2e/tests/corners.spec.ts`, row in `e2e/README.md`, `docs/scope/editor-ux.md`, `DESIGN.md`
+- [x] 3.1 Corner handles in the elevation (drag, snap, Alt, keys, Esc, undo)
+- [x] 3.2 Corners section in the cabinet panel; plan corners in the Top and Worktop panels; Profile › Construction › Corners
+- [x] 3.3 End-to-end test `e2e/tests/corners.spec.ts`, row in `e2e/README.md`, `docs/scope/editor-ux.md`, `DESIGN.md`

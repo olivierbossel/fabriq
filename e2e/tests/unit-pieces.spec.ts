@@ -34,7 +34,7 @@ test.describe("Worktop", () => {
     await expect(editor(page).getByText("Over 2 cabinets")).toBeVisible();
     await expect(drawn(page, "worktop")).toHaveCount(1);
 
-    const left = editor(page).getByRole("textbox", { name: "Left" });
+    const left = editor(page).getByRole("textbox", { name: "Left", exact: true });
     await left.fill("50");
     await left.press("Enter");
     await expect(editor(page).getByText(/4[’',  ]?850/)).toBeVisible();
@@ -48,7 +48,7 @@ test.describe("Worktop", () => {
     // A click on it in the front view selects it, and Delete removes it.
     await drawn(page, "worktop").click();
     await expect(editor(page).getByRole("textbox", { name: "Thickness" })).toHaveValue("60");
-    await expect(editor(page).getByRole("textbox", { name: "Left" })).toHaveValue("50");
+    await expect(editor(page).getByRole("textbox", { name: "Left", exact: true })).toHaveValue("50");
     await page.keyboard.press("Delete");
     await expect(drawn(page, "worktop")).toHaveCount(0);
     await undo(page);

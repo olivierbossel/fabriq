@@ -10,6 +10,7 @@ import { objectsFr } from "./objects.fr";
 import { viewsFr } from "./views.fr";
 import { edgingFr } from "./edging.fr";
 import { thicknessFr } from "./thickness.fr";
+import { cornersFr } from "./corners.fr";
 import { historyFr } from "./history.fr";
 import { hardwareFr } from "./hardware.fr";
 import { panelsFr } from "./panels.fr";
@@ -65,6 +66,7 @@ export const fr: Messages = {
   history: historyFr,
   edging: edgingFr,
   thickness: thicknessFr,
+  corners: cornersFr,
   meubles: meublesFr,
   hw: hardwareFr,
   panels: panelsFr,
@@ -467,6 +469,8 @@ export const fr: Messages = {
   parts: {
     /** A part cut at an angle (under a sloped top). */
     angled: (angle: number) => `∠ ${deg(angle, "fr-CH")}°`,
+    /** A curved part (rounded corners): its kerf bends, else its radius. */
+    curved: (p: Pick<PartLine, "bends" | "rounded" | "curve">): string | null => (p.bends?.length ? `⌒ ${p.bends.length} ${p.bends.length === 1 ? "pliage" : "pliages"}` : p.rounded || p.curve ? `⌒ R ${deg(Math.max(p.curve?.radius ?? 0, ...Object.values(p.rounded ?? {}).map((r) => r ?? 0)), "fr-CH")}` : null),
     none: "Aucune pièce",
     lines: (n) => plural(n, "ligne", "lignes"),
     linesOf: (shown, total) => `${shown} sur ${total} lignes`,
@@ -550,7 +554,7 @@ export const fr: Messages = {
         : "Les angles arrondis vus de dessus demandent un dessus qui déborde des côtés";
     },
     corner_radius: (p) => `Arrondi ${cornerName(p.corner)} de ${p.radius} mm${_}: de ${p.min} à ${p.max} mm`,
-    corner_clash: (p) => `Rien ne peut se trouver dans l’arrondi ${cornerName(p.corner)}, rond à l’intérieur${_}: déplacez-le, ou faites l’arrondi en bloc massif`,
+    corner_clash: (p) => `Rien ne peut se trouver dans l’arrondi ${cornerName(p.corner)}, rond à l’intérieur${_}: déplacez-le, ou faites un petit arrondi en bloc massif (angle droit à l’intérieur jusqu’à environ deux fois l’épaisseur du panneau)`,
     corner_joints: (p) => `${p.joints} assemblages aux arrondis${_}: collés ou fixés à la main, sans perçage`,
     kerf_radius_tight: (p) => `Cintrage serré (${cornerName(p.corner)}, ${p.radius} mm)${_}: dès ${p.min} mm il se plie sans risque`,
     no_board_at_thickness: (p) => `Aucun panneau de ${p.thickness}${_}mm du même type pour ${({ side: "les côtés", top: "le dessus", bottom: "le fond", upright: "les montants", divider: "les séparations", shelf: "les rayons", back: "le dos" } as Record<string, string>)[String(p.kind)] ?? p.kind}${_}: ajoutez-le au profil d’entreprise`,

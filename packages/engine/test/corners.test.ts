@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { PROPERTY_TIMEOUT, runs } from "./property.ts";
 import {
   arcPoints, bendLength, blockSquareInside, cornerRadiusRange, deriveParts, downgradeDesign, downgradeDesignPath, layoutParts, machineParts, migrateDesign, migrateDesignPath,
-  mirrorCabinet, nestingInput, operationCounts, parseProfile, removeBoard, sampleSwissWorkshop, setCabinetSize, setCorner, setPlanCorner,
+  keepCorners, mirrorCabinet, nestingInput, updateCabinet, operationCounts, parseProfile, removeBoard, sampleSwissWorkshop, setCabinetSize, setCorner, setPlanCorner,
   type Cabinet, type CabinetCorner, type CompanyProfileInput, type CornerMethod, type Corners, type Design, type DesignV1Input, type PlacedPart,
 } from "../src/index.ts";
 import { deriveParts as legacyDerive } from "./legacy-0.8/engine.ts";
@@ -266,6 +266,16 @@ describe("rounded corners: edits", () => {
     const lower = setCabinetSize(d, "c1", "height", 500);
     const c = lower.cabinets[0]!.corners!;
     expect((c.topLeft?.radius ?? 0) + (c.bottomLeft?.radius ?? 0)).toBeLessThanOrEqual(500);
+  });
+
+  it("another edit squares the corners it makes impossible, and brings radii back in range", () => {
+    const d = consoleTable({ topLeft: { radius: 100 }, bottomLeft: { radius: 100, method: "kerf" } });
+    const overhang = updateCabinet(d, "c1", { top: { kind: "board", overhang: { front: 20 } } });
+    expect(keepCorners(overhang, "c1", profile).cabinets[0]!.corners).toEqual({ bottomLeft: { radius: 100, method: "kerf" } });
+    const plinth = updateCabinet(d, "c1", { base: { kind: "plinth", height: 100 } });
+    expect(keepCorners(plinth, "c1", profile).cabinets[0]!.corners).toEqual({ topLeft: { radius: 100 } });
+    for (const x of [overhang, plinth]) expect(codes(keepCorners(x, "c1", profile))).not.toContain("corner_unsupported");
+    expect(keepCorners(d, "c1", profile)).toBe(d);
   });
 
   it("taking a board out squares the corners it meets", () => {

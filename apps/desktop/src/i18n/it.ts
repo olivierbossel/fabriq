@@ -10,6 +10,7 @@ import { objectsIt } from "./objects.it";
 import { viewsIt } from "./views.it";
 import { edgingIt } from "./edging.it";
 import { thicknessIt } from "./thickness.it";
+import { cornersIt } from "./corners.it";
 import { historyIt } from "./history.it";
 import { hardwareIt } from "./hardware.it";
 import { panelsIt } from "./panels.it";
@@ -64,6 +65,7 @@ export const it: Messages = {
   history: historyIt,
   edging: edgingIt,
   thickness: thicknessIt,
+  corners: cornersIt,
   meubles: meublesIt,
   hw: hardwareIt,
   panels: panelsIt,
@@ -466,6 +468,8 @@ export const it: Messages = {
   parts: {
     /** A part cut at an angle (under a sloped top). */
     angled: (angle: number) => `∠ ${deg(angle, "it-CH")}°`,
+    /** A curved part (rounded corners): its kerf bends, else its radius. */
+    curved: (p: Pick<PartLine, "bends" | "rounded" | "curve">): string | null => (p.bends?.length ? `⌒ ${p.bends.length} ${p.bends.length === 1 ? "curvatura" : "curvature"}` : p.rounded || p.curve ? `⌒ R ${deg(Math.max(p.curve?.radius ?? 0, ...Object.values(p.rounded ?? {}).map((r) => r ?? 0)), "it-CH")}` : null),
     none: "Nessun pezzo",
     lines: (n) => plural(n, "riga", "righe"),
     linesOf: (shown, total) => `${shown} di ${total} righe`,
@@ -549,7 +553,7 @@ export const it: Messages = {
         : "Gli angoli arrotondati visti dall’alto richiedono un piano che sporge dai fianchi";
     },
     corner_radius: (p) => `Curva ${cornerName(p.corner)} di ${p.radius} mm: da ${p.min} a ${p.max} mm`,
-    corner_clash: (p) => `Niente può stare nella curva ${cornerName(p.corner)}, tonda all’interno: spostalo, o fai la curva con un blocco massiccio`,
+    corner_clash: (p) => `Niente può stare nella curva ${cornerName(p.corner)}, tonda all’interno: spostalo, o fai una piccola curva con un blocco massiccio (retto all’interno fino a circa due volte lo spessore del pannello)`,
     corner_joints: (p) => `${p.joints} giunzioni alle curve: incollate o fissate a mano, senza foratura`,
     kerf_radius_tight: (p) => `Piegatura stretta (${cornerName(p.corner)}, ${p.radius} mm): da ${p.min} mm si piega senza rischi`,
     no_board_at_thickness: (p) => `Nessun pannello da ${p.thickness} mm dello stesso tipo per ${({ side: "i fianchi", top: "il cielo", bottom: "il fondo", upright: "i montanti", divider: "le divisioni", shelf: "i ripiani", back: "lo schienale" } as Record<string, string>)[String(p.kind)] ?? p.kind}: aggiungerlo al profilo aziendale`,

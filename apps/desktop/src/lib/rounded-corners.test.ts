@@ -171,6 +171,16 @@ describe("rounded corners through the desktop", () => {
     expect(rcut!.rows[round.parts.indexOf(top)]![col]).toBe("Rounded corners R 50");
   });
 
+  it("marks curved parts in the parts list: their bends, else their radius", () => {
+    const kerf = build(consoleTable(both(120, "kerf"))).parts.find((p) => p.bends)!;
+    expect(en.parts.curved(kerf)).toBe("⌒ 2 bends");
+    expect(fr.parts.curved(kerf)).toBe("⌒ 2 pliages");
+    const block = build(consoleTable(both(60, "block"))).parts.find((p) => p.role === "corner_block")!;
+    expect(en.parts.curved(block)).toBe("⌒ R 60");
+    const side = build(consoleTable(both(60, "block"))).parts.find((p) => p.role === "side")!;
+    expect(en.parts.curved(side)).toBeNull();
+  });
+
   it("rounds a top seen from above in 3D, in the machining DXF and in STEP", () => {
     const b = build(consoleTable({}, { top: { kind: "board", overhang: { front: 20, left: 20, right: 20 }, plan: { frontLeft: 50, frontRight: 50 } } }));
     const top = b.layout!.parts.find((p) => p.role === "top")!;

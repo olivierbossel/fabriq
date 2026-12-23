@@ -198,6 +198,11 @@ export function PartsList({ parts, total, boards, messages, hovered, onHover, ba
                         {t.parts.angled(p.cuts[0]!.angle)}
                       </span>
                     )}
+                    {t.parts.curved(p) && (
+                      <span className="ml-1.5 inline-block rounded-sm bg-muted px-1 whitespace-nowrap text-2xs font-semibold text-muted-foreground tabular-nums" data-tip={t.exports.shape(p).split("; ").join("\n")}>
+                        {t.parts.curved(p)}
+                      </span>
+                    )}
                     {msgs.map((m, i) => (
                       <span key={`${m.code}${i}`} className={cn("ml-1.5 inline-block rounded-sm px-1 whitespace-nowrap text-2xs font-semibold", m.level === "blocking" ? "bg-block-soft text-block-foreground" : m.level === "warning" ? "bg-warn-soft text-warn-foreground" : "bg-muted text-muted-foreground")}>
                         {t.flag[m.code]}
