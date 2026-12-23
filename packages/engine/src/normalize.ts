@@ -18,7 +18,7 @@ import { boardFor, type CarcassKind, type CarcassPiece } from "./board-thickness
 import { hardwareOf, ROLE_KIND, type HardwareRole } from "./hardware-catalog.ts";
 import { ceilingAt, nodeRiseAt, slopeOf, type SlopeGeometry } from "./slope.ts";
 import { CABINET_CORNERS, PLAN_CORNERS, type CabinetCorner, type PlanCorners } from "./design.ts";
-import { cornerFrame, cornerRange, isLeft, isTop, planRadiusMax, roundInside, type ResolvedCorners } from "./corners.ts";
+import { cornerFrame, cornerRange, isLeft, isTop, leafCorners, planRadiusMax, roundInside, type ResolvedCorners } from "./corners.ts";
 import { carcassThickness } from "./board-thickness.ts";
 import { turnedKeys } from "./grain.ts";
 import { pieceEdgesOf } from "./edging.ts";
@@ -53,6 +53,8 @@ export interface ResolvedLeaf {
   width: number;
   /** Edge carrying the hinges; null for a fixed panel. */
   hinge: "left" | "right" | "top" | "bottom" | null;
+  /** Its corners rounded to follow the cabinet's rounded corners (corners.ts `leafCorners`): radius by cabinet corner. */
+  corners?: Partial<Record<CabinetCorner, number>>;
 }
 
 /** A front as built: its outline (x, z from the cabinet's left outer face and the floor), leaves, board and handle. */
@@ -83,6 +85,8 @@ export interface ResolvedFront {
   hinges?: { hardwareId?: string; count?: number };
   /** Lift system or stay of a lift-up or drop-down front, as the design gives it. */
   mechanismId?: string;
+  /** Kept square where it reaches a rounded corner of the cabinet (`Front.followCurve` false). */
+  squareCorners?: true;
 }
 
 export interface ResolvedShelf {
@@ -711,6 +715,7 @@ function resolveFront(f: Front, path: string, x: number, z: number, width: numbe
   if (isFlap(f.kind) && handle.kind === "model" && !handle.orientation) out.handle = { ...handle, orientation: "horizontal" };
   if (f.hinges && (f.hinges.hardwareId || f.hinges.count)) out.hinges = { ...f.hinges };
   if (f.mechanism?.hardwareId) out.mechanismId = f.mechanism.hardwareId;
+  if (f.followCurve === false) out.squareCorners = true;
   return out;
 }
 
@@ -963,6 +968,17 @@ function resolveCorners(cab: Cabinet, r: ResolvedCabinet, profile: CompanyProfil
   }
   if (!Object.keys(out).length) return;
   r.corners = out;
+  // Fronts that reach a curve follow it, unless kept square.
+  const following = new Set<string>();
+  for (const node of cabinetNodes(r)) {
+    const f = node.front;
+    if (!f || f.squareCorners) continue;
+    following.add(f.path);
+    for (const leaf of f.leaves) {
+      const k = leafCorners(r, f, leaf);
+      if (k) leaf.corners = k;
+    }
+  }
   // A corner round inside too (kerf-bent or bent) takes the inner corner of the opening: nothing may stand there.
   for (const c of CABINET_CORNERS) {
     const k = out[c];
@@ -980,7 +996,7 @@ function resolveCorners(cab: Cabinet, r: ResolvedCabinet, profile: CompanyProfil
     for (const node of cabinetNodes(r)) {
       const touches = inX(node.x, node.x + node.width) && inZ(node.z, node.z + node.height);
       if (!touches) continue;
-      if (node.front) clash(node.front.path);
+      if (node.front && !following.has(node.front.path)) clash(node.front.path);
       if (node.split) {
         for (const kid of node.split.children.slice(0, -1)) {
           if (node.split.along === "height" ? inZ(kid.z + kid.height, kid.z + kid.height + 1) && inX(node.x, node.x + node.width) : inX(kid.x + kid.width, kid.x + kid.width + 1)) clash(`${kid.path}/${node.split.along === "height" ? "top" : "right"}`);

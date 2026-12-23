@@ -230,6 +230,11 @@ export const FrontSchema = z.object({
   hinges: z.object({ hardwareId: z.string().min(1).optional(), count: z.number().int().min(1).max(8).optional() }).optional(),
   /** Lift system or stay of a lift-up door or drop-down flap (default: the furniture's model). */
   mechanism: z.object({ hardwareId: z.string().min(1).optional() }).optional(),
+  /**
+   * Where the front reaches a rounded corner of its cabinet (corners.ts), its own corner follows the curve (default);
+   * false keeps it square, and it is then refused there if the curve is round inside.
+   */
+  followCurve: z.boolean().optional(),
 });
 export type Front = z.infer<typeof FrontSchema>;
 

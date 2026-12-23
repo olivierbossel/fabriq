@@ -14,7 +14,7 @@ import { round1 } from "./units.ts";
 import { carcassPiece, type CarcassKind } from "./board-thickness.ts";
 import { ceilingAt, leafEdges, leafHingeHeight, radians, slopeCut, slopedBackEdges, slopeOf, topAt } from "./slope.ts";
 import { CABINET_CORNERS, type CabinetCorner } from "./design.ts";
-import { backRounded, bendLength, cornerSource, isLeft, isTop, kerfStrips, roundedOf, stripGeometry, type KerfStrip } from "./corners.ts";
+import { backRounded, bendLength, cornerSource, isLeft, isTop, kerfStrips, leafRounded, roundedOf, stripGeometry, type KerfStrip } from "./corners.ts";
 
 /**
  * Operation counts, per piece. They follow the placed operations of machining.ts (a test checks that every piece's
@@ -317,9 +317,11 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
       const c = cut(slopeCut("face", "end", g.angle, Math.max(e.left, e.right), Math.min(e.left, e.right)));
       return c ? { height: Math.max(e.left, e.right), cuts: c } : { height: Math.max(e.left, e.right) };
     };
+    /** A leaf that follows the cabinet's rounded corners has them in its outline. */
+    const round = (leaf: { corners?: ResolvedFront["leaves"][number]["corners"] }) => (leaf.corners ? { rounded: leafRounded(leaf.corners) } : undefined);
     if (f.kind === "panel") {
       const sh = shaped(f);
-      part("front_panel", b, sh.height, f.width, edges("front_panel"), ops(), `${f.path}/panel`, sh.cuts);
+      part("front_panel", b, sh.height, f.width, edges("front_panel"), ops(), `${f.path}/panel`, sh.cuts, round(f.leaves[0]!));
       fitting("panelClip", PANEL_CLIPS, f.path);
       return;
     }
@@ -334,7 +336,7 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
       const handleHoles = handleOf(f.handle, f.path);
       const plateBoard = leaf.hinge === "left" ? node.bounds.left : leaf.hinge === "right" ? node.bounds.right : leaf.hinge === "top" ? node.bounds.above : node.bounds.below;
       const sh = shaped(leaf);
-      part(flap ? "flap" : "door", b, sh.height, leaf.width, edges(flap ? "flap" : "door"), ops({ hingeCups: f.glass ? 0 : hinges, holes: handleHoles }), `${f.path}/${flap ? "flap" : `door${leaf.suffix}`}`, sh.cuts);
+      part(flap ? "flap" : "door", b, sh.height, leaf.width, edges(flap ? "flap" : "door"), ops({ hingeCups: f.glass ? 0 : hinges, holes: handleHoles }), `${f.path}/${flap ? "flap" : `door${leaf.suffix}`}`, sh.cuts, round(leaf));
       add(holes, plateBoard, mach.hinges.plateHoles * hinges);
       hw(hinge.id, hinges, f.path, f.glass ? "glassHinge" : f.opening === "wide" ? "wideHinge" : "hinge", lh.rule);
       if (lh.count < lh.rule) messages.push({ code: "hinge_count_below_rule", level: "info", cabinetId: id, path: f.path, params: { count: lh.count, rule: lh.rule } });

@@ -1,7 +1,7 @@
 import type { CabinetCorner, CornerMethod, PlanCorner, PlanCorners } from "./design.ts";
 import { CABINET_CORNERS } from "./design.ts";
 import { carcassThickness } from "./board-thickness.ts";
-import type { ResolvedCabinet } from "./normalize.ts";
+import { cabinetNodes, type ResolvedCabinet } from "./normalize.ts";
 import { round1 } from "./units.ts";
 import type { CompanyProfile } from "./profile.ts";
 
@@ -293,6 +293,94 @@ export function stripGeometry(cab: ResolvedCabinet, s: KerfStrip, kerf: { spacin
   });
   return { length: at, bends, outline: ccw(dedupe([...outer, ...inner.reverse()]).map(([x, z]) => [round6(x), round6(z)])) };
 }
+
+/**
+ * The corners of a front's leaf that follow the cabinet's rounded corners, radius by cabinet corner; undefined when
+ * none reaches a curve. An overlay front follows the outside of the curve, an inset one its inside (only where the
+ * corner is round inside: a square-inside block leaves the opening square). The radius is the curve's less the
+ * leaf's larger distance to the two faces there, so the leaf stays inside the curve with the gaps it has.
+ */
+export function leafCorners(
+  cab: Pick<ResolvedCabinet, "corners" | "thickness" | "width" | "height" | "baseHeight" | "pieces">,
+  f: { position: "overlay" | "inset"; z: number; height: number },
+  leaf: { x: number; width: number },
+): Partial<Record<CabinetCorner, number>> | undefined {
+  const t = cab.thickness;
+  const inset = f.position === "inset";
+  const box = inset
+    ? { x0: t, x1: cab.width - t, z0: cab.baseHeight + carcassThickness(cab as ResolvedCabinet, "bottom"), z1: cab.height - carcassThickness(cab as ResolvedCabinet, "top") }
+    : { x0: 0, x1: cab.width, z0: cab.baseHeight, z1: cab.height };
+  const out: Partial<Record<CabinetCorner, number>> = {};
+  for (const c of CABINET_CORNERS) {
+    const k = cab.corners?.[c];
+    if (!k) continue;
+    if (inset && !roundInside(k, t)) continue;
+    const radius = inset ? k.radius - t : k.radius;
+    const dx = isLeft(c) ? leaf.x - box.x0 : box.x1 - (leaf.x + leaf.width);
+    const dz = isTop(c) ? box.z1 - (f.z + f.height) : f.z - box.z0;
+    if (dx >= radius || dz >= radius) continue;
+    const r = round1(radius - Math.max(dx, dz, 0));
+    if (r >= 1) out[c] = r;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** The front of compartment `path` reaches a rounded corner: it can follow the curve or stay square. */
+export function frontAtCurve(cab: ResolvedCabinet, path: string): boolean {
+  const f = cabinetNodes(cab).find((n) => n.path === path)?.front;
+  return !!f && f.leaves.some((leaf) => !!leafCorners(cab, f, leaf));
+}
+
+/**
+ * The front of compartment `path` may stay square: no corner that is round inside too (kerf-bent or bent) reaches its
+ * opening, where a square front would stand in the curve.
+ */
+export function frontCanBeSquare(cab: ResolvedCabinet, path: string): boolean {
+  const node = cabinetNodes(cab).find((n) => n.path === path);
+  if (!node) return false;
+  return CABINET_CORNERS.every((c) => {
+    const k = cab.corners?.[c];
+    if (!k || !roundInside(k, cab.thickness)) return true;
+    const x0 = isLeft(c) ? 0 : cab.width - k.radius, x1 = isLeft(c) ? k.radius : cab.width;
+    const z0 = isTop(c) ? cab.height - k.radius : cab.baseHeight, z1 = isTop(c) ? cab.height : cab.baseHeight + k.radius;
+    const inX = node.x + node.width > x0 + 1e-6 && node.x < x1 - 1e-6;
+    const inZ = node.z + node.height > z0 + 1e-6 && node.z < z1 - 1e-6;
+    return !(inX && inZ);
+  });
+}
+
+/**
+ * The cabinet's outline seen from the front (x, z), its rounded corners round, grown by `grow` mm on every side (a
+ * highlight around it): from the floor, or from its base when its bottom corners are round.
+ */
+export function cabinetOutline(cab: Pick<ResolvedCabinet, "corners" | "width" | "height" | "baseHeight">, grow = 0): Array<[number, number]> {
+  const r = (c: CabinetCorner) => (cab.corners?.[c] ? cab.corners[c]!.radius + grow : 0);
+  const bottom = cab.corners?.bottomLeft || cab.corners?.bottomRight ? cab.baseHeight : 0;
+  return roundedRect(-grow, bottom - grow, cab.width + grow, cab.height + grow, { x0y0: r("bottomLeft"), xLy0: r("bottomRight"), x0yW: r("topLeft"), xLyW: r("topRight") });
+}
+
+/** The inside of the carcass seen from the front (x, z): between its boards, round where a corner is round inside. */
+export function innerOutline(cab: Pick<ResolvedCabinet, "corners" | "thickness" | "width" | "height" | "baseHeight" | "pieces">): Array<[number, number]> {
+  const t = cab.thickness;
+  const r = (c: CabinetCorner) => {
+    const k = cab.corners?.[c];
+    return k && roundInside(k, t) ? k.radius - t : 0;
+  };
+  return roundedRect(t, cab.baseHeight + carcassThickness(cab as ResolvedCabinet, "bottom"), cab.width - t, cab.height - carcassThickness(cab as ResolvedCabinet, "top"),
+    { x0y0: r("bottomLeft"), xLy0: r("bottomRight"), x0yW: r("topLeft"), xLyW: r("topRight") });
+}
+
+/** A leaf's corners (by cabinet corner) in its part's frame: X up its height from the bottom, Y across from the left. */
+export const leafRounded = (k: Partial<Record<CabinetCorner, number>>): Rounded => ({
+  ...(k.bottomLeft ? { x0y0: k.bottomLeft } : {}), ...(k.topLeft ? { xLy0: k.topLeft } : {}),
+  ...(k.bottomRight ? { x0yW: k.bottomRight } : {}), ...(k.topRight ? { xLyW: k.topRight } : {}),
+});
+
+/** A leaf's corners (by cabinet corner) for `roundedRect` over its outline seen from the front (u = x, v = z). */
+export const frontRounded = (k: Partial<Record<CabinetCorner, number>>): Rounded => ({
+  ...(k.bottomLeft ? { x0y0: k.bottomLeft } : {}), ...(k.bottomRight ? { xLy0: k.bottomRight } : {}),
+  ...(k.topLeft ? { x0yW: k.topLeft } : {}), ...(k.topRight ? { xLyW: k.topRight } : {}),
+});
 
 /** The rounded corners of a board seen from above, in its own frame (X along its length from x0, Y across from y0). */
 export interface Rounded {

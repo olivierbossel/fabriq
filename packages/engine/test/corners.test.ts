@@ -2,8 +2,8 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { PROPERTY_TIMEOUT, runs } from "./property.ts";
 import {
-  arcPoints, bendLength, blockSquareInside, cornerRadiusRange, deriveParts, downgradeDesign, downgradeDesignPath, layoutParts, machineParts, migrateDesign, migrateDesignPath,
-  keepCorners, mirrorCabinet, nestingInput, updateCabinet, operationCounts, parseProfile, removeBoard, sampleSwissWorkshop, setCabinetSize, setCorner, setPlanCorner,
+  arcPoints, bendLength, blockSquareInside, cabinetOutline, innerOutline, frontAtCurve, frontCanBeSquare, cornerRadiusRange, deriveParts, downgradeDesign, downgradeDesignPath, layoutParts, machineParts, migrateDesign, migrateDesignPath,
+  keepCorners, machiningFrame, mirrorCabinet, nestingInput, toLocal, updateCabinet, operationCounts, parseProfile, removeBoard, sampleSwissWorkshop, setCabinetSize, setCorner, setPlanCorner,
   type Cabinet, type CabinetCorner, type CompanyProfileInput, type CornerMethod, type Corners, type Design, type DesignV1Input, type PlacedPart,
 } from "../src/index.ts";
 import { deriveParts as legacyDerive } from "./legacy-0.8/engine.ts";
@@ -213,12 +213,13 @@ describe("rounded corners: checks", () => {
   });
 
   it("nothing may stand in a corner round inside: a door, a shelf in the curve", () => {
-    const withDoor = (method: CornerMethod) => consoleTable({ topLeft: { radius: 100, method } }, { columns: [{ id: "col0", root: { id: "sec0", front: { kind: "hinged_left" } } }] });
+    // A door kept square (a door follows the curve by default: see below).
+    const withDoor = (method: CornerMethod) => consoleTable({ topLeft: { radius: 100, method } }, { columns: [{ id: "col0", root: { id: "sec0", front: { kind: "hinged_left", followCurve: false } } }] });
     expect(codes(withDoor("bent"))).toContain("corner_clash");
     expect(codes(withDoor("kerf"))).toContain("corner_clash");
     // A small block keeps the inside square; a large one is round inside too.
     expect(codes(withDoor("block"))).toContain("corner_clash");
-    expect(codes(consoleTable({ topLeft: { radius: 40, method: "block" } }, { columns: [{ id: "col0", root: { id: "sec0", front: { kind: "hinged_left" } } }] }))).not.toContain("corner_clash");
+    expect(codes(consoleTable({ topLeft: { radius: 40, method: "block" } }, { columns: [{ id: "col0", root: { id: "sec0", front: { kind: "hinged_left", followCurve: false } } }] }))).not.toContain("corner_clash");
     const shelf = consoleTable({ topLeft: { radius: 100, method: "kerf" } }, { columns: [{ id: "col0", root: { id: "sec0", elements: [{ id: "s1", type: "shelf", mount: "fixed", at: 750 }] } }] });
     expect(codes(shelf)).toContain("corner_clash");
   });
@@ -345,5 +346,81 @@ describe("arcs", () => {
   it("corner names cover the four corners", () => {
     const all: CabinetCorner[] = ["topLeft", "topRight", "bottomLeft", "bottomRight"];
     expect(all).toHaveLength(4);
+  });
+});
+
+describe("rounded corners: fronts follow the curve", () => {
+  const withDoor = (corners: Corners, front: Record<string, unknown> = {}) =>
+    consoleTable(corners, { columns: [{ id: "col0", root: { id: "sec0", front: { kind: "hinged_left", ...front } } }] });
+
+  it("an overlay door's corner follows the outside of the curve, less its gaps; nothing is refused", () => {
+    const d = withDoor({ topLeft: { radius: 100, method: "kerf" } });
+    const r = deriveParts(d, profile);
+    expect(r.messages.map((m) => m.code)).not.toContain("corner_clash");
+    const f = r.cabinets[0]!.columns[0]!.root.front!;
+    const leaf = f.leaves[0]!;
+    const gap = Math.max(leaf.x, 800 - (f.z + f.height));
+    expect(leaf.corners).toEqual({ topLeft: 100 - gap });
+    const door = r.parts.find((p) => p.role === "door")!;
+    expect(Object.values(door.rounded!)).toEqual([100 - gap]);
+    // Placed as its outline, which stays inside the cabinet's curve.
+    const placed = layoutParts(r, profile).parts.find((p) => p.role === "door")!;
+    expect(placed.outline!.along).toBe("y");
+    for (const [x, z] of placed.outline!.points) {
+      if (x < 100 && z > 700) expect(Math.hypot(x - 100, z - 700)).toBeLessThanOrEqual(100 + 1e-6);
+    }
+    // In the frame of its machining program (the DXF's), the rounded corner is the one at the top left.
+    const frame = machiningFrame(placed, [0, 1, 0]);
+    const [lx, ly] = toLocal(frame, [placed.x, placed.y, placed.z + placed.dz]);
+    const key = `${lx > 1 ? "xL" : "x0"}${ly > 1 ? "yW" : "y0"}`;
+    expect(door.rounded).toHaveProperty(key);
+  });
+
+  it("an inset door follows the inside of a curve round inside, and stays square at a small block", () => {
+    const kerf = deriveParts(withDoor({ topRight: { radius: 120, method: "kerf" } }, { position: "inset" }), profile);
+    const f = kerf.cabinets[0]!.columns[0]!.root.front!;
+    expect(f.leaves[0]!.corners?.topRight).toBeGreaterThan(0);
+    expect(f.leaves[0]!.corners!.topRight!).toBeLessThanOrEqual(120 - T);
+    expect(kerf.messages.map((m) => m.code)).not.toContain("corner_clash");
+    const block = deriveParts(withDoor({ topRight: { radius: 40, method: "block" } }, { position: "inset" }), profile);
+    expect(block.cabinets[0]!.columns[0]!.root.front!.leaves[0]!.corners).toBeUndefined();
+  });
+
+  it("kept square, a door is refused in a curve round inside", () => {
+    const d = withDoor({ topLeft: { radius: 100, method: "bent" } }, { followCurve: false });
+    expect(codes(d)).toContain("corner_clash");
+    expect(deriveParts(d, profile).parts.find((p) => p.role === "door")!.rounded).toBeUndefined();
+  });
+
+  it("tells whether a front reaches a curve, and whether it may stay square", () => {
+    const at = (d: ReturnType<typeof withDoor>) => deriveParts(d, profile).cabinets[0]!;
+    const block = at(withDoor({ topLeft: { radius: 40, method: "block" } }, { followCurve: false }));
+    expect(frontAtCurve(block, "c1/col0/sec0")).toBe(true);
+    expect(frontCanBeSquare(block, "c1/col0/sec0")).toBe(true);
+    const bent = at(withDoor({ topLeft: { radius: 100, method: "bent" } }));
+    expect(frontAtCurve(bent, "c1/col0/sec0")).toBe(true);
+    expect(frontCanBeSquare(bent, "c1/col0/sec0")).toBe(false);
+    const square = at(withDoor({}));
+    expect(frontAtCurve(square, "c1/col0/sec0")).toBe(false);
+    expect(frontAtCurve(block, "c1/col0/nothing")).toBe(false);
+  });
+
+  it("a double door rounds only the leaves at the corners", () => {
+    const d = consoleTable(both(80, "block"), { columns: [{ id: "col0", root: { id: "sec0", front: { kind: "double" } } }] });
+    const leaves = deriveParts(d, profile).cabinets[0]!.columns[0]!.root.front!.leaves;
+    expect(Object.keys(leaves[0]!.corners!)).toEqual(["topLeft"]);
+    expect(Object.keys(leaves[1]!.corners!)).toEqual(["topRight"]);
+  });
+});
+
+describe("rounded corners: outlines for highlights", () => {
+  it("the cabinet's outline and its inside follow the curves", () => {
+    const cab = deriveParts(consoleTable({ topLeft: { radius: 100, method: "kerf" }, topRight: { radius: 40, method: "block" } }), profile).cabinets[0]!;
+    const out = cabinetOutline(cab);
+    expect(area(out)).toBeCloseTo(1000 * 800 - (1 - Math.PI / 4) * (100 * 100 + 40 * 40), -2);
+    expect(area(cabinetOutline(cab, 3))).toBeGreaterThan(area(out));
+    // Inside: round at the kerf-bent corner, square at the small block.
+    const inner = innerOutline(cab);
+    expect(area(inner)).toBeCloseTo((1000 - 2 * T) * (800 - 2 * T) - (1 - Math.PI / 4) * 81 * 81, -2);
   });
 });

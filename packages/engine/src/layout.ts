@@ -8,7 +8,7 @@ import type { CompanyProfile } from "./profile.ts";
 import { ceilingAt, leafEdges, slopedBackEdges, slopeOf, topAt } from "./slope.ts";
 import { carcassThickness } from "./board-thickness.ts";
 import { CABINET_CORNERS } from "./design.ts";
-import { backRounded, blockOutline, cornerSource, kerfStrips, radiusAt, roundedOf, roundedRect, shellOutline, stripGeometry, type Rounded } from "./corners.ts";
+import { backRounded, blockOutline, cornerSource, frontRounded, kerfStrips, radiusAt, roundedOf, roundedRect, shellOutline, stripGeometry, type Rounded } from "./corners.ts";
 
 /**
  * Part layout: where every piece of the parts list sits, in millimetres.
@@ -312,7 +312,9 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
         const name = role === "front_panel" ? "panel" : role === "flap" ? "flap" : "door";
         for (const leaf of f.leaves) {
           const e = g && f.rise ? leafEdges(f, leaf) : null;
-          place(role, `${f.path}/${name}${role === "door" ? leaf.suffix : ""}`, DOOR, (s) => [leaf.x, f.position === "overlay" ? -s.y : 0, f.z], e ? across(leaf.x, leaf.x + leaf.width, f.z, e.left, e.right) : undefined);
+          const shape = e ? across(leaf.x, leaf.x + leaf.width, f.z, e.left, e.right)
+            : leaf.corners ? { outline: roundedRect(leaf.x, f.z, leaf.x + leaf.width, f.z + f.height, frontRounded(leaf.corners)) } : undefined;
+          place(role, `${f.path}/${name}${role === "door" ? leaf.suffix : ""}`, DOOR, (s) => [leaf.x, f.position === "overlay" ? -s.y : 0, f.z], shape);
         }
       }
       for (const e of node.elements) {

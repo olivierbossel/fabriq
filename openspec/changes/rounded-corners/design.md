@@ -29,6 +29,8 @@ The sloped top (`shaped-units`) brought the first non-rectangular pieces: `Place
 ### Checks
 `corner_unsupported` with `with` = `plinth`, `overhang`, `no_top`, `slope`, `column_sizes`, `removed`, `thickness`, `closed`, `between` (plan corners on a top between the sides); `corner_radius` with its range; `corner_clash` for a front, shelf, upright, divider, drawers or back element in the square of a corner round inside; `kerf_radius_tight` (warning) under 4 × t inside. A refused corner stays square so the rest derives.
 
+**Fronts follow the curve.** A door, flap or panel leaf that reaches a rounded corner gets that corner cut round (`ResolvedLeaf.corners`, part `rounded`, outline in layout and the elevation): an overlay leaf to the cabinet's outer radius less its distance from the corner, an inset leaf to the inner radius, only where the corner is round inside. `Front.followCurve: false` keeps it square; it is then a `corner_clash` where the corner is round inside. Following fronts are exempt from the clash. Drawer fronts are not rounded (still a clash); hinges on a rounded edge are not checked.
+
 ### Edits (`corner-edits.ts`)
 `cornerRadiusRange`, `setCorner` (clamped; 0 or null squares), `setPlanCorner` (one corner or all), `cornersWithout` (removing a board), `mirroredCorners`/`mirroredPlan`, `cornersFitHeight` (a lower cabinet).
 
