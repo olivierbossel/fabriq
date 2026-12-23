@@ -1,6 +1,6 @@
 import { isLitCabinet } from "../lib/editor/selection";
 import { cn } from "../lib/utils";
-import type { Board, ResolvedCabinet, Snap } from "@timbr/engine";
+import { cabinetOutline, hasCorners, type Board, type ResolvedCabinet, type Snap } from "@timbr/engine";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useI18n } from "../i18n";
 import { elevationGeometry, unitRuns, type ElevationRect } from "../lib/elevation-geometry";
@@ -8,6 +8,7 @@ import { heldKeys, KEYMAP, useShortcuts } from "../lib/shortcuts";
 import type { FlatFillOf } from "../lib/textures/flat";
 import { positions } from "../lib/thumbnail";
 import { useGrainFills } from "./GrainFill";
+import { CornerGrips } from "./CornerGrips";
 import { GripLayer, type WholeResize } from "./GripLayer";
 import { moveKey, type CaseMove } from "./three/CaseMover";
 
@@ -24,7 +25,7 @@ const ROOMY = { left: 92, right: 44, top: 48, bottom: 104 };
  * `Elevation`. Dimensions: the floor units' widths, the overall width and the overall height. Read only; with
  * `highlight`, the pieces it names light up, and `onHoverSource` gives the front or cabinet under the pointer.
  */
-export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHoverSource, onHoverCabinet, litCabinet, onPick, fronts = true, clashing, move, fillOf = null, roomy = false, resize = null, caseMove = null }: {
+export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHoverSource, onHoverCabinet, litCabinet, onPick, fronts = true, clashing, move, fillOf = null, roomy = false, resize = null, caseMove = null, corners = null }: {
   cabinets: ResolvedCabinet[];
   doorGap: number;
   boards: Board[];
@@ -48,6 +49,8 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
   roomy?: boolean;
   /** Grips on the edges of the selected cabinet or piece. */
   resize?: WholeResize | null;
+  /** The cabinet whose corner handles are shown (in the editor, with the cabinet selected). */
+  corners?: string | null;
   /** Any cabinet dragged with ⌘ (Ctrl) held: along the row, and up or down off the floor; snapped, stopped by the others. */
   caseMove?: CaseMove | null;
 }) {
@@ -262,6 +265,10 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
         </g>,
       );
     }
+    // The cabinet's outline, grown by `grow` mm: a rectangle, or with its rounded corners round (engine: cabinetOutline).
+    const outline = (key: string, grow: number, props: React.SVGProps<SVGRectElement> & React.SVGProps<SVGPolygonElement>) => (hasCorners(c)
+      ? <polygon key={key} points={pts(cabinetOutline(c, grow))} {...props} />
+      : box(key, -grow, -grow, c.width + 2 * grow, c.height + 2 * grow, props));
     // The whole cabinet, under its pieces: clicking an empty spot of it picks the cabinet. The one pointed at is outlined.
     const whole = lit(c.id);
     const listed = isLitCabinet(litCabinet, c.id);
@@ -270,12 +277,12 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
     const leave = () => { setOver(null); onHoverCabinet?.(null); onHoverSource?.(null); };
     return (
       <g key={c.id} {...pick(c.id)} onPointerDown={move?.can(c.id) || caseMove ? press(c.id, at[i]!.x) : undefined} onPointerEnter={enter} onPointerLeave={leave}>
-        {onPick && box("hit", 0, 0, c.width, c.height, { className: "fill-transparent", pointerEvents: "all", ...{ "data-cabinet": c.id } })}
+        {onPick && outline("hit", 0, { className: "fill-transparent", pointerEvents: "all", ...{ "data-cabinet": c.id } })}
         {out}
-        {pointed && box("over", -3, -3, c.width + 6, c.height + 6, { className: "fill-primary-soft stroke-highlight", fillOpacity: listed ? 0.75 : 0.35, strokeWidth: listed ? 3 : 1.5, pointerEvents: "none", ...{ "data-pointed": c.id } })}
+        {pointed && outline("over", 3, { className: "fill-primary-soft stroke-highlight", fillOpacity: listed ? 0.75 : 0.35, strokeWidth: listed ? 3 : 1.5, pointerEvents: "none", ...{ "data-pointed": c.id } })}
         {/* Pointed at from the notice, the highlight takes the place of the dashes. */}
-        {clashing?.has(c.id) && !listed && box("clash", 1, 1, c.width - 2, c.height - 2, { className: "fill-none stroke-warn-foreground", strokeWidth: 2.5, strokeDasharray: "8 4", pointerEvents: "none", ...{ "data-clash": c.id } })}
-        {whole && box("sel", -3, -3, c.width + 6, c.height + 6, { className: "fill-none stroke-highlight", strokeWidth: 2, strokeDasharray: "6 4", pointerEvents: "none" })}
+        {clashing?.has(c.id) && !listed && outline("clash", -1, { className: "fill-none stroke-warn-foreground", strokeWidth: 2.5, strokeDasharray: "8 4", pointerEvents: "none", ...{ "data-clash": c.id } })}
+        {whole && outline("sel", 3, { className: "fill-none stroke-highlight", strokeWidth: 2, strokeDasharray: "6 4", pointerEvents: "none" })}
       </g>
     );
   });
@@ -304,6 +311,12 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
             </g>
           )}
           {/* While a case is moved, its grips (drawn where it was) wait for it to be let go. */}
+          {corners && !dragging && (() => {
+            const i = drawn.findIndex((c) => c.id === corners);
+            const c = drawn[i];
+            if (!c || c.placement?.rotation) return null;
+            return <CornerGrips cabinet={c} X={(x) => X0(at[i]!.x + x)} Y={(z) => Y0(at[i]!.z + z)} s={s} />;
+          })()}
           {resize && !dragging && <GripLayer resize={resize} X={X0} Y={Y0} s={s} width={size.w} onHold={(on) => setFrozen(on ? liveFrame.current : null)} />}
           <g className="stroke-dimension" strokeWidth={1} pointerEvents="none">
             {floor.length > 1 && floor.map(({ c, x }) => (

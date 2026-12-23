@@ -1,4 +1,4 @@
-import { cabinetNodes, hingeCentres, machiningOf, turnedBox, type Build, type CompanyProfile, type PlacedPart } from "@timbr/engine";
+import { baseFeet, bottomInset, cabinetNodes, hingeCentres, hingeClear, machiningOf, turnedBox, type Build, type CompanyProfile, type PlacedPart } from "@timbr/engine";
 import { elevationGeometry, FOOT_DIAMETER } from "../elevation-geometry";
 import { sceneBox, turnedPoint, type Vec3 } from "../preview3d";
 import { railOpening, railParts } from "./rail";
@@ -31,8 +31,6 @@ const REACH = 80;
 const HINGE_ROLES = new Set(["hinge", "wideHinge", "glassHinge"]);
 /** Shelf pins sit this far from the shelf's front and back edges. */
 const PIN_INSET = 37;
-/** Feet stand this far in from the cabinet's sides, front and back. */
-const FOOT_INSET = 50;
 
 /**
  * Where the build's hardware goes in the 3D scene, as simple solids: hinge cups on doors and flaps (their count and
@@ -88,12 +86,16 @@ export function sceneFittings(build: Pick<Build, "cabinets" | "layout" | "hardwa
       const count = Math.round((qty.get(`hinge|${node}`) ?? 0) / leaves);
       const back = c[2] - s[2] / 2;
       const r = m.cupDiameter;
+      // Clear of the cabinet's rounded corners, as the engine drills them (corners.ts hingeClear).
+      const rf = cabinetNodes(cab).find((n) => n.path === node)?.front;
+      const leaf = rf?.leaves.find((l) => f.source === `${node}/${f.hinge === "left" || f.hinge === "right" ? `door${l.suffix}` : "flap"}`);
+      const clear = rf && leaf ? hingeClear(cab, rf, leaf) : undefined;
       if (f.hinge === "left" || f.hinge === "right") {
         const dir = f.hinge === "left" ? 1 : -1;
         const edge = c[0] - (dir * s[0]) / 2;
         const cupX = edge + dir * m.cupEdgeDistance;
         const face = innerFace(edge, c[0]);
-        for (const at of hingeCentres(s[1], count, m.endDistance)) {
+        for (const at of hingeCentres(s[1], count, m.endDistance, clear)) {
           const y = c[1] - s[1] / 2 + at;
           out.push(cylinder("z", [cupX, y, back - 1.5], r, 3, "steel", f.source));
           if (face === null) continue;
@@ -106,7 +108,7 @@ export function sceneFittings(build: Pick<Build, "cabinets" | "layout" | "hardwa
       } else {
         const dir = f.hinge === "top" ? -1 : 1;
         const edge = c[1] - (dir * s[1]) / 2;
-        for (const at of hingeCentres(s[0], count, m.endDistance)) {
+        for (const at of hingeCentres(s[0], count, m.endDistance, clear)) {
           out.push(cylinder("z", [c[0] - s[0] / 2 + at, edge + dir * m.cupEdgeDistance, back - 1.5], r, 3, "steel", f.source));
         }
         // The lift system or stay: a case on each side's inner face, near the hinge edge.
@@ -158,16 +160,10 @@ export function sceneFittings(build: Pick<Build, "cabinets" | "layout" | "hardwa
 
     // Feet: in a front and a back row, spread over the width.
     if (cab.base.kind === "feet" && cab.base.height > 0) {
+      // Clear of rounded bottom corners (engine feet.ts).
       const n = qty.get(`foot|${cab.id}`) ?? 4;
-      const perRow = Math.max(2, Math.ceil(n / 2));
-      const z0 = -(place.y + FOOT_INSET);
-      const z1 = -(place.y + cab.depth - FOOT_INSET);
-      for (const [row, z] of [[0, z0], [1, z1]] as const) {
-        const inRow = row === 0 ? perRow : n - perRow;
-        for (let i = 0; i < inRow; i++) {
-          const x = place.x + FOOT_INSET + (inRow === 1 ? (cab.width - 2 * FOOT_INSET) / 2 : (i * (cab.width - 2 * FOOT_INSET)) / (inRow - 1));
-          out.push(cylinder("y", [x, place.z + cab.base.height / 2, z], FOOT_DIAMETER, cab.base.height, "black"));
-        }
+      for (const f of baseFeet(cab.width, cab.depth, n, { left: bottomInset(cab, "left"), right: bottomInset(cab, "right") })) {
+        out.push(cylinder("y", [place.x + f.x, place.z + cab.base.height / 2, -(place.y + f.y)], FOOT_DIAMETER, cab.base.height, "black"));
       }
     }
 

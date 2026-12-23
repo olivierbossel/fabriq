@@ -80,6 +80,7 @@ export const editor3dFr: typeof editor3dEn = {
     dimensions: "Dimensions",
     top: "Dessus",
     base: "Socle",
+    corners: "Coins",
     options: "Options",
     hardware: "Quincaillerie",
     colours: "Couleurs",

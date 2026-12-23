@@ -30,7 +30,7 @@ import { pieceKey } from "../lib/editor/grain";
 import { useReducedMotion } from "../lib/use-reduced-motion";
 import { steadyCameraSteps } from "../lib/camera-steps";
 import { levelHanging, useFrontTransitions, type FrontInteraction } from "./three/useFrontTransitions";
-import {
+import { clickOutcome,
   boardColor, cabinetLayout, explodeOffset, fitCamera, shouldRefit, FRONT_ROLES, mixColor, sceneBounds, sceneBox, stepProgress, VIEW_DIRECTIONS, turnedPoint, type Vec3, type ViewPreset,
 } from "../lib/preview3d";
 import { ENVIRONMENT_SPECS, hdriUrl } from "../lib/scene/presets";
@@ -606,10 +606,10 @@ function Parts({ layout, boards, finishOf, activePart, hideFronts, exploded, ope
   const click = (p: PlacedPart) => (e: ThreeEvent<MouseEvent>) => {
     if (!onSelectSource || e.delta > 4) return; // a drag that orbits is not a click
     const opens = !!interact && motions.has(p.source);
-    if (opens) e.stopPropagation();
-    onPickPiece?.({ source: p.source, role: p.role });
-    if (opens) return; // with the fronts open, a click opens or shuts the front
+    const does = clickOutcome(opens);
     e.stopPropagation();
+    if (does.pick) onPickPiece?.({ source: p.source, role: p.role });
+    if (!does.select) return; // with the fronts open, a click opens or shuts the front
     onSelectSource(p.source);
   };
   const menu = (p: PlacedPart) => (e: ThreeEvent<MouseEvent>) => {

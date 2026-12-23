@@ -223,6 +223,18 @@ describe("intake pipeline", () => {
     expect(t.userText(1)).toContain("OUTSIDE height at the LOWER side");
   });
 
+  it("reads rounded corners, on a plinth too, and repairs top corners under an overhang, with a hint", async () => {
+    const round = { ...valid, cabinets: [{ ...valid.cabinets[0]!, base: { kind: "plinth", height: 100 }, corners: { bottomLeft: { radius: 80 }, topLeft: { radius: 120, method: "kerf" } } }] };
+    const overhang = { ...valid, cabinets: [{ ...valid.cabinets[0]!, overhang: { front: 20 }, corners: { bottomLeft: { radius: 80 }, topLeft: { radius: 120, method: "kerf" } } }] };
+    const t = scripted(answer({ design: overhang }), answer({ design: round }));
+    const r = await run(t.transport);
+    expect(r.status).toBe("ok");
+    if (r.status !== "ok") return;
+    expect(r.design.cabinets[0]!.corners).toEqual({ bottomLeft: { radius: 80 }, topLeft: { radius: 120, method: "kerf" } });
+    expect(r.attempts[0]!.problems).toEqual([expect.objectContaining({ path: "cabinets.0.corners.topLeft", code: "corner_unsupported" })]);
+    expect(t.userText(1)).toContain("need the top between the sides");
+  });
+
   it("asks again for a board that is not in the profile", async () => {
     const unknown = { ...valid, cabinets: [{ ...valid.cabinets[0]!, frontBoardId: "U999" }] };
     const t = scripted(answer({ design: unknown }), answer({ design: valid }));
@@ -315,6 +327,6 @@ describe("furniture requests", () => {
     const t = scripted(answer("no"), answer({ design: { schemaVersion: 1, cabinets: [] } }), answer({ design: valid }));
     await run(t.transport, { instructions: "oak fronts", locale: "fr", now: () => 0 });
     expect(t.calls).toHaveLength(3);
-    expect(createHash("sha256").update(JSON.stringify(t.calls)).digest("hex")).toBe("3e468a35c02e59f2ea0ed38d768a9766076d69a0cdac4f0d108ea2023d236b61");
+    expect(createHash("sha256").update(JSON.stringify(t.calls)).digest("hex")).toBe("d641bb114821ba22bd6fab31e851f8c9f30bfbacd6e8fca21081ce30b95e173d");
   });
 });

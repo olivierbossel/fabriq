@@ -77,6 +77,7 @@ export const editor3dEn = {
     dimensions: "Dimensions",
     top: "Top",
     base: "Base",
+    corners: "Corners",
     options: "Options",
     hardware: "Hardware",
     colours: "Colours",

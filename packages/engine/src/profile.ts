@@ -1,6 +1,6 @@
 import { GENERIC_PANELS } from "./standard-boards.ts";
 import { z } from "zod";
-import { EdgeRuleSchema, FinishSchema, ThicknessesSchema } from "./design.ts";
+import { CORNER_METHODS, EdgeRuleSchema, FinishSchema, ThicknessesSchema } from "./design.ts";
 import { PART_ROLES } from "./parts.ts";
 import { isValidIban } from "./iban.ts";
 import { DIMENSION_SYSTEMS } from "./standards.ts";
@@ -152,6 +152,18 @@ export const ConstructionSchema = z.object({
      */
     rearPlinth: z.enum(["feet", "cabinet", "row"]).default("feet"),
   }),
+  /**
+   * Rounded corners between the top or the bottom and the sides (corners.ts): how they are made when the design does not
+   * say (a solid block glued between the boards, the board kerf-bent, or a bent plywood shell); the board of the solid
+   * blocks (omitted: the sides' board); and for kerf-bent boards, the distance between two kerfs and the skin left under
+   * them, in mm.
+   */
+  corners: z.object({
+    method: z.enum(CORNER_METHODS).default("block"),
+    blockBoardId: z.string().optional(),
+    kerfSpacing: z.number().positive().default(8),
+    kerfSkin: z.number().positive().default(2),
+  }).default({ method: "block", kerfSpacing: 8, kerfSkin: 2 }),
   doorGap: z.number().nonnegative().default(3),
   adjustableShelf: z.object({
     widthClearance: z.number().nonnegative().default(2),

@@ -48,6 +48,112 @@
               "height"
             ]
           },
+          "corners": {
+            "type": "object",
+            "properties": {
+              "topLeft": {
+                "type": "object",
+                "properties": {
+                  "radius": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "block",
+                      "kerf",
+                      "bent"
+                    ]
+                  }
+                },
+                "required": [
+                  "radius"
+                ]
+              },
+              "topRight": {
+                "type": "object",
+                "properties": {
+                  "radius": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "block",
+                      "kerf",
+                      "bent"
+                    ]
+                  }
+                },
+                "required": [
+                  "radius"
+                ]
+              },
+              "bottomLeft": {
+                "type": "object",
+                "properties": {
+                  "radius": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "block",
+                      "kerf",
+                      "bent"
+                    ]
+                  }
+                },
+                "required": [
+                  "radius"
+                ]
+              },
+              "bottomRight": {
+                "type": "object",
+                "properties": {
+                  "radius": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "block",
+                      "kerf",
+                      "bent"
+                    ]
+                  }
+                },
+                "required": [
+                  "radius"
+                ]
+              }
+            }
+          },
+          "planCorners": {
+            "type": "object",
+            "properties": {
+              "frontLeft": {
+                "type": "number",
+                "minimum": 0
+              },
+              "frontRight": {
+                "type": "number",
+                "minimum": 0
+              },
+              "backLeft": {
+                "type": "number",
+                "minimum": 0
+              },
+              "backRight": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          },
           "placement": {
             "type": "object",
             "properties": {
@@ -166,6 +272,27 @@
                     "minimum": 0
                   },
                   "back": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                }
+              },
+              "plan": {
+                "type": "object",
+                "properties": {
+                  "frontLeft": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "frontRight": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "backLeft": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "backRight": {
                     "type": "number",
                     "minimum": 0
                   }

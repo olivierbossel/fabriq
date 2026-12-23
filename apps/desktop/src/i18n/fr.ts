@@ -1,4 +1,4 @@
-import type { AngledCut } from "@timbr/engine";
+import type { AngledCut, PartLine } from "@timbr/engine";
 import type { Messages } from "./en";
 import { calibrationFr } from "./calibration.fr";
 import { menusFr } from "./menus.fr";
@@ -10,6 +10,7 @@ import { objectsFr } from "./objects.fr";
 import { viewsFr } from "./views.fr";
 import { edgingFr } from "./edging.fr";
 import { thicknessFr } from "./thickness.fr";
+import { cornersFr } from "./corners.fr";
 import { historyFr } from "./history.fr";
 import { hardwareFr } from "./hardware.fr";
 import { panelsFr } from "./panels.fr";
@@ -33,6 +34,9 @@ const _ = " ";
 
 /** An angle or a length to 0.1, in the interface's number style. */
 const deg = (v: number, locale: string) => new Intl.NumberFormat(locale, { maximumFractionDigits: 1, useGrouping: false }).format(v);
+
+/** The name of a rounded corner in a message (corners.ts). */
+const cornerName = (c: string | number | undefined): string => ({ topLeft: "en haut à gauche", topRight: "en haut à droite", bottomLeft: "en bas à gauche", bottomRight: "en bas à droite", frontLeft: "avant gauche", frontRight: "avant droit", backLeft: "arrière gauche", backRight: "arrière droit", plan: "vu de dessus" } as Record<string, string>)[String(c)] ?? String(c);
 
 export const fr: Messages = {
   nav: {
@@ -62,6 +66,7 @@ export const fr: Messages = {
   history: historyFr,
   edging: edgingFr,
   thickness: thicknessFr,
+  corners: cornersFr,
   meubles: meublesFr,
   hw: hardwareFr,
   panels: panelsFr,
@@ -188,10 +193,16 @@ export const fr: Messages = {
       part: "Pièce", role: "Désignation", cabinet: "Caisson", board: "Panneau", boardName: "Nom du panneau", thickness: "Épaisseur (mm)",
       length: "Longueur (mm)", width: "Largeur (mm)", qty: "Qté", grain: "Fil",
       l1: "Chant L1", l2: "Chant L2", w1: "Chant l1", w2: "Chant l2",
-      holes: "Perçages", hingeCups: "Boîtiers de charnière", grooves: "Rainures", cuts: "Coupes d’angle", notes: "Remarques",
+      holes: "Perçages", hingeCups: "Boîtiers de charnière", grooves: "Rainures", cuts: "Coupes d’angle", shape: "Forme", notes: "Remarques",
       band: "Chant", code: "Code", name: "Nom", kind: "Type", edges: "Chants posés", metres: "Mètres", parts: "Pièces", netArea: "Surface nette (m²)", sheets: "Panneaux entiers",
     },
     grainAlong: "dans la longueur",
+    /** A curved piece (rounded corners): its kerf bends, its corners rounded seen on its face, or its curve. */
+    shape: (p: Pick<PartLine, "bends" | "rounded" | "curve">) => [
+      ...(p.bends ?? []).map((b) => `Pliage à rainures à ${deg(b.at, "fr-CH")}, R ${deg(b.radius, "fr-CH")} : ${b.kerfs} rainures tous les ${deg(b.spacing, "fr-CH")}, profondeur ${deg(b.depth, "fr-CH")}`),
+      ...(p.rounded ? [`Coins arrondis R ${[...new Set(Object.values(p.rounded))].map((r) => deg(r!, "fr-CH")).join(" / ")}`] : []),
+      ...(p.curve ? [`Arrondi R ${deg(p.curve.radius, "fr-CH")}`] : []),
+    ].join("; "),
     cut: (c: AngledCut) => `${c.kind === "bevel" ? "Biseau" : "Coupe d’angle"} ${deg(c.angle, "fr-CH")}°, ${c.at === "end" ? "une extrémité" : c.at === "ends" ? "deux extrémités" : "un chant"}, côté court ${deg(c.short, "fr-CH")}`,
     csv: {
       title: "Liste de débit en CSV",
@@ -458,6 +469,8 @@ export const fr: Messages = {
   parts: {
     /** A part cut at an angle (under a sloped top). */
     angled: (angle: number) => `∠ ${deg(angle, "fr-CH")}°`,
+    /** A curved part (rounded corners): its kerf bends, else its radius. */
+    curved: (p: Pick<PartLine, "bends" | "rounded" | "curve">): string | null => (p.bends?.length ? `⌒ ${p.bends.length} ${p.bends.length === 1 ? "pliage" : "pliages"}` : p.rounded || p.curve ? `⌒ R ${deg(Math.max(p.curve?.radius ?? 0, ...Object.values(p.rounded ?? {}).map((r) => r ?? 0)), "fr-CH")}` : null),
     none: "Aucune pièce",
     lines: (n) => plural(n, "ligne", "lignes"),
     linesOf: (shown, total) => `${shown} sur ${total} lignes`,
@@ -491,6 +504,8 @@ export const fr: Messages = {
     worktop: "Plan de travail",
     front_panel: "Panneau de façade fixe",
     flap: "Abattant",
+    corner_block: "Bloc d’angle",
+    bent_corner: "Angle cintré",
   },
 
   message: {
@@ -526,6 +541,22 @@ export const fr: Messages = {
     sloped_top_height: (p) => `Côté bas du dessus incliné de ${p.height}${_}mm${_}: de ${p.min} à moins de ${p.max}${_}mm`,
     sloped_top_too_steep: (p) => `Dessus incliné à ${p.angle}°${_}: au plus ${p.max}° pour la scie`,
     sloped_top_joints: (p) => `${p.joints} assemblages au dessus incliné${_}: montés à la main, sans perçage`,
+    corner_unsupported: (p) => {
+      const at = cornerName(p.corner);
+      return p.with === "overhang" ? `L’arrondi ${at} demande un dessus entre les côtés, sans débord`
+        : p.with === "no_top" ? `L’arrondi ${at} demande un dessus`
+        : p.with === "slope" ? `L’arrondi ${at} ne peut pas suivre un dessus incliné`
+        : p.with === "column_sizes" ? `L’arrondi ${at} demande des colonnes à la taille du caisson`
+        : p.with === "removed" ? `L’arrondi ${at} relie un panneau retiré`
+        : p.with === "thickness" ? `Un arrondi cintré (${at}) demande des panneaux de même épaisseur`
+        : p.with === "closed" ? `Quatre angles cintrés au trait de scie ne se coupent pas dans une seule pièce${_}: l’un reste droit`
+        : "Les angles arrondis vus de dessus demandent un dessus qui déborde des côtés";
+    },
+    corner_radius: (p) => `Arrondi ${cornerName(p.corner)} de ${p.radius} mm${_}: de ${p.min} à ${p.max} mm`,
+    corner_clash: (p) => `Rien ne peut se trouver dans l’arrondi ${cornerName(p.corner)}, rond à l’intérieur${_}: déplacez-le, ou faites un petit arrondi en bloc massif (angle droit à l’intérieur jusqu’à environ deux fois l’épaisseur du panneau)`,
+    front_in_curve: (p) => `La porte reste carrée à l’arrondi ${cornerName(p.corner)}, rond à l’intérieur${_}: son angle entre dans l’arrondi. Laissez-la suivre la courbe, ou faites-en une porte en applique`,
+    corner_joints: (p) => `${p.joints} assemblages aux arrondis${_}: collés ou fixés à la main, sans perçage`,
+    kerf_radius_tight: (p) => `Cintrage serré (${cornerName(p.corner)}, ${p.radius} mm)${_}: dès ${p.min} mm il se plie sans risque`,
     no_board_at_thickness: (p) => `Aucun panneau de ${p.thickness}${_}mm du même type pour ${({ side: "les côtés", top: "le dessus", bottom: "le fond", upright: "les montants", divider: "les séparations", shelf: "les rayons", back: "le dos" } as Record<string, string>)[String(p.kind)] ?? p.kind}${_}: ajoutez-le au profil d’entreprise`,
     hinge_count_below_rule: (p): string => `${p.count} charnières par vantail, moins que les ${p.rule} de la règle pour sa taille`,
     fitting_not_set: (p): string => {
@@ -564,6 +595,12 @@ export const fr: Messages = {
     sloped_top_height: "côté bas",
     sloped_top_too_steep: "trop raide",
     sloped_top_joints: "assemblage manuel",
+    corner_unsupported: "arrondi",
+    corner_radius: "rayon",
+    corner_clash: "arrondi",
+    front_in_curve: "porte dans l’arrondi",
+    corner_joints: "assemblage manuel",
+    kerf_radius_tight: "cintrage serré",
     no_board_at_thickness: "épaisseur",
     hinge_count_below_rule: "charnières",
     fitting_not_set: "quincaillerie",

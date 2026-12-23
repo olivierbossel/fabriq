@@ -2,6 +2,7 @@ import type { Cabinet, Design, Trim } from "./design.ts";
 import type { PartEdges, PartLine, RawPart } from "./parts.ts";
 import { ownersOf, pieceKey, pieceOfEntry, withTurned, type PieceRef } from "./pieces.ts";
 import { unitSource } from "./trims.ts";
+import { turnRounded } from "./corners.ts";
 
 /**
  * The grain of a piece. A piece's length IS its grain direction, everywhere: the parts list, the cutting plan, the 3D
@@ -21,11 +22,11 @@ export function turnedKeys(design: Pick<Design, "trims">, cab: Pick<Cabinet, "id
 
 export const isTurned = (keys: readonly string[] | undefined, p: PieceRef): boolean => !!keys?.includes(pieceKey(p));
 
-/** Glass has no grain, and a sloped top keeps its length along the slope (its two ends are cut at the angle). */
-export const canTurn = (p: Pick<RawPart, "cuts">, boardKind: string | undefined): boolean =>
-  boardKind !== "glass" && !p.cuts?.some((c) => c.at === "ends");
+/** Glass has no grain, a sloped top keeps its length along the slope (its two ends are cut at the angle), and a bent piece along its bends. */
+export const canTurn = (p: Pick<RawPart, "cuts"> & Partial<Pick<RawPart, "bends" | "curve">>, boardKind: string | undefined): boolean =>
+  boardKind !== "glass" && !p.cuts?.some((c) => c.at === "ends") && !p.bends && !p.curve;
 
-type Turnable = Pick<RawPart, "length" | "width" | "edges" | "cuts" | "turned">;
+type Turnable = Pick<RawPart, "length" | "width" | "edges" | "cuts" | "turned"> & Partial<Pick<RawPart, "rounded">>;
 
 const swapEdges = (e: PartEdges): PartEdges => ({ length1: e.width1, length2: e.width2, width1: e.length1, width2: e.length2 });
 
@@ -34,6 +35,7 @@ export function turnPart<T extends Turnable>(p: T): T {
   const { turned, ...rest } = p;
   const out = { ...rest, length: p.width, width: p.length, edges: swapEdges(p.edges) } as T;
   if (p.cuts) out.cuts = p.cuts.map((c) => (c.at === "ends" ? c : { ...c, at: c.at === "end" ? "edge" : "end" }));
+  if (p.rounded) out.rounded = turnRounded(p.rounded);
   if (!turned) out.turned = true;
   return out;
 }

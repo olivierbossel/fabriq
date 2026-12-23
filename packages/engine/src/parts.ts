@@ -1,9 +1,12 @@
+import type { Bend, Rounded } from "./corners.ts";
 /** Part roles, in the order parts are listed within a cabinet. */
 export const PART_ROLES = [
   "side",
   "top",
   "bottom",
   "upright",
+  "corner_block",
+  "bent_corner",
   "divider",
   "fixed_shelf",
   "adjustable_shelf",
@@ -81,6 +84,15 @@ export interface RawPart {
   operations: PartOperations;
   /** Cuts at an angle (a piece under a sloped top); absent on rectangular pieces. */
   cuts?: AngledCut[];
+  /**
+   * A kerf-bent piece (corners.ts): the boards that meet in kerf-bent corners, one flat piece, bent where it says;
+   * `length` is its flat length. Absent on flat pieces.
+   */
+  bends?: Bend[];
+  /** Rounded corners of the piece seen on its face, radius by corner in its own frame (corners.ts `Rounded`). */
+  rounded?: Rounded;
+  /** A rounded corner piece (a solid block or a bent plywood shell): its outside radius. */
+  curve?: { radius: number };
   /** Design path the part comes from, for example "c1/col0/sec1/door" (cabinet / column / compartment / piece). */
   source: string;
 }

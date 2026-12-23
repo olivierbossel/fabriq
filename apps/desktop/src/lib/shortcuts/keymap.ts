@@ -161,6 +161,7 @@ export const KEYMAP = {
     dimensionsPanel: "shift+m",
     topPanel: "shift+t",
     basePanel: "shift+b",
+    cornersPanel: "shift+k",
     optionsPanel: "shift+o",
     hardwarePanel: "shift+f",
     coloursPanel: "shift+c",

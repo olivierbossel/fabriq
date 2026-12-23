@@ -28,6 +28,8 @@ export const BUILT_IN_EDGING: Readonly<Record<PartRole, Readonly<Record<EdgeSide
   top: FRONT_EDGE,
   bottom: FRONT_EDGE,
   upright: FRONT_EDGE,
+  corner_block: NONE,
+  bent_corner: FRONT_EDGE,
   divider: FRONT_EDGE,
   fixed_shelf: FRONT_EDGE,
   adjustable_shelf: FRONT_EDGE,

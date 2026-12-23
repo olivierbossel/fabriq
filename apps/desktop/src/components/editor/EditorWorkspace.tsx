@@ -785,7 +785,8 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
           ? <><FurnitureElevation cabinets={shownBuild.cabinets} doorGap={profile.construction.doorGap} boards={profile.boards} fronts={tab !== "interior"}
               highlight={(src) => isTarget(pointed, src) || (trim ? isSelected(src) : sel.kind === "cabinet" ? src === cabinetId : isSelected(src))}
               litCabinet={menuCabinet ?? pointedCabinet} onHoverCabinet={setOverCabinet} onHoverSource={(src) => setOverPiece(src && trimIdOfSource(src) ? src : null)} onPick={openSource}
-              clashing={clashing} move={moveCabinet} caseMove={move3d} resize={resize} fillOf={fillOf} roomy />
+              clashing={clashing} move={moveCabinet} caseMove={move3d} resize={resize} fillOf={fillOf} roomy
+              corners={sel.kind === "cabinet" && !trim ? cabinetId : null} />
             {sel.kind === "cabinet" && !trim && !draft && <WholeAddButtons cabinetId={cabinetId} watch={[shown, tab, compact, single]} />}</>
           : <ElevationEditor cabinet={cabinet} ruler={ruler} onHover={setOverPiece} pointed={pointed} fillOf={fillOf} resize={resize} at={aloneAt} />}
       </div>

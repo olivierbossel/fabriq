@@ -45,6 +45,8 @@ export const menusIt: typeof menusEn = {
   frontKind: "Tipo",
   handle: "Maniglia…",
   resetHandle: "Ripristina la posizione della maniglia",
+  followCurve: "Segui le curve",
+  unfollowCurve: "Non seguire le curve",
   unit: "Mobile",
   addAtEnd: "Aggiungi un modulo in fondo",
   view: "Vista",

@@ -1,7 +1,7 @@
 import { createQuote, layoutParts, parseProfile, sampleSwissWorkshop } from "@timbr/engine";
 import { describe, expect, it } from "vitest";
 import { sampleDesign } from "../sample-project";
-import { boardColor, explodeOffset, fitCamera, FALLBACK_BOARD_COLOR, FRONT_ROLES, mixColor, sceneBounds, sceneBox, shouldRefit, stepProgress } from "./preview3d";
+import { boardColor, clickOutcome, explodeOffset, fitCamera, FALLBACK_BOARD_COLOR, FRONT_ROLES, mixColor, sceneBounds, sceneBox, shouldRefit, stepProgress } from "./preview3d";
 
 const profile = parseProfile(sampleSwissWorkshop);
 const quote = createQuote(sampleDesign, profile, { market: "CH", channel: "b2c", now: "2026-12-04T00:00:00Z" });
@@ -43,6 +43,18 @@ describe("3D preview helpers", () => {
     expect(wide.min[0]).toBeLessThan(0);
     expect(wide.max[2]).toBeGreaterThan(max[2]);
     expect(fitCamera(layout, 30, 0.8, true).position[2]).toBeGreaterThan(cam.position[2]);
+  });
+
+  it("counts a cabinet's feet: its bounds reach down to its floor, so the scene stands it on them", () => {
+    const d = { schemaVersion: 2, cabinets: [{ id: "c1", width: 600, height: 800, depth: 350, base: { kind: "feet", height: 100 }, columns: [{ id: "col0", root: { id: "sec0" } }] }] };
+    const onFeet = layoutParts(createQuote(d, profile, { market: "CH", channel: "b2c", now: "2026-12-04T00:00:00Z" }), profile);
+    expect(Math.min(...onFeet.parts.map((p) => p.z))).toBe(100);
+    expect(sceneBounds(onFeet).min[1]).toBe(0);
+  });
+
+  it("a click that opens or shuts a front does not pick it (no grain arrow left on it); other clicks pick and select", () => {
+    expect(clickOutcome(true)).toEqual({ pick: false, select: false });
+    expect(clickOutcome(false)).toEqual({ pick: true, select: true });
   });
 
   it("explodes parts away from the carcass, fronts furthest forward", () => {

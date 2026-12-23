@@ -45,6 +45,8 @@ export const menusFr: typeof menusEn = {
   frontKind: "Type",
   handle: "Poignée…",
   resetHandle: "Réinitialiser la position de la poignée",
+  followCurve: "Suivre les courbes",
+  unfollowCurve: "Ne plus suivre les courbes",
   unit: "Meuble",
   addAtEnd: "Ajouter un caisson au bout",
   view: "Vue",

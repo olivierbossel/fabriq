@@ -45,6 +45,8 @@ export const menusDe: typeof menusEn = {
   frontKind: "Typ",
   handle: "Griff…",
   resetHandle: "Griffposition zurücksetzen",
+  followCurve: "Rundungen folgen",
+  unfollowCurve: "Rundungen nicht folgen",
   unit: "Möbel",
   addAtEnd: "Korpus am Ende hinzufügen",
   view: "Ansicht",

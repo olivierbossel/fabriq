@@ -44,6 +44,8 @@ export const menusEn = {
   frontKind: "Type",
   handle: "Handle…",
   resetHandle: "Reset handle position",
+  followCurve: "Follow curves",
+  unfollowCurve: "Unfollow curves",
   unit: "Unit",
   addAtEnd: "Add a cabinet at the end",
   view: "View",

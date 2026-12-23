@@ -13,7 +13,8 @@ import type { CabinetV1, ColumnV1, DesignV1Input, InsideV1, PartV1, SectionV1 } 
  *   element (its shelves were ignored by v1 and are dropped); adjustable shelves become shelf elements.
  * - Cabinet board overrides become the cabinet's `carcass` and `front` materials.
  * - A column's own outside height and depth (lower or shallower than the cabinet) are kept as they are.
- * - A sloped top becomes the slope of a top board between the sides.
+ * - A sloped top becomes the slope of a top board between the sides; rounded corners carry over, and the overhanging
+ *   top's rounded corners seen from above (`planCorners`) become its `plan`.
  * - Placement (x and height above the floor), fillers, fascia and the handles' direction and position carry over.
  * - A base becomes the cabinet's base; an overhang a top board on the sides that overhangs them.
  * - A section's `inside` becomes a split of the section's compartment (its door, if any, covers the split); parts are
@@ -82,6 +83,8 @@ function migrateCabinet(c: Partial<CabinetV1>): Cabinet {
   }
   if (c.slope !== undefined) out.top = { kind: "board", slope: { ...c.slope } };
   if (c.overhang !== undefined) out.top = { ...out.top, kind: "board", overhang: { ...c.overhang } };
+  if (c.planCorners !== undefined) out.top = { ...out.top, kind: "board", plan: { ...c.planCorners } };
+  if (c.corners !== undefined) out.corners = Object.fromEntries(Object.entries(c.corners).map(([k, v]) => [k, { ...v }]));
   if (c.base !== undefined) out.base = { ...c.base };
   if (c.placement !== undefined) {
     out.placement = { x: c.placement.x, y: 0 };
@@ -124,6 +127,7 @@ export function migrateDesignPath(path: string, migrated: Pick<Design, "cabinets
   if (key === "carcassBoardId") return `${head}.materials.carcass.boardId`;
   if (key === "frontBoardId") return `${head}.materials.front.boardId`;
   if (key === "slope") return [`${head}.top.slope`, ...parts.slice(3)].join(".");
+  if (key === "planCorners") return [`${head}.top.plan`, ...parts.slice(3)].join(".");
   if (key !== "columns") return [head, ...parts.slice(2)].join(".");
   if (parts[3] === undefined) return `${head}.columns`;
   const col = `${head}.columns.${parts[3]}`;
@@ -168,6 +172,8 @@ export function downgradeDesignPath(path: string, design: Pick<Design, "cabinets
     return head;
   }
   if (key === "top" && parts[3] === "slope") return [`${head}.slope`, ...parts.slice(4)].join(".");
+  if (key === "top" && parts[3] === "plan") return [`${head}.planCorners`, ...parts.slice(4)].join(".");
+  if (key === "corners") return [head, ...parts.slice(2)].join(".");
   if (key === "top" && parts[3] === "overhang") return [`${head}.overhang`, ...parts.slice(4, 5)].join(".");
   if (key === "fillers" || key === "fascia") return head;
   if (["placement", "handle", "base"].includes(key)) return [head, ...parts.slice(2, 4)].join(".");
@@ -227,7 +233,7 @@ export function downgradeDesign(input: AnyDesignInput): DesignV1Input | null {
   for (const [ci, c] of input.cabinets.entries()) {
     // A top is version 1's only as a level or sloped board between the sides.
     const top = c.top;
-    if (top && (top.kind !== "board" || (top.overhang && top.slope) || Object.keys(top).some((k) => k !== "kind" && k !== "slope" && k !== "overhang"))) return null;
+    if (top && (top.kind !== "board" || (top.overhang && top.slope) || Object.keys(top).some((k) => k !== "kind" && k !== "slope" && k !== "overhang" && k !== "plan"))) return null;
     if (c.back || c.doubleSided || c.removed?.length) return null;
     // A base is version 1's as a plinth, feet or none, with a height and a plinth setback.
     if (c.base && Object.keys(c.base).some((k) => k !== "kind" && k !== "height" && k !== "setback")) return null;
@@ -268,6 +274,8 @@ export function downgradeDesign(input: AnyDesignInput): DesignV1Input | null {
     if (c.name !== undefined) out.name = c.name;
     if (top?.slope) out.slope = { ...top.slope };
     if (top?.overhang) out.overhang = { ...top.overhang };
+    if (top?.plan) out.planCorners = { ...top.plan };
+    if (c.corners) out.corners = Object.fromEntries(Object.entries(c.corners).map(([k, v]) => [k, { ...v }]));
     if (c.base) out.base = { ...c.base };
     if (m.carcass) out.carcassBoardId = m.carcass.boardId;
     if (m.front) out.frontBoardId = m.front.boardId;
@@ -287,7 +295,7 @@ export function downgradeDesign(input: AnyDesignInput): DesignV1Input | null {
       // A worktop of its own board is not version 1's, nor one over cabinets that do not follow each other.
       const n = worktop.cabinets.length;
       if (worktop.material || worktop.cabinets.some((id, k) => input.cabinets[ci + k]?.id !== id)) return null;
-      out.worktop = { ...(n > 1 ? { span: n } : {}), ...(worktop.thickness !== undefined ? { thickness: worktop.thickness } : {}), ...(worktop.overhang ? { overhang: { ...worktop.overhang } } : {}) };
+      out.worktop = { ...(n > 1 ? { span: n } : {}), ...(worktop.thickness !== undefined ? { thickness: worktop.thickness } : {}), ...(worktop.overhang ? { overhang: { ...worktop.overhang } } : {}), ...(worktop.plan ? { plan: { ...worktop.plan } } : {}) };
     }
     if (h) out.handle = h;
     cabinets.push(out);

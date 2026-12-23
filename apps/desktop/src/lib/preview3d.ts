@@ -61,7 +61,18 @@ export function sceneBounds(layout: PartLayout, exploded = false, open?: Readonl
     }
   }
   if (!layout.parts.length) return { min: [0, 0, 0], max: [0, 0, 0] };
+  // A cabinet stands on its floor (its origin), below its lowest board when it is on feet: the feet count.
+  for (const c of layout.cabinets ?? []) min[1] = Math.min(min[1], c.z);
   return { min, max };
+}
+
+/**
+ * What a click on a piece of the 3D view does: it picks the piece (the grain arrow and the bar act on it) and selects
+ * it; a front that opens, with the fronts open, is only opened or shut: neither picked nor selected, so nothing stays
+ * marked on it once the selection is gone.
+ */
+export function clickOutcome(opensFront: boolean): { pick: boolean; select: boolean } {
+  return opensFront ? { pick: false, select: false } : { pick: true, select: true };
 }
 
 /** Where a point of a front ends up once it is fully open (the same turn or slide as the 3D view's front groups). */

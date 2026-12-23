@@ -1,4 +1,4 @@
-import type { AngledCut, EngineMessage, FrontKind, PartRole } from "@timbr/engine";
+import type { AngledCut, PartLine, EngineMessage, FrontKind, PartRole } from "@timbr/engine";
 import { calibrationEn } from "./calibration.en";
 import { menusEn } from "./menus.en";
 import { editor3dEn } from "./editor3d.en";
@@ -9,6 +9,7 @@ import { objectsEn } from "./objects.en";
 import { viewsEn } from "./views.en";
 import { edgingEn } from "./edging.en";
 import { thicknessEn } from "./thickness.en";
+import { cornersEn } from "./corners.en";
 import { historyEn } from "./history.en";
 import { hardwareEn } from "./hardware.en";
 import { panelsEn } from "./panels.en";
@@ -37,6 +38,9 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 /** An angle or a length to 0.1, in the interface's number style. */
 const deg = (v: number, locale: string) => new Intl.NumberFormat(locale, { maximumFractionDigits: 1, useGrouping: false }).format(v);
 
+/** The name of a rounded corner in a message (corners.ts). */
+const cornerName = (c: string | number | undefined): string => ({ topLeft: "top left", topRight: "top right", bottomLeft: "bottom left", bottomRight: "bottom right", frontLeft: "front left", frontRight: "front right", backLeft: "back left", backRight: "back right", plan: "seen from above" } as Record<string, string>)[String(c)] ?? String(c);
+
 export const en = {
   nav: {
     label: "Main",
@@ -64,6 +68,7 @@ export const en = {
   history: historyEn,
   edging: edgingEn,
   thickness: thicknessEn,
+  corners: cornersEn,
   meubles: meublesEn,
   hw: hardwareEn,
   panels: panelsEn,
@@ -192,10 +197,16 @@ export const en = {
       part: "Part", role: "Role", cabinet: "Cabinet", board: "Board", boardName: "Board name", thickness: "Thickness (mm)",
       length: "Length (mm)", width: "Width (mm)", qty: "Qty", grain: "Grain",
       l1: "Edge L1", l2: "Edge L2", w1: "Edge W1", w2: "Edge W2",
-      holes: "Holes", hingeCups: "Hinge cups", grooves: "Grooves", cuts: "Angled cuts", notes: "Notes",
+      holes: "Holes", hingeCups: "Hinge cups", grooves: "Grooves", cuts: "Angled cuts", shape: "Shape", notes: "Notes",
       band: "Edge band", code: "Code", name: "Name", kind: "Kind", edges: "Edges", metres: "Metres", parts: "Parts", netArea: "Net area (m²)", sheets: "Sheets",
     },
     grainAlong: "along length",
+    /** A curved piece (rounded corners): its kerf bends, its corners rounded seen on its face, or its curve. */
+    shape: (p: Pick<PartLine, "bends" | "rounded" | "curve">) => [
+      ...(p.bends ?? []).map((b) => `Kerf bend at ${deg(b.at, "en-GB")}, R ${deg(b.radius, "en-GB")}: ${b.kerfs} kerfs every ${deg(b.spacing, "en-GB")}, ${deg(b.depth, "en-GB")} deep`),
+      ...(p.rounded ? [`Rounded corners R ${[...new Set(Object.values(p.rounded))].map((r) => deg(r!, "en-GB")).join(" / ")}`] : []),
+      ...(p.curve ? [`Curve R ${deg(p.curve.radius, "en-GB")}`] : []),
+    ].join("; "),
     cut: (c: AngledCut) => `${c.kind === "bevel" ? "Bevel" : "Angle"} ${deg(c.angle, "en-GB")}°, ${c.at === "end" ? "one end" : c.at === "ends" ? "both ends" : "one edge"}, short side ${deg(c.short, "en-GB")}`,
     csv: {
       title: "Cut list as CSV",
@@ -463,6 +474,8 @@ export const en = {
   parts: {
     /** A part cut at an angle (under a sloped top). */
     angled: (angle: number) => `∠ ${deg(angle, "en-GB")}°`,
+    /** A curved part (rounded corners): its kerf bends, else its radius. */
+    curved: (p: Pick<PartLine, "bends" | "rounded" | "curve">): string | null => (p.bends?.length ? `⌒ ${p.bends.length} ${p.bends.length === 1 ? "bend" : "bends"}` : p.rounded || p.curve ? `⌒ R ${deg(Math.max(p.curve?.radius ?? 0, ...Object.values(p.rounded ?? {}).map((r) => r ?? 0)), "en-GB")}` : null),
     none: "No parts",
     lines: (n: number) => `${n} lines`,
     linesOf: (shown: number, total: number) => `${shown} of ${total} lines`,
@@ -497,6 +510,8 @@ export const en = {
     worktop: "Worktop",
     front_panel: "Front panel, fixed",
     flap: "Flap",
+    corner_block: "Corner block",
+    bent_corner: "Bent corner",
   } satisfies Record<PartRole, string> as Record<PartRole, string>,
 
   /** Full text of an engine message. */
@@ -533,6 +548,22 @@ export const en = {
     sloped_top_height: (p) => `Sloped top's low side ${p.height} mm: from ${p.min} to under ${p.max} mm`,
     sloped_top_too_steep: (p) => `Sloped top at ${p.angle}°: at most ${p.max}° for the saw`,
     sloped_top_joints: (p) => `${p.joints} joints at the sloped top: assembled by hand, not drilled`,
+    corner_unsupported: (p) => {
+      const at = cornerName(p.corner);
+      return p.with === "overhang" ? `The ${at} curve needs the top between the sides, without overhang`
+        : p.with === "no_top" ? `The ${at} curve needs a top`
+        : p.with === "slope" ? `The ${at} curve can't follow a sloped top`
+        : p.with === "column_sizes" ? `The ${at} curve needs columns of the cabinet's size`
+        : p.with === "removed" ? `The ${at} curve joins a board that was taken out`
+        : p.with === "thickness" ? `A kerf-bent or bent curve (${at}) needs boards of the same thickness`
+        : p.with === "closed" ? "Four kerf-bent corners can't be cut from one flat piece: one stays square"
+        : "Rounded corners seen from above need a top that overhangs the sides";
+    },
+    corner_radius: (p) => `${cornerName(p.corner)[0]!.toUpperCase()}${cornerName(p.corner).slice(1)} curve of ${p.radius} mm: from ${p.min} to ${p.max} mm`,
+    corner_clash: (p) => `Nothing can stand in the ${cornerName(p.corner)} curve, round inside: move it, or make the curve a small solid block (square inside up to about twice the board’s thickness)`,
+    front_in_curve: (p) => `The door stays square at the ${cornerName(p.corner)} curve, round inside: its corner runs into the curve. Let it follow the curve, or make it an overlay door`,
+    corner_joints: (p) => `${p.joints} joints at the curves: glued or fixed by hand, not drilled`,
+    kerf_radius_tight: (p) => `Tight kerf bend (${cornerName(p.corner)}, ${p.radius} mm): from ${p.min} mm it bends without risk`,
     no_board_at_thickness: (p) => `No ${p.thickness} mm board of the same panel for the ${({ side: "sides", top: "top", bottom: "bottom", upright: "uprights", divider: "dividers", shelf: "shelves", back: "back" } as Record<string, string>)[String(p.kind)] ?? p.kind}: add one to the company profile`,
     hinge_count_below_rule: (p): string => `${p.count} hinges per leaf, fewer than the ${p.rule} the rule gives for its size`,
     fitting_not_set: (p): string => {
@@ -572,6 +603,12 @@ export const en = {
     sloped_top_height: "low side",
     sloped_top_too_steep: "too steep",
     sloped_top_joints: "hand joints",
+    corner_unsupported: "curve",
+    corner_radius: "radius",
+    corner_clash: "curve",
+    front_in_curve: "door in curve",
+    corner_joints: "hand joints",
+    kerf_radius_tight: "tight bend",
     no_board_at_thickness: "thickness",
     hinge_count_below_rule: "hinges",
     fitting_not_set: "fitting",

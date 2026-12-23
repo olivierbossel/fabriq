@@ -13,6 +13,8 @@ import { connectorBores, machiningOf, shelfPinHeights } from "./drilling.ts";
 import { round1 } from "./units.ts";
 import { carcassPiece, type CarcassKind } from "./board-thickness.ts";
 import { ceilingAt, leafEdges, leafHingeHeight, radians, slopeCut, slopedBackEdges, slopeOf, topAt } from "./slope.ts";
+import { CABINET_CORNERS, type CabinetCorner } from "./design.ts";
+import { backRounded, bendLength, cornerSource, isLeft, isTop, kerfStrips, leafRounded, roundedOf, stripGeometry, type KerfStrip } from "./corners.ts";
 
 /**
  * Operation counts, per piece. They follow the placed operations of machining.ts (a test checks that every piece's
@@ -164,12 +166,15 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
   const holes = new Map<string, number>();
   const cuts = new Map<string, number>();
   const add = (map: Map<string, number>, source: string | null, n: number) => {
-    if (source && n) map.set(source, (map.get(source) ?? 0) + n);
+    // A kerf-bent piece is drilled by hand once bent: it takes no holes or cut-outs in the program.
+    if (source && n && !stripOf.has(source)) map.set(source, (map.get(source) ?? 0) + n);
   };
-  const boards: Array<Omit<RawPart, "cabinetId" | "thickness" | "grain" | "boardId"> & { board: Board }> = [];
+  const boards: Array<Omit<RawPart, "cabinetId" | "thickness" | "grain" | "boardId"> & { board: Board; shape?: Partial<Pick<RawPart, "bends" | "rounded" | "curve">> }> = [];
   /** Boards taken out of the carcass: no part, no joint to them. */
   const gone = new Set(cab.removed);
-  const part = (role: PartRole, board: Board, length: number, width: number, edges: PartEdges, operations: PartOperations, source: string, cuts?: AngledCut[]) => {
+  /** What a shaped piece carries besides angled cuts: its bends, rounded corners or curve (corners.ts). */
+  type Shape = Partial<Pick<RawPart, "bends" | "rounded" | "curve">>;
+  const part = (role: PartRole, board: Board, length: number, width: number, edges: PartEdges, operations: PartOperations, source: string, cuts?: AngledCut[], shape?: Shape) => {
     if (gone.has(source)) return;
     const p: RawPart = {
       cabinetId: cab.id, role, boardId: board.id,
@@ -177,13 +182,25 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
       grain: board.grain ? "length" : "none", edges: withPieceEdges(edges, cab.edges?.[pieceKey({ source, role })], profile), operations, source,
     };
     if (cuts?.length) p.cuts = cuts;
+    if (shape?.bends) p.bends = shape.bends;
+    if (shape?.rounded) p.rounded = shape.rounded;
+    if (shape?.curve) p.curve = shape.curve;
     // A turned piece keeps its length along the sheet even on a board without grain: the decor on it has a direction.
     parts.push(isTurned(cab.turned, p) && canTurn(p, board.kind) ? { ...turnPart(p), grain: "length" } : p);
   };
   /** A carcass board: its holes and cut-outs are completed from the maps when all joints are known. */
-  const board = (role: PartRole, b: Board, length: number, width: number, edges: PartEdges, operations: PartOperations, source: string, cuts?: AngledCut[]) => {
-    boards.push({ role, board: b, length, width, edges, operations, source, ...(cuts?.length ? { cuts } : {}) });
+  const board = (role: PartRole, b: Board, length: number, width: number, edges: PartEdges, operations: PartOperations, source: string, cuts?: AngledCut[], shape?: Shape) => {
+    boards.push({ role, board: b, length, width, edges, operations, source, ...(cuts?.length ? { cuts } : {}), ...(shape ? { shape } : {}) });
   };
+  // Rounded corners (corners.ts): the boards that meet in one are glued or bent there, not drilled; the boards joined by
+  // kerf-bent corners are one flat piece, named after its top (else its bottom), assembled by hand.
+  const corners = cab.corners ?? {};
+  const rc = (c: CabinetCorner) => corners[c]?.radius ?? 0;
+  const strips = kerfStrips(cab);
+  const stripOf = new Map<string, KerfStrip>(strips.flatMap((s) => s.boards.map((b): [string, KerfStrip] => [`${cab.id}/${b}`, s])));
+  const pair = (a: string, b: string) => [a, b].sort().join("|");
+  const roundPairs = new Set(CABINET_CORNERS.filter((c) => corners[c]).map((c) => pair(`${cab.id}/${isTop(c) ? "top" : "bottom"}`, `${cab.id}/${isLeft(c) ? "sideL" : "sideR"}`)));
+  let cornerJoints = 0;
   // A sloped top (slope.ts): the boards it reaches are cut along it, and its joints are not drilled.
   const g = slopeOf(cab);
   const topSource = `${cab.id}/top`;
@@ -200,6 +217,10 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
   /** A connector joint: bolts in the face of `face`, cams in the end of `end`. */
   const joint = (face: string | null, end: string | null) => {
     if (!face || !end || gone.has(face) || gone.has(end)) return;
+    if (roundPairs.has(pair(face, end)) || stripOf.has(face) || stripOf.has(end)) {
+      cornerJoints++;
+      return;
+    }
     // Joints at a sloped top meet at an angle: assembled by hand (dowels, screws), not drilled.
     if (g && (face === topSource || end === topSource)) {
       angledJoints++;
@@ -296,9 +317,11 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
       const c = cut(slopeCut("face", "end", g.angle, Math.max(e.left, e.right), Math.min(e.left, e.right)));
       return c ? { height: Math.max(e.left, e.right), cuts: c } : { height: Math.max(e.left, e.right) };
     };
+    /** A leaf that follows the cabinet's rounded corners has them in its outline. */
+    const round = (leaf: { corners?: ResolvedFront["leaves"][number]["corners"] }) => (leaf.corners ? { rounded: leafRounded(leaf.corners) } : undefined);
     if (f.kind === "panel") {
       const sh = shaped(f);
-      part("front_panel", b, sh.height, f.width, edges("front_panel"), ops(), `${f.path}/panel`, sh.cuts);
+      part("front_panel", b, sh.height, f.width, edges("front_panel"), ops(), `${f.path}/panel`, sh.cuts, round(f.leaves[0]!));
       fitting("panelClip", PANEL_CLIPS, f.path);
       return;
     }
@@ -313,7 +336,7 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
       const handleHoles = handleOf(f.handle, f.path);
       const plateBoard = leaf.hinge === "left" ? node.bounds.left : leaf.hinge === "right" ? node.bounds.right : leaf.hinge === "top" ? node.bounds.above : node.bounds.below;
       const sh = shaped(leaf);
-      part(flap ? "flap" : "door", b, sh.height, leaf.width, edges(flap ? "flap" : "door"), ops({ hingeCups: f.glass ? 0 : hinges, holes: handleHoles }), `${f.path}/${flap ? "flap" : `door${leaf.suffix}`}`, sh.cuts);
+      part(flap ? "flap" : "door", b, sh.height, leaf.width, edges(flap ? "flap" : "door"), ops({ hingeCups: f.glass ? 0 : hinges, holes: handleHoles }), `${f.path}/${flap ? "flap" : `door${leaf.suffix}`}`, sh.cuts, round(leaf));
       add(holes, plateBoard, mach.hinges.plateHoles * hinges);
       hw(hinge.id, hinges, f.path, f.glass ? "glassHinge" : f.opening === "wide" ? "wideHinge" : "hinge", lh.rule);
       if (lh.count < lh.rule) messages.push({ code: "hinge_count_below_rule", level: "info", cabinetId: id, path: f.path, params: { count: lh.count, rule: lh.rule } });
@@ -410,6 +433,9 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
     }
   }
 
+  /** How much shorter a top or bottom is at a rounded corner than between the sides. */
+  const inset = (c: CabinetCorner) => (corners[c] ? rc(c) - t : 0);
+
   // Carcass, emitted after the compartments so that hole counts are complete.
   const grooves = cab.back.kind === "inset" ? 1 : 0;
   const firstRun = runs[0]!;
@@ -422,13 +448,15 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
     board("side", sideBoard, l.length, firstRun.sideDepth, edgesOf("side"), ops({ grooves }), `${id}/sideL`, l.cuts);
     board("side", sideBoard, r.length, lastRun.sideDepth, edgesOf("side"), ops({ grooves }), `${id}/sideR`, r.cuts);
   } else {
-    board("side", sideBoard, cab.top.kind === "on" ? cab.carcassHeight - tt : firstRun.carcassHeight, firstRun.sideDepth, edgesOf("side"), ops({ grooves }), `${id}/sideL`);
-    board("side", sideBoard, cab.top.kind === "on" ? cab.carcassHeight - tt : lastRun.carcassHeight, lastRun.sideDepth, edgesOf("side"), ops({ grooves }), `${id}/sideR`);
+    // A side stops where a rounded corner starts.
+    if (!stripOf.has(`${id}/sideL`)) board("side", sideBoard, (cab.top.kind === "on" ? cab.carcassHeight - tt : firstRun.carcassHeight) - rc("topLeft") - rc("bottomLeft"), firstRun.sideDepth, edgesOf("side"), ops({ grooves }), `${id}/sideL`);
+    if (!stripOf.has(`${id}/sideR`)) board("side", sideBoard, (cab.top.kind === "on" ? cab.carcassHeight - tt : lastRun.carcassHeight) - rc("topRight") - rc("bottomRight"), lastRun.sideDepth, edgesOf("side"), ops({ grooves }), `${id}/sideR`);
   }
   if (cab.top.kind === "on") {
     const o = cab.top.overhang;
     const edges = edgesOf("top", { overhang: { length2: o.back > 0, width1: o.left > 0, width2: o.right > 0 } });
-    board("top", topBoard, cab.width + o.left + o.right, cab.sideDepth + o.front + o.back, edges, ops({ grooves }), `${id}/top`);
+    const rounded = roundedOf(cab.top.plan);
+    board("top", topBoard, cab.width + o.left + o.right, cab.sideDepth + o.front + o.back, edges, ops({ grooves }), `${id}/top`, undefined, rounded ? { rounded } : undefined);
   }
   runs.forEach((r, k) => {
     if (r.top !== null && cab.top.kind === "between") {
@@ -438,14 +466,18 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
         const face = r.width / Math.cos(a);
         const long = face + tt * Math.tan(a);
         board("top", topBoard, long, r.sideDepth, edgesOf("top"), ops({ grooves }), r.top, cut(slopeCut("bevel", "ends", g.angle, long, face)));
-      } else {
-        board("top", topBoard, r.width, r.sideDepth, edgesOf("top"), ops({ grooves }), r.top);
+      } else if (!stripOf.has(r.top)) {
+        // Between the sides, or from where a rounded corner ends.
+        board("top", topBoard, r.width - inset("topLeft") - inset("topRight"), r.sideDepth, edgesOf("top"), ops({ grooves }), r.top);
       }
     }
-    board("bottom", bottomBoard_, r.width, r.sideDepth, edgesOf("bottom"), ops({ grooves }), r.bottom);
+    if (!stripOf.has(r.bottom)) board("bottom", bottomBoard_, r.width - inset("bottomLeft") - inset("bottomRight"), r.sideDepth, edgesOf("bottom"), ops({ grooves }), r.bottom);
     const b = runBack(cab, runs, k, c.back);
     if (b && r.back) {
-      if (g) {
+      const rounded = backRounded(cab, c.back.grooveDepth);
+      if (rounded) {
+        board("back", back, b.width, b.height, edgesOf("back"), ops(), r.back, undefined, { rounded });
+      } else if (g) {
         const e = slopedBackEdges(cab, b, c.back.grooveDepth);
         board("back", back, b.width, Math.max(e.left, e.right), edgesOf("back"), ops(), r.back, cut(slopeCut("face", "edge", g.angle, Math.max(e.left, e.right), Math.min(e.left, e.right))));
       } else {
@@ -465,6 +497,25 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
     // A step upright carries the groove of the shallower run's inset back.
     board("upright", uprightBoard, u.length, u.depth, edgesOf("upright"), ops({ grooves: u.groove ? 1 : 0 }), `${id}/upright${i}`);
   }
+  // The rounded corners: kerf-bent strips, solid blocks and bent shells.
+  for (const s of strips) {
+    const geo = stripGeometry(cab, s, { spacing: c.corners.kerfSpacing, skin: c.corners.kerfSkin });
+    const kerfs = geo.bends.reduce((n, b) => n + b.kerfs, 0);
+    board(s.main, sideBoard, geo.length, firstRun.sideDepth, edgesOf(s.main), ops({ grooves: grooves + kerfs }), `${id}/${s.main}`, undefined, { bends: geo.bends });
+  }
+  for (const k of CABINET_CORNERS) {
+    const corner = corners[k];
+    if (!corner || corner.method === "kerf") continue;
+    const src = `${id}/${cornerSource(k)}`;
+    if (corner.method === "block") {
+      const own = c.corners.blockBoardId ? profile.boards.find((b) => b.id === c.corners.blockBoardId) : undefined;
+      // Cut from a square bar as long as the cabinet is deep, rounded outside and rebated inside.
+      part("corner_block", { ...(own ?? sideBoard), thickness: corner.radius }, firstRun.sideDepth, corner.radius, edgesOf("corner_block"), ops(), src, undefined, { curve: { radius: corner.radius } });
+    } else {
+      part("bent_corner", sideBoard, bendLength(corner.radius, t), firstRun.sideDepth, edgesOf("bent_corner"), ops(), src, undefined, { curve: { radius: corner.radius } });
+    }
+  }
+  if (cornerJoints > 0) messages.push({ code: "corner_joints", level: "info", cabinetId: id, path: id, params: { joints: cornerJoints } });
   if (angledJoints > 0) messages.push({ code: "sloped_top_joints", level: "info", cabinetId: id, path: topSource, params: { joints: angledJoints } });
   hw(choices?.connector ?? c.connectorId, joints * cpj, id, "connector");
 
@@ -506,13 +557,14 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
   }
   // The worktop: its own thickness on its board; fixed from below on assembly, no machining.
   const w = cab.worktop;
-  if (w) part("worktop", { ...boardOf(profile, w.boardId), thickness: w.thickness }, w.length, w.depth, edgesOf("worktop"), ops(), unitSource(w.id));
+  const wr = roundedOf(w?.plan);
+  if (w) part("worktop", { ...boardOf(profile, w.boardId), thickness: w.thickness }, w.length, w.depth, edgesOf("worktop"), ops(), unitSource(w.id), undefined, wr ? { rounded: wr } : undefined);
 
   for (const b of boards) {
     const o: PartOperations = { ...b.operations, holes: b.operations.holes + (holes.get(b.source) ?? 0) };
     const cut = cuts.get(b.source) ?? 0;
     if (cut > 0) o.cutouts = cut;
-    part(b.role, b.board, b.length, b.width, b.edges, o, b.source, b.cuts);
+    part(b.role, b.board, b.length, b.width, b.edges, o, b.source, b.cuts, b.shape);
   }
   return { parts, hardware };
 }
@@ -526,7 +578,7 @@ const roleRank = new Map<PartRole, number>(PART_ROLES.map((r, i) => [r, i]));
 function partKey(p: RawPart): string {
   const e = p.edges;
   const o = p.operations;
-  return [p.cabinetId, p.role, p.boardId, p.length, p.width, p.thickness, p.grain, e.length1, e.length2, e.width1, e.width2, o.holes, o.hingeCups, o.grooves, ...(o.cutouts ? [o.cutouts] : []), ...(p.cuts ? [JSON.stringify(p.cuts)] : []), ...(p.turned ? ["turned"] : []), ...(p.decor ? [p.decor] : [])].join("|");
+  return [p.cabinetId, p.role, p.boardId, p.length, p.width, p.thickness, p.grain, e.length1, e.length2, e.width1, e.width2, o.holes, o.hingeCups, o.grooves, ...(o.cutouts ? [o.cutouts] : []), ...(p.cuts ? [JSON.stringify(p.cuts)] : []), ...(p.bends ? [JSON.stringify(p.bends)] : []), ...(p.rounded ? [JSON.stringify(p.rounded)] : []), ...(p.curve ? [`R${p.curve.radius}`] : []), ...(p.turned ? ["turned"] : []), ...(p.decor ? [p.decor] : [])].join("|");
 }
 
 /**

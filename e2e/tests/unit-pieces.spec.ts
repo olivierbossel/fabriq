@@ -34,7 +34,7 @@ test.describe("Worktop", () => {
     await expect(editor(page).getByText("Over 2 cabinets")).toBeVisible();
     await expect(drawn(page, "worktop")).toHaveCount(1);
 
-    const left = editor(page).getByRole("textbox", { name: "Left" });
+    const left = editor(page).getByRole("textbox", { name: "Left", exact: true });
     await left.fill("50");
     await left.press("Enter");
     await expect(editor(page).getByText(/4[’',  ]?850/)).toBeVisible();
@@ -48,7 +48,7 @@ test.describe("Worktop", () => {
     // A click on it in the front view selects it, and Delete removes it.
     await drawn(page, "worktop").click();
     await expect(editor(page).getByRole("textbox", { name: "Thickness" })).toHaveValue("60");
-    await expect(editor(page).getByRole("textbox", { name: "Left" })).toHaveValue("50");
+    await expect(editor(page).getByRole("textbox", { name: "Left", exact: true })).toHaveValue("50");
     await page.keyboard.press("Delete");
     await expect(drawn(page, "worktop")).toHaveCount(0);
     await undo(page);
@@ -201,8 +201,8 @@ test.describe("Boards of a cabinet", () => {
 
   test("the bottom is deleted from the bar over the 3D view; undo brings it back", async ({ app, page }) => {
     await app.openSample();
-    // Its left end: a drawer front covers the middle.
-    await board(page, "bottom").click({ position: { x: 12, y: 2 } });
+    // Its left end (past the corner's radius handle): a drawer front covers the middle.
+    await board(page, "bottom").click({ position: { x: 40, y: 2 } });
     await page.getByRole("group", { name: "Piece" }).getByRole("button", { name: "Delete this piece" }).click();
     await expect(board(page, "bottom")).toHaveCount(0);
     await undo(page);

@@ -1,7 +1,8 @@
 import { resolvedY } from "./depth-position.ts";
 import { partDecor } from "./textures.ts";
-import type { AnyDesignInput, Design } from "./design.ts";
-import { fasciasOf, worktopsOf, type FrontEdge } from "./trims.ts";
+import { PLAN_CORNERS, type AnyDesignInput, type Design, type PlanCorners } from "./design.ts";
+import { fasciasOf, unitSource, worktopsOf, type FrontEdge } from "./trims.ts";
+import { bottomInset, planRadiusMax } from "./corners.ts";
 import { plinthRows } from "./plinths.ts";
 import { plinthFeet } from "./feet.ts";
 import { deriveCabinet, mergeHardware, mergeParts, type DerivedCabinet } from "./derive.ts";
@@ -19,7 +20,7 @@ import { ENGINE_VERSION } from "./version.ts";
  * to the right of the last (fillers included), plus the overhangs; on the highest of them; as deep as the deepest plus
  * the overhangs. Cabinets stand where the layout puts them (side by side in design order, or where placed).
  */
-function resolveWorktops(d: Design, cabinets: ResolvedCabinet[], profile: CompanyProfile): void {
+function resolveWorktops(d: Design, cabinets: ResolvedCabinet[], profile: CompanyProfile, messages: EngineMessage[] = []): void {
   const xs: number[] = [];
   let cursor = 0;
   for (const c of cabinets) {
@@ -67,7 +68,10 @@ function resolveWorktops(d: Design, cabinets: ResolvedCabinet[], profile: Compan
         delete cabinets[last]!.plinthFront;
         cabinets[last]!.plinthId = c.plinthFront.id;
       }
-      c.plinthFront = { ...c.plinthFront, x: Math.round((edges[first]!.left - xs[first]!) * 10) / 10, length: Math.round((edges[last]!.right - edges[first]!.left) * 10) / 10 };
+      // Its ends keep clear of a rounded bottom corner (where no filler stands beside it).
+      const il = cabinets[first]!.fillers.left ? 0 : bottomInset(cabinets[first]!, "left");
+      const ir = cabinets[last]!.fillers.right ? 0 : bottomInset(cabinets[last]!, "right");
+      c.plinthFront = { ...c.plinthFront, x: Math.round((edges[first]!.left - xs[first]! + il) * 10) / 10, length: Math.round((edges[last]!.right - edges[first]!.left - il - ir) * 10) / 10 };
     }
   }
   // The rear plinth board: one per cabinet, so that each cabinet can stand on its own; or, when the workshop chooses
@@ -92,6 +96,14 @@ function resolveWorktops(d: Design, cabinets: ResolvedCabinet[], profile: Compan
       }
     }
   }
+  // A rear board keeps clear of a rounded bottom corner at its ends, as the front one does.
+  for (const c of cabinets) {
+    if (c.base.kind !== "plinth" || c.baseHeight <= 0 || c.plinthRearIn) continue;
+    const run = cabinets.filter((k) => k.plinthRearIn === c.id);
+    const tail = run[run.length - 1] ?? c;
+    const il = bottomInset(c, "left"), ir = bottomInset(tail, "right");
+    if (il || ir) c.plinthRearRun = { x: il, length: Math.round(((c.plinthRearRun?.length ?? c.width) - il - ir) * 10) / 10 };
+  }
   // Or no rear board: adjustable feet in the corners of each cabinet, the front row behind the plinth front board.
   if (profile.construction.base.rearPlinth === "feet") {
     const fronts = new Map(cabinets.flatMap((c) => (c.plinthFront ? [[c.plinthFront.id, c.plinthFront] as const] : [])));
@@ -99,7 +111,7 @@ function resolveWorktops(d: Design, cabinets: ResolvedCabinet[], profile: Compan
       if (c.base.kind !== "plinth" || c.baseHeight <= 0) continue;
       const pf = c.plinthId ? fronts.get(c.plinthId) : undefined;
       const board = pf ? profile.boards.find((b) => b.id === (pf.boardId ?? c.carcassBoardId)) : undefined;
-      c.plinthFeet = plinthFeet(c.width, Math.min(...c.columns.map((col) => col.depth)), c.base.setback + (board?.thickness ?? 0), c.feet);
+      c.plinthFeet = plinthFeet(c.width, Math.min(...c.columns.map((col) => col.depth)), c.base.setback + (board?.thickness ?? 0), c.feet, { left: bottomInset(c, "left"), right: bottomInset(c, "right") });
     }
   }
   for (const w of worktopsOf(d)) {
@@ -121,6 +133,18 @@ function resolveWorktops(d: Design, cabinets: ResolvedCabinet[], profile: Compan
       x: round1(left - xs[i]! - o.left), y: round1(front - resolvedY(r) - o.front), z: round1(top - (r.placement?.z ?? 0)),
       length: round1(right - left + o.left + o.right), depth: round1(depth + o.front + o.back), thickness: w.thickness ?? board.thickness, boardId: board.id,
     };
+    // Rounded corners seen from above, each no larger than half the worktop's shorter side (corners.ts).
+    if (w.plan) {
+      const max = planRadiusMax(r.worktop.length, r.worktop.depth);
+      const plan: PlanCorners = {};
+      for (const k of PLAN_CORNERS) {
+        const v = w.plan[k];
+        if (!v) continue;
+        if (v > max) messages.push({ code: "corner_radius", level: "blocking", cabinetId: r.id, path: unitSource(w.id), params: { corner: k, radius: v, min: 0, max } });
+        else plan[k] = v;
+      }
+      if (Object.keys(plan).length) r.worktop.plan = plan;
+    }
     for (const k of idx) cabinets[k]!.worktopOver = { id: w.id, z: round1(top - (cabinets[k]!.placement?.z ?? 0)), thickness: r.worktop.thickness };
   }
 }
@@ -154,7 +178,7 @@ export function deriveParts(design: AnyDesignInput | unknown, profileInput: Comp
   }
   const messages: EngineMessage[] = [];
   const cabinets = d.cabinets.map((cab, i) => resolveCabinet(cab, profile, messages, i, d));
-  resolveWorktops(d, cabinets, profile);
+  resolveWorktops(d, cabinets, profile, messages);
   const raw: RawPart[] = [];
   const rawHw: DerivedCabinet["hardware"] = [];
   for (const cab of cabinets) {

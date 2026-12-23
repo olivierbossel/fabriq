@@ -271,7 +271,11 @@ export async function cuttingPlanPdf(doc: CuttingPlanDocument): Promise<Uint8Arr
         const part = partOf(id);
         // A part cut at an angle (under a sloped top) is nested as its rectangle: its angle says it is cut after.
         const angle = part?.cuts?.[0] ? ` · ${fig(part.cuts[0].angle)}°` : "";
-        return [`${id}${l.rotated ? "*" : ""}`, part ? t.role[part.role] : "", `${fig(l.length)} × ${fig(l.width)}${angle}`, String(l.n)];
+        // A curved part (kerf-bent, rounded corners) is nested as its blank too: its shape is cut after.
+        const curved = part && t.parts.curved(part);
+        // Without its mark: the PDF's standard fonts have no ⌒.
+        const shape = curved ? ` · ${curved.replace(/^⌒ /, "")}` : "";
+        return [`${id}${l.rotated ? "*" : ""}`, part ? t.role[part.role] : "", `${fig(l.length)} × ${fig(l.width)}${angle}${shape}`, String(l.n)];
       }),
     };
   }

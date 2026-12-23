@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CornersSchema, PlanCornersSchema } from "./design.ts";
 
 /**
  * Design schema version 1: a strict grid of cabinets → columns → sections. Kept to read stored designs and the answers
@@ -106,6 +107,15 @@ export const CabinetV1Schema = z.object({
    */
   slope: z.object({ low: z.enum(["left", "right"]), height: z.number().positive() }).optional(),
   /**
+   * Rounded corners seen from the front, where the top or the bottom meets a side (a console whose top bends down into
+   * its sides): the outside radius in mm, and how it is made (a solid `block`, the board `kerf`-bent, a `bent` plywood
+   * shell; omitted: the workshop's way). Top corners need a level top between the sides; bottom corners, a base of feet
+   * or none. Omitted: square corners.
+   */
+  corners: CornersSchema.optional(),
+  /** Rounded corners of the overhanging top seen from above, radius in mm (only with `overhang`). */
+  planCorners: PlanCornersSchema.optional(),
+  /**
    * Where the cabinet stands, for a unit hung on the wall above others (a kitchen wall unit): `x`, its left side from
    * the left of the whole furniture; `z`, its bottom above the floor. Omitted: on the floor, after the previous cabinet.
    */
@@ -129,6 +139,8 @@ export const CabinetV1Schema = z.object({
     span: z.number().int().min(1).optional(),
     thickness: z.number().positive().optional(),
     overhang: z.object({ front: z.number().nonnegative().optional(), left: z.number().nonnegative().optional(), right: z.number().nonnegative().optional(), back: z.number().nonnegative().optional() }).optional(),
+    /** Rounded corners of the worktop seen from above, radius in mm. */
+    plan: PlanCornersSchema.optional(),
   }).optional(),
   /** The handles of the cabinet's fronts. Omitted: vertical in the middle of doors, horizontal at the top of drawers. */
   handle: HandleV1Schema.optional(),

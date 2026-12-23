@@ -1,11 +1,11 @@
 import {
   addColumnAt, addPlinth, copyCabinet, copyNiche, isCabinetBoard, joinPlinth, joinTrim, lookup, merge, mirrorCabinet, missingBoards, moveCabinet, onPlinth, pasteCabinet, pasteNiche,
-  alignDepths, depthPositionOf, pieceEdges, setDepthPosition, setPieceEdges, trimIdOfSource, plinthBeside, plinthRun, putBoardBack, removeCabinet, resolveHandle, setFront, setHandleOffset, splitPlinth, splitTrim, trimBeside, trimRun, updateElement, updateNode, worktopOver,
+  alignDepths, depthPositionOf, frontAtCurve, pathOfRef, pieceEdges, setDepthPosition, setPieceEdges, trimIdOfSource, plinthBeside, plinthRun, putBoardBack, removeCabinet, resolveHandle, setFront, setHandleOffset, splitPlinth, splitTrim, trimBeside, trimRun, updateElement, updateNode, worktopOver,
   type Build, type CabinetSide, type Clip, type CompanyProfile, type Design, type DesignRef, type FrontKind, type PieceRef,
 } from "@timbr/engine";
 import {
   AlignVerticalJustifyEnd, Blinds, ClipboardPaste, Layers, Columns2, Copy, CopyPlus, DoorOpen, Eraser, Eye, FlipHorizontal2, Focus, GripHorizontal, Link2, List, MoveHorizontal, MoveLeft, MoveRight, Package, PackagePlus, Paintbrush, PanelTop, Plus, RotateCcw, RotateCwSquare,
-  Rows3, Scissors, Settings2, Shirt, SquareDashed, SquareStack, Trash2, Undo2, type LucideIcon,
+  Rows3, Scissors, Settings2, Shirt, Spline, SquareDashed, SquareStack, Trash2, Undo2, type LucideIcon,
 } from "lucide-react";
 import type { Messages } from "../../i18n";
 import { addCabinet, addChoice, SIDES } from "../editor/add-cabinet";
@@ -262,8 +262,22 @@ function frontLines(c: DesignMenuContext, ref: DesignRef): MenuEntry[] {
     } })), { icon: DoorOpen }),
     { id: "handle", label: t.cm.handle, icon: GripHorizontal, run: c.openHandles },
     resetHandleLine(c, ref),
+    curveLine(c, ref),
     "-",
   ];
+}
+
+/** Lets a front that reaches a rounded corner follow the curve, or keeps it square. */
+function curveLine(c: DesignMenuContext, ref: DesignRef): MenuEntry {
+  const { t, design } = c;
+  const front = lookup(design, ref).hit?.node.front;
+  const cab = c.build.cabinets.find((x) => x.id === ref.cabinetId);
+  const path = pathOfRef({ ...ref, front: undefined, elementId: undefined });
+  if (!front || !cab || !frontAtCurve(cab, path)) return null;
+  const { followCurve: _, ...rest } = front;
+  if (front.followCurve === false) return { id: "followCurve", label: t.cm.followCurve, icon: Spline, run: () => c.apply(setFront(design, ref, rest)) };
+  // Always possible: an inset front kept square in a curve round inside gets a warning (front_in_curve).
+  return { id: "unfollowCurve", label: t.cm.unfollowCurve, icon: Spline, run: () => c.apply(setFront(design, ref, { ...rest, followCurve: false })) };
 }
 
 /** Front or back flush for this cabinet, and for every floor cabinet when there are several (not for a turned one). */

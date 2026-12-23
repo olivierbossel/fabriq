@@ -32,6 +32,14 @@ async function pagesText(bytes: Uint8Array): Promise<string[]> {
 }
 
 describe("cutting plan PDF", () => {
+  it("names the shape of a kerf-bent part, cut after nesting its blank", async () => {
+    const console_ = { schemaVersion: 2 as const, cabinets: [{ id: "c1", width: 1000, height: 800, depth: 350, base: { kind: "none" as const }, back: { kind: "none" as const }, corners: { topLeft: { radius: 120, method: "kerf" as const }, topRight: { radius: 120, method: "kerf" as const } }, columns: [{ id: "col0", root: { id: "sec0" } }] }] };
+    const b = createBuild(console_, profile);
+    const bytes = await cuttingPlanPdf({ ...base, build: { parts: b.parts, nesting: b.nesting! } });
+    expect((await pagesText(bytes)).join(" ")).toMatch(/× 350\.?0? · 2 bends/);
+  });
+
+
   it("has a summary page, then one page per distinct sheet with its pieces and numbered cuts", async () => {
     const pages = await pagesText(await cuttingPlanPdf(base));
     const groups = build.nesting!.boards.flatMap((b) => sheetGroups(b).map((g) => ({ b, g })));

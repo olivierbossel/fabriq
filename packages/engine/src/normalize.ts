@@ -17,6 +17,9 @@ import { slopeMinHeight } from "./limits.ts";
 import { boardFor, type CarcassKind, type CarcassPiece } from "./board-thickness.ts";
 import { hardwareOf, ROLE_KIND, type HardwareRole } from "./hardware-catalog.ts";
 import { ceilingAt, nodeRiseAt, slopeOf, type SlopeGeometry } from "./slope.ts";
+import { CABINET_CORNERS, PLAN_CORNERS, type CabinetCorner, type PlanCorners } from "./design.ts";
+import { bottomInset, cornerFrame, cornerRange, isLeft, isTop, leafCorners, planRadiusMax, roundInside, type ResolvedCorners } from "./corners.ts";
+import { carcassThickness } from "./board-thickness.ts";
 import { turnedKeys } from "./grain.ts";
 import { pieceEdgesOf } from "./edging.ts";
 import { fasciasOf, fillerOf, fillersOf, liftTrims, plinthId } from "./trims.ts";
@@ -50,6 +53,8 @@ export interface ResolvedLeaf {
   width: number;
   /** Edge carrying the hinges; null for a fixed panel. */
   hinge: "left" | "right" | "top" | "bottom" | null;
+  /** Its corners rounded to follow the cabinet's rounded corners (corners.ts `leafCorners`): radius by cabinet corner. */
+  corners?: Partial<Record<CabinetCorner, number>>;
 }
 
 /** A front as built: its outline (x, z from the cabinet's left outer face and the floor), leaves, board and handle. */
@@ -80,6 +85,8 @@ export interface ResolvedFront {
   hinges?: { hardwareId?: string; count?: number };
   /** Lift system or stay of a lift-up or drop-down front, as the design gives it. */
   mechanismId?: string;
+  /** Kept square where it reaches a rounded corner of the cabinet (`Front.followCurve` false). */
+  squareCorners?: true;
 }
 
 export interface ResolvedShelf {
@@ -244,7 +251,11 @@ export interface ResolvedCabinet {
     overhang: { front: number; left: number; right: number; back: number };
     /** A sloped top (between the sides or none): the outside height at the low side. Absent when level (slope.ts). */
     slope?: { low: "left" | "right"; height: number };
+    /** Rounded corners of a top on the sides, seen from above (corners.ts). Absent when square. */
+    plan?: PlanCorners;
   };
+  /** Rounded corners seen from the front, where the top or the bottom meets a side (corners.ts). Absent when square. */
+  corners?: ResolvedCorners;
   back: { kind: "inset" | "overlay" | "none"; boardId: string; thickness: number };
   /** Depth of the sides, and depth in front of the back (the usable depth). */
   sideDepth: number;
@@ -269,7 +280,7 @@ export interface ResolvedCabinet {
   /** The plinth front board under this cabinet (its own, or one starting under a cabinet to its left). */
   plinthId?: string;
   /** The rear plinth board behind this cabinet and those after it in its row (engine.ts): its length from the left side. */
-  plinthRearRun?: { length: number };
+  plinthRearRun?: { length: number; x?: number };
   /** The cabinet whose rear plinth board runs behind this one: it has none of its own. */
   plinthRearIn?: string;
   /** On a plinth whose rear stands on adjustable feet instead of a board (engine.ts, feet.ts): where they are, and how many the rule gives. */
@@ -280,7 +291,7 @@ export interface ResolvedCabinet {
    * The worktop this cabinet carries (over it and the next ones): its lower left front corner in the cabinet's frame
    * (x from its left outer face, y from its carcass front, z from its own floor), its sizes and board.
    */
-  worktop?: { id: string; x: number; y: number; z: number; length: number; depth: number; thickness: number; boardId: string };
+  worktop?: { id: string; x: number; y: number; z: number; length: number; depth: number; thickness: number; boardId: string; plan?: PlanCorners };
   /** The worktop over this cabinet (its own, or one carried by another): its id, its underside from this cabinet's floor and its thickness. */
   worktopOver?: { id: string; z: number; thickness: number };
   /** Keys of the pieces whose grain is turned (grain.ts); absent when none is. */
@@ -704,6 +715,7 @@ function resolveFront(f: Front, path: string, x: number, z: number, width: numbe
   if (isFlap(f.kind) && handle.kind === "model" && !handle.orientation) out.handle = { ...handle, orientation: "horizontal" };
   if (f.hinges && (f.hinges.hardwareId || f.hinges.count)) out.hinges = { ...f.hinges };
   if (f.mechanism?.hardwareId) out.mechanismId = f.mechanism.hardwareId;
+  if (f.followCurve === false) out.squareCorners = true;
   return out;
 }
 
@@ -894,6 +906,113 @@ function underSlope(cab: ResolvedCabinet, g: SlopeGeometry, messages: EngineMess
   }
 }
 
+/**
+ * The rounded corners of a cabinet (corners.ts), checked: a corner that cannot be built is refused with a blocking
+ * message and left square, so the rest still derives.
+ */
+function resolveCorners(cab: Cabinet, r: ResolvedCabinet, profile: CompanyProfile, messages: EngineMessage[], stepped: boolean): void {
+  const given = cab.corners;
+  const plan = cab.top?.plan;
+  if (plan && PLAN_CORNERS.some((k) => (plan[k] ?? 0) > 0)) {
+    if (r.top.kind !== "on") {
+      messages.push({ code: "corner_unsupported", level: "blocking", cabinetId: cab.id, path: `${cab.id}/top`, params: { corner: "plan", with: "between" } });
+    } else {
+      const o = r.top.overhang;
+      const max = planRadiusMax(r.width + o.left + o.right, r.sideDepth + o.front + o.back);
+      const ok: PlanCorners = {};
+      for (const k of PLAN_CORNERS) {
+        const v = plan[k];
+        if (!v) continue;
+        if (v > max) messages.push({ code: "corner_radius", level: "blocking", cabinetId: cab.id, path: `${cab.id}/top`, params: { corner: k, radius: v, min: 0, max } });
+        else ok[k] = v;
+      }
+      if (Object.keys(ok).length) r.top.plan = ok;
+    }
+  }
+  if (!given) return;
+  const removed = new Set(cab.removed ?? []);
+  const t = r.thickness;
+  const out: ResolvedCorners = {};
+  const refuse = (c: CabinetCorner, w: string) => messages.push({ code: "corner_unsupported", level: "blocking", cabinetId: cab.id, path: cab.id, params: { corner: c, with: w } });
+  for (const c of CABINET_CORNERS) {
+    const spec = given[c];
+    if (!spec) continue;
+    const method = spec.method ?? profile.construction.corners.method;
+    if (isTop(c)) {
+      if (r.top.kind === "none") { refuse(c, "no_top"); continue; }
+      if (r.top.kind === "on") { refuse(c, "overhang"); continue; }
+      if (r.top.slope) { refuse(c, "slope"); continue; }
+    }
+    if (stepped) { refuse(c, "column_sizes"); continue; }
+    if (removed.has(isTop(c) ? "top" : "bottom") || removed.has(isLeft(c) ? "sideL" : "sideR")) { refuse(c, "removed"); continue; }
+    if (roundInside({ radius: spec.radius, method }, t) && carcassThickness(r, isTop(c) ? "top" : "bottom") !== t) { refuse(c, "thickness"); continue; }
+    out[c] = { radius: spec.radius, method };
+  }
+  // A closed loop of kerf-bent boards cannot be cut from one flat piece: the last corner stays square.
+  if (CABINET_CORNERS.every((c) => out[c]?.method === "kerf")) {
+    refuse("bottomRight", "closed");
+    delete out.bottomRight;
+  }
+  // The radii, each against the others that stay.
+  const frame = cornerFrame({ ...r, corners: out }, profile);
+  for (const c of CABINET_CORNERS) {
+    const k = out[c];
+    if (!k) continue;
+    const range = cornerRange(frame, c);
+    if (k.radius < range.min || k.radius > range.max) {
+      messages.push({ code: "corner_radius", level: "blocking", cabinetId: cab.id, path: cab.id, params: { corner: c, radius: k.radius, min: range.min, max: range.max } });
+      delete out[c];
+    } else if (k.method === "kerf" && k.radius - t < 4 * t) {
+      messages.push({ code: "kerf_radius_tight", level: "warning", cabinetId: cab.id, path: cab.id, params: { corner: c, radius: k.radius, min: 5 * t } });
+    }
+  }
+  if (!Object.keys(out).length) return;
+  r.corners = out;
+  // Fronts that reach a curve follow it, unless kept square.
+  const following = new Set<string>();
+  for (const node of cabinetNodes(r)) {
+    const f = node.front;
+    if (!f || f.squareCorners) continue;
+    following.add(f.path);
+    for (const leaf of f.leaves) {
+      const k = leafCorners(r, f, leaf);
+      if (k) leaf.corners = k;
+    }
+  }
+  // A corner round inside too (kerf-bent or bent) takes the inner corner of the opening: nothing may stand there.
+  for (const c of CABINET_CORNERS) {
+    const k = out[c];
+    if (!k || !roundInside(k, t)) continue;
+    const rad = k.radius;
+    const zone = {
+      x0: isLeft(c) ? 0 : r.width - rad, x1: isLeft(c) ? rad : r.width,
+      z0: isTop(c) ? r.height - rad : r.baseHeight, z1: isTop(c) ? r.height : r.baseHeight + rad,
+    };
+    const inX = (x0: number, x1: number) => x1 > zone.x0 + 1e-6 && x0 < zone.x1 - 1e-6;
+    const inZ = (z0: number, z1: number) => z1 > zone.z0 + 1e-6 && z0 < zone.z1 - 1e-6;
+    const clash = (path: string) => messages.push({ code: "corner_clash", level: "blocking", cabinetId: cab.id, path, params: { corner: c } });
+    const tu = carcassThickness(r, "upright");
+    for (const col of r.columns.slice(1)) if (inX(col.x - tu, col.x)) clash(`${cab.id}/upright${col.index}`);
+    for (const node of cabinetNodes(r)) {
+      const touches = inX(node.x, node.x + node.width) && inZ(node.z, node.z + node.height);
+      if (!touches) continue;
+      // A front kept square: an overlay one stands in front of the curve; an inset one runs into it (a warning).
+      if (node.front && !following.has(node.front.path) && node.front.position === "inset") {
+        messages.push({ code: "front_in_curve", level: "warning", cabinetId: cab.id, path: node.front.path, params: { corner: c } });
+      }
+      if (node.split) {
+        for (const kid of node.split.children.slice(0, -1)) {
+          if (node.split.along === "height" ? inZ(kid.z + kid.height, kid.z + kid.height + 1) && inX(node.x, node.x + node.width) : inX(kid.x + kid.width, kid.x + kid.width + 1)) clash(`${kid.path}/${node.split.along === "height" ? "top" : "right"}`);
+        }
+      }
+      for (const e of node.elements) {
+        if ((e.type === "shelf" || e.type === "pullout_shelf") && inZ(e.z - 1, e.z + 1)) clash(e.path);
+        if (e.type === "drawers" || e.type === "back") clash(e.path);
+      }
+    }
+  }
+}
+
 /** The carcass pieces that are not `board` at `t`, as `ResolvedCabinet.pieces`. */
 function piecesOf(board: Board, t: number, boards: Record<CarcassKind, Board>): Pick<ResolvedCabinet, "pieces"> {
   const pieces: Partial<Record<CarcassKind, CarcassPiece>> = {};
@@ -1050,6 +1169,7 @@ export function resolveCabinet(cab: Cabinet, profile: CompanyProfile, messages: 
     columns,
   };
   if (g) underSlope(r, g, messages);
+  resolveCorners(cab, r, profile, messages, heights.some((h) => h !== cab.height) || depths.some((d) => d !== cab.depth));
   if (cab.base?.skirting) r.base.skirting = cab.base.skirting;
   // Its place front to back follows the other cabinets (a back-flush one, the deepest's back).
   const y = "cabinets" in design && design.cabinets ? cabinetY(design as Pick<Design, "cabinets">, cab) : cab.placement?.y ?? 0;
@@ -1072,7 +1192,9 @@ export function resolveCabinet(cab: Cabinet, profile: CompanyProfile, messages: 
     r.fasciaOver = { id: fascia.id, height: fascia.height };
   }
   if (baseKind === "plinth" && baseHeight > 0 && cab.base?.front !== false) {
-    r.plinthFront = { id: plinthId(cab.id), x: -r.fillers.left, length: round1(r.fillers.left + cab.width + r.fillers.right) };
+    // Under a rounded bottom corner (and no filler there) it starts where the bottom is flat, hidden by the curve.
+    const il = r.fillers.left ? 0 : bottomInset(r, "left"), ir = r.fillers.right ? 0 : bottomInset(r, "right");
+    r.plinthFront = { id: plinthId(cab.id), x: round1(il - r.fillers.left), length: round1(r.fillers.left + cab.width + r.fillers.right - il - ir) };
     if (cab.base?.material) r.plinthFront.boardId = cab.base.material.boardId;
     r.plinthId = r.plinthFront.id;
   }

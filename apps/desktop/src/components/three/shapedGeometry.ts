@@ -1,6 +1,6 @@
 import type { PlacedPart, TextureMapping } from "@timbr/engine";
 import { BufferAttribute, BufferGeometry, EdgesGeometry } from "three";
-import { shapedMesh } from "../../lib/shaped-piece";
+import { shapedMesh, SMOOTH_ANGLE } from "../../lib/shaped-piece";
 
 /**
  * A shaped piece (under a sloped top, or with holes through it) as a three.js geometry centred on its box, like the unit boxes the other pieces
@@ -24,8 +24,8 @@ export function shapedGeometry(p: PlacedPart, opts: { shrink?: number; mapping?:
   return g;
 }
 
-/** The lines along the edges of a shaped piece's geometry. */
+/** The lines along the edges of a shaped piece's geometry: not between the segments of an arc, drawn smooth. */
 export function shapedEdges(g: BufferGeometry): BufferGeometry {
   const lines = g.userData.edges as Float32Array | undefined;
-  return lines ? new BufferGeometry().setAttribute("position", new BufferAttribute(lines, 3)) : new EdgesGeometry(g);
+  return lines ? new BufferGeometry().setAttribute("position", new BufferAttribute(lines, 3)) : new EdgesGeometry(g, SMOOTH_ANGLE);
 }

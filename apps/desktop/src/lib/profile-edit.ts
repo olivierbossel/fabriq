@@ -171,7 +171,7 @@ export function resetEdgingRule(p: Profile, role: PartRole): Profile {
 }
 
 /** Changes a field of a nested group of the construction standards (back, base, adjustable shelves, drawers). */
-export function updateGroup<G extends "back" | "base" | "adjustableShelf" | "drawer" | "fittings">(p: Profile, group: G, patch: Patch<NonNullable<ConstructionInput[G]>>): Profile {
+export function updateGroup<G extends "back" | "base" | "adjustableShelf" | "drawer" | "fittings" | "corners">(p: Profile, group: G, patch: Patch<NonNullable<ConstructionInput[G]>>): Profile {
   const next = patched((p.construction[group] ?? {}) as object, patch as object);
   return updateConstruction(p, { [group]: group === "fittings" && Object.keys(next).length === 0 ? undefined : next } as Patch<ConstructionInput>);
 }

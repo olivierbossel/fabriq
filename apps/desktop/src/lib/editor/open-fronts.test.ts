@@ -536,3 +536,26 @@ describe("cabinets in the same place", () => {
     expect(resolveOpenFronts({ layout: b.layout, cabinets: b.cabinets, open: [wall], obstacles: [board] }).amounts.get(wall)).toBe(0);
   });
 });
+
+describe("fronts at rounded corners", () => {
+  const rounded = (method: "block" | "kerf" | "bent", front: Record<string, unknown>) => build({ schemaVersion: 2, cabinets: [{
+    id: "c1", width: 600, height: 700, depth: 450, base: { kind: "feet", height: 100 },
+    corners: { topLeft: { radius: 120, method }, topRight: { radius: 120, method }, bottomLeft: { radius: 120, method }, ...(method === "kerf" ? {} : { bottomRight: { radius: 120, method } }) },
+    columns: [{ id: "col0", root: { id: "sec0", front: { kind: "hinged_left", ...front } } }],
+  }] } as DesignInput);
+  const opened = (b: ReturnType<typeof build>) => {
+    const r = resolveOpenFronts({ layout: b.layout, cabinets: b.cabinets, motions: fullOf(b), handles: sceneHandles(b.cabinets, b.layout), open: E("c1/col0/sec0/door"), floor: 0 });
+    return angleDeg(r.motions.get("c1/col0/sec0/door"));
+  };
+
+  it("an inset door that follows the curve opens fully: a curved piece is checked by its faces, not its whole box", () => {
+    for (const method of ["block", "kerf", "bent"] as const) {
+      expect(opened(rounded(method, { position: "inset" }))).toBe(HINGE_ANGLE.standard);
+      expect(opened(rounded(method, {}))).toBe(HINGE_ANGLE.standard);
+    }
+  });
+
+  it("an inset door kept square in a curve round inside runs into it: it stays shut", () => {
+    expect(opened(rounded("bent", { position: "inset", followCurve: false }))).toBe(0);
+  });
+});

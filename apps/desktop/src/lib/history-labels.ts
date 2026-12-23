@@ -126,6 +126,7 @@ function unitLabel(c: LabelContext, was: Unit, unit: Unit): ChangeLabel {
     if (!same(a, b) && same(was, now)) return piece(h.changed(`${t.ed.unit.plinth} · ${t.ed.piece.panelName}`), { source: unitSource(`plinth-${own.id}`) });
     return piece(h.changed(of(h.things.base)), at);
   }
+  if (keys.includes("corners")) return piece(h.changed(of(t.corners.title)), at);
   if (keys.includes("top")) return piece(h.changed(of(h.things.top)), at);
   if (keys.includes("back")) return piece(h.changed(of(h.things.back)), at);
   return piece(h.changed(keys.includes("doubleSided") ? of(h.things.options) : label), at);

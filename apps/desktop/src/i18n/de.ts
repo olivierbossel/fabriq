@@ -1,4 +1,4 @@
-import type { AngledCut } from "@timbr/engine";
+import type { AngledCut, PartLine } from "@timbr/engine";
 import type { Messages } from "./en";
 import { calibrationDe } from "./calibration.de";
 import { menusDe } from "./menus.de";
@@ -10,6 +10,7 @@ import { objectsDe } from "./objects.de";
 import { viewsDe } from "./views.de";
 import { edgingDe } from "./edging.de";
 import { thicknessDe } from "./thickness.de";
+import { cornersDe } from "./corners.de";
 import { historyDe } from "./history.de";
 import { hardwareDe } from "./hardware.de";
 import { panelsDe } from "./panels.de";
@@ -32,6 +33,9 @@ const _ = " ";
 
 /** An angle or a length to 0.1, in the interface's number style. */
 const deg = (v: number, locale: string) => new Intl.NumberFormat(locale, { maximumFractionDigits: 1, useGrouping: false }).format(v);
+
+/** The name of a rounded corner in a message (corners.ts). */
+const cornerName = (c: string | number | undefined): string => ({ topLeft: "oben links", topRight: "oben rechts", bottomLeft: "unten links", bottomRight: "unten rechts", frontLeft: "vorne links", frontRight: "vorne rechts", backLeft: "hinten links", backRight: "hinten rechts", plan: "von oben" } as Record<string, string>)[String(c)] ?? String(c);
 
 export const de: Messages = {
   nav: {
@@ -61,6 +65,7 @@ export const de: Messages = {
   history: historyDe,
   edging: edgingDe,
   thickness: thicknessDe,
+  corners: cornersDe,
   meubles: meublesDe,
   hw: hardwareDe,
   panels: panelsDe,
@@ -187,10 +192,16 @@ export const de: Messages = {
       part: "Teil", role: "Bezeichnung", cabinet: "Korpus", board: "Platte", boardName: "Plattenname", thickness: "Dicke (mm)",
       length: "Länge (mm)", width: "Breite (mm)", qty: "Anz.", grain: "Faser",
       l1: "Kante L1", l2: "Kante L2", w1: "Kante B1", w2: "Kante B2",
-      holes: "Bohrungen", hingeCups: "Topfbohrungen", grooves: "Nuten", cuts: "Winkelschnitte", notes: "Bemerkungen",
+      holes: "Bohrungen", hingeCups: "Topfbohrungen", grooves: "Nuten", cuts: "Winkelschnitte", shape: "Form", notes: "Bemerkungen",
       band: "Kante", code: "Code", name: "Name", kind: "Art", edges: "Kanten", metres: "Meter", parts: "Teile", netArea: "Nettofläche (m²)", sheets: "Ganze Platten",
     },
     grainAlong: "längs",
+    /** A curved piece (rounded corners): its kerf bends, its corners rounded seen on its face, or its curve. */
+    shape: (p: Pick<PartLine, "bends" | "rounded" | "curve">) => [
+      ...(p.bends ?? []).map((b) => `Kerbbiegung bei ${deg(b.at, "de-CH")}, R ${deg(b.radius, "de-CH")}: ${b.kerfs} Kerben alle ${deg(b.spacing, "de-CH")}, ${deg(b.depth, "de-CH")} tief`),
+      ...(p.rounded ? [`Abgerundete Ecken R ${[...new Set(Object.values(p.rounded))].map((r) => deg(r!, "de-CH")).join(" / ")}`] : []),
+      ...(p.curve ? [`Rundung R ${deg(p.curve.radius, "de-CH")}`] : []),
+    ].join("; "),
     cut: (c: AngledCut) => `${c.kind === "bevel" ? "Gehrung" : "Schrägschnitt"} ${deg(c.angle, "de-CH")}°, ${c.at === "end" ? "ein Ende" : c.at === "ends" ? "beide Enden" : "eine Kante"}, kurze Seite ${deg(c.short, "de-CH")}`,
     csv: {
       title: "Zuschnittliste als CSV",
@@ -457,6 +468,8 @@ export const de: Messages = {
   parts: {
     /** A part cut at an angle (under a sloped top). */
     angled: (angle: number) => `∠ ${deg(angle, "de-CH")}°`,
+    /** A curved part (rounded corners): its kerf bends, else its radius. */
+    curved: (p: Pick<PartLine, "bends" | "rounded" | "curve">): string | null => (p.bends?.length ? `⌒ ${p.bends.length} ${p.bends.length === 1 ? "Biegung" : "Biegungen"}` : p.rounded || p.curve ? `⌒ R ${deg(Math.max(p.curve?.radius ?? 0, ...Object.values(p.rounded ?? {}).map((r) => r ?? 0)), "de-CH")}` : null),
     none: "Keine Teile",
     lines: (n) => plural(n, "Zeile", "Zeilen"),
     linesOf: (shown, total) => `${shown} von ${total} Zeilen`,
@@ -490,6 +503,8 @@ export const de: Messages = {
     worktop: "Arbeitsplatte",
     front_panel: "Blende, fest",
     flap: "Klappe",
+    corner_block: "Eckklotz",
+    bent_corner: "Gebogene Ecke",
   },
 
   message: {
@@ -525,6 +540,22 @@ export const de: Messages = {
     sloped_top_height: (p) => `Tiefe Seite der Schräge ${p.height} mm: von ${p.min} bis unter ${p.max} mm`,
     sloped_top_too_steep: (p) => `Schräge von ${p.angle}°: höchstens ${p.max}° für die Säge`,
     sloped_top_joints: (p) => `${p.joints} Verbindungen an der Schräge: von Hand montiert, nicht gebohrt`,
+    corner_unsupported: (p) => {
+      const at = cornerName(p.corner);
+      return p.with === "overhang" ? `Die Rundung ${at} braucht eine Deckplatte zwischen den Seiten, ohne Überstand`
+        : p.with === "no_top" ? `Die Rundung ${at} braucht eine Deckplatte`
+        : p.with === "slope" ? `Die Rundung ${at} kann keiner schrägen Deckplatte folgen`
+        : p.with === "column_sizes" ? `Die Rundung ${at} braucht Spalten in Korpusgrösse`
+        : p.with === "removed" ? `Die Rundung ${at} verbindet eine entfernte Platte`
+        : p.with === "thickness" ? `Eine gebogene Rundung (${at}) braucht gleich dicke Platten`
+        : p.with === "closed" ? "Vier gekerbte Ecken lassen sich nicht aus einem Stück schneiden: eine bleibt eckig"
+        : "Abgerundete Ecken von oben brauchen eine überstehende Deckplatte";
+    },
+    corner_radius: (p) => `Rundung ${cornerName(p.corner)} mit ${p.radius} mm: von ${p.min} bis ${p.max} mm`,
+    corner_clash: (p) => `In der innen runden Rundung ${cornerName(p.corner)} darf nichts stehen: verschieben, oder eine kleine Rundung als Massivklotz bauen (innen rechtwinklig bis etwa zur doppelten Plattenstärke)`,
+    front_in_curve: (p) => `Die Tür bleibt eckig an der innen runden Rundung ${cornerName(p.corner)}: ihre Ecke ragt in die Rundung. Lassen Sie sie der Rundung folgen, oder machen Sie sie aufliegend`,
+    corner_joints: (p) => `${p.joints} Verbindungen an den Rundungen: von Hand geleimt oder befestigt, nicht gebohrt`,
+    kerf_radius_tight: (p) => `Enge Kerbbiegung (${cornerName(p.corner)}, ${p.radius} mm): ab ${p.min} mm biegt sie sicher`,
     no_board_at_thickness: (p) => `Keine ${p.thickness}-mm-Platte desselben Typs für ${({ side: "die Seiten", top: "den Deckel", bottom: "den Boden", upright: "die Mittelwände", divider: "die Trennwände", shelf: "die Tablare", back: "die Rückwand" } as Record<string, string>)[String(p.kind)] ?? p.kind}: im Firmenprofil hinzufügen`,
     hinge_count_below_rule: (p): string => `${p.count} Scharniere pro Flügel, weniger als die ${p.rule} der Regel für seine Grösse`,
     fitting_not_set: (p): string => {
@@ -563,6 +594,12 @@ export const de: Messages = {
     sloped_top_height: "tiefe Seite",
     sloped_top_too_steep: "zu steil",
     sloped_top_joints: "Handmontage",
+    corner_unsupported: "Rundung",
+    corner_radius: "Radius",
+    corner_clash: "Rundung",
+    front_in_curve: "Tür in Rundung",
+    corner_joints: "Handmontage",
+    kerf_radius_tight: "enge Biegung",
     no_board_at_thickness: "Stärke",
     hinge_count_below_rule: "Scharniere",
     fitting_not_set: "Beschlag",

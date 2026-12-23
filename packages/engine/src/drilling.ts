@@ -36,11 +36,13 @@ export function shelfPinHeights(opening: { z: number; height: number; shelves: R
 }
 
 /** Centres of the hinges along a door of `length` mm: first and last at `endDistance` from the ends, the rest evenly between. */
-export function hingeCentres(length: number, count: number, endDistance: number): number[] {
+export function hingeCentres(length: number, count: number, endDistance: number, clear: { start: number; end: number } = { start: 0, end: 0 }): number[] {
   if (count <= 0) return [];
-  if (count === 1) return [round2(length / 2)];
-  const end = Math.min(endDistance, length / 4);
-  return Array.from({ length: count }, (_, i) => round2(end + (i * (length - 2 * end)) / (count - 1)));
+  // Past a rounded corner, the hinges keep to the straight part of the edge, as on a door of that length.
+  const flat = Math.max(0, length - clear.start - clear.end);
+  if (count === 1) return [round2(clear.start + flat / 2)];
+  const end = Math.min(endDistance, flat / 4);
+  return Array.from({ length: count }, (_, i) => round2(clear.start + end + (i * (flat - 2 * end)) / (count - 1)));
 }
 
 /**

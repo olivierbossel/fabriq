@@ -1,4 +1,4 @@
-import { ceilingAt, handleSegment, placeHandle, type HandlePlace, columnRuns, leafEdges, slopeOf, topAt, unitSource, uprightOf, type FrontKind, type ResolvedCabinet, type ResolvedDrawerFront, type ResolvedHandle, type ResolvedNode, carcassThickness } from "@timbr/engine";
+import { blockOutline, frontRounded, roundedRect, cornerSource, CABINET_CORNERS, hasCorners, kerfStrips, radiusAt, shellOutline, stripGeometry, ceilingAt, handleSegment, placeHandle, type HandlePlace, columnRuns, leafEdges, slopeOf, topAt, unitSource, uprightOf, type FrontKind, type ResolvedCabinet, type ResolvedDrawerFront, type ResolvedHandle, type ResolvedNode, carcassThickness } from "@timbr/engine";
 
 /**
  * The front elevation of a resolved cabinet as shapes in mm (x from the left outer face, z up from the floor): what the
@@ -221,7 +221,38 @@ export function elevationGeometry(c: ResolvedCabinet, _doorGap?: number): Elevat
     }),
   ];
 
-  return { carcass: kept(c, carcass), unit: unitShare(c, B + first.carcassHeight, B + last.carcassHeight), ...insideGeometry(c, null) };
+  return { carcass: kept(c, hasCorners(c) ? rounded(c, carcass) : carcass), unit: unitShare(c, B + first.carcassHeight, B + last.carcassHeight), ...insideGeometry(c, null) };
+}
+
+/**
+ * The carcass with rounded corners (engine: corners.ts, derive.ts): the sides, top and bottom stop where a curve starts;
+ * a solid block or a bent shell fills the curve; boards joined by kerf-bent corners are drawn as one strip, named after
+ * its top (else its bottom). Rounded corners are refused on a sloped top or with columns of their own height, so the
+ * carcass here is one run.
+ */
+function rounded(c: ResolvedCabinet, carcass: ElevationRect[]): ElevationRect[] {
+  const t = c.thickness;
+  const r = (k: (typeof CABINET_CORNERS)[number]) => radiusAt(c, k);
+  const inset = (k: (typeof CABINET_CORNERS)[number]) => (c.corners?.[k] ? r(k) - t : 0);
+  const strips = kerfStrips(c);
+  const inStrip = new Set(strips.flatMap((s) => s.boards.map((b) => `${c.id}/${b}`)));
+  const out: ElevationRect[] = [];
+  for (const p of carcass) {
+    if (inStrip.has(p.source)) continue;
+    if (p.source === `${c.id}/sideL`) out.push({ ...p, z: p.z + r("bottomLeft"), h: p.h - r("bottomLeft") - r("topLeft") });
+    else if (p.source === `${c.id}/sideR`) out.push({ ...p, z: p.z + r("bottomRight"), h: p.h - r("bottomRight") - r("topRight") });
+    else if (p.source === `${c.id}/top`) out.push({ ...p, x: p.x + inset("topLeft"), w: p.w - inset("topLeft") - inset("topRight") });
+    else if (p.source === `${c.id}/bottom`) out.push({ ...p, x: p.x + inset("bottomLeft"), w: p.w - inset("bottomLeft") - inset("bottomRight") });
+    else out.push(p);
+  }
+  // The strip's outline does not depend on the kerfs.
+  for (const s of strips) out.push(shape(`${c.id}/${s.main}`, stripGeometry(c, s, { spacing: 8, skin: 2 }).outline));
+  for (const k of CABINET_CORNERS) {
+    const m = c.corners?.[k]?.method;
+    if (m === "block") out.push(shape(`${c.id}/${cornerSource(k)}`, blockOutline(c, k)));
+    else if (m === "bent") out.push(shape(`${c.id}/${cornerSource(k)}`, shellOutline(c, k)));
+  }
+  return out;
 }
 
 /** The carcass under a sloped top: sides, the top along the slope, uprights up to it (outlines from the front). */
@@ -299,6 +330,8 @@ function insideGeometry(c: ResolvedCabinet, sl: ReturnType<typeof slopeOf>): Omi
         const source = `${f.path}/${kind === "door" ? `door${leaf.suffix}` : kind}`;
         const out: ElevationFront = { source, kind, boardId: f.boardId, glass: f.glass, x, z, w, h, y: f.y };
         if (f.rise) out.points = [[x, z], [x + w, z], [x + w, z + e.right], [x, z + e.left]];
+        // A leaf that follows the cabinet's rounded corners (engine: leafCorners).
+        else if (leaf.corners) out.points = roundedRect(x, z, x + w, z + h, frontRounded(leaf.corners));
         if (leaf.hinge) out.hinge = leaf.hinge;
         if (kind === "door") out.opening = f.opening;
         if (leaf.hinge === "left" || leaf.hinge === "right") {

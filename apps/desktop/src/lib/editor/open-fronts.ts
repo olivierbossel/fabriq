@@ -1,6 +1,6 @@
-import type { PartLayout, ResolvedCabinet } from "@timbr/engine";
+import type { PartLayout, PlacedPart, ResolvedCabinet } from "@timbr/engine";
 import { elevationGeometry } from "../elevation-geometry";
-import { openPoint, sceneBox, type Vec3, turnedPoint } from "../preview3d";
+import { openPoint, type Vec3, turnedPoint } from "../preview3d";
 import { frontMotions, isRailMotion, sceneHandles, type FrontMotion, type SceneHandle } from "./motion";
 
 /**
@@ -171,11 +171,12 @@ export function furnitureBoxes(layout: PartLayout, motions: ReadonlyMap<string, 
     if (list) list.push(o);
     else fronts.set(source, [o]);
   };
+  const turned = new Set(layout.cabinets.filter((c) => c.rotation !== 0).map((c) => c.cabinetId));
   for (const p of layout.parts) {
-    const { center, size } = sceneBox(p);
-    const o: OBB = { c: center, u: IDENTITY, e: [size[0] / 2, size[1] / 2, size[2] / 2] };
-    if (motions.has(p.source)) add(p.source, o);
-    else keep(o, p.cabinetId);
+    for (const o of turned.has(p.cabinetId) ? partOBBs({ ...p, outline: undefined }) : partOBBs(p)) {
+      if (motions.has(p.source)) add(p.source, o);
+      else keep(o, p.cabinetId);
+    }
   }
   for (const [source, m] of motions) for (const b of m.boxes ?? []) add(source, { c: b.center, u: IDENTITY, e: [b.size[0] / 2, b.size[1] / 2, b.size[2] / 2] });
   for (const h of handles) {
@@ -187,6 +188,31 @@ export function furnitureBoxes(layout: PartLayout, motions: ReadonlyMap<string, 
 }
 
 const cabinetOf = (source: string) => source.split("/")[0]!;
+
+/**
+ * The boxes a piece is checked with: its box, or for a piece shaped seen from the front (a curved block, shell or
+ * kerf-bent strip, a door that follows a curve, a piece under a sloped top) one thin box along each edge of its outline,
+ * through its depth. Its bounding box would take the whole corner square: an inset door, inside it already, could not
+ * move. Whatever crosses the piece crosses one of its faces.
+ */
+export function partOBBs(p: Pick<PlacedPart, "x" | "y" | "z" | "dx" | "dy" | "dz" | "outline">): OBB[] {
+  const center: Vec3 = [p.x + p.dx / 2, p.z + p.dz / 2, -(p.y + p.dy / 2)];
+  const size: Vec3 = [p.dx, p.dz, p.dy];
+  if (p.outline?.along !== "y" || p.outline.points.length < 3) return [{ c: center, u: IDENTITY, e: [size[0] / 2, size[1] / 2, size[2] / 2] }];
+  const pts = p.outline.points;
+  const out: OBB[] = [];
+  for (let i = 0; i < pts.length; i++) {
+    const [x1, z1] = pts[i]!;
+    const [x2, z2] = pts[(i + 1) % pts.length]!;
+    const len = Math.hypot(x2 - x1, z2 - z1);
+    if (len < 1e-6) continue;
+    const [ux, uy] = [(x2 - x1) / len, (z2 - z1) / len];
+    out.push({ c: [(x1 + x2) / 2, (z1 + z2) / 2, center[2]], u: [[ux, uy, 0], [-uy, ux, 0], [0, 0, 1]], e: [len / 2, EDGE_HALF, size[2] / 2] });
+  }
+  return out;
+}
+/** Half thickness of the box along an edge of a shaped piece, mm. */
+const EDGE_HALF = 0.5;
 
 /**
  * What a front passes through: a cabinet that is in the same place as its own, and anything of another cabinet its

@@ -31,7 +31,7 @@ export const machiningEn = {
   purpose: {
     shelf_pin: "Shelf pin", hinge_cup: "Hinge cup", hinge_plate: "Hinge plate", cam: "Cam housing", bolt: "Connector bolt",
     connector_edge: "Connector edge bore", dowel: "Dowel", dowel_edge: "Dowel edge bore", slide: "Slide rail", handle: "Handle",
-    cutout: "Cut-out", skirting: "Skirting notch", front_fixing: "Front fixing", groove_back: "Back groove", groove_drawer_bottom: "Drawer bottom groove",
+    cutout: "Cut-out", skirting: "Skirting notch", front_fixing: "Front fixing", groove_back: "Back groove", groove_drawer_bottom: "Drawer bottom groove", groove_kerf: "Kerf",
   },
   files: {
     board: "Board",
