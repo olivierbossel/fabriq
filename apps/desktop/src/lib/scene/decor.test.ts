@@ -23,6 +23,33 @@ describe("shelf bays", () => {
   });
 });
 
+describe("shelf bays of a raised or rounded cabinet", () => {
+  const consoleBuild = (more: Record<string, unknown>) => createBuild(parseDesign({ schemaVersion: 2, cabinets: [{
+    id: "c1", width: 1000, height: 800, depth: 350, base: { kind: "none" }, back: { kind: "none" }, columns: [{ id: "col0", root: { id: "sec0" } }], ...more,
+  }] }), profile);
+
+  it("stand where the cabinet stands: on its feet, or raised in the room", () => {
+    const floor = consoleBuild({});
+    const raised = consoleBuild({ placement: { x: 0, y: 0, z: 600 } });
+    const y = (b: ReturnType<typeof consoleBuild>) => shelfBays(b.cabinets, b.layout.cabinets)[0]!.y;
+    expect(y(raised)).toBe(y(floor) + 600);
+    // The objects stand on the niche's floor board.
+    const bottom = raised.layout.parts.find((p) => p.role === "bottom")!;
+    expect(y(raised)).toBe(bottom.z + bottom.dz);
+  });
+
+  it("keep clear of corners round inside", () => {
+    const b = consoleBuild({ corners: { topLeft: { radius: 200, method: "kerf" }, bottomRight: { radius: 150, method: "kerf" } } });
+    const [bay] = shelfBays(b.cabinets, b.layout.cabinets);
+    expect(bay!.x0).toBe(200);
+    expect(bay!.x1).toBe(1000 - 150);
+    for (const it of furnitureDecor(b.cabinets, b.layout.cabinets)) {
+      expect(it.bounds.min[0]).toBeGreaterThanOrEqual(200);
+      expect(it.bounds.max[0]).toBeLessThanOrEqual(850);
+    }
+  });
+});
+
 describe("bay decor", () => {
   it("is the same every time for the same design", () => {
     expect(furnitureDecor(build.cabinets, build.layout.cabinets)).toEqual(furnitureDecor(build.cabinets, build.layout.cabinets));

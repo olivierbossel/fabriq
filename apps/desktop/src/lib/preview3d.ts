@@ -61,6 +61,8 @@ export function sceneBounds(layout: PartLayout, exploded = false, open?: Readonl
     }
   }
   if (!layout.parts.length) return { min: [0, 0, 0], max: [0, 0, 0] };
+  // A cabinet stands on its floor (its origin), below its lowest board when it is on feet: the feet count.
+  for (const c of layout.cabinets ?? []) min[1] = Math.min(min[1], c.z);
   return { min, max };
 }
 

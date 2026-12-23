@@ -1,5 +1,5 @@
 import type { CabinetPlacement, ResolvedCabinet, ResolvedNode } from "@timbr/engine";
-import { resolvedNodes } from "@timbr/engine";
+import { CABINET_CORNERS, carcassThickness, isLeft, isTop, resolvedNodes, roundInside } from "@timbr/engine";
 import type { Vec3 } from "../preview3d";
 
 /**
@@ -78,14 +78,34 @@ export function shelfBays(cabinets: readonly ResolvedCabinet[], placements: read
       for (const node of resolvedNodes(col.root)) {
         if (node.split || node.front || node.coveredBy) continue;
         if (node.elements.some((e) => e.type === "drawers" || e.type === "rail" || e.type === "pullout_shelf")) continue;
-        out.push(...nodeBays(node, place));
+        out.push(...nodeBays(node, place, cab));
       }
     }
   }
   return out;
 }
 
-function nodeBays(node: ResolvedNode, place: CabinetPlacement): Bay[] {
+/**
+ * The part of a bay's width clear of the cabinet's corners that are round inside (kerf-bent, bent, a large block): a
+ * curve takes the corner of the inside, so nothing stands under (or on) it. Cabinet frame, mm.
+ */
+export function clearOfCurves(cab: ResolvedCabinet, x0: number, x1: number, y0: number, y1: number): [number, number] {
+  const t = cab.thickness;
+  const inner = { x0: t, x1: cab.width - t, z0: cab.baseHeight + carcassThickness(cab, "bottom"), z1: cab.height - carcassThickness(cab, "top") };
+  let [a, b] = [x0, x1];
+  for (const c of CABINET_CORNERS) {
+    const k = cab.corners?.[c];
+    if (!k || !roundInside(k, t)) continue;
+    const ri = k.radius - t;
+    const [zz0, zz1] = isTop(c) ? [inner.z1 - ri, inner.z1] : [inner.z0, inner.z0 + ri];
+    if (y1 <= zz0 || y0 >= zz1) continue;
+    if (isLeft(c)) a = Math.max(a, inner.x0 + ri);
+    else b = Math.min(b, inner.x1 - ri);
+  }
+  return [a, b];
+}
+
+function nodeBays(node: ResolvedNode, place: CabinetPlacement, cab: ResolvedCabinet): Bay[] {
   const shelves = node.elements.flatMap((e) => (e.type === "shelf" ? [e] : [])).sort((a, b) => a.z - b.z);
   const levels: Array<{ y: number; usable: boolean }> = [{ y: node.z, usable: true }];
   const tops: number[] = [];
@@ -99,8 +119,10 @@ function nodeBays(node: ResolvedNode, place: CabinetPlacement): Bay[] {
   const bays: Bay[] = [];
   levels.forEach((l, i) => {
     const height = tops[i]! - l.y;
-    if (!l.usable || height < MIN_BAY.height || node.width < MIN_BAY.width || node.depth < MIN_BAY.depth) return;
-    bays.push({ key: `${node.path}#${i}`, x0: place.x + node.x, x1: place.x + node.x + node.width, y: l.y, height, zBack, zFront });
+    const [x0, x1] = clearOfCurves(cab, node.x, node.x + node.width, l.y, l.y + height);
+    if (!l.usable || height < MIN_BAY.height || x1 - x0 < MIN_BAY.width || node.depth < MIN_BAY.depth) return;
+    // Heights are from the cabinet's floor: a cabinet stacked or hung stands `place.z` up.
+    bays.push({ key: `${node.path}#${i}`, x0: place.x + x0, x1: place.x + x1, y: place.z + l.y, height, zBack, zFront });
   });
   return bays;
 }

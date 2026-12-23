@@ -45,6 +45,13 @@ describe("3D preview helpers", () => {
     expect(fitCamera(layout, 30, 0.8, true).position[2]).toBeGreaterThan(cam.position[2]);
   });
 
+  it("counts a cabinet's feet: its bounds reach down to its floor, so the scene stands it on them", () => {
+    const d = { schemaVersion: 2, cabinets: [{ id: "c1", width: 600, height: 800, depth: 350, base: { kind: "feet", height: 100 }, columns: [{ id: "col0", root: { id: "sec0" } }] }] };
+    const onFeet = layoutParts(createQuote(d, profile, { market: "CH", channel: "b2c", now: "2026-12-04T00:00:00Z" }), profile);
+    expect(Math.min(...onFeet.parts.map((p) => p.z))).toBe(100);
+    expect(sceneBounds(onFeet).min[1]).toBe(0);
+  });
+
   it("explodes parts away from the carcass, fronts furthest forward", () => {
     const off = (role: string) => explodeOffset(layout.parts.find((p) => p.role === role)!, layout);
     const sides = layout.parts.filter((p) => p.role === "side").map((p) => explodeOffset(p, layout)[0]).sort((a, b) => a - b);
