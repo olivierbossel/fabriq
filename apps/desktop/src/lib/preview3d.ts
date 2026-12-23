@@ -66,6 +66,15 @@ export function sceneBounds(layout: PartLayout, exploded = false, open?: Readonl
   return { min, max };
 }
 
+/**
+ * What a click on a piece of the 3D view does: it picks the piece (the grain arrow and the bar act on it) and selects
+ * it; a front that opens, with the fronts open, is only opened or shut: neither picked nor selected, so nothing stays
+ * marked on it once the selection is gone.
+ */
+export function clickOutcome(opensFront: boolean): { pick: boolean; select: boolean } {
+  return opensFront ? { pick: false, select: false } : { pick: true, select: true };
+}
+
 /** Where a point of a front ends up once it is fully open (the same turn or slide as the 3D view's front groups). */
 export function openPoint(v: Vec3, m: FrontMotion): Vec3 {
   if (m.kind === "slide") return [v[0], v[1], v[2] + m.distance];
