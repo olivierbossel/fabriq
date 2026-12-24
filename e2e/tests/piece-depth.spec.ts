@@ -78,4 +78,47 @@ test.describe("The place of the pieces of the unit in depth", () => {
     await put("filler", "Set back");
     await expect(by(page)).toHaveValue("30");
   });
+
+  test("by the handle in 3D: dragged forward it snaps to the fronts, Escape puts it back, one undo step; by key; kept after a reload", async ({ app, page }) => {
+    await drawn(page, "plinth-").click();
+    const handle = page.getByRole("slider", { name: "Depth position of Plinth front" });
+    const depth = async () => Number(await handle.getAttribute("aria-valuenow"));
+    await expect(handle).toHaveAttribute("aria-valuenow", "40");
+    /** Presses the handle and pulls it down the screen, towards the viewer, until `done`. */
+    const pull = async (done: () => Promise<boolean>) => {
+      const b = (await handle.boundingBox())!;
+      const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      for (let k = 1; k <= 150; k++) {
+        await page.mouse.move(x, y + k);
+        if (await done()) return;
+      }
+      throw new Error(`never met, at ${await depth()}`);
+    };
+    await pull(async () => (await depth()) < 35);
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    await expect(handle).toHaveAttribute("aria-valuenow", "40");
+    await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+
+    await pull(async () => (await handle.getAttribute("aria-valuetext")) === "With the fronts");
+    await expect(page.locator("[data-live]").getByText("With the fronts")).toBeVisible();
+    await page.mouse.up();
+    await expect(choice(page, "With the fronts")).toBeChecked();
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(handle).toHaveAttribute("aria-valuenow", "40");
+    await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+
+    await handle.focus();
+    await page.keyboard.press("ArrowUp");
+    await expect(handle).toHaveAttribute("aria-valuenow", "41");
+    await page.keyboard.press("Shift+ArrowDown");
+    await expect(by(page)).toHaveValue("31");
+    await app.save();
+    await page.reload();
+    await drawn(page, "plinth-").click();
+    await expect(handle).toHaveAttribute("aria-valuenow", "31");
+    await page.screenshot({ path: process.env.SHOT ?? test.info().outputPath("grip.png") });
+  });
 });

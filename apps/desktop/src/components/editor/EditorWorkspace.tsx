@@ -1,6 +1,6 @@
-import type { Build, CabinetSide, CompanyProfile, Design, HandleRef, MaterialRef, PieceRef, Redistribution } from "@timbr/engine";
+import type { Build, CabinetSide, CompanyProfile, Design, HandleRef, MaterialRef, PieceDepth, PieceRef, Redistribution } from "@timbr/engine";
 import { sceneFittings } from "../../lib/editor/scene-fittings";
-import { addElementAt, equaliseColumns, isCabinetBoard, lookup, columnSizeRange, removeBoard, plinthCabinet, removePlinth, removeTrim, setCabinetWidth, setColumnSize, setFront, split, trimIdOfSource, unitSource, wallUnitsFollow, cabinetOverlaps, dragAxes, dragCabinet, freePlace, isRaised, keepApart, overlapFixes, placeCabinet, type NewElement } from "@timbr/engine";
+import { addElementAt, equaliseColumns, isCabinetBoard, lookup, columnSizeRange, removeBoard, plinthCabinet, removePlinth, removeTrim, setCabinetWidth, setColumnSize, setFront, split, trimIdOfSource, unitSource, wallUnitsFollow, cabinetOverlaps, dragAxes, dragCabinet, freePlace, isRaised, keepApart, overlapFixes, placeCabinet, setUnitPieceDepth, unitPieceDepth, type NewElement } from "@timbr/engine";
 import { TriangleAlert } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,7 @@ import { evaluate } from "../../lib/evaluate";
 import { mm } from "../../lib/format";
 import { tellApart } from "../../lib/editor/apart";
 import type { CaseMove } from "../three/CaseMover";
+import type { PieceDepthMove } from "../three/PieceDepthGrip";
 import { KEYMAP, leftBy, useShortcuts } from "../../lib/shortcuts";
 import { GRAIN_FRONTS, grainTarget, pieceKey, turnFronts, turnLine, type GrainTarget } from "../../lib/editor/grain";
 import { focusField, selectionColumn } from "../../lib/editor/column-size";
@@ -636,12 +637,28 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
     },
   }), [design, profile, record, t]);
 
+  // The selected fascia, filler or plinth front moved in depth by its handle in 3D: a draft until it is let go.
+  const pieceDepth = useMemo((): PieceDepthMove | null => {
+    const state = trim && unitPieceDepth(shown, shownBuild.cabinets, profile, trim);
+    if (!trim || !state) return null;
+    const u = t.ed.unit;
+    const kind = design.trims?.find((x) => x.id === trim)?.kind ?? "plinth";
+    const edit = (depth: PieceDepth) => setUnitPieceDepth(design, build.cabinets, profile, trim, depth);
+    return {
+      source: unitSource(trim), name: t.ed.resize.depth(u[kind]), state,
+      text: state.choice === "set" ? `${mm(state.at, intl)} mm` : u.depth[state.choice],
+      to: (depth) => setDraft(edit(depth)),
+      end: (keep) => (keep ? commit() : setDraft(null)),
+      set: (depth) => apply(edit(depth)),
+    };
+  }, [trim, shown, shownBuild, design, build, profile, t, intl, apply, commit]);
+
   const preview3d = (
     <ErrorBoundary fallback={<p className="absolute inset-x-4 top-16 text-xs text-foreground" role="status">{t.preview3d.unavailable}</p>}>
       <Suspense fallback={<p className="absolute inset-x-4 top-16 text-xs text-muted-foreground" role="status">{t.preview3d.loading}</p>}>
         <Preview3D keys="design" layout={shownBuild.layout} cabinets={shownBuild.cabinets} boards={profile.boards} finishOf={finishOf} activePart={hovered} onHoverPart={setHovered}
           fittings={fittings}
-          onSelectSource={selectSource} onPickPiece={pickPiece} onMenuPiece={menu.onMenuPiece} grainOf={grainOf} isSelected={litPiece} litCabinet={menuCabinet ?? pointedCabinet ?? (whole ? overCabinet : null)} litSource={overPiece} clashing={clashing} focus={cabinetId} open={open} onOpenChange={setOpen} move={move3d}>
+          onSelectSource={selectSource} onPickPiece={pickPiece} onMenuPiece={menu.onMenuPiece} grainOf={grainOf} isSelected={litPiece} litCabinet={menuCabinet ?? pointedCabinet ?? (whole ? overCabinet : null)} litSource={overPiece} clashing={clashing} focus={cabinetId} open={open} onOpenChange={setOpen} move={move3d} pieceDepth={pieceDepth}>
           {CHECKS_UI && <WarningsPanel design={design} build={build} onSelect={setSelection} />}
           {target && (
             <PieceBar target={target} onTurn={turnTarget} onTurnFronts={GRAIN_FRONTS.has(target.line.role) ? turnAllFronts : null}
