@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CornersSchema, PlanCornersSchema } from "./design.ts";
+import { CornersSchema, PlanCornersSchema, PlanEdgesSchema, SideEdgesSchema } from "./design.ts";
 
 /**
  * Design schema version 1: a strict grid of cabinets → columns → sections. Kept to read stored designs and the answers
@@ -115,6 +115,13 @@ export const CabinetV1Schema = z.object({
   corners: CornersSchema.optional(),
   /** Rounded corners of the overhanging top seen from above, radius in mm (only with `overhang`). */
   planCorners: PlanCornersSchema.optional(),
+  /**
+   * Rounded corners of the whole cabinet seen from above, where a side curves into the front or the back: outside radius
+   * in mm, and how it is made, as in `corners`. Not to be confused with `planCorners`, the overhanging top's alone.
+   */
+  verticalCorners: PlanEdgesSchema.optional(),
+  /** Rounded corners of the whole cabinet seen from the side, where the top or the bottom curves into the front or the back. */
+  sideCorners: SideEdgesSchema.optional(),
   /**
    * Where the cabinet stands, for a unit hung on the wall above others (a kitchen wall unit): `x`, its left side from
    * the left of the whole furniture; `z`, its bottom above the floor. Omitted: on the floor, after the previous cabinet.

@@ -168,4 +168,23 @@ describe("placeHandle", () => {
     expect(p.z).toBe(410);
     expect(p.offset).toEqual({ x: 0, z: 60 });
   });
+
+  it("stays clear of a leaf's rounded corner, only as far as needed, and keeps the stored offset", () => {
+    const at = { x: 40, z: 690 };
+    const frame = { kind: "door", x: 0, z: 0, width: 500, height: 700, hinge: "right", corners: { topLeft: 200 } } as const;
+    const knob = { kind: "model", hardwareId: "knob", offset: { x: at.x - 40, z: at.z - 350 } } as const;
+    const p = placeHandle(frame, knob)!;
+    // On the curve less the hole's radius: centre (200, 500).
+    expect(Math.hypot(200 - p.x, p.z - 500)).toBeLessThanOrEqual(200);
+    expect(p.z).toBeGreaterThan(500);
+    expect(p.x).toBe(40);
+    expect(placeHandle({ ...frame, corners: undefined }, knob)!.z).toBeGreaterThan(p.z);
+    // Away from the curve nothing moves.
+    expect(placeHandle(frame, bar)).toEqual(placeHandle({ ...frame, corners: undefined }, bar));
+    // A bar along a door's edge: both ends on the leaf.
+    const b = placeHandle(frame, { ...bar, position: "top" })!;
+    for (const [hx, hz] of b.holes) if (hx < 200 && hz > 500) expect(Math.hypot(200 - hx, hz - 500)).toBeLessThanOrEqual(200);
+    const both = placeHandle({ ...frame, height: 400, corners: { topLeft: 200, bottomLeft: 200 } }, knob)!;
+    expect(Math.hypot(200 - both.x, both.z - 200)).toBeLessThanOrEqual(200);
+  });
 });

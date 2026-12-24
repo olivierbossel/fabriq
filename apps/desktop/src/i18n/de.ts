@@ -35,7 +35,7 @@ const _ = " ";
 const deg = (v: number, locale: string) => new Intl.NumberFormat(locale, { maximumFractionDigits: 1, useGrouping: false }).format(v);
 
 /** The name of a rounded corner in a message (corners.ts). */
-const cornerName = (c: string | number | undefined): string => ({ topLeft: "oben links", topRight: "oben rechts", bottomLeft: "unten links", bottomRight: "unten rechts", frontLeft: "vorne links", frontRight: "vorne rechts", backLeft: "hinten links", backRight: "hinten rechts", plan: "von oben" } as Record<string, string>)[String(c)] ?? String(c);
+const cornerName = (c: string | number | undefined): string => ({ topLeft: "oben links", topRight: "oben rechts", bottomLeft: "unten links", bottomRight: "unten rechts", frontLeft: "vorne links", frontRight: "vorne rechts", backLeft: "hinten links", backRight: "hinten rechts", topFront: "vorne oben", topBack: "hinten oben", bottomFront: "vorne unten", bottomBack: "hinten unten", plan: "von oben" } as Record<string, string>)[String(c)] ?? String(c);
 
 export const de: Messages = {
   nav: {
@@ -197,9 +197,10 @@ export const de: Messages = {
     },
     grainAlong: "längs",
     /** A curved piece (rounded corners): its kerf bends, its corners rounded seen on its face, or its curve. */
-    shape: (p: Pick<PartLine, "bends" | "rounded" | "curve">) => [
-      ...(p.bends ?? []).map((b) => `Kerbbiegung bei ${deg(b.at, "de-CH")}, R ${deg(b.radius, "de-CH")}: ${b.kerfs} Kerben alle ${deg(b.spacing, "de-CH")}, ${deg(b.depth, "de-CH")} tief`),
+    shape: (p: Pick<PartLine, "bends" | "rounded" | "curve"> & Partial<Pick<PartLine, "cornerCuts">>) => [
+      ...(p.bends ?? []).map((b) => `Kerbbiegung bei ${deg(b.at, "de-CH")}${b.across ? " in der Breite" : ""}, R ${deg(b.radius, "de-CH")}: ${b.kerfs} Kerben alle ${deg(b.spacing, "de-CH")}, ${deg(b.depth, "de-CH")} tief`),
       ...(p.rounded ? [`Abgerundete Ecken R ${[...new Set(Object.values(p.rounded))].map((r) => deg(r!, "de-CH")).join(" / ")}`] : []),
+      ...(p.cornerCuts ? [Object.values(p.cornerCuts).map((c) => (c!.radius > 0 ? `Innen an einer Rundung ausgeschnitten R ${deg(c!.radius, "de-CH")}` : `Ausklinkung ${deg(c!.u, "de-CH")} × ${deg(c!.v, "de-CH")}`)).join(", ")] : []),
       ...(p.curve ? [`Rundung R ${deg(p.curve.radius, "de-CH")}`] : []),
     ].join("; "),
     cut: (c: AngledCut) => `${c.kind === "bevel" ? "Gehrung" : "Schrägschnitt"} ${deg(c.angle, "de-CH")}°, ${c.at === "end" ? "ein Ende" : c.at === "ends" ? "beide Enden" : "eine Kante"}, kurze Seite ${deg(c.short, "de-CH")}`,
@@ -469,7 +470,7 @@ export const de: Messages = {
     /** A part cut at an angle (under a sloped top). */
     angled: (angle: number) => `∠ ${deg(angle, "de-CH")}°`,
     /** A curved part (rounded corners): its kerf bends, else its radius. */
-    curved: (p: Pick<PartLine, "bends" | "rounded" | "curve">): string | null => (p.bends?.length ? `⌒ ${p.bends.length} ${p.bends.length === 1 ? "Biegung" : "Biegungen"}` : p.rounded || p.curve ? `⌒ R ${deg(Math.max(p.curve?.radius ?? 0, ...Object.values(p.rounded ?? {}).map((r) => r ?? 0)), "de-CH")}` : null),
+    curved: (p: Pick<PartLine, "bends" | "rounded" | "curve"> & Partial<Pick<PartLine, "cornerCuts">>): string | null => (p.bends?.length ? `⌒ ${p.bends.length} ${p.bends.length === 1 ? "Biegung" : "Biegungen"}` : p.rounded || p.curve || Object.values(p.cornerCuts ?? {}).some((c) => c!.radius > 0) ? `⌒ R ${deg(Math.max(p.curve?.radius ?? 0, ...Object.values(p.rounded ?? {}).map((r) => r ?? 0), ...Object.values(p.cornerCuts ?? {}).map((c) => c!.radius)), "de-CH")}` : null),
     none: "Keine Teile",
     lines: (n) => plural(n, "Zeile", "Zeilen"),
     linesOf: (shown, total) => `${shown} von ${total} Zeilen`,
@@ -505,6 +506,7 @@ export const de: Messages = {
     flap: "Klappe",
     corner_block: "Eckklotz",
     bent_corner: "Gebogene Ecke",
+    hinge_post: "Scharnierleiste",
   },
 
   message: {
@@ -548,11 +550,15 @@ export const de: Messages = {
         : p.with === "column_sizes" ? `Die Rundung ${at} braucht Spalten in Korpusgrösse`
         : p.with === "removed" ? `Die Rundung ${at} verbindet eine entfernte Platte`
         : p.with === "thickness" ? `Eine gebogene Rundung (${at}) braucht gleich dicke Platten`
+        : p.with === "filler" ? `Die Rundung ${at} geht nicht neben einem Passstück: es braucht eine gerade Vorderkante`
+        : p.with === "skirting" ? `Die Rundung ${at} braucht einen Korpus ohne Sockelleisten-Ausschnitt`
+        : p.with === "meets" ? `Die Rundung ${at} trifft an derselben Möbelecke auf eine Rundung einer anderen Ansicht: eine der beiden bleibt eckig`
+        : p.with === "two_ways" ? `Die Rundung ${at} würde eine Platte in zwei Richtungen biegen: beide Rundungen als Massivklotz oder Formsperrholz ausführen`
         : p.with === "closed" ? "Vier gekerbte Ecken lassen sich nicht aus einem Stück schneiden: eine bleibt eckig"
         : "Abgerundete Ecken von oben brauchen eine überstehende Deckplatte";
     },
     corner_radius: (p) => `Rundung ${cornerName(p.corner)} mit ${p.radius} mm: von ${p.min} bis ${p.max} mm`,
-    corner_clash: (p) => `In der innen runden Rundung ${cornerName(p.corner)} darf nichts stehen: verschieben, oder eine kleine Rundung als Massivklotz bauen (innen rechtwinklig bis etwa zur doppelten Plattenstärke)`,
+    corner_clash: (p) => `Dieses Element liegt in der Rundung ${cornerName(p.corner)}: verschieben, die Rundung verkleinern, oder als kleinen Massivklotz bauen (innen rechtwinklig bis etwa zur doppelten Plattenstärke)`,
     front_in_curve: (p) => `Die Tür bleibt eckig an der innen runden Rundung ${cornerName(p.corner)}: ihre Ecke ragt in die Rundung. Lassen Sie sie der Rundung folgen, oder machen Sie sie aufliegend`,
     corner_joints: (p) => `${p.joints} Verbindungen an den Rundungen: von Hand geleimt oder befestigt, nicht gebohrt`,
     kerf_radius_tight: (p) => `Enge Kerbbiegung (${cornerName(p.corner)}, ${p.radius} mm): ab ${p.min} mm biegt sie sicher`,

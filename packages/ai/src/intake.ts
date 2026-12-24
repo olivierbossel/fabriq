@@ -165,6 +165,12 @@ export const DESIGN_DESCRIPTION = `The design object (JSON):
         }
       },
       "planCorners": { "frontLeft": 40, "frontRight": 40, "backLeft": 0, "backRight": 0 },  // optional, with "overhang" only: the top's corners drawn ROUND in the top view (radius in mm); omit for square corners
+      "verticalCorners": {       // optional: ROUNDED corners of the whole cabinet in the TOP view, where a side curves into the front or the back; omit for square corners
+        "frontLeft": { "radius": 150, "method": "bent" }  // also "frontRight", "backLeft", "backRight"; "radius" and "method" as in "corners"
+      },
+      "sideCorners": {           // optional: ROUNDED corners in the SIDE view, where the top or the bottom curves into the front or the back; omit for square corners
+        "topFront": { "radius": 100 }  // also "topBack", "bottomFront", "bottomBack"; "radius" and "method" as in "corners"
+      },
       "placement": {             // optional: ONLY for a cabinet hung or standing ABOVE others (a kitchen wall unit); omit for cabinets on the floor
         "x": 2400,               // its left side from the left of the whole furniture: the widths (and fillers) of the floor cabinets to its left added up
         "z": 1644                // its bottom above the floor: for a wall unit under the same top line as tall units, the tall units' height minus its own
@@ -226,6 +232,7 @@ export const RULES = `Rules:
 - Give a cabinet "slope" only when its top visibly runs at an angle in the front view (one side lower than the other, as under a roof). The cabinet's "height" is then its HIGHER side and the slope's "height" its lower side. Do not combine a slope with column heights or depths.
 - Give "corners" only when a corner of the cabinet is drawn ROUND in the front view: the top (or the bottom) and a side meet in a curve instead of a right angle, often with the grain or the edge line running on around it. The radius is written ("R 120", "r=120") or estimated from the drawing against a written size, never less than the board thickness; list an estimated radius in "uncertain". A top with rounded corners lies between the sides (no "overhang") A cabinet with rounded BOTTOM corners may stand on its sides, on feet or on a plinth (the plinth keeps clear of the curve). Give "method" only when a note says how the curve is made.
 - Give "planCorners" (with "overhang") or a worktop's "plan" only when the top view draws the top's corners round.
+- Give "verticalCorners" only when the top view draws a corner of the whole cabinet round (its side bends into its front or back, from the bottom to the top), and "sideCorners" only when the side view draws one round (its top or bottom bends into its front or back). A round corner drawn on an overhanging top alone is "planCorners". Two curves of different views never meet at the same corner of the cabinet: when the drawing shows that, keep the one with the larger radius and say so in "notes".
 - If the drawing shows several separate cabinets, describe each one as its own cabinet.
 - Do not compute parts, materials, hardware or prices. Only describe the furniture.
 - If a value is not readable or cannot be deduced, take the workshop's habit, the industry default or the drawing's proportions (see "How to get every size") and list its path in "uncertain".
@@ -500,11 +507,13 @@ export function instructionsText(instructions = ""): string {
   ].join("\n\n");
 }
 
-/** The path of a rounded corner in the design as proposed (version 1 names the top's plan corners `planCorners`). */
+/** The path of a rounded corner in the design as proposed (version 1 names the top's plan corners `planCorners`,
+ * and those of the whole cabinet `verticalCorners`). Problems of a top's own corners name the top and are not asked again. */
 function cornerPath(parsed: Design, cabinetId: string, corner: string, v1: boolean): string {
   const head = `cabinets.${Math.max(0, parsed.cabinets.findIndex((c) => c.id === cabinetId))}`;
   if (corner === "plan") return v1 ? `${head}.planCorners` : `${head}.top.plan`;
-  if (corner.startsWith("front") || corner.startsWith("back")) return v1 ? `${head}.planCorners.${corner}` : `${head}.top.plan.${corner}`;
+  if (corner.startsWith("front") || corner.startsWith("back")) return `${head}.${v1 ? "verticalCorners" : "planCorners"}.${corner}`;
+  if (corner.endsWith("Front") || corner.endsWith("Back")) return `${head}.sideCorners.${corner}`;
   return `${head}.corners.${corner}`;
 }
 
@@ -525,6 +534,10 @@ function hint(p: IntakeProblem): string {
       : w === "slope" ? "A sloped top cannot have rounded corners: omit \"slope\" or the corners."
       : w === "column_sizes" ? "A cabinet with rounded corners has columns of its own size: omit the columns' \"height\" and \"depth\", or the corners."
       : w === "between" ? "\"planCorners\" need a top lying on the sides (\"overhang\"); omit them otherwise."
+      : w === "meets" ? "Two rounded corners of different views meet at the same corner of the cabinet: keep the one the drawing shows most clearly, omit the other."
+      : w === "two_ways" ? "A \"kerf\" curve cannot be combined with a curve of another view: omit \"method\" on both corners, or omit one of them."
+      : w === "filler" ? "A cabinet rounded at the front in the top view has no filler on that side: omit the filler or the corner."
+      : w === "skirting" ? "Omit this corner: the cabinet's back is cut out for the skirting board."
       : "Omit this corner's \"method\", or the corner.";
   }
   if (p.code === "column_exceeds_cabinet") {

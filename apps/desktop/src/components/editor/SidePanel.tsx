@@ -6,7 +6,7 @@ import {
   PLINTH_SETBACK_MAX, plinthBaseAt, setUnitPieceDepth, unitPieceDepth, type PieceDepth,
   type ResolvedCabinet, type TemplateId, dimensionStandard, gridHeights, gridWidths, type DimensionSystem, depthPositionOf, setDepthPosition, type DepthPosition,
   THICKNESS_KINDS, askedThickness, carcassThickness, setCabinetThickness, unitPieceBoard,
-  CABINET_CORNERS, CORNER_METHODS, PLAN_CORNERS, cornerBlocked, frontAtCurve, frontCanBeSquare, keepCorners, cornerRadiusRange, planRadiusRange, setCorner, setPlanCorner, type CabinetCorner, type CornerMethod,
+  cornerSpec, cutRect, roundedCorners, VIEW_CORNERS, CORNER_METHODS, PLAN_CORNERS, cornerBlocked, frontAtCurve, frontCanBeSquare, keepCorners, cornerRadiusRange, planRadiusRange, setCorner, setPlanCorner, type AnyCorner, type CornerMethod, type CornerView, type Rounded,
 } from "@timbr/engine";
 import {
   ArrowLeft, ChevronRight, Copy, FlipHorizontal2, Layers, Move3d, PaintBucket, PanelTop, Plus, Settings2, SquareDashedBottom, SquareRoundCorner, Trash2, Wrench, type LucideIcon,
@@ -29,7 +29,9 @@ import { frontSlots } from "../../lib/editor/hits";
 import { deleteSelection } from "../../lib/editor/actions";
 import { cabinetSelection, parentSelection, type Selection } from "../../lib/editor/selection";
 import { mm } from "../../lib/format";
+import { cornerPlace, radiusOf, viewBox } from "../../lib/editor/corner-grips";
 import { Chip } from "../Chip";
+import { CornerGrips } from "../CornerGrips";
 import { InfoTip } from "../InfoTip";
 import { Keys, TipWithKeys } from "../shell/Keys";
 import { IconButton } from "../shell/TopBar";
@@ -344,7 +346,7 @@ function CabinetMenu({ cabinet, open }: { cabinet: ResolvedCabinet; open: (p: Pa
               guessed(["width", "height", "depth", ...cab.columns.map((_, k) => `columns.${k}.width`)]))}
             {item("top", PanelTop, m.top, [cabinet.top.kind === "none" ? t.ed.top.none : t.ed.top.board, ...(cabinet.top.slope ? [t.ed.top.sloped] : [])].join(" · "))}
             {item("base", SquareDashedBottom, m.base, t.ed.base[cabinet.base.kind])}
-            {item("corners", SquareRoundCorner, m.corners, t.corners.summary(Object.keys(cabinet.corners ?? {}).length))}
+            {item("corners", SquareRoundCorner, m.corners, t.corners.summary(roundedCorners(cab).length))}
             {item("options", Settings2, m.options)}
             {item("hardware", Wrench, m.hardware, hardwareCount ? t.hw.pieces(hardwareCount) : undefined)}
           </ul>
@@ -1135,24 +1137,26 @@ function nodeGuess(d: Parameters<typeof schemaPathOf>[0], ref: Parameters<typeof
 }
 
 /**
- * The Corners panel: the radius of each corner where the top or the bottom meets a side (0: square), with "same for
- * all" (Figma's linked corners), and how each rounded corner is made. The handles in the drawing set the same radii.
+ * The Corners panel: the twelve outer edges of a cabinet, in three views (front, top, side). Each has a small drawing with
+ * the handles of its corners, the radius of each (0: square), with "same for all" (Figma's linked corners), and how each
+ * rounded corner is made. From the front, the handles in the main drawing set the same radii.
  */
 function CornersPanel({ cabinet }: { cabinet: ResolvedCabinet }) {
   const api = useEditor();
   const { t } = useI18n();
   const C = t.corners;
   const cab = api.design.cabinets.find((c) => c.id === cabinet.id)!;
+  const [view, setView] = useState<CornerView>("front");
   const [linked, setLinked] = useState(false);
-  const ranges = Object.fromEntries(CABINET_CORNERS.map((k) => [k, cornerRadiusRange(api.design, cab.id, k, api.profile)])) as Record<CabinetCorner, ReturnType<typeof cornerRadiusRange>>;
-  const why = (k: CabinetCorner) => cornerBlocked(cabinet, k, cab.corners?.[k]?.method ?? api.profile.construction.corners.method);
-  const setRadius = (k: CabinetCorner, v: number) => {
-    const keys = linked ? CABINET_CORNERS.filter((x) => ranges[x]) : [k];
-    let d = api.design;
-    for (const x of keys) d = setCorner(d, cab.id, x, v > 0 ? { radius: v } : null, api.profile);
-    api.apply(d);
+  const usual = api.profile.construction.corners.method;
+  const list = VIEW_CORNERS[view] as readonly AnyCorner[];
+  const spec = (k: AnyCorner) => cornerSpec(cab, k);
+  const ranges = new Map(list.map((k) => [k, cornerRadiusRange(api.design, cab.id, k, api.profile)]));
+  const setRadius = (k: AnyCorner, v: number) => {
+    const keys = linked ? list.filter((x) => ranges.get(x)) : [k];
+    api.apply(keys.reduce((d, x) => setCorner(d, cab.id, x, v > 0 ? { radius: v } : null, api.profile), api.design));
   };
-  const round = CABINET_CORNERS.filter((k) => cab.corners?.[k]);
+  const round = roundedCorners(cab, view);
   const parts = api.build.parts.filter((p) => p.cabinetId === cab.id);
   const count = (pred: (p: (typeof parts)[number]) => boolean) => parts.filter(pred).reduce((n, p) => n + p.quantity, 0);
   const adds = [
@@ -1160,16 +1164,19 @@ function CornersPanel({ cabinet }: { cabinet: ResolvedCabinet }) {
     count((p) => p.role === "bent_corner") && C.adds.bent(count((p) => p.role === "bent_corner")),
     count((p) => !!p.bends?.length) && C.adds.kerf(count((p) => !!p.bends?.length)),
   ].filter(Boolean).join(" · ");
+  const first = round[0] && (spec(round[0])!.method ?? usual);
   return (
     <>
-      <p className="text-sm text-muted-foreground">{C.hint}</p>
+      <Segmented label={C.view} className="w-full [&>*]:flex-1" value={view} onChange={setView} options={CORNER_VIEWS.map((v) => ({ value: v, label: C.views[v] }))} />
+      <p className="text-sm text-muted-foreground">{view === "front" ? C.hint : C.viewHint[view]}</p>
+      <CornersDrawing cabinet={cabinet} view={view} linked={linked} />
       <Group label={C.title}>
         <div className="grid grid-cols-2 gap-3">
-          {CABINET_CORNERS.map((k) => {
-            const r = ranges[k];
-            const blocked = !r && !cab.corners?.[k] ? why(k) : null;
+          {list.map((k) => {
+            const r = ranges.get(k);
+            const blocked = !r && !spec(k) ? cornerBlocked(cabinet, k, usual) : null;
             return (
-              <MmField key={k} name={`corner-${k}`} label={C.names[k]} value={cab.corners?.[k]?.radius ?? 0} min={0} max={r?.max ?? 0}
+              <MmField key={k} name={`corner-${k}`} label={C.names[k]} value={spec(k)?.radius ?? 0} min={0} max={r?.max ?? 0}
                 readOnly={!r} placeholder={blocked ? C.blocked[blocked] : undefined}
                 info={blocked ? <InfoTip label={C.names[k]}>{C.blocked[blocked]}</InfoTip> : undefined}
                 onCommit={(v) => setRadius(k, v)} />
@@ -1181,17 +1188,42 @@ function CornersPanel({ cabinet }: { cabinet: ResolvedCabinet }) {
           {C.same}
         </Label>
       </Group>
-      {round.map((k) => {
-        const method = cab.corners![k]!.method ?? api.profile.construction.corners.method;
-        return (
-          <SelectField key={k} label={C.method(C.names[k])} value={method}
-            onChange={(v) => api.apply(setCorner(api.design, cab.id, k, { method: v as CornerMethod }, api.profile))}
-            choices={CORNER_METHODS.map((x) => ({ value: x, label: C.methods[x] }))} />
-        );
-      })}
-      {round.length > 0 && <p className="text-xs text-muted-foreground">{C.methodHint[(cab.corners![round[0]!]!.method ?? api.profile.construction.corners.method)]}</p>}
+      {round.map((k) => (
+        <SelectField key={k} label={C.method(C.names[k])} value={spec(k)!.method ?? usual}
+          onChange={(v) => api.apply(setCorner(api.design, cab.id, k, { method: v as CornerMethod }, api.profile))}
+          choices={CORNER_METHODS.map((x) => ({ value: x, label: C.methods[x] }))} />
+      ))}
+      {first && <p className="text-xs text-muted-foreground">{(view === "front" ? C.methodHint : C.methodHintDepth)[first]}</p>}
       {adds && <p role="status" className="text-xs text-muted-foreground tabular-nums">{adds}</p>}
     </>
+  );
+}
+const CORNER_VIEWS: readonly CornerView[] = ["front", "plan", "side"];
+
+/** The room the small drawing of a view has, px, and the margin its dots and labels need. */
+const DRAWING = { w: 248, h: 168, pad: 20 };
+/** The carcass seen from one view, to scale, its corners round, with their handles (CornerGrips). */
+function CornersDrawing({ cabinet: c, view, linked }: { cabinet: ResolvedCabinet; view: CornerView; linked: boolean }) {
+  const { t } = useI18n();
+  const C = t.corners;
+  const b = viewBox(c, view);
+  const s = Math.min((DRAWING.w - 2 * DRAWING.pad) / (b.x1 - b.x0), (DRAWING.h - 2 * DRAWING.pad) / (b.z1 - b.z0));
+  const X = (x: number) => DRAWING.w / 2 + (x - (b.x0 + b.x1) / 2) * s;
+  const Y = (z: number) => DRAWING.h / 2 - (z - (b.z0 + b.z1) / 2) * s;
+  const rounded: Rounded = {};
+  for (const k of VIEW_CORNERS[view] as readonly AnyCorner[]) {
+    const { inward } = cornerPlace(c, k);
+    const r = radiusOf(c, k);
+    if (r > 0) rounded[inward.x > 0 ? (inward.z > 0 ? "x0y0" : "x0yW") : inward.z > 0 ? "xLy0" : "xLyW"] = r;
+  }
+  const points = cutRect(b.x0, b.z0, b.x1, b.z1, {}, rounded).map(([x, z]) => `${X(x).toFixed(1)},${Y(z).toFixed(1)}`).join(" ");
+  return (
+    <svg width={DRAWING.w} height={DRAWING.h} role="group" aria-label={C.drawing(C.views[view])} className="mx-auto touch-none rounded-lg border bg-muted/40 text-2xs">
+      <polygon points={points} className="fill-card stroke-foreground/70" strokeWidth={1.2} strokeLinejoin="round" />
+      {view === "plan" && <text x={DRAWING.w / 2} y={Y(b.z0) + 13} textAnchor="middle" className="fill-muted-foreground">{C.frontEdge}</text>}
+      {view === "side" && <text textAnchor="middle" transform={`translate(${X(b.x0) - 7} ${DRAWING.h / 2}) rotate(-90)`} className="fill-muted-foreground">{C.frontEdge}</text>}
+      <CornerGrips key={view} cabinet={c} view={view} linked={linked} X={X} Y={Y} s={s} />
+    </svg>
   );
 }
 

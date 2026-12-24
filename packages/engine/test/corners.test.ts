@@ -473,7 +473,7 @@ describe("rounded bottom corners on a plinth, and feet clear of the curves", () 
     expect(Math.min(...xs)).toBe(150);
     expect(Math.max(...xs)).toBe(950);
     expect(plinthFeet(1000, 350, 70).at[0]!.x).toBe(50);
-    expect(baseFeet(1000, 350, 4, { left: 100, right: 0 }).map((f) => f.x)).toEqual([150, 950, 150, 950]);
+    expect(baseFeet(1000, 350, 4, { front: 0, back: 0, at: () => ({ left: 100, right: 0 }) }).map((f) => f.x)).toEqual([150, 950, 150, 950]);
     expect(baseFeet(1000, 350, 6).map((f) => f.x)).toEqual([50, 500, 950, 50, 500, 950]);
   });
 

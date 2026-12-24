@@ -52,6 +52,12 @@ export function clearanceOf({ carrier, over }: Covered, y: number, profile: Comp
   return over.some((c) => line < resolvedY(c) && (overlayFront(c, profile) ?? 0) > 0) ? profile.construction.doorGap : 0;
 }
 
+/** As far forward as a piece goes: the plane of the fronts, or for a plinth under a bottom that curves up to the front, where it is flat (depth-corners.ts). */
+function foremost(covered: Covered, id: string, profile: CompanyProfile): number {
+  const curve = plinthCabinet(id) === null ? 0 : Math.max(...covered.over.map((c) => c.sideCorners?.bottomFront?.radius ?? 0));
+  return curve || frontPlane(covered, profile);
+}
+
 /** The cabinet that carries a piece, and those it runs along. */
 function coveredBy(design: Pick<Design, "trims">, cabinets: Built, id: string): Covered | null {
   const by = (carrier: ResolvedCabinet | undefined, over: ResolvedCabinet[]) => (carrier ? { carrier, over: over.length ? over : [carrier] } : null);
@@ -81,7 +87,7 @@ export function resolvePieceDepths(design: Pick<Design, "cabinets" | "trims">, c
     const covered = depth === undefined ? null : coveredBy(design, cabinets, id);
     if (depth === undefined || !covered) continue;
     // Never before the fronts, even once they are thinner or inset.
-    const plane = frontPlane(covered, profile);
+    const plane = foremost(covered, id, profile);
     const y = depth === "fronts" ? plane : Math.max(plane, depth);
     // A filler stands beside the doors, not over or under them.
     const clear = trimOf(design, id)?.kind === "filler" ? 0 : clearanceOf(covered, y, profile);
@@ -95,7 +101,7 @@ export interface PieceDepthState {
   choice: "fronts" | "carcass" | "set";
   /** Its front face from the carcass front, mm. */
   at: number;
-  /** The plane of the fronts: as far forward as it goes. */
+  /** As far forward as it goes: the plane of the fronts, or for a plinth the end of a curve under the front. */
   fronts: number;
   /** As far back as it goes. */
   max: number;
@@ -109,9 +115,9 @@ export function unitPieceDepth(design: Design, cabinets: Built, profile: Company
   const plinth = plinthCabinet(id) !== null;
   const trim = trimOf(design, id);
   const board = trim ? boardThickness(profile, trim.material?.boardId ?? carrier.frontBoardId) : 0;
-  const fronts = frontPlane(covered, profile);
+  const fronts = foremost(covered, id, profile);
   const at = carrier.pieceDepths?.[id]?.y ?? (plinth ? carrier.base.setback : trim?.kind === "filler" ? -board : 0);
-  const max = plinth ? PLINTH_SETBACK_MAX : Math.max(0, round1(Math.min(...over.map((c) => c.depth)) - board));
+  const max = plinth ? Math.max(PLINTH_SETBACK_MAX, fronts) : Math.max(0, round1(Math.min(...over.map((c) => c.depth)) - board));
   const choice = storedDepth(design, id) === "fronts" || (at === fronts && fronts < 0) ? "fronts" : at === 0 ? "carcass" : "set";
   return { choice, at, fronts, max };
 }

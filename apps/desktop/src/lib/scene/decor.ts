@@ -1,5 +1,5 @@
 import type { CabinetPlacement, ResolvedCabinet, ResolvedNode } from "@timbr/engine";
-import { CABINET_CORNERS, carcassThickness, isLeft, isTop, resolvedNodes, roundInside } from "@timbr/engine";
+import { DEPTH_CORNERS, depthRadius, viewOf, CABINET_CORNERS, carcassThickness, isLeft, isTop, resolvedNodes, roundInside } from "@timbr/engine";
 import type { Vec3 } from "../preview3d";
 
 /**
@@ -86,6 +86,28 @@ export function shelfBays(cabinets: readonly ResolvedCabinet[], placements: read
 }
 
 /**
+ * A bay kept clear of the curves in the cabinet's depth (seen from above or from the side), each cut the way that leaves
+ * the most room: its width or its depth beside one seen from above, its height or its depth under the top one; its depth
+ * over the bottom one. Cabinet frame, mm (`y` from the front).
+ */
+export function clearOfDepth(cab: ResolvedCabinet, b: { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number }): typeof b {
+  let o = { ...b };
+  const room = (q: typeof b) => Math.max(0, q.x1 - q.x0) * Math.max(0, q.y1 - q.y0) * Math.max(0, q.z1 - q.z0);
+  for (const c of DEPTH_CORNERS) {
+    const r = depthRadius(cab, c);
+    if (!r) continue;
+    const front = c.startsWith("front") || c.endsWith("Front");
+    const deep = front ? { ...o, y0: Math.max(o.y0, r) } : { ...o, y1: Math.min(o.y1, cab.sideDepth - r) };
+    if (deep.y0 === o.y0 && deep.y1 === o.y1) continue;
+    const above = viewOf(c) === "plan";
+    const beside = above ? (c.endsWith("Left") ? { ...o, x0: Math.max(o.x0, r) } : { ...o, x1: Math.min(o.x1, cab.width - r) }) : { ...o, z1: Math.min(o.z1, cab.height - r) };
+    if (above ? beside.x0 === o.x0 && beside.x1 === o.x1 : c.startsWith("top") ? beside.z1 === o.z1 : o.z0 >= cab.baseHeight + r) continue;
+    o = !above && c.startsWith("bottom") ? deep : room(beside) > room(deep) ? beside : deep;
+  }
+  return o;
+}
+
+/**
  * The part of a bay's width clear of the cabinet's corners that are round inside (kerf-bent, bent, a large block): a
  * curve takes the corner of the inside, so nothing stands under (or on) it. Cabinet frame, mm.
  */
@@ -114,15 +136,14 @@ function nodeBays(node: ResolvedNode, place: CabinetPlacement, cab: ResolvedCabi
     levels.push({ y: s.z + s.thickness / 2, usable: !s.glass && s.depth === "full" });
   }
   tops.push(node.z + node.height);
-  const zFront = -(place.y + node.y);
-  const zBack = -(place.y + node.y + node.depth);
   const bays: Bay[] = [];
   levels.forEach((l, i) => {
-    const height = tops[i]! - l.y;
-    const [x0, x1] = clearOfCurves(cab, node.x, node.x + node.width, l.y, l.y + height);
-    if (!l.usable || height < MIN_BAY.height || x1 - x0 < MIN_BAY.width || node.depth < MIN_BAY.depth) return;
+    const [a, b] = clearOfCurves(cab, node.x, node.x + node.width, l.y, tops[i]!);
+    const { x0, x1, y0, y1, z1 } = clearOfDepth(cab, { x0: a, x1: b, y0: node.y, y1: node.y + node.depth, z0: l.y, z1: tops[i]! });
+    const height = z1 - l.y;
+    if (!l.usable || height < MIN_BAY.height || x1 - x0 < MIN_BAY.width || y1 - y0 < MIN_BAY.depth) return;
     // Heights are from the cabinet's floor: a cabinet stacked or hung stands `place.z` up.
-    bays.push({ key: `${node.path}#${i}`, x0: place.x + x0, x1: place.x + x1, y: place.z + l.y, height, zBack, zFront });
+    bays.push({ key: `${node.path}#${i}`, x0: place.x + x0, x1: place.x + x1, y: place.z + l.y, height, zBack: -(place.y + y1), zFront: -(place.y + y0) });
   });
   return bays;
 }

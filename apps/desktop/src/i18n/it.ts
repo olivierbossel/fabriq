@@ -35,7 +35,7 @@ const _ = " ";
 const deg = (v: number, locale: string) => new Intl.NumberFormat(locale, { maximumFractionDigits: 1, useGrouping: false }).format(v);
 
 /** The name of a rounded corner in a message (corners.ts). */
-const cornerName = (c: string | number | undefined): string => ({ topLeft: "in alto a sinistra", topRight: "in alto a destra", bottomLeft: "in basso a sinistra", bottomRight: "in basso a destra", frontLeft: "davanti a sinistra", frontRight: "davanti a destra", backLeft: "dietro a sinistra", backRight: "dietro a destra", plan: "visto dall’alto" } as Record<string, string>)[String(c)] ?? String(c);
+const cornerName = (c: string | number | undefined): string => ({ topLeft: "in alto a sinistra", topRight: "in alto a destra", bottomLeft: "in basso a sinistra", bottomRight: "in basso a destra", frontLeft: "davanti a sinistra", frontRight: "davanti a destra", backLeft: "dietro a sinistra", backRight: "dietro a destra", topFront: "davanti in alto", topBack: "dietro in alto", bottomFront: "davanti in basso", bottomBack: "dietro in basso", plan: "visto dall’alto" } as Record<string, string>)[String(c)] ?? String(c);
 
 export const it: Messages = {
   nav: {
@@ -197,9 +197,10 @@ export const it: Messages = {
     },
     grainAlong: "nel senso della lunghezza",
     /** A curved piece (rounded corners): its kerf bends, its corners rounded seen on its face, or its curve. */
-    shape: (p: Pick<PartLine, "bends" | "rounded" | "curve">) => [
-      ...(p.bends ?? []).map((b) => `Curvatura a intagli a ${deg(b.at, "it-CH")}, R ${deg(b.radius, "it-CH")}: ${b.kerfs} intagli ogni ${deg(b.spacing, "it-CH")}, profondità ${deg(b.depth, "it-CH")}`),
+    shape: (p: Pick<PartLine, "bends" | "rounded" | "curve"> & Partial<Pick<PartLine, "cornerCuts">>) => [
+      ...(p.bends ?? []).map((b) => `Curvatura a intagli a ${deg(b.at, "it-CH")}${b.across ? " nella larghezza" : ""}, R ${deg(b.radius, "it-CH")}: ${b.kerfs} intagli ogni ${deg(b.spacing, "it-CH")}, profondità ${deg(b.depth, "it-CH")}`),
       ...(p.rounded ? [`Angoli arrotondati R ${[...new Set(Object.values(p.rounded))].map((r) => deg(r!, "it-CH")).join(" / ")}`] : []),
+      ...(p.cornerCuts ? [Object.values(p.cornerCuts).map((c) => (c!.radius > 0 ? `Taglio all’interno di una curva R ${deg(c!.radius, "it-CH")}` : `Tacca ${deg(c!.u, "it-CH")} × ${deg(c!.v, "it-CH")}`)).join(", ")] : []),
       ...(p.curve ? [`Curva R ${deg(p.curve.radius, "it-CH")}`] : []),
     ].join("; "),
     cut: (c: AngledCut) => `${c.kind === "bevel" ? "Smusso" : "Taglio inclinato"} ${deg(c.angle, "it-CH")}°, ${c.at === "end" ? "un'estremità" : c.at === "ends" ? "due estremità" : "un bordo"}, lato corto ${deg(c.short, "it-CH")}`,
@@ -469,7 +470,7 @@ export const it: Messages = {
     /** A part cut at an angle (under a sloped top). */
     angled: (angle: number) => `∠ ${deg(angle, "it-CH")}°`,
     /** A curved part (rounded corners): its kerf bends, else its radius. */
-    curved: (p: Pick<PartLine, "bends" | "rounded" | "curve">): string | null => (p.bends?.length ? `⌒ ${p.bends.length} ${p.bends.length === 1 ? "curvatura" : "curvature"}` : p.rounded || p.curve ? `⌒ R ${deg(Math.max(p.curve?.radius ?? 0, ...Object.values(p.rounded ?? {}).map((r) => r ?? 0)), "it-CH")}` : null),
+    curved: (p: Pick<PartLine, "bends" | "rounded" | "curve"> & Partial<Pick<PartLine, "cornerCuts">>): string | null => (p.bends?.length ? `⌒ ${p.bends.length} ${p.bends.length === 1 ? "curvatura" : "curvature"}` : p.rounded || p.curve || Object.values(p.cornerCuts ?? {}).some((c) => c!.radius > 0) ? `⌒ R ${deg(Math.max(p.curve?.radius ?? 0, ...Object.values(p.rounded ?? {}).map((r) => r ?? 0), ...Object.values(p.cornerCuts ?? {}).map((c) => c!.radius)), "it-CH")}` : null),
     none: "Nessun pezzo",
     lines: (n) => plural(n, "riga", "righe"),
     linesOf: (shown, total) => `${shown} di ${total} righe`,
@@ -505,6 +506,7 @@ export const it: Messages = {
     flap: "Ribalta",
     corner_block: "Blocco d’angolo",
     bent_corner: "Angolo curvato",
+    hinge_post: "Montante per cerniere",
   },
 
   message: {
@@ -548,11 +550,15 @@ export const it: Messages = {
         : p.with === "column_sizes" ? `La curva ${at} richiede colonne della misura del mobile`
         : p.with === "removed" ? `La curva ${at} unisce un pannello tolto`
         : p.with === "thickness" ? `Una curva piegata (${at}) richiede pannelli dello stesso spessore`
+        : p.with === "filler" ? `La curva ${at} non può stare accanto a un tamponamento: richiede un bordo anteriore dritto`
+        : p.with === "skirting" ? `La curva ${at} richiede un mobile senza taglio per il battiscopa`
+        : p.with === "meets" ? `La curva ${at} incontra una curva di un’altra vista nello stesso angolo del mobile: una delle due resta squadrata`
+        : p.with === "two_ways" ? `La curva ${at} piegherebbe un pannello in due sensi: fai entrambe le curve in blocco massiccio o in compensato curvato`
         : p.with === "closed" ? "Quattro angoli piegati a taglio non si tagliano da un solo pezzo: uno resta squadrato"
         : "Gli angoli arrotondati visti dall’alto richiedono un piano che sporge dai fianchi";
     },
     corner_radius: (p) => `Curva ${cornerName(p.corner)} di ${p.radius} mm: da ${p.min} a ${p.max} mm`,
-    corner_clash: (p) => `Niente può stare nella curva ${cornerName(p.corner)}, tonda all’interno: spostalo, o fai una piccola curva con un blocco massiccio (retto all’interno fino a circa due volte lo spessore del pannello)`,
+    corner_clash: (p) => `Questo elemento è nella curva ${cornerName(p.corner)}: spostalo, riduci la curva, o falla con un piccolo blocco massiccio (retto all’interno fino a circa due volte lo spessore del pannello)`,
     front_in_curve: (p) => `L’anta resta squadrata alla curva ${cornerName(p.corner)}, tonda all’interno: il suo angolo entra nella curva. Lasciala seguire la curva, o falla in appoggio`,
     corner_joints: (p) => `${p.joints} giunzioni alle curve: incollate o fissate a mano, senza foratura`,
     kerf_radius_tight: (p) => `Piegatura stretta (${cornerName(p.corner)}, ${p.radius} mm): da ${p.min} mm si piega senza rischi`,

@@ -112,4 +112,15 @@ describe("the place of a fascia, a filler and a plinth front in depth", () => {
     expect([placed(d, "plinth-a").y, placed(d, "plinth-b").y]).toEqual([40, -T]);
     expect(removePlinth(d, build(d).cabinets, "plinth-b", "floor").cabinets[1]!.base).toEqual({ kind: "none" });
   });
+
+  it("a plinth front stays under the flat part of a bottom that curves up to the front; its choice comes back with the square corner", () => {
+    const round = (d: Design) => ({ ...d, cabinets: d.cabinets.map((c) => ({ ...c, sideCorners: { bottomFront: { radius: 80 } } })) }) as Design;
+    for (const depth of ["fronts", -8, 0] as const) {
+      const d = put(unit(), "plinth-a", depth);
+      expect(placed(round(d), "plinth-a").y).toBe(80);
+      expect(state(round(d), "plinth-a")).toMatchObject({ at: 80, fronts: 80 });
+      expect(placed(d, "plinth-a").y).toBeCloseTo(depth === "fronts" ? -T : depth);
+    }
+    expect(placed(put(round(unit()), "plinth-a", 120), "plinth-a").y).toBe(120);
+  });
 });

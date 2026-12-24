@@ -1,3 +1,4 @@
+import { bandLength } from "./depth-corners.ts";
 import { materialKey, materialsOf } from "./textures.ts";
 import { hardwareOf } from "./hardware-catalog.ts";
 import type { DeriveResult } from "./engine.ts";
@@ -101,7 +102,7 @@ export function computeCost(d: Pick<DeriveResult, "parts" | "hardware" | "cabine
     for (const p of parts) {
       for (const side of SIDES) {
         if (p.edges[side] !== e.id) continue;
-        mm += (side.startsWith("length") ? p.length : p.width) * p.quantity;
+        mm += bandLength(p, side) * p.quantity;
         edges += p.quantity;
         refs.add(p.id);
         bandedParts.add(p.id);

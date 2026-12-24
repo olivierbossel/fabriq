@@ -1,4 +1,5 @@
 import type { ResolvedHandle } from "./normalize.ts";
+import type { CabinetCorner } from "./design.ts";
 import { MachiningSchema } from "./profile.ts";
 import { round1 } from "./units.ts";
 
@@ -34,6 +35,8 @@ export interface HandleFrame {
   hinge?: "left" | "right" | "top" | "bottom" | null;
   /** A door under a sloped top: height of its free edge (default `height`). */
   freeHeight?: number;
+  /** A leaf that follows the cabinet's rounded corners (corners.ts `leafCorners`): its radius by corner. */
+  corners?: Partial<Record<CabinetCorner, number>> | undefined;
 }
 
 export interface HandlePlace {
@@ -107,7 +110,7 @@ export function placeHandle(frame: HandleFrame, h: ResolvedHandle): HandlePlace 
   const reach = Math.max(half, s / 2 + r);
   const keep = (v: number, lo: number, hi: number, margin: number) => (hi - lo < 2 * margin ? (lo + hi) / 2 : Math.min(hi - margin, Math.max(lo + margin, v)));
   const cx = keep(px + sense * ox, x, x + w, dir === "horizontal" ? reach : r);
-  const cz = keep(pz + oz, z, top, dir === "vertical" ? reach : r);
+  const cz = clearOfCurves(frame, cx, keep(pz + oz, z, top, dir === "vertical" ? reach : r), dir === "vertical" ? 0 : reach - r, dir === "vertical" ? reach - r : 0, r);
 
   const holes: Array<[number, number]> = [];
   if (h.hardwareId) {
@@ -119,6 +122,27 @@ export function placeHandle(frame: HandleFrame, h: ResolvedHandle): HandlePlace 
     preset: { x: px, z: pz },
     offset: { x: round1(sense * (cx - px)), z: round1(cz - pz) },
   };
+}
+
+/**
+ * The height nearest to `cz` where a handle reaching `hx` and `hz` either side of its centre stays, with `margin` round
+ * its holes, inside the rounded corners of its leaf. A leaf with curves at both ends too close together takes the middle.
+ */
+function clearOfCurves(f: HandleFrame, cx: number, cz: number, hx: number, hz: number, margin: number): number {
+  if (!f.corners) return cz;
+  let lo = -Infinity;
+  let hi = Infinity;
+  for (const [k, rad] of Object.entries(f.corners) as Array<[CabinetCorner, number]>) {
+    const left = k.endsWith("Left");
+    // The handle's end nearest to the corner's side, from that side.
+    const dx = left ? cx - hx - f.x : f.x + f.width - (cx + hx);
+    if (dx >= rad) continue;
+    const inside = Math.max(0, rad - margin);
+    const up = Math.sqrt(Math.max(0, inside * inside - (rad - dx) * (rad - dx)));
+    if (k.startsWith("top")) hi = Math.min(hi, f.z + f.height - rad + up - hz);
+    else lo = Math.max(lo, f.z + rad - up + hz);
+  }
+  return lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, cz));
 }
 
 /** The handle as a segment, for drawing: its two ends (the same point for a knob). */

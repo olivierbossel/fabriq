@@ -130,7 +130,7 @@ function unitLabel(c: LabelContext, was: Unit, unit: Unit): ChangeLabel {
     if (same(rest, restNow) && !(same(c1, c2) && same(s1, s2))) return piece(h.changed(`${t.ed.unit.plinth} · ${t.ed.unit.depth.label}`), { source: unitSource(`plinth-${own.id}`) });
     return piece(h.changed(of(h.things.base)), at);
   }
-  if (keys.includes("corners")) return piece(h.changed(of(t.corners.title)), at);
+  if (keys.some((k) => k === "corners" || k === "planCorners" || k === "sideCorners")) return piece(h.changed(of(t.corners.title)), at);
   if (keys.includes("top")) return piece(h.changed(of(h.things.top)), at);
   if (keys.includes("back")) return piece(h.changed(of(h.things.back)), at);
   return piece(h.changed(keys.includes("doubleSided") ? of(h.things.options) : label), at);

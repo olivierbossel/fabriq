@@ -1,4 +1,4 @@
-import { baseFeet, bottomInset, cabinetNodes, hingeCentres, hingeClear, machiningOf, turnedBox, type Build, type CompanyProfile, type PlacedPart } from "@timbr/engine";
+import { baseFeet, cabinetNodes, depthRadius, footInsets, hasDepthCorners, pinRows, postSource,  hingeCentres, hingeClear, machiningOf, turnedBox, type Build, type CompanyProfile, type PlacedPart } from "@timbr/engine";
 import { elevationGeometry, FOOT_DIAMETER } from "../elevation-geometry";
 import { sceneBox, turnedPoint, type Vec3 } from "../preview3d";
 import { railOpening, railParts } from "./rail";
@@ -63,7 +63,10 @@ export function sceneFittings(build: Pick<Build, "cabinets" | "layout" | "hardwa
     const back = ((360 - rotation) % 360) as typeof rotation;
     const parts = layout.parts.filter((p) => p.cabinetId === cab.id).map((p) => (rotation ? { ...p, ...turnedBox(p, place.x, place.y, back) } : p));
     const out: Solid[] = [];
-    const uprights = parts.filter((p) => p.role === "side" || p.role === "upright").map(sceneBox);
+    // A side bent at the front or the back is as wide as its curve: its flat face is a board's thickness in.
+    const flat = (p: PlacedPart): PlacedPart => (p.role !== "side" || p.outline?.along !== "z" ? p : p.x < place.x + cab.width / 2 ? { ...p, dx: cab.thickness } : { ...p, x: p.x + p.dx - cab.thickness, dx: cab.thickness });
+    const uprights = parts.filter((p) => p.role === "side" || p.role === "upright").map((p) => sceneBox(flat(p)));
+    const curved = hasDepthCorners(cab);
     /** The inner face of the side or upright at `x`, seen from `towards`. Null when that board was taken out. */
     const innerFace = (x: number, towards: number): number | null => {
       let best: number | null = null;
@@ -94,7 +97,9 @@ export function sceneFittings(build: Pick<Build, "cabinets" | "layout" | "hardwa
         const dir = f.hinge === "left" ? 1 : -1;
         const edge = c[0] - (dir * s[0]) / 2;
         const cupX = edge + dir * m.cupEdgeDistance;
-        const face = innerFace(edge, c[0]);
+        // At the end of a curve, the hinges are on the post behind it (engine depth-corners.ts).
+        const post = parts.find((p) => p.source === postSource(node, f.hinge!));
+        const face = post ? (dir > 0 ? post.x + post.dx : post.x) : innerFace(edge, c[0]);
         for (const at of hingeCentres(s[1], count, m.endDistance, clear)) {
           const y = c[1] - s[1] / 2 + at;
           out.push(cylinder("z", [cupX, y, back - 1.5], r, 3, "steel", f.source));
@@ -152,7 +157,11 @@ export function sceneFittings(build: Pick<Build, "cabinets" | "layout" | "hardwa
       const { center: c, size: s } = sceneBox(p);
       const y = c[1] - s[1] / 2 - 2.5;
       for (const side of [-1, 1]) {
-        for (const z of [c[2] + s[2] / 2 - PIN_INSET, c[2] - s[2] / 2 + PIN_INSET]) {
+        let rows = [c[2] + s[2] / 2 - PIN_INSET, c[2] - s[2] / 2 + PIN_INSET];
+        const node = curved ? cabinetNodes(cab).find((n) => n.elements.some((e) => e.path === p.source)) : undefined;
+        // Beside a curve in the depth, on the flat part of the side, where the engine drills them.
+        if (node) rows = pinRows(cab, node, side < 0 ? "left" : "right", machiningOf(profile).shelfPins).map((y) => -(place.y + y)).filter((z) => Math.abs(z - c[2]) < s[2] / 2);
+        for (const z of rows) {
           out.push(cylinder("x", [c[0] + side * (s[0] / 2 + 1), y, z], 5, 12));
         }
       }
@@ -162,7 +171,7 @@ export function sceneFittings(build: Pick<Build, "cabinets" | "layout" | "hardwa
     if (cab.base.kind === "feet" && cab.base.height > 0) {
       // Clear of rounded bottom corners (engine feet.ts).
       const n = qty.get(`foot|${cab.id}`) ?? 4;
-      for (const f of baseFeet(cab.width, cab.depth, n, { left: bottomInset(cab, "left"), right: bottomInset(cab, "right") })) {
+      for (const f of baseFeet(cab.width, cab.depth, n, footInsets(cab))) {
         out.push(cylinder("y", [place.x + f.x, place.z + cab.base.height / 2, -(place.y + f.y)], FOOT_DIAMETER, cab.base.height, "black"));
       }
     }
@@ -177,10 +186,11 @@ export function sceneFittings(build: Pick<Build, "cabinets" | "layout" | "hardwa
     // Wall hangers: in the back top corners, inside.
     if (cab.hung) {
       const n = qty.get(`wallHanger|${cab.id}`) ?? 2;
-      const top = place.z + cab.height;
+      // On the straight part of the back: it stops where the curves at the back start.
+      const top = place.z + cab.height - depthRadius(cab, "topBack");
       const backZ = -(place.y + cab.depth);
-      const left = innerFace(place.x, place.x + cab.width / 2) ?? place.x;
-      const right = innerFace(place.x + cab.width, place.x + cab.width / 2) ?? place.x + cab.width;
+      const left = Math.max(innerFace(place.x, place.x + cab.width / 2) ?? place.x, place.x + Math.max(depthRadius(cab, "backLeft"), cab.corners?.topLeft?.radius ?? 0));
+      const right = Math.min(innerFace(place.x + cab.width, place.x + cab.width / 2) ?? place.x + cab.width, place.x + cab.width - Math.max(depthRadius(cab, "backRight"), cab.corners?.topRight?.radius ?? 0));
       for (let i = 0; i < n; i++) {
         const x = n === 1 ? (left + right) / 2 : i % 2 === 0 ? left + 22 : right - 22;
         out.push(box([x, top - 60 - Math.floor(i / 2) * 120, backZ + 30], [44, 70, 30]));
@@ -188,11 +198,13 @@ export function sceneFittings(build: Pick<Build, "cabinets" | "layout" | "hardwa
     }
 
     for (const node of cabinetNodes(cab)) {
-      const x0 = place.x + node.x;
-      const x1 = x0 + node.width;
+      // The space behind the front: past the curves in the depth, it starts where the front does.
+      const seen = curved ? node.front : undefined;
+      const x0 = place.x + Math.max(node.x, seen?.x ?? node.x);
+      const x1 = place.x + Math.min(node.x + node.width, seen ? seen.x + seen.width : Infinity);
       const xm = (x0 + x1) / 2;
-      const bottom = place.z + node.z;
-      const ceiling = bottom + node.height;
+      const bottom = place.z + Math.max(node.z, seen?.z ?? node.z);
+      const ceiling = place.z + Math.min(node.z + node.height, seen ? seen.z + seen.height : Infinity);
       const front = -(place.y + node.y);
       const rear = front - node.depth;
 

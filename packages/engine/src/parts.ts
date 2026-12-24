@@ -1,4 +1,5 @@
 import type { Bend, Rounded } from "./corners.ts";
+import type { CornerCuts } from "./depth-corners.ts";
 /** Part roles, in the order parts are listed within a cabinet. */
 export const PART_ROLES = [
   "side",
@@ -7,6 +8,7 @@ export const PART_ROLES = [
   "upright",
   "corner_block",
   "bent_corner",
+  "hinge_post",
   "divider",
   "fixed_shelf",
   "adjustable_shelf",
@@ -91,6 +93,8 @@ export interface RawPart {
   bends?: Bend[];
   /** Rounded corners of the piece seen on its face, radius by corner in its own frame (corners.ts `Rounded`). */
   rounded?: Rounded;
+  /** Corners cut away to clear the curves of a cabinet rounded in its depth, in the piece's own frame (depth-corners.ts). */
+  cornerCuts?: CornerCuts;
   /** A rounded corner piece (a solid block or a bent plywood shell): its outside radius. */
   curve?: { radius: number };
   /** Design path the part comes from, for example "c1/col0/sec1/door" (cabinet / column / compartment / piece). */

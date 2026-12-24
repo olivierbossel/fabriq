@@ -235,6 +235,19 @@ describe("intake pipeline", () => {
     expect(t.userText(1)).toContain("need the top between the sides");
   });
 
+  it("reads corners round in the top and side views, and repairs two that meet, with a hint", async () => {
+    const [cab] = valid.cabinets;
+    const round = { ...valid, cabinets: [{ ...cab!, verticalCorners: { frontLeft: { radius: 80, method: "bent" } } }] };
+    const meet = { ...valid, cabinets: [{ ...cab!, verticalCorners: { frontLeft: { radius: 80, method: "bent" } }, sideCorners: { topFront: { radius: 60 } } }] };
+    const t = scripted(answer({ design: meet }), answer({ design: round }));
+    const r = await run(t.transport);
+    expect(r.status).toBe("ok");
+    if (r.status !== "ok") return;
+    expect(r.design.cabinets[0]!.planCorners).toEqual({ frontLeft: { radius: 80, method: "bent" } });
+    expect(r.attempts[0]!.problems).toEqual([expect.objectContaining({ path: "cabinets.0.sideCorners.topFront", code: "corner_unsupported" })]);
+    expect(t.userText(1)).toContain("meet at the same corner");
+  });
+
   it("asks again for a board that is not in the profile", async () => {
     const unknown = { ...valid, cabinets: [{ ...valid.cabinets[0]!, frontBoardId: "U999" }] };
     const t = scripted(answer({ design: unknown }), answer({ design: valid }));
@@ -327,6 +340,6 @@ describe("furniture requests", () => {
     const t = scripted(answer("no"), answer({ design: { schemaVersion: 1, cabinets: [] } }), answer({ design: valid }));
     await run(t.transport, { instructions: "oak fronts", locale: "fr", now: () => 0 });
     expect(t.calls).toHaveLength(3);
-    expect(createHash("sha256").update(JSON.stringify(t.calls)).digest("hex")).toBe("d641bb114821ba22bd6fab31e851f8c9f30bfbacd6e8fca21081ce30b95e173d");
+    expect(createHash("sha256").update(JSON.stringify(t.calls)).digest("hex")).toBe("f0a53ec662d52e280092fcc0817866a6199bad609c67cef3bc0551819cc4f0af");
   });
 });

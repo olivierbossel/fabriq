@@ -345,6 +345,9 @@ export const PlanCornersSchema = z.object({
 export type PlanCorners = z.infer<typeof PlanCornersSchema>;
 export const PLAN_CORNERS = ["frontLeft", "frontRight", "backLeft", "backRight"] as const;
 export type PlanCorner = (typeof PLAN_CORNERS)[number];
+/** The corners of a cabinet seen from the side, where the top or the bottom meets the front or the back. */
+export const SIDE_CORNERS = ["topFront", "topBack", "bottomFront", "bottomBack"] as const;
+export type SideCorner = (typeof SIDE_CORNERS)[number];
 
 /**
  * How a rounded corner between two carcass boards is made (corners.ts): a solid block glued between them (`block`), the
@@ -366,6 +369,22 @@ export const CornersSchema = z.object({
   bottomRight: CornerSpecSchema.optional(),
 });
 export type Corners = z.infer<typeof CornersSchema>;
+/** Rounded corners of a carcass seen from above: its vertical edges, where a side meets the front or the back (depth-corners.ts). */
+export const PlanEdgesSchema = z.object({
+  frontLeft: CornerSpecSchema.optional(),
+  frontRight: CornerSpecSchema.optional(),
+  backLeft: CornerSpecSchema.optional(),
+  backRight: CornerSpecSchema.optional(),
+});
+export type PlanEdges = z.infer<typeof PlanEdgesSchema>;
+/** Rounded corners of a carcass seen from the side: its edges running across, at the top and the bottom (depth-corners.ts). */
+export const SideEdgesSchema = z.object({
+  topFront: CornerSpecSchema.optional(),
+  topBack: CornerSpecSchema.optional(),
+  bottomFront: CornerSpecSchema.optional(),
+  bottomBack: CornerSpecSchema.optional(),
+});
+export type SideEdges = z.infer<typeof SideEdgesSchema>;
 
 /**
  * The top: a board between the sides (default), no top, or a board on the sides that overhangs them (any overhang
@@ -455,6 +474,10 @@ export const CabinetSchema = z.object({
    * sides, the bottom on feet or without a base. Omitted: square corners.
    */
   corners: CornersSchema.optional(),
+  /** Rounded corners of the carcass seen from above: a side curves into the front or the back. Omitted: square corners. */
+  planCorners: PlanEdgesSchema.optional(),
+  /** Rounded corners of the carcass seen from the side: the top or the bottom curves into the front or the back. */
+  sideCorners: SideEdgesSchema.optional(),
   back: BackSpecSchema.optional(),
   /** Used from both sides (room divider): no back, rear edges banded. */
   doubleSided: z.boolean().optional(),

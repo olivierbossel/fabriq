@@ -1,5 +1,5 @@
 import { zipSync } from "fflate";
-import { machiningOf, roundedRect } from "@timbr/engine";
+import { cutRect, machiningOf } from "@timbr/engine";
 import { cp1252, machiningDxf } from "./dxf";
 import { toCix } from "./cix";
 import type { MachiningFileLabels } from "./labels";
@@ -22,10 +22,10 @@ export function machineFiles(format: MachineFormat, src: MachiningSource, labels
     const name = `${f.base}.${EXT[format]}`;
     if (format === "dxf") {
       const p = f.program;
-      const rounded = src.build.parts.find((l) => l.id === p.partId)?.rounded;
+      const line = src.build.parts.find((l) => l.id === p.partId);
       const text = machiningDxf({
         length: p.length, width: p.width, operations: f.operations,
-        ...(rounded ? { outline: roundedRect(0, 0, p.length, p.width, rounded) } : {}),
+        ...(line?.rounded || line?.cornerCuts ? { outline: cutRect(0, 0, p.length, p.width, line.cornerCuts ?? {}, line.rounded) } : {}),
         texts: [f.title, `${labels.board} ${p.boardId}, ${p.length} x ${p.width} x ${p.thickness} mm, ${labels.qty} ${p.quantity}`, labels.warning],
       }, layers);
       return { name, text, bytes: cp1252(text) };

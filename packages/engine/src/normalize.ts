@@ -17,8 +17,9 @@ import { slopeMinHeight } from "./limits.ts";
 import { boardFor, type CarcassKind, type CarcassPiece } from "./board-thickness.ts";
 import { hardwareOf, ROLE_KIND, type HardwareRole } from "./hardware-catalog.ts";
 import { ceilingAt, nodeRiseAt, slopeOf, type SlopeGeometry } from "./slope.ts";
-import { CABINET_CORNERS, PLAN_CORNERS, type CabinetCorner, type PlanCorners } from "./design.ts";
-import { bottomInset, cornerFrame, cornerRange, isLeft, isTop, leafCorners, planRadiusMax, roundInside, type ResolvedCorners } from "./corners.ts";
+import { CABINET_CORNERS, PLAN_CORNERS, type CabinetCorner, type PlanCorner, type PlanCorners, type SideCorner } from "./design.ts";
+import { acrossViewsMax, cornerConflict, depthClashes, depthRadius, DEPTH_CORNERS, resolveDepthCorners, wallRadii, type OtherCorners, type WallSide } from "./depth-corners.ts";
+import { bottomInset, cornerFrame, cornerRange, isLeft, isTop, leafCorners, planRadiusMax, roundInside, type ResolvedCorner, type ResolvedCorners } from "./corners.ts";
 import { carcassThickness } from "./board-thickness.ts";
 import { turnedKeys } from "./grain.ts";
 import { pieceEdgesOf } from "./edging.ts";
@@ -87,6 +88,8 @@ export interface ResolvedFront {
   mechanismId?: string;
   /** Kept square where it reaches a rounded corner of the cabinet (`Front.followCurve` false). */
   squareCorners?: true;
+  /** Its hinge edges at the end of a curve in the depth, where a post stands to carry the hinges (depth-corners.ts `postBox`). */
+  posts?: WallSide[];
 }
 
 export interface ResolvedShelf {
@@ -256,6 +259,9 @@ export interface ResolvedCabinet {
   };
   /** Rounded corners seen from the front, where the top or the bottom meets a side (corners.ts). Absent when square. */
   corners?: ResolvedCorners;
+  /** Rounded corners in its depth, seen from above and from the side (depth-corners.ts). Absent when square. */
+  planCorners?: Partial<Record<PlanCorner, ResolvedCorner>>;
+  sideCorners?: Partial<Record<SideCorner, ResolvedCorner>>;
   back: { kind: "inset" | "overlay" | "none"; boardId: string; thickness: number };
   /** Depth of the sides, and depth in front of the back (the usable depth). */
   sideDepth: number;
@@ -658,6 +664,8 @@ interface Ctx {
   innerDepth: number;
   /** Source of the cabinet's full back, or null without one. */
   cabinetBack: string | null;
+  /** Where the curves at the front end, by wall (x or z in the cabinet), when it has any (depth-corners.ts). */
+  curved?: Partial<Record<WallSide, number>>;
 }
 
 /** The covering front of a compartment and what it means for the space behind it. */
@@ -695,6 +703,26 @@ export function overlayReach(bounds: ResolvedNode["bounds"], ctx: Pick<Ctx, "cab
   return { left: reach(bounds.left), right: reach(bounds.right), below: reach(bounds.below), above: reach(bounds.above) };
 }
 
+const BOUND: Record<WallSide, keyof ResolvedNode["bounds"]> = { left: "left", right: "right", top: "above", bottom: "below" };
+/** Where the curve at the front of the wall on side `w` of an opening ends (x or z in the cabinet); null without one. */
+function curvedAt(bounds: ResolvedNode["bounds"], w: WallSide, ctx: Pick<Ctx, "cab" | "curved">): number | null {
+  const at = ctx.curved?.[w];
+  return at !== undefined && bounds[BOUND[w]] === `${ctx.cab.id}/${w === "left" ? "sideL" : w === "right" ? "sideR" : w}` ? at : null;
+}
+/** An opening as its fronts see it: less what the curves at the front take, and how far an overlay front reaches past each edge. */
+function curvedOpening(q: { x: number; z: number; width: number; height: number }, bounds: ResolvedNode["bounds"], ctx: Ctx, posts: readonly WallSide[] = []): { x: number; z: number; width: number; height: number; reach: ReturnType<typeof overlayReach> } {
+  const reach = overlayReach(bounds, ctx);
+  if (!ctx.curved) return { ...q, reach };
+  const past = (w: WallSide, usual: number, inward: 1 | -1) => {
+    const at = curvedAt(bounds, w, ctx);
+    if (at === null) return usual;
+    reach[BOUND[w]] = -ctx.gap / 2;
+    return at + (posts.includes(w) ? inward * ctx.t : 0);
+  };
+  const x0 = past("left", q.x, 1), x1 = past("right", q.x + q.width, -1), z0 = past("bottom", q.z, 1), z1 = past("top", q.z + q.height, -1);
+  return { x: x0, z: z0, width: round1(x1 - x0), height: round1(z1 - z0), reach };
+}
+
 function resolveFront(f: Front, path: string, x: number, z: number, width: number, height: number, bounds: ResolvedNode["bounds"], chain: MaterialLevelEntry[], ctx: Ctx): ResolvedFront {
   const { gap, profile } = ctx;
   const glass = f.glass ?? false;
@@ -705,10 +733,14 @@ function resolveFront(f: Front, path: string, x: number, z: number, width: numbe
   const thickness = boardId ? boardOf(profile, boardId).thickness : 0;
   const position = f.position ?? "overlay";
   // Overlay: over the boards around the opening (see `overlayReach`). Inset: inside the opening, a gap all round.
-  const o = overlayReach(bounds, ctx);
+  // Where a wall curves into the front, the opening starts at the end of the curve, or past the post its hinges need.
+  const hinged: WallSide[] = f.kind === "double" ? ["left", "right"] : f.kind === "hinged_left" ? ["left"] : f.kind === "hinged_right" ? ["right"] : f.kind === "lift_up" ? ["top"] : f.kind === "drop_down" ? ["bottom"] : [];
+  const posts = hinged.filter((w) => curvedAt(bounds, w, ctx) !== null);
+  const q = curvedOpening({ x, z, width, height }, bounds, ctx, position === "inset" ? posts : []);
+  const o = q.reach;
   const r = position === "overlay"
-    ? { x: x - o.left, z: z - o.below, width: width + o.left + o.right, height: height + o.below + o.above }
-    : { x: x + gap, z: z + gap, width: width - 2 * gap, height: height - 2 * gap };
+    ? { x: q.x - o.left, z: q.z - o.below, width: q.width + o.left + o.right, height: q.height + o.below + o.above }
+    : { x: q.x + gap, z: q.z + gap, width: q.width - 2 * gap, height: q.height - 2 * gap };
   const leaves: ResolvedLeaf[] = f.kind === "double"
     ? [{ suffix: "L", x: r.x, width: (r.width - gap) / 2, hinge: "left" }, { suffix: "R", x: r.x + (r.width + gap) / 2, width: (r.width - gap) / 2, hinge: "right" }]
     : [{ suffix: "", x: r.x, width: r.width, hinge: f.kind === "hinged_left" ? "left" : f.kind === "hinged_right" ? "right" : f.kind === "lift_up" ? "top" : f.kind === "drop_down" ? "bottom" : null }];
@@ -721,6 +753,7 @@ function resolveFront(f: Front, path: string, x: number, z: number, width: numbe
   if (f.hinges && (f.hinges.hardwareId || f.hinges.count)) out.hinges = { ...f.hinges };
   if (f.mechanism?.hardwareId) out.mechanismId = f.mechanism.hardwareId;
   if (f.followCurve === false) out.squareCorners = true;
+  if (posts.length) out.posts = posts;
   return out;
 }
 
@@ -788,15 +821,17 @@ function resolveElements(n: Compartment, path: string, node: Omit<ResolvedNode, 
         const spacer = cover?.hinged ? innerSpacer(cover, ctx) : 0;
         if (inner) {
           const side = Math.max(gap, spacer);
-          const fh = (node.height - (count + 1) * gap) / count;
-          for (let k = 0; k < count; k++) fronts.push({ x: node.x + side, z: node.z + gap + k * (fh + gap), width: node.width - 2 * side, height: fh });
+          const q = curvedOpening(node, node.bounds, ctx);
+          const fh = (q.height - (count + 1) * gap) / count;
+          for (let k = 0; k < count; k++) fronts.push({ x: q.x + side, z: q.z + gap + k * (fh + gap), width: q.width - 2 * side, height: fh });
         } else {
           // Overlay: the stack covers the boards around the opening as a door would (see `overlayReach`).
-          const o = overlayReach(node.bounds, ctx);
-          const fh = (node.height + o.below + o.above - (count - 1) * gap) / count;
-          const fw = node.width + o.left + o.right;
-          const fx = node.x - o.left;
-          const fz = node.z - o.below;
+          const q = curvedOpening(node, node.bounds, ctx);
+          const o = q.reach;
+          const fh = (q.height + o.below + o.above - (count - 1) * gap) / count;
+          const fw = q.width + o.left + o.right;
+          const fx = q.x - o.left;
+          const fz = q.z - o.below;
           for (let k = 0; k < count; k++) fronts.push({ x: fx, z: fz + k * (fh + gap), width: fw, height: fh });
         }
         const frontY = inner ? node.y + (cover?.inset ? gap : 0) : -thickness;
@@ -938,6 +973,7 @@ function resolveCorners(cab: Cabinet, r: ResolvedCabinet, profile: CompanyProfil
   const removed = new Set(cab.removed ?? []);
   const t = r.thickness;
   const out: ResolvedCorners = {};
+  const depth: OtherCorners = { ...r.planCorners, ...r.sideCorners };
   const refuse = (c: CabinetCorner, w: string) => messages.push({ code: "corner_unsupported", level: "blocking", cabinetId: cab.id, path: cab.id, params: { corner: c, with: w } });
   for (const c of CABINET_CORNERS) {
     const spec = given[c];
@@ -949,6 +985,8 @@ function resolveCorners(cab: Cabinet, r: ResolvedCabinet, profile: CompanyProfil
       if (r.top.slope) { refuse(c, "slope"); continue; }
     }
     if (stepped) { refuse(c, "column_sizes"); continue; }
+    const conflict = cornerConflict(c, method, depth);
+    if (conflict) { refuse(c, conflict); continue; }
     if (removed.has(isTop(c) ? "top" : "bottom") || removed.has(isLeft(c) ? "sideL" : "sideR")) { refuse(c, "removed"); continue; }
     if (roundInside({ radius: spec.radius, method }, t) && carcassThickness(r, isTop(c) ? "top" : "bottom") !== t) { refuse(c, "thickness"); continue; }
     out[c] = { radius: spec.radius, method };
@@ -963,7 +1001,8 @@ function resolveCorners(cab: Cabinet, r: ResolvedCabinet, profile: CompanyProfil
   for (const c of CABINET_CORNERS) {
     const k = out[c];
     if (!k) continue;
-    const range = cornerRange(frame, c);
+    const own = cornerRange(frame, c);
+    const range = { min: own.min, max: Math.min(own.max, acrossViewsMax(r, c, Object.fromEntries(DEPTH_CORNERS.map((d) => [d, depthRadius(r, d)])), frame.minFlat)) };
     if (k.radius < range.min || k.radius > range.max) {
       messages.push({ code: "corner_radius", level: "blocking", cabinetId: cab.id, path: cab.id, params: { corner: c, radius: k.radius, min: range.min, max: range.max } });
       delete out[c];
@@ -981,7 +1020,32 @@ function resolveCorners(cab: Cabinet, r: ResolvedCabinet, profile: CompanyProfil
     following.add(f.path);
     for (const leaf of f.leaves) {
       const k = leafCorners(r, f, leaf);
-      if (k) leaf.corners = k;
+      if (!k) continue;
+      // A leaf narrower (or lower) than the curve cannot take it whole.
+      const least = Math.min(leaf.width, f.height);
+      for (const c of CABINET_CORNERS) {
+        if ((k[c] ?? 0) <= least) continue;
+        messages.push({ code: "corner_clash", level: "blocking", cabinetId: cab.id, path: f.path, params: { corner: c } });
+      }
+      leaf.corners = k;
+    }
+  }
+  // A side stops where its curve starts: an adjustable shelf whose pins would be in the curve has none there.
+  const pin = machiningOf(profile).shelfPins.diameter;
+  for (const c of CABINET_CORNERS) {
+    const k = out[c];
+    if (!k) continue;
+    const flat = isTop(c) ? r.height - k.radius : r.baseHeight + k.radius;
+    const said = (z: number) => roundInside(k, t) && (isTop(c) ? z + 1 > flat + 1e-6 : z - 1 < flat - 1e-6);
+    for (const node of cabinetNodes(r)) {
+      if (node.bounds[isLeft(c) ? "left" : "right"] !== `${r.id}/${isLeft(c) ? "sideL" : "sideR"}`) continue;
+      for (const e of node.elements) {
+        if (e.type !== "shelf" || e.mount !== "adjustable") continue;
+        const under = e.z - e.thickness / 2;
+        // In a curve round inside, the shelf itself is in the way: said below.
+        if ((isTop(c) ? under <= flat + 1e-6 : under - pin >= flat - 1e-6) || said(e.z)) continue;
+        messages.push({ code: "corner_clash", level: "blocking", cabinetId: cab.id, path: e.path, params: { corner: c } });
+      }
     }
   }
   // A corner round inside too (kerf-bent or bent) takes the inner corner of the opening: nothing may stand there.
@@ -1007,7 +1071,7 @@ function resolveCorners(cab: Cabinet, r: ResolvedCabinet, profile: CompanyProfil
       }
       if (node.split) {
         for (const kid of node.split.children.slice(0, -1)) {
-          if (node.split.along === "height" ? inZ(kid.z + kid.height, kid.z + kid.height + 1) && inX(node.x, node.x + node.width) : inX(kid.x + kid.width, kid.x + kid.width + 1)) clash(`${kid.path}/${node.split.along === "height" ? "top" : "right"}`);
+          if (node.split.along === "height" ? inZ(kid.z + kid.height, kid.z + kid.height + node.split.thickness) && inX(node.x, node.x + node.width) : inX(kid.x + kid.width, kid.x + kid.width + node.split.thickness)) clash(`${kid.path}/${node.split.along === "height" ? "top" : "right"}`);
         }
       }
       for (const e of node.elements) {
@@ -1123,6 +1187,18 @@ export function resolveCabinet(cab: Cabinet, profile: CompanyProfile, messages: 
     ...[...runs].flatMap((run): [string, number][] => [[`${cab.id}/top${run}`, tt], [`${cab.id}/bottom${run}`, tb]]),
     ...cab.columns.slice(1).map((_, i): [string, number] => [`${cab.id}/upright${i + 1}`, tu]),
   ]);
+  // Rounded corners in the depth (depth-corners.ts): the openings start where the curves at the front end.
+  const fillers = fillersOf(design, cab.id);
+  const rounded = resolveDepthCorners(cab, {
+    id: cab.id, width: cab.width, height: cab.height, baseHeight, carcassHeight, thickness: t, sideDepth, fillers, stepped,
+    ...piecesOf(board, t, { side: sideBoard, top: topBoard, bottom: bottomBoard, upright: uprightBoard }),
+    top: { kind: topKind, ...(cab.top?.slope ? { slope: cab.top.slope } : {}) }, base: { skirting: cab.base?.skirting }, removed: cab.removed ?? [],
+  }, profile, messages);
+  const curved: NonNullable<Ctx["curved"]> = {};
+  for (const [w, from, inward] of [["left", 0, 1], ["right", cab.width, -1], ["bottom", baseHeight, 1], ["top", cab.height, -1]] as const) {
+    const rad = wallRadii(rounded, w).front;
+    if (rad) curved[w] = round1(from + inward * rad);
+  }
   let x = t;
   const columns: ResolvedColumn[] = cab.columns.map((col, ci) => {
     const width = cols.sizes[ci] as number;
@@ -1137,7 +1213,7 @@ export function resolveCabinet(cab: Cabinet, profile: CompanyProfile, messages: 
     const innerHeight = g
       ? round1(ceilingAt(g, g.low === "left" ? x : x + width) - (baseHeight + tb))
       : topKind === "none" ? colCarcassHeight - tb : colCarcassHeight - (tb + tt);
-    const ctx: Ctx = { cab, design, profile, messages, col, colPath, t, boards: new Map(outerBoards), gap: c.doorGap, innerDepth: colInnerDepth, cabinetBack: backKind === "none" ? null : `${cab.id}/back${run}` };
+    const ctx: Ctx = { cab, design, profile, messages, col, colPath, t, boards: new Map(outerBoards), gap: c.doorGap, innerDepth: colInnerDepth, ...(Object.keys(curved).length ? { curved } : {}), cabinetBack: backKind === "none" ? null : `${cab.id}/back${run}` };
     // The root stacks alone along the column's height: a given size is checked like a section height.
     let height = innerHeight;
     if (col.root.size !== undefined || !col.root.split) {
@@ -1169,12 +1245,16 @@ export function resolveCabinet(cab: Cabinet, profile: CompanyProfile, messages: 
     top: slope ? { kind: topKind, overhang, slope } : { kind: topKind, overhang },
     back: { kind: backKind, boardId: backBoard.id, thickness: bt },
     sideDepth, innerDepth,
-    fillers: fillersOf(design, cab.id),
+    ...rounded,
+    fillers,
     doubleSided,
     columns,
   };
   if (g) underSlope(r, g, messages);
   resolveCorners(cab, r, profile, messages, heights.some((h) => h !== cab.height) || depths.some((d) => d !== cab.depth));
+  depthClashes(r, messages, machiningOf(profile).shelfPins);
+  // Under a bottom that curves up at the front, the plinth stands back where it is flat.
+  if (baseKind === "plinth" && r.sideCorners?.bottomFront) r.base.setback = Math.max(r.base.setback, r.sideCorners.bottomFront.radius);
   if (cab.base?.skirting) r.base.skirting = cab.base.skirting;
   // Its place front to back follows the other cabinets (a back-flush one, the deepest's back).
   const y = "cabinets" in design && design.cabinets ? cabinetY(design as Pick<Design, "cabinets">, cab) : cab.placement?.y ?? 0;
