@@ -1,16 +1,20 @@
 import {
-  acrossOf, CABINET_CORNERS, cornerRadiusRange, isLeft, isTop, setCorner,
-  type CabinetCorner, type CompanyProfile, type Design, type ResolvedCabinet,
+  cornerAcross, cornerRadiusRange, setCorner, VIEW_CORNERS, viewOf,
+  type AnyCorner, type CompanyProfile, type CornerView, type Design, type ResolvedCabinet,
 } from "@timbr/engine";
 
 /**
  * The corner handles of the selected cabinet (Figma's corner radius): one dot inside each outer corner of the carcass,
- * on the diagonal, dragged in to round the corner and out to square it again. Everything is in mm, in the cabinet's
- * frame (x from its left outer face, z up from the floor). Pure: the view draws them and applies `dragRadius`.
+ * on the diagonal, dragged in to round the corner and out to square it again. Everything is in mm, in the drawing of the
+ * corner's view, `x` to the right and `z` up:
+ * - from the front: x from the left outer face, z up from the floor;
+ * - from above: x from the left outer face, z from the front to the back (the front at the bottom of the drawing);
+ * - from the side: x from the front to the back (the front on the left), z up from the floor.
+ * Pure: the view draws them and applies `dragRadius`.
  */
 
 export interface CornerGrip {
-  corner: CabinetCorner;
+  corner: AnyCorner;
   /** The radius now (0: square). */
   radius: number;
   min: number;
@@ -24,26 +28,44 @@ export interface CornerGrip {
 /** Below this share of the smallest radius, a drag squares the corner. */
 const SQUARE_BELOW = 0.5;
 
-/** The corners of a cabinet that can be round, with their radius and range; a corner that cannot be round has none. */
-export function cornerGrips(design: Design, cab: ResolvedCabinet, profile: CompanyProfile): CornerGrip[] {
+/** The carcass in the drawing of a view: a rectangle, mm. */
+export function viewBox(cab: Pick<ResolvedCabinet, "width" | "height" | "baseHeight" | "sideDepth">, view: CornerView): { x0: number; x1: number; z0: number; z1: number } {
+  if (view === "plan") return { x0: 0, x1: cab.width, z0: 0, z1: cab.sideDepth };
+  return { x0: 0, x1: view === "side" ? cab.sideDepth : cab.width, z0: cab.baseHeight, z1: cab.height };
+}
+
+/** Where a corner is in the drawing of its view, and which way the inside of the cabinet is. */
+export function cornerPlace(cab: Parameters<typeof viewBox>[0], corner: AnyCorner): Pick<CornerGrip, "at" | "inward"> {
+  const view = viewOf(corner);
+  const b = viewBox(cab, view);
+  const left = view === "side" ? corner.endsWith("Front") : corner.endsWith("Left");
+  const low = view === "plan" ? corner.startsWith("front") : corner.startsWith("bottom");
+  return { at: { x: left ? b.x0 : b.x1, z: low ? b.z0 : b.z1 }, inward: { x: left ? 1 : -1, z: low ? 1 : -1 } };
+}
+
+/** The radius of a corner as resolved (0: square). */
+export const radiusOf = (cab: ResolvedCabinet, corner: AnyCorner): number =>
+  ({ ...cab.corners, ...cab.planCorners, ...cab.sideCorners } as Partial<Record<AnyCorner, { radius: number }>>)[corner]?.radius ?? 0;
+
+/** The corners of a cabinet that can be round in a view, with their radius and range; a corner that cannot be round has none. */
+export function cornerGrips(design: Design, cab: ResolvedCabinet, profile: CompanyProfile, view: CornerView = "front"): CornerGrip[] {
   const out: CornerGrip[] = [];
-  for (const corner of CABINET_CORNERS) {
+  for (const corner of VIEW_CORNERS[view]) {
     const range = cornerRadiusRange(design, cab.id, corner, profile);
     if (!range) continue;
     out.push({
       corner,
-      radius: cab.corners?.[corner]?.radius ?? 0,
+      radius: radiusOf(cab, corner),
       min: range.min,
       max: range.max,
-      at: { x: isLeft(corner) ? 0 : cab.width, z: isTop(corner) ? cab.height : cab.baseHeight },
-      inward: { x: isLeft(corner) ? 1 : -1, z: isTop(corner) ? -1 : 1 },
+      ...cornerPlace(cab, corner),
     });
   }
   return out;
 }
 
 /** Where a grip's dot stands: on the diagonal, as far in as its radius but never closer to the corner than `least` mm. */
-export function gripPoint(g: CornerGrip, radius: number, least: number): { x: number; z: number } {
+export function gripPoint(g: Pick<CornerGrip, "at" | "inward">, radius: number, least: number): { x: number; z: number } {
   const d = Math.max(radius, least);
   return { x: g.at.x + g.inward.x * d, z: g.at.z + g.inward.z * d };
 }
@@ -80,8 +102,8 @@ export function stepRadius(g: CornerGrip, dir: 1 | -1, big: boolean): number {
 }
 
 /** The design with a corner set to `radius` (0: square), and with `both`, the corner across the cabinet too (Alt). */
-export function withCornerRadius(design: Design, cabinetId: string, corner: CabinetCorner, radius: number, profile: CompanyProfile, both = false): Design {
-  const set = (d: Design, k: CabinetCorner) => setCorner(d, cabinetId, k, radius > 0 ? { radius } : null, profile);
+export function withCornerRadius(design: Design, cabinetId: string, corner: AnyCorner, radius: number, profile: CompanyProfile, both = false): Design {
+  const set = (d: Design, k: AnyCorner) => setCorner(d, cabinetId, k, radius > 0 ? { radius } : null, profile);
   const one = set(design, corner);
-  return both ? set(one, acrossOf(corner)) : one;
+  return both ? set(one, cornerAcross(corner)) : one;
 }

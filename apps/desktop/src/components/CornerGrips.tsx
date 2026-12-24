@@ -1,7 +1,7 @@
-import { CABINET_CORNERS, cornerBlocked, isLeft, isTop, type ResolvedCabinet } from "@timbr/engine";
+import { cornerBlocked, VIEW_CORNERS, type AnyCorner, type CornerView, type ResolvedCabinet } from "@timbr/engine";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "../i18n";
-import { cornerGrips, cornerSnaps, dragRadius, gripPoint, stepRadius, withCornerRadius, type CornerGrip } from "../lib/editor/corner-grips";
+import { cornerGrips, cornerPlace, cornerSnaps, dragRadius, gripPoint, stepRadius, viewBox, withCornerRadius, type CornerGrip } from "../lib/editor/corner-grips";
 import { heldKeys, KEYMAP, useShortcuts } from "../lib/shortcuts";
 import { cn } from "../lib/utils";
 import { useEditor } from "./editor/context";
@@ -14,9 +14,13 @@ const LEAST_PX = 12;
  * can be round, dragged along the diagonal to set its radius (Alt: the corner across too), with the radius shown live;
  * arrows step it by 5 mm (Shift: 50), Escape cancels a drag. One undo step per drag or key.
  */
-export function CornerGrips({ cabinet: c, X, Y, s }: {
+export function CornerGrips({ cabinet: c, view = "front", linked = false, X, Y, s }: {
   cabinet: ResolvedCabinet;
-  /** The cabinet's mm (x from its left outer face, z up from the floor) on the drawing. */
+  /** The view drawn: its four corners get a dot. */
+  view?: CornerView;
+  /** Every corner of the view takes the radius of the one dragged ("Same radius for all corners"). */
+  linked?: boolean;
+  /** Mm in the drawing of the view (see corner-grips.ts) on the screen. */
   X: (x: number) => number;
   Y: (z: number) => number;
   /** Px per mm. */
@@ -26,13 +30,19 @@ export function CornerGrips({ cabinet: c, X, Y, s }: {
   const { t, intl } = useI18n();
   const C = t.corners;
   const fig = (v: number) => new Intl.NumberFormat(intl, { maximumFractionDigits: 0, useGrouping: false }).format(v);
-  const grips = useMemo(() => cornerGrips(api.design, c, api.profile), [api.design, c, api.profile]);
+  const grips = useMemo(() => cornerGrips(api.design, c, api.profile, view), [api.design, c, api.profile, view]);
+  // In a drawing very low or narrow, the dots of two corners stay apart.
+  const box = viewBox(c, view);
+  const least = Math.min(LEAST_PX / s, Math.min(box.x1 - box.x0, box.z1 - box.z0) / 3);
   const [held, setHeld] = useState<{ corner: CornerGrip["corner"]; radius: number } | null>(null);
   const moving = useRef<(() => void) | null>(null);
   useEffect(() => () => moving.current?.(), []);
   useShortcuts("tool", held ? [{ id: "cancelDrag", keys: KEYMAP.tool.cancelDrag, label: t.keys.a.cancelDrag, group: "edit", run: () => moving.current?.() }, ...heldKeys(t)] : null);
   const latest = useRef(api);
   latest.current = api;
+
+  const rounded = (base: typeof api.design, corner: AnyCorner, radius: number, both = false) =>
+    linked ? grips.reduce((d, g) => withCornerRadius(d, c.id, g.corner, radius, api.profile), base) : withCornerRadius(base, c.id, corner, radius, api.profile, both);
 
   const start = (g: CornerGrip) => (e: React.PointerEvent) => {
     if (e.button !== 0 || moving.current) return;
@@ -50,7 +60,7 @@ export function CornerGrips({ cabinet: c, X, Y, s }: {
       moved = true;
       const radius = dragRadius(g, g.radius, (ev.clientX - fx) / scale, (fy - ev.clientY) / scale, snaps, 8 / scale);
       setHeld({ corner: g.corner, radius });
-      latest.current.preview(withCornerRadius(base, c.id, g.corner, radius, latest.current.profile, ev.altKey));
+      latest.current.preview(rounded(base, g.corner, radius, ev.altKey));
     };
     const escape = (ev: KeyboardEvent) => {
       if (ev.key !== "Escape") return;
@@ -90,22 +100,21 @@ export function CornerGrips({ cabinet: c, X, Y, s }: {
     e.stopPropagation();
     const radius = stepRadius(g, dir, e.shiftKey);
     if (radius === g.radius) return;
-    api.apply(withCornerRadius(api.design, c.id, g.corner, radius, api.profile));
+    api.apply(rounded(api.design, g.corner, radius));
   };
 
-  // The corners that cannot be round: a faded dot, its reason in a tooltip (an overhanging or missing top shows none).
+  // The corners that cannot be round: a faded dot, its reason in a tooltip (from the front, an overhanging or missing top shows none).
   const method = api.profile.construction.corners.method;
-  const blocked = CABINET_CORNERS.filter((k) => !grips.some((g) => g.corner === k)).flatMap((k) => {
+  const blocked = VIEW_CORNERS[view].filter((k) => !grips.some((g) => g.corner === k)).flatMap((k) => {
     const why = cornerBlocked(c, k, method);
-    return why && why !== "overhang" && why !== "no_top" ? [{ corner: k, why }] : [];
+    return why && (view !== "front" || (why !== "overhang" && why !== "no_top")) ? [{ corner: k, why }] : [];
   });
 
   return (
     <g data-corner-grips="">
       {blocked.map(({ corner, why }) => {
-        const d = LEAST_PX / s;
-        const cx = X(isLeft(corner) ? d : c.width - d);
-        const cy = Y(isTop(corner) ? c.height - d : c.baseHeight + d);
+        const p = gripPoint(cornerPlace(c, corner), 0, least);
+        const [cx, cy] = [X(p.x), Y(p.z)];
         const reason = C.blocked[why] ?? why;
         return (
           <g key={corner} role="img" aria-label={`${C.handle(C.names[corner])}: ${reason}`} data-tip={reason} data-corner-blocked={corner}>
@@ -116,7 +125,7 @@ export function CornerGrips({ cabinet: c, X, Y, s }: {
       })}
       {grips.map((g) => {
         const radius = held?.corner === g.corner ? held.radius : g.radius;
-        const p = gripPoint(g, radius, LEAST_PX / s);
+        const p = gripPoint(g, radius, least);
         const [cx, cy] = [X(p.x), Y(p.z)];
         const name = C.handle(C.names[g.corner]);
         return (

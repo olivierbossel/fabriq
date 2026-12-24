@@ -65,4 +65,18 @@ describe("corner handles", () => {
     expect(both.cabinets[0]!.corners).toEqual({ topLeft: { radius: 80 }, topRight: { radius: 80 } });
     expect(withCornerRadius(both, "c1", "topLeft", 0, profile, true).cabinets[0]!.corners).toBeUndefined();
   });
+
+  it("draws the corners seen from above with the front at the bottom, those from the side with the front on the left", () => {
+    const d = consoleTable({ base: { kind: "feet", height: 100 } });
+    const at = (view: "plan" | "side") => Object.fromEntries(cornerGrips(d, resolved(d), profile, view).map((g) => [g.corner, g.at]));
+    expect(at("plan")).toEqual({ frontLeft: { x: 0, z: 0 }, frontRight: { x: 1000, z: 0 }, backLeft: { x: 0, z: 350 }, backRight: { x: 1000, z: 350 } });
+    expect(at("side")).toEqual({ topFront: { x: 0, z: 800 }, topBack: { x: 350, z: 800 }, bottomFront: { x: 0, z: 100 }, bottomBack: { x: 350, z: 100 } });
+  });
+
+  it("rounds the corner across in the same view with Alt, and drops the dots a curve of another view meets", () => {
+    const d = withCornerRadius(consoleTable(), "c1", "frontLeft", 80, profile, true);
+    expect(d.cabinets[0]!.planCorners).toEqual({ frontLeft: { radius: 80 }, frontRight: { radius: 80 } });
+    expect(cornerGrips(d, resolved(d), profile, "side").map((g) => g.corner)).toEqual(["topBack", "bottomBack"]);
+    expect(withCornerRadius(consoleTable(), "c1", "topFront", 60, profile, true).cabinets[0]!.sideCorners).toEqual({ topFront: { radius: 60 }, bottomFront: { radius: 60 } });
+  });
 });
