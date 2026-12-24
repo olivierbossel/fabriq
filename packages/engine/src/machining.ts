@@ -528,7 +528,7 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
     }
 
     /** Handle holes through a front, where the handle is drawn (`placeHandle`). */
-    const handleBores = (handleRef: ResolvedHandle, p: PlacedPart, frame: Pick<HandleFrame, "kind" | "hinge" | "freeHeight">) => {
+    const handleBores = (handleRef: ResolvedHandle, p: PlacedPart, frame: Pick<HandleFrame, "kind" | "hinge" | "freeHeight" | "corners">) => {
       const place = placeHandle({ ...frame, x: p.x, z: p.z, width: p.dx, height: p.dz }, handleRef);
       for (const [hx, hz] of place?.holes ?? []) {
         addBore(p, { at: [hx, hi(p, "y"), hz], dir: [0, -1, 0], diameter: m.handles.diameter, depth: p.dy, through: true, purpose: "handle" });
@@ -588,7 +588,7 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
               const plate = h.plateHoles === 1 ? [z] : h.plateHoles === 2 ? [z - h.plateHoleSpacing / 2, z + h.plateHoleSpacing / 2] : [];
               for (const pz of plate) intoVertical(vertical, hingedOnLeft, h.plateFrontDistance, pz, m.screwHoles.diameter, m.screwHoles.depth, "hinge_plate");
             }
-            handleBores(f.handle, door, { kind: "door", hinge: leaf.hinge, freeHeight: freeLength });
+            handleBores(f.handle, door, { kind: "door", hinge: leaf.hinge, freeHeight: freeLength, corners: leaf.corners });
           } else {
             const atTop = leaf.hinge === "top";
             const count = leafHinges(profile, f, round1(door.dx), door.dx, true).count;
@@ -600,7 +600,7 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
               const plate = h.plateHoles === 1 ? [x] : h.plateHoles === 2 ? [x - h.plateHoleSpacing / 2, x + h.plateHoleSpacing / 2] : [];
               for (const px of plate) intoHorizontal(horizontal, !atTop, px, h.plateFrontDistance, m.screwHoles.diameter, m.screwHoles.depth, "hinge_plate");
             }
-            handleBores(f.handle, door, { kind: "flap", hinge: leaf.hinge });
+            handleBores(f.handle, door, { kind: "flap", hinge: leaf.hinge, corners: leaf.corners });
           }
         }
       }

@@ -340,12 +340,12 @@ function insideGeometry(c: ResolvedCabinet, sl: ReturnType<typeof slopeOf>): Omi
           const hingeH = leaf.hinge === "left" ? e.left : e.right;
           const freeH = leaf.hinge === "left" ? e.right : e.left;
           out.swing = [[hingeX, z + hingeH], [freeX, z + freeH / 2], [hingeX, z]];
-          putHandle(out, placeHandle({ kind: "door", x, z, width: w, height: h, hinge: leaf.hinge, freeHeight: freeH }, f.handle), f.handle);
+          putHandle(out, placeHandle({ kind: "door", x, z, width: w, height: h, hinge: leaf.hinge, freeHeight: freeH, corners: leaf.corners }, f.handle), f.handle);
         } else if (leaf.hinge === "top" || leaf.hinge === "bottom") {
           const hingeZ = leaf.hinge === "top" ? z + h : z;
           const freeZ = leaf.hinge === "top" ? z : z + h;
           out.swing = [[x, hingeZ], [x + w / 2, freeZ], [x + w, hingeZ]];
-          putHandle(out, placeHandle({ kind: "flap", x, z, width: w, height: h, hinge: leaf.hinge }, f.handle), f.handle);
+          putHandle(out, placeHandle({ kind: "flap", x, z, width: w, height: h, hinge: leaf.hinge, corners: leaf.corners }, f.handle), f.handle);
         }
         fronts.push(out);
       }
