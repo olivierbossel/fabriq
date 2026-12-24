@@ -285,6 +285,11 @@ export interface ResolvedCabinet {
   plinthRearIn?: string;
   /** On a plinth whose rear stands on adjustable feet instead of a board (engine.ts, feet.ts): where they are, and how many the rule gives. */
   plinthFeet?: { at: FootAt[]; rule: number };
+  /**
+   * The fascia, fillers and plinth front along this cabinet whose place front to back was chosen (piece-depth.ts), by id:
+   * their front face from the carrier's carcass front, and what their height loses to clear the fronts.
+   */
+  pieceDepths?: Record<string, { y: number; clear: number }>;
   /** The fascia over this cabinet (starting on it, or on a cabinet to its left): its id and height. */
   fasciaOver?: { id: string; height: number };
   /**

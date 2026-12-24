@@ -258,19 +258,21 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
       const rounded = backRounded(cab, c.back.grooveDepth);
       place("back", r.back, FACING, (s) => [b.x, cab.back.kind === "inset" ? r.depth - c.back.insetFromRear - s.y : r.depth - s.y, b.z], rounded ? { outline: roundedRect(b.x, b.z, b.x + b.width, b.z + b.height, rounded) } : e ? across(b.x, b.x + b.width, b.z, e.left, e.right) : undefined);
     });
+    // Where a piece of the unit was put front to back (piece-depth.ts).
+    const chosen = (id: string) => cab.pieceDepths?.[id];
     // A piece of the unit longer than a board comes in equal lengths, end to end.
     if (cab.plinthFront) {
       const src = unitSource(cab.plinthFront.id);
-      for (let k = 0, x = cab.plinthFront.x; peek("plinth", src); k++) place("plinth", src, FACING, (s) => [x + k * s.x, cab.base.setback, 0]);
+      for (let k = 0, x = cab.plinthFront.x; peek("plinth", src); k++) place("plinth", src, FACING, (s) => [x + k * s.x, chosen(cab.plinthFront!.id)?.y ?? cab.base.setback, 0]);
     }
     // The rear plinth board stands under the back of the shallowest column.
     const rear = Math.min(...cab.columns.map((col) => columnSize(cab, col).depth));
     for (let k = 0; !cab.plinthRearIn && peek("plinth", `${cab.id}/plinthRear`); k++) place("plinth", `${cab.id}/plinthRear`, FACING, (s) => [(cab.plinthRearRun?.x ?? 0) + k * s.x, rear - s.y, 0]);
-    if (cab.fillerIds?.left) place("filler", unitSource(cab.fillerIds.left), DOOR, (s) => [-s.x, -s.y, B]);
-    if (cab.fillerIds?.right) place("filler", unitSource(cab.fillerIds.right), DOOR, (s) => [W, -s.y, B]);
+    if (cab.fillerIds?.left) place("filler", unitSource(cab.fillerIds.left), DOOR, (s) => [-s.x, chosen(cab.fillerIds!.left!)?.y ?? -s.y, B]);
+    if (cab.fillerIds?.right) place("filler", unitSource(cab.fillerIds.right), DOOR, (s) => [W, chosen(cab.fillerIds!.right!)?.y ?? -s.y, B]);
     if (cab.fasciaId) {
       const src = unitSource(cab.fasciaId);
-      for (let k = 0, x = cab.fasciaRun?.x ?? -cab.fillers.left; peek("fascia", src); k++) place("fascia", src, FACING, (s) => [x + k * s.x, 0, H]);
+      for (let k = 0, x = cab.fasciaRun?.x ?? -cab.fillers.left; peek("fascia", src); k++) place("fascia", src, FACING, (s) => [x + k * s.x, chosen(cab.fasciaId!)?.y ?? 0, H + (chosen(cab.fasciaId!)?.clear ?? 0)]);
     }
     if (cab.worktop) {
       const w = cab.worktop;

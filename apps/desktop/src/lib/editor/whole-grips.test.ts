@@ -1,5 +1,6 @@
-import { cabinetOverlaps, createBuild, keepApart, parseDesign, parseProfile, sampleSwissWorkshop, wallUnitsFollow, type Design } from "@timbr/engine";
+import { cabinetOverlaps, createBuild, keepApart, parseDesign, parseProfile, sampleSwissWorkshop, setUnitPieceDepth, wallUnitsFollow, type Design } from "@timbr/engine";
 import { describe, expect, it } from "vitest";
+import { unitRuns } from "../elevation-geometry";
 import { snapEdge } from "./guides";
 import { carriedBy, dragGrip, gripsOf, wholeRects, type Grip } from "./whole-grips";
 
@@ -26,6 +27,19 @@ const drag = (d: Design, g: Grip, by: number, policy: "proportional" | "last" = 
 const resolved = (d: Design, id: string) => build(d).find((c) => c.id === id)!;
 
 describe("grips of the whole unit", () => {
+  it("give a plinth front and a fascia before the carcass the height asked for, while the drawing shows them as cut", () => {
+    const door = { root: { id: "s", front: { kind: "hinged_left" } } };
+    const plain = kitchen({ cabinets: [cab("b1", 600, 870, { base: { kind: "plinth", height: 100 }, columns: [{ id: "col0", ...door }] })], trims: [{ id: "f1", kind: "fascia", from: "b1", height: 120 }] });
+    const d = ["f1", "plinth-b1"].reduce((x, id) => setUnitPieceDepth(x, build(x), profile, id, "fronts"), plain);
+    const gap = profile.construction.doorGap;
+    const cut = unitRuns(build(d)[0]!);
+    expect(cut.find((r) => r.source === "@unit/plinth-b1")).toMatchObject({ z: 0, h: 100 - gap });
+    expect(cut.find((r) => r.source === "@unit/f1")).toMatchObject({ z: 870 + gap, h: 120 - gap });
+    const higher = drag(d, grip(d, { trim: "plinth-b1" }, "top"), 10).design;
+    expect(higher.cabinets[0]!.base).toMatchObject({ height: 110, align: "fronts" });
+    expect(drag(d, grip(d, { trim: "f1" }, "top"), 10).design.trims![0]).toMatchObject({ height: 130, depth: "fronts" });
+  });
+
   it("offers the right side and the top of a floor cabinet, all four sides of a wall unit", () => {
     const d = kitchen();
     expect(gripsOf(d, build(d), profile, { cabinet: "b1" }).map((g) => g.id)).toEqual(["b1:right", "b1:top"]);

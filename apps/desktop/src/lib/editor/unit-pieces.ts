@@ -4,6 +4,8 @@ import { addFascia, addTrim, addWorktop, dimensionStandard, fasciasOf, fillerOf,
 export const FASCIA_HEIGHT = 100;
 /** A new filler's width, mm, where there is room for it. */
 export const FILLER_WIDTH = 50;
+/** How far a piece is set back when that is chosen, until a distance is given, mm. */
+export const PIECE_SETBACK = 30;
 /** A new worktop's thickness, and how far it sticks out past the fronts, without a size grid, mm. */
 const WORKTOP = { thickness: 40, overhang: 20 };
 
@@ -54,8 +56,8 @@ export function putFiller(design: Design, cabinetId: string, sides: ReadonlyArra
   return { design, id: sides.flatMap((side) => fillerOf(design, cabinetId, side) ?? [])[0]?.id ?? null };
 }
 
-/** The plinth of cabinets `ids` (those over one plinth front) given another height or setback, the same for each. */
-export function setPlinthBase(design: Design, ids: readonly string[], patch: { height?: number; setback?: number }): Design {
+/** The plinth of cabinets `ids` (those over one plinth front) given another height, the same for each. */
+export function setPlinthBase(design: Design, ids: readonly string[], patch: { height: number }): Design {
   let next = design;
   for (const id of ids) {
     const cab = next.cabinets.find((x) => x.id === id);

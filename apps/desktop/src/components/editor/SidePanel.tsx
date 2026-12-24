@@ -3,6 +3,7 @@ import { decorNames, materialName } from "../../lib/textures/decor";
 import {
   addColumnAt, columnMinWidth, setTopSlope, slopeHeightRange, slopeOf, columnSizeRange, equaliseColumns, setCabinetSize, setColumnSize, lookup, merge, mirrorCabinet, moveElement, nudgeUpright, remove, resolvedNodeOf, setColumnWidth, setFront, setNodeSize, split,
   addPlinth, isRaised, holdsCarcass, missingBoards, putBoardBack, removeCabinet, fillersOf, joinPlinth, joinTrim, onPlinth, plinthBeside, plinthRun, setPlinthRun, splitPlinth, setFiller, setTrimRun, splitTrim, trimBeside, trimRun, unitSource, updateTrim, worktopOver, pathOfRef, TEMPLATE_IDS, updateCabinet, updateElement, type Design, type PlinthEdit, type TrimRun, type DesignRef, type Element, type Front, type FrontKind, type MaterialSlot,
+  PLINTH_SETBACK_MAX, plinthBaseAt, setUnitPieceDepth, unitPieceDepth, type PieceDepth,
   type ResolvedCabinet, type TemplateId, dimensionStandard, gridHeights, gridWidths, type DimensionSystem, depthPositionOf, setDepthPosition, type DepthPosition,
   THICKNESS_KINDS, askedThickness, carcassThickness, setCabinetThickness, unitPieceBoard,
   CABINET_CORNERS, CORNER_METHODS, PLAN_CORNERS, cornerBlocked, frontAtCurve, frontCanBeSquare, keepCorners, cornerRadiusRange, planRadiusRange, setCorner, setPlanCorner, type CabinetCorner, type CornerMethod,
@@ -23,7 +24,7 @@ import { cn } from "@/lib/utils";
 import { useI18n, type Messages } from "../../i18n";
 import { addCabinet, duplicateCabinet, schemaPathOf } from "../../lib/design-edit";
 import { handleRef, slotsOf } from "../../lib/editor/finish";
-import { putFascia, putFiller, putWorktop, setPlinthBase, type Put } from "../../lib/editor/unit-pieces";
+import { putFascia, putFiller, putWorktop, PIECE_SETBACK, setPlinthBase, type Put } from "../../lib/editor/unit-pieces";
 import { frontSlots } from "../../lib/editor/hits";
 import { deleteSelection } from "../../lib/editor/actions";
 import { cabinetSelection, parentSelection, type Selection } from "../../lib/editor/selection";
@@ -108,7 +109,7 @@ const Body = ({ children }: { children: ReactNode }) => <div className="grid gri
 /**
  * A piece of the whole unit, not of a cabinet: a fascia (its height) or a worktop (its thickness, overhangs and board),
  * with the cabinets it runs from and to, cut in two or joined with the next one; a filler (its width, beside which cabinet) or a plinth
- * front (where it runs, and the height and setback of the plinth of every cabinet over it). Esc goes back to the cabinet.
+ * front (where it runs, and the height of the plinth of every cabinet over it); all but the worktop, their place in depth. Esc goes back to the cabinet.
  */
 function TrimPanel({ id }: { id: string }) {
   const api = useEditor();
@@ -166,16 +167,13 @@ function TrimPanel({ id }: { id: string }) {
       api.apply(e.design);
       api.selectTrim(e.id);
     };
-    const setBase = (patch: { height?: number; setback?: number }) => api.apply(setPlinthBase(design, under.map((c) => c.id), patch));
     return (
       <>
         <Header title={u.plinth} info={u.plinthHint} onBack={back} onDelete={remove} />
         <Body>
           <p className="text-sm text-muted-foreground">{u.under(under.length)}{facts ? ` · ${facts}` : ""}</p>
-          <div className="grid grid-cols-2 gap-3">
-            <MmField label={u.height} value={first.baseHeight} min={1} max={300} onCommit={(v) => setBase({ height: v })} />
-            <MmField label={u.setback} value={first.base.setback} min={0} max={200} onCommit={(v) => setBase({ setback: v })} />
-          </div>
+          <MmField label={u.height} value={first.baseHeight} min={1} max={300} onCommit={(v) => api.apply(setPlinthBase(design, under.map((c) => c.id), { height: v }))} />
+          <PieceDepthField id={id} />
           {run && runOf(run, {
             onRun: (from, to) => edit(setPlinthRun(design, cabinets, id, from, to)),
             onCut: (after) => edit(splitPlinth(design, cabinets, id, after)),
@@ -194,6 +192,7 @@ function TrimPanel({ id }: { id: string }) {
         <Body>
           {facts && <p className="text-sm text-muted-foreground">{facts}</p>}
           <MmField label={u.width} value={trim.width} min={1} max={300} onCommit={(v) => api.apply(updateTrim(design, id, { width: v }))} />
+          <PieceDepthField id={id} />
           {cabinetSelect(u.beside, trim.cabinet, design.cabinets.map((c) => c.id), (v) => api.apply(updateTrim(design, id, { cabinet: v })))}
           <UnitBoardField id={id} />
           <div className="grid gap-1.5">
@@ -251,6 +250,7 @@ function TrimPanel({ id }: { id: string }) {
       <Body>
         {facts && <p className="text-sm text-muted-foreground">{facts}</p>}
         <MmField label={u.height} value={trim.height} min={1} max={1000} guess={`${path}.height`} onCommit={(v) => api.apply(updateTrim(design, id, { height: v }))} />
+        <PieceDepthField id={id} />
         {runFields}
         <UnitBoardField id={id} />
       </Body>
@@ -444,6 +444,27 @@ function gridSuggestions(system: DimensionSystem | undefined, baseHeight: number
   };
 }
 
+/** Where a fascia, a filler or a plinth front stands front to back: with the fronts, with the carcass or set back. */
+function PieceDepthField({ id }: { id: string }) {
+  const api = useEditor();
+  const { t } = useI18n();
+  const d = t.ed.unit.depth;
+  const now = unitPieceDepth(api.design, api.build.cabinets, api.profile, id);
+  if (!now) return null;
+  const set = (depth: PieceDepth) => api.apply(setUnitPieceDepth(api.design, api.build.cabinets, api.profile, id, depth));
+  return (
+    <Group label={d.label} info={<InfoTip label={d.label}>{d.hint}</InfoTip>}>
+      <OptionCards label={d.label} value={now.choice} onChange={(v) => set(v === "fronts" ? v : v === "carcass" ? 0 : PIECE_SETBACK)}
+        options={[
+          { value: "fronts", label: d.fronts, picture: "piece_fronts" },
+          { value: "carcass", label: d.carcass, picture: "piece_carcass" },
+          { value: "set", label: d.set, picture: "piece_set" },
+        ]} />
+      {now.choice === "set" && <MmField label={d.by} name="piece-set-back" value={now.at} min={Math.min(now.fronts, now.at)} max={now.max} onCommit={set} />}
+    </Group>
+  );
+}
+
 /** Where a cabinet stands front to back: front flush, back flush (with the deepest one) or set back by a distance. */
 function DepthPositionField({ cabinetId }: { cabinetId: string }) {
   const api = useEditor();
@@ -604,6 +625,7 @@ function CabinetPanelView({ panel, cabinet, back }: { panel: CabinetPanel; cabin
     );
   } else if (panel === "base") {
     const base = cab.base ?? { kind: cabinet.base.kind };
+    const setback = cabinet.pieceDepths?.[cabinet.plinthId ?? ""]?.y ?? cabinet.base.setback;
     body = (
       <>
         <OptionCards label={t.ed.base.kind} value={base.kind} onChange={(k) => {
@@ -616,7 +638,7 @@ function CabinetPanelView({ panel, cabinet, back }: { panel: CabinetPanel; cabin
         {base.kind !== "none" && (
           <div className="grid grid-cols-2 gap-3">
             <MmField label={t.ed.base.height} value={cabinet.base.height} min={0} max={400} onCommit={(v) => set({ base: { ...base, height: v } })} />
-            {base.kind === "plinth" && <MmField label={t.ed.base.setback} value={cabinet.base.setback} min={0} max={200} onCommit={(v) => set({ base: { ...base, setback: v } })} />}
+            {base.kind === "plinth" && <MmField label={t.ed.base.setback} value={setback} min={Math.min(0, setback)} max={PLINTH_SETBACK_MAX} onCommit={(v) => set({ base: plinthBaseAt(base, v) })} />}
           </div>
         )}
         <Label className="flex items-center gap-2 text-sm font-normal text-foreground">

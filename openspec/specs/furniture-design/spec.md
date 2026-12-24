@@ -209,6 +209,17 @@ A part's length SHALL be its grain direction. A design SHALL record the pieces w
 - **WHEN** a design with turned pieces is reworked with AI
 - **THEN** the request does not mention them and the pieces still there keep their grain
 
+### Requirement: Place of a unit piece in depth
+A fascia, a filler and a plinth front SHALL each stand in the plane of the fronts (`fronts`), level with the carcass front, or at a distance in mm behind it, measured to the piece's front face. A piece in the plane of the fronts SHALL stay there when the front board changes; that plane SHALL be the carcass front where every front is inset. A piece without a choice SHALL stay where it was: a fascia level with the carcass, a filler before it, a plinth at its setback. A plinth front's place SHALL be the same for every cabinet over it. A fascia or a plinth front standing before the carcass of a cabinet with overlay fronts SHALL be cut lower by the workshop's gap between doors, on the side of the doors; the cabinet and its fronts do not move.
+
+#### Scenario: Plinth with the fronts
+- **WHEN** the 100 mm plinth front of cabinets with 19 mm overlay doors is put with the fronts, with a 3 mm gap between doors
+- **THEN** its front face stands 19 mm before the carcass and the board is cut 97 mm high
+
+#### Scenario: Older file
+- **WHEN** a design without these choices is read
+- **THEN** its pieces, their places and the cut list are the same as before
+
 ### Requirement: Pieces of the unit
 A board that runs across cabinets SHALL be one piece of the unit, named `@unit/<id>`, never a cabinet's. Fascias, fillers and worktops SHALL be entries of `trims`; a worktop SHALL list the cabinets it covers, with an optional thickness, overhangs and board. Designs whose cabinets still carry a worktop SHALL read with it lifted into `trims`, with its grain and finish. One plinth front SHALL stand under the floor cabinets side by side on the same plinth, but where a cabinet's `base` says that a new board starts (`split`) or that there is none (`front: false`). Each piece SHALL follow its cabinets when they change size, and get shorter or go with a cabinet that is removed.
 

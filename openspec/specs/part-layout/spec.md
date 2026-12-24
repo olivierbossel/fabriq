@@ -45,6 +45,10 @@ The layout SHALL place each part of the compartment tree, and of every new part 
 - **WHEN** a cabinet has placement x 3000, y 0, rotation 90
 - **THEN** its layout box starts at x 3000 with rotation 90, and its machining operations stay inside their pieces
 
+#### Scenario: Fascia set back
+- **WHEN** a fascia is set back 50 mm
+- **THEN** its front face is placed 50 mm behind the carcass front and nothing else moves
+
 #### Scenario: Fillers
 - **WHEN** a cabinet has a 50 mm filler on the left
 - **THEN** a filler part is placed on its left and the next cabinet starts after it
