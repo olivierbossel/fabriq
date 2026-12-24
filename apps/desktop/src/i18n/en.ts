@@ -39,7 +39,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 const deg = (v: number, locale: string) => new Intl.NumberFormat(locale, { maximumFractionDigits: 1, useGrouping: false }).format(v);
 
 /** The name of a rounded corner in a message (corners.ts). */
-const cornerName = (c: string | number | undefined): string => ({ topLeft: "top left", topRight: "top right", bottomLeft: "bottom left", bottomRight: "bottom right", frontLeft: "front left", frontRight: "front right", backLeft: "back left", backRight: "back right", plan: "seen from above" } as Record<string, string>)[String(c)] ?? String(c);
+const cornerName = (c: string | number | undefined): string => ({ topLeft: "top left", topRight: "top right", bottomLeft: "bottom left", bottomRight: "bottom right", frontLeft: "front left", frontRight: "front right", backLeft: "back left", backRight: "back right", topFront: "front top", topBack: "back top", bottomFront: "front bottom", bottomBack: "back bottom", plan: "seen from above" } as Record<string, string>)[String(c)] ?? String(c);
 
 export const en = {
   nav: {
@@ -202,9 +202,10 @@ export const en = {
     },
     grainAlong: "along length",
     /** A curved piece (rounded corners): its kerf bends, its corners rounded seen on its face, or its curve. */
-    shape: (p: Pick<PartLine, "bends" | "rounded" | "curve">) => [
-      ...(p.bends ?? []).map((b) => `Kerf bend at ${deg(b.at, "en-GB")}, R ${deg(b.radius, "en-GB")}: ${b.kerfs} kerfs every ${deg(b.spacing, "en-GB")}, ${deg(b.depth, "en-GB")} deep`),
+    shape: (p: Pick<PartLine, "bends" | "rounded" | "curve"> & Partial<Pick<PartLine, "cornerCuts">>) => [
+      ...(p.bends ?? []).map((b) => `Kerf bend at ${deg(b.at, "en-GB")}${b.across ? " across the width" : ""}, R ${deg(b.radius, "en-GB")}: ${b.kerfs} kerfs every ${deg(b.spacing, "en-GB")}, ${deg(b.depth, "en-GB")} deep`),
       ...(p.rounded ? [`Rounded corners R ${[...new Set(Object.values(p.rounded))].map((r) => deg(r!, "en-GB")).join(" / ")}`] : []),
+      ...(p.cornerCuts ? [Object.values(p.cornerCuts).map((c) => (c!.radius > 0 ? `Cut round inside a curve R ${deg(c!.radius, "en-GB")}` : `Notch ${deg(c!.u, "en-GB")} × ${deg(c!.v, "en-GB")}`)).join(", ")] : []),
       ...(p.curve ? [`Curve R ${deg(p.curve.radius, "en-GB")}`] : []),
     ].join("; "),
     cut: (c: AngledCut) => `${c.kind === "bevel" ? "Bevel" : "Angle"} ${deg(c.angle, "en-GB")}°, ${c.at === "end" ? "one end" : c.at === "ends" ? "both ends" : "one edge"}, short side ${deg(c.short, "en-GB")}`,
@@ -475,7 +476,7 @@ export const en = {
     /** A part cut at an angle (under a sloped top). */
     angled: (angle: number) => `∠ ${deg(angle, "en-GB")}°`,
     /** A curved part (rounded corners): its kerf bends, else its radius. */
-    curved: (p: Pick<PartLine, "bends" | "rounded" | "curve">): string | null => (p.bends?.length ? `⌒ ${p.bends.length} ${p.bends.length === 1 ? "bend" : "bends"}` : p.rounded || p.curve ? `⌒ R ${deg(Math.max(p.curve?.radius ?? 0, ...Object.values(p.rounded ?? {}).map((r) => r ?? 0)), "en-GB")}` : null),
+    curved: (p: Pick<PartLine, "bends" | "rounded" | "curve"> & Partial<Pick<PartLine, "cornerCuts">>): string | null => (p.bends?.length ? `⌒ ${p.bends.length} ${p.bends.length === 1 ? "bend" : "bends"}` : p.rounded || p.curve || Object.values(p.cornerCuts ?? {}).some((c) => c!.radius > 0) ? `⌒ R ${deg(Math.max(p.curve?.radius ?? 0, ...Object.values(p.rounded ?? {}).map((r) => r ?? 0), ...Object.values(p.cornerCuts ?? {}).map((c) => c!.radius)), "en-GB")}` : null),
     none: "No parts",
     lines: (n: number) => `${n} lines`,
     linesOf: (shown: number, total: number) => `${shown} of ${total} lines`,
@@ -512,6 +513,7 @@ export const en = {
     flap: "Flap",
     corner_block: "Corner block",
     bent_corner: "Bent corner",
+    hinge_post: "Hinge post",
   } satisfies Record<PartRole, string> as Record<PartRole, string>,
 
   /** Full text of an engine message. */
@@ -556,11 +558,15 @@ export const en = {
         : p.with === "column_sizes" ? `The ${at} curve needs columns of the cabinet's size`
         : p.with === "removed" ? `The ${at} curve joins a board that was taken out`
         : p.with === "thickness" ? `A kerf-bent or bent curve (${at}) needs boards of the same thickness`
+        : p.with === "filler" ? `The ${at} curve can't stand beside a filler: it needs a straight front edge`
+        : p.with === "skirting" ? `The ${at} curve needs a cabinet without the skirting-board cut-out`
+        : p.with === "meets" ? `The ${at} curve meets a curve of another view at the same corner of the cabinet: one of the two stays square`
+        : p.with === "two_ways" ? `The ${at} curve would bend a board two ways: make both curves as solid blocks or bent plywood`
         : p.with === "closed" ? "Four kerf-bent corners can't be cut from one flat piece: one stays square"
         : "Rounded corners seen from above need a top that overhangs the sides";
     },
     corner_radius: (p) => `${cornerName(p.corner)[0]!.toUpperCase()}${cornerName(p.corner).slice(1)} curve of ${p.radius} mm: from ${p.min} to ${p.max} mm`,
-    corner_clash: (p) => `Nothing can stand in the ${cornerName(p.corner)} curve, round inside: move it, or make the curve a small solid block (square inside up to about twice the board’s thickness)`,
+    corner_clash: (p) => `This is in the ${cornerName(p.corner)} curve: move it, make the curve smaller, or make it a small solid block (square inside up to about twice the board’s thickness)`,
     front_in_curve: (p) => `The door stays square at the ${cornerName(p.corner)} curve, round inside: its corner runs into the curve. Let it follow the curve, or make it an overlay door`,
     corner_joints: (p) => `${p.joints} joints at the curves: glued or fixed by hand, not drilled`,
     kerf_radius_tight: (p) => `Tight kerf bend (${cornerName(p.corner)}, ${p.radius} mm): from ${p.min} mm it bends without risk`,

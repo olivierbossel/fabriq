@@ -1,6 +1,6 @@
 import { columnRuns, runBack, uprightOf } from "./carcass.ts";
 import { leafHinges, selectSlide } from "./derive.ts";
-import { connectorStations, hingeCentres, machiningOf, shelfPinHeights } from "./drilling.ts";
+import { connectorStations, hingeCentres, machiningOf } from "./drilling.ts";
 import { placeHandle, type HandleFrame } from "./handle-place.ts";
 import { layoutParts, type Axis, type PartLayout, type PlacedPart } from "./layout.ts";
 import { cabinetNodes, type ResolvedCabinet, type ResolvedHandle, type ResolvedShelf } from "./normalize.ts";
@@ -10,6 +10,7 @@ import type { CompanyProfile } from "./profile.ts";
 import { round1 } from "./units.ts";
 import { CABINET_CORNERS } from "./design.ts";
 import { hingeClear } from "./corners.ts";
+import { postSource, shelfPinHoles, wallRadii, type WallSide } from "./depth-corners.ts";
 import { leafEdges, leafHingeHeight, radians } from "./slope.ts";
 
 /**
@@ -199,7 +200,7 @@ export function operationCounts(ops: Operation[]): PartOperations {
 }
 
 /** Carcass boards: the pieces design paths name as panels (joints, pins, plates, cut-outs go into them). */
-const BOARD_ROLES = new Set<PartRole>(["side", "top", "bottom", "upright", "divider", "fixed_shelf", "back"]);
+const BOARD_ROLES = new Set<PartRole>(["side", "top", "bottom", "upright", "divider", "fixed_shelf", "back", "hinge_post"]);
 
 interface CabBore { at: V; dir: V; diameter: number; depth: number; through: boolean; purpose: BorePurpose }
 interface CabGroove { from: V; to: V; dir: V; width: number; depth: number; purpose: GroovePurpose }
@@ -235,6 +236,8 @@ function faceNormal(p: PlacedPart, group: PlacedPart[]): V {
   switch (p.role) {
     case "side": return p.source.endsWith("/sideL") ? t : scale(t, -1);
     case "upright": case "divider": case "corner_block": case "bent_corner": return scale(t, -1);
+    // The face its hinges are on: away from the curve.
+    case "hinge_post": return p.source.endsWith("L") || p.source.endsWith("B") ? t : scale(t, -1);
     case "top": case "fixed_shelf": case "worktop": return scale(t, -1);
     case "bottom": case "adjustable_shelf": case "glass_shelf": case "pullout_shelf": case "drawer_bottom": return t;
     case "back": return scale(t, -1);
@@ -252,11 +255,11 @@ function faceNormal(p: PlacedPart, group: PlacedPart[]): V {
  * The operations of a kerf-bent piece, flat (X along its length from its first end, Y across from its front edge): the
  * back's groove along it when the back is in a groove, and the kerfs across it over each bend, on its inner face.
  */
-export function stripOperations(line: Pick<PartLine, "length" | "width" | "bends">, cab: Pick<ResolvedCabinet, "back">, profile: CompanyProfile): Operation[] {
+export function stripOperations(line: Pick<PartLine, "length" | "width" | "bends">, cab: Pick<ResolvedCabinet, "back">, profile: CompanyProfile, backGroove = true): Operation[] {
   const c = profile.construction;
   const m = machiningOf(profile);
   const ops: Operation[] = [];
-  if (cab.back.kind === "inset") {
+  if (backGroove && cab.back.kind === "inset") {
     const y = r2(line.width - c.back.insetFromRear - cab.back.thickness / 2);
     ops.push({ kind: "groove", side: "top", x1: 0, y1: y, x2: r2(line.length), y2: y, width: r2(cab.back.thickness + m.grooveClearance), depth: c.back.grooveDepth, purpose: "back" });
   }
@@ -264,6 +267,11 @@ export function stripOperations(line: Pick<PartLine, "length" | "width" | "bends
   for (const b of line.bends ?? []) {
     for (let i = 0; i < b.kerfs; i++) {
       const x = r2(b.at + i * b.spacing);
+      // A wall bent into the front or the back: its kerfs run along it (depth-corners.ts).
+      if (b.across === "width") {
+        ops.push({ kind: "groove", side: "top", x1: 0, y1: x, x2: r2(line.length), y2: x, width: kerf, depth: b.depth, purpose: "kerf" });
+        continue;
+      }
       ops.push({ kind: "groove", side: "top", x1: x, y1: 0, x2: x, y2: r2(line.width), width: kerf, depth: b.depth, purpose: "kerf" });
     }
   }
@@ -341,6 +349,12 @@ function turnMachining({ piece, frame, operations }: PieceMachining): PieceMachi
   };
 }
 
+/** Whether a carcass wall curves into the back: the back ends beside the curve, so the wall has no groove for it. */
+const curvesBack = (cab: ResolvedCabinet, source: string): boolean => {
+  const w = ({ sideL: "left", sideR: "right", top: "top", bottom: "bottom" } as Record<string, WallSide>)[source.slice(cab.id.length + 1)];
+  return !!w && wallRadii(cab, w).back > 0;
+};
+
 /** Height of a tilted top's lower face at x (its outline's first edge). */
 function underFaceAt(p: PlacedPart, x: number): number {
   const [[x0, z0], [x1, z1]] = p.outline!.points as [[number, number], [number, number]];
@@ -387,6 +401,7 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
     };
   });
 
+  const lineOf = new Map(input.parts.map((l) => [l.id, unturned(l)]));
   const roundJoints = new Set(input.cabinets.flatMap((cab) => CABINET_CORNERS.filter((k) => cab.corners?.[k]).map((k) => `${cab.id}/${k.startsWith("top") ? "top" : "bottom"}|${cab.id}/${k.endsWith("Left") ? "sideL" : "sideR"}`)));
   const groupOf = (p: PlacedPart) => layout.parts.filter((q) => q.cabinetId === p.cabinetId && q.role === p.role && q.source === p.source);
   const normals = new Map<PlacedPart, V>(layout.parts.map((p) => [p, faceNormal(p, groupOf(p))]));
@@ -407,8 +422,11 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
     if (near(hi(face, a), lo(end, a))) { p = lo(end, a); s = 1; }
     else if (near(lo(face, a), hi(end, a))) { p = hi(end, a); s = -1; }
     else return;
-    const r0 = Math.max(lo(face, run), lo(end, run));
-    const r1 = Math.min(hi(face, run), hi(end, run));
+    // Only where the end is straight: not where the board is cut round by a curve in the depth.
+    const line = lineOf.get(end.partId);
+    const cutAt = (k: "x0y0" | "xLy0" | "x0yW" | "xLyW") => line?.cornerCuts?.[k]?.v ?? (end.role === "side" ? line?.rounded?.[k] : undefined) ?? 0;
+    const r0 = Math.max(lo(face, run), lo(end, run) + cutAt(s === 1 ? "x0y0" : "xLy0"));
+    const r1 = Math.min(hi(face, run), hi(end, run) - cutAt(s === 1 ? "x0yW" : "xLyW"));
     if (r1 - r0 <= 0) return;
     const mid = lo(end, th) + ext(end, th) / 2;
     const n = normalOf(end);
@@ -439,7 +457,7 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
    * A groove along the length of `p`, centred at `cross` on the width axis: on its machining face unless another face
    * normal is given, through from end to end unless it stops at `to` (a length coordinate, in cabinet coordinates).
    */
-  const grooveAlong = (p: PlacedPart | undefined, cross: number, width: number, depth: number, purpose: GroovePurpose, face?: V, to?: number) => {
+  const grooveAlong = (p: PlacedPart | undefined, cross: number, width: number, depth: number, purpose: GroovePurpose, face?: V, to?: number, from?: number) => {
     if (!p) return;
     if (p.tilt !== undefined && p.outline) {
       // A sloped top: along its lower face, from end to end.
@@ -458,7 +476,7 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
       return v;
     };
     const end = to === undefined ? hi(p, p.axes.length) : Math.min(to, hi(p, p.axes.length));
-    addGroove(p, { from: at(lo(p, p.axes.length)), to: at(end), dir: scale(n, -1), width, depth, purpose });
+    addGroove(p, { from: at(Math.max(from ?? -Infinity, lo(p, p.axes.length))), to: at(end), dir: scale(n, -1), width, depth, purpose });
   };
 
   for (const cab of input.cabinets) {
@@ -510,11 +528,17 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
     if (cab.back.kind === "inset") {
       const yc = (depth: number) => depth - c.back.insetFromRear - bt / 2;
       const groove = (p: PlacedPart | undefined, depth: number, face?: V, to?: number) => grooveAlong(p, yc(depth), bt + m.grooveClearance, c.back.grooveDepth, "back", face, to);
-      groove(sideL, runs[0]!.depth);
-      groove(sideR, runs[runs.length - 1]!.depth);
+      // Beside a curve into the back there is none, and across it only as long as the back (depth-corners.ts).
+      const curve = (w: WallSide) => wallRadii(cab, w).back;
+      const whole = runBack(cab, runs, 0, c.back)!;
+      const along = (p: PlacedPart | undefined, depth: number, cut: boolean, from: number, size: number) =>
+        grooveAlong(p, yc(depth), bt + m.grooveClearance, c.back.grooveDepth, "back", undefined, cut ? from + size : undefined, cut ? from : undefined);
+      const standing = !!(curve("top") || curve("bottom")), lying = !!(curve("left") || curve("right"));
+      if (!curve("left")) along(sideL, runs[0]!.depth, standing, whole.z, whole.height);
+      if (!curve("right")) along(sideR, runs[runs.length - 1]!.depth, standing, whole.z, whole.height);
       for (const r of runs) {
-        groove(board(r.top), r.depth);
-        groove(board(r.bottom), r.depth);
+        if (!curve("top")) along(board(r.top), r.depth, lying, whole.x, whole.width);
+        if (!curve("bottom")) along(board(r.bottom), r.depth, lying, whole.x, whole.width);
       }
       runs.forEach((r, k) => {
         if (k === 0) return;
@@ -558,17 +582,23 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
       // Shelf pins: front and rear rows on both boards of the opening.
       const sp = m.shelfPins;
       const adjustable = node.elements.filter((e): e is ResolvedShelf => e.type === "shelf" && e.mount === "adjustable");
-      for (const z of shelfPinHeights({ z: node.z, height: node.height, shelves: adjustable }, profile)) {
-        for (const y of [node.y + sp.frontDistance, node.y + node.depth - sp.rearDistance]) {
-          intoVertical(left, true, y, z, sp.diameter, sp.depth, "shelf_pin");
-          intoVertical(right, false, y, z, sp.diameter, sp.depth, "shelf_pin");
-        }
+      if (adjustable.length) {
+        const pins = shelfPinHoles(cab, node, profile);
+        for (const h of pins.left) intoVertical(left, true, h.y, h.z, sp.diameter, sp.depth, "shelf_pin");
+        for (const h of pins.right) intoVertical(right, false, h.y, h.z, sp.diameter, sp.depth, "shelf_pin");
       }
 
       const f = node.front;
       if (f && f.kind !== "panel" && f.boardId) {
         const flap = f.kind === "lift_up" || f.kind === "drop_down";
         const h = m.hinges;
+        // At the end of a curve in the depth, the hinges go on a post (depth-corners.ts), itself joined like an upright.
+        const post = (w: WallSide) => (f.posts?.includes(w) ? board(postSource(node.path, w)) : undefined);
+        for (const w of f.posts ?? []) {
+          const standing = w === "left" || w === "right";
+          joint(standing ? below : left, post(w));
+          joint(standing ? above : right, post(w));
+        }
         for (const leaf of f.leaves) {
           const door = find(flap ? "flap" : "door", `${f.path}/${flap ? "flap" : `door${leaf.suffix}`}`);
           if (!door) continue;
@@ -580,7 +610,7 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
             const freeLength = edges ? (hingedOnLeft ? edges.right : edges.left) : door.dz;
             const count = leafHinges(profile, f, hingeLength, door.dx, false).count;
             const cupX = hingedOnLeft ? lo(door, "x") + h.cupEdgeDistance : hi(door, "x") - h.cupEdgeDistance;
-            const vertical = hingedOnLeft ? left : right;
+            const vertical = post(hingedOnLeft ? "left" : "right") ?? (hingedOnLeft ? left : right);
             for (const zc of hingeCentres(hingeLength, count, h.endDistance, edges ? undefined : hingeClear(cab, f, leaf))) {
               // The plate screws into the hinge-side board: a hinge stays where its holes are on that board.
               const z = vertical ? onBoard(door.z + zc, vertical, "z", h.plateHoles === 2 ? h.plateHoleSpacing / 2 : 0, m.screwHoles.diameter / 2) : door.z + zc;
@@ -593,7 +623,7 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
             const atTop = leaf.hinge === "top";
             const count = leafHinges(profile, f, round1(door.dx), door.dx, true).count;
             const cupZ = atTop ? hi(door, "z") - h.cupEdgeDistance : lo(door, "z") + h.cupEdgeDistance;
-            const horizontal = atTop ? above : below;
+            const horizontal = post(atTop ? "top" : "bottom") ?? (atTop ? above : below);
             for (const xc of hingeCentres(door.dx, count, h.endDistance, hingeClear(cab, f, leaf))) {
               const x = horizontal ? onBoard(door.x + xc, horizontal, "x", h.plateHoles === 2 ? h.plateHoleSpacing / 2 : 0, m.screwHoles.diameter / 2) : door.x + xc;
               if (!f.glass) addBore(door, { at: [x, hi(door, "y"), cupZ], dir: [0, -1, 0], diameter: h.cupDiameter, depth: h.cupDepth, through: false, purpose: "hinge_cup" });
@@ -669,7 +699,7 @@ export function machineParts(input: { cabinets: ResolvedCabinet[]; parts: PartLi
   const pieces: PieceMachining[] = layout.parts.map((p) => {
     const frame = p.tilt !== undefined && p.outline ? tiltedFrame(p, normalOf(p)) : machiningFrame(p, normalOf(p));
     const line = lines.get(p.partId);
-    if (p.bent && line?.bends) return { piece: p, frame, operations: stripOperations(line, cabs.get(p.cabinetId)!, profile) };
+    if (p.bent && line?.bends) return { piece: p, frame, operations: stripOperations(line, cabs.get(p.cabinetId)!, profile, !curvesBack(cabs.get(p.cabinetId)!, p.source)) };
     const ops: Operation[] = [
       ...(bores.get(p) ?? []).map((b) => localBore(frame, p, b)),
       ...(grooves.get(p) ?? []).map((g) => localGroove(frame, g)),

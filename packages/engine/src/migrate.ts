@@ -14,7 +14,7 @@ import type { CabinetV1, ColumnV1, DesignV1Input, InsideV1, PartV1, SectionV1 } 
  * - Cabinet board overrides become the cabinet's `carcass` and `front` materials.
  * - A column's own outside height and depth (lower or shallower than the cabinet) are kept as they are.
  * - A sloped top becomes the slope of a top board between the sides; rounded corners carry over, and the overhanging
- *   top's rounded corners seen from above (`planCorners`) become its `plan`.
+ *   top's rounded corners seen from above (`planCorners`) become its `plan`; the cabinet's own (`verticalCorners`) its `planCorners`.
  * - Placement (x and height above the floor), fillers, fascia and the handles' direction and position carry over.
  * - A base becomes the cabinet's base; an overhang a top board on the sides that overhangs them.
  * - A section's `inside` becomes a split of the section's compartment (its door, if any, covers the split); parts are
@@ -73,6 +73,9 @@ function migrateColumn(col: Partial<ColumnV1>, j: number): Column {
   return out;
 }
 
+/** Corners by name, copied. */
+const copied = <T extends object>(o: T): T => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, { ...v }])) as T;
+
 function migrateCabinet(c: Partial<CabinetV1>): Cabinet {
   const out: Cabinet & Pick<CabinetV1, "fillers" | "fascia" | "worktop"> = { id: c.id as string, width: c.width as number, height: c.height as number, depth: c.depth as number, columns: (c.columns ?? []).map((col, j) => migrateColumn(col, j)) };
   if (c.name !== undefined) out.name = c.name;
@@ -85,6 +88,8 @@ function migrateCabinet(c: Partial<CabinetV1>): Cabinet {
   if (c.overhang !== undefined) out.top = { ...out.top, kind: "board", overhang: { ...c.overhang } };
   if (c.planCorners !== undefined) out.top = { ...out.top, kind: "board", plan: { ...c.planCorners } };
   if (c.corners !== undefined) out.corners = Object.fromEntries(Object.entries(c.corners).map(([k, v]) => [k, { ...v }]));
+  if (c.verticalCorners !== undefined) out.planCorners = copied(c.verticalCorners);
+  if (c.sideCorners !== undefined) out.sideCorners = copied(c.sideCorners);
   if (c.base !== undefined) out.base = { ...c.base };
   if (c.placement !== undefined) {
     out.placement = { x: c.placement.x, y: 0 };
@@ -128,6 +133,7 @@ export function migrateDesignPath(path: string, migrated: Pick<Design, "cabinets
   if (key === "frontBoardId") return `${head}.materials.front.boardId`;
   if (key === "slope") return [`${head}.top.slope`, ...parts.slice(3)].join(".");
   if (key === "planCorners") return [`${head}.top.plan`, ...parts.slice(3)].join(".");
+  if (key === "verticalCorners") return [`${head}.planCorners`, ...parts.slice(3)].join(".");
   if (key !== "columns") return [head, ...parts.slice(2)].join(".");
   if (parts[3] === undefined) return `${head}.columns`;
   const col = `${head}.columns.${parts[3]}`;
@@ -173,7 +179,8 @@ export function downgradeDesignPath(path: string, design: Pick<Design, "cabinets
   }
   if (key === "top" && parts[3] === "slope") return [`${head}.slope`, ...parts.slice(4)].join(".");
   if (key === "top" && parts[3] === "plan") return [`${head}.planCorners`, ...parts.slice(4)].join(".");
-  if (key === "corners") return [head, ...parts.slice(2)].join(".");
+  if (key === "planCorners") return [`${head}.verticalCorners`, ...parts.slice(3)].join(".");
+  if (key === "corners" || key === "sideCorners") return [head, ...parts.slice(2)].join(".");
   if (key === "top" && parts[3] === "overhang") return [`${head}.overhang`, ...parts.slice(4, 5)].join(".");
   if (key === "fillers" || key === "fascia") return head;
   if (["placement", "handle", "base"].includes(key)) return [head, ...parts.slice(2, 4)].join(".");
@@ -276,6 +283,8 @@ export function downgradeDesign(input: AnyDesignInput): DesignV1Input | null {
     if (top?.overhang) out.overhang = { ...top.overhang };
     if (top?.plan) out.planCorners = { ...top.plan };
     if (c.corners) out.corners = Object.fromEntries(Object.entries(c.corners).map(([k, v]) => [k, { ...v }]));
+    if (c.planCorners) out.verticalCorners = copied(c.planCorners);
+    if (c.sideCorners) out.sideCorners = copied(c.sideCorners);
     if (c.base) out.base = { ...c.base };
     if (m.carcass) out.carcassBoardId = m.carcass.boardId;
     if (m.front) out.frontBoardId = m.front.boardId;

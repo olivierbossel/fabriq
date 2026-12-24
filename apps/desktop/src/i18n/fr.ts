@@ -36,7 +36,7 @@ const _ = " ";
 const deg = (v: number, locale: string) => new Intl.NumberFormat(locale, { maximumFractionDigits: 1, useGrouping: false }).format(v);
 
 /** The name of a rounded corner in a message (corners.ts). */
-const cornerName = (c: string | number | undefined): string => ({ topLeft: "en haut à gauche", topRight: "en haut à droite", bottomLeft: "en bas à gauche", bottomRight: "en bas à droite", frontLeft: "avant gauche", frontRight: "avant droit", backLeft: "arrière gauche", backRight: "arrière droit", plan: "vu de dessus" } as Record<string, string>)[String(c)] ?? String(c);
+const cornerName = (c: string | number | undefined): string => ({ topLeft: "en haut à gauche", topRight: "en haut à droite", bottomLeft: "en bas à gauche", bottomRight: "en bas à droite", frontLeft: "avant gauche", frontRight: "avant droit", backLeft: "arrière gauche", backRight: "arrière droit", topFront: "avant haut", topBack: "arrière haut", bottomFront: "avant bas", bottomBack: "arrière bas", plan: "vu de dessus" } as Record<string, string>)[String(c)] ?? String(c);
 
 export const fr: Messages = {
   nav: {
@@ -198,9 +198,10 @@ export const fr: Messages = {
     },
     grainAlong: "dans la longueur",
     /** A curved piece (rounded corners): its kerf bends, its corners rounded seen on its face, or its curve. */
-    shape: (p: Pick<PartLine, "bends" | "rounded" | "curve">) => [
-      ...(p.bends ?? []).map((b) => `Pliage à rainures à ${deg(b.at, "fr-CH")}, R ${deg(b.radius, "fr-CH")} : ${b.kerfs} rainures tous les ${deg(b.spacing, "fr-CH")}, profondeur ${deg(b.depth, "fr-CH")}`),
+    shape: (p: Pick<PartLine, "bends" | "rounded" | "curve"> & Partial<Pick<PartLine, "cornerCuts">>) => [
+      ...(p.bends ?? []).map((b) => `Pliage à rainures à ${deg(b.at, "fr-CH")}${b.across ? " dans la largeur" : ""}, R ${deg(b.radius, "fr-CH")} : ${b.kerfs} rainures tous les ${deg(b.spacing, "fr-CH")}, profondeur ${deg(b.depth, "fr-CH")}`),
       ...(p.rounded ? [`Coins arrondis R ${[...new Set(Object.values(p.rounded))].map((r) => deg(r!, "fr-CH")).join(" / ")}`] : []),
+      ...(p.cornerCuts ? [Object.values(p.cornerCuts).map((c) => (c!.radius > 0 ? `Découpe à l’intérieur d’un arrondi R ${deg(c!.radius, "fr-CH")}` : `Encoche ${deg(c!.u, "fr-CH")} × ${deg(c!.v, "fr-CH")}`)).join(", ")] : []),
       ...(p.curve ? [`Arrondi R ${deg(p.curve.radius, "fr-CH")}`] : []),
     ].join("; "),
     cut: (c: AngledCut) => `${c.kind === "bevel" ? "Biseau" : "Coupe d’angle"} ${deg(c.angle, "fr-CH")}°, ${c.at === "end" ? "une extrémité" : c.at === "ends" ? "deux extrémités" : "un chant"}, côté court ${deg(c.short, "fr-CH")}`,
@@ -470,7 +471,7 @@ export const fr: Messages = {
     /** A part cut at an angle (under a sloped top). */
     angled: (angle: number) => `∠ ${deg(angle, "fr-CH")}°`,
     /** A curved part (rounded corners): its kerf bends, else its radius. */
-    curved: (p: Pick<PartLine, "bends" | "rounded" | "curve">): string | null => (p.bends?.length ? `⌒ ${p.bends.length} ${p.bends.length === 1 ? "pliage" : "pliages"}` : p.rounded || p.curve ? `⌒ R ${deg(Math.max(p.curve?.radius ?? 0, ...Object.values(p.rounded ?? {}).map((r) => r ?? 0)), "fr-CH")}` : null),
+    curved: (p: Pick<PartLine, "bends" | "rounded" | "curve"> & Partial<Pick<PartLine, "cornerCuts">>): string | null => (p.bends?.length ? `⌒ ${p.bends.length} ${p.bends.length === 1 ? "pliage" : "pliages"}` : p.rounded || p.curve || Object.values(p.cornerCuts ?? {}).some((c) => c!.radius > 0) ? `⌒ R ${deg(Math.max(p.curve?.radius ?? 0, ...Object.values(p.rounded ?? {}).map((r) => r ?? 0), ...Object.values(p.cornerCuts ?? {}).map((c) => c!.radius)), "fr-CH")}` : null),
     none: "Aucune pièce",
     lines: (n) => plural(n, "ligne", "lignes"),
     linesOf: (shown, total) => `${shown} sur ${total} lignes`,
@@ -506,6 +507,7 @@ export const fr: Messages = {
     flap: "Abattant",
     corner_block: "Bloc d’angle",
     bent_corner: "Angle cintré",
+    hinge_post: "Montant de charnières",
   },
 
   message: {
@@ -549,11 +551,15 @@ export const fr: Messages = {
         : p.with === "column_sizes" ? `L’arrondi ${at} demande des colonnes à la taille du caisson`
         : p.with === "removed" ? `L’arrondi ${at} relie un panneau retiré`
         : p.with === "thickness" ? `Un arrondi cintré (${at}) demande des panneaux de même épaisseur`
+        : p.with === "filler" ? `L’arrondi ${at} ne peut pas se trouver à côté d’un fileur${_}: celui-ci demande un chant avant droit`
+        : p.with === "skirting" ? `L’arrondi ${at} demande un caisson sans découpe de plinthe murale`
+        : p.with === "meets" ? `L’arrondi ${at} rejoint un arrondi d’une autre vue au même coin du meuble${_}: l’un des deux reste droit`
+        : p.with === "two_ways" ? `L’arrondi ${at} cintrerait un panneau dans deux sens${_}: faites les deux arrondis en bloc massif ou en contreplaqué cintré`
         : p.with === "closed" ? `Quatre angles cintrés au trait de scie ne se coupent pas dans une seule pièce${_}: l’un reste droit`
         : "Les angles arrondis vus de dessus demandent un dessus qui déborde des côtés";
     },
     corner_radius: (p) => `Arrondi ${cornerName(p.corner)} de ${p.radius} mm${_}: de ${p.min} à ${p.max} mm`,
-    corner_clash: (p) => `Rien ne peut se trouver dans l’arrondi ${cornerName(p.corner)}, rond à l’intérieur${_}: déplacez-le, ou faites un petit arrondi en bloc massif (angle droit à l’intérieur jusqu’à environ deux fois l’épaisseur du panneau)`,
+    corner_clash: (p) => `Cet élément est dans l’arrondi ${cornerName(p.corner)}${_}: déplacez-le, réduisez l’arrondi, ou faites-en un petit bloc massif (angle droit à l’intérieur jusqu’à environ deux fois l’épaisseur du panneau)`,
     front_in_curve: (p) => `La porte reste carrée à l’arrondi ${cornerName(p.corner)}, rond à l’intérieur${_}: son angle entre dans l’arrondi. Laissez-la suivre la courbe, ou faites-en une porte en applique`,
     corner_joints: (p) => `${p.joints} assemblages aux arrondis${_}: collés ou fixés à la main, sans perçage`,
     kerf_radius_tight: (p) => `Cintrage serré (${cornerName(p.corner)}, ${p.radius} mm)${_}: dès ${p.min} mm il se plie sans risque`,

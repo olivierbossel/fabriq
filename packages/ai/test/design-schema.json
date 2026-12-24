@@ -154,6 +154,176 @@
               }
             }
           },
+          "verticalCorners": {
+            "type": "object",
+            "properties": {
+              "frontLeft": {
+                "type": "object",
+                "properties": {
+                  "radius": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "block",
+                      "kerf",
+                      "bent"
+                    ]
+                  }
+                },
+                "required": [
+                  "radius"
+                ]
+              },
+              "frontRight": {
+                "type": "object",
+                "properties": {
+                  "radius": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "block",
+                      "kerf",
+                      "bent"
+                    ]
+                  }
+                },
+                "required": [
+                  "radius"
+                ]
+              },
+              "backLeft": {
+                "type": "object",
+                "properties": {
+                  "radius": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "block",
+                      "kerf",
+                      "bent"
+                    ]
+                  }
+                },
+                "required": [
+                  "radius"
+                ]
+              },
+              "backRight": {
+                "type": "object",
+                "properties": {
+                  "radius": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "block",
+                      "kerf",
+                      "bent"
+                    ]
+                  }
+                },
+                "required": [
+                  "radius"
+                ]
+              }
+            }
+          },
+          "sideCorners": {
+            "type": "object",
+            "properties": {
+              "topFront": {
+                "type": "object",
+                "properties": {
+                  "radius": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "block",
+                      "kerf",
+                      "bent"
+                    ]
+                  }
+                },
+                "required": [
+                  "radius"
+                ]
+              },
+              "topBack": {
+                "type": "object",
+                "properties": {
+                  "radius": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "block",
+                      "kerf",
+                      "bent"
+                    ]
+                  }
+                },
+                "required": [
+                  "radius"
+                ]
+              },
+              "bottomFront": {
+                "type": "object",
+                "properties": {
+                  "radius": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "block",
+                      "kerf",
+                      "bent"
+                    ]
+                  }
+                },
+                "required": [
+                  "radius"
+                ]
+              },
+              "bottomBack": {
+                "type": "object",
+                "properties": {
+                  "radius": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "block",
+                      "kerf",
+                      "bent"
+                    ]
+                  }
+                },
+                "required": [
+                  "radius"
+                ]
+              }
+            }
+          },
           "placement": {
             "type": "object",
             "properties": {

@@ -1,6 +1,7 @@
 import type { ResolvedCabinet, ResolvedColumn } from "./normalize.ts";
 import { round1 } from "./units.ts";
 import { carcassThickness } from "./board-thickness.ts";
+import { wallRadii } from "./depth-corners.ts";
 
 /**
  * Columns of their own height or depth (design.md of `column-sizes`): the carcass in runs.
@@ -134,8 +135,16 @@ export function runBack(cab: ResolvedCabinet, runs: readonly ColumnRun[], k: num
     if (r.depth === next.depth) return face + (into * tu) / 2;
     return face + into * tu;
   };
-  const x = edge("left");
-  const width = edge("right") - x;
+  // Beside a curve into the back, the back starts where the curve ends.
+  const bl = wallRadii(cab, "left").back, br = wallRadii(cab, "right").back;
+  const rt = wallRadii(cab, "top").back, rb = wallRadii(cab, "bottom").back;
+  const x = bl || edge("left");
+  const width = (br ? cab.width - br : edge("right")) - x;
+  if (rt || rb) {
+    const z0 = cab.baseHeight + (rb || (inset ? tb - gd : 0));
+    const z1 = cab.baseHeight + r.carcassHeight - (rt || (inset && r.top !== null ? tt - gd : 0));
+    return { x, width, z: z0, height: z1 - z0, y: inset ? r.depth - c.insetFromRear - cab.back.thickness : r.sideDepth };
+  }
   if (inset) {
     const height = r.top === null ? r.carcassHeight - tb + gd : r.carcassHeight - (tb + tt) + 2 * gd;
     return { x, width, z: cab.baseHeight + tb - gd, height, y: r.depth - c.insetFromRear - cab.back.thickness };

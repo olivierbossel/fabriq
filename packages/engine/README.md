@@ -91,7 +91,7 @@ Every cost line has a category, label, quantity, unit, unit cost, total and `ref
 | Category | Formula |
 |---|---|
 | `material` | Per board, by the profile's `nesting.mode`. **`area`** (default): net area × (1 + waste factor) × sheet price ÷ sheet area; boards with `chargeFullSheets`: estimated sheets × sheet price, sheets = area with waste ÷ usable sheet area (after trim), rounded up. **`optimised`**: from the cutting plan (below): boards with `chargeFullSheets` pay the plan's sheets × sheet price; other boards (sheets × sheet area − reusable offcut area × `nesting.offcutCredit`) × price per m². Without a plan (see `createQuote`'s resolver) the line is the area estimate with `details.estimated = 1`. `details` give `netM2`, `sheets`, `usage` and, from a plan, `offcutM2` and `nested = 1`. |
-| `edging` | Per band: banded metres × price per metre. `details.edges` counts banded edges. |
+| `edging` | Per band: banded metres × price per metre. The metres follow the rounded corners of a piece (`bandLength`, depth-corners.ts), and stop where it is cut away behind a curve. `details.edges` counts banded edges. |
 | `machine` | Minutes ÷ 60 × hourly rate. Panel saw: per piece + per metre of length + width (a proxy for shared cuts). Edge bander: per banded piece + per banded edge (`perOperationMin`) + per metre. CNC/drill: per machined piece + per operation (holes, hinge cups, grooves). Assembly: per piece + the hardware's mounting time. |
 | `hardware` | Unit price × quantity, all cabinets together. |
 | `fixed` | Per order once, per cabinet once per cabinet. |
@@ -160,6 +160,7 @@ Units: lengths in mm, money in the profile's cost currency, times in minutes.
 ## Part conventions
 
 - `length` is the main axis of the part: the grain direction when the board has one (height for sides, uprights and doors; width for tops, shelves and drawer fronts).
+- A piece cut to clear a curve in the depth has `cornerCuts` (depth-corners.ts), by corner of its own frame: an arc of `radius` about the point `u` in along its length and `v` in across its width, or a square notch u × v (`radius` 0). `rounded` is a corner simply rounded. `cutRect` draws both.
 - `edges.length1` is the visible front edge of carcass parts, `length2` the back edge, `width1` / `width2` the ends (the left / right ends of a board lying left to right). Which edges are banded, and with which band, is `edging.ts`:
   - each kind of piece follows its rule: `construction.edging[role]` in the profile, edge by edge, each `"none"`, `"carcass"`, `"front"` (the two bands of `construction`) or `{ band }`; what it leaves out follows `BUILT_IN_EDGING` (carcass boards and shelves on their front edge, fronts, fillers, fascia and worktop on all four, backs, glass and drawer bottoms on none);
   - then the automatic cases: the back edge of a double-sided cabinet's boards, the overhanging sides of a top on the sides, nothing on glass or the rear plinth board;
@@ -167,3 +168,13 @@ Units: lengths in mm, money in the profile's cost currency, times in minutes.
 - The pieces of the unit have the board of their cabinet (fascia and fillers: the front board; the plinth front board: the carcass board), or one of their own: a fascia's, a filler's or a worktop's `material`, the plinth front's `base.material` on the cabinet it is named after (kept as the board moves, is cut or joined; the rear plinth board stays on the carcass board). `setUnitPieceBoard(design, id, boardId | undefined)` sets it and keeps the piece's finish; `unitPieceBoard` reads it. Version 1 has none for a fascia, a filler or a plinth.
 - `thickness` is the piece's board's. Each kind of piece (`THICKNESS_KINDS`: side, top, bottom, upright, divider, shelf, back) can have its own, `Cabinet.thicknesses` over the profile's `construction.thicknesses` (`board-thickness.ts`). A thickness other than its board's takes the same panel at that thickness (`boardAt`: same supplier reference, else same generic type), or keeps its board with a blocking `no_board_at_thickness`; `thicknessesOf` lists the thicknesses on offer, `missingPanel` the generic panel to add. A divider or a shelf of a board of its own keeps its thickness. The geometry follows each kind: inner width from the sides and uprights, inner height from the bottom and top, overlay fronts from the board they cover (`carcassPiece` reads a resolved cabinet's). Version 1 has no thicknesses.
 - `operations` counts holes, hinge cups and grooves per piece, for machine time.
+
+## Rounded corners
+
+A cabinet's twelve outer edges can be round, in three views: `corners` (from the front: the top or bottom into a side, corners.ts), `planCorners` (from above: a side into the front or back) and `sideCorners` (from the side: the top or bottom into the front or back), the last two in depth-corners.ts. Each has a radius and a method: `block` (solid, square inside up to about twice the board's thickness), `kerf` (the board itself, grooved and bent) or `bent` (a bought shell).
+
+- A wall (a side, the top or the bottom) stops `radius` from the front or back, and its curved piece ends flush with that plane, `radius` from the wall's outer face. What lies across is cut round inside the curve. In the side view the sides themselves are cut round.
+- Fronts start where the curve ends. A door or flap that hinges there gets a `hinge_post` behind it, at least 100 mm deep, which takes the hinge plates.
+- Feet and plinth boards stay under the flat part of the bottom (`footInsets`), shelf pins on the flat part of the sides (`shelfPinHoles`), handles off a leaf's rounded corners (`placeHandle`), the back between the curves.
+- What cannot follow is a blocking `corner_clash`: an upright, a divider, a drawer, a pull-out, a rail or a fixed shelf in the curve, a half-depth shelf its side cannot hold, a door narrower than the curve.
+- `corner_unsupported` says why a corner stays square: `slope`, `column_sizes`, `no_top`, `overhang`, `removed`, `filler`, `skirting`, `thickness`, `closed`, `meets` (two views' curves at the same point of the cabinet) or `two_ways` (a kerf-bent board curved in two views).

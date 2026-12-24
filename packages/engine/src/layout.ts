@@ -8,7 +8,8 @@ import type { CompanyProfile } from "./profile.ts";
 import { ceilingAt, leafEdges, slopedBackEdges, slopeOf, topAt } from "./slope.ts";
 import { carcassThickness } from "./board-thickness.ts";
 import { CABINET_CORNERS } from "./design.ts";
-import { backRounded, blockOutline, cornerSource, frontRounded, kerfStrips, radiusAt, roundedOf, roundedRect, shellOutline, stripGeometry, type Rounded } from "./corners.ts";
+import { bentWall, bentWalls, cutRect, depthCorner, depthCornerSource, DEPTH_CORNERS, depthPiece, postBox, postSource, turnCuts, wallRadii, WALL_BOARD, type DepthSection } from "./depth-corners.ts";
+import { backRounded, blockOutline, cornerSource, frontRounded, kerfStrips, radiusAt, roundedOf, roundedRect, shellOutline, stripGeometry, turnRounded, type Rounded } from "./corners.ts";
 
 /**
  * Part layout: where every piece of the parts list sits, in millimetres.
@@ -76,12 +77,12 @@ export interface PlacedCut {
 
 /** What a shaped piece adds to its placement (cabinet coordinates before the cabinet's offset and turn). */
 interface Shape {
-  /** Across y unless said: points (x, z); across z: points (x, y). */
-  along?: "y" | "z";
+  /** Across y unless said: points (x, z); across z: points (x, y); across x: points (y, z). */
+  along?: Axis;
   outline: Array<[number, number]>;
   bent?: true;
   /** Bounding box in x and z, for a tilted piece whose box is not its part line's size. */
-  box?: { x: number; z: number; dx: number; dz: number };
+  box?: { x: number; z: number; dx: number; dz: number; y?: number; dy?: number };
   tilt?: number;
 }
 
@@ -175,6 +176,16 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
         z = shape.box.z;
         s.x = shape.box.dx;
         s.z = shape.box.dz;
+        if (shape.box.y !== undefined) y = shape.box.y;
+        if (shape.box.dy !== undefined) s.y = shape.box.dy;
+      }
+      // A board cut round by the cabinet's curves in the depth (depth-corners.ts): its line says where, in its usual frame.
+      if (!shape && (line.cornerCuts || line.rounded)) {
+        const cuts = line.cornerCuts ? (line.turned ? turnCuts(line.cornerCuts) : line.cornerCuts) : {};
+        const rounded = line.rounded ? (line.turned ? turnRounded(line.rounded) : line.rounded) : {};
+        const lying = usual.thickness === "z";
+        const o = lying ? cutRect(x, y, x + s.x, y + s.y, cuts, rounded) : cutRect(z, y, z + s.z, y + s.y, cuts, rounded).map(([a, b]): [number, number] => [b, a]);
+        shape = lying ? { along: "z", outline: o } : { along: "x", outline: o };
       }
       const p: PlacedPart = {
         partId: line.id, role, cabinetId: cab.id, boardId: line.boardId, source,
@@ -183,6 +194,8 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
       if (shape) {
         p.outline = shape.along === "z"
           ? { along: "z", points: shape.outline.map(([px, py]) => [ox + px, oy === 0 ? py : oy + py]) }
+          : shape.along === "x"
+          ? { along: "x", points: shape.outline.map(([py, pz]) => [oy === 0 ? py : oy + py, pz + oz]) }
           : { along: "y", points: shape.outline.map(([px, pz]) => [ox + px, pz + oz]) };
         if (shape.tilt !== undefined) p.tilt = shape.tilt;
         if (shape.bent) p.bent = true;
@@ -214,8 +227,27 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
     // Rounded corners (corners.ts): the boards stop where a curve starts; a block, a shell or a bent strip fills it.
     const rc = (k: (typeof CABINET_CORNERS)[number]) => radiusAt(cab, k);
     const inset = (k: (typeof CABINET_CORNERS)[number]) => (cab.corners?.[k] ? rc(k) - t : 0);
-    place("side", `${cab.id}/sideL`, VERTICAL_X, () => [0, 0, B + rc("bottomLeft")], g ? standing(0, B, outer, t) : undefined);
-    place("side", `${cab.id}/sideR`, VERTICAL_X, (s) => [W - s.x, 0, B + rc("bottomRight")], g ? standing(W - t, B, outer, t) : undefined);
+    const front = { left: wallRadii(cab, "left").front, right: wallRadii(cab, "right").front, top: wallRadii(cab, "top").front, bottom: wallRadii(cab, "bottom").front };
+    // The curves in the depth (depth-corners.ts): kerf-bent walls, solid blocks and bent shells.
+    const curvedPiece = (p: DepthSection): Shape => {
+      const [us, vs] = [p.outline.map((q) => q[0]), p.outline.map((q) => q[1])];
+      const [u0, u1, v0, v1] = [Math.min(...us), Math.max(...us), Math.min(...vs), Math.max(...vs)];
+      return { along: p.along, outline: p.outline, box: p.along === "z"
+        ? { x: u0, dx: u1 - u0, y: v0, dy: v1 - v0, z: p.from, dz: p.length }
+        : { y: u0, dy: u1 - u0, z: v0, dz: v1 - v0, x: p.from, dx: p.length } };
+    };
+    for (const w of bentWalls(cab)) {
+      const role = w === "left" || w === "right" ? "side" : w;
+      place(role, `${cab.id}/${WALL_BOARD[w]}`, role === "side" ? VERTICAL_X : HORIZONTAL, () => [0, 0, 0], { ...curvedPiece(bentWall(cab, w, { spacing: c.corners.kerfSpacing, skin: c.corners.kerfSkin })), bent: true });
+    }
+    for (const k of DEPTH_CORNERS) {
+      const corner = depthCorner(cab, k);
+      if (!corner || corner.method === "kerf") continue;
+      const p = depthPiece(cab, k);
+      place(corner.method === "block" ? "corner_block" : "bent_corner", `${cab.id}/${depthCornerSource(k)}`, p.along === "z" ? VERTICAL_X : HORIZONTAL, () => [0, 0, 0], curvedPiece(p));
+    }
+    place("side", `${cab.id}/sideL`, VERTICAL_X, () => [0, front.left, B + rc("bottomLeft")], g ? standing(0, B, outer, t) : undefined);
+    place("side", `${cab.id}/sideR`, VERTICAL_X, (s) => [W - s.x, front.right, B + rc("bottomRight")], g ? standing(W - t, B, outer, t) : undefined);
     if (cab.top.kind === "on") {
       const o = cab.top.overhang;
       const r = roundedOf(cab.top.plan);
@@ -242,9 +274,9 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
           const hi = Math.max(outer(x0), outer(x1));
           shape = { outline: [[x0, ceil(x0)], [x1, ceil(x1)], [x1, outer(x1)], [x0, outer(x0)]], box: { x: x0, z: lo, dx: r.width, dz: hi - lo }, tilt: Math.sign(g.grade) * g.angle };
         }
-        place("top", r.top, HORIZONTAL, (s) => [r.x + inset("topLeft"), 0, r.height - s.z], shape);
+        place("top", r.top, HORIZONTAL, (s) => [r.x + inset("topLeft"), front.top, r.height - s.z], shape);
       }
-      place("bottom", r.bottom, HORIZONTAL, () => [r.x + inset("bottomLeft"), 0, B]);
+      place("bottom", r.bottom, HORIZONTAL, () => [r.x + inset("bottomLeft"), front.bottom, B]);
     }
     for (const col of cab.columns.slice(1)) {
       const u = uprightOf(cab, runs, col.index);
@@ -264,7 +296,7 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
       for (let k = 0, x = cab.plinthFront.x; peek("plinth", src); k++) place("plinth", src, FACING, (s) => [x + k * s.x, cab.base.setback, 0]);
     }
     // The rear plinth board stands under the back of the shallowest column.
-    const rear = Math.min(...cab.columns.map((col) => columnSize(cab, col).depth));
+    const rear = Math.min(...cab.columns.map((col) => columnSize(cab, col).depth)) - wallRadii(cab, "bottom").back;
     for (let k = 0; !cab.plinthRearIn && peek("plinth", `${cab.id}/plinthRear`); k++) place("plinth", `${cab.id}/plinthRear`, FACING, (s) => [(cab.plinthRearRun?.x ?? 0) + k * s.x, rear - s.y, 0]);
     if (cab.fillerIds?.left) place("filler", unitSource(cab.fillerIds.left), DOOR, (s) => [-s.x, -s.y, B]);
     if (cab.fillerIds?.right) place("filler", unitSource(cab.fillerIds.right), DOOR, (s) => [W, -s.y, B]);
@@ -307,6 +339,10 @@ export function layoutParts(input: { cabinets: ResolvedCabinet[]; parts: PartLin
         }
       }
       const f = node.front;
+      for (const w of f?.posts ?? []) {
+        const p = postBox(cab, node, w);
+        place("hinge_post", postSource(node.path, w), w === "left" || w === "right" ? VERTICAL_X : HORIZONTAL, () => [p.x, p.y, p.z]);
+      }
       if (f) {
         const role: PartRole = f.kind === "panel" ? "front_panel" : f.kind === "lift_up" || f.kind === "drop_down" ? "flap" : "door";
         const name = role === "front_panel" ? "panel" : role === "flap" ? "flap" : "door";

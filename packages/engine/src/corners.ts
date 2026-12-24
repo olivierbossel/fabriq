@@ -103,7 +103,7 @@ function fromCorner(cab: Pick<ResolvedCabinet, "width" | "height" | "baseHeight"
 }
 
 /** The quarter arc of radius `r` from the corner's top or bottom board (u = R, v = R − r) to its side (u = R − r, v = R), centre (R, R). */
-function quarter(R: number, r: number, toSide: boolean): Array<[number, number]> {
+export function arcOutline(R: number, r: number, toSide: boolean): Array<[number, number]> {
   const n = Math.max(8, Math.ceil(90 / 3));
   return Array.from({ length: n + 1 }, (_, i) => {
     const a = ((toSide ? i : n - i) / n) * (Math.PI / 2);
@@ -112,7 +112,7 @@ function quarter(R: number, r: number, toSide: boolean): Array<[number, number]>
 }
 
 /** Keeps the outline counter-clockwise in (x, z) (a mirrored corner flips it). */
-function ccw(points: Array<[number, number]>): Array<[number, number]> {
+export function ccw(points: Array<[number, number]>): Array<[number, number]> {
   let area = 0;
   for (let i = 0; i < points.length; i++) {
     const [x0, z0] = points[i]!;
@@ -143,7 +143,7 @@ export function blockOutline(cab: ResolvedCabinet, c: CabinetCorner): Array<[num
   if (!blockSquareInside(r, ts)) return shellOutline(cab, c);
   const th = carcassThickness(cab, isTop(c) ? "top" : "bottom");
   const at = fromCorner(cab, c);
-  const pts: Array<[number, number]> = [[0, r], [ts, r], [ts, th], [r, th], ...quarter(r, r, true).slice(0, -1)];
+  const pts: Array<[number, number]> = [[0, r], [ts, r], [ts, th], [r, th], ...arcOutline(r, r, true).slice(0, -1)];
   return ccw(dedupe(pts.map(([u, v]) => at(u, v))));
 }
 
@@ -152,11 +152,11 @@ export function shellOutline(cab: ResolvedCabinet, c: CabinetCorner): Array<[num
   const r = radiusAt(cab, c);
   const t = cab.thickness;
   const at = fromCorner(cab, c);
-  const pts: Array<[number, number]> = [...quarter(r, r, true), ...quarter(r, r - t, false)];
+  const pts: Array<[number, number]> = [...arcOutline(r, r, true), ...arcOutline(r, r - t, false)];
   return ccw(dedupe(pts.map(([u, v]) => at(u, v))));
 }
 
-const dedupe = (pts: Array<[number, number]>): Array<[number, number]> =>
+export const dedupe = (pts: Array<[number, number]>): Array<[number, number]> =>
   pts.filter((p, i) => {
     const q = pts[(i + pts.length - 1) % pts.length]!;
     return Math.abs(p[0] - q[0]) > 1e-6 || Math.abs(p[1] - q[1]) > 1e-6;
@@ -259,10 +259,19 @@ export interface Bend {
   radius: number;
   /** Degrees. */
   angle: 90;
+  /** Bent across the piece's width instead of its length: a wall that curves into the front or the back (depth-corners.ts). */
+  across?: "width";
   /** The kerfs: how many, how far apart, how deep (the board less the skin left under them). */
   kerfs: number;
   spacing: number;
   depth: number;
+}
+
+/** The bend of radius `r` that starts `at` mm along a board `t` thick, with its kerfs. */
+export function bendOf(at: number, r: number, t: number, kerf: { spacing: number; skin: number }): Bend {
+  const length = bendLength(r, t);
+  const kerfs = Math.max(2, Math.ceil(length / kerf.spacing - 1e-9) + 1);
+  return { at: round1(at), length: round1(length), radius: r, angle: 90, kerfs, spacing: round1(length / (kerfs - 1)), depth: round1(t - kerf.skin) };
 }
 
 /**
@@ -286,10 +295,8 @@ export function stripGeometry(cab: ResolvedCabinet, s: KerfStrip, kerf: { spacin
     const a = cornerArc(cab, c);
     outer.push(...arcPoints(a.cx, a.cz, r, a.from, a.to).slice(1, -1));
     inner.push(...arcPoints(a.cx, a.cz, r - t, a.from, a.to).slice(1, -1));
-    const length = bendLength(r, t);
-    const kerfs = Math.max(2, Math.ceil(length / kerf.spacing - 1e-9) + 1);
-    bends.push({ at: round1(at), length: round1(length), radius: r, angle: 90, kerfs, spacing: round1(length / (kerfs - 1)), depth: round1(t - kerf.skin) });
-    at += length;
+    bends.push(bendOf(at, r, t, kerf));
+    at += bendLength(r, t);
   });
   return { length: at, bends, outline: ccw(dedupe([...outer, ...inner.reverse()]).map(([x, z]) => [round6(x), round6(z)])) };
 }
@@ -326,8 +333,9 @@ export function leafCorners(
 }
 
 /** The radius of the cabinet's rounded bottom corner on `side`, else 0: the plinth and the feet keep clear of it. */
-export function bottomInset(cab: Pick<ResolvedCabinet, "corners">, side: "left" | "right"): number {
-  return cab.corners?.[side === "left" ? "bottomLeft" : "bottomRight"]?.radius ?? 0;
+export function bottomInset(cab: Pick<ResolvedCabinet, "corners" | "planCorners">, side: "left" | "right", end: "front" | "back" = "front"): number {
+  const above = cab.planCorners?.[side === "left" ? (end === "front" ? "frontLeft" : "backLeft") : end === "front" ? "frontRight" : "backRight"];
+  return Math.max(cab.corners?.[side === "left" ? "bottomLeft" : "bottomRight"]?.radius ?? 0, above?.radius ?? 0);
 }
 
 /**

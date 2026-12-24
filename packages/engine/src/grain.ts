@@ -3,6 +3,7 @@ import type { PartEdges, PartLine, RawPart } from "./parts.ts";
 import { ownersOf, pieceKey, pieceOfEntry, withTurned, type PieceRef } from "./pieces.ts";
 import { unitSource } from "./trims.ts";
 import { turnRounded } from "./corners.ts";
+import { turnCuts } from "./depth-corners.ts";
 
 /**
  * The grain of a piece. A piece's length IS its grain direction, everywhere: the parts list, the cutting plan, the 3D
@@ -26,7 +27,7 @@ export const isTurned = (keys: readonly string[] | undefined, p: PieceRef): bool
 export const canTurn = (p: Pick<RawPart, "cuts"> & Partial<Pick<RawPart, "bends" | "curve">>, boardKind: string | undefined): boolean =>
   boardKind !== "glass" && !p.cuts?.some((c) => c.at === "ends") && !p.bends && !p.curve;
 
-type Turnable = Pick<RawPart, "length" | "width" | "edges" | "cuts" | "turned"> & Partial<Pick<RawPart, "rounded">>;
+type Turnable = Pick<RawPart, "length" | "width" | "edges" | "cuts" | "turned"> & Partial<Pick<RawPart, "rounded" | "cornerCuts">>;
 
 const swapEdges = (e: PartEdges): PartEdges => ({ length1: e.width1, length2: e.width2, width1: e.length1, width2: e.length2 });
 
@@ -36,6 +37,7 @@ export function turnPart<T extends Turnable>(p: T): T {
   const out = { ...rest, length: p.width, width: p.length, edges: swapEdges(p.edges) } as T;
   if (p.cuts) out.cuts = p.cuts.map((c) => (c.at === "ends" ? c : { ...c, at: c.at === "end" ? "edge" : "end" }));
   if (p.rounded) out.rounded = turnRounded(p.rounded);
+  if (p.cornerCuts) out.cornerCuts = turnCuts(p.cornerCuts);
   if (!turned) out.turned = true;
   return out;
 }

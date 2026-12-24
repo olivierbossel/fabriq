@@ -204,7 +204,7 @@ function faceNormal(p: PlacedPart, group: PlacedPart[]): V {
   const t = UNIT[p.axes.thickness];
   switch (p.role) {
     case "side": return p.source.endsWith("/sideL") ? t : scale(t, -1);
-    case "upright": case "divider": case "corner_block": case "bent_corner": return scale(t, -1); // roles added later (corners.ts)
+    case "upright": case "divider": case "hinge_post": case "corner_block": case "bent_corner": return scale(t, -1); // roles added later (corners.ts)
     case "top": case "fixed_shelf": case "worktop": return scale(t, -1);
     case "bottom": case "adjustable_shelf": case "glass_shelf": case "pullout_shelf": case "drawer_bottom": return t;
     case "back": return scale(t, -1);

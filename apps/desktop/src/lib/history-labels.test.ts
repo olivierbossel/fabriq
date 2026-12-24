@@ -41,6 +41,8 @@ describe("names of the changes of the furniture", () => {
 
   it("the rounded corners of a cabinet", () => {
     expect(edited((d) => { d.cabinets[0]!.corners = { topLeft: { radius: 60 } }; }).text).toMatch(/· Corners/);
+    expect(edited((d) => { d.cabinets[0]!.planCorners = { frontLeft: { radius: 60 } }; }).text).toMatch(/· Corners/);
+    expect(edited((d) => { d.cabinets[0]!.sideCorners = { topFront: { radius: 60 } }; }).text).toMatch(/· Corners/);
   });
 
   it("the edges of a piece", () => {

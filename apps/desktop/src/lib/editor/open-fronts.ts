@@ -190,17 +190,33 @@ export function furnitureBoxes(layout: PartLayout, motions: ReadonlyMap<string, 
 const cabinetOf = (source: string) => source.split("/")[0]!;
 
 /**
- * The boxes a piece is checked with: its box, or for a piece shaped seen from the front (a curved block, shell or
+ * The boxes a piece is checked with: its box, or for a shaped piece (a curved block, shell or
  * kerf-bent strip, a door that follows a curve, a piece under a sloped top) one thin box along each edge of its outline,
- * through its depth. Its bounding box would take the whole corner square: an inset door, inside it already, could not
+ * through its extent across it. Its bounding box would take the whole corner square: an inset door, inside it already, could not
  * move. Whatever crosses the piece crosses one of its faces.
  */
 export function partOBBs(p: Pick<PlacedPart, "x" | "y" | "z" | "dx" | "dy" | "dz" | "outline">): OBB[] {
   const center: Vec3 = [p.x + p.dx / 2, p.z + p.dz / 2, -(p.y + p.dy / 2)];
   const size: Vec3 = [p.dx, p.dz, p.dy];
-  if (p.outline?.along !== "y" || p.outline.points.length < 3) return [{ c: center, u: IDENTITY, e: [size[0] / 2, size[1] / 2, size[2] / 2] }];
+  if (!p.outline || p.outline.points.length < 3) return [{ c: center, u: IDENTITY, e: [size[0] / 2, size[1] / 2, size[2] / 2] }];
   const pts = p.outline.points;
   const out: OBB[] = [];
+  const along = p.outline.along;
+  if (along !== "y") {
+    // Seen from above (x and y) or from the side (y and z): the depth runs away from the viewer (scene z = −y).
+    for (let i = 0; i < pts.length; i++) {
+      const [a1, b1] = pts[i]!;
+      const [a2, b2] = pts[(i + 1) % pts.length]!;
+      const len = Math.hypot(a2 - a1, b2 - b1);
+      if (len < 1e-6) continue;
+      const [ua, ub] = [(a2 - a1) / len, (b2 - b1) / len];
+      const [a, b] = [(a1 + a2) / 2, (b1 + b2) / 2];
+      out.push(along === "z"
+        ? { c: [a, center[1], -b], u: [[ua, 0, -ub], [0, 1, 0], [ub, 0, ua]], e: [len / 2, size[1] / 2, EDGE_HALF] }
+        : { c: [center[0], b, -a], u: [[1, 0, 0], [0, ub, -ua], [0, ua, ub]], e: [size[0] / 2, len / 2, EDGE_HALF] });
+    }
+    return out;
+  }
   for (let i = 0; i < pts.length; i++) {
     const [x1, z1] = pts[i]!;
     const [x2, z2] = pts[(i + 1) % pts.length]!;

@@ -1,4 +1,4 @@
-import { blockOutline, frontRounded, roundedRect, cornerSource, CABINET_CORNERS, hasCorners, kerfStrips, radiusAt, shellOutline, stripGeometry, ceilingAt, handleSegment, placeHandle, type HandlePlace, columnRuns, leafEdges, slopeOf, topAt, unitSource, uprightOf, type FrontKind, type ResolvedCabinet, type ResolvedDrawerFront, type ResolvedHandle, type ResolvedNode, carcassThickness } from "@timbr/engine";
+import { depthCorner, depthCornerSource, cabinetNodes, depthPiece, hasDepthCorners, postBox, postSource, wallRadii, WALL_BOARD, WALLS, WALL_CORNERS, blockOutline, frontRounded, roundedRect, cornerSource, CABINET_CORNERS, hasCorners, kerfStrips, radiusAt, shellOutline, stripGeometry, ceilingAt, handleSegment, placeHandle, type HandlePlace, columnRuns, leafEdges, slopeOf, topAt, unitSource, uprightOf, type FrontKind, type ResolvedCabinet, type ResolvedDrawerFront, type ResolvedHandle, type ResolvedNode, carcassThickness } from "@timbr/engine";
 
 /**
  * The front elevation of a resolved cabinet as shapes in mm (x from the left outer face, z up from the floor): what the
@@ -221,7 +221,12 @@ export function elevationGeometry(c: ResolvedCabinet, _doorGap?: number): Elevat
     }),
   ];
 
-  return { carcass: kept(c, hasCorners(c) ? rounded(c, carcass) : carcass), unit: unitShare(c, B + first.carcassHeight, B + last.carcassHeight), ...insideGeometry(c, null) };
+  const inside = insideGeometry(c, null);
+  const cut = hasCorners(c) ? rounded(c, carcass) : carcass;
+  return {
+    carcass: kept(c, hasDepthCorners(c) ? besideCurves(c, cut) : cut), unit: unitShare(c, B + first.carcassHeight, B + last.carcassHeight), ...inside,
+    ...(hasDepthCorners(c) ? { inner: [...inside.inner.flatMap((r) => clearOfFront(c, r)), ...posts(c)], shelves: inside.shelves.map((s) => ({ ...s, ...shelfSpan(c, s) })) } : {}),
+  };
 }
 
 /**
@@ -251,6 +256,55 @@ function rounded(c: ResolvedCabinet, carcass: ElevationRect[]): ElevationRect[] 
     const m = c.corners?.[k]?.method;
     if (m === "block") out.push(shape(`${c.id}/${cornerSource(k)}`, blockOutline(c, k)));
     else if (m === "bent") out.push(shape(`${c.id}/${cornerSource(k)}`, shellOutline(c, k)));
+  }
+  return out;
+}
+
+/** Between the curves at the front, seen from above and from the side: where the front of the cabinet is flat. */
+function flatFront(c: ResolvedCabinet): { x0: number; x1: number; z0: number; z1: number } {
+  const at = (w: (typeof WALLS)[number]) => wallRadii(c, w).front;
+  return { x0: at("left"), x1: c.width - at("right"), z0: c.baseHeight + at("bottom"), z1: c.height - at("top") };
+}
+/** What shows of a board from the front beside those curves: nothing when it is all behind one. */
+function clearOfFront(c: ResolvedCabinet, r: ElevationRect): ElevationRect[] {
+  if (r.points) return [r];
+  const f = flatFront(c);
+  const [x0, x1, z0, z1] = [Math.max(r.x, f.x0), Math.min(r.x + r.w, f.x1), Math.max(r.z, f.z0), Math.min(r.z + r.h, f.z1)];
+  return x1 - x0 > 0.05 && z1 - z0 > 0.05 ? [{ ...r, x: x0, w: x1 - x0, z: z0, h: z1 - z0 }] : [];
+}
+const shelfSpan = (c: ResolvedCabinet, s: { x1: number; x2: number }) => {
+  const f = flatFront(c);
+  return { x1: Math.max(s.x1, f.x0), x2: Math.min(s.x2, f.x1) };
+};
+/** The posts that carry the hinges behind a curve (engine: depth-corners.ts). */
+function posts(c: ResolvedCabinet): ElevationRect[] {
+  return cabinetNodes(c).flatMap((n) => (n.front?.posts ?? []).map((w) => {
+    const b = postBox(c, n, w);
+    return { source: postSource(n.path, w), x: b.x, z: b.z, w: b.dx, h: b.dz };
+  }));
+}
+/**
+ * The carcass with corners rounded in its depth, as the front shows it: a curve at the front hides the wall it bends out
+ * of, as wide (or high) as its radius; the other boards start where it ends. The curves at the back do not show.
+ */
+function besideCurves(c: ResolvedCabinet, carcass: ElevationRect[]): ElevationRect[] {
+  const boards = new Map(WALLS.filter((w) => wallRadii(c, w).front > 0).map((w) => [`${c.id}/${WALL_BOARD[w]}`, w]));
+  const seen = flatFront(c);
+  const out: ElevationRect[] = [];
+  for (const p of carcass) {
+    const w = boards.get(p.source);
+    if (!w) {
+      // The sides stay whole beside a curve running between them; the top and bottom beside one as high as the sides do not.
+      const side = p.source === `${c.id}/sideL` || p.source === `${c.id}/sideR`;
+      out.push(...(side ? [p] : clearOfFront(c, p)));
+      continue;
+    }
+    const k = WALL_CORNERS[w].front;
+    const d = depthPiece(c, k);
+    const source = depthCorner(c, k)!.method === "kerf" ? p.source : `${c.id}/${depthCornerSource(k)}`;
+    out.push(d.along === "z"
+      ? { source, x: w === "left" ? 0 : seen.x1, w: wallRadii(c, w).front, z: d.from, h: d.length }
+      : { source, x: d.from, w: d.length, z: w === "bottom" ? c.baseHeight : seen.z1, h: wallRadii(c, w).front });
   }
   return out;
 }
