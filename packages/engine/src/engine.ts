@@ -4,6 +4,7 @@ import { PLAN_CORNERS, type AnyDesignInput, type Design, type PlanCorners } from
 import { fasciasOf, unitSource, worktopsOf, type FrontEdge } from "./trims.ts";
 import { bottomInset, planRadiusMax } from "./corners.ts";
 import { plinthRows } from "./plinths.ts";
+import { resolvePieceDepths } from "./piece-depth.ts";
 import { plinthFeet } from "./feet.ts";
 import { deriveCabinet, mergeHardware, mergeParts, type DerivedCabinet } from "./derive.ts";
 import { isManufacturable, type EngineMessage } from "./messages.ts";
@@ -74,6 +75,7 @@ function resolveWorktops(d: Design, cabinets: ResolvedCabinet[], profile: Compan
       c.plinthFront = { ...c.plinthFront, x: Math.round((edges[first]!.left - xs[first]! + il) * 10) / 10, length: Math.round((edges[last]!.right - edges[first]!.left - il - ir) * 10) / 10 };
     }
   }
+  resolvePieceDepths(d, cabinets, profile);
   // The rear plinth board: one per cabinet, so that each cabinet can stand on its own; or, when the workshop chooses
   // it, one behind the cabinets of a row whose backs are on one line, of the same board, cut where the front board is cut.
   if (profile.construction.base.rearPlinth === "row") {
@@ -111,7 +113,7 @@ function resolveWorktops(d: Design, cabinets: ResolvedCabinet[], profile: Compan
       if (c.base.kind !== "plinth" || c.baseHeight <= 0) continue;
       const pf = c.plinthId ? fronts.get(c.plinthId) : undefined;
       const board = pf ? profile.boards.find((b) => b.id === (pf.boardId ?? c.carcassBoardId)) : undefined;
-      c.plinthFeet = plinthFeet(c.width, Math.min(...c.columns.map((col) => col.depth)), c.base.setback + (board?.thickness ?? 0), c.feet, { left: bottomInset(c, "left"), right: bottomInset(c, "right") });
+      c.plinthFeet = plinthFeet(c.width, Math.min(...c.columns.map((col) => col.depth)), (c.pieceDepths?.[c.plinthId ?? ""]?.y ?? c.base.setback) + (board?.thickness ?? 0), c.feet, { left: bottomInset(c, "left"), right: bottomInset(c, "right") });
     }
   }
   for (const w of worktopsOf(d)) {
