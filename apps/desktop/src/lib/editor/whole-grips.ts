@@ -45,7 +45,8 @@ export function wholeRects(design: Design, cabinets: readonly ResolvedCabinet[])
   drawn.forEach((c, i) => {
     const { x, z } = at[i]!;
     out.push({ id: c.id, family: "cabinet", x, z, w: c.width, h: c.height, raised: z > 0 && !c.placement?.rotation });
-    for (const r of unitRuns(c)) {
+    // As high as asked: the height grips set that, not what the board is cut to.
+    for (const r of unitRuns(c, { nominal: true })) {
       const id = trimIdOfSource(r.source);
       if (!id) continue;
       const g = { id, family: family(id), x: x + r.x, z: z + r.z, w: r.w, h: r.h };

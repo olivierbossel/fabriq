@@ -323,6 +323,13 @@ The cabinet menu SHALL list the pieces of the unit on the cabinet (worktop, fasc
 - **WHEN** the user deletes the plinth front (80 mm) of 2000 mm high cabinets and chooses "Down to the floor"
 - **THEN** the cabinets are 1920 mm high, stand on the floor and their openings have not changed
 
+### Requirement: Placing a unit piece in depth
+The panel and the right-click menu of a fascia, a filler or a plinth front SHALL put it with the fronts, with the carcass or set back; the panel SHALL take the distance in mm. Each change SHALL be one undo step.
+
+#### Scenario: Plinth front with the fronts
+- **WHEN** the user chooses "With the fronts" in the panel of a plinth front
+- **THEN** the board stands in the plane of the doors, cut lower by the gap between doors, and the choice is still there after a reload
+
 ### Requirement: Deleting boards and cabinets
 Every board of a cabinet SHALL be deletable, with the Delete key or from the bar of the targeted piece. An upright SHALL give its space to the column on its left; the contents of the column on its right go. The cabinet menu SHALL list the boards taken out, say when the cabinet no longer holds together, and put each one back. A cabinet SHALL be deletable from its menu, and with the Delete key only when it is shown alone with no piece picked; the last one SHALL stay.
 

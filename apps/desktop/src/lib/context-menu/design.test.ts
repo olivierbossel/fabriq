@@ -177,6 +177,22 @@ describe("the menu of a piece", () => {
     expect(o.applied().cabinets[0]!.edges).toBeUndefined();
   });
 
+  it("puts a plinth front with the fronts, with the carcass or set back, the choice it has ticked; not a worktop", () => {
+    const of = (d: Design) => {
+      const b = build(d);
+      return menu(d, hitOfSource(d, b, unitSource(b.cabinets[0]!.plinthId!)));
+    };
+    const m = of(two);
+    m.find("depth", "depth.fronts")!.run!();
+    expect(m.applied().cabinets.map((c) => c.base?.align)).toEqual(["fronts", "fronts"]);
+    const now = of(m.applied());
+    expect(["fronts", "carcass", "set"].map((k) => now.find("depth", `depth.${k}`)!.checked)).toEqual([true, false, false]);
+    now.find("depth", "depth.set")!.run!();
+    expect(now.applied().cabinets.map((c) => c.base)).toEqual(two.cabinets.map((c) => ({ ...c.base, kind: "plinth", setback: 30 })));
+    const put = putWorktop(two, id, profile, build(two));
+    expect(menu(put.design, hitOfSource(put.design, build(put.design), unitSource(put.id!))).find("depth")).toBeUndefined();
+  });
+
   it("cuts a worktop after a cabinet it runs over, and belongs to none", () => {
     const put = putWorktop(two, id, profile, build(two));
     const m = menu(put.design, hitOfSource(put.design, build(put.design), unitSource(put.id!)));
