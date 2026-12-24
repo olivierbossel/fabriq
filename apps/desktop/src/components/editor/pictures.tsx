@@ -18,6 +18,7 @@ export type PictureName =
   | "hole_round" | "hole_rect"
   | "handle_bar" | "handle_knob" | "handle_edge" | "handle_push" | "handle_predrill" | "handle_none"
   | "width_proportional" | "width_last"
+  | "piece_fronts" | "piece_carcass" | "piece_set"
   | "depth_front" | "depth_back" | "depth_set"
   | "tpl_wardrobe" | "tpl_bookcase" | "tpl_tv_unit" | "tpl_desk" | "tpl_sideboard" | "tpl_free_form";
 
@@ -61,7 +62,20 @@ function TopView({ y }: { y: number }) {
   );
 }
 
+/** A cabinet from the side, its door to the left, over a plinth board at `x`. */
+const PieceView = ({ x }: { x: number }) => (
+  <>
+    <rect x={20} y={4} width={34} height={26} rx={1} className={`${line} fill-card`} strokeWidth={1.4} />
+    <rect x={15} y={4} width={5} height={26} className={`${line} fill-muted`} strokeWidth={1.2} />
+    <rect x={x} y={31.5} width={5} height={8.5} className="stroke-highlight fill-primary-soft" strokeWidth={1.4} />
+    <line x1={8} x2={58} y1={41.5} y2={41.5} className={dim} strokeWidth={0.8} />
+  </>
+);
+
 const PICTURES: Record<PictureName, () => ReactNode> = {
+  piece_fronts: () => <PieceView x={15} />,
+  piece_carcass: () => <PieceView x={20} />,
+  piece_set: () => <PieceView x={30} />,
   // Seen from above: the wall at the top, a deep cabinet on the left and the one placed on the right.
   depth_front: () => <TopView y={20} />,
   depth_back: () => <TopView y={8} />,

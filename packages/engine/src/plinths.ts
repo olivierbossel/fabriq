@@ -24,11 +24,12 @@ export const onPlinth = (c: ResolvedCabinet): boolean => c.base.kind === "plinth
 export function plinthRows(design: Pick<Design, "cabinets" | "trims">, cabinets: Built): string[][] {
   const edges = frontEdges(design);
   const floor = cabinets.map((c, k) => ({ c, e: edges[k]! })).filter(({ c }) => onPlinth(c) && !(c.placement?.z ?? 0) && !c.placement?.rotation).sort((a, b) => a.e.left - b.e.left);
+  const aligned = (id: string) => design.cabinets.find((c) => c.id === id)?.base?.align;
   const rows: (typeof floor)[] = [];
   for (const x of floor) {
     const row = rows[rows.length - 1];
     const last = row?.[row.length - 1];
-    if (last && Math.abs(x.e.left - last.e.right) < 1 && x.c.baseHeight === last.c.baseHeight && x.c.base.setback === last.c.base.setback
+    if (last && Math.abs(x.e.left - last.e.right) < 1 && x.c.baseHeight === last.c.baseHeight && x.c.base.setback === last.c.base.setback && aligned(x.c.id) === aligned(last.c.id)
       && resolvedY(x.c) === resolvedY(last.c)) row.push(x);
     else rows.push([x]);
   }
@@ -160,7 +161,7 @@ export function removePlinth(design: Design, cabinets: Built, id: string, how: "
       const by = drop.get(c.id);
       if (by === undefined) return c;
       if (!under.has(c.id)) return { ...c, placement: { ...c.placement!, z: round1(c.placement!.z! - by) } };
-      const { front: _, split: __, height: ___, setback: ____, ...base } = c.base!;
+      const { front: _, split: __, height: ___, setback: ____, align: _____, ...base } = c.base!;
       const lower = (h: number) => round1(h - by);
       return {
         ...c, height: lower(c.height), base: { ...base, kind: "none" },

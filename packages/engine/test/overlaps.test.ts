@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Design } from "../src/design.ts";
 import {
-  addCabinetBeside, alignDepths, dragCabinet, setDepthPosition, BELOW_TEMPLATE_IDS, addCabinetFromTemplate, cabinetOverlaps, freePlace, keepApart, moveCabinet, parseDesign, parseProfile, pasteCabinet, removeCabinet, resolvedCabinetOf, sampleSwissWorkshop, separate,
+  addCabinetBeside, alignDepths, dragCabinet, setDepthPosition, setUnitPieceDepth, BELOW_TEMPLATE_IDS, addCabinetFromTemplate, cabinetOverlaps, freePlace, keepApart, moveCabinet, parseDesign, parseProfile, pasteCabinet, removeCabinet, resolvedCabinetOf, sampleSwissWorkshop, separate,
   setCabinetSize, setCabinetWidth, setFiller, updateCabinet, wallUnitsFollow,
 } from "../src/index.ts";
 
@@ -123,7 +123,7 @@ describe("whatever the edits", () => {
     const pick = <T,>(list: readonly T[]) => list[rnd(list.length)]!;
     const done: Record<string, number> = {};
     const ended = { n: 0 };
-    for (let run = 0; run < 250; run++) {
+    for (let run = 0; run < 300; run++) {
       const own = run % 3;
       const floor: object[] = [];
       const walls: object[] = [];
@@ -152,6 +152,11 @@ describe("whatever the edits", () => {
           below: () => addCabinetBeside(d, d.cabinets.map((y) => resolvedCabinetOf(d, y.id, profile)!), profile, c.id, "below", pick(BELOW_TEMPLATE_IDS)).design,
           place: () => (c.placement ? updateCabinet(d, c.id, { placement: { ...c.placement, x: rnd(4000) } }) : d),
           drag: () => dragCabinet(d, profile, c.id, { x: rnd(3000) - 1500, y: rnd(800) - 400, z: rnd(1600) - 800 }, { tolerance: pick([0, 40]) }).design,
+          piece: () => {
+            const built = d.cabinets.map((y) => resolvedCabinetOf(d, y.id, profile)!);
+            const ids = [...(d.trims ?? []).map((t) => t.id), ...built.flatMap((y) => y.plinthFront?.id ?? [])];
+            return ids.length ? setUnitPieceDepth(d, built, profile, pick(ids), pick(["fronts", 0, 60] as const)) : d;
+          },
           depth: () => (rnd(3) === 0 ? alignDepths(d, pick(["front", "back"] as const)) : setDepthPosition(setCabinetSize(d, c.id, "depth", pick([320, 560, 650])), c.id, pick(["front", "back", { setBack: pick([0, 150, 400]) }] as const))),
         };
         const op = pick(Object.keys(ops));

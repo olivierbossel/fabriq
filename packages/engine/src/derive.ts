@@ -572,6 +572,8 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
   if (angledJoints > 0) messages.push({ code: "sloped_top_joints", level: "info", cabinetId: id, path: topSource, params: { joints: angledJoints } });
   hw(choices?.connector ?? c.connectorId, joints * cpj, id, "connector");
 
+  // Before the carcass, a plinth or a fascia is cut lower, clear of the fronts (piece-depth.ts).
+  const clearHeight = (h: number, id: string) => Math.max(1, round1(h - (cab.pieceDepths?.[id]?.clear ?? 0)));
   if (cab.base.kind === "plinth" && cab.baseHeight > 0) {
     // Plinth boards are fixed with brackets on assembly: no machining.
     // The front board is a piece of the unit: one under every cabinet beside this one on the same plinth, and the fillers.
@@ -580,7 +582,7 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
       // Its own board, else the carcass board; the rear board stays on the carcass board.
       const pb = pf.boardId ? boardOf(profile, pf.boardId) : carcass;
       const j = joinedLengths(profile, pb, pf.length, isTurned(cab.turned, { source: unitSource(pf.id), role: "plinth" }));
-      for (let k = 0; k < j.count; k++) part("plinth", pb, j.length, cab.baseHeight, edgesOf("plinth"), ops(), unitSource(pf.id));
+      for (let k = 0; k < j.count; k++) part("plinth", pb, j.length, clearHeight(cab.baseHeight, pf.id), edgesOf("plinth"), ops(), unitSource(pf.id));
     }
     // Behind it, adjustable feet (feet.ts); else the rear board: this cabinet's, or one behind its row (engine.ts),
     // longer than a board in equal lengths.
@@ -606,7 +608,7 @@ export function deriveCabinet(cab: ResolvedCabinet, profile: CompanyProfile, mes
   if (cab.fascia && cab.fasciaId) {
     const fb = own(cab.fasciaBoardId);
     const j = joinedLengths(profile, fb, cab.fasciaRun?.length ?? cab.fillers.left + cab.width + cab.fillers.right, isTurned(cab.turned, { source: unitSource(cab.fasciaId), role: "fascia" }));
-    for (let k = 0; k < j.count; k++) part("fascia", fb, j.length, cab.fascia, edgesOf("fascia"), ops(), unitSource(cab.fasciaId));
+    for (let k = 0; k < j.count; k++) part("fascia", fb, j.length, clearHeight(cab.fascia, cab.fasciaId), edgesOf("fascia"), ops(), unitSource(cab.fasciaId));
   }
   // The worktop: its own thickness on its board; fixed from below on assembly, no machining.
   const w = cab.worktop;

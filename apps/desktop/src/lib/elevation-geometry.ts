@@ -156,12 +156,14 @@ export function rowSummary(row: ResolvedNode): { front: FrontKind | null; drawer
 /** The cabinet's share of the unit's pieces, in its frame: the plinth front under it, its fillers (as high as `left` and `right`), the fascia and the worktop over it. */
 function unitShare(c: ResolvedCabinet, left: number, right: number): ElevationRect[] {
   const B = c.baseHeight;
+  // Before the carcass, the plinth front and the fascia are cut lower, clear of the fronts.
+  const clear = (id: string) => c.pieceDepths?.[id]?.clear ?? 0;
   const span = { x: -c.fillers.left, w: c.fillers.left + c.width + c.fillers.right };
   const out: ElevationRect[] = [];
-  if (c.plinthId && B > 0) out.push({ source: unitSource(c.plinthId), ...span, z: 0, h: B });
+  if (c.plinthId && B > 0) out.push({ source: unitSource(c.plinthId), ...span, z: 0, h: B - clear(c.plinthId) });
   if (c.fillerIds?.left && c.fillers.left > 0) out.push({ source: unitSource(c.fillerIds.left), x: -c.fillers.left, z: B, w: c.fillers.left, h: left - B });
   if (c.fillerIds?.right && c.fillers.right > 0) out.push({ source: unitSource(c.fillerIds.right), x: c.width, z: B, w: c.fillers.right, h: right - B });
-  if (c.fasciaOver) out.push({ source: unitSource(c.fasciaOver.id), ...span, z: c.height, h: c.fasciaOver.height });
+  if (c.fasciaOver) out.push({ source: unitSource(c.fasciaOver.id), ...span, z: c.height + clear(c.fasciaOver.id), h: c.fasciaOver.height - clear(c.fasciaOver.id) });
   // Under another unit, the worktop rests on that one.
   if (c.worktopOver && Math.abs(c.worktopOver.z - c.height) < 1) out.push({ source: unitSource(c.worktopOver.id), ...span, z: c.height, h: c.worktopOver.thickness });
   return out;
@@ -170,12 +172,14 @@ function unitShare(c: ResolvedCabinet, left: number, right: number): ElevationRe
 /**
  * The pieces of the unit a cabinet carries, whole, in its frame: the plinth front starting under it, its fillers, the
  * fascia and the worktop starting on it. A view of the whole unit draws these once each, over every cabinet they run along.
+ * `nominal`: a plinth front and a fascia as high as asked, not as cut.
  */
-export function unitRuns(c: ResolvedCabinet): ElevationRect[] {
+export function unitRuns(c: ResolvedCabinet, { nominal = false }: { nominal?: boolean } = {}): ElevationRect[] {
+  const clear = (id: string) => (nominal ? 0 : c.pieceDepths?.[id]?.clear ?? 0);
   const runs = [c.plinthId, c.fasciaOver?.id, c.worktopOver?.id].flatMap((id) => (id === undefined ? [] : [unitSource(id)]));
   const out = unitShare(c, fillerTop(c, "left"), fillerTop(c, "right")).filter((r) => !runs.includes(r.source));
-  if (c.plinthFront && c.baseHeight > 0) out.push({ source: unitSource(c.plinthFront.id), x: c.plinthFront.x, z: 0, w: c.plinthFront.length, h: c.baseHeight });
-  if (c.fasciaId && c.fascia) out.push({ source: unitSource(c.fasciaId), x: c.fasciaRun?.x ?? -c.fillers.left, z: c.height, w: c.fasciaRun?.length ?? c.fillers.left + c.width + c.fillers.right, h: c.fascia });
+  if (c.plinthFront && c.baseHeight > 0) out.push({ source: unitSource(c.plinthFront.id), x: c.plinthFront.x, z: 0, w: c.plinthFront.length, h: c.baseHeight - clear(c.plinthFront.id) });
+  if (c.fasciaId && c.fascia) out.push({ source: unitSource(c.fasciaId), x: c.fasciaRun?.x ?? -c.fillers.left, z: c.height + clear(c.fasciaId), w: c.fasciaRun?.length ?? c.fillers.left + c.width + c.fillers.right, h: c.fascia - clear(c.fasciaId) });
   if (c.worktop) out.push({ source: unitSource(c.worktop.id), x: c.worktop.x, z: c.worktop.z, w: c.worktop.length, h: c.worktop.thickness });
   return out;
 }

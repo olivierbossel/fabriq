@@ -72,6 +72,7 @@ export {
 export { alignToRaised, ALIGN_TOLERANCE, handleDefaults, HIGH_DOOR, LOW_DOOR, SIDE_TOLERANCE } from "./align.ts";
 export * from "./trims.ts";
 export * from "./plinths.ts";
+export { PLINTH_SETBACK_MAX, plinthBaseAt, setUnitPieceDepth, unitPieceDepth, type PieceDepth, type PieceDepthState } from "./piece-depth.ts";
 export * from "./boards.ts";
 export * from "./wall-units-follow.ts";
 export * from "./overlaps.ts";

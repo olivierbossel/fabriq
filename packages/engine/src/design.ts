@@ -320,8 +320,10 @@ export type Placement = z.infer<typeof PlacementSchema>;
 export const BaseSpecSchema = z.object({
   kind: z.enum(["plinth", "feet", "none"]),
   height: z.number().nonnegative().optional(),
-  /** Plinth: front board set back from the carcass front. */
-  setback: z.number().nonnegative().optional(),
+  /** Plinth: front board set back from the carcass front; negative before it, up to the fronts (piece-depth.ts). */
+  setback: z.number().min(-100).optional(),
+  /** Plinth: its front board in the plane of the fronts, whatever their thickness; `setback` does not count then. */
+  align: z.literal("fronts").optional(),
   /** Plinth: false when no front board stands under this cabinet (the plinth keeps its height). Omitted: there is one. */
   front: z.literal(false).optional(),
   /** Plinth: a new front board starts under this cabinet, even beside one on the same plinth (plinths.ts). */
@@ -508,6 +510,8 @@ export const CabinetSchema = z.object({
 });
 export type Cabinet = z.infer<typeof CabinetSchema>;
 
+/** Where the front face of a fascia or a filler stands: in the plane of the fronts, or mm behind the carcass front (piece-depth.ts). */
+const PieceDepthSchema = z.union([z.literal("fronts"), z.number().min(-100).max(2000)]);
 const TrimIdSchema = z.string().min(1).regex(/^[^/]+$/, { message: "may not contain /" });
 
 /**
@@ -523,6 +527,7 @@ const TrimIdSchema = z.string().min(1).regex(/^[^/]+$/, { message: "may not cont
  *   their fillers, on the highest of them, overhanging the carcasses by `overhang`. `thickness`: its own (default: its
  *   board's); `material`: its board (default: the front board of its first cabinet). Not counted in any cabinet's height.
  *
+ * `depth`: where a fascia or a filler stands front to back (piece-depth.ts; omitted: as said above).
  * `material`: the board of a fascia or a filler (default: the front board of its cabinet). `turned`: the board's grain is
  * turned, its length and width swapped (grain.ts). `finish`: the board's own finish, over that of its cabinet's fronts.
  *
@@ -531,8 +536,8 @@ const TrimIdSchema = z.string().min(1).regex(/^[^/]+$/, { message: "may not cont
  * said by the cabinets' `base` (`split`, `front`), its board by its first cabinet's `base.material`.
  */
 export const TrimSchema = z.discriminatedUnion("kind", [
-  z.object({ id: TrimIdSchema, kind: z.literal("fascia"), from: z.string().min(1), to: z.string().min(1).optional(), height: z.number().positive(), material: MaterialRefSchema.optional(), turned: z.boolean().optional(), finish: FinishSchema.optional(), edges: EdgeRuleSchema.optional() }),
-  z.object({ id: TrimIdSchema, kind: z.literal("filler"), cabinet: z.string().min(1), side: z.enum(["left", "right"]), width: z.number().positive(), material: MaterialRefSchema.optional(), turned: z.boolean().optional(), finish: FinishSchema.optional(), edges: EdgeRuleSchema.optional() }),
+  z.object({ id: TrimIdSchema, kind: z.literal("fascia"), from: z.string().min(1), to: z.string().min(1).optional(), height: z.number().positive(), depth: PieceDepthSchema.optional(), material: MaterialRefSchema.optional(), turned: z.boolean().optional(), finish: FinishSchema.optional(), edges: EdgeRuleSchema.optional() }),
+  z.object({ id: TrimIdSchema, kind: z.literal("filler"), cabinet: z.string().min(1), side: z.enum(["left", "right"]), width: z.number().positive(), depth: PieceDepthSchema.optional(), material: MaterialRefSchema.optional(), turned: z.boolean().optional(), finish: FinishSchema.optional(), edges: EdgeRuleSchema.optional() }),
   z.object({
     id: TrimIdSchema,
     kind: z.literal("worktop"),

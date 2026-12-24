@@ -85,7 +85,7 @@ function unitLabel(c: LabelContext, was: Unit, unit: Unit): ChangeLabel {
     const trim = trimsNow.find((x) => !same(known.get(x.id), x));
     if (trim) {
       const keys = differing(known.get(trim.id)!, trim);
-      const what = keys.includes("turned") ? `${trimName(trim)} · ${h.things.grain}` : keys.includes("edges") ? `${trimName(trim)} · ${t.edging.piece.button}` : keys.includes("material") ? `${trimName(trim)} · ${t.ed.piece.panelName}` : keys.includes("finish") ? `${trimName(trim)} · ${h.things.colours}` : trimName(trim);
+      const what = keys.includes("turned") ? `${trimName(trim)} · ${h.things.grain}` : keys.includes("edges") ? `${trimName(trim)} · ${t.edging.piece.button}` : keys.includes("depth") ? `${trimName(trim)} · ${t.ed.unit.depth.label}` : keys.includes("material") ? `${trimName(trim)} · ${t.ed.piece.panelName}` : keys.includes("finish") ? `${trimName(trim)} · ${h.things.colours}` : trimName(trim);
       return piece(h.changed(what), { source: unitSource(trim.id) });
     }
     if (touched[0]) return piece(h.moved(name(b, touched[0])), { cabinet: touched[0].id });
@@ -124,6 +124,10 @@ function unitLabel(c: LabelContext, was: Unit, unit: Unit): ChangeLabel {
     const { material: a, ...was } = prev.base ?? { kind: "plinth" };
     const { material: b, ...now } = own.base ?? { kind: "plinth" };
     if (!same(a, b) && same(was, now)) return piece(h.changed(`${t.ed.unit.plinth} · ${t.ed.piece.panelName}`), { source: unitSource(`plinth-${own.id}`) });
+    // So is its place in depth.
+    const { align: c1, setback: s1, ...rest } = was;
+    const { align: c2, setback: s2, ...restNow } = now;
+    if (same(rest, restNow) && !(same(c1, c2) && same(s1, s2))) return piece(h.changed(`${t.ed.unit.plinth} · ${t.ed.unit.depth.label}`), { source: unitSource(`plinth-${own.id}`) });
     return piece(h.changed(of(h.things.base)), at);
   }
   if (keys.some((k) => k === "corners" || k === "planCorners" || k === "sideCorners")) return piece(h.changed(of(t.corners.title)), at);

@@ -1,6 +1,6 @@
 import {
   addColumnAt, addPlinth, copyCabinet, copyNiche, isCabinetBoard, joinPlinth, joinTrim, lookup, merge, mirrorCabinet, missingBoards, moveCabinet, onPlinth, pasteCabinet, pasteNiche,
-  alignDepths, depthPositionOf, frontAtCurve, pathOfRef, pieceEdges, setDepthPosition, setPieceEdges, trimIdOfSource, plinthBeside, plinthRun, putBoardBack, removeCabinet, resolveHandle, setFront, setHandleOffset, splitPlinth, splitTrim, trimBeside, trimRun, updateElement, updateNode, worktopOver,
+  alignDepths, depthPositionOf, frontAtCurve, pathOfRef, pieceEdges, setDepthPosition, setPieceEdges, trimIdOfSource, plinthBeside, plinthRun, putBoardBack, removeCabinet, resolveHandle, setFront, setHandleOffset, splitPlinth, splitTrim, trimBeside, trimRun, updateElement, updateNode, worktopOver, setUnitPieceDepth, unitPieceDepth, type PieceDepth,
   type Build, type CabinetSide, type Clip, type CompanyProfile, type Design, type DesignRef, type FrontKind, type PieceRef,
 } from "@timbr/engine";
 import {
@@ -13,7 +13,7 @@ import { addItems, type AddGroup } from "../editor/add-items";
 import { GRAIN_FRONTS, type GrainTarget } from "../editor/grain";
 import type { OpeningTarget } from "../editor/hits";
 import { cabinetSelection, type Selection } from "../editor/selection";
-import { putFiller } from "../editor/unit-pieces";
+import { PIECE_SETBACK, putFiller } from "../editor/unit-pieces";
 import { sub, type MenuEntry, type MenuItem, type MenuSpec } from "./types";
 import { dividerThickness } from "../thicknesses";
 
@@ -346,6 +346,23 @@ function pieceMenu(c: DesignMenuContext, hit: Extract<DesignHit, { kind: "piece"
   };
 }
 
+/** A fascia, a filler or a plinth front with the fronts, with the carcass or set back (its panel, which stays open, gives the distance). */
+function pieceDepthLines(c: DesignMenuContext, id: string): MenuEntry {
+  const { t, design, build, profile, apply } = c;
+  const now = unitPieceDepth(design, build.cabinets, profile, id);
+  if (!now) return null;
+  const d = t.ed.unit.depth;
+  const put = (choice: "fronts" | "carcass" | "set", depth: PieceDepth) => ({
+    id: `depth.${choice}`, label: d[choice], checked: now.choice === choice,
+    run: () => {
+      const next = setUnitPieceDepth(design, build.cabinets, profile, id, depth);
+      if (now.choice !== choice && next !== design) apply(next);
+      c.selectTrim(id);
+    },
+  });
+  return sub("depth", d.label, [put("fronts", "fronts"), put("carcass", 0), put("set", PIECE_SETBACK)], { icon: AlignVerticalJustifyEnd });
+}
+
 /** A piece of the unit: no cabinet owns it. */
 function trimMenu(c: DesignMenuContext, hit: Extract<DesignHit, { kind: "trim" }>): MenuSpec {
   const { t, design, build, apply } = c;
@@ -369,6 +386,7 @@ function trimMenu(c: DesignMenuContext, hit: Extract<DesignHit, { kind: "trim" }
         apply(r.design);
         c.selectTrim(r.id);
       } },
+      pieceDepthLines(c, hit.id),
       "-",
       ...finishLines(c),
       "-",

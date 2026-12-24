@@ -35,6 +35,12 @@ describe("names of the changes of the furniture", () => {
     expect(edited((d) => { d.cabinets[0]!.base = { kind: "plinth", material: { boardId: "W1000-16" } }; }).text).toMatch(/Plinth front · Panel/);
   });
 
+  it("a piece of the unit placed in depth", () => {
+    expect(edited((d) => { d.cabinets[0]!.base = { ...d.cabinets[0]!.base, kind: "plinth", align: "fronts" }; }).text).toMatch(/Plinth front · Position in depth/);
+    const before = withMeubleDesign(base, unit, { ...meubleDesign(base, unit), trims: [{ id: "f", kind: "fascia", from: base.meubles[0]!.cabinets[0]!.id, height: 100 }] } as DesignInput);
+    expect(edited((d) => { Object.assign(d.trims![0]!, { depth: 30 }); }, before).text).toMatch(/Fascia · Position in depth/);
+  });
+
   it("the thickness of a kind of piece", () => {
     expect(edited((d) => { d.cabinets[0]!.thicknesses = { top: 22 }; }).text).toMatch(/· Thickness · Top/);
   });
