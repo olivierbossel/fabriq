@@ -264,8 +264,10 @@ test.describe("Scene and Render", () => {
     await onUnit(page.getByRole("menu", { name: "Scene" }));
     await item(page, "Show again").press("ArrowRight");
     await page.getByRole("menu", { name: "Show again" }).getByRole("menuitem").first().click();
-    await page.waitForTimeout(500);
+    // An open menu keeps the letters for itself, and it can take seconds to close without a graphics card.
+    await expect(page.getByRole("menu")).toHaveCount(0);
     await page.keyboard.press("m");
+    await expect(settingsOf(page).getByRole("tab", { name: "Units" })).toHaveAttribute("aria-selected", "true");
     const turn = settingsOf(page).getByRole("textbox", { name: "Turn" });
     const before = await turn.inputValue();
     await onUnit(item(page, /^Turn 90°/));
