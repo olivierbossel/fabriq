@@ -1,4 +1,3 @@
-import type { PartLayout, PieceDepth, PieceDepthState } from "@timbr/engine";
 import { Html } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { MoveHorizontal } from "lucide-react";
@@ -6,24 +5,28 @@ import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, 
 import { Raycaster, Vector2, Vector3 } from "three";
 import { useI18n } from "../../i18n";
 import { mmPerPx } from "../../lib/editor/drag-3d";
-import { alongLine, pieceGrip, snapDepth } from "../../lib/editor/piece-depth-grip";
+import { alongLine, type DepthLine } from "../../lib/editor/depth-grip";
 import type { Vec3 } from "../../lib/preview3d";
 import { heldKeys, KEYMAP, useShortcuts } from "../../lib/shortcuts";
 
-/** The selected piece of the unit moved in depth by its handle in the 3D view. */
-export interface PieceDepthMove {
-  source: string;
+/** The selected cabinet, or piece of the unit, moved in depth by its handle in the 3D view. */
+export interface DepthMove {
+  /** What is moved: another one is another handle. */
+  id: string;
   /** The handle's accessible name. */
   name: string;
-  /** Where the piece stands now, and in words. */
-  state: PieceDepthState;
+  grip: DepthLine;
+  /** Where it stands now, how far it goes, and in words. Distances grow towards the back. */
+  at: number;
+  min: number;
+  max: number;
   text: string;
-  /** The drag's draft. */
-  to: (depth: PieceDepth) => void;
+  /** The drag's draft: `at` as the pointer has it, to snap within `tolerance` mm unless `free`. */
+  to: (at: number, tolerance: number, free: boolean) => void;
   /** The drag ends: kept (one undo step) or put back. */
   end: (keep: boolean) => void;
-  /** A step by key: recorded at once. */
-  set: (depth: PieceDepth) => void;
+  /** A step by key, `by` mm: recorded at once. */
+  step: (by: number) => void;
 }
 
 /** Pixels within which the piece snaps, and those a press moves before it is a drag. */
@@ -33,15 +36,15 @@ const CAPTURE = { capture: true } as const;
 const vec = (v: Vector3): Vec3 => [v.x, v.y, v.z];
 
 /**
- * The handle on the front face of the selected fascia, filler or plinth front: dragged, the piece slides along its
- * cabinet's depth and snaps to the fronts and the carcass (Alt: not); Escape puts it back. Arrow keys: 1 mm, Shift 10 mm.
+ * The handle on the front of the selected cabinet, fascia, filler or plinth front: dragged, it slides in depth and snaps
+ * (a cabinet to the others' fronts and backs, a piece to the fronts and the carcass; Alt: not); Escape puts it back.
+ * Arrow keys: 1 mm, Shift 10 mm.
  *
  * It is drawn in `portal`, beside the canvas and not in it: the canvas is an image, whose content assistive tools skip.
  */
-export function PieceDepthGrip({ move, layout, hold, fov, portal }: {
-  move: PieceDepthMove;
-  layout: PartLayout;
-  /** Set while the piece is dragged: the camera does not frame the furniture again under the pointer. */
+export function DepthGrip({ move, hold, fov, portal }: {
+  move: DepthMove;
+  /** Set while it is dragged: the camera does not frame the furniture again under the pointer. */
   hold: MutableRefObject<boolean>;
   fov: number;
   portal: RefObject<HTMLDivElement | null>;
@@ -55,19 +58,18 @@ export function PieceDepthGrip({ move, layout, hold, fov, portal }: {
   const stop = useRef<(() => void) | null>(null);
   const [dragging, setDragging] = useState(false);
   const arrow = useRef<HTMLSpanElement>(null);
-  // Unmounted during a drag: the piece goes back.
+  // Unmounted during a drag: it goes back.
   useEffect(() => () => stop.current?.(), []);
-  // Escape puts the piece back, instead of leaving it as the editor's own Escape does.
+  // Escape puts it back, instead of leaving it as the editor's own Escape does.
   useShortcuts("tool", dragging ? [{ id: "cancelDrag", keys: KEYMAP.tool.cancelDrag, label: t.keys.a.cancelDrag, group: "edit", run: () => stop.current?.() }, ...heldKeys(t)] : null);
-  const grip = pieceGrip(layout, move.source);
-  // The arrow lies the way the piece slides, as the camera sees it.
+  const { grip } = move;
+  // The arrow lies the way it slides, as the camera sees it.
   useFrame(({ size }) => {
-    if (!grip || !arrow.current) return;
+    if (!arrow.current) return;
     const seen = (by: number) => new Vector3(...grip.at).addScaledVector(new Vector3(...grip.back), by).project(camera);
     const [a, b] = [seen(0), seen(50)];
     arrow.current.style.transform = `rotate(${Math.atan2((a.y - b.y) * size.height, (b.x - a.x) * size.width)}rad)`;
   });
-  if (!grip) return null;
 
   const press = (e: ReactPointerEvent<HTMLElement>) => {
     if (e.button !== 0 || stop.current) return;
@@ -75,7 +77,7 @@ export function PieceDepthGrip({ move, layout, hold, fov, portal }: {
     e.preventDefault();
     e.currentTarget.focus({ preventScroll: true });
     const { at, back } = grip;
-    const start = latest.current.state;
+    const start = latest.current.at;
     const tolerance = mmPerPx(SNAP_PX, camera.position.distanceTo(new Vector3(...at)), fov, height);
     const ray = new Raycaster();
     const reach = (x: number, y: number) => {
@@ -95,7 +97,7 @@ export function PieceDepthGrip({ move, layout, hold, fov, portal }: {
         hold.current = true;
         setDragging(true);
       }
-      latest.current.to(snapDepth(start.at + now - from, start, tolerance, ev.altKey));
+      latest.current.to(start + now - from, tolerance, ev.altKey);
     };
     const finish = (keep: boolean) => {
       window.removeEventListener("pointermove", go, CAPTURE);
@@ -129,15 +131,13 @@ export function PieceDepthGrip({ move, layout, hold, fov, portal }: {
     if (!dir || stop.current) return;
     e.preventDefault();
     e.stopPropagation();
-    const { state } = latest.current;
-    const next = snapDepth(state.at + dir * (e.shiftKey ? 10 : 1), state, 0, true);
-    if (next !== state.at && !(next === "fronts" && state.at === state.fronts)) latest.current.set(next);
+    latest.current.step(dir * (e.shiftKey ? 10 : 1));
   };
 
   return (
     <Html position={grip.at} center portal={portal as RefObject<HTMLElement>} zIndexRange={[20, 0]}>
       <div className="relative">
-        <span role="slider" tabIndex={0} aria-label={move.name} aria-valuenow={move.state.at} aria-valuemin={move.state.fronts} aria-valuemax={move.state.max} aria-valuetext={move.text}
+        <span role="slider" tabIndex={0} aria-label={move.name} aria-valuenow={move.at} aria-valuemin={move.min} aria-valuemax={move.max} aria-valuetext={move.text}
           onPointerDown={press} onKeyDown={step} onClick={(e) => e.stopPropagation()}
           className="pointer-events-auto flex size-6 cursor-move touch-none items-center justify-center rounded-full border-2 border-highlight bg-card text-highlight shadow-sm outline-none hover:bg-primary-soft focus-visible:ring-[3px] focus-visible:ring-ring/50">
           <span ref={arrow} aria-hidden className="flex"><MoveHorizontal className="size-3.5" /></span>

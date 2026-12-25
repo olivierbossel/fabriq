@@ -323,6 +323,13 @@ The cabinet menu SHALL list the pieces of the unit on the cabinet (worktop, fasc
 - **WHEN** the user deletes the plinth front (80 mm) of 2000 mm high cabinets and chooses "Down to the floor"
 - **THEN** the cabinets are 1920 mm high, stand on the floor and their openings have not changed
 
+### Requirement: Sliding a cabinet in depth
+When the furniture has several cabinets, the selected one, unless it is turned, SHALL have a handle in the 3D view that slides it in depth, snapping where its front or its back is in line with another cabinet's (Alt: without snapping) and stopping against a cabinet in its way, with Escape to put it back; the arrow keys SHALL move it by 1 mm, with Shift by 10 mm. No other cabinet SHALL move. Each change SHALL be one undo step.
+
+#### Scenario: Backs in line
+- **WHEN** the user drags the handle of a 350 mm deep cabinet back beside a 560 mm deep one, near 210 mm
+- **THEN** it snaps to 210 mm and is back flush
+
 ### Requirement: Placing a unit piece in depth
 The panel and the right-click menu of a fascia, a filler or a plinth front SHALL put it with the fronts, with the carcass or set back; the panel SHALL take the distance in mm. The selected piece SHALL have a handle in the 3D view that slides it along the depth of its cabinet, snapping to the fronts and the carcass (Alt: without snapping), with Escape to put it back; the arrow keys SHALL move it by 1 mm, with Shift by 10 mm. Each change SHALL be one undo step.
 
