@@ -381,6 +381,20 @@ export const en = {
     invalid: "No result: correct the marked values",
   },
 
+  /** The 2D drawing from the front, the side (a section) and above. */
+  views2d: {
+    label: "From", front: "Front", side: "Side", top: "Top",
+    cycle: "2D from the front, the side or above",
+    go: { front: "2D: front view", side: "2D: side view", top: "2D: top view" },
+    sideAria: (n: string, h: string, d: string) => `Section through ${n}, ${h} high by ${d} deep, in millimetres`,
+    topAria: (w: string, d: string) => `The furniture from above, ${w} wide by ${d} deep, in millimetres`,
+    section: (n: string) => `Section through ${n} · front on the left`,
+    plan: "From above · wall at the top",
+    sideHint: (n: string) => `Section through ${n}, front on the left. Click a piece to edit it; drag the edges of the cabinet to change its depth, its handle to move it front to back. The cut goes through the selected niche or column.`,
+    topHint: "From above, wall at the top. Click a cabinet’s name to select it; drag its edges to change its depth, its handle to move it front to back. Wall units, and cabinets under a worktop, are dashed.",
+    sheet: { side: (n: string) => `Section through ${n}`, top: "Top view" },
+  },
+
   elevation: {
     aria: (w: number, h: number, cols: number) => `Front elevation, ${w} by ${h} millimetres, ${plural(cols, "column", "columns")}`,
     furniture: (w: string, h: string, units: number) => `Front view of the whole furniture, ${w} by ${h} millimetres, ${plural(units, "unit", "units")}`,

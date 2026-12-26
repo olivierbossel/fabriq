@@ -377,6 +377,20 @@ export const fr: Messages = {
     invalid: `Pas de résultat${_}: corrigez les valeurs signalées`,
   },
 
+  /** The 2D drawing from the front, the side (a section) and above. */
+  views2d: {
+    label: "Vue de", front: "Face", side: "Côté", top: "Dessus",
+    cycle: "2D de face, de côté ou de dessus",
+    go: { front: "2D : vue de face", side: "2D : vue de côté", top: "2D : vue de dessus" },
+    sideAria: (n: string, h: string, d: string) => `Coupe sur ${n}, ${h} de haut par ${d} de profondeur, en millimètres`,
+    topAria: (w: string, d: string) => `Le meuble vu de dessus, ${w} de large par ${d} de profondeur, en millimètres`,
+    section: (n: string) => `Coupe sur ${n} · façade à gauche`,
+    plan: "Vue de dessus · mur en haut",
+    sideHint: (n: string) => `Coupe sur ${n}, façade à gauche. Cliquez sur une pièce pour la modifier ; faites glisser les bords du caisson pour changer sa profondeur, sa poignée pour l’avancer ou le reculer. La coupe passe par la niche ou la colonne sélectionnée.`,
+    topHint: "Vue de dessus, mur en haut. Cliquez sur le nom d’un caisson pour le sélectionner ; faites glisser ses bords pour changer sa profondeur, sa poignée pour l’avancer ou le reculer. Les éléments hauts, et les caissons sous un plan de travail, sont en pointillés.",
+    sheet: { side: (n: string) => `Coupe sur ${n}`, top: "Vue de dessus" },
+  },
+
   elevation: {
     aria: (w, h, cols) => `Élévation de face, ${w} sur ${h} millimètres, ${plural(cols, "colonne", "colonnes")}`,
     furniture: (w, h, units) => `Vue de face du meuble entier, ${w} sur ${h} millimètres, ${plural(units, "élément", "éléments")}`,

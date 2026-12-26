@@ -14,6 +14,8 @@ export const SESSION_VERSION = 3;
 /** Steps of a project (DESIGN.md: Project screen). */
 export const STEPS = ["drawing", "design", "scene", "render", "build"] as const;
 export type Step = (typeof STEPS)[number];
+/** From where the 2D drawings show the furniture. */
+export type FlatView = "front" | "side" | "top";
 /** Projects whose step is remembered, most recent first. */
 const STEPS_KEPT = 50;
 
@@ -39,6 +41,8 @@ const sessionSchema = z.object({
   overlayTab: z.enum(OVERLAY_TABS).catch("projects"),
   inspectorTab: z.enum(TABS).catch("parts"),
   canvasView: z.enum(["2d", "3d", "sheets"]).catch("2d"),
+  /** From where the 2D drawing shows the furniture, in Design and Build. */
+  flatView: z.enum(["front", "side", "top"]).catch("front"),
   /** Textures and grain on the 2D drawings, the cutting plan and their PDFs. */
   flatTextures: z.boolean().catch(false),
   profileSection: z.enum(PROFILE_SECTIONS).catch("workshop"),
@@ -61,6 +65,7 @@ export const DEFAULT_SESSION: Session = {
   overlayTab: "projects",
   inspectorTab: "parts",
   canvasView: "2d",
+  flatView: "front",
   flatTextures: false,
   profileSection: "workshop",
   settingsTab: "general",

@@ -330,6 +330,24 @@ When the furniture has several cabinets, the selected one, unless it is turned, 
 - **WHEN** the user drags the handle of a 350 mm deep cabinet back beside a 560 mm deep one, near 210 mm
 - **THEN** it snaps to 210 mm and is back flush
 
+### Requirement: Side and top views of the 2D drawing
+The 2D drawing SHALL show the furniture from the front, from the side or from above, chosen with a switch, a key (U) or the command palette; the choice SHALL be kept between sessions. The side view SHALL be a section through the selected niche or column, else through the first column of the selected cabinet, with the inside visible and the cabinet named. The top view SHALL have the wall at the top, with wall units and cabinets under a worktop dashed. Both SHALL be to scale with their dimensions in mm. A click SHALL select the cabinet or the piece without leaving the view.
+
+#### Scenario: Going round the views
+- **WHEN** the user presses U twice in Design
+- **THEN** the drawing shows the section, then the furniture from above, and F shows the front view with its Fronts tab
+
+#### Scenario: A shelf in the section
+- **WHEN** the user clicks a shelf in the side view
+- **THEN** its settings open in the side panel and the side view stays
+
+### Requirement: Dragging depths in the side and top views
+The selected cabinet, unless it is turned, SHALL have grips on its front and back edges that change its depth (100 to 1200 mm) while the opposite edge stays where it is. A back-flush cabinet SHALL stay back flush: its back edge SHALL be draggable only when it is the deepest one. The handles that slide a cabinet or a piece of the unit in depth in the 3D view SHALL be there too. Each drag SHALL be one undo step, and Escape SHALL put it back.
+
+#### Scenario: Front edge
+- **WHEN** the user drags the front edge of a cabinet back by 100 mm
+- **THEN** the cabinet is 100 mm shallower and set back by 100 mm, its back where it was, and no other cabinet moves
+
 ### Requirement: Placing a unit piece in depth
 The panel and the right-click menu of a fascia, a filler or a plinth front SHALL put it with the fronts, with the carcass or set back; the panel SHALL take the distance in mm. The selected piece SHALL have a handle in the 3D view that slides it along the depth of its cabinet, snapping to the fronts and the carcass (Alt: without snapping), with Escape to put it back; the arrow keys SHALL move it by 1 mm, with Shift by 10 mm. Each change SHALL be one undo step.
 

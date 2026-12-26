@@ -17,6 +17,7 @@ const saved: Session = {
   overlayTab: "library",
   inspectorTab: "similar",
   canvasView: "3d",
+  flatView: "front",
   flatTextures: false,
   profileSection: "pricing",
   settingsTab: "about",
@@ -42,6 +43,13 @@ describe("session document", () => {
     const { flatTextures: _, ...before } = saved;
     expect(parseSession(before)).toEqual(saved);
     expect(parseSession({ ...saved, flatTextures: "yes" })).toEqual(saved);
+  });
+
+  it("keeps the view of the drawing; the front in a session from before it", () => {
+    expect(parseSession({ ...saved, flatView: "top" }).flatView).toBe("top");
+    const { flatView: _, ...before } = saved;
+    expect(parseSession(before)).toEqual(saved);
+    expect(parseSession({ ...saved, flatView: "below" })).toEqual(saved);
   });
 
   it("gives the defaults for nothing, garbage or another version", () => {

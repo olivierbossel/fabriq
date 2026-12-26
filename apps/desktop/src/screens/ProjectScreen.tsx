@@ -250,6 +250,8 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   // Textures and grain on the 2D drawings, the cutting plan and their PDFs: one setting, kept between sessions.
   const [flatTextures, setFlatTextures] = useState(() => session.current().flatTextures);
   useEffect(() => session.update({ flatTextures }), [session, flatTextures]);
+  const [flatView, setFlatView] = useState(() => session.current().flatView);
+  useEffect(() => session.update({ flatView }), [session, flatView]);
   const nesting = useNesting();
   // Reopened at the next launch: the project's tab, and the canvas view everywhere.
   useEffect(() => session.update({ inspectorTab: tab }), [session, tab]);
@@ -765,7 +767,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
         <EditorWorkspace design={lastParsed.current} profile={profile} build={build} current={current}
           onChange={(next) => change(next as DesignInput)}
           pointed={pointed?.kind === "piece" && pointed.unit === meubleId ? pointed : null}
-          flatTextures={flatTextures} onFlatTextures={setFlatTextures}
+          flatTextures={flatTextures} onFlatTextures={setFlatTextures} flatView={flatView} onFlatView={setFlatView}
           parts={partsList} guesses={convRecord ? { paths: markSet, onConfirm: confirmMark } : undefined} />
         {textureDialog}
       </Screen>

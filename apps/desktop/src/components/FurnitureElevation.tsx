@@ -10,6 +10,7 @@ import { positions } from "../lib/thumbnail";
 import { useGrainFills } from "./GrainFill";
 import { CornerGrips } from "./CornerGrips";
 import { GripLayer, type WholeResize } from "./GripLayer";
+import { pointerDrag } from "./pointer-drag";
 import { moveKey, type CaseMove } from "./three/CaseMover";
 
 /** Where the drawing stands: its scale (px per mm), its origin (px) and the mm at its left and top edges. */
@@ -147,49 +148,25 @@ export function FurnitureElevation({ cabinets, doorGap, boards, highlight, onHov
     const m = latestCase.current;
     if (!m || moving.current || !m.can(id)) return;
     e.stopPropagation();
-    const from = [e.clientX, e.clientY] as const;
     const scale = s;
     const axes = m.axes(id).filter((a) => a !== "y");
     setFrozen(liveFrame.current);
-    let moved = false;
-    const go = (ev: PointerEvent) => {
-      if (!moved && Math.hypot(ev.clientX - from[0], ev.clientY - from[1]) < 4) return;
-      if (!moved) setDragging(true);
-      moved = true;
-      const by = { x: (ev.clientX - from[0]) / scale, z: -(ev.clientY - from[1]) / scale };
-      const snaps = latestCase.current?.to(id, Object.fromEntries(axes.map((a) => [a, Math.round(by[a as "x" | "z"] * 10) / 10])), 8 / scale, ev.altKey) ?? [];
-      setCaseSnaps(snaps.filter((g) => g.axis !== "y"));
-    };
-    const stop = (keep: boolean) => {
-      window.removeEventListener("pointermove", go);
-      window.removeEventListener("pointerup", up);
-      window.removeEventListener("pointercancel", cancel);
-      window.removeEventListener("keydown", key, true);
-      moving.current = null;
-      setFrozen(null);
-      setCaseSnaps(null);
-      if (!moved) return;
-      setDragging(false);
-      latestCase.current?.end(keep);
-      const swallow = (ev: MouseEvent) => ev.stopPropagation();
-      window.addEventListener("click", swallow, { capture: true, once: true });
-      if (keep) setTimeout(() => window.removeEventListener("click", swallow, true), 0);
-      else window.addEventListener("pointerup", () => setTimeout(() => window.removeEventListener("click", swallow, true), 0), { once: true });
-    };
-    const up = (ev: PointerEvent) => ev.button === 0 && stop(true);
-    const cancel = () => stop(false);
-    // The move key is still held: Escape comes with it, and still puts the case back.
-    const key = (ev: KeyboardEvent) => {
-      if (ev.key !== "Escape") return;
-      ev.preventDefault();
-      ev.stopPropagation();
-      stop(false);
-    };
-    window.addEventListener("pointermove", go);
-    window.addEventListener("pointerup", up);
-    window.addEventListener("pointercancel", cancel);
-    window.addEventListener("keydown", key, true);
-    moving.current = cancel;
+    moving.current = pointerDrag(e, {
+      start: () => setDragging(true),
+      move: (dx, dy, ev) => {
+        const by = { x: dx / scale, z: -dy / scale };
+        const snaps = latestCase.current?.to(id, Object.fromEntries(axes.map((a) => [a, Math.round(by[a as "x" | "z"] * 10) / 10])), 8 / scale, ev.altKey) ?? [];
+        setCaseSnaps(snaps.filter((g) => g.axis !== "y"));
+      },
+      end: (keep, moved) => {
+        moving.current = null;
+        setFrozen(null);
+        setCaseSnaps(null);
+        if (!moved) return;
+        setDragging(false);
+        latestCase.current?.end(keep);
+      },
+    });
   };
   const press = (id: string, x0: number) => (e: React.PointerEvent) => {
     if (e.button !== 0) return;
