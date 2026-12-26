@@ -1,6 +1,21 @@
+import { inflateSync } from "node:zlib";
 import { downloadBytes, downloadText, expect, test } from "./fixtures";
 
 const SLUG = "living-room-wall-unit";
+
+/** The lines of text written in a PDF of the app (pdf-lib: compressed streams, hexadecimal strings). */
+function pdfText(bytes: Buffer): string[] {
+  const out: string[] = [];
+  for (let at = bytes.indexOf("stream\n"); at >= 0; at = bytes.indexOf("stream\n", at + 1)) {
+    try {
+      const content = inflateSync(bytes.subarray(at + 7)).toString("latin1");
+      for (const m of content.matchAll(/<([0-9A-F]+)> Tj/gi)) out.push(Buffer.from(m[1]!, "hex").toString("latin1"));
+    } catch {
+      // Not a compressed stream (the end of one, an image).
+    }
+  }
+  return out;
+}
 
 test.describe("Exports of the sample project", () => {
   test.beforeEach(async ({ app }) => {
@@ -17,7 +32,10 @@ test.describe("Exports of the sample project", () => {
   test("client sheet as PDF", async ({ app }) => {
     const file = await app.exportItem(/^Client sheet · PDF/);
     expect(file.suggestedFilename()).toBe(`${SLUG}-client-sheet.pdf`);
-    expect((await downloadBytes(file)).subarray(0, 5).toString()).toBe("%PDF-");
+    const bytes = await downloadBytes(file);
+    expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
+    const text = pdfText(bytes);
+    for (const caption of ["Front view, dimensions in mm", "Section through Wall unit", "Top view"]) expect(text).toContain(caption);
   });
 
   test("cut list as CSV, with the semicolon and point of the settings", async ({ app }) => {

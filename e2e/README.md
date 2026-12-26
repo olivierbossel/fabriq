@@ -57,7 +57,7 @@ The first time: `pnpm --filter @timbr/e2e exec playwright install chromium`.
 | `units.spec.ts` | add / rename / duplicate / delete / switch units, "All units" in Build |
 | `build.spec.ts` | front view, parts list, board filter, Hardware tab, 2D / 3D / Sheets, no checks or warnings |
 | `cutting.spec.ts` | how the sheets are cut: a project's own recut limit and priority in the cutting plan (the sheet the limit costs, undo, redo, by key, kept after saving and a reload, back to the workshop's), the workshop's defaults on its saw in the Profile, followed by a project |
-| `export.spec.ts` | Export menu: client sheet PDF, CSV (both separators), Excel, STEP (one solid per piece), cutting plan PDF |
+| `export.spec.ts` | Export menu: client sheet PDF (its front view, section and top view), CSV (both separators), Excel, STEP (one solid per piece), cutting plan PDF |
 | `drawing.spec.ts` | Drawing step, conversion without an AI model, instructions before the reading (fake model), the side and top views in the review (key and switch, a shelf pointed at in the section) and on the step, a base unit deleted in the review and a reading with two cabinets in the same place, both separated, refused files |
 | `scene.spec.ts` | Scene step: room type, walls, window kept after reload; its place before Render, tabs and step keys; objects hidden, removed, added, turned, placed automatically again, kept after reload; one switch for them all, in Render too |
 | `room-plan.spec.ts` | plan of the real room: drawn from the room on screen, wall lengths typed, used, kept after reload, back to a standard room; add, undo, redo, delete, move by key; problems hold it back; a unit that does not fit its place; cancel |

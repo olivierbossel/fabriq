@@ -84,11 +84,11 @@ The gallery SHALL show the project's renders, newest last. Opening a render SHAL
 - **THEN** Present mode shows the same room, light and camera and the render in the gallery
 
 ### Requirement: Client sheet
-The Export menu SHALL offer a client sheet as an A4 PDF in the interface language: the workshop's name and contact, the project's name, the customer and the date, up to three renders (the thumbnail render first, then the latest), the front view with the overall width and height (and each cabinet's width when there are several) and the overall size, and the boards with their colour and use, the edge bands and the handles. The client sheet SHALL NOT show any price. Without renders it SHALL show the front view and the materials only.
+The Export menu SHALL offer a client sheet as an A4 PDF in the interface language: the workshop's name and contact, the project's name, the customer and the date, up to three renders (the thumbnail render first, then the latest), the front view with the overall width and height (and each cabinet's width when there are several) and the overall size, under it a section through the first floor cabinet, named in its caption, beside the furniture from above, both with their dimensions, and the boards with their colour and use, the edge bands and the handles. The client sheet SHALL NOT show any price. Without renders it SHALL show the drawings and the materials only, on one page as far as the materials leave room.
 
 #### Scenario: Sheet with renders
 - **WHEN** a project with three renders exports its client sheet
-- **THEN** the PDF shows the three renders on the first page and the front view and materials on the second, with "Overall 2400 × 2000 × 420 mm" for the sample project
+- **THEN** the PDF shows the three renders on the first page and the front view, the section, the view from above and the materials on the second, with "Overall 2400 × 2000 × 420 mm" for the sample project
 
 #### Scenario: No price
 - **WHEN** the client sheet is exported

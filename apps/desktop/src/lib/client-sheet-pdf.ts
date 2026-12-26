@@ -2,14 +2,16 @@ import { hardwareOf, type Build, type CompanyProfile, type ResolvedCabinet } fro
 import type { PDFFont, PDFImage, PDFPage, RGB } from "pdf-lib";
 import type { Messages } from "../i18n";
 import { elevationGeometry, outlineOf, unitRuns, type ElevationRect } from "./elevation-geometry";
+import type { FlatView } from "./session";
 import type { FlatFillOf } from "./textures/flat";
 import { pdfFills, type TileOf } from "./textures/pdf-fill";
 import { REPLACE } from "./quote-pdf";
+import { depthsDiffer, extent, firstFloorCabinet, sideSection, topPlan, type SectionDim, type SectionGeometry } from "./section-geometry";
 
 /**
  * The client sheet: an A4 PDF to show the furniture to the customer before the order. The workshop's letterhead, the
- * project and the customer, the chosen renders, the front view with its overall dimensions and the materials and
- * colours. It carries no price: prices belong to the quote.
+ * project and the customer, the chosen renders, the front view with its overall dimensions, a section and the
+ * view from above, and the materials and colours. It carries no price: prices belong to the quote.
  */
 
 export interface SheetImage {
@@ -33,8 +35,8 @@ export interface ClientSheetDocument {
   intl: string;
   /** The decors (library textures) the furniture is shown in, with their manufacturer and reference. */
   decors?: SheetDecor[] | undefined;
-  /** The textures and grain of the front views, when they are shown: what the pieces of a build are filled with, and the images. */
-  textures?: { of: (build: ClientSheetDocument["build"]) => FlatFillOf; tile: TileOf } | undefined;
+  /** The textures and grain of the drawings, when they are shown: what the pieces of a build are filled with in each view, and the images. */
+  textures?: { of: (build: ClientSheetDocument["build"], view: FlatView) => FlatFillOf; tile: TileOf } | undefined;
   /**
    * The project's meubles, each with its own front view, size and materials (two or more: one section each; otherwise
    * `build` is the one furniture shown).
@@ -260,7 +262,7 @@ export async function clientSheetPdf(doc: ClientSheetDocument): Promise<Uint8Arr
   /* One section per meuble: front view, overall size, materials and colours ------------------- */
   const sections = doc.meubles && doc.meubles.length > 1 ? doc.meubles : [{ name: "", build: doc.build }];
   const flat = doc.textures;
-  const filler = flat && await pdfFills(pdf, flat.tile, sections.flatMap((m) => m.build.layout.parts.map((p) => flat.of(m.build)(p.source, p.dx, p.dz))));
+  const filler = flat && await pdfFills(pdf, flat.tile, sections.flatMap((m) => m.build.layout.parts.map((p) => flat.of(m.build, "front")(p.source, p.dx, p.dz))));
   sections.forEach((m, k) => {
     if (m.name) {
       if (k > 0) newPage();
@@ -303,20 +305,41 @@ export async function clientSheetPdf(doc: ClientSheetDocument): Promise<Uint8Arr
 
   return await pdf.save();
 
-  /** A meuble's front view with its overall size, then its materials, decors, edge bands and handles. */
+  /** A meuble's front view with its overall size, a section and the view from above, then its materials, decors, edge bands and handles. */
   function meubleSection(build: ClientSheetDocument["build"], decors: SheetDecor[] | undefined): void {
     /* Front view ---------------------------------------------------------------------------------- */
     const size = overallSize(build);
-    const drawH = Math.min(95 * MM, A4.h - bottom - y - 60 * MM);
+    const materials = sheetMaterials(build, doc.workshop);
+    const lowerH = 48 * MM;
+    // Without renders, everything stays on one page: the front view gives up the height the two others and the materials take.
+    const listH = 28 + materials.filter((m) => m.kind === "board").length * 19 + (decors?.length ?? 0) * 18 + new Set(materials.filter((m) => m.kind !== "board").map((m) => m.kind)).size * 16;
+    const drawH = Math.min(95 * MM, A4.h - bottom - y - listH - lowerH - 70);
     need(drawH + 30);
     text(s.front, left, y, 11, { font: bold });
     y += 18;
     y = drawFront(build, size, y, left, contentW, Math.max(drawH, 60 * MM)) + 4;
     text(s.overall(fig(size.width), fig(size.height), fig(size.depth)), left + contentW / 2, y, 9, { color: muted, align: "center" });
-    y += 24;
+    y += 20;
+
+    /* Section and view from above, side by side --------------------------------------------------- */
+    const cut = firstFloorCabinet(build);
+    const at = build.cabinets.findIndex((c) => c.id === cut);
+    const name = build.cabinets[at]?.name || cut;
+    const side = sideSection(build, cut);
+    if (side) {
+      const gap = 8 * MM;
+      const sideW = contentW * 0.36;
+      const topX = left + sideW + gap;
+      need(lowerH + 30);
+      text(fitted(t.views2d.sheet.side(build.cabinets.length > 1 ? t.editor.cabinetOption(at + 1, name) : name), 9.5, sideW, bold), left, y, 9.5, { font: bold });
+      text(t.views2d.sheet.top, topX, y, 9.5, { font: bold });
+      y += 15;
+      drawSection(build, side, left, y, sideW, lowerH);
+      drawSection(build, topPlan(build), topX, y, right - topX, lowerH);
+      y += lowerH + 12;
+    }
 
     /* Materials and colours --------------------------------------------------------------------- */
-    const materials = sheetMaterials(build, doc.workshop);
     need(40);
     text(s.materials, left, y, 11, { font: bold });
     y += 17;
@@ -379,7 +402,7 @@ export async function clientSheetPdf(doc: ClientSheetDocument): Promise<Uint8Arr
     const strokeC = rgb(0.25, 0.27, 0.26);
     const dimC = rgb(0.42, 0.44, 0.43);
     const boardOf = (id: string) => doc.workshop.boards.find((b) => b.id === id);
-    const fillOf = flat?.of(build);
+    const fillOf = flat?.of(build, "front");
     const textured = filler?.({ scale: sc, x: x0, top: Y(maxH) });
     for (const { cab, x: cx, z: cz } of placed) {
       const g = elevationGeometry(cab, doc.workshop.construction.doorGap);
@@ -422,6 +445,92 @@ export async function clientSheetPdf(doc: ClientSheetDocument): Promise<Uint8Arr
     page.drawText(clean(hLabel), { x: xl - 3, y: (Y(0) + Y(maxH)) / 2 - width(hLabel, 7.5) / 2, size: 7.5, font: regular, color: dimC, rotate: degrees(90) });
     if (placed.length > 1) for (const { cab, x } of placed) hDim(X(x), X(x + cab.width), Y(maxH) + 8, fig(cab.width), 6.5, false);
     return base + dimBottom;
+  }
+
+  /** Text cut to a width, with an ellipsis. */
+  function fitted(v: string, size: number, max: number, font: PDFFont = regular): string {
+    if (width(v, size, font) <= max) return v;
+    let n = v.length;
+    while (n > 1 && width(`${v.slice(0, n)}…`, size, font) > max) n--;
+    return `${v.slice(0, n).trimEnd()}…`;
+  }
+
+  /** A section, or the furniture from above, with its dimensions, in a box: as the 2D views draw them on screen. */
+  function drawSection(build: ClientSheetDocument["build"], g: SectionGeometry, boxX: number, top: number, boxW: number, boxH: number): void {
+    const side = g.view === "side";
+    const strokeC = rgb(0.25, 0.27, 0.26);
+    const dimC = rgb(0.42, 0.44, 0.43);
+    const ROW = 11;
+    const rowsOf = (s: SectionDim["side"]) => {
+      const used = [...new Set(g.dims.filter((d) => d.side === s).map((d) => d.row))].sort((a, b) => a - b);
+      return (d: SectionDim | null) => (d ? used.indexOf(d.row) : used.length);
+    };
+    const [above, below] = [rowsOf("top"), rowsOf("bottom")];
+    const [padL, padT, padB] = [18, above(null) * ROW + 3, below(null) * ROW + 5];
+    const [w, h] = [g.bounds.u1 - g.bounds.u0, g.bounds.v1 - g.bounds.v0];
+    const sc = Math.min((boxW - padL * 2) / w, (boxH - padT - padB) / h);
+    const x0 = boxX + (boxW - w * sc) / 2;
+    const y1 = A4.h - top - padT;
+    const X = (u: number) => x0 + (u - g.bounds.u0) * sc;
+    const Y = (v: number) => y1 - (g.bounds.v1 - v) * sc;
+    const line = (xa: number, ya: number, xb: number, yb: number, color = dimC, thickness = 0.45) => page.drawLine({ start: { x: xa, y: ya }, end: { x: xb, y: yb }, thickness, color });
+    const fillOf = flat?.of(build, g.view);
+    const textured = filler?.({ scale: sc, x: x0, top: y1 });
+    for (const p of g.shapes) {
+      const board = doc.workshop.boards.find((b) => b.id === p.boardId);
+      if (p.round) {
+        page.drawCircle({ x: X(p.round.u), y: Y(p.round.v), size: Math.max(1, p.round.r * sc), borderColor: strokeC, borderWidth: 0.5 });
+        continue;
+      }
+      const e = extent(p.points);
+      const glass = board?.kind === "glass";
+      const f = p.kind === "beyond" && !glass && !p.holes?.length ? fillOf?.(p.source, e.u1 - e.u0, e.v1 - e.v0) ?? null : null;
+      if (f && textured) textured.fill(page, p.points.map(([u, v]) => [X(u), Y(v)] as const), f);
+      const filled = p.kind === "cut" || (p.kind === "beyond" && !side);
+      const colour = f && textured || p.kind === "hidden" ? null : filled ? (glass ? rgb(0.86, 0.91, 0.92) : hexColor(board?.color) ?? rgb(0.84, 0.82, 0.79)) : rgb(1, 1, 1);
+      const path = [p.points, ...(p.holes ?? [])].map((ring) => ring.map(([u, v], i) => `${i ? "L" : "M"}${X(u)} ${A4.h - Y(v)}`).join(" ") + " Z").join(" ");
+      page.drawSvgPath(path, {
+        x: 0, y: A4.h, borderColor: filled ? strokeC : dimC, borderWidth: filled ? 0.55 : 0.35, ...(colour && !(p.holes?.length) ? { color: colour } : {}),
+        ...(p.kind === "hidden" ? { borderDashArray: [2.5, 1.5] } : {}),
+      });
+    }
+    // The floor, or the wall.
+    if (side) line(X(g.bounds.u0) - 6, Y(0), X(g.bounds.u1) + 6, Y(0));
+    else line(X(g.bounds.u0) - 6, Y(g.bounds.v1) + 0.6, X(g.bounds.u1) + 6, Y(g.bounds.v1) + 0.6, dimC, 1.2);
+
+    const deep = depthsDiffer(g);
+    if (!side && (g.cabinets.length > 1 || deep)) {
+      for (const c of g.cabinets) {
+        const i = build.cabinets.findIndex((b) => b.id === c.id);
+        const full = t.editor.cabinetOption(i + 1, build.cabinets[i]?.name || c.id);
+        const room = c.w * sc - 6;
+        const shares = g.cabinets.some((o) => o.over && o.id !== c.id && o.u < c.u + c.w && c.u < o.u + o.w);
+        const short = width(full, 6.5) <= room ? full : room > 34 ? fitted(full, 6.5, room) : String(i + 1);
+        const label = deep && width(`${short} · ${fig(c.h)}`, 6.5) <= room ? `${short} · ${fig(c.h)}` : short;
+        const wd = width(label, 6.5);
+        const [cx, cy] = [X(c.u + c.w / 2), Y(c.v + c.h * (c.over ? 0.68 : shares ? 0.24 : 0.5))];
+        page.drawRectangle({ x: cx - wd / 2 - 2, y: cy - 4, width: wd + 4, height: 9, color: rgb(1, 1, 1), opacity: 0.88 });
+        page.drawText(clean(label), { x: cx - wd / 2, y: cy - 1.8, size: 6.5, font: regular, color: ink });
+      }
+    }
+    for (const d of g.dims) {
+      const label = fig(Math.round((d.to - d.from) * 10) / 10);
+      const lw = width(label, 6.5);
+      if (d.side === "left") {
+        const x = X(g.bounds.u0) - 9;
+        line(x, Y(d.from), x, Y(d.to));
+        for (const v of [d.from, d.to]) line(x - 2, Y(v), x + 2, Y(v));
+        page.drawText(clean(label), { x: x - 3, y: (Y(d.from) + Y(d.to)) / 2 - lw / 2, size: 6.5, font: regular, color: dimC, rotate: degrees(90) });
+        continue;
+      }
+      const yy = d.side === "bottom" ? Y(g.bounds.v0) - 10 - below(d) * ROW : Y(g.bounds.v1) + 5 + above(d) * ROW;
+      const [a, b] = [X(d.from), X(d.to)];
+      line(a, yy, b, yy);
+      for (const x of [a, b]) line(x, yy - 2, x, yy + 2);
+      const small = lw + 3 > b - a;
+      const before = small && d.what === "overhang" && d.from < g.bounds.u0 + 1;
+      page.drawText(clean(label), { x: small ? (before ? a - lw - 3 : b + 3) : (a + b) / 2 - lw / 2, y: small ? yy - 2.3 : yy + 2, size: 6.5, font: regular, color: dimC });
+    }
   }
 
   function hexColor(hex: string | undefined): RGB | null {
