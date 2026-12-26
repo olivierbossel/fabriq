@@ -1,6 +1,6 @@
 import { createBuild, parseDesign, parseProfile, sampleSwissWorkshop } from "@timbr/engine";
 import { describe, expect, it } from "vitest";
-import { alongLine, pieceGrip, snapDepth } from "./piece-depth-grip";
+import { alongLine, cabinetGrip, pieceGrip, snapCabinet, snapDepth } from "./depth-grip";
 
 const profile = parseProfile(sampleSwissWorkshop);
 const layout = (rotation: 0 | 90 | 180 | 270) => createBuild(parseDesign({
@@ -41,5 +41,23 @@ describe("the handle that moves a piece of the unit in depth", () => {
     expect(snapDepth(900, s, 8, false)).toBe(200);
     // Every front inset: the fronts are the carcass.
     expect(snapDepth(-30, { fronts: 0, max: 200 }, 8, false)).toBe(0);
+  });
+});
+
+describe("the handle that moves a cabinet in depth", () => {
+  it("stands on its front top edge, and not on a turned one", () => {
+    expect(cabinetGrip(layout(0), "a")).toEqual({ at: [1300, 870, -0], back: [0, 0, -1] });
+    expect(cabinetGrip(layout(90), "a")).toBeNull();
+    expect(cabinetGrip(layout(0), "x")).toBeNull();
+  });
+
+  it("snaps to the closest stop, not with Alt, and stops at both ends", () => {
+    const s = { min: 0, max: 500, stops: [0, 210, 240.5] };
+    expect(snapCabinet(6, s, 8, false)).toBe(0);
+    expect(snapCabinet(228, s, 30, false)).toBe(240.5);
+    expect(snapCabinet(206.3, s, 8, true)).toBe(206);
+    expect(snapCabinet(100.4, s, 8, false)).toBe(100);
+    expect(snapCabinet(-40, s, 8, true)).toBe(0);
+    expect(snapCabinet(900, s, 8, false)).toBe(500);
   });
 });

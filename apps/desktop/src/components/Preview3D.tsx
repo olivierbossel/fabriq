@@ -11,7 +11,7 @@ import {
 } from "three";
 import { writeUvs } from "./present/FurnitureModel";
 import { CaseMover, moveKey, type CaseMove } from "./three/CaseMover";
-import { PieceDepthGrip, type PieceDepthMove } from "./three/PieceDepthGrip";
+import { DepthGrip, type DepthMove } from "./three/DepthGrip";
 import { MaterialKit } from "./present/materials";
 import { useTexturesVersion, type FinishOf } from "../lib/textures/service";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
@@ -104,8 +104,8 @@ interface Props {
   clashing?: ReadonlySet<string> | undefined;
   /** Editing: a cabinet dragged with ⌘ (Ctrl) held moves in the furniture. */
   move?: CaseMove | undefined;
-  /** Editing: the selected piece of the unit moved in depth by its handle; null without one. */
-  pieceDepth?: PieceDepthMove | null | undefined;
+  /** Editing: the selected cabinet or piece of the unit moved in depth by its handle; null without one. */
+  depthMove?: DepthMove | null | undefined;
 }
 
 /** A toolbar toggle with its name and key in a tooltip. */
@@ -132,7 +132,7 @@ function webglAvailable(): boolean {
 }
 
 /** 3D view of the placed parts. Loaded on demand (three.js is a separate chunk). */
-export default function Preview3D({ layout, boards, cabinets, activePart, onHoverPart, onSelectSource, onPickPiece, onMenuPiece, grainOf, isSelected, litCabinet, litSource, focus, open: openProp, onOpenChange, children, keys: keyStep, finishOf, fittings, clashing, move, pieceDepth }: Props) {
+export default function Preview3D({ layout, boards, cabinets, activePart, onHoverPart, onSelectSource, onPickPiece, onMenuPiece, grainOf, isSelected, litCabinet, litSource, focus, open: openProp, onOpenChange, children, keys: keyStep, finishOf, fittings, clashing, move, depthMove }: Props) {
   const { t } = useI18n();
   const [hideFronts, setHideFronts] = useState(false);
   const [exploded, setExploded] = useState(false);
@@ -224,7 +224,7 @@ export default function Preview3D({ layout, boards, cabinets, activePart, onHove
         <Lights layout={layout} />
         <Camera layout={layout} view={view} exploded={exploded} zoom={zoom} reducedMotion={reducedMotion} open={open ? motions : undefined} hold={hold} />
         <CaseMover move={movable ? move : undefined} layout={layout} hold={hold} start={startMove} fov={FOV} color={colors.highlight} />
-        {pieceDepth && !exploded && <PieceDepthGrip key={pieceDepth.source} move={pieceDepth} layout={layout} hold={hold} fov={FOV} portal={overlay} />}
+        {depthMove && !exploded && <DepthGrip key={depthMove.id} move={depthMove} hold={hold} fov={FOV} portal={overlay} />}
         <Parts fittings={fittings ?? NO_FITTINGS} layout={layout} boards={boards} finishOf={finishOf} activePart={activePart} hideFronts={hideFronts} exploded={exploded} open={open} full={full} amounts={resolved?.amounts ?? EMPTY}
           info={info} frontsScene={frontsScene} interact={interact} handles={handles} reducedMotion={reducedMotion} onHoverPart={onHoverPart} onSelectSource={onSelectSource} onPickPiece={onPickPiece} onMenuPiece={onMenuPiece} grainOf={grainOf} isSelected={isSelected} litCabinet={litCabinet ?? null} litSource={litSource ?? null} colors={colors} startMove={movable ? startMove : null} />
         {clashing && clashing.size > 0 && !exploded && layout.cabinets.filter((c) => clashing.has(c.cabinetId)).map((c) => <Clash key={c.cabinetId} place={c} color={colors.clash} />)}

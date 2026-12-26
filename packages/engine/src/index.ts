@@ -92,4 +92,5 @@ export {
   type Meuble, type MeubleInput, type ProjectDesign, type ProjectDesignInput, type MeubleBuild, type ProjectBuild, type QuoteLine, type ProjectQuote,
 } from "./project.ts";
 export { placeHandle, handleSegment, HANDLE_MACHINING, type HandleFrame, type HandlePlace } from "./handle-place.ts";
+export { cabinetDepth, slideCabinet, type CabinetDepthState } from "./cabinet-depth.ts";
 export { backLine, cabinetY, cabinetYs, depthPositionOf, resolvedY, type DepthPosition } from "./depth-position.ts";

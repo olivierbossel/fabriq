@@ -1,6 +1,6 @@
 import type { Build, CabinetSide, CompanyProfile, Design, HandleRef, MaterialRef, PieceDepth, PieceRef, Redistribution } from "@timbr/engine";
 import { sceneFittings } from "../../lib/editor/scene-fittings";
-import { addElementAt, equaliseColumns, isCabinetBoard, lookup, columnSizeRange, removeBoard, plinthCabinet, removePlinth, removeTrim, setCabinetWidth, setColumnSize, setFront, split, trimIdOfSource, unitSource, wallUnitsFollow, cabinetOverlaps, dragAxes, dragCabinet, freePlace, isRaised, keepApart, overlapFixes, placeCabinet, setUnitPieceDepth, unitPieceDepth, type NewElement } from "@timbr/engine";
+import { addElementAt, equaliseColumns, isCabinetBoard, lookup, columnSizeRange, removeBoard, plinthCabinet, removePlinth, removeTrim, setCabinetWidth, setColumnSize, setFront, split, trimIdOfSource, unitSource, wallUnitsFollow, cabinetOverlaps, dragAxes, dragCabinet, freePlace, isRaised, keepApart, overlapFixes, placeCabinet, setUnitPieceDepth, unitPieceDepth, cabinetDepth, slideCabinet, type NewElement } from "@timbr/engine";
 import { TriangleAlert } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,8 @@ import { evaluate } from "../../lib/evaluate";
 import { mm } from "../../lib/format";
 import { tellApart } from "../../lib/editor/apart";
 import type { CaseMove } from "../three/CaseMover";
-import type { PieceDepthMove } from "../three/PieceDepthGrip";
+import type { DepthMove } from "../three/DepthGrip";
+import { cabinetGrip, pieceGrip, snapCabinet, snapDepth } from "../../lib/editor/depth-grip";
 import { KEYMAP, leftBy, useShortcuts } from "../../lib/shortcuts";
 import { GRAIN_FRONTS, grainTarget, pieceKey, turnFronts, turnLine, type GrainTarget } from "../../lib/editor/grain";
 import { focusField, selectionColumn } from "../../lib/editor/column-size";
@@ -637,28 +638,59 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
     },
   }), [design, profile, record, t]);
 
-  // The selected fascia, filler or plinth front moved in depth by its handle in 3D: a draft until it is let go.
-  const pieceDepth = useMemo((): PieceDepthMove | null => {
-    const state = trim && unitPieceDepth(shown, shownBuild.cabinets, profile, trim);
-    if (!trim || !state) return null;
-    const u = t.ed.unit;
-    const kind = design.trims?.find((x) => x.id === trim)?.kind ?? "plinth";
-    const edit = (depth: PieceDepth) => setUnitPieceDepth(design, build.cabinets, profile, trim, depth);
-    return {
-      source: unitSource(trim), name: t.ed.resize.depth(u[kind]), state,
-      text: state.choice === "set" ? `${mm(state.at, intl)} mm` : u.depth[state.choice],
-      to: (depth) => setDraft(edit(depth)),
-      end: (keep) => (keep ? commit() : setDraft(null)),
-      set: (depth) => apply(edit(depth)),
+  // The selected fascia, filler or plinth front, else the selected cabinet, moved in depth by its handle in 3D: a draft until it is let go.
+  const sliding = useRef(false);
+  const depthMove = useMemo((): DepthMove | null => {
+    const end = (keep: boolean) => {
+      sliding.current = false;
+      if (keep) commit();
+      else setDraft(null);
     };
-  }, [trim, shown, shownBuild, design, build, profile, t, intl, apply, commit]);
+    if (trim) {
+      const state = unitPieceDepth(shown, shownBuild.cabinets, profile, trim);
+      const grip = pieceGrip(shownBuild.layout, unitSource(trim));
+      if (!state || !grip) return null;
+      const u = t.ed.unit;
+      const kind = design.trims?.find((x) => x.id === trim)?.kind ?? "plinth";
+      const edit = (depth: PieceDepth) => setUnitPieceDepth(design, build.cabinets, profile, trim, depth);
+      return {
+        id: unitSource(trim), name: t.ed.resize.depth(u[kind]), grip, at: state.at, min: state.fronts, max: state.max,
+        text: state.choice === "set" ? `${mm(state.at, intl)} mm` : u.depth[state.choice],
+        to: (at, tolerance, free) => setDraft(edit(snapDepth(at, state, tolerance, free))),
+        end,
+        step: (by) => {
+          const next = snapDepth(state.at + by, state, 0, true);
+          if (next !== state.at && !(next === "fronts" && state.at === state.fronts)) apply(edit(next));
+        },
+      };
+    }
+    // Another drag under way (the cabinet moved, a size): its handle comes back where the cabinet ends up.
+    if (sel.kind !== "cabinet" || (draft && !sliding.current)) return null;
+    const state = cabinetDepth(shown, cabinetId, profile);
+    const grip = cabinetGrip(shownBuild.layout, cabinetId);
+    if (!state || !grip) return null;
+    const d = t.ed.dims;
+    return {
+      id: cabinetId, name: t.ed.resize.depth(nameIn(design, cabinetId)), grip, at: state.at, min: state.min, max: state.max,
+      text: state.choice === "front" ? d.depthFront : state.choice === "back" ? d.depthBack : `${mm(state.at, intl)} mm`,
+      // From the design as it was: the others, and what is in the way, stay where they are during the drag.
+      to: (at, tolerance, free) => {
+        const from = cabinetDepth(design, cabinetId, profile);
+        if (!from) return;
+        sliding.current = true;
+        setDraft(slideCabinet(design, cabinetId, snapCabinet(at, from, tolerance, free)));
+      },
+      end,
+      step: (by) => apply(slideCabinet(design, cabinetId, snapCabinet(state.at + by, state, 0, true))),
+    };
+  }, [trim, sel.kind, cabinetId, draft, shown, shownBuild, design, build, profile, t, intl, apply, commit, nameIn]);
 
   const preview3d = (
     <ErrorBoundary fallback={<p className="absolute inset-x-4 top-16 text-xs text-foreground" role="status">{t.preview3d.unavailable}</p>}>
       <Suspense fallback={<p className="absolute inset-x-4 top-16 text-xs text-muted-foreground" role="status">{t.preview3d.loading}</p>}>
         <Preview3D keys="design" layout={shownBuild.layout} cabinets={shownBuild.cabinets} boards={profile.boards} finishOf={finishOf} activePart={hovered} onHoverPart={setHovered}
           fittings={fittings}
-          onSelectSource={selectSource} onPickPiece={pickPiece} onMenuPiece={menu.onMenuPiece} grainOf={grainOf} isSelected={litPiece} litCabinet={menuCabinet ?? pointedCabinet ?? (whole ? overCabinet : null)} litSource={overPiece} clashing={clashing} focus={cabinetId} open={open} onOpenChange={setOpen} move={move3d} pieceDepth={pieceDepth}>
+          onSelectSource={selectSource} onPickPiece={pickPiece} onMenuPiece={menu.onMenuPiece} grainOf={grainOf} isSelected={litPiece} litCabinet={menuCabinet ?? pointedCabinet ?? (whole ? overCabinet : null)} litSource={overPiece} clashing={clashing} focus={cabinetId} open={open} onOpenChange={setOpen} move={move3d} depthMove={depthMove}>
           {CHECKS_UI && <WarningsPanel design={design} build={build} onSelect={setSelection} />}
           {target && (
             <PieceBar target={target} onTurn={turnTarget} onTurnFronts={GRAIN_FRONTS.has(target.line.role) ? turnAllFronts : null}
