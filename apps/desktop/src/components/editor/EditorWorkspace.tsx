@@ -45,6 +45,12 @@ import { SIDES } from "../../lib/editor/add-cabinet";
 import { PickerDialog } from "../shell/PickerDialog";
 import { CabinetSelect } from "../CabinetSelect";
 import { FurnitureElevation } from "../FurnitureElevation";
+import { numberedCabinet } from "../FlatSection";
+import { SectionView } from "../SectionView";
+import { FLAT_VIEWS, nextView, ViewSwitch } from "../ViewSwitch";
+import { depthEdges, depthRects, dragDepthEdge } from "../../lib/editor/depth-edges";
+import { sideSection, topPlan } from "../../lib/section-geometry";
+import type { FlatView } from "../../lib/session";
 import type { WholeResize } from "../GripLayer";
 import { carriedBy, dragGrip, gripsOf, wholeRects, type Grip } from "../../lib/editor/whole-grips";
 import { isMac } from "../../lib/window-settings";
@@ -74,7 +80,7 @@ const COMPACT_PX = 980;
  * (or the parts list) on the right with the checks, all sharing one selection. Panes are resizable; when the workspace is under ~980 px the
  * 2D and 3D views take turns in the middle pane.
  */
-export function EditorWorkspace({ design, profile, build, current, onChange: record, pointed = null, parts, guesses, flatTextures = false, onFlatTextures = () => undefined }: {
+export function EditorWorkspace({ design, profile, build, current, onChange: record, pointed = null, parts, guesses, flatTextures = false, onFlatTextures = () => undefined, flatView = "front", onFlatView = () => undefined }: {
   design: Design;
   profile: CompanyProfile;
   build: Build;
@@ -91,6 +97,9 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
   /** Textures and grain on the 2D drawing. */
   flatTextures?: boolean;
   onFlatTextures?: (on: boolean) => void;
+  /** From where the 2D drawing shows the furniture. */
+  flatView?: FlatView;
+  onFlatView?: (v: FlatView) => void;
 }) {
   const { t, intl } = useI18n();
   // Every edit goes through here: the wall units stay over the floor cabinets they belong to.
@@ -307,6 +316,16 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
     if (r.design === design) return false;
     apply(r.design, { kind: "compartment", ref: niche });
   };
+  // Seen from the front, the side or above; shown when 3D has the pane to itself.
+  const showFlat = (v: FlatView) => {
+    if (compact) setSingle("2d");
+    onFlatView(v);
+  };
+  // The tabs filter the front view.
+  const showTab = (next: EditorTab) => {
+    setTab(next);
+    onFlatView("front");
+  };
   // Panes: 2D only, 3D only, both, and the right pane's 3D or parts.
   const panes = (mode: "2d" | "3d" | "both") => () => {
     if (compact) {
@@ -410,9 +429,11 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
   };
 
   useShortcuts("step", [
-    { id: "tab.interior", keys: k.interior, label: ka.interior, group: "view", run: () => setTab("interior") },
-    { id: "tab.fronts", keys: k.fronts, label: ka.fronts, group: "view", run: () => setTab("fronts") },
-    { id: "tab.back", keys: k.back, label: ka.back, group: "view", run: () => setTab("back") },
+    { id: "tab.interior", keys: k.interior, label: ka.interior, group: "view", run: () => showTab("interior") },
+    { id: "tab.fronts", keys: k.fronts, label: ka.fronts, group: "view", run: () => showTab("fronts") },
+    { id: "tab.back", keys: k.back, label: ka.back, group: "view", run: () => showTab("back") },
+    { id: "flatView", keys: k.flatView, label: t.views2d.cycle, group: "view", run: () => showFlat(nextView(flatView)) },
+    ...FLAT_VIEWS.map((v) => ({ id: `flatView.${v}`, keys: [] as readonly string[], label: t.views2d.go[v], group: "view" as const, run: () => showFlat(v) })),
     { id: "only2d", keys: k.only2d, label: ka.only2d, group: "view", run: panes("2d") },
     { id: "only3d", keys: k.only3d, label: ka.only3d, group: "view", run: panes("3d") },
     ...(compact ? [] : [
@@ -584,7 +605,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
   const pickPiece = useCallback((piece: PieceRef) => setPicked({ piece, selection, trim: trimState }), [selection, trimState]);
 
   const finishOf = useFinishOf(shown, profile);
-  const fillOf = useFlatFills(flatTextures, shownBuild.layout, profile.boards, finishOf);
+  const fillOf = useFlatFills(flatTextures, shownBuild.layout, profile.boards, finishOf, flatView);
   // The hardware in the 3D view: hinges, runners, shelf pins, feet, hangers and lift systems.
   const fittings = useMemo(() => sceneFittings(shownBuild, profile), [shownBuild, profile]);
   // Cabinets in the same place (a project from before edits kept them apart): outlined in 2D and 3D, with a way out.
@@ -773,16 +794,54 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
     return r ? { x: r.x, z: r.z } : { x: 0, z: 0 };
   }, [design, build, cabinetId]);
 
+  // From the side: a section through the niche or column selected. From above: the whole unit, or the cabinet shown alone.
+  const { columnId, nodeId } = sel.ref;
+  const geometry = useMemo(() => (flatView === "front" ? null
+    : flatView === "side" ? sideSection(shownBuild, cabinetId, { place: { columnId, nodeId }, alone: !whole, fittings })
+    : topPlan(shownBuild, whole ? {} : { cabinetId })), [flatView, shownBuild, cabinetId, columnId, nodeId, whole, fittings]);
+  // The front and back edges of the selected cabinet: its depth, as a draft until the pointer is let go.
+  const depthResize = useMemo((): WholeResize | null => {
+    if (flatView === "front" || trim || sel.kind !== "cabinet") return null;
+    const rects = depthRects(build.layout, flatView);
+    const none: ReadonlySet<string> = new Set();
+    return {
+      grips: depthEdges(design, profile, cabinetId, rects, flatView),
+      rects,
+      carried: () => ({ carried: none, resized: none }),
+      name: (g) => t.ed.resize[g.what](nameIn(design, g.target)),
+      label: (id) => nameIn(design, id),
+      to: (g, at) => setDraft(wallUnitsFollow(design, dragDepthEdge(design, g, at))),
+      end: (keep) => (keep ? commit() : setDraft(null)),
+      set: (g, at) => apply(dragDepthEdge(design, g, at)),
+    };
+  }, [flatView, trim, sel.kind, cabinetId, design, build, profile, t, nameIn, commit, apply]);
+  const numbered = useCallback((id: string) => numberedCabinet(t, shownBuild.cabinets, id), [shownBuild, t]);
+  // A click in these views selects without leaving them.
+  const pickHere = useCallback((src: string) => {
+    const piece = trimIdOfSource(src);
+    if (piece) return setTrim(piece);
+    if (isCabinetBoard(src)) return pickBoard(src);
+    const s = selectionOfPath(design, src) ?? (design.cabinets.some((c) => c.id === src) ? cabinetSelection(src) : null);
+    if (!s) return;
+    setTrim(null);
+    setSelection(s);
+  }, [design, pickBoard]);
+  const [hint, hintTip] = flatView === "side" ? [t.views2d.section(numbered(cabinetId)), t.views2d.sideHint(numbered(cabinetId))]
+    : flatView === "top" ? [t.views2d.plan, t.views2d.topHint]
+    : whole ? [t.ed.wholeHint, t.ed.wholeHintTip(isMac() ? "⌥" : "Alt", isMac() ? "⌘" : "Ctrl")] : [t.ed.hint, t.ed.hintTip];
+
   const elevation = (
     <section {...menu.area2d} aria-label={t.ed.panes.view2d} className="@container/view2d canvas-grid relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-      <div className="flex shrink-0 items-center gap-2 px-3 pt-3">
-        <Tabs value={tab} onValueChange={(v) => setTab(v as EditorTab)} className="min-w-0">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 px-3 pt-3">
+        <ViewSwitch value={flatView} onChange={onFlatView} keys={k.flatView} className="floating hidden @[660px]/view2d:flex" />
+        <ViewSwitch narrow value={flatView} onChange={onFlatView} keys={k.flatView} className="floating h-9 @[660px]/view2d:hidden" />
+        {!geometry && <Tabs value={tab} onValueChange={(v) => setTab(v as EditorTab)} className="min-w-0">
           <TabsList aria-label={t.ed.tabs.label} className="floating h-9">
             <KeyTab value="interior" label={t.ed.tabs.interior} keys={k.interior} />
             <KeyTab value="fronts" label={t.ed.tabs.fronts} keys={k.fronts} />
             <KeyTab value="back" label={t.ed.tabs.back} keys={k.back} />
           </TabsList>
-        </Tabs>
+        </Tabs>}
         {shownBuild.cabinets.length > 1 && (
           <CabinetSelect cabinets={shownBuild.cabinets} value={whole ? null : cabinetId} onChange={showCabinet} onPoint={setMenuCabinet} keys={k.nextCabinet} className="floating h-9" />
         )}
@@ -792,7 +851,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
             options={[{ value: "2d", label: t.ed.panes.view2d, keys: k.only2d }, { value: "3d", label: t.ed.panes.view3d, keys: k.only3d }]} />
         )}
         <TexturesToggle on={flatTextures} onChange={onFlatTextures} className="floating h-9 px-2.5 text-muted-foreground" labelClass="hidden @[560px]/view2d:inline" />
-        {!whole && <Toggle pressed={ruler} onPressedChange={setRuler} size="sm" className="floating h-9 px-2.5 text-muted-foreground data-[state=on]:text-foreground">
+        {!whole && !geometry && <Toggle pressed={ruler} onPressedChange={setRuler} size="sm" className="floating h-9 px-2.5 text-muted-foreground data-[state=on]:text-foreground">
           {t.ed.view.ruler}
         </Toggle>}
       </div>
@@ -830,7 +889,12 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
         </div>
       )}
       <div className={cn("relative min-h-0 flex-1", !current && !draft && "opacity-60")}>
-        {whole
+        {geometry ? (
+          <SectionView geometry={geometry} boards={profile.boards} nameOf={numbered} fillOf={fillOf} clashing={clashing}
+            highlight={(src) => isTarget(pointed, src) || (trim ? isSelected(src) : sel.kind === "cabinet" ? src === cabinetId || src === pickedPiece?.source : isSelected(src))}
+            litCabinet={menuCabinet ?? pointedCabinet} onHoverCabinet={setOverCabinet} onHoverSource={(src) => setOverPiece(src && src.includes("/") ? src : null)} onPick={pickHere}
+            resize={depthResize} depthMove={depthMove} caseMove={move3d} />
+        ) : whole
           ? <><FurnitureElevation cabinets={shownBuild.cabinets} doorGap={profile.construction.doorGap} boards={profile.boards} fronts={tab !== "interior"}
               highlight={(src) => isTarget(pointed, src) || (trim ? isSelected(src) : sel.kind === "cabinet" ? src === cabinetId : isSelected(src))}
               litCabinet={menuCabinet ?? pointedCabinet} onHoverCabinet={setOverCabinet} onHoverSource={(src) => setOverPiece(src && trimIdOfSource(src) ? src : null)} onPick={openSource}
@@ -843,10 +907,10 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
         <p className="shrink-0 truncate px-4 pb-2.5 text-2xs text-muted-foreground">{t.editor.lastValid}</p>
       ) : (
         <p className="flex shrink-0 items-center gap-0.5 px-4 pb-1.5 text-2xs text-muted-foreground">
-          <span className="min-w-0 truncate">{whole ? t.ed.wholeHint : t.ed.hint}</span>
-          <InfoTip label={whole ? t.ed.wholeHint : t.ed.hint}>{whole ? t.ed.wholeHintTip(isMac() ? "⌥" : "Alt", isMac() ? "⌘" : "Ctrl") : t.ed.hintTip}</InfoTip>
+          <span className="min-w-0 truncate">{hint}</span>
+          <InfoTip label={hint}>{hintTip}</InfoTip>
           <span className="min-w-0 truncate before:mx-1.5 before:content-['·']" data-hint="move">
-            {(whole ? t.ed.moveHint : t.ed.moveHint3d)(isMac() ? "⌘" : "Ctrl", isMac() ? "⌥" : "Alt")}
+            {(whole || geometry ? t.ed.moveHint : t.ed.moveHint3d)(isMac() ? "⌘" : "Ctrl", isMac() ? "⌥" : "Alt")}
           </span>
         </p>
       )}

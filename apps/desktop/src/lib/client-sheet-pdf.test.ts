@@ -1,4 +1,4 @@
-import { createBuild, parseProfile, sampleSwissWorkshop } from "@timbr/engine";
+import { createBuild, parseDesign, parseProfile, sampleSwissWorkshop } from "@timbr/engine";
 import { deflateSync } from "node:zlib";
 import { getDocument, GlobalWorkerOptions, OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { describe, expect, it } from "vitest";
@@ -7,6 +7,7 @@ import { en } from "../i18n/en";
 import { fr } from "../i18n/fr";
 import { sampleDesign } from "../sample-project";
 import { clientSheetPdf, overallSize, sheetDecors, sheetMaterials, sheetRenders, type ClientSheetDocument, type SheetImage } from "./client-sheet-pdf";
+import type { FlatView } from "./session";
 import { flatFills } from "./textures/flat";
 import { finishOfDesign } from "./textures/service";
 
@@ -80,7 +81,7 @@ describe("client sheet PDF", () => {
     const all = text.join(" ");
     const size = overallSize(build);
     for (const s of ["Atelier Demo", "Rue de l'Atelier 12", "1003 Lausanne", "Client sheet", "Living-room wall unit", "Customer: Famille Rochat", "4 December 2026",
-      "Front view, dimensions in mm", `Overall ${size.width} × ${size.height} × ${size.depth} mm`, "Materials and colours", "Bardolino oak", "Carcass", "Fronts",
+      "Front view, dimensions in mm", "Section through Wall unit", "Top view", `Overall ${size.width} × ${size.height} × ${size.depth} mm`, "Materials and colours", "Bardolino oak", "Carcass", "Fronts",
       "Page 1 of 2", "Page 2 of 2"]) {
       expect(all, s).toContain(s);
     }
@@ -106,9 +107,19 @@ describe("client sheet PDF", () => {
     const { text, images } = await read(await clientSheetPdf({ ...base, renders: [], language: "fr", t: fr, intl: "fr-CH" }));
     expect(text).toHaveLength(1);
     expect(images).toEqual([0]);
-    for (const s of ["Fiche client", "Vue de face, cotes en mm", "Matériaux et couleurs", "Encombrement", "Page 1 sur 1"]) expect(text[0], s).toContain(s);
+    for (const s of ["Fiche client", "Vue de face, cotes en mm", "Coupe sur Wall unit", "Vue de dessus", "Matériaux et couleurs", "Encombrement", "Page 1 sur 1"]) expect(text[0], s).toContain(s);
     const deText = (await read(await clientSheetPdf({ ...base, renders: [], language: "de", t: de, intl: "de-CH" }))).text[0]!;
-    for (const s of ["Kundenblatt", "Frontansicht, Masse in mm", "Gesamtmasse", "Materialien und Farben"]) expect(deText, s).toContain(s);
+    for (const s of ["Kundenblatt", "Frontansicht, Masse in mm", "Schnitt durch Wall unit", "Draufsicht", "Gesamtmasse", "Materialien und Farben"]) expect(deText, s).toContain(s);
+  });
+
+  it("numbers the cabinet cut and writes each depth from above when the cabinets differ; still on one page", async () => {
+    const box = (id: string, name: string, more: object) => ({ id, name, width: 900, height: 870, depth: 560, columns: [{ id: "k", root: { id: "n", elements: [{ id: "s", type: "shelf" }] } }], ...more });
+    const kitchen = createBuild(parseDesign({ schemaVersion: 2, cabinets: [
+      box("w", "Wall", { depth: 320, height: 720, placement: { x: 0, y: 0, z: 1500 } }), box("a", "Sink", {}), box("b", "Bookcase", { height: 2100, depth: 300 }),
+    ], trims: [{ id: "t", kind: "worktop", cabinets: ["a"], overhang: { front: 30, back: 0, left: 0, right: 0 } }] }), profile, { nesting: false });
+    const { text } = await read(await clientSheetPdf({ ...base, build: kitchen, renders: [] }));
+    expect(text).toHaveLength(1);
+    for (const s of ["Section through 2 · Sink", "2 · Sink · 560", "3 · Bookcase · 300", "1 · Wall · 320"]) expect(text[0], s).toContain(s);
   });
 
   it("lists the boards with their colours and uses, the edge bands and the handles", () => {
@@ -130,11 +141,11 @@ describe("client sheet PDF", () => {
   });
 
   it("with textures, the front view has the grain of its pieces; without, it has none", async () => {
-    const of = (b: ClientSheetDocument["build"]) => flatFills(b.layout, profile.boards, finishOfDesign(sampleDesign, profile), () => null);
+    const of = (b: ClientSheetDocument["build"], view: FlatView) => flatFills(b.layout, profile.boards, finishOfDesign(sampleDesign, profile), () => null, view);
     const raw = async (d: ClientSheetDocument) => Buffer.from(await (await import("pdf-lib")).PDFDocument.load(await clientSheetPdf(d)).then((p) => p.save({ useObjectStreams: false }))).toString("latin1");
     const shown = await raw({ ...base, textures: { of, tile: () => null } });
-    // Upright on the doors, across on the drawers.
-    expect(shown.match(/\/PatternType 1/g)).toHaveLength(2);
+    // Upright on the doors, across on the drawers; then the fronts seen in the section, and from above.
+    expect(shown.match(/\/PatternType 1/g)).toHaveLength(4);
     expect(await raw(base)).not.toContain("/PatternType");
     const { text } = await read(await clientSheetPdf({ ...base, meubles: [{ name: "One", build }, { name: "Two", build }], textures: { of, tile: () => null } }));
     expect(text.join(" ")).toContain("Two");

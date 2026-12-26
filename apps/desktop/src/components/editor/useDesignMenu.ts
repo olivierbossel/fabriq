@@ -99,10 +99,13 @@ export function useDesignMenu(given: Options) {
     if (a.keyboard) return selected();
     const { design, build } = latest.current;
     for (const el of document.elementsFromPoint(a.x, a.y)) {
-      const on = el.closest("[data-source],[data-opening],[data-cabinet]");
+      const on = el.closest("[data-source],[data-opening],[data-cabinet],[data-plan]");
       if (!on || !a.target.closest("[data-menu-area]")?.contains(on)) continue;
       const source = on.getAttribute("data-source");
       if (source) return hitOfSource(design, build, source);
+      // From the side or above there is no niche to work out from the place clicked.
+      const plan = on.getAttribute("data-plan");
+      if (plan) return hitOfSource(design, build, plan);
       const box = on.getBoundingClientRect();
       const [u, v] = [(a.x - box.left) / box.width, (box.bottom - a.y) / box.height];
       const path = on.getAttribute("data-opening");

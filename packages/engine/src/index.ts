@@ -42,7 +42,7 @@ export {
 } from "./nesting.ts";
 export { createQuote, type Quote, type QuoteOptions } from "./quote.ts";
 export { createBuild, boardUse, edgeUse, type Build, type BuildOptions, type BoardUse, type EdgeUse } from "./build.ts";
-export { layoutParts, turnedBox, type Axis, type PlacedCut, type PlacedPart, type PartLayout, type CabinetPlacement } from "./layout.ts";
+export { layoutParts, turnedBox, turned as turnedPart, type Axis, type PlacedCut, type PlacedPart, type PartLayout, type CabinetPlacement } from "./layout.ts";
 export { profileReferenceIssues } from "./normalize.ts";
 export { validateProfile, diffProfiles, profileReferences, renameEdgingBand, constructionValue, freeRuleId, activeRules, isBaseRule, tokensIn, TOKEN_REFERENCE, PROFILE_REFERENCE_KEYS, FITTING_KEYS, type ProfileChange, type ProfileChangeKind, type ProfileItemKind } from "./profile-tools.ts";
 export {
@@ -92,5 +92,5 @@ export {
   type Meuble, type MeubleInput, type ProjectDesign, type ProjectDesignInput, type MeubleBuild, type ProjectBuild, type QuoteLine, type ProjectQuote,
 } from "./project.ts";
 export { placeHandle, handleSegment, HANDLE_MACHINING, type HandleFrame, type HandlePlace } from "./handle-place.ts";
-export { cabinetDepth, slideCabinet, type CabinetDepthState } from "./cabinet-depth.ts";
+export { cabinetDepth, cabinetEdges, setCabinetEdge, slideCabinet, CABINET_DEPTHS, type CabinetDepthState, type CabinetEdge } from "./cabinet-depth.ts";
 export { backLine, cabinetY, cabinetYs, depthPositionOf, resolvedY, type DepthPosition } from "./depth-position.ts";

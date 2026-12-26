@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Design } from "../src/design.ts";
 import {
-  addCabinetBeside, alignDepths, cabinetDepth, dragCabinet, slideCabinet, setDepthPosition, setUnitPieceDepth, BELOW_TEMPLATE_IDS, addCabinetFromTemplate, cabinetOverlaps, freePlace, keepApart, moveCabinet, parseDesign, parseProfile, pasteCabinet, removeCabinet, resolvedCabinetOf, sampleSwissWorkshop, separate,
+  addCabinetBeside, alignDepths, cabinetDepth, cabinetEdges, setCabinetEdge, dragCabinet, slideCabinet, setDepthPosition, setUnitPieceDepth, BELOW_TEMPLATE_IDS, addCabinetFromTemplate, cabinetOverlaps, freePlace, keepApart, moveCabinet, parseDesign, parseProfile, pasteCabinet, removeCabinet, resolvedCabinetOf, sampleSwissWorkshop, separate,
   setCabinetSize, setCabinetWidth, setFiller, updateCabinet, wallUnitsFollow,
 } from "../src/index.ts";
 
@@ -123,7 +123,7 @@ describe("whatever the edits", () => {
     const pick = <T,>(list: readonly T[]) => list[rnd(list.length)]!;
     const done: Record<string, number> = {};
     const ended = { n: 0 };
-    for (let run = 0; run < 300; run++) {
+    for (let run = 0; run < 330; run++) {
       const own = run % 3;
       const floor: object[] = [];
       const walls: object[] = [];
@@ -160,6 +160,11 @@ describe("whatever the edits", () => {
           slide: () => {
             const s = cabinetDepth(d, c.id, profile);
             return s ? slideCabinet(d, c.id, pick([s.min, s.max, ...s.stops, Math.min(s.max, s.min + rnd(600))])) : d;
+          },
+          edge: () => {
+            const side = pick(["front", "back"] as const);
+            const e = cabinetEdges(d, c.id, profile)[side];
+            return e ? setCabinetEdge(d, c.id, side, pick([e.min, e.max, Math.min(e.max, e.min + rnd(600))])) : d;
           },
           depth: () => (rnd(3) === 0 ? alignDepths(d, pick(["front", "back"] as const)) : setDepthPosition(setCabinetSize(d, c.id, "depth", pick([320, 560, 650])), c.id, pick(["front", "back", { setBack: pick([0, 150, 400]) }] as const))),
         };

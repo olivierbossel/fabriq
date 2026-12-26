@@ -53,6 +53,19 @@ describe("the grain of a piece on the front view", () => {
   });
 });
 
+describe("the grain from the side and from above", () => {
+  it("runs along the direction each view sees, with no arrow where it runs away from the viewer", () => {
+    const layout = layoutOf(sampleDesign);
+    const grainOf = (role: PartRole, view: "front" | "side" | "top") => {
+      const boards = profile.boards.map((b) => ({ ...b, grain: true }));
+      const f = flatFills(layout, boards, () => undefined, none, view)(layout.parts.find((p) => p.role === role)!.source, 400, 400)!;
+      return f.arrow ? f.grain : null;
+    };
+    expect([grainOf("side", "front"), grainOf("side", "side"), grainOf("side", "top")]).toEqual(["vertical", "vertical", null]);
+    expect([grainOf("fixed_shelf", "front"), grainOf("fixed_shelf", "side"), grainOf("fixed_shelf", "top")]).toEqual(["horizontal", null, "horizontal"]);
+  });
+});
+
 describe("what a piece is filled with", () => {
   const size = { w: 400, h: 700 };
 

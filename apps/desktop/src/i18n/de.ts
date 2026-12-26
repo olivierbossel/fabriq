@@ -376,6 +376,20 @@ export const de: Messages = {
     invalid: "Kein Ergebnis: markierte Werte korrigieren",
   },
 
+  /** The 2D drawing from the front, the side (a section) and above. */
+  views2d: {
+    label: "Ansicht von", front: "Vorne", side: "Seite", top: "Oben",
+    cycle: "2D von vorne, von der Seite oder von oben",
+    go: { front: "2D: Vorderansicht", side: "2D: Seitenansicht", top: "2D: Draufsicht" },
+    sideAria: (n: string, h: string, d: string) => `Schnitt durch ${n}, ${h} hoch und ${d} tief, in Millimetern`,
+    topAria: (w: string, d: string) => `Das Möbel von oben, ${w} breit und ${d} tief, in Millimetern`,
+    section: (n: string) => `Schnitt durch ${n} · Front links`,
+    plan: "Von oben · Wand oben",
+    sideHint: (n: string) => `Schnitt durch ${n}, Front links. Klicken Sie auf ein Teil, um es zu bearbeiten; ziehen Sie die Kanten des Korpus, um seine Tiefe zu ändern, seinen Griff, um ihn vor oder zurück zu schieben. Der Schnitt geht durch das gewählte Fach oder die gewählte Spalte.`,
+    topHint: "Von oben, Wand oben. Klicken Sie auf den Namen eines Korpus, um ihn zu wählen; ziehen Sie seine Kanten, um seine Tiefe zu ändern, seinen Griff, um ihn vor oder zurück zu schieben. Oberschränke und Korpusse unter einer Arbeitsplatte sind gestrichelt.",
+    sheet: { side: (n: string) => `Schnitt durch ${n}`, top: "Draufsicht" },
+  },
+
   elevation: {
     aria: (w, h, cols) => `Frontansicht, ${w} auf ${h} Millimeter, ${plural(cols, "Spalte", "Spalten")}`,
     furniture: (w, h, units) => `Frontansicht des ganzen Möbels, ${w} auf ${h} Millimeter, ${plural(units, "Element", "Elemente")}`,

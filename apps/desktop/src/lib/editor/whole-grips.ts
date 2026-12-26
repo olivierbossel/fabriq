@@ -16,7 +16,7 @@ import { setPlinthBase } from "./unit-pieces";
 export type GripKind = "cabinet" | "plinth" | "fascia" | "filler" | "worktop";
 export type GripSide = "left" | "right" | "top" | "bottom";
 /** What the grip sets, for its name: a size, a position, or where a run starts or ends. */
-export type GripWhat = "width" | "height" | "left" | "bottom" | "overhangLeft" | "overhangRight" | "thickness" | "from" | "to";
+export type GripWhat = "width" | "height" | "left" | "bottom" | "overhangLeft" | "overhangRight" | "thickness" | "from" | "to" | "depthFront" | "depthBack";
 
 export interface Grip {
   /** `<target>:<side>` */

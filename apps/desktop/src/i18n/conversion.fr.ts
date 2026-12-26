@@ -177,7 +177,7 @@ export const conversionFr: typeof conversionEn = {
     validate: "Valider…",
     compare: "Comparer",
     point: "Désigner des éléments",
-    view: "3D ou vue de face",
+    view: "3D, vue de face, de côté ou de dessus",
     previous: "Version précédente",
     next: "Version suivante",
     discard: "Abandonner",

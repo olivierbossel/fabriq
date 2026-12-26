@@ -44,7 +44,7 @@ The project's top bar SHALL show the meubles: a "+" (Add unit) while there is on
 - **THEN** nothing is deleted and a message says a project keeps at least one unit
 
 ### Requirement: Whole-project build
-Build SHALL offer "All units" (A) when the project has several meubles: the parts list, the cutting plan, the checks and the exports then cover every meuble together. The whole-project build SHALL place each meuble's cabinets side by side (400 mm apart), with cabinet ids `<n>.<cabinet id>` and names `<meuble> – <cabinet>`. Every part SHALL map back to its meuble. The client sheet SHALL have one section per meuble (name, front view, size, materials) when there are several, and a price per meuble with the total only when pricing is shown. "Add to library" SHALL add the selected meuble, named `<project> – <meuble>` when there are several.
+Build SHALL offer "All units" (A) when the project has several meubles: the parts list, the cutting plan, the checks and the exports then cover every meuble together. The whole-project build SHALL place each meuble's cabinets side by side (400 mm apart), with cabinet ids `<n>.<cabinet id>` and names `<meuble> – <cabinet>`. Every part SHALL map back to its meuble. The client sheet SHALL have one section per meuble (name, front view, size, section and view from above, materials) when there are several, and a price per meuble with the total only when pricing is shown. "Add to library" SHALL add the selected meuble, named `<project> – <meuble>` when there are several.
 
 #### Scenario: All units
 - **WHEN** a project has a wall unit of 32 part lines and a bookcase, and the user presses A in Build

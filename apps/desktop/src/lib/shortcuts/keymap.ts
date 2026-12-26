@@ -106,6 +106,8 @@ export const KEYMAP = {
     back: "b",
     /** Textures and grain on the 2D drawings (the same key and setting as in Build). */
     flatTextures: "t",
+    /** The 2D drawing from the front, the side, above (the same key and setting as in Build). */
+    flatView: "u",
     only2d: "2",
     only3d: "3",
     both: "0",
@@ -247,6 +249,7 @@ export const KEYMAP = {
   build: {
     view2d: "2",
     view3d: "3",
+    flatView: "u",
     sheets: "s",
     /** Textures and grain on the 2D drawings and the cutting plan. */
     flatTextures: "t",

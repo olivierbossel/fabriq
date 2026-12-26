@@ -8,6 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useI18n, type Locale } from "../i18n";
 import { decorNames, loadDecors } from "../lib/textures/decor";
+import type { FlatView } from "../lib/session";
 import { flatFills, sheetFill } from "../lib/textures/flat";
 import { loadFlatTile } from "../lib/textures/flat-tile";
 import { loadTiles } from "../lib/textures/pdf-fill";
@@ -122,13 +123,13 @@ export function ExportMenu({ project, build, profile, finishOf, textures = false
       const finishes = new Map(units.flatMap((m) => m.build.layout.parts.map((p) => [p, m.finishOf(p)] as const)));
       const parts = [...finishes.keys()];
       await loadRecords([...finishes.values()].map((f) => f?.textureId));
-      const fills = new Map(textures ? units.map((m) => [m.build, flatFills(m.build.layout, profile.boards, m.finishOf, flatTextureOf)] as const) : []);
-      const tile = await loadTiles([...fills].flatMap(([b, of]) => b.layout.parts.map((p) => of(p.source, p.dx, p.dz))), loadFlatTile);
+      const fills = new Map(textures ? units.map((m) => [m.build, (view: FlatView) => flatFills(m.build.layout, profile.boards, m.finishOf, flatTextureOf, view)] as const) : []);
+      const tile = await loadTiles([...fills].flatMap(([b, of]) => b.layout.parts.map((p) => of("front")(p.source, p.dx, p.dz))), loadFlatTile);
       const decors = finishOf ? sheetDecors(parts, (p) => finishes.get(p as PlacedPart), (id) => peekTexture(id)?.texture ?? { name: decorNames(t)(id), source: {} }, (id) => profile.boards.find((b) => b.id === id)?.name ?? id) : [];
       const bytes = await clientSheetPdf({
         project: { name: sheet.name ?? project, customer: sheet.customer }, workshop: profile, build, renders, decors,
         ...(sections && sections.length > 1 ? { meubles: sections } : {}),
-        ...(textures ? { textures: { of: (b) => fills.get(b as Build) ?? (() => null), tile } } : {}),
+        ...(textures ? { textures: { of: (b, view) => fills.get(b as Build)?.(view) ?? (() => null), tile } } : {}),
         date: new Date().toISOString(), language: locale as Locale, t, intl,
       });
       await saveDocument(t, { name: exportName(sheet.name ?? project, s.file, "pdf"), type: "application/pdf", filter: { name: "PDF", extension: "pdf" }, bytes });

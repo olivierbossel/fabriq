@@ -103,13 +103,18 @@ export function flatFill({ along, w, h, board, finish, textureOf }: {
 /** The fill of a piece of the front view, by its source and drawn size (mm); null for what is not a piece. */
 export type FlatFillOf = (source: string, w: number, h: number) => FlatFill | null;
 
-const ALONG: Record<GrainAxis, GrainDirection | null> = { upright: "vertical", across: "horizontal", depth: null };
+/** The way each direction of the furniture runs on a drawing; null: away from the viewer. */
+const ALONG: Record<"front" | "side" | "top", Record<GrainAxis, GrainDirection | null>> = {
+  front: { upright: "vertical", across: "horizontal", depth: null },
+  side: { upright: "vertical", across: null, depth: "horizontal" },
+  top: { upright: null, across: "horizontal", depth: "vertical" },
+};
 
-export function flatFills(layout: Pick<PartLayout, "parts" | "cabinets">, boards: readonly Board[], finishOf: FinishOf, textureOf: TextureOf): FlatFillOf {
+export function flatFills(layout: Pick<PartLayout, "parts" | "cabinets">, boards: readonly Board[], finishOf: FinishOf, textureOf: TextureOf, view: keyof typeof ALONG = "front"): FlatFillOf {
   const { bySource } = flatPieces(layout);
   return (source, w, h) => {
     const p = bySource.get(source);
-    return p ? flatFill({ along: ALONG[p.axis], w, h, board: boards.find((b) => b.id === p.boardId), finish: finishOf({ ...p, source }), textureOf }) : null;
+    return p ? flatFill({ along: ALONG[view][p.axis], w, h, board: boards.find((b) => b.id === p.boardId), finish: finishOf({ ...p, source }), textureOf }) : null;
   };
 }
 

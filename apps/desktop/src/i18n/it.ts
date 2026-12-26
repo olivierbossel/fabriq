@@ -376,6 +376,20 @@ export const it: Messages = {
     invalid: "Nessun risultato: correggi i valori segnalati",
   },
 
+  /** The 2D drawing from the front, the side (a section) and above. */
+  views2d: {
+    label: "Vista da", front: "Fronte", side: "Lato", top: "Alto",
+    cycle: "2D di fronte, di lato o dall’alto",
+    go: { front: "2D: vista frontale", side: "2D: vista laterale", top: "2D: vista dall’alto" },
+    sideAria: (n: string, h: string, d: string) => `Sezione su ${n}, ${h} di altezza per ${d} di profondità, in millimetri`,
+    topAria: (w: string, d: string) => `Il mobile dall’alto, ${w} di larghezza per ${d} di profondità, in millimetri`,
+    section: (n: string) => `Sezione su ${n} · fronte a sinistra`,
+    plan: "Dall’alto · parete in alto",
+    sideHint: (n: string) => `Sezione su ${n}, fronte a sinistra. Fate clic su un pezzo per modificarlo; trascinate i bordi del mobile per cambiarne la profondità, la maniglia per spostarlo avanti o indietro. La sezione passa per il vano o la colonna selezionata.`,
+    topHint: "Dall’alto, parete in alto. Fate clic sul nome di un mobile per selezionarlo; trascinate i suoi bordi per cambiarne la profondità, la maniglia per spostarlo avanti o indietro. I pensili, e i mobili sotto un piano di lavoro, sono tratteggiati.",
+    sheet: { side: (n: string) => `Sezione su ${n}`, top: "Vista dall’alto" },
+  },
+
   elevation: {
     aria: (w, h, cols) => `Vista frontale, ${w} per ${h} millimetri, ${plural(cols, "colonna", "colonne")}`,
     furniture: (w, h, units) => `Vista frontale del mobile intero, ${w} per ${h} millimetri, ${plural(units, "elemento", "elementi")}`,
