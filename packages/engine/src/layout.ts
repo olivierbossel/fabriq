@@ -432,7 +432,7 @@ function cutsBySource(cabinets: readonly ResolvedCabinet[]): Map<string, PlacedC
 }
 
 /** A placed piece turned by `rotation` degrees (counter-clockwise from above) about the cabinet origin (ox, oy). */
-function turned(p: PlacedPart, ox: number, oy: number, rotation: 0 | 90 | 180 | 270): PlacedPart {
+export function turned(p: PlacedPart, ox: number, oy: number, rotation: 0 | 90 | 180 | 270): PlacedPart {
   if (rotation === 0) return p;
   const swap = (a: Axis): Axis => (a === "x" ? "y" : a === "y" ? "x" : a);
   const axes = rotation === 180 ? p.axes : { length: swap(p.axes.length), width: swap(p.axes.width), thickness: swap(p.axes.thickness) };

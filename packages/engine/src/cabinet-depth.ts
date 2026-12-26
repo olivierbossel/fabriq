@@ -1,6 +1,6 @@
-import { cabinetYs, depthPositionOf } from "./depth-position.ts";
+import { cabinetY, cabinetYs, depthPositionOf } from "./depth-position.ts";
 import type { Design } from "./design.ts";
-import { setDepthPosition } from "./edit.ts";
+import { setCabinetSize, setDepthPosition } from "./edit.ts";
 import { boxesOf, crossing } from "./overlaps.ts";
 import type { CompanyProfile } from "./profile.ts";
 import { round1 } from "./units.ts";
@@ -73,4 +73,48 @@ export function slideCabinet(design: Design, cabinetId: string, at: number): Des
     next = { ...design, cabinets: design.cabinets.map((c) => (c.id === cabinetId ? { ...rest, placement: { ...cab.placement!, y: to } } : c)) };
   }
   return displaced(next).reduce((d, c) => setDepthPosition(d, c.id, { setBack: before.get(c.id)! }), next);
+}
+
+/** The depths a cabinet can be given by hand, mm (as in its Depth field). */
+export const CABINET_DEPTHS = { min: 100, max: 1200 } as const;
+
+/** One edge of a cabinet seen from the side or from above: where it is from the front line, and how far it goes. */
+export interface CabinetEdge { at: number; min: number; max: number }
+
+/**
+ * The front and back edges of a cabinet that can be dragged to change its depth, the other one staying. The front does
+ * not go before the front line, neither goes into another cabinet. Null where there is none: on a turned cabinet; the
+ * front of one alone; the back of a back-flush one, which is the wall's (unless its own back is that line).
+ */
+export function cabinetEdges(design: Design, cabinetId: string, profile: CompanyProfile): { front: CabinetEdge | null; back: CabinetEdge | null } {
+  const cab = design.cabinets.find((c) => c.id === cabinetId);
+  if (!cab || cab.placement?.rotation) return { front: null, back: null };
+  const slide = cabinetDepth(design, cabinetId, profile);
+  const at = cabinetY(design, cab);
+  const end = round1(at + cab.depth);
+  const { min, max } = CABINET_DEPTHS;
+  return {
+    front: slide && { at, min: Math.min(at, Math.max(slide.min, end - max)), max: Math.max(at, end - min) },
+    back: cab.depthPosition === "back" && at > 0 ? null
+      : { at: end, min: Math.min(end, at + min), max: Math.max(end, Math.min(at + max, slide ? end + slide.max - at : Infinity)) },
+  };
+}
+
+/**
+ * Puts one edge of a cabinet `at` mm behind the front line: its depth changes, its other edge stays. It keeps its choice
+ * of place when that still puts it there, else it is front flush or set back.
+ */
+export function setCabinetEdge(design: Design, cabinetId: string, edge: "front" | "back", at: number): Design {
+  const cab = design.cabinets.find((c) => c.id === cabinetId);
+  if (!cab || cab.placement?.rotation) return design;
+  const y = cabinetY(design, cab);
+  const front = edge === "front" ? round1(at) : y;
+  const back = edge === "back" ? round1(at) : round1(y + cab.depth);
+  if (back <= front || (front === y && round1(back - front) === cab.depth)) return design;
+  const sized = setCabinetSize(design, cabinetId, "depth", back - front);
+  const now = sized.cabinets.find((c) => c.id === cabinetId)!;
+  if (cabinetY(sized, now) === front) return sized;
+  if (front >= 0) return setDepthPosition(sized, cabinetId, front === 0 ? "front" : { setBack: front });
+  // Before the line: only one dragged there, which has a place of its own.
+  return { ...sized, cabinets: sized.cabinets.map((c) => (c === now && c.placement ? { ...c, placement: { ...c.placement, y: front } } : c)) };
 }
