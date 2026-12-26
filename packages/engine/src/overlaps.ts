@@ -13,7 +13,7 @@ import { wallUnitsFollow } from "./wall-units-follow.ts";
  * Cabinets in the same place. Floor cabinets stand side by side, so only a cabinet with a place of its own (a wall
  * unit, a unit standing on others, one placed in the room) can end up inside another one. Such a design cannot be built.
  */
-interface Box { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number }
+export interface Box { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number }
 
 /** Boxes may go this far into each other and still count as side by side, mm (rounding, a side drawn a little off). */
 const TOUCH = 5;
@@ -21,11 +21,13 @@ const TOUCH = 5;
 /** A cabinet hung on the wall or standing on others, and not turned: it can be moved along the wall. */
 export const isRaised = (c: Pick<Cabinet, "placement">): boolean => (c.placement?.z ?? 0) > 0 && !c.placement?.rotation;
 
-const meet = (a: readonly Box[], b: readonly Box[]) => a.some((p) => b.some((q) =>
-  Math.min(p.x1, q.x1) - Math.max(p.x0, q.x0) > TOUCH && Math.min(p.y1, q.y1) - Math.max(p.y0, q.y0) > TOUCH && Math.min(p.z1, q.z1) - Math.max(p.z0, q.z0) > TOUCH));
+/** Whether two boxes share more than a touch along one axis. */
+export const crossing = (p: Box, q: Box, a: "x" | "y" | "z"): boolean => Math.min(p[`${a}1`], q[`${a}1`]) - Math.max(p[`${a}0`], q[`${a}0`]) > TOUCH;
+
+const meet = (a: readonly Box[], b: readonly Box[]) => a.some((p) => b.some((q) => crossing(p, q, "x") && crossing(p, q, "y") && crossing(p, q, "z")));
 
 /** The space each cabinet takes: one box, or one per run of columns of the same size (a unit may stand on a low column). */
-function boxesOf(design: Design, profile: CompanyProfile): Map<string, Box[]> {
+export function boxesOf(design: Design, profile: CompanyProfile): Map<string, Box[]> {
   const edges = frontEdges(design);
   const ys = cabinetYs(design);
   return new Map(design.cabinets.map((c, k) => {

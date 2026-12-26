@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Design } from "../src/design.ts";
 import {
-  addCabinetBeside, alignDepths, dragCabinet, setDepthPosition, setUnitPieceDepth, BELOW_TEMPLATE_IDS, addCabinetFromTemplate, cabinetOverlaps, freePlace, keepApart, moveCabinet, parseDesign, parseProfile, pasteCabinet, removeCabinet, resolvedCabinetOf, sampleSwissWorkshop, separate,
+  addCabinetBeside, alignDepths, cabinetDepth, dragCabinet, slideCabinet, setDepthPosition, setUnitPieceDepth, BELOW_TEMPLATE_IDS, addCabinetFromTemplate, cabinetOverlaps, freePlace, keepApart, moveCabinet, parseDesign, parseProfile, pasteCabinet, removeCabinet, resolvedCabinetOf, sampleSwissWorkshop, separate,
   setCabinetSize, setCabinetWidth, setFiller, updateCabinet, wallUnitsFollow,
 } from "../src/index.ts";
 
@@ -156,6 +156,10 @@ describe("whatever the edits", () => {
             const built = d.cabinets.map((y) => resolvedCabinetOf(d, y.id, profile)!);
             const ids = [...(d.trims ?? []).map((t) => t.id), ...built.flatMap((y) => y.plinthFront?.id ?? [])];
             return ids.length ? setUnitPieceDepth(d, built, profile, pick(ids), pick(["fronts", 0, 60] as const)) : d;
+          },
+          slide: () => {
+            const s = cabinetDepth(d, c.id, profile);
+            return s ? slideCabinet(d, c.id, pick([s.min, s.max, ...s.stops, Math.min(s.max, s.min + rnd(600))])) : d;
           },
           depth: () => (rnd(3) === 0 ? alignDepths(d, pick(["front", "back"] as const)) : setDepthPosition(setCabinetSize(d, c.id, "depth", pick([320, 560, 650])), c.id, pick(["front", "back", { setBack: pick([0, 150, 400]) }] as const))),
         };

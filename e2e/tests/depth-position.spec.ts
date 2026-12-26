@@ -114,3 +114,82 @@ test.describe("Position in depth", () => {
     await expect(choice(page, "Back flush")).toHaveAttribute("aria-checked", "true");
   });
 });
+
+test.describe("Position in depth by the handle in 3D", () => {
+  /** A 350 deep cabinet beside a 560 deep one, the first selected as the editor opens. */
+  test.beforeEach(async ({ app, page }) => {
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await app.openSample();
+    await page.evaluate(() => {
+      const box = (id: string, name: string, depth: number) => ({ id, name, width: 600, height: 870, depth, columns: [{ id: "col0", root: { id: "sec0" } }] });
+      const data = JSON.parse(localStorage.getItem("timbr.projects")!);
+      for (const p of data.projects) {
+        const design = JSON.parse(p.designJson);
+        design.meubles[0].cabinets = [box("a", "Shallow", 350), box("b", "Deep", 560)];
+        design.meubles[0].trims = [];
+        p.designJson = JSON.stringify(design);
+      }
+      localStorage.setItem("timbr.projects", JSON.stringify(data));
+    });
+    await page.reload();
+    await expect(page.getByRole("img", { name: /^3D view of 2 cabinets/ })).toBeVisible();
+  });
+
+  const handle = (page: Page, name: string) => page.getByRole("slider", { name: `Depth position of ${name}` });
+  /** Presses the handle and pushes it along its arrow, away from the viewer (to the right and a little up), until `done`. */
+  const push = async (page: Page, done: () => Promise<boolean>) => {
+    const b = (await handle(page, "Shallow").boundingBox())!;
+    const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    for (let k = 1; k <= 300; k++) {
+      await page.mouse.move(x + k, y - k * 0.36);
+      if (await done()) return;
+    }
+    throw new Error(`never met, at ${await handle(page, "Shallow").getAttribute("aria-valuenow")}`);
+  };
+
+  test("dragged back it snaps in line with the deeper one's back; Escape, one undo step, by key, kept after a reload", async ({ app, page }) => {
+    const grip = handle(page, "Shallow");
+    const undo = page.getByRole("button", { name: "Undo" });
+    await expect(grip).toHaveAttribute("aria-valuetext", "Front flush");
+    await push(page, async () => Number(await grip.getAttribute("aria-valuenow")) > 40);
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    await expect(grip).toHaveAttribute("aria-valuenow", "0");
+    await expect(undo).toBeDisabled();
+
+    await push(page, async () => (await grip.getAttribute("aria-valuetext")) === "Back flush");
+    await expect(page.locator("[data-live]").getByText("Back flush")).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath("grip.png") });
+    await page.mouse.up();
+    await expect(grip).toHaveAttribute("aria-valuenow", "210");
+    await editor(page).getByRole("button", { name: /^Dimensions / }).click();
+    await expect(choice(page, "Back flush")).toBeChecked();
+    await undo.click();
+    await expect(grip).toHaveAttribute("aria-valuenow", "0");
+    await expect(undo).toBeDisabled();
+
+    await grip.focus();
+    await page.keyboard.press("Shift+ArrowUp");
+    await page.keyboard.press("ArrowUp");
+    await expect(choice(page, "Set back")).toBeChecked();
+    await expect(editor(page).getByRole("textbox", { name: "Set back by" })).toHaveValue("11");
+    await app.save();
+    await page.reload();
+    await expect(grip).toHaveAttribute("aria-valuenow", "11");
+  });
+
+  test("the deepest one slides without the back-flush one beside it", async ({ page }) => {
+    await push(page, async () => (await handle(page, "Shallow").getAttribute("aria-valuetext")) === "Back flush");
+    await page.mouse.up();
+    await shown(page).click();
+    await page.getByRole("option", { name: /^2 · / }).click();
+    await handle(page, "Deep").focus();
+    await page.keyboard.press("Shift+ArrowUp");
+    await expect(handle(page, "Deep")).toHaveAttribute("aria-valuenow", "10");
+    await shown(page).click();
+    await page.getByRole("option", { name: /^1 · / }).click();
+    await expect(handle(page, "Shallow")).toHaveAttribute("aria-valuenow", "210");
+  });
+});

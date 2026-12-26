@@ -1,16 +1,16 @@
-import type { PartLayout, PieceDepth, PieceDepthState } from "@timbr/engine";
+import type { CabinetDepthState, PartLayout, PieceDepth, PieceDepthState } from "@timbr/engine";
 import type { Vec3 } from "../preview3d";
 
 /**
- * The handle that moves a fascia, a filler or a plinth front in depth in the 3D view. Pure geometry, in scene coordinates
+ * The handle that moves a cabinet, a fascia, a filler or a plinth front in depth in the 3D view. Pure geometry, in scene coordinates
  * (the layout's x, z up and -y, in mm).
  */
 
-/** Where the handle stands (the middle of the piece's front face) and the way towards the back of its cabinet. */
-export interface PieceGrip { at: Vec3; back: Vec3 }
+/** Where the handle stands and the way towards the back. */
+export interface DepthLine { at: Vec3; back: Vec3 }
 
-/** The handle of the piece of source `source`, along the depth of the cabinet that carries it. Null when it is not there. */
-export function pieceGrip(layout: PartLayout, source: string): PieceGrip | null {
+/** The handle in the middle of the front face of the piece of source `source`, along the depth of the cabinet that carries it. Null when it is not there. */
+export function pieceGrip(layout: PartLayout, source: string): DepthLine | null {
   const parts = layout.parts.filter((p) => p.source === source);
   const cab = layout.cabinets.find((c) => c.cabinetId === parts[0]?.cabinetId);
   if (!parts.length || !cab) return null;
@@ -25,6 +25,12 @@ export function pieceGrip(layout: PartLayout, source: string): PieceGrip | null 
     case 270: return { at: [x0, z, -y], back: [1, 0, 0] };
     default: return { at: [x, z, -y0], back: [0, 0, -1] };
   }
+}
+
+/** The handle of a cabinet that is not turned: the middle of its front top edge, clear of its doors. Null when it is not there. */
+export function cabinetGrip(layout: PartLayout, cabinetId: string): DepthLine | null {
+  const c = layout.cabinets.find((x) => x.cabinetId === cabinetId);
+  return c && !c.rotation ? { at: [c.x + c.width / 2, c.z + c.height, -c.y], back: [0, 0, -1] } : null;
 }
 
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -48,4 +54,11 @@ export function snapDepth(at: number, { fronts, max }: Pick<PieceDepthState, "fr
   const near = free ? [] : [fronts, 0].filter((s) => Math.abs(v - s) <= tolerance).sort((a, b) => Math.abs(v - a) - Math.abs(v - b));
   const to = near[0] ?? Math.round(v);
   return fronts < 0 && to <= fronts ? "fronts" : Math.max(fronts, to);
+}
+
+/** The place `at` mm behind the front line for a cabinet, held to where it can go, snapped to its closest stop unless `free`. */
+export function snapCabinet(at: number, { min, max, stops }: Pick<CabinetDepthState, "min" | "max" | "stops">, tolerance: number, free: boolean): number {
+  const v = Math.min(max, Math.max(min, at));
+  const near = free ? [] : stops.filter((s) => Math.abs(v - s) <= tolerance).sort((a, b) => Math.abs(v - a) - Math.abs(v - b));
+  return near[0] ?? Math.min(max, Math.max(min, Math.round(v)));
 }
