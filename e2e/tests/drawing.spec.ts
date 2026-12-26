@@ -106,6 +106,23 @@ test.describe("Drawing step and drawing conversion", () => {
     await expect(versions.getByText("oak fronts")).toBeVisible();
     await expect(conversion.getByRole("textbox", { name: "Feedback" })).toHaveValue("");
     await expect(conversion.getByRole("button", { name: /^Validate/ })).not.toHaveAttribute("aria-disabled", "true");
+
+    // The reading from the front, from the side (its shelf pointed at) and from above, by key and by switch.
+    const model = conversion.getByRole("region", { name: "Model" });
+    await model.getByRole("radio", { name: "3D" }).focus();
+    await page.keyboard.press("v");
+    await expect(model.getByRole("img", { name: /^Front view/ })).toBeVisible();
+    await page.keyboard.press("v");
+    const cut = model.getByRole("img", { name: /^Section through 1 · Sideboard, 900 high/ });
+    await expect(cut).toBeVisible();
+    await cut.locator('[data-role="adjustable_shelf"][data-kind="cut"]').first().click({ modifiers: ["Alt"] });
+    await expect(conversion.getByRole("list", { name: "Point" })).toContainText("column 1, Sideboard");
+    await page.keyboard.press("v");
+    await expect(model.getByRole("img", { name: /^The furniture from above, 1200 wide/ })).toBeVisible();
+    await page.keyboard.press("v");
+    await expect(model.getByRole("radio", { name: "3D" })).toBeChecked();
+    await model.getByRole("radio", { name: "Side", exact: true }).click();
+    await expect(cut).toBeVisible();
   });
 
   test("no two cabinets in the same place: a base unit deleted in the review, and what was read so, once in the project", async ({ app, page }) => {
@@ -144,5 +161,14 @@ test.describe("Drawing step and drawing conversion", () => {
     await expect(conversion).toHaveCount(0);
     await expect(page.getByRole("img", { name: /^3D view of 3 cabinets/ })).toBeVisible();
     await expect(page.getByRole("group", { name: "Two cabinets in the same place" })).toHaveCount(0);
+
+    // The Drawing step shows the furniture beside the drawing, from the side and from above too.
+    await app.step("Drawing");
+    const from = page.getByRole("radiogroup", { name: "From" });
+    await expect(page.getByRole("region", { name: "Front view" })).toBeVisible();
+    await from.getByRole("radio", { name: "Side", exact: true }).click();
+    await expect(page.getByRole("img", { name: /^Section through 1 · Column/ })).toBeVisible();
+    await from.getByRole("radio", { name: "Top", exact: true }).click();
+    await expect(page.getByRole("img", { name: /^The furniture from above/ })).toBeVisible();
   });
 });

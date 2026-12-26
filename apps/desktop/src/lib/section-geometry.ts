@@ -108,6 +108,22 @@ function cutAt(p: PlacedPart, x: number): Point[][] {
   return spans.map(([a, b]) => (alongDepth ? rect(a, p.z, b, p.z + p.dz) : rect(p.y, a, p.y + p.dy, b)));
 }
 
+/** The cabinet a section of the whole furniture goes through when none is chosen: the first on the floor. */
+export const firstFloorCabinet = (build: Built): string =>
+  (build.layout.cabinets.find((c) => c.z <= 0) ?? build.layout.cabinets[0])?.cabinetId ?? "";
+
+/** The part of a polygon where u is in [lo, hi] (null: none). */
+function clippedTo(points: Point[], lo: number, hi: number): Point[] | null {
+  const half = (ps: Point[], inside: (u: number) => boolean, at: number): Point[] => ps.flatMap((p, i): Point[] => {
+    const q = ps[(i + 1) % ps.length]!;
+    const cross: Point[] = inside(p[0]) === inside(q[0]) ? [] : [[at, p[1] + ((at - p[0]) / (q[0] - p[0])) * (q[1] - p[1])]];
+    return inside(p[0]) ? [p, ...cross] : cross;
+  });
+  const out = half(half(points, (u) => u >= lo, lo), (u) => u <= hi, hi);
+  const e = out.length ? extent(out) : null;
+  return e && e.u1 - e.u0 > EPS ? out : null;
+}
+
 /** The niche the section goes through: the one asked for, else the first of its column, else the cabinet's first. */
 function nicheAt(cab: ResolvedCabinet, place: SectionPlace): ResolvedNode | undefined {
   const nodes = cabinetNodes(cab);
@@ -150,6 +166,10 @@ export function sideSection(build: Built, cabinetId: string, { place = {}, alone
   const met = near(at);
   const ids = new Set(met.map((c) => c.cabinetId));
 
+  // By itself, a wall unit has nothing of what the base units under it carry, nor the other way round.
+  const raised = new Set(build.layout.cabinets.filter((c) => c.z > 0).map((c) => c.cabinetId));
+  const shown = (p: PlacedPart) => ids.has(p.cabinetId) || (isUnit(p) && (!alone || raised.has(p.cabinetId) === raised.has(cabinetId)));
+
   const shapes: SectionShape[] = [];
   const add = (p: PlacedPart, points: Point[], kind: SectionShape["kind"], holes?: Point[][]) =>
     shapes.push({ source: p.source, role: p.role, boardId: p.boardId, cabinetId: p.cabinetId, points, kind, ...(holes?.length ? { holes } : {}) });
@@ -177,7 +197,7 @@ export function sideSection(build: Built, cabinetId: string, { place = {}, alone
     }
   }
   for (const p of all) {
-    if (!(ids.has(p.cabinetId) || isUnit(p)) || at <= p.x || at >= p.x + p.dx) continue;
+    if (!shown(p) || at <= p.x || at >= p.x + p.dx) continue;
     for (const points of cutAt(p, at)) add(p, points, "cut");
   }
 
@@ -227,13 +247,24 @@ export function topPlan(build: Built, { cabinetId }: { cabinetId?: string | unde
   for (const c of cabinets) c.over = cabinets.some((o) => o.id !== c.id && floorOf.get(o.id)! < floorOf.get(c.id)! && meet(c, o));
   const over = new Set(cabinets.filter((c) => c.over).map((c) => c.id));
   const ids = new Set(cabinets.map((c) => c.id));
+  // A cabinet by itself has its share of the pieces of the unit: up to its neighbours, whichever cabinet they start at.
+  const own = cabinetId ? placed[0] : undefined;
+  const level = new Map(build.layout.cabinets.map((c) => [c.cabinetId, c.z > 0]));
+  const beside = own ? build.layout.cabinets.filter((c) => c !== own && level.get(c.cabinetId) === level.get(own.cabinetId)) : [];
+  const lo = own ? Math.max(-Infinity, ...beside.map((c) => c.x + c.width).filter((x) => x <= own.x + 1)) : -Infinity;
+  const hi = own ? Math.min(Infinity, ...beside.map((c) => c.x).filter((x) => x >= own.x + own.width - 1)) : Infinity;
+  const shared = (p: PlacedPart) => !!own && !own.rotation && isUnit(p) && level.get(p.cabinetId) === level.get(own.cabinetId);
 
   const shapes: SectionShape[] = build.layout.parts
-    .filter((p) => ids.has(p.cabinetId) && !over.has(p.cabinetId))
+    .filter((p) => shared(p) || (ids.has(p.cabinetId) && !over.has(p.cabinetId)))
     .sort((a, b) => a.z + a.dz - (b.z + b.dz))
-    .map((p) => ({
-      source: p.source, role: p.role, boardId: p.boardId, cabinetId: p.cabinetId, kind: "beyond" as const,
-      points: p.outline?.along === "z" ? p.outline.points : rect(p.x, p.y, p.x + p.dx, p.y + p.dy),
+    .map((p) => ({ p, points: p.outline?.along === "z" ? p.outline.points : rect(p.x, p.y, p.x + p.dx, p.y + p.dy) }))
+    .flatMap(({ p, points }) => {
+      const mine = shared(p) ? clippedTo(points, lo, hi) : points;
+      return mine ? [{ p, points: mine }] : [];
+    })
+    .map(({ p, points }) => ({
+      source: p.source, role: p.role, boardId: p.boardId, cabinetId: own?.cabinetId ?? p.cabinetId, kind: "beyond" as const, points,
       ...(p.axes.thickness === "z" && p.cuts?.some((c) => c.shape === "rect") ? { holes: p.cuts.filter((c) => c.shape === "rect").map((c) => rect(c.x, c.y, c.x + c.dx, c.y + c.dy)) } : {}),
     }));
   const tops = shapes.filter((s) => s.role === "worktop").map((s) => extent(s.points));

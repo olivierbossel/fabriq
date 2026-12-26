@@ -11,12 +11,15 @@ import { editedSince, keptVersion, sessionFromRecord, toCheck, type ConversionRe
 import { evaluate } from "../../lib/evaluate";
 import { pathText } from "../../lib/labels";
 import type { ProjectAsset } from "../../lib/projects";
+import type { FlatView } from "../../lib/session";
 import { ariaKeys, KEYMAP, useShortcuts } from "../../lib/shortcuts";
+import { flatCaption, FlatSection } from "../FlatSection";
 import { FurnitureElevation } from "../FurnitureElevation";
 import { InfoTip } from "../InfoTip";
 import { Screen } from "../shell/TopBar";
 import { TipWithKeys } from "../shell/Keys";
 import { SourceView } from "../SourceView";
+import { ViewSwitch } from "../ViewSwitch";
 import { railHeading } from "./parts";
 
 /**
@@ -63,6 +66,8 @@ export function DrawingStep({ origin, design, profile, source, record, readAsset
   // Each cabinet's place in the drawing (from the reading kept), for the cabinets the meuble still has: pointing at one
   // in the drawing or in the front view lights it in the other.
   const [litCabinet, setLitCabinet] = useState<string | null>(null);
+  const [view, setView] = useState<FlatView>("front");
+  const caption = build ? flatCaption(t, view, build, null, ts.frontView) : ts.frontView;
   const boxes = useMemo(() => {
     const all = record ? keptVersion(record).boxes : undefined;
     if (!all) return undefined;
@@ -135,14 +140,19 @@ export function DrawingStep({ origin, design, profile, source, record, readAsset
           <SourceView asset={source} read={readAsset} page={record?.page} boxes={boxes} lit={litCabinet} onHoverBox={setLitCabinet} />
         </section>
         {/* The whole furniture as converted, beside the drawing it was read from. */}
-        <section aria-label={ts.frontView} className="canvas-grid relative min-h-0 min-w-0 flex-1 border-l">
+        <section aria-label={caption} className="canvas-grid relative min-h-0 min-w-0 flex-1 border-l">
           {build && (
-            <div className="absolute inset-x-3 top-3 bottom-8">
-              <FurnitureElevation cabinets={build.cabinets} doorGap={profile.construction.doorGap} boards={profile.boards}
-                highlight={(src) => src === litCabinet} onHoverCabinet={boxes ? setLitCabinet : undefined} />
+            <div className="absolute inset-x-3 top-14 bottom-8">
+              {view === "front" ? (
+                <FurnitureElevation cabinets={build.cabinets} doorGap={profile.construction.doorGap} boards={profile.boards}
+                  highlight={(src) => src === litCabinet} onHoverCabinet={boxes ? setLitCabinet : undefined} />
+              ) : (
+                <FlatSection build={build} view={view} boards={profile.boards} highlight={(src) => src === litCabinet} onHoverCabinet={boxes ? setLitCabinet : undefined} />
+              )}
             </div>
           )}
-          <p className="absolute bottom-2 left-4 text-2xs text-muted-foreground">{ts.frontView}</p>
+          {build && <ViewSwitch value={view} onChange={setView} className="floating absolute top-3 left-3" />}
+          <p className="absolute bottom-2 left-4 text-2xs text-muted-foreground">{caption}</p>
         </section>
         <aside aria-label={ts.record} className="flex min-h-0 w-[clamp(260px,22vw,340px)] shrink-0 flex-col overflow-auto border-l">
 

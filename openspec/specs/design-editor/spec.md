@@ -331,7 +331,7 @@ When the furniture has several cabinets, the selected one, unless it is turned, 
 - **THEN** it snaps to 210 mm and is back flush
 
 ### Requirement: Side and top views of the 2D drawing
-The 2D drawing SHALL show the furniture from the front, from the side or from above, chosen with a switch, a key (U) or the command palette; the choice SHALL be kept between sessions. The side view SHALL be a section through the selected niche or column, else through the first column of the selected cabinet, with the inside visible and the cabinet named. The top view SHALL have the wall at the top, with wall units and cabinets under a worktop dashed. Both SHALL be to scale with their dimensions in mm. A click SHALL select the cabinet or the piece without leaving the view.
+The 2D drawing SHALL show the furniture from the front, from the side or from above, chosen with a switch, a key (U) or the command palette; the choice SHALL be kept between sessions and be the same in Build. The side view SHALL be a section through the selected niche or column, else through the first column of the selected cabinet, with the inside visible and the cabinet named. The top view SHALL have the wall at the top, with wall units and cabinets under a worktop dashed. Both SHALL be to scale with their dimensions in mm. In Build, pointing at a piece SHALL light its line in the parts list, and pointing at a line its piece. A click SHALL select the cabinet or the piece without leaving the view.
 
 #### Scenario: Going round the views
 - **WHEN** the user presses U twice in Design

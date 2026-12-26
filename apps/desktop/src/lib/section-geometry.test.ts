@@ -2,7 +2,7 @@ import { createBuild, parseDesign, parseProfile, sampleSwissWorkshop, type Desig
 import { describe, expect, it } from "vitest";
 import { sampleDesign } from "../sample-project";
 import { sceneFittings } from "./editor/scene-fittings";
-import { depthsDiffer, extent, sideSection, topPlan, type SectionGeometry } from "./section-geometry";
+import { depthsDiffer, extent, firstFloorCabinet, sideSection, topPlan, type SectionGeometry } from "./section-geometry";
 
 const profile = parseProfile(sampleSwissWorkshop);
 const build = (d: unknown) => createBuild(d as Design, profile, { nesting: false });
@@ -121,6 +121,27 @@ describe("the view from above", () => {
     const t = g.cabinets.find((c) => c.id === "t")!;
     const parts = g.shapes.filter((s) => s.cabinetId === "t" && s.role === "side").map((s) => extent(s.points));
     expect([t.u, t.v, t.u + t.w, t.v + t.h]).toEqual([Math.min(...parts.map((p) => p.u0)), Math.min(...parts.map((p) => p.v0)), Math.max(...parts.map((p) => p.u1)), Math.max(...parts.map((p) => p.v1))]);
+  });
+
+  it("gives a cabinet by itself its share of the pieces of the unit, whichever cabinet they start at", () => {
+    const base = { kind: "plinth", height: 100, setback: 50 };
+    const b = build(design([cab("a", { base }), cab("b", { base }), wall], { trims: [{ id: "t", kind: "worktop", cabinets: ["a", "b"], overhang: { front: 30, back: 0, left: 20, right: 0 } }] }));
+    const x = b.layout.cabinets.find((c) => c.cabinetId === "b")!.x;
+    for (const [id, from, to] of [["a", -20, x], ["b", x, x + 600]] as const) {
+      const g = topPlan(b, { cabinetId: id });
+      expect(g.cabinets.map((c) => c.id)).toEqual([id]);
+      for (const role of ["worktop", "plinth"]) expect(g.shapes.filter((s) => s.role === role), role).toHaveLength(1);
+      expect(g.bounds).toMatchObject({ u0: from, u1: to });
+    }
+    // The wall unit over them has none of theirs.
+    expect(topPlan(b, { cabinetId: "w" }).shapes.some((s) => s.role === "worktop")).toBe(false);
+    expect(cuts(sideSection(b, "w", { alone: true }), "worktop")).toHaveLength(0);
+    expect(cuts(sideSection(b, "b", { alone: true }), "worktop")).toHaveLength(1);
+  });
+
+  it("names the first floor cabinet for a section of the whole", () => {
+    expect(firstFloorCabinet(build(design([wall, cab("a"), cab("b")])))).toBe("a");
+    expect(firstFloorCabinet(build(design([wall])))).toBe("w");
   });
 
   it("keeps the round outline of a corner, and one cabinet alone", () => {

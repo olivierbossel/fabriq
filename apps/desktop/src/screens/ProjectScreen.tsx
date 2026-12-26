@@ -4,7 +4,9 @@ import {
   type PartLine, type ProjectDesignInput, materialKey,
 } from "@timbr/engine";
 import { CabinetSelect } from "../components/CabinetSelect";
+import { flatCaption, FlatSection } from "../components/FlatSection";
 import { FurnitureElevation } from "../components/FurnitureElevation";
+import { FLAT_VIEWS, nextView, ViewSwitch } from "../components/ViewSwitch";
 import { Notice, NoticeStack, noticeBody } from "../components/project/Notices";
 import { meublePreview } from "../lib/meuble-preview";
 import { FileImage, Layers, LibraryBig, TriangleAlert } from "lucide-react";
@@ -270,9 +272,9 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   if (result.build) lastValid.current = result.build;
   const build = result.build ?? lastValid.current;
   const current = result.build !== null;
-  // The hardware in Build's 3D view (hinges, runners, clothes rails…), as in Design.
-  const in3d = step === "build" && view === "3d";
-  const fittings = useMemo(() => (in3d && build ? sceneFittings(build, profile) : undefined), [in3d, build, profile]);
+  // The hardware in Build's 3D view (hinges, runners, clothes rails…), as in Design; the rails and feet of its section.
+  const withFittings = step === "build" && (view === "3d" || (view === "2d" && flatView === "side"));
+  const fittings = useMemo(() => (withFittings && build ? sceneFittings(build, profile) : undefined), [withFittings, build, profile]);
   // While the cutting plan of the design is computed, the Sheets view keeps the last plan, dimmed.
   const lastPlan = useRef<Build["nesting"]>(null);
   if (build?.nesting) lastPlan.current = build.nesting;
@@ -575,10 +577,12 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
   useShortcuts("step", (step === "build" || step === "design") && build ? [
     { id: "flatTextures", keys: kb.flatTextures, label: t.flat.hint, group: "view", run: () => setFlatTextures((v) => !v) },
   ] : null, t.keys.steps[step === "design" ? "design" : "build"]);
-  const fillOf = useFlatFills(flatTextures, build?.layout, profile.boards, finishOf);
+  const fillOf = useFlatFills(flatTextures, build?.layout, profile.boards, finishOf, flatView);
   const grainOfLine = useLineGrain(flatTextures, build?.layout, profile.boards, finishOf);
   useShortcuts("step", step === "build" && build ? [
     { id: "view.2d", keys: kb.view2d, label: t.preview3d.twoD, group: "view", run: () => setView("2d") },
+    { id: "flatView", keys: kb.flatView, label: t.views2d.cycle, group: "view", run: () => { setView("2d"); setFlatView(nextView(flatView)); } },
+    ...FLAT_VIEWS.map((v) => ({ id: `flatView.${v}`, keys: [] as readonly string[], label: t.views2d.go[v], group: "view" as const, run: () => { setView("2d"); setFlatView(v); } })),
     { id: "view.3d", keys: kb.view3d, label: t.preview3d.threeD, group: "view", run: () => setView("3d") },
     { id: "view.sheets", keys: kb.sheets, label: t.sheets.mode, group: "view", run: () => setView("sheets") },
     { id: "tab.parts", keys: kb.parts, label: t.inspector.tabs.parts, group: "view", run: showTab("parts") },
@@ -793,7 +797,10 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
               </ErrorBoundary>
             ) : (
               <div className="absolute inset-x-3 top-14 bottom-7">
-                {cabIndex === null
+                {flatView !== "front"
+                  ? <FlatSection build={build} view={flatView} cabinetId={cabIndex === null ? null : cab.id} boards={profile.boards} fittings={fittings}
+                      highlight={(src) => highlight.has(src)} litCabinet={litCabinet} onHoverSource={setHoveredSource} fillOf={fillOf} />
+                  : cabIndex === null
                   ? <FurnitureElevation cabinets={build.cabinets} doorGap={profile.construction.doorGap} boards={profile.boards} highlight={(src) => highlight.has(src)} litCabinet={litCabinet} onHoverSource={setHoveredSource} fillOf={fillOf} />
                   : <Elevation cabinet={cab} doorGap={profile.construction.doorGap} boards={profile.boards} highlight={highlight} onHoverSource={setHoveredSource} fillOf={fillOf} />}
               </div>
@@ -803,6 +810,9 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
           <div className="floating absolute top-3 left-3 flex max-w-[calc(100%-1.5rem)] items-center gap-1 p-1">
             <Segmented label={t.preview3d.view} value={view} onChange={setView} className="border-0"
               options={[{ value: "2d", label: t.preview3d.twoD, keys: kb.view2d }, { value: "3d", label: t.preview3d.threeD, keys: kb.view3d }, { value: "sheets", label: t.sheets.mode, keys: kb.sheets }]} />
+            {view === "2d" && (
+              <ViewSwitch narrow value={flatView} onChange={setFlatView} keys={kb.flatView} className="border-0 dark:bg-transparent" />
+            )}
             {multi && (
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -829,7 +839,7 @@ function ProjectBody({ project, projectId, profile, onSaveDesign, initialTab, in
 
           {(view === "2d" || !current) && (
             <p className={cn("absolute bottom-2.5 left-4 max-w-[calc(100%-2rem)] truncate text-2xs", current ? "text-muted-foreground" : "font-medium text-foreground")}>
-              {!current ? t.editor.lastValid : t.project.elevationCaption}
+              {!current ? t.editor.lastValid : flatCaption(t, view === "2d" ? flatView : "front", build, cabIndex === null ? null : cab.id, t.project.elevationCaption)}
             </p>
           )}
           {view === "3d" && current && (

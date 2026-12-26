@@ -44,15 +44,18 @@ import { saveDesign } from "../../lib/project-files";
 import { requireFree } from "../../lib/project-names";
 import { freshProjects } from "../../lib/workspace/service";
 import { useProjects } from "../../lib/projects-context";
+import type { FlatView } from "../../lib/session";
 import { ariaKeys, KEYMAP, useShortcuts, type ShortcutDef } from "../../lib/shortcuts";
 import { DesignEditor } from "../DesignEditor";
 import { Elevation } from "../Elevation";
 import { CabinetSelect } from "../CabinetSelect";
+import { flatCaption, FlatSection } from "../FlatSection";
 import { FurnitureElevation } from "../FurnitureElevation";
 import { ErrorBoundary } from "../ErrorBoundary";
 import { Segmented } from "../Field";
 import { InfoTip } from "../InfoTip";
 import { ScanViewer } from "../ScanViewer";
+import { FLAT_VIEWS, nextView } from "../ViewSwitch";
 import { Keys, TipWithKeys } from "../shell/Keys";
 import { Failed, NoModel, PageSelect, Reading, type FailedReading } from "./parts";
 import { ValidateDialog } from "./ValidateDialog";
@@ -266,7 +269,7 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
   const valid = !!result?.build;
 
   /* Model pane: view, pointing, compare ----------------------------------------------------------- */
-  const [view, setView] = useState<"3d" | "front">("3d");
+  const [view, setView] = useState<"3d" | FlatView>("3d");
   const [selection, setSelection] = useState<Selection>({ cabinet: 0, column: 0, section: null });
   /** The face view shows the whole unit (default) or the selected cabinet. */
   const [whole, setWhole] = useState(true);
@@ -405,7 +408,7 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
     { id: "conversion.validate", keys: km.validate, label: tc.keys.validate, group: "file", when: () => onTop() && canValidate, run: askValidate },
     { id: "conversion.compare", keys: km.compare, label: tc.keys.compare, group: "view", when: () => onTop() && !!cur, run: () => dispatch({ type: "compare" }) },
     { id: "conversion.point", keys: km.point, label: tc.keys.point, group: "tools", when: () => onTop() && !!cur, run: () => dispatch({ type: "pointMode" }) },
-    { id: "conversion.view", keys: km.view, label: tc.keys.view, group: "view", when: onTop, run: () => setView((v) => (v === "3d" ? "front" : "3d")) },
+    { id: "conversion.view", keys: km.view, label: tc.keys.view, group: "view", when: onTop, run: () => setView((v) => (v === "3d" ? "front" : v === "top" ? "3d" : nextView(v))) },
     { id: "conversion.previous", keys: km.previous, label: tc.keys.previous, group: "view", onControls: true, when: () => onTop() && !reading, run: () => dispatch({ type: "step", by: -1 }) },
     { id: "conversion.next", keys: km.next, label: tc.keys.next, group: "view", onControls: true, when: () => onTop() && !reading, run: () => dispatch({ type: "step", by: 1 }) },
     { id: "conversion.rework", keys: km.reworkTab, label: tc.rework, group: "view", when: onTop, run: () => setRail("rework") },
@@ -520,6 +523,8 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
     </Tooltip>
   );
   const cabIndex = Math.min(selection.cabinet, Math.max(0, (build?.cabinets.length ?? 1) - 1));
+  /** The cabinet drawn alone from the side or above; null: the whole furniture. */
+  const flatCabinet = whole || (build?.cabinets.length ?? 0) < 2 ? null : build?.cabinets[cabIndex]?.id ?? null;
   const frontSources = useMemo(() => new Set(build ? build.parts.flatMap((p) => p.sources) : []), [build]);
   const lit = useMemo(() => new Set([...frontSources].filter((src) => isLit(src))), [frontSources, pointedPaths, changed, cur]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -534,6 +539,11 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
                   onSelectSource={valid ? onSource : undefined} isSelected={isLit} />
               </Suspense>
             </ErrorBoundary>
+          ) : view !== "front" ? (
+            <div className="absolute inset-x-3 top-14 bottom-8">
+              <FlatSection build={build} view={view} cabinetId={flatCabinet} cutId={build.cabinets[cabIndex]?.id} place={{ columnId: build.cabinets[cabIndex]?.columns[selection.column]?.id }}
+                boards={profile.boards} highlight={isLit} litCabinet={menuCabinet} onHoverSource={() => {}} onPick={valid ? onSource : undefined} />
+            </div>
           ) : whole || build.cabinets.length < 2 ? (
             <div className="absolute inset-x-3 top-14 bottom-8">
               <FurnitureElevation cabinets={build.cabinets} doorGap={profile.construction.doorGap} boards={profile.boards} highlight={isLit} litCabinet={menuCabinet} onHoverSource={() => {}}
@@ -554,9 +564,9 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
       )}
       <div className="floating absolute top-3 left-3 flex max-w-[calc(100%-1.5rem)] items-center gap-1 p-1">
         <Segmented label={tc.view} value={view} onChange={setView} className="border-0"
-          options={[{ value: "3d", label: tc.threeD, keys: km.view }, { value: "front", label: tc.front, keys: km.view }]} />
+          options={[{ value: "3d", label: tc.threeD, keys: km.view }, ...FLAT_VIEWS.map((v) => ({ value: v, label: t.views2d[v], keys: km.view }))]} />
         {pointToggle}
-        {view === "front" && build && build.cabinets.length > 1 && (
+        {view !== "3d" && build && build.cabinets.length > 1 && (
           <CabinetSelect cabinets={build.cabinets} value={whole ? null : build.cabinets[cabIndex]?.id ?? null} onPoint={setMenuCabinet} className="border-0 dark:bg-transparent"
             onChange={(id) => { setWhole(id === null); if (id !== null) setSelection({ cabinet: build.cabinets.findIndex((c) => c.id === id), column: 0, section: null }); }} />
         )}
@@ -564,7 +574,7 @@ export default function ConversionWorkspace({ start, profile, onOpenModels, onVe
       {s.pointMode && <p role="status" className="floating pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1.5 text-xs font-medium whitespace-nowrap text-primary">{tc.pointing}</p>}
       {s.compare && cur && <ChangeList base={base} changes={changes} />}
       {cur && !valid && <p className="absolute bottom-2.5 left-4 max-w-[calc(100%-2rem)] truncate text-2xs font-medium text-foreground">{tc.lastValid}</p>}
-      {cur && valid && view === "front" && !s.compare && !s.pointMode && <p className="absolute bottom-2.5 left-4 text-2xs text-muted-foreground">{tc.frontCaption}</p>}
+      {cur && valid && build && view !== "3d" && !s.compare && !s.pointMode && <p className="absolute bottom-2.5 left-4 text-2xs text-muted-foreground">{flatCaption(t, view, build, build.cabinets[cabIndex]?.id ?? null, tc.frontCaption)}</p>}
     </section>
   );
 

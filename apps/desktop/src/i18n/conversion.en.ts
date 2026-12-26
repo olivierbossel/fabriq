@@ -181,7 +181,7 @@ export const conversionEn = {
     validate: "Validate…",
     compare: "Compare",
     point: "Point at parts",
-    view: "3D or front view",
+    view: "3D, front, side or top view",
     previous: "Previous version",
     next: "Next version",
     discard: "Discard",

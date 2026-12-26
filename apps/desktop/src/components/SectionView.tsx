@@ -124,6 +124,8 @@ export function SectionView({ geometry: g, boards, nameOf, highlight, litCabinet
   /** What a click on a shape is about: the piece, or its cabinet when it is only the cabinet's inside seen behind the cut, or its top seen from above. */
   const targetOf = (p: SectionShape) => {
     if (p.source.startsWith("@unit/")) return p.source;
+    // Where nothing is selected, pointing at a piece is about that piece.
+    if (!onPick && p.kind !== "hidden" && p.role !== "foot") return p.source;
     if (p.kind === "hidden" || p.role === "foot" || (side && p.kind === "beyond") || (!side && p.role !== "worktop")) return p.cabinetId;
     return p.source;
   };

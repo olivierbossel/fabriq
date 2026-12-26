@@ -169,3 +169,39 @@ test.describe("Side and top views in Design", () => {
     await expect(plan(page).locator("[data-fill]").first()).toBeAttached();
   });
 });
+
+test.describe("Side and top views in Build", () => {
+  test("by key and switch, lit both ways with the parts list, one cabinet alone, shared with Design", async ({ app, page }) => {
+    await app.openSample();
+    await two(app);
+    await app.step("Build");
+    const canvas = page.getByRole("region", { name: "Drawing" });
+    const cut = canvas.getByRole("img", { name: /^Section through 1 · / });
+    const above = canvas.getByRole("img", { name: /^The furniture from above, 4800 wide/ });
+    await page.keyboard.press("u");
+    await expect(cut).toBeVisible();
+    const row = page.getByRole("complementary", { name: "Project details" }).getByRole("row", { name: /^P\d+ Door/ }).first();
+    const door = cut.locator('[data-kind="cut"][data-role="door"]').first();
+    await expect(door).not.toHaveClass(/stroke-highlight/);
+    await row.hover();
+    await expect(door).toHaveClass(/stroke-highlight/);
+    await page.mouse.move(5, 5);
+    await expect(row).not.toHaveClass(/bg-primary-soft/);
+    await door.hover();
+    await expect(row).toHaveClass(/bg-primary-soft/);
+
+    await canvas.getByRole("combobox", { name: "From" }).click();
+    await page.getByRole("option", { name: "Top" }).click();
+    await expect(above).toBeVisible();
+    await page.keyboard.press("]");
+    await expect(canvas.getByRole("img", { name: /^The furniture from above, 2400 wide/ })).toBeVisible();
+    // From 3D the key comes back to the drawing.
+    await page.keyboard.press("3");
+    await expect(canvas.getByRole("img", { name: /^3D view/ })).toBeVisible();
+    await page.keyboard.press("u");
+    await expect(canvas.getByRole("img", { name: /^Front/ })).toBeVisible();
+    await page.keyboard.press("u");
+    await app.step("Design");
+    await expect(section(page)).toBeVisible();
+  });
+});

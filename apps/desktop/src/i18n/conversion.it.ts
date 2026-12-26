@@ -176,7 +176,7 @@ export const conversionIt: typeof conversionEn = {
     validate: "Convalida…",
     compare: "Confronta",
     point: "Indica elementi",
-    view: "3D o vista frontale",
+    view: "3D, vista frontale, laterale o dall’alto",
     previous: "Versione precedente",
     next: "Versione successiva",
     discard: "Scarta",

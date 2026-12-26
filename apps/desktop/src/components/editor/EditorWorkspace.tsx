@@ -45,6 +45,7 @@ import { SIDES } from "../../lib/editor/add-cabinet";
 import { PickerDialog } from "../shell/PickerDialog";
 import { CabinetSelect } from "../CabinetSelect";
 import { FurnitureElevation } from "../FurnitureElevation";
+import { numberedCabinet } from "../FlatSection";
 import { SectionView } from "../SectionView";
 import { FLAT_VIEWS, nextView, ViewSwitch } from "../ViewSwitch";
 import { depthEdges, depthRects, dragDepthEdge } from "../../lib/editor/depth-edges";
@@ -814,10 +815,7 @@ export function EditorWorkspace({ design, profile, build, current, onChange: rec
       set: (g, at) => apply(dragDepthEdge(design, g, at)),
     };
   }, [flatView, trim, sel.kind, cabinetId, design, build, profile, t, nameIn, commit, apply]);
-  const numbered = useCallback((id: string) => {
-    const i = shownBuild.cabinets.findIndex((c) => c.id === id);
-    return t.editor.cabinetOption(i + 1, shownBuild.cabinets[i]?.name || id);
-  }, [shownBuild, t]);
+  const numbered = useCallback((id: string) => numberedCabinet(t, shownBuild.cabinets, id), [shownBuild, t]);
   // A click in these views selects without leaving them.
   const pickHere = useCallback((src: string) => {
     const piece = trimIdOfSource(src);
